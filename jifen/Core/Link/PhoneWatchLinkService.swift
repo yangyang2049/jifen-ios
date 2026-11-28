@@ -207,6 +207,9 @@ final class PhoneWatchLinkService {
         transport.onSendError = { [weak self] error in
             DispatchQueue.main.async {
                 self?.lastErrorMessage = error.localizedDescription
+                // 异步发送失败同样要驱动重试调度（结束帧等队列工作），
+                // 而不是只记录一条错误信息。
+                self?.rescheduleRetryIfNeeded()
             }
         }
         transport.onWatchRecordData = { [weak self] data in
@@ -269,6 +272,7 @@ final class PhoneWatchLinkService {
         setupTimeoutTask = nil
         let continuation = setupContinuation
         setupContinuation = nil
+        pendingSetupMessageId = nil
         if let sessionId = activeSession?.sessionId {
             leaveSession(sessionId)
         } else {
@@ -307,7 +311,8 @@ final class PhoneWatchLinkService {
               !pendingSessionEnds.contains(where: { $0.handle.sessionId == session.sessionId }),
               let snapshot = latestRemoteSnapshot?.sessionId == session.sessionId
                 ? latestRemoteSnapshot?.snapshot
-                : session.setup.initialSnapshot else {
+                : session.setup.initialSnapshot,
+              !snapshot.isFinished else {
             return nil
         }
         return LinkedResumeDescriptor(

@@ -34,6 +34,20 @@ enum WatchRacketResumeDraft {
             if didFinalizeFinish, resumeStore.session?.linkHandle == linkHandle { resumeStore.clear() }
             return
         }
+        if linkHandle != nil {
+            // 联动赛 0–0 也要写草稿：退首页后续玩条是回到该联动赛的唯一入口，
+            // 而 applyConfirmedIntentProjection 只更新已存在的草稿，不会新建。
+            // 单机 0–0 没有可续玩的状态，维持原清理口径。
+            resumeStore.save(WatchResumeSession(
+                startedAt: startedAt,
+                scoreLine: scoreLine,
+                emoji: emoji,
+                payload: payload(),
+                actionLog: actionLog,
+                linkHandle: linkHandle
+            ))
+            return
+        }
         guard hasProgress else {
             resumeStore.clear()
             return
@@ -83,7 +97,9 @@ enum WatchBilliardsResumeDraft {
             }
             context = nil
         }
-        guard hasProgress || store.isPendingLinkedFinish || store.isLinkedFinishConfirmed else {
+        // 联动草稿（context != nil）即使 0–0 也必须落盘：退首页后无续玩条就
+        // 再无入口回到该联动赛。单机保持原「无进度即清理」口径。
+        guard hasProgress || store.isPendingLinkedFinish || store.isLinkedFinishConfirmed || context != nil else {
             if linkedSessionId == nil, resumeStore.session?.linkHandle == nil { resumeStore.clear() }
             return
         }

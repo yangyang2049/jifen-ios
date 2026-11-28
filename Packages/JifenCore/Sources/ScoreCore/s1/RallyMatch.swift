@@ -369,6 +369,39 @@ public enum PingPongAdministrativeActionType: String, Codable, Equatable, Sendab
     case forfeit
 }
 
+/// 判罚动作的确定性 id（联动 P0）：手机与手表会对同一判罚意图各自独立 reduce，
+/// 随机 `UUID()` 会进入权威快照，使 LinkStateHash 必然失配并触发整场重同步。
+/// id 改为对 (领域, 类型, 边, 时间戳, 前序条数) 的 FNV-1a 双车道派生；这些输入在
+/// 联动提交、乐观显示与撤销重放路径上都是双端一致的确定值。旧持久化中的随机
+/// UUID 仍按字段原值解码，互不影响。
+enum RallyActionId {
+    static func uuid(
+        domain: String,
+        discriminator: String,
+        side: MatchSide,
+        epochMilliseconds: Int64,
+        priorCount: Int
+    ) -> UUID {
+        let canonical = "\(domain)|\(discriminator)|\(side.rawValue)|\(epochMilliseconds)|\(priorCount)"
+        let bytes = Array(canonical.utf8)
+        func fnv1a(suffix: UInt8) -> UInt64 {
+            var hash: UInt64 = 0xCBF2_9CE4_8422_2325
+            for byte in bytes {
+                hash ^= UInt64(byte)
+                hash = hash &* 0x0000_0100_0000_01B3
+            }
+            hash ^= UInt64(suffix)
+            return hash &* 0x0000_0100_0000_01B3
+        }
+        let high = withUnsafeBytes(of: fnv1a(suffix: 0x01).bigEndian, Array.init)
+        let low = withUnsafeBytes(of: fnv1a(suffix: 0x02).bigEndian, Array.init)
+        return UUID(uuid: (
+            high[0], high[1], high[2], high[3], high[4], high[5], (high[6] & 0x0f) | 0x40, high[7],
+            (low[0] & 0x3f) | 0x80, low[1], low[2], low[3], low[4], low[5], low[6], low[7]
+        ))
+    }
+}
+
 public struct PingPongAdministrativeAction: Codable, Equatable, Sendable, Identifiable {
     public let id: UUID
     public let type: PingPongAdministrativeActionType
@@ -385,6 +418,23 @@ public struct PingPongAdministrativeAction: Codable, Equatable, Sendable, Identi
         self.type = type
         self.side = side
         self.epochMilliseconds = epochMilliseconds
+    }
+
+    /// Reducer 入口：由可复现输入派生跨端一致的 id（见 `RallyActionId`）。
+    /// `priorCount` 是该通道判罚数组在追加本条之前的前序条数。
+    init(
+        type: PingPongAdministrativeActionType,
+        side: MatchSide,
+        epochMilliseconds: Int64,
+        priorCount: Int
+    ) {
+        self.init(
+            id: RallyActionId.uuid(
+                domain: "jifen.rally.pingpong-admin", discriminator: type.rawValue,
+                side: side, epochMilliseconds: epochMilliseconds, priorCount: priorCount
+            ),
+            type: type, side: side, epochMilliseconds: epochMilliseconds
+        )
     }
 }
 
@@ -445,6 +495,22 @@ public struct BadmintonMisconductAction: Codable, Equatable, Sendable, Identifia
         self.kind = kind
         self.side = side
         self.epochMilliseconds = epochMilliseconds
+    }
+
+    /// Reducer 入口：由可复现输入派生跨端一致的 id（见 `RallyActionId`）。
+    init(
+        kind: BadmintonMisconductKind,
+        side: MatchSide,
+        epochMilliseconds: Int64,
+        priorCount: Int
+    ) {
+        self.init(
+            id: RallyActionId.uuid(
+                domain: "jifen.rally.badminton-misconduct", discriminator: kind.rawValue,
+                side: side, epochMilliseconds: epochMilliseconds, priorCount: priorCount
+            ),
+            kind: kind, side: side, epochMilliseconds: epochMilliseconds
+        )
     }
 }
 
@@ -672,7 +738,8 @@ public struct RallyMatchReducer: DomainReducer {
             let action = PingPongAdministrativeAction(
                 type: type,
                 side: side,
-                epochMilliseconds: epochMilliseconds
+                epochMilliseconds: epochMilliseconds,
+                priorCount: (state.pingPongAdministrativeActions ?? []).count
             )
             var next = state
             next.pingPongAdministrativeActions = (next.pingPongAdministrativeActions ?? []) + [action]
@@ -698,7 +765,8 @@ public struct RallyMatchReducer: DomainReducer {
             let action = PingPongAdministrativeAction(
                 type: .forfeit,
                 side: side,
-                epochMilliseconds: epochMilliseconds
+                epochMilliseconds: epochMilliseconds,
+                priorCount: (state.pingPongAdministrativeActions ?? []).count
             )
             var next = state
             next.pingPongAdministrativeActions = (next.pingPongAdministrativeActions ?? []) + [action]
@@ -716,7 +784,8 @@ public struct RallyMatchReducer: DomainReducer {
             let action = BadmintonMisconductAction(
                 kind: kind,
                 side: side,
-                epochMilliseconds: epochMilliseconds
+                epochMilliseconds: epochMilliseconds,
+                priorCount: (state.badmintonMisconductActions ?? []).count
             )
             var next = state
             next.badmintonMisconductActions = (next.badmintonMisconductActions ?? []) + [action]

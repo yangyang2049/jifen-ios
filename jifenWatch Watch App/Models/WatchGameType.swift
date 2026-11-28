@@ -123,9 +123,10 @@ enum WatchGameType: String, Codable, CaseIterable {
     }
 
     /// Uses point totals (not set scores) when rendering watch record list rows.
+    /// 斯诺克不在其中：多局赛必须显示局分（由 maxFrames 配置决定）。
     var usesPointScoreInList: Bool {
         switch self {
-        case .basketballTraining, .eightBall, .nineBall, .snooker,
+        case .basketballTraining, .eightBall, .nineBall,
              .football, .football5v5, .counter:
             return true
         default:

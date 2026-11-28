@@ -19,7 +19,17 @@ public enum LinkedScoreboardIntent: Codable, Equatable, Sendable {
     /// Counts dropped score edits without counting a finish request, name edit, or clock control.
     public var isScoring: Bool {
         switch self {
+        // 九球「转让」（handoff）只选择后续击球人、不动比分，不算得分；必须
+        // 排在宽匹配之前，否则会被下面的 chase/tournament 宽 case 吞掉。
+        // 带分值的 chase/tournament 事件保持 isScoring，不能误伤。
+        case .nineBall(.chaseEvent(_, .handoff)), .nineBall(.chaseTransfer(_, .handoff, _, _)),
+             .nineBall(.tournamentEvent(_, .handoff)):
+            false
         case .rally(.pointWon), .rally(.adjustPoints), .rally(.adjustSets),
+             // 乒乓红牌 / 羽毛球红牌都会给对方加分，属于得分操作（黄牌仅记录、
+             // 判负/取消资格走 finish 语义）。
+             .rally(.pingPongAdministrativeAction(.redCard, _)),
+             .rally(.badmintonMisconduct(_, .red)),
              .tennis(.pointWon), .tennis(.adjustPoints), .tennis(.adjustGames), .tennis(.adjustSets),
              .archery(.recordArrow), .archery(.completeSet), .archery(.adjustArrowSum), .archery(.adjustSetPoints),
              .eightBall(.addRack), .eightBall(.applyPot), .eightBall(.adminAdjust),
@@ -155,6 +165,10 @@ public struct LinkOperationCommitPayload: Codable, Equatable, Sendable {
     public let stateHash: UInt64
     public let authoritativeSnapshot: LinkedScoreboardSnapshot?
     public let deltaActions: [DetailedScoreAction]
+    /// 权威端当前可撤销目标的提示（L-P1-3）：checkpoint 安装会重置手表本地
+    /// 重放步，撤销按钮据此判断手机端是否真有可撤目标。旧对端载荷缺该键时
+    /// 解码为 nil，手表回退到本地解析。
+    public let latestUndoableOperationId: UUID?
 
     private enum CodingKeys: String, CodingKey {
         case committedRevision = "v"
@@ -166,6 +180,7 @@ public struct LinkOperationCommitPayload: Codable, Equatable, Sendable {
         case stateHash = "h"
         case authoritativeSnapshot = "s"
         case deltaActions = "a"
+        case latestUndoableOperationId = "u"
     }
 
     public init(
@@ -177,7 +192,8 @@ public struct LinkOperationCommitPayload: Codable, Equatable, Sendable {
         rejectionReason: String? = nil,
         stateHash: UInt64,
         authoritativeSnapshot: LinkedScoreboardSnapshot? = nil,
-        deltaActions: [DetailedScoreAction] = []
+        deltaActions: [DetailedScoreAction] = [],
+        latestUndoableOperationId: UUID? = nil
     ) {
         self.committedRevision = committedRevision
         self.op = op
@@ -188,6 +204,7 @@ public struct LinkOperationCommitPayload: Codable, Equatable, Sendable {
         self.stateHash = stateHash
         self.authoritativeSnapshot = authoritativeSnapshot
         self.deltaActions = deltaActions
+        self.latestUndoableOperationId = latestUndoableOperationId
     }
 }
 
@@ -221,6 +238,8 @@ public struct LinkAuthoritativeCheckpoint: Codable, Equatable, Sendable {
     public let snapshot: LinkedScoreboardSnapshot
     public let stateHash: UInt64
     public let watchResults: [LinkProcessedOperation]
+    /// 权威端当前可撤销目标（见 LinkOperationCommitPayload 同名字段）。
+    public let latestUndoableOperationId: UUID?
 
     public init(
         handle: LinkedMatchHandle,
@@ -229,7 +248,8 @@ public struct LinkAuthoritativeCheckpoint: Codable, Equatable, Sendable {
         effectiveEpochMilliseconds: Int64,
         snapshot: LinkedScoreboardSnapshot,
         stateHash: UInt64,
-        watchResults: [LinkProcessedOperation]
+        watchResults: [LinkProcessedOperation],
+        latestUndoableOperationId: UUID? = nil
     ) {
         self.handle = handle
         self.committedRevision = committedRevision
@@ -238,6 +258,7 @@ public struct LinkAuthoritativeCheckpoint: Codable, Equatable, Sendable {
         self.snapshot = snapshot
         self.stateHash = stateHash
         self.watchResults = watchResults
+        self.latestUndoableOperationId = latestUndoableOperationId
     }
 }
 

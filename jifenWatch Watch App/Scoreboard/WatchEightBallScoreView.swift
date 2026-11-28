@@ -542,7 +542,10 @@ struct WatchEightBallScoreView: View {
     }
 
     private var hasEightBallProgress: Bool {
-        state.leftPoints != 0 || state.rightPoints != 0 || store.canUndo || state.finished
+        let leftStartingRacks = state.handicapBeneficiary == .left ? state.handicapRacks : 0
+        let rightStartingRacks = state.handicapBeneficiary == .right ? state.handicapRacks : 0
+        return state.leftPoints != leftStartingRacks || state.rightPoints != rightStartingRacks
+            || store.canUndo || state.finished
     }
 }
 

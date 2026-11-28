@@ -95,7 +95,13 @@ public struct LinkedReducerState: Codable, Equatable, Sendable {
     }
 
     public var latestUndoableOperationId: UUID? {
-        steps.last { !$0.operation.intent.isOfficialBreakChange }?.operation.opId
+        guard !current.isFinished else { return nil }
+        return steps.last { !$0.operation.intent.isOfficialBreakChange }?.operation.opId
+    }
+
+    public var latestWatchUndoTargetId: UUID? {
+        if case .football = current { return latestFootballScoreUndoTargetId }
+        return latestUndoableOperationId
     }
 
     /// Score undo skips intervening football clock changes. Those changes
@@ -166,7 +172,10 @@ private extension LinkedScoreboardIntent {
     var isFootballClockEdit: Bool {
         switch self {
         case .football(.kickOff), .football(.toggleClock), .football(.startClock), .football(.pauseClock),
-             .football(.addStoppage), .football(.undoLastStoppage), .football(.advanceStage):
+             .football(.addStoppage), .football(.undoLastStoppage), .football(.advanceStage),
+             // 换边/改名只改变朝向与名称，不改变比分或逻辑队身份；进球撤销必须
+             // 能越过它们，否则换边/改名后无法撤进球。
+             .football(.exchangeSides), .football(.setNames):
             true
         default:
             false

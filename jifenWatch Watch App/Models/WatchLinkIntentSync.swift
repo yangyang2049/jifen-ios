@@ -198,13 +198,35 @@ final class WatchLinkIntentSync {
         handle: LinkedMatchHandle, targetOpId: UUID? = nil, createdAtEpochMilliseconds: Int64
     ) throws -> Bool {
         let match = try requireActive(handle)
-        guard let target = targetOpId ?? undoTarget(in: match.coordinator.displayedState) else { return false }
-        if try match.coordinator.cancelUnsentScore(target) {
-            publish(match, savedRecordID: update?.savedRecordID)
-        } else {
+        // L-P1-3：状态不一致的 checkpoint 安装会重置本地重放步，此时以权威端
+        // 随 commit/checkpoint 下发的可撤销目标提交（具体目标，不再依赖
+        // nil 目标的 baseRevision 约束）；权威端无可撤目标或已排队同目标撤销时不再重复入队。
+        if let target = targetOpId ?? effectiveLatestUndoableOperationId(for: match.coordinator) {
+            if try match.coordinator.cancelUnsentScore(target) {
+                publish(match, savedRecordID: update?.savedRecordID)
+                return true
+            }
             try submit(.undo(targetOpId: target), handle: handle, createdAtEpochMilliseconds: createdAtEpochMilliseconds)
+            return true
         }
-        return true
+        return false
+    }
+
+    private func effectiveLatestUndoableOperationId(
+        for coordinator: WatchLinkedIntentCoordinator
+    ) -> UUID? {
+        if adapter.isFinished(coordinator.displayedState) { return nil }
+        if let localTarget = coordinator.displayedState.latestWatchUndoTargetId {
+            return localTarget
+        }
+        guard let remoteTarget = coordinator.checkpoint.latestUndoableOperationId else { return nil }
+        let alreadyQueued = coordinator.pendingOperations.contains { pending in
+            if case .undo(let id) = pending.operation.intent {
+                return id == remoteTarget || id == nil
+            }
+            return false
+        }
+        return alreadyQueued ? nil : remoteTarget
     }
 
     /// Replay the current match and any matches replaced with work still pending.
@@ -213,15 +235,21 @@ final class WatchLinkIntentSync {
             var handles = try retainedHandles()
             if let handle = activeMatch?.metadata.handle { handles.insert(handle) }
             for handle in handles {
+                var retired = false
                 do {
                     if let match = try match(for: handle) {
                         let savedRecordID = try projectFinishedRecord(match)
                         publish(match, savedRecordID: savedRecordID)
-                        try retireIfComplete(match, savedRecordID: savedRecordID)
+                        retired = try retireIfComplete(match, savedRecordID: savedRecordID)
+                    } else {
+                        // 数据已不存在的孤儿句柄直接退役，避免重试循环持续空转。
+                        try retireOrphanHandle(handle)
+                        retired = true
                     }
                 } catch {
                     report(error)
                 }
+                guard !retired else { continue }
                 requestRecovery(handle: handle)
                 sendPending(handle: handle)
             }
@@ -282,6 +310,11 @@ final class WatchLinkIntentSync {
                 guard try match(for: frame.handle) != nil else { return false }
                 requestRecovery(handle: frame.handle)
                 sendPending(handle: frame.handle)
+            case .resyncUnavailable:
+                // 手机端确认无该句柄元数据（L-P1-4）：终止该句柄的保留重试。
+                // 活跃句柄受保护（手表仍持有现场，等待手机侧恢复）。
+                let frame = try decoder.decode(LinkEnvelope<EmptyLinkPayload>.self, from: data)
+                try retireUnavailableHandle(frame.handle)
             case .matchStarted:
                 let frame = try decoder.decode(LinkEnvelope<LinkedScoreboardSetup>.self, from: data)
                 return try receiveMatchStart(frame)
@@ -553,7 +586,9 @@ final class WatchLinkIntentSync {
             handle: handle, committedRevision: coordinator.checkpoint.committedRevision,
             presentationSequence: previous?.presentationSequence ?? presentationSequence,
             startEpochMilliseconds: match.metadata.startEpochMilliseconds, optimisticEpochMilliseconds: optimisticTime,
-            latestUndoableOperationId: undoTarget(in: displayed),
+            // Prefer the newest displayed target so a pending local goal still
+            // wins over an older phone target recovered from a checkpoint.
+            latestUndoableOperationId: effectiveLatestUndoableOperationId(for: coordinator),
             confirmedSnapshot: coordinator.confirmedSnapshot, displayedSnapshot: adapter.snapshot(displayed),
             detailedActions: coordinator.displayedActions, isPendingFinish: coordinator.isPendingFinish,
             excludedScoringOperationCount: coordinator.excludedScoringOperationCount, savedRecordID: savedRecordID
@@ -568,11 +603,6 @@ final class WatchLinkIntentSync {
             retiredFinishUpdate = projection
         }
         service?.scheduleRetryIfNeeded()
-    }
-
-    private func undoTarget(in state: LinkedReducerState) -> UUID? {
-        if case .football = state.current { return state.latestFootballScoreUndoTargetId }
-        return state.latestUndoableOperationId
     }
 
     #if DEBUG
@@ -602,6 +632,8 @@ final class WatchLinkIntentSync {
     }
     #endif
 
+    private static let recoverFinishRetainedKey = "watch-intent-retained-recover-finish"
+
     private func retainIfNeeded(_ match: Match, recoverPhoneFinish: Bool) throws {
         let coordinator = match.coordinator
         let handle = match.metadata.handle
@@ -613,14 +645,73 @@ final class WatchLinkIntentSync {
         guard !coordinator.pendingOperations.isEmpty || mayHaveUnprojectedFinish else { return }
         var retained = try retainedHandles()
         if retained.insert(handle).inserted { try write(retained, key: "watch-intent-retained") }
+        if recoverPhoneFinish {
+            // 替换场景（rollover retain）标记：本地未完赛时手机端可能已完赛，
+            // 不能只凭局部快照未完赛就提前退役（L-P1-4 验收口径）。
+            var recoverRetained = try read(
+                Set<LinkedMatchHandle>.self, key: Self.recoverFinishRetainedKey
+            ) ?? []
+            if recoverRetained.insert(handle).inserted {
+                try write(recoverRetained, key: Self.recoverFinishRetainedKey)
+            }
+        }
     }
 
-    private func retireIfComplete(_ match: Match, savedRecordID: String?) throws {
+    @discardableResult
+    private func retireIfComplete(_ match: Match, savedRecordID: String?) throws -> Bool {
         let handle = match.metadata.handle
         guard handle != activeMatch?.metadata.handle,
-              match.coordinator.pendingOperations.isEmpty, savedRecordID != nil else { return }
-        var retained = try retainedHandles()
-        if retained.remove(handle) != nil { try write(retained, key: "watch-intent-retained") }
+              match.coordinator.pendingOperations.isEmpty else { return false }
+        // 保留句柄只有两类工作：未送达的待发操作、未落账的终局投影。队列清空
+        // 且终局已落账（或根本没有终局）时必须退役；否则未完赛句柄会永远滞留
+        // 并驱动 3 秒一次的 resyncRequest 空转。终局未落账时仍保持等待。
+        // 替换场景标记（recover-finish）的句柄即使局部未完赛也继续等待，
+        // 直到终局落账或手机端确认会话不存在（resyncUnavailable）。
+        let recoverFinishRetained = try read(
+            Set<LinkedMatchHandle>.self, key: Self.recoverFinishRetainedKey
+        ) ?? []
+        let finishProjectionSettled = savedRecordID != nil
+            || (!match.coordinator.confirmedSnapshot.isFinished && !recoverFinishRetained.contains(handle))
+        guard finishProjectionSettled else { return false }
+        removeFromRetainedSets(handle)
+        return true
+    }
+
+    /// 手机端确认无该句柄元数据（resyncUnavailable）：可靠终止信号，
+    /// 终局也不可能再来自该端；退役保留句柄（活跃句柄不受影响）。
+    private func retireUnavailableHandle(_ handle: LinkedMatchHandle) throws {
+        guard handle != activeMatch?.metadata.handle else { return }
+        if let service {
+            let previous = service.pendingSessionEnds
+            service.pendingSessionEnds.removeAll { $0.handle == handle }
+            if service.pendingSessionEnds.count != previous.count, !service.persistPendingSessionEnds() {
+                service.pendingSessionEnds = previous
+                return
+            }
+        }
+        removeFromRetainedSets(handle)
+        service?.rescheduleRetryIfNeeded()
+    }
+
+    private func removeFromRetainedSets(_ handle: LinkedMatchHandle) {
+        do {
+            var retained = try retainedHandles()
+            if retained.remove(handle) != nil { try write(retained, key: "watch-intent-retained") }
+            var recoverRetained = try read(
+                Set<LinkedMatchHandle>.self, key: Self.recoverFinishRetainedKey
+            ) ?? []
+            if recoverRetained.remove(handle) != nil {
+                try write(recoverRetained, key: Self.recoverFinishRetainedKey)
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    /// 句柄数据已不存在时的残留清理（如记录淘汰/存储迁移后的孤儿句柄）。
+    private func retireOrphanHandle(_ handle: LinkedMatchHandle) throws {
+        guard handle != activeMatch?.metadata.handle else { return }
+        removeFromRetainedSets(handle)
     }
 
     private func retainedHandles() throws -> Set<LinkedMatchHandle> {

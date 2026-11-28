@@ -64,7 +64,7 @@ struct WatchLinkedMatchState {
     }
 
     func menuActions(closeMenu: @escaping () -> Void) -> [WatchMenuExtraAction] {
-        guard handle != nil, board == .racket || linkedSessionId != nil, !isUnavailable else { return [] }
+        guard let handle, board == .racket || linkedSessionId != nil, !isUnavailable else { return [] }
         return [
             WatchMenuExtraAction(
                 id: "sync-linked-scores",
@@ -74,16 +74,23 @@ struct WatchLinkedMatchState {
                 closeMenu()
                 linkService.syncLinkedScores()
             },
-            WatchMenuExtraAction(
-                id: "end-score-link",
-                title: NSLocalizedString("linked_score_end", value: "End link", comment: ""),
-                systemImage: "link.badge.minus"
-            ) {
-                // 选择菜单项时可能已有新的待确认终局。
-                guard !isPendingFinish() else { return }
-                closeMenu()
-                linkService.leaveSession()
-            }
+            Self.endLinkAction(for: handle, using: linkService, isPendingFinish: isPendingFinish, beforeLeaving: closeMenu)
         ]
+    }
+
+    static func endLinkAction(
+        for handle: LinkedMatchHandle, using service: WatchLinkService,
+        isPendingFinish: @escaping () -> Bool, beforeLeaving: @escaping () -> Void
+    ) -> WatchMenuExtraAction {
+        WatchMenuExtraAction(
+            id: "end-score-link",
+            title: NSLocalizedString("linked_score_end", value: "End link", comment: ""),
+            systemImage: "link.badge.minus"
+        ) {
+            guard service.activeHandle == handle, !isPendingFinish() else { return }
+            beforeLeaving()
+            guard service.activeHandle == handle, !isPendingFinish() else { return }
+            service.leaveSession()
+        }
     }
 }

@@ -178,6 +178,59 @@ final class WatchDialogConsistencyUITests: XCTestCase {
         XCTAssertFalse(app.buttons["+30"].exists, "点击顶栏关闭后应关闭伤停补时面板")
     }
 
+    func testEightBallStartingHandicapDoesNotCreateResumeDraft() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+            "-watchEightBallSetupTargetRacks", "5",
+            "-watchEightBallSetupHandicapRacks", "1",
+            "-watchEightBallSetupHandicapBeneficiary", "team1"
+        ]
+        app.launch()
+        dismissResumeBarIfNeeded(app)
+        tapSportTile("八球", in: app)
+
+        let start = app.buttons["开始"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssertTrue(app.staticTexts["+1"].waitForExistence(timeout: 5))
+
+        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5))
+        let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5))
+        left.press(forDuration: 0.05, thenDragTo: right)
+        XCTAssertTrue(app.buttons["八球"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["继续比赛"].exists)
+    }
+
+    func testFiveAsideClockOpensHalftimeConfirmation() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+            "-watchFootball5v5SetupHalfLengthMinutes", "1"
+        ]
+        app.launch()
+        dismissResumeBarIfNeeded(app)
+        tapSportTile("五人制足球", in: app)
+
+        let start = app.buttons["开始"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssertTrue(app.buttons["暂停"].waitForExistence(timeout: 5))
+
+        let nextHalf = app.buttons["进入下半场"]
+        XCTAssertTrue(nextHalf.waitForExistence(timeout: 70))
+        nextHalf.tap()
+        XCTAssertTrue(app.staticTexts["进入下半场？"].waitForExistence(timeout: 4))
+        let confirm = app.buttons["确定"].exists ? app.buttons["确定"] : app.buttons["确认"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        confirm.tap()
+
+        let secondHalf = app.buttons.matching(NSPredicate(format: "value BEGINSWITH %@", "下半场")).firstMatch
+        XCTAssertTrue(secondHalf.waitForExistence(timeout: 5))
+    }
+
     func testArcheryFinishUsesSharedTieLayout() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]

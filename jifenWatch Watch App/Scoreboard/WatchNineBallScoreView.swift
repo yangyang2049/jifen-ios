@@ -699,6 +699,7 @@ struct WatchNineBallScoreView: View {
                                         Image(systemName: "checkmark")
                                             .font(.system(size: 11, weight: .bold))
                                             .foregroundStyle(WatchTheme.accent)
+                                            .accessibilityHidden(true)
                                     }
                                 }
                                 .padding(.horizontal, 10)
@@ -708,6 +709,7 @@ struct WatchNineBallScoreView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(isCurrent ? [.isSelected] : [])
                     }
                 }
                 Button { showBreakerPicker = false } label: {

@@ -157,6 +157,7 @@ struct WatchScoreboardRecordSummary: Identifiable, Codable, Equatable {
     }
 
     var listDisplayText: String {
+        if gameType == .counter { return "\(team1Name) \(team1FinalScore)" }
         let usePointScore = watchRecordUsesPointScore(
             gameType: gameType,
             projectConfiguration: projectConfiguration,
@@ -196,8 +197,15 @@ private func watchRecordUsesPointScore(
     projectConfiguration: [String: String]?,
     hasSetScore: Bool
 ) -> Bool {
-    if gameType.usesPointScoreInList
-        || (gameType == .tennis && projectConfiguration?["setScoringMode"] == "tiebreak_only") {
+    if gameType == .tennis && projectConfiguration?["setScoringMode"] == "tiebreak_only" {
+        return true
+    }
+    // 多局斯诺克的列表/详情按局分展示；单局赛（或缺失局分）仍按小分。
+    if gameType == .snooker {
+        let maxFrames = Int(projectConfiguration?["maxFrames"] ?? "") ?? 1
+        return maxFrames <= 1 || !hasSetScore
+    }
+    if gameType.usesPointScoreInList {
         return true
     }
     switch gameType {
@@ -213,9 +221,11 @@ private func watchDoublesTeamNames(
     participants: [WatchRecordParticipant]?
 ) -> (left: String, right: String)? {
     guard gameType == .pingpong || gameType == .badminton ||
-            gameType == .tennis || gameType == .pickleball,
+            gameType == .tennis || gameType == .pickleball ||
+            gameType == .foosball || gameType == .shuttlecock,
           let participants,
-          participants.count >= 4 else {
+          // 恰好 4 人才是双打阵型；毽子 6 人团体赛不能按此配对。
+          participants.count == 4 else {
         return nil
     }
     return (

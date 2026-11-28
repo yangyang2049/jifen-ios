@@ -103,6 +103,9 @@ final class WatchReducerSessionStore<R: DomainReducer> where R.State: Equatable 
     var isFinished: Bool { machine.currentSession.status == .finished }
     var canUndo: Bool {
         if isUsingLinkedIntents {
+            // L-P1-3：撤销目标由权威端随 commit/checkpoint 下发（checkpoint 安装
+            // 重置本地步后仍可取到手机端的可撤目标），无目标时不亮撤销按钮，
+            // 避免「点了才被权威端拒绝」的误报。
             return linkedIntentUpdate?.latestUndoableOperationId != nil
                 && linkedIntentUpdate?.isPendingFinish != true && !isLinkedFinishConfirmed
         }

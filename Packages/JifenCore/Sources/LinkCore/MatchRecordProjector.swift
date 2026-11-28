@@ -49,8 +49,12 @@ public enum MatchRecordProjector {
         source: RecordSource = .linkedWatch
     ) -> SnapshotProjection {
         let isStandalone = source == .watchLocal
-        func resolvedWinner(fallbackLeft: Int, fallbackRight: Int) -> ScoreboardWinnerIdentity? {
-            switch winnerSide {
+        func resolvedWinner(
+            fallbackLeft: Int,
+            fallbackRight: Int,
+            declaredSide: MatchSide? = nil
+        ) -> ScoreboardWinnerIdentity? {
+            switch declaredSide ?? winnerSide {
             case .left:
                 return .team(.team0)
             case .right:
@@ -63,6 +67,9 @@ public enum MatchRecordProjector {
 
         switch snapshot {
         case .rally(let state):
+            // 判负完赛（乒乓两红牌判负 / 羽毛球取消资格复用同一字段）：胜方 =
+            // 判负边的对面，不能按盘分推断——被判负的可能正是盘分领先的一方。
+            let forfeitWinnerSide = state.pingPongForfeitSide.map(\.opposite)
             return SnapshotProjection(
                 team1Name: state.leftName,
                 team2Name: state.rightName,
@@ -71,7 +78,9 @@ public enum MatchRecordProjector {
                 team1SetScore: state.leftSets,
                 team2SetScore: state.rightSets,
                 winnerIdentity: resolvedWinner(
-                    fallbackLeft: state.leftSets, fallbackRight: state.rightSets
+                    fallbackLeft: state.leftSets,
+                    fallbackRight: state.rightSets,
+                    declaredSide: forfeitWinnerSide ?? winnerSide
                 ),
                 participants: state.doubles?.playerNames.map {
                     RecordParticipantScore(name: $0, score: 0)

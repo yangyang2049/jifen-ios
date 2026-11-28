@@ -853,9 +853,9 @@ final class WatchSportsSetupTests: XCTestCase {
 
     func testInvalidStoredValuesFallBackToDefaults() {
         defaults.set(2, forKey: "watchBadmintonSetupMaxSets")
-        defaults.set(99, forKey: "watchPingpongSetupPointsPerSet")
+        defaults.set(1_000, forKey: "watchPingpongSetupPointsPerSet")
         defaults.set("unexpected", forKey: "watchTennisSetupDeuceMode")
-        defaults.set(13, forKey: "watchPickleballSetupTargetScore")
+        defaults.set(100, forKey: "watchPickleballSetupTargetScore")
 
         XCTAssertEqual(
             WatchSportsSetupDraft(sport: .badminton, preferences: preferences).maxSets,
@@ -877,14 +877,14 @@ final class WatchSportsSetupTests: XCTestCase {
 
     func testRulesPersistButNamesDoNot() {
         var draft = WatchSportsSetupDraft(sport: .badminton, preferences: preferences)
-        draft.maxSets = 5
-        draft.pointsPerSet = 15
+        draft.maxSets = 9
+        draft.pointsPerSet = 101
         draft.playerNames[0] = "Alice"
         draft.persistRules(to: preferences)
 
         let restored = WatchSportsSetupDraft(sport: .badminton, preferences: preferences)
-        XCTAssertEqual(restored.maxSets, 5)
-        XCTAssertEqual(restored.pointsPerSet, 15)
+        XCTAssertEqual(restored.maxSets, 9)
+        XCTAssertEqual(restored.pointsPerSet, 101)
         XCTAssertTrue(restored.playerNames.allSatisfy(\.isEmpty))
     }
 
@@ -922,7 +922,9 @@ final class WatchSportsSetupTests: XCTestCase {
         )
     }
 
-    func testPingPongDoublesDefaultsToRedAServingBlueBReceiving() throws {
+    func testPingPongDoublesServingFollowsOpeningSideAndPhoneSlotMapping() throws {
+        // W-P1-6：双打发球槽位对齐手机 linkedDoublesState——左方开局 (0,1)、
+        // 右方开局 (1,0)，不再硬编码 (0,3)。
         var draft = WatchSportsSetupDraft(sport: .pingpongDoubles, preferences: preferences)
         draft.playerNames = ["Red A", "Red B", "Blue A", "Blue B"]
         let state = try XCTUnwrap(WatchSetupPayloadMapper.rallyState(
@@ -930,9 +932,18 @@ final class WatchSportsSetupTests: XCTestCase {
         ))
 
         XCTAssertEqual(state.doubles?.serverSlotIndex, 0)
-        XCTAssertEqual(state.doubles?.receiverSlotIndex, 3)
+        XCTAssertEqual(state.doubles?.receiverSlotIndex, 1)
         XCTAssertEqual(state.doubles?.serverName, "Red A")
-        XCTAssertEqual(state.doubles?.receiverName, "Blue B")
+        XCTAssertEqual(state.doubles?.receiverName, "Blue A")
+
+        draft.servingSide = "right"
+        let rightState = try XCTUnwrap(WatchSetupPayloadMapper.rallyState(
+            for: WatchScoreboardLaunchConfig(draft: draft)
+        ))
+        XCTAssertEqual(rightState.doubles?.serverSlotIndex, 1)
+        XCTAssertEqual(rightState.doubles?.receiverSlotIndex, 0)
+        XCTAssertEqual(rightState.doubles?.serverName, "Blue A")
+        XCTAssertEqual(rightState.doubles?.receiverName, "Red A")
     }
 
     func testSetupPayloadsPreserveEnteredNamesForEveryScoreboard() throws {
@@ -1572,12 +1583,24 @@ final class WatchSportsSetupTests: XCTestCase {
     }
 
     func testFootballHalfLengthPersistsAndFeedsLaunchConfig() {
+        // 11 人制与 5 人制的半场时长分开记忆（修复共用一键互相覆盖）。
         var draft = WatchSportsSetupDraft(sport: .football5v5, preferences: preferences)
         draft.footballHalfLengthMinutes = 30
         draft.persistRules(to: preferences)
         XCTAssertEqual(
-            preferences.int(forKey: WatchSportsSetupDraft.footballHalfLengthMinutesKey, defaultValue: 0),
+            preferences.int(
+                forKey: WatchSportsSetupDraft.footballHalfLengthMinutesKey(for: .football5v5),
+                defaultValue: 0
+            ),
             30
+        )
+        // 11 人制的键不应被 5 人制写入（默认值兜底验证键不存在）。
+        XCTAssertEqual(
+            preferences.int(
+                forKey: WatchSportsSetupDraft.footballHalfLengthMinutesKey(for: .football),
+                defaultValue: 42
+            ),
+            42
         )
 
         let restored = WatchSportsSetupDraft(sport: .football5v5, preferences: preferences)
@@ -2045,8 +2068,9 @@ final class WatchSportsSetupTests: XCTestCase {
         XCTAssertEqual(WatchTenSecondChallengePolicy.difference(elapsed: 10.00, targetSeconds: 10), 0.0, accuracy: 0.0001)
         XCTAssertEqual(WatchTenSecondChallengePolicy.difference(elapsed: -0.5, targetSeconds: 5), 5.0, accuracy: 0.0001)
 
-        XCTAssertEqual(WatchTenSecondChallengePolicy.hapticType(for: 0.0), .strong)
-        XCTAssertEqual(WatchTenSecondChallengePolicy.hapticType(for: 0.005), .strong)
+        // 精准命中用 success 语义（.strong 映射 .failure 三连脉冲，语义出错）。
+        XCTAssertEqual(WatchTenSecondChallengePolicy.hapticType(for: 0.0), .finish)
+        XCTAssertEqual(WatchTenSecondChallengePolicy.hapticType(for: 0.005), .finish)
         XCTAssertEqual(WatchTenSecondChallengePolicy.hapticType(for: 0.05), .medium)
         XCTAssertEqual(WatchTenSecondChallengePolicy.hapticType(for: 0.25), .light)
     }

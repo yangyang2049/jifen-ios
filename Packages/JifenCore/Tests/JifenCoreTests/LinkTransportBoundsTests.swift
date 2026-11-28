@@ -180,6 +180,15 @@ struct CommonNameAcknowledgementBudgetTests {
         #expect(!decoded.results.isEmpty)
     }
 
+    @Test func aTightBudgetStillKeepsTheAcknowledgementResults() throws {
+        let value = acknowledgement(snapshot: snapshot(nameCount: 100), results: 2)
+        let data = try value.encodedWithinControlBudget(maxBytes: 350)
+        let decoded = try JSONDecoder().decode(CommonNameMutationAcknowledgement.self, from: data)
+        #expect(data.count <= 350)
+        #expect(decoded.results == value.results)
+        #expect(decoded.snapshot.revision == value.snapshot.revision)
+    }
+
     @Test func anImpossibleBudgetFailsInsteadOfDroppingResults() {
         let value = acknowledgement(snapshot: snapshot(nameCount: 10), results: 20)
         #expect(throws: LinkCommonNameControlError.self) {

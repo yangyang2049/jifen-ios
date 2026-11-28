@@ -72,7 +72,7 @@ final class WatchLinkServiceTests: XCTestCase {
         let service = WatchLinkService(transport: transport, contextStore: store, outboxStore: store)
         let fixture = makeWatchLinkSetup()
         let offered = LinkProtocol.requiredCapabilities.union([
-            .fileTransfer, LinkCapability(rawValue: "futureCapability")
+            .fileTransfer, .compressedFinish, LinkCapability(rawValue: "futureCapability")
         ])
         func request(version: Int, capabilities: Set<LinkCapability>) -> LinkEnvelope<LinkedScoreboardSetup> {
             LinkEnvelope(
@@ -113,6 +113,7 @@ final class WatchLinkServiceTests: XCTestCase {
         XCTAssertEqual(response.kind, .setupAccepted)
         XCTAssertEqual(response.correlationId, valid.messageId)
         XCTAssertEqual(response.capabilities, negotiated)
+        XCTAssertEqual(response.supportsCompressedFinish, true)
         XCTAssertTrue(service.peerSupportsFileTransfer)
         XCTAssertTrue(service.canEditLinkedMatch)
     }
@@ -829,6 +830,27 @@ final class WatchLinkServiceTests: XCTestCase {
         XCTAssertEqual(watch.intentSync.update?.isPendingFinish, true)
     }
 
+    func testUnavailableRetiredMatchClearsItsPersistedEndRequest() throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let transport = WatchLinkTestTransport()
+        transport.setReachable(false)
+        let watch = makeService(directory: directory, transport: transport)
+        let unavailable = LinkedMatchHandle(sessionId: UUID())
+        let other = LinkedMatchHandle(sessionId: UUID())
+        watch.pendingSessionEnds = [
+            LinkPendingSessionEnd(handle: unavailable, revision: 3),
+            LinkPendingSessionEnd(handle: other, revision: 4),
+        ]
+        XCTAssertTrue(watch.persistPendingSessionEnds())
+
+        try deliver(phoneFrame(.resyncUnavailable, handle: unavailable, revision: 0, payload: EmptyLinkPayload()), to: watch)
+
+        XCTAssertEqual(watch.pendingSessionEnds.map(\.handle), [other])
+        let restarted = makeService(directory: directory, transport: transport)
+        XCTAssertEqual(restarted.pendingSessionEnds.map(\.handle), [other])
+    }
+
     func testStandaloneRecordTransferAndAcknowledgementDoNotRequireLinkedSession() async throws {
         let directory = makeResumeStoreDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -857,6 +879,32 @@ final class WatchLinkServiceTests: XCTestCase {
         await waitFor { watch.pendingWatchRecords.isEmpty }
         XCTAssertTrue(watch.pendingWatchRecords.isEmpty)
         XCTAssertNil(watch.activeHandle)
+    }
+
+    func testCheckpointRecoveryUndoPreventsDuplicateOfflineSubmit() async throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fixture = makeWatchLinkSetup()
+        let handle = fixture.envelope.handle
+        let transport = WatchLinkTestTransport()
+        let watch = makeService(directory: directory, transport: transport)
+        try open(fixture.envelope, on: watch)
+
+        let host = try WatchTestHost(launch: fixture.envelope)
+        let phoneScore = try host.phone(.rally(.pointWon(.left)))
+        let recovery = try host.recovery(results: [])
+        try deliver(phoneFrame(.intentCheckpoint, handle: handle, revision: recovery.checkpoint.committedRevision, payload: recovery), to: watch)
+        XCTAssertEqual(watch.intentSync.update?.latestUndoableOperationId, phoneScore.op.opId)
+
+        transport.setReachable(false)
+        XCTAssertTrue(try watch.intentSync.undo(handle: handle, createdAtEpochMilliseconds: 2_000))
+        XCTAssertNil(watch.intentSync.update?.latestUndoableOperationId)
+        XCTAssertFalse(try watch.intentSync.undo(handle: handle, createdAtEpochMilliseconds: 2_100))
+
+        transport.setReachable(true)
+        await waitFor { transport.operations.count >= 1 }
+        XCTAssertEqual(transport.operations.count, 1)
+        XCTAssertEqual(transport.operations.first?.intent, .undo(targetOpId: phoneScore.op.opId))
     }
 
     private func footballBundle(
@@ -1019,7 +1067,8 @@ private final class WatchTestHost {
             checkpoint: PhoneHostCheckpoint(
                 handle: launch.handle, state: state, initialEpochMilliseconds: launch.sentAtEpochMilliseconds
             ),
-            snapshot: adapter.snapshot, isFinished: adapter.isFinished, transition: adapter.transition
+            snapshot: adapter.snapshot, isFinished: adapter.isFinished, transition: adapter.transition,
+            latestUndoableOperationId: { $0.latestWatchUndoTargetId }
         )
     }
 

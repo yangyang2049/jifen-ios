@@ -301,7 +301,8 @@ public final class PhoneLinkedIntentCoordinator {
             checkpoint: checkpoint,
             snapshot: adapter.snapshot,
             isFinished: adapter.isFinished,
-            transition: adapter.transition
+            transition: adapter.transition,
+            latestUndoableOperationId: { $0.latestWatchUndoTargetId }
         )
         return Match(
             seed: seed, journal: journal,

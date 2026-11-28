@@ -273,6 +273,31 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
         XCTAssertNil(service.linkedResumeDescriptor)
     }
 
+    func testCancelledSetupIgnoresLateAcceptanceBeforeDurableExit() async throws {
+        let transport = FakeWatchLinkTransport()
+        let service = makeService(transport: transport)
+        let initial = RallyMatchEngine.initial(leftName: "Alice", rightName: "Bob", rules: .badminton())
+        let setup = Task { try await service.startInteractiveOnWatch(gameType: .badminton, state: initial) }
+        defer { setup.cancel() }
+        await waitUntil { !self.frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).isEmpty }
+        let request = try XCTUnwrap(frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).last)
+
+        service.cancelPendingSetupHandshake()
+        service.handleIncoming(try watchFrame(
+            .setupAccepted, handle: request.handle, sequence: 1,
+            correlationId: request.messageId, payload: EmptyLinkPayload()
+        ))
+        XCTAssertFalse(service.canEditLinkedMatch)
+        XCTAssertNil(service.linkedResumeDescriptor)
+
+        do {
+            _ = try await setup.value
+            XCTFail("Expected cancelling setup to reject the pending start")
+        } catch let error as PhoneWatchLinkService.InteractiveStartError {
+            guard case .setupRejected = error else { return XCTFail("Unexpected setup failure: \(error)") }
+        }
+    }
+
     func testExitOnlyRetiresFinishedLinkedMatch() async throws {
         let transport = FakeWatchLinkTransport()
         let service = makeService(transport: transport)
@@ -280,13 +305,26 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
         service.leaveSessionIfMatchFinished(handle.sessionId)
         XCTAssertEqual(service.linkedResumeDescriptor?.handle, handle)
         _ = try service.submitLocalIntent(.finish, sessionId: handle.sessionId)
+        XCTAssertNil(service.linkedResumeDescriptor)
+        XCTAssertEqual(service.activeSessionId, handle.sessionId)
+        transport.status = WatchConnectivityStatus(
+            isSupported: true, isActivated: true, isPaired: true,
+            isWatchAppInstalled: true, isReachable: false
+        )
+
+        func queuedSessionEnd() -> LinkEnvelope<EmptyLinkPayload>? {
+            transport.durableMessages.reversed().lazy
+                .compactMap { try? JSONDecoder().decode(LinkEnvelope<EmptyLinkPayload>.self, from: $0) }
+                .first { $0.kind == .sessionLeft }
+        }
+
         service.leaveSessionIfMatchFinished(handle.sessionId)
         await waitUntil {
-            service.linkedResumeDescriptor == nil
-                && !self.frames(.sessionLeft, from: transport, as: EmptyLinkPayload.self).isEmpty
+            service.activeSessionId == nil && queuedSessionEnd() != nil
         }
+        XCTAssertNil(service.activeSessionId)
         XCTAssertNil(service.linkedResumeDescriptor)
-        XCTAssertEqual(frames(.sessionLeft, from: transport, as: EmptyLinkPayload.self).last?.handle, handle)
+        XCTAssertEqual(queuedSessionEnd()?.handle, handle)
     }
 
     func testWatchCanRequestCommonNamesBeforeLinking() async throws {
@@ -302,6 +340,78 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
         let names = CommonNamesSyncSnapshot.fromApplicationContextValue(transport.receivedApplicationContext[contextKey])
         XCTAssertEqual(names?.schemaVersion, CommonNamesSyncSnapshot.currentSchemaVersion)
         XCTAssertNil(service.linkedResumeDescriptor)
+    }
+
+    func testBasketballTrainingSetupRequiresSupportsCompressedFinishFlag() async throws {
+        let training = ShotTrainingState(mode: .free, startTime: Date(timeIntervalSince1970: 1))
+        do {
+            let transport = FakeWatchLinkTransport()
+            let service = makeService(transport: transport)
+            let start = Task {
+                try await service.startInteractiveOnWatch(
+                    snapshot: .basketballTraining(training), gameType: .basketballTraining
+                )
+            }
+            defer { start.cancel() }
+            await waitUntil { !self.frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).isEmpty }
+            let request = try XCTUnwrap(frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).last)
+            transport.deliver(try JSONEncoder().encode(LinkEnvelope(
+                capabilities: LinkProtocol.capabilities,
+                supportsCompressedFinish: nil,
+                correlationId: request.messageId, sessionId: request.sessionId,
+                matchId: request.matchId, matchGeneration: request.matchGeneration,
+                kind: .setupAccepted, sender: .watch, senderSequence: 1, sessionRevision: 0,
+                sentAtEpochMilliseconds: request.sentAtEpochMilliseconds, payload: EmptyLinkPayload()
+            )))
+            do {
+                _ = try await start.value
+                XCTFail("Expected missing supportsCompressedFinish to fail basketballTraining setup")
+            } catch let error as PhoneWatchLinkService.InteractiveStartError {
+                guard case .setupRejected = error else { return XCTFail("Unexpected error: \(error)") }
+            }
+            XCTAssertEqual(service.lastSetupRejectionReason, .unsupportedSport)
+            XCTAssertNil(service.linkedResumeDescriptor)
+        }
+
+        do {
+            let transport = FakeWatchLinkTransport()
+            let service = makeService(transport: transport)
+            let start = Task {
+                try await service.startInteractiveOnWatch(
+                    snapshot: .basketballTraining(training), gameType: .basketballTraining
+                )
+            }
+            defer { start.cancel() }
+            await waitUntil { !self.frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).isEmpty }
+            let request = try XCTUnwrap(frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).last)
+            transport.deliver(try JSONEncoder().encode(LinkEnvelope(
+                capabilities: LinkProtocol.capabilities,
+                supportsCompressedFinish: true,
+                correlationId: request.messageId, sessionId: request.sessionId,
+                matchId: request.matchId, matchGeneration: request.matchGeneration,
+                kind: .setupAccepted, sender: .watch, senderSequence: 1, sessionRevision: 0,
+                sentAtEpochMilliseconds: request.sentAtEpochMilliseconds, payload: EmptyLinkPayload()
+            )))
+            let sessionId = try await start.value
+            XCTAssertEqual(service.activeSessionId, sessionId)
+        }
+    }
+
+    func testUnknownMatchRecoveryRequestEmitsResyncUnavailable() async throws {
+        let transport = FakeWatchLinkTransport()
+        let service = makeService(transport: transport)
+        let unknown = LinkedMatchHandle(sessionId: UUID())
+        let recovery = try watchFrame(
+            .resyncRequest, handle: unknown, sequence: 1,
+            payload: LinkIntentRecoveryRequest(confirmedRevision: 0, pendingOperationIds: [])
+        )
+        transport.deliver(recovery)
+        await waitUntil {
+            !self.frames(.resyncUnavailable, from: transport, as: EmptyLinkPayload.self).isEmpty
+        }
+        let reply = try XCTUnwrap(frames(.resyncUnavailable, from: transport, as: EmptyLinkPayload.self).last)
+        XCTAssertEqual(reply.handle, unknown)
+        XCTAssertNil(service.activeSessionId)
     }
 
     private func startBadminton(

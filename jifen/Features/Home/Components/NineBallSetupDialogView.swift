@@ -68,13 +68,13 @@ struct NineBallSetupDialogView: View {
     @State private var setupSendErrorText = ""
     @State private var showExitWhileSendingConfirm = false
     @State private var showWatchNotForegroundAlert = false
-    @State private var showWatchStartGuide = false
     @FocusState private var focusedInput: String?
 
     private var supportsWatchProject: Bool { true }
 
     private var canStartOnWatch: Bool {
-        AppFeatureFlags.watchLinkEntryEnabled
+        groupSelection == nil
+            && AppFeatureFlags.watchLinkEntryEnabled
             && AppFeatureFlags.isWatchLinkSupportedOnCurrentDevice
             && supportsWatchProject
     }
@@ -182,18 +182,78 @@ struct NineBallSetupDialogView: View {
                     Text(NSLocalizedString("score_custom_adjust_invalid_value", comment: "Invalid value hint"))
                         .font(.system(size: 12)).foregroundStyle(Theme.destructiveText)
                 }
-                if let message = groupSelection?.error ?? (error.isEmpty ? nil : error) { Text(message).font(.system(size: 12)).foregroundStyle(Theme.destructiveText) }
+                if let message = groupSelection?.error
+                    ?? (error.isEmpty ? nil : error)
+                    ?? (setupSendErrorText.isEmpty ? nil : setupSendErrorText) {
+                    Text(message).font(.system(size: 12)).foregroundStyle(Theme.destructiveText)
+                }
                 HStack(spacing: 12) {
-                    Button { onCancel?() } label: {
+                    Button { requestCancel() } label: {
                         Text(NSLocalizedString("cancel", comment: "")).foregroundStyle(Theme.textPrimary)
                             .frame(width: 100, height: 44).background(Theme.dialogControlBackground).clipShape(Capsule())
                     }.disabled(groupSelection?.busy == true)
-                    Button { focusedInput = nil; Task { await confirm() } } label: {
-                        Text(NSLocalizedString("start_game", comment: "")).fontWeight(.medium).foregroundStyle(Theme.textOnPrimary)
-                            .frame(maxWidth: .infinity).frame(height: 44).background(Theme.primary).clipShape(Capsule())
-                    }.disabled(!canStart).opacity(canStart ? 1 : 0.4).accessibilityIdentifier("nine_ball_setup_start")
+                    if canStartOnWatch {
+                        // 与 SportsSetupDialogView 一致的 ⌚ 分体按钮：握手等待期间停用并显示进度。
+                        HStack(spacing: 0) {
+                            startButton.clipShape(UnevenRoundedRectangle(
+                                topLeadingRadius: 22, bottomLeadingRadius: 22, bottomTrailingRadius: 0, topTrailingRadius: 0
+                            ))
+                            Button {
+                                focusedInput = nil
+                                Task { await confirm(startOnWatch: true) }
+                            } label: {
+                                Group {
+                                    if isSendingSetupToWatch {
+                                        ProgressView().tint(.white)
+                                    } else {
+                                        Image(systemName: "applewatch").font(.system(size: 20, weight: .semibold))
+                                    }
+                                }
+                                .frame(width: 50, height: 44)
+                                .foregroundStyle(canStart ? Theme.textOnPrimary : Theme.textSecondary)
+                                .background(canStart ? Theme.primary.opacity(0.78) : Theme.dialogControlBackground)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!canStart || isSendingSetupToWatch)
+                            .accessibilityIdentifier("sports_setup_watch_start")
+                            .accessibilityLabel(NSLocalizedString("linked_score_start_on_watch", value: "在手表开始", comment: "Start scoreboard on watch"))
+                            .clipShape(UnevenRoundedRectangle(
+                                topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 22, topTrailingRadius: 22
+                            ))
+                            .linkedScoreWatchStartGuide(isEligible: canStartOnWatch, dismissWhen: isSendingSetupToWatch)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .clipShape(Capsule())
+                    } else {
+                        startButton.clipShape(Capsule())
+                    }
                 }.font(.system(size: 16))
-            }.buttonStyle(.plain).padding(.horizontal, 20).padding(.vertical, 16)
+            }
+            .buttonStyle(.plain).padding(.horizontal, 20).padding(.vertical, 16)
+            .alert(
+                NSLocalizedString("linked_score_watch_not_foreground_title", value: "请打开手表 App", comment: ""),
+                isPresented: $showWatchNotForegroundAlert
+            ) {
+                Button(NSLocalizedString("got_it", value: "知道了", comment: ""), role: .cancel) {}
+            } message: {
+                Text(PhoneWatchLinkService.InteractiveStartError.watchAppNotForeground.localizedDescription)
+            }
+            .alert(
+                NSLocalizedString("linked_score_setup_exit_title", value: "退出同步计分？", comment: ""),
+                isPresented: $showExitWhileSendingConfirm
+            ) {
+                Button(NSLocalizedString("linked_score_setup_exit_confirm", value: "退出", comment: ""), role: .destructive) {
+                    cancelWatchStart()
+                    onCancel?()
+                }
+                Button(NSLocalizedString("cancel", comment: "Cancel button"), role: .cancel) {}
+            } message: {
+                Text(NSLocalizedString(
+                    "linked_score_setup_exit_message",
+                    value: "现在正在等待手表确认。退出后将取消本次同步计分。",
+                    comment: ""
+                ))
+            }
         }
         .sheet(isPresented: $showRules) { NavigationStack { NineBallRulesView(folk: folk, tournament: tournament) } }
         .sheet(isPresented: Binding(get: { activeNameIndex != nil }, set: { if !$0 { activeNameIndex = nil } })) {
@@ -209,6 +269,7 @@ struct NineBallSetupDialogView: View {
             }
         }
         .onAppear(perform: applyInitialSetup)
+        .onDisappear(perform: cancelWatchStart)
         .onChange(of: playerCount) { _, count in folkBreaker = min(folkBreaker, count - 1) }
         .onChange(of: count) { _, count in
             if let groupSelection {
@@ -220,6 +281,19 @@ struct NineBallSetupDialogView: View {
             if input == "racks", !customRacksActive {
                 customRacksActive = true; customRacksText = String(tournament.totalRacks)
             }        }
+    }
+
+    private var startButton: some View {
+        Button {
+            focusedInput = nil
+            Task { await confirm() }
+        } label: {
+            Text(NSLocalizedString("start_game", comment: "")).fontWeight(.medium).foregroundStyle(Theme.textOnPrimary)
+                .frame(maxWidth: .infinity).frame(height: 44).background(Theme.primary)
+        }
+        .disabled(!canStart || isSendingSetupToWatch)
+        .opacity(canStart && !isSendingSetupToWatch ? 1 : 0.4)
+        .accessibilityIdentifier("nine_ball_setup_start")
     }
 
     private var adjustments: some View {
@@ -350,40 +424,10 @@ struct NineBallSetupDialogView: View {
         }
     }
 
-    private func dismissWatchStartGuide() {
-        showWatchStartGuide = false
-        PreferencesManager.shared.linkedScoreWatchStartGuideShown = true
-    }
-
-    @MainActor
-    private func presentWatchStartGuideIfNeeded() async {
-        guard canStartOnWatch else {
-            showWatchStartGuide = false
-            return
-        }
-        guard !PreferencesManager.shared.linkedScoreWatchStartGuideShown else {
-            showWatchStartGuide = false
-            return
-        }
-
-        do {
-            try await Task.sleep(for: LinkedScoreWatchStartGuidePolicy.showDelay)
-        } catch {
-            return
-        }
-        guard !Task.isCancelled,
-              canStartOnWatch,
-              !PreferencesManager.shared.linkedScoreWatchStartGuideShown else { return }
-
-        PreferencesManager.shared.linkedScoreWatchStartGuideShown = true
-        showWatchStartGuide = true
-
-        do {
-            try await Task.sleep(for: LinkedScoreWatchStartGuidePolicy.visibleDuration)
-        } catch {
-            return
-        }
-        showWatchStartGuide = false
+    private func cancelWatchStart() {
+        guard isSendingSetupToWatch else { return }
+        isSendingSetupToWatch = false
+        watchLinkService.cancelPendingSetupHandshake()
     }
 
     private func applyInitialSetup() {
@@ -399,12 +443,9 @@ struct NineBallSetupDialogView: View {
         participantSelections = setup.participantSelections ?? [:]
     }
     @MainActor private func confirm(startOnWatch: Bool = false) async {
-        guard canStart else { return }
+        guard canStart, !isSendingSetupToWatch else { return }
         let names = (0..<count).map(resolvedName)
         guard !ParticipantIdentityRules.containsDuplicatePerson(Array(validParticipantSelections.values)) else { error = identityText("already_playing", "你已在其他位置参赛"); return }
-        if groupSelection == nil {
-            for (index, name) in names.enumerated() where name != playerLabel(index) { await CommonNamesManager.shared.saveNameIfNeeded(name, .player) }
-        }
         var result = SportsSetupResult(team1Name: names[0], team2Name: names[1], team3Name: names.count > 2 ? names[2] : nil,
             team4Name: names.count > 3 ? names[3] : nil, nineBallBigGold: config.bigGold, nineBallSmallGold: config.smallGold,
             nineBallGoldenNine: config.goldenNine, nineBallNormalWin: config.normalWin, nineBallBallInHand: 1, nineBallFoul: config.foul,
@@ -422,22 +463,15 @@ struct NineBallSetupDialogView: View {
             isSendingSetupToWatch = true
             setupSendErrorText = ""
             do {
-                guard case let .some(.nineBall(projectedNames, nineConfig)) = result.billiardsConfiguration(for: .nineBall) else {
-                    return
-                }
-                let nine = NineBallChaseState.initial(
-                    config: nineConfig,
-                    playerCount: projectedNames.count,
-                    playerNames: projectedNames,
-                    ruleVersion: 3,
-                    breakerPlayer: result.nineBallBreakerPlayer ?? 0
+                result.linkedWatchSessionId = try await SportsSetupWatchSessionLauncher.start(
+                    gameType: .nineBall,
+                    config: result,
+                    using: watchLinkService
                 )
-                result.linkedWatchSessionId = try await watchLinkService.startInteractiveOnWatch(
-                    snapshot: .nineBall(nine),
-                    gameType: .nineBall
-                )
+                guard isSendingSetupToWatch else { return }
                 result.startOnWatch = true
             } catch {
+                guard isSendingSetupToWatch else { return }
                 isSendingSetupToWatch = false
                 if let startError = error as? PhoneWatchLinkService.InteractiveStartError,
                    case .watchAppNotForeground = startError {
@@ -448,8 +482,14 @@ struct NineBallSetupDialogView: View {
                 }
                 return
             }
-            isSendingSetupToWatch = false
         }
+        if groupSelection == nil {
+            for (index, name) in names.enumerated() where name != playerLabel(index) {
+                await CommonNamesManager.shared.saveNameIfNeeded(name, .player)
+            }
+        }
+        guard !startOnWatch || isSendingSetupToWatch else { return }
+        isSendingSetupToWatch = false
         onConfirm(result)
     }
 }

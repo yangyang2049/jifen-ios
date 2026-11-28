@@ -49,6 +49,7 @@ struct WatchRecordFileEntry: Codable {
 /// 本存储为首发格式直接起算，不迁移任何旧版本地数据。
 final class WatchRecordManager {
     static let shared = WatchRecordManager()
+    static let didSyncRecords = Notification.Name("WatchRecordManager.didSyncRecords")
 
     private let maxRecords = 500
     /// Injected by Watch app so save can auto-transfer to phone without creating a second WCSession.
@@ -137,22 +138,26 @@ final class WatchRecordManager {
 
     func markSynced(ids: [String]) {
         guard !ids.isEmpty else { return }
-        queue.sync {
+        let syncedIDs: Set<String> = queue.sync {
             var entries = loadIndexLocked()
             let ids = Set(ids)
-            var hasChanges = false
+            var syncedIDs: Set<String> = []
             for index in entries.indices {
                 let id = entries[index].summary.id
                 guard ids.contains(id), entries[index].syncState != .sent,
                       updateRecordFileSyncStateLocked(id, .sent) else { continue }
                 entries[index].syncState = .sent
                 entries[index].fileIdentity = fileIdentity(for: id)
-                hasChanges = true
+                syncedIDs.insert(id)
             }
-            if hasChanges {
+            if !syncedIDs.isEmpty {
                 writeIndexLocked(entries)
                 cachedIndex = entries
             }
+            return syncedIDs
+        }
+        if !syncedIDs.isEmpty {
+            NotificationCenter.default.post(name: Self.didSyncRecords, object: syncedIDs)
         }
     }
 
@@ -300,7 +305,7 @@ final class WatchRecordManager {
         return true
     }
 
-    private static func newestFirst(_ lhs: WatchRecordIndexEntry, _ rhs: WatchRecordIndexEntry) -> Bool {
+    nonisolated private static func newestFirst(_ lhs: WatchRecordIndexEntry, _ rhs: WatchRecordIndexEntry) -> Bool {
         if lhs.summary.timestamp == rhs.summary.timestamp { return lhs.summary.id < rhs.summary.id }
         return lhs.summary.timestamp > rhs.summary.timestamp
     }

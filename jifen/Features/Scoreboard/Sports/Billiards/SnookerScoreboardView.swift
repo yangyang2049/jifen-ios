@@ -230,6 +230,19 @@ struct SnookerScoreboardView: View {
             }
             applyAuthoritativeSnooker(update)
         }
+        .onChange(of: watchLinkService.activeSessionId, initial: true) { _, sessionId in
+            // 手表主动结束联动后手机收到 .sessionLeft，service 已 clearSession；
+            // 本页必须同步解除联动，否则永久锁定只读且退出跳过本地保存。
+            guard let watchSessionId, sessionId != watchSessionId else { return }
+            // 仅在会话已整体清空（sessionId == nil）且本场已完赛时才收养终局记录 ID，
+            // 避免误读可能已经开局的下一场会话。
+            if sessionId == nil, state.finished, let linkedRecordId = watchLinkService.finishedRecordId {
+                recordID = linkedRecordId
+                sessionStore.markFinishedRecordCommitted()
+            }
+            sessionStore.leaveLinkedMatch()
+            self.watchSessionId = nil
+        }
         .onDisappear {
             cancelTerminalFramePresentation()
             bottomBarShakeTask?.cancel()
@@ -301,7 +314,7 @@ struct SnookerScoreboardView: View {
                 )
             }
 
-            if state.frameCompletePending, let winner = state.pendingFrameWinner {
+            if !state.finished, state.frameCompletePending, let winner = state.pendingFrameWinner {
                 snookerFrameResultOverlay(winner: winner)
                     .zIndex(50)
             }

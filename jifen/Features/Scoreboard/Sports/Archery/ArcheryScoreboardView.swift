@@ -265,13 +265,14 @@ struct ArcheryScoreboardView: View {
         .onChange(of: viewModel.gameFinished) { _, finished in
             if finished {
                 showGameOverDialog = true
-                if watchLinkService.canEditLinkedMatch {
+                // 独立模式才在本页实时落盘；联动模式的权威数据在手表端。
+                if watchSessionId == nil {
                     saveGameRecordInRealTime(isGameFinished: true)
                 }
             }
         }
         .onChange(of: viewModel.persistenceRevision) { _, _ in
-            if !viewModel.match.finished, watchLinkService.canEditLinkedMatch {
+            if !viewModel.match.finished, watchSessionId == nil {
                 saveGameRecordInRealTime()
             }
         }
@@ -293,6 +294,20 @@ struct ArcheryScoreboardView: View {
         }
         .onChange(of: watchLinkService.canEditLinkedMatch) { _, _ in
             viewModel.mutationLocked = scoringLocked
+        }
+        .onChange(of: watchLinkService.activeSessionId, initial: true) { _, sessionId in
+            // 手表主动结束联动后手机收到 .sessionLeft，service 已 clearSession；
+            // 本页必须同步解除联动，否则永久锁定只读且退出跳过本地保存。
+            guard let watchSessionId, sessionId != watchSessionId else { return }
+            // 仅在会话已整体清空（sessionId == nil）且本场已完赛时才收养终局记录 ID，
+            // 避免误读可能已经开局的下一场会话。
+            if sessionId == nil, viewModel.gameFinished, let linkedRecordId = watchLinkService.finishedRecordId {
+                recordID = linkedRecordId
+                confirmedLinkedRecordID = linkedRecordId
+            }
+            viewModel.detachLink()
+            self.watchSessionId = nil
+            viewModel.mutationLocked = false
         }
         .onDisappear {
             if let watchSessionId {

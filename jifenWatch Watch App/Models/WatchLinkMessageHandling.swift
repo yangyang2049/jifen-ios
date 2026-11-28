@@ -34,7 +34,7 @@ extension WatchLinkService {
         switch head.kind {
         case .setupRequest:
             handled = handleSetupRequest(frame, head: head)
-        case .intentCommit, .intentCheckpoint, .matchStarted, .resyncRequest:
+        case .intentCommit, .intentCheckpoint, .matchStarted, .resyncRequest, .resyncUnavailable:
             handled = intentSync.handleIncoming(frame, head: head)
         case .sessionLeft:
             handled = handleSessionLeft(frame)

@@ -102,18 +102,18 @@ enum SportsSetupWatchSessionLauncher {
                 participantNames: [config.team1Name, config.team2Name]
             )
         case .nineBall:
-            let nineConfig = NineBallChaseConfig(
-                bigGold: config.nineBallBigGold ?? 10,
-                smallGold: config.nineBallSmallGold ?? 7,
-                goldenNine: config.nineBallGoldenNine ?? 8,
-                normalWin: config.nineBallNormalWin ?? 4,
-                ballInHand: config.nineBallBallInHand ?? 1,
-                foul: config.nineBallFoul ?? 1
-            )
+            // 与九球设置弹层 confirm(startOnWatch:) 同口径：完整 v3 规则配置
+            // （赛制 / 让杆 / 三犯 / 开球规则 / 总盘数）与开球人必须随快照下发，
+            // 否则手表端会按旧 6 字段配置开局。
+            guard case let .some(.nineBall(projectedNames, nineConfig)) = config.billiardsConfiguration(for: .nineBall) else {
+                throw PhoneWatchLinkService.InteractiveStartError.watchUnavailable
+            }
             let nine = NineBallChaseState.initial(
                 config: nineConfig,
-                playerCount: config.playerCount ?? 2,
-                playerNames: config.playerNames ?? []
+                playerCount: projectedNames.count,
+                playerNames: projectedNames,
+                ruleVersion: 3,
+                breakerPlayer: config.nineBallBreakerPlayer ?? 0
             )
             return try await service.startInteractiveOnWatch(
                 snapshot: .nineBall(nine),

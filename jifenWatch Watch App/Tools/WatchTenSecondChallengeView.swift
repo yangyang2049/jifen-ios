@@ -14,7 +14,9 @@ enum WatchTenSecondChallengePolicy {
 
     static func hapticType(for difference: TimeInterval) -> WatchHapticType {
         if difference < 0.01 {
-            return .strong
+            // 精准命中是最佳结果：用 success 震动（.strong 映射的是 .failure
+            // 三连脉冲，语义是出错）。
+            return .finish
         } else if difference < 0.1 {
             return .medium
         } else {
@@ -31,6 +33,8 @@ struct WatchTenSecondChallengeView: View {
     @AppStorage("watch_ten_second_target_seconds") private var storedTargetSeconds: Int = WatchTenSecondChallengePolicy.defaultTargetSeconds
     @State private var isRunning = false
     @State private var currentTime: TimeInterval = 0
+    /// 最近一次停止时的读数：停止后仍显示在主读数位。
+    @State private var lastStoppedReading: TimeInterval?
     @State private var tapHintPulse: CGFloat = 1.0
     @State private var historyByTarget: [Int: [TimeInterval]] = [:]
     @State private var showHistoryOverlay = false
@@ -68,6 +72,18 @@ struct WatchTenSecondChallengeView: View {
                             design: .monospaced
                         ))
                         .foregroundColor(WatchTheme.accent)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                } else if let lastResult = lastStoppedReading {
+                    // 停止后保留最终读数（次要色），而不是瞬间换回手指图标
+                    // 只剩底部小标签可见。
+                    Text(formatTime(lastResult))
+                        .font(.system(
+                            size: WatchLayout.isCompactScreen ? 42 : 48,
+                            weight: .bold,
+                            design: .monospaced
+                        ))
+                        .foregroundColor(WatchTheme.secondaryText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 } else {
@@ -162,6 +178,7 @@ struct WatchTenSecondChallengeView: View {
                 storedTargetSeconds = seconds
             }
             currentTime = 0
+            lastStoppedReading = nil
             WatchHaptics.shared.play(.light)
         } label: {
             Text("\(seconds)\(unit)")
@@ -293,6 +310,7 @@ struct WatchTenSecondChallengeView: View {
     private func startChallenge() {
         isRunning = true
         currentTime = 0
+        lastStoppedReading = nil
         startTimestamp = Date()
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.01, repeats: true) { _ in
@@ -309,7 +327,11 @@ struct WatchTenSecondChallengeView: View {
         timer = nil
         isRunning = false
 
-        WatchSoundManager.shared.playSound(named: "ten_second_end")
+        // 复用仓库已有音效（哨声工具的蜂鸣）。此前引用的 ten_second_end.wav
+        // 不存在，永远落到系统 .click 兜底：无视振动设置且与下方触觉反馈叠加
+        // 双震，故一并关闭兜底。
+        lastStoppedReading = currentTime
+        WatchSoundManager.shared.playSound(named: "buzzer", fileExtension: "mp3", fallbackToSystemClick: false)
 
         let targetSeconds = selectedTargetSeconds
         var updatedHistory = historyByTarget[targetSeconds] ?? []

@@ -106,7 +106,22 @@ enum WatchStandaloneRecordIngestor {
     @discardableResult
     static func ingest(_ payload: WatchRecordTransferPayload) throws -> String {
         let record = try makeRecord(payload)
-        try ScoreboardRecordManager.shared.saveScoreboardRecord(record)
+        let manager = ScoreboardRecordManager.shared
+        // L-P1-5：快速通道（消息批）与可靠通道（transferUserInfo/文件）会重复
+        // 投递同一条完赛记录。已导入（账本）或已存在（升级前导入、账本未覆盖）
+        // 的记录直接登记并 ACK，不重写文件——避免洗掉手机端后续的编辑/备注
+        // 或复活已删除的记录（删除只影响记录文件，账本仍挡重复投递）。
+        if try manager.hasIngestedWatchRecordThrowing(id: record.id) {
+            return record.id
+        }
+        if manager.loadRecord(id: record.id) == nil {
+            try manager.saveScoreboardRecord(record)
+        }
+        // 账本持久化失败必须按失败处理：不返回 id 即不 ACK，手表保留待发
+        // 稍后重投（保存为同内容幂等写，重投安全）。
+        guard manager.markWatchRecordIngested(id: record.id) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
         return record.id
     }
 

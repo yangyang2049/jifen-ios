@@ -22,7 +22,8 @@ struct WatchRecordListView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 112)
                 } else {
-                    VStack(spacing: 8) {
+                    // 最多 500 条：必须懒加载，VStack 会一次性构建全部行。
+                    LazyVStack(spacing: 8) {
                         ForEach(records) { record in
                             NavigationLink(destination: WatchRecordDetailView(recordID: record.id)) {
                                 recordRow(record)
@@ -80,10 +81,7 @@ struct WatchRecordListView: View {
     }
 
     private func loadRecords() {
-        loading = true
-        // 首载需要解码全量记录（最多 500 条），放后台队列避免阻塞手表主线程；
-        // 管理器内部有串行队列与缓存，完成后回主线程更新 UI，
-        // “加载中”状态现在真实可见。
+        // Keep rendered rows mounted while the index refreshes.
         WatchRecordManager.shared.loadSummaries { summaries in
             records = summaries.sorted { $0.timestamp > $1.timestamp }
             loading = false
@@ -128,23 +126,36 @@ struct WatchRecordListView: View {
         record.listDisplayText
     }
 
+    /// 行构建路径每行都会调用：formatter 复用单例，并将 .named / .numeric
+    /// 拆成两个不可变实例，避免共享实例被 `.named` 污染后改变后续天的格式。
+    private static let namedRelativeFormatter: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .short
+        formatter.dateTimeStyle = .named
+        return formatter
+    }()
+
+    private static let numericRelativeFormatter: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .short
+        formatter.dateTimeStyle = .numeric
+        return formatter
+    }()
+
     private func formatRelativeTime(timestamp: TimeInterval) -> String {
         let date = Date(timeIntervalSince1970: timestamp)
         let secondsAgo = max(0, Int(Date().timeIntervalSince(date)))
         let minutes = secondsAgo / 60
         let hours = secondsAgo / 3_600
         let days = secondsAgo / 86_400
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .short
         if minutes == 0 {
-            formatter.dateTimeStyle = .named
-            return formatter.localizedString(from: DateComponents(second: 0))
+            return Self.namedRelativeFormatter.localizedString(from: DateComponents(second: 0))
         } else if minutes < 60 {
-            return formatter.localizedString(from: DateComponents(minute: -minutes))
+            return Self.numericRelativeFormatter.localizedString(from: DateComponents(minute: -minutes))
         } else if hours < 24 {
-            return formatter.localizedString(from: DateComponents(hour: -hours))
+            return Self.numericRelativeFormatter.localizedString(from: DateComponents(hour: -hours))
         } else if days < 7 {
-            return formatter.localizedString(from: DateComponents(day: -days))
+            return Self.numericRelativeFormatter.localizedString(from: DateComponents(day: -days))
         }
         return date.formatted(.dateTime.month(.defaultDigits).day())
     }

@@ -411,7 +411,7 @@
 "watch_nine_ball_select_payer" = "选择付分人";
 "watch_nine_ball_select_continue" = "选择继续击球人";
 "watch_nine_ball_prev_player" = "上家";
-"watch_nine_ball_next_player" = "下一页";
+"watch_nine_ball_next_player" = "下家";
 "watch_nine_ball_continue_badge" = "接杆";
 
 "watch_a11y_points_format" = "%d 分";

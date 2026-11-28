@@ -169,7 +169,10 @@ struct WatchHomeTabView: View {
             }
 
             if let preflightPicker {
+                // 人数/模式弹窗必须压过 zIndex(1) 的续玩条，否则弹窗标题与
+                // 关闭键被绿条遮挡且无法点击。
                 preflightOverlay(preflightPicker)
+                    .zIndex(2)
             }
 
             if let toastMessage {

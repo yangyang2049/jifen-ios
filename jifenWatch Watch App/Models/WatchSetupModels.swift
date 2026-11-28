@@ -76,6 +76,9 @@ enum WatchEightBallHandicapBeneficiary: String, CaseIterable, Hashable, Codable 
 }
 
 struct WatchSportsSetupDraft: Hashable {
+    static let customRuleRange = 1...99
+    static let extendedPointsRange = 1...999
+
     var sport: WatchSetupSport
     var playerCount: Int
     var playerNames: [String]
@@ -100,6 +103,19 @@ struct WatchSportsSetupDraft: Hashable {
         playerCount: Int? = nil,
         preferences: WatchPreferences = .shared
     ) {
+        func savedRule(
+            _ key: String,
+            defaultValue: Int,
+            range: ClosedRange<Int> = Self.customRuleRange,
+            requiresOdd: Bool = false
+        ) -> Int {
+            let value = preferences.int(forKey: key, defaultValue: defaultValue)
+            return WatchNumberKeypadRules.isValid(
+                value, minValue: range.lowerBound, maxValue: range.upperBound,
+                requiresOdd: requiresOdd
+            ) ? value : defaultValue
+        }
+
         self.sport = sport
         self.playerCount = sport == .nineBall
             ? min(4, max(2, playerCount ?? 2))
@@ -118,62 +134,22 @@ struct WatchSportsSetupDraft: Hashable {
 
         switch sport {
         case .badminton, .badmintonDoubles:
-            maxSets = preferences.allowedInt(
-                forKey: "watchBadmintonSetupMaxSets",
-                defaultValue: 3,
-                allowed: [1, 3, 5]
-            )
-            pointsPerSet = preferences.allowedInt(
-                forKey: "watchBadmintonSetupPointsPerSet",
-                defaultValue: 21,
-                allowed: [11, 15, 21]
-            )
+            maxSets = savedRule("watchBadmintonSetupMaxSets", defaultValue: 3, requiresOdd: true)
+            pointsPerSet = savedRule("watchBadmintonSetupPointsPerSet", defaultValue: 21, range: Self.extendedPointsRange)
         case .pingpong, .pingpongDoubles:
-            maxSets = preferences.allowedInt(
-                forKey: "watchPingpongSetupMaxSets",
-                defaultValue: 5,
-                allowed: [1, 3, 5, 7]
-            )
-            pointsPerSet = preferences.allowedInt(
-                forKey: "watchPingpongSetupPointsPerSet",
-                defaultValue: 11,
-                allowed: [5, 7, 9, 11, 15, 21]
-            )
+            maxSets = savedRule("watchPingpongSetupMaxSets", defaultValue: 5, requiresOdd: true)
+            pointsPerSet = savedRule("watchPingpongSetupPointsPerSet", defaultValue: 11, range: Self.extendedPointsRange)
         case .shuttlecock:
-            maxSets = preferences.allowedInt(
-                forKey: "watchShuttlecockSetupMaxSets",
-                defaultValue: 3,
-                allowed: [1, 3, 5]
-            )
-            pointsPerSet = preferences.allowedInt(
-                forKey: "watchShuttlecockSetupPointsPerSet",
-                defaultValue: 21,
-                allowed: [11, 15, 21]
-            )
+            maxSets = savedRule("watchShuttlecockSetupMaxSets", defaultValue: 3, requiresOdd: true)
+            pointsPerSet = savedRule("watchShuttlecockSetupPointsPerSet", defaultValue: 21, range: Self.extendedPointsRange)
         case .squash:
-            maxSets = preferences.allowedInt(
-                forKey: "watchSquashSetupMaxSets",
-                defaultValue: 5,
-                allowed: [1, 3, 5, 7]
-            )
+            maxSets = savedRule("watchSquashSetupMaxSets", defaultValue: 5, requiresOdd: true)
             pointsPerSet = 11
         case .foosball:
-            maxSets = preferences.allowedInt(
-                forKey: "watchFoosballSetupMaxSets",
-                defaultValue: 3,
-                allowed: [1, 3, 5, 7]
-            )
-            pointsPerSet = preferences.allowedInt(
-                forKey: "watchFoosballSetupPointsPerSet",
-                defaultValue: 5,
-                allowed: [5, 7, 8]
-            )
+            maxSets = savedRule("watchFoosballSetupMaxSets", defaultValue: 3, requiresOdd: true)
+            pointsPerSet = savedRule("watchFoosballSetupPointsPerSet", defaultValue: 5)
         case .tennis, .tennisDoubles:
-            maxSets = preferences.allowedInt(
-                forKey: "watchTennisSetupMaxSets",
-                defaultValue: 3,
-                allowed: [1, 3, 5]
-            )
+            maxSets = savedRule("watchTennisSetupMaxSets", defaultValue: 3, requiresOdd: true)
             pointsPerSet = 0
             let stored = preferences.string(
                 forKey: "watchTennisSetupDeuceMode",
@@ -181,17 +157,9 @@ struct WatchSportsSetupDraft: Hashable {
             )
             tennisDeuceMode = ["advantage", "no_ad"].contains(stored) ? stored : "advantage"
         case .pickleball, .pickleballDoubles:
-            maxSets = preferences.allowedInt(
-                forKey: "watchPickleballSetupMaxSets",
-                defaultValue: 3,
-                allowed: [1, 3, 5]
-            )
+            maxSets = savedRule("watchPickleballSetupMaxSets", defaultValue: 3, requiresOdd: true)
             pointsPerSet = 0
-            pickleballTargetScore = preferences.allowedInt(
-                forKey: "watchPickleballSetupTargetScore",
-                defaultValue: 11,
-                allowed: [11, 15, 21]
-            )
+            pickleballTargetScore = savedRule("watchPickleballSetupTargetScore", defaultValue: 11)
             pickleballUseRallyScoring = preferences.bool(
                 forKey: "watchPickleballSetupUseRallyScoring",
                 defaultValue: false
@@ -223,7 +191,7 @@ struct WatchSportsSetupDraft: Hashable {
             pointsPerSet = 0
             footballHalfLengthMinutes = Self.normalizedFootballHalfLengthMinutes(
                 preferences.int(
-                    forKey: Self.footballHalfLengthMinutesKey,
+                    forKey: Self.footballHalfLengthMinutesKey(for: sport),
                     defaultValue: sport.defaultFootballHalfLengthMinutes
                 )
             )
@@ -247,7 +215,10 @@ struct WatchSportsSetupDraft: Hashable {
     }
 
     static let snookerFrameOptions = [1, 3, 5, 7, 9, 11, 15, 17, 19, 25, 33, 35]
-    static let footballHalfLengthMinutesKey = "watchFootballSetupHalfLengthMinutes"
+    /// 11 人制与 5 人制的半场时长分开记忆：共用一键会互相覆盖对方默认值。
+    static func footballHalfLengthMinutesKey(for sport: WatchSetupSport) -> String {
+        sport == .football5v5 ? "watchFootball5v5SetupHalfLengthMinutes" : "watchFootballSetupHalfLengthMinutes"
+    }
     /// Phone allows 1-90 minutes; the watch offers a compact chip set.
     static let footballHalfLengthMinuteOptions = [5, 10, 15, 20, 25, 30, 45, 60, 90]
 
@@ -331,7 +302,7 @@ struct WatchSportsSetupDraft: Hashable {
         case .snooker:
             preferences.setInt(maxSets, forKey: "watchSnookerSetupMaxSets")
         case .football, .football5v5:
-            preferences.setInt(footballHalfLengthMinutes, forKey: Self.footballHalfLengthMinutesKey)
+            preferences.setInt(footballHalfLengthMinutes, forKey: Self.footballHalfLengthMinutesKey(for: sport))
         case .archery, .nineBall:
             break
         }
@@ -405,7 +376,10 @@ enum WatchSetupPayloadMapper {
                 pointsPerSet: config.pointsPerSet
             )
             doubles = config.sport.isDoubles
-                ? .badminton(playerNames: interleavedDoublesNames(names), servingTeam0: true)
+                // 开球方随用户选择下发（对齐手机 SportsSetupWatchSessionLauncher），
+                // 不再硬编码蓝方（team0）发球。
+                ? .badminton(playerNames: interleavedDoublesNames(names),
+                             servingTeam0: config.servingSide != "right")
                 : nil
         case .pingpong, .pingpongDoubles:
             gameType = config.sport.isDoubles ? .pingpongDoubles : .pingpong
@@ -418,8 +392,9 @@ enum WatchSetupPayloadMapper {
             doubles = config.sport.isDoubles
                 ? .pingPong(
                     playerNames: interleavedDoublesNames(names),
-                    openingServerSlotIndex: 0,
-                    openingReceiverSlotIndex: 3
+                    // 与手机 linkedDoublesState 同口径：左方开局 (0,1)，右方开局 (1,0)。
+                    openingServerSlotIndex: config.servingSide == "right" ? 1 : 0,
+                    openingReceiverSlotIndex: config.servingSide == "right" ? 0 : 1
                 )
                 : nil
         case .shuttlecock:
@@ -448,7 +423,8 @@ enum WatchSetupPayloadMapper {
             rules.useRallyScoring = config.pickleballUseRallyScoring
             rules.nextSetServerModel = .alternateFromOpening
             doubles = config.sport.isDoubles
-                ? .pickleball(playerNames: interleavedDoublesNames(names), servingTeam0: true)
+                ? .pickleball(playerNames: interleavedDoublesNames(names),
+                              servingTeam0: config.servingSide != "right")
                 : nil
         default:
             return nil
@@ -478,7 +454,8 @@ enum WatchSetupPayloadMapper {
             leftName: teamNames.left,
             rightName: teamNames.right,
             rules: rules,
-            openingServer: .left,
+            // 单/双打都使用用户选择的开球方，不再硬编码左方。
+            openingServer: config.servingSide == "right" ? .right : .left,
             doublesPlayerNames: config.sport.isDoubles ? interleavedDoublesNames(names) : nil
         )
     }
@@ -486,7 +463,13 @@ enum WatchSetupPayloadMapper {
     static func archeryState(for config: WatchScoreboardLaunchConfig) -> ArcheryMatchState? {
         guard config.sport == .archery else { return nil }
         let names = resolvedPlayerNames(config)
-        return ArcheryMatchState(leftName: names[0], rightName: names[1])
+        // 射箭开局射手同样随 servingSide（UI 当前未给射箭开选择，默认 left，
+        // 传参后与手机 SportsSetupWatchSessionLauncher 同口径）。
+        let openingIsLeft = config.servingSide != "right"
+        return ArcheryMatchState(
+            leftName: names[0], rightName: names[1],
+            currentShooterIsLeft: openingIsLeft, openingShooterIsLeft: openingIsLeft
+        )
     }
 
     static func eightBallState(for config: WatchScoreboardLaunchConfig) -> EightBallState? {

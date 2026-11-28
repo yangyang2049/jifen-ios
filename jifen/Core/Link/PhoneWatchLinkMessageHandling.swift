@@ -19,7 +19,8 @@ extension PhoneWatchLinkService {
         case .sessionLeft: _ = handleSessionLeft(data)
         case .statusQuery, .statusResponse: _ = handleStatus(data)
         case .setupRequest, .matchStarted, .intentCommit, .intentCheckpoint, .acknowledgement, .recordAcknowledgement,
-             .stateSnapshot, .matchFinished, .connectivityProbeResponse:
+             .stateSnapshot, .matchFinished, .connectivityProbeResponse,
+             .resyncUnavailable:
             break
         }
     }
@@ -63,11 +64,12 @@ extension PhoneWatchLinkService {
     }
 
     private func handleSetupResponse(_ data: Data) -> Bool {
+        guard setupContinuation != nil, let expectedCorrelationId = pendingSetupMessageId else { return false }
         if let accepted = try? JSONDecoder().decode(LinkEnvelope<EmptyLinkPayload>.self, from: data),
            accepted.kind == .setupAccepted,
            accepted.sender == .watch,
            accepted.handle == activeSession?.handle,
-           accepted.correlationId == pendingSetupMessageId {
+           accepted.correlationId == expectedCorrelationId {
             setupTimeoutTask?.cancel()
             setupTimeoutTask = nil
             guard (LinkProtocol.minimumSupportedVersion...LinkProtocol.currentVersion).contains(accepted.protocolVersion),
@@ -115,7 +117,7 @@ extension PhoneWatchLinkService {
            rejected.kind == .setupRejected,
            rejected.sender == .watch,
            rejected.handle == activeSession?.handle,
-           rejected.correlationId == pendingSetupMessageId {
+           rejected.correlationId == expectedCorrelationId {
             setupTimeoutTask?.cancel()
             setupTimeoutTask = nil
             if let correlationId = rejected.correlationId,

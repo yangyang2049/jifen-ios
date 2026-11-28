@@ -7,6 +7,7 @@
 
 import LinkCore
 import LinkSync
+import RecordCore
 import ScoreCore
 import SwiftUI
 import UIKit
@@ -38,6 +39,8 @@ struct FootballScoreboardView: View {
     @State private var clockPulseScale: CGFloat = 1
     @State private var watchSessionId: UUID?
     @State private var detachedLinkedFinishedRecordID: String?
+    /// 最后一次收到的联动权威动作历史（会话清空后仍用于转独立重建时间线）。
+    @State private var lastLinkedDetailedActions: [DetailedScoreAction] = []
     @State private var toastMessage: String?
     @State private var toastTask: Task<Void, Never>?
 
@@ -141,7 +144,7 @@ struct FootballScoreboardView: View {
                             detachedLinkedFinishedRecordID = viewModel.gameFinished ? watchLinkService.finishedRecordId : nil
                             watchLinkService.leaveSession(id)
                             watchSessionId = nil
-                            viewModel.continueStandaloneFromLink(actions: update?.detailedActions ?? [])
+                            viewModel.continueStandaloneFromLink(actions: update?.detailedActions ?? lastLinkedDetailedActions)
                         }
                     default:
                         break
@@ -340,6 +343,20 @@ struct FootballScoreboardView: View {
         .onChange(of: watchLinkService.latestRemoteSnapshot) { _, update in
             if let update { applyLinkedUpdate(update) }
         }
+        .onChange(of: watchLinkService.activeSessionId, initial: true) { _, sessionId in
+            // 手表主动结束联动后手机收到 .sessionLeft，service 已 clearSession：
+            // latestRemoteSnapshot/mergedDetailedActions 此时已清空，必须使用本页
+            // 留存的最后一份权威动作历史转独立模式，避免以空数组覆盖时间线。
+            guard let watchSessionId, sessionId != watchSessionId else { return }
+            let update = watchLinkService.latestRemoteSnapshot.flatMap { $0.sessionId == watchSessionId ? $0 : nil }
+            if let update { applyLinkedUpdate(update) }
+            // 仅在会话已整体清空（sessionId == nil）时才收养终局记录 ID，
+            // 避免误读可能已经开局的下一场会话。
+            detachedLinkedFinishedRecordID = sessionId == nil && viewModel.gameFinished
+                ? watchLinkService.finishedRecordId : nil
+            self.watchSessionId = nil
+            viewModel.continueStandaloneFromLink(actions: update?.detailedActions ?? lastLinkedDetailedActions)
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active, watchSessionId == nil {
                 viewModel.saveGameRecordInRealTime(recordID: recordID, isGameFinished: viewModel.gameFinished)
@@ -416,10 +433,21 @@ struct FootballScoreboardView: View {
 
     private func applyLinkedUpdate(_ update: PhoneWatchLinkService.LinkedSnapshotUpdate) {
         guard update.sessionId == watchSessionId, let state = update.snapshot.footballState else { return }
-        applyConfirmedLinkedState(state, generation: update.matchGeneration, revision: update.revision)
+        applyConfirmedLinkedState(
+            state,
+            generation: update.matchGeneration,
+            revision: update.revision,
+            detailedActions: update.detailedActions
+        )
     }
 
-    private func applyConfirmedLinkedState(_ state: FootballMatchState, generation: UInt64, revision: UInt64) {
+    private func applyConfirmedLinkedState(
+        _ state: FootballMatchState,
+        generation: UInt64,
+        revision: UInt64,
+        detailedActions: [DetailedScoreAction]? = nil
+    ) {
+        var transitionedGeneration = false
         if let appliedMatchGeneration {
             guard generation >= appliedMatchGeneration else { return }
             if generation == appliedMatchGeneration, let appliedMatchRevision, revision <= appliedMatchRevision { return }
@@ -430,10 +458,18 @@ struct FootballScoreboardView: View {
                 recordID = ScoreboardRecordIdentity.next(prefix: gameType.canonicalScoreboardIdentifier)
                 ParticipantIdentityStore.shared.copySelections(from: previousRecordID, to: recordID)
                 detachedLinkedFinishedRecordID = nil
+                transitionedGeneration = true
             }
         }
         appliedMatchGeneration = generation
         appliedMatchRevision = revision
+        // 通过 generation/revision 校验后再记录最后一份权威动作历史，
+        // 避免过期快照或新局切换时的清零覆盖本次权威动作。
+        if let detailedActions {
+            lastLinkedDetailedActions = detailedActions
+        } else if transitionedGeneration {
+            lastLinkedDetailedActions = []
+        }
         let stageChanged = viewModel.clockStage != state.timer.stage
         viewModel.applyLinkedState(state)
         showGameOverDialog = state.finished

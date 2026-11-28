@@ -193,8 +193,9 @@ public struct LinkSessionEngine: Sendable {
     /// `intentCommit`, `matchFinished`, acknowledgements and checkpoints.
     ///
     /// Within the realtime budget a reachable peer gets the frame immediately
-    /// and a successful send returns at once, with no duplicate on the durable
-    /// channels. Only a failure or an unreachable peer falls through to the
+    /// and a successfully queued send returns at once. If delivery then fails
+    /// asynchronously, the transport callback queues this same frame on the
+    /// durable channel. A synchronous failure or an unreachable peer uses the
     /// bounded durable choice: `transferUserInfo` (≤32 KB), the negotiated file
     /// channel, or `.hold` when neither is admissible — the caller then keeps
     /// its pending operation and replays it, which is what an unsendable intent
@@ -208,21 +209,29 @@ public struct LinkSessionEngine: Sendable {
         kind: WatchTransferFileKind,
         peerSupportsFileTransfer: Bool
     ) async -> LinkSendOutcome {
+        let fallbackFrames = durableFrames(data, kind: kind, peerSupportsFileTransfer: peerSupportsFileTransfer)
         if data.count <= LinkFinishedRouting.realtimeBudgetBytes, transport.isReachable {
             do {
-                try await transport.sendRealtime(data)
+                try await transport.sendRealtime(data, onDeliveryFailure: {
+                    let fallback = await deliver(fallbackFrames)
+                    #if DEBUG
+                    if let error = fallback.firstErrorDescription {
+                        print("[LinkCore] async realtime fallback failed: \(error)")
+                    }
+                    #endif
+                })
                 return LinkSendOutcome(steps: [.realtime])
             } catch {
                 // The live attempt just failed, so fall back to the durable
                 // channels only and keep the live failure for diagnostics.
-                let fallback = await deliver(durableFrames(data, kind: kind, peerSupportsFileTransfer: peerSupportsFileTransfer))
+                let fallback = await deliver(fallbackFrames)
                 return LinkSendOutcome(
                     steps: [.realtime] + fallback.steps,
                     failures: fallback.failures.merging([.realtime: error.localizedDescription]) { current, _ in current }
                 )
             }
         }
-        return await deliver(durableFrames(data, kind: kind, peerSupportsFileTransfer: peerSupportsFileTransfer))
+        return await deliver(fallbackFrames)
     }
 
     /// The bounded durable ladder for a frame that cannot use the live channel.
@@ -241,7 +250,7 @@ public struct LinkSessionEngine: Sendable {
         }
     }
 
-    private enum OutboundFrame {
+    private enum OutboundFrame: Sendable {
         case latestSnapshot(Data)
         case realtime(Data)
         case durableUserInfo(Data)

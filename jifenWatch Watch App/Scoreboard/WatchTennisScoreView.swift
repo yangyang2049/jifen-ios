@@ -548,7 +548,9 @@ struct WatchTennisScoreView: View {
     }
 
     private var interactionsEnabled: Bool {
-        !scoringLocked
+        // 联动不可用时保持手势可用（菜单/退出仍可达）；计分 tap 自身经
+        // dispatchScore 的 scoringLocked 守卫拦截，不会误触发本地计分。
+        (!scoringLocked || linkedMatchUnavailable)
             && !store.state.finished
             && completedSetPresentation == nil
             && restState == nil
@@ -1059,9 +1061,10 @@ struct WatchTennisScoreView: View {
     }
 
     private func exitBoard() {
+        // 仅待联动终局确认时保留阻止退出；联动不可用（手机已清会话/失联）时
+        // 必须允许退出，否则用户被困在计分板只能强杀 App。
         guard !store.isPendingLinkedFinish else { return }
         if let linkedSessionId {
-            guard !linkedMatchUnavailable else { return }
             linkService.exitScoreboard(sessionId: linkedSessionId)
         }
         dismiss()

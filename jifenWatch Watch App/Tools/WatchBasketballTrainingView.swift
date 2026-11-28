@@ -219,6 +219,7 @@ struct WatchBasketballTrainingView: View {
     }
 
     private func exitBoard() {
+        guard !store.isPendingLinkedFinish else { return }
         if let linkedSessionId { linkService.exitScoreboard(sessionId: linkedSessionId) }
         persistResumeSession()
         dismiss()
@@ -266,14 +267,20 @@ struct WatchBasketballTrainingView: View {
                             ))
                         }
                     }
-                }
-                if linkedHandle != nil {
-                    WatchMenuGridButton(
-                        title: NSLocalizedString("linked_score_resync", value: "Sync score", comment: ""),
-                        systemImage: "arrow.clockwise"
-                    ) {
-                        showMenu = false
-                        linkService.syncLinkedScores()
+                    if let linkedHandle, store.linkedIntentUpdate?.handle == linkedHandle {
+                        WatchMenuGridButton(
+                            title: NSLocalizedString("linked_score_resync", value: "Sync score", comment: ""),
+                            systemImage: "arrow.clockwise"
+                        ) {
+                            showMenu = false
+                            linkService.syncLinkedScores()
+                        }
+                        let endLink = WatchLinkedMatchState.endLinkAction(
+                            for: linkedHandle, using: linkService, isPendingFinish: { store.isPendingLinkedFinish }
+                        ) {
+                            showMenu = false
+                        }
+                        WatchMenuGridButton(title: endLink.title, systemImage: endLink.systemImage, action: endLink.action)
                     }
                 }
                 WatchMenuGridButton(
@@ -454,10 +461,15 @@ struct WatchBasketballTrainingView: View {
                     Text(outcome)
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(.white.opacity(0.82))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
                 Text("\(count)")
                     .font(WatchScoreTypography.primaryScore(size: mode == .free ? 30 : 64))
                     .foregroundStyle(.white)
+                    // 固定 64pt 在 40mm 小屏两位数以上会溢出，允许缩放收敛。
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
             .padding(.trailing, verticalTopCell ? 6 : 0)
             .padding(.leading, verticalTopCell ? 74 : 0)
@@ -553,6 +565,7 @@ struct WatchBasketballTrainingView: View {
                     .buttonStyle(.plain)
                     .background(WatchTheme.card)
                     .clipShape(Capsule())
+                    .disabled(store.isPendingLinkedFinish)
                 }
                 .padding(.top, compact ? 4 : 8)
             }
@@ -750,7 +763,8 @@ struct WatchBasketballTrainingView: View {
                 if resumeStore.session?.linkHandle == handle { resumeStore.clear() }
                 return
             }
-            guard totalAttempts > 0 || store.isPendingLinkedFinish || store.isLinkedFinishConfirmed else { return }
+            // 联动赛 0 出手也要写草稿：退首页后无续玩条就再无入口回到该联动赛
+            // （上面已校验 handle/context 归属与未完赛状态）。
             store.persistResumeSession(into: resumeStore, link: context, startedAt: startTime)
             return
         }

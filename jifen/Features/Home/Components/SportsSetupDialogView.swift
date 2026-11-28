@@ -226,6 +226,7 @@ struct SportsSetupDialogView: View {
         .onAppear {
             initializeView()
         }
+        .onDisappear(perform: cancelWatchStart)
         .onChange(of: draft.isSingles) { _, newValue in
             guard shouldShowSinglesDoublesAtTop() else { return }
             if newValue {
@@ -355,8 +356,7 @@ struct SportsSetupDialogView: View {
             isPresented: $showExitWhileSendingConfirm
         ) {
             Button(NSLocalizedString("linked_score_setup_exit_confirm", value: "退出", comment: ""), role: .destructive) {
-                watchLinkService.cancelPendingSetupHandshake()
-                isSendingSetupToWatch = false
+                cancelWatchStart()
                 onCancel?()
             }
             Button(NSLocalizedString("cancel", comment: "Cancel button"), role: .cancel) {}
@@ -403,6 +403,12 @@ struct SportsSetupDialogView: View {
         onCancel?()
     }
 
+    private func cancelWatchStart() {
+        guard isSendingSetupToWatch else { return }
+        isSendingSetupToWatch = false
+        watchLinkService.cancelPendingSetupHandshake()
+    }
+
     private func initializeView() {
         draft.initialize(
             gameType: gameType,
@@ -446,6 +452,7 @@ struct SportsSetupDialogView: View {
     }
 
     private func confirmSetup(startOnWatch: Bool = false) async {
+        guard !isSendingSetupToWatch else { return }
         // 对齐安卓：数值类约束（局数/每局分数/封顶分/让局）在 makeResult 里静默夹到合法区间，
         // 个人项目允许不同选手同名，并在表单内提示；同一身份占多个席位仍需拦截。
         if let correction = draft.oddSetsCorrectionApplied(for: gameType) {
@@ -506,8 +513,10 @@ struct SportsSetupDialogView: View {
                     config: finalConfig,
                     using: watchLinkService
                 )
+                guard isSendingSetupToWatch else { return }
                 finalConfig.startOnWatch = true
             } catch {
+                guard isSendingSetupToWatch else { return }
                 isSendingSetupToWatch = false
                 if let startError = error as? PhoneWatchLinkService.InteractiveStartError,
                    case .watchAppNotForeground = startError {
@@ -518,7 +527,6 @@ struct SportsSetupDialogView: View {
                 }
                 return
             }
-            isSendingSetupToWatch = false
         }
 
         if shouldUseDoublesPlayerInputs() || (gameType == .shuttlecock && draft.competitionFormat == .team) {
@@ -553,6 +561,7 @@ struct SportsSetupDialogView: View {
             }
         }
 
+        guard !startOnWatch || isSendingSetupToWatch else { return }
         if ScoreboardMatchTimePolicy.includesSportsSetupValue(
             for: gameType,
             isSingles: draft.isSingles
@@ -568,6 +577,7 @@ struct SportsSetupDialogView: View {
             PreferencesManager.shared.basketballPeriodSeconds = max(1, min(99, draft.basketballPeriodMinutes)) * 60
             PreferencesManager.shared.basketballOvertimeSeconds = max(1, min(99, draft.basketballOvertimeMinutes)) * 60
         }
+        isSendingSetupToWatch = false
         onConfirm?(finalConfig)
     }
 

@@ -160,9 +160,11 @@ struct ShotTrainingScoreboardView: View {
                       let id else { return }
                 finalizedRecordID = id
             }
-            .onChange(of: watchLinkService.activeSessionId) { _, sessionId in
+            .onChange(of: watchLinkService.activeSessionId, initial: true) { _, sessionId in
                 guard let watchSessionId, sessionId != watchSessionId else { return }
-                finalizedRecordID = currentFinishedRecordID
+                if sessionId == nil, gameFinished, let linkedId = watchLinkService.finishedRecordId {
+                    finalizedRecordID = finalizedRecordID ?? linkedId
+                }
                 self.watchSessionId = nil
             }
     }
@@ -534,6 +536,9 @@ struct ShotTrainingScoreboardView: View {
             watchLinkService.requestScoreResync()
         case "endLink":
             guard let watchSessionId else { return }
+            if gameFinished, let linkedId = watchLinkService.finishedRecordId {
+                finalizedRecordID = finalizedRecordID ?? linkedId
+            }
             watchLinkService.leaveSession(watchSessionId)
             self.watchSessionId = nil
         case "undo":

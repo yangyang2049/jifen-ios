@@ -131,7 +131,6 @@
     "watch_match_finished": "cast_match_finished",
     "watch_menu_end_match": "menu_end_game",
     "watch_menu_restart": "restart",
-    "watch_nine_ball_next_player": "common_next",
     "watch_phone_link_normal": "sync_connected",
     "watch_phone_link_steps": "scoreboard_usage_hint_title",
     "watch_phone_link_test_retry": "retry",

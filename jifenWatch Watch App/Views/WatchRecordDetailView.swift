@@ -50,6 +50,10 @@ struct WatchRecordDetailView: View {
         .onAppear {
             loadRecord()
         }
+        .onReceive(NotificationCenter.default.publisher(for: WatchRecordManager.didSyncRecords)) { event in
+            guard let ids = event.object as? Set<String>, ids.contains(recordID) else { return }
+            syncState = WatchRecordManager.shared.syncState(for: recordID)
+        }
         .alert(NSLocalizedString("confirm_deletion", comment: "Confirm Deletion"), isPresented: $showDeleteAlert) {
             Button(NSLocalizedString("cancel", comment: "Cancel"), role: .cancel) {}
             Button(NSLocalizedString("delete", comment: "Delete"), role: .destructive) {
@@ -260,7 +264,7 @@ struct WatchRecordDetailView: View {
         record: WatchScoreboardRecord
     ) -> String {
         if action.type == .scoreChanged,
-           action.operationCode == "football_goal",
+           action.operationCode == "goal",
            record.gameType == .football || record.gameType == .football5v5,
            let label = WatchFootballRules.goalMinuteLabel(
                isFiveAside: record.gameType == .football5v5,
@@ -416,9 +420,20 @@ struct WatchRecordDetailView: View {
         if record.gameType != .basketballTraining {
             return structuredActionDescription(action, record: record)
         }
-        let code = action.operationCode ?? action.summary ?? action.type.rawValue
+        // 手表产生的完赛动作 operationCode 固定为 "training_finished"，命中率写在
+        // summary；只有旧手机端记录才把比率直接放进 operationCode。
+        var code = action.operationCode ?? action.summary ?? action.type.rawValue
+        if code == "training_finished", let summary = action.summary, summary.hasPrefix("training_rate_") {
+            code = summary
+        }
         if code == "training_start" {
             return NSLocalizedString("watch_training_start", value: "训练开始", comment: "")
+        }
+        if code == "training_finished" {
+            return NSLocalizedString("watch_match_finished", value: "比赛结束", comment: "")
+        }
+        if code == "training_undo" {
+            return NSLocalizedString("menu_undo", value: "撤销", comment: "")
         }
         if code.hasPrefix("training_rate_"),
            let rate = Int(code.replacingOccurrences(of: "training_rate_", with: "")) {
@@ -460,25 +475,32 @@ struct WatchRecordDetailView: View {
             return NSLocalizedString("watch_match_start", value: "比赛开始", comment: "")
         case "game_end":
             return NSLocalizedString("watch_match_finished", value: "比赛结束", comment: "")
-        case "football_goal":
+        case "goal":
             return String.localizedStringWithFormat(
                 NSLocalizedString("watch_action_football_goal_format", value: "%@进球 +%d", comment: ""),
                 actorPrefix, max(1, delta)
             )
-        case "football_period_end":
+        case "football_stage_advanced":
             return String.localizedStringWithFormat(
                 NSLocalizedString("watch_action_football_period_format", value: "开始%@", comment: ""),
-                WatchFootballRules.stageTitle(action.periodNumber ?? 1)
+                WatchFootballRules.stageTitle(action.footballPeriod ?? action.periodNumber ?? 1)
             )
         case "football_stoppage_add":
             return String.localizedStringWithFormat(
                 NSLocalizedString("watch_action_football_stoppage_format", value: "补时 +%d 秒", comment: ""),
                 delta
             )
-        case "football_clock_start":
+        case "football_stoppage_undo":
+            return NSLocalizedString("football_undo_stoppage", value: "撤销补时", comment: "")
+        case "football_clock_start", "football_kick_off":
             return NSLocalizedString("watch_action_football_clock_start", value: "开始计时", comment: "")
         case "football_clock_pause":
             return NSLocalizedString("watch_action_football_clock_pause", value: "暂停计时", comment: "")
+        case "goal_subtracted":
+            return String.localizedStringWithFormat(
+                NSLocalizedString("watch_action_adjust_score_format", value: "%@调整比分", comment: ""),
+                actorPrefix
+            )
         case "undo":
             return NSLocalizedString("menu_undo", value: "撤销", comment: "")
         case "point", "tennis_point", "basketball_score":
@@ -491,14 +513,25 @@ struct WatchRecordDetailView: View {
                 NSLocalizedString("watch_action_side_out_format", value: "%@获得发球权", comment: ""),
                 actor ?? ""
             )
-        case "set_completed", "tennis_set_completed", "archery_set_completed":
+        // L-P1-9（验收口径）：不改 44 个生成 locale 的键值语义，恢复两个键的
+        // 原始文案（game=盘/Set，set=局/Game），改为按 operationCode 路由——
+        // 网球每盘（tennis_set_completed）→ game_finished_format（盘/Set）；
+        // 通用球拍每局（set_completed/archery_set_completed）与网球每局
+        // （game_completed/tiebreak_completed）→ set_finished_format（局/Game）。
+        // 法语两键原值同为 "Set"，术语歧义如实保留（coverage 只校验键与占位符）。
+        case "tennis_set_completed":
+            return String.localizedStringWithFormat(
+                NSLocalizedString("watch_action_game_finished_format", value: "第 %d 盘结束 · %@获胜", comment: ""),
+                action.setNumber ?? 0, actor ?? ""
+            )
+        case "set_completed", "archery_set_completed":
             return String.localizedStringWithFormat(
                 NSLocalizedString("watch_action_set_finished_format", value: "第 %d 局结束 · %@获胜", comment: ""),
                 action.setNumber ?? 0, actor ?? ""
             )
         case "game_completed", "tiebreak_completed":
             return String.localizedStringWithFormat(
-                NSLocalizedString("watch_action_game_finished_format", value: "第 %d 盘结束 · %@获胜", comment: ""),
+                NSLocalizedString("watch_action_set_finished_format", value: "第 %d 局结束 · %@获胜", comment: ""),
                 action.gameNumber ?? 0, actor ?? ""
             )
         case "exchange_sides":

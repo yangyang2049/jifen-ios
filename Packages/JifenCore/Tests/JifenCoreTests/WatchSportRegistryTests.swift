@@ -81,7 +81,7 @@ struct WatchSportRegistryTests {
             (.nineBall, .nineBall, .nineBall(.initial(playerCount: 2))),
             (.snooker, .snooker, .snooker(.initial())),
             (.football, .football, .football(.init(leftName: "A", rightName: "B"))),
-            (.football5v5, .football, .football(.init(leftName: "A", rightName: "B"))),
+            (.football5v5, .football, .football(.init(leftName: "A", rightName: "B", isFiveAside: true))),
             (.basketballTraining, .basketballTraining, .basketballTraining(.init(mode: .free, startTime: Date(timeIntervalSince1970: 1)))),
         ]
 
@@ -98,6 +98,8 @@ struct WatchSportRegistryTests {
         }
         #expect(!valid(.volleyball, rally(.volleyball())))
         #expect(!valid(.softTennis, .tennis(.init(leftName: "A", rightName: "B"))))
+        #expect(!valid(.football5v5, .football(.init(leftName: "A", rightName: "B"))))
+        #expect(!valid(.football, .football(.init(leftName: "A", rightName: "B", isFiveAside: true))))
     }
 
     @Test func doublesSetupUsesFourMembersAndAcceptsBothShuttlecockModes() {
@@ -113,6 +115,10 @@ struct WatchSportRegistryTests {
         #expect(valid(.shuttlecock, rally(.shuttlecock())))
         #expect(valid(.shuttlecock, rally(.shuttlecock(), doubles: .badminton(playerNames: doublesNames))))
         #expect(!valid(.shuttlecock, rally(.shuttlecock(), doubles: doubles)))
+        let teamShuttlecock = RallyMatchEngine.initial(
+            leftName: "A", rightName: "B", rules: .shuttlecock(), competitionFormat: .team
+        )
+        #expect(!valid(.shuttlecock, .rally(teamShuttlecock)))
 
         var tennis = TennisMatchState(leftName: "A", rightName: "B")
         #expect(!valid(.tennisDoubles, .tennis(tennis), participants: doublesNames))
@@ -134,6 +140,17 @@ struct WatchSportRegistryTests {
             state.playerCount = count
             #expect(valid(.nineBall, .nineBall(state)) == (2...4).contains(count))
         }
+
+        var unsupportedRuleVersion = NineBallChaseState.initial(playerCount: 2, ruleVersion: 3)
+        unsupportedRuleVersion.ruleVersion = 4
+        #expect(!valid(.nineBall, .nineBall(unsupportedRuleVersion)))
+
+        var invalidTournament = NineBallChaseState.initial(
+            config: .init(ruleFamily: .tournament), playerCount: 2, ruleVersion: 3
+        )
+        #expect(valid(.nineBall, .nineBall(invalidTournament)))
+        invalidTournament.playerCount = 3
+        #expect(!valid(.nineBall, .nineBall(invalidTournament)))
     }
 
     private func rally(_ rules: RallyRuleSet, doubles: RallyDoublesState? = nil) -> LinkedScoreboardSnapshot {

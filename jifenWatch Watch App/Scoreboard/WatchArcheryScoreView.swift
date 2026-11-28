@@ -99,7 +99,11 @@ struct WatchArcheryScoreView: View {
             if showScorePanel { scorePanelOverlay }
             if setEnding { setEndOverlay }
             if showClosestToCenter { closestToCenterOverlay }
-            if isMatchFinished { stoppedOverlay }
+            if store.isPendingLinkedFinish {
+                WatchLinkedFinishWaitingOverlay(onSync: { linkService.syncLinkedScores() }, onUndo: nil)
+            } else if isMatchFinished {
+                stoppedOverlay
+            }
             if let restState, !scoringLocked {
                 WatchRestOverlay(
                     state: restState,
@@ -137,16 +141,7 @@ struct WatchArcheryScoreView: View {
                             ))
                         }
                     },
-                    extraActions: linkedHandle == nil ? [] : [
-                        WatchMenuExtraAction(
-                            id: "resync",
-                            title: NSLocalizedString("linked_score_resync", value: "Sync score", comment: ""),
-                            systemImage: "arrow.clockwise"
-                        ) {
-                            showMenu = false
-                            linkService.syncLinkedScores()
-                        }
-                    ]
+                    extraActions: linkedMenuActions
                 )
             }
             if let confirmation {
@@ -208,6 +203,25 @@ struct WatchArcheryScoreView: View {
         )
     }
 
+    private var linkedMenuActions: [WatchMenuExtraAction] {
+        guard let linkedHandle, store.linkedIntentUpdate?.handle == linkedHandle else { return [] }
+        return [
+            WatchMenuExtraAction(
+                id: "resync",
+                title: NSLocalizedString("linked_score_resync", value: "Sync score", comment: ""),
+                systemImage: "arrow.clockwise"
+            ) {
+                showMenu = false
+                linkService.syncLinkedScores()
+            },
+            WatchLinkedMatchState.endLinkAction(
+                for: linkedHandle, using: linkService, isPendingFinish: { store.isPendingLinkedFinish }
+            ) {
+                showMenu = false
+            }
+        ]
+    }
+
     private var mainBoard: some View {
         GeometryReader { proxy in
             let boardWidth = proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing
@@ -215,14 +229,14 @@ struct WatchArcheryScoreView: View {
             Group {
                 if scoreboardLayout == "horizontal" {
                     HStack(spacing: 0) {
-                        side(isRed: true, size: CGSize(width: boardWidth / 2, height: boardHeight))
-                        side(isRed: false, size: CGSize(width: boardWidth / 2, height: boardHeight))
+                        side(at: .left, size: CGSize(width: boardWidth / 2, height: boardHeight))
+                        side(at: .right, size: CGSize(width: boardWidth / 2, height: boardHeight))
                     }
                     .frame(width: boardWidth, height: boardHeight)
                 } else {
                     VStack(spacing: 0) {
-                        side(isRed: true, size: CGSize(width: boardWidth, height: boardHeight / 2))
-                        side(isRed: false, size: CGSize(width: boardWidth, height: boardHeight / 2))
+                        side(at: .left, size: CGSize(width: boardWidth, height: boardHeight / 2))
+                        side(at: .right, size: CGSize(width: boardWidth, height: boardHeight / 2))
                     }
                     .frame(width: boardWidth, height: boardHeight)
                 }
@@ -232,7 +246,9 @@ struct WatchArcheryScoreView: View {
         .ignoresSafeArea()
     }
 
-    private func side(isRed: Bool, size: CGSize) -> some View {
+    private func side(at screenSide: MatchSide, size: CGSize) -> some View {
+        let layout = TeamScreenLayout(sidesSwapped: matchState.sidesSwapped)
+        let isRed = layout.engineSide(onScreen: screenSide) == .left
         let isHorizontal = scoreboardLayout == "horizontal"
         let setPts = isRed ? redSets : blueSets
         let ringPts = isRed ? redScore : blueScore
@@ -282,7 +298,7 @@ struct WatchArcheryScoreView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .offset(y: setScoreYOffset)
             }
-            serverIndicatorOverlay(isRed: isRed)
+            serverIndicatorOverlay(isRed: isRed, at: screenSide)
         }
         .frame(width: size.width, height: size.height)
         .background(isRed ? WatchTheme.teamRed : WatchTheme.teamBlue)
@@ -297,11 +313,12 @@ struct WatchArcheryScoreView: View {
     }
 
     @ViewBuilder
-    private func serverIndicatorOverlay(isRed: Bool) -> some View {
+    private func serverIndicatorOverlay(isRed: Bool, at screenSide: MatchSide) -> some View {
         let isCurrent = (isRed && currentShooter) || (!isRed && !currentShooter)
         if isCurrent {
-            let direction: WatchServerIndicatorDirection = scoreboardLayout == "horizontal" ? (isRed ? .right : .left) : (isRed ? .bottom : .top)
-            let alignment: Alignment = scoreboardLayout == "horizontal" ? (isRed ? .leading : .trailing) : (isRed ? .top : .bottom)
+            let isFirst = screenSide == .left
+            let direction: WatchServerIndicatorDirection = scoreboardLayout == "horizontal" ? (isFirst ? .right : .left) : (isFirst ? .bottom : .top)
+            let alignment: Alignment = scoreboardLayout == "horizontal" ? (isFirst ? .leading : .trailing) : (isFirst ? .top : .bottom)
             let insets = EdgeInsets(
                 top: alignment == .top ? 0 : 12,
                 leading: alignment == .leading ? 0 : 12,
@@ -511,6 +528,12 @@ struct WatchArcheryScoreView: View {
     private var matchState: ArcheryMatchState { store.state }
 
     private func updateMatchPresentation(_ state: ArcheryMatchState) {
+        // 局末确认窗口（含 0-0 双脱靶重射与非零平局近心决胜）必须先等
+        // endSetFromPending 的 3.5 秒局末展示完成，不得提前弹出「更近心」层。
+        if state.setCompletionPending {
+            showClosestToCenter = false
+            return
+        }
         showClosestToCenter = state.closestToCenterPending
     }
 
@@ -527,7 +550,7 @@ struct WatchArcheryScoreView: View {
                 setEnding = false
                 return
             }
-            if matchState.closestToCenterPending && redScore == 0 && blueScore == 0 {
+            if matchState.closestToCenterPending && matchState.leftArrowSum == 0 && matchState.rightArrowSum == 0 {
                 repeatShootOff()
                 return
             }
@@ -670,6 +693,7 @@ struct WatchArcheryScoreView: View {
     }
 
     private func exitArchery() {
+        guard !store.isPendingLinkedFinish else { return }
         if let linkedSessionId { linkService.exitScoreboard(sessionId: linkedSessionId) }
         persistResumeSession()
         dismiss()
@@ -688,8 +712,11 @@ struct WatchArcheryScoreView: View {
             if store.savedRecordID != nil { resumeStore.clear() }
             return
         }
+        // 联动赛 0–0 也要写草稿（上面已校验 handle/context 归属）；单机保持
+        // 「无进度即清理」口径。
         guard redScore + blueScore + redSets + blueSets > 0 || store.canUndo
-                || store.isPendingLinkedFinish || store.isLinkedFinishConfirmed else {
+                || store.isPendingLinkedFinish || store.isLinkedFinishConfirmed
+                || linkedSessionId != nil else {
             if linkedSessionId == nil { resumeStore.clear() }
             return
         }

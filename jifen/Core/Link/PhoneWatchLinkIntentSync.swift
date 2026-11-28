@@ -202,7 +202,13 @@ extension PhoneWatchLinkService {
                 sendIntentMatchStarted()
             }
         } catch PhoneLinkedIntentCoordinator.Failure.unknownMatch {
-            // A stale or unknown request cannot start a linked match.
+            // L-P1-4：unknownMatch 仅在手机端确认无该句柄元数据时抛出。
+            // 给手表一个可识别的终止应答，让它退役该句柄的保留重试，
+            // 而不是静默吞掉后让手表每 3 秒空转 resyncRequest。
+            sendIntentFrame(
+                .resyncUnavailable, payload: EmptyLinkPayload(), handle: frame.handle,
+                revision: 0, correlationId: frame.messageId
+            )
         } catch {
             lastErrorMessage = error.localizedDescription
         }

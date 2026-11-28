@@ -136,8 +136,9 @@ public extension CommonNameMutationAcknowledgement {
         let encoder = JSONEncoder()
         let complete = try encoder.encode(self)
         guard complete.count > maxBytes else { return complete }
-        let resultsData = try encoder.encode(results)
-        let snapshotBudget = max(1_024, maxBytes - resultsData.count - 512)
+        let snapshotSize = try encoder.encode(snapshot).count
+        let acknowledgementOverhead = complete.count - snapshotSize
+        let snapshotBudget = max(0, maxBytes) - acknowledgementOverhead
         let constrained = CommonNameMutationAcknowledgement(
             snapshot: snapshot.budgetConstrainedData(maxBytes: snapshotBudget),
             results: results

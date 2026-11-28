@@ -89,13 +89,21 @@ enum LocalPreferenceDataResetter {
     /// acknowledgement. System notification/photo permissions live outside
     /// UserDefaults and therefore remain untouched.
     static func clear(defaults: UserDefaults) {
-        let acceptedLegalVersion = defaults.object(forKey: LegalConsent.acceptedVersionKey)
+        // 法律确认与常用名同步游标/去重账本跨重置保留（见
+        // CommonNamesManager.resetPreservedKeys）：revision 清零会让手表静默
+        // 拒绝后续所有常用名同步，账本清空会让在途 mutation 重放复活刚清空的名单。
+        let preservedKeys = [LegalConsent.acceptedVersionKey] + CommonNamesManager.resetPreservedKeys
+        let preservedValues = preservedKeys.compactMap { key -> (String, Any)? in
+            guard let value = defaults.object(forKey: key) else { return nil }
+            return (key, value)
+        }
         for key in defaults.dictionaryRepresentation().keys {
             defaults.removeObject(forKey: key)
         }
-        if let acceptedLegalVersion {
-            defaults.set(acceptedLegalVersion, forKey: LegalConsent.acceptedVersionKey)
+        for (key, value) in preservedValues {
+            defaults.set(value, forKey: key)
         }
+        CommonNamesManager.advanceRevisionAfterReset(in: defaults)
         // Legal consent is intentionally retained, so mark this as an explicit
         // fresh default to prevent the legacy migration from enabling it again.
         defaults.set(true, forKey: postResetInitializationKey)

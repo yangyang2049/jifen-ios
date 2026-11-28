@@ -59,6 +59,10 @@ extension WatchLinkService {
         sequence += 1
         let envelope = LinkEnvelope(
             capabilities: request.peerCapabilities,
+            // 手机端对 .setupAccepted 强校验该标志（投篮训练缺失即按 .unsupportedSport
+            // 拒绝，见 PhoneWatchLinkMessageHandling.handleSetupResponse），必须与
+            // 协商结果一致：仅当双方均声明 .compressedFinish 时才置 true。
+            supportsCompressedFinish: request.peerCapabilities.contains(.compressedFinish),
             correlationId: request.messageId,
             sessionId: request.sessionId, matchId: request.handle.matchId, matchGeneration: request.handle.matchGeneration,
             kind: .setupAccepted, sender: .watch, senderSequence: sequence, sessionRevision: 0,

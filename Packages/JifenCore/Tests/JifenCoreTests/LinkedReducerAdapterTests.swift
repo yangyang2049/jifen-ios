@@ -124,6 +124,7 @@ struct LinkedReducerAdapterTests {
         let (resumed, _) = try accepted(adapter.transition(paused, start, 3_000))
         #expect(resumed.latestFootballScoreUndoTargetId == goal.opId)
         #expect(resumed.latestUndoableOperationId == start.opId)
+        #expect(resumed.latestWatchUndoTargetId == goal.opId)
 
         let undo = operation(.undo(targetOpId: goal.opId), sequence: 4)
         let (restored, actions) = try accepted(adapter.transition(resumed, undo, 3_100))
@@ -132,6 +133,7 @@ struct LinkedReducerAdapterTests {
         #expect(restored == expectedRestored)
         #expect(try LinkStateHash.snapshot(adapter.snapshot(restored)) == LinkStateHash.snapshot(adapter.snapshot(expectedRestored)))
         #expect(restored.latestFootballScoreUndoTargetId == nil)
+        #expect(restored.latestWatchUndoTargetId == nil)
         #expect(actions.first?.type == .undo && actions.first?.scores == [0, 0])
         #expect(actions.first?.operationPayload == goal.opId.uuidString)
 
@@ -214,6 +216,183 @@ struct LinkedReducerAdapterTests {
             Issue.record("A football intent was accepted by the rally reducer")
             return
         }
+    }
+
+    /// P0 回归（判罚随机 id）：乒乓球/羽毛球判罚动作 id 参与权威 LinkStateHash，
+    /// 两端必须对同一判罚意图派生出一致的 id；旧持久化中的随机 UUID 仍按原值解码。
+    @Test func rallyPenaltyActionsDeriveIdenticalIdsOnBothEndsAndKeepLegacyUUIDs() throws {
+        let adapter = LinkedReducerAdapter()
+        func penaltyIds(_ state: LinkedReducerState) -> [UUID] {
+            if case .rally(let rally) = adapter.snapshot(state) {
+                return (rally.pingPongAdministrativeActions ?? []).map(\.id)
+            }
+            return []
+        }
+
+        let seed = try #require(
+            LinkedReducerState(
+                gameType: .pingpong,
+                state: .rally(RallyMatchEngine.initial(leftName: "L", rightName: "R", rules: .pingPong()))
+            )
+        )
+        let yellow = operation(.rally(.pingPongAdministrativeAction(type: .yellowCard, side: .left)), sequence: 1)
+        let (phone, phoneActions) = try accepted(adapter.transition(seed, yellow, 63_000))
+        let (watch, watchActions) = try accepted(adapter.transition(seed, yellow, 63_000))
+        // 同一判罚意图在两端独立 reduce：状态、动作投影与权威 hash 全部一致。
+        #expect(phone == watch)
+        #expect(phoneActions == watchActions)
+        let phoneHash = try LinkStateHash.snapshot(adapter.snapshot(phone))
+        let watchHash = try LinkStateHash.snapshot(adapter.snapshot(watch))
+        #expect(phoneHash == watchHash)
+
+        // 演算确定性：时间戳不同则派生 id 不同（同一输入必得同一 id 的反面校验）。
+        let (shifted, _) = try accepted(adapter.transition(seed, yellow, 63_500))
+        #expect(penaltyIds(shifted) != penaltyIds(phone))
+
+        let red = operation(.rally(.pingPongAdministrativeAction(type: .redCard, side: .left)), sequence: 2)
+        let (afterRed, _) = try accepted(adapter.transition(phone, red, 64_000))
+        let undoRed = operation(.undo(targetOpId: red.opId), sequence: 3)
+        let (afterUndo, _) = try accepted(adapter.transition(afterRed, undoRed, 65_000))
+        // 撤销重放确定性：从种子重放黄牌后，判罚 id 与首次演算完全一致。
+        #expect(afterUndo == phone)
+
+        // 旧持久化兼容：快照里的随机 UUID 判罚照常编解码，且两端基于该旧快照
+        // 继续追加判罚仍派生出一致的 id。
+        guard case .rally(var legacyRally) = adapter.snapshot(phone) else { throw TestError.rejected }
+        var legacyActions = legacyRally.pingPongAdministrativeActions ?? []
+        #expect(legacyActions.count == 1)
+        let legacyId = UUID(uuidString: "7F3B9C2A-1111-4222-8333-444455556666")!
+        legacyActions[0] = PingPongAdministrativeAction(
+            id: legacyId, type: legacyActions[0].type, side: legacyActions[0].side,
+            epochMilliseconds: legacyActions[0].epochMilliseconds
+        )
+        legacyRally.pingPongAdministrativeActions = legacyActions
+        let wire = LinkedScoreboardSnapshot.rally(legacyRally)
+        let roundTripped = try JSONDecoder().decode(
+            LinkedScoreboardSnapshot.self, from: JSONEncoder().encode(wire)
+        )
+        guard case .rally(let decodedRally) = roundTripped else { throw TestError.rejected }
+        #expect(decodedRally.pingPongAdministrativeActions?.first?.id == legacyId)
+        let legacyState = try #require(LinkedReducerState(gameType: .pingpong, state: .rally(decodedRally)))
+        let legacyA = try accepted(adapter.transition(legacyState, red, 64_000)).0
+        let legacyB = try accepted(adapter.transition(legacyState, red, 64_000)).0
+        #expect(legacyA == legacyB)
+        let legacyHashA = try LinkStateHash.snapshot(adapter.snapshot(legacyA))
+        let legacyHashB = try LinkStateHash.snapshot(adapter.snapshot(legacyB))
+        #expect(legacyHashA == legacyHashB)
+
+        // 羽毛球判罚同样双端一致。
+        let badmintonSeed = try #require(
+            LinkedReducerState(
+                gameType: .badminton,
+                state: .rally(RallyMatchEngine.initial(leftName: "L", rightName: "R", rules: .badminton()))
+            )
+        )
+        let misconduct = operation(.rally(.badmintonMisconduct(side: .right, kind: .yellow)), sequence: 1)
+        let (badmintonA, _) = try accepted(adapter.transition(badmintonSeed, misconduct, 63_000))
+        let (badmintonB, _) = try accepted(adapter.transition(badmintonSeed, misconduct, 63_000))
+        #expect(badmintonA == badmintonB)
+        let badmintonHashA = try LinkStateHash.snapshot(adapter.snapshot(badmintonA))
+        let badmintonHashB = try LinkStateHash.snapshot(adapter.snapshot(badmintonB))
+        #expect(badmintonHashA == badmintonHashB)
+    }
+
+    @Test func snookerFinishClearsFrameCompletePendingAndKeepsFrameScores() throws {
+        let reducer = SnookerReducer()
+        let pending = SnookerState(
+            leftScore: 70, rightScore: 20, striker: .left, leftBreak: 0, rightBreak: 0,
+            finished: false, leftFrames: 1, rightFrames: 0, currentFrame: 1, maxFrames: 3,
+            firstBreaker: .left, redBallsRemaining: 0, nextBallStage: .complete,
+            frameCompletePending: true, pendingFrameWinner: .left
+        )
+        let result = reducer.reduce(state: pending, intent: .finishMatch, at: 2_000)
+        #expect(result.accepted)
+        #expect(result.state.finished)
+        #expect(!result.state.frameCompletePending)
+        #expect(result.state.pendingFrameWinner == nil)
+        #expect(result.state.leftFrames == 1)
+        #expect(result.state.rightFrames == 0)
+    }
+
+    @Test func finishedNonFootballMatchesAdvertiseNoUndoTarget() throws {
+        let adapter = LinkedReducerAdapter()
+        let seed = try #require(
+            LinkedReducerState(
+                gameType: .pingpong,
+                state: .rally(RallyMatchEngine.initial(leftName: "L", rightName: "R", rules: .pingPong()))
+            )
+        )
+        let (scored, _) = try accepted(adapter.transition(seed, operation(.rally(.pointWon(.left)), sequence: 1), 1_000))
+        #expect(scored.latestUndoableOperationId != nil)
+        let (finished, _) = try accepted(adapter.transition(scored, operation(.finish, sequence: 2), 2_000))
+        #expect(adapter.isFinished(finished))
+        #expect(finished.latestUndoableOperationId == nil)
+        #expect(finished.latestWatchUndoTargetId == nil)
+    }
+
+    @Test func footballScoreUndoSkipsExchangeSidesAndSetNames() throws {
+        let adapter = LinkedReducerAdapter()
+        let seed = try #require(
+            LinkedReducerState(
+                gameType: .football,
+                state: .football(FootballMatchReducer.initial(leftName: "Home", rightName: "Away", at: 1_000))
+            )
+        )
+        let goal = operation(.football(.goal(side: .left)), sequence: 1)
+        let swap = operation(.football(.exchangeSides), sequence: 2)
+        let rename = operation(.football(.setNames(left: "H2", right: "A2")), sequence: 3)
+        let (s1, _) = try accepted(adapter.transition(seed, goal, 1_100))
+        let (s2, _) = try accepted(adapter.transition(s1, swap, 1_200))
+        let (s3, _) = try accepted(adapter.transition(s2, rename, 1_300))
+        #expect(s3.latestWatchUndoTargetId == goal.opId)
+
+        let (undone, _) = try accepted(adapter.transition(s3, operation(.undo(targetOpId: goal.opId), sequence: 4), 1_400))
+        guard case .football(let football) = adapter.snapshot(undone) else { throw TestError.rejected }
+        #expect(football.leftScore == 0)
+        #expect(football.sidesSwapped)
+        #expect(football.leftName == "H2")
+        #expect(football.rightName == "A2")
+        #expect(undone.latestWatchUndoTargetId == nil)
+    }
+
+    @Test func linkedScoreboardIntentIsScoringClassifiesPenaltiesAndNineBallHandoff() {
+        #expect(LinkedScoreboardIntent.rally(.pingPongAdministrativeAction(type: .redCard, side: .left)).isScoring)
+        #expect(!LinkedScoreboardIntent.rally(.pingPongAdministrativeAction(type: .yellowCard, side: .left)).isScoring)
+        #expect(!LinkedScoreboardIntent.rally(.pingPongAdministrativeAction(type: .timeout, side: .left)).isScoring)
+        #expect(LinkedScoreboardIntent.rally(.badmintonMisconduct(side: .left, kind: .red)).isScoring)
+        #expect(!LinkedScoreboardIntent.rally(.badmintonMisconduct(side: .left, kind: .yellow)).isScoring)
+        #expect(!LinkedScoreboardIntent.nineBall(.chaseEvent(player: 0, kind: .handoff)).isScoring)
+        #expect(!LinkedScoreboardIntent.nineBall(.chaseTransfer(player: 0, kind: .handoff, payer: nil, continuePlayer: 1)).isScoring)
+        #expect(!LinkedScoreboardIntent.nineBall(.tournamentEvent(player: 0, kind: .handoff)).isScoring)
+        #expect(LinkedScoreboardIntent.nineBall(.chaseEvent(player: 0, kind: .bigGold)).isScoring)
+    }
+
+    @Test func matchRecordProjectorForfeitWinnerOverridesSetLeader() {
+        var pingPong = RallyMatchEngine.initial(leftName: "L", rightName: "R", rules: .pingPong())
+        pingPong.leftSets = 2
+        pingPong.rightSets = 0
+        pingPong.pingPongForfeitSide = .left
+        pingPong.finished = true
+        let pingPongProjection = MatchRecordProjector.project(
+            snapshot: .rally(pingPong),
+            gameType: .pingpong,
+            winnerSide: .left,
+            participantNames: ["L", "R"]
+        )
+        #expect(pingPongProjection.winnerIdentity == .team(.team1))
+
+        var badminton = RallyMatchEngine.initial(leftName: "L", rightName: "R", rules: .badminton())
+        badminton.leftSets = 0
+        badminton.rightSets = 2
+        badminton.pingPongForfeitSide = .right
+        badminton.finished = true
+        let badmintonProjection = MatchRecordProjector.project(
+            snapshot: .rally(badminton),
+            gameType: .badminton,
+            winnerSide: nil,
+            participantNames: ["L", "R"]
+        )
+        #expect(badmintonProjection.winnerIdentity == .team(.team0))
     }
 
     private func operation(_ intent: LinkedScoreboardIntent, sequence: UInt64) -> LinkOperation {

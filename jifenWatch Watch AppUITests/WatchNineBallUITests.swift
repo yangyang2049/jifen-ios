@@ -103,7 +103,7 @@ final class WatchNineBallUITests: XCTestCase {
                 if app.buttons["开始"].waitForExistence(timeout: 3) { return }
             }
             if attempt < 2 {
-                tapSportTile("追分", in: app)
+                tapSportTile("九球追分", in: app)
             }
         }
         XCTFail("未能进入九球设置页（选择人数）")
@@ -114,7 +114,7 @@ final class WatchNineBallUITests: XCTestCase {
         in app: XCUIApplication,
         setupShotPrefix: String? = nil
     ) {
-        tapSportTile("追分", in: app)
+        tapSportTile("九球追分", in: app)
         selectPlayerCount(players, in: app)
         if let prefix = setupShotPrefix {
             capture(
@@ -179,10 +179,10 @@ final class WatchNineBallUITests: XCTestCase {
         capture(
             app, "3p_01_home",
             page: "第 1 页 · 首页（计分 Tab）",
-            state: "默认项目列表；点「追分」进入九球"
+            state: "默认项目列表；点「九球追分」进入九球"
         )
 
-        tapSportTile("追分", in: app)
+        tapSportTile("九球追分", in: app)
         capture(
             app, "3p_02_players",
             page: "第 2 页 · 选择人数",
@@ -230,7 +230,7 @@ final class WatchNineBallUITests: XCTestCase {
             app.staticTexts["选择付分人"].waitForExistence(timeout: 3),
             "3 人普通胜应进入「选择付分人」二级页"
         )
-        let recommendedPayer = button(beginningWith: "选手 3", in: app)
+        let recommendedPayer = button(beginningWith: "玩家 3", in: app)
         XCTAssertTrue(recommendedPayer.exists, "推荐付分人应为上家（选手 3）")
         capture(
             app, "3p_06_payer_picker",
@@ -257,7 +257,7 @@ final class WatchNineBallUITests: XCTestCase {
 
         app.buttons["本局开球人"].tap()
         sleep(1)
-        let rotatedBreakerRow = app.buttons["选手 2"]
+        let rotatedBreakerRow = app.buttons["玩家 2"]
         XCTAssertTrue(rotatedBreakerRow.waitForExistence(timeout: 3), "未出现开球人选择面板")
         XCTAssertTrue(rotatedBreakerRow.isSelected, "普通胜后当前开球人应为选手 2")
         capture(
@@ -266,7 +266,7 @@ final class WatchNineBallUITests: XCTestCase {
             state: "全屏选人列表；对勾落在普通胜后自动轮转到的选手 2"
         )
 
-        app.buttons["选手 3"].tap()
+        app.buttons["玩家 3"].tap()
         sleep(1)
         capture(
             app, "3p_10_breaker_switched",
@@ -287,7 +287,7 @@ final class WatchNineBallUITests: XCTestCase {
         sleep(1)
         XCTAssertTrue(app.staticTexts["选择付分人"].waitForExistence(timeout: 3))
         XCTAssertTrue(
-            button(beginningWith: "选手 3", in: app).label.contains("开球"),
+            button(beginningWith: "玩家 3", in: app).label.contains("开球"),
             "非开球人打小金时推荐「开球」付分"
         )
         capture(
@@ -296,7 +296,7 @@ final class WatchNineBallUITests: XCTestCase {
             state: "单人付分的小金 → 推荐「开球」（选手 3），右侧 -7"
         )
 
-        button(beginningWith: "选手 2", in: app).tap()
+        button(beginningWith: "玩家 2", in: app).tap()
         sleep(1)
         capture(
             app, "3p_13_after_smallgold",
@@ -312,7 +312,7 @@ final class WatchNineBallUITests: XCTestCase {
             "3 人让杆应进入「选择继续击球人」二级页"
         )
         XCTAssertTrue(
-            button(beginningWith: "选手 2", in: app).label.contains("下家"),
+            button(beginningWith: "玩家 2", in: app).label.contains("下家"),
             "让杆推荐下家（选手 2）"
         )
         capture(
@@ -321,7 +321,7 @@ final class WatchNineBallUITests: XCTestCase {
             state: "让杆 → 推荐「下家」（选手 2），行尾「接杆」标记，不计分"
         )
 
-        button(beginningWith: "选手 2", in: app).tap()
+        button(beginningWith: "玩家 2", in: app).tap()
         sleep(1)
         capture(
             app, "3p_15_after_handoff",
@@ -405,7 +405,7 @@ final class WatchNineBallUITests: XCTestCase {
             state: "3 个候选（选手 1/3/4）；绿框推荐上家（选手 1），-4"
         )
 
-        button(beginningWith: "选手 4", in: app).tap()
+        button(beginningWith: "玩家 4", in: app).tap()
         sleep(1)
         capture(
             app, "4p_04_after_normal_win",
@@ -423,7 +423,7 @@ final class WatchNineBallUITests: XCTestCase {
 
         app.buttons["本局开球人"].tap()
         sleep(1)
-        let rotated = app.buttons["选手 3"]
+        let rotated = app.buttons["玩家 3"]
         XCTAssertTrue(rotated.waitForExistence(timeout: 3), "未出现 4 人开球人面板")
         XCTAssertTrue(rotated.isSelected, "普通胜后当前开球人应为选手 3")
         capture(
@@ -432,7 +432,7 @@ final class WatchNineBallUITests: XCTestCase {
             state: "4 行紧凑列表；对勾落在轮转后的选手 3"
         )
 
-        app.buttons["选手 4"].tap()
+        app.buttons["玩家 4"].tap()
         sleep(1)
         capture(
             app, "4p_07_breaker_switched",

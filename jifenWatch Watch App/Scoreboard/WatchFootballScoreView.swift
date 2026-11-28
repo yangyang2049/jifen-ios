@@ -216,6 +216,7 @@ struct WatchFootballScoreView: View {
                     ],
                     undoAvailable: linkedSessionId == nil && finishUndoAvailable,
                     canPlayAgain: linkedSessionId == nil ? !scoringLocked : canStartLinkedNextMatch,
+                    canExit: !store.isPendingLinkedFinish,
                     onUndo: undo,
                     onPlayAgain: restartMatch,
                     onExit: {
@@ -272,18 +273,19 @@ struct WatchFootballScoreView: View {
 
     @ViewBuilder
     private var board: some View {
+        let layout = TeamScreenLayout(sidesSwapped: state.sidesSwapped)
         if isHorizontal {
             HStack(spacing: 0) {
-                half(.left)
-                half(.right)
+                half(layout.engineSide(onScreen: .left))
+                half(layout.engineSide(onScreen: .right))
             }
         } else {
             GeometryReader { proxy in
                 let halfHeight = proxy.size.height / 2
                 VStack(spacing: 0) {
-                    half(.left)
+                    half(layout.engineSide(onScreen: .left))
                         .frame(height: halfHeight)
-                    half(.right)
+                    half(layout.engineSide(onScreen: .right))
                         .frame(height: halfHeight)
                 }
             }
@@ -405,7 +407,13 @@ struct WatchFootballScoreView: View {
 
     /// 5-a-side after kick-off: the entire capsule toggles the clock.
     private var fiveV5ClockPanel: some View {
-        Button(action: toggleClock) {
+        Button {
+            if periodCompleted {
+                handleClockTap()
+            } else {
+                toggleClock()
+            }
+        } label: {
             HStack(spacing: 6) {
                 halfBadge
                 Text(clockText)
@@ -421,15 +429,22 @@ struct WatchFootballScoreView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(
-            clockRunning
-                ? NSLocalizedString("watch_football_pause", value: "暂停", comment: "")
-                : NSLocalizedString("watch_football_resume", value: "继续", comment: "")
-        )
+        .accessibilityLabel(fiveV5ClockActionLabel)
         .accessibilityValue(
             "\(WatchFootballRules.stageTitle(clockStage)) \(clockText)"
         )
         .padding(.bottom, isHorizontal ? 8 : 0)
+    }
+
+    private var fiveV5ClockActionLabel: String {
+        if periodCompleted {
+            return clockStage == 1
+                ? NSLocalizedString("football_switch_half", value: "进入下半场", comment: "")
+                : NSLocalizedString("watch_end_match", value: "结束", comment: "")
+        }
+        return clockRunning
+            ? NSLocalizedString("watch_football_pause", value: "暂停", comment: "")
+            : NSLocalizedString("watch_football_resume", value: "继续", comment: "")
     }
 
     @ViewBuilder
@@ -494,13 +509,19 @@ struct WatchFootballScoreView: View {
 
     private var menuExtraActions: [WatchMenuExtraAction] {
         var actions = footballMenuActions
-        if hasCurrentLinkedMatch {
+        if hasCurrentLinkedMatch, let linkedHandle {
             actions.append(WatchMenuExtraAction(
                 id: "football_sync_scores", title: linkedSyncLabel, systemImage: "arrow.clockwise", action: {
                     showMenu = false
                     syncLinkedScores()
                 }
             ))
+            actions.append(WatchLinkedMatchState.endLinkAction(
+                for: linkedHandle, using: linkService, isPendingFinish: { store.isPendingLinkedFinish }
+            ) {
+                showMenu = false
+                flushPendingGoal()
+            })
         }
         return actions
     }
@@ -1063,6 +1084,7 @@ struct WatchFootballScoreView: View {
     }
 
     private func exitBoard() {
+        guard !store.isPendingLinkedFinish else { return }
         if hasCurrentLinkedMatch, let linkedHandle {
             if !scoringLocked { flushPendingGoal() }
             persistResumeSession()
@@ -1085,8 +1107,13 @@ struct WatchFootballScoreView: View {
             if store.savedRecordID != nil { resumeStore.clear() }
             return
         }
+        let liveElapsed = FootballMatchReducer.displayElapsedSeconds(
+            state: state,
+            at: Int64((Date().timeIntervalSince1970 * 1_000).rounded())
+        )
         let hasProgress = state.leftScore + state.rightScore > 0
             || state.timer.elapsedSeconds > 0
+            || liveElapsed > 0
             || state.timer.stage > 1
             || store.canUndo
         guard hasProgress else {

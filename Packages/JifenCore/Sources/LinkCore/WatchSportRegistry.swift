@@ -101,6 +101,7 @@ public enum WatchSportRegistry {
 
         switch snapshot {
         case .rally(let state):
+            guard setup.gameType != .shuttlecock || state.competitionFormat != .team else { return false }
             let hasFourDoublesPlayers = state.doubles?.playerNames.count == 4
             if descriptor.isDoubles { return hasFourDoublesPlayers }
             return state.doubles == nil || (setup.gameType == .shuttlecock && hasFourDoublesPlayers)
@@ -110,7 +111,11 @@ public enum WatchSportRegistry {
             return setup.participantNames.count == 2
         case .nineBall(let state):
             return nineBallPlayerCounts.contains(state.playerCount)
-        case .archery, .football, .basketballTraining:
+                && (1...3).contains(state.ruleVersion)
+                && (!state.isTournament || state.playerCount == 2)
+        case .football(let state):
+            return state.isFiveAside == (setup.gameType == .football5v5)
+        case .archery, .basketballTraining:
             return true
         }
     }

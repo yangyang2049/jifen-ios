@@ -92,12 +92,12 @@ final class WatchLinkService {
     var acceptedSetup: LinkedSetupRequest?
     var latestSnapshot: LinkedSnapshotUpdate?
     /// 联动会话恒为 `.shared`：两端都能计分，不再有主控/跟随角色。
-    internal(set) var connectivityStatus: WatchConnectivityStatus
-    internal(set) var phoneLinkTestState: WatchPhoneLinkTestState = .idle
-    internal(set) var phoneLinkTestFailure: WatchPhoneLinkTestFailure?
-    internal(set) var lastCommunicationAtEpochMilliseconds: Int64
-    internal(set) var commonNamesSyncFailed = false
-    internal(set) var lastLinkErrorMessage: String?
+    var connectivityStatus: WatchConnectivityStatus
+    var phoneLinkTestState: WatchPhoneLinkTestState = .idle
+    var phoneLinkTestFailure: WatchPhoneLinkTestFailure?
+    var lastCommunicationAtEpochMilliseconds: Int64
+    var commonNamesSyncFailed = false
+    var lastLinkErrorMessage: String?
 
     let transport: any WatchLinkTransport
     let contextStore: any LinkDataStore

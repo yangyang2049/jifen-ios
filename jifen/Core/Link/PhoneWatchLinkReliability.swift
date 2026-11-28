@@ -118,7 +118,7 @@ extension PhoneWatchLinkService {
                 }
             }
             Task { [weak self] in
-                guard let self else { return }
+                guard let self, self.pendingSetupMessageId == envelope.messageId else { return }
                 do {
                     // setup 信封内嵌 LinkedScoreboardSetup（含 detailedActions），
                     // 接管场景下可能超限，统一走裁剪编码。
@@ -224,7 +224,12 @@ extension PhoneWatchLinkService {
                     rescheduleRetryIfNeeded()
                 }
                 do {
-                    try await sendEnvelope(envelope)
+                    let data = try JSONEncoder().encode(envelope)
+                    // 与手表端同口径：结束帧走 transferUserInfo 可靠通道。手表熄屏/
+                    // 后台时系统会排队投递，本地允许立即出队并清空会话；sendRealtime
+                    // 是伪异步（异步 WCError 不回到 await），用它发结束帧会既空转重试、
+                    // 又可能在发出后异步失败导致 .sessionLeft 永久丢失。
+                    try transport.enqueueDurable(data)
                     if activeSession?.handle == request.handle {
                         // Retire the durable resume pointer before dropping the queued end.
                         try contextStore.removeOrThrow(forKey: contextKey)
@@ -236,8 +241,8 @@ extension PhoneWatchLinkService {
                         pendingSessionEnds = previousRequests
                     }
                 } catch {
-                    // 会话结束消息的后台重发失败（如手表暂不可达）不弹窗，
-                    // 重试循环与连接恢复时的 flush 会继续投递。
+                    // 入队失败（会话未激活等）静默留在队列，重试循环与连接恢复时
+                    // 的 flush 会继续投递。
                     #if DEBUG
                     print("[PhoneLink] flushPendingSessionEnds failed: \(error.localizedDescription)")
                     #endif

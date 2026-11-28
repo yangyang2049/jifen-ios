@@ -88,7 +88,7 @@ extension WatchLinkResumeContext {
     var sessionId: UUID { handle.sessionId }
 }
 
-struct WatchResumeSession: Codable, Sendable {
+nonisolated struct WatchResumeSession: Codable, Sendable {
     /// 首发格式直接起算：restore 只接受当前 schema 版本，旧版本会话一律视为
     /// 无会话丢弃，不做任何迁移。v4 起联动草稿只保存完整 handle 引用，
     /// 会话身份、revision 与权威快照全部来自 link/ 联动上下文。v5 统一保存 Reducer bundle。
@@ -104,6 +104,7 @@ struct WatchResumeSession: Codable, Sendable {
     /// 仅用于匹配同一场次的完整 handle 引用；nil 表示本地独立比赛。
     let linkHandle: LinkedMatchHandle?
 
+    @MainActor
     init(
         savedAt: Date = Date(),
         startedAt: Date,
@@ -169,13 +170,13 @@ final class WatchResumeSessionStore {
     /// 由后台 Task 完成整个 JSONEncoder().encode + 原子写文件，消除每次得分
     /// 在主线程同步编码全量 undoFrames + actionLog。切后台/退出计分板时
     /// flushPendingWrite 同步落盘保证不丢。
-    private var pendingWrite: WatchResumeSession?
+    private var pendingWrite: (session: WatchResumeSession, generation: Int)?
     private var pendingWriteTask: Task<Void, Never>?
     private static let writeDebounceNanoseconds: UInt64 = 750_000_000
     /// 生成号 + 锁：清空/冲刷后作废在途后台写，确保旧草稿不会复活；
     /// 校验生成号与落盘在同一临界区完成，关闭「校验后、写入前被清空」的窗口。
     /// 计数器自带锁，nonisolated 后台写路径也能安全读写。
-    private final class WriteGenerationCounter: @unchecked Sendable {
+    nonisolated private final class WriteGenerationCounter: @unchecked Sendable {
         private let lock = NSLock()
         private var value = 0
         func next() -> Int {
@@ -184,16 +185,10 @@ final class WatchResumeSessionStore {
             value += 1
             return value
         }
-        var current: Int {
+        func withCurrent<Result>(_ body: (Int) throws -> Result) rethrows -> Result {
             lock.lock()
             defer { lock.unlock() }
-            return value
-        }
-
-        func withCurrent(_ body: (Int) -> Void) {
-            lock.lock()
-            defer { lock.unlock() }
-            body(value)
+            return try body(value)
         }
     }
     private let writeGenerationCounter = WriteGenerationCounter()
@@ -220,6 +215,7 @@ final class WatchResumeSessionStore {
 
     func reload() {
         flushPendingWrite()
+        guard pendingWrite == nil else { return }
         restoreAttemptCount += 1
         os_signpost(.begin, log: Self.startupLog, name: "WatchResumeRestore")
         defer {
@@ -253,35 +249,37 @@ final class WatchResumeSessionStore {
         // 主线程只保存内存引用与待写值类型快照，编码与写盘全部移出主线程。
         session = refreshed
         lastErrorMessage = nil
-        pendingWrite = refreshed
+        pendingWrite = (refreshed, invalidatePendingBackgroundWrites())
         pendingWriteTask?.cancel()
         pendingWriteTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: Self.writeDebounceNanoseconds)
             guard !Task.isCancelled else { return }
-            await self?.performDebouncedWrite()
+            self?.performDebouncedWrite()
         }
     }
 
     private func performDebouncedWrite() {
+        // Keep the newest draft available until it is durable so reload or
+        // backgrounding can still flush it while encoding is in flight.
         guard let pending = pendingWrite else { return }
-        pendingWrite = nil
         pendingWriteTask = nil
-        scheduleBackgroundWrite(of: pending)
-    }
-
-    /// 生成号作废 + 后台编码写盘。encode 可能失败（极少见）：失败时回主线程
-    /// 报错，不吞掉持久化异常。
-    private func scheduleBackgroundWrite(of value: WatchResumeSession) {
-        let generation = invalidatePendingBackgroundWrites()
         let url = currentFileURL
         Task.detached(priority: .utility) { [weak self] in
             do {
-                let data = try JSONEncoder().encode(value)
-                self?.writeAtomically(data, to: url, generation: generation)
+                let data = try JSONEncoder().encode(pending.session)
+                if try self?.writeAtomically(data, to: url, generation: pending.generation) == true {
+                    await self?.finishWrite(generation: pending.generation)
+                }
             } catch {
-                await self?.reportEncodeFailure(error)
+                await self?.reportWriteFailure(error, generation: pending.generation)
             }
         }
+    }
+
+    private func finishWrite(generation: Int) {
+        guard pendingWrite?.generation == generation else { return }
+        pendingWrite = nil
+        lastErrorMessage = nil
     }
 
     /// 立即落盘待写数据（切后台/退出计分板前调用）。同步编码 + 生成号校验写盘。
@@ -289,20 +287,15 @@ final class WatchResumeSessionStore {
         pendingWriteTask?.cancel()
         pendingWriteTask = nil
         guard let pending = pendingWrite else { return }
-        pendingWrite = nil
         let generation = invalidatePendingBackgroundWrites()
+        pendingWrite = (pending.session, generation)
         do {
-            let data = try JSONEncoder().encode(pending)
-            writeAtomically(data, to: currentFileURL, generation: generation)
+            let data = try JSONEncoder().encode(pending.session)
+            if try writeAtomically(data, to: currentFileURL, generation: generation) {
+                finishWrite(generation: generation)
+            }
         } catch {
-            lastErrorMessage = String(
-                format: NSLocalizedString(
-                    "resume_persistence_failed",
-                    value: "无法保存续玩数据：%@",
-                    comment: ""
-                ),
-                error.localizedDescription
-            )
+            reportWriteFailure(error, generation: generation)
         }
     }
 
@@ -375,15 +368,16 @@ final class WatchResumeSessionStore {
 
     /// 校验生成号与写入在同一临界区：clear() 先递增生成号再删文件，
     /// 在途后台写要么在此之前完成（随后被 clear 删除），要么被作废跳过。
-    nonisolated private func writeAtomically(_ data: Data, to url: URL, generation: Int) {
-        writeGenerationCounter.withCurrent { current in
-            guard generation == current else { return }
-            try? data.write(to: url, options: .atomic)
+    nonisolated private func writeAtomically(_ data: Data, to url: URL, generation: Int) throws -> Bool {
+        try writeGenerationCounter.withCurrent { current in
+            guard generation == current else { return false }
+            try data.write(to: url, options: .atomic)
+            return true
         }
     }
 
-    @MainActor
-    private func reportEncodeFailure(_ error: Error) {
+    private func reportWriteFailure(_ error: Error, generation: Int) {
+        guard pendingWrite?.generation == generation else { return }
         lastErrorMessage = String(
             format: NSLocalizedString(
                 "resume_persistence_failed",
@@ -612,7 +606,7 @@ final class WatchResumeSessionStore {
         pendingWriteTask = nil
         pendingWrite = nil
         // 先作废在途后台写再删文件：清空后旧草稿不会复活。
-        invalidatePendingBackgroundWrites()
+        _ = invalidatePendingBackgroundWrites()
         try? FileManager.default.removeItem(at: currentFileURL)
         session = nil
     }

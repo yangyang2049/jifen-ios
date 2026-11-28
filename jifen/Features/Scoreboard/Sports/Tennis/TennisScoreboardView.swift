@@ -469,6 +469,19 @@ struct TennisScoreboardView: View {
             guard let update else { return }
             applyLinkedUpdate(update, startsNewMatch: update.beginsMatch(after: previous))
         }
+        .onChange(of: watchLinkService.activeSessionId, initial: true) { _, sessionId in
+            // 手表主动结束联动后手机收到 .sessionLeft，service 已 clearSession（连带
+            // latestRemoteSnapshot/mergedDetailedActions）；store 已保留最后权威投影，
+            // 直接转独立模式，否则永久只读且退出跳过本地保存。
+            guard let watchSessionId, sessionId != watchSessionId else { return }
+            if let update = watchLinkService.latestRemoteSnapshot { applyLinkedUpdate(update) }
+            // 仅在会话已整体清空（sessionId == nil）时才收养终局记录 ID，
+            // 避免误读可能已经开局的下一场会话。
+            detachedLinkedFinishedRecordID = sessionId == nil && store.state.finished
+                ? watchLinkService.finishedRecordId : nil
+            self.watchSessionId = nil
+            store.continueStandaloneFromLink()
+        }
         .onChange(of: showMenu) { _, isOpen in
             if !isOpen { menuConfirm.clear() }
             updateImmersiveForBlocking()

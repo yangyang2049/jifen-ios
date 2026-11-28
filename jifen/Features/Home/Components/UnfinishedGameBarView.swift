@@ -276,6 +276,10 @@ struct UnfinishedGameSummary: Sendable {
         case .rally(let state):
             result.team1Name = state.leftName
             result.team2Name = state.rightName
+            if descriptor.gameType == .shuttlecock {
+                result.competitionFormat = state.competitionFormat ?? (state.doubles == nil ? .singles : .doubles)
+                result.isSingles = state.doubles == nil
+            }
             result.maxSets = state.rules.maxSets
             result.matchCompletionMode = state.rules.matchCompletionMode
             result.pointsPerSet = state.rules.pointsToWinSet
@@ -332,6 +336,16 @@ struct UnfinishedGameSummary: Sendable {
             result.nineBallNormalWin = state.config.normalWin
             result.nineBallBallInHand = state.config.ballInHand
             result.nineBallFoul = state.config.foul
+            // v3 规则必须完整带回，否则首页续玩联动九球会丢赛制/让杆/开球等配置。
+            result.nineBallSmallGoldAllPay = state.config.smallGoldAllPay
+            result.nineBallGoldRetainsBreak = state.config.goldRetainsBreak
+            result.nineBallRuleFamily = state.config.ruleFamily.rawValue
+            result.nineBallPointScheme = state.config.pointScheme.rawValue
+            result.nineBallHandoffEnabled = state.config.handoffEnabled
+            result.nineBallThirdFoul = state.config.thirdFoul
+            result.nineBallBreakRule = state.config.breakRule.rawValue
+            result.nineBallTotalRacks = state.config.totalRacks
+            result.nineBallBreakerPlayer = state.breakerPlayer
         case .snooker(let state):
             result.maxSets = state.maxFrames
             result.servingSide = state.firstBreaker.rawValue

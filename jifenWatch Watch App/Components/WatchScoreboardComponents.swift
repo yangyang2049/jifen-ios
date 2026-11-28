@@ -674,6 +674,7 @@ struct WatchFinishedOverlay: View {
     var winner: Winner = .highestScore
     let undoAvailable: Bool
     var canPlayAgain = true
+    var canExit = true
     let onUndo: () -> Void
     let onPlayAgain: () -> Void
     let onExit: () -> Void
@@ -832,6 +833,7 @@ struct WatchFinishedOverlay: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .disabled(!canExit)
             .accessibilityLabel(NSLocalizedString("watch_finished_home", value: "返回首页", comment: "Leave the finished match and return home"))
             .accessibilityIdentifier("watch_finished_home")
 

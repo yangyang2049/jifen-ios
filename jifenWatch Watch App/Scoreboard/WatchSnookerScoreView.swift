@@ -215,7 +215,7 @@ struct WatchSnookerScoreView: View {
             if showFrameSettlement {
                 snookerFrameSettlementPanel
             }
-            if state.frameCompletePending {
+            if !state.finished, state.frameCompletePending {
                 snookerNextFramePanel
             }
             finishLayer
@@ -598,6 +598,7 @@ struct WatchSnookerScoreView: View {
                 .buttonStyle(.plain)
                 .frame(width: WatchLayout.overlayActionButtonWidth)
                 Button {
+                    guard !scoringLocked else { return }
                     confirmation = .finish
                 } label: {
                     Text(NSLocalizedString("watch_menu_end_match", value: "结束比赛", comment: ""))
@@ -710,7 +711,7 @@ struct WatchSnookerScoreView: View {
 
     private var menuGesturesEnabled: Bool {
         !store.isPendingLinkedFinish && !state.finished && !showMenu && scoringSide == nil && pendingFoul == nil && !showFrameSettlement
-            && !state.frameCompletePending && confirmation == nil && !showFinishedOverlay
+            && (!state.frameCompletePending || linkedMatchUnavailable) && confirmation == nil && !showFinishedOverlay
     }
 
     private func applyLinkedUpdate(_ update: WatchLinkedIntentUpdate?) {

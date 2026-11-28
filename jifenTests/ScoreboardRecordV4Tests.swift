@@ -2652,6 +2652,140 @@ final class ScoreboardRecordV4Tests: XCTestCase {
         })
     }
 
+    /// L-P1-5 验收：手表独立记录导入账本的实际读写回归。
+    func testWatchIngestLedgerSurvivesRestartAndGuardsDeletedRecordFromRedelivery() throws {
+        let root = temporaryRecordRoot("watch-ingest-ledger")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ScoreboardRecordFileStore(rootURL: root)
+        let record = makeRecordWithStart(id: "w_ledger", startTime: 1_700_000_000)
+        try store.save(record)
+        XCTAssertTrue(store.markWatchRecordIngested(id: record.id))
+        XCTAssertTrue(store.hasIngestedWatchRecord(id: record.id))
+
+        // 删除手机端记录后重复投递：账本仍在，记录不复活。
+        XCTAssertTrue(store.delete(id: record.id))
+        XCTAssertNil(store.loadRecord(id: record.id))
+        XCTAssertTrue(store.hasIngestedWatchRecord(id: record.id))
+
+        // 进程重启（新实例重读账本文件）语义不变。
+        let reopened = ScoreboardRecordFileStore(rootURL: root)
+        XCTAssertTrue(reopened.hasIngestedWatchRecord(id: record.id))
+        XCTAssertFalse(reopened.hasIngestedWatchRecord(id: "w_other"))
+    }
+
+    func testWatchIngestLedgerResetsWithClearAllStoredData() throws {
+        let root = temporaryRecordRoot("watch-ingest-clear")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ScoreboardRecordFileStore(rootURL: root)
+        XCTAssertTrue(store.markWatchRecordIngested(id: "w_reset"))
+
+        try store.clearAllStoredData()
+        // 同一实例的缓存必须随 rootURL 删除一起失效。
+        XCTAssertFalse(store.hasIngestedWatchRecord(id: "w_reset"))
+        let reopened = ScoreboardRecordFileStore(rootURL: root)
+        XCTAssertFalse(reopened.hasIngestedWatchRecord(id: "w_reset"))
+    }
+
+    func testExistingRecordRegistersIntoWatchIngestLedgerWithoutRewrite() throws {
+        // 升级前导入的记录没有账本条目：按“已存在即登记并 ACK”处理，
+        // 不重写文件，且登记幂等。
+        let root = temporaryRecordRoot("watch-ingest-existing")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ScoreboardRecordFileStore(rootURL: root)
+        var record = makeRecordWithStart(id: "w_upgrade", startTime: 1_700_000_000)
+        record.team1FinalScore = 21
+        try store.save(record)
+        let savedBody = try Data(contentsOf: recordBodyURL(in: root, id: record.id, decoder: decoder()))
+
+        XCTAssertFalse(store.hasIngestedWatchRecord(id: record.id))
+        XCTAssertNotNil(store.loadRecord(id: record.id))
+
+        XCTAssertTrue(store.markWatchRecordIngested(id: record.id))
+        XCTAssertTrue(store.hasIngestedWatchRecord(id: record.id))
+        XCTAssertTrue(store.markWatchRecordIngested(id: record.id))
+        let reopenedBody = try Data(contentsOf: recordBodyURL(in: root, id: record.id, decoder: decoder()))
+        XCTAssertEqual(savedBody, reopenedBody)
+        XCTAssertEqual(store.loadRecord(id: record.id)?.team1FinalScore, 21)
+    }
+
+    func testWatchIngestLedgerPersistenceFailureIsReportedNotAcked() throws {
+        let root = temporaryRecordRoot("watch-ingest-failure")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ScoreboardRecordFileStore(rootURL: root)
+        // 账本写入路径被目录占位：持久化失败必须返回 false（不 ACK），
+        // 让手表保留待发重投，而不是 ACK 后丢失记账。
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("watch-ingest-ledger.json"),
+            withIntermediateDirectories: false
+        )
+        XCTAssertFalse(store.markWatchRecordIngested(id: "w_fail"))
+        XCTAssertFalse(store.hasIngestedWatchRecord(id: "w_fail"))
+    }
+
+    func testWatchIngestLedgerReadFailureFailsClosedWithoutWipingExistingEntries() throws {
+        let root = temporaryRecordRoot("watch-ingest-corrupt")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let ledgerURL = root.appendingPathComponent("watch-ingest-ledger.json")
+        let initialStore = ScoreboardRecordFileStore(rootURL: root)
+        XCTAssertTrue(initialStore.markWatchRecordIngested(id: "w_keep"))
+
+        let corrupt = Data("corrupt-ledger".utf8)
+        try corrupt.write(to: ledgerURL, options: .atomic)
+        let reopened = ScoreboardRecordFileStore(rootURL: root)
+        XCTAssertThrowsError(try reopened.hasIngestedWatchRecordThrowing(id: "w_keep"))
+        XCTAssertFalse(reopened.markWatchRecordIngested(id: "w_new"))
+        XCTAssertEqual(try Data(contentsOf: ledgerURL), corrupt)
+    }
+
+    func testWatchStandaloneRecordIngestorPreservesNotesAndDeleteTombstonesPreUpgradeRecord() throws {
+        let manager = ScoreboardRecordManager.shared
+        let editedId = "w_e2e_edited_\(UUID().uuidString)"
+        let preUpgradeId = "w_e2e_preupgrade_\(UUID().uuidString)"
+        defer {
+            _ = manager.deleteRecord(editedId)
+            _ = manager.deleteRecord(preUpgradeId)
+        }
+
+        let initialPayload = WatchRecordTransferPayload(
+            id: editedId, kind: .sport(.badminton), source: .watchLocal,
+            startEpochMilliseconds: 1_700_000_000_000, endEpochMilliseconds: 1_700_000_060_000,
+            durationSeconds: 60, team1Name: "甲", team2Name: "乙",
+            team1FinalScore: 11, team2FinalScore: 8
+        )
+        XCTAssertEqual(try WatchStandaloneRecordIngestor.ingest(initialPayload), editedId)
+        var edited = try XCTUnwrap(manager.getRecordById(editedId))
+        edited.note = "保留手机备注"
+        edited.team1FinalScore = 21
+        try manager.saveScoreboardRecord(edited)
+
+        let duplicatePayload = WatchRecordTransferPayload(
+            id: editedId, kind: .sport(.badminton), source: .watchLocal,
+            startEpochMilliseconds: 1_700_000_000_000, endEpochMilliseconds: 1_700_000_060_000,
+            durationSeconds: 60, team1Name: "甲", team2Name: "乙",
+            team1FinalScore: 11, team2FinalScore: 8
+        )
+        XCTAssertEqual(try WatchStandaloneRecordIngestor.ingest(duplicatePayload), editedId)
+        let afterDuplicate = try XCTUnwrap(manager.getRecordById(editedId))
+        XCTAssertEqual(afterDuplicate.note, "保留手机备注")
+        XCTAssertEqual(afterDuplicate.team1FinalScore, 21)
+
+        // 模拟升级前已导入（未在账本中）：删除后重投不得复活。
+        let legacy = makeRecord(id: preUpgradeId, gameType: .badminton)
+        try manager.saveScoreboardRecord(legacy)
+        XCTAssertTrue(manager.deleteRecord(preUpgradeId))
+        XCTAssertTrue(manager.hasIngestedWatchRecord(id: preUpgradeId))
+
+        let legacyRedelivery = WatchRecordTransferPayload(
+            id: preUpgradeId, kind: .sport(.badminton), source: .watchLocal,
+            startEpochMilliseconds: 1_700_000_100_000, endEpochMilliseconds: 1_700_000_160_000,
+            durationSeconds: 60, team1Name: "A", team2Name: "B",
+            team1FinalScore: 11, team2FinalScore: 7
+        )
+        XCTAssertEqual(try WatchStandaloneRecordIngestor.ingest(legacyRedelivery), preUpgradeId)
+        XCTAssertNil(manager.getRecordById(preUpgradeId))
+    }
+
     private func temporaryRecordRoot(_ label: String) -> URL {
         FileManager.default.temporaryDirectory
             .appendingPathComponent("\(label)-\(UUID().uuidString)", isDirectory: true)

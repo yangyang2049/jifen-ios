@@ -120,7 +120,7 @@ enum WatchDefaultTeamNames {
 
     private static func usesTeamCommonNames(_ gameType: GameType) -> Bool {
         switch gameType {
-        case .football, .basketball, .threeBasketball,
+        case .football, .football5v5, .basketball, .threeBasketball,
              .volleyball, .airVolleyball, .beachVolleyball,
              .guandan, .shengji, .simpleScore:
             return true
