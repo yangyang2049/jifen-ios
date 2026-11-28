@@ -29,15 +29,13 @@ struct WatchSettingsView: View {
         ScrollView {
             VStack(spacing: 8) {
                 navigationRow(
-                    title: NSLocalizedString("watch_common_names_title", value: "常用名称", comment: "")
-                ) {
-                    WatchCommonNamesView()
-                }
+                    title: NSLocalizedString("watch_common_names_title", value: "常用名称", comment: ""),
+                    destination: .commonNames
+                )
                 navigationRow(
-                    title: NSLocalizedString("watch_phone_link_title", value: "手机联动", comment: "")
-                ) {
-                    WatchPhoneLinkView()
-                }
+                    title: NSLocalizedString("watch_phone_link_title", value: "手机联动", comment: ""),
+                    destination: .phoneLink
+                )
                 settingRow(title: NSLocalizedString("vibration", comment: "Vibration"), isOn: $vibrationEnabled)
                 settingRow(title: NSLocalizedString("sound", comment: "Sound"), isOn: $soundEnabled)
                 settingRow(
@@ -63,28 +61,24 @@ struct WatchSettingsView: View {
                 layoutRow()
                 usageGuideRow()
                 navigationRow(
-                    title: NSLocalizedString("watch_feedback", value: "意见反馈", comment: "")
-                ) {
-                    WatchFeedbackView()
-                }
+                    title: NSLocalizedString("watch_feedback", value: "意见反馈", comment: ""),
+                    destination: .feedback
+                )
                 navigationRow(
-                    title: NSLocalizedString("watch_contact_us", value: "联系我们", comment: "")
-                ) {
-                    WatchContactView()
-                }
+                    title: NSLocalizedString("watch_contact_us", value: "联系我们", comment: ""),
+                    destination: .contact
+                )
                 // 对齐鸿蒙 WatchSettingsTab：中文环境才给微信群入口。
                 if isChineseLocale {
                     navigationRow(
-                        title: NSLocalizedString("watch_wechat_group_title", value: "用户微信群", comment: "")
-                    ) {
-                        WatchWechatGroupView()
-                    }
+                        title: NSLocalizedString("watch_wechat_group_title", value: "用户微信群", comment: ""),
+                        destination: .wechatGroup
+                    )
                 }
                 navigationRow(
-                    title: NSLocalizedString("watch_about_us", value: "关于我们", comment: "")
-                ) {
-                    WatchAboutView()
-                }
+                    title: NSLocalizedString("watch_about_us", value: "关于我们", comment: ""),
+                    destination: .about
+                )
 
                 Spacer(minLength: 16)
 
@@ -136,11 +130,11 @@ struct WatchSettingsView: View {
         }
     }
 
-    private func navigationRow<Destination: View>(
+    private func navigationRow(
         title: String,
-        @ViewBuilder destination: () -> Destination
+        destination: WatchNavigationRoute.SettingsDestination
     ) -> some View {
-        NavigationLink(destination: destination()) {
+        NavigationLink(value: WatchNavigationRoute.settings(destination)) {
             HStack {
                 Text(title)
                     .font(.system(size: 16, weight: .medium))

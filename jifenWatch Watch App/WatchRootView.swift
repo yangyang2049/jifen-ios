@@ -8,22 +8,21 @@ struct WatchRootView: View {
     @Environment(WatchLinkService.self) private var linkService
     @Environment(WatchResumeSessionStore.self) private var resumeStore
     @Environment(\.scenePhase) private var scenePhase
-    @State private var scoreboardRoute: WatchScoreboardRoute? = nil
+    // Single typed path for the root NavigationStack so scoreboards, tools, records,
+    // and settings share one coherent value-based stack. Each `.scoreboard` entry
+    // carries a fresh `launchID` so SwiftUI rebuilds the board (and its session store)
+    // instead of reusing a previously mounted board's `@State`.
+    @State private var navigationPath: [WatchNavigationRoute] = []
     @State private var activeResumeSession: WatchResumeSession?
     @State private var linkedSetup: LinkedScoreboardSetup?
     @State private var linkedSessionId: UUID?
     @State private var confirmDeadline: Date?
     @State private var excludedOperationsNotice: Int?
-    // Regenerated on every scoreboard launch. Applied as `.id(...)` to the pushed
-    // destination so SwiftUI rebuilds the board (and its session store) from the
-    // freshly received Setup instead of reusing a previously-mounted board's
-    // @State — which could still carry a historical session's names.
-    @State private var scoreboardLaunchID = UUID()
 
     private static let confirmTimeoutSeconds: TimeInterval = 20
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $navigationPath) {
             ZStack {
                 WatchTheme.background.ignoresSafeArea()
                 WatchTabView(
@@ -31,9 +30,8 @@ struct WatchRootView: View {
                     onResume: resume
                 )
             }
-            .navigationDestination(item: $scoreboardRoute) { route in
-                destinationView(for: route)
-                    .id(scoreboardLaunchID)
+            .navigationDestination(for: WatchNavigationRoute.self) { destination in
+                rootDestinationView(for: destination)
             }
         }
         .accentColor(WatchTheme.accent)
@@ -120,11 +118,11 @@ struct WatchRootView: View {
                 resumeStore.clear()
                 linkedSetup = nil
                 linkedSessionId = nil
-                scoreboardRoute = nil
+                WatchNavigationRoute.dismissScoreboardIfPresent(in: &navigationPath)
             }
         }
-        .onChange(of: scoreboardRoute) { _, route in
-            if route == nil {
+        .onChange(of: navigationPath) { _, path in
+            if WatchNavigationRoute.activeScoreboardRoute(in: path) == nil {
                 activeResumeSession = nil
             }
         }
@@ -173,13 +171,13 @@ struct WatchRootView: View {
         }
         activeResumeSession = displaySession
         _ = resumeStore.consume()
-        scoreboardLaunchID = UUID()
-        scoreboardRoute = route
+        WatchNavigationRoute.replaceWithScoreboard(route, in: &navigationPath)
         WatchTelemetry.scoreboardOpened(isLinked: false, isResumed: true)
     }
 
     private func restoreLinkedBoardIfNeeded() {
-        guard scoreboardRoute == nil, let update = linkService.intentSync.update,
+        guard WatchNavigationRoute.activeScoreboardRoute(in: navigationPath) == nil,
+              let update = linkService.intentSync.update,
               let setup = linkService.activeSetup, update.handle == linkService.activeHandle else { return }
         let shouldReveal = resumeStore.session == nil || update.isPendingFinish
             || (update.displayedSnapshot.isFinished && !update.confirmedSnapshot.isFinished)
@@ -200,8 +198,7 @@ struct WatchRootView: View {
         activeResumeSession = nil
         linkedSetup = projected
         linkedSessionId = handle.sessionId
-        scoreboardLaunchID = UUID()
-        scoreboardRoute = route
+        WatchNavigationRoute.replaceWithScoreboard(route, in: &navigationPath)
         if let resumedForTelemetry {
             WatchTelemetry.scoreboardOpened(isLinked: true, isResumed: resumedForTelemetry)
         }
@@ -213,6 +210,43 @@ struct WatchRootView: View {
               previous?.handle != update.handle
                   || previous?.excludedScoringOperationCount != update.excludedScoringOperationCount else { return }
         excludedOperationsNotice = update.excludedScoringOperationCount
+    }
+
+    @ViewBuilder
+    private func rootDestinationView(for destination: WatchNavigationRoute) -> some View {
+        switch destination {
+        case .scoreboard(let route, let launchID):
+            destinationView(for: route)
+                .id(launchID)
+        case .tool(let tool):
+            switch tool {
+            case .flipCoin:
+                WatchFlipCoinView()
+            case .randomNumber:
+                WatchRandomNumberView()
+            case .tenSecondChallenge:
+                WatchTenSecondChallengeView()
+            case .counter:
+                WatchCounterView()
+            }
+        case .recordDetail(let recordID):
+            WatchRecordDetailView(recordID: recordID)
+        case .settings(let setting):
+            switch setting {
+            case .commonNames:
+                WatchCommonNamesView()
+            case .phoneLink:
+                WatchPhoneLinkView()
+            case .feedback:
+                WatchFeedbackView()
+            case .contact:
+                WatchContactView()
+            case .wechatGroup:
+                WatchWechatGroupView()
+            case .about:
+                WatchAboutView()
+            }
+        }
     }
 
     @ViewBuilder
@@ -487,15 +521,14 @@ struct WatchRootView: View {
 
     private var localScoreboardRoute: Binding<WatchScoreboardRoute?> {
         Binding(
-            get: { scoreboardRoute },
+            get: { WatchNavigationRoute.activeScoreboardRoute(in: navigationPath) },
             set: { route in
                 guard let route else {
-                    scoreboardRoute = nil
+                    WatchNavigationRoute.dismissScoreboardIfPresent(in: &navigationPath)
                     return
                 }
                 if case .setup = route {
-                    scoreboardLaunchID = UUID()
-                    scoreboardRoute = route
+                    WatchNavigationRoute.replaceWithScoreboard(route, in: &navigationPath)
                 } else {
                     startLocalScoreboard(route)
                 }
@@ -527,8 +560,7 @@ struct WatchRootView: View {
         activeResumeSession = nil
         linkedSetup = nil
         linkedSessionId = nil
-        scoreboardLaunchID = UUID()
-        scoreboardRoute = route
+        WatchNavigationRoute.replaceWithScoreboard(route, in: &navigationPath)
         WatchTelemetry.scoreboardOpened(isLinked: false, isResumed: false)
     }
 

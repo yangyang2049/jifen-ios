@@ -4,7 +4,7 @@ struct WatchToolsTabView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
-                NavigationLink(destination: WatchFlipCoinView()) {
+                NavigationLink(value: WatchNavigationRoute.tool(.flipCoin)) {
                     WatchPillRow(
                         icon: "🪙",
                         iconAsset: WatchCatalogIconAssets.tool("flip_coin"),
@@ -13,7 +13,7 @@ struct WatchToolsTabView: View {
                 }
                 .buttonStyle(.plain)
 
-                NavigationLink(destination: WatchRandomNumberView()) {
+                NavigationLink(value: WatchNavigationRoute.tool(.randomNumber)) {
                     WatchPillRow(
                         icon: "🎲",
                         iconAsset: WatchCatalogIconAssets.tool("dice"),
@@ -22,7 +22,7 @@ struct WatchToolsTabView: View {
                 }
                 .buttonStyle(.plain)
 
-                NavigationLink(destination: WatchTenSecondChallengeView()) {
+                NavigationLink(value: WatchNavigationRoute.tool(.tenSecondChallenge)) {
                     WatchPillRow(
                         icon: "⏱️",
                         iconAsset: WatchCatalogIconAssets.tool("ten_second"),
@@ -31,7 +31,7 @@ struct WatchToolsTabView: View {
                 }
                 .buttonStyle(.plain)
 
-                NavigationLink(destination: WatchCounterView()) {
+                NavigationLink(value: WatchNavigationRoute.tool(.counter)) {
                     WatchPillRow(
                         icon: "➕",
                         iconAsset: WatchCatalogIconAssets.tool("simple_score"),

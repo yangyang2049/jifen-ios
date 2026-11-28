@@ -145,3 +145,51 @@ extension WatchScoreboardRoute {
         }
     }
 }
+
+enum WatchNavigationRoute: Hashable {
+    enum Tool: Hashable {
+        case flipCoin
+        case randomNumber
+        case tenSecondChallenge
+        case counter
+    }
+
+    enum SettingsDestination: Hashable {
+        case commonNames
+        case phoneLink
+        case feedback
+        case contact
+        case wechatGroup
+        case about
+    }
+
+    case scoreboard(WatchScoreboardRoute, launchID: UUID)
+    case tool(Tool)
+    case recordDetail(String)
+    case settings(SettingsDestination)
+
+    var scoreboardRoute: WatchScoreboardRoute? {
+        if case .scoreboard(let route, _) = self {
+            return route
+        }
+        return nil
+    }
+
+    static func activeScoreboardRoute(in path: [WatchNavigationRoute]) -> WatchScoreboardRoute? {
+        path.last?.scoreboardRoute
+    }
+
+    static func replaceWithScoreboard(
+        _ route: WatchScoreboardRoute,
+        launchID: UUID = UUID(),
+        in path: inout [WatchNavigationRoute]
+    ) {
+        path = [.scoreboard(route, launchID: launchID)]
+    }
+
+    static func dismissScoreboardIfPresent(in path: inout [WatchNavigationRoute]) {
+        if activeScoreboardRoute(in: path) != nil {
+            path.removeAll()
+        }
+    }
+}

@@ -2075,6 +2075,42 @@ final class WatchSportsSetupTests: XCTestCase {
         XCTAssertEqual(WatchTenSecondChallengePolicy.hapticType(for: 0.25), .light)
     }
 
+    func testWatchNavigationRouteReplacesStackAndPreservesNonScoreboardRoutes() {
+        var path: [WatchNavigationRoute] = [.settings(.phoneLink)]
+        XCTAssertNil(WatchNavigationRoute.activeScoreboardRoute(in: path))
+
+        let setupRoute = WatchScoreboardRoute.setup(sport: .pingpong, playerCount: 2)
+        WatchNavigationRoute.replaceWithScoreboard(setupRoute, in: &path)
+        XCTAssertEqual(path.count, 1)
+        XCTAssertEqual(WatchNavigationRoute.activeScoreboardRoute(in: path), setupRoute)
+
+        let configuredConfig = WatchScoreboardLaunchConfig(
+            draft: WatchSportsSetupDraft(sport: .pingpong, preferences: preferences)
+        )
+        let configuredRoute = WatchScoreboardRoute.configured(configuredConfig)
+        WatchNavigationRoute.replaceWithScoreboard(configuredRoute, in: &path)
+        XCTAssertEqual(path.count, 1)
+        XCTAssertEqual(WatchNavigationRoute.activeScoreboardRoute(in: path), configuredRoute)
+
+        let firstEntry = path[0]
+        WatchNavigationRoute.replaceWithScoreboard(configuredRoute, in: &path)
+        XCTAssertEqual(path.count, 1)
+        XCTAssertNotEqual(path[0], firstEntry)
+
+        WatchNavigationRoute.dismissScoreboardIfPresent(in: &path)
+        XCTAssertTrue(path.isEmpty)
+
+        for preservedRoute in [
+            WatchNavigationRoute.settings(.about),
+            WatchNavigationRoute.tool(.counter),
+            WatchNavigationRoute.recordDetail("rec-1")
+        ] {
+            var nonScoreboardPath = [preservedRoute]
+            WatchNavigationRoute.dismissScoreboardIfPresent(in: &nonScoreboardPath)
+            XCTAssertEqual(nonScoreboardPath, [preservedRoute])
+        }
+    }
+
     private func assertDefaultParticipantPair(
         _ gameType: ScoreCore.GameType,
         _ leftKey: String,

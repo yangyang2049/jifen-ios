@@ -25,7 +25,7 @@ struct WatchRecordListView: View {
                     // 最多 500 条：必须懒加载，VStack 会一次性构建全部行。
                     LazyVStack(spacing: 8) {
                         ForEach(records) { record in
-                            NavigationLink(destination: WatchRecordDetailView(recordID: record.id)) {
+                            NavigationLink(value: WatchNavigationRoute.recordDetail(record.id)) {
                                 recordRow(record)
                             }
                             .buttonStyle(.plain)
