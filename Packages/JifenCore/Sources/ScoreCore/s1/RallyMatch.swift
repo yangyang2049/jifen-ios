@@ -743,7 +743,9 @@ public struct RallyMatchReducer: DomainReducer {
             )
             var next = state
             next.pingPongAdministrativeActions = (next.pingPongAdministrativeActions ?? []) + [action]
-            let penaltyPoints = state.pingPongPenaltyStage(for: side).opponentPenaltyPoints
+            let penaltyPoints = type == .redCard
+                ? state.pingPongPenaltyStage(for: side).opponentPenaltyPoints
+                : 0
             guard penaltyPoints > 0 else {
                 return .init(state: next, events: [.pingPongAdministrativeAction(action)])
             }

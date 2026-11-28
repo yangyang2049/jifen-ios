@@ -409,6 +409,45 @@ private final class TestFootballClock: @unchecked Sendable, FootballClock {
     #expect(forfeited.events.contains(.matchFinished(winner: .right)))
 }
 
+@Test func pingPongTimeoutAndMedicalTimeoutAfterCardsAwardNoPenaltyPoints() {
+    let reducer = RallyMatchReducer()
+    var state = RallyMatchEngine.initial(leftName: "A", rightName: "B", rules: .pingPong())
+    state = reducer.reduce(state: state, intent: .pingPongAdministrativeAction(type: .yellowCard, side: .left), at: 1).state
+    #expect(state.pingPongPenaltyStage(for: .left) == .firstRed)
+
+    let timeout = reducer.reduce(state: state, intent: .pingPongAdministrativeAction(type: .timeout, side: .left), at: 2)
+    #expect(timeout.accepted)
+    #expect(timeout.state.leftPoints == 0 && timeout.state.rightPoints == 0)
+    #expect(timeout.state.pingPongPenaltyStage(for: .left) == .firstRed)
+    #expect(timeout.events.count == 1)
+    state = timeout.state
+
+    let medical1 = reducer.reduce(state: state, intent: .pingPongAdministrativeAction(type: .medicalTimeout, side: .left), at: 3)
+    #expect(medical1.accepted)
+    #expect(medical1.state.leftPoints == 0 && medical1.state.rightPoints == 0)
+    #expect(medical1.state.pingPongPenaltyStage(for: .left) == .firstRed)
+    #expect(medical1.events.count == 1)
+    state = medical1.state
+
+    let firstRed = reducer.reduce(state: state, intent: .pingPongAdministrativeAction(type: .redCard, side: .left), at: 4)
+    #expect(firstRed.accepted)
+    #expect(firstRed.state.rightPoints == 1)
+    #expect(firstRed.state.pingPongPenaltyStage(for: .left) == .secondRed)
+    state = firstRed.state
+
+    let medical2 = reducer.reduce(state: state, intent: .pingPongAdministrativeAction(type: .medicalTimeout, side: .left), at: 5)
+    #expect(medical2.accepted)
+    #expect(medical2.state.leftPoints == 0 && medical2.state.rightPoints == 1)
+    #expect(medical2.state.pingPongPenaltyStage(for: .left) == .secondRed)
+    #expect(medical2.events.count == 1)
+    state = medical2.state
+
+    let secondRed = reducer.reduce(state: state, intent: .pingPongAdministrativeAction(type: .redCard, side: .left), at: 6)
+    #expect(secondRed.accepted)
+    #expect(secondRed.state.rightPoints == 3)
+    #expect(secondRed.state.pingPongPenaltyStage(for: .left) == .report)
+}
+
 @Test func pingPongTwoPointPenaltyCarriesUnusedPointIntoNextSet() {
     let reducer = RallyMatchReducer()
     var state = RallyMatchEngine.initial(leftName: "A", rightName: "B", rules: .pingPong())
