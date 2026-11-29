@@ -56,20 +56,23 @@ extension WatchLinkService {
     }
 
     func scheduleRetryIfNeeded() {
-        guard ackRetryTask == nil, transport.status.isActivated else { return }
-        let wantsReplay = transport.isReachable && intentSync.hasDurableRetryWork
-        let hasPendingEnd = pendingSessionEnds.contains {
+        guard ackRetryTask == nil else { return }
+        let wantsReplay = transport.isReachable && (intentSync.hasDurableRetryWork || stagedSetup != nil)
+        let wantsLocalRetry = !pendingRemoteSessionEnds.isEmpty || intentSync.hasUnavailableFinishRetryWork
+        let hasPendingEnd = transport.status.isActivated && pendingSessionEnds.contains {
             !pendingSessionEndInFlight.contains($0.handle.sessionId)
                 && (transport.isReachable || !intentSync.hasPendingOperations(for: $0.handle))
         }
         let pendingEndDelay = intentSessionEngine.nextRetryDelayNanoseconds(hasPendingSessionEnd: hasPendingEnd)
-        guard let delay = pendingEndDelay ?? (wantsReplay ? 3_000_000_000 : nil) else { return }
+        guard let delay = pendingEndDelay ?? (wantsReplay || wantsLocalRetry ? 3_000_000_000 : nil) else { return }
 
         ackRetryTask = Task { [weak self] in
             do { try await Task.sleep(nanoseconds: delay) } catch { return }
             guard let self else { return }
             ackRetryTask = nil
-            if transport.isReachable { intentSync.retryPendingAfterReconnect() }
+            retryRemoteSessionEnds()
+            retryStagedSetup()
+            intentSync.retryPendingAfterReconnect()
             flushPendingSessionEnds()
             scheduleRetryIfNeeded()
         }
@@ -166,7 +169,9 @@ extension WatchLinkService {
     }
 
     func retireActiveIntentContext(_ handle: LinkedMatchHandle) throws {
-        try contextStore.setOrThrow(Data([1]), forKey: retiredIntentKey(handle))
+        if try !isRetiredIntentHandle(handle) {
+            try contextStore.setOrThrow(Data([1]), forKey: retiredIntentKey(handle))
+        }
         do {
             if let data = try storedContextData(forKey: contextKey),
                try JSONDecoder().decode(WatchActiveIntentContext.self, from: data).handle == handle {
@@ -197,6 +202,8 @@ extension WatchLinkService {
         guard let data = try storedContextData(forKey: contextKey) else { return nil }
         let pointer = try JSONDecoder().decode(WatchActiveIntentContext.self, from: data)
         guard pointer.capabilities.contains(.sharedIntentSync), try !isRetiredIntentHandle(pointer.handle),
+              LinkProtocol.supportsScoreSemantics(pointer.capabilities),
+              !hasPendingRemoteEnd(for: pointer.handle),
               !pendingSessionEnds.contains(where: { $0.handle == pointer.handle }) else { return nil }
         return pointer
     }

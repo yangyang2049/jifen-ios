@@ -94,4 +94,45 @@ struct PhoneLinkedIntentCoordinatorRecoveryTests {
         #expect(try host.receiveWatchOperation(late, phoneClockReferenceEpochMilliseconds: 2_200) == result)
         #expect(host.activeCheckpoint?.handle == active && host.activeCheckpoint?.committedRevision == 0)
     }
+
+    @Test func storedPhoneAndWatchStateRestoreLegacySemanticsAndRejectDifferentSemantics() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let handle = LinkedMatchHandle(sessionId: UUID())
+        let snapshot = LinkedScoreboardSnapshot.rally(
+            RallyMatchEngine.initial(leftName: "L", rightName: "R", rules: .pingPong())
+        )
+        let state = try #require(adapter.state(gameType: .pingpong, from: snapshot))
+        let phone = PhoneLinkedIntentCoordinator(directoryURL: directory, adapter: adapter) { _ in }
+        try phone.activate(handle: handle, gameType: .pingpong, initialSnapshot: snapshot, initialEpochMilliseconds: 1_000)
+        phone.deactivate(handle: handle)
+        let phoneStore = FileLinkDataStore(directoryURL: directory.appendingPathComponent("phone-match-metadata"))
+        let watchStore = FileLinkDataStore(directoryURL: directory.appendingPathComponent("watch"))
+        _ = try WatchLinkedIntentCoordinator(
+            handle: handle, initialState: state, initialEpochMilliseconds: 1_000, adapter: adapter, store: watchStore
+        )
+
+        func writeVersion(_ version: Int?, to store: FileLinkDataStore) throws {
+            let key = try #require(store.allKeys().first)
+            let existing = try #require(try store.dataOrThrow(forKey: key))
+            var json = try #require(try JSONSerialization.jsonObject(with: existing) as? [String: Any])
+            json["scoreSemanticsVersion"] = version
+            try store.setOrThrow(JSONSerialization.data(withJSONObject: json), forKey: key)
+        }
+
+        try writeVersion(nil, to: phoneStore)
+        try writeVersion(nil, to: watchStore)
+        #expect(try phone.recoverActiveMatch(handle: handle).handle == handle)
+        #expect(try WatchLinkedIntentCoordinator.restore(handle: handle, adapter: adapter, store: watchStore) != nil)
+        phone.deactivate(handle: handle)
+
+        try writeVersion(LinkProtocol.scoreSemanticsVersion + 1, to: phoneStore)
+        try writeVersion(LinkProtocol.scoreSemanticsVersion + 1, to: watchStore)
+        #expect(throws: PhoneLinkedIntentCoordinator.Failure.incompatibleScoreSemantics) {
+            try phone.recoverActiveMatch(handle: handle)
+        }
+        #expect(throws: WatchLinkedIntentCoordinator.RecoveryError.incompatibleScoreSemantics) {
+            try WatchLinkedIntentCoordinator.restore(handle: handle, adapter: adapter, store: watchStore)
+        }
+    }
 }

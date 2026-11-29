@@ -987,8 +987,12 @@ struct WatchNineBallScoreView: View {
         undoToastToken = UUID()
     }
 
+    private var canExitBoard: Bool {
+        linkService.canExitScoreboard(sessionId: linkedSessionId, isPendingFinish: store.isPendingLinkedFinish)
+    }
+
     private func exitNineBall() {
-        guard !store.isPendingLinkedFinish else { return }
+        guard canExitBoard else { return }
         if let handle = linkedMatchHandle, handle == linkService.activeHandle {
             linkService.exitScoreboard(sessionId: handle.sessionId)
         }

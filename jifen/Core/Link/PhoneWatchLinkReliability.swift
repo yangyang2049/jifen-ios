@@ -62,6 +62,7 @@ extension PhoneWatchLinkService {
         resumeStatusContinuations(throwing: CancellationError())
         peerSupportsCompressedFinish = false
         negotiatedPeerCapabilities = []
+        committedSetupRequestID = nil
         mergedDetailedActions = []
         activeSession = ActiveSession(
             handle: LinkedMatchHandle(sessionId: sessionId),
@@ -77,12 +78,6 @@ extension PhoneWatchLinkService {
         finishedRecordId = nil
         lastErrorMessage = nil
         let seedEpochMilliseconds = nowMs()
-        do {
-            try prepareIntentMatch(initialEpochMilliseconds: seedEpochMilliseconds)
-        } catch {
-            clearSession()
-            throw error
-        }
         sequence += 1
         let envelope = LinkEnvelope(
             supportsCompressedFinish: true,
@@ -97,6 +92,7 @@ extension PhoneWatchLinkService {
             payload: setup
         )
         pendingSetupMessageId = envelope.messageId
+        pendingSetupEpochMilliseconds = seedEpochMilliseconds
         _ = sessionMachine?.beginSetup(correlationId: envelope.messageId)
         return try await withCheckedThrowingContinuation { continuation in
             setupContinuation = continuation
@@ -107,14 +103,7 @@ extension PhoneWatchLinkService {
                     return
                 }
                 await MainActor.run {
-                    guard let self,
-                          self.activeSession?.sessionId == sessionId,
-                          let cont = self.setupContinuation else { return }
-                    self.setupContinuation = nil
-                    self.setupTimeoutTask = nil
-                    self.trackSetupAnalyticsResult(.timeout)
-                    self.leaveSession(sessionId)
-                    cont.resume(throwing: InteractiveStartError.setupTimedOut)
+                    self?.expireSetup(requestID: envelope.messageId)
                 }
             }
             Task { [weak self] in
@@ -143,6 +132,17 @@ extension PhoneWatchLinkService {
         }
     }
 
+    func expireSetup(requestID: UUID) {
+        guard requestID == pendingSetupMessageId, let sessionId = activeSession?.sessionId,
+              let continuation = setupContinuation else { return }
+        setupContinuation = nil
+        pendingSetupMessageId = nil
+        setupTimeoutTask?.cancel()
+        setupTimeoutTask = nil
+        trackSetupAnalyticsResult(.timeout)
+        leaveSession(sessionId)
+        continuation.resume(throwing: InteractiveStartError.setupTimedOut)
+    }
 
     func sendEnvelope<Payload: Codable & Sendable>(_ envelope: LinkEnvelope<Payload>) async throws {
         try await transport.sendRealtime(JSONEncoder().encode(envelope))
@@ -171,8 +171,9 @@ extension PhoneWatchLinkService {
     }
 
     private func nextRetryDelayNanoseconds() -> UInt64? {
-        intentSessionEngine.nextRetryDelayNanoseconds(hasPendingSessionEnd: pendingSessionEnds.contains {
-            !pendingSessionEndInFlight.contains($0.handle.sessionId)
+        guard transport.status.isActivated else { return nil }
+        return intentSessionEngine.nextRetryDelayNanoseconds(hasPendingSessionEnd: pendingSessionEnds.contains {
+            shouldSendSessionEnd($0)
         })
     }
 
@@ -199,15 +200,13 @@ extension PhoneWatchLinkService {
     }
 
     func flushPendingSessionEnds() {
-        guard !pendingSessionEnds.isEmpty, persistPendingSessionEnds() else { return }
-        for request in pendingSessionEnds {
+        guard transport.status.isActivated, !pendingSessionEnds.isEmpty, persistPendingSessionEnds() else { return }
+        for request in pendingSessionEnds where shouldSendSessionEnd(request) {
             let sessionId = request.handle.sessionId
-            guard !pendingSessionEndInFlight.contains(sessionId) else {
-                continue
-            }
             pendingSessionEndInFlight.insert(sessionId)
             sequence += 1
             let envelope = LinkEnvelope(
+                messageId: request.receiptId ?? UUID(),
                 sessionId: sessionId,
                 matchId: request.handle.matchId,
                 matchGeneration: request.handle.matchGeneration,
@@ -225,16 +224,23 @@ extension PhoneWatchLinkService {
                 }
                 do {
                     let data = try JSONEncoder().encode(envelope)
-                    // 与手表端同口径：结束帧走 transferUserInfo 可靠通道。手表熄屏/
-                    // 后台时系统会排队投递，本地允许立即出队并清空会话；sendRealtime
-                    // 是伪异步（异步 WCError 不回到 await），用它发结束帧会既空转重试、
-                    // 又可能在发出后异步失败导致 .sessionLeft 永久丢失。
-                    try transport.enqueueDurable(data)
                     if activeSession?.handle == request.handle {
                         // Retire the durable resume pointer before dropping the queued end.
                         try contextStore.removeOrThrow(forKey: contextKey)
                         clearSession()
                     }
+                    if let receiptId = request.receiptId {
+                        // Queue once for background delivery. A reachable
+                        // Watch can receive retries until its receipt arrives.
+                        if sentSessionEndsAwaitingReceipt.contains(receiptId) {
+                            try transport.sendInteractive(data)
+                        } else {
+                            try transport.enqueueDurable(data)
+                            sentSessionEndsAwaitingReceipt.insert(receiptId)
+                        }
+                        return
+                    }
+                    try transport.enqueueDurable(data)
                     let previousRequests = pendingSessionEnds
                     pendingSessionEnds.removeAll { $0 == request }
                     if !persistPendingSessionEnds() {
@@ -249,6 +255,12 @@ extension PhoneWatchLinkService {
                 }
             }
         }
+    }
+
+    private func shouldSendSessionEnd(_ request: LinkPendingSessionEnd) -> Bool {
+        guard !pendingSessionEndInFlight.contains(request.handle.sessionId) else { return false }
+        guard let receiptId = request.receiptId else { return true }
+        return transport.isReachable || !sentSessionEndsAwaitingReceipt.contains(receiptId)
     }
 
     @discardableResult
@@ -270,7 +282,8 @@ extension PhoneWatchLinkService {
                 pendingTerminalMessageIds: [],
                 finishedRecordId: nil,
                 peerSupportsCompressedFinish: peerSupportsCompressedFinish,
-                negotiatedPeerCapabilities: negotiatedPeerCapabilities
+                negotiatedPeerCapabilities: negotiatedPeerCapabilities,
+                committedSetupRequestID: committedSetupRequestID
             )
             try contextStore.setOrThrow(JSONEncoder().encode(context), forKey: contextKey)
             return true
@@ -296,6 +309,7 @@ extension PhoneWatchLinkService {
               let context = try? JSONDecoder().decode(PhoneLinkResumeContext.self, from: data),
               let capabilities = context.negotiatedPeerCapabilities,
               LinkProtocol.requiredCapabilities.isSubset(of: capabilities),
+              LinkProtocol.supportsScoreSemantics(capabilities),
               !pendingSessionEnds.contains(where: { $0.handle == context.handle }) else {
             contextStore.removeObject(forKey: contextKey)
             return
@@ -308,5 +322,6 @@ extension PhoneWatchLinkService {
         installStateMachine(from: session)
         peerSupportsCompressedFinish = context.peerSupportsCompressedFinish == true
         negotiatedPeerCapabilities = capabilities
+        committedSetupRequestID = context.committedSetupRequestID
     }
 }

@@ -64,6 +64,9 @@ final class PhoneWatchLinkService {
     internal(set) var lastSetupRejectionReason: LinkSetupRejectionReason?
     var setupContinuation: CheckedContinuation<UUID, Error>?
     var pendingSetupMessageId: UUID?
+    var pendingSetupEpochMilliseconds: Int64?
+    var committedSetupRequestID: UUID?
+    var sentSessionEndsAwaitingReceipt: Set<UUID> = []
     var setupTimeoutTask: Task<Void, Never>?
     var setupAnalyticsGameType: String?
     var didTrackSetupAnalyticsResult = false
@@ -268,6 +271,7 @@ final class PhoneWatchLinkService {
 
     /// Cancel an in-flight setup handshake (user left Setup while waiting).
     func cancelPendingSetupHandshake() {
+        guard setupContinuation != nil else { return }
         setupTimeoutTask?.cancel()
         setupTimeoutTask = nil
         let continuation = setupContinuation
@@ -284,7 +288,8 @@ final class PhoneWatchLinkService {
 
     /// 共享会话下两端都可计分；只有会话未建立时才只读。
     var canEditLinkedMatch: Bool {
-        guard let machine = sessionMachine else { return false }
+        guard let machine = sessionMachine,
+              !pendingSessionEnds.contains(where: { $0.handle == machine.handle }) else { return false }
         return machine.lifecycle == .active || machine.lifecycle == .matchFinished
     }
 
@@ -359,6 +364,7 @@ final class PhoneWatchLinkService {
 
         pendingSessionEnds.removeAll()
         pendingSessionEndInFlight.removeAll()
+        sentSessionEndsAwaitingReceipt.removeAll()
         ackRetryTask?.cancel()
         ackRetryTask = nil
         mergedDetailedActions.removeAll()

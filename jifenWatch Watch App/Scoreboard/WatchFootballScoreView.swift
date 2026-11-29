@@ -216,7 +216,7 @@ struct WatchFootballScoreView: View {
                     ],
                     undoAvailable: linkedSessionId == nil && finishUndoAvailable,
                     canPlayAgain: linkedSessionId == nil ? !scoringLocked : canStartLinkedNextMatch,
-                    canExit: !store.isPendingLinkedFinish,
+                    canExit: canExitBoard,
                     onUndo: undo,
                     onPlayAgain: restartMatch,
                     onExit: {
@@ -1083,8 +1083,12 @@ struct WatchFootballScoreView: View {
         persistResumeSession()
     }
 
+    private var canExitBoard: Bool {
+        linkService.canExitScoreboard(sessionId: linkedSessionId, isPendingFinish: store.isPendingLinkedFinish)
+    }
+
     private func exitBoard() {
-        guard !store.isPendingLinkedFinish else { return }
+        guard canExitBoard else { return }
         if hasCurrentLinkedMatch, let linkedHandle {
             if !scoringLocked { flushPendingGoal() }
             persistResumeSession()

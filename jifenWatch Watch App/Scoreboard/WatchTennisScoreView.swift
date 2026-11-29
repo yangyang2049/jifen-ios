@@ -1060,10 +1060,12 @@ struct WatchTennisScoreView: View {
         return true
     }
 
+    private var canExitBoard: Bool {
+        linkService.canExitScoreboard(sessionId: linkedSessionId, isPendingFinish: store.isPendingLinkedFinish)
+    }
+
     private func exitBoard() {
-        // 仅待联动终局确认时保留阻止退出；联动不可用（手机已清会话/失联）时
-        // 必须允许退出，否则用户被困在计分板只能强杀 App。
-        guard !store.isPendingLinkedFinish else { return }
+        guard canExitBoard else { return }
         if let linkedSessionId {
             linkService.exitScoreboard(sessionId: linkedSessionId)
         }

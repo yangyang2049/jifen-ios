@@ -69,7 +69,7 @@ extension PhoneWatchLinkService {
         opId: UUID = UUID(),
         at epochMilliseconds: Int64? = nil
     ) throws -> LinkOperationCommitPayload {
-        guard sessionId == activeSession?.sessionId else {
+        guard sessionId == activeSession?.sessionId, canEditLinkedMatch else {
             throw PhoneLinkedIntentCoordinator.Failure.localOperationRequiresActiveMatch
         }
         let current = try prepareIntentMatch()
@@ -155,7 +155,10 @@ extension PhoneWatchLinkService {
     func receiveWatchIntent(_ data: Data) {
         guard let frame = try? JSONDecoder().decode(LinkEnvelope<LinkOperation>.self, from: data),
               frame.kind == .intentSubmit, frame.sender == .watch,
-              frame.protocolVersion == LinkProtocol.currentVersion,
+              LinkProtocol.supportsWireVersion(frame.protocolVersion),
+              LinkProtocol.supportsScoreSemantics(frame.capabilities),
+              !pendingSessionEnds.contains(where: { $0.handle == frame.handle }),
+              frame.handle != activeSession?.handle || canEditLinkedMatch,
               frame.handle == frame.payload.handle else { return }
         do {
             if frame.handle == activeSession?.handle { _ = try prepareIntentMatch() }
@@ -178,8 +181,14 @@ extension PhoneWatchLinkService {
     func receiveWatchIntentRecoveryRequest(_ data: Data) {
         guard let frame = try? JSONDecoder().decode(LinkEnvelope<LinkIntentRecoveryRequest>.self, from: data),
               frame.kind == .resyncRequest, frame.sender == .watch,
-              frame.protocolVersion == LinkProtocol.currentVersion,
+              LinkProtocol.supportsWireVersion(frame.protocolVersion),
               frame.payload.pendingOperationIds.count <= 502 else { return }
+        guard LinkProtocol.supportsScoreSemantics(frame.capabilities),
+              !pendingSessionEnds.contains(where: { $0.handle == frame.handle }),
+              frame.handle != activeSession?.handle || canEditLinkedMatch else {
+            sendRecoveryUnavailable(handle: frame.handle, requestID: frame.messageId)
+            return
+        }
         do {
             if frame.handle == activeSession?.handle { _ = try prepareIntentMatch() }
             let checkpoint = try intentCoordinator.checkpoint(
@@ -201,17 +210,17 @@ extension PhoneWatchLinkService {
                 _ = try prepareIntentMatch()
                 sendIntentMatchStarted()
             }
-        } catch PhoneLinkedIntentCoordinator.Failure.unknownMatch {
-            // L-P1-4：unknownMatch 仅在手机端确认无该句柄元数据时抛出。
-            // 给手表一个可识别的终止应答，让它退役该句柄的保留重试，
-            // 而不是静默吞掉后让手表每 3 秒空转 resyncRequest。
-            sendIntentFrame(
-                .resyncUnavailable, payload: EmptyLinkPayload(), handle: frame.handle,
-                revision: 0, correlationId: frame.messageId
-            )
+        } catch let failure as PhoneLinkedIntentCoordinator.Failure
+            where failure == .unknownMatch || failure == .incompatibleScoreSemantics {
+            sendRecoveryUnavailable(handle: frame.handle, requestID: frame.messageId)
         } catch {
             lastErrorMessage = error.localizedDescription
         }
+    }
+
+    func sendRecoveryUnavailable(handle: LinkedMatchHandle, requestID: UUID) {
+        sendIntentFrame(.resyncUnavailable, payload: EmptyLinkPayload(), handle: handle,
+                        revision: 0, correlationId: requestID)
     }
 
     func requestWatchIntentReplay(handle: LinkedMatchHandle) {
@@ -311,7 +320,7 @@ extension PhoneWatchLinkService {
         "intent-projection-\(handle.sessionId.uuidString)-\(handle.matchId.uuidString)-\(handle.matchGeneration)"
     }
 
-    private func sendIntentFrame<Payload: Codable & Sendable>(
+    func sendIntentFrame<Payload: Codable & Sendable>(
         _ kind: LinkMessageKind,
         payload: Payload,
         handle: LinkedMatchHandle,

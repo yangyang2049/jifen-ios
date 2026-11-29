@@ -7,9 +7,25 @@ import WatchConnectivity
 #endif
 
 public enum LinkProtocol {
+    /// Wire epoch. Keep this value for additive changes, which are negotiated
+    /// with capabilities. A new epoch requires a codec for every accepted epoch.
     public static let currentVersion = 1
-    /// Oldest peer protocol version this build accepts in a handshake.
-    public static let minimumSupportedVersion = 1
+    /// Bump when linked reducer behavior or the hashed snapshot schema changes.
+    public static let scoreSemanticsVersion = 1
+    private static let scoreSemanticsPrefix = "scoreSemantics:"
+    private static let scoreSemantics = LinkCapability(
+        rawValue: scoreSemanticsPrefix + String(scoreSemanticsVersion)
+    )
+
+    public static func supportsWireVersion(_ version: Int) -> Bool {
+        version == currentVersion
+    }
+
+    public static func supportsScoreSemantics(_ peer: Set<LinkCapability>) -> Bool {
+        let versions = peer.filter { $0.rawValue.hasPrefix(scoreSemanticsPrefix) }
+        // Released peers and saved contexts predating this token use semantics 1.
+        return versions.isEmpty ? scoreSemanticsVersion == 1 : versions == Set([scoreSemantics])
+    }
 
     /// Capabilities every peer must advertise before a linked session starts.
     public static let requiredCapabilities: Set<LinkCapability> = [
@@ -33,7 +49,10 @@ public enum LinkProtocol {
         .compressedFinish,
         .deltaActions,
         .fileTransfer,
-        .sharedIntentSync
+        .sharedIntentSync,
+        .setupCommit,
+        .sessionEndReceipt,
+        scoreSemantics
     ]
 
     /// Open-subset handshake check: required capabilities must all be present,
@@ -43,7 +62,7 @@ public enum LinkProtocol {
         local: Set<LinkCapability>,
         peer: Set<LinkCapability>
     ) -> Set<LinkCapability>? {
-        guard requiredCapabilities.isSubset(of: peer) else { return nil }
+        guard requiredCapabilities.isSubset(of: peer), supportsScoreSemantics(peer) else { return nil }
         return local.intersection(peer)
     }
 }
@@ -64,6 +83,8 @@ public struct LinkCapability: RawRepresentable, Codable, Hashable, Sendable {
     public static let deltaActions = Self(rawValue: "deltaActions")
     public static let fileTransfer = Self(rawValue: "fileTransfer")
     public static let sharedIntentSync = Self(rawValue: "sharedIntentSync")
+    public static let setupCommit = Self(rawValue: "setupCommit")
+    public static let sessionEndReceipt = Self(rawValue: "sessionEndReceipt")
 }
 
 public struct LinkedMatchHandle: Codable, Equatable, Hashable, Sendable {
@@ -107,6 +128,7 @@ public enum LinkMessageKind: String, Codable, Sendable {
     case setupRequest
     case setupAccepted
     case setupRejected
+    case setupCommitted
     case matchStarted
     case stateSnapshot
     case acknowledgement
@@ -124,9 +146,19 @@ public enum LinkMessageKind: String, Codable, Sendable {
     case recordAcknowledgement
     case scoreboardExitedToHome
     case sessionLeft
+    case sessionEndReceipt
     case commonNamesSyncRequest
     case connectivityProbe
     case connectivityProbeResponse
+
+    public var carriesLinkedScoreState: Bool {
+        switch self {
+        case .intentSubmit, .intentCommit, .intentCheckpoint, .matchStarted, .resyncRequest:
+            true
+        default:
+            false
+        }
+    }
 }
 
 /// Why a setup request was refused. The phone surfaces the reason so the
@@ -399,6 +431,7 @@ public struct PhoneLinkResumeContext: Codable, Equatable, Sendable {
     /// sessions keep routing to the same channels.
     public var negotiatedPeerCapabilities: Set<LinkCapability>?
     public var actionHistory: LinkSnapshotHistory?
+    public var committedSetupRequestID: UUID?
 
     public init(
         handle: LinkedMatchHandle,
@@ -411,7 +444,8 @@ public struct PhoneLinkResumeContext: Codable, Equatable, Sendable {
         finishedRecordId: String? = nil,
         peerSupportsCompressedFinish: Bool? = nil,
         negotiatedPeerCapabilities: Set<LinkCapability>? = nil,
-        actionHistory: LinkSnapshotHistory? = nil
+        actionHistory: LinkSnapshotHistory? = nil,
+        committedSetupRequestID: UUID? = nil
     ) {
         self.handle = handle
         self.setup = setup
@@ -424,6 +458,7 @@ public struct PhoneLinkResumeContext: Codable, Equatable, Sendable {
         self.finishedRecordId = finishedRecordId
         self.negotiatedPeerCapabilities = negotiatedPeerCapabilities
         self.actionHistory = actionHistory
+        self.committedSetupRequestID = committedSetupRequestID
     }
 }
 
@@ -762,13 +797,16 @@ public struct LinkRetiredRecordSessions: Sendable {
 public struct LinkPendingSessionEnd: Codable, Equatable, Sendable {
     public let handle: LinkedMatchHandle
     public let revision: UInt64
+    public let receiptId: UUID?
 
     public init(
         handle: LinkedMatchHandle,
-        revision: UInt64
+        revision: UInt64,
+        receiptId: UUID? = nil
     ) {
         self.handle = handle
         self.revision = revision
+        self.receiptId = receiptId
     }
 }
 
@@ -874,6 +912,7 @@ public struct LinkEnvelope<Payload: Codable & Sendable>: Codable, Sendable {
 
 public struct LinkEnvelopeHead: Decodable, Sendable {
     public let protocolVersion: Int
+    public let capabilities: Set<LinkCapability>?
     public let messageId: UUID
     public let correlationId: UUID?
     public let sessionId: UUID
@@ -882,6 +921,10 @@ public struct LinkEnvelopeHead: Decodable, Sendable {
     public let kind: LinkMessageKind
     public let sender: LinkPeer
     public let sessionRevision: UInt64
+
+    public var handle: LinkedMatchHandle {
+        LinkedMatchHandle(sessionId: sessionId, matchId: matchId, matchGeneration: matchGeneration)
+    }
 }
 
 /// WCSession raises an Objective-C exception for payloads above 65,536 bytes

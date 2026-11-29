@@ -152,11 +152,12 @@ extension PhoneWatchLinkService {
         let becameReachable = !connectivityStatus.isReachable && status.isReachable
         connectivityStatus = status
         pushCommonNamesToWatch()
+        flushPendingSessionEnds()
+        rescheduleRetryIfNeeded()
         guard status.isReachable else { return }
         if becameReachable, let handle = activeSession?.handle {
             requestWatchIntentReplay(handle: handle)
         }
-        flushPendingSessionEnds()
         requestStatusForActiveSession()
         requestPendingWatchRecordsFromWatch()
     }

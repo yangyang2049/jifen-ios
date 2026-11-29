@@ -53,6 +53,8 @@ final class WatchLinkIntentSync {
     @ObservationIgnored private weak var service: WatchLinkService?
     @ObservationIgnored private let store: FileLinkDataStore
     @ObservationIgnored private var activeMatch: Match?
+    @ObservationIgnored private var activeRecoveryRequestID: UUID?
+    @ObservationIgnored private var unpersistedUnavailableHandles: Set<LinkedMatchHandle> = []
     @ObservationIgnored private var sendingHandles: Set<LinkedMatchHandle> = []
     @ObservationIgnored private var announcedNextMatches: [LinkedMatchHandle: LinkedMatchHandle] = [:]
     @ObservationIgnored private var presentationSequence: UInt64 = 0
@@ -65,6 +67,7 @@ final class WatchLinkIntentSync {
     @ObservationIgnored var onMatchStarted: ((LinkedMatchHandle, LinkedScoreboardSetup) throws -> Void)?
     private(set) var update: WatchLinkedIntentUpdate?
     private(set) var retiredFinishUpdate: WatchLinkedIntentUpdate?
+    private(set) var unavailableActiveHandle: LinkedMatchHandle?
 
     private let adapter = LinkedReducerAdapter()
 
@@ -125,6 +128,8 @@ final class WatchLinkIntentSync {
         try persistRetirement()
         guard activeMatch?.metadata.handle == handle else { return }
         activeMatch = nil
+        activeRecoveryRequestID = nil
+        unavailableActiveHandle = nil
         update = nil
     }
 
@@ -152,15 +157,59 @@ final class WatchLinkIntentSync {
     }
 
     var hasDurableRetryWork: Bool {
-        if let activeMatch, !activeMatch.coordinator.pendingOperations.isEmpty
-            || (activeMatch.coordinator.confirmedSnapshot.isFinished && update?.savedRecordID == nil) {
-            return true
-        }
         do {
-            return try !retainedHandles().isEmpty
+            if let activeMatch,
+               try !isAuthorityUnavailable(activeMatch.metadata.handle),
+               !activeMatch.coordinator.pendingOperations.isEmpty
+                || (activeMatch.coordinator.confirmedSnapshot.isFinished && update?.savedRecordID == nil) {
+                return true
+            }
+            return try retainedHandles().contains { try !isAuthorityUnavailable($0) }
         } catch {
             report(error)
             return false
+        }
+    }
+
+    var hasUnavailableFinishRetryWork: Bool {
+        if !unpersistedUnavailableHandles.isEmpty { return true }
+        do {
+            var handles = try retainedHandles()
+            if let unavailableActiveHandle { handles.insert(unavailableActiveHandle) }
+            return try handles.contains { handle in
+                try isAuthorityUnavailable(handle) && hasUnprojectedLocalFinish(handle)
+            }
+        } catch {
+            report(error)
+            return false
+        }
+    }
+
+    private func hasUnprojectedLocalFinish(_ handle: LinkedMatchHandle) throws -> Bool {
+        try read(FinishedProjection.self, key: key("finish", handle))?.saved == false
+    }
+
+    private func isAuthorityUnavailable(_ handle: LinkedMatchHandle) throws -> Bool {
+        if activeMatch?.metadata.handle == handle { return unavailableActiveHandle == handle }
+        if unpersistedUnavailableHandles.contains(handle) { return true }
+        return try store.dataOrThrow(forKey: key("authority-unavailable", handle)) != nil
+    }
+
+    func markAuthorityUnavailable(for handle: LinkedMatchHandle) {
+        guard activeMatch?.metadata.handle == handle else { return }
+        activeRecoveryRequestID = nil
+        unavailableActiveHandle = handle
+        persistUnavailableAuthority(handle)
+        service?.rescheduleRetryIfNeeded()
+    }
+
+    private func persistUnavailableAuthority(_ handle: LinkedMatchHandle) {
+        do {
+            try store.setOrThrow(Data([1]), forKey: key("authority-unavailable", handle))
+            unpersistedUnavailableHandles.remove(handle)
+        } catch {
+            unpersistedUnavailableHandles.insert(handle)
+            report(error)
         }
     }
 
@@ -231,12 +280,21 @@ final class WatchLinkIntentSync {
 
     /// Replay the current match and any matches replaced with work still pending.
     func retryPendingAfterReconnect() {
+        for handle in unpersistedUnavailableHandles { persistUnavailableAuthority(handle) }
         do {
             var handles = try retainedHandles()
             if let handle = activeMatch?.metadata.handle { handles.insert(handle) }
             for handle in handles {
                 var retired = false
                 do {
+                    if try isAuthorityUnavailable(handle) {
+                        if try hasUnprojectedLocalFinish(handle), let match = try match(for: handle) {
+                            let savedRecordID = try projectFinishedRecord(match)
+                            publish(match, savedRecordID: savedRecordID)
+                        }
+                        if handle != activeMatch?.metadata.handle { removeFromRetainedSets(handle) }
+                        continue
+                    }
                     if let match = try match(for: handle) {
                         let savedRecordID = try projectFinishedRecord(match)
                         publish(match, savedRecordID: savedRecordID)
@@ -258,18 +316,24 @@ final class WatchLinkIntentSync {
         }
     }
 
-    func requestRecovery(handle: LinkedMatchHandle) {
-        guard let service, service.transport.isReachable else { return }
+    func requestRecovery(handle: LinkedMatchHandle, retryUnavailable: Bool = false) {
+        guard let service, service.transport.isReachable,
+              !service.hasPendingRemoteEnd(for: handle) else { return }
         do {
+            guard try retryUnavailable || !isAuthorityUnavailable(handle) else { return }
             guard let match = try match(for: handle) else { return }
             let coordinator = match.coordinator
             let request = LinkIntentRecoveryRequest(
                 confirmedRevision: coordinator.checkpoint.committedRevision,
                 pendingOperationIds: coordinator.pendingOperations.map(\.operation.opId)
             )
+            // Retries share an ID until the phone answers the active request.
+            let isActive = activeMatch?.metadata.handle == handle
+            let requestID = (isActive ? activeRecoveryRequestID : nil) ?? UUID()
+            if isActive { activeRecoveryRequestID = requestID }
             let frame = envelope(
                 kind: .resyncRequest, handle: handle, revision: request.confirmedRevision,
-                payload: request, using: service
+                payload: request, messageId: requestID, using: service
             )
             let canTransfer = match.metadata.peerSupportsFileTransfer
             Task { [weak self, weak service] in
@@ -289,7 +353,7 @@ final class WatchLinkIntentSync {
     /// Entry for realtime, application-context and intent-file deliveries.
     @discardableResult
     func handleIncoming(_ data: Data, head: LinkEnvelopeHead) -> Bool {
-        guard head.sender == .phone, head.protocolVersion == LinkProtocol.currentVersion else { return false }
+        guard head.sender == .phone, service?.hasPendingRemoteEnd(for: head.handle) == false else { return false }
         let decoder = JSONDecoder()
         do {
             switch head.kind {
@@ -311,10 +375,15 @@ final class WatchLinkIntentSync {
                 requestRecovery(handle: frame.handle)
                 sendPending(handle: frame.handle)
             case .resyncUnavailable:
-                // 手机端确认无该句柄元数据（L-P1-4）：终止该句柄的保留重试。
-                // 活跃句柄受保护（手表仍持有现场，等待手机侧恢复）。
                 let frame = try decoder.decode(LinkEnvelope<EmptyLinkPayload>.self, from: data)
-                try retireUnavailableHandle(frame.handle)
+                if frame.handle == activeMatch?.metadata.handle {
+                    guard let activeRecoveryRequestID, frame.correlationId == activeRecoveryRequestID else {
+                        return false
+                    }
+                    markAuthorityUnavailable(for: frame.handle)
+                } else {
+                    try retireUnavailableHandle(frame.handle)
+                }
             case .matchStarted:
                 let frame = try decoder.decode(LinkEnvelope<LinkedScoreboardSetup>.self, from: data)
                 return try receiveMatchStart(frame)
@@ -362,6 +431,11 @@ final class WatchLinkIntentSync {
         case .needsResync:
             requestRecovery(handle: frame.handle)
         case .advanced, .alreadyConfirmed:
+            let answersRecovery = frame.correlationId != nil && frame.correlationId == activeRecoveryRequestID
+                && frame.sessionRevision == match.coordinator.checkpoint.committedRevision
+            if answersRecovery {
+                try restoreActiveAuthority(for: frame.handle)
+            }
             #if DEBUG
             rememberOutcomes(payload.checkpoint.watchResults, for: frame.handle)
             #endif
@@ -391,6 +465,7 @@ final class WatchLinkIntentSync {
             acknowledge(frame)
         } catch {
             publish(match, savedRecordID: nil)
+            service?.scheduleRetryIfNeeded()
             throw error
         }
     }
@@ -405,7 +480,8 @@ final class WatchLinkIntentSync {
 
         let previous = current.metadata.handle
         if frame.handle == previous { return true }
-        guard frame.matchGeneration > previous.matchGeneration, frame.matchId != previous.matchId else { return false }
+        guard frame.matchGeneration > previous.matchGeneration, frame.matchId != previous.matchId,
+              try !service.isRetiredIntentHandle(frame.handle) else { return false }
         if let expected = announcedNextMatches[previous],
            frame.matchGeneration == expected.matchGeneration, frame.handle != expected { return false }
 
@@ -434,14 +510,17 @@ final class WatchLinkIntentSync {
     }
 
     private func sendPending(handle: LinkedMatchHandle) {
-        guard service?.transport.isReachable == true, sendingHandles.insert(handle).inserted else { return }
+        guard handle != unavailableActiveHandle, service?.transport.isReachable == true,
+              service?.hasPendingRemoteEnd(for: handle) == false,
+              sendingHandles.insert(handle).inserted else { return }
         Task { [weak self] in
             guard let self else { return }
             defer { sendingHandles.remove(handle) }
             do {
                 guard let service else { return }
                 var attempted: Set<UUID> = []
-                while service.transport.isReachable {
+                while service.transport.isReachable, try !isAuthorityUnavailable(handle),
+                      !service.hasPendingRemoteEnd(for: handle) {
                     guard let match = try match(for: handle),
                           let pending = match.coordinator.pendingOperations.first(where: {
                               !attempted.contains($0.operation.opId)
@@ -557,10 +636,14 @@ final class WatchLinkIntentSync {
     }
 
     private func install(_ match: Match) throws {
-        if let activeMatch, activeMatch.metadata.handle != match.metadata.handle {
-            try retainIfNeeded(
-                activeMatch, recoverPhoneFinish: activeMatch.metadata.handle.sessionId == match.metadata.handle.sessionId
-            )
+        let handle = match.metadata.handle
+        if activeMatch?.metadata.handle != handle {
+            let isUnavailable = try isAuthorityUnavailable(handle)
+            if let activeMatch {
+                try retainIfNeeded(activeMatch, recoverPhoneFinish: activeMatch.metadata.handle.sessionId == handle.sessionId)
+            }
+            activeRecoveryRequestID = nil
+            unavailableActiveHandle = isUnavailable ? handle : nil
         }
         activeMatch = match
         do {
@@ -570,6 +653,16 @@ final class WatchLinkIntentSync {
             publish(match, savedRecordID: nil)
             throw error
         }
+    }
+
+    private func restoreActiveAuthority(for handle: LinkedMatchHandle) throws {
+        guard activeMatch?.metadata.handle == handle else { return }
+        if unavailableActiveHandle == handle {
+            try store.removeOrThrow(forKey: key("authority-unavailable", handle))
+            unpersistedUnavailableHandles.remove(handle)
+            unavailableActiveHandle = nil
+        }
+        activeRecoveryRequestID = nil
     }
 
     private func publish(_ match: Match, savedRecordID: String?) {
@@ -637,6 +730,14 @@ final class WatchLinkIntentSync {
     private func retainIfNeeded(_ match: Match, recoverPhoneFinish: Bool) throws {
         let coordinator = match.coordinator
         let handle = match.metadata.handle
+        if try isAuthorityUnavailable(handle) {
+            // Preserve only the local record write. The authority cannot replay scores.
+            if try hasUnprojectedLocalFinish(handle) {
+                var retained = try retainedHandles()
+                if retained.insert(handle).inserted { try write(retained, key: "watch-intent-retained") }
+            }
+            return
+        }
         let finish = try read(FinishedProjection.self, key: key("finish", handle))
         // Recover the old handle even if the Watch has no queue and the phone
         // might have finished while it was offline.
@@ -677,10 +778,8 @@ final class WatchLinkIntentSync {
         return true
     }
 
-    /// 手机端确认无该句柄元数据（resyncUnavailable）：可靠终止信号，
-    /// 终局也不可能再来自该端；退役保留句柄（活跃句柄不受影响）。
+    /// An unavailable retained match no longer needs background recovery.
     private func retireUnavailableHandle(_ handle: LinkedMatchHandle) throws {
-        guard handle != activeMatch?.metadata.handle else { return }
         if let service {
             let previous = service.pendingSessionEnds
             service.pendingSessionEnds.removeAll { $0.handle == handle }
@@ -689,7 +788,11 @@ final class WatchLinkIntentSync {
                 return
             }
         }
-        removeFromRetainedSets(handle)
+        if try retainedHandles().contains(handle), try hasUnprojectedLocalFinish(handle) {
+            persistUnavailableAuthority(handle)
+        } else {
+            removeFromRetainedSets(handle)
+        }
         service?.rescheduleRetryIfNeeded()
     }
 

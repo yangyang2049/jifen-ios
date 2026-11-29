@@ -32,6 +32,57 @@ extension WatchLinkService {
             )
             return
         }
+        if request.peerCapabilities.contains(.setupCommit) {
+            do {
+                try contextStore.setOrThrow(JSONEncoder().encode(request), forKey: stagedSetupKey)
+            } catch {
+                reportPersistenceError(error)
+                return
+            }
+            stagedSetup = request
+            pendingConfirmRequest = nil
+            retryStagedSetup()
+            scheduleRetryIfNeeded()
+            return
+        }
+        if activateSetup(request, snapshot: snapshot) { sendSetupAcceptance(request) }
+    }
+
+    func retryStagedSetup() {
+        guard transport.isReachable, let request = stagedSetup,
+              !hasPendingRemoteEnd(for: request.handle),
+              !pendingSessionEnds.contains(where: { $0.handle == request.handle }) else { return }
+        sendSetupAcceptance(request)
+    }
+
+    func applySetupCommit(_ head: LinkEnvelopeHead) -> Bool {
+        guard head.sessionRevision == 0, let request = stagedSetup, head.handle == request.handle,
+              head.correlationId == request.messageId, !hasPendingRemoteEnd(for: request.handle),
+              !pendingSessionEnds.contains(where: { $0.handle == request.handle }),
+              let snapshot = request.setup.initialSnapshot else { return false }
+        guard !hasPendingIntentFinish else {
+            // A previously active match may have finished while the handshake was in flight.
+            pendingSessionEnds.append(.init(handle: request.handle, revision: 0))
+            guard persistPendingSessionEnds() else {
+                pendingSessionEnds.removeLast()
+                return false
+            }
+            stagedSetup = nil
+            contextStore.removeObject(forKey: stagedSetupKey)
+            flushPendingSessionEnds()
+            rescheduleRetryIfNeeded()
+            return true
+        }
+        guard activateSetup(request, snapshot: snapshot) else { return false }
+        stagedSetup = nil
+        contextStore.removeObject(forKey: stagedSetupKey)
+        rescheduleRetryIfNeeded()
+        intentSync.requestRecovery(handle: request.handle)
+        return true
+    }
+
+    private func activateSetup(_ request: LinkedSetupRequest, snapshot: LinkedScoreboardSnapshot) -> Bool {
+        let previous = activeHandle
         do {
             try intentSync.activate(
                 handle: request.handle, gameType: request.setup.gameType, initialSnapshot: snapshot,
@@ -47,12 +98,12 @@ extension WatchLinkService {
                 try? intentSync.deactivate(handle: request.handle)
             }
             reportPersistenceError(error)
-            return
+            return false
         }
         installIntentMatch(handle: request.handle, setup: request.setup, capabilities: request.peerCapabilities)
-        pendingConfirmRequest = nil
+        if pendingConfirmRequest?.messageId == request.messageId { pendingConfirmRequest = nil }
         acceptedSetup = request
-        sendSetupAcceptance(request)
+        return true
     }
 
     func sendSetupAcceptance(_ request: LinkedSetupRequest) {
@@ -150,12 +201,16 @@ extension WatchLinkService {
         #if DEBUG
         if let summary = intentSync.diagnosticSummary() { print("[WatchLink] \(summary)") }
         #endif
-        intentSync.requestRecovery(handle: handle)
+        intentSync.requestRecovery(handle: handle, retryUnavailable: true)
         intentSync.replayPending(handle: handle)
     }
 
     func leaveSession() {
         guard let handle = activeHandle else { return }
+        if intentSync.unavailableActiveHandle == handle {
+            _ = endLocalSession()
+            return
+        }
         let previous = pendingSessionEnds
         pendingSessionEnds.removeAll { $0.handle == handle }
         pendingSessionEnds.append(.init(handle: handle, revision: activeRevision))
@@ -170,11 +225,20 @@ extension WatchLinkService {
 
     func exitScoreboard(sessionId: UUID) {
         guard activeHandle?.sessionId == sessionId else { return }
-        if intentSync.update?.savedRecordID != nil {
+        if isLinkedAuthorityUnavailable(sessionId: sessionId) || intentSync.update?.savedRecordID != nil {
             leaveSession()
         } else {
             exitScoreboardToHome()
         }
+    }
+
+    func canExitScoreboard(sessionId: UUID?, isPendingFinish: Bool) -> Bool {
+        !isPendingFinish || isLinkedAuthorityUnavailable(sessionId: sessionId)
+    }
+
+    private func isLinkedAuthorityUnavailable(sessionId: UUID?) -> Bool {
+        guard let sessionId, let handle = activeHandle, handle.sessionId == sessionId else { return false }
+        return intentSync.unavailableActiveHandle == handle
     }
 
     func exitScoreboardToHome() {

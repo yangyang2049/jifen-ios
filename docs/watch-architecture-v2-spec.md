@@ -276,7 +276,9 @@
 - **修改（Tests）**：`WatchLinkServiceTests.swift`、`WatchRecordCacheTests.swift`、`WatchStartupOptimizationTests.swift`、`WatchCommonNamesStoreTests.swift`、`WatchSportsSetupTests.swift`、`PhoneWatchLinkServiceTests.swift`、`LocalDataResetCoordinatorTests.swift`、`ScoreboardDisplayTests.swift`、`LinkPayloadSafetyTests.swift`（以及 `JifenCoreTests` 新增 `FileLinkDataStore` / `LinkCapability` 协商测试）
 
 #### 3. 避坑要点
-- `LinkEnvelopeHead` 解码时注意：`protocolVersion` 可能高于当前 `currentVersion`（未来版本发来的请求），只要 `LinkEnvelopeHead` 字段齐全即可解析出 `kind` / `messageId` / `sessionId`；若协议版本不在支持范围内，或 `capabilities` 缺少 `requiredCapabilities`，应显式回复 `.setupRejected(reason: .incompatibleProtocol)`。
+- 握手与会话内帧使用同一 wire epoch 校验。兼容性扩展保留 epoch 1，并通过能力协商启用。新增 wire epoch 时，须同时实现所接受 epoch 的编解码和会话内发送选择。开局请求的 epoch、必要能力或计分语义不匹配时，回复 `.setupRejected(reason: .incompatibleProtocol)`。
+- `scoreSemantics:<version>` 约束联动 reducer 与状态哈希。缺省按 1 处理。计分语义变更时递增 `LinkProtocol.scoreSemanticsVersion`，并明确迁移或结束旧联动。手机权威种子和手表重放检查点保存该版本，阻止旧操作被新语义静默解释。
+- 双方协商 `setupCommit` 后，手表先保存用户确认，收到手机持久化后发出的关联 `.setupCommitted` 才进入计分板。双方协商 `sessionEndReceipt` 后，手机保留已发出的结束请求，直到手表持久化退役并回复关联回执。
 - 测试替身 `WatchLinkTestTransport`（`WatchLinkServiceTests.swift`）与 `FakeWatchLinkTransport`（`PhoneWatchLinkServiceTests.swift`）和 `ScoreboardDisplayTests` 若引用同一协议，需同步实现新增的 `transferFileData` 与 `onReceivedFile` 并移除已删除的 `transferCommonNameUsage` / `onCommonNameUsageData`。
 - `WatchRecordManager` 可从内存索引读取 `syncState(for:)`。单记录正文、索引和同步状态之间的部分写入或删除须可恢复。持久化失败应反馈给调用方，业务 ACK 以成功落盘为准。
 

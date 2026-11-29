@@ -87,7 +87,10 @@ final class WatchLinkServiceTests: XCTestCase {
 
         for invalid in [
             request(version: LinkProtocol.currentVersion + 1, capabilities: offered),
-            request(version: LinkProtocol.currentVersion, capabilities: offered.subtracting([.sharedIntentSync]))
+            request(version: LinkProtocol.currentVersion, capabilities: offered.subtracting([.sharedIntentSync])),
+            request(version: LinkProtocol.currentVersion, capabilities: offered.union([
+                LinkCapability(rawValue: "scoreSemantics:\(LinkProtocol.scoreSemanticsVersion + 1)")
+            ]))
         ] {
             service.receive(try JSONEncoder().encode(invalid))
             await settleWatchLinkService()
@@ -851,6 +854,213 @@ final class WatchLinkServiceTests: XCTestCase {
         XCTAssertEqual(restarted.pendingSessionEnds.map(\.handle), [other])
     }
 
+    func testSetupCommitRequiresMatchingPhoneConfirmationAndLateCommitCannotReopenCancelledSetup() throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let setup = makeWatchLinkSetup().envelope
+        let handle = setup.handle
+        let good = phoneFrame(.setupCommitted, handle: handle, revision: 0,
+                              correlationId: setup.messageId, payload: EmptyLinkPayload())
+        let wrong = phoneFrame(.setupCommitted, handle: handle, revision: 0,
+                               correlationId: UUID(), payload: EmptyLinkPayload())
+        do {
+            let watch = makeService(directory: directory, transport: WatchLinkTestTransport())
+            try deliver(setup, to: watch)
+            watch.acceptPendingSetup()
+            XCTAssertEqual(watch.stagedSetup?.messageId, setup.messageId)
+            XCTAssertNil(watch.activeHandle)
+            XCTAssertNil(watch.acceptedSetup)
+        }
+
+        let restored = makeService(directory: directory, transport: WatchLinkTestTransport())
+        XCTAssertEqual(restored.stagedSetup?.handle, handle)
+        try deliver(wrong, to: restored)
+        XCTAssertNil(restored.activeHandle)
+        try deliver(good, to: restored)
+        XCTAssertEqual(restored.activeHandle, handle)
+        XCTAssertNil(restored.stagedSetup)
+
+        let next = makeWatchLinkSetup().envelope
+        try deliver(next, to: restored)
+        restored.acceptPendingSetup()
+        try deliver(phoneFrame(.sessionLeft, handle: next.handle, revision: 0, payload: EmptyLinkPayload()), to: restored)
+        try deliver(phoneFrame(.setupCommitted, handle: next.handle, revision: 0,
+                               correlationId: next.messageId, payload: EmptyLinkPayload()), to: restored)
+        try deliver(next, to: restored)
+        XCTAssertNil(restored.stagedSetup)
+        XCTAssertNil(restored.pendingConfirmRequest)
+        XCTAssertEqual(restored.activeHandle, handle)
+    }
+
+    func testPhoneEndRetriesRetirementAfterDiskFailureAndAcknowledgesOnlyAfterRestartRepair() async throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = FileLinkDataStore(directoryURL: directory)
+        let context = WatchRetirementTestStore(store: store)
+        let setup = makeWatchLinkSetup().envelope
+        let end = phoneFrame(.sessionLeft, handle: setup.handle, revision: 0, payload: EmptyLinkPayload())
+        do {
+            let transport = WatchLinkTestTransport()
+            let watch = WatchLinkService(transport: transport, contextStore: context, outboxStore: store, intentStore: store)
+            try open(setup, on: watch)
+            context.rejectRetirement = true
+            try deliver(end, to: watch)
+            await settleWatchLinkService()
+            XCTAssertEqual(watch.activeHandle, setup.handle)
+            XCTAssertFalse(watch.canEditLinkedMatch)
+            XCTAssertTrue(watch.hasScheduledRetryForTesting)
+            XCTAssertFalse(transport.acknowledgedSessionEnd(end.messageId))
+        }
+        context.rejectRetirement = false
+        let transport = WatchLinkTestTransport()
+        let restarted = WatchLinkService(transport: transport, contextStore: context, outboxStore: store, intentStore: store)
+        XCTAssertNil(restarted.activeHandle)
+        XCTAssertTrue(restarted.pendingRemoteSessionEnds.isEmpty)
+        await waitFor { transport.acknowledgedSessionEnd(end.messageId) }
+        try deliver(end, to: restarted)
+        XCTAssertNil(restarted.activeHandle)
+    }
+
+    func testUnavailableMatchCanExitWithPendingFinishAndStillSaveKnownFinishOffline() async throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let setup = makeWatchLinkSetup().envelope
+        let handle = setup.handle
+        let transport = WatchLinkTestTransport()
+        let sink = RecordingWatchLinkSink()
+        sink.canPersist = false
+        let watch = makeService(directory: directory, transport: transport, sink: sink)
+        try open(setup, on: watch)
+        XCTAssertFalse(watch.canExitScoreboard(sessionId: handle.sessionId, isPendingFinish: true))
+        let host = try WatchTestHost(launch: setup)
+        try deliverCommit(host.phone(.finish), to: watch)
+        XCTAssertNil(watch.intentSync.update?.savedRecordID)
+
+        watch.syncLinkedScores()
+        await waitFor { !transport.recoveryRequests.isEmpty }
+        let request = try XCTUnwrap(transport.recoveryRequests.last)
+        try deliver(phoneFrame(.resyncUnavailable, handle: handle, revision: 0,
+                               correlationId: request.messageId, payload: EmptyLinkPayload()), to: watch)
+        XCTAssertTrue(watch.canExitScoreboard(sessionId: handle.sessionId, isPendingFinish: true))
+        XCTAssertFalse(watch.intentSync.hasDurableRetryWork)
+        XCTAssertTrue(watch.intentSync.hasUnavailableFinishRetryWork)
+        transport.setReachable(false)
+        watch.exitScoreboard(sessionId: handle.sessionId)
+        XCTAssertNil(watch.activeHandle)
+        XCTAssertTrue(watch.pendingSessionEnds.isEmpty)
+
+        sink.canPersist = true
+        watch.intentSync.retryPendingAfterReconnect()
+        XCTAssertEqual(sink.ingested.map(\.matchId), [handle.matchId])
+        XCTAssertFalse(watch.intentSync.hasUnavailableFinishRetryWork)
+    }
+
+    func testNewScoreSemanticsLocksActiveWatchWithoutApplyingFrame() throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let setup = makeWatchLinkSetup().envelope
+        let watch = makeService(directory: directory, transport: WatchLinkTestTransport())
+        try open(setup, on: watch)
+        let host = try WatchTestHost(launch: setup)
+        let commit = try host.phone(.rally(.pointWon(.left)))
+        let frame = LinkEnvelope(
+            capabilities: LinkProtocol.requiredCapabilities.union([
+                LinkCapability(rawValue: "scoreSemantics:\(LinkProtocol.scoreSemanticsVersion + 1)")
+            ]),
+            sessionId: setup.sessionId, matchId: setup.matchId,
+            kind: .intentCommit, sender: .phone, senderSequence: 1,
+            sessionRevision: commit.committedRevision, sentAtEpochMilliseconds: 1_500, payload: commit
+        )
+        try deliver(frame, to: watch)
+        XCTAssertFalse(watch.canEditLinkedMatch)
+        XCTAssertEqual(watch.intentSync.unavailableActiveHandle, setup.handle)
+        XCTAssertEqual(watch.activeRevision, 0)
+    }
+
+    func testUnavailableActiveMatchPausesScoringAndPreservesPendingScoreAcrossRestart() async throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fixture = makeWatchLinkSetup()
+        let handle = fixture.envelope.handle
+        let host = try WatchTestHost(launch: fixture.envelope)
+        let delayedCommit = try host.phone(.rally(.pointWon(.right)))
+        do {
+            let transport = WatchLinkTestTransport()
+            transport.setReachable(false)
+            let watch = makeService(directory: directory, transport: transport)
+            try open(fixture.envelope, on: watch)
+            try watch.intentSync.submit(.rally(.pointWon(.left)), handle: handle, createdAtEpochMilliseconds: 1_100)
+            transport.setReachable(true)
+            await waitFor { !transport.recoveryRequests.isEmpty }
+            let request = try XCTUnwrap(transport.recoveryRequests.last)
+            try deliver(phoneFrame(
+                .resyncUnavailable, handle: handle, revision: 0, correlationId: request.messageId,
+                payload: EmptyLinkPayload()
+            ), to: watch)
+
+            XCTAssertFalse(watch.canEditLinkedMatch)
+            XCTAssertFalse(watch.intentSync.hasDurableRetryWork)
+            XCTAssertTrue(watch.intentSync.hasPendingOperations(for: handle))
+            XCTAssertEqual(watch.intentSync.update?.displayedSnapshot.rallyState?.leftPoints, 1)
+            XCTAssertThrowsError(try watch.intentSync.submit(
+                .rally(.pointWon(.left)), handle: handle, createdAtEpochMilliseconds: 1_200
+            ))
+            try deliverCommit(delayedCommit, to: watch)
+            XCTAssertEqual(watch.intentSync.update?.displayedSnapshot.rallyState?.rightPoints, 1)
+            XCTAssertFalse(watch.canEditLinkedMatch)
+        }
+
+        let transport = WatchLinkTestTransport()
+        transport.setReachable(false)
+        let restored = makeService(directory: directory, transport: transport)
+        XCTAssertEqual(restored.activeHandle, handle)
+        XCTAssertFalse(restored.canEditLinkedMatch)
+        XCTAssertFalse(restored.intentSync.hasDurableRetryWork)
+        XCTAssertEqual(restored.intentSync.update?.displayedSnapshot.rallyState?.leftPoints, 1)
+
+        transport.setReachable(true)
+        restored.intentSync.retryPendingAfterReconnect()
+        await settleWatchLinkService()
+        XCTAssertTrue(transport.recoveryRequests.isEmpty)
+        XCTAssertTrue(transport.operations.isEmpty)
+
+        restored.syncLinkedScores()
+        await waitFor { !transport.recoveryRequests.isEmpty }
+        let request = try XCTUnwrap(transport.recoveryRequests.last)
+        XCTAssertTrue(transport.operations.isEmpty)
+        let recovery = try host.recovery(results: [])
+        try deliver(phoneFrame(
+            .intentCheckpoint, handle: handle, revision: recovery.checkpoint.committedRevision,
+            correlationId: request.messageId, payload: recovery
+        ), to: restored)
+        XCTAssertTrue(restored.canEditLinkedMatch)
+        await waitFor { !transport.operations.isEmpty }
+        XCTAssertEqual(transport.operations.first?.opId, request.payload.pendingOperationIds.first)
+
+        let delayedFailure = phoneFrame(
+            .resyncUnavailable, handle: handle, revision: 0, correlationId: request.messageId,
+            payload: EmptyLinkPayload()
+        )
+        try deliver(delayedFailure, to: restored)
+        XCTAssertTrue(restored.canEditLinkedMatch)
+
+        restored.syncLinkedScores()
+        await waitFor { transport.recoveryRequests.contains { $0.messageId != request.messageId } }
+        let retry = try XCTUnwrap(transport.recoveryRequests.last)
+        XCTAssertNotEqual(retry.messageId, request.messageId)
+        try deliver(phoneFrame(
+            .resyncUnavailable, handle: handle, revision: 0, correlationId: retry.messageId,
+            payload: EmptyLinkPayload()
+        ), to: restored)
+        XCTAssertFalse(restored.canEditLinkedMatch)
+
+        restored.leaveSession()
+        XCTAssertNil(restored.activeHandle)
+        XCTAssertTrue(restored.pendingSessionEnds.isEmpty)
+        XCTAssertFalse(restored.intentSync.hasDurableRetryWork)
+        XCTAssertTrue(restored.intentSync.hasPendingOperations(for: handle))
+    }
+
     func testStandaloneRecordTransferAndAcknowledgementDoNotRequireLinkedSession() async throws {
         let directory = makeResumeStoreDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -931,6 +1141,10 @@ final class WatchLinkServiceTests: XCTestCase {
         try deliver(setup, to: watch)
         XCTAssertEqual(watch.pendingConfirmRequest?.handle, setup.handle)
         watch.acceptPendingSetup()
+        if setup.capabilities.contains(.setupCommit) {
+            try deliver(phoneFrame(.setupCommitted, handle: setup.handle, revision: 0,
+                                   correlationId: setup.messageId, payload: EmptyLinkPayload()), to: watch)
+        }
         XCTAssertEqual(watch.activeHandle, setup.handle)
     }
 
@@ -952,9 +1166,10 @@ final class WatchLinkServiceTests: XCTestCase {
 
     private func phoneFrame<Value: Codable & Sendable>(
         _ kind: LinkMessageKind, handle: LinkedMatchHandle,
-        revision: UInt64, at timestamp: Int64 = 1_500, payload: Value
+        revision: UInt64, at timestamp: Int64 = 1_500, correlationId: UUID? = nil, payload: Value
     ) -> LinkEnvelope<Value> {
         LinkEnvelope(
+            correlationId: correlationId,
             sessionId: handle.sessionId, matchId: handle.matchId, matchGeneration: handle.matchGeneration,
             kind: kind, sender: .phone, senderSequence: revision + 1, sessionRevision: revision,
             sentAtEpochMilliseconds: timestamp, payload: payload
@@ -1045,6 +1260,28 @@ private final class RecordingWatchLinkSink: WatchLinkRecordSink {
 
     func markSynced(recordId: String) {
         markedSyncedRecordIds.append(recordId)
+    }
+}
+
+private final class WatchRetirementTestStore: @unchecked Sendable, LinkDataStore {
+    private let store: FileLinkDataStore
+    var rejectRetirement = false
+
+    init(store: FileLinkDataStore) { self.store = store }
+
+    func data(forKey key: String) -> Data? { store.data(forKey: key) }
+    func set(_ data: Data, forKey key: String) { store.set(data, forKey: key) }
+    func removeObject(forKey key: String) { store.removeObject(forKey: key) }
+
+    func setOrThrow(_ data: Data, forKey key: String) throws {
+        if rejectRetirement, key.hasPrefix("watch-intent-ended-") {
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+        try store.setOrThrow(data, forKey: key)
+    }
+
+    func removeOrThrow(forKey key: String) throws -> Bool {
+        try store.removeOrThrow(forKey: key)
     }
 }
 
@@ -1176,6 +1413,10 @@ private final class WatchLinkTestTransport: @unchecked Sendable, WatchLinkTransp
         envelopes(LinkAcknowledgementPayload.self, kind: .acknowledgement).contains {
             $0.correlationId == messageId && $0.payload.acknowledgedMessageId == messageId
         }
+    }
+
+    func acknowledgedSessionEnd(_ messageID: UUID) -> Bool {
+        envelopes(EmptyLinkPayload.self, kind: .sessionEndReceipt).contains { $0.correlationId == messageID }
     }
 
     private func envelopes<Value: Codable & Sendable>(

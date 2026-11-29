@@ -692,8 +692,12 @@ struct WatchArcheryScoreView: View {
         }
     }
 
+    private var canExitBoard: Bool {
+        linkService.canExitScoreboard(sessionId: linkedSessionId, isPendingFinish: store.isPendingLinkedFinish)
+    }
+
     private func exitArchery() {
-        guard !store.isPendingLinkedFinish else { return }
+        guard canExitBoard else { return }
         if let linkedSessionId { linkService.exitScoreboard(sessionId: linkedSessionId) }
         persistResumeSession()
         dismiss()

@@ -298,6 +298,102 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
         }
     }
 
+    func testWatchEndBeforeSetupAcceptanceResolvesPendingStart() async throws {
+        let transport = FakeWatchLinkTransport()
+        let service = makeService(transport: transport)
+        let initial = RallyMatchEngine.initial(leftName: "Alice", rightName: "Bob", rules: .badminton())
+        let setup = Task { try await service.startInteractiveOnWatch(gameType: .badminton, state: initial) }
+        defer { service.cancelPendingSetupHandshake() }
+        await waitUntil { !self.frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).isEmpty }
+        let request = try XCTUnwrap(frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).last)
+
+        service.handleIncoming(try watchFrame(
+            .setupAccepted, handle: request.handle, sequence: 1,
+            correlationId: UUID(), payload: EmptyLinkPayload()
+        ))
+        await waitUntil(timeoutMilliseconds: 60) {
+            !self.frames(.sessionLeft, from: transport, as: EmptyLinkPayload.self).isEmpty
+        }
+        XCTAssertTrue(frames(.sessionLeft, from: transport, as: EmptyLinkPayload.self).isEmpty)
+
+        service.handleIncoming(try watchFrame(.sessionLeft, handle: request.handle, sequence: 2, payload: EmptyLinkPayload()))
+        guard service.setupContinuation == nil else {
+            return XCTFail("Watch exit left the phone waiting for an acceptance")
+        }
+        do {
+            _ = try await setup.value
+            XCTFail("Expected the Watch exit to reject setup")
+        } catch PhoneWatchLinkService.InteractiveStartError.setupRejected {}
+        XCTAssertNil(service.activeSessionId)
+        XCTAssertNil(service.setupTimeoutTask)
+    }
+
+    func testTimedOutSetupCannotCommitLateAcceptanceOrProvideARecoveryCheckpoint() async throws {
+        let transport = FakeWatchLinkTransport()
+        let service = makeService(transport: transport)
+        let initial = RallyMatchEngine.initial(leftName: "Alice", rightName: "Bob", rules: .badminton())
+        let setup = Task { try await service.startInteractiveOnWatch(gameType: .badminton, state: initial) }
+        await waitUntil { !self.frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).isEmpty }
+        let request = try XCTUnwrap(frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).last)
+        service.expireSetup(requestID: request.messageId)
+        do {
+            _ = try await setup.value
+            XCTFail("Expected the pending setup to expire")
+        } catch PhoneWatchLinkService.InteractiveStartError.setupTimedOut {}
+
+        service.handleIncoming(try watchFrame(
+            .setupAccepted, handle: request.handle, sequence: 1,
+            correlationId: request.messageId, payload: EmptyLinkPayload()
+        ))
+        service.handleIncoming(try watchFrame(
+            .resyncRequest, handle: request.handle, sequence: 2,
+            payload: LinkIntentRecoveryRequest(confirmedRevision: 0, pendingOperationIds: [])
+        ))
+        await waitUntil { !self.frames(.resyncUnavailable, from: transport, as: EmptyLinkPayload.self).isEmpty }
+        XCTAssertTrue(frames(.setupCommitted, from: transport, as: EmptyLinkPayload.self).isEmpty)
+        XCTAssertTrue(frames(.intentCheckpoint, from: transport, as: LinkIntentRecoveryPayload.self).isEmpty)
+    }
+
+    func testSetupCommitAndSessionEndReceiptSurvivePhoneRestart() async throws {
+        let directory = makeIntentDirectory()
+        let context = InMemoryLinkDataStore()
+        let transport = FakeWatchLinkTransport()
+        let handle: LinkedMatchHandle
+        let acceptance: Data
+        do {
+            let phone = makeService(transport: transport, context: context, directory: directory)
+            handle = try await startBadminton(on: phone, transport: transport)
+            let request = try XCTUnwrap(frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).last)
+            acceptance = try watchFrame(.setupAccepted, handle: handle, sequence: 1,
+                                        correlationId: request.messageId, payload: EmptyLinkPayload())
+        }
+
+        let restartedTransport = FakeWatchLinkTransport()
+        let restarted = makeService(transport: restartedTransport, context: context, directory: directory)
+        restarted.handleIncoming(acceptance)
+        await waitUntil {
+            self.frames(.setupCommitted, from: restartedTransport, as: EmptyLinkPayload.self).count == 1
+        }
+        XCTAssertEqual(restarted.activeSessionId, handle.sessionId)
+        restarted.leaveSession(handle.sessionId)
+        await waitUntil { restarted.activeSessionId == nil }
+        let receiptID = try XCTUnwrap(restarted.pendingSessionEnds.first?.receiptId)
+        let durable = try XCTUnwrap(restartedTransport.durableMessages.last)
+        XCTAssertEqual(try JSONDecoder().decode(LinkEnvelopeHead.self, from: durable).messageId, receiptID)
+
+        let laterTransport = FakeWatchLinkTransport()
+        let later = makeService(transport: laterTransport, context: context, directory: directory)
+        XCTAssertNil(later.activeSessionId)
+        XCTAssertEqual(later.pendingSessionEnds.first?.receiptId, receiptID)
+        later.handleIncoming(try watchFrame(.sessionEndReceipt, handle: handle.nextMatch(), sequence: 2,
+                                           correlationId: receiptID, payload: EmptyLinkPayload()))
+        XCTAssertEqual(later.pendingSessionEnds.first?.receiptId, receiptID)
+        later.handleIncoming(try watchFrame(.sessionEndReceipt, handle: handle, sequence: 3,
+                                           correlationId: receiptID, payload: EmptyLinkPayload()))
+        XCTAssertTrue(later.pendingSessionEnds.isEmpty)
+        XCTAssertNil(context.data(forKey: later.pendingSessionEndsKey))
+    }
+
     func testExitOnlyRetiresFinishedLinkedMatch() async throws {
         let transport = FakeWatchLinkTransport()
         let service = makeService(transport: transport)
@@ -412,6 +508,35 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
         let reply = try XCTUnwrap(frames(.resyncUnavailable, from: transport, as: EmptyLinkPayload.self).last)
         XCTAssertEqual(reply.handle, unknown)
         XCTAssertNil(service.activeSessionId)
+    }
+
+    func testIncompatibleRecoveryFramesReturnUnavailableWithTheirRequestIDs() async throws {
+        let transport = FakeWatchLinkTransport()
+        let service = makeService(transport: transport)
+        let handle = try await startBadminton(on: service, transport: transport)
+        let framesToReject = [
+            (LinkProtocol.currentVersion + 1, LinkProtocol.capabilities),
+            (LinkProtocol.currentVersion, LinkProtocol.requiredCapabilities.union([
+                LinkCapability(rawValue: "scoreSemantics:\(LinkProtocol.scoreSemanticsVersion + 1)")
+            ]))
+        ]
+        for (version, capabilities) in framesToReject {
+            let request = LinkEnvelope(
+                protocolVersion: version, capabilities: capabilities, sessionId: handle.sessionId,
+                matchId: handle.matchId, matchGeneration: handle.matchGeneration,
+                kind: .resyncRequest, sender: .watch, senderSequence: 2,
+                sessionRevision: 0, sentAtEpochMilliseconds: 1,
+                payload: LinkIntentRecoveryRequest(confirmedRevision: 0, pendingOperationIds: [])
+            )
+            service.handleIncoming(try JSONEncoder().encode(request))
+            await waitUntil {
+                self.frames(.resyncUnavailable, from: transport, as: EmptyLinkPayload.self).contains {
+                    $0.correlationId == request.messageId && $0.handle == handle
+                }
+            }
+        }
+        XCTAssertTrue(frames(.intentCheckpoint, from: transport, as: LinkIntentRecoveryPayload.self).isEmpty)
+        XCTAssertTrue(service.canEditLinkedMatch)
     }
 
     private func startBadminton(

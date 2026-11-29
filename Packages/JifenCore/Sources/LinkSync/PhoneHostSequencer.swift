@@ -12,6 +12,7 @@ public struct PhoneHostCheckpoint<State: Sendable>: Sendable {
     public let watchClientSeq: UInt64
     public let effectiveEpochMilliseconds: Int64
     public let phoneClockReferenceEpochMilliseconds: Int64
+    public let scoreSemanticsVersion: Int?
     /// A recorded rollover can be completed idempotently after restart.
     public let nextMatchHandle: LinkedMatchHandle?
 
@@ -45,6 +46,7 @@ public struct PhoneHostCheckpoint<State: Sendable>: Sendable {
         self.watchClientSeq = watchClientSeq
         self.effectiveEpochMilliseconds = effectiveEpochMilliseconds
         self.phoneClockReferenceEpochMilliseconds = phoneClockReferenceEpochMilliseconds
+        self.scoreSemanticsVersion = LinkProtocol.scoreSemanticsVersion
         self.nextMatchHandle = nextMatchHandle
     }
 }

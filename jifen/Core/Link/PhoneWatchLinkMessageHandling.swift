@@ -9,6 +9,14 @@ import UIKit
 extension PhoneWatchLinkService {
     func handleIncoming(_ data: Data) {
         guard case .envelope(let head, let data) = intentSessionEngine.route(data) else { return }
+        if head.kind != .setupAccepted && head.kind != .setupRejected {
+            guard LinkProtocol.supportsWireVersion(head.protocolVersion) else {
+                if head.kind == .resyncRequest {
+                    sendRecoveryUnavailable(handle: head.handle, requestID: head.messageId)
+                }
+                return
+            }
+        }
         switch head.kind {
         case .commonNamesSyncRequest: _ = handleCommonNamesSyncRequest(data)
         case .connectivityProbe: _ = handleConnectivityProbe(data)
@@ -17,8 +25,9 @@ extension PhoneWatchLinkService {
         case .resyncRequest: receiveWatchIntentRecoveryRequest(data)
         case .scoreboardExitedToHome: _ = handleScoreboardExitedToHome(data)
         case .sessionLeft: _ = handleSessionLeft(data)
+        case .sessionEndReceipt: handleSessionEndReceipt(head)
         case .statusQuery, .statusResponse: _ = handleStatus(data)
-        case .setupRequest, .matchStarted, .intentCommit, .intentCheckpoint, .acknowledgement, .recordAcknowledgement,
+        case .setupRequest, .setupCommitted, .matchStarted, .intentCommit, .intentCheckpoint, .acknowledgement, .recordAcknowledgement,
              .stateSnapshot, .matchFinished, .connectivityProbeResponse,
              .resyncUnavailable:
             break
@@ -30,8 +39,7 @@ extension PhoneWatchLinkService {
             LinkEnvelope<CommonNamesSyncRequestPayload>.self,
             from: data
         ), envelope.sender == .watch,
-           envelope.kind == .commonNamesSyncRequest,
-           envelope.protocolVersion == LinkProtocol.currentVersion else { return false }
+           envelope.kind == .commonNamesSyncRequest else { return false }
         pushCommonNamesToWatch()
         return true
     }
@@ -42,7 +50,6 @@ extension PhoneWatchLinkService {
             from: data
         ), envelope.sender == .watch,
            envelope.kind == .connectivityProbe,
-           envelope.protocolVersion == LinkProtocol.currentVersion,
            envelope.sessionId == envelope.payload.probeId else { return false }
         sequence += 1
         let response = LinkEnvelope(
@@ -64,15 +71,29 @@ extension PhoneWatchLinkService {
     }
 
     private func handleSetupResponse(_ data: Data) -> Bool {
-        guard setupContinuation != nil, let expectedCorrelationId = pendingSetupMessageId else { return false }
         if let accepted = try? JSONDecoder().decode(LinkEnvelope<EmptyLinkPayload>.self, from: data),
            accepted.kind == .setupAccepted,
            accepted.sender == .watch,
-           accepted.handle == activeSession?.handle,
-           accepted.correlationId == expectedCorrelationId {
+           let requestID = accepted.correlationId {
+            let isPending = setupContinuation != nil && accepted.handle == activeSession?.handle
+                && requestID == pendingSetupMessageId
+            guard isPending else {
+                guard LinkProtocol.supportsWireVersion(accepted.protocolVersion),
+                      accepted.capabilities.contains(.setupCommit) else { return false }
+                // A staged watch may retry after either process restarts.
+                if accepted.handle == activeSession?.handle, requestID == committedSetupRequestID,
+                   canEditLinkedMatch {
+                    sendIntentFrame(.setupCommitted, payload: EmptyLinkPayload(), handle: accepted.handle,
+                                    revision: 0, correlationId: requestID)
+                } else if accepted.handle != activeSession?.handle
+                            || (setupContinuation == nil && !canEditLinkedMatch) {
+                    sendIntentFrame(.sessionLeft, payload: EmptyLinkPayload(), handle: accepted.handle, revision: 0)
+                }
+                return true
+            }
             setupTimeoutTask?.cancel()
             setupTimeoutTask = nil
-            guard (LinkProtocol.minimumSupportedVersion...LinkProtocol.currentVersion).contains(accepted.protocolVersion),
+            guard LinkProtocol.supportsWireVersion(accepted.protocolVersion),
                   let negotiated = LinkProtocol.negotiate(local: LinkProtocol.capabilities, peer: accepted.capabilities) else {
                 failSetupAcceptance(sessionId: accepted.sessionId, reason: .incompatibleProtocol)
                 return true
@@ -84,15 +105,20 @@ extension PhoneWatchLinkService {
             }
             peerSupportsCompressedFinish = supportsCompressedFinish
             negotiatedPeerCapabilities = negotiated
-            if let correlationId = accepted.correlationId,
-               var machine = sessionMachine,
-               machine.resolveSetup(
-                   correlationId: correlationId,
-                   accepted: true
-               ) {
-                sessionMachine = machine
-                synchronizeActiveSessionFromStateMachine()
+            guard let seedEpoch = pendingSetupEpochMilliseconds, var machine = sessionMachine,
+                  machine.resolveSetup(correlationId: requestID, accepted: true) else {
+                failSetupAcceptance(sessionId: accepted.sessionId, reason: .malformedSetup)
+                return true
             }
+            do {
+                try prepareIntentMatch(initialEpochMilliseconds: seedEpoch)
+            } catch {
+                lastErrorMessage = error.localizedDescription
+                failSetupAcceptance(sessionId: accepted.sessionId, reason: .malformedSetup)
+                return true
+            }
+            sessionMachine = machine
+            synchronizeActiveSessionFromStateMachine()
             if let session = activeSession,
                let snapshot = session.setup.initialSnapshot {
                 latestRemoteSnapshot = .init(
@@ -103,11 +129,17 @@ extension PhoneWatchLinkService {
                     detailedActions: session.setup.detailedActions
                 )
             }
+            committedSetupRequestID = negotiated.contains(.setupCommit) ? requestID : nil
             guard persistContext() else {
                 failSetupAcceptance(sessionId: accepted.sessionId, reason: .malformedSetup)
                 return true
             }
             pendingSetupMessageId = nil
+            pendingSetupEpochMilliseconds = nil
+            if committedSetupRequestID != nil {
+                sendIntentFrame(.setupCommitted, payload: EmptyLinkPayload(), handle: accepted.handle,
+                                revision: 0, correlationId: requestID)
+            }
             trackSetupAnalyticsResult(.success)
             setupContinuation?.resume(returning: accepted.sessionId)
             setupContinuation = nil
@@ -116,6 +148,8 @@ extension PhoneWatchLinkService {
         if let rejected = try? JSONDecoder().decode(LinkEnvelope<LinkSetupRejectedPayload>.self, from: data),
            rejected.kind == .setupRejected,
            rejected.sender == .watch,
+           setupContinuation != nil,
+           let expectedCorrelationId = pendingSetupMessageId,
            rejected.handle == activeSession?.handle,
            rejected.correlationId == expectedCorrelationId {
             setupTimeoutTask?.cancel()
@@ -155,14 +189,40 @@ extension PhoneWatchLinkService {
               envelope.sender == .watch,
               envelope.kind == .sessionLeft else { return false }
         guard envelope.handle == activeSession?.handle else { return false }
+        let continuation = setupContinuation
+        if continuation != nil {
+            setupContinuation = nil
+            setupTimeoutTask?.cancel()
+            setupTimeoutTask = nil
+            trackSetupAnalyticsResult(.rejected)
+        }
         let pendingCount = pendingSessionEnds.count
+        for request in pendingSessionEnds where request.handle.sessionId == envelope.sessionId {
+            if let receiptId = request.receiptId { sentSessionEndsAwaitingReceipt.remove(receiptId) }
+        }
         pendingSessionEnds.removeAll { $0.handle.sessionId == envelope.sessionId }
         if pendingSessionEnds.count != pendingCount {
             persistPendingSessionEnds()
             rescheduleRetryIfNeeded()
         }
         clearSession()
+        continuation?.resume(throwing: InteractiveStartError.setupRejected)
         return true
+    }
+
+    private func handleSessionEndReceipt(_ head: LinkEnvelopeHead) {
+        guard let receiptId = head.correlationId,
+              let request = pendingSessionEnds.first(where: {
+                  $0.receiptId == receiptId && $0.handle == head.handle
+              }) else { return }
+        let previous = pendingSessionEnds
+        pendingSessionEnds.removeAll { $0 == request }
+        if persistPendingSessionEnds() {
+            sentSessionEndsAwaitingReceipt.remove(receiptId)
+        } else {
+            pendingSessionEnds = previous
+        }
+        rescheduleRetryIfNeeded()
     }
 
     private func handleScoreboardExitedToHome(_ data: Data) -> Bool {

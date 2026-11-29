@@ -27,7 +27,7 @@ The five test targets hold roughly a third of the repository's Swift (about 57k 
 # Test Suite Layout
 
 - `VisualAudit` scheme: screenshot capture, walkthrough and localization visual audit. `jifenUITests` classes listed in its `SkippedTests` are excluded from the default `jifen` scheme; add new capture-only classes to that list instead of leaving them in the everyday run.
-- Unit tests (`jifenTests`, watch unit tests, `JifenCore`) stay in the default scheme; they are the regression net and must keep running on every build.
+- Keep unit tests in their regular regression runs. Run `jifenTests` with the `jifen` scheme on iPhone, `jifenWatch Watch AppTests` with the `jifenWatch Watch App` scheme on Apple Watch, and `JifenCore` with `swift test --package-path Packages/JifenCore`.
 
 # Localization Resource Boundaries
 

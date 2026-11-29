@@ -18,6 +18,7 @@ struct WatchRootView: View {
     @State private var linkedSessionId: UUID?
     @State private var confirmDeadline: Date?
     @State private var excludedOperationsNotice: Int?
+    @State private var showsUnavailableLink = false
 
     private static let confirmTimeoutSeconds: TimeInterval = 20
 
@@ -36,7 +37,28 @@ struct WatchRootView: View {
         }
         .accentColor(WatchTheme.accent)
         .overlay(alignment: .bottom) {
-            if let count = excludedOperationsNotice {
+            if let handle = linkService.intentSync.unavailableActiveHandle {
+                let title = NSLocalizedString("linked_score_error_title", value: "Link Failed", comment: "")
+                Button {
+                    showsUnavailableLink = true
+                } label: {
+                    WatchToastView(message: title)
+                }
+                .buttonStyle(.plain)
+                .padding(.bottom, 8)
+                .alert(title, isPresented: $showsUnavailableLink) {
+                    Button(NSLocalizedString("linked_score_resync", value: "Sync Score", comment: "")) {
+                        guard linkService.activeHandle == handle else { return }
+                        linkService.syncLinkedScores()
+                    }
+                    Button(NSLocalizedString("linked_score_end", value: "End link", comment: ""), role: .destructive) {
+                        guard linkService.activeHandle == handle,
+                              linkService.intentSync.unavailableActiveHandle == handle else { return }
+                        linkService.leaveSession()
+                    }
+                    Button(NSLocalizedString("cancel", value: "Cancel", comment: ""), role: .cancel) {}
+                }
+            } else if let count = excludedOperationsNotice {
                 WatchToastView(message: String(
                     format: NSLocalizedString(
                         "linked_score_excluded_operations",
@@ -52,6 +74,9 @@ struct WatchRootView: View {
                     if excludedOperationsNotice == count { excludedOperationsNotice = nil }
                 }
             }
+        }
+        .onChange(of: linkService.intentSync.unavailableActiveHandle, initial: true) { _, handle in
+            showsUnavailableLink = handle != nil
         }
         .alert(
             NSLocalizedString("linked_score_error_title", value: "联动失败", comment: ""),

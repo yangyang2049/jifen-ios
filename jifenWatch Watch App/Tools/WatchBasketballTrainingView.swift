@@ -218,8 +218,12 @@ struct WatchBasketballTrainingView: View {
         persistResumeSession()
     }
 
+    private var canExitBoard: Bool {
+        linkService.canExitScoreboard(sessionId: linkedSessionId, isPendingFinish: store.isPendingLinkedFinish)
+    }
+
     private func exitBoard() {
-        guard !store.isPendingLinkedFinish else { return }
+        guard canExitBoard else { return }
         if let linkedSessionId { linkService.exitScoreboard(sessionId: linkedSessionId) }
         persistResumeSession()
         dismiss()
@@ -565,7 +569,7 @@ struct WatchBasketballTrainingView: View {
                     .buttonStyle(.plain)
                     .background(WatchTheme.card)
                     .clipShape(Capsule())
-                    .disabled(store.isPendingLinkedFinish)
+                    .disabled(!canExitBoard)
                 }
                 .padding(.top, compact ? 4 : 8)
             }
