@@ -323,6 +323,24 @@ final class ScoreboardRecordV4Tests: XCTestCase {
         XCTAssertEqual(ScoreboardRecordConfiguration.setup(from: record).servingSide, MatchSide.right.rawValue)
     }
 
+    func testRejectedArcheryEditPreservesFullUndoHistory() {
+        let store = ArcherySessionStore(leftName: "Left", rightName: "Right")
+        let initial = store.state
+        for index in 1...100 {
+            XCTAssertTrue(store.apply(.setNames(left: "Left \(index)", right: "Right")).accepted)
+        }
+        let history = store.resumeHistory
+        XCTAssertEqual(history.count, 100)
+
+        XCTAssertFalse(store.apply(.adjustArrowSum(side: .left, delta: -1)).accepted)
+        XCTAssertEqual(store.resumeHistory, history)
+        for _ in 1...100 {
+            XCTAssertTrue(store.undo())
+        }
+        XCTAssertEqual(store.state, initial)
+        XCTAssertFalse(store.undo())
+    }
+
     func testSnookerMatchTitleRestoresAndOverridesParticipantTitle() {
         let record = makeConfigurationRecord(
             gameType: .snooker,
