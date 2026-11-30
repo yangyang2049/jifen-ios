@@ -524,6 +524,7 @@ struct GroupResultDetailView: View {
     @State private var reason = ""
     @State private var confirming = false
     @State private var voiding = false
+    @State private var correcting = false
     @State private var busy = false
     @State private var error: String?
     @State private var loadSequence = 0
@@ -532,6 +533,12 @@ struct GroupResultDetailView: View {
     private var confirmation: (allowed: Bool, authority: Bool) { GroupPermissions.confirmation(current, group: store.cache.details[current.groupId]?.group, me: me) }
     private var canConfirm: Bool { confirmation.allowed && (store.capabilities?.allows("confirm_result") ?? true) }
     private var canVoid: Bool { store.enabled && store.cache.details[current.groupId]?.group.isActive == true && ["owner", "admin"].contains(me?.role ?? "") && current.status != "voided" }
+    /// 已生效赛果的更正入口：只在服务端下发 canEditScore 时出现；训练组权限完全由服务端判定。
+    private var canEditScore: Bool {
+        GroupResultCorrection.isAvailable(current, groupActive: store.cache.details[current.groupId]?.group.isActive == true,
+                                          writable: store.enabled && !store.cached,
+                                          authenticated: SessionStore.shared.isAuthenticated)
+    }
     private var rulesSummary: String {
         guard let rules = current.rules else { return groupText("rules_missing", "Rules were not recorded") }
         let mode = rules.formatTitle
@@ -578,7 +585,7 @@ struct GroupResultDetailView: View {
                         infoRow(groupText("set_details", "Set details"), current.sets.flatMap { $0.isEmpty ? nil : $0.map { "\($0.a):\($0.b)" }.joined(separator: " · ") } ?? groupText("no_set_details", "Only the overall result was recorded."))
                         Divider()
                         infoRow(groupText("submitted_by", "Submitted by"), memberName(current.submitterMemberId))
-                        if !current.confirmedByMemberId.isEmpty {
+                        if current.confirmationMode != "auto_confirm", !current.confirmedByMemberId.isEmpty {
                             Divider()
                             infoRow(groupText("confirmed_by", "Confirmed by"), memberName(current.confirmedByMemberId), supporting: confirmationMode)
                         }
@@ -588,7 +595,7 @@ struct GroupResultDetailView: View {
                         }
                     }
                 }
-                if canConfirm || canVoid || current.status == "pending_confirmation" {
+                if canConfirm || canVoid || canEditScore || current.status == "pending_confirmation" {
                     GroupSurface {
                         VStack(alignment: .leading, spacing: Theme.sm) {
                             Text(current.status == "pending_confirmation" ? groupText("confirm_result", "Confirm result") : groupText("result_actions", "Result actions")).font(GroupTypography.section)
@@ -599,6 +606,12 @@ struct GroupResultDetailView: View {
                             if canConfirm {
                                 Button(confirmation.authority ? groupText("authority_confirm", "Confirm as group owner") : groupText("confirm_result", "Confirm result")) { confirming = true }
                                     .buttonStyle(GroupAlignedActionStyle()).frame(maxWidth: .infinity).disabled(busy || store.cached)
+                            }
+                            if canEditScore {
+                                Button(groupText("repair_upload", "Correct result")) { correcting = true }
+                                    .buttonStyle(GroupAlignedActionStyle()).frame(maxWidth: .infinity)
+                                    .disabled(busy || store.cached)
+                                    .accessibilityIdentifier("group_result_correct")
                             }
                             if canVoid {
                                 VStack(alignment: .leading, spacing: Theme.md) {
@@ -622,7 +635,18 @@ struct GroupResultDetailView: View {
             }.padding().frame(maxWidth: 680).expandedPhonePageContent(existingHorizontalInset: Theme.padding).frame(maxWidth: .infinity)
         }.accessibilityIdentifier("group_result_detail")
             .background(Theme.backgroundColor).navigationTitle(groupText("match_detail", "Match details"))
-            .groupAccountBoundary().task { await reload() }.refreshable { if !busy { await store.loadDetail(current.groupId); await reload() } }
+            .groupAccountBoundary().task {
+                if store.cache.details[current.groupId] == nil { await store.loadDetail(current.groupId) }
+                await reload()
+            }.refreshable { if !busy { await store.loadDetail(current.groupId); await reload() } }
+        .sheet(isPresented: $correcting) {
+            GroupResultCorrectionSheet(result: current) { updated in
+                guard updated.id == current.id else { return }
+                loadSequence += 1
+                result = updated
+                error = nil
+            }
+        }
         .groupAlert(groupText("confirm_result", "Confirm result"), isPresented: $confirming) {
             Button(NSLocalizedString("cancel", value: "Cancel", comment: ""), role: .cancel) {}
             Button(groupText("confirm_result", "Confirm result")) { action("confirm") }
@@ -702,7 +726,11 @@ struct GroupMemberResultsView: View {
             ForEach(rows) { GroupResultLink(result: $0, showDisclosure: false) }
             if cursor != nil { Button(groupText("load_more", "Load more")) { Task { await load() } }.disabled(loading) }
         }.expandedPhonePageContent(existingHorizontalInset: Theme.padding).background(Theme.backgroundColor).accessibilityIdentifier("group_member_results")
-            .navigationTitle(groupText("member_results_title", "Member results")).navigationBarTitleDisplayMode(.inline).groupAccountBoundary().task { if !initialized { initialized = true; await load() } }.refreshable { await load(refresh: true) }
+            .navigationTitle(groupText("member_results_title", "Member results")).navigationBarTitleDisplayMode(.inline).groupAccountBoundary()
+            .task { if !initialized { initialized = true; await load() } }
+            // 从详情页更正后回到列表：同一 result 的比分不能残留旧值。
+            .onChange(of: store.resultRevisions[groupID]) { _, _ in Task { await load(refresh: true) } }
+            .refreshable { await load(refresh: true) }
     }
     private func load(refresh: Bool = false) async {
         guard !loading || refresh, let accountID = store.accountID else { return }

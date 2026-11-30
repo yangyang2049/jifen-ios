@@ -26,7 +26,7 @@ nonisolated struct GroupBilliardsActivityBody: Codable, Sendable {
     var note: String
 }
 
-nonisolated enum BilliardsResultAction: String, Sendable { case correct, confirm, authorityConfirm, void }
+nonisolated enum BilliardsResultAction: String, Sendable { case correct, correctScore, confirm, authorityConfirm, void }
 
 /// 首屏缓存（弱网/离线时先用上次的数据垫底）。只存通用活动行——台球默认规则属于服务端快照，
 /// 联网后会重新取，不需要进缓存。
@@ -182,6 +182,7 @@ private struct GroupBilliardsTabContent: View {
     @State private var activityCreation: BilliardsActivityCreation?
     @State private var overviewSetup = false
     @State private var entry: BilliardsEntryRequest?
+    @State private var correctionRow: GroupBilliardsRow?
     @State private var prompt: BilliardsPrompt?
     @State private var promptReason = ""
     @State private var promptError: String?
@@ -273,6 +274,11 @@ private struct GroupBilliardsTabContent: View {
         // 从计分板/补记页 pop 回来时补一次刷新：刚打完的一场不用手动下拉才出现（规格 §5.1）。
         .onAppear { if loaded { Task { await reload() } } }
         .onChange(of: entry?.id) { _, next in if next == nil { Task { await reload() } } }
+        // 更正保存后同一小组的赛果/榜单必须同源刷新（台球列表由本页自己持有）。
+        .onChange(of: store.resultRevisions[groupID]) { _, _ in Task { await reload() } }
+        .sheet(item: $correctionRow) { row in
+            GroupBilliardsResultCorrectionSheet(row: row) { _ in Task { await reload() } }
+        }
         .sheet(isPresented: $overviewSetup, onDismiss: { Task { await reload() } }) {
             GroupBilliardsEntryView(detail: detail, request: .init(mode: .launch),
                                    hostsScoreboardSetup: true, onStart: onStart)
@@ -825,7 +831,9 @@ private struct GroupBilliardsTabContent: View {
 
     private func resultCard(_ row: GroupBilliardsRow) -> some View {
         BilliardsResultCard(row: row, groupID: groupID, writable: serverWritable && !busy, onAction: { action in
-            if action == .correct {
+            if action == .correctScore {
+                correctionRow = row
+            } else if action == .correct {
                 entry = .init(mode: .manual,
                               variant: row.variant.flatMap(GroupBilliardsVariant.init(rawValue:)) ?? row.rules.knownVariant ?? .folk,
                               activityID: row.activityId, activitySessionID: row.activitySessionId,
@@ -1177,6 +1185,10 @@ struct BilliardsResultCard: View {
         HStack(spacing: Theme.sm) {
             ShareLink(item: row.shareText) { Text(NSLocalizedString("share", value: "Share", comment: "")).font(GroupTypography.caption.weight(.semibold)) }
                 .accessibilityIdentifier("billiards_share")
+            if writable, row.status == "confirmed", row.canEditScore == true {
+                BilliardsPillButton(text: groupText("repair_upload", "Correct result")) { onAction(.correctScore) }
+                    .accessibilityIdentifier("billiards_result_correct")
+            }
             if writable, row.canCorrect == true {
                 BilliardsPillButton(text: billiardsText("correct")) { onAction(.correct) }
             }
@@ -1210,6 +1222,7 @@ struct GroupBilliardsResultDetail: View {
     @State private var promptError: String?
     @State private var promptBusy = false
     @State private var entry: BilliardsEntryRequest?
+    @State private var correctionRow: GroupBilliardsRow?
 
     private var writable: Bool {
         (detail?.group.isActive ?? true) && store.enabled && SessionStore.shared.isAuthenticated && !store.cached
@@ -1222,6 +1235,8 @@ struct GroupBilliardsResultDetail: View {
                 if let row {
                     BilliardsResultCard(row: row, groupID: groupID, writable: writable, onAction: { action in
                         switch action {
+                        case .correctScore:
+                            correctionRow = row
                         case .correct:
                             entry = .init(mode: .manual, variant: row.variant.flatMap(GroupBilliardsVariant.init(rawValue:)) ?? row.rules.knownVariant ?? .folk,
                                           activityID: row.activityId, activitySessionID: row.activitySessionId,
@@ -1251,6 +1266,13 @@ struct GroupBilliardsResultDetail: View {
             }
         }
         .onChange(of: entry?.id) { _, next in if next == nil { Task { await reload() } } }
+        .onChange(of: store.resultRevisions[groupID]) { _, _ in Task { await reload() } }
+        .sheet(item: $correctionRow) { target in
+            GroupBilliardsResultCorrectionSheet(row: target) { updated in
+                if updated.id == row?.id { row = updated }
+                Task { await reload() }
+            }
+        }
         .overlay {
             if let prompt {
                 BilliardsPromptDialog(prompt: prompt, reason: $promptReason, error: promptError, busy: promptBusy,

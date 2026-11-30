@@ -1006,6 +1006,34 @@ extension GroupPortParityTests {
         catch { guard case APIClientError.server(status: 409, code: _, message: _, nextAvailableAt: _) = error else { return XCTFail("Unexpected error: \(error)") } }
         XCTAssertEqual(input.name, "Preserve this input"); XCTAssertEqual(input.description, "draft"); await tokens.clearAuth()
     }
+    /// 已生效赛果更正必须带 If-Match 走 PATCH，且 v1 只发 setScore/sets；成功响应里新的 canEditScore 立即生效。
+    func testResultCorrectionPatchesWithIfMatchAndVersionSpecificBody() async throws {
+        let (tokens, repository, session, token) = wireFixture()
+        defer { session.invalidateAndCancel(); GroupWireProtocol.remove(token) }
+        try await tokens.setAuth(token: token, expiresAt: Date().addingTimeInterval(3600))
+        GroupWireProtocol.register(token) { proto in
+            XCTAssertEqual(proto.request.url!.path, "/api/groups/g/results/r")
+            XCTAssertEqual(proto.request.httpMethod, "PATCH")
+            XCTAssertEqual(proto.request.value(forHTTPHeaderField: "If-Match"), "\"4\"")
+            let body = try? JSONSerialization.jsonObject(with: proto.bodyData()) as? [String: Any]
+            XCTAssertEqual(Set((body ?? [:]).keys), ["setScore", "sets"])
+            proto.reply("""
+                {"id":"r","groupId":"g","activityId":"","gameId":"game-1","format":"singles","sport":"badminton","bestOf":3,
+                 "setScore":{"a":2,"b":0},"sets":[{"a":21,"b":19},{"a":21,"b":15}],"winnerSide":"A","outcome":"win",
+                 "rules":{"version":1,"sport":"badminton","maxSets":3,"matchCompletionMode":"best_of","pointsToWinSet":21,"winByTwo":true,"useRallyScoring":true,"gamesPerSet":0,"tieBreakPoints":30,"setScoringMode":"points","usesNoAdScoring":false},
+                 "participants":[{"memberId":"m1","side":"A","seat":0},{"memberId":"m2","side":"B","seat":0}],
+                 "playedAt":1700000000000,"submitterMemberId":"m1","confirmedByMemberId":"m2","status":"confirmed",
+                 "source":"manual","reason":"","createdAt":1700000000000,"revision":5,"canEditScore":true}
+                """)
+        }
+        let updated = try await repository.correctResult(groupID: "g", resultID: "r",
+                                                         body: GroupResultCorrection.body(score: .init(a: 2, b: 0), sets: [.init(a: 21, b: 19)]),
+                                                         revision: 4)
+        XCTAssertEqual(updated.setScore, .init(a: 2, b: 0))
+        XCTAssertEqual(updated.revision, 5)
+        XCTAssertEqual(updated.canEditScore, true)
+        await tokens.clearAuth()
+    }
     func testScheduleShiftUsesDurationAndPreservesFrozenIdentityAndTime() {
         let time = Date(timeIntervalSince1970: 10000)
         var a = GroupTrainingDraftSession(startsAt: time); a.serverID = "a"

@@ -1119,9 +1119,10 @@ extension GroupBilliardsRules {
     }
 }
 
-private struct BilliardsScoreSeat: Identifiable { let id: Int }
+/// 民间追分逐人记分面板：补记页与赛果更正页共用，避免两套正负分输入口径。
+struct BilliardsScoreSeat: Identifiable { let id: Int }
 
-private struct BilliardsScorePanel: View {
+struct BilliardsScorePanel: View {
     let name: String
     @Binding var score: String
     @Environment(\.dismiss) private var dismiss

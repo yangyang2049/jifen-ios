@@ -143,6 +143,8 @@ nonisolated struct GroupResult: Codable, Identifiable, Sendable {
     var activitySessionId: String? = nil
     var confirmationMode: String? = nil
     var canAuthorityConfirm: Bool? = nil
+    /// 服务端下发的已生效赛果更正权。旧服务端缺失，按 false 处理；训练组由服务端判定，客户端不自行推断教练身份。
+    var canEditScore: Bool? = nil
     var submitterCanonicalMemberId: String? = nil
     var confirmedByCanonicalMemberId: String? = nil
     var billiards: GroupBilliardsRow? = nil

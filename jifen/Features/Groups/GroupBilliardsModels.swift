@@ -223,6 +223,8 @@ nonisolated struct GroupBilliardsRow: Codable, Identifiable, Sendable {
     var participants: [GroupBilliardsSeat]; var status: String; var playedAt: Int64; var revision: Int64
     var variant: String? = nil; var outcome: String? = nil; var activityId: String? = nil; var activitySessionId: String? = nil
     var canConfirm: Bool? = nil; var canAuthorityConfirm: Bool? = nil; var canVoid: Bool? = nil; var canCorrect: Bool? = nil
+    /// 已生效（confirmed）台球 v2 赛果的原地更正权；旧服务端缺失按 false 处理。
+    var canEditScore: Bool? = nil
 }
 nonisolated struct GroupBilliardsSeat: Codable, Sendable {
     var participantId: String? = nil; var memberId: String; var position: Int? = nil; var displayName: String? = nil; var side: String? = nil; var seat: Int? = nil
@@ -287,7 +289,7 @@ nonisolated struct GroupBilliardsRank: Codable, Identifiable, Sendable {
 }
 
 nonisolated extension GroupResult {
-    private enum CodingKeys: String, CodingKey { case id, groupId, activityId, gameId, format, sport, bestOf, setScore, sets, winnerSide, outcome, rules, participants, playedAt, submitterMemberId, confirmedByMemberId, status, source, reason, createdAt, revision, activitySessionId, confirmationMode, canAuthorityConfirm, submitterCanonicalMemberId, confirmedByCanonicalMemberId }
+    private enum CodingKeys: String, CodingKey { case id, groupId, activityId, gameId, format, sport, bestOf, setScore, sets, winnerSide, outcome, rules, participants, playedAt, submitterMemberId, confirmedByMemberId, status, source, reason, createdAt, revision, activitySessionId, confirmationMode, canAuthorityConfirm, canEditScore, submitterCanonicalMemberId, confirmedByCanonicalMemberId }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -310,6 +312,7 @@ nonisolated extension GroupResult {
         activitySessionId = try c.decodeIfPresent(String.self, forKey: .activitySessionId)
         confirmationMode = try c.decodeIfPresent(String.self, forKey: .confirmationMode)
         canAuthorityConfirm = try c.decodeIfPresent(Bool.self, forKey: .canAuthorityConfirm)
+        canEditScore = try c.decodeIfPresent(Bool.self, forKey: .canEditScore)
         submitterCanonicalMemberId = try c.decodeIfPresent(String.self, forKey: .submitterCanonicalMemberId)
         confirmedByCanonicalMemberId = try c.decodeIfPresent(String.self, forKey: .confirmedByCanonicalMemberId)
         if sport == .billiards {
@@ -317,6 +320,8 @@ nonisolated extension GroupResult {
             // `participantId/position`，因此必须在这里分流，不能按 `[GroupSeat]` 解。
             let row = try GroupBilliardsRow(from: decoder)
             billiards = row
+            // 台球 DTO 的 canEditScore 与台球行同层，统一以行内值回填。
+            canEditScore = row.canEditScore ?? canEditScore
             let individual = row.rules.participantMode == "individuals"
             format = try c.decodeIfPresent(GroupFormat.self, forKey: .format) ?? (individual ? .individuals : .singles)
             participants = row.participants.map { $0.groupSeat(individual: individual) }
@@ -355,6 +360,7 @@ nonisolated extension GroupResult {
         try c.encodeIfPresent(activitySessionId, forKey: .activitySessionId)
         try c.encodeIfPresent(confirmationMode, forKey: .confirmationMode)
         try c.encodeIfPresent(canAuthorityConfirm, forKey: .canAuthorityConfirm)
+        try c.encodeIfPresent(canEditScore, forKey: .canEditScore)
         try c.encodeIfPresent(submitterCanonicalMemberId, forKey: .submitterCanonicalMemberId)
         try c.encodeIfPresent(confirmedByCanonicalMemberId, forKey: .confirmedByCanonicalMemberId)
     }

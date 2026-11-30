@@ -441,3 +441,113 @@ extension GroupContractTests {
         XCTAssertEqual(current.attachments?.first?.uploadId, "image-a")
     }
 }
+
+// MARK: - 已生效赛果更正（PATCH /results/:id）
+
+extension GroupContractTests {
+    private func ballResult(canEditScore: Bool?, status: String = "confirmed", rules: Bool = true) throws -> GroupResult {
+        let flag = canEditScore.map { ",\"canEditScore\":\($0)" } ?? ""
+        let rulesJSON = rules ? #","rules":{"version":1,"sport":"badminton","maxSets":3,"matchCompletionMode":"best_of","pointsToWinSet":21,"winByTwo":true,"useRallyScoring":true,"gamesPerSet":0,"tieBreakPoints":30,"setScoringMode":"points","usesNoAdScoring":false}"# : ""
+        let json = """
+        {"id":"r1","groupId":"g1","activityId":"","gameId":"game-1","format":"singles","sport":"badminton","bestOf":3,
+         "setScore":{"a":2,"b":1},"sets":[{"a":21,"b":19},{"a":18,"b":21},{"a":21,"b":15}],"winnerSide":"A","outcome":"win",
+         "participants":[{"memberId":"m1","side":"A","seat":0},{"memberId":"m2","side":"B","seat":0}],
+         "playedAt":1700000000000,"submitterMemberId":"m1","confirmedByMemberId":"m2","status":"\(status)",
+         "source":"manual","reason":"","createdAt":1700000000000,"revision":4\(rulesJSON)\(flag)}
+        """
+        return try JSONDecoder().decode(GroupResult.self, from: Data(json.utf8))
+    }
+
+    private func billiardsResult(canEditScore: Bool?) throws -> GroupResult {
+        let flag = canEditScore.map { ",\"canEditScore\":\($0)" } ?? ""
+        let json = """
+        {"id":"b1","groupId":"g1","activityId":"","activitySessionId":"","gameId":"game-2","sport":"billiards",
+         "resultVersion":2,"result":{"resultKind":"rack_duel","completion":"completed","scores":[{"participantId":"p0","points":9},{"participantId":"p1","points":4}]},
+         "completion":"completed","bestOf":9,"setScore":{"a":0,"b":0},"sets":null,
+         "rules":{"version":2,"sport":"billiards","variant":"eight_ball","participantMode":"two_sides","playerCount":2,
+                  "config":{"targetRacks":9,"handicapRacks":0}},
+         "participants":[{"participantId":"p0","memberId":"m1","position":0,"displayName":"甲"},
+                         {"participantId":"p1","memberId":"m2","position":1,"displayName":"乙"}],
+         "playedAt":1700000000000,"submitterMemberId":"m1","confirmedByMemberId":"m2","status":"confirmed",
+         "source":"manual","reason":"","createdAt":1700000000000,"revision":2\(flag)}
+        """
+        return try JSONDecoder().decode(GroupResult.self, from: Data(json.utf8))
+    }
+
+    func testResultCanEditScoreDecodesAndDefaultsToHidden() throws {
+        let editable = try ballResult(canEditScore: true)
+        XCTAssertEqual(editable.canEditScore, true)
+        XCTAssertTrue(GroupResultCorrection.isAvailable(editable, groupActive: true, writable: true, authenticated: true))
+
+        // 旧服务端缺失 canEditScore：按 false 处理，不报错也不显示入口。
+        let legacy = try ballResult(canEditScore: nil)
+        XCTAssertNil(legacy.canEditScore)
+        XCTAssertFalse(GroupResultCorrection.isAvailable(legacy, groupActive: true, writable: true, authenticated: true))
+
+        let revoked = try ballResult(canEditScore: false)
+        XCTAssertFalse(GroupResultCorrection.isAvailable(revoked, groupActive: true, writable: true, authenticated: true))
+    }
+
+    func testResultCorrectionEntryRequiresConfirmedWritableActiveGroup() throws {
+        let pending = try ballResult(canEditScore: true, status: "pending_confirmation")
+        XCTAssertFalse(GroupResultCorrection.isAvailable(pending, groupActive: true, writable: true, authenticated: true))
+        let confirmed = try ballResult(canEditScore: true)
+        XCTAssertFalse(GroupResultCorrection.isAvailable(confirmed, groupActive: false, writable: true, authenticated: true))
+        XCTAssertFalse(GroupResultCorrection.isAvailable(confirmed, groupActive: true, writable: false, authenticated: true))
+        XCTAssertFalse(GroupResultCorrection.isAvailable(confirmed, groupActive: true, writable: true, authenticated: false))
+        // 旧结果没有规则快照时本机无法复核，入口收起。
+        let noRules = try ballResult(canEditScore: true, rules: false)
+        XCTAssertFalse(GroupResultCorrection.isAvailable(noRules, groupActive: true, writable: true, authenticated: true))
+    }
+
+    func testBilliardsRowCarriesCanEditScore() throws {
+        let editable = try billiardsResult(canEditScore: true)
+        XCTAssertEqual(editable.billiards?.canEditScore, true)
+        XCTAssertEqual(editable.canEditScore, true)
+        XCTAssertEqual(editable.billiards?.result.scores.map(\.points), [9, 4])
+        XCTAssertTrue(GroupResultCorrection.isAvailable(try XCTUnwrap(editable.billiards), groupActive: true, writable: true, authenticated: true))
+        let legacy = try billiardsResult(canEditScore: nil)
+        XCTAssertNil(legacy.canEditScore)
+        XCTAssertFalse(GroupResultCorrection.isAvailable(try XCTUnwrap(legacy.billiards), groupActive: true, writable: true, authenticated: true))
+    }
+
+    func testCorrectionBodyUsesVersionSpecificShape() throws {
+        let ball = GroupResultCorrection.body(score: .init(a: 2, b: 0), sets: [.init(a: 21, b: 19)])
+        let ballObject = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(ball)) as? [String: Any])
+        XCTAssertEqual(Set(ballObject.keys), ["setScore", "sets"])
+        XCTAssertEqual((ballObject["setScore"] as? [String: Any])?["a"] as? Int, 2)
+        // 没有逐局明细时不发送空数组，服务端按 summary_only 处理。
+        let summary = GroupResultCorrection.body(score: .init(a: 2, b: 0), sets: [])
+        let summaryObject = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(summary)) as? [String: Any])
+        XCTAssertEqual(Set(summaryObject.keys), ["setScore"])
+
+        let billiardsResult = GroupBilliardsResult(resultKind: "rack_duel", completion: "completed",
+                                                   scores: [.init(participantId: "p0", points: 9), .init(participantId: "p1", points: 4)])
+        let billiards = GroupResultCorrection.body(billiards: billiardsResult)
+        let billiardsObject = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(billiards)) as? [String: Any])
+        XCTAssertEqual(Set(billiardsObject.keys), ["result"])
+        XCTAssertNil(billiardsObject["setScore"])
+        XCTAssertEqual((billiardsObject["result"] as? [String: Any])?["resultKind"] as? String, "rack_duel")
+    }
+
+    func testCorrectedResultReplacesCachedRowsOnly() throws {
+        let first = try ballResult(canEditScore: true)
+        var updated = first
+        updated.setScore = .init(a: 2, b: 0)
+        updated.sets = [.init(a: 21, b: 19), .init(a: 21, b: 15)]
+        updated.revision += 1
+        let rows = GroupResultCorrection.replacing(updated, in: [first])
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertEqual(rows[0].setScore, .init(a: 2, b: 0))
+        XCTAssertEqual(rows[0].revision, 5)
+        let unchanged = GroupResultCorrection.replacing(updated, in: [])
+        XCTAssertTrue(unchanged.isEmpty)
+    }
+
+    func testSnookerFramesSurviveOnlyUnchangedScores() {
+        let frames = [GroupScore(a: 60, b: 40), GroupScore(a: 30, b: 70), GroupScore(a: 80, b: 20)]
+        XCTAssertEqual(GroupResultCorrection.frames(keeping: frames, score: .init(a: 2, b: 1)), frames)
+        XCTAssertNil(GroupResultCorrection.frames(keeping: frames, score: .init(a: 2, b: 0)))
+        XCTAssertNil(GroupResultCorrection.frames(keeping: nil, score: .init(a: 2, b: 1)))
+    }
+}

@@ -80,6 +80,14 @@ nonisolated struct GroupRepository: Sendable {
     func action(_ path: String, body: GroupActionBody = .init(), method: HTTPMethod = .post, revision: Int64? = nil, expectedAuthRevision: UInt64? = nil) async throws {
         let _: EmptyResponse = try await write(path, body: body, method: method, revision: revision, expectedAuthRevision: expectedAuthRevision)
     }
+    /// 已生效赛果原地更正：服务端要求 `If-Match`，成功后返回新的详情 DTO（revision+1）。
+    func correctResult(groupID: String, resultID: String, body: GroupResultCorrectionBody, revision: Int64) async throws -> GroupResult {
+        try await write("/\(groupID)/results/\(resultID)", body: body, method: .patch, revision: revision)
+    }
+    /// 台球 v2 只提交已有 `result` DTO；规则、场次、时间、阵容全部沿用服务端快照。
+    func correctBilliardsResult(groupID: String, resultID: String, result: GroupBilliardsResult, revision: Int64) async throws -> GroupBilliardsRow {
+        try await write("/\(groupID)/results/\(resultID)", body: GroupResultCorrection.body(billiards: result), method: .patch, revision: revision)
+    }
     func results(_ groupID: String, cursor: String? = nil, memberID: String? = nil, format: GroupFormat? = nil, status: String? = nil, expectedAuthRevision: UInt64? = nil) async throws -> GroupPage<GroupResult> {
         var query = [URLQueryItem(name: "limit", value: "50")]
         if let cursor { query.append(.init(name: "cursor", value: cursor)) }
@@ -196,6 +204,8 @@ nonisolated struct GroupAccountCache: Codable, Sendable {
     private var historyRequests: [String: Int] = [:]
     private(set) var historyRows: [String: [GroupResult]] = [:]
     private(set) var historyCursors: [String: String] = [:]
+    /// 赛果更正版本号：台球页签的列表/榜单是独立请求，用它触发一次重拉（对齐「保存后同源刷新」）。
+    private(set) var resultRevisions: [String: Int] = [:]
     private(set) var notices: [GroupNotification] = []
     private(set) var unreadCount = 0
     private(set) var noticeError: String? = nil
@@ -240,7 +250,7 @@ nonisolated struct GroupAccountCache: Codable, Sendable {
         if accountID == userID { return }
         if let previous = accountID { GroupLocalPersistence.shared.removeCache(accountID: previous) }
         retryTask?.cancel(); retryTask = nil
-        historyRequests.removeAll(); historyRows.removeAll(); historyCursors.removeAll()
+        historyRequests.removeAll(); historyRows.removeAll(); historyCursors.removeAll(); resultRevisions.removeAll()
         noticeRequest += 1; notices = []; unreadCount = 0; noticeCursor = nil; confirmedSeen.removeAll()
         noticeError = nil; noticesLoading = false; noticesMarkingAll = false
         mutationCount = 0; mutating = false
@@ -442,6 +452,59 @@ nonisolated struct GroupAccountCache: Codable, Sendable {
             guard matchesIdentity(id, revision: revision), rankRequests[key] == sequence else { return }
             // 排行榜失败不该污染整页 error：安卓只把失败记在该 section 上。
             rankErrors[key] = groupErrorMessage(error)
+        }
+    }
+    /// 赛果更正成功后统一收口：详情 / 记录缓存原地换成新比分，排行榜与统计重新拉取。
+    /// 服务端更正会递增小组 statsRevision 并按结果行重算榜单，不能只信任本地旧值。
+    func resultDidChange(_ updated: GroupResult) async {
+        guard let id = accountID else { return }
+        let revision = identityRevision
+        let group = cache.details[updated.groupId]?.group
+        // 作废仍在飞行的旧详情请求，避免旧比分把新值覆盖回去。
+        detailRequests[updated.groupId, default: 0] += 1
+        historyRequests[updated.groupId, default: 0] += 1
+        if let detail = cache.details[updated.groupId] {
+            cache.details[updated.groupId]?.results = GroupResultCorrection.replacing(updated, in: detail.results)
+            if let pending = detail.pendingResults {
+                cache.details[updated.groupId]?.pendingResults = GroupResultCorrection.replacing(updated, in: pending)
+            }
+        }
+        replaceHistory(updated)
+        resultRevisions[updated.groupId, default: 0] += 1
+        saveCache()
+        guard let group else { return }
+        let authRevision = await repository.client.authSessionRevision()
+        guard matchesIdentity(id, revision: revision) else { return }
+        if let stats: GroupStats = try? await repository.read("/\(updated.groupId)/stats", expectedAuthRevision: authRevision) {
+            guard matchesIdentity(id, revision: revision) else { return }
+            cache.details[updated.groupId]?.stats = stats; saveCache()
+        }
+        // 台球榜是台球页签按玩法/规则桶独立请求的，由 resultRevisions 触发重拉；
+        // 不支持的玩法在详情加载时就跳过排行榜，这里同样不做无效请求。
+        guard group.sport != .billiards, group.sport != .unsupported else { return }
+        let selected = requestedRankFormats[updated.groupId] ?? .singles
+        for format in GroupFormat.allCases where format != selected {
+            await loadRankings(updated.groupId, format: format, select: false)
+        }
+        await loadRankings(updated.groupId, format: selected, select: false)
+    }
+
+    /// 台球 v2 更正：行缓存由台球页签自己持有，这里推进版本号并重拉统计。
+    func billiardsResultDidChange(_ row: GroupBilliardsRow) async {
+        guard let id = accountID else { return }
+        let revision = identityRevision
+        resultRevisions[row.groupId, default: 0] += 1
+        let authRevision = await repository.client.authSessionRevision()
+        guard matchesIdentity(id, revision: revision) else { return }
+        if let stats: GroupStats = try? await repository.read("/\(row.groupId)/stats", expectedAuthRevision: authRevision) {
+            guard matchesIdentity(id, revision: revision) else { return }
+            cache.details[row.groupId]?.stats = stats; saveCache()
+        }
+    }
+
+    private func replaceHistory(_ updated: GroupResult) {
+        for key in Array(historyRows.keys) where key.hasPrefix(updated.groupId + ":") {
+            historyRows[key] = GroupResultCorrection.replacing(updated, in: historyRows[key] ?? [])
         }
     }
     /// 排行榜错误键：小组 + 赛制，避免两个赛制互相覆盖。
