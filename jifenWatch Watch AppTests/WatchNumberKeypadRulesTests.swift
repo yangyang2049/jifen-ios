@@ -120,7 +120,10 @@ final class WatchSetupCustomRangeTests: XCTestCase {
         draft.normalizeEightBallHandicap()
 
         XCTAssertTrue(
-            WatchSportsSetupDraft.eightBallRackValues(including: draft.eightBallTargetRacks).contains(9)
+            WatchNumberKeypadRules.isCustomActive(
+                value: draft.eightBallTargetRacks,
+                presets: WatchSportsSetupDraft.eightBallRackOptions
+            )
         )
         XCTAssertEqual(draft.eightBallHandicapRacks, 8)
         XCTAssertEqual(WatchScoreboardLaunchConfig(draft: draft).eightBallTargetRacks, 9)

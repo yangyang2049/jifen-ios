@@ -332,6 +332,11 @@ struct ScoreboardRecordDetailPage: View {
                 }
                 // Hide score correction until validation and correction history are fully designed.
             }
+            if let start = record.threeBasketballOvertimeStartScore {
+                Text("\(NSLocalizedString("basketball_enter_overtime", comment: "Overtime")) \(start):\(start)")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+            }
             if let format = recordFormatDescription(record) {
                 Text(format)
                     .font(.subheadline)

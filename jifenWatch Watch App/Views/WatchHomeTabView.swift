@@ -13,17 +13,20 @@ enum WatchHomeItem: String, CaseIterable {
     case pingpongDoubles
     case pickleball
     case pickleballDoubles
-    case shuttlecock
-    case squash
-    case foosball
     case football
     case football5v5
-    case archery
+    case volleyball
+    case beachVolleyball = "beach_volleyball"
+    case airVolleyball = "air_volleyball"
+    case foosball
+    /// Watch-only tool (not synced to phone).
+    case basketball_training
     case eightBall
     case nineBall
     case snooker
-    /// Watch-only tool (not synced to phone).
-    case basketball_training
+    case archery
+    case shuttlecock
+    case squash
 
     /// Game identity used for the shared phone artwork.
     var gameType: WatchGameType {
@@ -33,6 +36,9 @@ enum WatchHomeItem: String, CaseIterable {
         case .pingpong, .pingpongDoubles: return .pingpong
         case .pickleball, .pickleballDoubles: return .pickleball
         case .shuttlecock: return .shuttlecock
+        case .volleyball: return .volleyball
+        case .beachVolleyball: return .beachVolleyball
+        case .airVolleyball: return .airVolleyball
         case .squash: return .squash
         case .foosball: return .foosball
         case .football: return .football
@@ -284,6 +290,7 @@ struct WatchHomeTabView: View {
         case .tennis, .tennisDoubles: return "🎾"
         case .pingpong, .pingpongDoubles: return "🏓"
         case .pickleball, .pickleballDoubles: return "🏓"
+        case .volleyball, .beachVolleyball, .airVolleyball: return "🏐"
         case .shuttlecock: return "🏸"
         case .squash: return "🎾"
         case .foosball: return "⚽"
@@ -304,6 +311,7 @@ struct WatchHomeTabView: View {
         case .pingpongDoubles: return NSLocalizedString("game_pingpong_doubles", value: "乒乓球双打", comment: "")
         case .pickleball: return NSLocalizedString("game_pickleball", comment: "")
         case .pickleballDoubles: return NSLocalizedString("game_pickleball_doubles", value: "匹克球双打", comment: "")
+        case .volleyball, .beachVolleyball, .airVolleyball: return item.gameType.displayName
         case .shuttlecock: return NSLocalizedString("game_shuttlecock", value: "毽子", comment: "")
         case .squash: return NSLocalizedString("game_squash", value: "壁球", comment: "")
         case .foosball: return NSLocalizedString("game_foosball", value: "桌上足球", comment: "")
@@ -349,6 +357,9 @@ struct WatchHomeTabView: View {
         case .pingpongDoubles: .pingpongDoubles
         case .pickleball: .pickleball
         case .pickleballDoubles: .pickleballDoubles
+        case .volleyball: .volleyball
+        case .beachVolleyball: .beachVolleyball
+        case .airVolleyball: .airVolleyball
         case .shuttlecock: .shuttlecock
         case .squash: .squash
         case .foosball: .foosball

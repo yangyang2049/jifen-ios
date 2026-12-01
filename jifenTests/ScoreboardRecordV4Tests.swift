@@ -8,6 +8,18 @@ import XCTest
 
 @MainActor
 final class ScoreboardRecordV4Tests: XCTestCase {
+    func testThreeBasketballOvertimeStartScoreUsesSavedRecordOrLegacySnapshot() {
+        var record = makeRecord(gameType: .threeBasketball)
+        XCTAssertNil(record.threeBasketballOvertimeStartScore)
+        record.stateSnapshot = Data(#"{"state":{"isOvertime":true,"overtimeStartScore":14}}"#.utf8)
+        XCTAssertEqual(record.threeBasketballOvertimeStartScore, 14)
+        record.stateSnapshot = nil
+        record.extraData = ["basketballIsOT": AnyCodable(true), "basketballOTStartScore": AnyCodable(0)]
+        XCTAssertEqual(record.threeBasketballOvertimeStartScore, 0)
+        record.status = .draft
+        XCTAssertNil(record.threeBasketballOvertimeStartScore)
+    }
+
     func testEveryCatalogScoreboardReopensItsCloudPayloadInTheNativeDetailModel() throws {
         for item in GameCatalog.scoreboardItems {
             let native = makeRecord(id: "cloud-catalog-" + item.gameType.canonicalScoreboardIdentifier, gameType: item.gameType)

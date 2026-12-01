@@ -434,8 +434,8 @@ struct MenuDialog: View {
                 // 高度完全 wrap_content：头部/底栏固定，中部网格由
                 // resolvedMatchSectionHeight 按行数撑开（上限 maxMatchSectionHeight
                 // 保证总高不超出屏幕）。不要用 frame(maxHeight:)——flexible frame
-                // 会把钳制后的提议高度当成自身尺寸，把卡片撑到接近全屏。
-                .frame(maxHeight: max(180, containerShortSide - 16))
+                // 会把钳制后的提议高度当成自身尺寸，把卡片撑到接近全屏
+                // （f14d2491 曾把该修饰符带回，菜单项少的板面上下出现大段空白）。
                 .background(dialogBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .shadow(color: .black.opacity(0.12), radius: 32, x: 0, y: 12)

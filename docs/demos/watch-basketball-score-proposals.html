@@ -29,6 +29,8 @@
   .ghost:hover{border-color:#c9cfd8}
   .hintbar{font-size:12px;color:#8a93a1;margin:0 0 4px}
   .hintbar b{color:#5c6472;font-weight:600}
+  .page[data-rule="fiba"] [data-copy="three"],
+  .page[data-rule="three"] [data-copy="fiba"]{display:none}
 
   .hero{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:44px;align-items:center;
         background:#fff;border:1px solid var(--line);border-radius:26px;padding:26px;margin-top:16px}
@@ -75,21 +77,31 @@
   .screen *{box-sizing:border-box}
   :where(.screen) button{font:inherit;color:inherit;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
 
-  /* 顶部：节次 + 单节剩余；右侧留给系统时钟 */
-  .topbar{flex:0 0 auto;height:2.5em;display:flex;align-items:center;justify-content:center;gap:.4em}
-  .topbar span{font-size:1.15em;line-height:1;color:#8e8e93;letter-spacing:.02em}
-  .topbar .clk{color:#d2d2d8;font-variant-numeric:tabular-nums}
+  /* 顶行：比赛时钟、5v5 节次 */
+  .topbar{flex:0 0 auto;min-height:3.25em;display:grid;grid-template-columns:3em 4em 3em;
+          gap:.45em;align-items:center;justify-content:center;justify-items:center}
+  .topbar .clk{grid-area:1 / 2;font-size:1.3em;line-height:1;color:#e2e2e8;font-weight:600;font-variant-numeric:tabular-nums}
+  .topbar .period{grid-area:1 / 3;font-size:1.05em;line-height:1;color:#a2a2ab;white-space:nowrap}
+
+  .undo-button{position:absolute;left:50%;top:calc((100% - var(--score-bottom-inset)) * var(--score-row) / 2);
+    transform:translate(-50%,-50%);z-index:1;
+    width:2.55em;height:2.55em;border-radius:50%;background:#33343b;color:#d4d4dc;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);
+    display:grid;place-items:center;line-height:1}
+  .undo-button span{font-size:1.35em;line-height:1}
+  .undo-button:active{background:#3d3e46;color:#fff}
 
   /* 两块色片 */
-  .c-body{flex:1;display:flex;min-height:0;padding-bottom:.3em;position:relative}
+  .c-body{--score-row:.4;--score-bottom-inset:.3em;position:relative;
+           flex:1;display:flex;min-height:0;padding-bottom:var(--score-bottom-inset)}
   .half{flex:1;display:flex;flex-direction:column;min-width:0;
         background:linear-gradient(180deg,var(--soft),var(--s2) 100%)}
   .c-divider{flex:0 0 1px;background:rgba(255,255,255,.12)}
 
-  /* 分数区 = ＋1 按钮 */
-  .score-zone{flex:0 0 40%;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;
+  /* 5v5 比分区兼作 ＋1 按钮 */
+  .score-zone{flex:0 0 calc(100% * var(--score-row));display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;
               padding:.35em .4em .6em;position:relative;border-radius:.9em}
-  .score-zone:active{background:rgba(255,255,255,.07)}
+  button.score-zone:active{background:rgba(255,255,255,.07)}
   .score-zone .n{font-size:1.15em;line-height:1.2;font-weight:600;color:var(--c);letter-spacing:.06em;white-space:nowrap}
   .score-line{display:flex;align-items:center;justify-content:center;width:100%;min-width:0}
   .score-line .s{font-size:5.2em;font-weight:700;line-height:1;letter-spacing:-.045em}
@@ -102,17 +114,9 @@
   .zones{flex:1;display:flex;flex-direction:column;min-height:0}
   .zone{flex:1;display:flex;align-items:center;justify-content:center;
         font-size:4.1em;font-weight:700;line-height:1;color:var(--c);border-top:1px solid rgba(255,255,255,.16)}
-  /* 2 分上方那条更重：它是「点分数＝＋1」和「点下面＝＋2/＋3」的分界 */
+  /* 比分区与下方加分区之间的分隔线稍亮 */
   .zone:first-child{border-top:1px solid rgba(255,255,255,.32)}
   .screen .zone:active{background-color:var(--s3);color:#fff}
-
-  /* 撤销：骑在两个比分中间 */
-  .undo-mid{position:absolute;left:50%;top:var(--undoTop,3.78em);transform:translate(-50%,-50%);
-    width:2.55em;height:2.55em;border-radius:50%;background:#33343b;color:#d4d4dc;
-    box-shadow:0 0 0 1.5px rgba(255,255,255,.16), 0 4px 12px rgba(0,0,0,.55);
-    display:flex;align-items:center;justify-content:center;line-height:1;z-index:3}
-  .undo-mid span{font-size:1.5em;line-height:1}
-  .undo-mid:active{background:#3d3e46;color:#fff}
 
   .toast{position:absolute;left:50%;bottom:.9em;transform:translate(-50%,10px);opacity:0;pointer-events:none;
          background:rgba(58,58,62,.95);color:#fff;font-size:.82em;padding:.34em .8em;border-radius:999px;
@@ -147,76 +151,71 @@
     width:calc((var(--w) + 24px)*var(--k)); height:calc((var(--h) + 24px)*var(--k))}
   .watch.round .bezel{width:calc(var(--w) + 24px);height:calc(var(--h) + 24px);padding:12px;border-radius:50%}
   .watch.round .screen{border-radius:50%}
+  .watch.round .topbar{min-height:4.4em;padding-top:1.45em}
+  .watch.round .c-body{--score-row:.43;--score-bottom-inset:4.1em;padding:0}
   .watch.round .c-divider{background:rgba(255,255,255,.14)}
-  .round-row{display:flex;gap:20px;flex-wrap:wrap;margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:22px;padding:20px}
+  .watch.round .half{padding-bottom:var(--score-bottom-inset)}
+  .watch.round .left{--number-offset:24px;padding-left:15%}
+  .watch.round .right{--number-offset:-24px;padding-right:15%}
+  .watch.round .score-zone{padding:.2em .4em}
+  .watch.round .score-line .s{font-size:3.9em}
+  .watch.round .screen.big .score-line .s{font-size:2.05em}
+  .watch.round .undo-button{width:2.15em;height:2.15em}
+  .watch.round .plus1{font-size:.9em;margin-top:.15em}
+  .watch.round .zone{font-size:2.8em}
+  .watch.round :is(.score-zone .n,.score-line,.plus1,.zone-label){position:relative;left:var(--number-offset)}
+  .round-row{display:flex;justify-content:center;margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:22px;padding:20px}
   .round-item{display:flex;flex-direction:column;gap:12px;align-items:center}
   .round-item .cap-txt{text-align:center;font-size:11.5px;color:var(--ink2);line-height:1.5;max-width:300px}
   .round-item .cap-txt b{display:block;color:var(--ink);font-size:12px}
 
-  /* R2：分数并排在上、2/3 变 2×2 网格 */
-  .r2{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 .5em .4em;position:relative}
-  .r2-top{flex:0 0 auto;height:2.1em;display:flex;align-items:center;justify-content:center;gap:.4em}
-  .r2-top span{font-size:1.05em;line-height:1;color:#8e8e93}
-  .r2-top .clk{color:#d2d2d8}
-  .r2-scores{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:.25em;margin-top:1.15em}
-  .r2-score{width:7.2em;display:flex;flex-direction:column;align-items:center;justify-content:center;
-            border-radius:1.1em;padding:.25em 0 .4em;background:linear-gradient(180deg,var(--soft),rgba(255,255,255,.03))}
-  .r2-score:active{filter:brightness(1.35)}
-  .r2-score .n{font-size:.95em;line-height:1.2;font-weight:600;color:var(--c);letter-spacing:.06em}
-  .r2-score .s{font-size:3.9em;line-height:1;font-weight:700;letter-spacing:-.04em}
-  .r2-score .p{font-size:.8em;line-height:1;color:rgba(255,255,255,.6);margin-top:.25em}
-  .r2 .undo-mid{position:static;transform:none;width:2.3em;height:2.3em;flex:0 0 auto;font-size:1em}
-  .r2 .undo-mid span{font-size:1.3em}
-  .r2-grid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:.4em;
-           padding:.55em .35em .95em;min-height:0}
-  .r2-cell{border-radius:1em;display:flex;align-items:center;justify-content:center;
-           font-size:2.3em;font-weight:700;line-height:1;color:var(--c);
-           background-color:rgba(255,255,255,.07);
-           background-image:linear-gradient(180deg,var(--soft),rgba(255,255,255,0) 72%);
-           box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-  .r2-cell:active{filter:brightness(1.45)}
-  .screen.big .r2-score .s{font-size:2.9em}
 </style>
 </head>
 <body>
-<div class="page">
+<div class="page" data-rule="fiba">
   <h1>Apple Watch 篮球记分 · 最终方案</h1>
-  <p class="lede">
+  <p class="lede" data-copy="fiba">
     圆角矩形表盘（45mm 396 × 484）。一块屏只放三件事：<b>左红右蓝两块色片 = 两队</b>，
     <b>色片顶端 = 比分，点它就是 ＋1</b>，<b>下面两条 = 2 分 / 3 分</b>。
     竖向按 40% / 30% / 30% 分配：分数区最大，2 和 3 是两条不需要瞄准的带子。
-    记一次分永远是一下点击；记错就长按同一位置减分，或点中间那枚 ↺ 撤销。
+    记一次分永远是一下点击；记错就长按同一位置减分，或点两队比分之间的 ↺ 撤销。
     文件末尾附了<b>圆表 466 × 466</b>（华为 / Wear OS）的适配：同一套逻辑，换个摆法。
   </p>
+  <p class="lede" data-copy="three">三人篮球顶行显示全场比赛时间，撤销键放在两队比分之间。比分下方每队的色片用细线分出 <b>＋1</b> 和 <b>＋2</b> 两个点击区。</p>
 
   <div class="toolbar">
     <div class="field">
       <span class="label">分值档位</span>
       <div class="seg" id="ruleSeg">
         <button data-rule="fiba" class="on">5v5 · ＋1 / 2 / 3</button>
-        <button data-rule="three">三人篮球 · ＋1 / 2</button>
+        <button data-rule="three">三人篮球 · ＋1 / ＋2</button>
       </div>
     </div>
     <div class="spacer"></div>
     <button class="ghost" id="threeDigits">试试三位数</button>
     <button class="ghost" id="resetBtn">重置比分</button>
   </div>
-  <p class="hintbar">可以直接点：<b>点分数 = ＋1，点下面 = ＋2 / ＋3，长按同一位置 = 减去该分值，中间 ↺ 撤一笔</b>。红队是主队（左），蓝队是客队（右）。</p>
+  <p class="hintbar" data-copy="fiba">点比分加 1 分，点下方加 2 或 3 分。长按同一位置减分，比分之间的 ↺ 撤销上一笔。</p>
+  <p class="hintbar" data-copy="three">点 <b>＋1</b> 或 <b>＋2</b> 为对应球队加分，长按同一格减分，比分之间的 ↺ 撤销上一笔。</p>
 
   <section class="hero">
     <div class="hero-watch">
-      <div class="stage"><div class="watch"><div class="bezel"><div class="screen" data-scheme="c"></div></div></div></div>
+      <div class="stage"><div class="watch"><div class="bezel"><div class="screen"></div></div></div></div>
     </div>
-    <div class="hero-copy">
+    <div class="hero-copy" data-copy="fiba">
       <span class="tag">最终版</span>
       <h2>分数即 ＋1，下面两层是 2 分和 3 分</h2>
       <p>罚球是最常按的一档，所以它占了最大、最靠上的那块面；2 分和 3 分各占下面 30%，闭着眼也不会按错。</p>
       <ul class="points">
-        <li class="good">＋1 命中面 <b>99 × 88 pt</b>，2 / 3 各 <b>99 × 66 pt</b>，都远超 44 pt 建议。</li>
+        <li class="good">45mm 样例中，＋1 点击区约 <b>99 × 85 pt</b>，2 / 3 各约 <b>99 × 64 pt</b>。</li>
         <li>＋1 只是<b>分数正下方的两个灰字</b>（10 pt / 白 60%），不占横向宽度，也不抢点击；三位数比分照样能占满半屏。</li>
         <li>2 分上方那条分隔线比 2 / 3 之间更重（白 32% vs 16%）——它负责把「点分数＝1」和「点下面＝2/3」分开。</li>
-        <li>撤销 20 pt 圆点骑在两个比分的中线上，不占独立一行；顶栏只放节次和单节剩余，右侧让开系统时钟。</li>
+        <li>顶栏显示单节剩余时间和节次，撤销键位于两队比分之间。</li>
       </ul>
+    </div>
+    <div class="hero-copy" data-copy="three">
+      <h2>比分在上，＋1 和 ＋2 上下排列</h2>
+      <p>顶栏显示全场倒计时，撤销键位于两队比分之间。</p>
     </div>
   </section>
 
@@ -224,16 +223,16 @@
     <h2 class="block-title">三档尺寸<span class="sub">同一套字号等比缩，不用为小表盘改结构</span></h2>
     <div class="sizes">
       <div class="size-item">
-        <div class="watch" style="--w:352px;--h:430px;--r:46px"><div class="bezel"><div class="screen" data-scheme="c" style="--w:352px;--h:430px;--r:46px;--sc:.889"></div></div></div>
-        <div class="cap-txt"><b>41mm</b>352 × 430 px<br>176 × 215 pt · 分数区 88 × 78 pt</div>
+        <div class="watch" style="--w:352px;--h:430px;--r:46px"><div class="bezel"><div class="screen" style="--w:352px;--h:430px;--r:46px;--sc:.889"></div></div></div>
+        <div class="cap-txt"><b>41mm</b>352 × 430 px<br>176 × 215 pt<span data-copy="fiba"> · 分数区 88 × 76 pt</span></div>
       </div>
       <div class="size-item">
-        <div class="watch" style="--w:396px;--h:484px;--r:52px"><div class="bezel"><div class="screen" data-scheme="c" style="--w:396px;--h:484px;--r:52px;--sc:1"></div></div></div>
-        <div class="cap-txt"><b>45mm</b>396 × 484 px<br>198 × 242 pt · 分数区 99 × 88 pt</div>
+        <div class="watch" style="--w:396px;--h:484px;--r:52px"><div class="bezel"><div class="screen" style="--w:396px;--h:484px;--r:52px;--sc:1"></div></div></div>
+        <div class="cap-txt"><b>45mm</b>396 × 484 px<br>198 × 242 pt<span data-copy="fiba"> · 分数区 99 × 85 pt</span></div>
       </div>
       <div class="size-item">
-        <div class="watch" style="--w:410px;--h:502px;--r:54px"><div class="bezel"><div class="screen" data-scheme="c" style="--w:410px;--h:502px;--r:54px;--sc:1.035"></div></div></div>
-        <div class="cap-txt"><b>49mm Ultra</b>410 × 502 px<br>205 × 251 pt · 分数区 102 × 91 pt</div>
+        <div class="watch" style="--w:410px;--h:502px;--r:54px"><div class="bezel"><div class="screen" style="--w:410px;--h:502px;--r:54px;--sc:1.035"></div></div></div>
+        <div class="cap-txt"><b>49mm Ultra</b>410 × 502 px<br>205 × 251 pt<span data-copy="fiba"> · 分数区 102 × 89 pt</span></div>
       </div>
     </div>
   </section>
@@ -243,22 +242,13 @@
     <h2 class="block-title">圆表 466 × 466<span class="sub">华为 / Wear OS 常见规格（466 px 见方，可视区是一个直径 466 的圆）</span></h2>
     <div class="round-row">
       <div class="round-item">
-        <div class="watch round" style="--k:.62"><div class="bezel"><div class="screen" data-scheme="c" style="--sc:1.177"></div></div></div>
-        <div class="cap-txt"><b>R1 · 直接套用原方案</b>色片铺满整圆，内容按同一套比例排。<br>比分、2 分都还在，但最下面那条 3 分被圆弧切掉两个外角，视觉上变成月牙；最底部的可点面积只剩中间一段。</div>
+        <div class="watch round" style="--k:.62"><div class="bezel"><div class="screen" style="--sc:1.177"></div></div></div>
+        <div class="cap-txt"><b>R1 · 左右分队</b>两列数字各向圆心内收 24 px，给外侧圆弧留空间。</div>
       </div>
-      <div class="round-item">
-        <div class="watch round" style="--k:.62"><div class="bezel"><div class="screen" data-scheme="r2" style="--sc:1.177"></div></div></div>
-        <div class="cap-txt"><b>R2 · 圆表适配</b>比分并排挪到圆心上方（最宽处），＋1 在各自比分里；2 / 3 改成 2 × 2 网格，行 = 分值、列 = 队。<br>四个格子都在圆心附近，不被弧线切。</div>
-      </div>
-    </div>
-    <div class="measure">
-      <div><b>为什么不能照搬</b>：原方案靠「上 1 / 中 2 / 下 3」的竖直顺序，可圆表的顶部和底部都是窄弧。3 分那条越往下越窄，屏幕最底端宽度收成 0，实际可点区域只有矩形的一半左右。</div>
-      <div><b>R1 的实测</b>：2 分 / 3 分各 116 × 60 dp；3 分的外下角超出圆弧 <b>46 dp</b>，比分块的上外角超出 <b>33 dp</b>——两处都会被圆直接切掉。</div>
-      <div><b>R2 的实测</b>：比分块 68 × 63 dp、数字 37 dp；2 / 3 每格 107 × 59 dp，四边全部落在圆内（外角最多贴到弧线 1.5 dp，被圆角吃掉，看不见）。</div>
     </div>
   </section>
 
-  <section class="block">
+  <section class="block" data-copy="fiba">
     <h2 class="block-title">规格<span class="sub">45mm 实测值，括号里是 41mm</span></h2>
     <div class="table-wrap">
       <table>
@@ -266,12 +256,12 @@
           <tr><th>元素</th><th>尺寸</th><th>颜色 / 字</th><th>行为</th></tr>
         </thead>
         <tbody>
-          <tr><td><b>分数区（＋1）</b></td><td>99 × 88 pt（88 × 78）</td><td>比分白 41.6 pt（三位数 35.2 pt）；队名 18 pt 队色</td><td>点 = ＋1，长按 = −1</td></tr>
+          <tr><td><b>分数区（＋1）</b></td><td>99 × 85 pt（88 × 76）</td><td>比分白 41.6 pt（三位数 35.2 pt）；队名使用队色</td><td>点 = ＋1，长按 = −1</td></tr>
           <tr><td><b>＋1 浮字</b></td><td>10 pt，距数字 7 px</td><td>白 60%，居中在分数正下方</td><td>不接收点击</td></tr>
-          <tr><td><b>2 分 / 3 分</b></td><td>99 × 66 pt 各一（88 × 58）</td><td>队色数字 41 pt</td><td>点 = ＋2 / ＋3，长按 = 对应负分</td></tr>
+          <tr><td><b>2 分 / 3 分</b></td><td>99 × 64 pt 各一（88 × 57）</td><td>队色数字约 33 pt</td><td>点 = ＋2 / ＋3，长按 = 对应负分</td></tr>
           <tr><td><b>分隔线</b></td><td>1 px</td><td>2 分上方白 32%；2 / 3 之间白 16%</td><td>—</td></tr>
-          <tr><td><b>撤销</b></td><td>20 pt 圆，命中区扩到 44 pt</td><td>#33343b 底 + 白 16% 描边</td><td>撤一笔，居中于两队比分中线</td></tr>
-          <tr><td><b>顶栏</b></td><td>高 20 pt，右侧留 3.4 em</td><td>9 pt 灰字：第 X 节 · mm:ss</td><td>只读</td></tr>
+          <tr><td><b>顶栏</b></td><td>高约 26 pt</td><td>比赛时间与节次（Q1–Q4）</td><td>只读示例</td></tr>
+          <tr><td><b>撤销</b></td><td>约 20 pt 圆</td><td>两队比分之间</td><td>↺ 撤销上一笔</td></tr>
           <tr><td><b>队色</b></td><td>色片透明度按亮度归一化（红 ×1.34 / 蓝 ×1.04）</td><td><span class="swatch" style="background:#FF4D45"></span>主队 #FF4D45（左）<br><span class="swatch" style="background:#4A9EFF"></span>客队 #4A9EFF（右）</td><td>—</td></tr>
         </tbody>
       </table>
@@ -281,19 +271,19 @@
   <section class="block">
     <h2 class="block-title">落地要点<span class="sub">对应当前 watch 工程</span></h2>
     <ul class="notes">
-      <li><b>入口</b>：<code>WatchHomeTabView.swift</code> 的 <code>WatchHomeItem</code> 现在有意不含 <code>basketball</code>（只有手机发起的联动能开历史板）；加回来时把「本机开赛」和「手机联动」两条路径分开。</li>
+      <li><b>入口</b>：Apple Watch 需要新增篮球与三人篮球的本机开赛路由。</li>
       <li><b>动作码</b>：＋1 / ＋2 / ＋3 都落一条 <code>WatchScoreAction</code>，operationCode 复用手机在发的 <code>basketball_score_1|2|3</code>（<code>BasketballSessionStore.swift:389</code>）；长按减分用同码 <code>scoreChange</code> 负值，撤销沿用 <code>undoCheckpoints</code>。</li>
-      <li><b>分数区是按钮</b>：整块（队名 + 比分 + ＋1 浮字）用 <code>.contentShape(Rectangle())</code>，按下时整块泛白约 80 ms；浮字加 <code>.allowsHitTesting(false)</code>，别让它挖出死区。</li>
-      <li><b>首次提示只做一次</b>：第一次进表盘时分数区呼吸高亮 1.5 s、＋1 上浮一次，之后永不再现——这是整套设计里唯一的「需要解释」的地方。</li>
-      <li><b>三人篮球</b>：只有 ＋1 和 ＋2，下面只剩一层、自动撑满，布局不换。</li>
+      <li data-copy="fiba"><b>分数区是按钮</b>：整块（队名 + 比分 + ＋1 浮字）用 <code>.contentShape(Rectangle())</code>，按下时整块泛白约 80 ms；浮字加 <code>.allowsHitTesting(false)</code>，别让它挖出死区。</li>
+      <li data-copy="fiba"><b>首次提示只做一次</b>：第一次进表盘时分数区呼吸高亮 1.5 s、＋1 上浮一次，之后永不再现——这是整套设计里唯一的「需要解释」的地方。</li>
+      <li data-copy="three"><b>三人篮球</b>的比分区只读。两队各有独立的 ＋1 和 ＋2，撤销键位于两队比分之间。</li>
     </ul>
-    <p class="foot">演示文件 · 交互为前端模拟，不含真实计分引擎。尺寸按公开的屏幕像素规格绘制，圆角半径为近似值（≈ 屏宽 13%）。</p>
+    <p class="foot">比分操作为前端模拟，比赛时钟显示示例读数。表盘按屏幕像素规格绘制，圆角半径为近似值。</p>
   </section>
 </div>
 
 <script>
 (function () {
-  var ZONES = { fiba: [2, 3], three: [2] };
+  var ZONES = { fiba: [2, 3], three: [1, 2] };
   var state = {
     rule: 'fiba',
     teams: [
@@ -323,42 +313,29 @@
 
   function tplC() {
     var t = state.teams;
+    var three = state.rule === 'three';
     var half = function (i, side) {
+      var score = '<span class="n">' + t[i].name + '</span>' +
+        '<span class="score-line"><span class="s" data-score="' + i + '">0</span></span>';
       return '<section class="half ' + side + '" style="' + styleFor(t[i]) + '">' +
-        '<button class="score-zone" data-team="' + i + '" data-points="1">' +
-          '<span class="n">' + t[i].name + '</span>' +
-          '<span class="score-line"><span class="s" data-score="' + i + '">0</span></span>' +
-          '<span class="plus1">\uFF0B1</span>' +
-        '</button>' +
+        (three
+          ? '<div class="score-zone">' + score + '</div>'
+          : '<button class="score-zone" data-team="' + i + '" data-points="1">' +
+            score + '<span class="plus1">\uFF0B1</span></button>') +
         '<div class="zones" data-zones="' + i + '"></div></section>';
     };
-    return '<div class="topbar"><span>第 1 节</span><span>·</span><span class="clk">07:42</span></div>' +
+    return '<div class="topbar">' +
+      '<span class="clk" aria-label="比赛剩余时间">' + (three ? '10:00' : '07:42') + '</span>' +
+      (three ? '' : '<span class="period">Q1</span>') + '</div>' +
       '<div class="c-body">' + half(0, 'left') + '<div class="c-divider"></div>' + half(1, 'right') +
-      '<button class="undo-mid" data-undo aria-label="撤销"><span>\u21BA</span></button></div>' +
+      '<button class="undo-button" data-undo aria-label="撤销"><span>\u21BA</span></button></div>' +
       '<div class="toast"></div>';
   }
 
-  function tplR2() {
-    var t = state.teams;
-    var score = function (i) {
-      return '<button class="r2-score" style="' + styleFor(t[i]) + '" data-team="' + i + '" data-points="1">' +
-        '<span class="n">' + t[i].name + '</span>' +
-        '<span class="s" data-score="' + i + '">0</span>' +
-        '<span class="p">＋1</span></button>';
-    };
-    return '<div class="r2">' +
-      '<div class="r2-top"><span>第 1 节</span><span>·</span><span class="clk">07:42</span></div>' +
-      '<div class="r2-scores">' + score(0) +
-        '<button class="undo-mid" data-undo aria-label="撤销"><span>↺</span></button>' + score(1) + '</div>' +
-      '<div class="r2-grid" data-r2grid></div>' +
-      '<div class="toast"></div></div>';
-  }
-
-  var TPL = { c: tplC, r2: tplR2 };
-
   function buildScreens() {
-    document.querySelectorAll('.screen[data-scheme]').forEach(function (node) {
-      node.innerHTML = TPL[node.dataset.scheme]();
+    document.querySelector('.page').dataset.rule = state.rule;
+    document.querySelectorAll('.screen').forEach(function (node) {
+      node.innerHTML = tplC();
     });
     buildKeys();
     updateScores();
@@ -366,20 +343,12 @@
 
   function buildKeys() {
     var vals = ZONES[state.rule];
-    document.querySelectorAll('[data-r2grid]').forEach(function (box) {
-      var html = '';
-      vals.forEach(function (v) {
-        [0, 1].forEach(function (team) {
-          html += '<button class="r2-cell" style="' + styleFor(state.teams[team]) + '" data-team="' + team +
-            '" data-points="' + v + '">' + v + '</button>';
-        });
-      });
-      box.innerHTML = html;
-    });
+    var prefix = state.rule === 'three' ? '＋' : '';
     document.querySelectorAll('[data-zones]').forEach(function (box) {
       var team = +box.dataset.zones;
       box.innerHTML = vals.map(function (v) {
-        return '<button class="zone" data-team="' + team + '" data-points="' + v + '">' + v + '</button>';
+        return '<button class="zone" data-team="' + team + '" data-points="' + v + '">' +
+          '<span class="zone-label">' + prefix + v + '</span></button>';
       }).join('');
     });
   }
@@ -391,19 +360,7 @@
     var threeDigit = state.teams.some(function (t) { return t.score >= 100; });
     document.querySelectorAll('.screen').forEach(function (s) {
       s.classList.toggle('big', threeDigit);
-      layoutUndo(s);
     });
-  }
-
-  // 撤销钮永远贴住两个比分的垂直中线（位数变化也成立）
-  function layoutUndo(screen) {
-    var body = screen.querySelector('.c-body');
-    var score = screen.querySelector('.score-line');
-    var undo = screen.querySelector('.undo-mid');
-    if (!body || !score || !undo) return;
-    var b = body.getBoundingClientRect(), s = score.getBoundingClientRect();
-    var k = b.width / parseFloat(getComputedStyle(screen).getPropertyValue('--w'));
-    body.style.setProperty('--undoTop', ((s.top + s.bottom) / 2 - b.top) / k + 'px');
   }
 
   function bump(screen, team) {
@@ -484,8 +441,7 @@
     b.addEventListener('click', function () {
       state.rule = b.dataset.rule;
       document.querySelectorAll('#ruleSeg button').forEach(function (x) { x.classList.toggle('on', x === b); });
-      buildKeys();
-      document.querySelectorAll('.screen').forEach(layoutUndo);
+      buildScreens();
     });
   });
 

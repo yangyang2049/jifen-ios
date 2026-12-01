@@ -37,7 +37,7 @@ private final class TestFootballClock: @unchecked Sendable, FootballClock {
     #expect(squash.rightSets == 1)
 }
 
-@Test func softTennisUsesSevenGameMatchAndTwoPointFinalGameSideChanges() {
+@Test func softTennisUsesSevenGameMatchAndChangesSidesAtTwoSixAndTen() {
     let rules = TennisRuleSet.softTennis(gamesPerSet: 7)
     #expect(rules.maxSets == 1)
     #expect(rules.gamesPerSet == 4)
@@ -52,6 +52,15 @@ private final class TestFootballClock: @unchecked Sendable, FootballClock {
     #expect(result.state.sidesSwapped)
     #expect(result.state.leftPoints == 1)
     #expect(result.state.rightPoints == 1)
+
+    state = result.state
+    for total in 3...10 {
+        let result = TennisMatchReducer().reduce(
+            state: state, intent: .pointWon(total.isMultiple(of: 2) ? .right : .left), at: Int64(total)
+        )
+        #expect(result.events.contains(.sidesExchanged) == (total == 6 || total == 10))
+        state = result.state
+    }
 }
 
 @Test func softTennisFinishesSevenGameMatchAtFourTwoAndNineGameAtFiveThree() {

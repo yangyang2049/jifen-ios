@@ -393,6 +393,7 @@ struct RallyScoreboardView: View {
     @State private var isEditMode = false
     @State private var editLeftName = ""
     @State private var editRightName = ""
+    @State private var editBeachNames = Array(repeating: "", count: 4)
     @State private var editDoublesNames: [String] = Array(repeating: "", count: 4)
     @State private var pendingDoublesFlash: PendingDoublesFlash?
     @State private var flashSlots: Set<Int> = []
@@ -1144,21 +1145,25 @@ struct RallyScoreboardView: View {
         let mainToSet = ScoreboardLayoutMetrics.mainToSetSpacing(halfViewportHeight: size.height)
 
         return VStack(spacing: 0) {
-            ScoreboardNameEditorField(
-                placeholder: primaryNameType == .player
-                    ? NSLocalizedString("setup_player_name", value: "选手名称", comment: "")
-                    : NSLocalizedString("team_name", value: "队名", comment: ""),
-                text: isLeft ? $editLeftName : $editRightName,
-                nameType: primaryNameType,
-                scoreboardFont: typographyPreference.font,
-                textColor: palette.control,
-                onSubmit: commitSinglesNamesIfNeeded,
-                onSelection: { _ in commitSinglesNamesIfNeeded() },
-                accessibilityIdentifier: isLeft
-                    ? "rally_left_name_editor"
-                    : "rally_right_name_editor"
-            )
-            .padding(.horizontal, 16)
+            if gameType == .beachVolleyball {
+                beachNamesEditor(isLeft: isLeft)
+            } else {
+                ScoreboardNameEditorField(
+                    placeholder: primaryNameType == .player
+                        ? NSLocalizedString("setup_player_name", value: "选手名称", comment: "")
+                        : NSLocalizedString("team_name", value: "队名", comment: ""),
+                    text: isLeft ? $editLeftName : $editRightName,
+                    nameType: primaryNameType,
+                    scoreboardFont: typographyPreference.font,
+                    textColor: palette.control,
+                    onSubmit: commitSinglesNamesIfNeeded,
+                    onSelection: { _ in commitSinglesNamesIfNeeded() },
+                    accessibilityIdentifier: isLeft
+                        ? "rally_left_name_editor"
+                        : "rally_right_name_editor"
+                )
+                .padding(.horizontal, 16)
+            }
 
             Spacer().frame(height: nameToMain)
 
@@ -1718,15 +1723,50 @@ struct RallyScoreboardView: View {
         .buttonStyle(.plain)
     }
 
+    private func beachNamesEditor(isLeft: Bool) -> some View {
+        let start = isLeft ? 0 : 2
+        return VStack(spacing: 4) {
+            ForEach(start..<(start + 2), id: \.self) { index in
+                ScoreboardNameEditorField(
+                    placeholder: DefaultParticipantNames.doublesMembers[index],
+                    text: $editBeachNames[index],
+                    nameType: .player,
+                    scoreboardFont: typographyPreference.font,
+                    textColor: palette.control,
+                    onSubmit: commitSinglesNamesIfNeeded,
+                    onSelection: { _ in commitSinglesNamesIfNeeded() },
+                    accessibilityIdentifier: "beach_volleyball_player_\(index)_editor"
+                )
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
     private func syncEditNamesFromState() {
         editLeftName = store.state.leftName
         editRightName = store.state.rightName
+        if gameType == .beachVolleyball {
+            if let names = store.state.competitionPlayerNames, names.count == 4 {
+                editBeachNames = names
+            } else {
+                editBeachNames = BeachVolleyballNames.split(editLeftName) + BeachVolleyballNames.split(editRightName)
+            }
+        }
         if let doubles = store.state.doubles {
             editDoublesNames = (0..<4).map { doubles.playerName(at: $0) ?? "" }
         }
     }
 
     private func commitSinglesNamesIfNeeded() {
+        if gameType == .beachVolleyball {
+            let names = editBeachNames.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            guard !scoringLocked,
+                  names != store.state.competitionPlayerNames,
+                  names.prefix(2).contains(where: { !$0.isEmpty }),
+                  names.suffix(2).contains(where: { !$0.isEmpty }) else { return }
+            dispatch(.setBeachVolleyballPlayers(names))
+            return
+        }
         let left = editLeftName.trimmingCharacters(in: .whitespacesAndNewlines)
         let right = editRightName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !left.isEmpty, !right.isEmpty else { return }

@@ -57,6 +57,15 @@ public enum RecordTeam: String, Codable, CaseIterable, Sendable {
     case team4
 }
 
+public extension BidirectionalCollection where Element == DetailedScoreAction {
+    var matchFinishedAt: Date? {
+        guard let milliseconds = last(where: { $0.type == .matchFinished })?.epochMilliseconds else {
+            return nil
+        }
+        return Date(timeIntervalSince1970: Double(milliseconds) / 1_000)
+    }
+}
+
 public struct ParticipantScoreSnapshot: Codable, Equatable, Sendable {
     public let id: String
     public let name: String

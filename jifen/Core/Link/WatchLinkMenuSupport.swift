@@ -206,7 +206,12 @@ enum WatchCanonicalRecordAdapter {
         } else {
             configuration = record.projectConfiguration.mapValues(AnyCodable.init)
             configuration[ScoreboardRecordConfiguration.Key.scoreCoreGameType] = AnyCodable(gameType.rawValue)
-            configuration[ScoreboardRecordConfiguration.Key.isSingles] = AnyCodable(!gameType.isDoublesScoreboard)
+            if appType == .beachVolleyball {
+                configuration[ScoreboardRecordConfiguration.Key.isSingles] = AnyCodable(false)
+                configuration["competitionFormat"] = AnyCodable(CompetitionFormat.doubles.rawValue)
+            } else if appType != .shuttlecock || record.projectConfiguration["competitionFormat"] == nil {
+                configuration[ScoreboardRecordConfiguration.Key.isSingles] = AnyCodable(!gameType.isDoublesScoreboard)
+            }
             stateSnapshot = nil
         }
 
@@ -289,7 +294,9 @@ enum WatchCanonicalRecordAdapter {
                 ScoreboardRecordConfiguration.rally(
                     gameType: gameType,
                     state: state,
-                    voiceAnnouncement: false
+                    voiceAnnouncement: false,
+                    competitionFormat: state.competitionFormat,
+                    competitionPlayerNames: state.competitionPlayerNames
                 ),
                 uniquingKeysWith: { _, latest in latest }
             )

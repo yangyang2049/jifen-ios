@@ -127,6 +127,34 @@ import PersistenceCore
         activity.gameId = ""
         for status in ["in_progress", "completed", "cancelled"] { activity.status = status; XCTAssertFalse(activity.canCancel) }
     }
+    func testLineupClosesAtSignupDeadlineOrDirectStart() {
+        var activity = GroupActivity(id: "a", groupId: "g", title: "match", startsAt: 2000, place: "", capacity: 4, note: "", format: .doubles, status: "recruiting", creatorMemberId: "owner", registeredMemberIds: [], gameId: "", createdAt: 1, revision: 1)
+        activity.matchMode = "multi"
+        activity.registrationClosesAt = 1500
+        XCTAssertTrue(activity.canArrange(at: 1499))
+        XCTAssertFalse(activity.canArrange(at: 1500))
+        XCTAssertFalse(activity.isHistorical(at: 1500))
+        activity.activityType = "direct"
+        XCTAssertTrue(activity.canArrange(at: 1999))
+        XCTAssertFalse(activity.canArrange(at: 2000))
+        XCTAssertTrue(activity.isHistorical(at: 2000))
+        activity.status = "in_progress"
+        XCTAssertFalse(activity.isHistorical(at: 2000))
+
+        var lineup = GroupActivityLineup(activityId: "a", matchMode: "multi", sessionMinutes: 30,
+                                         revision: 1, canManage: true, sessions: [])
+        XCTAssertTrue(activity.canArrange(at: 2000, lineup: lineup))
+        lineup.sessions = [GroupActivitySession(id: "s", activityId: "a", groupId: "g", orderNo: 1,
+                                               court: "", startsAt: 2000, endsAt: 3000, format: .doubles,
+                                               status: "scheduled", seats: [], needsLineup: true)]
+        XCTAssertTrue(activity.canArrange(at: 2000, lineup: lineup))
+        lineup.sessions[0].isFrozen = true
+        XCTAssertFalse(activity.canArrange(at: 2000, lineup: lineup))
+        lineup.sessions[0].isFrozen = false
+        lineup.sessions[0].needsLineup = false
+        XCTAssertFalse(activity.canArrange(at: 2000, lineup: lineup))
+    }
+
     func testSharedRulesFixtures() throws {
         struct Fixture: Decodable { var name: String; var rules: GroupMatchRules; var setScore: GroupScore; var sets: [GroupScore]?; var valid: Bool }
         // fixture 放在 jifenTests/Fixtures 下：它是测试数据，不再随 app target 打进正式包。

@@ -1653,8 +1653,7 @@ struct TennisScoreboardView: View {
                       after.isTieBreak,
                       let finalPoints {
                 let totalPoints = finalPoints.left + finalPoints.right
-                let shouldRest = totalPoints == 2 || (totalPoints > 2 && (totalPoints - 2).isMultiple(of: 4))
-                if shouldRest {
+                if TennisRuleSet.isSoftTennisFinalGameSideChange(atTotalPoints: totalPoints) {
                     startOfficialBreak(sport: .softTennis, kind: .changeover, durationSeconds: 60, afterAction: .exchangeSides)
                 }
             }

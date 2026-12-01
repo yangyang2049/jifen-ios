@@ -58,9 +58,11 @@ struct GroupScheduleEditor: View {
             skipsConflicts: sequenced, allowsEmpty: activity != nil, originals: currentLineup?.sessions ?? [],
             allowedMemberIDs: activity == nil ? nil : Set(members.map(\.id)))
     }
+    @State private var now = GroupActivityPolicy.now
+    private var canArrange: Bool { activity?.canArrange(at: now, lineup: currentLineup) ?? true }
     private var canSave: Bool {
         issue == nil && GroupTrainingValidation.validText(place: place, note: note) && !busy
-            && (activity == nil || store.allows("update_activity"))
+            && canArrange && (activity == nil || store.allows("update_activity"))
     }
     var body: some View {
         Group {
@@ -71,6 +73,9 @@ struct GroupScheduleEditor: View {
     private var editor: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.padding) {
+                if !canArrange {
+                    GroupNotice(text: groupText("error_activity_locked", "This schedule can no longer be edited."))
+                }
                 arrangementControls
                 Divider()
                 GroupActivityLineupHeading(count: sessions.count)
@@ -102,7 +107,7 @@ struct GroupScheduleEditor: View {
                 if let error = error ?? store.error { GroupNotice(text: error) }
             }.padding(Theme.padding).frame(maxWidth: Theme.focusedContentMaxWidth).frame(maxWidth: .infinity)
         }
-        .background(Theme.backgroundColor).disabled(busy).scrollDismissesKeyboard(.interactively)
+        .background(Theme.backgroundColor).disabled(busy || !canArrange).scrollDismissesKeyboard(.interactively)
         .navigationTitle(groupText(activity == nil ? "training_schedule" : "activity_lineup", "Match schedule"))
         .navigationBarTitleDisplayMode(.inline).groupAccountBoundary()
         .navigationBarBackButtonHidden(usesParentNavigation)
@@ -128,6 +133,12 @@ struct GroupScheduleEditor: View {
             Text(rows.enumerated().map { index, row in "\(index + 1). " + row.startsAt.formatted(date: .numeric, time: .shortened) + (row.court.isEmpty ? "" : " · " + row.court) }.joined(separator: "\n"))
         }
         .task { initialize() }
+        .task(id: activity?.lineupClosesAt) {
+            now = GroupActivityPolicy.now
+            if let closes = activity?.lineupClosesAt, await GroupActivityPolicy.waitForBoundary(closes) {
+                now = GroupActivityPolicy.now
+            }
+        }
     }
     @ViewBuilder private var arrangementControls: some View {
         if activity == nil {
@@ -246,6 +257,7 @@ struct GroupScheduleEditor: View {
         row.body(orderNo: (sessions.firstIndex(where: { $0.id == row.id }) ?? 0) + 1)
     }
     private func submit() async {
+        guard activity?.canArrange(at: GroupActivityPolicy.now, lineup: currentLineup) ?? true else { return }
         guard GroupTrainingValidation.validText(place: place, note: note) else { return }
         guard issue == nil, !busy, activity == nil || store.allows("update_activity") else { return }; busy = true; defer { busy = false }
         let bodies = sessions.map(bodyForSession)

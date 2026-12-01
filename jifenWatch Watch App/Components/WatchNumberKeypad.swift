@@ -61,7 +61,6 @@ struct WatchNumberKeypad: View {
     let onClose: () -> Void
 
     @State private var draft: String
-    @State private var showsRangeHint = false
 
     /// 参考宽度：46mm（208pt）全屏宽，其余表径按宽度比例缩放。
     private static let referenceWidth: CGFloat = 208
@@ -192,7 +191,6 @@ struct WatchNumberKeypad: View {
             updated = WatchNumberKeypadRules.sanitize(updated, maxDigits: maxDigits)
             if updated.isEmpty { updated = "0" }
             draft = updated
-            showsRangeHint = false
         } label: {
             Text("\(value)")
                 .font(.system(size: 17 * scale, weight: .medium, design: .rounded))
@@ -227,10 +225,7 @@ struct WatchNumberKeypad: View {
 
     private func confirmBar(scale: CGFloat) -> some View {
         Button {
-            guard let value = validated else {
-                showsRangeHint = true
-                return
-            }
+            guard let value = validated else { return }
             onConfirm(value)
         } label: {
             // 绿色实底确认条必须显式白字（项目规范：自动对比度不得改成黑字）。

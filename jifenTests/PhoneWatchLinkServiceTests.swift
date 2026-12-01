@@ -775,7 +775,7 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
             .badminton, .badmintonDoubles,
             .tennis, .tennisDoubles,
             .pickleball, .pickleballDoubles,
-            .shuttlecock, .squash,
+            .shuttlecock, .squash, .volleyball, .beachVolleyball, .airVolleyball,
             .foosball, .foosballDoubles,
             .football, .football5v5,
             .archeryDual, .eightBall, .nineBall, .snooker, .basketballTraining
@@ -784,6 +784,70 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
         XCTAssertEqual(supported, expected)
     }
 
+
+    func testIndoorVolleyballPhoneStartSendsTeamsAndSetRules() async throws {
+        let cases: [(jifen.GameType, ScoreCore.GameType, Int, Int)] = [
+            (.volleyball, .volleyball, 5, 25),
+            (.airVolleyball, .airVolleyball, 3, 21)
+        ]
+        for (game, coreGame, sets, points) in cases {
+            let transport = FakeWatchLinkTransport()
+            let service = makeService(transport: transport)
+            var config = SportsSetupResult(team1Name: "One", team2Name: "Two")
+            config.servingSide = "right"
+            let start = Task {
+                try await SportsSetupWatchSessionLauncher.start(gameType: game, config: config, using: service)
+            }
+            defer { start.cancel() }
+
+            await waitUntil { !self.frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).isEmpty }
+            let request = try XCTUnwrap(frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).last)
+            let rally = try XCTUnwrap(request.payload.initialSnapshot?.rallyState)
+            XCTAssertEqual(request.payload.gameType, coreGame)
+            XCTAssertEqual(request.payload.participantNames, ["One", "Two"])
+            XCTAssertEqual(rally.rules.maxSets, sets)
+            XCTAssertEqual(rally.rules.pointsToWinSet, points)
+            XCTAssertEqual(rally.rules.finalSetPointsToWin, 15)
+            XCTAssertEqual(rally.servingSide, .right)
+
+            transport.deliver(try watchFrame(
+                .setupAccepted, handle: request.handle, sequence: 1,
+                correlationId: request.messageId, payload: EmptyLinkPayload()
+            ))
+            let sessionId = try await start.value
+            XCTAssertEqual(sessionId, request.sessionId)
+        }
+    }
+
+    func testBeachVolleyballPhoneStartSendsFourNamesAndBeachRules() async throws {
+        let transport = FakeWatchLinkTransport()
+        let service = makeService(transport: transport)
+        var config = SportsSetupResult(team1Name: "Ada / Club / Bea", team2Name: "Cai / Dee")
+        config.team1Player1Name = "Ada / Club"
+        config.team1Player2Name = "Bea"
+        config.team2Player1Name = "Cai"
+        config.team2Player2Name = "Dee"
+        let start = Task {
+            try await SportsSetupWatchSessionLauncher.start(gameType: .beachVolleyball, config: config, using: service)
+        }
+        defer { start.cancel() }
+
+        await waitUntil { !self.frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).isEmpty }
+        let request = try XCTUnwrap(frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).last)
+        XCTAssertEqual(request.payload.gameType, .beachVolleyball)
+        XCTAssertEqual(request.payload.participantNames, ["Ada / Club / Bea", "Cai / Dee"])
+        let rally = try XCTUnwrap(request.payload.initialSnapshot?.rallyState)
+        XCTAssertEqual(rally.competitionPlayerNames, ["Ada / Club", "Bea", "Cai", "Dee"])
+        XCTAssertEqual(rally.rules.finalSetPointsToWin, 15)
+        XCTAssertEqual(rally.rules.sideSwitchEveryTotalPoints, 7)
+
+        transport.deliver(try watchFrame(
+            .setupAccepted, handle: request.handle, sequence: 1,
+            correlationId: request.messageId, payload: EmptyLinkPayload()
+        ))
+        let sessionId = try await start.value
+        XCTAssertEqual(sessionId, request.sessionId)
+    }
 
     func testWatchLinkUIProjectGateMatchesServiceWhitelist() {
         let serviceSupported = Set(
@@ -929,6 +993,28 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
         XCTAssertEqual(decoded.winnerIdentity, .team(.team1))
     }
 
+
+    func testWatchBeachVolleyballRecordReplaysNamesWithSlashes() throws {
+        let players = ["Ada / Club", "Bea", "Cai", "Dee"]
+        let state = RallyMatchEngine.initial(
+            leftName: "Ada / Club / Bea",
+            rightName: "Cai / Dee",
+            rules: .beachVolleyball(maxSets: 3),
+            competitionFormat: .doubles,
+            competitionPlayerNames: players
+        )
+        let canonical = MatchRecordProjector.canonicalRecord(
+            id: "watch-beach-roster", kind: .sport(.beachVolleyball), source: .watchLocal,
+            snapshot: .rally(state), gameType: .beachVolleyball, winnerSide: .left,
+            startEpochMilliseconds: 1_000, endEpochMilliseconds: 2_000, durationSeconds: 1,
+            participantNames: [], detailedActions: [], totalScoreChanges: 0
+        )
+        let record = try WatchCanonicalRecordAdapter.toScoreboardRecord(canonical)
+        let replay = ScoreboardRecordConfiguration.setup(from: record)
+        XCTAssertEqual(replay.beachVolleyballPlayerNames, players)
+        XCTAssertEqual(replay.competitionFormat, .doubles)
+        XCTAssertEqual(replay.isSingles, false)
+    }
 
     func testWatchStandaloneRecordIngestorEncodesAndPersistsAllStandaloneWatchSports() throws {
         struct StandaloneCase {

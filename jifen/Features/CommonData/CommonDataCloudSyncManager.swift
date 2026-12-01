@@ -264,11 +264,13 @@ final class CommonDataCloudSyncManager {
     }
 
     func noteNameUsed(_ name: String, type: NameType) {
-        localMutationRevision &+= 1
-        captureLocalChanges()
+        guard activeUserId != nil, !applyingRemote else { return }
         let key = normalized(name)
         if let index = state.names.firstIndex(where: { $0.type == cloudType(type) && normalized($0.name) == key }) {
-            state.names[index].useCount = min(Int.max, state.names[index].useCount + 1)
+            localMutationRevision &+= 1
+            if state.names[index].useCount < Int(Int32.max) {
+                state.names[index].useCount += 1
+            }
             state.names[index].lastUsed = nowMillis
             state.names[index].updatedAt = nowMillis
             persist()
@@ -277,11 +279,13 @@ final class CommonDataCloudSyncManager {
     }
 
     func notePlaceUsed(_ name: String) {
-        localMutationRevision &+= 1
-        captureLocalChanges()
+        guard activeUserId != nil, !applyingRemote else { return }
         let key = normalized(name)
         if let index = state.places.firstIndex(where: { normalized($0.name) == key }) {
-            state.places[index].useCount = min(Int.max, state.places[index].useCount + 1)
+            localMutationRevision &+= 1
+            if state.places[index].useCount < Int(Int32.max) {
+                state.places[index].useCount += 1
+            }
             state.places[index].lastUsed = nowMillis
             state.places[index].updatedAt = nowMillis
             persist()
@@ -430,15 +434,13 @@ final class CommonDataCloudSyncManager {
 
     private func apply(_ snapshot: CommonDataSnapshot, ownerUserId: String) {
         applyingRemote = true
-        CommonNamesManager.shared.replaceNamesFromCloud(
-            snapshot.names.filter { $0.type == "TEAM" }.map(\.name),
-            type: .team
-        )
-        CommonNamesManager.shared.replaceNamesFromCloud(
-            snapshot.names.filter { $0.type == "PLAYER" }.map(\.name),
-            type: .player
-        )
-        CommonPlacesManager.shared.replacePlacesFromCloud(snapshot.places.map(\.name))
+        let names = CommonNamesManager.shared
+        for type in [NameType.team, .player] {
+            let serverNames = snapshot.names.filter { $0.type == cloudType(type) }.map(\.name)
+            names.replaceNamesFromCloud(retainingLocalOrder(names.getNames(type: type), server: serverNames), type: type)
+        }
+        let places = CommonPlacesManager.shared
+        places.replacePlacesFromCloud(retainingLocalOrder(places.getAllPlaces().map(\.name), server: snapshot.places.map(\.name)))
         applyingRemote = false
         let now = snapshot.serverTime ?? nowMillis
         state = PersistedCommonDataState(
@@ -454,6 +456,12 @@ final class CommonDataCloudSyncManager {
         lastTrimmedTotal = snapshot.trimmed?.total ?? 0
         lastSyncAt = Date(timeIntervalSince1970: Double(now) / 1000)
         persist()
+    }
+
+    private func retainingLocalOrder(_ local: [String], server: [String]) -> [String] {
+        var namesByKey = Dictionary(server.map { (normalized($0), $0) }, uniquingKeysWith: { first, _ in first })
+        let retained = local.compactMap { namesByKey.removeValue(forKey: normalized($0)) }
+        return retained + server.compactMap { namesByKey.removeValue(forKey: normalized($0)) }
     }
 
     private func captureLocalChanges() {

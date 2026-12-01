@@ -1,4 +1,5 @@
 import LinkCore
+import ScoreCore
 import SwiftUI
 
 /// Setup 选项尺寸：与鸿蒙手表（36×36 / r10）、iOS 手机（44×44 / r12）同属「圆角方块」语言，
@@ -162,6 +163,14 @@ struct WatchSportsSetupView: View {
                 customRange: WatchSportsSetupDraft.extendedPointsRange
             )
         case .shuttlecock:
+            stringSection(
+                title: setupModeTitle,
+                values: CompetitionFormat.allCases.map { ($0.rawValue, competitionFormatLabel($0)) },
+                selection: Binding(
+                    get: { draft.shuttlecockFormat.rawValue },
+                    set: { if let format = CompetitionFormat(rawValue: $0) { draft.shuttlecockFormat = format } }
+                )
+            )
             integerSection(
                 title: NSLocalizedString("watch_setup_sets", value: "局数", comment: ""),
                 values: [1, 3, 5],
@@ -184,6 +193,14 @@ struct WatchSportsSetupView: View {
                 requiresOdd: true
             )
         case .foosball:
+            stringSection(
+                title: setupModeTitle,
+                values: [("singles", "1 × 1"), ("doubles", "2 × 2")],
+                selection: Binding(
+                    get: { draft.foosballDoubles ? "doubles" : "singles" },
+                    set: { draft.foosballDoubles = $0 == "doubles" }
+                )
+            )
             integerSection(
                 title: NSLocalizedString("watch_setup_sets", value: "局数", comment: ""),
                 values: [1, 3, 5, 7],
@@ -268,7 +285,7 @@ struct WatchSportsSetupView: View {
         case .eightBall:
             integerSection(
                 title: NSLocalizedString("watch_setup_race_racks", value: "抢局", comment: ""),
-                values: WatchSportsSetupDraft.eightBallRackValues(including: draft.eightBallTargetRacks),
+                values: WatchSportsSetupDraft.eightBallRackOptions,
                 selection: Binding(
                     get: { draft.eightBallTargetRacks },
                     set: {
@@ -318,7 +335,7 @@ struct WatchSportsSetupView: View {
                 selection: $draft.footballHalfLengthMinutes,
                 customRange: WatchSportsSetupDraft.footballHalfLengthRange
             )
-        case .archery, .nineBall:
+        case .archery, .nineBall, .volleyball, .beachVolleyball, .airVolleyball:
             EmptyView()
         }
     }
@@ -402,22 +419,23 @@ struct WatchSportsSetupView: View {
     }
 
     private var visibleNameCount: Int {
-        draft.sport.isDoubles ? 4 : draft.playerCount
+        draft.visiblePlayerCount
     }
 
     private func nameInputRow(index: Int) -> some View {
-        HStack(spacing: 4) {
+        let slot = draft.visibleNameIndices[index]
+        return HStack(spacing: 4) {
             TextFieldLink(
                 prompt: Text(namePlaceholder(index: index)),
                 label: {
                     Text(
-                        draft.playerNames[index].isEmpty
+                        draft.playerNames[slot].isEmpty
                             ? namePlaceholder(index: index)
-                            : draft.playerNames[index]
+                            : draft.playerNames[slot]
                     )
                     .font(.system(size: 13))
                     .foregroundStyle(
-                        draft.playerNames[index].isEmpty
+                        draft.playerNames[slot].isEmpty
                             ? WatchTheme.secondaryText
                             : WatchTheme.primaryText
                     )
@@ -426,7 +444,7 @@ struct WatchSportsSetupView: View {
                     .contentShape(Rectangle())
                 },
                 onSubmit: {
-                    draft.playerNames[index] = String($0.prefix(24))
+                    draft.playerNames[slot] = String($0.prefix(24))
                 }
             )
             .buttonStyle(.plain)
@@ -456,7 +474,7 @@ struct WatchSportsSetupView: View {
     }
 
     private func namePlaceholder(index: Int) -> String {
-        WatchDefaultTeamNames.setupParticipantName(for: draft.sport, index: index)
+        WatchDefaultTeamNames.setupParticipantName(for: draft.sport, index: index, playerCount: draft.visiblePlayerCount)
     }
 
     private func integerSection(
@@ -565,7 +583,7 @@ struct WatchSportsSetupView: View {
         switch draft.sport {
         case .badminton, .badmintonDoubles, .pingpong, .pingpongDoubles,
              .tennis, .tennisDoubles, .pickleball, .pickleballDoubles,
-             .shuttlecock, .squash, .foosball:
+             .shuttlecock, .squash, .foosball, .volleyball, .beachVolleyball, .airVolleyball:
             return true
         default:
             return false
@@ -582,6 +600,19 @@ struct WatchSportsSetupView: View {
         draft.sport.isFootball
             ? NSLocalizedString("team_away", value: "客队", comment: "")
             : NSLocalizedString("watch_setup_side_right", value: "蓝方", comment: "")
+    }
+
+    private var setupModeTitle: String {
+        NSLocalizedString("schedule_match_mode", tableName: "WatchSportNames", value: "Match Mode", comment: "")
+    }
+
+    private func competitionFormatLabel(_ format: CompetitionFormat) -> String {
+        switch format {
+        case .singles: NSLocalizedString("competition_format_singles", tableName: "WatchSportNames", value: "Singles", comment: "")
+        case .doubles: NSLocalizedString("competition_format_doubles", tableName: "WatchSportNames", value: "Doubles", comment: "")
+        case .mixedDoubles: NSLocalizedString("competition_format_mixed_doubles", tableName: "WatchSportNames", value: "Mixed Doubles", comment: "")
+        case .team: NSLocalizedString("competition_format_team", tableName: "WatchSportNames", value: "Team", comment: "")
+        }
     }
 
     private func stringSection(
@@ -705,8 +736,7 @@ struct WatchSportsSetupView: View {
 
     private func commonNamePicker(for index: Int) -> some View {
         let compact = WatchLayout.isCompactScreen
-        // 足球/五人制的名称槽位是队伍：读取并记录队伍常用名，而非选手名。
-        let usesTeamNames = draft.sport.isFootball
+        let usesTeamNames = draft.sport.usesTeamNames
         return ZStack {
             Color.black.opacity(0.76)
                 .ignoresSafeArea()
@@ -737,7 +767,7 @@ struct WatchSportsSetupView: View {
                         VStack(spacing: compact ? 6 : 8) {
                             ForEach(names, id: \.self) { name in
                                 Button {
-                                    draft.playerNames[index] = String(name.prefix(24))
+                                    draft.playerNames[draft.visibleNameIndices[index]] = String(name.prefix(24))
                                     selectedNameIndex = nil
                                 } label: {
                                     Text(name)
@@ -772,7 +802,7 @@ struct WatchSportsSetupView: View {
     }
 
     private func start() {
-        let enteredNames = Array(draft.playerNames.prefix(visibleNameCount))
+        let enteredNames = draft.enteredPlayerNames
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         if !draft.namesAreValid(whenExpanded: namesExpanded) {
             showToast(
@@ -787,7 +817,7 @@ struct WatchSportsSetupView: View {
 
         draft.normalizeEightBallHandicap()
         draft.persistRules()
-        linkService.recordCommonNameUsage(enteredNames, type: draft.sport.isFootball ? .team : .player)
+        linkService.recordCommonNameUsage(enteredNames, type: draft.sport.usesTeamNames ? .team : .player)
         onStart(WatchScoreboardLaunchConfig(draft: draft))
     }
 

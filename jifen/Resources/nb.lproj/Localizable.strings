@@ -1200,6 +1200,7 @@
 "key_point_match" = "Matchball";
 "football_post_regulation_action" = "Etter ordinær spilletid";
 "football_second_half" = "Andre omgang";
+"football_second_half_over" = "Andre omgang er over";
 "football_switch_extra_time_half" = "Start andre halvdel av ekstraomgangen";
 "football_switch_half" = "Andre omgang";
 "football_switch_half_message" = "Første halvdel blir satt på pause og kan ikke åpnes igjen.";
@@ -2509,7 +2510,7 @@
 "nine_ball_first_breaker" = "Opening breaker";
 "nine_ball_small_gold_all_pay" = "All opponents pay for small gold";
 "nine_ball_gold_retains_break" = "Big gold / golden 9 winner breaks again";
-"nine_ball_legacy_rules" = "Legacy rules";
+"nine_ball_legacy_rules" = "Klassisk";
 "nine_ball_current_breaker" = "Rack breaker";
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";

@@ -14,6 +14,9 @@ enum WatchScoreboardRoute: Hashable, Identifiable {
     case tennisDoubles(maxSets: Int)
     case pickleball(maxSets: Int)
     case pickleballDoubles(maxSets: Int)
+    case volleyball(maxSets: Int)
+    case beachVolleyball(maxSets: Int)
+    case airVolleyball(maxSets: Int)
     case shuttlecock(maxSets: Int)
     case squash(maxSets: Int)
     case foosball(maxSets: Int)
@@ -38,6 +41,9 @@ enum WatchScoreboardRoute: Hashable, Identifiable {
         case .tennisDoubles(let maxSets): return "tennis-d-\(maxSets)"
         case .pickleball(let maxSets): return "pickleball-\(maxSets)"
         case .pickleballDoubles(let maxSets): return "pickleball-d-\(maxSets)"
+        case .volleyball(let maxSets): return "volleyball-\(maxSets)"
+        case .beachVolleyball(let maxSets): return "beachVolleyball-\(maxSets)"
+        case .airVolleyball(let maxSets): return "airVolleyball-\(maxSets)"
         case .shuttlecock(let maxSets): return "shuttlecock-\(maxSets)"
         case .squash(let maxSets): return "squash-\(maxSets)"
         case .foosball(let maxSets): return "foosball-\(maxSets)"
@@ -54,6 +60,15 @@ enum WatchScoreboardRoute: Hashable, Identifiable {
 }
 
 extension WatchScoreboardRoute {
+    var volleyballGameType: GameType? {
+        switch self {
+        case .volleyball: .volleyball
+        case .beachVolleyball: .beachVolleyball
+        case .airVolleyball: .airVolleyball
+        default: nil
+        }
+    }
+
     init?(resumeSession: WatchResumeSession) {
         switch resumeSession.payload {
         case .rally(let gameType, let bundle, _):
@@ -65,6 +80,9 @@ extension WatchScoreboardRoute {
             case .badmintonDoubles: self = .badmintonDoubles(maxSets: maxSets)
             case .pickleball: self = .pickleball(maxSets: maxSets)
             case .pickleballDoubles: self = .pickleballDoubles(maxSets: maxSets)
+            case .volleyball: self = .volleyball(maxSets: maxSets)
+            case .beachVolleyball: self = .beachVolleyball(maxSets: maxSets)
+            case .airVolleyball: self = .airVolleyball(maxSets: maxSets)
             case .shuttlecock: self = .shuttlecock(maxSets: maxSets)
             case .squash: self = .squash(maxSets: maxSets)
             case .foosball: self = .foosball(maxSets: maxSets)
@@ -114,6 +132,12 @@ extension WatchScoreboardRoute {
             self = .pickleball(maxSets: sets)
         case (.pickleballDoubles, let sets?):
             self = .pickleballDoubles(maxSets: sets)
+        case (.volleyball, let sets?):
+            self = .volleyball(maxSets: sets)
+        case (.beachVolleyball, let sets?):
+            self = .beachVolleyball(maxSets: sets)
+        case (.airVolleyball, let sets?):
+            self = .airVolleyball(maxSets: sets)
         case (.shuttlecock, let sets?):
             self = .shuttlecock(maxSets: sets)
         case (.squash, let sets?):

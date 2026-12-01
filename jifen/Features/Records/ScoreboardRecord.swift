@@ -568,6 +568,20 @@ extension ScoreboardRecord {
         return result
     }
 
+    var threeBasketballOvertimeStartScore: Int? {
+        guard gameType == .threeBasketball, status == .finished else { return nil }
+        let data = mergedProjectConfiguration
+        if data["basketballIsOT"]?.value as? Bool == true,
+           let score = scoreboardInt(data["basketballOTStartScore"]), score >= 0 {
+            return score
+        }
+        guard let stateSnapshot,
+              let state = (try? JSONDecoder().decode(BasketballOvertimeRecordSnapshot.self, from: stateSnapshot))?.state,
+              state.isOvertime,
+              let score = state.overtimeStartScore, score >= 0 else { return nil }
+        return score
+    }
+
     var tennisSnapshotState: TennisMatchState? {
         guard gameType == .tennis, let stateSnapshot else { return nil }
         return Self.inferTennisState(from: stateSnapshot)
@@ -841,7 +855,7 @@ enum ScoreboardRecordConfiguration {
         let rules = state.rules
         var result: [String: AnyCodable] = [
             Key.scoreCoreGameType: AnyCodable(gameType.rawValue),
-            Key.isSingles: AnyCodable(!gameType.isDoublesScoreboard),
+            Key.isSingles: AnyCodable(!gameType.isDoublesScoreboard && gameType != .beachVolleyball),
             "maxSets": AnyCodable(rules.maxSets),
             "matchCompletionMode": AnyCodable(rules.matchCompletionMode.rawValue),
             "pointsPerSet": AnyCodable(rules.pointsToWinSet),
@@ -858,7 +872,7 @@ enum ScoreboardRecordConfiguration {
             if gameType == .shuttlecock {
                 return state.doubles == nil ? CompetitionFormat.team : .doubles
             }
-            return gameType.isDoublesScoreboard ? .doubles : .singles
+            return gameType.isDoublesScoreboard || gameType == .beachVolleyball ? .doubles : .singles
         }()
         result["competitionFormat"] = AnyCodable(resolvedFormat.rawValue)
         if let cap = rules.finalSetPointCap ?? rules.pointCap {
@@ -868,6 +882,12 @@ enum ScoreboardRecordConfiguration {
             result["team1Player1Name"] = AnyCodable(names[0])
             result["team2Player1Name"] = AnyCodable(names[1])
             result["team1Player2Name"] = AnyCodable(names[2])
+            result["team2Player2Name"] = AnyCodable(names[3])
+        }
+        if gameType == .beachVolleyball, let names = state.competitionPlayerNames, names.count == 4 {
+            result["team1Player1Name"] = AnyCodable(names[0])
+            result["team1Player2Name"] = AnyCodable(names[1])
+            result["team2Player1Name"] = AnyCodable(names[2])
             result["team2Player2Name"] = AnyCodable(names[3])
         }
         if let names = competitionPlayerNames, names.count >= 6 {
@@ -1117,6 +1137,15 @@ private func uniqueLeaderIndex(_ scores: [Int]) -> Int? {
     guard let best = scores.max() else { return nil }
     let leaders = scores.indices.filter { scores[$0] == best }
     return leaders.count == 1 ? leaders[0] : nil
+}
+
+private struct BasketballOvertimeRecordSnapshot: Decodable {
+    struct State: Decodable {
+        let isOvertime: Bool
+        let overtimeStartScore: Int?
+    }
+
+    let state: State
 }
 
 private func scoreboardInt(_ value: AnyCodable?) -> Int? {

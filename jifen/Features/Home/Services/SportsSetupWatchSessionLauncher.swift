@@ -10,7 +10,7 @@ enum SportsSetupWatchSessionLauncher {
         using service: PhoneWatchLinkService
     ) async throws -> UUID {
         let coreGameType: ScoreCore.GameType
-        let rules: RallyRuleSet
+        var rules: RallyRuleSet
         switch gameType {
         case .pingpong:
             coreGameType = config.isSingles == false ? .pingpongDoubles : .pingpong
@@ -129,6 +129,17 @@ enum SportsSetupWatchSessionLauncher {
                 gameType: .snooker,
                 participantNames: [config.team1Name, config.team2Name]
             )
+        case .volleyball:
+            coreGameType = .volleyball
+            rules = .volleyball(maxSets: config.maxSets ?? 5)
+            rules.autoChangeSides = config.autoChangeSides ?? true
+        case .beachVolleyball:
+            coreGameType = .beachVolleyball
+            rules = config.beachVolleyballRules
+        case .airVolleyball:
+            coreGameType = .airVolleyball
+            rules = .airVolleyball(maxSets: config.maxSets ?? 3)
+            rules.autoChangeSides = config.autoChangeSides ?? true
         case .shuttlecock:
             coreGameType = .shuttlecock
             rules = config.shuttlecockRules
@@ -168,6 +179,7 @@ enum SportsSetupWatchSessionLauncher {
 
         let openingServer: MatchSide = config.servingSide == MatchSide.right.rawValue ? .right : .left
         let competitionPlayerNames: [String]? = {
+            if coreGameType == .beachVolleyball { return config.beachVolleyballPlayerNames }
             guard coreGameType == .shuttlecock, config.competitionFormat == .team else { return nil }
             return [
                 config.team1Player1Name,
@@ -184,7 +196,7 @@ enum SportsSetupWatchSessionLauncher {
             rules: rules,
             openingServer: openingServer,
             doubles: linkedDoublesState(for: coreGameType, config: config, openingServer: openingServer),
-            competitionFormat: config.competitionFormat,
+            competitionFormat: coreGameType == .beachVolleyball ? .doubles : config.competitionFormat,
             competitionPlayerNames: competitionPlayerNames
         )
         return try await service.startInteractiveOnWatch(
@@ -198,6 +210,9 @@ enum SportsSetupWatchSessionLauncher {
         for config: SportsSetupResult,
         coreGameType: ScoreCore.GameType
     ) -> [String] {
+        if [.volleyball, .beachVolleyball, .airVolleyball].contains(coreGameType) {
+            return [config.team1Name, config.team2Name]
+        }
         let usesDoublesRoster: Bool
         if coreGameType == .shuttlecock {
             usesDoublesRoster = config.competitionFormat == .doubles || config.competitionFormat == .mixedDoubles

@@ -79,6 +79,7 @@ public struct BasketballMatchState: Codable, Equatable, Sendable {
     public var overtimeStartScore: Int
     public var gameTimeSeconds: Int
     public var shotTimeSeconds: Int
+    public var displayedShotClockSeconds: Int { periodEnded || finished ? 0 : shotTimeSeconds }
     public var gameRunning: Bool
     public var shotRunning: Bool
     public var timeoutPools: BasketballTimeoutPools
@@ -201,6 +202,14 @@ public struct BasketballMatchState: Codable, Equatable, Sendable {
             periodDurationSeconds: try container.decodeIfPresent(Int.self, forKey: .periodDurationSeconds),
             overtimeDurationSeconds: try container.decodeIfPresent(Int.self, forKey: .overtimeDurationSeconds)
         )
+        if gameMode == .threeXThree, isOvertime {
+            gameTimeSeconds = 0
+        }
+        if !finished, !isOvertime, gameMode == .threeXThree || currentPeriod == 4,
+           gameTimeSeconds == 0, leftScore == rightScore {
+            periodEnded = true
+            canAdvancePeriod = true
+        }
     }
 }
 
@@ -432,7 +441,7 @@ public enum BasketballMatchEngine {
     }
 
     public static func setClockRunning(_ state: BasketballMatchState, running: Bool) -> BasketballMatchState {
-        guard !state.finished else { return state }
+        guard !state.finished, !running || !state.periodEnded else { return state }
         var next = state
         next.gameRunning = running
         next.shotRunning = running
@@ -459,12 +468,13 @@ public enum BasketballMatchEngine {
         next.gameRunning = false
         next.shotRunning = false
         if next.gameMode == .threeXThree {
-            return next.leftScore == next.rightScore ? startThreeXThreeOvertime(next) : finish(next)
+            return next.leftScore == next.rightScore ? markPeriodEnded(next) : finish(next)
         }
         return handleFiveVFivePeriodExpired(next)
     }
 
     public static func resetGameClock(_ state: BasketballMatchState) -> BasketballMatchState {
+        guard state.gameMode != .threeXThree || !state.isOvertime else { return state }
         var next = state
         next.gameRunning = false
         next.shotRunning = false
@@ -480,15 +490,21 @@ public enum BasketballMatchEngine {
     }
 
     public static func resetShotClock(_ state: BasketballMatchState, seconds: Int? = nil) -> BasketballMatchState {
+        guard !state.periodEnded, !state.finished else { return state }
         var next = state
         next.shotTimeSeconds = max(0, seconds ?? defaultShotSeconds(next.gameMode))
         return next
     }
 
     public static func advanceToNextPeriod(_ state: BasketballMatchState) -> BasketballMatchState {
-        guard state.gameMode == .fiveVFive, state.canAdvancePeriod, !state.finished else { return state }
-        if state.isOvertime { return enterFiveVFiveOvertime(state) }
-        guard state.currentPeriod < 4 else { return state }
+        guard state.canAdvancePeriod, !state.finished else { return state }
+        if state.gameMode == .threeXThree {
+            guard !state.isOvertime else { return state }
+            return state.leftScore == state.rightScore ? startThreeXThreeOvertime(state) : finish(state)
+        }
+        if state.isOvertime || state.currentPeriod >= 4 {
+            return state.leftScore == state.rightScore ? enterFiveVFiveOvertime(state) : finish(state)
+        }
 
         let previousPeriod = state.currentPeriod
         var next = state
@@ -509,7 +525,10 @@ public enum BasketballMatchEngine {
     }
 
     public static func enterFiveVFiveOvertime(_ state: BasketballMatchState) -> BasketballMatchState {
-        guard state.gameMode == .fiveVFive else { return state }
+        guard state.gameMode == .fiveVFive, !state.finished else { return state }
+        if state.periodEnded, state.isOvertime || state.currentPeriod >= 4, state.leftScore != state.rightScore {
+            return state
+        }
         var next = state
         next.timeoutPools.leftOvertime = next.ruleSet == .nba ? 2 : 1
         next.timeoutPools.rightOvertime = next.ruleSet == .nba ? 2 : 1
@@ -548,6 +567,7 @@ public enum BasketballMatchEngine {
     }
 
     public static func useTeamTimeout(_ state: BasketballMatchState, side: MatchSide) -> BasketballMatchState {
+        guard !state.periodEnded, !state.finished else { return state }
         let current = side == .left ? state.leftTimeouts : state.rightTimeouts
         guard current > 0 else { return state }
         var next = setActiveTimeout(state, side: side, value: current - 1)
@@ -604,7 +624,7 @@ public enum BasketballMatchEngine {
     }
 
     private static func maybeFinishAfterScore(_ state: BasketballMatchState) -> BasketballMatchState {
-        guard state.gameMode == .threeXThree else { return state }
+        guard state.gameMode == .threeXThree, !state.periodEnded else { return state }
         let overtimeWinner = state.isOvertime && (
             state.leftScore >= state.overtimeStartScore + 2 || state.rightScore >= state.overtimeStartScore + 2
         )
@@ -617,6 +637,8 @@ public enum BasketballMatchEngine {
     private static func startThreeXThreeOvertime(_ state: BasketballMatchState) -> BasketballMatchState {
         var next = state
         next.isOvertime = true
+        next.periodEnded = false
+        next.canAdvancePeriod = false
         next.overtimeStartScore = next.leftScore
         next.gameTimeSeconds = 0
         next.shotTimeSeconds = defaultShotSeconds(next.gameMode)
@@ -631,7 +653,7 @@ public enum BasketballMatchEngine {
             return state.leftScore == state.rightScore ? markPeriodEnded(state) : finish(state)
         }
         if state.currentPeriod < 4 { return markPeriodEnded(state) }
-        return state.leftScore == state.rightScore ? enterFiveVFiveOvertime(state) : finish(state)
+        return state.leftScore == state.rightScore ? markPeriodEnded(state) : finish(state)
     }
 
     private static func markPeriodEnded(_ state: BasketballMatchState) -> BasketballMatchState {
@@ -745,6 +767,19 @@ public struct BasketballMatchReducer: DomainReducer {
 
         guard next != state else {
             return .rejected(state: state, reason: "State unchanged")
+        }
+        // The current state already holds the clock values. Keep tick events
+        // only at clock boundaries so the saved history does not grow per second.
+        switch intent {
+        case .tickClock where next.gameRunning == state.gameRunning
+                && next.shotRunning == state.shotRunning
+                && next.periodEnded == state.periodEnded
+                && next.isOvertime == state.isOvertime
+                && next.finished == state.finished,
+             .tickTimeout where next.timeoutRemainingSeconds > 0:
+            return .init(state: next, events: [])
+        default:
+            break
         }
         return .init(
             state: next,

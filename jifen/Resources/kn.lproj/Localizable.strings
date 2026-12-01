@@ -1200,6 +1200,7 @@
 "key_point_match" = "ಮ್ಯಾಚ್ ಪಾಯಿಂಟ್";
 "football_post_regulation_action" = "ನಿಯಮಿತ ಆಟದ ಸಮಯದ ನಂತರ";
 "football_second_half" = "ದ್ವಿತೀಯಾರ್ಧ";
+"football_second_half_over" = "ದ್ವಿತೀಯಾರ್ಧ ಮುಗಿದಿದೆ";
 "football_switch_extra_time_half" = "ಹೆಚ್ಚುವರಿ ಸಮಯದ ದ್ವಿತೀಯಾರ್ಧವನ್ನು ಪ್ರಾರಂಭಿಸಿ";
 "football_switch_half" = "ದ್ವಿತೀಯಾರ್ಧ";
 "football_switch_half_message" = "ಮೊದಲಾರ್ಧವನ್ನು ವಿರಾಮಗೊಳಿಸಲಾಗುತ್ತದೆ ಮತ್ತು ಪುನಃ ತೆರೆಯಲಾಗುವುದಿಲ್ಲ.";
@@ -2509,7 +2510,7 @@
 "nine_ball_first_breaker" = "Opening breaker";
 "nine_ball_small_gold_all_pay" = "All opponents pay for small gold";
 "nine_ball_gold_retains_break" = "Big gold / golden 9 winner breaks again";
-"nine_ball_legacy_rules" = "Legacy rules";
+"nine_ball_legacy_rules" = "ಕ್ಲಾಸಿಕ್";
 "nine_ball_current_breaker" = "Rack breaker";
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";

@@ -42,6 +42,9 @@ final class DuoFullscreenToolsUITests: XCTestCase {
         XCTAssertTrue(shortWhistle.wait(for: \.isEnabled, toEqual: true, timeout: 3))
         returnFromTool("哨子", to: whistle, in: app)
 
+        let cards = openTool("red_yellow_card", in: app)
+        returnFromTool("红黄牌", to: cards, in: app)
+
         _ = openTool("fullscreen_barrage", in: app)
         let message = app.textFields["barrage_message_field"].firstMatch
         XCTAssertTrue(message.waitForExistence(timeout: 5))

@@ -98,23 +98,17 @@ struct GroupDetailView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if tab == 0, let detail, detail.group.sport != .billiards, detail.group.sport != .unsupported { overviewActionBar(detail) }
             if tab == 1, let detail, detail.group.sport != .billiards, detail.group.sport != .unsupported, !detail.group.isCoaching, detail.group.isActive, manager {
-            VStack(spacing: 0) {
-                let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.sm)) : AnyLayout(HStackLayout(spacing: Theme.spacing))
-                layout {
-                    Button { directSchedule = true } label: {
-                            Text(groupText("activity_direct_title", "Direct match")).font(GroupTypography.body.weight(.semibold))
-                                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 32)
-                        }.buttonStyle(.bordered).tint(Theme.cardBackground).foregroundStyle(Theme.primary)
-                            .frame(maxWidth: .infinity).background(Theme.cardBackground, in: Capsule())
+                GroupAlignedFooter {
+                    let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.sm)) : AnyLayout(HStackLayout(spacing: Theme.spacing))
+                    layout {
+                        Button(groupText("activity_direct_title", "Direct match")) { directSchedule = true }
+                            .buttonStyle(GroupAlignedActionStyle(secondary: true))
                             .accessibilityIdentifier("group_activity_direct")
                         Button { newActivity = true } label: {
-                            Label(groupText("new_activity", "Plan an activity"), systemImage: "plus").font(GroupTypography.body.weight(.semibold))
-                                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 32)
-                        }.buttonStyle(.borderedProminent).tint(Theme.primary).foregroundStyle(Theme.textOnPrimary).frame(maxWidth: .infinity).accessibilityIdentifier("group_activity_create")
-                    }.disabled(!writable || !store.allows("create_activity")).tint(Theme.primary).padding(.horizontal, 20).padding(.vertical, Theme.spacing)
-                        .frame(maxWidth: 960).expandedPhonePageContent(existingHorizontalInset: 20).frame(maxWidth: .infinity)
+                            Label(groupText("new_activity", "Plan an activity"), systemImage: "plus")
+                        }.buttonStyle(GroupAlignedActionStyle()).accessibilityIdentifier("group_activity_create")
+                    }.disabled(!writable || !store.allows("create_activity"))
                 }
-                .background(Theme.backgroundColor.ignoresSafeArea(edges: .bottom))
                 .overlay(alignment: .top) { Divider() }
             }
         }
@@ -445,22 +439,16 @@ struct GroupDetailView: View {
                 .filter { $0.status == "scheduled" && $0.resultId.isEmpty && (GroupPermissions.coach(d.group, member: me) || $0.mySide != nil || $0.seats.contains { $0.belongs(to: me) }) }.sorted { $0.startsAt < $1.startsAt }
             if let current = sessions.first(where: { $0.startsAt <= now && $0.endsAt > now }) { overviewTraining(current, title: groupText("in_progress", "In progress")) }
             if let upcoming = sessions.first(where: { $0.startsAt > now }) { overviewTraining(upcoming, title: groupText("upcoming", "Upcoming")) }
-            if let overdue = sessions.first(where: { $0.endsAt <= now }) { overviewTraining(overdue, title: NSLocalizedString("schedule_time_status_overdue", comment: "")) }
         } else {
-            let upcoming = d.activities.filter { $0.status == "in_progress" || ($0.status == "recruiting" && $0.startsAt >= now) }
+            let upcoming = d.activities.filter { $0.status == "in_progress" || ($0.status == "recruiting" && !$0.isHistorical(at: now)) }
                 .sorted { ($0.status == "in_progress" ? 0 : 1, $0.startsAt) < ($1.status == "in_progress" ? 0 : 1, $1.startsAt) }
             if let item = upcoming.first {
                 VStack(alignment: .leading, spacing: Theme.xs) {
-                    GroupSectionTitle(title: groupText("upcoming", "Upcoming"), navigate: { tab = 1 })
+                    GroupSectionTitle(title: item.status == "in_progress" ? groupText("in_progress", "In progress") : groupText("upcoming", "Upcoming"), navigate: { tab = 1 })
                     activityRow(item, detail: d)
                 }
             }
-            if let item = d.activities.filter({ $0.status == "recruiting" && $0.startsAt < now }).min(by: { $0.startsAt < $1.startsAt }) {
-                VStack(alignment: .leading, spacing: Theme.xs) {
-                    GroupSectionTitle(title: groupText("overdue_tasks", NSLocalizedString("schedule_time_status_overdue", comment: "")), navigate: { tab = 1 })
-                    activityRow(item, detail: d)
-                }
-            }
+
         }
     }
 
@@ -492,23 +480,16 @@ struct GroupDetailView: View {
     @ViewBuilder private func overviewActionBar(_ d: GroupDetailCache) -> some View {
         let policy = overviewActions(d)
         if !policy.actions.isEmpty {
-            VStack(spacing: 0) {
+            GroupAlignedFooter {
                 let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.sm)) : AnyLayout(HStackLayout(spacing: Theme.spacing))
                 layout {
                     ForEach(policy.actions, id: \.rawValue) { action in
-                        if action == .addResult {
-                            overviewButton(action, group: d.group).buttonStyle(.bordered)
-                                .tint(Theme.cardBackground).foregroundStyle(Theme.primary)
-                                .background(Theme.cardBackground, in: Capsule())
-                        } else {
-                            overviewButton(action, group: d.group).buttonStyle(.borderedProminent).tint(Theme.primary).foregroundStyle(Theme.textOnPrimary)
-                                .disabled(action == .invite && !policy.canInvite)
-                        }
+                        overviewButton(action, group: d.group)
+                            .buttonStyle(GroupAlignedActionStyle(secondary: action == .addResult))
+                            .disabled(action == .invite && !policy.canInvite)
                     }
-                }.disabled(!writable).tint(Theme.primary).padding(.horizontal, 20).padding(.vertical, Theme.spacing)
-                    .frame(maxWidth: 960).expandedPhonePageContent(existingHorizontalInset: 20).frame(maxWidth: .infinity)
+                }.disabled(!writable)
             }
-            .background(Theme.backgroundColor.ignoresSafeArea(edges: .bottom))
             .overlay(alignment: .top) { Divider() }
         }
     }
@@ -524,10 +505,8 @@ struct GroupDetailView: View {
             case .addResult: manual = true
             }
         } label: {
-            Label(groupText(key, key), systemImage: icon).font(GroupTypography.body.weight(.semibold))
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 32)
-        }.frame(maxWidth: .infinity)
+            Label(groupText(key, key), systemImage: icon)
+        }
             .disabled(action == .start ? !store.allows("start_game") : action == .addResult ? !store.allows("submit_result") : false)
             .accessibilityIdentifier("group_overview_" + action.rawValue)
     }
@@ -539,11 +518,12 @@ struct GroupDetailView: View {
                 description: archived ? nil : groupText(manager ? "empty_activities_hint" : "activity_create_admin_hint",
                     manager ? "Plan an activity so members can sign up." : "Activities are created by the leader or an admin."))
         } else {
-            let upcoming = d.activities.filter { $0.status != "completed" && $0.status != "cancelled" }
+            let now = GroupActivityPolicy.now
+            let upcoming = d.activities.filter { !$0.isHistorical(at: now) }
                 .sorted { ($0.status == "in_progress" ? 0 : 1, $0.startsAt) < ($1.status == "in_progress" ? 0 : 1, $1.startsAt) }
-            let past = d.activities.filter { $0.status == "completed" || $0.status == "cancelled" }.sorted { $0.startsAt > $1.startsAt }
+            let past = d.activities.filter { $0.isHistorical(at: now) }.sorted { $0.startsAt > $1.startsAt }
             if !upcoming.isEmpty {
-                GroupSectionTitle(title: groupText("activity_section_upcoming", "In progress · Open for sign-ups"), subtitle: activitySectionCount(upcoming.count))
+                GroupSectionTitle(title: GroupActivityPolicy.upcomingTitle, subtitle: activitySectionCount(upcoming.count))
                 ForEach(upcoming) { activityRow($0, detail: d) }
             }
             if !past.isEmpty {
@@ -566,6 +546,9 @@ struct GroupDetailView: View {
     }
     private func activityDisplayStatus(_ item: GroupActivity) -> String {
         if item.isDirect, item.status == "recruiting" { return groupText("activity_status_scheduled", "Scheduled") }
+        if item.status == "recruiting", !item.registrationOpen {
+            return groupText("error_registration_closed", "Registration has closed.")
+        }
         return item.statusLabel
     }
     private func activityRow(_ item: GroupActivity, detail: GroupDetailCache) -> some View {
@@ -835,10 +818,28 @@ struct GroupDetailView: View {
 private struct GroupRemovedMembersSection<Content: View>: View {
     let count: Int
     @ViewBuilder var content: Content
+    @State private var expanded = false
+
     var body: some View {
         VStack(spacing: Theme.spacing) {
-            GroupSectionTitle(title: groupText("removed_members", "Former members"), count: count)
-            content
+            let title = groupText("removed_members", "Former members")
+            HStack {
+                GroupSectionTitle(title: title, count: count)
+                Button {
+                    expanded.toggle()
+                } label: {
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(title)
+                .accessibilityValue(expanded
+                    ? groupText("removed_members_collapse", "Collapse")
+                    : groupText("removed_members_expand", "Expand"))
+            }
+            if expanded { content }
         }
     }
 }

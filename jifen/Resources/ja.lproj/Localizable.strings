@@ -1200,6 +1200,7 @@
 "key_point_match" = "マッチポイント";
 "football_post_regulation_action" = "規定時間終了後";
 "football_second_half" = "後半";
+"football_second_half_over" = "後半終了";
 "football_switch_extra_time_half" = "延長戦後半開始";
 "football_switch_half" = "後半";
 "football_switch_half_message" = "前半を終了すると、前半には戻れません。";
@@ -2509,7 +2510,7 @@
 "nine_ball_first_breaker" = "Opening breaker";
 "nine_ball_small_gold_all_pay" = "All opponents pay for small gold";
 "nine_ball_gold_retains_break" = "Big gold / golden 9 winner breaks again";
-"nine_ball_legacy_rules" = "Legacy rules";
+"nine_ball_legacy_rules" = "クラシック";
 "nine_ball_current_breaker" = "Rack breaker";
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";

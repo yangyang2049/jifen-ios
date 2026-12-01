@@ -217,6 +217,7 @@ nonisolated struct GroupAccountCache: Codable, Sendable {
     private var confirmedSeen = GroupNoticeReadReceipts()
     #if DEBUG
     private var preparedUITestDrafts = false
+    private let uiTestFixtureEpochMilliseconds = Int64(Date().timeIntervalSince1970 * 1000)
     #endif
     private let defaults = UserDefaults.standard
     private let connectivity = NWPathMonitor()
@@ -560,7 +561,11 @@ nonisolated struct GroupAccountCache: Codable, Sendable {
         let authRevision = await repository.client.authSessionRevision()
         guard matchesIdentity(id, revision: revision) else { return }
         await GroupBilliardsSync.shared.sync()
-        GroupLocalPersistence.shared.repairOutbox(from: ScoreboardRecordManager.shared.loadAllRecords())
+        let records = await ScoreboardRecordManager.shared.loadAllRecordsInBackground()
+        guard matchesIdentity(id, revision: revision),
+              await repository.client.authSessionRevision() == authRevision,
+              matchesIdentity(id, revision: revision) else { return }
+        GroupLocalPersistence.shared.repairOutbox(from: records)
         var attempted = Set<String>(), changed = Set<String>()
         repeat {
             syncRequested = false
@@ -771,6 +776,11 @@ extension GroupStore {
                       let activity = detail.activities.first(where: { $0.id == parts[2] }) {
                 payload = try encoded(activity)
             } else if resource == "activities", parts.count == 4, parts[3] == "lineup",
+                      detail.group.sport == .billiards,
+                      let activity = detail.activities.first(where: { $0.id == parts[2] }) {
+                payload = try encoded(GroupBilliardsLineup(activity: activity, sessions: [], sessionMinutes: 30,
+                                                          revision: activity.revision, canManage: true))
+            } else if resource == "activities", parts.count == 4, parts[3] == "lineup",
                       let lineup = detail.activityLineups?[parts[2]] {
                 payload = try encoded(lineup)
             } else if resource == "results", parts.count == 2 {
@@ -849,7 +859,8 @@ extension GroupStore {
             GroupLocalPersistence.shared.removeDraft(key: "match:ui-group:free:true", accountID: "ui-test-user")
         }
         accountID = "ui-test-user"; enabled = true; cached = false; error = nil
-        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        // Rebuilding the fixture must preserve timestamps for the same lineup revision.
+        let now = uiTestFixtureEpochMilliseconds
         var group = ScoreGroup(id: "ui-group", groupNo: "12345678", name: "球友小组", description: "一起打球，积累共同战绩", sport: .badminton, status: "active", joinPolicy: "approval", ownerMemberId: "ui-a", memberLimit: 100, createdAt: now, updatedAt: now, revision: 1, memberCount: 4, myRole: "owner", currentMonthMatchCount: 1, activeMemberCount30d: 4)
         // 活动开赛的赛制验收要覆盖四个球类：夹具允许只切换小组项目，不动席位与排阵。
         if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-UITestMatchSetupSport"),
@@ -903,9 +914,20 @@ extension GroupStore {
         cache.details[group.id] = .init(group: group, members: members, activities: [activity], results: [result], rankings: [.init(memberId: "ui-a",displayName: "甲",games: 1,wins: 0,losses: 0,draws: 1,setsWon: 1,setsLost: 1,winRateText: "—",rank: 1)], stats: .init(confirmedMatchCount: 1,currentMonthMatchCount: 1,activeMemberCount30d: 2,lastCompletedAt: now), nextCursor: nil, syncedAt: Date())
         if ProcessInfo.processInfo.arguments.contains("-UITestBilliardsGroup") {
             group.sport = .billiards;cache.groups=[group];cache.details[group.id]?.group=group;cache.details[group.id]?.results=[];cache.details[group.id]?.activities=[]
+            if ProcessInfo.processInfo.arguments.contains("-UITestBilliardsOverviewActivity") {
+                var billiardsActivity = activity
+                billiardsActivity.title = "周末台球"
+                billiardsActivity.note = "台球活动详情备注"
+                billiardsActivity.matchMode = "multi"
+                cache.details[group.id]?.activities = [billiardsActivity]
+            }
         }
         if ProcessInfo.processInfo.arguments.contains("-UITestGroupsMulti") {
             var multi = activity; multi.matchMode = "multi"; multi.sessionCount = 1
+            if ProcessInfo.processInfo.arguments.contains("-UITestGroupsExpiredActivity") {
+                multi.startsAt = now - 3_600_000
+                multi.registrationClosesAt = now - 7_200_000
+            }
             cache.details[group.id]?.activities = [multi]
             var session = GroupActivitySession(id: "ui-activity-session", activityId: multi.id, groupId: group.id, orderNo: 1, court: "1 号场", startsAt: multi.startsAt, endsAt: multi.startsAt + 1800000, format: .doubles, status: "scheduled", seats: members.enumerated().map { i, m in .init(memberId: m.id, side: i < 2 ? "A" : "B", seat: i % 2, displayName: m.displayName) }, resultId: "", startedGameId: "", frozenGameId: "", mySide: "A", needsLineup: false, isFrozen: false, canCorrectResult: false)
             if ProcessInfo.processInfo.arguments.contains("-UITestGroupsScheduledSingles") {

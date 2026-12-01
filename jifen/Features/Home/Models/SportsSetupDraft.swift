@@ -95,7 +95,17 @@ extension SportsSetupDraft {
         let modeDefaults = DefaultParticipantNames.resolve(for: gameType, isSingles: isSingles)
         team1Name = setup?.team1Name ?? modeDefaults.left
         team2Name = setup?.team2Name ?? modeDefaults.right
-        if isSingles {
+        if gameType == .beachVolleyball {
+            if let setup {
+                let players = setup.beachVolleyballPlayerNames
+                team1Player1Name = players[0]
+                team1Player2Name = players[1]
+                team2Player1Name = players[2]
+                team2Player2Name = players[3]
+            } else {
+                applyDefaultDoublesMembers()
+            }
+        } else if isSingles {
             syncDoublesPlayerNamesFromTeamNames()
         } else if setup == nil {
             applyDefaultDoublesMembers()
@@ -289,6 +299,7 @@ extension SportsSetupDraft {
     }
 
     func buildDoublesTeamName(_ player1: String, _ player2: String, gameType: GameType) -> String {
+        if gameType == .beachVolleyball { return BeachVolleyballNames.join(player1, player2) }
         let first = player1.trimmingCharacters(in: .whitespacesAndNewlines)
         let second = player2.trimmingCharacters(in: .whitespacesAndNewlines)
         if !first.isEmpty && !second.isEmpty {
@@ -540,6 +551,10 @@ extension SportsSetupDraft {
             result.scoreCap = resolvedFoosballScoreCap
             result.servingSide = servingSide.rawValue
         case .volleyball, .beachVolleyball, .airVolleyball:
+            if gameType == .beachVolleyball {
+                result.isSingles = false
+                result.competitionFormat = .doubles
+            }
             result.autoChangeSides = autoChangeSides
             result.servingSide = servingSide.rawValue
             result.showMatchTime = showMatchTime

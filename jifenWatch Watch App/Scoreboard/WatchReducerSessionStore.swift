@@ -497,7 +497,7 @@ final class WatchReducerSessionStore<R: DomainReducer> where R.State: Equatable 
         into resumeStore: WatchResumeSessionStore,
         gameType: ScoreCore.GameType,
         recordID: String,
-        endTime: Date,
+        endTime: Date = Date(),
         winnerSide: MatchSide? = nil,
         participantNames: [String] = [],
         totalScoreChanges: Int? = nil,
@@ -507,10 +507,15 @@ final class WatchReducerSessionStore<R: DomainReducer> where R.State: Equatable 
         guard !isUsingLinkedIntents else { return savedRecordID != nil }
         guard savedRecordID == nil else { return true }
         var log = actionLog
+        let finishedAt = log.detailedActions.matchFinishedAt ?? endTime
+        let score = binding.undoSummary(state)
         log.appendGameEndIfNeeded(
-            at: endTime,
-            team1Score: binding.undoSummary(state).team1Score,
-            team2Score: binding.undoSummary(state).team2Score
+            at: finishedAt,
+            team1Score: score.team1Score,
+            team2Score: score.team2Score,
+            team1SetScore: score.team1SetScore,
+            team2SetScore: score.team2SetScore,
+            winner: winnerSide.map { $0 == .left ? .team1 : .team2 }
         )
         let resolvedTotalChanges = totalScoreChanges ?? log.scoreChangeCount
         guard let record = WatchScoreboardRecord(
@@ -518,7 +523,7 @@ final class WatchReducerSessionStore<R: DomainReducer> where R.State: Equatable 
             gameType: gameType,
             id: recordID,
             startTime: startedAt,
-            endTime: endTime,
+            endTime: finishedAt,
             participantNames: participantNames,
             winnerSide: winnerSide,
             detailedActions: log.detailedActions,

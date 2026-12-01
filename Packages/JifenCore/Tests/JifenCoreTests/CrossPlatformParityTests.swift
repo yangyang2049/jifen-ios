@@ -1236,6 +1236,23 @@ import SessionCore
     #expect(!respotted.frameCompletePending)
 }
 
+@Test func snookerAdminCorrectionRepairsOnlyInconsistentBallFlow() {
+    let reducer = SnookerReducer()
+    let edit = SnookerIntent.adminCorrect(left: 14, right: 9, striker: .right)
+    var state = SnookerState.initial()
+    state.nextBallStage = .black
+    let withReds = reducer.reduce(state: state, intent: edit, at: 0).state
+    #expect(withReds.nextBallStage == .red)
+    #expect(withReds.leftScore == 14)
+    #expect(withReds.rightScore == 9)
+    #expect(withReds.striker == .right)
+
+    state.redBallsRemaining = 0
+    #expect(reducer.reduce(state: state, intent: edit, at: 0).state.nextBallStage == .black)
+    state.nextBallStage = .red
+    #expect(reducer.reduce(state: state, intent: edit, at: 0).state.nextBallStage == .color)
+}
+
 @Test func snookerPendingFrameSnapshotSurvivesRestore() throws {
     var state = SnookerState.initial(maxFrames: 3)
     state.frameCompletePending = true
@@ -1969,20 +1986,35 @@ import SessionCore
 
 @Test func threeByThreeOvertimeFinishesAfterTwoAdditionalPoints() {
     var state = BasketballMatchEngine.initial(leftName: "A", rightName: "B", gameMode: .threeXThree)
-    state.leftScore = 18
-    state.rightScore = 18
+    state.leftScore = 19
+    state.rightScore = 19
     state.gameTimeSeconds = 1
     state.gameRunning = true
     state.shotRunning = true
     state = BasketballMatchEngine.tickClock(state)
+    #expect(!state.isOvertime)
+    #expect(state.gameTimeSeconds == 0 && state.periodEnded && state.canAdvancePeriod)
+    #expect(!BasketballMatchEngine.setClockRunning(state, running: true).gameRunning)
+    #expect(BasketballMatchEngine.resetShotClock(state, seconds: 5) == state)
+    #expect(BasketballMatchEngine.useTeamTimeout(state, side: .left) == state)
 
+    let corrected = BasketballMatchEngine.addPoints(state, side: .left, points: 2)
+    #expect(!corrected.finished)
+    #expect(BasketballMatchEngine.advanceToNextPeriod(corrected).finished)
+    state = BasketballMatchEngine.advanceToNextPeriod(state)
     #expect(state.isOvertime)
+    #expect(!state.periodEnded && !state.canAdvancePeriod && !state.gameRunning)
+    #expect(state.shotTimeSeconds == 12)
+    #expect(BasketballMatchEngine.resetGameClock(state) == state)
+    state = BasketballMatchEngine.setClockRunning(state, running: true)
+    state = BasketballMatchEngine.tickClock(state)
+    #expect(state.gameTimeSeconds == 0 && state.shotTimeSeconds == 11)
     #expect(!state.finished)
     state = BasketballMatchEngine.addPoints(state, side: .left, points: 1)
     #expect(!state.finished)
     state = BasketballMatchEngine.addPoints(state, side: .left, points: 1)
     #expect(state.finished)
-    #expect(state.leftScore == 20)
+    #expect(state.leftScore == 21)
 }
 
 @Test func fiveByFivePeriodExpiryCanAdvanceAndResetsPeriodState() {

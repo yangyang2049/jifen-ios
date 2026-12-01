@@ -1231,8 +1231,8 @@ struct DoudizhuScoreboardView: View {
         let totalChanges = actionCount
         let hasProgress = totalChanges > 0 || players.contains(where: { $0.score != 0 }) || finished || gameFinished
         guard hasProgress || force else { return }
-        let end = Date()
         let isFinished = finished || gameFinished
+        let end = (isFinished ? detailedActions.matchFinishedAt : nil) ?? Date()
         let playersEnc: [[String: Any]] = players.map { p in
             ["name": p.name, "finalScore": p.score]
         }

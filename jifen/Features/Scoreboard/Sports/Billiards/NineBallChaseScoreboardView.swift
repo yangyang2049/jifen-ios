@@ -1057,7 +1057,8 @@ struct NineBallChaseScoreboardView: View {
             VStack(spacing: 8) {
                 ForEach(0..<state.playerCount, id: \.self) { player in
                     Button {
-                        send(.setBreaker(player: player))
+                        send(NineBallChaseIntent.setBreaker(player: player)
+                            .checkingRack(roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer))
                         showBreakerPicker = false
                     } label: {
                         HStack {
@@ -1409,7 +1410,10 @@ struct NineBallChaseScoreboardView: View {
                     showNineBallRetryToast()
                     return nil
                 }
-                return validated
+                return validated.checkingRack(
+                    roundNumber: transferContext.roundNumber,
+                    breakerPlayer: transferContext.breakerPlayer
+                )
             },
             linked: linkedMatch,
             completion: { intent, _, next, events in

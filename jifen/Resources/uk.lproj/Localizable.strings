@@ -1200,6 +1200,7 @@
 "key_point_match" = "Матч-пойнт";
 "football_post_regulation_action" = "Після регламенту";
 "football_second_half" = "Другий тайм";
+"football_second_half_over" = "Другий тайм завершено";
 "football_switch_extra_time_half" = "Почати другий тайм додаткового часу";
 "football_switch_half" = "Другий тайм";
 "football_switch_half_message" = "Перший тайм буде завершено, і його неможливо буде відкрити знову.";
@@ -2509,7 +2510,7 @@
 "nine_ball_first_breaker" = "Opening breaker";
 "nine_ball_small_gold_all_pay" = "All opponents pay for small gold";
 "nine_ball_gold_retains_break" = "Big gold / golden 9 winner breaks again";
-"nine_ball_legacy_rules" = "Legacy rules";
+"nine_ball_legacy_rules" = "Класичний";
 "nine_ball_current_breaker" = "Rack breaker";
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";

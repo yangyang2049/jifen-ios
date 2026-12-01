@@ -17,8 +17,8 @@ final class BasketballSessionStore {
     private var recordContext: ScoreSessionRecordContext
     @ObservationIgnored private var persistenceTask: Task<Void, Never>?
     private var hasPersistedFinishedRecord = false
-    private var gameClockAnchorNanoseconds: UInt64?
-    private var timeoutClockAnchorNanoseconds: UInt64?
+    private var gameClockAnchor: ContinuousClock.Instant?
+    private var timeoutClockAnchor: ContinuousClock.Instant?
 
     private(set) var state: BasketballMatchState
     private(set) var mainClockExpirationCount = 0
@@ -101,6 +101,7 @@ final class BasketballSessionStore {
             actionCount: restoredActions.count
         )
         initialContext.presentationFlags[Self.clockStartedFlag] = false
+        initialContext.basketballClockTicks = 0
         recordContext = initialContext
         basketballClockStarted = false
     }
@@ -131,6 +132,9 @@ final class BasketballSessionStore {
         let restoredClockStarted = restoredContext.presentationFlags[Self.clockStartedFlag]
             ?? Self.inferLegacyClockStarted(from: session.state)
         restoredContext.presentationFlags[Self.clockStartedFlag] = restoredClockStarted
+        if restoredContext.basketballClockTicks == nil {
+            restoredContext.basketballClockTicks = Self.countClockTicks(in: session.events)
+        }
         recordContext = restoredContext
         basketballClockStarted = restoredClockStarted
     }
@@ -166,8 +170,11 @@ final class BasketballSessionStore {
         }
     }
 
-    private func apply(_ intent: BasketballMatchIntent, recordsUndo: Bool) -> Bool {
-        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+    private func apply(
+        _ intent: BasketballMatchIntent,
+        recordsUndo: Bool,
+        at now: Int64 = Int64(Date().timeIntervalSince1970 * 1_000)
+    ) -> Bool {
         let result = if recordsUndo {
             machine.dispatch(actorId: "phone", intent: intent, at: now)
         } else {
@@ -186,6 +193,9 @@ final class BasketballSessionStore {
             recordContext.pushUndoCheckpoint()
         }
         updateClockStarted(after: intent, acceptedState: session.state)
+        if intent == .tickClock {
+            recordContext.basketballClockTicks = (recordContext.basketballClockTicks ?? 0) + 1
+        }
         if intent != .tickClock, intent != .tickTimeout {
             append(intent: intent, at: now, state: session.state)
         }
@@ -193,7 +203,7 @@ final class BasketballSessionStore {
         return true
     }
 
-    // A tied fourth quarter resets the clock to overtime in the same reducer tick.
+    // Detect expiration before the reducer stops the clock or changes the phase.
     static func mainClockExpires(from state: BasketballMatchState, with intent: BasketballMatchIntent) -> Bool {
         intent == .tickClock && state.gameRunning && state.gameTimeSeconds == 1
             && !state.periodEnded && !state.finished
@@ -204,6 +214,7 @@ final class BasketballSessionStore {
         refreshClockFromAnchor()
         let intent = machine.intentTimeline().last?.intent
         let preservesTiming = intent.map(BasketballMatchEngine.preservesTimingOnUndo) ?? false
+        let clockTicksBeforeUndo = recordContext.basketballClockTicks
         let hadStartedClock = basketballClockStarted
         let wasFinished = state.finished
         guard machine.undo(actorId: "phone", mergingState: { before, current in
@@ -222,6 +233,11 @@ final class BasketballSessionStore {
         if !recordContext.restoreLastUndoCheckpoint() {
             // Older snapshots have the event stream, but no record checkpoint.
             rebuildRecordContext(from: session.events)
+        }
+        if preservesTiming {
+            recordContext.basketballClockTicks = clockTicksBeforeUndo
+        } else if recordContext.basketballClockTicks == nil {
+            recordContext.basketballClockTicks = Self.countClockTicks(in: session.events)
         }
         let restoredClockStarted = recordContext.presentationFlags[Self.clockStartedFlag]
             ?? Self.inferLegacyClockStarted(from: session.state)
@@ -278,41 +294,40 @@ final class BasketballSessionStore {
         }
     }
 
-    private func refreshClockFromAnchor() {
-        let now = DispatchTime.now().uptimeNanoseconds
-        let maximumCatchUpSeconds = 100 * 60
+    func refreshClockFromAnchor(
+        at now: ContinuousClock.Instant = ContinuousClock.now,
+        wallClockMilliseconds: Int64 = Int64(Date().timeIntervalSince1970 * 1_000)
+    ) {
         if state.timeoutActiveSide != nil, state.timeoutRemainingSeconds > 0 {
-            gameClockAnchorNanoseconds = nil
-            guard let anchor = timeoutClockAnchorNanoseconds else {
-                timeoutClockAnchorNanoseconds = now
-                return
-            }
-            let elapsed = min(maximumCatchUpSeconds, Int((now - anchor) / 1_000_000_000))
-            guard elapsed > 0 else { return }
-            timeoutClockAnchorNanoseconds = anchor + UInt64(elapsed) * 1_000_000_000
-            catchUpClock(.tickTimeout, elapsed: elapsed)
+            gameClockAnchor = nil
+            let anchor = timeoutClockAnchor ?? now
+            let elapsed = anchor.duration(to: now)
+            let ticks = min(6_000, max(0, Int(elapsed.components.seconds)))
+            timeoutClockAnchor = anchor.advanced(by: .seconds(ticks))
+            catchUpClock(.tickTimeout, ticks: ticks, elapsed: elapsed, at: wallClockMilliseconds)
             return
         }
 
-        timeoutClockAnchorNanoseconds = nil
+        timeoutClockAnchor = nil
         guard state.gameRunning else {
-            gameClockAnchorNanoseconds = nil
+            gameClockAnchor = nil
             return
         }
-        guard let anchor = gameClockAnchorNanoseconds else {
-            gameClockAnchorNanoseconds = now
-            return
-        }
-        let elapsed = min(maximumCatchUpSeconds, Int((now - anchor) / 1_000_000_000))
-        guard elapsed > 0 else { return }
-        gameClockAnchorNanoseconds = anchor + UInt64(elapsed) * 1_000_000_000
-        catchUpClock(.tickClock, elapsed: elapsed)
+        let anchor = gameClockAnchor ?? now
+        let elapsed = anchor.duration(to: now)
+        let ticks = min(6_000, max(0, Int(elapsed.components.seconds)))
+        gameClockAnchor = anchor.advanced(by: .seconds(ticks))
+        catchUpClock(.tickClock, ticks: ticks, elapsed: elapsed, at: wallClockMilliseconds)
     }
 
-    private func catchUpClock(_ intent: BasketballMatchIntent, elapsed: Int) {
+    private func catchUpClock(_ intent: BasketballMatchIntent, ticks: Int, elapsed: Duration, at now: Int64) {
+        guard ticks > 0 else { return }
+        let components = elapsed.components
+        let elapsedMilliseconds = components.seconds * 1_000 + components.attoseconds / 1_000_000_000_000_000
         var changed = false
-        for _ in 0..<elapsed {
-            guard apply(intent, recordsUndo: false) else { break }
+        for second in 1...ticks {
+            let tickTime = now - elapsedMilliseconds + Int64(second) * 1_000
+            guard apply(intent, recordsUndo: false, at: tickTime) else { break }
             changed = true
         }
         // Catch-up is a single recovery update, even if the final tick ends the match.
@@ -320,15 +335,13 @@ final class BasketballSessionStore {
     }
 
     private func synchronizeClockAnchors() {
-        let now = DispatchTime.now().uptimeNanoseconds
+        let now = ContinuousClock.now
         if state.timeoutActiveSide != nil, state.timeoutRemainingSeconds > 0 {
-            timeoutClockAnchorNanoseconds = timeoutClockAnchorNanoseconds ?? now
-            gameClockAnchorNanoseconds = nil
+            timeoutClockAnchor = timeoutClockAnchor ?? now
+            gameClockAnchor = nil
         } else {
-            timeoutClockAnchorNanoseconds = nil
-            gameClockAnchorNanoseconds = state.gameRunning
-                ? (gameClockAnchorNanoseconds ?? now)
-                : nil
+            timeoutClockAnchor = nil
+            gameClockAnchor = state.gameRunning ? (gameClockAnchor ?? now) : nil
         }
     }
 
@@ -399,6 +412,13 @@ final class BasketballSessionStore {
         )
     }
 
+    private static func countClockTicks(in events: [BasketballMatchEvent]) -> Int {
+        events.count { event in
+            if case .stateChanged(_, .tickClock, _, _) = event { return true }
+            return false
+        }
+    }
+
     private func updateClockStarted(
         after intent: BasketballMatchIntent,
         acceptedState: BasketballMatchState
@@ -449,7 +469,9 @@ final class BasketballSessionStore {
         machine.setResumeAuxiliaryPayload(context.encoded)
         let bundle = machine.resumeBundle()
         let pending = persistenceTask
+        ScoreSessionPersistenceSupport.beginQueuedWrite()
         persistenceTask = Task {
+            defer { ScoreSessionPersistenceSupport.finishQueuedWrite() }
             _ = await pending?.value
             if bundle.currentSession.status == .live {
                 hasPersistedFinishedRecord = false
@@ -496,13 +518,23 @@ final class BasketballSessionStore {
         guard session.status == .finished, state.finished else { return nil }
         let appGameType: GameType = state.gameMode == .threeXThree ? .threeBasketball : .basketball
         let snapshot = try JSONEncoder().encode(session)
+        let finishEvent = session.events.last { event in
+            guard case .stateChanged(_, _, let before, let after) = event else { return false }
+            return !before.finished && after.finished
+        }
+        let endTime: Date
+        if case .stateChanged(let milliseconds, _, _, _)? = finishEvent {
+            endTime = Date(timeIntervalSince1970: Double(milliseconds) / 1_000)
+        } else {
+            endTime = context.detailedActions.matchFinishedAt ?? Date()
+        }
         let winner = state.finished && state.leftScore != state.rightScore ? (state.leftScore > state.rightScore ? "left" : "right") : nil
         let record = ScoreboardRecord(
             id: sessionId.uuidString,
             gameType: appGameType,
             startTime: startedAt,
-            endTime: state.finished ? Date() : nil,
-            duration: Date().timeIntervalSince(startedAt),
+            endTime: endTime,
+            duration: endTime.timeIntervalSince(startedAt),
             team1Name: state.leftName,
             team2Name: state.rightName,
             team1FinalScore: state.leftScore,
@@ -511,6 +543,10 @@ final class BasketballSessionStore {
             detailedActions: context.detailedActions,
             setResults: ScoreboardRecordActionAdapter.setResults(from: context.detailedActions),
             totalScoreChanges: context.actionCount,
+            extraData: state.gameMode == .threeXThree && state.isOvertime ? [
+                "basketballIsOT": AnyCodable(true),
+                "basketballOTStartScore": AnyCodable(state.overtimeStartScore)
+            ] : nil,
             projectConfiguration: [
                 "basketballMode": AnyCodable(state.gameMode == .threeXThree ? "three_x_three" : "five_v_five"),
                 "basketballRuleSet": AnyCodable(state.ruleSet.rawValue),

@@ -337,7 +337,7 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
         XCTAssertTrue(disabledAutoBuzzer.enabled)
     }
 
-    func testBasketballMainClockExpirationIncludesTiedFourthQuarterEnteringOvertime() {
+    func testBasketballMainClockExpirationSoundsBeforeOvertimeConfirmation() {
         var fiveVFive = BasketballMatchEngine.initial(leftName: "A", rightName: "B", gameMode: .fiveVFive)
         fiveVFive.gameRunning = true
         fiveVFive.shotRunning = true
@@ -347,15 +347,20 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
         fiveVFive.currentPeriod = 4
         fiveVFive.leftScore = 10
         fiveVFive.rightScore = 10
-        let enteredOvertime = BasketballMatchEngine.tickClock(fiveVFive)
-        XCTAssertTrue(enteredOvertime.isOvertime)
-        XCTAssertGreaterThan(enteredOvertime.gameTimeSeconds, 0)
+        let tiedFourthQuarter = BasketballMatchEngine.tickClock(fiveVFive)
+        XCTAssertTrue(tiedFourthQuarter.periodEnded)
+        XCTAssertTrue(tiedFourthQuarter.canAdvancePeriod)
+        XCTAssertFalse(tiedFourthQuarter.isOvertime)
+        XCTAssertEqual(tiedFourthQuarter.gameTimeSeconds, 0)
         XCTAssertTrue(BasketballSessionStore.mainClockExpires(from: fiveVFive, with: .tickClock))
-        XCTAssertFalse(BasketballSessionStore.mainClockExpires(from: fiveVFive, with: .enterOvertime))
+        XCTAssertFalse(BasketballSessionStore.mainClockExpires(from: tiedFourthQuarter, with: .advanceToNextPeriod))
+        XCTAssertFalse(BasketballSessionStore.mainClockExpires(from: tiedFourthQuarter, with: .tickClock))
         XCTAssertFalse(BasketballSessionStore.mainClockExpires(from: fiveVFive, with: .finish))
         XCTAssertFalse(BasketballSessionStore.mainClockExpires(from: fiveVFive, with: .reset))
 
-        var overtime = enteredOvertime
+        var overtime = BasketballMatchEngine.advanceToNextPeriod(tiedFourthQuarter)
+        XCTAssertTrue(overtime.isOvertime)
+        XCTAssertFalse(overtime.gameRunning)
         overtime.gameRunning = true
         overtime.gameTimeSeconds = 1
         XCTAssertTrue(BasketballSessionStore.mainClockExpires(from: overtime, with: .tickClock))
@@ -373,7 +378,11 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
         threeXThree.shotRunning = true
         threeXThree.gameTimeSeconds = 1
         XCTAssertTrue(BasketballSessionStore.mainClockExpires(from: threeXThree, with: .tickClock))
-        var overtime = BasketballMatchEngine.tickClock(threeXThree)
+        let ended = BasketballMatchEngine.tickClock(threeXThree)
+        XCTAssertTrue(ended.periodEnded)
+        XCTAssertFalse(ended.isOvertime)
+        XCTAssertFalse(BasketballSessionStore.mainClockExpires(from: ended, with: .advanceToNextPeriod))
+        var overtime = BasketballMatchEngine.advanceToNextPeriod(ended)
         XCTAssertTrue(overtime.isOvertime)
         overtime.gameRunning = true
         overtime.shotRunning = true

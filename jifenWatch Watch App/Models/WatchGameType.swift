@@ -6,6 +6,9 @@ enum WatchGameType: String, Codable, CaseIterable {
     case pingpong
     case badminton
     case shuttlecock
+    case volleyball
+    case beachVolleyball = "beach_volleyball"
+    case airVolleyball = "air_volleyball"
     case squash
     case foosball
     case tennis
@@ -27,6 +30,9 @@ enum WatchGameType: String, Codable, CaseIterable {
         case .tennis, .tennisDoubles: self = .tennis
         case .pickleball, .pickleballDoubles: self = .pickleball
         case .shuttlecock: self = .shuttlecock
+        case .volleyball: self = .volleyball
+        case .beachVolleyball: self = .beachVolleyball
+        case .airVolleyball: self = .airVolleyball
         case .squash: self = .squash
         case .foosball, .foosballDoubles: self = .foosball
         case .archeryDual: self = .archery
@@ -46,6 +52,12 @@ enum WatchGameType: String, Codable, CaseIterable {
             return NSLocalizedString("game_pingpong", comment: "Ping Pong")
         case .badminton:
             return NSLocalizedString("game_badminton", comment: "Badminton")
+        case .volleyball:
+            return NSLocalizedString("game_volleyball", tableName: "WatchSportNames", value: "Volleyball", comment: "")
+        case .beachVolleyball:
+            return NSLocalizedString("game_beach_volleyball", tableName: "WatchSportNames", value: "Beach Volleyball", comment: "")
+        case .airVolleyball:
+            return NSLocalizedString("game_air_volleyball", tableName: "WatchSportNames", value: "Air Volleyball", comment: "")
         case .shuttlecock:
             return NSLocalizedString("game_shuttlecock", value: "毽子", comment: "Shuttlecock")
         case .squash:
@@ -79,6 +91,8 @@ enum WatchGameType: String, Codable, CaseIterable {
         switch self {
         case .pingpong:
             return "🏓"
+        case .volleyball, .beachVolleyball, .airVolleyball:
+            return "🏐"
         case .badminton, .shuttlecock:
             return "🏸"
         case .squash:
@@ -106,6 +120,9 @@ enum WatchGameType: String, Codable, CaseIterable {
         switch self {
         case .pingpong: .pingpong
         case .badminton: .badminton
+        case .volleyball: .volleyball
+        case .beachVolleyball: .beachVolleyball
+        case .airVolleyball: .airVolleyball
         case .shuttlecock: .shuttlecock
         case .squash: .squash
         case .foosball: .foosball

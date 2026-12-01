@@ -1200,6 +1200,7 @@
 "key_point_match" = "మ్యాచ్ పాయింట్";
 "football_post_regulation_action" = "సాధారణ ఆట సమయం తర్వాత";
 "football_second_half" = "రెండవ సగం";
+"football_second_half_over" = "రెండో అర్ధభాగం ముగిసింది";
 "football_switch_extra_time_half" = "అదనపు సమయం రెండవ సగం ప్రారంభించండి";
 "football_switch_half" = "రెండవ సగం";
 "football_switch_half_message" = "మొదటి సగం పాజ్ చేయబడుతుంది మరియు మళ్లీ తెరవబడదు.";
@@ -2509,7 +2510,7 @@
 "nine_ball_first_breaker" = "Opening breaker";
 "nine_ball_small_gold_all_pay" = "All opponents pay for small gold";
 "nine_ball_gold_retains_break" = "Big gold / golden 9 winner breaks again";
-"nine_ball_legacy_rules" = "Legacy rules";
+"nine_ball_legacy_rules" = "క్లాసిక్";
 "nine_ball_current_breaker" = "Rack breaker";
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";

@@ -222,13 +222,14 @@ final class WatchLinkService {
                 let becameReachable = !self.connectivityStatus.isReachable && status.isReachable
                 let becameActivated = !self.connectivityStatus.isActivated && status.isActivated
                 self.connectivityStatus = status
+                if !status.isReachable || !status.isActivated { self.intentSync.invalidatePeerCapabilities() }
                 guard status.isActivated else { return }
                 self.flushPendingWatchRecords()
                 self.flushPendingCommonNameMutations(force: false)
                 if becameReachable || becameActivated {
                     self.retryRemoteSessionEnds()
                     self.retryStagedSetup()
-                    self.intentSync.retryPendingAfterReconnect()
+                    self.intentSync.retryPendingAfterReconnect(probeUnavailableAuthority: true)
                     self.flushPendingSessionEnds()
                 }
                 self.rescheduleRetryIfNeeded()
@@ -260,7 +261,7 @@ final class WatchLinkService {
             retryStagedSetup()
             handleApplicationContext(transport.receivedApplicationContext)
             flushPendingCommonNameMutations(force: false)
-            intentSync.retryPendingAfterReconnect()
+            intentSync.retryPendingAfterReconnect(probeUnavailableAuthority: true)
             flushPendingSessionEnds()
             rescheduleRetryIfNeeded()
         }

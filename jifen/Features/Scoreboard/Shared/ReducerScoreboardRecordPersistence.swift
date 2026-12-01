@@ -15,6 +15,7 @@ struct ScoreSessionRecordCheckpoint: Codable, Equatable {
     /// Optional presentation-only flags captured with the undo boundary.
     /// Optional keeps checkpoints written before this field backward-compatible.
     var presentationFlags: [String: Bool]? = nil
+    var basketballClockTicks: Int? = nil
 }
 
 struct ScoreSessionRecordContext: Codable, Equatable {
@@ -27,6 +28,7 @@ struct ScoreSessionRecordContext: Codable, Equatable {
     var completedSetScores: [VoiceSetScore]
     var undoCheckpoints: [ScoreSessionRecordCheckpoint]
     var presentationFlags: [String: Bool]
+    var basketballClockTicks: Int? = nil
     /// A new live draft created after the user undid a committed finish.
     /// This is independent of the score undo stack.
     var reopenedResumeID: UUID?
@@ -39,6 +41,7 @@ struct ScoreSessionRecordContext: Codable, Equatable {
         case completedSetScores
         case undoCheckpoints
         case presentationFlags
+        case basketballClockTicks
         case reopenedResumeID
     }
 
@@ -69,6 +72,7 @@ struct ScoreSessionRecordContext: Codable, Equatable {
         completedSetScores = try container.decodeIfPresent([VoiceSetScore].self, forKey: .completedSetScores) ?? []
         undoCheckpoints = try container.decodeIfPresent([ScoreSessionRecordCheckpoint].self, forKey: .undoCheckpoints) ?? []
         presentationFlags = try container.decodeIfPresent([String: Bool].self, forKey: .presentationFlags) ?? [:]
+        basketballClockTicks = try container.decodeIfPresent(Int.self, forKey: .basketballClockTicks)
         reopenedResumeID = try container.decodeIfPresent(UUID.self, forKey: .reopenedResumeID)
     }
 
@@ -78,7 +82,8 @@ struct ScoreSessionRecordContext: Codable, Equatable {
             detailedActionsCount: detailedActions.count,
             actionCount: actionCount,
             completedSetScoresCount: completedSetScores.count,
-            presentationFlags: presentationFlags
+            presentationFlags: presentationFlags,
+            basketballClockTicks: basketballClockTicks
         ))
     }
 
@@ -89,6 +94,7 @@ struct ScoreSessionRecordContext: Codable, Equatable {
         detailedActions = Array(detailedActions.prefix(max(0, checkpoint.detailedActionsCount)))
         actionCount = max(0, checkpoint.actionCount)
         completedSetScores = Array(completedSetScores.prefix(max(0, checkpoint.completedSetScoresCount)))
+        basketballClockTicks = checkpoint.basketballClockTicks
         if let flags = checkpoint.presentationFlags {
             presentationFlags = flags
         }
@@ -248,7 +254,7 @@ enum ReducerScoreboardRecordPersistence {
             // A second manual payload would overwrite the authoritative resume.
             return true
         }
-        let end = Date()
+        let end = (finished ? detailedActions?.matchFinishedAt : nil) ?? Date()
         let resolvedWinnerIdentity: ScoreboardWinnerIdentity? = winnerIdentity
             ?? (finished && left != right ? .team(left > right ? .team0 : .team1) : nil)
         let winner = resolvedWinnerIdentity?.legacyToken

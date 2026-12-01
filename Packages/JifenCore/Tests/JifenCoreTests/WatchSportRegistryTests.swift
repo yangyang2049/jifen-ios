@@ -7,23 +7,22 @@ struct WatchSportRegistryTests {
     private let doublesNames = ["A1", "B1", "A2", "B2"]
     private let twoParticipants = ["A", "B"]
 
-    @Test func exposesExactlyTheCurrentNineteenLinkedSports() throws {
+    @Test func exposesExactlyTheSupportedLinkedSports() throws {
         let expected: Set<GameType> = [
             .pingpong, .pingpongDoubles, .badminton, .badmintonDoubles,
-            .pickleball, .pickleballDoubles, .shuttlecock, .squash, .foosball, .foosballDoubles,
+            .pickleball, .pickleballDoubles, .shuttlecock, .volleyball, .beachVolleyball, .airVolleyball, .squash, .foosball, .foosballDoubles,
             .tennis, .tennisDoubles, .archeryDual, .eightBall, .nineBall, .snooker,
             .football, .football5v5, .basketballTraining,
         ]
 
         #expect(WatchSportRegistry.allLinkedGameTypes == expected)
-        #expect(WatchSportRegistry.allLinkedGameTypes.count == 19)
         for gameType in GameType.allCases {
             #expect(WatchSportRegistry.supportsPhoneWatchLink(gameType) == expected.contains(gameType))
             if expected.contains(gameType) {
                 let descriptor = try #require(WatchSportRegistry.descriptor(for: gameType))
                 #expect(descriptor.gameType == gameType)
                 #expect(descriptor.supportsPhoneWatchLink)
-                #expect(descriptor.supportsWatchLocalSetup == (gameType != .foosballDoubles))
+                #expect(descriptor.supportsWatchLocalSetup)
             } else {
                 #expect(WatchSportRegistry.descriptor(for: gameType) == nil)
             }
@@ -33,7 +32,7 @@ struct WatchSportRegistryTests {
     @Test func retainsCurrentLinkedAndLocalSetupDefaults() {
         let defaults: [GameType: Int] = [
             .pingpong: 5, .pingpongDoubles: 5, .badminton: 3, .badmintonDoubles: 3,
-            .pickleball: 3, .pickleballDoubles: 3, .shuttlecock: 3, .squash: 5, .foosball: 3,
+            .pickleball: 3, .pickleballDoubles: 3, .shuttlecock: 3, .volleyball: 5, .beachVolleyball: 3, .airVolleyball: 3, .squash: 5, .foosball: 3,
             .foosballDoubles: 3, .tennis: 3, .tennisDoubles: 3, .snooker: 1,
         ]
         let doubles: Set<GameType> = [
@@ -71,6 +70,9 @@ struct WatchSportRegistryTests {
             (.pickleball, .rally, rally(.pickleball())),
             (.pickleballDoubles, .rally, rally(.pickleball(), doubles: .pickleball(playerNames: doublesNames))),
             (.shuttlecock, .rally, rally(.shuttlecock())),
+            (.volleyball, .rally, rally(.volleyball())),
+            (.beachVolleyball, .rally, rally(.beachVolleyball())),
+            (.airVolleyball, .rally, rally(.airVolleyball())),
             (.squash, .rally, rally(.squash())),
             (.foosball, .rally, rally(.foosball())),
             (.foosballDoubles, .rally, rally(.foosball(), doubles: .foosball(playerNames: doublesNames))),
@@ -96,7 +98,6 @@ struct WatchSportRegistryTests {
                 #expect(!valid(gameType, otherSnapshot, participants: twoParticipants))
             }
         }
-        #expect(!valid(.volleyball, rally(.volleyball())))
         #expect(!valid(.softTennis, .tennis(.init(leftName: "A", rightName: "B"))))
         #expect(!valid(.football5v5, .football(.init(leftName: "A", rightName: "B"))))
         #expect(!valid(.football, .football(.init(leftName: "A", rightName: "B", isFiveAside: true))))

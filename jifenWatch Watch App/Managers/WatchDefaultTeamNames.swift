@@ -70,11 +70,18 @@ enum WatchDefaultTeamNames {
         )
     }
 
-    static func setupParticipantName(for sport: WatchSetupSport, index: Int) -> String {
+    static func setupParticipantName(for sport: WatchSetupSport, index: Int, playerCount: Int? = nil) -> String {
+        if (sport == .shuttlecock || sport == .foosball), let playerCount, playerCount > 2 {
+            return playerCount == 4 ? doublesMembers[index] : numberedPlayerName(index: index)
+        }
         if sport.isFootball {
             return index == 0
                 ? NSLocalizedString("team_home", value: "主队", comment: "")
                 : NSLocalizedString("team_away", value: "客队", comment: "")
+        }
+        if sport == .volleyball || sport == .airVolleyball {
+            let names = fallback(for: sport == .volleyball ? GameType.volleyball : GameType.airVolleyball)
+            return index == 0 ? names.left : names.right
         }
         if sport.isDoubles, doublesMembers.indices.contains(index) {
             return doublesMembers[index]

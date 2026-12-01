@@ -1,10 +1,79 @@
 import Foundation
 import Testing
+import LinkCore
+import LinkSync
 @testable import ScoreCore
 import SessionCore
 
 @Suite("Nine-ball 14710 transfers")
 struct NineBall14710Tests {
+    @Test func guardedTransferRejectsAnOldRackAndLegacyIntentsStillDecode() throws {
+        let reducer = NineBallChaseReducer()
+        let initial = NineBallChaseState.initial(playerCount: 2, ruleVersion: 2)
+        let legacy = NineBallChaseIntent.chaseTransfer(player: 0, kind: .normalWin, payer: nil, continuePlayer: nil)
+        let intent = legacy.checkingRack(roundNumber: initial.roundNumber, breakerPlayer: initial.breakerPlayer)
+        let advanced = reducer.reduce(state: initial, intent: intent, at: 1)
+        #expect(advanced.accepted)
+        let stale = reducer.reduce(state: advanced.state, intent: intent, at: 2)
+        #expect(!stale.accepted)
+        #expect(stale.state == advanced.state)
+
+        let data = try JSONEncoder().encode(legacy)
+        let decoded = try JSONDecoder().decode(NineBallChaseIntent.self, from: data)
+        #expect(decoded == legacy)
+        #expect(reducer.reduce(state: initial, intent: decoded, at: 3).accepted)
+    }
+    @Test func mixedVersionsCannotApplyAnUnguardedOrUnknownRackOperation() throws {
+        enum PreviousWireIntent: Codable {
+            case chaseTransfer(player: Int, kind: NineBallChaseKind, payer: Int?, continuePlayer: Int?)
+            case tournamentEvent(player: Int, kind: NineBallChaseKind)
+            case setBreaker(player: Int)
+        }
+
+        let adapter = LinkedReducerAdapter()
+        let state = NineBallChaseState.initial(playerCount: 2, ruleVersion: 2)
+        let seed = try #require(LinkedReducerState(gameType: .nineBall, state: .nineBall(state)))
+        let handle = LinkedMatchHandle(sessionId: UUID())
+        var host = PhoneHostSequencer(
+            checkpoint: PhoneHostCheckpoint(handle: handle, state: seed, initialEpochMilliseconds: 1_000),
+            snapshot: adapter.snapshot, isFinished: adapter.isFinished, transition: adapter.transition
+        )
+        let legacy = NineBallChaseIntent.chaseTransfer(player: 0, kind: .normalWin, payer: nil, continuePlayer: nil)
+        let checked = legacy.checkingRack(roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer)
+        let tournament = NineBallChaseIntent.tournamentEvent(player: 0, kind: .normalWin)
+            .checkingRack(roundNumber: 1, breakerPlayer: 0)
+        let breaker = NineBallChaseIntent.setBreaker(player: 1)
+        let checkedBreaker = breaker.checkingRack(roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer)
+        for intent in [checked, tournament, checkedBreaker] {
+            let data = try JSONEncoder().encode(intent)
+            #expect(throws: DecodingError.self) { try JSONDecoder().decode(PreviousWireIntent.self, from: data) }
+        }
+        #expect(!LinkProtocol.supportsLinkedSport(.nineBall, peer: LinkProtocol.capabilities.subtracting([.nineBallRackGuards])))
+
+        func op(_ intent: NineBallChaseIntent, seq: UInt64, baseRevision: UInt64) -> LinkOperation {
+            LinkOperation(opId: UUID(), handle: handle, origin: .watch, clientSeq: seq, baseRevision: baseRevision,
+                          createdAtEpochMilliseconds: 1_000, intent: .nineBall(intent))
+        }
+        let unguarded = try host.process(op(legacy, seq: 1, baseRevision: 0), from: .watch,
+                                         phoneClockReferenceEpochMilliseconds: 1_000, lookup: { _ in nil }, persist: { _, _ in })
+        #expect(unguarded.outcome == .rejected)
+        #expect(host.checkpoint.state == seed)
+        let fresh = try host.process(op(checked, seq: 2, baseRevision: 1), from: .watch,
+                                     phoneClockReferenceEpochMilliseconds: 1_000, lookup: { _ in nil }, persist: { _, _ in })
+        #expect(fresh.outcome == .accepted)
+        let nextRack = host.checkpoint.state
+        let oldRack = try host.process(op(checked, seq: 3, baseRevision: 1), from: .watch,
+                                       phoneClockReferenceEpochMilliseconds: 1_000, lookup: { _ in nil }, persist: { _, _ in })
+        #expect(oldRack.outcome == .rejected)
+        #expect(host.checkpoint.state == nextRack)
+        for (index, selection) in [breaker, checkedBreaker].enumerated() {
+            let result = try host.process(op(selection, seq: UInt64(index + 4), baseRevision: 2), from: .watch,
+                                          phoneClockReferenceEpochMilliseconds: 1_000, lookup: { _ in nil }, persist: { _, _ in })
+            #expect(result.outcome == .rejected)
+            #expect(host.checkpoint.state == nextRack)
+        }
+    }
+
     private struct Fixture: Decodable {
         let id: String
         let count: Int

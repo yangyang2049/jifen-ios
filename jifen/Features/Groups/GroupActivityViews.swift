@@ -190,6 +190,8 @@ struct GroupActivityView: View {
     private var latest: GroupDetailCache { store.cache.details[detail.group.id] ?? detail }
     private var me: GroupMember? { latest.members.first { $0.accountId == store.accountID && $0.status == "active" } }
     private var manager: Bool { GroupPermissions.manager(me) || me?.id == current.creatorMemberId }
+    private var showsArrange: Bool { current.canArrange(at: now, lineup: lineup) && lineup?.canManage == true }
+    private var canArrange: Bool { showsArrange && writable && store.allows("update_activity") }
     private var writable: Bool { latest.group.isActive && !store.cached && store.enabled }
     @ViewBuilder var body: some View {
         if detail.group.sport == .billiards {
@@ -207,6 +209,13 @@ struct GroupActivityView: View {
                     if manager && (current.canEdit(at: now) || current.canCancel) { activityMenu }
                 }
                 activityInformation
+                if let lineup {
+                    GroupActivityLineupHeading(count: lineup.sessions.count)
+                    if lineup.sessions.isEmpty { GroupNotice(text: groupText("no_sessions", "No matches arranged yet.")) }
+                    ForEach(lineup.sessions) { session in
+                        GroupActivitySurface { sessionSummary(session, timingMode: lineup.timingMode) }
+                    }
+                }
                 if !current.isDirect { registrationCard }
                 if !current.isMulti {
                     ForEach(latest.results.filter { $0.activityId == current.id }) { GroupResultLink(result: $0, showDisclosure: false) }
@@ -218,11 +227,11 @@ struct GroupActivityView: View {
         .navigationTitle(groupText("activity_detail", "Activity details")).navigationBarTitleDisplayMode(.inline)
         .groupAccountBoundary().task { await reload() }.refreshable { await reload() }
         .safeAreaInset(edge: .bottom, spacing: 0) { activityFooter }
-        .task(id: current.registrationClosesAt ?? current.startsAt) {
+        .task(id: [current.registrationClosesAt ?? current.startsAt, current.startsAt]) {
+            now = GroupActivityPolicy.now
             for boundary in [current.registrationClosesAt ?? current.startsAt, current.startsAt].sorted() {
-                let delay = Double(boundary) / 1000 - Date().timeIntervalSince1970
-                if delay > 0 { do { try await Task.sleep(for: .seconds(delay)) } catch { return } }
-                now = Int64(Date().timeIntervalSince1970 * 1000)
+                guard await GroupActivityPolicy.waitForBoundary(boundary) else { return }
+                now = GroupActivityPolicy.now
             }
         }
         .navigationDestination(isPresented: Binding(get: { match != nil }, set: { if !$0 { match = nil } })) {
@@ -298,10 +307,31 @@ struct GroupActivityView: View {
         .accessibilityLabel(NSLocalizedString("more", value: "More", comment: ""))
         .accessibilityIdentifier("group_activity_more")
     }
+    private var activityStatusText: String {
+        guard current.status == "recruiting" else { return current.statusLabel }
+        if current.isDirect { return groupText("activity_status_scheduled", "Scheduled") }
+        return current.registrationOpen(at: now) ? current.statusLabel : groupText("error_registration_closed", "Registration has closed.")
+    }
+
+    @ViewBuilder private func sessionSummary(_ session: GroupActivitySession, timingMode: String?) -> some View {
+        let heading = [
+            String(format: groupText("activity_lineup_session", "Match %d"), session.orderNo),
+            session.format.title, session.court
+        ].filter { !$0.isEmpty }.joined(separator: " · ")
+        Text(heading).font(.system(size: Theme.fontBody1, weight: .medium))
+            .accessibilityIdentifier("group_activity_session_\(session.orderNo)")
+        Text(timingMode == "sequence"
+             ? groupText(session.orderNo == 1 ? "activity_time_unspecified" : "activity_time_after_previous", "No fixed time")
+             : session.date.formatted())
+            .font(.system(size: Theme.fontBody2)).foregroundStyle(Theme.textSecondary)
+        Text(session.seats.sorted { ($0.side, $0.seat) < ($1.side, $1.seat) }.compactMap { seat in
+            seat.displayName ?? latest.members.first(where: { $0.id == seat.memberId })?.displayName
+        }.joined(separator: " / ")).font(.system(size: Theme.fontBody2))
+    }
     private var activityInformation: some View {
         GroupActivitySurface {
             HStack(spacing: Theme.sm) {
-                GroupActivityStatusChip(text: current.isDirect && current.status == "recruiting" ? groupText("activity_status_scheduled", "Scheduled") : current.statusLabel, status: current.status)
+                GroupActivityStatusChip(text: activityStatusText, status: current.status)
                 GroupActivityTagChip(text: current.isDirect ? groupText("activity_direct_title", "Direct match") : current.format.title)
             }
             VStack(alignment: .leading, spacing: Theme.xs) {
@@ -375,14 +405,13 @@ struct GroupActivityView: View {
                     if !manager, !current.isDirect, current.registrationOpen(at: now), let me, !current.registeredMemberIds.contains(me.id) {
                         registrationButton(me.id).buttonStyle(GroupAlignedActionStyle())
                     }
-                    Button(groupText(lineup.canManage ? "activity_lineup" : "view_schedule", lineup.canManage ? "Match schedule" : "View matches")) {
-                        if lineup.canManage && lineup.sessions.isEmpty && !["completed", "cancelled"].contains(current.status) && writable && store.allows("update_activity") { editingLineup = true }
+                    Button(canArrange ? groupText("activity_lineup", "Match schedule") : groupText("view_schedule", "View matches")) {
+                        if canArrange && lineup.sessions.isEmpty { editingLineup = true }
                         else { viewingLineup = true }
                     }.buttonStyle(GroupAlignedActionStyle()).disabled(busy)
                         .accessibilityIdentifier("group_activity_lineup_open")
                     if !manager, !current.isDirect, current.registrationOpen(at: now), let me, current.registeredMemberIds.contains(me.id) {
-                        registrationButton(me.id).buttonStyle(.plain).foregroundStyle(Theme.primary)
-                            .frame(minHeight: 44)
+                        registrationButton(me.id).buttonStyle(GroupAlignedActionStyle(secondary: true))
                     }
                 } else {
                     Button(groupText("retry", "Retry")) { Task { await reload() } }.buttonStyle(GroupAlignedActionStyle()).disabled(busy)
@@ -408,11 +437,7 @@ struct GroupActivityView: View {
                 if let lineup {
                     ForEach(lineup.sessions) { session in
                         GroupActivitySurface {
-                            Text("\(session.orderNo) · \(session.court) · \(session.format.title)")
-                                .font(.system(size: Theme.fontBody1, weight: .medium)).accessibilityIdentifier("group_activity_session_\(session.orderNo)")
-                            Text(session.date, format: .dateTime).font(.system(size: Theme.fontBody2)).foregroundStyle(Theme.textSecondary)
-                            Text(session.seats.map { seat in seat.displayName ?? latest.members.first(where: { $0.id == seat.memberId })?.displayName ?? "" }.joined(separator: " / "))
-                                .font(.system(size: Theme.fontBody2))
+                            sessionSummary(session, timingMode: lineup.timingMode)
                             matchActions(session: session, localGameIDs: localGameIDs, snapshotCreators: snapshotCreators, snapshotStates: snapshotStates)
                                 .buttonStyle(GroupAlignedActionStyle(secondary: true))
                             if let resultID = session.resultId, !resultID.isEmpty {
@@ -437,8 +462,14 @@ struct GroupActivityView: View {
             }.padding(Theme.padding).frame(maxWidth: Theme.focusedContentMaxWidth).frame(maxWidth: .infinity)
         }.background(Theme.backgroundColor).navigationTitle(groupText("activity_lineup", "Match schedule"))
             .navigationBarTitleDisplayMode(.inline).groupAccountBoundary()
+            .task(id: current.lineupClosesAt) {
+                now = GroupActivityPolicy.now
+                if await GroupActivityPolicy.waitForBoundary(current.lineupClosesAt) {
+                    now = GroupActivityPolicy.now
+                }
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let lineup, lineup.canManage, !["completed", "cancelled"].contains(current.status) {
+                if showsArrange {
                     GroupAlignedFooter {
                         Button(groupText("edit_lineup", "Arrange matches")) { editingLineup = true }
                             .buttonStyle(GroupAlignedActionStyle()).disabled(busy || !writable || !store.allows("update_activity"))
@@ -501,7 +532,7 @@ struct GroupActivityView: View {
         loadSequence += 1; let sequence = loadSequence
         do {
             let fresh: GroupActivity = try await store.repository.read("/\(detail.group.id)/activities/\(activity.id)")
-            let schedule: GroupActivityLineup? = fresh.isMulti ? try await store.repository.read("/\(detail.group.id)/activities/\(activity.id)/lineup") : nil
+            let schedule: GroupActivityLineup? = (fresh.isMulti || (fresh.sessionCount ?? 0) > 0) ? try await store.repository.read("/\(detail.group.id)/activities/\(activity.id)/lineup") : nil
             guard store.matchesIdentity(account, revision: revision), loadSequence == sequence else { return }
             loaded = fresh; lineup = schedule; error = nil
             let local = (try? await ResumeSessionRepository().liveEntries()) ?? []

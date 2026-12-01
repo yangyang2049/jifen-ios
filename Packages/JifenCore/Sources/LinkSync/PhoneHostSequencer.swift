@@ -223,6 +223,14 @@ public struct PhoneHostSequencer<State: Sendable> {
             return .rejected(.undoTargetUnavailable)
         }
         guard !op.intent.usesSportSpecificSessionControl else { return .rejected(.unsupportedSessionControl) }
+        if op.origin == .watch {
+            switch op.intent {
+            case .nineBall(.chaseTransfer), .nineBall(.tournamentEvent), .nineBall(.setBreaker):
+                return .rejected(.reducerRejected)
+            default:
+                break
+            }
+        }
         return transition(checkpoint.state, op, time)
     }
 }

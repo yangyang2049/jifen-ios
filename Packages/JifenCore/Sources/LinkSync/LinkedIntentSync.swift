@@ -22,8 +22,9 @@ public enum LinkedScoreboardIntent: Codable, Equatable, Sendable {
         // 九球「转让」（handoff）只选择后续击球人、不动比分，不算得分；必须
         // 排在宽匹配之前，否则会被下面的 chase/tournament 宽 case 吞掉。
         // 带分值的 chase/tournament 事件保持 isScoring，不能误伤。
-        case .nineBall(.chaseEvent(_, .handoff)), .nineBall(.chaseTransfer(_, .handoff, _, _)),
-             .nineBall(.tournamentEvent(_, .handoff)):
+        case .nineBall(.chaseEvent(_, .handoff)),
+             .nineBall(.chaseTransfer(_, .handoff, _, _)), .nineBall(.tournamentEvent(_, .handoff)),
+             .nineBall(.checkedChaseTransfer(_, .handoff, _, _, _, _)), .nineBall(.checkedTournamentEvent(_, .handoff, _, _)):
             false
         case .rally(.pointWon), .rally(.adjustPoints), .rally(.adjustSets),
              // 乒乓红牌 / 羽毛球红牌都会给对方加分，属于得分操作（黄牌仅记录、
@@ -34,6 +35,7 @@ public enum LinkedScoreboardIntent: Codable, Equatable, Sendable {
              .archery(.recordArrow), .archery(.completeSet), .archery(.adjustArrowSum), .archery(.adjustSetPoints),
              .eightBall(.addRack), .eightBall(.applyPot), .eightBall(.adminAdjust),
              .nineBall(.chaseEvent), .nineBall(.chaseTransfer), .nineBall(.tournamentEvent),
+             .nineBall(.checkedChaseTransfer), .nineBall(.checkedTournamentEvent),
              .nineBall(.deltaTotal), .nineBall(.adminSetTotals), .nineBall(.adminCorrect),
              .snooker(.potBallAsSide), .snooker(.foulFromSide), .snooker(.potBall),
              .snooker(.foul), .snooker(.settleFrame), .snooker(.adminCorrect),

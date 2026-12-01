@@ -1200,6 +1200,7 @@
 "key_point_match" = "میچ پوائنٹ";
 "football_post_regulation_action" = "مقررہ وقت کے بعد";
 "football_second_half" = "دوسرا ہاف";
+"football_second_half_over" = "دوسرا ہاف ختم";
 "football_switch_extra_time_half" = "اضافی وقت کا دوسرا ہاف شروع کریں";
 "football_switch_half" = "دوسرا ہاف";
 "football_switch_half_message" = "پہلا ہاف موقوف ہو جائے گا اور دوبارہ نہیں کھولا جا سکے گا۔";
@@ -2509,7 +2510,7 @@
 "nine_ball_first_breaker" = "Opening breaker";
 "nine_ball_small_gold_all_pay" = "All opponents pay for small gold";
 "nine_ball_gold_retains_break" = "Big gold / golden 9 winner breaks again";
-"nine_ball_legacy_rules" = "Legacy rules";
+"nine_ball_legacy_rules" = "کلاسک";
 "nine_ball_current_breaker" = "Rack breaker";
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";

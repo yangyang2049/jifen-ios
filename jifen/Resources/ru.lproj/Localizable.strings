@@ -1200,6 +1200,7 @@
 "key_point_match" = "Матчбол";
 "football_post_regulation_action" = "После основного времени";
 "football_second_half" = "Второй тайм";
+"football_second_half_over" = "Второй тайм завершён";
 "football_switch_extra_time_half" = "Начать второй тайм дополнительного времени";
 "football_switch_half" = "Второй тайм";
 "football_switch_half_message" = "Первый тайм будет приостановлен, и вернуться к нему будет нельзя.";
@@ -2509,7 +2510,7 @@
 "nine_ball_first_breaker" = "Opening breaker";
 "nine_ball_small_gold_all_pay" = "All opponents pay for small gold";
 "nine_ball_gold_retains_break" = "Big gold / golden 9 winner breaks again";
-"nine_ball_legacy_rules" = "Legacy rules";
+"nine_ball_legacy_rules" = "Классика";
 "nine_ball_current_breaker" = "Rack breaker";
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";

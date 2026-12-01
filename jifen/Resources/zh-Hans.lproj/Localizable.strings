@@ -1198,6 +1198,7 @@
 "key_point_match" = "赛点";
 "football_post_regulation_action" = "赛后处理";
 "football_second_half" = "下半场";
+"football_second_half_over" = "下半场结束";
 "football_switch_extra_time_half" = "进入加时赛下半场";
 "football_switch_half" = "进入下半场";
 "football_switch_half_message" = "上半场将暂停，且不能切回。";
@@ -2543,7 +2544,7 @@
 "nine_ball_first_breaker" = "首局开球";
 "nine_ball_small_gold_all_pay" = "小金全员付分";
 "nine_ball_gold_retains_break" = "大金／黄金9赢家续开";
-"nine_ball_legacy_rules" = "旧版规则";
+"nine_ball_legacy_rules" = "叠分";
 "nine_ball_current_breaker" = "本局开球人";
 "nine_ball_correct_breaker_hint" = "请更正本局开球人";
 "nine_ball_no_score" = "不计分";

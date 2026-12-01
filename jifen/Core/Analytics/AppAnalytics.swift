@@ -49,14 +49,14 @@ enum AnalyticsParameter: String, CaseIterable {
     case result
     case outcome
     case playerCount = "player_count"
+    // Seat tokens such as "player_1". Keep display names out of telemetry.
+    case fromPlayer = "from_player"
+    case toPlayer = "to_player"
     case layoutMode = "layout_mode"
     case targetSide = "target_side"
     case winner
     case endReason = "end_reason"
     case durationMS = "duration_ms"
-    case currentPlayer = "current_player"
-    case fromPlayer = "from_player"
-    case toPlayer = "to_player"
     case presetID = "preset_id"
     case presetType = "preset_type"
     case diceCount = "dice_count"

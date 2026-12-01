@@ -201,10 +201,14 @@ final class ScreenshotSaveCoordinator: ObservableObject {
     /// 预览卡「分享」：写临时 PNG 弹系统分享面板，分享结束后再续保存流程（对齐安卓 ACTION_SEND）。
     func sharePreviewImage() {
         guard overlayMode == .preview, let image else { return }
+        guard let png = image.pngData() else {
+            closePreviewAndContinue()
+            return
+        }
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("scoreboard_share_\(Int(Date().timeIntervalSince1970 * 1_000)).png")
+            .appendingPathComponent("scoreboard_share_\(UUID().uuidString).png")
         do {
-            try image.pngData()?.write(to: url, options: .atomic)
+            try png.write(to: url, options: .atomic)
         } catch {
             closePreviewAndContinue()
             return
@@ -212,6 +216,7 @@ final class ScreenshotSaveCoordinator: ObservableObject {
         guard let root = UIApplication.shared.connectedScenes
             .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController })
             .first else {
+            try? FileManager.default.removeItem(at: url)
             closePreviewAndContinue()
             return
         }
@@ -229,6 +234,7 @@ final class ScreenshotSaveCoordinator: ObservableObject {
         }
         // 分享面板结束后再进入相册保存，避免权限卡/保存反馈被分享面板遮挡。
         activityVC.completionWithItemsHandler = { [weak self] _, _, _, _ in
+            try? FileManager.default.removeItem(at: url)
             self?.closePreviewAndContinue()
         }
         var top: UIViewController = root

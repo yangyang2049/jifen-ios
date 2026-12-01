@@ -803,6 +803,35 @@ final class GroupRedesignUITests: XCTestCase {
         capture(app, "groups-native-lineup-ready-to-save")
     }
 
+    func testExpiredActivityShowsMatchesInDetailAndKeepsItsScheduleReadOnly() {
+        let app = openGroup(["-UITestGroupsMulti", "-UITestGroupsExpiredActivity"])
+        XCTAssertFalse(app.staticTexts["逾期待处理"].exists)
+        app.buttons["group_tab_1"].tap()
+        let card = app.staticTexts["周末羽毛球"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5)); card.tap()
+        let summary = app.staticTexts["group_activity_session_1"]
+        if !summary.isHittable { app.swipeUp() }
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        let open = app.buttons["group_activity_lineup_open"]
+        XCTAssertTrue(open.isHittable); open.tap()
+        XCTAssertTrue(app.staticTexts["group_activity_session_1"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["group_activity_lineup_edit"].exists)
+        XCTAssertFalse(app.buttons["group_training_publish"].exists)
+    }
+
+    func testBilliardsOverviewCardOpensTheActivityDetail() {
+        let app = openGroup(["-UITestBilliardsGroup", "-UITestBilliardsOverviewActivity"])
+        let card = app.staticTexts["周末台球"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        for _ in 0..<3 where !card.isHittable { app.swipeUp() }
+        card.tap()
+        let detail = app.navigationBars["活动详情"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["台球活动详情备注"].waitForExistence(timeout: 5))
+        detail.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["group_tab_0"].waitForExistence(timeout: 5))
+    }
+
     func testActivityFormAllowsAutomaticTitleAndRejectsOversizedTitle() {
         let app = openGroup()
         app.buttons["group_tab_1"].tap()
@@ -851,10 +880,20 @@ final class GroupRedesignUITests: XCTestCase {
         let app = openGroup(["-UITestGroupsMulti", "-UITestGroupsMissingLineup"])
         app.staticTexts["周末羽毛球"].firstMatch.tap()
         openActivityLineupEditor(app)
-        XCTAssertTrue(app.buttons["group_training_publish"].isEnabled)
+        XCTAssertTrue(app.buttons["group_training_publish"].isEnabled, app.debugDescription)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "选择成员")).firstMatch.exists)
         XCTAssertFalse(app.buttons["group_schedule_confirm"].exists)
         capture(app, "groups-lineup-missing-seat-retained")
+    }
+
+    func testExpiredIncompleteActivityCanOpenLineupEditor() {
+        let app = openGroup(["-UITestGroupsMulti", "-UITestGroupsExpiredActivity", "-UITestGroupsMissingLineup"])
+        app.buttons["group_tab_1"].tap()
+        let card = app.staticTexts["周末羽毛球"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5), app.debugDescription)
+        card.tap()
+        openActivityLineupEditor(app)
+        XCTAssertTrue(app.buttons["group_training_publish"].isEnabled, app.debugDescription)
     }
     func testNativeMembersDisplayWithoutSearch() {
         let app = openGroup()

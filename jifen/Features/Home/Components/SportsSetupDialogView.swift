@@ -429,7 +429,7 @@ struct SportsSetupDialogView: View {
     }
 
     private func shouldUseDoublesPlayerInputs() -> Bool {
-        if gameType == .padel { return true }
+        if gameType == .padel || gameType == .beachVolleyball { return true }
         if gameType == .shuttlecock {
             return [.doubles, .mixedDoubles].contains(draft.competitionFormat)
         }

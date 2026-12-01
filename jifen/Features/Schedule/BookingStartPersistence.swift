@@ -135,9 +135,7 @@ enum BookingStartPersistence {
             rules = value
         case .beachVolleyball:
             scoreCoreType = .beachVolleyball
-            var value = RallyRuleSet.beachVolleyball(maxSets: setup.maxSets ?? 3)
-            value.autoChangeSides = setup.autoChangeSides ?? true
-            rules = value
+            rules = setup.beachVolleyballRules
         case .pickleball:
             scoreCoreType = isDoubles ? .pickleballDoubles : .pickleball
             // 目标分 1–99 任意整数：归一化（越界回退 11）在 ScoreCore 内完成。
@@ -161,7 +159,9 @@ enum BookingStartPersistence {
             rightName: names.right,
             gameType: scoreCoreType,
             rules: rules,
-            participants: isDoubles ? doublesParticipants(setup) : nil,
+            participants: isDoubles && scoreCoreType != .beachVolleyball ? doublesParticipants(setup) : nil,
+            competitionFormat: scoreCoreType == .beachVolleyball ? .doubles : nil,
+            competitionPlayerNames: scoreCoreType == .beachVolleyball ? setup.beachVolleyballPlayerNames : nil,
             openingServer: setup.servingSide == MatchSide.right.rawValue ? .right : .left,
             voiceAnnouncementEnabled: setup.voiceAnnouncement == true
         )

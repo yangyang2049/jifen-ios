@@ -710,7 +710,7 @@ final class ScoreboardCatalogTests: XCTestCase {
         )
         XCTAssertEqual(
             GameCatalog.scoreTabItems(in: .volleyball, localization: "en").map(\.gameType),
-            [.volleyball, .beachVolleyball]
+            [.volleyball, .beachVolleyball, .airVolleyball]
         )
         XCTAssertEqual(
             GameCatalog.scoreTabItems(in: .otherSports, localization: "zh-Hans").map(\.gameType),
@@ -1508,6 +1508,18 @@ final class ScoreboardCatalogTests: XCTestCase {
             multiResume
         )
 
+        var withNameUndo = multiResume
+        withNameUndo.undoEntries = [
+            .init(scores: [11, -2, 7], names: ["原名", "乙", "丙"], actionIndex: 0, unoRoundCount: 2)
+        ]
+        XCTAssertEqual(
+            try JSONDecoder().decode(
+                MultiScoreResumeState.self,
+                from: JSONEncoder().encode(withNameUndo)
+            ).undoEntries,
+            withNameUndo.undoEntries
+        )
+
         let boxingState = BoxingMatchState(
             leftName: "拳手 A",
             rightName: "拳手 B",
@@ -1833,6 +1845,7 @@ final class ScoreboardCatalogTests: XCTestCase {
         // 手机目录通过 isSingles 表示支持单打、双打的项目。
         let supported: Set<jifen.GameType> = [
             .pingpong, .badminton, .tennis, .pickleball,
+            .volleyball, .airVolleyball, .beachVolleyball,
             .archery, .eightBall, .nineBall, .snooker,
             .shuttlecock, .squash, .foosball,
             .football, .football5v5, .basketballTraining
@@ -2104,6 +2117,25 @@ final class ScoreboardCatalogTests: XCTestCase {
         XCTAssertEqual(viewModel.leftTeam.score, 0)
         XCTAssertTrue(viewModel.undo())
         XCTAssertFalse(viewModel.gameFinished)
+    }
+
+    func testBoxingWinnerUsesTotalsWhenRoundWinsDisagree() {
+        let controller = BaseScoreboardController.boxing()
+        let board = BoxingViewModel(controller: controller)
+        board.leftTeam.name = "Left"
+        board.rightTeam.name = "Right"
+        board.setMaxRounds(3)
+
+        board.addRoundScore(leftPoints: 10, rightPoints: 9)
+        board.addRoundScore(leftPoints: 10, rightPoints: 9)
+        board.addRoundScore(leftPoints: 7, rightPoints: 10)
+
+        XCTAssertTrue(board.gameFinished)
+        XCTAssertEqual(board.leftTeam.score, 27)
+        XCTAssertEqual(board.rightTeam.score, 28)
+        XCTAssertEqual(board.leftTeam.sets, 2)
+        XCTAssertEqual(board.rightTeam.sets, 1)
+        XCTAssertEqual(board.getWinnerName(), "Right")
     }
 
     func testBoxingFinalRoundUndoRestoresAnEditableMatch() {

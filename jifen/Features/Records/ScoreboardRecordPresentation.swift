@@ -13,7 +13,6 @@ struct RecordListPresentation {
     var duration: TimeInterval?
     var score: String?
     var participantCount = 2
-    var isLegacyNineBall = false
     var isSyncedFromWatch = false
 
     init(_ record: ScoreboardRecordSummary) {
@@ -28,7 +27,6 @@ struct RecordListPresentation {
         duration = record.duration
         score = record.displayScore()
         participantCount = max(2, record.displayParticipants.count)
-        isLegacyNineBall = record.isLegacyNineBallRecord
         isSyncedFromWatch = record.isSyncedFromWatch
     }
 
@@ -129,7 +127,7 @@ enum NineBallRecordRuleVersionPolicy {
     }
 
     static var legacyLabel: String {
-        NSLocalizedString("nine_ball_legacy_rules", value: "旧版规则", comment: "")
+        NSLocalizedString("nine_ball_legacy_rules", value: "叠分", comment: "")
     }
 
     private static func version(_ raw: Any?) -> Int? {

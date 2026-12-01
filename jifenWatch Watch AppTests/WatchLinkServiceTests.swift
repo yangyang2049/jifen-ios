@@ -955,11 +955,71 @@ final class WatchLinkServiceTests: XCTestCase {
         XCTAssertFalse(watch.intentSync.hasUnavailableFinishRetryWork)
     }
 
-    func testNewScoreSemanticsLocksActiveWatchWithoutApplyingFrame() throws {
+    func testNineBallHoldsOldOperationsUntilPeerConfirmsRackGuards() async throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let transport = WatchLinkTestTransport()
+        let watch = makeService(directory: directory, transport: transport)
+        let handle = LinkedMatchHandle(sessionId: UUID())
+        let state = NineBallChaseState.initial(playerCount: 2, ruleVersion: 2)
+        func launch(capabilities: Set<LinkCapability>) -> LinkEnvelope<LinkedScoreboardSetup> {
+            LinkEnvelope(
+                capabilities: capabilities, sessionId: handle.sessionId, matchId: handle.matchId,
+                kind: .setupRequest, sender: .phone, senderSequence: 1,
+                sessionRevision: 0, sentAtEpochMilliseconds: 1_000,
+                payload: LinkedScoreboardSetup(gameType: .nineBall, maxSets: 1, initialSnapshot: .nineBall(state),
+                                               participantNames: ["A", "B"], capabilities: capabilities)
+            )
+        }
+        let oldCapabilities = LinkProtocol.capabilities.subtracting([.nineBallRackGuards])
+        let oldLaunch = launch(capabilities: oldCapabilities)
+        try deliver(oldLaunch, to: watch)
+        await waitFor { transport.setupRejections.contains { $0.correlationId == oldLaunch.messageId } }
+        XCTAssertEqual(transport.setupRejections.last?.payload.reason, .incompatibleProtocol)
+        XCTAssertNil(watch.pendingConfirmRequest)
+
+        let setup = launch(capabilities: LinkProtocol.capabilities)
+        try open(setup, on: watch)
+        let host = try WatchTestHost(launch: setup)
+        let legacy = try watch.intentSync.submit(
+            .nineBall(.chaseTransfer(player: 0, kind: .normalWin, payer: nil, continuePlayer: nil)),
+            handle: handle, createdAtEpochMilliseconds: 1_100
+        )
+        await waitFor { !transport.recoveryRequests.isEmpty }
+        let firstProbe = try XCTUnwrap(transport.recoveryRequests.last)
+        XCTAssertTrue(transport.operations.isEmpty)
+
+        let checkpoint = try host.recovery(results: [])
+        try deliver(LinkEnvelope(
+            capabilities: oldCapabilities, correlationId: firstProbe.messageId,
+            sessionId: handle.sessionId, matchId: handle.matchId,
+            kind: .intentCheckpoint, sender: .phone, senderSequence: 2,
+            sessionRevision: 0, sentAtEpochMilliseconds: 1_200, payload: checkpoint
+        ), to: watch)
+        XCTAssertFalse(watch.canEditLinkedMatch)
+        XCTAssertTrue(transport.operations.isEmpty)
+
+        watch.intentSync.retryPendingAfterReconnect(probeUnavailableAuthority: true)
+        await waitFor { transport.recoveryRequests.contains { $0.messageId != firstProbe.messageId } }
+        let confirmedProbe = try XCTUnwrap(transport.recoveryRequests.last { $0.messageId != firstProbe.messageId })
+        try deliver(phoneFrame(
+            .intentCheckpoint, handle: handle, revision: 0, correlationId: confirmedProbe.messageId, payload: checkpoint
+        ), to: watch)
+        await waitFor { transport.operations.contains { $0.opId == legacy.opId } }
+        XCTAssertTrue(watch.canEditLinkedMatch)
+        let receipt = try host.process(legacy)
+        XCTAssertEqual(receipt.outcome, .rejected)
+        try deliverCommit(receipt, to: watch)
+        XCTAssertFalse(watch.intentSync.hasPendingOperations(for: handle))
+        XCTAssertEqual(host.snapshot, .nineBall(state))
+    }
+
+    func testNewScoreSemanticsLocksActiveWatchUntilCompatibleRecovery() async throws {
         let directory = makeResumeStoreDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let setup = makeWatchLinkSetup().envelope
-        let watch = makeService(directory: directory, transport: WatchLinkTestTransport())
+        let transport = WatchLinkTestTransport()
+        let watch = makeService(directory: directory, transport: transport)
         try open(setup, on: watch)
         let host = try WatchTestHost(launch: setup)
         let commit = try host.phone(.rally(.pointWon(.left)))
@@ -975,6 +1035,23 @@ final class WatchLinkServiceTests: XCTestCase {
         XCTAssertFalse(watch.canEditLinkedMatch)
         XCTAssertEqual(watch.intentSync.unavailableActiveHandle, setup.handle)
         XCTAssertEqual(watch.activeRevision, 0)
+
+        try deliverCommit(commit, to: watch)
+        await waitFor { transport.recoveryRequests.contains { $0.payload.confirmedRevision == commit.committedRevision } }
+        let request = try XCTUnwrap(transport.recoveryRequests.last { $0.payload.confirmedRevision == commit.committedRevision })
+        XCTAssertFalse(watch.canEditLinkedMatch)
+        XCTAssertTrue(watch.intentSync.hasDurableRetryWork)
+        let previousCount = transport.recoveryRequests.filter { $0.messageId == request.messageId }.count
+        watch.intentSync.retryPendingAfterReconnect()
+        await waitFor { transport.recoveryRequests.filter { $0.messageId == request.messageId }.count > previousCount }
+        XCTAssertGreaterThan(transport.recoveryRequests.filter { $0.messageId == request.messageId }.count, previousCount)
+        let recovery = try host.recovery(results: [])
+        try deliver(phoneFrame(
+            .intentCheckpoint, handle: setup.handle, revision: recovery.checkpoint.committedRevision,
+            correlationId: request.messageId, payload: recovery
+        ), to: watch)
+        XCTAssertTrue(watch.canEditLinkedMatch)
+        XCTAssertEqual(watch.activeRevision, commit.committedRevision)
     }
 
     func testUnavailableActiveMatchPausesScoringAndPreservesPendingScoreAcrossRestart() async throws {

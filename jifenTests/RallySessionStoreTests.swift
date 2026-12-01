@@ -451,6 +451,78 @@ final class RallySessionStoreTests: XCTestCase {
         )
     }
 
+    func testBasketballRematchKeepsCustomDurationsAndStartsClockAgain() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("basketball-rematch-" + UUID().uuidString)
+        let repository = ResumeSessionRepository(rootURL: root)
+        let finished = BasketballSessionStore(leftName: "H", rightName: "A",
+            ruleSet: .custom, periodDurationSeconds: 900, overtimeDurationSeconds: 180, resumeRepository: repository)
+        let records = ScoreboardRecordManager.shared
+        var freshID: UUID?
+        defer {
+            _ = records.deleteRecord(finished.sessionId.uuidString)
+            if let freshID { _ = records.deleteRecord(freshID.uuidString) }
+            try? FileManager.default.removeItem(at: root)
+        }
+        finished.send(.selectPeriod(2))
+        finished.send(.addPoints(side: .left, points: 2))
+        finished.send(.finish)
+        let fresh = finished.makeFreshMatchStore()
+        freshID = fresh.sessionId
+        defer { fresh.stopClock() }
+        XCTAssertNotEqual(fresh.sessionId, finished.sessionId)
+        XCTAssertEqual(fresh.state.currentPeriod, 1)
+        XCTAssertEqual(fresh.state.leftScore, 0)
+        XCTAssertEqual(fresh.state.rightScore, 0)
+        XCTAssertEqual(fresh.state.ruleSet, .custom)
+        XCTAssertEqual(fresh.state.gameTimeSeconds, 900)
+        XCTAssertEqual(fresh.state.overtimeDurationSeconds, 180)
+        XCTAssertFalse(fresh.state.gameRunning)
+        fresh.startClock()
+        fresh.send(.setClockRunning(true))
+        for _ in 0..<30 where fresh.state.gameTimeSeconds == 900 {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertLessThan(fresh.state.gameTimeSeconds, 900)
+        XCTAssertLessThan(fresh.state.shotTimeSeconds, 24)
+        let saved = expectation(description: "both matches persisted")
+        fresh.flush { finished.flush { saved.fulfill() } }
+        await fulfillment(of: [saved], timeout: 4)
+    }
+
+    func testThreeOnThreeRematchStartsBothClocksAfterWinningAtTwentyOne() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("three-on-three-rematch-" + UUID().uuidString)
+        let repository = ResumeSessionRepository(rootURL: root)
+        let finished = BasketballSessionStore(leftName: "H", rightName: "A",
+            gameMode: .threeXThree, resumeRepository: repository)
+        finished.send(.adjustScore(side: .left, delta: 20))
+        finished.send(.addPoints(side: .left, points: 1))
+        let fresh = finished.makeFreshMatchStore()
+        defer {
+            fresh.stopClock()
+            _ = ScoreboardRecordManager.shared.deleteRecord(finished.sessionId.uuidString)
+            _ = ScoreboardRecordManager.shared.deleteRecord(fresh.sessionId.uuidString)
+            try? FileManager.default.removeItem(at: root)
+        }
+        XCTAssertTrue(finished.state.finished)
+        XCTAssertEqual(finished.state.leftScore, 21)
+        XCTAssertEqual(fresh.state.gameMode, .threeXThree)
+        XCTAssertEqual(fresh.state.leftScore, 0)
+        XCTAssertEqual(fresh.state.rightScore, 0)
+        XCTAssertEqual(fresh.state.gameTimeSeconds, 600)
+        XCTAssertEqual(fresh.state.shotTimeSeconds, 12)
+        XCTAssertFalse(fresh.state.gameRunning)
+        fresh.startClock()
+        fresh.send(.setClockRunning(true))
+        for _ in 0..<30 where fresh.state.gameTimeSeconds == 600 {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertLessThan(fresh.state.gameTimeSeconds, 600)
+        XCTAssertLessThan(fresh.state.shotTimeSeconds, 12)
+        let saved = expectation(description: "both 3x3 matches persisted")
+        fresh.flush { finished.flush { saved.fulfill() } }
+        await fulfillment(of: [saved], timeout: 4)
+    }
+
     func testBasketballScoreUndoKeepsStartedClockAfterCustomTimingEdit() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("basketball-timing-undo-" + UUID().uuidString)
         let repository = ResumeSessionRepository(rootURL: root)
@@ -506,6 +578,56 @@ final class RallySessionStoreTests: XCTestCase {
         XCTAssertEqual(store.state.overtimeDurationSeconds, 180)
         XCTAssertEqual(store.state.leftTimeouts, 2)
         XCTAssertFalse(store.basketballClockStarted)
+    }
+
+    func testBasketballCatchUpBackdatesAutomaticFinish() async throws {
+        let store = BasketballSessionStore(leftName: "H", rightName: "A", gameMode: .threeXThree)
+        defer { _ = ScoreboardRecordManager.shared.deleteRecord(store.sessionId.uuidString) }
+        store.send(.addPoints(side: .left, points: 1))
+        store.send(.setClockRunning(true))
+        let duration = store.state.gameTimeSeconds
+        let wallNow = Int64(Date().timeIntervalSince1970 * 1_000) + Int64(duration + 12) * 1_000
+        store.refreshClockFromAnchor(at: ContinuousClock.now.advanced(by: .seconds(duration + 12)),
+                                     wallClockMilliseconds: wallNow)
+
+        let saved = expectation(description: "Automatically finished record was saved")
+        store.flush { saved.fulfill() }
+        await fulfillment(of: [saved], timeout: 3)
+        XCTAssertTrue(store.state.finished)
+        let record = try XCTUnwrap(ScoreboardRecordManager.shared.getRecordById(store.sessionId.uuidString))
+        let endTime = try XCTUnwrap(record.endTime)
+        let snapshot = try XCTUnwrap(record.stateSnapshot)
+        let session = try JSONDecoder().decode(ScoreSession<BasketballMatchState, BasketballMatchEvent>.self, from: snapshot)
+        guard case .stateChanged(let finishTime, .tickClock, _, let final)? = session.events.last, final.finished else {
+            return XCTFail("The final tick must record the finish")
+        }
+        XCTAssertEqual(Double(wallNow - finishTime), 12_000, accuracy: 500)
+        // Record dates are encoded at second precision.
+        XCTAssertLessThan(abs(endTime.timeIntervalSince1970 - Double(finishTime) / 1_000), 1)
+    }
+
+    func testBasketballClockUndoKeepsOnlyTheTicksAtItsRestoredBoundary() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("basketball-clock-ticks-" + UUID().uuidString)
+        let repository = ResumeSessionRepository(rootURL: root)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = BasketballSessionStore(leftName: "H", rightName: "A", resumeRepository: repository)
+        store.send(.setClockRunning(true))
+        store.send(.tickClock, recordsUndo: false)
+        store.send(.addPoints(side: .left, points: 2))
+        store.send(.tickClock, recordsUndo: false)
+        store.undo()
+        XCTAssertEqual(store.state.gameTimeSeconds, 598)
+        store.undo()
+        XCTAssertEqual(store.state.gameTimeSeconds, 600)
+
+        let saved = expectation(description: "Restored clock and tick count were saved")
+        store.flush { saved.fulfill() }
+        await fulfillment(of: [saved], timeout: 3)
+        let bundle = try await repository.loadResumeBundle(
+            sessionId: store.sessionId,
+            as: ScoreSessionResumeBundle<BasketballMatchState, BasketballMatchEvent, BasketballMatchIntent>.self
+        )
+        XCTAssertEqual(ScoreSessionRecordContext.decode(bundle?.auxiliaryPayload)?.basketballClockTicks, 0)
     }
 
     func testBasketballLegacyTimingIntentAfterFinishDoesNotChangePreferences() async throws {

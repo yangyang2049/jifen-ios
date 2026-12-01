@@ -32,6 +32,8 @@ enum WatchCatalogIconAssets {
             return "pingpong"
         case .badminton:
             return "badminton"
+        case .volleyball, .beachVolleyball, .airVolleyball:
+            return "volleyball"
         case .shuttlecock:
             return "shuttlecock"
         case .squash:

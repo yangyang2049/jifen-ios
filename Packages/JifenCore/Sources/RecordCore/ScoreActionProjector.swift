@@ -97,7 +97,7 @@ public enum ScoreActionProjector {
                     sets: (state.leftSets, state.rightSets), delta: delta,
                     setNumber: state.currentSet, timestamp: timestamp
                 ))
-            case .setNames, .setDoublesPlayerName:
+            case .setNames, .setDoublesPlayerName, .setBeachVolleyballPlayers:
                 projected.append(action(
                     .stateChanged, code: "edit_name",
                     scores: (state.leftPoints, state.rightPoints),

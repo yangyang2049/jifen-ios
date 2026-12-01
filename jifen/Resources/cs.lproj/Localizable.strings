@@ -1200,6 +1200,7 @@
 "key_point_match" = "Mečbol";
 "football_post_regulation_action" = "Po základní hrací době";
 "football_second_half" = "Druhý poločas";
+"football_second_half_over" = "Druhý poločas skončil";
 "football_switch_extra_time_half" = "Zahájení druhé poloviny prodloužení";
 "football_switch_half" = "Druhý poločas";
 "football_switch_half_message" = "První poločas bude pozastaven a nelze jej znovu otevřít.";
@@ -2509,7 +2510,7 @@
 "nine_ball_first_breaker" = "Opening breaker";
 "nine_ball_small_gold_all_pay" = "All opponents pay for small gold";
 "nine_ball_gold_retains_break" = "Big gold / golden 9 winner breaks again";
-"nine_ball_legacy_rules" = "Legacy rules";
+"nine_ball_legacy_rules" = "Klasika";
 "nine_ball_current_breaker" = "Rack breaker";
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";

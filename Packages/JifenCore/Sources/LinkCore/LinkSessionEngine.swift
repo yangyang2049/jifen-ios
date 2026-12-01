@@ -1,80 +1,11 @@
 import Foundation
 
-/// Shared transport boundary for both linked-scoreboard peers.
-///
-/// The engine owns exactly the parts that are duplicated verbatim today in
-/// `WatchLinkService` / `PhoneWatchLinkService`:
-///
-/// 1. **Safe receive** (`route(_:)`) — probe the `[0x4A, 0x46, 0x01]` LZFSE
-///    terminal prefix before any JSON decoding, decode `LinkEnvelopeHead`
-///    exactly once, and drop frames from the local peer or above the
-///    framed-payload budget. Typed payload decoding stays with the app: each
-///    peer decodes only the kinds it accepts, and no `LinkSync` type ever
-///    enters this file.
-/// 2. **Send fallback** (`send(_:peerSupportsCompressedFinish:peerSupportsFileTransfer:)`
-///    and `sendReplayableFrame(_:kind:peerSupportsFileTransfer:)`) — live
-///    channel, latest-snapshot context partition, bounded `transferUserInfo`,
-///    negotiated `transferFile`, or hold-in-outbox.
-/// 3. **Bounded retry** (`nextRetryDeadlineEpochMilliseconds(...)`,
-///    `nextRetryDelayNanoseconds(...)`, `retryDue(...)`) — interactive control
-///    frames retry `LinkControlRetryQueue.maxRetries` times and then expire,
-///    durable terminal frames never expire, and delta-history frames are
-///    retained until the peer acknowledges them.
-///
-/// Persistence and the ACK that follows a successful persist stay in the app:
-/// `terminalOutbox` is a value the app loads before init and re-encodes after
-/// every retry that mutates it, and the business ACK is sent by the handler
-/// that owns the store. Nothing here is WatchConnectivity-specific, so the
-/// whole boundary runs in `swift test` on macOS.
-///
-/// Adoption (both ends keep their existing typed handlers):
-/// ```
-/// // Watch: WatchLinkMessageHandling.receive(_:)
-/// switch engine.route(data) {
-/// case .terminalFrame(let frame): handled = handleMatchFinishedFromPhone(frame)
-/// case .envelope(let head, let body): handled = route(head, body)   // existing kind switch
-/// case .oversize, .wrongSender, .undecodable: handled = false
-/// }
-/// if handled { markCommunication() } else { handleMalformedSetupRequest(data) }
-///
-/// // Phone: PhoneWatchLinkMessageHandling.handleIncoming(_:)
-/// switch engine.route(data) {
-/// case .terminalFrame(let frame): _ = handleMatchFinishedFromWatch(frame)
-/// case .envelope(let head, let body): route(head, body)             // existing kind switch
-/// case .oversize, .wrongSender, .undecodable: break
-/// }
-///
-/// // Send: replaces send(_:)/sendEnvelope(_:)
-/// let outcome = await engine.send(
-///     envelope,
-///     peerSupportsCompressedFinish: peerSupportsCompressedFinish,
-///     peerSupportsFileTransfer: peerSupportsFileTransfer
-/// )
-/// if let error = outcome.firstErrorDescription { lastErrorMessage = error }
-/// // Replayed frames (intentSubmit/intentCommit/ACK/terminal) use one entry:
-/// let outcome = await engine.sendReplayableFrame(
-///     data,
-///     kind: .intentFrame,
-///     peerSupportsFileTransfer: peerSupportsFileTransfer
-/// )
-/// // Outbox retries re-deliver the exact stored frame by its own snapshot:
-/// _ = await engine.sendReplayableFrame(
-///     item.data, kind: .matchFinished,
-///     peerSupportsFileTransfer: item.peerSupportsFileTransfer ?? false
-/// )
-///
-/// // Retry: replaces performRetryWork()/nextRetryDelayNanoseconds()
-/// for action in engine.retryDue(retainsControlFrame: tracksHistory) {
-///     switch action {
-///     case .resendControl(let data): try? await transport.sendRealtime(data)
-///     case .controlExpired(let messageId): /* session machine + timeout notice */
-///     case .resendTerminal(let item): await engine.sendReplayableFrame(
-///         item.data, kind: .matchFinished,
-///         peerSupportsFileTransfer: item.peerSupportsFileTransfer ?? false
-///     )
-///     }
-/// }
-/// ```
+/// Shared framing, delivery, and retry primitives for linked scoreboards.
+/// The phone and watch apps exchange typed intent envelopes, including finish
+/// commits and checkpoints. They use replayable delivery for those envelopes.
+/// Compressed terminal frames and the generic control retry queue are library
+/// primitives. Using either for an app message requires a matching receiver
+/// and acknowledgement path.
 public struct LinkSessionEngine: Sendable {
     /// Framed-payload budget for one inbound frame. It matches the terminal
     /// decoder's own budget (`LinkFinishedEncoding`): anything larger is
@@ -93,13 +24,10 @@ public struct LinkSessionEngine: Sendable {
     /// dictionary budget then stay in `terminalOutbox` and retry later.
     public let fileTransfer: (@Sendable (Data, WatchTransferFileKind) throws -> Void)?
 
-    /// Latest interactive control frame waiting for its acknowledgement. The
-    /// app reads this for the delta-action ledger, exactly as it read
-    /// `pendingAck` before.
+    /// Optional retry state for a caller that sends interactive control frames.
     public var pendingControl: LinkControlRetryQueue
-    /// Durable terminal frames awaiting an acknowledgement. The app owns the
-    /// store: it restores this value before init and re-encodes it after every
-    /// mutation (`retryDue` included).
+    /// Durable terminal frames awaiting acknowledgement. A caller that uses
+    /// this outbox owns restoring and persisting its mutations.
     public var terminalOutbox: LinkDurableOutbox
 
     public init(

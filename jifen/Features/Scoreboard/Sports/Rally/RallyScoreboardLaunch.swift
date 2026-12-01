@@ -30,6 +30,8 @@ struct RallyScoreboardLaunch: View {
             gameType: scoreCoreGameType,
             rules: rules,
             participants: participants,
+            competitionFormat: sport == .beachVolleyball ? .doubles : nil,
+            competitionPlayerNames: sport == .beachVolleyball ? initialSetup?.beachVolleyballPlayerNames : nil,
             participantSelections: participantSelections,
             openingServer: Self.openingServer(for: initialSetup),
             voiceAnnouncementEnabled: voiceAnnouncementEnabled,
@@ -123,7 +125,7 @@ struct RallyScoreboardLaunch: View {
             case .airVolleyball:
                 volleyballRules = .airVolleyball(maxSets: setup.maxSets ?? 3)
             case .beachVolleyball:
-                volleyballRules = .beachVolleyball(maxSets: setup.maxSets ?? 3)
+                return setup.beachVolleyballRules
             default:
                 volleyballRules = .volleyball(maxSets: setup.maxSets ?? 5)
             }
@@ -171,14 +173,21 @@ struct RallyScoreboardLaunch: View {
         }
     }
 
-    /// 排球系不走手表联动，保持未绑定。
     private var initialWatchSessionId: UUID? {
-        switch sport {
-        case .volleyball, .beachVolleyball, .airVolleyball:
-            return nil
-        case .badminton, .pingPong, .pickleball, .foosball:
-            return initialSetup?.linkedWatchSessionId
-        }
+        initialSetup?.linkedWatchSessionId
+    }
+}
+
+extension SportsSetupResult {
+    var beachVolleyballRules: RallyRuleSet {
+        var rules = RallyRuleSet.beachVolleyball(maxSets: maxSets ?? 3)
+        rules.autoChangeSides = autoChangeSides ?? true
+        return rules
+    }
+
+    var beachVolleyballPlayerNames: [String] {
+        BeachVolleyballNames.split(team1Name, first: team1Player1Name, second: team1Player2Name)
+            + BeachVolleyballNames.split(team2Name, first: team2Player1Name, second: team2Player2Name)
     }
 }
 

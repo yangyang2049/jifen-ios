@@ -438,7 +438,9 @@ final class BilliardsSessionStore<Reducer: DomainReducer> where Reducer.State: E
         }
         liveSaveGeneration &+= 1
         let pending = persistenceTask
+        ScoreSessionPersistenceSupport.beginQueuedWrite()
         persistenceTask = Task {
+            defer { ScoreSessionPersistenceSupport.finishQueuedWrite() }
             _ = await pending?.value
             do {
                 try await resumeRepository.saveResumeBundle(bundle)

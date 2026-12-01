@@ -1200,6 +1200,7 @@
 "key_point_match" = "Mérkőzéslabda";
 "football_post_regulation_action" = "Rendes játékidő után";
 "football_second_half" = "Második félidő";
+"football_second_half_over" = "Véget ért a második félidő";
 "football_switch_extra_time_half" = "Kezdje a hosszabbítás második felét";
 "football_switch_half" = "Második félidő";
 "football_switch_half_message" = "Az első félidő szünetel, és nem nyitható újra.";
@@ -2509,7 +2510,7 @@
 "nine_ball_first_breaker" = "Opening breaker";
 "nine_ball_small_gold_all_pay" = "All opponents pay for small gold";
 "nine_ball_gold_retains_break" = "Big gold / golden 9 winner breaks again";
-"nine_ball_legacy_rules" = "Legacy rules";
+"nine_ball_legacy_rules" = "Klasszikus";
 "nine_ball_current_breaker" = "Rack breaker";
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";

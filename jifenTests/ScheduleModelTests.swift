@@ -233,6 +233,30 @@ final class ScheduleModelTests: XCTestCase {
         XCTAssertEqual(request.setup.tennisDeuceMode, "no_ad")
     }
 
+    func testBeachVolleyballBookingKeepsFourSlotsAndSupportsLegacyTeamLabels() throws {
+        let booking = LocalBooking(
+            sportType: .beachVolleyball,
+            dateTime: Date(),
+            location: "Beach",
+            team1Name: "Old place holder",
+            team2Name: "Legacy Team",
+            redTopName: "Ada / Club",
+            redBottomName: "Bea"
+        )
+
+        let setup = try XCTUnwrap(booking.makeStartRequest()).setup
+        XCTAssertEqual(setup.team1Name, "Ada / Club / Bea")
+        XCTAssertEqual(setup.team2Name, "Legacy Team")
+        XCTAssertEqual(setup.beachVolleyballPlayerNames, ["Ada / Club", "Bea", "Legacy Team", ""])
+        XCTAssertEqual(setup.competitionFormat, .doubles)
+
+        var partialBooking = booking
+        partialBooking.redBottomName = nil
+        partialBooking.team1Name = "Ada / Club"
+        let partialSetup = try XCTUnwrap(partialBooking.makeStartRequest()).setup
+        XCTAssertEqual(partialSetup.beachVolleyballPlayerNames, ["Ada / Club", "", "Legacy Team", ""])
+    }
+
     func testNineBallBookingCarriesUpToFourParticipantNamesIntoSetup() throws {
         let booking = LocalBooking(
             sportType: .billiards,

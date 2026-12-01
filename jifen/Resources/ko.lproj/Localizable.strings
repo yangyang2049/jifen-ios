@@ -1200,6 +1200,7 @@
 "key_point_match" = "매치 포인트";
 "football_post_regulation_action" = "정규 시간 종료 후";
 "football_second_half" = "후반전";
+"football_second_half_over" = "후반 종료";
 "football_switch_extra_time_half" = "연장전 후반 시작";
 "football_switch_half" = "후반전";
 "football_switch_half_message" = "전반전을 종료하면 다시 시작할 수 없습니다.";
@@ -2509,7 +2510,7 @@
 "nine_ball_first_breaker" = "Opening breaker";
 "nine_ball_small_gold_all_pay" = "All opponents pay for small gold";
 "nine_ball_gold_retains_break" = "Big gold / golden 9 winner breaks again";
-"nine_ball_legacy_rules" = "Legacy rules";
+"nine_ball_legacy_rules" = "클래식";
 "nine_ball_current_breaker" = "Rack breaker";
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";

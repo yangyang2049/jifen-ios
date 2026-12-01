@@ -220,7 +220,9 @@ final class TimerAndToolOfflineTests: XCTestCase {
         XCTAssertEqual(TenSecondChallengePolicy.absoluteDifference(milliseconds: 9_950), 50)
         XCTAssertEqual(TenSecondChallengePolicy.absoluteDifference(milliseconds: 10_125), 125)
         XCTAssertEqual(TenSecondChallengePolicy.absoluteDifference(milliseconds: -10), 10_000)
-        XCTAssertEqual(TenSecondChallengePolicy.automaticStopMilliseconds, 59_990)
+        XCTAssertEqual(TenSecondChallengePolicy.automaticStopMilliseconds, 30_000)
+        XCTAssertEqual(TenSecondChallengePolicy.boundedElapsedMilliseconds(29_999), 29_999)
+        XCTAssertEqual(TenSecondChallengePolicy.boundedElapsedMilliseconds(30_821), 30_000)
 
         XCTAssertEqual(TenSecondChallengePolicy.absoluteDifference(milliseconds: 1_000, targetSeconds: 1), 0)
         XCTAssertEqual(TenSecondChallengePolicy.absoluteDifference(milliseconds: 920, targetSeconds: 1), 80)

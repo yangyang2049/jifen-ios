@@ -576,6 +576,24 @@ final class LocalScoreboardDisplayStateTests: XCTestCase {
         XCTAssertEqual(clear.nameOuterPadding, 8)
     }
 
+    func testBasketballScoreButtonsRequireFullTouchTargetsToUseARow() {
+        let viewport = CGSize(width: 440, height: 480)
+        let narrow = ScoreboardLayoutMetrics.basketballTeamPanelLayout(
+            panelSize: CGSize(width: 140, height: 480), outerSafeAreaInset: 0, isLargeScreen: false,
+            scoreButtonsInRow: ScoreboardLayoutMetrics.basketballUsesScoreButtonRow(viewport: viewport)
+        )
+        XCTAssertFalse(narrow.scoreButtonsInRow)
+        XCTAssertGreaterThanOrEqual(narrow.scoreButtonSize, 44)
+        let wide = ScoreboardLayoutMetrics.basketballTeamPanelLayout(
+            panelSize: CGSize(width: 180, height: 480), outerSafeAreaInset: 0, isLargeScreen: false,
+            scoreButtonsInRow: true
+        )
+        XCTAssertTrue(wide.scoreButtonsInRow)
+        XCTAssertGreaterThanOrEqual(wide.scoreButtonSize, 44)
+        XCTAssertLessThanOrEqual(wide.scoreButtonSize * 3 + wide.scoreButtonSpacing * 2, wide.scoreContentWidth)
+        XCTAssertFalse(ScoreboardLayoutMetrics.basketballUsesScoreButtonRow(viewport: CGSize(width: 844, height: 390)))
+    }
+
     func testBasketballTeamsUseTheSameReadableScoreSizeWithAnAsymmetricSafeArea() {
         let panel = CGSize(width: 259, height: 466)
         let left = ScoreboardLayoutMetrics.basketballTeamPanelLayout(

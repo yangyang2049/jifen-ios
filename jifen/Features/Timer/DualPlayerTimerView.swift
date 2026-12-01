@@ -91,9 +91,11 @@ struct DualPlayerTimerView: View {
                 }
 
                 if !hideFloatingControls {
+                    // 底部悬浮按钮与记分板底部操作区对齐：记分板角落按钮
+                    // ScoreboardConstants.buttonPadding = 20，斯诺克底条 16；平板取 24。
                     floatingControls
                         .frame(maxHeight: .infinity, alignment: .bottom)
-                        .padding(.bottom, 80)
+                        .padding(.bottom, isPad ? 24 : 20)
                 }
 
                 if showGameOverResult {

@@ -1200,6 +1200,7 @@
 "key_point_match" = "મેચ પોઈન્ટ";
 "football_post_regulation_action" = "નિયમન પછી";
 "football_second_half" = "સેકન્ડ હાફ";
+"football_second_half_over" = "બીજો હાફ પૂરો થયો";
 "football_switch_extra_time_half" = "વધારાના સમયનો બીજો ભાગ શરૂ કરો";
 "football_switch_half" = "સેકન્ડ હાફ";
 "football_switch_half_message" = "પ્રથમ અર્ધ થોભાવવામાં આવશે અને ફરીથી ખોલી શકાશે નહીં.";
@@ -2509,7 +2510,7 @@
 "nine_ball_first_breaker" = "Opening breaker";
 "nine_ball_small_gold_all_pay" = "All opponents pay for small gold";
 "nine_ball_gold_retains_break" = "Big gold / golden 9 winner breaks again";
-"nine_ball_legacy_rules" = "Legacy rules";
+"nine_ball_legacy_rules" = "ક્લાસિક";
 "nine_ball_current_breaker" = "Rack breaker";
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";

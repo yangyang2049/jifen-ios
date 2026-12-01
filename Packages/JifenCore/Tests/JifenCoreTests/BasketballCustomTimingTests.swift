@@ -3,6 +3,49 @@ import Testing
 @testable import ScoreCore
 @testable import SessionCore
 
+@Test func basketballDisplayedShotClockUsesPeriodStateInsteadOfTheMainClock() {
+    var state = BasketballMatchState(leftName: "Home", rightName: "Away", gameMode: .threeXThree)
+    state.isOvertime = true
+    state.gameTimeSeconds = 0
+    state.shotTimeSeconds = 11
+    #expect(state.displayedShotClockSeconds == 11)
+    state.periodEnded = true
+    #expect(state.displayedShotClockSeconds == 0)
+    state.periodEnded = false
+    state.finished = true
+    #expect(state.displayedShotClockSeconds == 0)
+}
+
+@Test func basketballPersistsClockBoundariesWithoutOneEventPerSecond() throws {
+    var initial = BasketballMatchEngine.initial(leftName: "H", rightName: "A", gameMode: .fiveVFive)
+    initial.currentPeriod = 4
+    initial.leftScore = 1
+    initial.gameTimeSeconds = 3
+    initial.gameRunning = true
+    var session = ScoreSessionMachine(
+        seedSession: ScoreSession<BasketballMatchState, BasketballMatchEvent>(
+            gameType: .basketball, ruleFamily: .s2, reducerType: "basketball", state: initial
+        ),
+        reducer: BasketballMatchReducer(),
+        shouldFinish: { _, state in state.finished }
+    )
+    _ = session.dispatchNonUndoable(actorId: "phone", intent: .tickClock, at: 1_000)
+    _ = session.dispatchNonUndoable(actorId: "phone", intent: .tickClock, at: 2_000)
+    #expect(session.currentSession.state.gameTimeSeconds == 1)
+    #expect(session.currentSession.events.isEmpty)
+
+    _ = session.dispatchNonUndoable(actorId: "phone", intent: .tickClock, at: 3_000)
+    #expect(session.currentSession.status == .finished)
+    let finish = try #require(session.currentSession.events.first)
+    guard case .stateChanged(let at, .tickClock, _, let resultingState) = finish else {
+        Issue.record("Expected the clock-driven finish to retain its event")
+        return
+    }
+    #expect(at == 3_000)
+    #expect(resultingState.finished)
+    #expect(session.currentSession.events.count == 1)
+}
+
 @Test func basketballCustomQuartersAndRepeatedOvertime() {
     var state = BasketballMatchEngine.initial(leftName: "H", rightName: "A", gameMode: .fiveVFive,
         ruleSet: .custom, periodDurationSeconds: 1200, overtimeDurationSeconds: 180)
@@ -11,14 +54,24 @@ import Testing
     state.gameTimeSeconds = 1
     state.gameRunning = true
     state = BasketballMatchEngine.tickClock(state)
-    #expect(state.isOvertime && state.gameTimeSeconds == 180)
+    #expect(!state.isOvertime && state.canAdvancePeriod && state.gameTimeSeconds == 0)
+    #expect(BasketballMatchEngine.setClockRunning(state, running: true) == state)
+    #expect(BasketballMatchEngine.resetShotClock(state, seconds: 14) == state)
+    #expect(BasketballMatchEngine.useTeamTimeout(state, side: .left) == state)
+    let corrected = BasketballMatchEngine.addPoints(state, side: .left, points: 1)
+    #expect(BasketballMatchEngine.advanceToNextPeriod(corrected).finished)
+    state = BasketballMatchEngine.advanceToNextPeriod(state)
+    #expect(state.isOvertime && !state.gameRunning && state.gameTimeSeconds == 180)
     #expect(BasketballMatchEngine.resetGameClock(state).isOvertime)
     #expect(BasketballMatchEngine.resetGameClock(state).gameTimeSeconds == 180)
-    state.gameTimeSeconds = 1
-    state.gameRunning = true
-    state = BasketballMatchEngine.tickClock(state)
-    #expect(state.canAdvancePeriod)
-    #expect(BasketballMatchEngine.advanceToNextPeriod(state).gameTimeSeconds == 180)
+    for _ in 0..<2 {
+        state.gameTimeSeconds = 1
+        state.gameRunning = true
+        state = BasketballMatchEngine.tickClock(state)
+        #expect(state.canAdvancePeriod && state.gameTimeSeconds == 0)
+        state = BasketballMatchEngine.advanceToNextPeriod(state)
+        #expect(state.isOvertime && !state.gameRunning && state.gameTimeSeconds == 180)
+    }
     #expect(BasketballMatchEngine.reset(state).gameTimeSeconds == 1200)
 }
 
@@ -50,6 +103,13 @@ import Testing
     old["isOvertime"] = true
     let oldOvertime = try JSONDecoder().decode(BasketballMatchState.self, from: JSONSerialization.data(withJSONObject: old))
     #expect(oldOvertime.gameTimeSeconds == 300)
+    old["currentPeriod"] = 4
+    old["isOvertime"] = false
+    old["gameTimeSeconds"] = 0
+    old.removeValue(forKey: "periodEnded")
+    old.removeValue(forKey: "canAdvancePeriod")
+    let oldFourthQuarter = try JSONDecoder().decode(BasketballMatchState.self, from: JSONSerialization.data(withJSONObject: old))
+    #expect(oldFourthQuarter.periodEnded && oldFourthQuarter.canAdvancePeriod)
     #expect(BasketballMatchEngine.periodSeconds(.custom, customSeconds: 61) == 600)
 }
 

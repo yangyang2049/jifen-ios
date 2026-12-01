@@ -436,6 +436,7 @@ struct WatchConfirmationOverlay: View {
     var messageOverride: String?
     var backdropOpacity: Double? = nil
     var cardOpacity: Double? = nil
+    var confirmBackground: Color = WatchTheme.dangerRed
     let onCancel: () -> Void
     let onConfirm: () -> Void
 
@@ -489,7 +490,7 @@ struct WatchConfirmationOverlay: View {
                     )
                     confirmationIconButton(
                         systemImage: "checkmark",
-                        background: WatchTheme.dangerRed,
+                        background: confirmBackground,
                         accessibilityLabel: NSLocalizedString("confirm", value: "确认", comment: ""),
                         action: onConfirm
                     )

@@ -11,7 +11,11 @@ enum TenSecondChallengePolicy {
     static let presetSeconds: [Int] = [1, 3, 5, 10]
     static let defaultTargetSeconds: Int = 10
     static let targetMilliseconds: TimeInterval = 10_000
-    static let automaticStopMilliseconds: TimeInterval = 59_990
+    static let automaticStopMilliseconds: TimeInterval = 30_000
+
+    static func boundedElapsedMilliseconds(_ elapsed: TimeInterval) -> TimeInterval {
+        min(automaticStopMilliseconds, max(0, elapsed))
+    }
 
     static func normalizedTargetSeconds(_ seconds: Int) -> Int {
         presetSeconds.contains(seconds) ? seconds : defaultTargetSeconds
@@ -39,7 +43,7 @@ struct TenSecondChallengeView: View {
     @State private var showHint = false
 
     @State private var timer: Timer?
-    @State private var startTimestamp: Date?
+    @State private var startTime: ContinuousClock.Instant?
     private let hintShownKey = "ten_second_hint_shown"
 
     private var selectedTargetSeconds: Int {
@@ -234,8 +238,7 @@ struct TenSecondChallengeView: View {
             currentTime = 0
             isRunning = true
 
-            let startTime = Date()
-            startTimestamp = startTime
+            startTime = .now
             AppAnalytics.track(.toolAction, parameters: [
                 .itemID: .string("ten_second"),
                 .actionName: .string("start"),
@@ -243,18 +246,16 @@ struct TenSecondChallengeView: View {
             ])
             
             timer = Timer.scheduledTimer(withTimeInterval: 0.01, repeats: true) { [self] timer in
-                guard let start = startTimestamp else {
+                guard let start = startTime else {
                     timer.invalidate()
                     return
                 }
                 
-                let elapsed = Date().timeIntervalSince(start) * 1000 // Convert to milliseconds
+                let elapsed = elapsedMilliseconds(since: start)
                 currentTime = elapsed
-                
-                // Auto stop at 59.99 seconds
-                if elapsed >= TenSecondChallengePolicy.automaticStopMilliseconds {
+
+                if elapsed == TenSecondChallengePolicy.automaticStopMilliseconds {
                     stopChallenge()
-                    timer.invalidate()
                 }
             }
             
@@ -264,11 +265,17 @@ struct TenSecondChallengeView: View {
         }
     }
     
+    private func elapsedMilliseconds(since start: ContinuousClock.Instant) -> TimeInterval {
+        let elapsed = start.duration(to: .now).components
+        let milliseconds = Double(elapsed.seconds) * 1_000 + Double(elapsed.attoseconds) / 1e15
+        return TenSecondChallengePolicy.boundedElapsedMilliseconds(milliseconds)
+    }
+
     private func stopChallenge() {
-        timer?.invalidate()
-        timer = nil
-        isRunning = false
-        let finalTime = currentTime
+        guard let start = startTime else { return }
+        let finalTime = elapsedMilliseconds(since: start)
+        stopTimerIfNeeded()
+        currentTime = finalTime
 
         // Calculate difference from selected target
         let targetSeconds = selectedTargetSeconds
@@ -301,6 +308,7 @@ struct TenSecondChallengeView: View {
     private func stopTimerIfNeeded() {
         timer?.invalidate()
         timer = nil
+        startTime = nil
         isRunning = false
     }
 }

@@ -37,18 +37,18 @@ struct RedYellowCardView: View {
                 }
         }
         .background((currentIndex == 0 ? Color(hex: "FFEB3B") : Color(hex: "F44336")).ignoresSafeArea())
-        // Full-screen card color with a floating back button instead of a
-        // navigation bar.
-        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(DuoToolLayout.isDuo ? .visible : .hidden, for: .navigationBar)
         .overlay(alignment: .topLeading) {
-            FloatingBackButton(
-                iconColor: currentIndex == 0 ? .black.opacity(0.75) : .white,
-                circleColor: currentIndex == 0 ? Color.black.opacity(0.08) : Color.white.opacity(0.18)
-            ) {
-                dismiss()
+            if !DuoToolLayout.isDuo {
+                FloatingBackButton(
+                    iconColor: currentIndex == 0 ? .black.opacity(0.75) : .white,
+                    circleColor: currentIndex == 0 ? Color.black.opacity(0.08) : Color.white.opacity(0.18)
+                ) {
+                    dismiss()
+                }
+                .padding(.leading, 16)
+                .padding(.top, 4)
             }
-            .padding(.leading, 16)
-            .padding(.top, 4)
         }
         .onChange(of: currentIndex) { _, value in
             AppAnalytics.track(.toolAction, parameters: [

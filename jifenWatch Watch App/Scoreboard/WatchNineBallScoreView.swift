@@ -14,6 +14,8 @@ struct WatchNineBallPendingSelection: Equatable {
     let actor: Int
     let kind: NineBallChaseKind
     let mode: WatchNineBallSecondarySelectionMode
+    let roundNumber: Int
+    let breakerPlayer: Int
 }
 
 enum WatchNineBallSelectionPolicy {
@@ -502,7 +504,9 @@ struct WatchNineBallScoreView: View {
             pendingPlayerSelection = WatchNineBallPendingSelection(
                 actor: player,
                 kind: kind,
-                mode: mode
+                mode: mode,
+                roundNumber: state.roundNumber,
+                breakerPlayer: state.breakerPlayer
             )
             return
         }
@@ -570,18 +574,22 @@ struct WatchNineBallScoreView: View {
                             pendingPlayerSelection = nil
                             switch pending.mode {
                             case .payer:
-                                apply(.chaseTransfer(
+                                apply(.checkedChaseTransfer(
                                     player: pending.actor,
                                     kind: pending.kind,
                                     payer: candidate,
-                                    continuePlayer: nil
+                                    continuePlayer: nil,
+                                    roundNumber: pending.roundNumber,
+                                    breakerPlayer: pending.breakerPlayer
                                 ))
                             case .continuePlayer:
-                                apply(.chaseTransfer(
+                                apply(.checkedChaseTransfer(
                                     player: pending.actor,
                                     kind: pending.kind,
                                     payer: nil,
-                                    continuePlayer: candidate
+                                    continuePlayer: candidate,
+                                    roundNumber: pending.roundNumber,
+                                    breakerPlayer: pending.breakerPlayer
                                 ))
                             }
                         } label: {
@@ -675,7 +683,8 @@ struct WatchNineBallScoreView: View {
                     ForEach(0..<state.playerCount, id: \.self) { player in
                         let isCurrent = player == state.breakerPlayer
                         Button {
-                            apply(.setBreaker(player: player))
+                            apply(NineBallChaseIntent.setBreaker(player: player)
+                                .checkingRack(roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer))
                             showBreakerPicker = false
                         } label: {
                             ZStack {
@@ -750,7 +759,8 @@ struct WatchNineBallScoreView: View {
             return
         }
         if state.isTournament {
-            apply(.tournamentEvent(player: player, kind: kind))
+            apply(.checkedTournamentEvent(player: player, kind: kind,
+                                   roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer))
             return
         }
         // transfer 语义里 nil 交给 reducer 默认推导（普通胜=上家付分、小金=开球者付分、
@@ -764,7 +774,8 @@ struct WatchNineBallScoreView: View {
         if kind == .handoff, state.playerCount > 2 {
             continuePlayer = (player + 1) % state.playerCount
         }
-        apply(.chaseTransfer(player: player, kind: kind, payer: payer, continuePlayer: continuePlayer))
+        apply(.checkedChaseTransfer(player: player, kind: kind, payer: payer, continuePlayer: continuePlayer,
+                             roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer))
     }
 
     private func apply(_ intent: NineBallChaseIntent) {

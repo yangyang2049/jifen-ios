@@ -30,9 +30,11 @@ extension WatchLinkService {
     func receive(_ data: Data) {
         guard case .envelope(let head, let frame) = intentSessionEngine.route(data) else { return }
         let supportsWire = LinkProtocol.supportsWireVersion(head.protocolVersion)
+        let peer = head.capabilities ?? []
+        let supportsSport = activeGameType.map { LinkProtocol.supportsLinkedSport($0, peer: peer) } ?? true
         if head.kind.carriesLinkedScoreState,
-           !supportsWire || !LinkProtocol.supportsScoreSemantics(head.capabilities ?? []) {
-            intentSync.markAuthorityUnavailable(for: head.handle)
+           !supportsWire || !LinkProtocol.supportsScoreSemantics(peer) || (head.handle == activeHandle && !supportsSport) {
+            intentSync.markIncompatibleAuthority(for: head.handle)
             return
         }
         guard head.kind == .setupRequest || supportsWire else { return }
@@ -90,7 +92,8 @@ extension WatchLinkService {
         guard LinkProtocol.supportsScoreSemantics(envelope.capabilities),
               LinkProtocol.supportsScoreSemantics(envelope.payload.capabilities),
               let negotiated = LinkProtocol.negotiate(local: LinkProtocol.capabilities, peer: peer),
-              negotiated.contains(.sharedIntentSync) else {
+              negotiated.contains(.sharedIntentSync),
+              LinkProtocol.supportsLinkedSport(envelope.payload.gameType, peer: negotiated) else {
             sendSetupRejection(handle: handle, requestId: head.messageId, reason: .incompatibleProtocol)
             return true
         }

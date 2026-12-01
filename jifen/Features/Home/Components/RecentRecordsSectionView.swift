@@ -58,12 +58,6 @@ struct RecordListRow: View {
             }
             .font(.system(size: Theme.fontCaption))
             .foregroundStyle(Theme.textSecondary)
-            if record.isLegacyNineBall {
-                Text(NineBallRecordRuleVersionPolicy.legacyLabel)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
-            }
         }
     }
 

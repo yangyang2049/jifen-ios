@@ -120,10 +120,8 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
 
     func getWinnerName() -> String {
         guard gameFinished else { return "" }
-        let leftSets = leftTeam.sets ?? 0
-        let rightSets = rightTeam.sets ?? 0
-        if leftSets > rightSets { return leftTeam.name }
-        if rightSets > leftSets { return rightTeam.name }
+        if leftTeam.score > rightTeam.score { return leftTeam.name }
+        if rightTeam.score > leftTeam.score { return rightTeam.name }
         return ""
     }
 
@@ -150,7 +148,6 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
             team2FinalScore: rightTeam.score,
             team1SetScore: leftTeam.sets,
             team2SetScore: rightTeam.sets,
-            winnerComparison: (left: leftTeam.sets ?? 0, right: rightTeam.sets ?? 0),
             extraData: [
                 "currentRound": currentRound,
                 "maxRounds": maxRounds,

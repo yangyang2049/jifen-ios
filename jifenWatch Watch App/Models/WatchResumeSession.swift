@@ -61,6 +61,9 @@ enum WatchResumePayload: Codable, Sendable {
             case .pingpong, .pingpongDoubles: return .pingpong
             case .badminton, .badmintonDoubles: return .badminton
             case .pickleball, .pickleballDoubles: return .pickleball
+            case .volleyball: return .volleyball
+            case .beachVolleyball: return .beachVolleyball
+            case .airVolleyball: return .airVolleyball
             case .shuttlecock: return .shuttlecock
             case .squash: return .squash
             case .foosball, .foosballDoubles: return .foosball

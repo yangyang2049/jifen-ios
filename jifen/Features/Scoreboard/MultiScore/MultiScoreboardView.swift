@@ -41,10 +41,18 @@ struct MultiPlayerItem: Identifiable, Codable, Equatable {
     var score: Int
 }
 
+struct MultiScoreUndoEntry: Codable, Equatable {
+    let scores: [Int]
+    var names: [String]?
+    var actionIndex: Int?
+    var unoRoundCount: Int?
+}
+
 struct MultiScoreResumeState: Codable, Equatable {
     var schemaVersion = 1
     let players: [MultiPlayerItem]
     let undoHistory: [[Int]]
+    var undoEntries: [MultiScoreUndoEntry]?
     let intentTimeline: [String]
     let unoRoundCount: Int
     let targetScore: Int?
@@ -63,12 +71,13 @@ struct MultiScoreboardView: View {
     var onNavigationBack: (() -> Void)? = nil
 
     @State private var players: [MultiPlayerItem]
-    @State private var history: [[Int]] = []
+    @State private var history: [MultiScoreUndoEntry] = []
     @State private var actions: [String] = []
     @State private var gameStartTime = Date()
     @State private var recordId: String
     @State private var initialParticipantSelections: [String: ParticipantSelection]?
     @State private var gameFinished = false
+    @State private var finishedAt: Date?
     @State private var showGameOverDialog = false
     @State private var finishedWinnerName = ""
     @State private var showMenu = false
@@ -192,6 +201,7 @@ struct MultiScoreboardView: View {
                         }
                     }
                     .ignoresSafeArea()
+                    .onTapGesture { revealImmersiveChrome() }
 
                     scoreboardGrid(geo: geo, safeArea: safeGeometry.safeAreaInsets)
 
@@ -319,7 +329,6 @@ struct MultiScoreboardView: View {
         .navigationBarHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .lockOrientation(useLandscapeLayout ? .landscape : .portrait)
-        .simultaneousGesture(TapGesture().onEnded { revealImmersiveChrome() })
         .simultaneousGesture(
             DragGesture(minimumDistance: 50)
                 .onEnded { value in
@@ -548,6 +557,7 @@ struct MultiScoreboardView: View {
             ? Color(hex: gridStyle.solidColor.hex) : Color.white.opacity(0.05))
             .frame(maxWidth: .infinity)
             .frame(height: height)
+            .onTapGesture { revealImmersiveChrome() }
     }
 
     private var bottomControls: some View {
@@ -737,12 +747,16 @@ struct MultiScoreboardView: View {
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture {
-            handlePlayerTap(index: index)
-        }
-        .onLongPressGesture(minimumDuration: 0.45) {
-            openPlayerEdit(index: index)
-        }
+        .gesture(
+            LongPressGesture(minimumDuration: 0.45)
+                .exclusively(before: TapGesture())
+                .onEnded { gesture in
+                    switch gesture {
+                    case .first: openPlayerEdit(index: index)
+                    case .second: handlePlayerTap(index: index)
+                    }
+                }
+        )
         .simultaneousGesture(playerGesture(index: index))
     }
 
@@ -1081,10 +1095,11 @@ struct MultiScoreboardView: View {
             return
         }
 
+        captureUndo(restoresNames: old.name != name)
         if old.score != newScore {
-            history.append(players.map(\.score))
-            if history.count > 50 { history.removeFirst() }
             appendRecordAction("edit:\(index):\(newScore - old.score)")
+        } else {
+            appendRecordAction("rename:\(index)")
         }
         players[index].name = name
         players[index].score = newScore
@@ -1428,8 +1443,7 @@ struct MultiScoreboardView: View {
             )
             return
         }
-        history.append(players.map(\.score))
-        if history.count > 50 { history.removeFirst() }
+        captureUndo()
         players[unoSelectedWinnerIndex].score = MultiScoreRules.adjustedScore(
             players[unoSelectedWinnerIndex].score,
             delta: delta
@@ -1447,8 +1461,7 @@ struct MultiScoreboardView: View {
 
     private func adjustScore(index: Int, delta: Int) {
         guard !gameFinished, players.indices.contains(index), delta != 0 else { return }
-        history.append(players.map(\.score))
-        if history.count > 50 { history.removeFirst() }
+        captureUndo()
         players[index].score = MultiScoreRules.adjustedScore(players[index].score, delta: delta)
         appendRecordAction("adjust:\(index):\(delta > 0 ? "+" : "")\(delta)")
         checkTargetReached(for: index)
@@ -1471,22 +1484,44 @@ struct MultiScoreboardView: View {
         }
     }
 
+    private func captureUndo(restoresNames: Bool = false) {
+        history.append(.init(
+            scores: players.map(\.score),
+            names: restoresNames ? players.map(\.name) : nil,
+            actionIndex: actions.count,
+            unoRoundCount: unoRoundCount
+        ))
+        if history.count > 50 { history.removeFirst() }
+    }
+
     private func undoLast() {
         guard let last = history.popLast() else {
             showTransientToast(NSLocalizedString("no_undo_available", value: "没有可撤销的操作", comment: ""))
             return
         }
-        for i in players.indices where i < last.count {
-            players[i].score = last[i]
+        for i in players.indices where last.scores.indices.contains(i) {
+            players[i].score = last.scores[i]
         }
-        if !actions.isEmpty { actions.removeLast() }
+        if let names = last.names, names.count == players.count {
+            for i in players.indices {
+                players[i].name = names[i]
+            }
+        }
+        if let actionIndex = last.actionIndex {
+            if actions.indices.contains(actionIndex) { actions.remove(at: actionIndex) }
+        } else if !actions.isEmpty {
+            actions.removeLast()
+        }
         if gameType == .uno {
             let target = effectiveTargetScore
             let stillFinished = players.contains { $0.score >= target }
             gameFinished = stillFinished
+            if !stillFinished { finishedAt = nil }
             showGameOverDialog = stillFinished
             finishedWinnerName = players.first(where: { $0.score >= target })?.name ?? ""
-            if stillFinished == false, unoRoundCount > 0 {
+            if let priorRoundCount = last.unoRoundCount {
+                unoRoundCount = max(0, priorRoundCount)
+            } else if stillFinished == false, unoRoundCount > 0 {
                 unoRoundCount -= 1
             }
         }
@@ -1497,8 +1532,7 @@ struct MultiScoreboardView: View {
     }
 
     private func resetScores() {
-        history.append(players.map(\.score))
-        if history.count > 50 { history.removeFirst() }
+        captureUndo()
         for i in players.indices {
             players[i].score = 0
         }
@@ -1506,6 +1540,7 @@ struct MultiScoreboardView: View {
         anchorPlayer = 0
         castAnchorPlayer = 0
         gameFinished = false
+        finishedAt = nil
         showGameOverDialog = false
         finishedWinnerName = ""
         unoRoundCount = 0
@@ -1528,6 +1563,7 @@ struct MultiScoreboardView: View {
             players[index].score = 0
         }
         gameFinished = false
+        finishedAt = nil
         showGameOverDialog = false
         finishedWinnerName = ""
         unoRoundCount = 0
@@ -1713,6 +1749,7 @@ struct MultiScoreboardView: View {
         gameStartTime = record.startTime
         actions = record.actions
         gameFinished = false
+        finishedAt = nil
         showGameOverDialog = false
 
         if let data = record.stateSnapshot,
@@ -1726,7 +1763,8 @@ struct MultiScoreboardView: View {
                     score: MultiScoreRules.scoreRange.clamp(player.score)
                 )
             }
-            history = Array(resumeState.undoHistory.suffix(50))
+            let entries = resumeState.undoEntries ?? resumeState.undoHistory.map { MultiScoreUndoEntry(scores: $0) }
+            history = Array(entries.suffix(50))
             actions = resumeState.intentTimeline
             unoRoundCount = max(0, resumeState.unoRoundCount)
             resolvedTargetScore = resumeState.targetScore ?? resolvedTargetScore
@@ -1789,8 +1827,9 @@ struct MultiScoreboardView: View {
             || gameFinished
         guard hasProgress else { return }
 
-        let end = Date()
         let isFinished = finished || gameFinished
+        if isFinished, finishedAt == nil { finishedAt = Date() }
+        let end = (isFinished ? finishedAt : nil) ?? Date()
         let playersPayload: [[String: Any]] = players.map { player in
             [
                 "name": player.name,
@@ -1819,7 +1858,8 @@ struct MultiScoreboardView: View {
 
         let resumeState = MultiScoreResumeState(
             players: players,
-            undoHistory: history,
+            undoHistory: history.map(\.scores),
+            undoEntries: history,
             intentTimeline: actions,
             unoRoundCount: unoRoundCount,
             targetScore: gameType == .uno ? effectiveTargetScore : nil,

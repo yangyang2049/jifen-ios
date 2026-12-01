@@ -223,9 +223,10 @@ enum AbandonedResumeRecordBuilder {
             let progress = session.events.reduce(into: BasketballProgress()) { result, event in
                 result.consume(event)
             }
+            let clockTicks = scoreSessionRecordContext(from: envelope)?.basketballClockTicks ?? progress.timerOperations
             let stateHasTimerProgress = state.hasMeaningfulTimerProgress
             let count = max(
-                progress.scoreOperations + progress.timerOperations,
+                progress.scoreOperations + clockTicks,
                 state.leftScore != 0 || state.rightScore != 0 || stateHasTimerProgress ? 1 : 0
             )
             return try makeRecord(
@@ -240,7 +241,7 @@ enum AbandonedResumeRecordBuilder {
                 timerOnly: progress.scoreOperations == 0
                     && state.leftScore == 0
                     && state.rightScore == 0
-                    && (progress.timerOperations > 0 || stateHasTimerProgress),
+                    && (clockTicks > 0 || stateHasTimerProgress),
                 configuration: [
                     ScoreboardRecordConfiguration.Key.scoreCoreGameType: AnyCodable(envelope.gameType.rawValue),
                     "basketballMode": AnyCodable(state.gameMode.rawValue),

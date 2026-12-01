@@ -661,7 +661,9 @@ final class RallySessionStore {
         let generation = persistenceGeneration
         let reopenedResumeID = reopenedResumeID
         let pending = persistenceTask
+        ScoreSessionPersistenceSupport.beginQueuedWrite()
         persistenceTask = Task {
+            defer { ScoreSessionPersistenceSupport.finishQueuedWrite() }
             _ = await pending?.value
             guard generation == persistenceGeneration else {
                 completion?(true)
@@ -704,6 +706,7 @@ final class RallySessionStore {
         let state = session.state
         guard session.status == .finished, state.finished else { return nil }
         guard let appGameType = GameType(scoreCoreGameType: gameType) else { return nil }
+        let endTime = actions.matchFinishedAt ?? Date()
         let snapshot = try JSONEncoder().encode(session)
         let winner: String? = if let forfeitingSide = state.pingPongForfeitSide {
             forfeitingSide == .left ? "right" : "left"
@@ -716,8 +719,8 @@ final class RallySessionStore {
             id: sessionId.uuidString,
             gameType: appGameType,
             startTime: startedAt,
-            endTime: state.finished ? Date() : nil,
-            duration: Date().timeIntervalSince(startedAt),
+            endTime: endTime,
+            duration: endTime.timeIntervalSince(startedAt),
             team1Name: state.leftName,
             team2Name: state.rightName,
             team1FinalScore: state.leftPoints,

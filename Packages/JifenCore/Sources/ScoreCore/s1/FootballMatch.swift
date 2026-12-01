@@ -270,7 +270,8 @@ public struct FootballMatchReducer: DomainReducer {
             if elapsed.seconds == next.targetSeconds { next.timer.isRunning = false }
             event = .stoppageUndone(seconds: seconds, period: period)
         case .advanceStage:
-            guard period == 1 || (!next.isFiveAside && period < 4 && elapsed.seconds == next.targetSeconds) else {
+            guard elapsed.seconds == next.targetSeconds,
+                  period == 1 || (!next.isFiveAside && period < 4) else {
                 return .rejected(state: state, reason: "No available next period")
             }
             next.timer.stage += 1

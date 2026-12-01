@@ -35,6 +35,7 @@ nonisolated struct BilliardsEntryRequest: Identifiable, Sendable {
     var allowedMemberIDs: [String]? = nil
     /// 编排场景的场次序号（编辑第 N 场时用于按钮文案，0 表示新增）。
     var orderNo: Int = 0
+    var lineupClosesAt: Int64? = nil
     /// 冻结场次只能沿原规则续打或补记：玩法 chip 与席位只读，规则只给摘要，
     /// 不出现展开箭头与「调整」入口（对齐安卓 BilliardsRulesSummary）。
     var frozen: Bool { rules != nil && mode != .arrange }
@@ -308,6 +309,12 @@ struct GroupBilliardsEntryView: View {
             )
         }
         .task { await prepare() }
+        .task(id: request.lineupClosesAt) {
+            activityNow = GroupActivityPolicy.now
+            if let closes = request.lineupClosesAt, await GroupActivityPolicy.waitForBoundary(closes) {
+                activityNow = GroupActivityPolicy.now
+            }
+        }
         .onChange(of: count) { _, value in
             if let activeSeat, activeSeat >= value { self.activeSeat = nil }
         }
@@ -610,8 +617,11 @@ struct GroupBilliardsEntryView: View {
         backendVariant != .folk || scores.prefix(count).allSatisfy { $0.isEmpty || Int($0) != nil }
     }
 
+    @State private var activityNow = GroupActivityPolicy.now
+
     private var canSubmit: Bool {
         guard ready else { return false }
+        if request.mode == .arrange, let closes = request.lineupClosesAt, activityNow >= closes { return false }
         if request.mode == .manual, backendVariant == .folk { return validFolkScores && netTotal == 0 }
         return true
     }
@@ -785,6 +795,8 @@ struct GroupBilliardsEntryView: View {
         do { try rules.validate() } catch { self.error = groupErrorMessage(error); return }
         let success = await store.perform {
             let lineup: GroupBilliardsLineup = try await store.repository.read("/\(detail.group.id)/activities/\(request.activityID ?? "")/lineup")
+            guard lineup.canManage && lineup.activity.canArrange(at: GroupActivityPolicy.now),
+                  store.matchesIdentity(account, revision: revision) else { throw GroupBilliardsError.result }
             var sessions = lineup.sessions.filter { $0.id != request.activitySessionID }.map(\.submission)
             let edited = lineup.sessions.first { $0.id == request.activitySessionID }
             let order = edited?.orderNo ?? ((sessions.map(\.orderNo).max() ?? 0) + 1)

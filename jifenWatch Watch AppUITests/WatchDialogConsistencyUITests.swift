@@ -78,6 +78,24 @@ final class WatchDialogConsistencyUITests: XCTestCase {
         }
     }
 
+    func testBeachVolleyballShowsJoinedNamesAfterSetup() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        tapSportTile("沙滩排球", in: app)
+
+        let start = app.buttons["开始"]
+        XCTAssertTrue(start.waitForExistence(timeout: 4))
+        start.tap()
+        let teamNames = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", " / "))
+        XCTAssertTrue(teamNames.firstMatch.waitForExistence(timeout: 4))
+        XCTAssertEqual(teamNames.count, 2)
+
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).press(forDuration: 1)
+        XCTAssertTrue(app.buttons["结束比赛"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["编辑"].exists)
+    }
+
     func testSnookerPanelsAndSetupCommonNamePicker() throws {
         let app = XCUIApplication()
         app.launch()
@@ -219,16 +237,22 @@ final class WatchDialogConsistencyUITests: XCTestCase {
         start.tap()
         XCTAssertTrue(app.buttons["暂停"].waitForExistence(timeout: 5))
 
-        let nextHalf = app.buttons["进入下半场"]
+        let nextHalf = app.buttons["watch_football_period_action"]
         XCTAssertTrue(nextHalf.waitForExistence(timeout: 70))
+        XCTAssertEqual(nextHalf.label, "进入下半场")
         nextHalf.tap()
         XCTAssertTrue(app.staticTexts["进入下半场？"].waitForExistence(timeout: 4))
         let confirm = app.buttons["确定"].exists ? app.buttons["确定"] : app.buttons["确认"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 3))
         confirm.tap()
 
-        let secondHalf = app.buttons.matching(NSPredicate(format: "value BEGINSWITH %@", "下半场")).firstMatch
-        XCTAssertTrue(secondHalf.waitForExistence(timeout: 5))
+        let resume = app.buttons["继续"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        XCTAssertEqual(resume.value as? String, "下半场 00:00")
+        sleep(2)
+        XCTAssertEqual(resume.value as? String, "下半场 00:00")
+        resume.tap()
+        XCTAssertTrue(app.buttons["暂停"].waitForExistence(timeout: 5))
     }
 
     func testArcheryFinishUsesSharedTieLayout() throws {

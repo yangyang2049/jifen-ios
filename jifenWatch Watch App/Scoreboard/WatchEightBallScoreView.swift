@@ -149,11 +149,15 @@ struct WatchEightBallScoreView: View {
                 onRight: { addRack(eightBallLogicalSide(onScreen: .right)) }
             )
             if showsTargetBadge {
-                GeometryReader { proxy in
-                    targetBadge.position(x: proxy.size.width / 2, y: proxy.size.height / 2)
-                }
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
+                targetBadge
+                    .padding(.bottom, isHorizontal ? 8 : 0)
+                    .padding(.trailing, isHorizontal ? 0 : 8)
+                    .frame(
+                        maxWidth: .infinity, maxHeight: .infinity,
+                        alignment: isHorizontal ? .bottom : .trailing
+                    )
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
             }
             if showMenu {
                 WatchScoreboardMenuOverlay(
@@ -323,7 +327,7 @@ struct WatchEightBallScoreView: View {
             .foregroundStyle(.white.opacity(0.9))
 
         return ZStack {
-            // Both vertical names clear the target badge by the same distance.
+            // Keep the same clearance on both sides of the center line.
             WatchScoreboardFace(
                 isHorizontal: isHorizontal,
                 topInset: Self.targetClearance,

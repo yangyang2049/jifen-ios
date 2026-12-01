@@ -545,7 +545,11 @@ struct ScoreboardStyleEditOverlayView: View {
         let sideW = max(0, (viewport.width - centerW) / 2)
         let panel = CGSize(width: sideW, height: viewport.height)
         let layout = ScoreboardLayoutMetrics.basketballTeamPanelLayout(
-            panelSize: panel, outerSafeAreaInset: 0, isLargeScreen: isLargeLayout
+            panelSize: panel,
+            outerSafeAreaInset: 0,
+            isLargeScreen: isLargeLayout,
+            scoreButtonsInRow: ScoreboardLayoutMetrics.basketballUsesScoreButtonRow(viewport: viewport),
+            scoreButtonCount: displayOutputs.displayState?.gameType == "three_basketball" ? 2 : 3
         )
         return (panel, layout)
     }
@@ -598,7 +602,7 @@ struct ScoreboardStyleEditOverlayView: View {
                     horizontalPadding: 0,
                     nameAvailableWidth: geometry.layout.nameContentWidth,
                     scoreAvailableWidth: geometry.layout.scoreContentWidth,
-                    reservedHeight: 76,
+                    reservedHeight: geometry.layout.scoreReservedHeight,
                     isLargeScreen: isLargeLayout
                 )
             )
@@ -667,7 +671,7 @@ struct ScoreboardStyleEditOverlayView: View {
                 horizontalPadding: 0,
                 nameAvailableWidth: nameContentWidth,
                 scoreAvailableWidth: scoreContentWidth,
-                reservedHeight: 76,
+                reservedHeight: layout.scoreReservedHeight,
                 isLargeScreen: Theme.usesPadLayout
             )
         )

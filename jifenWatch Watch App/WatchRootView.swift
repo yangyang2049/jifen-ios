@@ -310,6 +310,18 @@ struct WatchRootView: View {
                     resumedRestState: tennisResumeRestState(),
                     resumedActionLog: activeResumeSession?.actionLog
                 )
+            case .volleyball(let maxSets), .beachVolleyball(let maxSets), .airVolleyball(let maxSets):
+                let gameType = route.volleyballGameType ?? .beachVolleyball
+                WatchRallyScoreView(
+                    gameType: gameType,
+                    rules: Self.rallyRuleSet(for: gameType, maxSets: maxSets),
+                    initialState: rallyInitialState(for: route),
+                    linkedSessionId: linkedSessionId,
+                    resumeBundle: rallyResumeBundle(),
+                    resumedStartTime: activeResumeSession?.startedAt,
+                    resumedRestState: rallyResumeRestState(),
+                    resumedActionLog: activeResumeSession?.actionLog
+                )
             case .shuttlecock(let maxSets):
                 WatchRallyScoreView(
                     gameType: .shuttlecock,
@@ -474,6 +486,13 @@ struct WatchRootView: View {
             )
         case .pickleball, .pickleballDoubles:
             configuredRallyDestination(config, singles: .pickleball, doubles: .pickleballDoubles)
+        case .volleyball, .beachVolleyball, .airVolleyball:
+            let gameType = config.sport.gameType.scoreCoreGameType ?? .beachVolleyball
+            WatchRallyScoreView(
+                gameType: gameType,
+                rules: Self.rallyRuleSet(for: gameType, maxSets: config.maxSets),
+                initialState: WatchSetupPayloadMapper.rallyState(for: config)
+            )
         case .shuttlecock:
             WatchRallyScoreView(
                 gameType: .shuttlecock,
@@ -488,7 +507,7 @@ struct WatchRootView: View {
             )
         case .foosball:
             WatchRallyScoreView(
-                gameType: .foosball,
+                gameType: config.foosballDoubles ? .foosballDoubles : .foosball,
                 rules: .foosball(maxSets: config.maxSets),
                 initialState: WatchSetupPayloadMapper.rallyState(for: config)
             )
@@ -688,6 +707,9 @@ struct WatchRootView: View {
                  (.badmintonDoubles(_), .badmintonDoubles),
                  (.pickleball(_), .pickleball), (.pickleball(_), .pickleballDoubles),
                  (.pickleballDoubles(_), .pickleballDoubles),
+                 (.volleyball(_), .volleyball),
+                 (.beachVolleyball(_), .beachVolleyball),
+                 (.airVolleyball(_), .airVolleyball),
                  (.shuttlecock(_), .shuttlecock),
                  (.squash(_), .squash),
                  (.foosball(_), .foosball), (.foosball(_), .foosballDoubles),
@@ -731,7 +753,7 @@ struct WatchRootView: View {
         switch gameType {
         case .pingpong, .pingpongDoubles, .badminton, .badmintonDoubles,
              .pickleball, .pickleballDoubles,
-             .shuttlecock, .squash, .foosball, .foosballDoubles:
+             .shuttlecock, .squash, .foosball, .foosballDoubles, .volleyball, .beachVolleyball, .airVolleyball:
             return true
         default:
             return false
@@ -746,6 +768,12 @@ struct WatchRootView: View {
             return .badminton(maxSets: maxSets)
         case .pickleball, .pickleballDoubles:
             return .pickleball(maxSets: maxSets)
+        case .volleyball:
+            return .volleyball(maxSets: maxSets)
+        case .beachVolleyball:
+            return .beachVolleyball(maxSets: maxSets)
+        case .airVolleyball:
+            return .airVolleyball(maxSets: maxSets)
         case .shuttlecock:
             return .shuttlecock(maxSets: maxSets)
         case .squash:
@@ -876,6 +904,8 @@ enum LinkedSetupConfirmCopy {
             return NSLocalizedString("linked_score_sport_nine_ball", value: "追分", comment: "")
         case .snooker:
             return NSLocalizedString("linked_score_sport_snooker", value: "斯诺克", comment: "")
+        case .volleyball, .beachVolleyball, .airVolleyball:
+            return WatchGameType(scoreCoreGameType: gameType)?.displayName ?? gameType.rawValue
         case .shuttlecock:
             return NSLocalizedString("linked_score_sport_shuttlecock", value: "毽子", comment: "")
         case .squash:

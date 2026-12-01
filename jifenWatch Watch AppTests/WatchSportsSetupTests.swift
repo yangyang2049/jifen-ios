@@ -844,7 +844,8 @@ final class WatchSportsSetupTests: XCTestCase {
         XCTAssertFalse(pickleball.pickleballUseRallyScoring)
 
         let eightBall = WatchSportsSetupDraft(sport: .eightBall, preferences: preferences)
-        XCTAssertEqual(eightBall.eightBallTargetRacks, 5)
+        XCTAssertEqual(eightBall.eightBallTargetRacks, 3)
+        XCTAssertEqual(WatchSportsSetupDraft.eightBallRackOptions, [1, 3, 5, 7])
         XCTAssertEqual(eightBall.eightBallHandicapBeneficiary, .none)
 
         let snooker = WatchSportsSetupDraft(sport: .snooker, preferences: preferences)
@@ -1979,6 +1980,63 @@ final class WatchSportsSetupTests: XCTestCase {
         XCTAssertEqual(WatchCatalogIconAssets.game(.shuttlecock), "icon_3d_shuttlecock")
         XCTAssertEqual(WatchCatalogIconAssets.game(.squash), "icon_3d_squash")
         XCTAssertEqual(WatchCatalogIconAssets.game(.foosball), "icon_3d_foosball")
+    }
+
+    func testIndoorVolleyballSetupCreatesNamedTeamsAndUsesSportRules() throws {
+        let cases: [(WatchSetupSport, Int, Int)] = [(.volleyball, 5, 25), (.airVolleyball, 3, 21)]
+        for (sport, sets, points) in cases {
+            var draft = WatchSportsSetupDraft(sport: sport, preferences: preferences)
+            XCTAssertEqual(draft.playerCount, 2)
+            draft.playerNames[0] = "One"
+            draft.playerNames[1] = "Two"
+            draft.servingSide = "right"
+            let state = try XCTUnwrap(WatchSetupPayloadMapper.rallyState(for: .init(draft: draft)))
+            XCTAssertEqual(state.leftName, "One")
+            XCTAssertEqual(state.rightName, "Two")
+            XCTAssertEqual(state.rules.maxSets, sets)
+            XCTAssertEqual(state.rules.pointsToWinSet, points)
+            XCTAssertEqual(state.rules.finalSetPointsToWin, 15)
+            XCTAssertEqual(state.servingSide, .right)
+            XCTAssertNil(state.doubles)
+        }
+    }
+
+    func testBeachVolleyballSetupCreatesTwoNamesPerSide() throws {
+        XCTAssertTrue(WatchHomeItem.allCases.contains(.beachVolleyball))
+        var draft = WatchSportsSetupDraft(sport: .beachVolleyball, preferences: preferences)
+        XCTAssertEqual(draft.playerCount, 4)
+        draft.playerNames = ["Ada", "Bea", "Cai", "Dee"]
+        let initial = try XCTUnwrap(WatchSetupPayloadMapper.rallyState(for: .init(draft: draft)))
+        XCTAssertEqual(initial.leftName, "Ada / Bea")
+        XCTAssertEqual(initial.rightName, "Cai / Dee")
+        XCTAssertEqual(initial.rules.finalSetPointsToWin, 15)
+        XCTAssertEqual(initial.rules.sideSwitchEveryTotalPoints, 7)
+        XCTAssertNil(initial.doubles)
+        XCTAssertEqual(initial.competitionPlayerNames, ["Ada", "Bea", "Cai", "Dee"])
+
+        let leftPlayers = BeachVolleyballNames.split(initial.leftName)
+        XCTAssertEqual(leftPlayers, ["Ada", "Bea"])
+        XCTAssertEqual(BeachVolleyballNames.split("Legacy team"), ["Legacy team", ""])
+        XCTAssertEqual(BeachVolleyballNames.join(leftPlayers[0], "Eli"), "Ada / Eli")
+    }
+
+    func testRallyModeChangesKeepPlayersOnTheirOriginalSides() throws {
+        var shuttle = WatchSportsSetupDraft(sport: .shuttlecock, preferences: preferences)
+        shuttle.playerNames = ["A1", "A2", "A3", "B1", "B2", "B3"]
+        shuttle.shuttlecockFormat = .doubles
+        XCTAssertEqual(shuttle.enteredPlayerNames, ["A1", "A2", "B1", "B2"])
+        let doubles = try XCTUnwrap(WatchSetupPayloadMapper.rallyState(for: .init(draft: shuttle)))
+        XCTAssertNotNil(doubles.doubles)
+        shuttle.shuttlecockFormat = .singles
+        XCTAssertEqual(shuttle.enteredPlayerNames, ["A1", "B1"])
+
+        var foosball = WatchSportsSetupDraft(sport: .foosball, preferences: preferences)
+        foosball.playerNames = ["A1", "A2", "B1", "B2"]
+        foosball.foosballDoubles = false
+        XCTAssertEqual(foosball.enteredPlayerNames, ["A1", "B1"])
+        foosball.foosballDoubles = true
+        let state = try XCTUnwrap(WatchSetupPayloadMapper.rallyState(for: .init(draft: foosball)))
+        XCTAssertNotNil(state.doubles)
     }
 
     func testShuttlecockSquashAndFoosballBuildRallyStates() throws {

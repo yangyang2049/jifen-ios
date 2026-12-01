@@ -312,6 +312,37 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         XCTAssertEqual(timerRecord.detailedActions?.last?.operationCode, "timer_progress")
     }
 
+    func testBasketballArchiveRetainsClockProgressAfterClockResetWithoutTickEvents() throws {
+        let state = BasketballMatchEngine.initial(leftName: "A", rightName: "B", gameMode: .threeXThree)
+        let session = ScoreSession<BasketballMatchState, BasketballMatchEvent>(
+            gameType: .threeBasketball,
+            ruleFamily: .s2,
+            reducerType: ScoreboardKernelRegistry.descriptor(for: .threeBasketball).reducerType,
+            state: state,
+            participants: participants
+        )
+        var context = ScoreSessionRecordContext()
+        context.basketballClockTicks = 12
+        let bundle = ScoreSessionResumeBundle<BasketballMatchState, BasketballMatchEvent, BasketballMatchIntent>(
+            replaySeed: session,
+            currentSession: session,
+            undoFrames: [],
+            timeline: [],
+            auxiliaryPayload: context.encoded
+        )
+        let record = try XCTUnwrap(AbandonedResumeRecordBuilder.build(
+            envelope: envelope(
+                sessionID: session.sessionId,
+                gameType: .threeBasketball,
+                payloadKind: .scoreSessionBundle,
+                payload: try JSONEncoder().encode(bundle)
+            ),
+            abandonedAt: Date(timeIntervalSince1970: 200)
+        ))
+        XCTAssertEqual(record.totalScoreChanges, 12)
+        XCTAssertEqual(record.detailedActions?.last?.operationCode, "timer_progress")
+    }
+
     func testAbandonedBundlePreservesAuxiliaryActionAndDetailedTimelines() throws {
         let initial = LineScoreState(leftName: "A", rightName: "B")
         var scored = initial

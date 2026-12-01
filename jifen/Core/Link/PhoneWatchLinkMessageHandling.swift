@@ -98,6 +98,10 @@ extension PhoneWatchLinkService {
                 failSetupAcceptance(sessionId: accepted.sessionId, reason: .incompatibleProtocol)
                 return true
             }
+            if let gameType = activeSession?.gameType, !LinkProtocol.supportsLinkedSport(gameType, peer: negotiated) {
+                failSetupAcceptance(sessionId: accepted.sessionId, reason: .incompatibleProtocol)
+                return true
+            }
             let supportsCompressedFinish = negotiated.contains(.compressedFinish) && accepted.supportsCompressedFinish == true
             if activeSession?.gameType == .basketballTraining, !supportsCompressedFinish {
                 failSetupAcceptance(sessionId: accepted.sessionId, reason: .unsupportedSport)

@@ -52,8 +52,13 @@ public enum LinkProtocol {
         .sharedIntentSync,
         .setupCommit,
         .sessionEndReceipt,
+        .nineBallRackGuards,
         scoreSemantics
     ]
+
+    public static func supportsLinkedSport(_ gameType: GameType, peer: Set<LinkCapability>) -> Bool {
+        gameType != .nineBall || peer.contains(.nineBallRackGuards)
+    }
 
     /// Open-subset handshake check: required capabilities must all be present,
     /// unknown extra capabilities from a newer peer are tolerated (and simply
@@ -85,6 +90,7 @@ public struct LinkCapability: RawRepresentable, Codable, Hashable, Sendable {
     public static let sharedIntentSync = Self(rawValue: "sharedIntentSync")
     public static let setupCommit = Self(rawValue: "setupCommit")
     public static let sessionEndReceipt = Self(rawValue: "sessionEndReceipt")
+    public static let nineBallRackGuards = Self(rawValue: "nineBallRackGuards")
 }
 
 public struct LinkedMatchHandle: Codable, Equatable, Hashable, Sendable {

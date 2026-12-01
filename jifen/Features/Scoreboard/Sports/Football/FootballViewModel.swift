@@ -24,6 +24,8 @@ class FootballViewModel: LineScoreViewModel {
     private let clockAnchorWall: Int64
     private let clockAnchorUptime: UInt64
     private(set) var clockRevision = 0
+    /// 足球到点触觉计数：只在实时走表路径递增，界面据此每事件只响一次。
+    private(set) var clockFeedback = FootballClockFeedback()
     @ObservationIgnored var submitLinkedIntent: (@MainActor (LinkedScoreboardIntent) -> Bool)?
     private var confirmedLinkedState: FootballMatchState?
     private var linkedDisplayEpochMilliseconds: Int64 = 0
@@ -129,6 +131,19 @@ class FootballViewModel: LineScoreViewModel {
         return true
     }
 
+    /// 每秒实时刷新：先结算到点，再记录一次性触觉事件（进入补时 / 阶段到点）。
+    /// 计数只在走表推进时递增；恢复、重置、换半场只对齐，界面据此只响一次。
+    func tickClock() {
+        let wasRunning = clockIsRunning
+        _ = checkClockExpiry()
+        clockFeedback.recordLiveAdvance(
+            state: activeFootballState,
+            elapsedSeconds: clockElapsedSeconds,
+            wasRunning: wasRunning,
+            at: Self.wallClockMilliseconds()
+        )
+    }
+
     func checkClockExpiry() -> Bool {
         let wasRunning = clockIsRunning
         if confirmedLinkedState != nil {
@@ -149,6 +164,11 @@ class FootballViewModel: LineScoreViewModel {
         var timer = restored.state
         timer.savedWallClockMilliseconds = localClockMilliseconds
         standaloneState = makeStandaloneState(timer: timer)
+        clockFeedback.align(
+            state: standaloneState,
+            elapsedSeconds: clockElapsedSeconds,
+            at: Self.wallClockMilliseconds()
+        )
         clockRevision &+= 1
     }
 
@@ -159,6 +179,11 @@ class FootballViewModel: LineScoreViewModel {
             halfLengthSeconds: standaloneState.timer.halfLengthSeconds,
             savedWallClockMilliseconds: localClockMilliseconds
         ))
+        clockFeedback.align(
+            state: standaloneState,
+            elapsedSeconds: clockElapsedSeconds,
+            at: Self.wallClockMilliseconds()
+        )
         clockRevision &+= 1
     }
 
@@ -168,6 +193,11 @@ class FootballViewModel: LineScoreViewModel {
             leftName: leftTeam.name, rightName: rightTeam.name, isFiveAside: gameType == .football5v5,
             halfLengthSeconds: halfLengthSeconds ?? standaloneState.timer.halfLengthSeconds,
             at: localClockMilliseconds
+        )
+        clockFeedback.align(
+            state: standaloneState,
+            elapsedSeconds: clockElapsedSeconds,
+            at: Self.wallClockMilliseconds()
         )
         clockRevision &+= 1
     }
@@ -262,6 +292,12 @@ class FootballViewModel: LineScoreViewModel {
         standaloneState = FootballMatchReducer.settleClock(state: state, at: Self.wallClockMilliseconds())
         standaloneState.timer.savedWallClockMilliseconds = localClockMilliseconds
         confirmedLinkedState = nil
+        // 联动转独立是恢复语义：只对齐计数，不在切换瞬间补震。
+        clockFeedback.align(
+            state: standaloneState,
+            elapsedSeconds: clockElapsedSeconds,
+            at: Self.wallClockMilliseconds()
+        )
         if !state.finished {
             controller?.gameActions = actions.compactMap(Self.standaloneAction)
         }

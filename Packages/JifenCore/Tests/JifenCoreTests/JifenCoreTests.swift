@@ -175,7 +175,7 @@ private struct CounterReducer: DomainReducer {
     #expect(!state.gameRunning)
 }
 
-@Test func basketballFiveByFiveTieAtFinalBuzzerStartsOvertime() {
+@Test func basketballFiveByFiveTieAtFinalBuzzerWaitsForOvertimeConfirmation() {
     var state = BasketballMatchEngine.initial(leftName: "Home", rightName: "Away", gameMode: .fiveVFive)
     state.leftScore = 88
     state.rightScore = 88
@@ -185,9 +185,12 @@ private struct CounterReducer: DomainReducer {
     state.gameRunning = true
     state.shotRunning = true
 
-    let next = BasketballMatchEngine.tickClock(state)
-    #expect(!next.finished)
+    let ended = BasketballMatchEngine.tickClock(state)
+    #expect(!ended.finished && !ended.isOvertime && ended.canAdvancePeriod)
+    #expect(ended.gameTimeSeconds == 0)
+    let next = BasketballMatchEngine.advanceToNextPeriod(ended)
     #expect(next.isOvertime)
+    #expect(!next.gameRunning)
     #expect(next.gameTimeSeconds == BasketballMatchEngine.overtimeSeconds())
     #expect(next.overtimeStartScore == 88)
 }

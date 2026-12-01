@@ -279,6 +279,23 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(result.team2Player2Name, "乙二")
     }
 
+    func testBeachVolleyballSetupBuildsTwoPlayerLabels() {
+        var draft = SportsSetupDraft()
+        draft.team1Player1Name = " Ada / Club "
+        draft.team1Player2Name = "Bea"
+        draft.team2Player1Name = "Cai"
+        draft.team2Player2Name = " Dee "
+        let result = draft.makeResult(gameType: .beachVolleyball, usesDoublesPlayerInputs: true)
+        XCTAssertEqual(result.team1Name, "Ada / Club / Bea")
+        XCTAssertEqual(result.team2Name, "Cai / Dee")
+        XCTAssertEqual(result.team1Player1Name, "Ada / Club")
+        XCTAssertEqual(result.team1Player2Name, "Bea")
+        XCTAssertEqual(result.team2Player1Name, "Cai")
+        XCTAssertEqual(result.team2Player2Name, "Dee")
+        XCTAssertEqual(result.beachVolleyballPlayerNames, ["Ada / Club", "Bea", "Cai", "Dee"])
+        XCTAssertEqual(result.competitionFormat, .doubles)
+    }
+
     func testShuttlecockTeamFormatBuildsThreePlayerTeamNames() {
         var draft = SportsSetupDraft()
         draft.initialize(

@@ -401,7 +401,8 @@ struct LocalBooking: Identifiable, Codable, Equatable, Hashable {
     func makeStartRequest(preferences: PreferencesManager = .shared) -> BookingStartRequest? {
         guard let gameType = resolvedGameType else { return nil }
 
-        let isSingles = sportType.supportsSinglesAndDoubles ? matchMode != .doubles : true
+        let isBeachVolleyball = sportType == .beachVolleyball
+        let isSingles = !isBeachVolleyball && (!sportType.supportsSinglesAndDoubles || matchMode != .doubles)
         let participants = Self.normalizedParticipants(participantNames)
         let defaults = DefaultParticipantNames.resolve(for: gameType, isSingles: isSingles)
         let doublesDefaults = DefaultParticipantNames.doublesMembers
@@ -423,7 +424,19 @@ struct LocalBooking: Identifiable, Codable, Equatable, Hashable {
         var rightTop: String?
         var rightBottom: String?
 
-        if sportType.supportsSinglesAndDoubles, !isSingles {
+        if isBeachVolleyball {
+            let left = BeachVolleyballNames.split(clean(team1Name) ?? "", first: redTopName, second: redBottomName)
+            let right = BeachVolleyballNames.split(clean(team2Name) ?? "", first: blueTopName, second: blueBottomName)
+            let hasLeftPreset = clean(team1Name) != nil || redTopName != nil || redBottomName != nil
+            let hasRightPreset = clean(team2Name) != nil || blueTopName != nil || blueBottomName != nil
+            let legacySideLabels = participants.count == 2 && !hasLeftPreset && !hasRightPreset
+            leftTop = hasLeftPreset ? left[0] : participant(0) ?? doublesDefaults[0]
+            leftBottom = hasLeftPreset || legacySideLabels ? left[1] : participant(1) ?? doublesDefaults[1]
+            rightTop = hasRightPreset ? right[0] : participant(legacySideLabels ? 1 : 2) ?? doublesDefaults[2]
+            rightBottom = hasRightPreset || legacySideLabels ? right[1] : participant(3) ?? doublesDefaults[3]
+            leftName = BeachVolleyballNames.join(leftTop ?? "", leftBottom ?? "")
+            rightName = BeachVolleyballNames.join(rightTop ?? "", rightBottom ?? "")
+        } else if sportType.supportsSinglesAndDoubles, !isSingles {
             leftTop = clean(redTopName) ?? participant(0) ?? doublesDefaults[0]
             leftBottom = clean(redBottomName) ?? participant(1) ?? doublesDefaults[1]
             rightTop = clean(blueTopName) ?? participant(2) ?? doublesDefaults[2]
@@ -438,7 +451,9 @@ struct LocalBooking: Identifiable, Codable, Equatable, Hashable {
         setup.tieBreakPoints = tieBreakPoints
         setup.tennisDeuceMode = Self.normalizedTennisDeuceMode(tennisDeuceMode)
 
-        if sportType.supportsSinglesAndDoubles {
+        if isBeachVolleyball { setup.competitionFormat = .doubles }
+
+        if sportType.supportsSinglesAndDoubles || isBeachVolleyball {
             setup.isSingles = isSingles
             setup.team1Player1Name = leftTop
             setup.team1Player2Name = leftBottom

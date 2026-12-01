@@ -74,7 +74,7 @@ struct CreateBookingPage: View {
     }
 
     private var isDoubles: Bool {
-        sportType.supportsSinglesAndDoubles && matchMode == .doubles
+        sportType == .beachVolleyball || (sportType.supportsSinglesAndDoubles && matchMode == .doubles)
     }
 
     var body: some View {
@@ -617,8 +617,8 @@ struct CreateBookingPage: View {
             locationLat: source?.locationLat,
             locationLng: source?.locationLng,
             matchMode: sportType.supportsSinglesAndDoubles ? matchMode : nil,
-            team1Name: cleaned(team1Name),
-            team2Name: cleaned(team2Name),
+            team1Name: cleaned(sportType == .beachVolleyball ? BeachVolleyballNames.join(redTopName, redBottomName) : team1Name),
+            team2Name: cleaned(sportType == .beachVolleyball ? BeachVolleyballNames.join(blueTopName, blueBottomName) : team2Name),
             redTopName: isDoubles ? cleaned(redTopName) : nil,
             redBottomName: isDoubles ? cleaned(redBottomName) : nil,
             blueTopName: isDoubles ? cleaned(blueTopName) : nil,
@@ -681,10 +681,19 @@ struct CreateBookingPage: View {
         matchMode = booking.matchMode ?? .singles
         team1Name = booking.team1Name ?? ""
         team2Name = booking.team2Name ?? ""
-        redTopName = booking.redTopName ?? ""
-        redBottomName = booking.redBottomName ?? ""
-        blueTopName = booking.blueTopName ?? ""
-        blueBottomName = booking.blueBottomName ?? ""
+        if booking.sportType == .beachVolleyball {
+            let left = BeachVolleyballNames.split(team1Name, first: booking.redTopName, second: booking.redBottomName)
+            let right = BeachVolleyballNames.split(team2Name, first: booking.blueTopName, second: booking.blueBottomName)
+            redTopName = left[0]
+            redBottomName = left[1]
+            blueTopName = right[0]
+            blueBottomName = right[1]
+        } else {
+            redTopName = booking.redTopName ?? ""
+            redBottomName = booking.redBottomName ?? ""
+            blueTopName = booking.blueTopName ?? ""
+            blueBottomName = booking.blueBottomName ?? ""
+        }
         maxSets = booking.maxSets
         pointsPerSet = booking.pointsPerSet
         tieBreakPoints = booking.tieBreakPoints

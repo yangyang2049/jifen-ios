@@ -72,7 +72,7 @@ struct CommonNamesManagementView: View {
                         categoryChips
                     }
 
-                    if filteredNames.isEmpty && selectedType == .team {
+                    if filteredNames.isEmpty && (selectedType == .team || isEditMode || isSearchActive) {
                         emptyState
                     } else {
                         namesList
@@ -232,12 +232,12 @@ struct CommonNamesManagementView: View {
         VStack(spacing: Theme.md) {
             Spacer()
             EmptyStateCourtIcon(size: 44)
-            Text(currentNames.isEmpty
+            Text(!isSearchActive
                  ? NSLocalizedString("common_names_empty", value: "暂无常用名称", comment: "")
                  : NSLocalizedString("common_names_no_search_results", value: "无搜索结果", comment: ""))
                 .font(.system(size: 15))
                 .foregroundColor(Theme.textSecondary)
-            if currentNames.isEmpty && !isEditMode {
+            if !isSearchActive && !isEditMode {
                 Text(NSLocalizedString(
                     "common_names_management_empty_hint",
                     value: "计分时输入的队伍或选手名称会自动保存在这里，下次可以快速选择。",

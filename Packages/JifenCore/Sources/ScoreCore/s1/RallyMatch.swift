@@ -589,6 +589,7 @@ public struct RallyCurrentSetReplay: Codable, Equatable, Sendable {
 public enum RallyMatchIntent: Codable, Equatable, Sendable {
     case pointWon(MatchSide)
     case setNames(left: String, right: String)
+    case setBeachVolleyballPlayers([String])
     case adjustPoints(side: MatchSide, delta: Int)
     case adjustSets(side: MatchSide, delta: Int)
     case setDoublesPlayerName(slot: Int, name: String)
@@ -689,6 +690,17 @@ public struct RallyMatchReducer: DomainReducer {
             return pointWon(side, state: state)
         case .setNames(let left, let right):
             return .init(state: withNames(left: left, right: right, state: state))
+        case .setBeachVolleyballPlayers(let names):
+            guard names.count == 4 else { return .init(state: state) }
+            var next = withNames(
+                left: BeachVolleyballNames.join(names[0], names[1]),
+                right: BeachVolleyballNames.join(names[2], names[3]),
+                state: state
+            )
+            guard !next.leftName.isEmpty, !next.rightName.isEmpty else { return .init(state: state) }
+            next.competitionFormat = .doubles
+            next.competitionPlayerNames = names.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            return .init(state: next)
         case .adjustPoints(let side, let delta):
             return adjustPoints(side: side, delta: delta, state: state)
         case .adjustSets(let side, let delta):
@@ -1482,5 +1494,22 @@ public struct RallyMatchReducer: DomainReducer {
             return forfeitingSide.opposite
         }
         return state.leftSets == state.rightSets ? nil : (state.leftSets > state.rightSets ? .left : .right)
+    }
+}
+
+
+/// Beach volleyball names use the same side labels as other rally sports on the wire.
+public enum BeachVolleyballNames {
+    public static func split(_ name: String, first: String? = nil, second: String? = nil) -> [String] {
+        if first != nil || second != nil { return [first ?? "", second ?? ""] }
+        let names = name.components(separatedBy: " / ")
+        return names.count == 2 && names.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+            ? names : [name, ""]
+    }
+
+    public static func join(_ first: String, _ second: String) -> String {
+        [first, second].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " / ")
     }
 }

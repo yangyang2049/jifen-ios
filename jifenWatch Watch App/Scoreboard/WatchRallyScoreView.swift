@@ -20,7 +20,6 @@ struct WatchRallyScoreView: View {
     @State private var store: WatchReducerSessionStore<RallyMatchReducer>
     @State private var showMenu = false
     @State private var matchStartTime = Date()
-    @State private var didTransferFinishedRecord = false
     @State private var scoreboardLayout: String = "horizontal"
     @State private var restState: WatchRestState?
     @State private var showSideExchangeToast = false
@@ -844,7 +843,10 @@ struct WatchRallyScoreView: View {
         }
         guard store.state.finished, !didFinalizeFinish else { return true }
         finishUndoAvailable = false
-        let saved = transferLocalFinishedRecordIfNeeded(store.state)
+        let saved = store.saveFinishedRecord(
+            into: resumeStore, gameType: gameType,
+            recordID: "w_\(store.machine.currentSession.sessionId.uuidString)"
+        )
         guard saved else {
             showRecordSaveFailure = true
             return false
@@ -899,7 +901,6 @@ struct WatchRallyScoreView: View {
         finishTask?.cancel()
         showFinishedOverlay = false
         finishUndoAvailable = false
-        didTransferFinishedRecord = false
         didFinalizeFinish = false
         restTriggers.reset()
         sideExchangeTask?.cancel()
@@ -935,7 +936,6 @@ struct WatchRallyScoreView: View {
             finishTask?.cancel()
             showFinishedOverlay = false
             restState = nil
-            didTransferFinishedRecord = false
             didFinalizeFinish = false
             restTriggers.reset()
             sideExchangeTask?.cancel()
@@ -1099,6 +1099,7 @@ struct WatchRallyScoreView: View {
 
     private var resumeEmoji: String {
         switch gameType {
+        case .volleyball, .beachVolleyball, .airVolleyball: return "🏐"
         case .badminton, .badmintonDoubles, .shuttlecock: return "🏸"
         case .pingpong, .pingpongDoubles: return "🏓"
         case .pickleball, .pickleballDoubles: return "🏓"
@@ -1108,18 +1109,6 @@ struct WatchRallyScoreView: View {
         }
     }
 
-    private func transferLocalFinishedRecordIfNeeded(_ state: RallyMatchState) -> Bool {
-        guard !didTransferFinishedRecord else { return true }
-        let end = Date()
-        guard let record = WatchScoreboardRecord(
-            localSnapshot: .rally(state), gameType: gameType,
-            id: "w_\(UUID().uuidString)", startTime: matchStartTime, endTime: end,
-            detailedActions: store.actionLog.detailedActions, totalScoreChanges: store.actionLog.scoreChangeCount
-        ) else { return false }
-        guard resumeStore.saveFinishedRecord(record) else { return false }
-        didTransferFinishedRecord = true
-        return true
-    }
 }
 
 /// Keeps the scoreboard frozen while the phone is still confirming a finish.

@@ -120,6 +120,17 @@ nonisolated struct GroupActivity: Codable, Identifiable, Sendable {
     var canCancel: Bool { status == "recruiting" && gameId.isEmpty && (startedGameCount ?? 0) == 0 }
     func canEdit(at now: Int64) -> Bool { status == "recruiting" && startsAt > now && gameId.isEmpty && (completedSessionCount ?? 0) == 0 && (startedGameCount ?? 0) == 0 }
     func registrationOpen(at now: Int64) -> Bool { ["recruiting", "in_progress"].contains(status) && (registrationClosesAt ?? startsAt) > now }
+    var lineupClosesAt: Int64 { isDirect ? startsAt : min(startsAt, registrationClosesAt ?? startsAt) }
+    func canArrange(at now: Int64, lineup: GroupActivityLineup? = nil) -> Bool {
+        guard ["recruiting", "in_progress"].contains(status) else { return false }
+        if isMulti {
+            return now < lineupClosesAt || (lineup?.activityId == id && lineup?.requiresRepair == true)
+        }
+        return now < lineupClosesAt && gameId.isEmpty && (startedGameCount ?? 0) == 0
+    }
+    func isHistorical(at now: Int64) -> Bool {
+        status == "completed" || status == "cancelled" || (status == "recruiting" && startsAt <= now)
+    }
     var registrationOpen: Bool { registrationOpen(at: Int64(Date().timeIntervalSince1970 * 1000)) }
     var date: Date { Date(timeIntervalSince1970: Double(startsAt) / 1000) }
 }

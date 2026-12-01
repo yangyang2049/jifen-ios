@@ -1200,6 +1200,7 @@
 "key_point_match" = "போட்டி புள்ளி";
 "football_post_regulation_action" = "வழக்கமான ஆட்ட நேரத்திற்குப் பிறகு";
 "football_second_half" = "இரண்டாம் பாதி";
+"football_second_half_over" = "இரண்டாம் பாதி முடிந்தது";
 "football_switch_extra_time_half" = "கூடுதல் நேரத்தின் இரண்டாம் பாதியைத் தொடங்கவும்";
 "football_switch_half" = "இரண்டாம் பாதி";
 "football_switch_half_message" = "முதல் பாதி இடைநிறுத்தப்படும், மீண்டும் திறக்க முடியாது.";
@@ -2509,7 +2510,7 @@
 "nine_ball_first_breaker" = "Opening breaker";
 "nine_ball_small_gold_all_pay" = "All opponents pay for small gold";
 "nine_ball_gold_retains_break" = "Big gold / golden 9 winner breaks again";
-"nine_ball_legacy_rules" = "Legacy rules";
+"nine_ball_legacy_rules" = "கிளாசிக்";
 "nine_ball_current_breaker" = "Rack breaker";
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";

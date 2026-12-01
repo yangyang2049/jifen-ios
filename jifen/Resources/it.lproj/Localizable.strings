@@ -1200,6 +1200,7 @@
 "key_point_match" = "Punto partita";
 "football_post_regulation_action" = "Dopo i tempi regolamentari";
 "football_second_half" = "Secondo tempo";
+"football_second_half_over" = "Secondo tempo terminato";
 "football_switch_extra_time_half" = "Inizia il secondo tempo supplementare";
 "football_switch_half" = "Secondo tempo";
 "football_switch_half_message" = "Il primo tempo sarà sospeso e non potrà essere riaperto.";
@@ -2509,7 +2510,7 @@
 "nine_ball_first_breaker" = "Opening breaker";
 "nine_ball_small_gold_all_pay" = "All opponents pay for small gold";
 "nine_ball_gold_retains_break" = "Big gold / golden 9 winner breaks again";
-"nine_ball_legacy_rules" = "Legacy rules";
+"nine_ball_legacy_rules" = "Classico";
 "nine_ball_current_breaker" = "Rack breaker";
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";

@@ -69,7 +69,7 @@ class CommonNamesManager {
         PresetCommonNames.isPreset(normalized)
     }
 
-    /// Automatically save a newly entered name without tracking usage or reordering existing names.
+    /// Save a name used in setup or scoring while preserving the local list order.
     func saveNameIfNeeded(_ name: String, _ type: NameType) async {
         let normalized = normalizeName(name)
         guard !normalized.isEmpty else { return }
@@ -77,14 +77,13 @@ class CommonNamesManager {
 
         var names = getNames(type: type)
         let key = normalizedKey(normalized)
-        guard !names.contains(where: { normalizedKey($0) == key }) else { return }
-        names.insert(normalized, at: 0)
-
-        if names.count > maxNames(for: type) {
-            names = Array(names.prefix(maxNames(for: type)))
+        if !names.contains(where: { normalizedKey($0) == key }) {
+            names.insert(normalized, at: 0)
+            saveNames(names, type: type)
         }
-
-        saveNames(names, type: type)
+        if self === Self.shared {
+            CommonDataCloudSyncManager.shared.noteNameUsed(normalized, type: type)
+        }
     }
 
     // Get a list of common names for a given type.

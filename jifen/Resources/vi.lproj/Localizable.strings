@@ -1200,6 +1200,7 @@
 "key_point_match" = "Điểm kết thúc trận";
 "football_post_regulation_action" = "Sau thời gian chính thức";
 "football_second_half" = "Hiệp hai";
+"football_second_half_over" = "Hiệp hai đã kết thúc";
 "football_switch_extra_time_half" = "Bắt đầu hiệp phụ thứ hai";
 "football_switch_half" = "Hiệp hai";
 "football_switch_half_message" = "Nửa đầu sẽ bị tạm dừng và không thể mở lại.";
@@ -2509,7 +2510,7 @@
 "nine_ball_first_breaker" = "Opening breaker";
 "nine_ball_small_gold_all_pay" = "All opponents pay for small gold";
 "nine_ball_gold_retains_break" = "Big gold / golden 9 winner breaks again";
-"nine_ball_legacy_rules" = "Legacy rules";
+"nine_ball_legacy_rules" = "Cổ điển";
 "nine_ball_current_breaker" = "Rack breaker";
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";

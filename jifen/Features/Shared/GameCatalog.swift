@@ -204,7 +204,7 @@ enum GameCatalog {
 
     /// 英文界面隐藏的项目：毽球/气排球只在中文等其余语言展示，英文版不再提供入口。
     /// 记录目录不受影响（`scoreboardItems` 保持完整），已有对局与筛选不受影响。
-    private static let hiddenInEnglishGameTypes: Set<GameType> = [.shuttlecock, .airVolleyball]
+    private static let hiddenInEnglishGameTypes: Set<GameType> = [.shuttlecock]
 
     /// 跟随 App 显示语言（与 timerBoardGameItems 同口径），英文界面为 true。
     static let isEnglishUI: Bool = {

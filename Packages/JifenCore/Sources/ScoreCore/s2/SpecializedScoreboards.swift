@@ -359,6 +359,27 @@ public enum NineBallChaseIntent: Codable, Equatable, Sendable {
     case chaseEvent(player: Int, kind: NineBallChaseKind)
     case chaseTransfer(player: Int, kind: NineBallChaseKind, payer: Int?, continuePlayer: Int?)
     case tournamentEvent(player: Int, kind: NineBallChaseKind)
+    // A distinct wire case prevents older reducers from silently dropping the rack check.
+    case checkedChaseTransfer(
+        player: Int, kind: NineBallChaseKind, payer: Int?, continuePlayer: Int?,
+        roundNumber: Int, breakerPlayer: Int
+    )
+    case checkedTournamentEvent(player: Int, kind: NineBallChaseKind, roundNumber: Int, breakerPlayer: Int)
+    case checkedSetBreaker(player: Int, roundNumber: Int, breakerPlayer: Int)
+
+    public func checkingRack(roundNumber: Int, breakerPlayer: Int) -> Self {
+        switch self {
+        case .chaseTransfer(let player, let kind, let payer, let continuePlayer):
+            return .checkedChaseTransfer(player: player, kind: kind, payer: payer, continuePlayer: continuePlayer,
+                                         roundNumber: roundNumber, breakerPlayer: breakerPlayer)
+        case .tournamentEvent(let player, let kind):
+            return .checkedTournamentEvent(player: player, kind: kind, roundNumber: roundNumber, breakerPlayer: breakerPlayer)
+        case .setBreaker(let player):
+            return .checkedSetBreaker(player: player, roundNumber: roundNumber, breakerPlayer: breakerPlayer)
+        default:
+            return self
+        }
+    }
     case setBreaker(player: Int)
     case deltaTotal(player: Int, delta: Int)
     case adminSetTotals(left: Int, right: Int)
@@ -420,7 +441,22 @@ public struct NineBallChaseReducer: DomainReducer {
             return transfer(state: next, player: player, kind: kind, payer: payer, continuePlayer: continuePlayer)
         case .tournamentEvent(let player, let kind):
             return tournament(state: next, player: player, kind: kind)
-        case .setBreaker(let player):
+        case .checkedChaseTransfer(let player, let kind, let payer, let continuePlayer, let round, let breaker):
+            guard round == next.roundNumber, breaker == next.breakerPlayer else {
+                return .rejected(state: state, reason: "Nine-ball rack changed")
+            }
+            guard next.usesRackRules, !next.isTournament else { return .rejected(state: state, reason: "Session requires its own scoring intent") }
+            return transfer(state: next, player: player, kind: kind, payer: payer, continuePlayer: continuePlayer)
+        case .checkedTournamentEvent(let player, let kind, let round, let breaker):
+            guard round == next.roundNumber, breaker == next.breakerPlayer else {
+                return .rejected(state: state, reason: "Nine-ball rack changed")
+            }
+            return tournament(state: next, player: player, kind: kind)
+        case .setBreaker(let player), .checkedSetBreaker(let player, _, _):
+            if case .checkedSetBreaker(_, let round, let breaker) = intent,
+               round != next.roundNumber || breaker != next.breakerPlayer {
+                return .rejected(state: state, reason: "Nine-ball rack changed")
+            }
             guard next.usesRackRules, (0..<next.playerCount).contains(player) else {
                 return .rejected(state: state, reason: "Invalid breaker")
             }

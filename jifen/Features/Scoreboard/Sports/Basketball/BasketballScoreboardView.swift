@@ -161,18 +161,24 @@ struct BasketballScoreboardView: View {
                 )
                 let sideW = max(0, (availableW - centerW) / 2)
                 let sideSize = CGSize(width: sideW, height: proxy.size.height)
+                let scoreButtonsInRow = ScoreboardLayoutMetrics.basketballUsesScoreButtonRow(viewport: proxy.size)
+                let scoreButtonCount = BasketballMatchEngine.scoringButtons(store.state).count
                 let windowInsets = activeWindowSafeAreaInsets
                 let leadingSafeInset = max(proxy.safeAreaInsets.leading, windowInsets.left)
                 let trailingSafeInset = max(proxy.safeAreaInsets.trailing, windowInsets.right)
                 let leftLayout = ScoreboardLayoutMetrics.basketballTeamPanelLayout(
                     panelSize: sideSize,
                     outerSafeAreaInset: leadingSafeInset,
-                    isLargeScreen: Theme.usesPadLayout
+                    isLargeScreen: Theme.usesPadLayout,
+                    scoreButtonsInRow: scoreButtonsInRow,
+                    scoreButtonCount: scoreButtonCount
                 )
                 let rightLayout = ScoreboardLayoutMetrics.basketballTeamPanelLayout(
                     panelSize: sideSize,
                     outerSafeAreaInset: trailingSafeInset,
-                    isLargeScreen: Theme.usesPadLayout
+                    isLargeScreen: Theme.usesPadLayout,
+                    scoreButtonsInRow: scoreButtonsInRow,
+                    scoreButtonCount: scoreButtonCount
                 )
                 // Share the text widths so the name's one-sided camera inset
                 // cannot give the two teams different font sizes.
@@ -523,6 +529,7 @@ struct BasketballScoreboardView: View {
                 scoreContentWidth: scoreContentWidth,
                 nameContentWidth: nameContentWidth,
                 points: BasketballMatchEngine.scoringButtons(store.state),
+                periodEnded: store.state.periodEnded || store.state.finished,
                 timeoutActiveSide: store.state.timeoutActiveSide,
                 timeoutRemainingSeconds: store.state.timeoutRemainingSeconds,
                 timeoutDurationSeconds: BasketballMatchEngine.timeoutDurationSeconds(store.state),
@@ -810,7 +817,7 @@ struct BasketballScoreboardView: View {
                         "basketballCurrentPeriod": .integer(store.state.currentPeriod),
                         "basketballIsOT": .boolean(store.state.isOvertime),
                         "basketballGameTime": .integer(store.state.gameTimeSeconds),
-                        "basketballShotTime": .integer(store.state.shotTimeSeconds),
+                        "basketballShotTime": .integer(store.state.displayedShotClockSeconds),
                         "basketballClockRevision": .integer(Int(Date().timeIntervalSince1970)),
                         "basketballGameRunning": .boolean(store.state.gameRunning),
                         "basketballShotRunning": .boolean(store.state.shotRunning),
@@ -1080,6 +1087,7 @@ private struct BasketballTeamPanel: View {
     let scoreContentWidth: CGFloat
     let nameContentWidth: CGFloat
     let points: [Int]
+    let periodEnded: Bool
     let timeoutActiveSide: MatchSide?
     let timeoutRemainingSeconds: Int
     let timeoutDurationSeconds: Int
@@ -1119,7 +1127,7 @@ private struct BasketballTeamPanel: View {
                 horizontalPadding: 0,
                 nameAvailableWidth: nameContentWidth,
                 scoreAvailableWidth: scoreContentWidth,
-                reservedHeight: 76,
+                reservedHeight: layout.scoreReservedHeight,
                 isLargeScreen: Theme.usesPadLayout
             )
         )
@@ -1147,31 +1155,25 @@ private struct BasketballTeamPanel: View {
         ZStack {
             color
 
-            HStack(spacing: 0) {
-                if isLeftSide {
+            if layout.scoreButtonsInRow {
+                VStack(spacing: 0) {
+                    mainScore.frame(maxHeight: .infinity)
                     scoreButtons
-                        .padding(.leading, layout.outerPadding)
                 }
-
-                Text("\(score)")
-                    .font(typography.font.swiftUIFont(
-                        size: resolvedTypography.scoreFontSize
-                            * ScoreboardLayoutMetrics.threeDigitMainScoreScale(scoreText: "\(score)")
-                    ))
-                    .monospacedDigit()
-                    .foregroundStyle(appearance.elementForeground(.mainScore, slotKey: styleSlot))
-                    .accessibilityIdentifier(isLeftSide ? "basketball_score_left" : "basketball_score_right")
-                    .minimumScaleFactor(0.4)
-                    .lineLimit(1)
-                    .padding(.horizontal, BasketballTeamPanelLayoutMetrics.contentPadding)
-                    .frame(maxWidth: .infinity)
-
-                if !isLeftSide {
-                    scoreButtons
-                        .padding(.trailing, layout.outerPadding)
+                .padding(.top, ScoreboardLayoutMetrics.nameTopPadding(panelHeight: panelSize.height) + 44)
+                .padding(.bottom, statsBottomPadding + 68)
+            } else {
+                HStack(spacing: 0) {
+                    if isLeftSide {
+                        scoreButtons.padding(.leading, layout.outerPadding)
+                    }
+                    mainScore
+                    if !isLeftSide {
+                        scoreButtons.padding(.trailing, layout.outerPadding)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             VStack {
                 Text(name)
@@ -1191,7 +1193,7 @@ private struct BasketballTeamPanel: View {
 
             VStack {
                 Spacer()
-                VStack(spacing: Theme.usesPadLayout ? 10 : 6) {
+                VStack(spacing: Theme.usesPadLayout ? 18 : 14) {
                     foulRow
                         .padding(.horizontal, 8)
 
@@ -1199,7 +1201,7 @@ private struct BasketballTeamPanel: View {
                         .padding(.leading, isLeftSide ? 72 : 66)
                         .padding(.trailing, isLeftSide ? 66 : 72)
                 }
-                .padding(.bottom, statsBottomPadding)
+                .padding(.bottom, statsBottomPadding - 8)
             }
 
             if showSignalButton {
@@ -1219,6 +1221,9 @@ private struct BasketballTeamPanel: View {
         .onChange(of: timeoutActiveSide) { _, _ in
             timeoutPendingConfirmation = false
         }
+        .onChange(of: periodEnded) { _, ended in
+            if ended { timeoutPendingConfirmation = false }
+        }
         .task(id: timeoutPendingConfirmation) {
             guard timeoutPendingConfirmation else { return }
             try? await Task.sleep(for: .seconds(3))
@@ -1227,8 +1232,26 @@ private struct BasketballTeamPanel: View {
         }
     }
 
+    private var mainScore: some View {
+        Text("\(score)")
+            .font(typography.font.swiftUIFont(
+                size: resolvedTypography.scoreFontSize
+                    * ScoreboardLayoutMetrics.threeDigitMainScoreScale(scoreText: "\(score)")
+            ))
+            .monospacedDigit()
+            .foregroundStyle(appearance.elementForeground(.mainScore, slotKey: styleSlot))
+            .accessibilityIdentifier(isLeftSide ? "basketball_score_left" : "basketball_score_right")
+            .minimumScaleFactor(0.4)
+            .lineLimit(1)
+            .padding(.horizontal, BasketballTeamPanelLayoutMetrics.contentPadding)
+            .frame(maxWidth: .infinity)
+    }
+
     private var scoreButtons: some View {
-        VStack(spacing: layout.scoreButtonSpacing) {
+        let stack = layout.scoreButtonsInRow
+            ? AnyLayout(HStackLayout(spacing: layout.scoreButtonSpacing))
+            : AnyLayout(VStackLayout(spacing: layout.scoreButtonSpacing))
+        return stack {
             ForEach(points, id: \.self) { point in
                 Button(action: { onScore(point) }) {
                     AddValueLabel(value: "\(point)", numberFontSize: layout.scoreButtonFontSize)
@@ -1353,6 +1376,9 @@ private struct BasketballTeamPanel: View {
                     }
                 )
         )
+        .allowsHitTesting(!periodEnded)
+        .disabled(periodEnded)
+        .opacity(periodEnded ? 0.45 : 1)
     }
 
     private var signalControl: some View {
@@ -1453,7 +1479,7 @@ private struct BasketballCenterPanel: View {
     let onSelectPeriod: (Int) -> Void
 
     @State private var showPeriodPicker = false
-    @State private var shotClockBlinkPhase = false
+    @State private var shotClockBlinkPhase = true
     @State private var clockControlPulseScale: CGFloat = 1
 
     private let centerBG = Color(hex: "111827")
@@ -1483,7 +1509,10 @@ private struct BasketballCenterPanel: View {
                     )
                 )
                 VStack(spacing: 0) {
-                    upperZone(typography: resolvedTypography)
+                    upperZone(
+                        typography: resolvedTypography,
+                        controlSize: min(88, max(44, upperHeight - 154))
+                    )
                         .frame(maxWidth: .infinity)
                         .frame(height: upperHeight, alignment: .top)
 
@@ -1503,8 +1532,8 @@ private struct BasketballCenterPanel: View {
         }
     }
 
-    private func upperZone(typography: ScoreboardTypographyResult) -> some View {
-        VStack(spacing: showsPeriodActionButton ? 8 : 14) {
+    private func upperZone(typography: ScoreboardTypographyResult, controlSize: CGFloat) -> some View {
+        VStack(spacing: 14) {
             if state.gameMode == .fiveVFive {
                 Button {
                     showPeriodPicker.toggle()
@@ -1546,72 +1575,60 @@ private struct BasketballCenterPanel: View {
                     .font(typographyPreferenceFont(size: typography.scoreFontSize))
                     .monospacedDigit()
                     .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .layoutPriority(1)
                     .contentShape(Rectangle())
                     .onLongPressGesture(minimumDuration: 0.5, perform: onResetGameClock)
                     .accessibilityIdentifier("basketball_game_clock")
             }
 
-            if state.canAdvancePeriod && !state.isOvertime {
-                periodActionButton(
-                    title: NSLocalizedString("basketball_next_period", value: "Next Period", comment: ""),
-                    color: actionAccent,
-                    action: onAdvancePeriod
-                )
+            Group {
+                if let title = periodActionTitle {
+                    periodActionButton(title: title, color: actionAccent, action: onAdvancePeriod)
+                } else if !state.finished {
+                    Button(action: onToggleClock) {
+                        Image(systemName: state.gameRunning ? "pause.fill" : "play.fill")
+                            .font(.system(size: controlSize * 0.45, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: controlSize, height: controlSize)
+                            .background(Circle().fill(Color.white.opacity(0.14)))
+                    }
+                    .buttonStyle(.plain)
+                    .scaleEffect(clockControlPulseScale)
+                    .accessibilityIdentifier("basketball_clock_toggle")
+                    .accessibilityLabel(NSLocalizedString(
+                        state.gameRunning ? "pause" : "resume",
+                        comment: "Basketball clock control"
+                    ))
+                    .onAppear { updateClockControlPulse() }
+                    .onChange(of: state.gameRunning) { _, _ in updateClockControlPulse() }
+                    .onChange(of: timeoutPlayPulseGeneration) { _, _ in pulseClockControlOnce() }
+                    .onChange(of: reduceMotion) { _, _ in updateClockControlPulse() }
+                }
             }
-            if state.canAdvancePeriod && state.isOvertime {
-                periodActionButton(
-                    title: NSLocalizedString("basketball_extra_overtime", value: "Extra OT", comment: ""),
-                    color: overtimePurple,
-                    action: onAdvancePeriod
-                )
-            }
-            if shouldShowEnterOvertime {
-                periodActionButton(
-                    title: NSLocalizedString("basketball_enter_overtime", value: "Overtime", comment: ""),
-                    color: overtimePurple,
-                    action: onEnterOvertime
-                )
-            }
-
-            Button(action: onToggleClock) {
-                Image(systemName: state.gameRunning ? "pause.fill" : "play.fill")
-                    .font(.system(size: 40, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 88, height: 88)
-                    .background(Circle().fill(Color.white.opacity(0.14)))
-            }
-            .buttonStyle(.plain)
-            .scaleEffect(clockControlPulseScale)
-            .accessibilityIdentifier("basketball_clock_toggle")
-            .accessibilityLabel(NSLocalizedString(
-                state.gameRunning ? "pause" : "resume",
-                comment: "Basketball clock control"
-            ))
-            .onAppear { updateClockControlPulse() }
-            .onChange(of: state.gameRunning) { _, _ in updateClockControlPulse() }
-            .onChange(of: timeoutPlayPulseGeneration) { _, _ in pulseClockControlOnce() }
-            .onChange(of: reduceMotion) { _, _ in updateClockControlPulse() }
+            .frame(height: controlSize)
         }
-        .padding(.top, showsPeriodActionButton ? 8 : 18)
+        .padding(.top, 18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private func lowerZone(typography: ScoreboardTypographyResult) -> some View {
         VStack(spacing: Theme.usesPadLayout ? 14 : 10) {
-            Text("\(state.shotTimeSeconds)″")
+            Text("\(state.displayedShotClockSeconds)″")
                 .font(typographyPreferenceFont(size: max(18, typography.secondaryFontSize * 0.56)))
                 .monospacedDigit()
-                .foregroundStyle(state.shotTimeSeconds <= 0 ? shotExpired : shotYellow)
-                .opacity(state.shotTimeSeconds <= 0 ? (shotClockBlinkPhase ? 1 : 0.25) : 1)
-                .animation(
-                    state.shotTimeSeconds <= 0
-                        ? .easeInOut(duration: 0.5).repeatForever(autoreverses: true)
-                        : .default,
-                    value: shotClockBlinkPhase
-                )
-                .onAppear { shotClockBlinkPhase = true }
-                .onChange(of: state.shotTimeSeconds) { _, seconds in
-                    if seconds <= 0 { shotClockBlinkPhase.toggle() }
+                .foregroundStyle(shotClockLocked ? Color.white.opacity(0.45) : shotClockExpired ? shotExpired : shotYellow)
+                .opacity(shotClockExpired && !shotClockBlinkPhase ? 0.25 : 1)
+                .accessibilityIdentifier("basketball_shot_clock")
+                .task(id: shotClockExpired && !reduceMotion) {
+                    shotClockBlinkPhase = true
+                    guard shotClockExpired, !reduceMotion else { return }
+                    while !Task.isCancelled {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        guard !Task.isCancelled else { return }
+                        shotClockBlinkPhase.toggle()
+                    }
                 }
 
             HStack(spacing: Theme.usesPadLayout ? 12 : 10) {
@@ -1628,7 +1645,10 @@ private struct BasketballCenterPanel: View {
                             )
                             .background(Capsule().fill(Color.white.opacity(0.12)))
                     }
-                        .buttonStyle(.plain)
+                    .buttonStyle(.plain)
+                    .disabled(shotClockLocked)
+                    .opacity(shotClockLocked ? 0.45 : 1)
+                    .accessibilityIdentifier("basketball_shot_reset_\(seconds)")
                 }
             }
         }
@@ -1701,7 +1721,7 @@ private struct BasketballCenterPanel: View {
 
     /// The period chip is the visual anchor: top padding + 40pt chip + 8pt gap.
     private var periodPickerTopPadding: CGFloat {
-        (showsPeriodActionButton ? 8 : 18) + 40 + 8
+        18 + 40 + 8
     }
 
     private func periodActionButton(title: String, color: Color, action: @escaping () -> Void) -> some View {
@@ -1709,30 +1729,34 @@ private struct BasketballCenterPanel: View {
             Text(title)
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
                 .frame(width: 92, height: ScoreboardConstants.minimumTouchTarget)
                 .background(Capsule().fill(color))
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("basketball_period_advance")
         .disabled(state.timeoutActiveSide != nil)
         .opacity(state.timeoutActiveSide == nil ? 1 : 0.45)
     }
 
-    private var shouldShowEnterOvertime: Bool {
-        state.gameMode == .fiveVFive
-            && !state.isOvertime
-            && state.currentPeriod >= 4
-            && state.gameTimeSeconds == 0
-            && state.leftScore == state.rightScore
-            && !state.finished
+    private var periodActionTitle: String? {
+        guard state.canAdvancePeriod, !state.finished else { return nil }
+        if state.gameMode == .fiveVFive && !state.isOvertime && state.currentPeriod < 4 {
+            return NSLocalizedString("basketball_next_period", value: "Next Period", comment: "")
+        }
+        if state.leftScore != state.rightScore {
+            return NSLocalizedString("menu_end_game", value: "End Game", comment: "")
+        }
+        return state.isOvertime
+            ? NSLocalizedString("basketball_extra_overtime", value: "Extra OT", comment: "")
+            : NSLocalizedString("basketball_enter_overtime", value: "Overtime", comment: "")
     }
 
-    private var showsPeriodActionButton: Bool {
-        state.canAdvancePeriod || shouldShowEnterOvertime
-    }
+    private var shotClockLocked: Bool { state.periodEnded || state.finished }
+    private var shotClockExpired: Bool { !shotClockLocked && state.shotTimeSeconds == 0 }
 
-    /// 三人篮球加时赛只走 12 秒进攻钟，比赛钟恒为 00:00 且不推进。
-    /// 此时隐藏比赛钟：避免显示一个冻结的 00:00，也避免长按触发 resetGameClock
-    /// （会 isOvertime=false 并把时钟灌回 10:00，等于静默退出加时）。与安卓一致。
+    /// 三人篮球加时只显示 12 秒进攻钟。
     private var showsGameClock: Bool {
         !(state.gameMode == .threeXThree && state.isOvertime)
     }

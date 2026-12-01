@@ -241,6 +241,11 @@ public struct SnookerReducer: DomainReducer {
             next.striker = striker
             next.redBallsRemaining = min(15, max(0, next.redBallsRemaining))
             next.maxFrames = SnookerState.normalizedMaxFrames(next.maxFrames)
+            if next.redBallsRemaining > 0, next.nextBallStage != .red, next.nextBallStage != .color {
+                next.nextBallStage = .red
+            } else if next.redBallsRemaining == 0, next.nextBallStage == .red {
+                next.nextBallStage = .color
+            }
             return .init(state: next, events: [.adminCorrected])
         }
     }

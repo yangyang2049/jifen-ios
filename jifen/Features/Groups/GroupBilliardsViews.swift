@@ -269,8 +269,19 @@ private struct GroupBilliardsTabContent: View {
         .refreshable { await reload() }
         .safeAreaInset(edge: .bottom, spacing: 0) { actionBar }
         .task(id: "\(tab)|\(variant.rawValue)|\(bucket)|\(store.identityRevision)") { await reload() }
+        .task(id: activityBoundaries) {
+            activityNow = GroupActivityPolicy.now
+            for boundary in activityBoundaries where boundary > activityNow {
+                guard await GroupActivityPolicy.waitForBoundary(boundary) else { return }
+                activityNow = GroupActivityPolicy.now
+            }
+        }
         .onChange(of: refreshKey) { _, _ in Task { await reload() } }
-        .onChange(of: scenePhase) { _, phase in if phase == .active, loaded { Task { await reload() } } }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            activityNow = GroupActivityPolicy.now
+            if loaded { Task { await reload() } }
+        }
         // 从计分板/补记页 pop 回来时补一次刷新：刚打完的一场不用手动下拉才出现（规格 §5.1）。
         .onAppear { if loaded { Task { await reload() } } }
         .onChange(of: entry?.id) { _, next in if next == nil { Task { await reload() } } }
@@ -456,16 +467,20 @@ private struct GroupBilliardsTabContent: View {
 
     @ViewBuilder private var upcomingSection: some View {
         if let next = nextActivity {
-            GroupSectionTitle(title: groupText("upcoming", "Upcoming"), navigate: { onSelectTab(1) })
-            Button { openActivity(next) } label: { activityCard(next) }.buttonStyle(.plain)
+            GroupSectionTitle(title: next.activity.status == "in_progress"
+                ? groupText("in_progress", "In progress") : groupText("upcoming", "Upcoming"), navigate: { onSelectTab(1) })
+            NavigationLink {
+                GroupActivityView(detail: detail, activity: next.activity, onStart: onStart)
+            } label: {
+                activityCard(next)
+            }.buttonStyle(.plain)
         }
     }
 
     private var nextActivity: GroupBilliardsActivity? {
-        let now = Int64(Date().timeIntervalSince1970 * 1000)
-        return activities
+        activities
             .filter { activity in
-                activity.activity.status == "in_progress" || (activity.activity.status == "recruiting" && activity.activity.startsAt >= now)
+                activity.activity.status == "in_progress" || (activity.activity.status == "recruiting" && !activity.activity.isHistorical(at: activityNow))
             }
             .min { lhs, rhs in
                 let left = (lhs.activity.status == "in_progress" ? 0 : 1, lhs.activity.startsAt)
@@ -488,16 +503,16 @@ private struct GroupBilliardsTabContent: View {
                            description: groupText(manager ? "empty_activities_hint" : "activity_create_admin_hint",
                                                  manager ? "Create an activity for members to join. Sign-up closes when full." : "Activities are created by the group owner or an admin"))
         } else {
-            let upcoming = activities.filter { !["completed", "cancelled"].contains($0.activity.status) }
+            let upcoming = activities.filter { !$0.activity.isHistorical(at: activityNow) }
                 .sorted { lhs, rhs in
                     let left = (lhs.activity.status == "in_progress" ? 0 : 1, lhs.activity.startsAt)
                     let right = (rhs.activity.status == "in_progress" ? 0 : 1, rhs.activity.startsAt)
                     return left < right
                 }
-            let past = activities.filter { ["completed", "cancelled"].contains($0.activity.status) }
+            let past = activities.filter { $0.activity.isHistorical(at: activityNow) }
                 .sorted { $0.activity.startsAt > $1.activity.startsAt }
             if !upcoming.isEmpty {
-                GroupSectionTitle(title: groupText("activity_section_upcoming", "In progress · Open for sign-ups"), subtitle: activityCount(upcoming.count))
+                GroupSectionTitle(title: GroupActivityPolicy.upcomingTitle, subtitle: activityCount(upcoming.count))
                 ForEach(upcoming) { item in Button { openActivity(item) } label: { activityCard(item) }.buttonStyle(.plain) }
             }
             if !past.isEmpty {
@@ -542,8 +557,9 @@ private struct GroupBilliardsTabContent: View {
     }
 
     private func activityStatusLabel(_ activity: GroupActivity) -> String {
-        activity.isDirect && activity.status == "recruiting"
-            ? groupText("activity_status_scheduled", "Scheduled") : activity.statusLabel
+        guard activity.status == "recruiting" else { return activity.statusLabel }
+        if activity.isDirect { return groupText("activity_status_scheduled", "Scheduled") }
+        return activity.registrationOpen(at: activityNow) ? activity.statusLabel : groupText("error_registration_closed", "Registration has closed.")
     }
 
     private func activityTimeLine(_ activity: GroupActivity) -> String {
@@ -565,21 +581,44 @@ private struct GroupBilliardsTabContent: View {
         }
     }
 
+    @State private var activityNow = GroupActivityPolicy.now
+
+    private var activityBoundaries: [Int64] {
+        var boundaries = Set(activities.flatMap { item in
+            [item.activity.startsAt, item.activity.registrationClosesAt ?? item.activity.startsAt]
+        })
+        if let lineup { boundaries.insert(lineup.activity.lineupClosesAt) }
+        return boundaries.sorted()
+    }
+
+    private func canArrange(_ lineup: GroupBilliardsLineup) -> Bool {
+        lineup.canManage && serverWritable && lineup.activity.canArrange(at: activityNow)
+    }
+
     @ViewBuilder private func lineupDetail(_ lineup: GroupBilliardsLineup) -> some View {
         let activity = lineup.activity
         GroupSurface {
             VStack(alignment: .leading, spacing: Theme.sm) {
                 HStack(spacing: Theme.sm) {
-                    Button { exitLineup() } label: {
-                        HStack(spacing: Theme.xs) {
-                            Image(systemName: "chevron.left").font(.caption.weight(.semibold))
-                            Text(billiardsText("back")).font(GroupTypography.caption)
-                        }.frame(minHeight: 44).contentShape(Rectangle())
-                    }.buttonStyle(.plain).foregroundStyle(Theme.textSecondary)
-                        .accessibilityIdentifier("billiards_back_to_activities")
+                    if initialActivityID == nil {
+                        Button { exitLineup() } label: {
+                            HStack(spacing: Theme.xs) {
+                                Image(systemName: "chevron.left").font(.caption.weight(.semibold))
+                                Text(billiardsText("back")).font(GroupTypography.caption)
+                            }.frame(minHeight: 44).contentShape(Rectangle())
+                        }.buttonStyle(.plain).foregroundStyle(Theme.textSecondary)
+                            .accessibilityIdentifier("billiards_back_to_activities")
+                    }
                     Text(activity.title).font(GroupTypography.body.weight(.semibold)).lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     BilliardsStatusChip(text: activityStatusLabel(activity), tone: activityTone(activity.status))
+                    if lineup.canManage && serverWritable && activity.canCancel {
+                        Menu {
+                            Button(billiardsText("cancel_activity"), role: .destructive) { askCancelActivity() }
+                        } label: {
+                            Image(systemName: "ellipsis").frame(width: 44, height: 44)
+                        }.disabled(busy).accessibilityLabel(NSLocalizedString("more", value: "More", comment: ""))
+                    }
                 }
                 Text(activityTimeLine(activity)).font(GroupTypography.caption).foregroundStyle(Theme.textSecondary)
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true)
@@ -589,29 +628,7 @@ private struct GroupBilliardsTabContent: View {
                 if !activity.note.isEmpty {
                     Text(activity.note).font(GroupTypography.caption).foregroundStyle(Theme.textSecondary)
                 }
-                registrationControls(activity)
-                if lineup.canManage && serverWritable {
-                    Divider()
-                    HStack(spacing: Theme.sm) {
-                        BilliardsPillButton(text: billiardsText("add_session"), primary: true, enabled: !busy) {
-                            entry = .init(mode: .arrange,
-                                          variant: activities.first(where: { $0.id == activity.id })?.defaultRules?.knownVariant ?? .folk,
-                                          activityID: activity.id,
-                                          allowedMemberIDs: activity.isDirect ? nil : activity.registeredMemberIds)
-                        }
-                        BilliardsPillButton(text: billiardsText("complete_activity"), enabled: !busy) {
-                            let title = billiardsText("complete_activity")
-                            openPrompt(.init(kind: .completeActivity(activity.id), title: title,
-                                             message: groupText("complete_confirm", "End this activity?"),
-                                             confirm: title))
-                        }
-                        if activity.status == "recruiting" {
-                            BilliardsPillButton(text: billiardsText("cancel_activity"), destructive: true, enabled: !busy) {
-                                askCancelActivity()
-                            }
-                        }
-                    }
-                }
+
             }
         }
         GroupSectionTitle(title: groupText("activity_lineup_section_matches", "Matches"), count: lineup.sessions.count)
@@ -633,14 +650,12 @@ private struct GroupBilliardsTabContent: View {
                     Text(groupText("error_registration_closed", "Registration has closed."))
                         .font(GroupTypography.caption).foregroundStyle(Theme.textSecondary)
                 } else {
-                    BilliardsPillButton(
-                        text: registered ? billiardsText("unregister") : (full ? groupText("activity_full", "Full") : billiardsText("register")),
-                        primary: !registered, enabled: serverWritable && !busy && (registered || !full)
-                    ) {
+                    Button(registered ? billiardsText("unregister") : (full ? groupText("activity_full", "Full") : billiardsText("register"))) {
                         guard activity.registrationOpen else { return }
                         let action = registered ? "unregister" : "register"
                         run { try await store.repository.action("/\(groupID)/activities/\(activity.id)/\(action)", body: .init(memberId: memberID)) }
-                    }.padding(.top, Theme.xs)
+                    }.buttonStyle(GroupAlignedActionStyle(secondary: registered))
+                        .disabled(!serverWritable || busy || (!registered && full))
                 }
             }
         }
@@ -695,14 +710,14 @@ private struct GroupBilliardsTabContent: View {
                         }
                     }
                 }
-                if lineup?.canManage == true, session.isFrozen != true, serverWritable {
+                if let lineup, canArrange(lineup), session.isFrozen != true {
                     HStack(spacing: Theme.sm) {
                         BilliardsPillButton(text: String(format: billiardsText("edit_session"), session.orderNo), enabled: !busy) {
                             entry = .init(mode: .arrange, variant: session.rules.knownVariant ?? .folk,
                                           activityID: activity.id, activitySessionID: session.id,
                                           rules: session.rules, seats: session.participants,
                                           allowedMemberIDs: signup ? activity.registeredMemberIds : nil,
-                                          orderNo: session.orderNo)
+                                          orderNo: session.orderNo, lineupClosesAt: activity.lineupClosesAt)
                         }
                         let remove = String(format: billiardsText("remove_session"), session.orderNo)
                         BilliardsPillButton(text: remove, destructive: true, enabled: !busy) {
@@ -872,7 +887,29 @@ private struct GroupBilliardsTabContent: View {
                         .accessibilityIdentifier("billiards_start")
                 }
             }
-        } else if writable, tab == 1, manager, lineup == nil, serverWritable {
+        } else if tab == 1, let lineup {
+            GroupAlignedFooter {
+                registrationControls(lineup.activity)
+                if canArrange(lineup) {
+                    Button(billiardsText("add_session")) {
+                        guard lineup.activity.canArrange(at: GroupActivityPolicy.now) else { return }
+                        let activity = lineup.activity
+                        entry = .init(mode: .arrange,
+                            variant: activities.first(where: { $0.id == activity.id })?.defaultRules?.knownVariant ?? .folk,
+                            activityID: activity.id, allowedMemberIDs: activity.isDirect ? nil : activity.registeredMemberIds,
+                            lineupClosesAt: activity.lineupClosesAt)
+                    }.buttonStyle(GroupAlignedActionStyle()).disabled(busy)
+                }
+                if lineup.canManage && serverWritable && !lineup.sessions.isEmpty &&
+                    lineup.sessions.allSatisfy({ ["completed", "cancelled"].contains($0.status) }) {
+                    Button(billiardsText("complete_activity")) {
+                        let title = billiardsText("complete_activity")
+                        openPrompt(.init(kind: .completeActivity(lineup.activity.id), title: title,
+                            message: groupText("complete_confirm", "End this activity?"), confirm: title))
+                    }.buttonStyle(GroupAlignedActionStyle(secondary: true)).disabled(busy)
+                }
+            }
+        } else if writable, tab == 1, manager, serverWritable {
             barChrome {
                 let layout = dynamicTypeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(spacing: Theme.sm))
@@ -952,7 +989,7 @@ private struct GroupBilliardsTabContent: View {
                 case .removeSession(let activityID, let sessionID):
                     let fresh: GroupBilliardsLineup = try await store.repository.read("/\(groupID)/activities/\(activityID)/lineup")
                     guard store.matchesIdentity(account, revision: revision) else { throw GroupFlowError.staleSession }
-                    guard fresh.canManage, fresh.sessions.contains(where: { $0.id == sessionID && $0.isFrozen != true })
+                    guard fresh.canManage, fresh.activity.canArrange(at: GroupActivityPolicy.now), fresh.sessions.contains(where: { $0.id == sessionID && $0.isFrozen != true })
                     else { throw GroupBilliardsError.result }
                     let sessions = fresh.sessions.filter { $0.id != sessionID }.map(\.submission)
                     let _: GroupBilliardsLineup = try await store.repository.write("/\(groupID)/activities/\(activityID)/lineup",

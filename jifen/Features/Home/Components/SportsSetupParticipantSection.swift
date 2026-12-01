@@ -96,7 +96,7 @@ struct SportsSetupParticipantSection: View {
     }
 
     private var usesDoublesPlayerInputs: Bool {
-        gameType == .padel
+        gameType == .padel || gameType == .beachVolleyball
             || (supportsSinglesDoubles && !draft.isSingles)
             || (gameType == .shuttlecock && [.doubles, .mixedDoubles].contains(draft.competitionFormat))
     }

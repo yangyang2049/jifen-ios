@@ -1000,7 +1000,8 @@ struct GuandanScoreboardView: View {
 
     private func saveRecord() {
         guard actionCount > 0 || state.phase != .notStarted else { return }
-        let end = Date()
+        let finished = state.phase == .finished
+        let end = (finished ? detailedActions.matchFinishedAt : nil) ?? Date()
         let winnerIdentity: ScoreboardWinnerIdentity? = state.finalWinner.map {
             .team($0 == .red ? .team0 : .team1)
         }
@@ -1018,7 +1019,6 @@ struct GuandanScoreboardView: View {
             ScoreboardPersistenceFailureReporter.report(error, context: "Failed to encode guandan record \(recordID)")
             return
         }
-        let finished = state.phase == .finished
         let record = ScoreboardRecord(
             id: recordID,
             gameType: .guandan,
@@ -1111,6 +1111,18 @@ struct GuandanScoreboardView: View {
         )
         for action in actions {
             appendDetailedAction(action)
+        }
+        if state.phase == .finished, previousState.phase != .finished,
+           !actions.contains(where: { $0.type == .matchFinished }) {
+            for action in guandanDetailedActions(
+                for: .finish,
+                previousState: previousState,
+                resultingState: state,
+                epochMilliseconds: epochMilliseconds,
+                roundNumber: roundNumber
+            ) {
+                appendDetailedAction(action)
+            }
         }
     }
 
