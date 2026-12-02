@@ -123,9 +123,16 @@ final class GroupMatchSetupUITests: XCTestCase {
         openActivity(app)
         tap("group_activity_quick_edit", app)
         let second = app.buttons["group_schedule_session_2"]
-        for _ in 0..<5 where !second.isHittable { app.swipeUp() }
+        let save = app.buttons["group_training_publish"]
+        let cardPoint = second.coordinate(withNormalizedOffset: CGVector(dx: 0.68, dy: 0.78))
+        // A sliver of the card can be hittable while the test's tap falls below the fixed footer.
+        for _ in 0..<5 {
+            if second.isHittable && cardPoint.screenPoint.y < save.frame.minY { break }
+            app.swipeUp()
+        }
         XCTAssertTrue(second.isHittable)
-        second.coordinate(withNormalizedOffset: CGVector(dx: 0.68, dy: 0.78)).tap()
+        XCTAssertLessThan(cardPoint.screenPoint.y, save.frame.minY)
+        cardPoint.tap()
         tap("group_schedule_done_2", app)
         XCTAssertFalse(app.buttons["group_schedule_done_2"].exists)
         tap("group_schedule_add", app)
