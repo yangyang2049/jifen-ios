@@ -1030,29 +1030,13 @@ struct WatchDoublesBoard: View {
         ZStack {
             scoreRow(model, isFirst: isFirst)
 
-            playerName(model.topName, alignment: .top)
+            playerRow(model.topName, serving: model.servingPosition == .top, isFirst: isFirst)
+                .frame(maxHeight: .infinity, alignment: .top)
                 .padding(.top, WatchLayout.isCompactScreen ? 24 : 32)
                 .offset(y: WatchLayout.scoreboardNameVerticalOffset)
-            playerName(model.bottomName, alignment: .bottom)
+            playerRow(model.bottomName, serving: model.servingPosition == .bottom, isFirst: isFirst)
+                .frame(maxHeight: .infinity, alignment: .bottom)
                 .padding(.bottom, WatchLayout.isCompactScreen ? 24 : 32)
-
-            if let servingPosition = model.servingPosition {
-                WatchServerIndicator(
-                    direction: isFirst ? .left : .right,
-                    size: WatchLayout.serverIndicatorSize,
-                    color: WatchTheme.accent
-                )
-                .frame(
-                    maxWidth: .infinity,
-                    maxHeight: .infinity,
-                    alignment: servingAlignment(
-                        servingPosition,
-                        isFirst: isFirst
-                    )
-                )
-                .padding(.vertical, WatchLayout.isCompactScreen ? 24 : 32)
-                .offset(y: servingPosition == .top ? WatchLayout.scoreboardNameVerticalOffset : 0)
-            }
         }
         .frame(width: size.width, height: size.height)
         .background(model.color)
@@ -1141,27 +1125,22 @@ struct WatchDoublesBoard: View {
         }
     }
 
-    private func playerName(_ name: String, alignment: Alignment) -> some View {
+    private func playerRow(_ name: String, serving: Bool, isFirst: Bool) -> some View {
         Text(name)
             .font(.system(size: WatchLayout.isCompactScreen ? 12 : 15, weight: .medium))
             .foregroundStyle(.white.opacity(0.82))
             .lineLimit(2)
             .minimumScaleFactor(0.65)
             .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
-            .padding(.horizontal, 4)
-    }
-
-    private func servingAlignment(
-        _ position: WatchDoublesHalfModel.PlayerPosition,
-        isFirst: Bool
-    ) -> Alignment {
-        switch (isFirst, position) {
-        case (true, .top): .topTrailing
-        case (true, .bottom): .bottomTrailing
-        case (false, .top): .topLeading
-        case (false, .bottom): .bottomLeading
-        }
+            .padding(.horizontal, WatchLayout.serverIndicatorSize)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: isFirst ? .trailing : .leading) {
+                if serving {
+                    WatchServerIndicator(direction: isFirst ? .left : .right, color: WatchTheme.accent)
+                        .accessibilityHidden(true)
+                        .allowsHitTesting(false)
+                }
+            }
     }
 }
 
