@@ -14,6 +14,15 @@ private struct TennisTerminalGamePresentation: Equatable {
     let sidesSwapped: Bool
 }
 
+enum TennisScoreboardLayerZIndex {
+    static let chrome: Double = 2
+    static let tieBreak: Double = 3
+    static let gameOver: Double = 50
+    static let menu: Double = 60
+    static let officialBreak: Double = 100
+    static let toast: Double = 110
+}
+
 enum TennisTieBreakIndicatorLayout {
     static func topCenter(
         viewportSize: CGSize,
@@ -61,7 +70,7 @@ struct TennisScoreboardView: View {
     @State private var initialParticipantSelections: [String: ParticipantSelection]?
     @State private var watchSessionId: UUID?
     @State private var detachedLinkedFinishedRecordID: String?
-    @State private var showMenu = false
+    @State private var showMenu: Bool
     @State private var showDisplaySettings = false
     @State private var styleEditorEntry = ScoreboardStyleEditorEntry()
     @State private var showGameOverDialog = false
@@ -71,7 +80,6 @@ struct TennisScoreboardView: View {
     @State private var typographySession: ScoreboardTypographySession
     @State private var preferences = PreferencesManager.shared
     @State private var toastMessage: String?
-    @State private var previousIdleTimerDisabled: Bool?
     @State private var chromeVisible = true
     @State private var immersiveGeneration = 0
     @State private var exitConfirmDeadline: Date?
@@ -109,7 +117,8 @@ struct TennisScoreboardView: View {
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
         forcedGameType: ScoreCore.GameType? = nil,
-        usageHintCoordinatorOverride: ScoreboardUsageHintCoordinator? = nil
+        usageHintCoordinatorOverride: ScoreboardUsageHintCoordinator? = nil,
+        initialShowMenu: Bool = false
     ) {
         self.onNavigationBack = onNavigationBack
         self.initialSetup = initialSetup
@@ -169,6 +178,7 @@ struct TennisScoreboardView: View {
         ))
         _initialParticipantSelections = State(initialValue: initialResumeSessionId == nil ? (initialSetup?.participantSelections ?? [:]) : nil)
         _watchSessionId = State(initialValue: initialSetup?.linkedWatchSessionId)
+        _showMenu = State(initialValue: initialShowMenu)
     }
 
     private var linkScoringLocked: Bool {
@@ -245,7 +255,7 @@ struct TennisScoreboardView: View {
                         )
                     }
                 }
-                if shouldShowChrome, !editAboveMenu || (!showMenu && !showGameOverDialog) {
+                if shouldShowChrome, !editAboveMenu || !showGameOverDialog {
                     VStack {
                         if editAboveMenu { Spacer() }
                         HStack {
@@ -272,7 +282,8 @@ struct TennisScoreboardView: View {
                         .padding(.top, editAboveMenu ? 0 : ScoreboardConstants.buttonPadding)
                         if !editAboveMenu { Spacer() }
                     }
-                    .zIndex(2)
+                    .zIndex(TennisScoreboardLayerZIndex.chrome)
+                    .allowsHitTesting(!showMenu)
                 }
                 if terminalGamePresentation == nil, store.state.isTieBreak {
                     TennisTieBreakIndicator(targetPoints: store.state.rules.tieBreakPoints)
@@ -280,7 +291,7 @@ struct TennisScoreboardView: View {
                             viewportSize: size,
                             safeAreaTop: proxy.safeAreaInsets.top
                         ))
-                        .zIndex(3)
+                        .zIndex(TennisScoreboardLayerZIndex.tieBreak)
                 }
                 if terminalGamePresentation == nil, !isEditMode, !store.state.finished {
                     ScoreboardKeyPointBadgeLayer(
@@ -327,6 +338,7 @@ struct TennisScoreboardView: View {
                             }
                         }
                     )
+                    .zIndex(TennisScoreboardLayerZIndex.gameOver)
                 }
                 MenuDialog(
                     isVisible: showMenu,
@@ -340,6 +352,7 @@ struct TennisScoreboardView: View {
                     items: menuItems,
                     analyticsGameType: GameType(scoreCoreGameType: store.gameType) ?? .tennis
                 )
+                .zIndex(TennisScoreboardLayerZIndex.menu)
                 if officialBreakSupported, officialBreakSession.state != nil {
                     OfficialBreakOverlay(
                         session: $officialBreakSession,
@@ -348,9 +361,9 @@ struct TennisScoreboardView: View {
                         onCancel: cancelOfficialBreak,
                         onVoiceCue: speakOfficialBreakCue
                     )
-                    .zIndex(100)
+                    .zIndex(TennisScoreboardLayerZIndex.officialBreak)
                 }
-                if shouldShowChrome, !isEditMode, !showMenu, !showGameOverDialog {
+                if shouldShowChrome, !isEditMode, !showGameOverDialog {
                     VStack {
                         Spacer()
                         HStack {
@@ -386,7 +399,8 @@ struct TennisScoreboardView: View {
                             .padding(.bottom, ScoreboardConstants.buttonPadding)
                         }
                     }
-                    .zIndex(100)
+                    .zIndex(TennisScoreboardLayerZIndex.chrome)
+                    .allowsHitTesting(!showMenu)
                 }
                 if appearance.immersiveMode,
                    !chromeVisible,
@@ -400,6 +414,8 @@ struct TennisScoreboardView: View {
                         ToastView(message: toastMessage)
                             .padding(.bottom, 40)
                     }
+                    .allowsHitTesting(false)
+                    .zIndex(TennisScoreboardLayerZIndex.toast)
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
@@ -420,10 +436,9 @@ struct TennisScoreboardView: View {
                 }
         )
         .registerParticipantSetupOnAppear(recordID: store.sessionId.uuidString, selections: initialParticipantSelections)
+        .keepsScreenAwake(appearance.keepScreenOn)
         .onAppear {
             appearance = .current(styleID: ScoreboardStyleID(scoreCoreGameType: store.gameType))
-            previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
-            UIApplication.shared.isIdleTimerDisabled = appearance.keepScreenOn
             onSetupConsumed?()
             if let id = initialResumeSessionId, let uuid = UUID(uuidString: id),
                let restored = TennisSessionStore(restoring: uuid) {
@@ -453,7 +468,6 @@ struct TennisScoreboardView: View {
         }
         .onChange(of: preferences.scoreboardRevision) { _, _ in
             appearance = .current(styleID: ScoreboardStyleID(scoreCoreGameType: store.gameType))
-            UIApplication.shared.isIdleTimerDisabled = appearance.keepScreenOn
             // 对齐安卓 LaunchedEffect(onePointDoubleTapEnabled)：开关关掉时立刻丢掉挂起的单击。
             if !onePointDoubleTapEnabled { cancelPendingTap() }
             revealImmersiveChrome()
@@ -537,9 +551,6 @@ struct TennisScoreboardView: View {
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
             flashTask?.cancel()
             cancelTerminalGamePresentation()
-            if let previousIdleTimerDisabled {
-                UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
-            }
             if let watchSessionId {
                 watchLinkService.detachPage(sessionId: watchSessionId)
             } else {

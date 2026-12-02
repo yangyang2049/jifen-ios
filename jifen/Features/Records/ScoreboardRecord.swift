@@ -1036,6 +1036,11 @@ enum ScoreboardRecordConfiguration {
         setup.nineBallThirdFoul = scoreboardInt(data["nineBallThirdFoul"])
         setup.nineBallBreakRule = scoreboardString(data["nineBallBreakRule"])
         setup.nineBallTotalRacks = scoreboardInt(data["nineBallTotalRacks"])
+        if record.gameType == .nineBall {
+            let version = record.nineBallRuleVersion
+            setup.nineBallRuleVersion = version == 1 && setup.nineBallRuleFamily == NineBallRuleFamily.tournament.rawValue
+                ? 3 : version
+        }
         return setup
     }
 }

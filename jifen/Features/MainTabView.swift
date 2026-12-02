@@ -18,6 +18,9 @@ struct MainTabView: View {
     @State private var pendingTimerGameType: GameType? = nil
     @State private var groupInvitation: GroupInvitation?
     @State private var groupReminders = GroupActivityReminder.shared
+    @State private var showAppShareInvite = false
+    @State private var showAppShareActivity = false
+    @State private var weekendMembershipPresented = false
 
     var body: some View {
         ZStack {
@@ -55,6 +58,7 @@ struct MainTabView: View {
         .sheet(isPresented: Binding(
             get: {
                 guard watchLinkIntro?.reservesLaunchPresentation != true,
+                      !appSharePresentationActive, !weekendMembershipPresented,
                       selectedTab != 4 || settingsPath.isEmpty else { return false }
                 return previewsWechatBindingPrompt || (
                     session.presentsWechatUpgradePrompt && selectedGame == nil
@@ -78,8 +82,34 @@ struct MainTabView: View {
         }
         .sheet(isPresented: $showWechatBinding) { WechatBindingSheet() }
         .sheet(isPresented: $showBindingLogin) { AccountLoginSheet() }
-        .onChange(of: GroupPushManager.shared.destination) { _, value in if value != nil { selectedTab = 0 } }
-        .onChange(of: groupReminders.destination) { _, value in if value != nil { selectedTab = 0 } }
+        .overlay {
+            if showAppShareInvite {
+                AppShareInviteOverlay(
+                    onShare: {
+                        AppSharePrompt.recordShared()
+                        showAppShareActivity = true
+                        dismissAppShareInvite()
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(300))
+                            guard showAppShareActivity, scenePhase == .active,
+                                  groupInvitation == nil, GroupPushManager.shared.destination == nil,
+                                  groupReminders.destination == nil else {
+                                showAppShareActivity = false
+                                return
+                            }
+                            AppShareInviteSharing.present { showAppShareActivity = false }
+                        }
+                    },
+                    onLater: {
+                        AppSharePrompt.recordLater()
+                        dismissAppShareInvite()
+                    }
+                )
+                .zIndex(10)
+            }
+        }
+        .onChange(of: GroupPushManager.shared.destination) { _, value in if value != nil { openHomeDestination() } }
+        .onChange(of: groupReminders.destination) { _, value in if value != nil { openHomeDestination() } }
         .onOpenURL { url in
             if !ProductionWechatAuthProvider.shared.handle(url: url) { receiveGroupInvitation(url) }
         }
@@ -109,6 +139,7 @@ struct MainTabView: View {
               // 与微信绑定弹层同一口径：社群邀请卡在场时不再叠加介绍页。
               !VipCommunityAvailability.shared.isPresenting else { return false }
         return scenePhase == .active && selectedTab == 0 && selectedGame == nil
+            && !appSharePresentationActive && !weekendMembershipPresented
             && groupInvitation == nil && GroupPushManager.shared.destination == nil
             && groupReminders.destination == nil && watchLinkService?.activeSessionId == nil
     }
@@ -122,10 +153,25 @@ struct MainTabView: View {
 
     private var allowsWeekendMembershipPresentation: Bool {
         selectedTab == 0 && selectedGame == nil && watchLinkService?.activeSessionId == nil
+            && !appSharePresentationActive
             && watchLinkIntro?.reservesLaunchPresentation != true
             && !session.presentsWechatUpgradePrompt && !previewsWechatBindingPrompt
             && !bindingRequested && !showWechatBinding && !showBindingLogin
             && !VipCommunityAvailability.shared.isPresenting
+    }
+
+    private var appSharePresentationActive: Bool {
+        showAppShareInvite || showAppShareActivity
+    }
+
+    private func dismissAppShareInvite() {
+        withAnimation(.easeInOut(duration: 0.2)) { showAppShareInvite = false }
+    }
+
+    private func openHomeDestination() {
+        dismissAppShareInvite()
+        showAppShareActivity = false
+        selectedTab = 0
     }
 
     private func dismissBindingPrompt() {
@@ -155,6 +201,8 @@ struct MainTabView: View {
                         }
                     },
                     groupInvitation: $groupInvitation,
+                    showAppShareInvite: $showAppShareInvite,
+                    weekendMembershipPresented: $weekendMembershipPresented,
                     allowsWeekendMembershipPresentation: allowsWeekendMembershipPresentation
                 )
             }
@@ -203,7 +251,7 @@ struct MainTabView: View {
 
     private func receiveGroupInvitation(_ url: URL) {
         guard let number = GroupInvitationLink.groupNumber(from: url, capabilities: GroupStore.shared.capabilities) else { return }
-        selectedTab = 0
+        openHomeDestination()
         groupInvitation = GroupInvitation(groupNo: number)
     }
 

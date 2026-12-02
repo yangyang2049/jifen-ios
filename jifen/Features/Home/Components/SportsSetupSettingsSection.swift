@@ -18,7 +18,6 @@ struct SportsSetupSettingsSection: View {
     var pickleballScoringControl: PickleballScoringControl = .toggle
     var onCustomFieldFocus: (String?) -> Void = { _ in }
     @State private var completionModeExpanded = false
-    @State private var eightBallRaceTipVisible = false
     @State private var requestedCustomField: CustomField?
     @State private var customFieldSelections: [CustomField: TextSelection] = [:]
     @FocusState private var focusedCustomField: CustomField?
@@ -239,47 +238,53 @@ struct SportsSetupSettingsSection: View {
 
     @ViewBuilder
     private func buildBasketballSettings() -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(NSLocalizedString("basketball_rule_set_label", value: "规则", comment: "Basketball rules"))
                 .settingsLabelStyle()
             chipRow(options: ["fiba", "nba", "custom"], selection: $draft.basketballRuleSet) { value in
                 value == "custom" ? NSLocalizedString("custom", comment: "") : value.uppercased()
             }
-            if draft.basketballRuleSet == "custom" {
-                VStack(spacing: 20) {
-                    Text(NSLocalizedString("basketball_period_minutes", value: "每节时长（分钟）", comment: "")).settingsLabelStyle()
-                    SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
-                        ForEach([10, 12, 15, 20], id: \.self) { value in
-                            numberChip(value, selection: $draft.basketballPeriodMinutes, customField: .basketballPeriod) {
-                                draft.basketballPeriodMinutes = value; draft.basketballPeriodText = ""; requestedCustomField = nil
-                            }
-                        }
-                        customNumberChip(selection: $draft.basketballPeriodMinutes, text: $draft.basketballPeriodText, maxValue: 99, field: .basketballPeriod)
-                    }
-                    Text(NSLocalizedString("basketball_overtime_minutes", value: "加时时长（分钟）", comment: "")).settingsLabelStyle()
-                    SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
-                        ForEach([3, 5, 10], id: \.self) { value in
-                            numberChip(value, selection: $draft.basketballOvertimeMinutes, customField: .basketballOvertime) {
-                                draft.basketballOvertimeMinutes = value; draft.basketballOvertimeText = ""; requestedCustomField = nil
-                            }
-                        }
-                        customNumberChip(selection: $draft.basketballOvertimeMinutes, text: $draft.basketballOvertimeText, maxValue: 99, field: .basketballOvertime)
-                    }
-                }
-            } else { Text(draft.basketballRuleSet == "nba"
-                 ? NSLocalizedString("basketball_rule_nba_summary", value: "NBA：每节 12 分钟，常规赛 7 次暂停。", comment: "")
-                 : NSLocalizedString("basketball_rule_fiba_summary", value: "FIBA：每节 10 分钟，上下半场分别计算暂停。", comment: ""))
+            if draft.basketballRuleSet != "custom" {
+                Text(draft.basketballRuleSet == "nba"
+                     ? NSLocalizedString("basketball_rule_nba_summary", value: "NBA：每节 12 分钟，常规赛 7 次暂停。", comment: "")
+                     : NSLocalizedString("basketball_rule_fiba_summary", value: "FIBA：每节 10 分钟，上下半场分别计算暂停。", comment: ""))
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .multilineTextAlignment(.center)
             }
         }
+        if draft.basketballRuleSet == "custom" {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(NSLocalizedString("basketball_period_minutes", value: "每节时长（分钟）", comment: ""))
+                    .settingsLabelStyle()
+                SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
+                    ForEach([10, 12, 15, 20], id: \.self) { value in
+                        numberChip(value, selection: $draft.basketballPeriodMinutes, customField: .basketballPeriod) {
+                            draft.basketballPeriodMinutes = value; draft.basketballPeriodText = ""; requestedCustomField = nil
+                        }
+                    }
+                    customNumberChip(selection: $draft.basketballPeriodMinutes, text: $draft.basketballPeriodText, maxValue: 99, field: .basketballPeriod)
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text(NSLocalizedString("basketball_overtime_minutes", value: "加时时长（分钟）", comment: ""))
+                    .settingsLabelStyle()
+                SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
+                    ForEach([3, 5, 10], id: \.self) { value in
+                        numberChip(value, selection: $draft.basketballOvertimeMinutes, customField: .basketballOvertime) {
+                            draft.basketballOvertimeMinutes = value; draft.basketballOvertimeText = ""; requestedCustomField = nil
+                        }
+                    }
+                    customNumberChip(selection: $draft.basketballOvertimeMinutes, text: $draft.basketballOvertimeText, maxValue: 99, field: .basketballOvertime)
+                }
+            }
+        }
     }
 
     @ViewBuilder
     private func buildBoxingSettings() -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(NSLocalizedString("boxing_rounds", value: "回合数", comment: "Boxing rounds"))
                 .settingsLabelStyle()
             SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
@@ -381,33 +386,37 @@ struct SportsSetupSettingsSection: View {
 
     @ViewBuilder
     private func buildSoftTennisSettings() -> some View {
-        Text(NSLocalizedString("soft_tennis_match_games", value: "整场局数", comment: "Soft tennis total match games"))
-            .settingsLabelStyle()
-        SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
-            ForEach([7, 9], id: \.self) { games in
-                numberChip(games, selection: $draft.softTennisMatchGames)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(NSLocalizedString("soft_tennis_match_games", value: "整场局数", comment: "Soft tennis total match games"))
+                .settingsLabelStyle()
+            SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
+                ForEach([7, 9], id: \.self) { games in
+                    numberChip(games, selection: $draft.softTennisMatchGames)
+                }
             }
         }
     }
 
     @ViewBuilder
     private func buildPadelSettings() -> some View {
-        Text(NSLocalizedString("padel_deuce_mode", value: "平分规则", comment: "Padel deuce mode"))
-            .settingsLabelStyle()
-        SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
-            ForEach(PadelDeuceMode.allCases, id: \.self) { mode in
-                Button {
-                    draft.padelDeuceMode = mode
-                } label: {
-                    Text(padelModeTitle(mode))
-                        .font(.system(size: 14, weight: draft.padelDeuceMode == mode ? .medium : .regular))
-                        .foregroundStyle(getChipTextColor(selected: draft.padelDeuceMode == mode))
-                        .padding(.horizontal, 16)
-                        .frame(minWidth: 64, minHeight: 40)
-                        .background(getChipBackgroundColor(selected: draft.padelDeuceMode == mode))
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        VStack(alignment: .leading, spacing: 8) {
+            Text(NSLocalizedString("padel_deuce_mode", value: "平分规则", comment: "Padel deuce mode"))
+                .settingsLabelStyle()
+            SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
+                ForEach(PadelDeuceMode.allCases, id: \.self) { mode in
+                    Button {
+                        draft.padelDeuceMode = mode
+                    } label: {
+                        Text(padelModeTitle(mode))
+                            .font(.system(size: 14, weight: draft.padelDeuceMode == mode ? .medium : .regular))
+                            .foregroundStyle(getChipTextColor(selected: draft.padelDeuceMode == mode))
+                            .padding(.horizontal, 16)
+                            .frame(minWidth: 64, minHeight: 40)
+                            .background(getChipBackgroundColor(selected: draft.padelDeuceMode == mode))
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
     }
@@ -561,17 +570,20 @@ struct SportsSetupSettingsSection: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Text(NSLocalizedString("eight_ball_race_to", value: "抢局", comment: "Eight-ball race target label"))
-                    .settingsLabelStyle()
-                Button {
-                    eightBallRaceTipVisible.toggle()
-                } label: {
-                    Image(systemName: "questionmark.circle")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(eightBallRaceTipVisible ? Theme.primary : Theme.textSecondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(NSLocalizedString("eight_ball_race_help_detail", value: "选 3 就是台球常说的「抢3」：先赢 3 局获胜（5局3胜）。", comment: "Race target explanation"))
+                    .font(.system(size: 14, weight: .regular))
+                    .foregroundStyle(Theme.textSecondary)
+                SystemHelpButton(
+                    title: NSLocalizedString("eight_ball_race_to", value: "抢局", comment: "Eight-ball race target label"),
+                    message: NSLocalizedString(
+                        "eight_ball_race_help_detail",
+                        value: "选 3 就是台球常说的「抢3」：先赢 3 局获胜（5局3胜）。",
+                        comment: "Eight-ball race target explanation"
+                    ),
+                    iconFontSize: 14,
+                    accessibilityIdentifier: "eight_ball_race_help"
+                )
             }
+            .frame(maxWidth: .infinity)
             customNumberChipGrid(
                 presets: [3, 5, 7, 13],
                 selection: $draft.selectedMaxSets,
@@ -579,15 +591,6 @@ struct SportsSetupSettingsSection: View {
                 maxValue: 99,
                 field: .sets
             )
-            if eightBallRaceTipVisible {
-                Text(NSLocalizedString(
-                    "eight_ball_race_help_detail",
-                    value: "选 3 就是台球常说的「抢3」：先赢 3 局获胜（5局3胜）。",
-                    comment: "Eight-ball race target explanation shown under the chips"
-                ))
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.textSecondary)
-            }
         }
         if draft.selectedMaxSets > 1 {
             VStack(alignment: .leading, spacing: 8) {

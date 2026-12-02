@@ -55,33 +55,6 @@ struct ScoreboardTab: View {
                 )
                 .toolbar(.hidden, for: .tabBar)
             }
-            .overlay {
-                CenteredSetupDialogPresenter(
-                    item: $pendingSetupSport,
-                    alignment: pendingSetupSport?.gameType == .multiScoreboard ? .bottom : .center
-                ) { sport, dismiss, maxDialogHeight in
-                    scoreboardSetupDialog(
-                        for: sport.gameType,
-                        maxDialogHeight: maxDialogHeight,
-                        onConfirm: { result in
-                            AppAnalytics.scoreSetupConfirmed(
-                                gameType: sport.gameType,
-                                setup: result,
-                                entryPoint: .scoreTab
-                            )
-                            appliedSetupResult = result
-                            appliedSetupGameType = sport.gameType
-                            pendingSetupSport = nil
-                            if sport.gameType == .nineBall {
-                                selectedSport = sport
-                            } else {
-                                navigateToSportAfterSetupDismiss(sport)
-                            }
-                        },
-                        onCancel: dismiss
-                    )
-                }
-            }
             .task(id: selectedGame) {
                 if let game = selectedGame {
                     if let sport = GameCatalog.scoreboardItems.first(where: { $0.gameType == game }) {
@@ -93,6 +66,33 @@ struct ScoreboardTab: View {
             }
             .onChange(of: selectedSport) { _, sport in
                 if sport == nil { onDismiss() }
+            }
+        }
+        .overlay {
+            CenteredSetupDialogPresenter(
+                item: $pendingSetupSport,
+                alignment: pendingSetupSport?.gameType == .multiScoreboard ? .bottom : .center
+            ) { sport, dismiss, maxDialogHeight in
+                scoreboardSetupDialog(
+                    for: sport.gameType,
+                    maxDialogHeight: maxDialogHeight,
+                    onConfirm: { result in
+                        AppAnalytics.scoreSetupConfirmed(
+                            gameType: sport.gameType,
+                            setup: result,
+                            entryPoint: .scoreTab
+                        )
+                        appliedSetupResult = result
+                        appliedSetupGameType = sport.gameType
+                        pendingSetupSport = nil
+                        if sport.gameType == .nineBall {
+                            selectedSport = sport
+                        } else {
+                            navigateToSportAfterSetupDismiss(sport)
+                        }
+                    },
+                    onCancel: dismiss
+                )
             }
         }
         .tint(Theme.accentColor)

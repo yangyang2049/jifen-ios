@@ -9,18 +9,37 @@ struct GroupPushSettingsView: View {
     var body: some View {
         List {
             if let preferences {
-                Toggle(groupText("push_enabled", "Group notifications"), isOn: Binding(get: { preferences.enabled }, set: { update(enabled: $0) }))
-                    .disabled(busy)
-                if let groupID, let setting = preferences.groups.first(where: { $0.groupId == groupID }) {
-                    Toggle(groupText("push_group_enabled", "Receive notifications for this group"), isOn: Binding(get: { setting.enabled }, set: { update(group: .init(groupId: groupID, enabled: $0)) }))
-                        .disabled(busy || !preferences.enabled)
+                Section {
+                    Toggle(groupText("push_enabled", "Group notifications"), isOn: Binding(get: { preferences.enabled }, set: { update(enabled: $0) }))
+                        .disabled(busy)
+                    if let groupID, let setting = preferences.groups.first(where: { $0.groupId == groupID }) {
+                        Toggle(groupText("push_group_enabled", "Receive notifications for this group"), isOn: Binding(get: { setting.enabled }, set: { update(group: .init(groupId: groupID, enabled: $0)) }))
+                            .disabled(busy || !preferences.enabled)
+                    }
+                    Text(groupText("push_inbox_kept", "Turning these off keeps your in-app notifications and existing activity reminders.")).font(GroupTypography.body).foregroundStyle(.secondary)
                 }
-                Text(groupText("push_inbox_kept", "Turning these off keeps your in-app notifications and existing activity reminders.")).font(GroupTypography.body).foregroundStyle(.secondary)
-            } else if error == nil { ProgressView() }
-            Button(groupText("push_permission", "Enable system notifications")) {
-                Task { do { try await GroupPushManager.shared.requestPermission() } catch { self.error = error.localizedDescription } }
+            } else if error == nil {
+                Section {
+                    HStack {
+                        Spacer()
+                        ProgressView()
+                        Spacer()
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                }
             }
-            if let error { Text(error).foregroundStyle(.secondary); Button(groupText("retry", "Retry")) { Task { await load() } } }
+            Section {
+                Button(groupText("push_permission", "Enable system notifications")) {
+                    Task { do { try await GroupPushManager.shared.requestPermission() } catch { self.error = groupErrorMessage(error) } }
+                }
+            }
+            if let error {
+                Section {
+                    Text(error).foregroundStyle(.secondary)
+                    Button(groupText("retry", "Retry")) { Task { await load() } }
+                }
+            }
         }.expandedPhonePageContent(existingHorizontalInset: Theme.padding).background(Theme.backgroundColor).navigationTitle(groupText("push_settings", "Notification settings")).groupAccountBoundary()
             .task(id: store.identityRevision) { await load() }
     }
@@ -31,7 +50,7 @@ struct GroupPushSettingsView: View {
             let result: GroupPushPreferences = try await APIClient.shared.request("/api/push/preferences", requiresAuth: true)
             guard store.accountID == account, store.identityRevision == revision else { return }
             preferences = result; error = nil
-        } catch { if store.accountID == account, store.identityRevision == revision { self.error = error.localizedDescription } }
+        } catch { if store.accountID == account, store.identityRevision == revision { self.error = groupErrorMessage(error) } }
     }
     private func update(enabled: Bool? = nil, group: GroupPushPreferences.GroupSetting? = nil) {
         struct Patch: Encodable, Sendable { let enabled: Bool?; let groups: [GroupPushPreferences.GroupSetting]? }
@@ -43,7 +62,7 @@ struct GroupPushSettingsView: View {
                 let result: GroupPushPreferences = try await APIClient.shared.request("/api/push/preferences", method: .patch, body: Patch(enabled: enabled, groups: group.map { [$0] }), requiresAuth: true)
                 guard store.accountID == account, store.identityRevision == revision else { return }
                 preferences = result; error = nil
-            } catch { if store.accountID == account, store.identityRevision == revision { self.error = error.localizedDescription } }
+            } catch { if store.accountID == account, store.identityRevision == revision { self.error = groupErrorMessage(error) } }
         }
     }
 }
@@ -74,7 +93,7 @@ struct GroupPushDestinationView: View {
             let result: GroupPushMessage = try await APIClient.shared.request("/api/push/messages/\(destination.messageID)", requiresAuth: true)
             guard store.identityRevision == revision, manager.matches(destination) else { return }
             message = result; error = nil
-        } catch { if store.identityRevision == revision, manager.matches(destination) { self.error = error.localizedDescription } }
+        } catch { if store.identityRevision == revision, manager.matches(destination) { self.error = groupErrorMessage(error) } }
     }
     private func markSeen(_ message: GroupPushMessage) async {
         guard manager.matches(destination) else { return }

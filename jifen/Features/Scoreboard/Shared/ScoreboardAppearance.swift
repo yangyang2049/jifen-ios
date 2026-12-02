@@ -1,6 +1,7 @@
 import Observation
 import ScoreCore
 import SwiftUI
+import UIKit
 import Combine
 
 enum ScoreboardTheme: String, CaseIterable, Identifiable, Codable {
@@ -1721,8 +1722,22 @@ enum ScoreboardFontSizePolicy {
     }
 }
 
+enum ScoreboardOverlaySafeAreaResolver {
+    static func remainingInsets(
+        globalFrame: CGRect,
+        windowBounds: CGRect,
+        windowSafeAreaInsets: UIEdgeInsets
+    ) -> EdgeInsets {
+        EdgeInsets(
+            top: max(0, windowSafeAreaInsets.top - globalFrame.minY),
+            leading: max(0, windowSafeAreaInsets.left - globalFrame.minX),
+            bottom: max(0, windowSafeAreaInsets.bottom - max(0, windowBounds.maxY - globalFrame.maxY)),
+            trailing: max(0, windowSafeAreaInsets.right - max(0, windowBounds.maxX - globalFrame.maxX))
+        )
+    }
+}
+
 struct ScoreboardDisplaySettingsView: View {
-    @Environment(\.scoreboardEditAboveMenu) private var editAboveMenu
     @Environment(\.scoreboardMatchClockSession) private var matchClockSession
     let session: ScoreboardTypographySession
     let metrics: [ScoreboardFontMetric]
@@ -1733,10 +1748,27 @@ struct ScoreboardDisplaySettingsView: View {
         Theme.usesPadLayout
     }
 
+    private var activeWindowGeometry: (bounds: CGRect, safeAreaInsets: UIEdgeInsets) {
+        let scenes = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first(where: { $0.activationState == .foregroundActive })
+            ?? scenes.first
+        let window = scene?.windows.first(where: \.isKeyWindow)
+            ?? scene?.windows.first
+        return (window?.bounds ?? .zero, window?.safeAreaInsets ?? .zero)
+    }
+
     var body: some View {
         GeometryReader { proxy in
-            let panelWidth = Theme.scoreboardDisplaySettingsPanelWidth(
-                availableWidth: proxy.size.width
+            let window = activeWindowGeometry
+            let extraInsets = ScoreboardOverlaySafeAreaResolver.remainingInsets(
+                globalFrame: proxy.frame(in: .global),
+                windowBounds: window.bounds,
+                windowSafeAreaInsets: window.safeAreaInsets
+            )
+            let panelWidth = min(
+                proxy.size.width,
+                Theme.scoreboardDisplaySettingsPanelWidth(availableWidth: proxy.size.width) + extraInsets.trailing
             )
             // Transparent left tap-to-dismiss + semi-transparent right side panel.
             HStack(spacing: 0) {
@@ -1745,7 +1777,7 @@ struct ScoreboardDisplaySettingsView: View {
                     .contentShape(Rectangle())
                     .onTapGesture(perform: cancel)
 
-                panelContent
+                panelContent(extraInsets: extraInsets)
                     .accessibilityIdentifier("scoreboard_display_settings_panel")
                     .frame(width: panelWidth)
                     .frame(maxHeight: .infinity)
@@ -1753,7 +1785,6 @@ struct ScoreboardDisplaySettingsView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .ignoresSafeArea(.all, edges: editAboveMenu ? [] : .all)
         .onAppear {
             session.beginPreview()
             matchTimeDraft = matchClockSession?.isVisible ?? false
@@ -1767,7 +1798,7 @@ struct ScoreboardDisplaySettingsView: View {
         }
     }
 
-    private var panelContent: some View {
+    private func panelContent(extraInsets: EdgeInsets) -> some View {
         VStack(spacing: 18) {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 18) {
@@ -1804,8 +1835,10 @@ struct ScoreboardDisplaySettingsView: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 28)
-        .padding(.vertical, 20)
+        .padding(.leading, 28)
+        .padding(.trailing, 28 + extraInsets.trailing)
+        .padding(.top, 20 + extraInsets.top)
+        .padding(.bottom, 20 + extraInsets.bottom)
     }
 
     private var matchTimeSection: some View {

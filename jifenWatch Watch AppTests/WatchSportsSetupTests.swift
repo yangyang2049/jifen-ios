@@ -2110,6 +2110,9 @@ final class WatchSportsSetupTests: XCTestCase {
     }
 
     func testWatchTenSecondChallengePolicy() {
+        let start = ContinuousClock.now
+        XCTAssertEqual(WatchTenSecondChallengePolicy.elapsed(since: start, now: start.advanced(by: .milliseconds(1_035))), 1.035, accuracy: 0.0001)
+        XCTAssertEqual(WatchTenSecondChallengePolicy.elapsed(since: start, now: start.advanced(by: .seconds(70))), 59.99)
         XCTAssertEqual(WatchTenSecondChallengePolicy.presetSeconds, [1, 3, 5, 10])
         XCTAssertEqual(WatchTenSecondChallengePolicy.defaultTargetSeconds, 10)
         for preset in WatchTenSecondChallengePolicy.presetSeconds {

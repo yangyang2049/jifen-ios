@@ -50,6 +50,8 @@ struct ArcheryScoreboardView: View {
     @State private var pendingSetRightScore = 0
     @State private var pendingContinueUpdate: (() -> Void)? = nil
     @State private var pendingClosestContinue: ((Bool) -> Void)? = nil
+    /// 双方都脱靶：只提示继续加赛，不提供选边。
+    @State private var closestBothMissed = false
     @State private var setEndPresentationID: UUID?
 
     private var scoringLocked: Bool {
@@ -460,50 +462,57 @@ struct ArcheryScoreboardView: View {
             Theme.scoreboardDialogScrim
                 .ignoresSafeArea()
             VStack(spacing: 16) {
-                Text(NSLocalizedString("archery_closest_title", value: "一箭决胜 · 近心", comment: ""))
+                Text(closestBothMissed
+                     ? NSLocalizedString("archery_shoot_off_both_missed", value: "Both arrows missed", comment: "")
+                     : NSLocalizedString("archery_closest_title", value: "一箭决胜 · 近心", comment: ""))
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.white)
-                Text(String(
-                    format: NSLocalizedString("archery_closest_message", value: "双方同环 %d，请选择更近心的一方", comment: ""),
-                    pendingSetLeftScore
-                ))
-                .font(.system(size: 14))
-                .foregroundColor(.white.opacity(0.9))
-                .multilineTextAlignment(.center)
-                HStack(spacing: 12) {
-                    Button {
-                        showClosestToCenter = false
-                        pendingClosestContinue?(true)
-                        pendingClosestContinue = nil
-                    } label: {
-                        Text(viewModel.leftTeam.name)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(Color(hex: "DC143C"))
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                if !closestBothMissed {
+                    Text(String(
+                        format: NSLocalizedString("archery_closest_message", value: "双方同环 %d，请选择更近心的一方", comment: ""),
+                        pendingSetLeftScore
+                    ))
+                    .font(.system(size: 14))
+                    .foregroundColor(.white.opacity(0.9))
+                    .multilineTextAlignment(.center)
+                    HStack(spacing: 12) {
+                        Button {
+                            showClosestToCenter = false
+                            pendingClosestContinue?(true)
+                            pendingClosestContinue = nil
+                        } label: {
+                            Text(viewModel.leftTeam.name)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                                .background(Color(hex: "DC143C"))
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                        Button {
+                            showClosestToCenter = false
+                            pendingClosestContinue?(false)
+                            pendingClosestContinue = nil
+                        } label: {
+                            Text(viewModel.rightTeam.name)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                                .background(Color(hex: "1E90FF"))
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
-                    Button {
-                        showClosestToCenter = false
-                        pendingClosestContinue?(false)
-                        pendingClosestContinue = nil
-                    } label: {
-                        Text(viewModel.rightTeam.name)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(Color(hex: "1E90FF"))
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
-                    }
-                    .buttonStyle(.plain)
                 }
                 Button {
                     showClosestToCenter = false
+                    closestBothMissed = false
                     pendingClosestContinue = nil
                     viewModel.repeatShootOff()
                 } label: {
-                    Text(NSLocalizedString("archery_repeat_shoot_off", value: "距离相同，继续加赛", comment: ""))
+                    Text(closestBothMissed
+                         ? NSLocalizedString("archery_shoot_off_another_arrow", value: "Shoot another arrow", comment: "")
+                         : NSLocalizedString("archery_repeat_shoot_off", value: "距离相同，继续加赛", comment: ""))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -511,6 +520,7 @@ struct ArcheryScoreboardView: View {
                         .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("archery_shoot_off_repeat")
             }
             .padding(24)
             .frame(width: dialogWidth)
@@ -537,14 +547,13 @@ struct ArcheryScoreboardView: View {
             rightArrowScore: data.finalRightScore
         ) {
             if data.finalLeftScore == 0 && data.finalRightScore == 0 {
-                showSetEndOverlay = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + archerySetEndOverlayDelay) {
-                    guard setEndPresentationID == presentationID else { return }
-                    clearSetEndPresentation()
-                    viewModel.repeatShootOff()
-                }
+                // 双方都脱靶无法判近心：弹窗只保留“继续加赛”，不再自动重赛。
+                pendingClosestContinue = nil
+                closestBothMissed = true
+                showClosestToCenter = true
                 return
             }
+            closestBothMissed = false
             pendingClosestContinue = { leftWins in
                 self.viewModel.applyClosestToCenter(leftWins: leftWins)
             }
@@ -568,6 +577,7 @@ struct ArcheryScoreboardView: View {
         showClosestToCenter = false
         pendingContinueUpdate = nil
         pendingClosestContinue = nil
+        closestBothMissed = false
     }
 
     private func calculateResponsiveScoreFontSize(containerWidth: CGFloat) -> CGFloat {

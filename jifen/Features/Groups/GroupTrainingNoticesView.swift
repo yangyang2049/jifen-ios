@@ -17,6 +17,7 @@ struct GroupTrainingNoticesView: View {
     var detail: GroupDetailCache
     var onReload: () async -> Void
     var showsTitle = true
+    var isCard = true
     @State private var store = GroupStore.shared
     @State private var busy = Set<String>()
     var body: some View {
@@ -28,8 +29,9 @@ struct GroupTrainingNoticesView: View {
             if !read.isEmpty { DisclosureGroup(groupText("read_notices", "Read notifications")) { ForEach(read) { row in notice(row) } } }
         }
     }
+    @ViewBuilder
     private func notice(_ row: GroupTrainingNotice) -> some View {
-        GroupSurface {
+        let content = VStack(alignment: .leading, spacing: Theme.spacing) {
             Text(groupText(row.kind, row.kind)).font(GroupTypography.section)
             Text(Date(timeIntervalSince1970: Double(row.startsAt) / 1000), format: .dateTime)
             Text(row.place); if !row.note.isEmpty { Text(row.note) }; if !row.reason.isEmpty { Text(row.reason) }
@@ -39,6 +41,11 @@ struct GroupTrainingNoticesView: View {
                     if await store.perform({ let _: GroupTrainingNotice = try await store.repository.write("/\(detail.group.id)/training-notices/\(row.id)/seen") }) { await onReload() }
                 }
             }.disabled(busy.contains(row.id) || store.cached) }
+        }.font(GroupTypography.body)
+        if isCard {
+            GroupSurface { content }
+        } else {
+            content.padding(.vertical, Theme.xs)
         }
     }
 }
@@ -46,31 +53,52 @@ struct GroupTrainingNoticesView: View {
 struct GroupTrainingNoticeInbox: View {
     let groupID: String
     @State private var store = GroupStore.shared
+    @State private var isRefreshing = false
     var body: some View {
         List {
             if let detail = store.cache.details[groupID] {
-                if let error = store.detailErrors[groupID] { GroupNotice(text: error) }
-                if store.cached { GroupNotice(text: groupText("cached", "Showing saved data. Connect to refresh.")) }
+                if let error = store.detailErrors[groupID] {
+                    GroupNotice(text: error)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+                if store.cached {
+                    GroupNotice(text: groupText("cached", "Showing saved data. Connect to refresh."))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
                 if !(detail.trainingNotices ?? []).isEmpty {
-                    GroupTrainingNoticesView(detail: detail, onReload: reload, showsTitle: false)
+                    GroupTrainingNoticesView(detail: detail, onReload: reload, showsTitle: false, isCard: false)
                 }
             } else if let error = store.detailErrors[groupID] {
-                GroupEmptyCard(text: error, actionTitle: groupText("retry", "Retry")) { Task { await reload() } }
-            } else { ProgressView() }
+                GroupEmptyCard(text: error, actionTitle: groupText("retry", "Retry"), isCard: false) { Task { await reload() } }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
         }
         .overlay {
-            if let detail = store.cache.details[groupID], (detail.trainingNotices ?? []).isEmpty {
-                GroupNoticeEmptyState(
-                    text: groupText("no_notices", "No notifications yet"),
-                    identifier: "group_training_notices_empty"
-                )
+            if let detail = store.cache.details[groupID] {
+                if (detail.trainingNotices ?? []).isEmpty {
+                    GroupNoticeEmptyState(
+                        text: groupText("no_notices", "No notifications yet"),
+                        identifier: "group_training_notices_empty"
+                    )
+                }
+            } else if store.detailErrors[groupID] == nil, !isRefreshing {
+                ProgressView()
+                    .accessibilityIdentifier("group_training_notices_loading")
+                    .allowsHitTesting(false)
             }
         }
         .expandedPhonePageContent(existingHorizontalInset: Theme.padding)
         .background(Theme.backgroundColor)
         .navigationTitle(groupText("notices", "Notifications")).groupAccountBoundary()
             .accessibilityIdentifier("group_training_notice_inbox")
-            .task { await reload() }.refreshable { await reload() }
+            .task { await reload() }.refreshable {
+                isRefreshing = true
+                defer { isRefreshing = false }
+                await reload()
+            }
     }
     private func reload() async { await store.loadDetail(groupID) }
 }

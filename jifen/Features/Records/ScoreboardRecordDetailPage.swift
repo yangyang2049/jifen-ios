@@ -69,7 +69,6 @@ struct ScoreboardRecordDetailPage: View {
 
     var body: some View {
         ZStack {
-            Theme.backgroundColor.ignoresSafeArea()
             if let record, canAccessRecord {
                 recordContent(record)
                     .appAnalyticsScreen(record.gameType == .multiScoreboard ? .multiscoreRecordDetail : .sportsRecordDetail)
@@ -85,6 +84,7 @@ struct ScoreboardRecordDetailPage: View {
                     .overlay { ProgressView(NSLocalizedString("share_preparing", value: "正在生成分享图片…", comment: "")).tint(.white).foregroundStyle(.white) }
             }
         }
+        .background(Theme.backgroundColor)
         .navigationTitle(canAccessRecord ? record?.gameType.recordDetailTitle ?? GameType.defaultRecordDetailTitle : GameType.defaultRecordDetailTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
@@ -424,23 +424,25 @@ struct ScoreboardRecordDetailPage: View {
                             .keyboardType(.numberPad)
                     }
                 }
-                Section(NSLocalizedString("record_correction_final_score", value: "当局分 / 总分", comment: "")) {
+                Section {
                     TextField(record.team1Name, text: $correctionTeam1Text)
                         .keyboardType(.numberPad)
                     TextField(record.team2Name, text: $correctionTeam2Text)
                         .keyboardType(.numberPad)
-                }
-                Section {
-                    Text(NSLocalizedString(
-                        "record_correction_hint",
-                        value: "保存后胜者将按新比分重算；原始比分保留在记录中，不影响回放。",
-                        comment: ""
-                    ))
+                } header: {
+                    Text(NSLocalizedString("record_correction_final_score", value: "当局分 / 总分", comment: ""))
+                } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(NSLocalizedString(
+                            "record_correction_hint",
+                            value: "保存后胜者将按新比分重算；原始比分保留在记录中，不影响回放。",
+                            comment: ""
+                        ))
+                        if let correctionError {
+                            Text(correctionError).foregroundStyle(.red)
+                        }
+                    }
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
-                }
-                if let correctionError {
-                    Text(correctionError).font(.footnote).foregroundStyle(.red)
                 }
             }
             .navigationTitle(NSLocalizedString("record_score_correction", value: "纠错", comment: ""))
@@ -462,9 +464,10 @@ struct ScoreboardRecordDetailPage: View {
     private func submitScoreCorrection(_ record: ScoreboardRecord) {
         guard canAccessRecord, cloudRecord == nil else { loadRecord(); return }
         guard let team1 = correctionTeam1Value, let team2 = correctionTeam2Value else { return }
-        let set1 = correctionSet1Value ?? record.team1SetScore
-        let set2 = correctionSet2Value ?? record.team2SetScore
-        if (set1 == nil) != (set2 == nil) {
+        let hasSetScores = record.team1SetScore != nil || record.team2SetScore != nil
+        let set1 = hasSetScores ? correctionSet1Value : nil
+        let set2 = hasSetScores ? correctionSet2Value : nil
+        if hasSetScores && (set1 == nil || set2 == nil) {
             correctionError = NSLocalizedString(
                 "record_correction_set_mismatch",
                 value: "局分需要两侧同时填写",
@@ -483,7 +486,7 @@ struct ScoreboardRecordDetailPage: View {
             showingScoreCorrection = false
             loadRecord()
         } catch {
-            correctionError = error.localizedDescription
+            correctionError = UserFacingError.message(for: error)
         }
     }
 
@@ -984,6 +987,7 @@ struct ScoreboardRecordDetailPage: View {
                 ShotTrainingSetupDialogView(
                     maxDialogHeight: maxDialogHeight,
                     initialMode: ShotTrainingMode(rawValue: setup.basketballTrainingScoringMode ?? "") ?? .fixed1,
+                    allowsStartOnWatch: true,
                     onConfirm: startReplay,
                     onCancel: onCancel
                 )
@@ -1212,7 +1216,7 @@ struct ScoreboardRecordDetailPage: View {
             showingShareSheet = true
         } catch {
             AppAnalytics.trackShareFailure(contentType: "score_record", errorCategory: "prepare")
-            explanation = error.localizedDescription
+            explanation = UserFacingError.message(for: error)
         }
         isPreparingShare = false
     }

@@ -390,30 +390,58 @@ struct GroupNoticeInbox: View {
     @State private var opened: GroupNotification?
     @State private var busy = Set<String>()
     @State private var loadedRevision: Int?
+    @State private var isRefreshing = false
+    @State private var isLoadingMore = false
     var body: some View {
         List {
             if let error = store.noticeError {
                 Section {
                     GroupNotice(text: error)
-                    Button(groupText("retry", "Retry")) { Task { await store.loadNotices(more: store.notices.isEmpty ? false : store.hasMoreNotices) } }.disabled(store.noticesLoading || store.noticesMarkingAll)
+                    Button(groupText("retry", "Retry")) {
+                        Task {
+                            if !store.notices.isEmpty && store.hasMoreNotices {
+                                await loadMoreNotices()
+                            } else {
+                                await store.loadNotices(more: false)
+                            }
+                        }
+                    }.disabled(store.noticesLoading || store.noticesMarkingAll)
                 }.accessibilityIdentifier("group_notices_error")
             }
             ForEach(store.notices) { notice in
                 noticeRow(notice)
             }
-            if store.noticesLoading {
-                HStack { ProgressView() }.frame(maxWidth: .infinity).accessibilityIdentifier("group_notices_loading")
+            if isLoadingMore && store.noticesLoading {
+                HStack {
+                    Spacer()
+                    ProgressView()
+                    Spacer()
+                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .accessibilityIdentifier("group_notices_loading")
             } else if store.hasMoreNotices {
-                Button(groupText("load_more", "Load more")) { Task { await store.loadNotices(more: true) } }.frame(maxWidth: .infinity).buttonStyle(.borderless).disabled(store.noticesMarkingAll)
+                Button(groupText("load_more", "Load more")) {
+                    Task { await loadMoreNotices() }
+                }
+                .frame(maxWidth: .infinity)
+                .buttonStyle(.borderless)
+                .disabled(store.noticesMarkingAll || store.noticesLoading)
             }
         }
         .overlay {
-            // 空态直接铺在整页上并纵向居中，不做成带底色的列表条目。
-            if store.notices.isEmpty, !store.noticesLoading, store.noticeError == nil {
-                GroupNoticeEmptyState(
-                    text: groupText("no_notices", "No notifications yet"),
-                    identifier: "group_notices_empty"
-                )
+            // 首次空表加载与空态直接铺在整页上并纵向居中，不做成带底色的列表条目。
+            if store.notices.isEmpty, store.noticeError == nil {
+                if store.noticesLoading && !isRefreshing {
+                    ProgressView()
+                        .accessibilityIdentifier("group_notices_loading")
+                        .allowsHitTesting(false)
+                } else {
+                    GroupNoticeEmptyState(
+                        text: groupText("no_notices", "No notifications yet"),
+                        identifier: "group_notices_empty"
+                    )
+                }
             }
         }
         .expandedPhonePageContent(existingHorizontalInset: Theme.padding)
@@ -421,13 +449,6 @@ struct GroupNoticeInbox: View {
         .navigationTitle(groupText("notices", "Notifications")).groupAccountBoundary()
         .accessibilityIdentifier("group_notice_inbox")
         .toolbar {
-            if AppFeatureFlags.groupRemotePushEnabled {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink { GroupPushSettingsView(groupID: settingsGroupID) } label: { Image(systemName: "bell.badge") }
-                        .accessibilityLabel(groupText("push_settings", "Notification settings"))
-                        .accessibilityIdentifier("group_notices_push_settings")
-                }
-            }
             // 右上「全部已读」：与鸿蒙/安卓一致，顺序补齐所有未读（含翻页），无未读时隐藏。
             if store.unreadCount > 0 || store.noticesMarkingAll {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -444,6 +465,13 @@ struct GroupNoticeInbox: View {
                         .accessibilityLabel(groupText("notice_mark_all", "Mark all read"))
                 }
             }
+            if AppFeatureFlags.groupRemotePushEnabled {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink { GroupPushSettingsView(groupID: settingsGroupID) } label: { Image(systemName: "bell.badge") }
+                        .accessibilityLabel(groupText("push_settings", "Notification settings"))
+                        .accessibilityIdentifier("group_notices_push_settings")
+                }
+            }
         }
         .task(id: store.identityRevision) {
             let revision = store.identityRevision
@@ -451,10 +479,20 @@ struct GroupNoticeInbox: View {
                 await store.loadNotices()
                 if !Task.isCancelled, store.identityRevision == revision { loadedRevision = revision }
             }
-        }.refreshable { if !store.noticesMarkingAll { await store.loadNotices() } }
+        }.refreshable {
+            guard !store.noticesMarkingAll else { return }
+            isRefreshing = true
+            defer { isRefreshing = false }
+            await store.loadNotices()
+        }
         .navigationDestination(item: $opened) { notice in
             GroupNoticeDestinationView(notice: notice, onStart: onStart).task { await store.markNoticeSeen(notice) }
         }
+    }
+    private func loadMoreNotices() async {
+        isLoadingMore = true
+        defer { isLoadingMore = false }
+        await store.loadNotices(more: true)
     }
     private func noticeRow(_ notice: GroupNotification) -> some View {
         HStack(alignment: .top, spacing: Theme.sm) {
@@ -519,6 +557,11 @@ struct GroupNoticeEmptyState: View {
             // 空态浮在 List 之上，命中测试放行以保证下拉刷新仍然可用。
             .allowsHitTesting(false)
     }
+}
+
+private struct GroupNoticeTargetUnavailable: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
 }
 
 struct GroupNoticeDestinationView: View {
@@ -593,8 +636,8 @@ struct GroupNoticeDestinationView: View {
                 try Task.checkCancellation()
                 guard store.matchesIdentity(account, revision: revision), SessionStore.shared.user?.id == account else { return }
                 guard loaded.id == id, loaded.groupId == notice.groupId, store.cache.details[notice.groupId] != nil else {
-                    throw NSError(domain: "GroupNoticeTarget", code: 1, userInfo: [NSLocalizedDescriptionKey:
-                        store.detailErrors[notice.groupId] ?? groupText("notice_target_unavailable", "This content is unavailable or you no longer have access.")])
+                    throw GroupNoticeTargetUnavailable(message:
+                        store.detailErrors[notice.groupId] ?? groupText("notice_target_unavailable", "This content is unavailable or you no longer have access."))
                 }
                 activity = loaded
             case .result(let id):
@@ -605,8 +648,8 @@ struct GroupNoticeDestinationView: View {
                 try Task.checkCancellation()
                 guard store.matchesIdentity(account, revision: revision), SessionStore.shared.user?.id == account else { return }
                 guard loaded.id == id, loaded.groupId == notice.groupId, store.cache.details[notice.groupId] != nil else {
-                    throw NSError(domain: "GroupNoticeTarget", code: 1, userInfo: [NSLocalizedDescriptionKey:
-                        groupText("notice_target_unavailable", "This content is unavailable or you no longer have access.")])
+                    throw GroupNoticeTargetUnavailable(message:
+                        groupText("notice_target_unavailable", "This content is unavailable or you no longer have access."))
                 }
                 result = loaded
             default: break

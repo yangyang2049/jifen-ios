@@ -15,6 +15,8 @@ struct TennisDoublesEditLayoutMetrics: Equatable, Sendable {
 
 struct BasketballTeamPanelLayoutMetrics: Equatable, Sendable {
     static let contentPadding: CGFloat = 8
+    static let baseScoreButtonsOuterPadding: CGFloat = 32
+    static let minPanelWidthForBaseOuterPadding: CGFloat = 220
 
     let scoreButtonSize: CGFloat
     let scoreButtonFontSize: CGFloat
@@ -474,11 +476,16 @@ enum ScoreboardLayoutMetrics {
             ? rowButtonLimit
             : min(max(50, panelSize.width * 0.28), (panelSize.height - 96 - gap) / count)
         let buttonSize = max(1, min(50 + growth, sizeLimit))
-        // Scoring controls mirror each other at the physical outer edges.
-        // A one-sided camera inset must not push just one button column inward.
-        // Only the team name continues to reserve the camera's safe area.
-        let outerPadding = contentPadding
-        let nameOuterPadding = max(0, outerSafeAreaInset) + contentPadding
+        let safeInset = max(0, outerSafeAreaInset)
+        let baseOuterPadding = panelSize.width >= BasketballTeamPanelLayoutMetrics.minPanelWidthForBaseOuterPadding
+            ? BasketballTeamPanelLayoutMetrics.baseScoreButtonsOuterPadding
+            : contentPadding
+        // Respect the horizontal safe area (Dynamic Island / notch / sensor housing)
+        // so +1/+2/+3 controls never sit beneath it, while keeping a 32pt outer
+        // floor on regular phone/tablet widths (matching Android/HOS 32dp/vp).
+        // Callers mirror max(leading, trailing) symmetrically across both sides.
+        let outerPadding = max(baseOuterPadding, safeInset + contentPadding)
+        let nameOuterPadding = safeInset + contentPadding
         return BasketballTeamPanelLayoutMetrics(
             scoreButtonSize: buttonSize,
             scoreButtonFontSize: isLargeScreen

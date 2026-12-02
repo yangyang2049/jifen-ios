@@ -988,6 +988,10 @@ final class ScoreboardRecordManager {
             PersonalRecordsCloudSync.shared.schedule()
         }
         AppAnalytics.scoreboardRecordSaved(record, previous: previousRecord)
+        if !AppSharePrompt.isAutomationProcess, previousRecord?.status != .finished,
+           AppSharePromptPolicy.qualifies(record) {
+            AppSharePrompt.recordScoreCompleted(record.id)
+        }
         if cleanupResumeAfterWrite,
            let sessionId = ManualResumeSessionStore.sessionID(for: record.id) {
             Task {

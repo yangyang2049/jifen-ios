@@ -2,7 +2,7 @@ import Foundation
 
 nonisolated func groupErrorMessage(_ error: Error, bundle: Bundle = .main) -> String {
     if let context = error as? APIClientServerContextError { return groupErrorMessage(context.underlying, bundle: bundle) }
-    guard case APIClientError.server(_, let code, let message, _) = error else { return error.localizedDescription }
+    guard case APIClientError.server(_, let code, let message, _) = error else { return UserFacingError.message(for: error) }
     // Business rejections retain their code; resolve copy using the current app language.
     let keys: [String: String] = [
         "GROUP_NOT_FOUND": "lookup_not_found",

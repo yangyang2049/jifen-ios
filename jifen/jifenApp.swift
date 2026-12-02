@@ -468,6 +468,9 @@ struct jifenApp: App {
                 voiceDownloadMessage = notification.userInfo?["message"] as? String ?? ""
                 showVoiceDownloadGuide = true
             }
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { AppSharePrompt.recordForegroundUsage() }
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { ScoreVoiceAnnouncer.shared.stop(); return }
                 ScoreVoiceAnnouncer.shared.refreshAfterForeground()
@@ -510,15 +513,10 @@ struct jifenApp: App {
             MarketingScreenshotFixtureView(name: fixtureName)
         } else if let index = arguments.firstIndex(of: "-UITestRecordDetail"),
                   arguments.indices.contains(index + 1) {
-            NavigationStack {
-                if arguments.contains("-UITestCloudRecordDetail"),
-                   let record = ScoreboardRecordManager.shared.getRecordById("ui-fixture-\(arguments[index + 1])"),
-                   let envelope = try? PersonalRecordAdapter.envelope(record) {
-                    PersonalCloudRecordDetailView(record: envelope)
-                } else {
-                    ScoreboardRecordDetailPage(recordId: "ui-fixture-\(arguments[index + 1])")
-                }
-            }
+            RecordsTab(fixtureDetail: .init(
+                project: arguments[index + 1],
+                usesCloudRecord: arguments.contains("-UITestCloudRecordDetail")
+            ))
         } else {
             legalGatedContent
         }

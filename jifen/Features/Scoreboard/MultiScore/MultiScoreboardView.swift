@@ -107,7 +107,6 @@ struct MultiScoreboardView: View {
     @State private var preferences = PreferencesManager.shared
     @State private var showDisplaySettings = false
     @State private var styleEditorEntry = ScoreboardStyleEditorEntry()
-    @State private var previousIdleTimerDisabled: Bool?
     @State private var chromeVisible = true
     @State private var immersiveGeneration = 0
     @State private var resumeSaveGeneration = 0
@@ -117,6 +116,8 @@ struct MultiScoreboardView: View {
     @State private var anchorPlayer = 0
     /// 大屏当前屏锚点：与手机自己的页码完全独立（对齐安卓 castAnchorPlayer）。
     @State private var castAnchorPlayer = 0
+    /// 当前分页数，供菜单决定是否显示“找人”。
+    @State private var currentPageCount = 1
     @State private var showRoster = false
     @State private var rosterQuery = ""
     @ObservedObject private var externalDisplay = ExternalDisplayCoordinator.shared
@@ -257,23 +258,12 @@ struct MultiScoreboardView: View {
                         )
                     }
 
-                    if let index = customAdjustIndex, players.indices.contains(index) {
-                        ScoreCustomAdjustPanel(
-                            targetName: players[index].name,
-                            currentScore: players[index].score,
-                            onDismiss: { customAdjustIndex = nil },
-                            onAdjust: { delta in
-                                adjustScore(index: index, delta: delta)
-                            }
-                        )
-                    }
-
                     if let index = playerEditIndex, players.indices.contains(index) {
                         playerEditOverlay(index: index)
                     }
 
                     if showUnoRoundPanel {
-                        unoRoundOverlay
+                        unoRoundOverlay(safeArea: safeGeometry.safeAreaInsets)
                     }
 
                     if let message = toastMessage {
@@ -283,6 +273,7 @@ struct MultiScoreboardView: View {
                                 .padding(.bottom, 24)
                         }
                         .allowsHitTesting(false)
+                        .zIndex(110)
                     }
 
                     if showGameOverDialog {
@@ -315,13 +306,25 @@ struct MultiScoreboardView: View {
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: showMenu)
-                .animation(.easeInOut(duration: 0.2), value: customAdjustIndex)
                 .animation(.easeInOut(duration: 0.2), value: playerEditIndex)
                 .animation(.easeInOut(duration: 0.2), value: showUnoRoundPanel)
                 .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
             }
             .ignoresSafeArea(.container)
         }
+        .overlay {
+            if let index = customAdjustIndex, players.indices.contains(index) {
+                ScoreCustomAdjustPanel(
+                    targetName: players[index].name,
+                    currentScore: players[index].score,
+                    onDismiss: { customAdjustIndex = nil },
+                    onAdjust: { delta in
+                        adjustScore(index: index, delta: delta)
+                    }
+                )
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: customAdjustIndex)
         .cloudSyncSharingEntryOverlay(respectsSafeArea: true)
         .navigationTitle(gameType.displayName)
         .navigationBarTitleDisplayMode(.inline)
@@ -343,20 +346,18 @@ struct MultiScoreboardView: View {
                 }
         )
         .registerParticipantSetupOnAppear(recordID: recordId, selections: initialParticipantSelections)
+        .keepsScreenAwake(appearance.keepScreenOn)
         .onAppear {
             typographySession.reload()
             applySetupIfNeeded()
             restoreResumeIfNeeded()
             appearance = .current(styleID: typographySession.styleID)
-            previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
-            UIApplication.shared.isIdleTimerDisabled = appearance.keepScreenOn
             registerScoreboardSync()
             revealImmersiveChrome()
         }
         .onChange(of: preferences.scoreboardRevision) { _, _ in
             appearance = .current(styleID: typographySession.styleID)
             if !appearance.doubleTapSubtract { pendingTapIndex = nil }
-            UIApplication.shared.isIdleTimerDisabled = appearance.keepScreenOn
             revealImmersiveChrome()
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         }
@@ -378,7 +379,6 @@ struct MultiScoreboardView: View {
         .onDisappear {
             pendingTapIndex = nil
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
-            if let previousIdleTimerDisabled { UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled }
             persistRecord(finished: gameFinished)
         }
         .scoreboardDisplaySettingsOverlay(
@@ -424,9 +424,12 @@ struct MultiScoreboardView: View {
         let showsSeatNumbers = layout.paginated
         // 姓名与分数分区后，比分区也要避开底部返回/菜单和分页控件。
         // 全部卡片使用相同净空，控件显隐时字号与位置保持稳定。
-        let scoreBottomInset: CGFloat = gameType == .multiScoreboard
+        let baseBottomInset: CGFloat = gameType == .multiScoreboard
             ? ScoreboardConstants.buttonPadding + ScoreboardConstants.buttonSize + 4
             : (layout.pageCount > 1 ? 20 : 0)
+        let scoreBottomInset: CGFloat = layout.pageCount > 1
+            ? max(baseBottomInset, safeArea.bottom + 48)
+            : baseBottomInset
 
         return ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
@@ -459,6 +462,8 @@ struct MultiScoreboardView: View {
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
             .contentShape(Rectangle())
             .simultaneousGesture(pagingGesture(layout: layout))
+            .onAppear { currentPageCount = layout.pageCount }
+            .onChange(of: layout.pageCount) { _, count in currentPageCount = count }
 
             if layout.pageCount > 1,
                shouldShowChrome,
@@ -466,7 +471,7 @@ struct MultiScoreboardView: View {
                customAdjustIndex == nil,
                !showUnoRoundPanel {
                 pagingControls(layout: layout)
-                    .padding(.bottom, 4)
+                    .padding(.bottom, max(4, safeArea.bottom + 4))
             }
         }
     }
@@ -705,8 +710,8 @@ struct MultiScoreboardView: View {
                     Text("\(seatNumber)")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundColor(Color(hex: gridStyle.foregroundHex).opacity(0.62))
-                        .padding(.top, 6)
-                        .padding(.trailing, 8)
+                        .padding(.top, 6 + nameInsets.top)
+                        .padding(.trailing, 8 + nameInsets.trailing)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 }
 
@@ -926,18 +931,21 @@ struct MultiScoreboardView: View {
             finishConfirming: menuConfirm.finishConfirming,
             settleConfirming: menuConfirm.settleConfirming
         )
-        items.insert(
-            ScoreboardMenuItem(
-                title: NSLocalizedString("multi_score_find_player_action", value: "找人", comment: ""),
-                action: "roster",
-                group: .match,
-                icon: "magnifyingglass",
-                keepDialogOpen: false,
-                enabled: true,
-                sortOrder: 1
-            ),
-            at: 0
-        )
+        // 只有真的分页（>1 页）时才需要“找人”，对齐安卓 c8fb03f3。
+        if currentPageCount > 1 {
+            items.insert(
+                ScoreboardMenuItem(
+                    title: NSLocalizedString("multi_score_find_player_action", value: "找人", comment: ""),
+                    action: "roster",
+                    group: .match,
+                    icon: "magnifyingglass",
+                    keepDialogOpen: false,
+                    enabled: true,
+                    sortOrder: 1
+                ),
+                at: 0
+            )
+        }
         // 旋转方向与结算同属“赛后操作”一类，放在「结束比赛」之后（orderedMatchItems 会把结算置底）。
         // 对齐安卓 ScoreboardMenuDialog：文案显示目标状态（当前横屏 → 竖屏，当前竖屏 → 横屏）。
         items.append(
@@ -1215,7 +1223,7 @@ struct MultiScoreboardView: View {
         return UnoRoundScore.total(number: number, action20: unoAction20, wild40: unoWild40, wild50: unoWild50)
     }
 
-    private var unoRoundOverlay: some View {
+    private func unoRoundOverlay(safeArea: EdgeInsets) -> some View {
         ZStack {
             Color.black.opacity(0.55)
                 .ignoresSafeArea()
@@ -1360,8 +1368,9 @@ struct MultiScoreboardView: View {
                 .frame(maxWidth: 900)
                 .background(Theme.scoreboardDialogSurface)
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .padding(.horizontal, 16)
-                .padding(.bottom, 16)
+                .padding(.leading, max(16, safeArea.leading))
+                .padding(.trailing, max(16, safeArea.trailing))
+                .padding(.bottom, max(16, safeArea.bottom))
             }
         }
         .environment(\.colorScheme, .dark)

@@ -121,7 +121,9 @@ struct ShengjiScoreboardView: View {
         .cloudSyncSharingEntryOverlay()
         .overlay(alignment: .bottom) {
             if let matchTimeToast {
-                ToastView(message: matchTimeToast).padding(.bottom, 96)
+                ToastView(message: matchTimeToast)
+                    .padding(.bottom, 96)
+                    .allowsHitTesting(false)
             }
         }
         .fullScreenCover(isPresented: $showFinishedRecordDetail) {

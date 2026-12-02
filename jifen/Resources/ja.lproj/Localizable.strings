@@ -917,8 +917,6 @@
 "player_b" = "プレイヤーB";
 "snooker_frames" = "フレーム";
 "eight_ball_frames" = "フレーム";
-"eight_ball_race_to" = "先取";
-"eight_ball_race_help_detail" = "3を選ぶと、先に3ラックを取った側が勝ちます。";
 "eight_ball_handicap" = "ハンディキャップ";
 "eight_ball_left_lets_right" = "左から右へのハンデ";
 "eight_ball_right_lets_left" = "右から左へのハンデ";
@@ -1110,6 +1108,8 @@
 "aa_enter_valid_amount" = "有効な金額を入力してください";
 "add_score" = "スコアを追加";
 "archery_repeat_shoot_off" = "同距離です。シュートオフを続けます。";
+"archery_shoot_off_both_missed" = "双方とも的を外しました";
+"archery_shoot_off_another_arrow" = "もう1射ずつ行う";
 "boxing_end_round" = "ラウンド終了";
 "custom" = "カスタム";
 "doudizhu_base_score" = "基本スコア";
@@ -1281,6 +1281,11 @@
 "cast_match_finished" = "試合終了";
 "cast_winner_format" = "%@の勝利";
 "cast_result_draw" = "結果確定";
+"multi_score_cast_settings" = "キャスト設定";
+"multi_score_display_previous" = "大画面の前のページ";
+"multi_score_display_next" = "大画面の次のページ";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "大画面 %d / %d ページ、プレイヤー %d〜%d";
 
 "record_note_action" = "メモ";
 "record_note_title" = "メモ";
@@ -1559,6 +1564,7 @@
 "membership_unknown_result" = "不明な購入結果です";
 "network_invalid_response" = "サーバーから無効な応答が返されました";
 "network_request_failed" = "リクエストに失敗しました。しばらくしてからもう一度お試しください。";
+"operation_could_not_complete" = "操作を完了できませんでした。";
 "qr_login_confirm_title" = "Webサインインの確認";
 "qr_login_expired" = "QRコードの有効期限が切れました";
 "qr_login_invalid" = "有効なiScoreboardサインイン用QRコードではありません";
@@ -1606,6 +1612,7 @@
 "voice_call_note_volleyball_en" = "国際ルールのコール · 得点のみ (3–2)";
 "voice_call_note_squash_zh" = "中国語のコール · 3–2 · 10–10 = 10 (同点)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · 同点 = “all” · ゲームポイント = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "アカウント連携メンバー";
 "group_active_30d" = "過去30日間に活動";
@@ -1801,15 +1808,6 @@
 "group_lineup_conflict" = "同時刻の試合は、コートと参加者が重複しないようにしてください。";
 "group_multi_match_hint" = "1つの活動で複数の試合を行えます。メンバーは活動に参加登録し、対戦を組む際に各シングルスは登録者から2人、各ダブルスは4人を選びます。";
 "group_single_match_hint" = "1つの活動につき1試合を行います。登録済みメンバーからシングルスは2人、ダブルスは4人を選んでください。";
-"group_rate_limited" = "リクエストが多すぎます。時間をおいてお試しください。";
-"group_create_daily_limit" = "過去24時間のグループ作成上限に達しました。時間をおいてお試しください。";
-"group_join_daily_limit" = "過去24時間のグループ参加上限に達しました。時間をおいてお試しください。";
-"group_pending_request_limit" = "承認待ちの参加申請が多すぎます。結果を待つか、一部の申請を取り下げてください。";
-"group_request_daily_limit" = "このグループへの参加申請が過去24時間の上限に達しました。時間をおいてお試しください。";
-"group_join_cooldown" = "申請が却下されてから24時間は再申請できません。";
-"group_result_group_daily_limit" = "このグループの試合結果が過去24時間の登録上限に達しました。時間をおいてお試しください。";
-"group_result_submitter_daily_limit" = "過去24時間の試合結果の送信上限に達しました。時間をおいてお試しください。";
-"group_not_coach" = "練習の予定を組めるのはコーチのみです。";
 "group_activity_count" = "%1$d/%2$d 人が参加登録";
 "group_activity_create_admin_hint" = "イベントはグループ所有者または管理者が作成します";
 "group_activity_direct_hint" = "参加登録なしで、在籍中のメンバー全員から選べます。";
@@ -1847,6 +1845,16 @@
 "group_ranking_sets" = "スコア";
 "group_ranking_title" = "%@のランキング";
 "group_ranking_wins" = "勝利数";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "リクエストが多すぎます。時間をおいてお試しください。";
+"group_create_daily_limit" = "過去24時間のグループ作成上限に達しました。時間をおいてお試しください。";
+"group_join_daily_limit" = "過去24時間のグループ参加上限に達しました。時間をおいてお試しください。";
+"group_pending_request_limit" = "承認待ちの参加申請が多すぎます。結果を待つか、一部の申請を取り下げてください。";
+"group_request_daily_limit" = "このグループへの参加申請が過去24時間の上限に達しました。時間をおいてお試しください。";
+"group_join_cooldown" = "申請が却下されてから24時間は再申請できません。";
+"group_result_group_daily_limit" = "このグループの試合結果が過去24時間の登録上限に達しました。時間をおいてお試しください。";
+"group_result_submitter_daily_limit" = "過去24時間の試合結果の送信上限に達しました。時間をおいてお試しください。";
+"group_not_coach" = "練習の予定を組めるのはコーチのみです。";
 "group_training_results_locked" = "結果がある予定の時刻と参加者は変更できません。場所とメモは編集できます。";
 "group_temporary_hint" = "一時メンバーはアカウント不要で、結果の入力時に追加できます。";
 
@@ -1859,7 +1867,6 @@
 "group_added_members" = "追加しました";
 "group_authority_confirm" = "結果を確認";
 "group_batch_names_hint" = "1行に1名を入力してください。";
-"group_beta_notice" = "グループ機能はベータ版です。一部の機能は変更される場合があります。先行体験へのご協力ありがとうございます。";
 "group_cancel_dissolve" = "解散を取り消す";
 "group_cancel_dissolve_hint" = "グループを復元すると、イベントと記分を再開できます。";
 "group_cancel_training_hint" = "完了した試合は履歴に残り、開始済みの試合は完了できます。";
@@ -1868,6 +1875,7 @@
 "group_clear_seat" = "クリア";
 "group_common_names" = "保存した名前";
 "group_complete_activity" = "活動を終了";
+"group_complete_confirm" = "すべての試合の処理が済んでいることを確認してから、この活動を終了してください。";
 "group_completion_mode" = "試合の終了条件";
 "group_default_rules" = "スポーツデフォルト";
 "group_discard_upload" = "アップロードを破棄";
@@ -1936,6 +1944,8 @@
 "group_notice_activity_cancelled" = "イベントが中止されました";
 "group_notice_result_pending" = "結果の確認待ちです";
 "group_notice_result_confirmed" = "結果が確定しました";
+"group_result_confirmed_toast" = "結果が確定し、ランキングに反映されました";
+"group_result_submitted_toast" = "結果を送信しました。確認待ちです";
 "group_notice_result_voided" = "結果が無効になりました";
 "group_notice_role_changed" = "あなたの役割が変更されました";
 "group_notice_member_removed" = "あなたはグループから削除されました";
@@ -2009,15 +2019,17 @@
 "group_empty_activities_hint" = "アクティビティを作成してメンバーを募集しましょう。定員に達すると募集が終了します。";
 "group_temp_import_names" = "保存済みの名前を読み込む";
 "group_temp_import_count" = "読み込む（%1$d）";
+"group_notice_target_unavailable" = "このコンテンツは利用できないか、アクセス権がなくなっています。";
 "group_result_information" = "試合情報";
 "group_result_actions" = "試合結果の操作";
 "group_peer_confirmation" = "対戦相手による確認";
-"group_notice_target_unavailable" = "このコンテンツは利用できないか、アクセス権がなくなっています。";
+
+/* Group system notifications */
+"group_push_settings" = "通知設定";
 "group_push_enabled" = "グループ通知";
 "group_push_group_enabled" = "このグループの通知を受け取る";
 "group_push_inbox_kept" = "オフにしても、アプリ内通知と既存の活動リマインダーは保持されます。";
 "group_push_permission" = "システム通知を有効にする";
-"group_push_settings" = "通知設定";
 
 // Shared group form controls
 "group_inline_seat_hint" = "位置を選んでからメンバーを選択";
@@ -2035,34 +2047,45 @@
 "group_activity_my_registration" = "自分の参加登録";
 "group_match_score" = "試合のスコア";
 
+"group_best_of_format" = "%1$@回中%2$@回先取";
+
+"group_best_of_tennis_format" = "%1$@回中%2$@回先取";
+
+"group_temporary_member_count" = "%d人のメンバー";
+
 "group_lookup_available" = "参加可";
 
-/* Group beta notice card. */
-"group_beta_badge" = "ベータ版";
-"group_beta_supported_label" = "現在の対応種目";
-"group_beta_feedback_prompt" = "問題やご要望はありますか？";
-"group_beta_feedback_action" = "意見を送る";
+"group_lookup_full_short" = "定員に達しました";
+
+"group_lookup_closed_short" = "参加受付終了";
+
+"group_lookup_archived_short" = "アーカイブ済み";
+
+"group_lookup_closing_short" = "解散手続き中";
+
+"group_lookup_pending_short" = "対応待ち";
+
+"group_lookup_member_short" = "参加済み";
+
+"group_lookup_unavailable_short" = "参加不可";
+
+"group_join_scan_hint" = "グループのQRコードをスキャン";
+
+"group_join_number_hint" = "6〜8桁の番号です。グループのオーナーに確認してください。";
+
+"group_request_join" = "参加を申請";
+
+"group_member_count_single" = "%d人のメンバー";
+
+"group_member_count_short" = "%d人のメンバー";
+
+"group_overdue_tasks" = "期限超過のタスク";
 
 "group_member_results_title" = "メンバー戦績";
 
 "group_removed_members_expand" = "展開";
 "group_removed_members_collapse" = "折りたたむ";
-"group_best_of_format" = "%1$@回中%2$@回先取";
-"group_member_count_single" = "%d人のメンバー";
-"group_member_count_short" = "%d人のメンバー";
-"group_lookup_closed_short" = "参加受付終了";
-"group_lookup_closing_short" = "解散手続き中";
-"group_lookup_member_short" = "参加済み";
-"group_lookup_unavailable_short" = "参加不可";
-"group_join_scan_hint" = "グループのQRコードをスキャン";
-"group_join_number_hint" = "6〜8桁の番号です。グループのオーナーに確認してください。";
-"group_request_join" = "参加を申請";
-"group_overdue_tasks" = "期限超過のタスク";
-"group_apply_shift" = "変更を適用";
-"group_transfer_submit" = "譲渡";
-"group_rename_member" = "名前を変更";
-"group_set_admin" = "管理者に設定";
-"group_set_member" = "管理者を解除";
+
 "group_confirm_authority_message" = "全員が一時メンバー、または相手側に確認できるアカウントを持つ選手がいません。オーナーが対戦者とスコアを確認してください。確定後は戦績に集計され、オーナーが確認者として記録されます。";
 "group_confirm_result_message" = "確定後は双方の戦績に集計され、編集できません。訂正する場合は先に無効にしてください。";
 "group_confirm_member_message" = "対戦者とスコアを確認して戦績に反映します。訂正が必要な場合は管理者に元の結果の無効化を依頼してください。";
@@ -2072,14 +2095,22 @@
 "group_void_confirmed_message" = "この結果は戦績の集計対象から外れます。双方の戦績と順位が再計算されます。元のスコアと理由はグループのメンバーに引き続き表示されます。選手と提出者に通知されます。";
 "group_remove_member_message" = "%@を削除しますか？再度参加申請が必要になります。";
 "group_reload_version_message" = "未保存の対戦設定を破棄し、保存済みの最新設定を読み込みますか？";
+"group_apply_shift" = "変更を適用";
+
+"group_transfer_submit" = "譲渡";
+
 "group_transfer_confirmation" = "%@にオーナー権限を譲渡しますか？あなたは一般メンバーになります。";
+
 "group_approve_confirmation" = "%@はグループのメンバーとなり、活動と結果を閲覧できます。";
+
 "group_reject_confirmation" = "却下後、%@は新しい申請を提出する必要があります。";
-"group_lookup_full_short" = "定員に達しました";
-"group_lookup_archived_short" = "アーカイブ済み";
-"group_lookup_pending_short" = "対応待ち";
-"group_temporary_member_count" = "%d人のメンバー";
-"group_best_of_tennis_format" = "%1$@回中%2$@回先取";
+
+"group_rename_member" = "名前を変更";
+
+"group_set_admin" = "管理者に設定";
+
+"group_set_member" = "管理者を解除";
+
 "group_rename_member_title" = "名前を変更";
 
 "group_copy_transfer_title" = "所有権を譲渡";
@@ -2194,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "過去のイベント";
 
-"group_copy_beta_feedback_action" = "意見を送る";
 
 "group_copy_doubles" = "ダブルス";
 
@@ -2230,7 +2260,6 @@
 
 "group_copy_group_qr" = "グループのQRコード";
 
-"group_copy_beta_notice" = "グループ機能はベータ版です。一部の機能は変更される場合があります。先行体験へのご協力ありがとうございます。";
 
 "group_copy_created" = "グループを作成しました";
 
@@ -2374,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "イベントはグループ所有者または管理者が作成します";
 
-"group_copy_beta_badge" = "ベータ版";
 
 "group_copy_add_set" = "ゲームの得点を追加";
 
@@ -2386,7 +2414,6 @@
 
 "group_copy_join_message" = "参加申請のメッセージ（任意）";
 
-"group_copy_beta_supported_label" = "現在の対応種目";
 
 "group_copy_open" = "直接参加";
 
@@ -2438,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "期限超過のタスク";
 
-"group_copy_beta_feedback_prompt" = "問題やご要望はありますか？";
 
 "group_copy_invite" = "チームメイトを招待";
 
@@ -2482,6 +2508,8 @@
 "group_notice_training_changed" = "練習が更新されました";
 "group_notice_training_cancelled" = "練習が中止されました";
 "group_notice_leave_changed" = "欠席情報が更新されました";
+
+/* Group report evidence */
 "group_report_evidence_title" = "証拠画像（任意）";
 "group_report_evidence_hint" = "JPGまたはPNGの画像を3枚まで、1枚あたり2 MBまで添付できます。閲覧できるのはあなたと運営のみです。";
 "group_report_add_image" = "画像を追加";
@@ -2587,18 +2615,15 @@
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "キャスト設定";
-"multi_score_display_previous" = "大画面の前のページ";
-"multi_score_display_next" = "大画面の次のページ";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "大画面 %d / %d ページ、プレイヤー %d〜%d";
+// Basketball custom duration
 "basketball_period_minutes" = "各クォーターの長さ(分)";
 "basketball_overtime_minutes" = "延長の長さ(分)";
 "basketball_edit_timing" = "時間を編集";
 "basketball_reset_current_clock" = "現在の時計を %@ にリセット";
 "basketball_record_timing" = "%@ · 各クォーター %d 分 · 延長 %d 分";
 "basketball_custom_fiba_note" = "カスタムは FIBA ルールに準拠します";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "3〜50 の整数を入力してください";
 "multi_score_common_counts" = "よく使う人数";
@@ -2639,6 +2664,43 @@
 "multi_score_color_rose" = "ローズ";
 "multi_score_color_clay" = "テラコッタ";
 "multi_score_color_olive" = "オリーブ";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "スタイル";
+"style_workbench_reset" = "デフォルトのスタイルに戻す";
+"style_workbench_reset_short" = "リセット";
+"style_workbench_theme" = "テーマ";
+"style_workbench_background" = "背景";
+"style_workbench_font" = "フォント";
+"style_workbench_free" = "自由に編集";
+"style_workbench_server" = "サーブ表示";
+"style_workbench_phone" = "このデバイス";
+"style_workbench_cast" = "キャスト";
+"style_workbench_full_preview" = "全体プレビュー";
+"style_workbench_back" = "エディタに戻る";
+"style_workbench_current" = "現在のテーマ";
+"style_workbench_available" = "選択できるテーマ";
+"style_workbench_photo" = "写真の背景";
+"style_workbench_settings" = "設定";
+"style_workbench_select_photo" = "写真を選択";
+"style_workbench_restore_photo" = "デフォルトの背景を使う";
+"style_workbench_dim" = "背景の暗さ";
+"style_workbench_opacity" = "パネルの不透明度";
+"style_workbench_score_font" = "スコアフォント";
+"style_workbench_name_font" = "名前のフォント";
+"style_workbench_name_default" = "デフォルト";
+"style_workbench_name_rounded" = "丸ゴシック";
+"style_workbench_name_serif" = "明朝体";
+"style_workbench_server_visible" = "サーブマークを表示";
+"style_workbench_match_title" = "試合タイトル";
+"style_workbench_team_name" = "チーム名";
+"style_workbench_player_name" = "プレイヤー名";
+"style_workbench_main_score" = "メインスコア";
+"style_workbench_set_score" = "セット";
+"style_workbench_game_score" = "ゲーム";
+"style_workbench_set_game_score" = "セット・ゲーム";
+"style_workbench_photo_failed" = "この写真を開けませんでした。別の画像を選んでください。";
+"style_workbench_image_advice" = "16:9の横長画像(例:1920×1080)を使用してください。画像は中央で切り取られて画面いっぱいに表示されます。";
 
 "style_server_arrow" = "デフォルトの三角";
 "style_server_sport" = "競技アイコン";
@@ -2739,48 +2801,12 @@
 "billiards_group_new_member" = "臨時メンバーの名前";
 "billiards_group_add_member" = "臨時メンバーを追加";
 "billiards_group_points" = "ネットポイント";
+"billiards_group_average_points" = "平均";
 "billiards_group_wins" = "勝数";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "ビリヤードグループの対応バージョン";
 "group_billiards_create_notice_message" = "ビリヤードグループには、iScoreboard %@ 以降が必要です。\n\n新バージョンは、各プラットフォームおよびアプリストアで順次公開されています。アプリを更新していないメンバーや、利用中のプラットフォームで新バージョンがまだ公開されていないメンバーは、現時点ではビリヤードグループへの参加や利用ができません。\n\nグループ作成後は、招待するメンバーにアプリの更新を案内してください。利用中のプラットフォームで新バージョンがまだ公開されていない場合は、公開までお待ちいただく必要があります。";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "スタイル";
-"style_workbench_reset" = "デフォルトのスタイルに戻す";
-"style_workbench_reset_short" = "リセット";
-"style_workbench_theme" = "テーマ";
-"style_workbench_background" = "背景";
-"style_workbench_font" = "フォント";
-"style_workbench_free" = "自由に編集";
-"style_workbench_server" = "サーブ表示";
-"style_workbench_phone" = "このデバイス";
-"style_workbench_cast" = "キャスト";
-"style_workbench_full_preview" = "全体プレビュー";
-"style_workbench_back" = "エディタに戻る";
-"style_workbench_current" = "現在のテーマ";
-"style_workbench_available" = "選択できるテーマ";
-"style_workbench_photo" = "写真の背景";
-"style_workbench_settings" = "設定";
-"style_workbench_select_photo" = "写真を選択";
-"style_workbench_restore_photo" = "デフォルトの背景を使う";
-"style_workbench_dim" = "背景の暗さ";
-"style_workbench_opacity" = "パネルの不透明度";
-"style_workbench_score_font" = "スコアフォント";
-"style_workbench_name_font" = "名前のフォント";
-"style_workbench_name_default" = "デフォルト";
-"style_workbench_name_rounded" = "丸ゴシック";
-"style_workbench_name_serif" = "明朝体";
-"style_workbench_server_visible" = "サーブマークを表示";
-"style_workbench_match_title" = "試合タイトル";
-"style_workbench_team_name" = "チーム名";
-"style_workbench_player_name" = "プレイヤー名";
-"style_workbench_main_score" = "メインスコア";
-"style_workbench_set_score" = "セット";
-"style_workbench_game_score" = "ゲーム";
-"style_workbench_set_game_score" = "セット・ゲーム";
-"style_workbench_photo_failed" = "この写真を開けませんでした。別の画像を選んでください。";
-"style_workbench_image_advice" = "16:9の横長画像(例:1920×1080)を使用してください。画像は中央で切り取られて画面いっぱいに表示されます。";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "無料";
@@ -2789,64 +2815,18 @@
 "style_workbench_photo_source_default" = "既定の写真";
 "style_workbench_photo_source_custom" = "カスタム写真";
 "style_workbench_photo_crop_notice" = "画面全体に表示するため、画像の中央を基準に切り抜きます";
+
 "billiards_group_switch_to_two" = "2人に切り替えました";
-"group_complete_confirm" = "すべての試合の処理が済んでいることを確認してから、この活動を終了してください。";
 "billiards_group_score_panel_positive" = "プラス";
 "billiards_group_score_panel_negative" = "マイナス";
 "group_error_applicant_inactive" = "申請者のアカウントが無効なため、申請を承認できません。";
-"basketball_auto_buzzer" = "自動ブザー";
-"basketball_auto_buzzer_on" = "自動ブザーオン（00:00で鳴動）";
-"basketball_auto_buzzer_off" = "自動ブザーオフ";
-"scoreboard_sound_disabled_hint" = "効果音がオフです。設定でオンにしてください。";
-"linked_score_accept" = "承認";
-"linked_score_error_title" = "接続できません";
-"linked_score_control_timeout" = "操作を引き継ぐ · 応答がタイムアウトしました · 再試行";
-"watch_sync_hero_title" = "腕時計と連携";
-"linked_score_takeover" = "操作を引き継ぐ";
-"linked_score_persistence_failed" = "スマホと腕時計の連携 · 保存に失敗しました: %@";
-"linked_score_sync_timeout" = "応答がタイムアウトしました · 同期を待機中";
-"watch_link_title" = "腕時計と連携";
-"linked_score_phone_started_scoreboard" = "スマホと腕時計の連携 · ゲーム開始";
-"linked_score_reject" = "拒否";
 
-"linked_score_simultaneous_edit" = "両方の端末で操作がありました。得点を確認してください。";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "ツール";
+"home_all_items" = "すべてのプロジェクト";
 "watch_team_red" = "赤";
 "watch_team_blue" = "青";
 "badminton_singles_doubles" = "シングルス / ダブルス";
-"sets_label" = "セット";
-"best_of_3_sets" = "3ゲームマッチ";
-"best_of_5_sets" = "5ゲームマッチ";
-"best_of_7_sets" = "7ゲームマッチ";
-"sets_3_best_of_2" = "3セットマッチ";
-"sets_5_best_of_3" = "5セットマッチ";
-"tool_points_table" = "順位表";
-"time_tool_title" = "フリップクロック";
-"legal_consent_toggle" = "利用規約とプライバシーポリシーに同意する";
-"record_start_time" = "開始日時";
-"schedule_match_format" = "試合形式";
-"linked_score_confirm_title" = "スマホと腕時計の連携？";
-"linked_score_setup_rules_sets" = "%d セット";
-"linked_score_sport_badminton" = "🏸 バドミントンシングルス";
-"linked_score_sport_badminton_doubles" = "🏸 バドミントンダブルス";
-"linked_score_sport_pingpong" = "🏓 卓球シングルス";
-"linked_score_sport_pingpong_doubles" = "🏓 卓球ダブルス";
-"linked_score_sport_tennis" = "🎾 テニスシングルス";
-"linked_score_sport_tennis_doubles" = "🎾 テニスダブルス";
-"linked_score_sport_pickleball" = "🏓 ピックルボールシングルス";
-"linked_score_sport_pickleball_doubles" = "🏓 ピックルボールダブルス";
-"linked_score_sport_archery" = "🏹 アーチェリー";
-"linked_score_sport_snooker" = "🎱 スヌーカー";
-"watch_sync_usage_title" = "使用方法";
-"linked_score_connected" = "接続済み";
-"cast_title" = "キャスト";
-
-
-/* Additional UI copy */
-"home_all_items" = "すべてのプロジェクト";
 "cube_hold_to_start" = "0.5秒長押しで開始";
 "cube_hold" = "長押しで開始";
 "guandan_level" = "ランク";
@@ -2861,12 +2841,18 @@
 "basketball_setup_title" = "バスケットボール設定";
 "badminton_setup_title" = "バドミントン設定";
 "tennis_setup_title" = "テニス設定";
+"sets_label" = "セット";
+"best_of_3_sets" = "3ゲームマッチ";
+"best_of_5_sets" = "5ゲームマッチ";
+"best_of_7_sets" = "7ゲームマッチ";
 "tennis_games_per_set_label" = "1セットのゲーム数";
 "tennis_set_tiebreak_label" = "タイブレーク";
 "tennis_set_count_label" = "セット";
 "tennis_tiebreak_label" = "タイブレーク";
 "tennis_auto_change_sides" = "自動チェンジサイド";
 "sets_1" = "1セット";
+"sets_3_best_of_2" = "3セットマッチ";
+"sets_5_best_of_3" = "5セットマッチ";
 "badminton_auto_change_sides" = "自動チェンジサイド";
 "team_or_player_name" = "チームまたはプレイヤー名";
 "tap_to_quick_use" = "タップしてすぐ開始";
@@ -2883,10 +2869,12 @@
 "halftime_break" = "ハーフタイム";
 "rest_title_set_end" = "第%dセット終了";
 "rest_title_mid_game" = "セット %d · ゲーム中インターバル";
+"tool_points_table" = "順位表";
 "random_grouping" = "チーム分け";
 "no_players" = "プレイヤーがいません";
 "add_player" = "プレイヤーを追加";
 "add_player_title" = "プレイヤーを追加";
+"time_tool_title" = "フリップクロック";
 "enter_barrage_content" = "流れるメッセージを入力";
 "barrage_content" = "流れるメッセージ";
 "archery_wait_turn" = "次は相手側が射る番です";
@@ -2915,6 +2903,7 @@
 "legal_summary_title" = "データの使用方法";
 "legal_summary_body" = "• スコア、タイマー、試合記録、予約はこの端末に保存されます。\n• アプリの利用状況を把握し、使いやすさを改善するため、サードパーティーSDKのUmeng Analyticsを利用します。詳しくはプライバシーポリシーをご確認ください。";
 "legal_consent_checkbox_markdown" = "以下を読み、同意します：[利用規約](%@)と[プライバシーポリシー](%@)";
+"legal_consent_toggle" = "利用規約とプライバシーポリシーに同意する";
 "legal_decline" = "今はしない";
 "legal_decline_title" = "同意が必要です";
 "legal_decline_message" = "同意するまで、Umeng Analyticsは初期化されず、アプリの主な機能は利用できません。アプリを閉じて後で決めることもできます。";
@@ -2929,10 +2918,12 @@
 "language_restart_note" = "言語の変更はアプリの再起動後に反映されます";
 "share_match_record" = "対戦成績";
 "deleting_record" = "記録を削除中…";
+"record_start_time" = "開始日時";
 "record_end_time" = "終了時刻";
 "set_end_winner_format" = "第%dセット終了 · %@の勝ち";
 "schedule_entry_hint" = "スケジュールの確認と予約の作成";
 "schedule_place_and_format" = "場所と試合形式";
+"schedule_match_format" = "試合形式";
 "schedule_match_format_placeholder" = "試合形式（任意）";
 "schedule_empty_state" = "スケジュールはまだありません。下のボタンから作成できます。";
 "record_action_team_scored" = "%@が得点";
@@ -2957,20 +2948,39 @@
 "linked_score_watch_start_guide_message" = "右側のウォッチボタンをタップして試合を送信します。ウォッチで得点を記録するとiPhoneにスコアが同期され、試合記録もiPhoneに保存されます。";
 "linked_score_watch_rejected" = "ウォッチで連携リクエストが拒否されました。";
 "linked_score_watch_timeout" = "ウォッチでの承認を待機中にタイムアウトしました。";
+"linked_score_takeover" = "操作を引き継ぐ";
 "linked_score_resync" = "スコアを同期";
 "linked_score_end" = "連携を終了";
 "linked_watch_backgrounded" = "⚠️ ウォッチアプリがバックグラウンドに移りました。スコア操作を引き継ぎますか？";
 "linked_score_watch_reclaim_title" = "ウォッチから操作の引き継ぎリクエスト";
 "linked_score_watch_reclaim_message" = "ウォッチにスコア操作を渡しますか？5秒以内に選択してください。";
 "linked_score_phone_follower" = "ウォッチでスコアを操作中";
+"linked_score_confirm_title" = "スマホと腕時計の連携？";
+"linked_score_phone_started_scoreboard" = "スマホと腕時計の連携 · ゲーム開始";
+"linked_score_accept" = "承認";
+"linked_score_reject" = "拒否";
 "linked_score_setup_rules" = "%1$d セット · %2$d点";
+"linked_score_setup_rules_sets" = "%d セット";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 バドミントンシングルス";
+"linked_score_sport_badminton_doubles" = "🏸 バドミントンダブルス";
+"linked_score_sport_pingpong" = "🏓 卓球シングルス";
+"linked_score_sport_pingpong_doubles" = "🏓 卓球ダブルス";
+"linked_score_sport_tennis" = "🎾 テニスシングルス";
+"linked_score_sport_tennis_doubles" = "🎾 テニスダブルス";
+"linked_score_sport_pickleball" = "🏓 ピックルボールシングルス";
+"linked_score_sport_pickleball_doubles" = "🏓 ピックルボールダブルス";
+"linked_score_sport_archery" = "🏹 アーチェリー";
 "linked_score_sport_eight_ball" = "🎱 エイトボール";
 "linked_score_sport_nine_ball" = "🎱 9ボール・ポイント戦";
+"linked_score_sport_snooker" = "🎱 スヌーカー";
+"watch_link_title" = "腕時計と連携";
 "watch_link_help" = "対応種目の設定画面で「Apple Watchで開始」を選ぶと、ウォッチで得点を記録しながらiPhoneでスコアを確認できます。";
+"watch_sync_hero_title" = "腕時計と連携";
 "watch_sync_hero_description" = "iPhoneとウォッチでスコアをリアルタイムに同期できます。保存した名前を共有し、ウォッチで終了した試合やシュート練習の記録を自動で受け取れます。";
 "watch_sync_action_refresh" = "更新";
+"watch_sync_usage_title" = "使用方法";
 "watch_sync_usage_prerequisite" = "iPhoneとウォッチの両方にiScoreboardをインストールし、ペアリングしておいてください。";
 "watch_sync_usage_tab_live_scoring" = "連携スコア";
 "watch_sync_usage_tab_common_names" = "保存した名前";
@@ -3027,6 +3037,8 @@
 "setup_break_side" = "第1フレームのブレイク";
 "foosball_default_red_doubles" = "赤A/赤B";
 "foosball_default_blue_doubles" = "青A/青B";
+"eight_ball_race_to" = "先取";
+"eight_ball_race_help_detail" = "3を選ぶと、先に3ラックを取った側が勝ちます。";
 "eight_ball_team1_gets" = "赤にハンデ";
 "eight_ball_team2_gets" = "青にハンデ";
 "eight_ball_handicap_racks_format" = "%dラックのハンデ";
@@ -3056,6 +3068,7 @@
 "record_date" = "試合日";
 "tennis_point_score" = "ポイント";
 "watch_set_end_format" = "第%dセット終了";
+"linked_score_error_title" = "接続できません";
 "linked_score_force_takeover" = "操作を強制的に引き継ぐ";
 "linked_score_force_takeover_confirm" = "引き継ぐ";
 "linked_score_force_takeover_warning" = "未同期のウォッチ操作は失われることがあります。iPhoneは最後に確認されたスコアから再開します。";
@@ -3065,28 +3078,38 @@
 "linked_score_phone_controller" = "iPhoneで操作中";
 "linked_score_watch_controller" = "ウォッチで操作中";
 "linked_score_watch_control_readonly_toast" = "スコアはウォッチで操作してください。";
+"linked_score_connected" = "接続済み";
 "linked_score_disconnected" = "未接続";
 "linked_score_interrupted" = "接続が中断されました";
+"linked_score_persistence_failed" = "スマホと腕時計の連携 · 保存に失敗しました: %@";
+"linked_score_control_timeout" = "操作を引き継ぐ · 応答がタイムアウトしました · 再試行";
+"linked_score_sync_timeout" = "応答がタイムアウトしました · 同期を待機中";
 "soft_tennis_games_per_set" = "1セットのゲーム数";
 "official_break_countdown" = "残り%1$d秒";
 "official_break_skip" = "休憩をスキップ";
 "official_break_start" = "公式休憩を開始";
 "record_note_empty" = "メモを追加";
+"cast_title" = "キャスト";
 "cast_disconnected" = "未接続";
 "cast_official_break" = "公式休憩";
 "cast_shot_clock_format" = "ショットクロック %d";
 "record_note_more_actions" = "メモのその他の操作";
 "record_note_voice_play_failed" = "音声メモを再生できませんでした。再試行してください。";
 "sync_display_waiting_message" = "得点記録用端末でスコアボードを開いて開始してください。";
+"basketball_auto_buzzer" = "自動ブザー";
+"basketball_auto_buzzer_on" = "自動ブザーオン（00:00で鳴動）";
+"basketball_auto_buzzer_off" = "自動ブザーオフ";
+"scoreboard_sound_disabled_hint" = "効果音がオフです。設定でオンにしてください。";
+
 "linked_score_shared_mode" = "両方の端末で得点を記録";
 "linked_score_shared_start_guide_message" = "ウォッチボタンをタップします。ウォッチで承認すると、どちらの端末でも得点を記録できます。";
 "linked_score_rename_unavailable" = "連携を終了してから、選手名を変更してください。";
 "linked_score_reset_unavailable" = "連携中に新しい試合を始めるには、先に現在の試合を終了してください。";
 "watch_sync_shared_usage_step_2" = "試合をウォッチに送信します。ウォッチで承認すると、どちらの端末でも得点を記録できます。";
 "watch_sync_shared_usage_step_3" = "両方の端末でスコアが更新されます。試合を終了すると、iPhoneに記録が保存されます。";
+"linked_score_simultaneous_edit" = "両方の端末で操作がありました。得点を確認してください。";
 
-"group_result_confirmed_toast" = "結果が確定し、ランキングに反映されました";
-"group_result_submitted_toast" = "結果を送信しました。確認待ちです";
+/* Activity match actions */
 "group_activity_edit_lineup" = "試合を組む";
 "group_activity_all_sessions" = "試合を表示";
 "group_activity_session_detail" = "試合の詳細";

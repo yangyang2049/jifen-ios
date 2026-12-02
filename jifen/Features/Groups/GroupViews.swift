@@ -6,22 +6,19 @@ struct GroupListView: View {
     @State private var store = GroupStore.shared
     @State private var create = false
     @State private var join = false
-    @State private var feedback = false
     @State private var joinNumber = ""
     @State private var login = false
     @State private var pendingCreate = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// 测试版说明卡收起态（沿用原关闭态存储，对齐安卓/鸿蒙口径）：
-    /// 当前版本已收起时保留可展开的小条；升级后自动展开一次。
-    @AppStorage("group_beta_notice_dismissed_version") private var betaNoticeDismissedVersion = ""
-    private var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-    }
     var body: some View {
         List {
             if let error = store.error { Section { GroupNotice(text: error); Button(groupText("retry", "Retry")) { Task { await store.refresh() } } } }
-            if store.cached { GroupNotice(text: groupText("cached", "Showing saved data. Connect to refresh.")) }
+            if store.cached {
+                GroupNotice(text: groupText("cached", "Showing saved data. Connect to refresh."))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
             ForEach(store.pending.filter { ["pending", "rejected"].contains($0.status) }) { request in
                 Section {
                     Label(request.groupName, systemImage: request.status == "pending" ? "hourglass" : "person.crop.circle.badge.xmark")
@@ -35,8 +32,15 @@ struct GroupListView: View {
                     }
                 }
             }
-            if store.loading && store.groups.isEmpty { ProgressView() }
-            else if store.groups.isEmpty && (store.error == nil || store.cached) { emptyState }
+            if store.loading && store.groups.isEmpty {
+                HStack {
+                    Spacer()
+                    ProgressView()
+                    Spacer()
+                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            } else if store.groups.isEmpty && (store.error == nil || store.cached) { emptyState }
             let archivedGroups = store.groups.filter { $0.status == "archived" }
             let currentGroups = store.groups.filter { $0.status != "archived" }
             if !archivedGroups.isEmpty {
@@ -55,11 +59,6 @@ struct GroupListView: View {
             }
             ForEach(currentGroups) { group in
                 Section { GroupListRow(group: group, onStart: onStart) }
-            }
-            Section {
-                GroupBetaNoticeCard(dismissedVersion: $betaNoticeDismissedVersion, appVersion: appVersion, onFeedback: { feedback = true })
-                    .listRowInsets(EdgeInsets(top: Theme.md, leading: Theme.md, bottom: Theme.md, trailing: Theme.md))
-                    .listRowSeparator(.hidden)
             }
         }
         .listSectionSpacing(Theme.spacing)
@@ -87,9 +86,6 @@ struct GroupListView: View {
                 }
         }.accessibilityLabel(groupText("notices", "Notifications") + (store.unreadCount > 0 ? " (\(store.unreadCount))" : ""))
             .accessibilityIdentifier("group_notices") }
-        .navigationDestination(isPresented: $feedback) {
-            FeedbackListView(initiallyCreate: true, initialCreateTitle: "#\(groupText("groups", "Groups"))# ")
-        }
         .navigationDestination(isPresented: $create) { GroupCreateView(onStart: onStart, usesParentNavigation: true) }
         .navigationDestination(isPresented: $join) { GroupJoinView(initialGroupNo: joinNumber, onStart: onStart, usesParentNavigation: true) }
         .sheet(isPresented: $login, onDismiss: { if SessionStore.shared.isAuthenticated && pendingCreate { pendingCreate = false; create = true }; Task { await store.refresh() } }) { AccountLoginSheet() }
@@ -157,116 +153,16 @@ struct GroupArchivedListView: View {
     var onStart: (GameType, SportsSetupResult, String) -> Void
     var body: some View {
         List {
-            if groups.isEmpty { GroupEmptyCard(text: groupText("archived_empty", "No archived groups")) }
+            if groups.isEmpty {
+                GroupEmptyCard(text: groupText("archived_empty", "No archived groups"), isCard: false)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
             ForEach(groups) { group in
                 Section { GroupListRow(group: group, onStart: onStart) }
             }
         }.listSectionSpacing(Theme.spacing).expandedPhonePageContent(existingHorizontalInset: 20).navigationTitle(groupText("archived_list_title", "Archived groups")).groupAdaptiveOrientation()
             .toolbar(.visible, for: .navigationBar).toolbar(.hidden, for: .tabBar)
-    }
-}
-
-private struct GroupBetaNoticeCard: View {
-    @Binding var dismissedVersion: String
-    let appVersion: String
-    var onFeedback: () -> Void
-
-    var body: some View {
-        if dismissedVersion == appVersion {
-            Button { dismissedVersion = "" } label: {
-                HStack(spacing: Theme.sm) {
-                    Text(groupText("beta_badge", "Beta"))
-                        .font(.caption.weight(.semibold)).foregroundStyle(Theme.primary)
-                        .padding(.horizontal, Theme.sm).padding(.vertical, Theme.xs)
-                        .background(Theme.tintedFill(Theme.primary, lightAlpha: 0.10, darkAlpha: 0.18), in: Capsule())
-                    Spacer(minLength: Theme.sm)
-                    Image(systemName: "chevron.down").font(GroupTypography.body.weight(.semibold))
-                        .foregroundStyle(Theme.textSecondary)
-                }.frame(minHeight: 44).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel(Text("sync_intro_expand"))
-                .accessibilityIdentifier("group_beta_notice_expand")
-        } else {
-            VStack(alignment: .leading, spacing: Theme.spacing) {
-                HStack(alignment: .top, spacing: Theme.sm) {
-                    Text(groupText("beta_notice", "Groups are in beta. Some features may change. Thanks for trying them early."))
-                        .font(GroupTypography.body).foregroundStyle(Theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("group_beta_notice")
-                    Button { dismissedVersion = appVersion } label: {
-                        Image(systemName: "chevron.up").font(GroupTypography.body.weight(.semibold))
-                            .foregroundStyle(Theme.textSecondary)
-                            .frame(width: 44, height: 44).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityLabel(Text("sync_intro_collapse"))
-                        .accessibilityIdentifier("group_beta_notice_collapse")
-                }
-                Text(groupText("beta_supported_label", "Available now"))
-                    .font(.caption).foregroundStyle(Theme.textSecondary)
-                GroupBetaSportTags()
-                if AppFeatureFlags.feedbackEntryEnabled {
-                    Divider()
-                    Button(action: onFeedback) {
-                        HStack(spacing: Theme.sm) {
-                            Text(groupText("beta_feedback_prompt", "Found a problem or have an idea?"))
-                                .font(GroupTypography.body).foregroundStyle(Theme.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(groupText("beta_feedback_action", "Send feedback"))
-                                .font(GroupTypography.body.weight(.semibold)).foregroundStyle(Theme.primary)
-                                .fixedSize(horizontal: true, vertical: false)
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                                .foregroundStyle(Theme.primary).accessibilityHidden(true)
-                        }.frame(minHeight: 44).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityIdentifier("group_beta_feedback")
-                }
-            }
-        }
-    }
-}
-
-private struct GroupBetaSportTags: View {
-    var sports: [GroupSport] = GroupSport.allCases
-    private var uniqueSports: [GroupSport] {
-        var seen = Set<String>()
-        return sports.filter { seen.insert($0.rawValue).inserted }
-    }
-    var body: some View {
-        GroupBetaSportFlowLayout(spacing: Theme.sm) {
-            ForEach(uniqueSports) { sport in
-                HStack(spacing: Theme.xs) {
-                    AppCatalogIcon(gameType: sport.gameType, size: 18)
-                    Text(sport.title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, Theme.sm).padding(.vertical, Theme.xs)
-                .background(Theme.surface, in: Capsule())
-                .overlay { Capsule().stroke(Theme.divider, lineWidth: 1) }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("group_beta_sport_" + sport.rawValue)
-            }
-        }
-    }
-}
-
-private struct GroupBetaSportFlowLayout: Layout {
-    var spacing: CGFloat
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxWidth = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > maxWidth { x = 0; y += rowHeight + spacing; rowHeight = 0 }
-            x += size.width + spacing; rowHeight = max(rowHeight, size.height)
-        }
-        return CGSize(width: maxWidth.isFinite ? maxWidth : max(0, x - spacing), height: y + rowHeight)
-    }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += rowHeight + spacing; rowHeight = 0 }
-            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing; rowHeight = max(rowHeight, size.height)
-        }
     }
 }
 
@@ -717,14 +613,40 @@ struct GroupMemberResultsView: View {
     @State private var sequence = 0
     var body: some View {
         List {
-            VStack(alignment: .leading, spacing: Theme.xs) {
-                Text(name + " · " + format.title).font(GroupTypography.body.weight(.semibold))
-                Text(groupText("confirmed_matches", "Confirmed")).font(.caption).foregroundStyle(Theme.textSecondary)
-            }.listRowBackground(Color.clear).listRowSeparator(.hidden)
-            if let error { GroupNotice(text: error); Button(groupText("retry", "Retry")) { Task { await load(refresh: true) } } }
-            if initialized && !loading && rows.isEmpty && error == nil { Text(groupText("no_results", "No matches recorded yet")) }
-            ForEach(rows) { GroupResultLink(result: $0, showDisclosure: false) }
-            if cursor != nil { Button(groupText("load_more", "Load more")) { Task { await load() } }.disabled(loading) }
+            Section {
+                VStack(alignment: .leading, spacing: Theme.xs) {
+                    Text(name + " · " + format.title).font(GroupTypography.body.weight(.semibold))
+                    Text(groupText("confirmed_matches", "Confirmed")).font(.caption).foregroundStyle(Theme.textSecondary)
+                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            }
+            if let error {
+                Section {
+                    GroupNotice(text: error)
+                    Button(groupText("retry", "Retry")) { Task { await load(refresh: true) } }
+                }
+            }
+            if rows.isEmpty && error == nil && (!initialized || loading) {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            } else if initialized && !loading && rows.isEmpty && error == nil {
+                Section {
+                    Text(groupText("no_results", "No matches recorded yet"))
+                        .foregroundStyle(Theme.textSecondary)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+            }
+            if !rows.isEmpty || cursor != nil {
+                Section {
+                    ForEach(rows) { GroupResultLink(result: $0, showDisclosure: false) }
+                    if cursor != nil { Button(groupText("load_more", "Load more")) { Task { await load() } }.disabled(loading) }
+                }
+            }
         }.expandedPhonePageContent(existingHorizontalInset: Theme.padding).background(Theme.backgroundColor).accessibilityIdentifier("group_member_results")
             .navigationTitle(groupText("member_results_title", "Member results")).navigationBarTitleDisplayMode(.inline).groupAccountBoundary()
             .task { if !initialized { initialized = true; await load() } }

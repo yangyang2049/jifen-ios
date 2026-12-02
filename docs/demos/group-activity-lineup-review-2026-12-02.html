@@ -1,0 +1,1111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>活动与场次 · iOS 交互对比</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #202523;
+    --muted: #57635d;
+    --line: #dce4de;
+    --paper: #fff;
+    --backdrop: #f4f6f3;
+    --screen: #f2f3f5;
+    --green: #24743e;
+    --green-dark: #15592d;
+    --green-soft: #e7f2e9;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--backdrop);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible {
+    outline: 2px solid #24743e;
+    outline-offset: 3px;
+  }
+  h1, h2, h3, p { margin: 0; }
+  a { color: var(--green-dark); text-underline-offset: 3px; }
+  .wrap { width: min(100% - 48px, 1032px); margin-inline: auto; }
+  .hero { padding: 21px 0 14px; border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 9px; color: var(--green-dark); font-size: 13px; font-weight: 650; }
+  .brand-mark { display: flex; align-items: flex-end; gap: 2px; padding: 5px; height: 22px; width: 22px; background: var(--green); border-radius: 7px; }
+  .brand-mark i { background: #fff; width: 3px; height: 5px; border-radius: 1px; }
+  .brand-mark i:nth-child(2) { height: 8px; }
+  .brand-mark i:nth-child(3) { height: 12px; }
+  h1 { margin-block: 8px 4px; font-size: clamp(25px, 4.2vw, 38px); line-height: 1.2; letter-spacing: -.045em; }
+  .hero p { color: var(--muted); font-size: 14px; }
+  main { padding-block: 16px 42px; }
+  .controls { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .segments { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--line); background: #e9eeea; border-radius: 12px; }
+  .segments button, .reset {
+    min-height: 36px; padding: 5px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 620; white-space: nowrap;
+  }
+  .segments button[aria-pressed="true"] { background: var(--paper); color: var(--green-dark); box-shadow: 0 1px 3px #17291d16; }
+  .selects { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-left: auto; }
+  .selects select { max-width: 100%; min-height: 38px; padding: 4px 7px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+  .reset:hover, .segments button:not([aria-pressed="true"]):hover { background: #dce7dd; color: var(--green-dark); }
+  .comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .variant-picker { display: none; }
+  .panel { min-width: 0; border: 1px solid var(--line); background: var(--paper); border-radius: 19px; overflow: clip; box-shadow: 0 5px 16px #202b2110; }
+  .panel.new { border-color: #a9cbb1; }
+  .panel-label { display: flex; flex-wrap: wrap; gap: 3px 12px; align-items: baseline; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .panel-label h2 { font-size: 15px; line-height: 1.3; }
+  .panel-label p { font-size: 12px; color: var(--muted); }
+  .new .panel-label { background: #edf6ed; color: var(--green-dark); }
+  .phone { display: flex; flex-direction: column; height: 630px; background: var(--screen); }
+  .nav { display: grid; grid-template-columns: 95px minmax(0, 1fr) 95px; align-items: center; min-height: 48px; padding-inline: 8px; border-bottom: 1px solid #e0e3e4; background: var(--paper); }
+  .nav h3 { grid-column: 2; grid-row: 1; font-size: 15px; text-align: center; }
+  .nav > button { grid-column: 1; grid-row: 1; justify-self: start; padding: 0 7px; }
+  .nav > .nav-edit { grid-column: 3; justify-self: end; min-width: 44px; }
+  .nav-menu { grid-column: 3; grid-row: 1; justify-self: end; position: relative; z-index: 1; }
+  .nav-menu summary { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; list-style: none; color: var(--green-dark); font-size: 20px; cursor: pointer; }
+  .nav-menu summary::-webkit-details-marker { display: none; }
+  .nav-menu-items { position: absolute; right: 0; top: 100%; display: grid; min-width: 128px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: white; box-shadow: 0 4px 18px #17291d18; }
+  .phone-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 16px; scrollbar-width: thin; }
+  .stack { display: grid; gap: 8px; }
+  .area { margin-top: 14px; }
+  .surface { min-width: 0; padding: 12px 14px; background: var(--paper); border: 1px solid #e8ebea; border-radius: 13px; }
+  .surface p + p { margin-top: 3px; }
+  .summary-old > strong { display: block; font-size: 15px; font-weight: 580; }
+  .summary-old p { font-size: 13px; }
+  .summary-card { padding-block: 8px; line-height: 1.36; }
+  .strong { font-weight: 670; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .line { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
+  .activity-title { font-size: 18px; overflow-wrap: anywhere; }
+  .event-info { display: block; }
+  .event-meta { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 4px; }
+  .event-info .meta { display: block; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .event-info > .meta { margin-top: 4px; }
+  .event-info .note { white-space: pre-wrap; }
+  .meta-label { display: inline-block; min-width: 35px; font-weight: 650; color: #3d4e42; }
+  .progress { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin-top: 7px; padding-top: 6px; border-top: 1px solid #edf0ee; }
+  .progress-label { color: var(--muted); font-size: 12px; font-weight: 600; }
+  .progress-meter { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; height: 7px; }
+  .progress-meter > span { border-radius: 99px; background: #e5ebe6; }
+  .progress-meter > .filled { background: #368151; }
+  .progress-count { color: var(--muted); font-size: 12px; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .progress-count strong { color: var(--green-dark); font-size: 16px; }
+  .lineup-trailing { display: flex; align-items: center; justify-content: flex-end; gap: clamp(6px, 2vw, 12px); }
+  .lineup-trailing .text-button { white-space: nowrap; }
+  .section-title { display: flex; align-items: center; justify-content: space-between; min-height: 36px; gap: 7px; margin-block: 6px 2px; }
+  .section-title h4 { margin: 0; padding-left: 8px; border-left: 3px solid #4caf50; font-size: 14px; line-height: 16px; }
+  .section-title h4 span { margin-left: 7px; font-size: 12px; color: var(--muted); font-weight: 530; }
+  .pill-status { flex: none; display: inline-block; border-radius: 100px; padding: 2px 7px; color: #46534b; background: #edf0ee; font-size: 11px; font-weight: 650; white-space: nowrap; }
+  .pill-status.live, .pill-status.pending { background: #fff0dc; color: #844411; }
+  .pill-status.done, .pill-status.open { background: #e3f2e7; color: var(--green-dark); }
+  .pill-status.cancelled { background: #fbe8e6; color: #852e2b; }
+  .duel { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 7px; min-width: 0; }
+  .team { min-width: 0; display: grid; gap: 5px; }
+  .team.b { justify-content: end; }
+  .person { display: flex; align-items: center; min-width: 0; gap: 6px; font-size: 13px; font-weight: 625; }
+  .team.b .person { flex-direction: row-reverse; }
+  .person-name { min-width: 0; overflow-wrap: anywhere; }
+  .avatar { flex: none; display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; font-size: 12px; font-weight: 650; background: var(--avatar-bg); color: var(--avatar-fg); }
+  .avatar[data-tone="jade"] { --avatar-bg: #deede4; --avatar-fg: #2e6149; }
+  .avatar[data-tone="indigo"] { --avatar-bg: #e3e8f8; --avatar-fg: #404f85; }
+  .avatar[data-tone="sand"] { --avatar-bg: #f6ebd9; --avatar-fg: #805827; }
+  .avatar[data-tone="rose"] { --avatar-bg: #f6e5ec; --avatar-fg: #864562; }
+  .versus { color: #626f66; font-size: 11px; font-weight: 750; letter-spacing: .06em; }
+  .versus.score { font-size: 18px; letter-spacing: 0; white-space: nowrap; color: var(--green-dark); font-variant-numeric: tabular-nums; }
+  .match-card { padding: 0; }
+  .match-hit {
+    display: block; width: 100%; padding: 9px 12px 10px; border: 0; border-radius: inherit; background: transparent; text-align: left;
+  }
+  button.match-hit:hover { background: #f1f8f2; }
+  .match-hit .line { margin-bottom: 4px; }
+  .match-head { min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 7px; }
+  .round { font-size: 14px; font-weight: 680; }
+  .match-head .small { overflow-wrap: anywhere; }
+  .arrow { display: inline-block; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+  .arrow.back { transform: rotate(135deg); }
+  .arrow.down { transform: rotate(45deg); }
+  .arrow.up { transform: rotate(225deg); }
+  .match-status { display: flex; align-items: center; gap: 7px; color: var(--green); }
+  .actions { display: flex; gap: 8px; }
+  .actions > button { flex: 1; min-width: 0; }
+  .match-card .action-group { padding: 0 12px 11px; }
+  .activity-link { padding: 0; }
+  .activity-link:hover .event-info { background: #f1f8f2; }
+  .capsule { min-height: 44px; padding: 5px 10px; border: 1px solid transparent; border-radius: 999px; font-size: 13px; font-weight: 680; line-height: 1.25; background: var(--green); color: white; }
+  .capsule:hover:not(:disabled) { background: var(--green-dark); }
+  .capsule.secondary { background: var(--green-soft); color: var(--green-dark); border-color: #d5e6d8; }
+  .capsule.secondary:hover:not(:disabled) { background: #d7eadb; }
+  .capsule.danger { background: #942e2b; }
+  .capsule.danger:hover { background: #762322; }
+  .capsule:disabled { background: #e9edea; color: #646d67; border-color: transparent; }
+  .text-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 4px; background: transparent; border: 0; color: var(--green-dark); font-size: 13px; font-weight: 650; }
+  .section-title .text-button { min-height: 36px; }
+  .text-button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+  .text-button:disabled { color: #6d7771; }
+  .legacy-actions { display: grid; gap: 4px; margin-top: 6px; }
+  .legacy-actions .text-button { border-radius: 999px; min-height: 44px; background: #f3f4f3; }
+  .footer { padding: 9px 14px; border-top: 1px solid #e1e6e2; background: var(--screen); }
+  .footer > button, .wide { width: 100%; }
+  .footer > button + button { margin-top: 6px; }
+  .activity-actions > .activity-arrange { flex: 0 0 auto; min-width: 108px; padding-inline: 14px; background: transparent; border-color: #cad9cd; }
+  .lineup-management { display: flex; justify-content: flex-end; }
+  .notice { border-radius: 9px; padding: 8px 10px; background: #e8eeeb; color: #354b3d; font-size: 12px; }
+  .notice.warning { background: #fff0dc; color: #704112; }
+  .roster { display: flex; flex-wrap: wrap; gap: 8px 12px; padding-top: 8px; }
+  .detail-duel { padding: 15px 0 7px; }
+  .detail-duel .avatar { width: 35px; height: 35px; font-size: 15px; }
+  .detail-duel .person { font-size: 15px; }
+  .detail-meta { margin-top: 10px; padding-top: 9px; border-top: 1px solid #edf0ee; }
+  .fields { display: grid; gap: 9px; }
+  .fields label { display: grid; gap: 3px; font-size: 13px; font-weight: 600; }
+  .fields input, .fields select {
+    width: 100%; min-width: 0; min-height: 43px; padding: 6px 8px; border: 1px solid #dce3de; border-radius: 8px; background: #f7f9f7; font-size: 14px;
+  }
+  .field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .fields button[type=submit] { margin-top: 3px; }
+  .fields .draft-complete { justify-self: end; min-width: 108px; }
+  .draft-card { position: relative; padding: 0; }
+  .draft-card > .draft-summary { padding: 10px 14px 12px; }
+  .draft-head { display: flex; align-items: center; gap: 6px; min-height: 44px; padding-right: 50px; color: var(--green-dark); font-size: 13px; font-weight: 650; }
+  .draft-card > .draft-remove { position: absolute; top: 10px; right: 10px; min-width: 44px; }
+  .draft-remove { color: #822f2c; }
+  .draft-fields { padding: 2px 14px 12px; }
+  .score-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: center; }
+  .score-tile { display: grid; justify-items: center; background: var(--green-soft); border-radius: 12px; padding: 9px; }
+  .score-tile + .score-tile { background: #e7ebf6; }
+  .score-tile b { font-size: 48px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .score-tile .capsule { width: 100%; }
+  .guide { margin-top: 23px; display: grid; gap: 12px; }
+  .guide h2 { font-size: 20px; }
+  .guide h3 { font-size: 15px; }
+  .guide-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .guide-grid article { padding: 12px 14px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+  .guide p, .guide td { font-size: 13px; color: var(--muted); }
+  .guide-grid p { margin-top: 4px; }
+  .guide table { border-collapse: collapse; width: 100%; background: #fff; }
+  .guide th, .guide td { padding: 8px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  .guide th { background: #eaf0eb; font-size: 13px; }
+  .guide td:first-child { width: 110px; color: var(--ink); font-weight: 650; }
+  .source-notes { padding-top: 4px; }
+  .source-notes summary { color: var(--green-dark); font-weight: 650; cursor: pointer; }
+  .source-notes ul { padding-left: 20px; margin-block: 7px; font-size: 13px; }
+  .sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+  @media (max-width: 740px) {
+    .wrap { width: calc(100% - 28px); }
+    .hero { padding-block: 18px 13px; }
+    main { padding-top: 11px; }
+    .controls { gap: 6px 8px; margin-bottom: 9px; }
+    .controls > .segments { flex: 1; }
+    .controls > .segments button { flex: 1; padding-inline: 5px; }
+    .selects { margin-left: 0; gap: 5px; }
+    .variant-picker { display: flex; margin-bottom: 8px; }
+    .variant-picker button { flex: 1; }
+    .comparison { display: block; }
+    .comparison[data-show="new"] .old, .comparison[data-show="old"] .new { display: none; }
+    .phone { height: auto; min-height: 360px; }
+    .phone-body { flex: 1 0 auto; overflow: visible; }
+    .phone[data-page="activity"] > .footer { position: sticky; bottom: 0; z-index: 1; }
+    .guide-grid { grid-template-columns: 1fr; }
+    .guide td:first-child { width: 78px; }
+    .guide th, .guide td { padding-inline: 6px; }
+  }
+  @media (max-width: 350px) {
+    .wrap { width: calc(100% - 16px); }
+    .phone-body { padding-inline: 9px; }
+    .nav { grid-template-columns: 84px minmax(0, 1fr) 84px; }
+    .match-hit { padding-inline: 9px; }
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>全能计分器 · iOS 活动</div>
+    <h1>从活动到每一场</h1>
+    <p>对比同一个活动的现状和建议。点「建议」里的第 1 场，或切到「场次操作」看按钮。</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="controls">
+    <nav class="segments" aria-label="对比页面">
+      <button data-stage="activities" aria-pressed="false">活动列表</button>
+      <button data-stage="activity" aria-pressed="true">活动详情</button>
+      <button data-stage="matches" aria-pressed="false">场次操作</button>
+      <button data-stage="edit" aria-pressed="false">编辑排阵</button>
+    </nav>
+    <div class="selects">
+      <label class="sr" for="scenario">活动场景</label>
+      <select id="scenario">
+        <option value="scheduled">四场待开赛</option>
+        <option value="mixed">进行中与已完成</option>
+        <option value="doubles">双打对阵</option>
+        <option value="incomplete">有一场缺人</option>
+        <option value="signup">报名中 · 未排阵</option>
+        <option value="readyToFinish">四场已打完</option>
+        <option value="cancelled">活动已取消</option>
+      </select>
+      <label class="sr" for="role">模拟身份</label>
+      <select id="role">
+        <option value="manager">管理员</option>
+        <option value="player">第 1 场参赛者</option>
+        <option value="member">小组成员</option>
+      </select>
+      <label class="sr" for="progress-style">建议版进度位置</label>
+      <select id="progress-style">
+        <option value="card">进度 · 卡片分段条</option>
+        <option value="heading">进度 · 对阵标题</option>
+      </select>
+      <button class="reset" id="reset" type="button">重置</button>
+    </div>
+  </div>
+
+  <div class="segments variant-picker" role="group" aria-label="切换对比版本">
+    <button data-variant="old" aria-pressed="false">现状</button>
+    <button data-variant="new" aria-pressed="true">建议</button>
+  </div>
+
+  <div id="comparison" class="comparison" data-show="new">
+    <section id="old" class="panel old" aria-labelledby="old-title">
+      <header class="panel-label"><h2 id="old-title">现状</h2><p id="old-caption"></p></header>
+      <div class="phone"></div>
+    </section>
+    <section id="new" class="panel new" aria-labelledby="new-title">
+      <header class="panel-label"><h2 id="new-title">建议</h2><p id="new-caption"></p></header>
+      <div class="phone"></div>
+    </section>
+  </div>
+  <div id="announcement" class="sr" role="status"></div>
+
+  <section class="guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">活动和场次怎么分工</h2>
+    <div class="guide-grid">
+      <article><h3>活动详情看全局</h3><p>底栏优先开始或继续记分，打完后可完成活动。每张对阵卡都能进入详情，「全部场次」打开逐场操作列表。</p></article>
+      <article><h3>场次卡片说清谁对谁</h3><p>每边一组头像和姓名，按 A/B 方排列，中间显示 VS。有赛果后显示比分。双打每边两人，没照片时用姓名首字。</p></article>
+      <article><h3>操作和编辑各有入口</h3><p>单场详情右上角可编辑本场。「编辑排阵」里点任一场的卡片展开，点「完成编辑」收起该场，再用页底「保存」提交整份排阵。</p></article>
+    </div>
+    <table>
+      <thead><tr><th scope="col">场次状态</th><th scope="col">卡片和详情提供什么</th></tr></thead>
+      <tbody>
+        <tr><td>待开赛</td><td>左侧「记赛果」直接录入最终比分，右侧「开始记分」带入该场名单，进入开赛设置。</td></tr>
+        <tr><td>记分中</td><td>本机有草稿时优先继续该场，仍可登记其他场次的最终赛果。他机开局时提示回原设备，按权限提供「记赛果」。</td></tr>
+        <tr><td>已有赛果</td><td>显示比分和「查看赛果」。待确认时标明进度。作废后的补录沿用现有更正权限。</td></tr>
+        <tr><td>缺人或已取消</td><td>缺人时，有编辑权限的管理员可以直接在本场详情补齐名单。已取消场次保留详情供查看。</td></tr>
+        <tr><td>仅查看</td><td>小组成员可查看对阵和赛果，参赛者可操作自己的场次。可用操作同时受服务端权限和活动状态约束。</td></tr>
+      </tbody>
+    </table>
+    <details class="source-notes">
+      <summary>现状依据和演示范围</summary>
+      <ul>
+        <li>活动详情逐场调用静态摘要，卡片外层没有导航。底部「活动排阵」或「查看场次」才进入第二屏。<a href="../../jifen/Features/Groups/GroupActivityViews.swift#L204">活动详情源码</a></li>
+        <li>排阵列表把姓名用斜杠连起来，两项操作共用次级样式，缺少主次层级。已结算场次另有赛果链接，本页还会渲染活动赛果列表。<a href="../../jifen/Features/Groups/GroupActivityViews.swift#L316">场次摘要源码</a> · <a href="../../jifen/Features/Groups/GroupActivityViews.swift#L431">场次列表源码</a></li>
+        <li>已有关联场次的配置、开局和赛果录入逻辑可复用。实际接入时，两个入口都按同一场次 ID 读取最新状态并校验权限。<a href="../../jifen/Features/Groups/GroupForms.swift#L293">开局与赛果录入源码</a></li>
+        <li>现状按当前 iOS 源码和描述还原。样例为羽毛球，两侧各自保存演示内的进度，刷新或重置恢复初始值。记分示例为单局 21 分制。台球使用独立的场次编排，已有头像与胶囊，可单独评估对阵分组和导航。<a href="../../jifen/Features/Groups/GroupBilliardsViews.swift#L689">台球场次源码</a></li>
+      </ul>
+    </details>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+const people = {
+  yang: ["杨扬", "jade"], chen: ["陈鹏", "indigo"],
+  lin: ["林启", "sand"], bei: ["小北", "rose"],
+  zhou: ["周然", "indigo"], ke: ["可可", "jade"],
+  qiao: ["乔安", "rose"], mo: ["莫凡", "sand"]
+};
+const ids = Object.keys(people);
+const versions = ["old", "new"];
+const statusLabels = { waiting: "待开赛", live: "记分中", pending: "待确认", done: "已完成", cancelled: "已取消", incomplete: "名单待补齐" };
+const headings = {
+  activities: "活动", activity: "活动详情", oldMatches: "活动排阵", newMatches: "全部场次",
+  match: "场次详情", editMatch: "编辑场次", edit: "编辑排阵", signup: "发起活动", direct: "直接排赛",
+  editActivity: "编辑活动", cancelActivity: "取消活动", setup: "开赛设置", score: "记分",
+  result: "赛果详情"
+};
+const captions = {
+  old: {
+    activities: "从小组活动列表进入", activity: "卡片是静态摘要，操作入口在页底",
+    matches: "姓名用斜杠分隔，两项操作同为次级样式", edit: "展开卡片可调整安排",
+    setup: "从活动排阵打开开赛设置", manual: "从活动排阵补记这一场", result: "从赛果入口查看"
+  },
+  new: {
+    activities: "保留报名与直接排赛两种方式", activity: "对阵卡可点，直达对应的场次",
+    matches: "左边记赛果，右边开始记分", match: "核对对阵，再记赛果或开始记分",
+    edit: "编辑时间、场地和参赛名单", editMatch: "单独修改这一场，保存后回到场次详情",
+    setup: "带入该场对阵与赛制", manual: "录入本场最终比分",
+    result: "查看该场赛果与确认状态"
+  }
+};
+
+const element = id => document.getElementById(id);
+const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, char => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+})[char]);
+const clone = value => structuredClone(value);
+const name = id => people[id]?.[0] ?? "待选";
+const manualResultTitle = version => version === "old" ? "补记赛果" : "记赛果";
+const rosterSize = format => format === "双打" ? 2 : 1;
+const isManager = () => element("role").value === "manager";
+const isFrozen = match => !["waiting", "incomplete"].includes(match.status);
+const closed = activity => ["done", "cancelled"].includes(activity.status);
+const localScoringMatch = activity => activity.matches.find(match => match.status === "live" && match.local);
+const eligible = (activity, match) => !closed(activity) &&
+  (isManager() || (match.a.includes("yang") || match.b.includes("yang")) && element("role").value === "player");
+const editable = activity => isManager() && !closed(activity) &&
+  (activity.open || !activity.matches.length || activity.matches.some(match => match.status === "incomplete"));
+const canEditMatch = (activity, match) => match && editable(activity) && !isFrozen(match);
+const manageable = activity => isManager() && activity.status === "waiting" && !activity.matches.some(isFrozen);
+
+function seed(key) {
+  const doubles = key === "doubles";
+  const matches = [0, 1, 2, 3].map(index => {
+    const a = doubles ? [ids[index * 2], ids[index * 2 + 1]] : [ids[index * 2]];
+    const opponent = (index + 2) % 4 * 2;
+    const b = doubles ? [ids[opponent], ids[opponent + 1]] : [ids[index * 2 + 1]];
+    return { id: index + 1, a, b, court: index % 2 ? "2 号场" : "1 号场", time: ["19:00", "19:00", "19:30", "19:30"][index], status: "waiting", score: [0, 0], local: false };
+  });
+  if (key === "mixed") {
+    Object.assign(matches[1], { status: "live", score: [18, 19] });
+    Object.assign(matches[2], { status: "live", local: true, score: [20, 18] });
+    Object.assign(matches[3], { status: "done", score: [19, 21] });
+  }
+  if (key === "incomplete") Object.assign(matches[1], { b: [""], status: "incomplete" });
+  if (key === "readyToFinish") matches.forEach(match => Object.assign(match, { status: "done", score: [21, 17] }));
+  if (key === "cancelled") matches.forEach(match => { match.status = "cancelled"; });
+  return {
+    id: 1, title: key === "signup" ? "周末羽毛球约练" : "周六羽毛球对抗赛",
+    place: "滨江体育馆", date: "2026-12-05", time: "19:00", deadline: "18:30",
+    note: "", type: key === "signup" ? "signup" : "direct", format: doubles ? "双打" : "单打",
+    open: ["scheduled", "doubles", "incomplete", "signup"].includes(key),
+    status: key === "cancelled" ? "cancelled" : ["mixed", "readyToFinish"].includes(key) ? "live" : "waiting",
+    timing: "estimated", minutes: 30, capacity: 8,
+    registrations: key === "signup" ? ["chen", "lin", "bei", "zhou"] : [],
+    matches: key === "signup" ? [] : matches
+  };
+}
+
+let stage = "activity";
+let panels = {};
+function reset() {
+  const demo = seed(element("scenario").value);
+  panels = Object.fromEntries(versions.map(version => [version, {
+    version, activities: [clone(demo)], activityId: demo.id,
+    page: "activity", history: [], matchId: null, draft: null, expanded: null, message: ""
+  }]));
+  showStage("activity");
+}
+const activityOf = panel => panel.activities.find(activity => activity.id === panel.activityId);
+const matchOf = panel => activityOf(panel).matches.find(match => match.id === panel.matchId);
+const ordinal = (activity, match) => activity.matches.indexOf(match) + 1;
+const round = (activity, match) => "第 " + ordinal(activity, match) + " 场";
+const shortDate = date => {
+  const [, month, day] = date.split("-");
+  return Number(month) + " 月 " + Number(day) + " 日";
+};
+const matchTime = (activity, match) => activity.timing === "sequence"
+  ? (ordinal(activity, match) === 1 ? "时间待定" : "接上一场")
+  : (match.time || "时间待定");
+const matchMeta = (activity, match) => [activity.format, matchTime(activity, match), match.court].filter(Boolean).join(" · ");
+const minutesSinceMidnight = time => {
+  if (!time) return NaN;
+  const [hour, minute] = time.split(":").map(Number);
+  return hour * 60 + minute;
+};
+const status = (key, label = statusLabels[key]) => '<span class="pill-status ' + key + '">' + label + '</span>';
+const isSettled = match => ["done", "cancelled"].includes(match.status);
+const canFinishActivity = activity => isManager() && !closed(activity) && activity.matches.length > 0;
+const readyToFinishActivity = activity => canFinishActivity(activity) && activity.matches.every(isSettled);
+const completeCount = activity => activity.matches.filter(match => match.status === "done").length;
+const showProgressInHeading = (panel, activity) =>
+  panel.version === "new" && activity.matches.length > 0 && element("progress-style").value === "heading";
+function activityStatus(activity) {
+  if (activity.status === "live") return status("live", "进行中");
+  if (closed(activity)) return status(activity.status);
+  if (activity.type === "signup") return status(activity.open ? "open" : "waiting", activity.open ? "报名中" : "报名已截止");
+  return status("waiting", "已排期");
+}
+
+function button(text, action, classes = "capsule", data = "", disabled = false) {
+  return '<button type="button" class="' + classes + '" data-action="' + action + '"' + (data ? ' ' + data : '') + (disabled ? ' disabled' : '') + '>' + text + '</button>';
+}
+function section(title, count = "", trailing = "") {
+  return '<div class="section-title"><h4>' + title + (count ? '<span>' + count + '</span>' : '') + '</h4>' + trailing + '</div>';
+}
+function lineupHeading(activity, withProgress, trailing = "") {
+  const count = activity.matches.length;
+  if (!withProgress) return section("对阵安排", count + " 场", trailing);
+  return section("对阵安排", "", '<div class="lineup-trailing"><span class="progress-count">已完成 <strong>' +
+    completeCount(activity) + '</strong> / ' + count + ' 场</span>' + trailing + '</div>');
+}
+function person(id) {
+  const [label, tone] = people[id] ?? ["待选", "sand"];
+  return '<span class="person"><span class="avatar" data-tone="' + tone + '" aria-hidden="true">' + label[0] + '</span><span class="person-name">' + label + '</span></span>';
+}
+function duel(match, large = false, showScore = true) {
+  const scored = showScore && ["pending", "done"].includes(match.status);
+  const middle = scored ? match.score.join(" : ") : "VS";
+  return '<span class="duel' + (large ? ' detail-duel' : '') + '"><span class="team">' + match.a.map(person).join("") +
+    '</span><span class="versus' + (scored ? ' score' : '') + '">' + middle + '</span><span class="team b">' + match.b.map(person).join("") + '</span></span>';
+}
+const notice = (text, warning = false) => '<p class="notice' + (warning ? ' warning' : '') + '">' + text + '</p>';
+const arrow = (direction = "") => '<i class="arrow ' + direction + '" aria-hidden="true"></i>';
+const matchData = match => 'data-match="' + match.id + '"';
+
+function progressStrip(activity) {
+  const count = activity.matches.length;
+  const completed = completeCount(activity);
+  const segments = Array.from({ length: count }, (_, index) =>
+    index < completed ? '<span class="filled"></span>' : '<span></span>').join("");
+  return '<span class="progress"><span class="progress-label">赛程进度</span>' +
+    '<span class="progress-meter" role="progressbar" aria-label="场次完成进度" aria-valuemin="0" aria-valuemax="' + count +
+    '" aria-valuenow="' + completed + '" aria-valuetext="已完成 ' + completed + ' / ' + count + ' 场">' + segments +
+    '</span><span class="progress-count"><strong>' + completed + '</strong> / ' + count + ' 场</span></span>';
+}
+function eventInfo(activity, version, { link = false, showProgress = true } = {}) {
+  const details = [
+    '<span class="meta-label">时间</span>' + shortDate(activity.date) + ' ' + escapeHTML(activity.time) +
+      (activity.timing === "sequence" && activity.type === "direct" ? ' · 按顺序' : ''),
+    activity.place && '<span class="meta-label">地点</span>' + escapeHTML(activity.place),
+    activity.type === "signup" && '<span class="meta-label">报名</span>' + activity.registrations.length + '/' + activity.capacity + ' · ' + escapeHTML(activity.deadline) + ' 截止',
+    activity.note && '<span class="meta-label">备注</span>' + escapeHTML(activity.note),
+    activity.cancelReason && '<span class="meta-label">取消原因</span> ' + escapeHTML(activity.cancelReason)
+  ].filter(Boolean);
+  const progress = version === "new" && showProgress && activity.matches.length ? progressStrip(activity) : "";
+  return '<span class="surface event-info"><span class="line"><strong class="activity-title">' + escapeHTML(activity.title) + '</strong>' +
+    '<span class="match-status">' + activityStatus(activity) + (link ? arrow() : "") + '</span></span><span class="meta">' +
+    (activity.type === "direct" ? "直接排赛 · " : "") + "羽毛球" + activity.format +
+    '</span><span class="event-meta">' + details.map(detail => '<span class="meta note">' + detail + '</span>').join("") + '</span>' + progress + '</span>';
+}
+
+function registration(activity, version) {
+  if (activity.type !== "signup") return "";
+  const registered = activity.registrations.includes("yang");
+  const roster = '<div class="roster">' + activity.registrations.map(person).join("") + '</div>';
+  const action = activity.open && !closed(activity)
+    ? button(registered ? "取消报名" : "报名参加", "register", registered ? "capsule secondary" : "capsule", "", !registered && activity.registrations.length >= activity.capacity)
+    : "";
+  return '<div class="area">' + section("报名成员", activity.registrations.length + '/' + activity.capacity) +
+    '<div class="surface stack"><div class="line"><span class="small muted">我的报名 · ' +
+    (registered ? "已报名" : "未报名") + '</span>' + (version === "new" || isManager() ? action : "") +
+    '</div>' + roster + '</div></div>';
+}
+
+function actionButtons(panel, activity, match) {
+  const data = matchData(match);
+  const isOld = panel.version === "old";
+  const permitted = eligible(activity, match);
+  const secondary = isOld ? "text-button" : "capsule secondary";
+  const primary = isOld ? "text-button" : "capsule";
+  const row = controls => '<div class="' + (isOld ? 'legacy-actions' : 'actions') + '">' + controls + '</div>';
+  if (["done", "pending"].includes(match.status)) return row(button(isOld ? "比赛详情" : "查看赛果", "result", secondary, data));
+  if (match.status === "cancelled" || closed(activity)) return notice("本场已取消。");
+  if (match.status === "incomplete") return notice("名单待补齐，请联系管理员。");
+  if (!permitted && !isOld) return notice("当前身份可查看这场对阵。");
+  const manual = button(manualResultTitle(panel.version), "manual", secondary, data, !permitted);
+  if (match.status === "live") {
+    const resume = match.local ? button("继续记分", "resume", primary, data, !permitted) : "";
+    return (match.local ? "" : notice("本场已在其他设备开局，可回原设备继续。")) + row(manual + resume);
+  }
+  const draft = isOld ? null : localScoringMatch(activity);
+  const start = button(isOld ? "开始计分" : "开始记分", "setup", primary, data, !permitted || !!draft);
+  const hint = draft && panel.page === "match" ? notice("本机" + round(activity, draft) + "仍在记分。") : "";
+  return hint + row(isOld ? start + manual : manual + start);
+}
+
+function matchCard(panel, activity, match, actions) {
+  if (panel.version === "old") {
+    const legacy = '<div class="summary-old"><strong>' + round(activity, match) + ' · ' + activity.format +
+      (match.court ? ' · ' + escapeHTML(match.court) : '') + '</strong><p class="muted">' +
+      escapeHTML(matchTime(activity, match)) + '</p><p>' + [...match.a, ...match.b].map(name).join(" / ") + '</p></div>';
+    return '<article class="surface' + (actions ? '' : ' summary-card') + '">' + legacy +
+      (actions ? '<div class="stack">' + actionButtons(panel, activity, match) + '</div>' : '') + '</article>';
+  }
+  const entry = '<span class="line"><span class="match-head"><span class="round">' + round(activity, match) +
+    '</span><span class="muted small">' + escapeHTML(matchMeta(activity, match)) +
+    '</span></span><span class="match-status">' + status(match.status) + arrow() + '</span></span>' + duel(match);
+  const available = ["done", "pending"].includes(match.status) ||
+    eligible(activity, match) && ["waiting", "live"].includes(match.status);
+  const quick = actions && available ? '<div class="stack action-group">' + actionButtons(panel, activity, match) + '</div>' : "";
+  return '<article class="surface match-card">' +
+    button(entry, "match", "match-hit", matchData(match)) + quick + '</article>';
+}
+
+function activitiesPage(panel) {
+  const cards = items => items.map(activity =>
+    button(eventInfo(activity, panel.version, { link: true }), "activity", "match-hit activity-link", 'data-activity="' + activity.id + '"')
+  ).join("");
+  const current = panel.activities.filter(activity => !closed(activity));
+  const past = panel.activities.filter(closed);
+  return {
+    body: (current.length ? section("近期活动", current.length + " 个") + '<div class="stack">' + cards(current) + '</div>' : '') +
+      (past.length ? section("往期活动", past.length + " 个") + '<div class="stack">' + cards(past) + '</div>' : ''),
+    footer: isManager() ? '<div class="actions">' +
+      button("直接排赛", "direct", "capsule secondary") + button("发起活动", "signup") + '</div>' : ""
+  };
+}
+function nextScoringMatch(activity) {
+  const draft = localScoringMatch(activity);
+  if (draft) return eligible(activity, draft) ? draft : null;
+  return activity.matches.find(match => match.status === "waiting" && eligible(activity, match));
+}
+function activityPage(panel, activity) {
+  const count = activity.matches.length;
+  const old = panel.version === "old";
+  const manage = editable(activity);
+  const quickMatch = old ? null : nextScoringMatch(activity);
+  const editLink = !old && manage && !quickMatch
+    ? button("编辑排阵 " + arrow(), "edit", "text-button")
+    : "";
+  const listLink = !old && count ? button("全部场次 " + arrow(), "matches", "text-button") : "";
+  const headingProgress = showProgressInHeading(panel, activity);
+  const body = eventInfo(activity, panel.version, { showProgress: !headingProgress }) +
+    (!old ? registration(activity, panel.version) : "") +
+    '<div class="area">' + lineupHeading(activity, headingProgress, count ? listLink : editLink) +
+    (count ? '<div class="stack">' + activity.matches.map(match => matchCard(panel, activity, match, false)).join("") + '</div>'
+      : notice("暂无已编排场次。" + (isManager() ? "可在编辑排阵中添加。" : ""))) +
+    (count && editLink ? '<div class="lineup-management">' + editLink + '</div>' : "") + '</div>' +
+    (old ? registration(activity, panel.version) : "");
+  if (!old) {
+    if (!quickMatch) return { body, footer: readyToFinishActivity(activity) ? button("完成活动", "finish") : "" };
+    const resuming = quickMatch.status === "live";
+    const score = button((resuming ? "继续" : "开始") + round(activity, quickMatch),
+      resuming ? "resume" : "setup", "capsule", matchData(quickMatch));
+    const arrange = manage ? button("编辑排阵", "edit", "capsule secondary activity-arrange") : "";
+    return { body, footer: '<div class="actions activity-actions">' + arrange + score + '</div>' };
+  }
+  const view = count || !manage
+    ? button(manage ? "活动排阵" : "查看场次", "matches")
+    : "";
+  const arrange = manage && !count ? button("活动排阵", "edit") : "";
+  const registered = activity.registrations.includes("yang");
+  const sign = !isManager() && activity.type === "signup" && activity.open && !closed(activity)
+    ? button(registered ? "取消报名" : "报名参加", "register", registered ? "capsule secondary" : "capsule", "",
+        !registered && activity.registrations.length >= activity.capacity)
+    : "";
+  return { body, footer: view + arrange + sign };
+}
+function matchesPage(panel, activity) {
+  const old = panel.version === "old";
+  const headingProgress = showProgressInHeading(panel, activity);
+  const manage = editable(activity);
+  const canFinish = canFinishActivity(activity);
+  const settled = readyToFinishActivity(activity);
+  const editLink = !old && manage ? button("编辑排阵 " + arrow(), "edit", "text-button") : "";
+  const draft = old ? null : localScoringMatch(activity);
+  return {
+    body: (old ? "" : eventInfo(activity, panel.version, { showProgress: !headingProgress })) +
+      lineupHeading(activity, headingProgress, editLink) +
+      (draft ? '<div style="margin-bottom:8px">' + notice("本机" + round(activity, draft) + "仍在记分。") + '</div>' : "") +
+      '<div class="stack">' + (activity.matches.map(match => matchCard(panel, activity, match, true)).join("") ||
+        notice("暂无已编排场次。")) + '</div>' +
+      (old && canFinish ? '<div class="area stack">' +
+        button("完成活动", "finish", "capsule secondary wide", "", !settled) +
+        (settled ? "" : '<p class="small muted">所有场次完成或取消后可结束活动。</p>') + '</div>' : ""),
+    footer: old ? (manage ? button("编辑排阵", "edit", "capsule secondary") : "")
+      : (settled ? button("完成活动", "finish") : "")
+  };
+}
+
+function matchOverview(activity, match, showScore = true) {
+  return '<div class="surface"><div class="line"><strong>' + round(activity, match) + '</strong>' + status(match.status) +
+    '</div>' + duel(match, true, showScore) + '<p class="small muted detail-meta">' +
+    escapeHTML(matchMeta(activity, match)) + ' · ' + escapeHTML(activity.place) +
+    '</p></div>';
+}
+function detailPage(panel, activity, match) {
+  const controls = actionButtons(panel, activity, match);
+  return {
+    body: '<div class="stack"><p class="small muted">' + escapeHTML(activity.title) + '</p>' + matchOverview(activity, match) + '</div>',
+    trailing: panel.version === "new" && canEditMatch(activity, match)
+      ? button("编辑", "editMatch", "text-button nav-edit", 'aria-label="编辑场次"')
+      : "",
+    footer: '<div class="stack">' + controls + '</div>'
+  };
+}
+
+const rules = "单局 21 分 · 净胜 2 分 · 30 分封顶";
+const isLegalScore = (score, other) => Number.isInteger(score) && Number.isInteger(other) &&
+  score >= 0 && other >= 0 && score <= 30 &&
+  (score === 21 && other <= 19 || score > 21 && score - other === 2 || score === 30 && other === 29);
+const hasWinner = ([a, b]) => isLegalScore(a, b) || isLegalScore(b, a);
+function matchFlowPage(panel, activity, match) {
+  const rulesCard = '<div class="surface"><strong>比赛规则</strong><p class="small muted">' + rules + '</p></div>';
+  const overview = matchOverview(activity, match);
+  if (panel.page === "setup") return {
+    body: '<div class="stack">' + matchOverview(activity, match, false) + rulesCard +
+      notice("已带入本场参赛名单。确认后进入记分板。") + '</div>',
+    footer: button(panel.version === "new" ? "开始记分" : "开始计分", "start")
+  };
+  if (panel.page === "manual") {
+    const scoreFields = ["a", "b"].map(side => {
+      const label = side.toUpperCase() + " 方" +
+        (panel.version === "new" ? " · " + match[side].map(name).join("、") : "得分");
+      return input(label, side, "", 'type="number" inputmode="numeric" min="0" max="30" required');
+    }).join("");
+    return {
+      body: '<div class="stack">' + matchOverview(activity, match, false) + rulesCard +
+        '<form class="surface fields" id="' + panel.version + '-result-form" data-form="result"><div class="field-pair">' +
+        scoreFields + '</div><p class="small muted">按本场赛制填写最终比分。</p>' +
+        '<p class="notice warning" data-error role="alert" tabindex="-1" hidden></p>' +
+        '<button class="capsule" type="submit">提交赛果</button></form></div>'
+    };
+  }
+  if (panel.page === "score") {
+    const won = hasWinner(match.score);
+    return {
+      body: '<div class="stack">' + matchOverview(activity, match, false) +
+        '<div class="score-grid">' + [match.a, match.b].map((team, index) =>
+          '<div class="score-tile"><span class="small strong">' + team.map(name).join(" · ") +
+          '</span><b>' + match.score[index] + '</b>' +
+          button("+1", "point", "capsule secondary", 'data-side="' + index + '" aria-label="' +
+            (index ? 'B' : 'A') + ' 方加一分"', won) + '</div>').join("") + '</div>' + rulesCard +
+        (!won ? notice("返回后，可从这场的「继续记分」恢复。") : "") + '</div>',
+      footer: button("提交赛果", "submitLive", "capsule", "", !won)
+    };
+  }
+  return {
+    body: '<div class="stack">' + overview + rulesCard +
+      notice(match.status === "pending" ? "赛果已提交，等待有权限的成员确认。" : "赛果已生效。") + '</div>'
+  };
+}
+
+function draftFor(panel, page) {
+  const activity = activityOf(panel);
+  if (["edit", "editActivity", "editMatch"].includes(page)) return clone(activity);
+  return {
+    id: Math.max(...panel.activities.map(item => item.id)) + 1,
+    title: "", date: "2026-12-05", time: "19:00", deadline: "18:30", place: "",
+    note: "", type: page, format: "单打", open: true, status: "waiting", timing: "estimated",
+    minutes: 30, capacity: 8, registrations: [], matches: []
+  };
+}
+function addDraftMatch(panel) {
+  const draft = panel.draft;
+  const id = Math.max(0, ...draft.matches.map(match => match.id)) + 1;
+  let time = draft.time;
+  if (draft.timing === "estimated" && draft.matches.length) {
+    const times = draft.matches.map(match => minutesSinceMidnight(match.time)).filter(Number.isFinite);
+    if (times.length) {
+      const next = Math.max(...times) + draft.minutes;
+      time = next < 24 * 60 ? [Math.floor(next / 60), next % 60].map(part => String(part).padStart(2, "0")).join(":") : "";
+    }
+  }
+  draft.matches.push({
+    id, a: Array(rosterSize(draft.format)).fill(""), b: Array(rosterSize(draft.format)).fill(""),
+    court: "", time, status: "incomplete", score: [0, 0], local: false
+  });
+  panel.expanded = id;
+}
+function option(value, title, selected) {
+  return '<option value="' + value + '"' + (value === selected ? ' selected' : '') + '>' + title + '</option>';
+}
+function input(label, field, value, attributes = "") {
+  return '<label>' + label + '<input name="' + field + '" value="' + escapeHTML(value) + '" ' + attributes + '></label>';
+}
+function select(label, field, options, selected, attributes = "") {
+  return '<label>' + label + '<select name="' + field + '" ' + attributes + '>' +
+    options.map(([value, title]) => option(value, title, selected)).join("") + '</select></label>';
+}
+function matchFields(draft, match) {
+  const pool = draft.type === "signup" ? draft.registrations : ids;
+  const choices = [["", "请选择"], ...pool.map(id => [id, name(id)])];
+  return '<div class="field-pair">' +
+    (draft.timing === "estimated" ? input("预计时间", "time", match.time, 'type="time" ' + matchData(match)) : "") +
+    input("场地", "court", match.court, 'maxlength="30" ' + matchData(match)) + '</div><div class="field-pair">' +
+    ["a", "b"].map(side => '<div class="fields">' + match[side].map((id, position) =>
+      select(side.toUpperCase() + " 方" + (rosterSize(draft.format) > 1 ? " · " + (position + 1) : ""),
+        "seat", choices, id, matchData(match) + ' data-side="' + side + '" data-position="' + position + '"')
+    ).join("") + '</div>').join("") + '</div>';
+}
+function draftPreview(panel, match) {
+  if (panel.version === "old") return '<p class="small muted">' + [...match.a, ...match.b].map(name).join(" / ") + '</p>';
+  return '<span class="stack"><span class="small muted">' + escapeHTML(matchMeta(panel.draft, match)) + '</span>' +
+    duel(match, false, false) + '</span>';
+}
+function draftMatch(panel, match) {
+  const frozen = isFrozen(match);
+  const open = !frozen && panel.expanded === match.id;
+  const label = round(panel.draft, match);
+  const heading = label + (frozen ? ' · 已锁定' : ' ' + arrow(open ? "up" : "down"));
+  const expandData = matchData(match) + ' aria-expanded="' + open + '"';
+  const removeData = matchData(match) + ' aria-label="移除' + label + '"';
+  const fields = open ? matchFields(panel.draft, match) : "";
+  const preview = draftPreview(panel, match);
+  const cardData = ' data-draft-match="' + match.id + '"';
+
+  if (panel.version === "old") {
+    const title = button(heading, "expand", "text-button", expandData);
+    const remove = frozen ? "" : button("移除", "remove", "text-button", removeData);
+    return '<div class="surface"' + cardData + '><div class="line">' + title + remove + '</div>' +
+      preview + (open ? '<div class="fields area">' + fields + '</div>' : '') + '</div>';
+  }
+
+  const summary = '<span class="draft-head">' + heading + '</span><span data-draft-preview>' + preview + '</span>';
+  const entry = frozen ? '<div class="draft-summary">' + summary + '</div>'
+    : button(summary, "expand", "match-hit draft-summary", expandData);
+  const remove = frozen ? "" : button("移除", "remove", "text-button draft-remove", removeData);
+  const finish = '<p class="notice warning" data-card-error role="alert" tabindex="-1" hidden></p>' +
+    button('<span aria-hidden="true">✓</span> 完成编辑', "finishDraftMatch", "capsule secondary draft-complete", matchData(match));
+  return '<div class="surface draft-card"' + cardData + '>' + entry + remove +
+    (open ? '<div class="fields draft-fields">' + fields + finish + '</div>' : '') + '</div>';
+}
+function editorForm(panel, fields, saveLabel = "保存") {
+  const formID = panel.version + '-activity-form';
+  const save = '<button class="capsule" type="submit" form="' + formID + '">' + saveLabel + '</button>';
+  return {
+    body: '<form class="stack" id="' + formID + '" data-form="activity">' + fields +
+      '<p class="notice warning" data-error role="alert" tabindex="-1" hidden></p></form>',
+    footer: panel.page === "editMatch"
+      ? '<div class="actions">' + button("取消", "cancelMatchEdit", "capsule secondary") + save + '</div>'
+      : save
+  };
+}
+function singleMatchEditor(panel) {
+  const draft = panel.draft;
+  const match = draft.matches.find(item => item.id === panel.matchId);
+  return editorForm(panel, '<p class="small muted">' + escapeHTML(draft.title) + '</p>' +
+    '<div class="surface fields"><div class="line"><strong>' + round(draft, match) + ' · ' + draft.format + '</strong>' +
+    status(match.status) + '</div>' +
+    (draft.timing === "sequence" ? '<p class="small muted">按顺序 · ' + matchTime(draft, match) + '</p>' : '') +
+    matchFields(draft, match) + '</div>');
+}
+function editorPage(panel) {
+  const draft = panel.draft;
+  const creating = panel.page !== "edit";
+  const editingActivity = panel.page === "editActivity";
+  const signup = draft.type === "signup";
+  if (panel.page === "edit" && !editable(activityOf(panel))) {
+    return { body: eventInfo(activityOf(panel), panel.version) + '<div class="area">' +
+      notice(isManager() ? "已过排阵时间或活动已结束。" : "只有有权限的管理员可以编辑排阵。") + '</div>' };
+  }
+  const identity = creating ? '<div class="surface fields">' + input("活动名称", "title", draft.title, 'maxlength="40" placeholder="留空时按日期命名"') +
+    select("赛制", "format", [["单打", "单打"], ["双打", "双打"]], draft.format, editingActivity ? 'disabled' : "") +
+    '<div class="field-pair">' + input("日期", "date", draft.date, 'type="date" required') +
+    input("开始时间", "time", draft.time, 'type="time" required') + '</div>' +
+    (signup ? '<div class="field-pair">' + input("报名截止", "deadline", draft.deadline, 'type="time" required') +
+      input("报名上限", "capacity", draft.capacity, 'type="number" min="' + Math.max(rosterSize(draft.format) * 2, draft.registrations.length) + '" max="100" required') + '</div>' : '') +
+    input("地点", "place", draft.place, 'maxlength="80"') + input("备注", "note", draft.note, 'maxlength="300"') +
+    '</div>' : eventInfo(draft, panel.version);
+  const timingLocked = draft.matches.some(isFrozen) ? 'disabled' : "";
+  const controlFields = '<div class="surface fields"><div class="field-pair">' +
+    select("时间安排", "timing", [["estimated", "预计时间"], ["sequence", "按顺序"]], draft.timing, timingLocked) +
+    (draft.timing === "estimated" ? select("预计每场时长", "minutes", [[20, "20 分钟"], [30, "30 分钟"], [45, "45 分钟"], [60, "60 分钟"]], draft.minutes, timingLocked) : "") +
+    '</div></div>';
+  const lineup = section("对阵安排", draft.matches.length + " 场") +
+    draft.matches.map(match => draftMatch(panel, match)).join("") +
+    button("＋ 添加场次", "add", "capsule secondary", "", draft.matches.length >= 12) +
+    (draft.type === "signup" && draft.registrations.length < rosterSize(draft.format) * 2
+      ? notice("报名人数不足，需先有足够的报名成员。") : "");
+  return editorForm(panel, identity + (panel.page === "signup" || editingActivity ? "" : controlFields + lineup),
+    panel.page === "signup" ? "创建活动" : panel.page === "direct" ? "保存排赛" : "保存");
+}
+function draftIssue(draft, page, editedMatchId = null) {
+  if (draft.type === "signup" && draft.deadline > draft.time) return { message: "报名截止时间应早于或等于活动开始时间。" };
+  if (page === "editActivity") return null;
+  if (page === "direct" && !draft.matches.length) return { message: "请至少添加一场对阵。" };
+  for (const [index, match] of draft.matches.entries()) {
+    if (editedMatchId !== null && match.id !== editedMatchId) continue;
+    const seats = [...match.a, ...match.b];
+    const label = round(draft, match);
+    if (seats.some(id => !id)) return { matchId: match.id, message: "请为" + label + "选齐参赛成员。" };
+    if (new Set(seats).size !== seats.length) return { matchId: match.id, message: label + "需要选择不同的参赛成员。" };
+    if (draft.timing !== "estimated") continue;
+    if (!match.time) return { matchId: match.id, message: "请填写" + label + "的预计时间。" };
+    const candidates = editedMatchId === null ? draft.matches.slice(0, index) : draft.matches.filter(other => other.id !== match.id);
+    const conflict = candidates.find(other =>
+      Math.abs(minutesSinceMidnight(match.time) - minutesSinceMidnight(other.time)) < draft.minutes &&
+      (match.court.trim() && match.court.trim() === other.court.trim() || [...other.a, ...other.b].some(id => seats.includes(id))));
+    if (conflict) return { matchId: match.id, message: label + "与" + round(draft, conflict) + "在时间、场地或参赛成员上冲突。" };
+  }
+  return null;
+}
+function showError(target, message) {
+  target.textContent = message;
+  target.hidden = false;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "nearest" });
+}
+function cancelPage(panel, activity) {
+  return {
+    body: '<div class="stack">' + eventInfo(activity, panel.version) +
+      notice(activity.type === "signup" ? "取消后将清空报名，且无法撤销。" : "取消后，活动下的场次也会取消。", true) +
+      '<form id="' + panel.version + '-cancel-form" data-form="cancel" class="surface fields">' +
+      input("取消原因（选填）", "reason", "", 'maxlength="300"') + '</form></div>',
+    footer: '<button class="capsule danger" type="submit" form="' + panel.version + '-cancel-form">确认取消活动</button>'
+  };
+}
+
+function render(panel, { top = false, focus, restoreScroll } = {}) {
+  const root = element(panel.version);
+  const scroller = root.querySelector(".phone-body");
+  const scroll = restoreScroll ?? (top ? 0 : scroller?.scrollTop ?? 0);
+  const activity = activityOf(panel);
+  const match = matchOf(panel);
+  let content;
+  switch (panel.page) {
+    case "activities": content = activitiesPage(panel); break;
+    case "activity": content = activityPage(panel, activity); break;
+    case "matches": content = matchesPage(panel, activity); break;
+    case "match": content = detailPage(panel, activity, match); break;
+    case "editMatch": content = singleMatchEditor(panel); break;
+    case "edit": case "signup": case "direct": case "editActivity": content = editorPage(panel); break;
+    case "cancelActivity": content = cancelPage(panel, activity); break;
+    default: content = matchFlowPage(panel, activity, match);
+  }
+  const title = panel.page === "manual" ? manualResultTitle(panel.version)
+    : headings[panel.page === "matches" ? panel.version + "Matches" : panel.page];
+  const back = panel.page !== "activities" ? button(arrow("back") + " 返回", "back", "text-button") : "";
+  const more = panel.page === "activity" && manageable(activity) ?
+    '<details class="nav-menu"><summary aria-label="活动管理">⋯</summary><div class="nav-menu-items">' +
+    (activity.open ? button("编辑活动", "editActivity", "text-button") : "") +
+    button("取消活动", "cancelActivity", "text-button") + '</div></details>' : "";
+  element(panel.version + "-caption").textContent = captions[panel.version][panel.page] ?? "活动 · " + title;
+  const phone = root.querySelector(".phone");
+  phone.dataset.page = panel.page;
+  phone.innerHTML =
+    '<div class="nav">' + back + '<h3 tabindex="-1">' + title + '</h3>' + (content.trailing ?? more) + '</div><div class="phone-body">' +
+    (panel.message ? '<div class="stack" style="margin-bottom:8px">' + notice(panel.message) + '</div>' : "") +
+    content.body + '</div>' + (content.footer ? '<div class="footer">' + content.footer + '</div>' : "");
+  root.querySelector(".phone-body").scrollTop = scroll;
+  if (top && focus && matchMedia("(max-width: 740px)").matches && root.getBoundingClientRect().top < 0) {
+    root.scrollIntoView({ block: "start" });
+  }
+  if (focus) (root.querySelector(focus) ?? root.querySelector(".nav h3")).focus({ preventScroll: true });
+}
+function navigate(panel, page, { matchId = panel.matchId, activityId = panel.activityId, source } = {}) {
+  const data = source.dataset;
+  const action = source.closest(".match-card") ? "match" : data.action;
+  const selector = '[data-action="' + action + '"]' +
+    (data.match ? '[data-match="' + data.match + '"]' : '') +
+    (data.activity ? '[data-activity="' + data.activity + '"]' : '');
+  panel.history.push({
+    page: panel.page, matchId: panel.matchId, activityId: panel.activityId,
+    scroll: element(panel.version).querySelector(".phone-body").scrollTop, windowScroll: window.scrollY,
+    returnFocus: source.closest(".activity-actions") ? ".activity-actions button:last-child" : selector
+  });
+  panel.page = page;
+  panel.matchId = matchId;
+  panel.activityId = activityId;
+  panel.message = "";
+  if (["edit", "signup", "direct", "editActivity", "editMatch"].includes(page)) {
+    panel.draft = draftFor(panel, page);
+    panel.expanded = panel.draft.matches[0]?.id;
+    if (page === "direct") addDraftMatch(panel);
+  }
+  render(panel, { top: true, focus: ".nav h3" });
+}
+function goBack(panel, message = "") {
+  if (panel.page === "editMatch") panel.draft = null;
+  const prior = panel.history.pop();
+  panel.message = message;
+  if (prior) {
+    const { scroll, windowScroll, returnFocus, ...destination } = prior;
+    Object.assign(panel, destination);
+    render(panel, { restoreScroll: scroll, focus: returnFocus });
+    window.scrollTo(0, windowScroll);
+    return;
+  }
+  panel.page = panel.page === "activity" ? "activities" : "activity";
+  render(panel, { top: true, focus: ".nav h3" });
+}
+function showStage(page) {
+  stage = page;
+  for (const panel of Object.values(panels)) {
+    panel.page = page;
+    panel.matchId = null;
+    panel.history = [];
+    panel.draft = page === "edit" ? draftFor(panel, page) : null;
+    panel.expanded = panel.draft?.matches[0]?.id;
+    panel.message = "";
+    render(panel, { top: true });
+  }
+  document.querySelectorAll("[data-stage]").forEach(control => control.setAttribute("aria-pressed", control.dataset.stage === stage));
+}
+function chooseVariant(version) {
+  element("comparison").dataset.show = version;
+  document.querySelectorAll("[data-variant]").forEach(control => control.setAttribute("aria-pressed", control.dataset.variant === version));
+}
+function submitScore(panel, score) {
+  const activity = activityOf(panel);
+  const match = matchOf(panel);
+  match.score = score;
+  match.status = "pending";
+  match.local = false;
+  activity.status = "live";
+  const prior = panel.history.findLast(item => ["activity", "matches", "match"].includes(item.page));
+  panel.history = prior ? panel.history.slice(0, panel.history.indexOf(prior) + 1) : [];
+  panel.page = "result";
+  render(panel, { top: true, focus: ".nav h3" });
+}
+function activate(panel, control) {
+  const action = control.dataset.action;
+  const activity = activityOf(panel);
+  const matchId = Number(control.dataset.match) || panel.matchId;
+  if (action === "back" || action === "cancelMatchEdit") return goBack(panel);
+  if (action === "activity") {
+    return navigate(panel, "activity", { matchId: null, activityId: Number(control.dataset.activity), source: control });
+  }
+  if (action === "editMatch" && canEditMatch(activity, matchOf(panel))) return navigate(panel, "editMatch", { source: control });
+  if (action === "setup" && panel.version === "new" && localScoringMatch(activity)) return;
+  if (["matches", "match", "edit", "signup", "direct", "editActivity", "cancelActivity", "manual", "setup", "result"].includes(action)) {
+    return navigate(panel, action, { matchId, source: control });
+  }
+  if (action === "register") {
+    const index = activity.registrations.indexOf("yang");
+    if (index >= 0) activity.registrations.splice(index, 1);
+    else activity.registrations.push("yang");
+    element("announcement").textContent = index >= 0 ? "已取消报名" : "报名成功";
+    return render(panel, { focus: '[data-action="register"]' });
+  }
+  if (action === "finish") {
+    if (!readyToFinishActivity(activity)) return;
+    activity.status = "done";
+    activity.open = false;
+    if (panel.page === "matches") return goBack(panel, "活动已完成。");
+    panel.message = "活动已完成。";
+    return render(panel, { top: true, focus: ".nav h3" });
+  }
+  if (action === "resume") return navigate(panel, "score", { matchId, source: control });
+  if (action === "start") {
+    const match = activity.matches.find(item => item.id === matchId);
+    if (!match || match.status !== "waiting" || !eligible(activity, match) ||
+        panel.version === "new" && localScoringMatch(activity)) return;
+    match.status = "live";
+    match.local = true;
+    activity.status = "live";
+    panel.page = "score";
+    return render(panel, { top: true, focus: ".nav h3" });
+  }
+  if (action === "point") {
+    const side = Number(control.dataset.side);
+    matchOf(panel).score[side] += 1;
+    return render(panel, { focus: hasWinner(matchOf(panel).score) ? '[data-action="submitLive"]' : '[data-action="point"][data-side="' + side + '"]' });
+  }
+  if (action === "submitLive") return submitScore(panel, matchOf(panel).score);
+  if (action === "finishDraftMatch") {
+    const error = control.closest("[data-draft-match]").querySelector("[data-card-error]");
+    const issue = draftIssue(panel.draft, panel.page, matchId);
+    if (issue) return showError(error, issue.message);
+    panel.expanded = null;
+    element("announcement").textContent = "场次编辑已完成，待保存排阵。";
+    return render(panel, { focus: '[data-action="expand"][data-match="' + matchId + '"]' });
+  }
+  if (action === "add") addDraftMatch(panel);
+  if (action === "remove") panel.draft.matches = panel.draft.matches.filter(match => match.id !== matchId);
+  if (action === "expand") panel.expanded = panel.expanded === matchId ? null : matchId;
+  const focus = action === "remove" ? '[data-action="add"]' :
+    '[data-action="expand"][data-match="' + (panel.expanded ?? matchId) + '"]';
+  render(panel, { focus });
+  if (action === "add") {
+    element(panel.version).querySelector('[data-draft-match="' + panel.expanded + '"]').scrollIntoView({ block: "nearest" });
+  } else if (action === "expand" && panel.version === "new") {
+    element(panel.version).querySelector(focus).scrollIntoView({ block: "nearest" });
+  }
+}
+
+element("comparison").addEventListener("click", event => {
+  const control = event.target.closest("[data-action]");
+  if (control && !control.disabled) activate(panels[control.closest(".panel").id], control);
+});
+element("comparison").addEventListener("input", event => {
+  const field = event.target;
+  if (!field.closest('[data-form="activity"]')) return;
+  const panel = panels[field.closest(".panel").id];
+  const draft = panel.draft;
+  const match = draft.matches.find(item => item.id === Number(field.dataset.match));
+  if (field.name === "seat") {
+    match[field.dataset.side][Number(field.dataset.position)] = field.value;
+  } else {
+    const target = match ?? draft;
+    target[field.name] = field.type === "number" || field.name === "minutes" ? Number(field.value) : field.value;
+  }
+  const card = field.closest("[data-draft-match]");
+  if (card && panel.version === "new") {
+    card.querySelector("[data-draft-preview]").innerHTML = draftPreview(panel, match);
+    card.querySelector("[data-card-error]").hidden = true;
+  }
+  if (field.name === "format") {
+    for (const item of draft.matches) {
+      item.a = Array(rosterSize(draft.format)).fill("");
+      item.b = Array(rosterSize(draft.format)).fill("");
+    }
+  }
+  if (["format", "timing"].includes(field.name)) render(panel, { focus: '[name="' + field.name + '"]' });
+});
+element("comparison").addEventListener("submit", event => {
+  event.preventDefault();
+  const form = event.target;
+  const panel = panels[form.closest(".panel").id];
+  if (form.dataset.form === "cancel") {
+    const activity = activityOf(panel);
+    if (!manageable(activity)) return;
+    activity.status = "cancelled";
+    activity.cancelReason = new FormData(form).get("reason").trim();
+    activity.registrations = [];
+    activity.open = false;
+    activity.matches.forEach(match => { match.status = "cancelled"; });
+    return goBack(panel);
+  }
+  const error = form.querySelector("[data-error]");
+  if (form.dataset.form === "result") {
+    const data = new FormData(form);
+    const score = [Number(data.get("a")), Number(data.get("b"))];
+    if (hasWinner(score)) return submitScore(panel, score);
+    return showError(error, "比分未达到本场结束条件，请核对 21 分和净胜分规则。");
+  }
+  const draft = panel.draft;
+  const editingMatch = panel.page === "editMatch";
+  const issue = draftIssue(draft, panel.page, editingMatch ? panel.matchId : null);
+  if (issue) {
+    if (issue.matchId !== undefined && panel.version === "new" && !editingMatch) {
+      panel.expanded = issue.matchId;
+      render(panel);
+      const root = element(panel.version);
+      const cardError = root.querySelector('[data-draft-match="' + issue.matchId + '"] [data-card-error]');
+      return showError(cardError ?? root.querySelector('[data-form="activity"] [data-error]'), issue.message);
+    }
+    return showError(error, issue.message);
+  }
+  if (editingMatch) {
+    const activity = activityOf(panel);
+    const current = matchOf(panel);
+    if (!canEditMatch(activity, current)) return;
+    const updated = draft.matches.find(match => match.id === panel.matchId);
+    updated.status = "waiting";
+    activity.matches[activity.matches.indexOf(current)] = updated;
+    return goBack(panel, round(activity, updated) + "已保存。");
+  }
+  const savedLineup = panel.page === "edit";
+  draft.title = draft.title.trim() || shortDate(draft.date) + " 羽毛球活动";
+  if (savedLineup || panel.page === "direct") draft.matches.forEach(match => {
+    if (match.status === "incomplete") match.status = "waiting";
+  });
+  const index = panel.activities.findIndex(item => item.id === draft.id);
+  if (index >= 0) panel.activities[index] = draft;
+  else panel.activities.push(draft);
+  panel.activityId = draft.id;
+  panel.draft = null;
+  panel.page = "activity";
+  panel.history = [];
+  panel.message = index < 0 ? "活动已创建。" : savedLineup ? "排阵已保存。" : "活动已保存。";
+  render(panel, { top: true, focus: ".nav h3" });
+});
+document.querySelectorAll("[data-stage]").forEach(control => control.addEventListener("click", () => showStage(control.dataset.stage)));
+document.querySelectorAll("[data-variant]").forEach(control => control.addEventListener("click", () => chooseVariant(control.dataset.variant)));
+element("scenario").addEventListener("change", reset);
+element("role").addEventListener("change", () => showStage(stage));
+element("progress-style").addEventListener("change", () => {
+  if (["activity", "matches"].includes(panels.new.page)) render(panels.new);
+});
+element("reset").addEventListener("click", reset);
+reset();
+</script>
+</body>
+</html>

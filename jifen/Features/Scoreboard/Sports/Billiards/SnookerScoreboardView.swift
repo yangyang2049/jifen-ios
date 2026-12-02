@@ -363,7 +363,22 @@ struct SnookerScoreboardView: View {
                         .frame(height: 50)
                 }
                 .buttonStyle(.borderedProminent).tint(Theme.primary).foregroundStyle(Theme.textOnPrimary)
+                .disabled(linkScoringLocked)
                 .accessibilityIdentifier("snooker_next_frame_button")
+
+                // 局末直接结束比赛，不必先进入下一局（对齐安卓 89e979c0）。
+                Button {
+                    manualFinishRequested = true
+                    send(.finishMatch)
+                } label: {
+                    Text(NSLocalizedString("menu_end_game", value: "结束比赛", comment: ""))
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.destructiveText)
+                .disabled(linkScoringLocked)
+                .accessibilityIdentifier("snooker_finish_match_button")
             }
             .foregroundStyle(.primary)
             .padding(22)
@@ -1019,7 +1034,8 @@ struct SnookerScoreboardView: View {
     }
 
     private func send(_ intent: SnookerIntent) {
-        guard !scoringLocked else { return }
+        guard !linkScoringLocked, terminalFrameHold.value == nil,
+              !state.frameCompletePending || intent == .finishMatch else { return }
         sessionStore.send(
             intent,
             linked: linkedMatch,

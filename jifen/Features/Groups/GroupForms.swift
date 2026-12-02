@@ -347,13 +347,12 @@ struct GroupMatchEditor: View {
     }
 }
 nonisolated enum GroupFormError: LocalizedError {
-    case invalidRules, invalidResult, unfinishedMatch, saveFailed, invalidQR
+    case invalidRules, invalidResult, saveFailed, invalidQR
     var errorDescription: String? {
         switch self {
         case .invalidQR: groupText("invalid_qr", "This is not a valid group QR code.")
         case .invalidRules: groupText("invalid_rules", "Please check the match rules.")
         case .invalidResult: groupText("invalid_result", "The result must match the completed match and its rules.")
-        case .unfinishedMatch: groupText("unfinished_match", "Resume or finish your existing match before starting another.")
         case .saveFailed: groupText("save_failed", "Could not save the match. Please try again.")
         }
     }

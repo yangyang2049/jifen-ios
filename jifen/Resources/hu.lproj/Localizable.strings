@@ -917,8 +917,6 @@
 "player_b" = "B játékos";
 "snooker_frames" = "Fréme-ek";
 "eight_ball_frames" = "Fréme-ek";
-"eight_ball_race_to" = "Győzelemig";
-"eight_ball_race_help_detail" = "Válaszd a 3-at. Az nyeri a mérkőzést, aki előbb nyer 3 játszmát.";
 "eight_ball_handicap" = "Hendikep";
 "eight_ball_left_lets_right" = "Bal oldal ad";
 "eight_ball_right_lets_left" = "Jobb ad";
@@ -1110,6 +1108,8 @@
 "aa_enter_valid_amount" = "Adjon meg egy érvényes összeget";
 "add_score" = "Pontszám hozzáadása";
 "archery_repeat_shoot_off" = "Azonos távolság. Folytassa a szétlövést.";
+"archery_shoot_off_both_missed" = "Mindkét nyíl célt tévesztett";
+"archery_shoot_off_another_arrow" = "Lőjetek még egy-egy nyilat";
 "boxing_end_round" = "Menet lezárása";
 "custom" = "Egyéni";
 "doudizhu_base_score" = "Alappontszám";
@@ -1281,6 +1281,11 @@
 "cast_match_finished" = "A mérkőzés befejeződött";
 "cast_winner_format" = "%@ Nyer";
 "cast_result_draw" = "Eredmény megerősítve";
+"multi_score_cast_settings" = "Vetítési beállítások";
+"multi_score_display_previous" = "Előző kijelzőoldal";
+"multi_score_display_next" = "Következő kijelzőoldal";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "Kijelzőoldal: %d/%d, játékosok: %d–%d";
 
 "record_note_action" = "Megjegyzés";
 "record_note_title" = "Megjegyzések";
@@ -1559,6 +1564,7 @@
 "membership_unknown_result" = "Ismeretlen vásárlási eredmény";
 "network_invalid_response" = "Érvénytelen szerver válasz";
 "network_request_failed" = "A kérés sikertelen. Kérjük, próbálja újra később.";
+"operation_could_not_complete" = "A műveletet nem sikerült befejezni.";
 "qr_login_confirm_title" = "Erősítse meg a webes bejelentkezést";
 "qr_login_expired" = "QR kód lejárt";
 "qr_login_invalid" = "Érvénytelen iScoreboard bejelentkezési QR kód";
@@ -1606,6 +1612,7 @@
 "voice_call_note_volleyball_en" = "Nemzetközi bemondások · Csak az állás (3–2)";
 "voice_call_note_squash_zh" = "Kínai bemondások · 3–2 · 10–10 = 10 (Egyenlő)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · Egyenlő = “all” · Játéklabda = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "Fiókkal rendelkező tag";
 "group_active_30d" = "Aktív az elmúlt 30 napban";
@@ -1801,15 +1808,6 @@
 "group_lineup_conflict" = "Az egyidejű mérkőzésekhez külön pályák és játékosok szükségesek.";
 "group_multi_match_hint" = "Egy esemény több mérkőzést is tartalmazhat. A tagok az eseményre jelentkeznek; a beosztásnál minden egyéni mérkőzéshez 2, pároshoz 4 jelentkezőt válassz.";
 "group_single_match_hint" = "Minden esemény egy mérkőzésnek felel meg. Egyénihez 2, pároshoz 4 jelentkező tagot válassz.";
-"group_rate_limited" = "Túl sok kérés. Próbáld később.";
-"group_create_daily_limit" = "Elérted a csoportlétrehozás 24 órás korlátját. Próbáld később.";
-"group_join_daily_limit" = "Elérted a csoportcsatlakozás 24 órás korlátját. Próbáld később.";
-"group_pending_request_limit" = "Túl sok kérelem vár jóváhagyásra. Várj a döntésre, vagy vonj vissza néhányat.";
-"group_request_daily_limit" = "A csoport elérte a csatlakozási kérelmek 24 órás korlátját. Próbáld később.";
-"group_join_cooldown" = "Elutasítás után 24 óráig nem jelentkezhetsz újra.";
-"group_result_group_daily_limit" = "A csoport elérte az eredmények 24 órás korlátját. Próbáld később.";
-"group_result_submitter_daily_limit" = "Elérted az eredménybeküldés 24 órás korlátját. Próbáld később.";
-"group_not_coach" = "Csak az edző tervezhet edzéseket.";
 "group_activity_count" = "%1$d/%2$d jelentkező";
 "group_activity_create_admin_hint" = "Az eseményeket a csoport tulajdonosa vagy egy adminisztrátor hozza létre";
 "group_activity_direct_hint" = "Válassz közvetlenül az összes aktív csoporttag közül; jelentkezés nem szükséges.";
@@ -1847,6 +1845,16 @@
 "group_ranking_sets" = "Pontszám";
 "group_ranking_title" = "%@ ranglistája";
 "group_ranking_wins" = "győzelmek";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "Túl sok kérés. Próbáld később.";
+"group_create_daily_limit" = "Elérted a csoportlétrehozás 24 órás korlátját. Próbáld később.";
+"group_join_daily_limit" = "Elérted a csoportcsatlakozás 24 órás korlátját. Próbáld később.";
+"group_pending_request_limit" = "Túl sok kérelem vár jóváhagyásra. Várj a döntésre, vagy vonj vissza néhányat.";
+"group_request_daily_limit" = "A csoport elérte a csatlakozási kérelmek 24 órás korlátját. Próbáld később.";
+"group_join_cooldown" = "Elutasítás után 24 óráig nem jelentkezhetsz újra.";
+"group_result_group_daily_limit" = "A csoport elérte az eredmények 24 órás korlátját. Próbáld később.";
+"group_result_submitter_daily_limit" = "Elérted az eredménybeküldés 24 órás korlátját. Próbáld később.";
+"group_not_coach" = "Csak az edző tervezhet edzéseket.";
 "group_training_results_locked" = "Az eredménnyel rendelkező beosztások ideje és játékosai rögzítettek. A helyszín és a megjegyzés módosítható.";
 "group_temporary_hint" = "Az ideiglenes tagoknak nem kell fiók, és az eredmények rögzítésekor hozzáadhatók.";
 
@@ -1859,7 +1867,6 @@
 "group_added_members" = "Hozzáadva";
 "group_authority_confirm" = "Eredmény megerősítése";
 "group_batch_names_hint" = "Soronként egy név";
-"group_beta_notice" = "A csoportok bétaállapotban vannak. Egyes funkciók változhatnak. Köszönjük, hogy már most kipróbálod.";
 "group_cancel_dissolve" = "Feloszlatás visszavonása";
 "group_cancel_dissolve_hint" = "Állítsd vissza a csoportot az események és a pontozás engedélyezéséhez.";
 "group_cancel_training_hint" = "A befejezett mérkőzések megmaradnak az előzményekben. A megkezdettek befejezhetők.";
@@ -1868,6 +1875,7 @@
 "group_clear_seat" = "Törlés";
 "group_common_names" = "Mentett nevek";
 "group_complete_activity" = "Program befejezése";
+"group_complete_confirm" = "A tevékenység lezárása előtt ellenőrizd, hogy minden mérkőzést feldolgoztál-e.";
 "group_completion_mode" = "Mérkőzés befejezése";
 "group_default_rules" = "Sport alapértelmezett";
 "group_discard_upload" = "Feltöltés elvetése";
@@ -1936,6 +1944,8 @@
 "group_notice_activity_cancelled" = "Az esemény törölve";
 "group_notice_result_pending" = "Az eredmény megerősítésre vár";
 "group_notice_result_confirmed" = "Az eredmény megerősítve";
+"group_result_confirmed_toast" = "Az eredményt megerősítették és beszámították a rangsorba";
+"group_result_submitted_toast" = "Az eredményt beküldték, megerősítésre vár";
 "group_notice_result_voided" = "Az eredmény érvénytelenítve";
 "group_notice_role_changed" = "A szerepköre megváltozott";
 "group_notice_member_removed" = "Eltávolították a csoportból";
@@ -2009,15 +2019,17 @@
 "group_empty_activities_hint" = "Hozzon létre programot a tagoknak. A jelentkezés a létszám beteltével lezárul.";
 "group_temp_import_names" = "Mentett nevek importálása";
 "group_temp_import_count" = "Importálás (%1$d)";
+"group_notice_target_unavailable" = "Ez a tartalom nem érhető el, vagy már nincs hozzáférésed.";
 "group_result_information" = "Mérkőzés adatai";
 "group_result_actions" = "Eredményműveletek";
 "group_peer_confirmation" = "Ellenfél megerősítése";
-"group_notice_target_unavailable" = "Ez a tartalom nem érhető el, vagy már nincs hozzáférésed.";
+
+/* Group system notifications */
+"group_push_settings" = "Értesítési beállítások";
 "group_push_enabled" = "Csoportértesítések";
 "group_push_group_enabled" = "A csoport értesítéseinek fogadása";
 "group_push_inbox_kept" = "A kikapcsolás megőrzi az alkalmazáson belüli értesítéseket és a meglévő tevékenységemlékeztetőket.";
 "group_push_permission" = "Rendszerértesítések engedélyezése";
-"group_push_settings" = "Értesítési beállítások";
 
 // Shared group form controls
 "group_inline_seat_hint" = "Válassz helyet, majd tagot";
@@ -2035,34 +2047,45 @@
 "group_activity_my_registration" = "Jelentkezésem";
 "group_match_score" = "Mérkőzés eredménye";
 
+"group_best_of_format" = "%1$@ közül %2$@ győzelemig";
+
+"group_best_of_tennis_format" = "%1$@ közül %2$@ győzelemig";
+
+"group_temporary_member_count" = "%d tag";
+
 "group_lookup_available" = "Nyitott";
 
-/* Group beta notice card. */
-"group_beta_badge" = "Béta";
-"group_beta_supported_label" = "Már elérhető";
-"group_beta_feedback_prompt" = "Probléma vagy javaslat?";
-"group_beta_feedback_action" = "Visszajelzés küldése";
+"group_lookup_full_short" = "Betelt";
+
+"group_lookup_closed_short" = "Lezárva";
+
+"group_lookup_archived_short" = "Archiválva";
+
+"group_lookup_closing_short" = "Feloszlatás alatt";
+
+"group_lookup_pending_short" = "Függőben";
+
+"group_lookup_member_short" = "Már csatlakoztál";
+
+"group_lookup_unavailable_short" = "Nem érhető el";
+
+"group_join_scan_hint" = "Olvasd be a csoport QR-kódját";
+
+"group_join_number_hint" = "6–8 számjegy. Kérd el a csoport tulajdonosától.";
+
+"group_request_join" = "Csatlakozás kérelmezése";
+
+"group_member_count_single" = "%d tag";
+
+"group_member_count_short" = "%d tag";
+
+"group_overdue_tasks" = "Lejárt feladatok";
 
 "group_member_results_title" = "Tag eredményei";
 
 "group_removed_members_expand" = "Kibontás";
 "group_removed_members_collapse" = "Összecsukás";
-"group_best_of_format" = "%1$@ közül %2$@ győzelemig";
-"group_member_count_single" = "%d tag";
-"group_member_count_short" = "%d tag";
-"group_lookup_closed_short" = "Lezárva";
-"group_lookup_closing_short" = "Feloszlatás alatt";
-"group_lookup_member_short" = "Már csatlakoztál";
-"group_lookup_unavailable_short" = "Nem érhető el";
-"group_join_scan_hint" = "Olvasd be a csoport QR-kódját";
-"group_join_number_hint" = "6–8 számjegy. Kérd el a csoport tulajdonosától.";
-"group_request_join" = "Csatlakozás kérelmezése";
-"group_overdue_tasks" = "Lejárt feladatok";
-"group_apply_shift" = "Módosítások alkalmazása";
-"group_transfer_submit" = "Átruházás";
-"group_rename_member" = "Átnevezés";
-"group_set_admin" = "Adminisztrátorrá tesz";
-"group_set_member" = "Adminisztrátori szerep eltávolítása";
+
 "group_confirm_authority_message" = "Minden játékos ideiglenes tag, vagy az ellenfél oldalán nincs fiókkal rendelkező játékos, aki megerősíthet. A tulajdonosnak ellenőriznie kell a játékosokat és az eredményt. A megerősített eredmény bekerül a nyilvántartásba, és a tulajdonos lesz a megerősítő.";
 "group_confirm_result_message" = "Megerősítés után az eredmény mindkét fél nyilvántartásába beleszámít és nem szerkeszthető. Javításhoz előbb érvényteleníteni kell.";
 "group_confirm_member_message" = "Erősítsd meg a játékosokat és az eredményt a nyilvántartáshoz. Javítás esetén kérj meg egy kezelőt az eredeti eredmény érvénytelenítésére.";
@@ -2072,14 +2095,22 @@
 "group_void_confirmed_message" = "Az eredmény többé nem számít bele a statisztikába. Mindkét fél statisztikái és rangsorai újraszámolódnak. Az eredeti pontszám és az ok látható marad a csoporttagoknak. A játékosok és a beküldő értesítést kapnak.";
 "group_remove_member_message" = "Eltávolítod a következő tagot: %@? Újra kérnie kell a csatlakozást.";
 "group_reload_version_message" = "Elveted a mérkőzésbeosztás nem mentett módosításait, és betöltöd a legutóbb mentett beosztást?";
+"group_apply_shift" = "Módosítások alkalmazása";
+
+"group_transfer_submit" = "Átruházás";
+
 "group_transfer_confirmation" = "Átruházod a tulajdonjogot a következő tagra: %@? Egyszerű taggá válsz.";
+
 "group_approve_confirmation" = "%@ csoporttag lesz, és láthatja az eseményeket és eredményeket.";
+
 "group_reject_confirmation" = "Elutasítás után %@ új kérelmet kell hogy küldjön.";
-"group_lookup_full_short" = "Betelt";
-"group_lookup_archived_short" = "Archiválva";
-"group_lookup_pending_short" = "Függőben";
-"group_temporary_member_count" = "%d tag";
-"group_best_of_tennis_format" = "%1$@ közül %2$@ győzelemig";
+
+"group_rename_member" = "Átnevezés";
+
+"group_set_admin" = "Adminisztrátorrá tesz";
+
+"group_set_member" = "Adminisztrátori szerep eltávolítása";
+
 "group_rename_member_title" = "Átnevezés";
 
 "group_copy_transfer_title" = "Tulajdonjog átadása";
@@ -2194,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "Korábbi események";
 
-"group_copy_beta_feedback_action" = "Visszajelzés küldése";
 
 "group_copy_doubles" = "Páros";
 
@@ -2230,7 +2260,6 @@
 
 "group_copy_group_qr" = "Csoport QR-kódja";
 
-"group_copy_beta_notice" = "A csoportok bétaállapotban vannak. Egyes funkciók változhatnak. Köszönjük, hogy már most kipróbálod.";
 
 "group_copy_created" = "Csoport létrehozva";
 
@@ -2374,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "Az eseményeket a csoport tulajdonosa vagy egy adminisztrátor hozza létre";
 
-"group_copy_beta_badge" = "Béta";
 
 "group_copy_add_set" = "Játék eredményének hozzáadása";
 
@@ -2386,7 +2414,6 @@
 
 "group_copy_join_message" = "Csatlakozási kérelem üzenete (nem kötelező)";
 
-"group_copy_beta_supported_label" = "Már elérhető";
 
 "group_copy_open" = "Közvetlen csatlakozás";
 
@@ -2438,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "Lejárt feladatok";
 
-"group_copy_beta_feedback_prompt" = "Probléma vagy javaslat?";
 
 "group_copy_invite" = "Csapattársak meghívása";
 
@@ -2482,6 +2508,8 @@
 "group_notice_training_changed" = "Edzés frissítve";
 "group_notice_training_cancelled" = "Edzés lemondva";
 "group_notice_leave_changed" = "Távollét frissítve";
+
+/* Group report evidence */
 "group_report_evidence_title" = "Képes bizonyítékok (nem kötelező)";
 "group_report_evidence_hint" = "Legfeljebb 3 JPG- vagy PNG-kép, képenként legfeljebb 2 MB. Csak Ön és a platform láthatja őket.";
 "group_report_add_image" = "Kép hozzáadása";
@@ -2587,18 +2615,15 @@
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "Vetítési beállítások";
-"multi_score_display_previous" = "Előző kijelzőoldal";
-"multi_score_display_next" = "Következő kijelzőoldal";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "Kijelzőoldal: %d/%d, játékosok: %d–%d";
+// Basketball custom duration
 "basketball_period_minutes" = "Negyed hossza (perc)";
 "basketball_overtime_minutes" = "Hosszabbítás hossza (perc)";
 "basketball_edit_timing" = "Időtartamok szerkesztése";
 "basketball_reset_current_clock" = "Aktuális óra visszaállítása erre: %@";
 "basketball_record_timing" = "%@ · %d perces negyedek · %d perces hosszabbítás";
 "basketball_custom_fiba_note" = "Az egyéni beállítás a FIBA-szabályokat követi.";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "Adjon meg 3 és 50 közötti egész számot";
 "multi_score_common_counts" = "Gyakori játékosszámok";
@@ -2639,6 +2664,43 @@
 "multi_score_color_rose" = "Rózsaszín";
 "multi_score_color_clay" = "Terrakotta";
 "multi_score_color_olive" = "Olívazöld";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "Stílus";
+"style_workbench_reset" = "Alapértelmezett stílus visszaállítása";
+"style_workbench_reset_short" = "Visszaállítás";
+"style_workbench_theme" = "Téma";
+"style_workbench_background" = "Háttér";
+"style_workbench_font" = "Betűtípus";
+"style_workbench_free" = "Szabad szerkesztés";
+"style_workbench_server" = "Adogatásjelző";
+"style_workbench_phone" = "Ez az eszköz";
+"style_workbench_cast" = "Kivetítés";
+"style_workbench_full_preview" = "Teljes előnézet";
+"style_workbench_back" = "Vissza a szerkesztőhöz";
+"style_workbench_current" = "Aktuális téma";
+"style_workbench_available" = "Elérhető témák";
+"style_workbench_photo" = "Fotós háttér";
+"style_workbench_settings" = "Beállítások";
+"style_workbench_select_photo" = "Fénykép kiválasztása";
+"style_workbench_restore_photo" = "Alapértelmezett háttér használata";
+"style_workbench_dim" = "Háttér sötétítése";
+"style_workbench_opacity" = "Panelátlátszatlanság";
+"style_workbench_score_font" = "Pontszám betűtípus";
+"style_workbench_name_font" = "Névbetűtípus";
+"style_workbench_name_default" = "Alapértelmezés";
+"style_workbench_name_rounded" = "Lekerekített";
+"style_workbench_name_serif" = "Talpas";
+"style_workbench_server_visible" = "Adásjelző megjelenítése";
+"style_workbench_match_title" = "Mérkőzés címe";
+"style_workbench_team_name" = "Csapat neve";
+"style_workbench_player_name" = "Játékos neve";
+"style_workbench_main_score" = "Fő pontszám";
+"style_workbench_set_score" = "Játszmák";
+"style_workbench_game_score" = "Játékok";
+"style_workbench_set_game_score" = "Szettek és játékok";
+"style_workbench_photo_failed" = "A fotó nem nyitható meg. Válasszon másik képet.";
+"style_workbench_image_advice" = "Használjon 16:9 fekvő tájolású képet, például 1920×1080. A kép középre igazított vágással tölti ki a képernyőt.";
 
 "style_server_arrow" = "Alapértelmezett nyíl";
 "style_server_sport" = "Sportikon";
@@ -2739,48 +2801,12 @@
 "billiards_group_new_member" = "Ideiglenes tag neve";
 "billiards_group_add_member" = "Ideiglenes tag hozzáadása";
 "billiards_group_points" = "Nettó pont";
+"billiards_group_average_points" = "Átlag";
 "billiards_group_wins" = "Győzelmek";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "Verzióinformáció a biliárdcsoportokhoz";
 "group_billiards_create_notice_message" = "A biliárdcsoportokhoz az iScoreboard %@-as vagy újabb verziója szükséges.\n\nAz új verziók fokozatosan jelennek meg az egyes platformokon és alkalmazásboltokban. Azok a tagok, akik nem frissítették az alkalmazást, vagy akiknek a platformján még nem érhető el az új verzió, egyelőre nem csatlakozhatnak biliárdcsoportokhoz és nem használhatják azokat.\n\nA csoport létrehozása után emlékeztesd a meghívott tagokat az alkalmazás frissítésére. Akiknek a platformján még nem érhető el az új verzió, azoknak meg kell várniuk a megjelenését.";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "Stílus";
-"style_workbench_reset" = "Alapértelmezett stílus visszaállítása";
-"style_workbench_reset_short" = "Visszaállítás";
-"style_workbench_theme" = "Téma";
-"style_workbench_background" = "Háttér";
-"style_workbench_font" = "Betűtípus";
-"style_workbench_free" = "Szabad szerkesztés";
-"style_workbench_server" = "Adogatásjelző";
-"style_workbench_phone" = "Ez az eszköz";
-"style_workbench_cast" = "Kivetítés";
-"style_workbench_full_preview" = "Teljes előnézet";
-"style_workbench_back" = "Vissza a szerkesztőhöz";
-"style_workbench_current" = "Aktuális téma";
-"style_workbench_available" = "Elérhető témák";
-"style_workbench_photo" = "Fotós háttér";
-"style_workbench_settings" = "Beállítások";
-"style_workbench_select_photo" = "Fénykép kiválasztása";
-"style_workbench_restore_photo" = "Alapértelmezett háttér használata";
-"style_workbench_dim" = "Háttér sötétítése";
-"style_workbench_opacity" = "Panelátlátszatlanság";
-"style_workbench_score_font" = "Pontszám betűtípus";
-"style_workbench_name_font" = "Névbetűtípus";
-"style_workbench_name_default" = "Alapértelmezés";
-"style_workbench_name_rounded" = "Lekerekített";
-"style_workbench_name_serif" = "Talpas";
-"style_workbench_server_visible" = "Adásjelző megjelenítése";
-"style_workbench_match_title" = "Mérkőzés címe";
-"style_workbench_team_name" = "Csapat neve";
-"style_workbench_player_name" = "Játékos neve";
-"style_workbench_main_score" = "Fő pontszám";
-"style_workbench_set_score" = "Játszmák";
-"style_workbench_game_score" = "Játékok";
-"style_workbench_set_game_score" = "Szettek és játékok";
-"style_workbench_photo_failed" = "A fotó nem nyitható meg. Válasszon másik képet.";
-"style_workbench_image_advice" = "Használjon 16:9 fekvő tájolású képet, például 1920×1080. A kép középre igazított vágással tölti ki a képernyőt.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "Ingyenes";
@@ -2789,64 +2815,18 @@
 "style_workbench_photo_source_default" = "Alapértelmezett fotó";
 "style_workbench_photo_source_custom" = "Saját fotó";
 "style_workbench_photo_crop_notice" = "A kép középről vágva tölti ki a képernyőt";
+
 "billiards_group_switch_to_two" = "Átváltva 2 játékosra";
-"group_complete_confirm" = "A tevékenység lezárása előtt ellenőrizd, hogy minden mérkőzést feldolgoztál-e.";
 "billiards_group_score_panel_positive" = "Pozitív";
 "billiards_group_score_panel_negative" = "Negatív";
 "group_error_applicant_inactive" = "A kérelmező fiókja inaktív. A kérelem nem hagyható jóvá.";
-"basketball_auto_buzzer" = "Auto csengő";
-"basketball_auto_buzzer_on" = "Automatikus csengő bekapcsolva (00:00-kor szól)";
-"basketball_auto_buzzer_off" = "Automatikus csengő kikapcsolva";
-"scoreboard_sound_disabled_hint" = "A hangeffektusok ki vannak kapcsolva. Kapcsolja be a Beállításokban.";
-"linked_score_accept" = "Elfogadás";
-"linked_score_error_title" = "Sikertelen kapcsolódás";
-"linked_score_control_timeout" = "Átvétel · Időtúllépés · Próbáld újra";
-"watch_sync_hero_title" = "Órakapcsolat";
-"linked_score_takeover" = "Átvétel";
-"linked_score_persistence_failed" = "Telefon–óra kapcsolat · Sikertelen mentés: %@";
-"linked_score_sync_timeout" = "Időtúllépés · Szinkronizálásra vár";
-"watch_link_title" = "Órakapcsolat";
-"linked_score_phone_started_scoreboard" = "Telefon–óra kapcsolat · A játék elindult";
-"linked_score_reject" = "Elutasítás";
 
-"linked_score_simultaneous_edit" = "Mindkét eszközön történt módosítás. Ellenőrizd az állást.";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "Eszközök";
+"home_all_items" = "Minden projekt";
 "watch_team_red" = "Piros";
 "watch_team_blue" = "Kék";
 "badminton_singles_doubles" = "Egyes/páros";
-"sets_label" = "Játszmák";
-"best_of_3_sets" = "2 nyert játszmáig";
-"best_of_5_sets" = "3 nyert játszmáig";
-"best_of_7_sets" = "4 nyert játszmáig";
-"sets_3_best_of_2" = "2 nyert játszmáig";
-"sets_5_best_of_3" = "3 nyert játszmáig";
-"tool_points_table" = "Tabellák";
-"time_tool_title" = "Lapozós óra";
-"legal_consent_toggle" = "Fogadja el a Szolgáltatási feltételeket és az Adatvédelmi szabályzatot";
-"record_start_time" = "Kezdés időpontja";
-"schedule_match_format" = "Formátum";
-"linked_score_confirm_title" = "Telefon–óra kapcsolat?";
-"linked_score_setup_rules_sets" = "%d játszma";
-"linked_score_sport_badminton" = "🏸 Tollaslabda egyes";
-"linked_score_sport_badminton_doubles" = "🏸 Tollaslabda páros";
-"linked_score_sport_pingpong" = "🏓 Asztalitenisz egyes";
-"linked_score_sport_pingpong_doubles" = "🏓 Asztalitenisz páros";
-"linked_score_sport_tennis" = "🎾 Tenisz egyes";
-"linked_score_sport_tennis_doubles" = "🎾 Tenisz páros";
-"linked_score_sport_pickleball" = "🏓 Pickleball egyes";
-"linked_score_sport_pickleball_doubles" = "🏓 Pickleball páros";
-"linked_score_sport_archery" = "🏹 Íjászat";
-"linked_score_sport_snooker" = "🎱 Snooker";
-"watch_sync_usage_title" = "Hogyan kell használni";
-"linked_score_connected" = "Csatlakoztatva";
-"cast_title" = "Kivetítés";
-
-
-/* Additional UI copy */
-"home_all_items" = "Minden projekt";
 "cube_hold_to_start" = "Indításhoz tartsd lenyomva 0,5 mp-ig";
 "cube_hold" = "Indításhoz tartsd lenyomva";
 "guandan_level" = "Szint";
@@ -2861,12 +2841,18 @@
 "basketball_setup_title" = "Kosárlabda: Beállítás";
 "badminton_setup_title" = "Tollaslabda: Beállítás";
 "tennis_setup_title" = "Tenisz: Beállítás";
+"sets_label" = "Játszmák";
+"best_of_3_sets" = "2 nyert játszmáig";
+"best_of_5_sets" = "3 nyert játszmáig";
+"best_of_7_sets" = "4 nyert játszmáig";
 "tennis_games_per_set_label" = "Játékok játszmánként";
 "tennis_set_tiebreak_label" = "Rövidítés";
 "tennis_set_count_label" = "Játszmák";
 "tennis_tiebreak_label" = "Rövidítés";
 "tennis_auto_change_sides" = "Automatikus oldalváltás";
 "sets_1" = "1 szett";
+"sets_3_best_of_2" = "2 nyert játszmáig";
+"sets_5_best_of_3" = "3 nyert játszmáig";
 "badminton_auto_change_sides" = "Automatikus oldalváltás";
 "team_or_player_name" = "Csapat vagy játékos neve";
 "tap_to_quick_use" = "Érintse meg az azonnali indításhoz";
@@ -2883,10 +2869,12 @@
 "halftime_break" = "Félidei szünet";
 "rest_title_set_end" = "%d. játszma befejezve";
 "rest_title_mid_game" = "%d. játszma · Szünet a játszma közepén";
+"tool_points_table" = "Tabellák";
 "random_grouping" = "Véletlenszerű csapat";
 "no_players" = "Nincsenek játékosok";
 "add_player" = "Játékos hozzáadása";
 "add_player_title" = "Játékos hozzáadása";
+"time_tool_title" = "Lapozós óra";
 "enter_barrage_content" = "Írd be a gördülő üzenetet";
 "barrage_content" = "Gördülő üzenet";
 "archery_wait_turn" = "A másik oldal lő ezután";
@@ -2915,6 +2903,7 @@
 "legal_summary_title" = "Hogyan használjuk az adatokat";
 "legal_summary_body" = "• A pontszámok, időzítők, mérkőzésnaplók és foglalások ezen az eszközön tárolódnak.\n• Az alkalmazás a külső Umeng Analytics SDK segítségével méri a használatot és javítja a felhasználói élményt. A részleteket az adatvédelmi szabályzatban találod.";
 "legal_consent_checkbox_markdown" = "Elolvastam és elfogadom [Szolgáltatási feltételek](%@) és [Adatvédelmi szabályzat](%@)";
+"legal_consent_toggle" = "Fogadja el a Szolgáltatási feltételeket és az Adatvédelmi szabályzatot";
 "legal_decline" = "Most nem";
 "legal_decline_title" = "Az Ön beleegyezése szükséges";
 "legal_decline_message" = "A hozzájárulásodig az alkalmazás nem indítja el az Umeng Analytics szolgáltatást, és a fő funkciók nem érhetők el. Bezárhatod az alkalmazást, és dönthetsz később.";
@@ -2929,10 +2918,12 @@
 "language_restart_note" = "A nyelvváltás alkalmazásához indítsd újra az alkalmazást";
 "share_match_record" = "Mérkőzés-előzmény";
 "deleting_record" = "Rekord törlése…";
+"record_start_time" = "Kezdés időpontja";
 "record_end_time" = "Vége";
 "set_end_winner_format" = "%d. játszma befejezve · %@ Nyer";
 "schedule_entry_hint" = "Menetrend megtekintése és foglalások létrehozása";
 "schedule_place_and_format" = "Helyszín & formátum";
+"schedule_match_format" = "Formátum";
 "schedule_match_format_placeholder" = "Formátum (nem kötelező)";
 "schedule_empty_state" = "Még nincs ütemezett mérkőzés. Foglalás hozzáadásához koppints alább.";
 "record_action_team_scored" = "%@ pontot szerzett";
@@ -2957,20 +2948,39 @@
 "linked_score_watch_start_guide_message" = "Koppints a jobb oldali óragombra a mérkőzés elküldéséhez. Az óra vezérli a pontozást, a telefon pedig mutatja az eredményt és menti a mérkőzést.";
 "linked_score_watch_rejected" = "Az órán elutasították az összekapcsolt pontozási kérést.";
 "linked_score_watch_timeout" = "Lejárt az órán történő megerősítés ideje.";
+"linked_score_takeover" = "Átvétel";
 "linked_score_resync" = "Eredmény szinkronizálása";
 "linked_score_end" = "Összekapcsolt pontozás befejezése";
 "linked_watch_backgrounded" = "⚠️ Az óra alkalmazása a háttérbe került. Átveszed a pontozást?";
 "linked_score_watch_reclaim_title" = "Az óra átvenné a pontozást";
 "linked_score_watch_reclaim_message" = "Átadod a pontozást az órának? A válaszra 5 másodperced van.";
 "linked_score_phone_follower" = "Az óra vezérli a pontozást";
+"linked_score_confirm_title" = "Telefon–óra kapcsolat?";
+"linked_score_phone_started_scoreboard" = "Telefon–óra kapcsolat · A játék elindult";
+"linked_score_accept" = "Elfogadás";
+"linked_score_reject" = "Elutasítás";
 "linked_score_setup_rules" = "%1$d játszma · %2$d pont";
+"linked_score_setup_rules_sets" = "%d játszma";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 Tollaslabda egyes";
+"linked_score_sport_badminton_doubles" = "🏸 Tollaslabda páros";
+"linked_score_sport_pingpong" = "🏓 Asztalitenisz egyes";
+"linked_score_sport_pingpong_doubles" = "🏓 Asztalitenisz páros";
+"linked_score_sport_tennis" = "🎾 Tenisz egyes";
+"linked_score_sport_tennis_doubles" = "🎾 Tenisz páros";
+"linked_score_sport_pickleball" = "🏓 Pickleball egyes";
+"linked_score_sport_pickleball_doubles" = "🏓 Pickleball páros";
+"linked_score_sport_archery" = "🏹 Íjászat";
 "linked_score_sport_eight_ball" = "🎱 Nyolcgolyós";
 "linked_score_sport_nine_ball" = "🎱 9-ball chase";
+"linked_score_sport_snooker" = "🎱 Snooker";
+"watch_link_title" = "Órakapcsolat";
 "watch_link_help" = "A támogatott sport beállításainál válaszd a „Indítás az Apple Watchon” lehetőséget. Az órán rögzítsd a pontokat, a telefonon pedig kövesd az eredményt.";
+"watch_sync_hero_title" = "Órakapcsolat";
 "watch_sync_hero_description" = "Szinkronizáld élőben az eredményt a telefon és az óra között, oszd meg a mentett neveket, és fogadd automatikusan az órán befejezett mérkőzések és dobóedzések adatait.";
 "watch_sync_action_refresh" = "Frissítés";
+"watch_sync_usage_title" = "Hogyan kell használni";
 "watch_sync_usage_prerequisite" = "Telepítsd az iScoreboardot a telefonra és az órára, és tartsd párosítva őket.";
 "watch_sync_usage_tab_live_scoring" = "Élő pontozás";
 "watch_sync_usage_tab_common_names" = "Mentett nevek";
@@ -3027,6 +3037,8 @@
 "setup_break_side" = "Első frém kezdőlökése";
 "foosball_default_red_doubles" = "Piros A/Piros B";
 "foosball_default_blue_doubles" = "Kék A/Kék B";
+"eight_ball_race_to" = "Győzelemig";
+"eight_ball_race_help_detail" = "Válaszd a 3-at. Az nyeri a mérkőzést, aki előbb nyer 3 játszmát.";
 "eight_ball_team1_gets" = "Hendikep · Piros";
 "eight_ball_team2_gets" = "Hendikep · Kék";
 "eight_ball_handicap_racks_format" = "Handikep (játszma): %d";
@@ -3056,6 +3068,7 @@
 "record_date" = "A mérkőzés dátuma";
 "tennis_point_score" = "Pontok";
 "watch_set_end_format" = "%d. játszma befejezve";
+"linked_score_error_title" = "Sikertelen kapcsolódás";
 "linked_score_force_takeover" = "Vezérlés kényszerített átvétele";
 "linked_score_force_takeover_confirm" = "Vezérlés átvétele így is";
 "linked_score_force_takeover_warning" = "Az órán végzett, még nem szinkronizált műveletek elveszhetnek. A telefon az utoljára megerősített állástól folytatja.";
@@ -3065,28 +3078,38 @@
 "linked_score_phone_controller" = "A telefon vezérli a pontozást";
 "linked_score_watch_controller" = "Az óra vezérli a pontozást";
 "linked_score_watch_control_readonly_toast" = "Az óra vezérli a pontozást";
+"linked_score_connected" = "Csatlakoztatva";
 "linked_score_disconnected" = "Nincs kapcsolat";
 "linked_score_interrupted" = "A kapcsolat megszakadt";
+"linked_score_persistence_failed" = "Telefon–óra kapcsolat · Sikertelen mentés: %@";
+"linked_score_control_timeout" = "Átvétel · Időtúllépés · Próbáld újra";
+"linked_score_sync_timeout" = "Időtúllépés · Szinkronizálásra vár";
 "soft_tennis_games_per_set" = "Játékok játszmánként";
 "official_break_countdown" = "%1$d másodperc pihenő maradt";
 "official_break_skip" = "Hagyja ki a szünetet";
 "official_break_start" = "Hivatalos szünet indítása";
 "record_note_empty" = "Jegyzet hozzáadása";
+"cast_title" = "Kivetítés";
 "cast_disconnected" = "Nincs kapcsolat";
 "cast_official_break" = "Hivatalos szünet";
 "cast_shot_clock_format" = "Támadóidő %d";
 "record_note_more_actions" = "További megjegyzés műveletek";
 "record_note_voice_play_failed" = "Nem sikerült lejátszani a hangjegyzetet. Próbáld újra.";
 "sync_display_waiting_message" = "Nyisson meg egy eredménytáblát a vezérlőn";
+"basketball_auto_buzzer" = "Auto csengő";
+"basketball_auto_buzzer_on" = "Automatikus csengő bekapcsolva (00:00-kor szól)";
+"basketball_auto_buzzer_off" = "Automatikus csengő kikapcsolva";
+"scoreboard_sound_disabled_hint" = "A hangeffektusok ki vannak kapcsolva. Kapcsolja be a Beállításokban.";
+
 "linked_score_shared_mode" = "Pontok rögzítése mindkét eszközön";
 "linked_score_shared_start_guide_message" = "Koppints az óra gombjára. A kérés elfogadása után bármelyik eszközön rögzítheted a pontokat.";
 "linked_score_rename_unavailable" = "A játékosok nevének módosítása előtt állítsd le a közös pontszámlálást.";
 "linked_score_reset_unavailable" = "Közös pontszámlálás közben fejezd be az aktuális mérkőzést, mielőtt újat kezdesz.";
 "watch_sync_shared_usage_step_2" = "Küldd el a mérkőzést az órádra. A kérés elfogadása után bármelyik eszközön rögzítheted a pontokat.";
 "watch_sync_shared_usage_step_3" = "Az eredmény mindkét eszközön frissül. A mérkőzés végén a telefon menti az eredményt.";
+"linked_score_simultaneous_edit" = "Mindkét eszközön történt módosítás. Ellenőrizd az állást.";
 
-"group_result_confirmed_toast" = "Az eredményt megerősítették és beszámították a rangsorba";
-"group_result_submitted_toast" = "Az eredményt beküldték, megerősítésre vár";
+/* Activity match actions */
 "group_activity_edit_lineup" = "Mérkőzések beosztása";
 "group_activity_all_sessions" = "Mérkőzések megtekintése";
 "group_activity_session_detail" = "Mérkőzés részletei";

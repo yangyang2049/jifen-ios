@@ -75,84 +75,54 @@ struct CastConnectionView: View {
     // MARK: - 说明卡（安卓 CastUsageCard）
 
     private var usageCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    usageExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Text(NSLocalizedString("cast_intro_title", value: "投屏怎么用", comment: ""))
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Theme.textPrimary)
-                    Spacer(minLength: 0)
-                    Text(NSLocalizedString(
-                        usageExpanded ? "cast_intro_collapse" : "cast_intro_expand",
-                        value: usageExpanded ? "收起" : "展开说明",
-                        comment: ""
-                    ))
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.textSecondary)
-                    Image(systemName: usageExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Theme.textSecondary)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            Text(NSLocalizedString(
+        DisplayConnectionIntroCard(
+            title: NSLocalizedString("cast_intro_title", value: "投屏怎么用", comment: ""),
+            overview: NSLocalizedString(
                 "cast_intro_overview",
                 value: "建议优先使用系统“屏幕镜像”。连接成功并被检测到后，计分板会自动显示到大屏。",
                 comment: ""
-            ))
-            .font(.system(size: 13))
-            .lineSpacing(4)
-            .foregroundStyle(Theme.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-
-            if usageExpanded {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 8) {
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(Theme.primary)
-                            .frame(width: 3, height: 18)
-                        Text(NSLocalizedString("cast_intro_heading", value: "无线投屏步骤", comment: ""))
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Theme.textPrimary)
-                    }
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        usageStep(NSLocalizedString("cast_intro_step_1", value: "从控制中心打开“屏幕镜像”", comment: ""))
-                        usageStep(NSLocalizedString("cast_intro_step_2", value: "检测到大屏后，计分板会自动显示", comment: ""))
-                        usageStep(NSLocalizedString("cast_intro_step_3", value: "手机继续计分，大屏实时显示比分", comment: ""))
-                    }
-
-                    Text(NSLocalizedString(
-                        "cast_intro_note",
-                        value: "请先在系统里完成连接；App 一次只能使用一块已连接的屏幕，不能直接搜索电视或投影仪。断开系统投屏后，本次投屏也会结束。",
-                        comment: ""
-                    ))
-                    .font(.system(size: 12))
-                    .lineSpacing(3)
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                    Text(NSLocalizedString(
-                        "display_cast_scope_hint",
-                        value: "有线连接需手机接口支持视频输出，且显示器被系统识别为独立扩展屏；整屏镜像仍可显示手机计分板，但不会使用 App 专为大屏设计的独立界面。具体支持情况取决于手机、系统、显示设备和转接设备。",
-                        comment: ""
-                    ))
-                    .font(.system(size: 12))
-                    .lineSpacing(3)
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            ),
+            expandTitle: NSLocalizedString("cast_intro_expand", value: "展开说明", comment: ""),
+            collapseTitle: NSLocalizedString("cast_intro_collapse", value: "收起", comment: ""),
+            expanded: $usageExpanded
+        ) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(Theme.primary)
+                        .frame(width: 3, height: 18)
+                    Text(NSLocalizedString("cast_intro_heading", value: "无线投屏步骤", comment: ""))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Theme.textPrimary)
                 }
-                .transition(.move(edge: .top).combined(with: .opacity))
+
+                VStack(alignment: .leading, spacing: 6) {
+                    usageStep(NSLocalizedString("cast_intro_step_1", value: "从控制中心打开“屏幕镜像”", comment: ""))
+                    usageStep(NSLocalizedString("cast_intro_step_2", value: "检测到大屏后，计分板会自动显示", comment: ""))
+                    usageStep(NSLocalizedString("cast_intro_step_3", value: "手机继续计分，大屏实时显示比分", comment: ""))
+                }
+
+                Text(NSLocalizedString(
+                    "cast_intro_note",
+                    value: "请先在系统里完成连接；App 一次只能使用一块已连接的屏幕，不能直接搜索电视或投影仪。断开系统投屏后，本次投屏也会结束。",
+                    comment: ""
+                ))
+                .font(.system(size: 12))
+                .lineSpacing(3)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+                Text(NSLocalizedString(
+                    "display_cast_scope_hint",
+                    value: "有线连接需手机接口支持视频输出，且显示器被系统识别为独立扩展屏；整屏镜像仍可显示手机计分板，但不会使用 App 专为大屏设计的独立界面。具体支持情况取决于手机、系统、显示设备和转接设备。",
+                    comment: ""
+                ))
+                .font(.system(size: 12))
+                .lineSpacing(3)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(20)
-        .background(Theme.appCardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func usageStep(_ text: String) -> some View {

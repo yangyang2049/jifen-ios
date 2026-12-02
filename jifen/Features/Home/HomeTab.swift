@@ -155,13 +155,20 @@ struct HomeResumeSessionScanner<Candidate> {
 struct HomeTab: View {
     var onNavigateToTab: ((Int, GameType?) -> Void)? = nil
     @Binding var groupInvitation: GroupInvitation?
+    /// 邀请弹窗由根视图持有并呈现：HomeTab 启动时会重建，局部 @State 会丢。
+    @Binding var showAppShareInvite: Bool
+    @Binding var weekendMembershipPresented: Bool
     let allowsWeekendMembershipPresentation: Bool
 
     init(onNavigateToTab: ((Int, GameType?) -> Void)? = nil,
          groupInvitation: Binding<GroupInvitation?> = .constant(nil),
+         showAppShareInvite: Binding<Bool> = .constant(false),
+         weekendMembershipPresented: Binding<Bool> = .constant(false),
          allowsWeekendMembershipPresentation: Bool) {
         self.onNavigateToTab = onNavigateToTab
         _groupInvitation = groupInvitation
+        _showAppShareInvite = showAppShareInvite
+        _weekendMembershipPresented = weekendMembershipPresented
         self.allowsWeekendMembershipPresentation = allowsWeekendMembershipPresentation
     }
 
@@ -287,7 +294,9 @@ struct HomeTab: View {
                             // Keep the sheet host alive when the Duo switches between Home layouts.
                             WeekendMembershipEntry(
                                 isHomeVisible: canPresentWeekendMembership,
-                                hasPlayed: !scoreboardVM.records.isEmpty
+                                hasPlayed: !scoreboardVM.records.isEmpty,
+                                isPresenting: $weekendMembershipPresented,
+                                shareInvitePresented: $showAppShareInvite
                             )
                             buildContent(isWide: isWide, contentWidth: contentWidth)
                         }
@@ -529,10 +538,8 @@ struct HomeTab: View {
             showCreateBookingSheet = false
             showQuickStartEditSheet = false
         }
-        .vipCommunityInvitation(active: watchLinkIntro?.reservesLaunchPresentation != true && homeSheet == nil && !showNewGameDialog &&
-            !showQuickStartEditSheet && !showCreateBookingSheet && pendingScoreboardSetupItem == nil &&
-            path.isEmpty && groupPush.destination == nil && groupReminders.destination == nil &&
-            !SessionStore.shared.presentsWechatUpgradePrompt)
+
+        // 会员群邀请只在会员中心出现（购买后自动一次 + 常驻入口），首页不再主动弹，对齐安卓 32b733ce。
         #if DEBUG
         .overlay(alignment: .topLeading) {
             if GroupCaptureFixture.enabled && GroupCaptureFixture.nativeScene == "home" {
@@ -553,7 +560,7 @@ struct HomeTab: View {
                         throw GroupCaptureFailure.invalidFixture("home contains an unrelated live game; preserving it")
                     }
                     unfinishedRecord = nil; resumeLoadErrorMessage = nil; groupCaptureHomePrepared = true
-                } catch { resumeLoadErrorMessage = error.localizedDescription }
+                } catch { resumeLoadErrorMessage = UserFacingError.message(for: error) }
             }
             #endif
         }
@@ -564,6 +571,7 @@ struct HomeTab: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await groups.refresh() } }
         }
+        .task(id: canPresentAppSharePrompt) { await scheduleAppShareInvite() }
         .onAppear {
             // Home is a normal page: iPad follows the physical device in all
             // directions, while iPhone returns to portrait.
@@ -1142,6 +1150,20 @@ struct HomeTab: View {
                 buildRecentRecordsSection()
             }
         }
+    }
+
+    /// 邀请弹窗与其它首页弹层互斥；评价/会员群占用前台时也跳过。
+    private var canPresentAppSharePrompt: Bool {
+        canPresentWeekendMembership && !showAppShareInvite && !weekendMembershipPresented
+            && !AppReviewPrompt.requestedThisLaunch
+    }
+
+    private func scheduleAppShareInvite() async {
+        guard canPresentAppSharePrompt else { return }
+        // 首页离开或其它弹层取得展示权时，SwiftUI 取消这次等待。
+        do { try await Task.sleep(for: .milliseconds(800)) } catch { return }
+        guard !Task.isCancelled, canPresentAppSharePrompt, AppSharePrompt.takePresentationSlot() else { return }
+        withAnimation(.easeInOut(duration: 0.2)) { showAppShareInvite = true }
     }
 
     private var canPresentWeekendMembership: Bool {

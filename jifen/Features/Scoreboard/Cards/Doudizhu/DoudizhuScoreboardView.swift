@@ -77,7 +77,6 @@ struct DoudizhuScoreboardView: View {
     @State private var detailedActions: [DetailedScoreAction]
     @State private var chromeVisible = true
     @State private var immersiveGeneration = 0
-    @State private var previousIdleTimerDisabled: Bool?
 
     private let commonNamesManager = CommonNamesManager.shared
     private let baseScoreOptions = [1, 2, 3]
@@ -229,10 +228,26 @@ struct DoudizhuScoreboardView: View {
         appearance.elementForeground(.teamName, slotKey: renderSlotKey(for: index))
     }
 
+    private var activeWindowSafeAreaInsets: UIEdgeInsets {
+        let scenes = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first(where: { $0.activationState == .foregroundActive })
+            ?? scenes.first
+        return scene?.windows.first(where: \.isKeyWindow)?.safeAreaInsets
+            ?? scene?.windows.first?.safeAreaInsets
+            ?? .zero
+    }
+
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
+            let windowInsets = activeWindowSafeAreaInsets
+            let horizontalSafeInset = max(
+                max(geo.safeAreaInsets.leading, windowInsets.left),
+                max(geo.safeAreaInsets.trailing, windowInsets.right)
+            )
+            let bottomSafeInset = max(geo.safeAreaInsets.bottom, windowInsets.bottom)
             ZStack {
                 appearance.palette.background.ignoresSafeArea()
                 HStack(spacing: 0) {
@@ -240,7 +255,9 @@ struct DoudizhuScoreboardView: View {
                         doudizhuPlayerPanel(
                             index: index,
                             player: p,
-                            panelSize: CGSize(width: w / CGFloat(players.count), height: h)
+                            panelSize: CGSize(width: w / CGFloat(players.count), height: h),
+                            leadingSafeInset: index == 0 ? horizontalSafeInset : 0,
+                            trailingSafeInset: index == players.count - 1 ? horizontalSafeInset : 0
                         )
                     }
                 }
@@ -271,7 +288,11 @@ struct DoudizhuScoreboardView: View {
                 }
 
                 if showScorePanel {
-                    doudizhuBottomSettleOverlay(containerWidth: w)
+                    doudizhuBottomSettleOverlay(
+                        containerWidth: w,
+                        horizontalSafeInset: horizontalSafeInset,
+                        bottomSafeInset: bottomSafeInset
+                    )
                         .zIndex(20)
                 }
 
@@ -311,6 +332,7 @@ struct DoudizhuScoreboardView: View {
                             .padding(.bottom, 24)
                     }
                     .allowsHitTesting(false)
+                    .zIndex(110)
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: showMenu)
@@ -346,6 +368,7 @@ struct DoudizhuScoreboardView: View {
                 }
         )
         .registerParticipantSetupOnAppear(recordID: recordID, selections: initialParticipantSelections)
+        .keepsScreenAwake(appearance.keepScreenOn)
         .onAppear {
             typographySession.reload()
             if let setup = initialSetup {
@@ -363,15 +386,12 @@ struct DoudizhuScoreboardView: View {
                 onSetupConsumed?()
             }
             appearance = .current(styleID: ScoreboardStyleID(gameType: .doudizhu))
-            previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
-            UIApplication.shared.isIdleTimerDisabled = appearance.keepScreenOn
             registerSync()
             revealImmersiveChrome()
         }
         .onDisappear {
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
             saveRecord(finished: gameFinished)
-            if let previousIdleTimerDisabled { UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled }
         }
         .scoreboardDisplaySettingsOverlay(
             isPresented: $showDisplaySettings,
@@ -395,7 +415,6 @@ struct DoudizhuScoreboardView: View {
         }
         .onChange(of: preferences.scoreboardRevision) { _, _ in
             appearance = .current(styleID: ScoreboardStyleID(gameType: .doudizhu))
-            UIApplication.shared.isIdleTimerDisabled = appearance.keepScreenOn
             revealImmersiveChrome()
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         }
@@ -567,13 +586,19 @@ struct DoudizhuScoreboardView: View {
     private func doudizhuPlayerPanel(
         index: Int,
         player: DoudizhuPlayerItem,
-        panelSize: CGSize
+        panelSize: CGSize,
+        leadingSafeInset: CGFloat,
+        trailingSafeInset: CGFloat
     ) -> some View {
         let textColor = panelTextColor(for: index)
+        let horizontalEditInset = isEditMode ? leadingSafeInset + trailingSafeInset : 0
         let typography = ScoreboardTypographyResolver.resolve(
             ScoreboardTypographyLayoutContext(
                 profile: .doudizhu,
-                containerSize: panelSize,
+                containerSize: CGSize(
+                    width: max(1, panelSize.width - horizontalEditInset),
+                    height: panelSize.height
+                ),
                 nameText: player.name,
                 scoreText: "\(player.score)",
                 preference: typographySession.effectivePreference,
@@ -585,12 +610,13 @@ struct DoudizhuScoreboardView: View {
         )
         let scoreSize = typography.scoreFontSize
         let nameSize = typography.nameFontSize
+        let hasHorizontalEditInset = leadingSafeInset > 0 || trailingSafeInset > 0
         return ZStack {
             panelColor(for: index)
             if isEditMode {
                 let editOffset = ScoreboardLayoutMetrics.editContentVerticalOffset(panelHeight: panelSize.height)
                 ZStack {
-                    HStack(spacing: 16) {
+                    HStack(spacing: hasHorizontalEditInset ? 10 : 16) {
                         doudizhuEditCircleButton(systemName: "minus") {
                             adjustDoudizhuEditScore(index: index, delta: -1)
                         }
@@ -607,6 +633,8 @@ struct DoudizhuScoreboardView: View {
                             adjustDoudizhuEditScore(index: index, delta: 1)
                         }
                     }
+                    .padding(.leading, leadingSafeInset)
+                    .padding(.trailing, trailingSafeInset)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .offset(y: editOffset)
 
@@ -620,6 +648,8 @@ struct DoudizhuScoreboardView: View {
                             accessibilityIdentifier: "doudizhu_player_\(index)_name_editor"
                         )
                         .padding(.horizontal, 16)
+                        .padding(.leading, leadingSafeInset)
+                        .padding(.trailing, trailingSafeInset)
                         .padding(.top, ScoreboardLayoutMetrics.nameTopPadding(panelHeight: panelSize.height))
                         Spacer(minLength: 0)
                     }
@@ -718,8 +748,13 @@ struct DoudizhuScoreboardView: View {
     }
 
     /// HOS-style bottom settle overlay (not a system sheet).
-    private func doudizhuBottomSettleOverlay(containerWidth: CGFloat) -> some View {
-        let columnWidth = settleColumnWidth(containerWidth: containerWidth)
+    private func doudizhuBottomSettleOverlay(
+        containerWidth: CGFloat,
+        horizontalSafeInset: CGFloat,
+        bottomSafeInset: CGFloat
+    ) -> some View {
+        let horizontalPadding = max(16, horizontalSafeInset)
+        let columnWidth = settleColumnWidth(containerWidth: containerWidth, horizontalPadding: horizontalPadding)
         let chipWidth = settleChipWidth(columnWidth: columnWidth)
 
         return ZStack(alignment: .bottomLeading) {
@@ -810,7 +845,7 @@ struct DoudizhuScoreboardView: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, horizontalPadding)
                 .padding(.top, usesCompactSettleLayout ? 12 : 20)
 
                 Spacer(minLength: usesCompactSettleLayout ? 4 : 8)
@@ -818,7 +853,7 @@ struct DoudizhuScoreboardView: View {
                 Text(doudizhuSettlePreviewText)
                     .font(.system(size: 14))
                     .foregroundStyle(.white.opacity(0.8))
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, horizontalPadding)
 
                 Button {
                     applyDoudizhuRound()
@@ -834,7 +869,7 @@ struct DoudizhuScoreboardView: View {
                 .disabled(!doudizhuWinnerSelectionValid)
                 .padding(.top, usesCompactSettleLayout ? 10 : 16)
                 // 手机横屏底部还有一条 Home 指示条，留出可点区域
-                .padding(.bottom, usesCompactSettleLayout ? 20 : 16)
+                .padding(.bottom, max(usesCompactSettleLayout ? 20 : 16, bottomSafeInset))
 
             }
             .frame(maxWidth: .infinity)
@@ -852,8 +887,8 @@ struct DoudizhuScoreboardView: View {
                     .background(Circle().fill(Color.white.opacity(0.12)))
             }
             .buttonStyle(.plain)
-            .padding(.leading, ScoreboardConstants.buttonPadding)
-            .padding(.bottom, ScoreboardConstants.buttonPadding)
+            .padding(.leading, max(ScoreboardConstants.buttonPadding, horizontalSafeInset))
+            .padding(.bottom, max(ScoreboardConstants.buttonPadding, bottomSafeInset))
         }
         .ignoresSafeArea()
     }
@@ -886,9 +921,9 @@ struct DoudizhuScoreboardView: View {
         usesCompactSettleLayout ? 6 : 10
     }
 
-    /// 三栏等分后的单栏可用宽度（扣除面板左右 16 内边距与栏间距 10×2）。
-    private func settleColumnWidth(containerWidth: CGFloat) -> CGFloat {
-        max((containerWidth - 32 - 20) / 3, 0)
+    /// 三栏等分后的单栏可用宽度（扣除面板左右内边距与栏间距 10×2）。
+    private func settleColumnWidth(containerWidth: CGFloat, horizontalPadding: CGFloat = 16) -> CGFloat {
+        max((containerWidth - horizontalPadding * 2 - 20) / 3, 0)
     }
 
     private func settleChipWidth(columnWidth: CGFloat) -> CGFloat {

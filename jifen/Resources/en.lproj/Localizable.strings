@@ -1108,6 +1108,8 @@
 "aa_enter_valid_amount" = "Please enter a valid amount";
 "add_score" = "Add Score";
 "archery_repeat_shoot_off" = "Same distance. Continue the shoot-off.";
+"archery_shoot_off_both_missed" = "Both arrows missed";
+"archery_shoot_off_another_arrow" = "Shoot another arrow";
 "boxing_end_round" = "End Round";
 "custom" = "Custom";
 "doudizhu_base_score" = "Base Score";
@@ -1562,6 +1564,7 @@
 "membership_unknown_result" = "Unknown purchase result";
 "network_invalid_response" = "Invalid server response";
 "network_request_failed" = "Request failed. Please try again later.";
+"operation_could_not_complete" = "Could not complete the operation.";
 "qr_login_confirm_title" = "Confirm Web Sign-In";
 "qr_login_expired" = "This QR code has expired. Refresh it on the website.";
 "qr_login_invalid" = "Not a valid iScoreboard sign-in QR code";
@@ -1864,7 +1867,6 @@
 "group_added_members" = "Added";
 "group_authority_confirm" = "Confirm Result";
 "group_batch_names_hint" = "One name per line";
-"group_beta_notice" = "Groups is still being tested, so some parts may change. Thanks for trying it early.";
 "group_cancel_dissolve" = "Cancel Dissolution";
 "group_cancel_dissolve_hint" = "Restore this group to allow activities and scoring.";
 "group_cancel_training_hint" = "Completed matches stay in history. Started matches can still be finished.";
@@ -1942,6 +1944,8 @@
 "group_notice_activity_cancelled" = "Activity cancelled";
 "group_notice_result_pending" = "Result awaiting confirmation";
 "group_notice_result_confirmed" = "Result confirmed";
+"group_result_confirmed_toast" = "Confirmed and counted in the standings";
+"group_result_submitted_toast" = "Submitted, pending confirmation";
 "group_notice_result_voided" = "Result voided";
 "group_notice_role_changed" = "Your role changed";
 "group_notice_member_removed" = "You were removed from the group";
@@ -2076,12 +2080,6 @@
 "group_member_count_short" = "%d members";
 
 "group_overdue_tasks" = "Overdue Tasks";
-
-/* Group beta notice card. */
-"group_beta_badge" = "Beta";
-"group_beta_supported_label" = "Available now";
-"group_beta_feedback_prompt" = "Found a problem or have an idea?";
-"group_beta_feedback_action" = "Send Feedback";
 
 "group_member_results_title" = "Member Results";
 
@@ -2227,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "Past Activities";
 
-"group_copy_beta_feedback_action" = "Send Feedback";
 
 "group_copy_doubles" = "Doubles";
 
@@ -2263,7 +2260,6 @@
 
 "group_copy_group_qr" = "Group QR Code";
 
-"group_copy_beta_notice" = "Groups is still being tested, so some parts may change. Thanks for trying it early.";
 
 "group_copy_created" = "Group Created";
 
@@ -2407,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "Activities are created by the group owner or an admin";
 
-"group_copy_beta_badge" = "Beta";
 
 "group_copy_add_set" = "Add Game";
 
@@ -2419,7 +2414,6 @@
 
 "group_copy_join_message" = "Join Request Message (Optional)";
 
-"group_copy_beta_supported_label" = "Available now";
 
 "group_copy_open" = "Join Directly";
 
@@ -2471,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "Overdue Tasks";
 
-"group_copy_beta_feedback_prompt" = "Found a problem or have an idea?";
 
 "group_copy_invite" = "Invite Teammates";
 
@@ -2808,6 +2801,7 @@
 "billiards_group_new_member" = "Temporary member name";
 "billiards_group_add_member" = "Add temporary member";
 "billiards_group_points" = "Net points";
+"billiards_group_average_points" = "Average";
 "billiards_group_wins" = "Wins";
 
 /* Billiards group compatibility notice before creation. */
@@ -3115,8 +3109,7 @@
 "watch_sync_shared_usage_step_3" = "Scores update on both devices. The phone saves the record when you finish.";
 "linked_score_simultaneous_edit" = "Both devices made changes. Check the score.";
 
-"group_result_confirmed_toast" = "Confirmed and counted in the standings";
-"group_result_submitted_toast" = "Submitted, pending confirmation";
+/* Activity match actions */
 "group_activity_edit_lineup" = "Edit Lineup";
 "group_activity_all_sessions" = "All Matches";
 "group_activity_session_detail" = "Match Details";

@@ -97,12 +97,12 @@ struct GroupActivityCreateView: View {
         .background(Theme.backgroundColor).scrollDismissesKeyboard(.interactively).disabled(busy)
         .navigationTitle(initial == nil ? groupText("new_activity", "Plan an activity") : groupText("edit_activity", "Edit activity"))
         .navigationBarTitleDisplayMode(.inline).groupAccountBoundary()
-        .navigationBarBackButtonHidden(usesParentNavigation)
+        .navigationBarBackButtonHidden(usesParentNavigation && busy)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                if usesParentNavigation {
-                    Button { requestClose() } label: { Image(systemName: "chevron.left") }.disabled(busy)
-                } else { ModalCloseButton { requestClose() }.disabled(busy) }
+            if !usesParentNavigation {
+                ToolbarItem(placement: .cancellationAction) {
+                    ModalCloseButton { requestClose() }.disabled(busy)
+                }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -914,11 +914,12 @@ struct GroupDirectScheduleView: View {
             }.padding(Theme.padding).frame(maxWidth: Theme.focusedContentMaxWidth).frame(maxWidth: .infinity)
         }.background(Theme.backgroundColor).disabled(busy).scrollDismissesKeyboard(.interactively)
             .navigationTitle(groupText("activity_direct_title", "Direct match")).navigationBarTitleDisplayMode(.inline).groupAccountBoundary()
-            .navigationBarBackButtonHidden(usesParentNavigation)
+            .navigationBarBackButtonHidden(usesParentNavigation && busy)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if usesParentNavigation { Button { requestClose() } label: { Image(systemName: "chevron.left") }.disabled(busy) }
-                    else { ModalCloseButton { requestClose() }.disabled(busy) }
+                if !usesParentNavigation {
+                    ToolbarItem(placement: .cancellationAction) {
+                        ModalCloseButton { requestClose() }.disabled(busy)
+                    }
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {

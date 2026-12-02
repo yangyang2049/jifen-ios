@@ -917,8 +917,6 @@
 "player_b" = "Igrač B";
 "snooker_frames" = "Partije";
 "eight_ball_frames" = "Partije";
-"eight_ball_race_to" = "Utrka do";
-"eight_ball_race_help_detail" = "Odaberite 3. Strana koja prva dobije 3 partije pobjeđuje u meču.";
 "eight_ball_handicap" = "Hendikep";
 "eight_ball_left_lets_right" = "Lijevo daje";
 "eight_ball_right_lets_left" = "Desna strana daje";
@@ -1110,6 +1108,8 @@
 "aa_enter_valid_amount" = "Unesite važeći iznos";
 "add_score" = "Dodaj rezultat";
 "archery_repeat_shoot_off" = "Ista udaljenost. Nastavi raspucavanje.";
+"archery_shoot_off_both_missed" = "Obje su strijele promašile metu";
+"archery_shoot_off_another_arrow" = "Ispalite još po jednu strijelu";
 "boxing_end_round" = "Kraj runde";
 "custom" = "Prilagođeno";
 "doudizhu_base_score" = "Osnovni rezultat";
@@ -1281,6 +1281,11 @@
 "cast_match_finished" = "Utakmica završena";
 "cast_winner_format" = "%@ Pobjeđuje";
 "cast_result_draw" = "Rezultat potvrđen";
+"multi_score_cast_settings" = "Postavke prijenosa";
+"multi_score_display_previous" = "Prethodna stranica zaslona";
+"multi_score_display_next" = "Sljedeća stranica zaslona";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "Stranica zaslona %d od %d, igrači %d do %d";
 
 "record_note_action" = "Napomena";
 "record_note_title" = "Bilješke";
@@ -1559,6 +1564,7 @@
 "membership_unknown_result" = "Nepoznat rezultat kupovine";
 "network_invalid_response" = "Nevažeći odgovor poslužitelja";
 "network_request_failed" = "Zahtjev nije uspio. Pokušajte ponovno kasnije.";
+"operation_could_not_complete" = "Radnja se nije mogla dovršiti.";
 "qr_login_confirm_title" = "Potvrdite web prijavu";
 "qr_login_expired" = "QR kôd je istekao";
 "qr_login_invalid" = "Nije važeći iScoreboard kod za prijavu QR";
@@ -1606,6 +1612,7 @@
 "voice_call_note_volleyball_en" = "Međunarodne najave · Samo rezultat (3–2)";
 "voice_call_note_squash_zh" = "Najave na kineskom · 3–2 · 10–10 = 10 (Izjednačenje)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · Izjednačenje = “all” · Poen za gem = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "Član s računom";
 "group_active_30d" = "Aktivan u posljednjih 30 dana";
@@ -1801,15 +1808,6 @@
 "group_lineup_conflict" = "Istodobni mečevi moraju imati različite terene i igrače.";
 "group_multi_match_hint" = "Aktivnost može sadržavati više mečeva. Članovi se prijavljuju za aktivnost; pri raspoređivanju odaberite 2 prijavljena člana za svaki pojedinačni meč ili 4 za parove.";
 "group_single_match_hint" = "Svaka aktivnost odgovara jednom meču. Odaberite 2 prijavljena člana za pojedinačnu igru ili 4 za parove.";
-"group_rate_limited" = "Previše zahtjeva. Pokušajte kasnije.";
-"group_create_daily_limit" = "Dosegnuli ste ograničenje izrade grupa u 24 sata. Pokušajte kasnije.";
-"group_join_daily_limit" = "Dosegnuli ste ograničenje pridruživanja grupama u 24 sata. Pokušajte kasnije.";
-"group_pending_request_limit" = "Previše zahtjeva čeka odobrenje. Pričekajte odluku ili povucite neke zahtjeve.";
-"group_request_daily_limit" = "Grupa je dosegnula ograničenje zahtjeva za pridruživanje u 24 sata. Pokušajte kasnije.";
-"group_join_cooldown" = "Nakon odbijanja morate pričekati 24 sata prije ponovne prijave.";
-"group_result_group_daily_limit" = "Grupa je dosegnula ograničenje rezultata u 24 sata. Pokušajte kasnije.";
-"group_result_submitter_daily_limit" = "Dosegnuli ste ograničenje slanja rezultata u 24 sata. Pokušajte kasnije.";
-"group_not_coach" = "Samo trener može zakazivati treninge.";
 "group_activity_count" = "Prijavljeno: %1$d/%2$d";
 "group_activity_create_admin_hint" = "Aktivnosti izrađuje vlasnik grupe ili administrator";
 "group_activity_direct_hint" = "Birajte izravno među svim aktivnim članovima grupe; prijava nije potrebna.";
@@ -1847,6 +1845,16 @@
 "group_ranking_sets" = "Rezultat";
 "group_ranking_title" = "Ljestvica: %@";
 "group_ranking_wins" = "pobjede";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "Previše zahtjeva. Pokušajte kasnije.";
+"group_create_daily_limit" = "Dosegnuli ste ograničenje izrade grupa u 24 sata. Pokušajte kasnije.";
+"group_join_daily_limit" = "Dosegnuli ste ograničenje pridruživanja grupama u 24 sata. Pokušajte kasnije.";
+"group_pending_request_limit" = "Previše zahtjeva čeka odobrenje. Pričekajte odluku ili povucite neke zahtjeve.";
+"group_request_daily_limit" = "Grupa je dosegnula ograničenje zahtjeva za pridruživanje u 24 sata. Pokušajte kasnije.";
+"group_join_cooldown" = "Nakon odbijanja morate pričekati 24 sata prije ponovne prijave.";
+"group_result_group_daily_limit" = "Grupa je dosegnula ograničenje rezultata u 24 sata. Pokušajte kasnije.";
+"group_result_submitter_daily_limit" = "Dosegnuli ste ograničenje slanja rezultata u 24 sata. Pokušajte kasnije.";
+"group_not_coach" = "Samo trener može zakazivati treninge.";
 "group_training_results_locked" = "Rasporedi s rezultatima zadržavaju vrijeme i igrače. Mjesto i bilješka mogu se urediti.";
 "group_temporary_hint" = "Privremeni članovi ne trebaju račun i mogu se dodati pri unosu rezultata.";
 
@@ -1859,7 +1867,6 @@
 "group_added_members" = "Dodano";
 "group_authority_confirm" = "Potvrdi rezultat";
 "group_batch_names_hint" = "Jedno ime po retku";
-"group_beta_notice" = "Grupe su u beta fazi. Neke se značajke mogu promijeniti. Hvala što ih isprobavate među prvima.";
 "group_cancel_dissolve" = "Otkaži raspuštanje";
 "group_cancel_dissolve_hint" = "Vratite grupu kako biste omogućili aktivnosti i praćenje rezultata.";
 "group_cancel_training_hint" = "Završeni mečevi ostaju u povijesti. Započeti se mogu dovršiti.";
@@ -1868,6 +1875,7 @@
 "group_clear_seat" = "Očisti";
 "group_common_names" = "Spremljena imena";
 "group_complete_activity" = "Završi aktivnost";
+"group_complete_confirm" = "Prije završetka aktivnosti provjeri jesu li obrađeni svi mečevi.";
 "group_completion_mode" = "Završetak meča";
 "group_default_rules" = "Zadano za sport";
 "group_discard_upload" = "Odbaci prijenos";
@@ -1936,6 +1944,8 @@
 "group_notice_activity_cancelled" = "Aktivnost je otkazana";
 "group_notice_result_pending" = "Rezultat čeka potvrdu";
 "group_notice_result_confirmed" = "Rezultat je potvrđen";
+"group_result_confirmed_toast" = "Rezultat je potvrđen i uračunat u poredak";
+"group_result_submitted_toast" = "Rezultat je poslan i čeka potvrdu";
 "group_notice_result_voided" = "Rezultat je poništen";
 "group_notice_role_changed" = "Tvoja uloga je promijenjena";
 "group_notice_member_removed" = "Uklonjen si iz grupe";
@@ -2009,15 +2019,17 @@
 "group_empty_activities_hint" = "Izradite aktivnost za članove. Prijave se zatvaraju kada se popune sva mjesta.";
 "group_temp_import_names" = "Uvezi spremljena imena";
 "group_temp_import_count" = "Uvezi (%1$d)";
+"group_notice_target_unavailable" = "Ovaj sadržaj nije dostupan ili mu više nemate pristup.";
 "group_result_information" = "Podaci o meču";
 "group_result_actions" = "Radnje s rezultatom";
 "group_peer_confirmation" = "Potvrda protivnika";
-"group_notice_target_unavailable" = "Ovaj sadržaj nije dostupan ili mu više nemate pristup.";
+
+/* Group system notifications */
+"group_push_settings" = "Postavke obavijesti";
 "group_push_enabled" = "Obavijesti grupe";
 "group_push_group_enabled" = "Primaj obavijesti ove grupe";
 "group_push_inbox_kept" = "Isključivanjem se zadržavaju obavijesti u aplikaciji i postojeći podsjetnici na aktivnosti.";
 "group_push_permission" = "Uključi obavijesti sustava";
-"group_push_settings" = "Postavke obavijesti";
 
 // Shared group form controls
 "group_inline_seat_hint" = "Odaberite mjesto, a zatim člana";
@@ -2035,34 +2047,45 @@
 "group_activity_my_registration" = "Moja prijava";
 "group_match_score" = "Rezultat utakmice";
 
+"group_best_of_format" = "Na %2$@ dobivenih od %1$@";
+
+"group_best_of_tennis_format" = "Na %2$@ dobivenih od %1$@";
+
+"group_temporary_member_count" = "%d članova";
+
 "group_lookup_available" = "Otvorena";
 
-/* Group beta notice card. */
-"group_beta_badge" = "Beta";
-"group_beta_supported_label" = "Trenutačno podržano";
-"group_beta_feedback_prompt" = "Imate problem ili prijedlog?";
-"group_beta_feedback_action" = "Pošalji povratne informacije";
+"group_lookup_full_short" = "Popunjeno";
+
+"group_lookup_closed_short" = "Zatvoreno";
+
+"group_lookup_archived_short" = "Arhivirano";
+
+"group_lookup_closing_short" = "U raspuštanju";
+
+"group_lookup_pending_short" = "Na čekanju";
+
+"group_lookup_member_short" = "Pridruženi ste";
+
+"group_lookup_unavailable_short" = "Nedostupno";
+
+"group_join_scan_hint" = "Skenirajte QR kod grupe";
+
+"group_join_number_hint" = "6–8 znamenki. Zatražite od vlasnika grupe.";
+
+"group_request_join" = "Zatraži pridruživanje";
+
+"group_member_count_single" = "%d član";
+
+"group_member_count_short" = "%d članova";
+
+"group_overdue_tasks" = "Zakašnjeli zadaci";
 
 "group_member_results_title" = "Rezultati člana";
 
 "group_removed_members_expand" = "Proširi";
 "group_removed_members_collapse" = "Sažmi";
-"group_best_of_format" = "Na %2$@ dobivenih od %1$@";
-"group_member_count_single" = "%d član";
-"group_member_count_short" = "%d članova";
-"group_lookup_closed_short" = "Zatvoreno";
-"group_lookup_closing_short" = "U raspuštanju";
-"group_lookup_member_short" = "Pridruženi ste";
-"group_lookup_unavailable_short" = "Nedostupno";
-"group_join_scan_hint" = "Skenirajte QR kod grupe";
-"group_join_number_hint" = "6–8 znamenki. Zatražite od vlasnika grupe.";
-"group_request_join" = "Zatraži pridruživanje";
-"group_overdue_tasks" = "Zakašnjeli zadaci";
-"group_apply_shift" = "Primijeni promjene";
-"group_transfer_submit" = "Prenesi";
-"group_rename_member" = "Preimenuj";
-"group_set_admin" = "Postavi administratora";
-"group_set_member" = "Ukloni ulogu administratora";
+
 "group_confirm_authority_message" = "Svi igrači su privremeni članovi ili na suprotnoj strani nema igrača s računom koji može potvrditi. Vlasnik mora provjeriti igrače i rezultat. Potvrda uključuje rezultat u evidenciju i navodi vlasnika kao osobu koja je potvrdila.";
 "group_confirm_result_message" = "Nakon potvrde rezultat ulazi u evidenciju obiju strana i ne može se uređivati. Za ispravak ga prvo poništite.";
 "group_confirm_member_message" = "Potvrdite igrače i rezultat za uključivanje u evidenciju. Za ispravak zatražite od upravitelja da poništi izvorni rezultat.";
@@ -2072,14 +2095,22 @@
 "group_void_confirmed_message" = "Ovaj rezultat više neće ulaziti u statistiku. Statistika i poredak obiju strana ponovno će se izračunati. Izvorni rezultat i razlog ostaju vidljivi članovima grupe. Igrači i pošiljatelj bit će obaviješteni.";
 "group_remove_member_message" = "Ukloniti %@? Morat će ponovno zatražiti pridruživanje.";
 "group_reload_version_message" = "Odbaciti nespremljene izmjene u rasporedu mečeva i učitati posljednji spremljeni raspored?";
+"group_apply_shift" = "Primijeni promjene";
+
+"group_transfer_submit" = "Prenesi";
+
 "group_transfer_confirmation" = "Prenijeti vlasništvo na %@? Postat ćete običan član.";
+
 "group_approve_confirmation" = "%@ postat će član grupe i moći će vidjeti aktivnosti i rezultate.";
+
 "group_reject_confirmation" = "Nakon odbijanja %@ mora poslati novi zahtjev.";
-"group_lookup_full_short" = "Popunjeno";
-"group_lookup_archived_short" = "Arhivirano";
-"group_lookup_pending_short" = "Na čekanju";
-"group_temporary_member_count" = "%d članova";
-"group_best_of_tennis_format" = "Na %2$@ dobivenih od %1$@";
+
+"group_rename_member" = "Preimenuj";
+
+"group_set_admin" = "Postavi administratora";
+
+"group_set_member" = "Ukloni ulogu administratora";
+
 "group_rename_member_title" = "Preimenuj";
 
 "group_copy_transfer_title" = "Prenesi vlasništvo";
@@ -2194,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "Prošle aktivnosti";
 
-"group_copy_beta_feedback_action" = "Pošalji povratne informacije";
 
 "group_copy_doubles" = "Parovi";
 
@@ -2230,7 +2260,6 @@
 
 "group_copy_group_qr" = "QR kod grupe";
 
-"group_copy_beta_notice" = "Grupe su u beta fazi. Neke se značajke mogu promijeniti. Hvala što ih isprobavate među prvima.";
 
 "group_copy_created" = "Grupa izrađena";
 
@@ -2374,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "Aktivnosti izrađuje vlasnik grupe ili administrator";
 
-"group_copy_beta_badge" = "Beta";
 
 "group_copy_add_set" = "Dodaj rezultat gema";
 
@@ -2386,7 +2414,6 @@
 
 "group_copy_join_message" = "Poruka uz zahtjev za pridruživanje (neobavezno)";
 
-"group_copy_beta_supported_label" = "Trenutačno podržano";
 
 "group_copy_open" = "Pridruži se izravno";
 
@@ -2438,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "Zakašnjeli zadaci";
 
-"group_copy_beta_feedback_prompt" = "Imate problem ili prijedlog?";
 
 "group_copy_invite" = "Pozovi suigrače";
 
@@ -2482,6 +2508,8 @@
 "group_notice_training_changed" = "Trening ažuriran";
 "group_notice_training_cancelled" = "Trening otkazan";
 "group_notice_leave_changed" = "Izostanak ažuriran";
+
+/* Group report evidence */
 "group_report_evidence_title" = "Slikovni dokazi (neobavezno)";
 "group_report_evidence_hint" = "Do 3 slike u formatu JPG ili PNG, svaka do 2 MB. Vidljive su samo vama i platformi.";
 "group_report_add_image" = "Dodaj sliku";
@@ -2587,18 +2615,15 @@
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "Postavke prijenosa";
-"multi_score_display_previous" = "Prethodna stranica zaslona";
-"multi_score_display_next" = "Sljedeća stranica zaslona";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "Stranica zaslona %d od %d, igrači %d do %d";
+// Basketball custom duration
 "basketball_period_minutes" = "Trajanje četvrtine (min)";
 "basketball_overtime_minutes" = "Trajanje produžetka (min)";
 "basketball_edit_timing" = "Uredi trajanja";
 "basketball_reset_current_clock" = "Ponovno postavi trenutačni sat na %@";
 "basketball_record_timing" = "%@ · četvrtine po %d min · produžetak %d min";
 "basketball_custom_fiba_note" = "Prilagođeno slijedi FIBA pravila.";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "Unesite cijeli broj od 3 do 50";
 "multi_score_common_counts" = "Uobičajeni brojevi igrača";
@@ -2639,6 +2664,43 @@
 "multi_score_color_rose" = "Ružičasta";
 "multi_score_color_clay" = "Terakota";
 "multi_score_color_olive" = "Maslinasta";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "Stil";
+"style_workbench_reset" = "Vrati zadani stil";
+"style_workbench_reset_short" = "Ponovno postavi";
+"style_workbench_theme" = "Tema";
+"style_workbench_background" = "Pozadina";
+"style_workbench_font" = "Vrsta slova";
+"style_workbench_free" = "Slobodno uređivanje";
+"style_workbench_server" = "Indikator servisa";
+"style_workbench_phone" = "Ovaj uređaj";
+"style_workbench_cast" = "Prijenos zaslona";
+"style_workbench_full_preview" = "Potpuni pregled";
+"style_workbench_back" = "Povratak u uređivač";
+"style_workbench_current" = "Trenutačna tema";
+"style_workbench_available" = "Dostupne teme";
+"style_workbench_photo" = "Fotografija kao pozadina";
+"style_workbench_settings" = "Postavke";
+"style_workbench_select_photo" = "Odaberi fotografiju";
+"style_workbench_restore_photo" = "Koristi zadanu pozadinu";
+"style_workbench_dim" = "Zatamnjenje pozadine";
+"style_workbench_opacity" = "Neprozirnost panela";
+"style_workbench_score_font" = "Font rezultata";
+"style_workbench_name_font" = "Font imena";
+"style_workbench_name_default" = "Zadano";
+"style_workbench_name_rounded" = "Zaobljeni";
+"style_workbench_name_serif" = "Serifni";
+"style_workbench_server_visible" = "Prikaži indikator servisa";
+"style_workbench_match_title" = "Naziv utakmice";
+"style_workbench_team_name" = "Ime tima";
+"style_workbench_player_name" = "Ime igrača";
+"style_workbench_main_score" = "Glavni rezultat";
+"style_workbench_set_score" = "Setovi";
+"style_workbench_game_score" = "Gemovi";
+"style_workbench_set_game_score" = "Setovi i gemovi";
+"style_workbench_photo_failed" = "Tu fotografiju nije moguće otvoriti. Odaberite drugu sliku.";
+"style_workbench_image_advice" = "Koristite vodorovnu sliku 16:9, npr. 1920×1080. Slika ispunjava zaslon s centriranim obrezivanjem.";
 
 "style_server_arrow" = "Zadana strelica";
 "style_server_sport" = "Sportska ikona";
@@ -2739,48 +2801,12 @@
 "billiards_group_new_member" = "Ime privremenog člana";
 "billiards_group_add_member" = "Dodaj privremenog člana";
 "billiards_group_points" = "Neto bodovi";
+"billiards_group_average_points" = "Prosjek";
 "billiards_group_wins" = "Pobjede";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "Obavijest o verziji za biljarske grupe";
 "group_billiards_create_notice_message" = "Biljarske grupe zahtijevaju iScoreboard %@ ili noviji.\n\nNove verzije postupno se objavljuju na različitim platformama i u trgovinama aplikacija. Članovi koji nisu ažurirali aplikaciju ili na čijoj platformi nova verzija još nije dostupna zasad se ne mogu pridružiti biljarskim grupama niti ih koristiti.\n\nNakon stvaranja grupe podsjetite pozvane članove da ažuriraju aplikaciju. Članovi na čijoj platformi nova verzija još nije dostupna morat će pričekati njezinu objavu.";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "Stil";
-"style_workbench_reset" = "Vrati zadani stil";
-"style_workbench_reset_short" = "Ponovno postavi";
-"style_workbench_theme" = "Tema";
-"style_workbench_background" = "Pozadina";
-"style_workbench_font" = "Vrsta slova";
-"style_workbench_free" = "Slobodno uređivanje";
-"style_workbench_server" = "Indikator servisa";
-"style_workbench_phone" = "Ovaj uređaj";
-"style_workbench_cast" = "Prijenos zaslona";
-"style_workbench_full_preview" = "Potpuni pregled";
-"style_workbench_back" = "Povratak u uređivač";
-"style_workbench_current" = "Trenutačna tema";
-"style_workbench_available" = "Dostupne teme";
-"style_workbench_photo" = "Fotografija kao pozadina";
-"style_workbench_settings" = "Postavke";
-"style_workbench_select_photo" = "Odaberi fotografiju";
-"style_workbench_restore_photo" = "Koristi zadanu pozadinu";
-"style_workbench_dim" = "Zatamnjenje pozadine";
-"style_workbench_opacity" = "Neprozirnost panela";
-"style_workbench_score_font" = "Font rezultata";
-"style_workbench_name_font" = "Font imena";
-"style_workbench_name_default" = "Zadano";
-"style_workbench_name_rounded" = "Zaobljeni";
-"style_workbench_name_serif" = "Serifni";
-"style_workbench_server_visible" = "Prikaži indikator servisa";
-"style_workbench_match_title" = "Naziv utakmice";
-"style_workbench_team_name" = "Ime tima";
-"style_workbench_player_name" = "Ime igrača";
-"style_workbench_main_score" = "Glavni rezultat";
-"style_workbench_set_score" = "Setovi";
-"style_workbench_game_score" = "Gemovi";
-"style_workbench_set_game_score" = "Setovi i gemovi";
-"style_workbench_photo_failed" = "Tu fotografiju nije moguće otvoriti. Odaberite drugu sliku.";
-"style_workbench_image_advice" = "Koristite vodorovnu sliku 16:9, npr. 1920×1080. Slika ispunjava zaslon s centriranim obrezivanjem.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "Besplatno";
@@ -2789,63 +2815,18 @@
 "style_workbench_photo_source_default" = "Zadana fotografija";
 "style_workbench_photo_source_custom" = "Vlastita fotografija";
 "style_workbench_photo_crop_notice" = "Slika se obrezuje oko središta kako bi ispunila zaslon";
+
 "billiards_group_switch_to_two" = "Prebačeno na 2 igrača";
-"group_complete_confirm" = "Prije završetka aktivnosti provjeri jesu li obrađeni svi mečevi.";
 "billiards_group_score_panel_positive" = "Pozitivno";
 "billiards_group_score_panel_negative" = "Negativno";
 "group_error_applicant_inactive" = "Račun podnositelja zahtjeva nije aktivan. Zahtjev se ne može odobriti.";
-"basketball_auto_buzzer" = "Auto zujalo";
-"basketball_auto_buzzer_on" = "Automatsko zujalo uključeno (zvoni u 00:00)";
-"basketball_auto_buzzer_off" = "Automatsko zujalo isključeno";
-"scoreboard_sound_disabled_hint" = "Zvučni efekti su isključeni. Uključite ih u Postavkama.";
-"linked_score_accept" = "Prihvati";
-"linked_score_error_title" = "Povezivanje nije uspjelo";
-"linked_score_control_timeout" = "Preuzmi · Isteklo je vrijeme čekanja · Pokušaj ponovo";
-"watch_sync_hero_title" = "Veza sa satom";
-"linked_score_takeover" = "Preuzmi";
-"linked_score_persistence_failed" = "Veza telefona i sata · Spremanje nije uspjelo: %@";
-"linked_score_sync_timeout" = "Isteklo je vrijeme čekanja · Čeka sinkronizaciju";
-"watch_link_title" = "Veza sa satom";
-"linked_score_phone_started_scoreboard" = "Veza telefona i sata · Igra je započela";
-"linked_score_reject" = "Odbaci";
 
-"linked_score_simultaneous_edit" = "Na oba su uređaja napravljene izmjene. Provjerite rezultat.";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "Alati";
+"home_all_items" = "Svi projekti";
 "watch_team_red" = "Crveno";
 "watch_team_blue" = "Plava";
 "badminton_singles_doubles" = "Pojedinačno / Parovi";
-"sets_label" = "Setovi";
-"best_of_3_sets" = "Do 2 dobivena seta";
-"best_of_5_sets" = "Do 3 dobivena seta";
-"best_of_7_sets" = "Do 4 dobivena seta";
-"sets_3_best_of_2" = "Do 2 dobivena seta";
-"sets_5_best_of_3" = "Do 3 dobivena seta";
-"tool_points_table" = "Poredak";
-"time_tool_title" = "Preklopni sat";
-"legal_consent_toggle" = "Prihvatite Uvjete usluge i Politiku privatnosti";
-"record_start_time" = "Vrijeme početka";
-"linked_score_confirm_title" = "Veza telefona i sata?";
-"linked_score_setup_rules_sets" = "%d setova";
-"linked_score_sport_badminton" = "🏸 Badminton pojedinačno";
-"linked_score_sport_badminton_doubles" = "🏸 Badminton parovi";
-"linked_score_sport_pingpong" = "🏓 Stolni tenis pojedinačno";
-"linked_score_sport_pingpong_doubles" = "🏓 Stolnoteniski parovi";
-"linked_score_sport_tennis" = "🎾 Tenis pojedinačno";
-"linked_score_sport_tennis_doubles" = "🎾 Teniski parovi";
-"linked_score_sport_pickleball" = "🏓 Pickleball pojedinačno";
-"linked_score_sport_pickleball_doubles" = "🏓 Pickleball parovi";
-"linked_score_sport_archery" = "🏹 Streličarstvo";
-"linked_score_sport_snooker" = "🎱 Snooker";
-"watch_sync_usage_title" = "Kako koristiti";
-"linked_score_connected" = "Povezano";
-"cast_title" = "Prijenos zaslona";
-
-
-/* Additional UI copy */
-"home_all_items" = "Svi projekti";
 "cube_hold_to_start" = "Držite 0,5 s za početak";
 "cube_hold" = "Držite pritisnuto za početak";
 "guandan_level" = "Rang";
@@ -2860,12 +2841,18 @@
 "basketball_setup_title" = "Košarka: Postavke";
 "badminton_setup_title" = "Badminton: Postavke";
 "tennis_setup_title" = "Tenis: Postavke";
+"sets_label" = "Setovi";
+"best_of_3_sets" = "Do 2 dobivena seta";
+"best_of_5_sets" = "Do 3 dobivena seta";
+"best_of_7_sets" = "Do 4 dobivena seta";
 "tennis_games_per_set_label" = "Gemovi po setu";
 "tennis_set_tiebreak_label" = "Tie-break";
 "tennis_set_count_label" = "Setovi";
 "tennis_tiebreak_label" = "Tie-break";
 "tennis_auto_change_sides" = "Automatska promjena strana";
 "sets_1" = "1 set";
+"sets_3_best_of_2" = "Do 2 dobivena seta";
+"sets_5_best_of_3" = "Do 3 dobivena seta";
 "badminton_auto_change_sides" = "Automatska promjena strana";
 "team_or_player_name" = "Ime momčadi ili igrača";
 "tap_to_quick_use" = "Dodirnite za početak odmah";
@@ -2882,10 +2869,12 @@
 "halftime_break" = "Odmor na poluvremenu";
 "rest_title_set_end" = "Set %d završen";
 "rest_title_mid_game" = "Set %d · Pauza usred seta";
+"tool_points_table" = "Poredak";
 "random_grouping" = "Slučajni tim";
 "no_players" = "Nema igrača";
 "add_player" = "Dodaj igrača";
 "add_player_title" = "Dodaj igrača";
+"time_tool_title" = "Preklopni sat";
 "enter_barrage_content" = "Unesite kliznu poruku";
 "barrage_content" = "Klizna poruka";
 "archery_wait_turn" = "Sljedeća puca druga strana";
@@ -2914,6 +2903,7 @@
 "legal_summary_title" = "Kako koristimo podatke";
 "legal_summary_body" = "• Rezultati, mjerači vremena, zapisi mečeva i rezervacije pohranjuju se na ovom uređaju.\n• Aplikacija koristi Umeng Analytics, SDK treće strane, za mjerenje upotrebe aplikacije i poboljšanje iskustva. Pojedinosti potražite u pravilima privatnosti.";
 "legal_consent_checkbox_markdown" = "Pročitao/la sam i prihvaćam: [Uvjeti usluge](%@) i [Pravila privatnosti](%@)";
+"legal_consent_toggle" = "Prihvatite Uvjete usluge i Politiku privatnosti";
 "legal_decline" = "Ne sada";
 "legal_decline_title" = "Potrebna je vaša privola";
 "legal_decline_message" = "Dok ne date pristanak, aplikacija neće pokrenuti Umeng Analytics ni omogućiti pristup glavnim značajkama. Aplikaciju možete zatvoriti i odlučiti kasnije.";
@@ -2928,6 +2918,7 @@
 "language_restart_note" = "Ponovno pokrenite aplikaciju da primijenite promjenu jezika";
 "share_match_record" = "Zapis utakmice";
 "deleting_record" = "Brisanje zapisa…";
+"record_start_time" = "Vrijeme početka";
 "record_end_time" = "Vrijeme završetka";
 "set_end_winner_format" = "Set %d završen · %@ Pobjeđuje";
 "schedule_entry_hint" = "Pregledajte raspored i izradite rezervacije";
@@ -2957,20 +2948,39 @@
 "linked_score_watch_start_guide_message" = "Dodirnite gumb sata na desnoj strani da pošaljete utakmicu. Sat upravlja rezultatom, a telefon ga prikazuje i sprema zapis utakmice.";
 "linked_score_watch_rejected" = "Zahtjev za povezano bodovanje odbijen je na satu.";
 "linked_score_watch_timeout" = "Isteklo je vrijeme za potvrdu na satu.";
+"linked_score_takeover" = "Preuzmi";
 "linked_score_resync" = "Sinkroniziraj rezultat";
 "linked_score_end" = "Završi povezano bodovanje";
 "linked_watch_backgrounded" = "⚠️ Aplikacija sata prešla je u pozadinu. Želite li preuzeti upravljanje rezultatom?";
 "linked_score_watch_reclaim_title" = "Sat traži upravljanje rezultatom";
 "linked_score_watch_reclaim_message" = "Prepustiti upravljanje rezultatom satu? Imate 5 sekundi za odgovor.";
 "linked_score_phone_follower" = "Sat upravlja rezultatom";
+"linked_score_confirm_title" = "Veza telefona i sata?";
+"linked_score_phone_started_scoreboard" = "Veza telefona i sata · Igra je započela";
+"linked_score_accept" = "Prihvati";
+"linked_score_reject" = "Odbaci";
 "linked_score_setup_rules" = "%1$d setova · %2$d bodova";
+"linked_score_setup_rules_sets" = "%d setova";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 Badminton pojedinačno";
+"linked_score_sport_badminton_doubles" = "🏸 Badminton parovi";
+"linked_score_sport_pingpong" = "🏓 Stolni tenis pojedinačno";
+"linked_score_sport_pingpong_doubles" = "🏓 Stolnoteniski parovi";
+"linked_score_sport_tennis" = "🎾 Tenis pojedinačno";
+"linked_score_sport_tennis_doubles" = "🎾 Teniski parovi";
+"linked_score_sport_pickleball" = "🏓 Pickleball pojedinačno";
+"linked_score_sport_pickleball_doubles" = "🏓 Pickleball parovi";
+"linked_score_sport_archery" = "🏹 Streličarstvo";
 "linked_score_sport_eight_ball" = "🎱 Osmica";
 "linked_score_sport_nine_ball" = "🎱 Devetka – lov na bodove";
+"linked_score_sport_snooker" = "🎱 Snooker";
+"watch_link_title" = "Veza sa satom";
 "watch_link_help" = "U postavkama podržanog sporta odaberite „Pokreni na Apple Watchu“. Bilježite bodove na satu i pratite rezultat na telefonu.";
+"watch_sync_hero_title" = "Veza sa satom";
 "watch_sync_hero_description" = "Sinkronizirajte rezultat uživo između telefona i sata, dijelite spremljena imena i automatski primajte zapise utakmica i treninga šuta završenih na satu.";
 "watch_sync_action_refresh" = "Osvježi";
+"watch_sync_usage_title" = "Kako koristiti";
 "watch_sync_usage_prerequisite" = "Instalirajte iScoreboard na telefon i sat i ostavite ih uparenima.";
 "watch_sync_usage_tab_live_scoring" = "Bodovanje uživo";
 "watch_sync_usage_tab_common_names" = "Spremljena imena";
@@ -3027,6 +3037,8 @@
 "setup_break_side" = "Početno razbijanje prve partije";
 "foosball_default_red_doubles" = "Crveno A/Crveno B";
 "foosball_default_blue_doubles" = "Plava A/Plava B";
+"eight_ball_race_to" = "Utrka do";
+"eight_ball_race_help_detail" = "Odaberite 3. Strana koja prva dobije 3 partije pobjeđuje u meču.";
 "eight_ball_team1_gets" = "Hendikep · Crveno";
 "eight_ball_team2_gets" = "Hendikep · Plava";
 "eight_ball_handicap_racks_format" = "Partije hendikepa: %d";
@@ -3056,6 +3068,7 @@
 "record_date" = "Datum utakmice";
 "tennis_point_score" = "Bodovi";
 "watch_set_end_format" = "Set %d završen";
+"linked_score_error_title" = "Povezivanje nije uspjelo";
 "linked_score_force_takeover" = "Prisilno preuzmi upravljanje";
 "linked_score_force_takeover_confirm" = "Svejedno preuzmi upravljanje";
 "linked_score_force_takeover_warning" = "Radnje na satu koje još nisu sinkronizirane mogu se izgubiti. Telefon će nastaviti od posljednjeg potvrđenog rezultata.";
@@ -3065,28 +3078,38 @@
 "linked_score_phone_controller" = "Telefon upravlja rezultatom";
 "linked_score_watch_controller" = "Sat upravlja rezultatom";
 "linked_score_watch_control_readonly_toast" = "Sat upravlja rezultatom";
+"linked_score_connected" = "Povezano";
 "linked_score_disconnected" = "Nije povezano";
 "linked_score_interrupted" = "Veza je prekinuta";
+"linked_score_persistence_failed" = "Veza telefona i sata · Spremanje nije uspjelo: %@";
+"linked_score_control_timeout" = "Preuzmi · Isteklo je vrijeme čekanja · Pokušaj ponovo";
+"linked_score_sync_timeout" = "Isteklo je vrijeme čekanja · Čeka sinkronizaciju";
 "soft_tennis_games_per_set" = "Gemovi po setu";
 "official_break_countdown" = "Preostalo vrijeme pauze: %d s";
 "official_break_skip" = "Preskoči pauzu";
 "official_break_start" = "Započnite službenu pauzu";
 "record_note_empty" = "Dodaj bilješku";
+"cast_title" = "Prijenos zaslona";
 "cast_disconnected" = "Nije povezano";
 "cast_official_break" = "Službena stanka";
 "cast_shot_clock_format" = "Vrijeme napada %d";
 "record_note_more_actions" = "Više radnji za bilješke";
 "record_note_voice_play_failed" = "Nije moguće reproducirati glasovnu bilješku. Pokušajte ponovno.";
 "sync_display_waiting_message" = "Otvorite semafor na uređaju za upravljanje";
+"basketball_auto_buzzer" = "Auto zujalo";
+"basketball_auto_buzzer_on" = "Automatsko zujalo uključeno (zvoni u 00:00)";
+"basketball_auto_buzzer_off" = "Automatsko zujalo isključeno";
+"scoreboard_sound_disabled_hint" = "Zvučni efekti su isključeni. Uključite ih u Postavkama.";
+
 "linked_score_shared_mode" = "Bilježite bodove na oba uređaja";
 "linked_score_shared_start_guide_message" = "Dodirnite gumb sata. Nakon prihvaćanja zahtjeva moći ćete bilježiti bodove na bilo kojem uređaju.";
 "linked_score_rename_unavailable" = "Završite zajedničko praćenje rezultata prije promjene imena igrača.";
 "linked_score_reset_unavailable" = "Dok zajednički pratite rezultat, završite trenutačnu utakmicu prije početka nove.";
 "watch_sync_shared_usage_step_2" = "Pošaljite meč na svoj sat. Nakon prihvaćanja zahtjeva moći ćete bilježiti bodove na bilo kojem uređaju.";
 "watch_sync_shared_usage_step_3" = "Rezultat se ažurira na oba uređaja. Kad završite, telefon sprema zapis.";
+"linked_score_simultaneous_edit" = "Na oba su uređaja napravljene izmjene. Provjerite rezultat.";
 
-"group_result_confirmed_toast" = "Rezultat je potvrđen i uračunat u poredak";
-"group_result_submitted_toast" = "Rezultat je poslan i čeka potvrdu";
+/* Activity match actions */
 "group_activity_edit_lineup" = "Rasporedi mečeve";
 "group_activity_all_sessions" = "Pogledaj mečeve";
 "group_activity_session_detail" = "Detalji utakmice";

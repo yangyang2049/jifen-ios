@@ -60,12 +60,11 @@ struct ShotTrainingScoreboardView: View {
     @State private var registersParticipantOwner: Bool
     @State private var showGameOver: Bool
     @State private var finalizedRecordID: String?
-    @State private var previousIdleTimerDisabled: Bool?
     @State private var preferLandscape: Bool
-    @State private var showMenu = false
+    @State private var showMenu: Bool
     @State private var showEntrySidePrompt = false
-    @State private var showToast = false
-    @State private var toastMessage = ""
+    @State private var showToast: Bool
+    @State private var toastMessage: String
     @State private var exitConfirmDeadline: Date?
     @State private var showFinishedRecordDetail = false
     @State private var menuConfirm = ScoreboardMenuConfirmState()
@@ -75,12 +74,17 @@ struct ShotTrainingScoreboardView: View {
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
-        onNavigationBack: (() -> Void)? = nil
+        onNavigationBack: (() -> Void)? = nil,
+        initialShowMenu: Bool = false,
+        initialToastMessage: String? = nil
     ) {
         self.initialSetup = initialSetup
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
         self.onNavigationBack = onNavigationBack
+        _showMenu = State(initialValue: initialShowMenu)
+        _showToast = State(initialValue: initialToastMessage != nil)
+        _toastMessage = State(initialValue: initialToastMessage ?? "")
 
         var restoredMode = ShotTrainingMode(rawValue: initialSetup?.basketballTrainingScoringMode ?? "") ?? .fixed1
         var restoredShots: [ShotTrainingShot] = []
@@ -189,11 +193,6 @@ struct ShotTrainingScoreboardView: View {
                 if showGameOver {
                     gameOverDialog
                 }
-
-                if showToast {
-                    ToastView(message: toastMessage)
-                        .allowsHitTesting(false)
-                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
@@ -216,11 +215,16 @@ struct ShotTrainingScoreboardView: View {
                 analyticsGameType: .basketballTraining
             )
         }
+        .overlay {
+            if showToast {
+                ToastView(message: toastMessage)
+                    .allowsHitTesting(false)
+            }
+        }
         .animation(.easeInOut(duration: 0.2), value: showGameOver)
         .registerParticipantSetupOnAppear(recordID: recordID, selections: registersParticipantOwner ? [:] : nil)
+        .keepsScreenAwake(PreferencesManager.shared.keepScoreboardScreenOn)
         .onAppear {
-            previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
-            UIApplication.shared.isIdleTimerDisabled = PreferencesManager.shared.keepScoreboardScreenOn
             if let watchSessionId,
                let state = watchLinkService.attachPage(sessionId: watchSessionId)?.snapshot.basketballTrainingState {
                 applyLinkedState(state)
@@ -244,9 +248,6 @@ struct ShotTrainingScoreboardView: View {
             if let watchSessionId { watchLinkService.detachPage(sessionId: watchSessionId) }
             saveRecord(finished: gameFinished)
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
-            if let previousIdleTimerDisabled {
-                UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
-            }
         }
         .fullScreenCover(isPresented: $showFinishedRecordDetail) {
             NavigationStack {

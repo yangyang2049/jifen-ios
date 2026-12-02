@@ -15,7 +15,7 @@ nonisolated enum GroupBilliardsVariant: String, Codable, CaseIterable, Identifia
 nonisolated enum GroupBilliardsGroup: String, Codable, CaseIterable, Identifiable, Sendable {
     case nineBall = "nine_ball", eight = "eight_ball", snooker, standard
     var id: String { rawValue }
-    /// chip 文案分别是九球 / 黑八追局 / 斯诺克 / 台球，全部复用已复核键
+    /// chip 文案分别是九球 / 黑八抢局 / 斯诺克 / 台球，全部复用已复核键
     /// （`schedule_billiards_nine_ball` 与 `GameType.displayName`），不新增 47 语种键。
     @MainActor var title: String {
         switch self {
@@ -161,8 +161,8 @@ nonisolated struct GroupBilliardsRules: Codable, Hashable, Sendable {
         return s
     }
 }
-nonisolated enum GroupBilliardsError: Error, LocalizedError { case rules, participants, result, otherDevice, unfinished
-    var errorDescription: String? { let key = switch self { case .rules: "invalid_rules"; case .participants: "choose_members"; case .result: "invalid_score"; case .otherDevice: "other_device"; case .unfinished: "unfinished" }; return billiardsText(key) }
+nonisolated enum GroupBilliardsError: Error, LocalizedError { case rules, participants, result, otherDevice
+    var errorDescription: String? { let key = switch self { case .rules: "invalid_rules"; case .participants: "choose_members"; case .result: "invalid_score"; case .otherDevice: "other_device" }; return billiardsText(key) }
 }
 nonisolated struct GroupBilliardsParticipant: Codable, Hashable, Sendable {
     var participantId: String; var memberId: String; var position: Int
@@ -225,6 +225,11 @@ nonisolated struct GroupBilliardsRow: Codable, Identifiable, Sendable {
     var canConfirm: Bool? = nil; var canAuthorityConfirm: Bool? = nil; var canVoid: Bool? = nil; var canCorrect: Bool? = nil
     /// 已生效（confirmed）台球 v2 赛果的原地更正权；旧服务端缺失按 false 处理。
     var canEditScore: Bool? = nil
+
+    var voidConfirmationMessage: String {
+        groupText(status == "pending_confirmation" ? "void_pending_message" : "void_confirmed_message",
+                  "This result will no longer count toward match statistics.")
+    }
 }
 nonisolated struct GroupBilliardsSeat: Codable, Sendable {
     var participantId: String? = nil; var memberId: String; var position: Int? = nil; var displayName: String? = nil; var side: String? = nil; var seat: Int? = nil

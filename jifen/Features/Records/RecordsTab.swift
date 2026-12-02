@@ -12,6 +12,9 @@ import UIKit
 
 struct RecordsTab: View {
     var personalOnly = false
+    #if DEBUG
+    @State private var fixtureDetail: FixtureDetail?
+    #endif
     @Environment(\.dismissSearch) private var dismissSearch
     @Environment(\.scenePhase) private var scenePhase
     @State private var scoreboardVM = ScoreboardRecordsViewModel.shared
@@ -49,9 +52,41 @@ struct RecordsTab: View {
         }
     }
 
+    init(personalOnly: Bool = false) {
+        self.personalOnly = personalOnly
+    }
+
+    #if DEBUG
+    struct FixtureDetail: Hashable {
+        let project: String
+        let usesCloudRecord: Bool
+    }
+
+    init(fixtureDetail: FixtureDetail) {
+        _fixtureDetail = State(initialValue: fixtureDetail)
+    }
+    #endif
+
     @ViewBuilder var body: some View {
         if personalOnly { recordsContent.toolbar(.hidden, for: .tabBar) }
-        else { NavigationStack { recordsContent } }
+        else {
+            NavigationStack {
+                #if DEBUG
+                recordsContent.navigationDestination(item: $fixtureDetail) { detail in
+                    let recordID = "ui-fixture-\(detail.project)"
+                    if detail.usesCloudRecord,
+                       let record = ScoreboardRecordManager.shared.getRecordById(recordID),
+                       let envelope = try? PersonalRecordAdapter.envelope(record) {
+                        PersonalCloudRecordDetailView(record: envelope)
+                    } else {
+                        ScoreboardRecordDetailPage(recordId: recordID)
+                    }
+                }
+                #else
+                recordsContent
+                #endif
+            }
+        }
     }
 
     /// 导航栈由 Records Tab 自己持有（与 Home/Score/Timer/Me 一致），
@@ -322,7 +357,7 @@ struct RecordsTab: View {
                 project: selectedProjectFilter?.scoreCoreGameType?.rawValue ?? selectedProjectFilter?.gameType.canonicalScoreboardIdentifier, projects: projects,
                 from: from.map { Int64($0.timeIntervalSince1970 * 1_000) }, to: nil, search: searchText)
         } catch {
-            if !Task.isCancelled && cloudQueryKey == queryKey { cloudQueryError = error.localizedDescription }
+            if !Task.isCancelled && cloudQueryKey == queryKey { cloudQueryError = UserFacingError.message(for: error) }
         }
     }
 
@@ -330,7 +365,7 @@ struct RecordsTab: View {
         RecordListRow(record: RecordListPresentation(record), isEditMode: isEditMode)
     }
 
-    private var recordsFilterSheet: some View {
+    var recordsFilterSheet: some View {
         NavigationStack {
             Form {
                 if !personalOnly {
@@ -339,7 +374,11 @@ struct RecordsTab: View {
                             Text(NSLocalizedString("all", value: "全部", comment: "")).tag(0)
                             Text(NSLocalizedString("scoreboard", value: "计分", comment: "")).tag(1)
                             Text(NSLocalizedString("timer", value: "计时", comment: "")).tag(2)
-                        }.pickerStyle(.segmented)
+                        }
+                        .pickerStyle(.segmented)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
                     }
                 }
                 Section(NSLocalizedString("time_filter", value: "时间", comment: "")) {

@@ -68,11 +68,18 @@ final class RemodelFocusUITests: XCTestCase {
 
         let menu = app.descendants(matching: .any)["scoreboard_menu_button"]
         XCTAssertTrue(menu.waitForExistence(timeout: 3))
+        let edit = app.buttons["tennis_scoreboard_edit_button"]
+        XCTAssertTrue(edit.exists)
+        let dialog = app.descendants(matching: .any)["scoreboard_menu_dialog"]
+        XCTAssertFalse(dialog.exists)
         menu.tap()
+        XCTAssertTrue(dialog.waitForExistence(timeout: 3))
         let undo = app.descendants(matching: .any)["scoreboard_menu_action_undo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 3))
         undo.tap()
         app.descendants(matching: .any)["scoreboard_menu_close_button"].tap()
+        XCTAssertTrue(dialog.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(edit.exists)
         let clearedScore = expectation(
             for: NSPredicate(format: "exists == false"),
             evaluatedWith: pointScore

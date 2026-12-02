@@ -917,8 +917,6 @@
 "player_b" = "Speler B";
 "snooker_frames" = "Frames";
 "eight_ball_frames" = "Frames";
-"eight_ball_race_to" = "Race tot";
-"eight_ball_race_help_detail" = "Kies 3. Wie als eerste 3 racks wint, wint de wedstrijd.";
 "eight_ball_handicap" = "Handicap";
 "eight_ball_left_lets_right" = "Linkerkant geeft";
 "eight_ball_right_lets_left" = "Rechterkant geeft";
@@ -1110,6 +1108,8 @@
 "aa_enter_valid_amount" = "Voer een geldig bedrag in";
 "add_score" = "Score toevoegen";
 "archery_repeat_shoot_off" = "Dezelfde afstand. Ga door met de schietpartij.";
+"archery_shoot_off_both_missed" = "Beide pijlen misten het doel";
+"archery_shoot_off_another_arrow" = "Schiet ieder nog een pijl";
 "boxing_end_round" = "Einde ronde";
 "custom" = "Aangepast";
 "doudizhu_base_score" = "Basisscore";
@@ -1281,6 +1281,11 @@
 "cast_match_finished" = "Wedstrijd afgelopen";
 "cast_winner_format" = "%@ wint";
 "cast_result_draw" = "Resultaat bevestigd";
+"multi_score_cast_settings" = "Cast-instellingen";
+"multi_score_display_previous" = "Vorige weergavepagina";
+"multi_score_display_next" = "Volgende weergavepagina";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "Weergavepagina %d van %d, spelers %d tot %d";
 
 "record_note_action" = "Opmerking";
 "record_note_title" = "Opmerkingen";
@@ -1559,6 +1564,7 @@
 "membership_unknown_result" = "Onbekend aankoopresultaat";
 "network_invalid_response" = "Ongeldig serverantwoord";
 "network_request_failed" = "Verzoek mislukt. Probeer het later opnieuw.";
+"operation_could_not_complete" = "De bewerking kon niet worden voltooid.";
 "qr_login_confirm_title" = "Aanmelden via web bevestigen";
 "qr_login_expired" = "QR-code is verlopen";
 "qr_login_invalid" = "Geen geldige iScoreboard-inlog-QR-code";
@@ -1606,6 +1612,7 @@
 "voice_call_note_volleyball_en" = "Internationale aankondigingen · Alleen de stand (3–2)";
 "voice_call_note_squash_zh" = "Aankondigingen in het Chinees · 3–2 · 10–10 = 10 (Gelijke stand)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · Gelijke stand = “all” · Gamepoint = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "Lid met account";
 "group_active_30d" = "Actief in de afgelopen 30 dagen";
@@ -1801,15 +1808,6 @@
 "group_lineup_conflict" = "Gelijktijdige wedstrijden moeten verschillende banen en spelers hebben.";
 "group_multi_match_hint" = "Een activiteit kan meerdere wedstrijden omvatten. Leden melden zich aan voor de activiteit; kies bij het indelen 2 aangemelde leden voor elk enkelspel of 4 voor elk dubbelspel.";
 "group_single_match_hint" = "Elke activiteit is één wedstrijd. Kies 2 aangemelde leden voor enkelspel of 4 voor dubbelspel.";
-"group_rate_limited" = "Te veel verzoeken. Probeer het later opnieuw.";
-"group_create_daily_limit" = "Je hebt de limiet voor het maken van groepen binnen 24 uur bereikt. Probeer het later opnieuw.";
-"group_join_daily_limit" = "Je hebt de limiet voor groepslidmaatschappen binnen 24 uur bereikt. Probeer het later opnieuw.";
-"group_pending_request_limit" = "Er wachten te veel aanvragen op goedkeuring. Wacht op een beslissing of trek enkele aanvragen in.";
-"group_request_daily_limit" = "Deze groep heeft de limiet voor aanvragen binnen 24 uur bereikt. Probeer het later opnieuw.";
-"group_join_cooldown" = "Na een afwijzing kun je 24 uur lang geen nieuwe aanvraag indienen.";
-"group_result_group_daily_limit" = "Deze groep heeft de limiet voor resultaten binnen 24 uur bereikt. Probeer het later opnieuw.";
-"group_result_submitter_daily_limit" = "Je hebt de limiet voor het indienen van resultaten binnen 24 uur bereikt. Probeer het later opnieuw.";
-"group_not_coach" = "Alleen de trainer kan trainingen plannen.";
 "group_activity_count" = "%1$d/%2$d ingeschreven";
 "group_activity_create_admin_hint" = "Activiteiten worden door de groepseigenaar of een beheerder aangemaakt";
 "group_activity_direct_hint" = "Kies direct uit alle actieve groepsleden; inschrijven is niet nodig.";
@@ -1847,6 +1845,16 @@
 "group_ranking_sets" = "Score";
 "group_ranking_title" = "Ranglijst %@";
 "group_ranking_wins" = "overwinningen";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "Te veel verzoeken. Probeer het later opnieuw.";
+"group_create_daily_limit" = "Je hebt de limiet voor het maken van groepen binnen 24 uur bereikt. Probeer het later opnieuw.";
+"group_join_daily_limit" = "Je hebt de limiet voor groepslidmaatschappen binnen 24 uur bereikt. Probeer het later opnieuw.";
+"group_pending_request_limit" = "Er wachten te veel aanvragen op goedkeuring. Wacht op een beslissing of trek enkele aanvragen in.";
+"group_request_daily_limit" = "Deze groep heeft de limiet voor aanvragen binnen 24 uur bereikt. Probeer het later opnieuw.";
+"group_join_cooldown" = "Na een afwijzing kun je 24 uur lang geen nieuwe aanvraag indienen.";
+"group_result_group_daily_limit" = "Deze groep heeft de limiet voor resultaten binnen 24 uur bereikt. Probeer het later opnieuw.";
+"group_result_submitter_daily_limit" = "Je hebt de limiet voor het indienen van resultaten binnen 24 uur bereikt. Probeer het later opnieuw.";
+"group_not_coach" = "Alleen de trainer kan trainingen plannen.";
 "group_training_results_locked" = "Bij planningen met resultaten blijven tijden en spelers vaststaan. Je kunt de locatie en notitie bewerken.";
 "group_temporary_hint" = "Tijdelijke leden hebben geen account nodig en kunnen bij het invoeren van resultaten worden toegevoegd.";
 
@@ -1859,7 +1867,6 @@
 "group_added_members" = "Toegevoegd";
 "group_authority_confirm" = "Resultaat bevestigen";
 "group_batch_names_hint" = "Eén naam per regel";
-"group_beta_notice" = "Groepen zijn in bèta. Sommige functies kunnen veranderen. Bedankt voor het vroegtijdig uitproberen.";
 "group_cancel_dissolve" = "Ontbinding annuleren";
 "group_cancel_dissolve_hint" = "Herstel deze groep om activiteiten en score bijhouden toe te staan.";
 "group_cancel_training_hint" = "Afgeronde wedstrijden blijven in de geschiedenis. Gestarte wedstrijden kunnen worden voltooid.";
@@ -1868,6 +1875,7 @@
 "group_clear_seat" = "Wissen";
 "group_common_names" = "Veelgebruikte namen";
 "group_complete_activity" = "Activiteit beëindigen";
+"group_complete_confirm" = "Controleer of alle wedstrijden zijn afgehandeld voordat je de activiteit beëindigt.";
 "group_completion_mode" = "Einde wedstrijd";
 "group_default_rules" = "Sportstandaard";
 "group_discard_upload" = "Upload weggooien";
@@ -1936,6 +1944,8 @@
 "group_notice_activity_cancelled" = "Activiteit geannuleerd";
 "group_notice_result_pending" = "Resultaat wacht op bevestiging";
 "group_notice_result_confirmed" = "Resultaat bevestigd";
+"group_result_confirmed_toast" = "Uitslag bevestigd en meegeteld in het klassement";
+"group_result_submitted_toast" = "Uitslag ingediend, wacht op bevestiging";
 "group_notice_result_voided" = "Resultaat ongeldig verklaard";
 "group_notice_role_changed" = "Je rol is gewijzigd";
 "group_notice_member_removed" = "Je bent uit de groep verwijderd";
@@ -2009,15 +2019,17 @@
 "group_empty_activities_hint" = "Maak een activiteit waar leden zich voor kunnen aanmelden. De inschrijving sluit zodra alle plaatsen bezet zijn.";
 "group_temp_import_names" = "Opgeslagen namen importeren";
 "group_temp_import_count" = "Importeren (%1$d)";
+"group_notice_target_unavailable" = "Deze inhoud is niet beschikbaar of je hebt geen toegang meer.";
 "group_result_information" = "Wedstrijdinformatie";
 "group_result_actions" = "Resultaatacties";
 "group_peer_confirmation" = "Bevestiging door tegenstander";
-"group_notice_target_unavailable" = "Deze inhoud is niet beschikbaar of je hebt geen toegang meer.";
+
+/* Group system notifications */
+"group_push_settings" = "Meldingsinstellingen";
 "group_push_enabled" = "Groepsmeldingen";
 "group_push_group_enabled" = "Meldingen van deze groep ontvangen";
 "group_push_inbox_kept" = "Bij uitschakelen blijven meldingen in de app en bestaande activiteitsherinneringen behouden.";
 "group_push_permission" = "Systeemmeldingen inschakelen";
-"group_push_settings" = "Meldingsinstellingen";
 
 // Shared group form controls
 "group_inline_seat_hint" = "Kies een plek en daarna een lid";
@@ -2035,34 +2047,45 @@
 "group_activity_my_registration" = "Mijn inschrijving";
 "group_match_score" = "Wedstrijdscore";
 
+"group_best_of_format" = "Best of %1$@ (%2$@ keer winnen)";
+
+"group_best_of_tennis_format" = "Best of %1$@ (%2$@ keer winnen)";
+
+"group_temporary_member_count" = "%d leden";
+
 "group_lookup_available" = "Toegankelijk";
 
-/* Group beta notice card. */
-"group_beta_badge" = "Bèta";
-"group_beta_supported_label" = "Nu beschikbaar";
-"group_beta_feedback_prompt" = "Problemen of suggesties?";
-"group_beta_feedback_action" = "Feedback sturen";
+"group_lookup_full_short" = "Vol";
+
+"group_lookup_closed_short" = "Gesloten";
+
+"group_lookup_archived_short" = "Gearchiveerd";
+
+"group_lookup_closing_short" = "Wordt opgeheven";
+
+"group_lookup_pending_short" = "In behandeling";
+
+"group_lookup_member_short" = "Lid geworden";
+
+"group_lookup_unavailable_short" = "Niet beschikbaar";
+
+"group_join_scan_hint" = "Scan de QR-code van een groep";
+
+"group_join_number_hint" = "6–8 cijfers. Vraag het aan de groepseigenaar.";
+
+"group_request_join" = "Lidmaatschap aanvragen";
+
+"group_member_count_single" = "%d lid";
+
+"group_member_count_short" = "%d leden";
+
+"group_overdue_tasks" = "Achterstallige taken";
 
 "group_member_results_title" = "Lidresultaten";
 
 "group_removed_members_expand" = "Uitklappen";
 "group_removed_members_collapse" = "Inklappen";
-"group_best_of_format" = "Best of %1$@ (%2$@ keer winnen)";
-"group_member_count_single" = "%d lid";
-"group_member_count_short" = "%d leden";
-"group_lookup_closed_short" = "Gesloten";
-"group_lookup_closing_short" = "Wordt opgeheven";
-"group_lookup_member_short" = "Lid geworden";
-"group_lookup_unavailable_short" = "Niet beschikbaar";
-"group_join_scan_hint" = "Scan de QR-code van een groep";
-"group_join_number_hint" = "6–8 cijfers. Vraag het aan de groepseigenaar.";
-"group_request_join" = "Lidmaatschap aanvragen";
-"group_overdue_tasks" = "Achterstallige taken";
-"group_apply_shift" = "Wijzigingen toepassen";
-"group_transfer_submit" = "Overdragen";
-"group_rename_member" = "Naam wijzigen";
-"group_set_admin" = "Beheerder maken";
-"group_set_member" = "Beheerdersrol intrekken";
+
 "group_confirm_authority_message" = "Alle spelers zijn tijdelijke leden, of er is aan de andere kant geen speler met een account die kan bevestigen. De eigenaar moet spelers en score controleren. Na bevestiging telt het resultaat mee in de wedstrijdgegevens en wordt de eigenaar als bevestiger vermeld.";
 "group_confirm_result_message" = "Na bevestiging telt het resultaat mee voor beide partijen en kan het niet worden bewerkt. Verklaar het eerst ongeldig om het te corrigeren.";
 "group_confirm_member_message" = "Bevestig spelers en score om het resultaat op te nemen. Vraag bij een correctie een beheerder het oorspronkelijke resultaat ongeldig te verklaren.";
@@ -2072,14 +2095,22 @@
 "group_void_confirmed_message" = "Dit resultaat telt niet meer mee in de statistieken. De statistieken en ranglijsten van beide partijen worden herberekend. De oorspronkelijke score en reden blijven zichtbaar voor groepsleden. Spelers en de indiener krijgen bericht.";
 "group_remove_member_message" = "%@ verwijderen? Opnieuw lidmaatschap aanvragen is dan nodig.";
 "group_reload_version_message" = "Niet-opgeslagen wijzigingen in de wedstrijdplanning verwerpen en de laatst opgeslagen planning laden?";
+"group_apply_shift" = "Wijzigingen toepassen";
+
+"group_transfer_submit" = "Overdragen";
+
 "group_transfer_confirmation" = "Eigendom overdragen aan %@? Je wordt een gewoon lid.";
+
 "group_approve_confirmation" = "%@ wordt groepslid en kan activiteiten en resultaten zien.";
+
 "group_reject_confirmation" = "Na afwijzing moet %@ een nieuw verzoek indienen.";
-"group_lookup_full_short" = "Vol";
-"group_lookup_archived_short" = "Gearchiveerd";
-"group_lookup_pending_short" = "In behandeling";
-"group_temporary_member_count" = "%d leden";
-"group_best_of_tennis_format" = "Best of %1$@ (%2$@ keer winnen)";
+
+"group_rename_member" = "Naam wijzigen";
+
+"group_set_admin" = "Beheerder maken";
+
+"group_set_member" = "Beheerdersrol intrekken";
+
 "group_rename_member_title" = "Naam wijzigen";
 
 "group_copy_transfer_title" = "Eigendom overdragen";
@@ -2194,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "Eerdere activiteiten";
 
-"group_copy_beta_feedback_action" = "Feedback sturen";
 
 "group_copy_doubles" = "Dubbelspel";
 
@@ -2230,7 +2260,6 @@
 
 "group_copy_group_qr" = "QR-code van de groep";
 
-"group_copy_beta_notice" = "Groepen zijn in bèta. Sommige functies kunnen veranderen. Bedankt voor het vroegtijdig uitproberen.";
 
 "group_copy_created" = "Groep gemaakt";
 
@@ -2374,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "Activiteiten worden door de groepseigenaar of een beheerder aangemaakt";
 
-"group_copy_beta_badge" = "Bèta";
 
 "group_copy_add_set" = "Gamescore toevoegen";
 
@@ -2386,7 +2414,6 @@
 
 "group_copy_join_message" = "Bericht bij lidmaatschapsverzoek (optioneel)";
 
-"group_copy_beta_supported_label" = "Nu beschikbaar";
 
 "group_copy_open" = "Direct lid worden";
 
@@ -2438,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "Achterstallige taken";
 
-"group_copy_beta_feedback_prompt" = "Problemen of suggesties?";
 
 "group_copy_invite" = "Teamgenoten uitnodigen";
 
@@ -2482,6 +2508,8 @@
 "group_notice_training_changed" = "Training bijgewerkt";
 "group_notice_training_cancelled" = "Training geannuleerd";
 "group_notice_leave_changed" = "Afwezigheid bijgewerkt";
+
+/* Group report evidence */
 "group_report_evidence_title" = "Afbeeldingen als bewijs (optioneel)";
 "group_report_evidence_hint" = "Maximaal 3 JPG- of PNG-afbeeldingen van elk maximaal 2 MB. Alleen zichtbaar voor jou en het platform.";
 "group_report_add_image" = "Afbeelding toevoegen";
@@ -2587,18 +2615,15 @@
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "Cast-instellingen";
-"multi_score_display_previous" = "Vorige weergavepagina";
-"multi_score_display_next" = "Volgende weergavepagina";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "Weergavepagina %d van %d, spelers %d tot %d";
+// Basketball custom duration
 "basketball_period_minutes" = "Lengte per quarter (min)";
 "basketball_overtime_minutes" = "Duur van verlenging (min)";
 "basketball_edit_timing" = "Duuren bewerken";
 "basketball_reset_current_clock" = "Huidige klok naar %@ terugzetten";
 "basketball_record_timing" = "%@ · kwarten van %d min · verlenging %d min";
 "basketball_custom_fiba_note" = "Aangepast volgt de FIBA-regels.";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "Voer een geheel getal van 3 tot 50 in";
 "multi_score_common_counts" = "Gangbare spelersaantallen";
@@ -2639,6 +2664,43 @@
 "multi_score_color_rose" = "Roze";
 "multi_score_color_clay" = "Terracotta";
 "multi_score_color_olive" = "Olijfgroen";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "Stijl";
+"style_workbench_reset" = "Standaardstijl herstellen";
+"style_workbench_reset_short" = "Opnieuw instellen";
+"style_workbench_theme" = "Thema";
+"style_workbench_background" = "Achtergrond";
+"style_workbench_font" = "Lettertype";
+"style_workbench_free" = "Vrij bewerken";
+"style_workbench_server" = "Opslagindicator";
+"style_workbench_phone" = "Dit apparaat";
+"style_workbench_cast" = "Casten";
+"style_workbench_full_preview" = "Volledige voorbeeld";
+"style_workbench_back" = "Terug naar de editor";
+"style_workbench_current" = "Huidig thema";
+"style_workbench_available" = "Beschikbare thema’s";
+"style_workbench_photo" = "Fotobachtergrond";
+"style_workbench_settings" = "Instellingen";
+"style_workbench_select_photo" = "Foto kiezen";
+"style_workbench_restore_photo" = "Standaardachtergrond gebruiken";
+"style_workbench_dim" = "Achtergronddimming";
+"style_workbench_opacity" = "Paneeldekking";
+"style_workbench_score_font" = "Scorelettertype";
+"style_workbench_name_font" = "Naamlettertype";
+"style_workbench_name_default" = "Standaard";
+"style_workbench_name_rounded" = "Afgerond";
+"style_workbench_name_serif" = "Serif";
+"style_workbench_server_visible" = "Service-indicator tonen";
+"style_workbench_match_title" = "Titel van de wedstrijd";
+"style_workbench_team_name" = "Teamnaam";
+"style_workbench_player_name" = "Spelernaam";
+"style_workbench_main_score" = "Hoofdscore";
+"style_workbench_set_score" = "Sets";
+"style_workbench_game_score" = "Games";
+"style_workbench_set_game_score" = "Sets en games";
+"style_workbench_photo_failed" = "Kan deze foto niet openen. Kies een andere afbeelding.";
+"style_workbench_image_advice" = "Gebruik een liggende 16:9-afbeelding, bijvoorbeeld 1920×1080. De afbeelding vult het scherm met een gecentreerde uitsnede.";
 
 "style_server_arrow" = "Standaardpijl";
 "style_server_sport" = "Sportpictogram";
@@ -2739,48 +2801,12 @@
 "billiards_group_new_member" = "Naam van tijdelijk lid";
 "billiards_group_add_member" = "Tijdelijk lid toevoegen";
 "billiards_group_points" = "Nettopunten";
+"billiards_group_average_points" = "Gemiddelde";
 "billiards_group_wins" = "Overwinningen";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "Versiemelding voor biljartgroepen";
 "group_billiards_create_notice_message" = "Biljartgroepen vereisen iScoreboard %@ of hoger.\n\nNieuwe versies worden geleidelijk uitgebracht op de verschillende platforms en in de appwinkels. Leden die de app niet hebben bijgewerkt, of voor wie de nieuwe versie nog niet beschikbaar is op hun platform, kunnen voorlopig niet deelnemen aan biljartgroepen of deze gebruiken.\n\nHerinner uitgenodigde leden na het aanmaken van de groep eraan de app bij te werken. Leden voor wie de nieuwe versie nog niet beschikbaar is op hun platform, moeten wachten tot deze beschikbaar is.";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "Stijl";
-"style_workbench_reset" = "Standaardstijl herstellen";
-"style_workbench_reset_short" = "Opnieuw instellen";
-"style_workbench_theme" = "Thema";
-"style_workbench_background" = "Achtergrond";
-"style_workbench_font" = "Lettertype";
-"style_workbench_free" = "Vrij bewerken";
-"style_workbench_server" = "Opslagindicator";
-"style_workbench_phone" = "Dit apparaat";
-"style_workbench_cast" = "Casten";
-"style_workbench_full_preview" = "Volledige voorbeeld";
-"style_workbench_back" = "Terug naar de editor";
-"style_workbench_current" = "Huidig thema";
-"style_workbench_available" = "Beschikbare thema’s";
-"style_workbench_photo" = "Fotobachtergrond";
-"style_workbench_settings" = "Instellingen";
-"style_workbench_select_photo" = "Foto kiezen";
-"style_workbench_restore_photo" = "Standaardachtergrond gebruiken";
-"style_workbench_dim" = "Achtergronddimming";
-"style_workbench_opacity" = "Paneeldekking";
-"style_workbench_score_font" = "Scorelettertype";
-"style_workbench_name_font" = "Naamlettertype";
-"style_workbench_name_default" = "Standaard";
-"style_workbench_name_rounded" = "Afgerond";
-"style_workbench_name_serif" = "Serif";
-"style_workbench_server_visible" = "Service-indicator tonen";
-"style_workbench_match_title" = "Titel van de wedstrijd";
-"style_workbench_team_name" = "Teamnaam";
-"style_workbench_player_name" = "Spelernaam";
-"style_workbench_main_score" = "Hoofdscore";
-"style_workbench_set_score" = "Sets";
-"style_workbench_game_score" = "Games";
-"style_workbench_set_game_score" = "Sets en games";
-"style_workbench_photo_failed" = "Kan deze foto niet openen. Kies een andere afbeelding.";
-"style_workbench_image_advice" = "Gebruik een liggende 16:9-afbeelding, bijvoorbeeld 1920×1080. De afbeelding vult het scherm met een gecentreerde uitsnede.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "Gratis";
@@ -2789,63 +2815,18 @@
 "style_workbench_photo_source_default" = "Standaardfoto";
 "style_workbench_photo_source_custom" = "Eigen foto";
 "style_workbench_photo_crop_notice" = "De afbeelding wordt vanuit het midden bijgesneden om het scherm te vullen";
+
 "billiards_group_switch_to_two" = "Overgeschakeld naar 2 spelers";
-"group_complete_confirm" = "Controleer of alle wedstrijden zijn afgehandeld voordat je de activiteit beëindigt.";
 "billiards_group_score_panel_positive" = "Positief";
 "billiards_group_score_panel_negative" = "Negatief";
 "group_error_applicant_inactive" = "Het account van de aanvrager is inactief. Het verzoek kan niet worden goedgekeurd.";
-"basketball_auto_buzzer" = "Auto-zoemer";
-"basketball_auto_buzzer_on" = "Automatische zoemer aan (klinkt op 00:00)";
-"basketball_auto_buzzer_off" = "Automatische zoemer uit";
-"scoreboard_sound_disabled_hint" = "Geluidseffecten staan uit. Schakel ze in bij Instellingen.";
-"linked_score_accept" = "Accepteren";
-"linked_score_error_title" = "Verbinding mislukt";
-"linked_score_control_timeout" = "Overnemen · Wachttijd verstreken · Opnieuw proberen";
-"watch_sync_hero_title" = "Horlogelink";
-"linked_score_takeover" = "Overnemen";
-"linked_score_persistence_failed" = "Telefoon–horlogekoppeling · Opslaan mislukt: %@";
-"linked_score_sync_timeout" = "Wachttijd verstreken · Wacht op synchronisatie";
-"watch_link_title" = "Horlogelink";
-"linked_score_phone_started_scoreboard" = "Telefoon–horlogekoppeling · Spel gestart";
-"linked_score_reject" = "Afwijzen";
 
-"linked_score_simultaneous_edit" = "Op beide apparaten zijn wijzigingen gedaan. Controleer de score.";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "Hulpmiddelen";
+"home_all_items" = "Alle projecten";
 "watch_team_red" = "Rood";
 "watch_team_blue" = "Blauw";
 "badminton_singles_doubles" = "Enkelspel/dubbelspel";
-"best_of_3_sets" = "Beste van 3";
-"best_of_5_sets" = "Beste van 5";
-"best_of_7_sets" = "Beste van 7";
-"sets_3_best_of_2" = "Beste van 3";
-"sets_5_best_of_3" = "Beste van 5";
-"tool_points_table" = "Ranglijst";
-"time_tool_title" = "Draaiklok";
-"legal_consent_toggle" = "Ga akkoord met de servicevoorwaarden en het privacybeleid";
-"record_start_time" = "Begintijd";
-"schedule_match_format" = "Indeling";
-"linked_score_confirm_title" = "Telefoon–horlogekoppeling?";
-"linked_score_setup_rules_sets" = "%d sets";
-"linked_score_sport_badminton" = "🏸 Badminton-enkelspel";
-"linked_score_sport_badminton_doubles" = "🏸 Badminton-dubbelspel";
-"linked_score_sport_pingpong" = "🏓 Tafeltennis-enkelspel";
-"linked_score_sport_pingpong_doubles" = "🏓 Tafeltennis-dubbelspel";
-"linked_score_sport_tennis" = "🎾 Tennis-enkelspel";
-"linked_score_sport_tennis_doubles" = "🎾 Tennis-dubbelspel";
-"linked_score_sport_pickleball" = "🏓 Pickleball-enkelspel";
-"linked_score_sport_pickleball_doubles" = "🏓 Pickleball-dubbelspel";
-"linked_score_sport_archery" = "🏹 Boogschieten";
-"linked_score_sport_snooker" = "🎱 Snooker";
-"watch_sync_usage_title" = "Gebruiksaanwijzing";
-"linked_score_connected" = "Verbonden";
-"cast_title" = "Casten";
-
-
-/* Additional UI copy */
-"home_all_items" = "Alle projecten";
 "cube_hold_to_start" = "Houd 0,5 s ingedrukt om te starten";
 "cube_hold" = "Houd ingedrukt om te starten";
 "guandan_level" = "Rang";
@@ -2861,12 +2842,17 @@
 "badminton_setup_title" = "Badminton: Instellen";
 "tennis_setup_title" = "Tennis: Instellen";
 "sets_label" = "Sets";
+"best_of_3_sets" = "Beste van 3";
+"best_of_5_sets" = "Beste van 5";
+"best_of_7_sets" = "Beste van 7";
 "tennis_games_per_set_label" = "Spellen per set";
 "tennis_set_tiebreak_label" = "Tiebreak";
 "tennis_set_count_label" = "Sets";
 "tennis_tiebreak_label" = "Tiebreak";
 "tennis_auto_change_sides" = "Automatisch wisselen van kant";
 "sets_1" = "1 set";
+"sets_3_best_of_2" = "Beste van 3";
+"sets_5_best_of_3" = "Beste van 5";
 "badminton_auto_change_sides" = "Automatisch wisselen van kant";
 "team_or_player_name" = "Naam van team of speler";
 "tap_to_quick_use" = "Tik om direct te starten";
@@ -2883,10 +2869,12 @@
 "halftime_break" = "Pauze bij rust";
 "rest_title_set_end" = "Set %d voltooid";
 "rest_title_mid_game" = "Set %d · Pauze halverwege de game";
+"tool_points_table" = "Ranglijst";
 "random_grouping" = "Willekeurig team";
 "no_players" = "Geen spelers";
 "add_player" = "Speler toevoegen";
 "add_player_title" = "Speler toevoegen";
+"time_tool_title" = "Draaiklok";
 "enter_barrage_content" = "Voer het scrollende bericht in";
 "barrage_content" = "Scrollend bericht";
 "archery_wait_turn" = "De andere kant schiet als volgende";
@@ -2915,6 +2903,7 @@
 "legal_summary_title" = "Hoe we gegevens gebruiken";
 "legal_summary_body" = "• Scores, timers, wedstrijdverslagen en reserveringen worden op dit apparaat opgeslagen.\n• De app gebruikt Umeng Analytics, een SDK van derden, om het appgebruik te meten en de gebruikerservaring te verbeteren. Zie het privacybeleid voor meer informatie.";
 "legal_consent_checkbox_markdown" = "Ik heb de volgende documenten gelezen en ga ermee akkoord: [Servicevoorwaarden](%@) en [Privacybeleid](%@)";
+"legal_consent_toggle" = "Ga akkoord met de servicevoorwaarden en het privacybeleid";
 "legal_decline" = "Niet nu";
 "legal_decline_title" = "Uw toestemming is vereist";
 "legal_decline_message" = "Zolang je geen toestemming geeft, start de app Umeng Analytics niet en blijven de belangrijkste functies onbeschikbaar. Je kunt de app sluiten en later beslissen.";
@@ -2929,10 +2918,12 @@
 "language_restart_note" = "Start de app opnieuw om de taalwijziging toe te passen";
 "share_match_record" = "Wedstrijdrecord";
 "deleting_record" = "Opname verwijderen…";
+"record_start_time" = "Begintijd";
 "record_end_time" = "Eindtijd";
 "set_end_winner_format" = "Set %d voltooid · %@ wint";
 "schedule_entry_hint" = "Bekijk schema en maak boekingen";
 "schedule_place_and_format" = "Locatie en wedstrijdopzet";
+"schedule_match_format" = "Indeling";
 "schedule_match_format_placeholder" = "Wedstrijdopzet (optioneel)";
 "schedule_empty_state" = "Er zijn nog geen wedstrijden gepland. Tik hieronder om een boeking toe te voegen.";
 "record_action_team_scored" = "%@ scoort";
@@ -2957,20 +2948,39 @@
 "linked_score_watch_start_guide_message" = "Tik rechts op de knop voor het horloge om de wedstrijd te sturen. Het horloge beheert de score, terwijl de telefoon de stand toont en het verslag bewaart.";
 "linked_score_watch_rejected" = "Het verzoek om gekoppelde scoretelling is geweigerd op het horloge.";
 "linked_score_watch_timeout" = "De tijd om op het horloge te bevestigen is verstreken.";
+"linked_score_takeover" = "Overnemen";
 "linked_score_resync" = "Score synchroniseren";
 "linked_score_end" = "Gekoppelde scoretelling beëindigen";
 "linked_watch_backgrounded" = "⚠️ De horloge-app is naar de achtergrond gegaan. Wil je de scoretelling overnemen?";
 "linked_score_watch_reclaim_title" = "Het horloge vraagt om de scoretelling over te nemen";
 "linked_score_watch_reclaim_message" = "Mag het horloge de scoretelling overnemen? Je hebt 5 seconden om te antwoorden.";
 "linked_score_phone_follower" = "Horloge beheert de score";
+"linked_score_confirm_title" = "Telefoon–horlogekoppeling?";
+"linked_score_phone_started_scoreboard" = "Telefoon–horlogekoppeling · Spel gestart";
+"linked_score_accept" = "Accepteren";
+"linked_score_reject" = "Afwijzen";
 "linked_score_setup_rules" = "%1$d sets · %2$d punten";
+"linked_score_setup_rules_sets" = "%d sets";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 Badminton-enkelspel";
+"linked_score_sport_badminton_doubles" = "🏸 Badminton-dubbelspel";
+"linked_score_sport_pingpong" = "🏓 Tafeltennis-enkelspel";
+"linked_score_sport_pingpong_doubles" = "🏓 Tafeltennis-dubbelspel";
+"linked_score_sport_tennis" = "🎾 Tennis-enkelspel";
+"linked_score_sport_tennis_doubles" = "🎾 Tennis-dubbelspel";
+"linked_score_sport_pickleball" = "🏓 Pickleball-enkelspel";
+"linked_score_sport_pickleball_doubles" = "🏓 Pickleball-dubbelspel";
+"linked_score_sport_archery" = "🏹 Boogschieten";
 "linked_score_sport_eight_ball" = "🎱 8-ball";
 "linked_score_sport_nine_ball" = "🎱 9-ball puntenjacht";
+"linked_score_sport_snooker" = "🎱 Snooker";
+"watch_link_title" = "Horlogelink";
 "watch_link_help" = "Kies ‘Start op Apple Watch’ in de instellingen van een ondersteunde sport. Houd de score bij op het horloge en volg de stand op je telefoon.";
+"watch_sync_hero_title" = "Horlogelink";
 "watch_sync_hero_description" = "Synchroniseer de score live tussen je telefoon en horloge, deel opgeslagen namen en ontvang automatisch verslagen van wedstrijden en schietoefeningen die je op je horloge hebt afgerond.";
 "watch_sync_action_refresh" = "Vernieuwen";
+"watch_sync_usage_title" = "Gebruiksaanwijzing";
 "watch_sync_usage_prerequisite" = "Installeer iScoreboard op je telefoon en horloge en houd ze gekoppeld.";
 "watch_sync_usage_tab_live_scoring" = "Live scoretelling";
 "watch_sync_usage_tab_common_names" = "Veelgebruikte namen";
@@ -3027,6 +3037,8 @@
 "setup_break_side" = "Break (eerste frame)";
 "foosball_default_red_doubles" = "Rood A/Rood B";
 "foosball_default_blue_doubles" = "Blauw A/Blauw B";
+"eight_ball_race_to" = "Race tot";
+"eight_ball_race_help_detail" = "Kies 3. Wie als eerste 3 racks wint, wint de wedstrijd.";
 "eight_ball_team1_gets" = "Handicap · Rood";
 "eight_ball_team2_gets" = "Handicap · Blauw";
 "eight_ball_handicap_racks_format" = "Handicapgames: %d";
@@ -3056,6 +3068,7 @@
 "record_date" = "Wedstrijddatum";
 "tennis_point_score" = "Punten";
 "watch_set_end_format" = "Set %d voltooid";
+"linked_score_error_title" = "Verbinding mislukt";
 "linked_score_force_takeover" = "Overname afdwingen";
 "linked_score_force_takeover_confirm" = "Toch overnemen";
 "linked_score_force_takeover_warning" = "Nog niet gesynchroniseerde acties op het horloge kunnen verloren gaan. Je telefoon gaat verder vanaf de laatst bevestigde score.";
@@ -3065,28 +3078,38 @@
 "linked_score_phone_controller" = "Telefoon beheert de score";
 "linked_score_watch_controller" = "Horloge beheert de score";
 "linked_score_watch_control_readonly_toast" = "Horloge beheert de score";
+"linked_score_connected" = "Verbonden";
 "linked_score_disconnected" = "Niet verbonden";
 "linked_score_interrupted" = "Verbinding onderbroken";
+"linked_score_persistence_failed" = "Telefoon–horlogekoppeling · Opslaan mislukt: %@";
+"linked_score_control_timeout" = "Overnemen · Wachttijd verstreken · Opnieuw proberen";
+"linked_score_sync_timeout" = "Wachttijd verstreken · Wacht op synchronisatie";
 "soft_tennis_games_per_set" = "Spellen per set";
 "official_break_countdown" = "%1$d seconden rust over";
 "official_break_skip" = "Sla de pauze over";
 "official_break_start" = "Begin de officiële pauze";
 "record_note_empty" = "Een notitie toevoegen";
+"cast_title" = "Casten";
 "cast_disconnected" = "Niet verbonden";
 "cast_official_break" = "Officiële pauze";
 "cast_shot_clock_format" = "Schotklok %d";
 "record_note_more_actions" = "Meer notitieacties";
 "record_note_voice_play_failed" = "Kan de spraaknotitie niet afspelen. Probeer het opnieuw.";
 "sync_display_waiting_message" = "Open een scorebord op het bedieningsapparaat";
+"basketball_auto_buzzer" = "Auto-zoemer";
+"basketball_auto_buzzer_on" = "Automatische zoemer aan (klinkt op 00:00)";
+"basketball_auto_buzzer_off" = "Automatische zoemer uit";
+"scoreboard_sound_disabled_hint" = "Geluidseffecten staan uit. Schakel ze in bij Instellingen.";
+
 "linked_score_shared_mode" = "Houd de score bij op beide apparaten";
 "linked_score_shared_start_guide_message" = "Tik op de knop voor het horloge. Zodra het verzoek is geaccepteerd, kun je de score op beide apparaten bijhouden.";
 "linked_score_rename_unavailable" = "Stop het gezamenlijk bijhouden van de score voordat je de spelersnamen wijzigt.";
 "linked_score_reset_unavailable" = "Als je de score gezamenlijk bijhoudt, rond dan de huidige wedstrijd af voordat je een nieuwe begint.";
 "watch_sync_shared_usage_step_2" = "Stuur de wedstrijd naar je horloge. Zodra het verzoek is geaccepteerd, kun je de score op beide apparaten bijhouden.";
 "watch_sync_shared_usage_step_3" = "De score wordt op beide apparaten bijgewerkt. Wanneer je klaar bent, slaat je telefoon de wedstrijd op.";
+"linked_score_simultaneous_edit" = "Op beide apparaten zijn wijzigingen gedaan. Controleer de score.";
 
-"group_result_confirmed_toast" = "Uitslag bevestigd en meegeteld in het klassement";
-"group_result_submitted_toast" = "Uitslag ingediend, wacht op bevestiging";
+/* Activity match actions */
 "group_activity_edit_lineup" = "Wedstrijden plannen";
 "group_activity_all_sessions" = "Wedstrijden bekijken";
 "group_activity_session_detail" = "Wedstrijddetails";

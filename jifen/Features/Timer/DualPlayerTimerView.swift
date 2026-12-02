@@ -43,7 +43,7 @@ struct DualPlayerTimerView: View {
     @State private var totalMoves: Int = 0
 
     @State private var ticker: Timer?
-    @State private var lastTickAt: Date?
+    @State private var lastTickAt: ContinuousClock.Instant?
     @State private var gameStartAt: Date?
     @State private var recordSaved: Bool = false
     @State private var didTrackExit: Bool = false
@@ -52,7 +52,6 @@ struct DualPlayerTimerView: View {
     @State private var showExitConfirm = false
     @State private var showStopConfirm = false
     @State private var hasLockedOrientation = false
-    @State private var previousIdleTimerDisabled: Bool?
 
     @State private var endReason: DualTimerEndReason?
     @State private var showGameOverResult = false
@@ -130,11 +129,8 @@ struct DualPlayerTimerView: View {
         .modifier(VoiceMediaVolumeHint(
             isEnabled: config.voiceEnabled && PreferencesManager.shared.soundEnabled
         ))
+        .keepsScreenAwake()
         .onAppear {
-            if previousIdleTimerDisabled == nil {
-                previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
-            }
-            UIApplication.shared.isIdleTimerDisabled = true
 
             if !isPad, !hasLockedOrientation {
                 OrientationLock.shared.lock(.landscape)
@@ -149,10 +145,6 @@ struct DualPlayerTimerView: View {
             if hasLockedOrientation {
                 OrientationLock.shared.unlock()
                 hasLockedOrientation = false
-            }
-            if let previousIdleTimerDisabled {
-                UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
-                self.previousIdleTimerDisabled = nil
             }
             stopTicker()
             BoardTimerVoiceAnnouncer.shared.cancelScheduled()
@@ -623,7 +615,6 @@ struct DualPlayerTimerView: View {
         actionTimeline = []
         gameStartAt = Date()
         gameState = .running
-        lastTickAt = Date()
         startTicker()
         appendAction(.start)
         revealTapHintIfNeeded(for: 1)
@@ -654,7 +645,6 @@ struct DualPlayerTimerView: View {
     private func resumeGame(logAction: Bool = true) {
         guard gameState == .paused else { return }
         gameState = .running
-        lastTickAt = Date()
         startTicker()
         if logAction {
             appendAction(.resume)
@@ -739,8 +729,9 @@ struct DualPlayerTimerView: View {
 
     private func startTicker() {
         stopTicker()
+        lastTickAt = ContinuousClock.now
         ticker = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
-            tick()
+            consumeElapsedTime()
         }
         if let ticker {
             RunLoop.current.add(ticker, forMode: .common)
@@ -753,26 +744,13 @@ struct DualPlayerTimerView: View {
         lastTickAt = nil
     }
 
-    private func tick() {
-        guard gameState == .running else { return }
-        guard let lastTickAt else {
-            self.lastTickAt = Date()
-            return
-        }
-
-        let now = Date()
-        let delta = now.timeIntervalSince(lastTickAt)
-        self.lastTickAt = now
-
-        applyDelta(delta, to: activePlayer)
-    }
-
     private func consumeElapsedTime() {
         guard gameState == .running else { return }
         guard let lastTickAt else { return }
 
-        let now = Date()
-        let delta = now.timeIntervalSince(lastTickAt)
+        let now = ContinuousClock.now
+        let parts = (now - lastTickAt).components
+        let delta = Double(parts.seconds) + Double(parts.attoseconds) / 1e18
         self.lastTickAt = now
         applyDelta(delta, to: activePlayer)
     }
@@ -917,7 +895,7 @@ struct DualPlayerTimerView: View {
 
         activePlayer = nextPlayer
         totalMoves += 1
-        lastTickAt = Date()
+        lastTickAt = ContinuousClock.now
         appendAction(.move, actor: playerName(for: playerID))
         vibrateIfEnabled(heavy: false)
         speakPlayerSwitchCueIfEnabled()

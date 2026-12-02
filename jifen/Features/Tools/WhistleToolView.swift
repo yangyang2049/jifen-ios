@@ -40,25 +40,23 @@ struct WhistleToolView: View {
     private var isPlaying: Bool { isPlayingShort || isPlayingLong }
 
     var body: some View {
-        Group {
-            if DuoToolLayout.isDuo {
-                soundCards.buttonStyle(WhistleCardButtonStyle())
-            } else {
-                soundCards.buttonStyle(.plain)
+        // A stationary style on purpose: while one sound plays both buttons are
+        // disabled, and the system's plain style dims disabled labels to 50%.
+        // That repaint made the idle card flash grey for the playback window.
+        soundCards
+            .buttonStyle(WhistleCardButtonStyle())
+            .safeAreaInset(edge: .bottom) {
+                Text(MediaVolumeHint.message)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 480)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity)
+                    .background(Theme.backgroundColor)
+                    .accessibilityIdentifier("whistle_media_volume_hint")
             }
-        }
-        .safeAreaInset(edge: .bottom) {
-            Text(MediaVolumeHint.message)
-                .font(.footnote)
-                .foregroundStyle(Theme.textSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 480)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 12)
-                .frame(maxWidth: .infinity)
-                .background(Theme.backgroundColor)
-                .accessibilityIdentifier("whistle_media_volume_hint")
-        }
         .toolbar(DuoToolLayout.isDuo ? .visible : .hidden, for: .navigationBar)
         .overlay(alignment: .topLeading) {
             if !DuoToolLayout.isDuo {
@@ -135,6 +133,11 @@ struct WhistleToolView: View {
                     )
             )
         }
+        // Blocked, not greyed: the card style paints the disabled state exactly
+        // like the idle one, so tapping the other card does nothing visible.
+        // Deliberately not Android/HarmonyOS parity: those keep both cards
+        // tappable (re-tap stops, the other card switches) and hold the active
+        // state for the whole sample; iOS stays momentary and blocks the tap.
         .disabled(isPlaying)
     }
     
@@ -212,8 +215,11 @@ struct WhistleToolView: View {
 
 private struct WhistleCardButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        // The label already shows playback. Disabled buttons keep that appearance.
+        // The label already shows playback, so a disabled button must keep the
+        // exact same appearance: block the tap, paint nothing. Only the pressed
+        // state on an idle card gives feedback.
         configuration.label
+            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 

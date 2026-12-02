@@ -1,0 +1,57 @@
+import ScoreCore
+
+/// Setup-level nine-ball family. `.classic` is the restored legacy cumulative
+/// scoring ("叠分", ruleVersion 1): six events where the scorer gains points and
+/// the opponent's score stays unchanged. It persists as the folk rule family so
+/// records, resumes and older builds keep reading the same point config.
+enum NineBallSetupFamily: String, CaseIterable, Identifiable {
+    case classic, folk, tournament
+
+    var id: String { rawValue }
+
+    var ruleFamily: NineBallRuleFamily { self == .tournament ? .tournament : .folk }
+    var ruleVersion: Int { self == .classic ? 1 : 3 }
+    var allowsThreeOrFourPlayers: Bool { self != .tournament }
+    var isClassic: Bool { self == .classic }
+
+    var title: String {
+        switch self {
+        case .classic: nineBallText("nine_ball_legacy_rules", "Classic")
+        case .folk: nineBallText("nine_ball_folk", "Casual chase")
+        case .tournament: nineBallText("nine_ball_tournament", "Tournament points")
+        }
+    }
+
+    /// Editable point rows, in the order the setup dialog lists them.
+    var pointFields: [NineBallPointField] {
+        switch self {
+        case .classic: [.bigGold, .smallGold, .goldenNine, .normalWin, .ballInHand, .foul]
+        case .folk: [.bigGold, .smallGold, .goldenNine, .normalWin, .foul]
+        case .tournament: [.bigGold, .smallGold, .normalWin, .foul, .thirdFoul]
+        }
+    }
+
+    /// Compact summary order used above the point editor and in the guide.
+    var summaryFields: [NineBallPointField] {
+        switch self {
+        case .classic: pointFields
+        case .folk: [.foul, .normalWin, .smallGold, .bigGold, .goldenNine]
+        case .tournament: [.foul, .normalWin, .smallGold, .bigGold]
+        }
+    }
+
+    func preset(scheme: NineBallPointScheme = .standard) -> NineBallChaseConfig {
+        switch self {
+        case .classic: NineBallChaseConfig(goldenNine: 8)
+        case .folk: .preset(scheme, family: .folk)
+        case .tournament: .preset(.standard, family: .tournament)
+        }
+    }
+
+    /// A missing version keeps the pre-classic behaviour: only tournament is a
+    /// distinct family, everything else starts as casual chase.
+    static func family(forRuleVersion version: Int?, ruleFamily: NineBallRuleFamily) -> NineBallSetupFamily {
+        if version == 1 { return .classic }
+        return ruleFamily == .tournament ? .tournament : .folk
+    }
+}

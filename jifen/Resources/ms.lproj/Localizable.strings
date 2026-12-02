@@ -917,8 +917,6 @@
 "player_b" = "Pemain B";
 "snooker_frames" = "Frame";
 "eight_ball_frames" = "Frame";
-"eight_ball_race_to" = "Perlumbaan ke";
-"eight_ball_race_help_detail" = "Pilih 3. Pihak pertama yang memenangi 3 rak memenangi perlawanan.";
 "eight_ball_handicap" = "Handicap";
 "eight_ball_left_lets_right" = "Sebelah Kiri Memberi";
 "eight_ball_right_lets_left" = "Sebelah Kanan Memberi";
@@ -1110,6 +1108,8 @@
 "aa_enter_valid_amount" = "Sila masukkan jumlah yang sah";
 "add_score" = "Tambah Skor";
 "archery_repeat_shoot_off" = "Jarak sama. Teruskan panahan penentu.";
+"archery_shoot_off_both_missed" = "Kedua-dua anak panah tersasar";
+"archery_shoot_off_another_arrow" = "Lepaskan satu lagi anak panah setiap seorang";
 "boxing_end_round" = "Tamatkan Pusingan";
 "custom" = "Tersuai";
 "doudizhu_base_score" = "Skor Asas";
@@ -1281,6 +1281,11 @@
 "cast_match_finished" = "Perlawanan Selesai";
 "cast_winner_format" = "%@ Menang";
 "cast_result_draw" = "Keputusan Disahkan";
+"multi_score_cast_settings" = "Tetapan skrin";
+"multi_score_display_previous" = "Halaman paparan sebelumnya";
+"multi_score_display_next" = "Halaman paparan seterusnya";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "Halaman paparan %d daripada %d, pemain %d hingga %d";
 
 "record_note_action" = "Nota";
 "record_note_title" = "Nota";
@@ -1559,6 +1564,7 @@
 "membership_unknown_result" = "Hasil pembelian tidak diketahui";
 "network_invalid_response" = "Respons pelayan tidak sah";
 "network_request_failed" = "Permintaan gagal. Sila cuba lagi kemudian.";
+"operation_could_not_complete" = "Operasi tidak dapat diselesaikan.";
 "qr_login_confirm_title" = "Sahkan Log Masuk Web";
 "qr_login_expired" = "Kod QR tamat tempoh";
 "qr_login_invalid" = "Bukan kod QR log masuk iScoreboard yang sah";
@@ -1606,6 +1612,7 @@
 "voice_call_note_volleyball_en" = "Pengumuman antarabangsa · Skor sahaja (3–2)";
 "voice_call_note_squash_zh" = "Pengumuman dalam bahasa Cina · 3–2 · 10–10 = 10 (Seri)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · Seri = “all” · Mata penamat permainan = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "Ahli dengan akaun";
 "group_active_30d" = "Aktif dalam 30 hari";
@@ -1801,15 +1808,6 @@
 "group_lineup_conflict" = "Perlawanan serentak mesti menggunakan gelanggang dan pemain yang berbeza.";
 "group_multi_match_hint" = "Satu aktiviti boleh merangkumi beberapa perlawanan. Ahli mendaftar untuk aktiviti; semasa menyusun perlawanan, pilih 2 pendaftar bagi setiap perseorangan atau 4 bagi setiap beregu.";
 "group_single_match_hint" = "Setiap aktiviti ialah satu perlawanan. Pilih 2 ahli berdaftar untuk perseorangan atau 4 untuk beregu.";
-"group_rate_limited" = "Terlalu banyak permintaan. Cuba lagi kemudian.";
-"group_create_daily_limit" = "Anda telah mencapai had penciptaan kumpulan dalam 24 jam. Cuba lagi kemudian.";
-"group_join_daily_limit" = "Anda telah mencapai had penyertaan kumpulan dalam 24 jam. Cuba lagi kemudian.";
-"group_pending_request_limit" = "Terlalu banyak permohonan menunggu kelulusan. Tunggu keputusan atau tarik balik sebahagiannya.";
-"group_request_daily_limit" = "Kumpulan ini telah mencapai had permohonan menyertai dalam 24 jam. Cuba lagi kemudian.";
-"group_join_cooldown" = "Anda perlu menunggu 24 jam selepas ditolak sebelum memohon semula.";
-"group_result_group_daily_limit" = "Kumpulan ini telah mencapai had keputusan dalam 24 jam. Cuba lagi kemudian.";
-"group_result_submitter_daily_limit" = "Anda telah mencapai had penghantaran keputusan dalam 24 jam. Cuba lagi kemudian.";
-"group_not_coach" = "Hanya jurulatih boleh menjadualkan sesi.";
 "group_activity_count" = "%1$d/%2$d berdaftar";
 "group_activity_create_admin_hint" = "Aktiviti dicipta oleh pemilik kumpulan atau pentadbir";
 "group_activity_direct_hint" = "Pilih terus daripada semua ahli kumpulan aktif; pendaftaran tidak diperlukan.";
@@ -1847,6 +1845,16 @@
 "group_ranking_sets" = "Skor";
 "group_ranking_title" = "Kedudukan %@";
 "group_ranking_wins" = "Bilangan kemenangan";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "Terlalu banyak permintaan. Cuba lagi kemudian.";
+"group_create_daily_limit" = "Anda telah mencapai had penciptaan kumpulan dalam 24 jam. Cuba lagi kemudian.";
+"group_join_daily_limit" = "Anda telah mencapai had penyertaan kumpulan dalam 24 jam. Cuba lagi kemudian.";
+"group_pending_request_limit" = "Terlalu banyak permohonan menunggu kelulusan. Tunggu keputusan atau tarik balik sebahagiannya.";
+"group_request_daily_limit" = "Kumpulan ini telah mencapai had permohonan menyertai dalam 24 jam. Cuba lagi kemudian.";
+"group_join_cooldown" = "Anda perlu menunggu 24 jam selepas ditolak sebelum memohon semula.";
+"group_result_group_daily_limit" = "Kumpulan ini telah mencapai had keputusan dalam 24 jam. Cuba lagi kemudian.";
+"group_result_submitter_daily_limit" = "Anda telah mencapai had penghantaran keputusan dalam 24 jam. Cuba lagi kemudian.";
+"group_not_coach" = "Hanya jurulatih boleh menjadualkan sesi.";
 "group_training_results_locked" = "Jadual dengan keputusan mengekalkan masa dan pemain. Lokasi dan nota boleh diedit.";
 "group_temporary_hint" = "Ahli sementara tidak memerlukan akaun dan boleh ditambah semasa memasukkan keputusan.";
 
@@ -1859,7 +1867,6 @@
 "group_added_members" = "Ditambah";
 "group_authority_confirm" = "Sahkan keputusan";
 "group_batch_names_hint" = "Satu nama setiap baris";
-"group_beta_notice" = "Kumpulan masih dalam peringkat beta. Sesetengah ciri mungkin berubah. Terima kasih kerana mencubanya lebih awal.";
 "group_cancel_dissolve" = "Batalkan pembubaran";
 "group_cancel_dissolve_hint" = "Pulihkan kumpulan ini untuk membolehkan aktiviti dan perekodan mata.";
 "group_cancel_training_hint" = "Perlawanan selesai kekal dalam sejarah. Perlawanan yang bermula boleh diselesaikan.";
@@ -1868,6 +1875,7 @@
 "group_clear_seat" = "Kosongkan";
 "group_common_names" = "Nama Tersimpan";
 "group_complete_activity" = "Tamatkan aktiviti";
+"group_complete_confirm" = "Pastikan semua perlawanan telah diurus sebelum menamatkan aktiviti ini.";
 "group_completion_mode" = "Tamat perlawanan";
 "group_default_rules" = "Lalai Sukan";
 "group_discard_upload" = "Buang muat naik";
@@ -1936,6 +1944,8 @@
 "group_notice_activity_cancelled" = "Aktiviti dibatalkan";
 "group_notice_result_pending" = "Keputusan menunggu pengesahan";
 "group_notice_result_confirmed" = "Keputusan disahkan";
+"group_result_confirmed_toast" = "Keputusan disahkan dan diambil kira dalam kedudukan";
+"group_result_submitted_toast" = "Keputusan dihantar, menunggu pengesahan";
 "group_notice_result_voided" = "Keputusan dibatalkan";
 "group_notice_role_changed" = "Peranan anda berubah";
 "group_notice_member_removed" = "Anda telah dialih keluar daripada kumpulan";
@@ -2009,15 +2019,17 @@
 "group_empty_activities_hint" = "Cipta aktiviti untuk disertai ahli. Pendaftaran ditutup apabila kuota penuh.";
 "group_temp_import_names" = "Import nama tersimpan";
 "group_temp_import_count" = "Import (%1$d)";
+"group_notice_target_unavailable" = "Kandungan ini tidak tersedia atau anda tidak lagi mempunyai akses.";
 "group_result_information" = "Maklumat perlawanan";
 "group_result_actions" = "Tindakan keputusan";
 "group_peer_confirmation" = "Pengesahan lawan";
-"group_notice_target_unavailable" = "Kandungan ini tidak tersedia atau anda tidak lagi mempunyai akses.";
+
+/* Group system notifications */
+"group_push_settings" = "Tetapan pemberitahuan";
 "group_push_enabled" = "Pemberitahuan kumpulan";
 "group_push_group_enabled" = "Terima pemberitahuan kumpulan ini";
 "group_push_inbox_kept" = "Mematikannya mengekalkan pemberitahuan dalam aplikasi dan peringatan aktiviti sedia ada.";
 "group_push_permission" = "Dayakan pemberitahuan sistem";
-"group_push_settings" = "Tetapan pemberitahuan";
 
 // Shared group form controls
 "group_inline_seat_hint" = "Pilih tempat, kemudian pilih ahli";
@@ -2035,34 +2047,45 @@
 "group_activity_my_registration" = "Pendaftaran saya";
 "group_match_score" = "Skor perlawanan";
 
+"group_best_of_format" = "Terbaik daripada %1$@ (perlu %2$@ kemenangan)";
+
+"group_best_of_tennis_format" = "Terbaik daripada %1$@ (perlu %2$@ kemenangan)";
+
+"group_temporary_member_count" = "%d ahli";
+
 "group_lookup_available" = "Terbuka";
 
-/* Group beta notice card. */
-"group_beta_badge" = "Beta";
-"group_beta_supported_label" = "Tersedia sekarang";
-"group_beta_feedback_prompt" = "Ada masalah atau cadangan?";
-"group_beta_feedback_action" = "Hantar maklum balas";
+"group_lookup_full_short" = "Penuh";
+
+"group_lookup_closed_short" = "Ditutup";
+
+"group_lookup_archived_short" = "Diarkibkan";
+
+"group_lookup_closing_short" = "Sedang dibubarkan";
+
+"group_lookup_pending_short" = "Menunggu";
+
+"group_lookup_member_short" = "Sudah menyertai";
+
+"group_lookup_unavailable_short" = "Tidak tersedia";
+
+"group_join_scan_hint" = "Imbas kod QR kumpulan";
+
+"group_join_number_hint" = "6–8 digit. Minta daripada pemilik kumpulan.";
+
+"group_request_join" = "Mohon menyertai";
+
+"group_member_count_single" = "%d ahli";
+
+"group_member_count_short" = "%d ahli";
+
+"group_overdue_tasks" = "Tugas lewat tempoh";
 
 "group_member_results_title" = "Keputusan ahli";
 
 "group_removed_members_expand" = "Kembangkan";
 "group_removed_members_collapse" = "Runtuhkan";
-"group_best_of_format" = "Terbaik daripada %1$@ (perlu %2$@ kemenangan)";
-"group_member_count_single" = "%d ahli";
-"group_member_count_short" = "%d ahli";
-"group_lookup_closed_short" = "Ditutup";
-"group_lookup_closing_short" = "Sedang dibubarkan";
-"group_lookup_member_short" = "Sudah menyertai";
-"group_lookup_unavailable_short" = "Tidak tersedia";
-"group_join_scan_hint" = "Imbas kod QR kumpulan";
-"group_join_number_hint" = "6–8 digit. Minta daripada pemilik kumpulan.";
-"group_request_join" = "Mohon menyertai";
-"group_overdue_tasks" = "Tugas lewat tempoh";
-"group_apply_shift" = "Gunakan perubahan";
-"group_transfer_submit" = "Pindahkan";
-"group_rename_member" = "Namakan semula";
-"group_set_admin" = "Jadikan pentadbir";
-"group_set_member" = "Buang peranan pentadbir";
+
 "group_confirm_authority_message" = "Semua pemain ialah ahli sementara, atau tiada pemain berakaun di pihak lawan yang boleh mengesahkan. Pemilik mesti menyemak pemain dan skor. Selepas disahkan, keputusan dikira dalam rekod perlawanan dan pemilik dicatat sebagai pengesah.";
 "group_confirm_result_message" = "Selepas disahkan, keputusan dikira dalam rekod kedua-dua pihak dan tidak boleh disunting. Batalkan keputusan untuk membetulkannya.";
 "group_confirm_member_message" = "Sahkan pemain dan skor untuk memasukkan keputusan ke dalam rekod. Jika perlu dibetulkan, minta pengurus membatalkan keputusan asal.";
@@ -2072,14 +2095,22 @@
 "group_void_confirmed_message" = "Keputusan ini tidak lagi dikira dalam statistik perlawanan. Statistik dan kedudukan kedua-dua pihak dikira semula. Skor asal dan sebab kekal kelihatan kepada ahli kumpulan. Pemain dan penghantar akan dimaklumkan.";
 "group_remove_member_message" = "Buang %@? Ahli tersebut perlu memohon untuk menyertai semula.";
 "group_reload_version_message" = "Buang perubahan susunan perlawanan yang belum disimpan dan muatkan jadual terakhir yang disimpan?";
+"group_apply_shift" = "Gunakan perubahan";
+
+"group_transfer_submit" = "Pindahkan";
+
 "group_transfer_confirmation" = "Pindahkan pemilikan kepada %@? Anda akan menjadi ahli biasa.";
+
 "group_approve_confirmation" = "%@ akan menjadi ahli kumpulan dan boleh melihat aktiviti serta keputusan.";
+
 "group_reject_confirmation" = "Selepas ditolak, %@ perlu menghantar permohonan baharu.";
-"group_lookup_full_short" = "Penuh";
-"group_lookup_archived_short" = "Diarkibkan";
-"group_lookup_pending_short" = "Menunggu";
-"group_temporary_member_count" = "%d ahli";
-"group_best_of_tennis_format" = "Terbaik daripada %1$@ (perlu %2$@ kemenangan)";
+
+"group_rename_member" = "Namakan semula";
+
+"group_set_admin" = "Jadikan pentadbir";
+
+"group_set_member" = "Buang peranan pentadbir";
+
 "group_rename_member_title" = "Namakan semula";
 
 "group_copy_transfer_title" = "Pindah pemilikan";
@@ -2194,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "Aktiviti lalu";
 
-"group_copy_beta_feedback_action" = "Hantar maklum balas";
 
 "group_copy_doubles" = "Beregu";
 
@@ -2230,7 +2260,6 @@
 
 "group_copy_group_qr" = "Kod QR kumpulan";
 
-"group_copy_beta_notice" = "Kumpulan masih dalam peringkat beta. Sesetengah ciri mungkin berubah. Terima kasih kerana mencubanya lebih awal.";
 
 "group_copy_created" = "Kumpulan dicipta";
 
@@ -2374,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "Aktiviti dicipta oleh pemilik kumpulan atau pentadbir";
 
-"group_copy_beta_badge" = "Beta";
 
 "group_copy_add_set" = "Tambah skor permainan";
 
@@ -2386,7 +2414,6 @@
 
 "group_copy_join_message" = "Mesej permohonan menyertai (pilihan)";
 
-"group_copy_beta_supported_label" = "Tersedia sekarang";
 
 "group_copy_open" = "Sertai terus";
 
@@ -2438,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "Tugas lewat tempoh";
 
-"group_copy_beta_feedback_prompt" = "Ada masalah atau cadangan?";
 
 "group_copy_invite" = "Jemput rakan sepasukan";
 
@@ -2482,6 +2508,8 @@
 "group_notice_training_changed" = "Latihan dikemas kini";
 "group_notice_training_cancelled" = "Latihan dibatalkan";
 "group_notice_leave_changed" = "Ketidakhadiran dikemas kini";
+
+/* Group report evidence */
 "group_report_evidence_title" = "Imej bukti (pilihan)";
 "group_report_evidence_hint" = "Maksimum 3 imej JPG atau PNG, sehingga 2 MB setiap satu. Hanya anda dan pihak platform boleh melihatnya.";
 "group_report_add_image" = "Tambah imej";
@@ -2587,18 +2615,15 @@
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "Tetapan skrin";
-"multi_score_display_previous" = "Halaman paparan sebelumnya";
-"multi_score_display_next" = "Halaman paparan seterusnya";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "Halaman paparan %d daripada %d, pemain %d hingga %d";
+// Basketball custom duration
 "basketball_period_minutes" = "Tempoh setiap suku (minit)";
 "basketball_overtime_minutes" = "Tempoh masa tambahan (minit)";
 "basketball_edit_timing" = "Edit tempoh";
 "basketball_reset_current_clock" = "Set semula jam semasa ke %@";
 "basketball_record_timing" = "%@ · suku %d minit · masa tambahan %d minit";
 "basketball_custom_fiba_note" = "Tersuai mengikut peraturan FIBA.";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "Masukkan integer antara 3 hingga 50";
 "multi_score_common_counts" = "Bilangan pemain biasa";
@@ -2639,6 +2664,43 @@
 "multi_score_color_rose" = "Merah jambu";
 "multi_score_color_clay" = "Terakota";
 "multi_score_color_olive" = "Zaitun";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "Gaya";
+"style_workbench_reset" = "Pulihkan gaya lalai";
+"style_workbench_reset_short" = "Tetapkan semula";
+"style_workbench_theme" = "Tema";
+"style_workbench_background" = "Latar belakang";
+"style_workbench_font" = "Fon";
+"style_workbench_free" = "Sunting bebas";
+"style_workbench_server" = "Penunjuk Servis";
+"style_workbench_phone" = "Peranti ini";
+"style_workbench_cast" = "Hantar Paparan";
+"style_workbench_full_preview" = "Pratonton penuh";
+"style_workbench_back" = "Kembali ke penyunting";
+"style_workbench_current" = "Tema semasa";
+"style_workbench_available" = "Tema yang tersedia";
+"style_workbench_photo" = "Latar belakang foto";
+"style_workbench_settings" = "Tetapan";
+"style_workbench_select_photo" = "Pilih foto";
+"style_workbench_restore_photo" = "Guna latar belakang lalai";
+"style_workbench_dim" = "Peredupan latar belakang";
+"style_workbench_opacity" = "Kelegapan panel";
+"style_workbench_score_font" = "Fon Skor";
+"style_workbench_name_font" = "Fon nama";
+"style_workbench_name_default" = "Lalai";
+"style_workbench_name_rounded" = "Bulat";
+"style_workbench_name_serif" = "Serif";
+"style_workbench_server_visible" = "Tunjuk penunjuk servis";
+"style_workbench_match_title" = "Tajuk Perlawanan";
+"style_workbench_team_name" = "Nama Pasukan";
+"style_workbench_player_name" = "Nama Pemain";
+"style_workbench_main_score" = "Skor Utama";
+"style_workbench_set_score" = "Set";
+"style_workbench_game_score" = "Permainan";
+"style_workbench_set_game_score" = "Set dan game";
+"style_workbench_photo_failed" = "Tidak dapat membuka foto ini. Pilih imej lain.";
+"style_workbench_image_advice" = "Guna imej landskap 16:9, contohnya 1920×1080. Imej memenuhi skrin dengan pemotongan berpusat.";
 
 "style_server_arrow" = "Anak panah lalai";
 "style_server_sport" = "Ikon sukan";
@@ -2739,48 +2801,12 @@
 "billiards_group_new_member" = "Nama ahli sementara";
 "billiards_group_add_member" = "Tambah ahli sementara";
 "billiards_group_points" = "Mata bersih";
+"billiards_group_average_points" = "Purata";
 "billiards_group_wins" = "Kemenangan";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "Notis versi kumpulan biliard";
 "group_billiards_create_notice_message" = "Kumpulan biliard memerlukan iScoreboard %@ atau lebih baharu.\n\nVersi baharu sedang dikeluarkan secara berperingkat pada pelbagai platform dan gedung aplikasi. Ahli yang belum mengemas kini aplikasi, atau yang platformnya belum menyediakan versi baharu, buat masa ini tidak dapat menyertai atau menggunakan kumpulan biliard.\n\nSelepas mencipta kumpulan, ingatkan ahli yang dijemput untuk mengemas kini aplikasi. Ahli yang platformnya belum menyediakan versi baharu perlu menunggu sehingga versi tersebut tersedia.";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "Gaya";
-"style_workbench_reset" = "Pulihkan gaya lalai";
-"style_workbench_reset_short" = "Tetapkan semula";
-"style_workbench_theme" = "Tema";
-"style_workbench_background" = "Latar belakang";
-"style_workbench_font" = "Fon";
-"style_workbench_free" = "Sunting bebas";
-"style_workbench_server" = "Penunjuk Servis";
-"style_workbench_phone" = "Peranti ini";
-"style_workbench_cast" = "Hantar Paparan";
-"style_workbench_full_preview" = "Pratonton penuh";
-"style_workbench_back" = "Kembali ke penyunting";
-"style_workbench_current" = "Tema semasa";
-"style_workbench_available" = "Tema yang tersedia";
-"style_workbench_photo" = "Latar belakang foto";
-"style_workbench_settings" = "Tetapan";
-"style_workbench_select_photo" = "Pilih foto";
-"style_workbench_restore_photo" = "Guna latar belakang lalai";
-"style_workbench_dim" = "Peredupan latar belakang";
-"style_workbench_opacity" = "Kelegapan panel";
-"style_workbench_score_font" = "Fon Skor";
-"style_workbench_name_font" = "Fon nama";
-"style_workbench_name_default" = "Lalai";
-"style_workbench_name_rounded" = "Bulat";
-"style_workbench_name_serif" = "Serif";
-"style_workbench_server_visible" = "Tunjuk penunjuk servis";
-"style_workbench_match_title" = "Tajuk Perlawanan";
-"style_workbench_team_name" = "Nama Pasukan";
-"style_workbench_player_name" = "Nama Pemain";
-"style_workbench_main_score" = "Skor Utama";
-"style_workbench_set_score" = "Set";
-"style_workbench_game_score" = "Permainan";
-"style_workbench_set_game_score" = "Set dan game";
-"style_workbench_photo_failed" = "Tidak dapat membuka foto ini. Pilih imej lain.";
-"style_workbench_image_advice" = "Guna imej landskap 16:9, contohnya 1920×1080. Imej memenuhi skrin dengan pemotongan berpusat.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "Percuma";
@@ -2789,63 +2815,18 @@
 "style_workbench_photo_source_default" = "Foto lalai";
 "style_workbench_photo_source_custom" = "Foto sendiri";
 "style_workbench_photo_crop_notice" = "Imej dipangkas dari tengah untuk memenuhi skrin";
+
 "billiards_group_switch_to_two" = "Ditukar kepada 2 pemain";
-"group_complete_confirm" = "Pastikan semua perlawanan telah diurus sebelum menamatkan aktiviti ini.";
 "billiards_group_score_panel_positive" = "Positif";
 "billiards_group_score_panel_negative" = "Negatif";
 "group_error_applicant_inactive" = "Akaun pemohon tidak aktif. Permintaan tidak dapat diluluskan.";
-"basketball_auto_buzzer" = "Buzzer Auto";
-"basketball_auto_buzzer_on" = "Buzzer automatik hidup (berbunyi pada 00:00)";
-"basketball_auto_buzzer_off" = "Buzzer automatik mati";
-"scoreboard_sound_disabled_hint" = "Kesan bunyi dimatikan. Aktifkan dalam Tetapan.";
-"linked_score_accept" = "Terima";
-"linked_score_error_title" = "Sambungan gagal";
-"linked_score_control_timeout" = "Ambil alih · Masa menunggu tamat · Cuba semula";
-"watch_sync_hero_title" = "Pautan jam";
-"linked_score_takeover" = "Ambil alih";
-"linked_score_persistence_failed" = "Pautan telefon–jam · Gagal menyimpan: %@";
-"linked_score_sync_timeout" = "Masa menunggu tamat · Menunggu penyegerakan";
-"watch_link_title" = "Pautan jam";
-"linked_score_phone_started_scoreboard" = "Pautan telefon–jam · Permainan dimulakan";
-"linked_score_reject" = "Tolak";
 
-"linked_score_simultaneous_edit" = "Kedua-dua peranti membuat perubahan. Semak skor.";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "Alat";
+"home_all_items" = "Semua projek";
 "watch_team_red" = "Merah";
 "watch_team_blue" = "Biru";
 "badminton_singles_doubles" = "Perseorangan / Beregu";
-"sets_label" = "Set";
-"best_of_3_sets" = "Menang 2 Set";
-"best_of_5_sets" = "Menang 3 Set";
-"best_of_7_sets" = "Menang 4 Set";
-"sets_3_best_of_2" = "Menang 2 Set";
-"sets_5_best_of_3" = "Menang 3 Set";
-"tool_points_table" = "Kedudukan";
-"time_tool_title" = "Jam Selak";
-"legal_consent_toggle" = "Setuju dengan Syarat Perkhidmatan dan Dasar Privasi";
-"record_start_time" = "Masa mula";
-"linked_score_confirm_title" = "Pautan telefon–jam?";
-"linked_score_setup_rules_sets" = "%d set";
-"linked_score_sport_badminton" = "🏸 Perseorangan Badminton";
-"linked_score_sport_badminton_doubles" = "🏸 Badminton Beregu";
-"linked_score_sport_pingpong" = "🏓 Pingpong Perseorangan";
-"linked_score_sport_pingpong_doubles" = "🏓 Pingpong Beregu";
-"linked_score_sport_tennis" = "🎾 Tenis Perseorangan";
-"linked_score_sport_tennis_doubles" = "🎾 Beregu Tenis";
-"linked_score_sport_pickleball" = "🏓 Perseorangan Pickleball";
-"linked_score_sport_pickleball_doubles" = "🏓 Beregu Pickleball";
-"linked_score_sport_archery" = "🏹 Memanah";
-"linked_score_sport_snooker" = "🎱 Snuker";
-"watch_sync_usage_title" = "Cara Menggunakan";
-"linked_score_connected" = "Bersambung";
-"cast_title" = "Hantar Paparan";
-
-
-/* Additional UI copy */
-"home_all_items" = "Semua projek";
 "cube_hold_to_start" = "Tekan selama 0.5 saat untuk mula";
 "cube_hold" = "Tekan dan tahan untuk mula";
 "guandan_level" = "Kedudukan";
@@ -2860,12 +2841,18 @@
 "basketball_setup_title" = "Bola Keranjang: Penyiapan";
 "badminton_setup_title" = "Badminton: Penyiapan";
 "tennis_setup_title" = "Tenis: Penyiapan";
+"sets_label" = "Set";
+"best_of_3_sets" = "Menang 2 Set";
+"best_of_5_sets" = "Menang 3 Set";
+"best_of_7_sets" = "Menang 4 Set";
 "tennis_games_per_set_label" = "Permainan setiap set";
 "tennis_set_tiebreak_label" = "Pecah seri";
 "tennis_set_count_label" = "Set";
 "tennis_tiebreak_label" = "Pecah seri";
 "tennis_auto_change_sides" = "Auto Tukar Sisi";
 "sets_1" = "1 set";
+"sets_3_best_of_2" = "Menang 2 Set";
+"sets_5_best_of_3" = "Menang 3 Set";
 "badminton_auto_change_sides" = "Auto Tukar Sisi";
 "team_or_player_name" = "Nama pasukan atau pemain";
 "tap_to_quick_use" = "Ketik untuk mula serta-merta";
@@ -2882,10 +2869,12 @@
 "halftime_break" = "Rehat separuh masa";
 "rest_title_set_end" = "Set %d Selesai";
 "rest_title_mid_game" = "Set %d · Rehat pertengahan set";
+"tool_points_table" = "Kedudukan";
 "random_grouping" = "Pasukan Rawak";
 "no_players" = "Tiada pemain";
 "add_player" = "Tambah pemain";
 "add_player_title" = "Tambah pemain";
+"time_tool_title" = "Jam Selak";
 "enter_barrage_content" = "Masukkan teks mesej bergerak";
 "barrage_content" = "Mesej bergerak";
 "archery_wait_turn" = "Sebelah lagi menembak seterusnya";
@@ -2914,6 +2903,7 @@
 "legal_summary_title" = "Cara kami menggunakan data";
 "legal_summary_body" = "• Skor, pemasa, rekod perlawanan dan tempahan disimpan pada peranti ini.\n• Aplikasi ini menggunakan SDK pihak ketiga Umeng Analytics untuk mengukur penggunaan dan menambah baik pengalaman pengguna. Lihat Dasar Privasi untuk butiran.";
 "legal_consent_checkbox_markdown" = "Saya telah membaca dan bersetuju [Syarat Perkhidmatan](%@) dan [Dasar Privasi](%@)";
+"legal_consent_toggle" = "Setuju dengan Syarat Perkhidmatan dan Dasar Privasi";
 "legal_decline" = "Bukan sekarang";
 "legal_decline_title" = "Persetujuan anda diperlukan";
 "legal_decline_message" = "Selagi anda belum memberikan persetujuan, aplikasi tidak akan memulakan Umeng Analytics dan ciri utama tidak boleh digunakan. Anda boleh menutup aplikasi dan membuat keputusan kemudian.";
@@ -2928,6 +2918,7 @@
 "language_restart_note" = "Mulakan semula aplikasi untuk menggunakan bahasa baharu";
 "share_match_record" = "Rekod Perlawanan";
 "deleting_record" = "Memadamkan rekod…";
+"record_start_time" = "Masa mula";
 "record_end_time" = "Masa tamat";
 "set_end_winner_format" = "Set %d Selesai · %@ Menang";
 "schedule_entry_hint" = "Lihat jadual dan cipta tempahan";
@@ -2957,20 +2948,39 @@
 "linked_score_watch_start_guide_message" = "Ketik butang jam di sebelah kanan untuk menghantar perlawanan. Jam mengawal skor, manakala telefon menunjukkan skor dan menyimpan rekod.";
 "linked_score_watch_rejected" = "Permintaan pencatatan skor terpaut ditolak pada jam.";
 "linked_score_watch_timeout" = "Masa menunggu pengesahan pada jam tamat.";
+"linked_score_takeover" = "Ambil alih";
 "linked_score_resync" = "Segerakkan skor";
 "linked_score_end" = "Tamatkan catatan skor terpaut";
 "linked_watch_backgrounded" = "⚠️ Aplikasi jam beralih ke latar belakang. Ambil alih kawalan skor?";
 "linked_score_watch_reclaim_title" = "Jam meminta kawalan skor";
 "linked_score_watch_reclaim_message" = "Benarkan jam mengambil alih kawalan skor? Anda ada 5 saat untuk menjawab.";
 "linked_score_phone_follower" = "Skor dikawal pada jam";
+"linked_score_confirm_title" = "Pautan telefon–jam?";
+"linked_score_phone_started_scoreboard" = "Pautan telefon–jam · Permainan dimulakan";
+"linked_score_accept" = "Terima";
+"linked_score_reject" = "Tolak";
 "linked_score_setup_rules" = "%1$d set · %2$d mata";
+"linked_score_setup_rules_sets" = "%d set";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 Perseorangan Badminton";
+"linked_score_sport_badminton_doubles" = "🏸 Badminton Beregu";
+"linked_score_sport_pingpong" = "🏓 Pingpong Perseorangan";
+"linked_score_sport_pingpong_doubles" = "🏓 Pingpong Beregu";
+"linked_score_sport_tennis" = "🎾 Tenis Perseorangan";
+"linked_score_sport_tennis_doubles" = "🎾 Beregu Tenis";
+"linked_score_sport_pickleball" = "🏓 Perseorangan Pickleball";
+"linked_score_sport_pickleball_doubles" = "🏓 Beregu Pickleball";
+"linked_score_sport_archery" = "🏹 Memanah";
 "linked_score_sport_eight_ball" = "🎱 Lapan bola";
 "linked_score_sport_nine_ball" = "🎱 Kejar 9 Bola";
+"linked_score_sport_snooker" = "🎱 Snuker";
+"watch_link_title" = "Pautan jam";
 "watch_link_help" = "Dalam tetapan sukan yang disokong, pilih “Mula pada Apple Watch”. Catat mata pada jam dan ikuti skor pada telefon.";
+"watch_sync_hero_title" = "Pautan jam";
 "watch_sync_hero_description" = "Segerakkan skor secara langsung antara telefon dan jam, kongsi nama tersimpan dan terima rekod perlawanan serta latihan lontaran yang selesai pada jam secara automatik.";
 "watch_sync_action_refresh" = "Muat semula";
+"watch_sync_usage_title" = "Cara Menggunakan";
 "watch_sync_usage_prerequisite" = "Pasang iScoreboard pada telefon dan jam, kemudian pastikan kedua-duanya kekal berpasangan.";
 "watch_sync_usage_tab_live_scoring" = "Catatan skor langsung";
 "watch_sync_usage_tab_common_names" = "Nama Tersimpan";
@@ -3027,6 +3037,8 @@
 "setup_break_side" = "Pukulan Pembukaan Frame Pertama";
 "foosball_default_red_doubles" = "Merah A/Merah B";
 "foosball_default_blue_doubles" = "Biru A/Biru B";
+"eight_ball_race_to" = "Perlumbaan ke";
+"eight_ball_race_help_detail" = "Pilih 3. Pihak pertama yang memenangi 3 rak memenangi perlawanan.";
 "eight_ball_team1_gets" = "Handicap · Merah";
 "eight_ball_team2_gets" = "Handicap · Biru";
 "eight_ball_handicap_racks_format" = "Rak handicap: %d";
@@ -3056,6 +3068,7 @@
 "record_date" = "Tarikh Perlawanan";
 "tennis_point_score" = "Mata";
 "watch_set_end_format" = "Set %d Selesai";
+"linked_score_error_title" = "Sambungan gagal";
 "linked_score_force_takeover" = "Paksa ambil alih kawalan";
 "linked_score_force_takeover_confirm" = "Tetap ambil alih kawalan";
 "linked_score_force_takeover_warning" = "Tindakan pada jam yang belum disegerakkan mungkin hilang. Telefon akan meneruskan daripada skor terakhir yang disahkan.";
@@ -3065,28 +3078,38 @@
 "linked_score_phone_controller" = "Skor dikawal pada telefon";
 "linked_score_watch_controller" = "Skor dikawal pada jam";
 "linked_score_watch_control_readonly_toast" = "Skor dikawal pada jam";
+"linked_score_connected" = "Bersambung";
 "linked_score_disconnected" = "Tidak bersambung";
 "linked_score_interrupted" = "Sambungan terputus";
+"linked_score_persistence_failed" = "Pautan telefon–jam · Gagal menyimpan: %@";
+"linked_score_control_timeout" = "Ambil alih · Masa menunggu tamat · Cuba semula";
+"linked_score_sync_timeout" = "Masa menunggu tamat · Menunggu penyegerakan";
 "soft_tennis_games_per_set" = "Permainan setiap set";
 "official_break_countdown" = "Baki rehat: %d saat";
 "official_break_skip" = "Langkau rehat";
 "official_break_start" = "Mulakan rehat rasmi";
 "record_note_empty" = "Tambah nota";
+"cast_title" = "Hantar Paparan";
 "cast_disconnected" = "Tidak bersambung";
 "cast_official_break" = "Rehat Rasmi";
 "cast_shot_clock_format" = "Jam rembatan %d";
 "record_note_more_actions" = "Lebih banyak tindakan nota";
 "record_note_voice_play_failed" = "Tidak dapat memainkan nota suara. Cuba lagi.";
 "sync_display_waiting_message" = "Buka papan markah pada peranti pencatat skor";
+"basketball_auto_buzzer" = "Buzzer Auto";
+"basketball_auto_buzzer_on" = "Buzzer automatik hidup (berbunyi pada 00:00)";
+"basketball_auto_buzzer_off" = "Buzzer automatik mati";
+"scoreboard_sound_disabled_hint" = "Kesan bunyi dimatikan. Aktifkan dalam Tetapan.";
+
 "linked_score_shared_mode" = "Catat skor pada kedua-dua peranti";
 "linked_score_shared_start_guide_message" = "Ketik butang jam. Selepas permintaan diterima, anda boleh mencatat skor pada mana-mana peranti.";
 "linked_score_rename_unavailable" = "Tamatkan pencatatan skor bersama sebelum menukar nama pemain.";
 "linked_score_reset_unavailable" = "Semasa mencatat skor bersama, tamatkan perlawanan semasa sebelum memulakan perlawanan baharu.";
 "watch_sync_shared_usage_step_2" = "Hantar perlawanan ke jam anda. Selepas permintaan diterima, anda boleh mencatat skor pada mana-mana peranti.";
 "watch_sync_shared_usage_step_3" = "Skor dikemas kini pada kedua-dua peranti. Telefon menyimpan rekod apabila anda menamatkan perlawanan.";
+"linked_score_simultaneous_edit" = "Kedua-dua peranti membuat perubahan. Semak skor.";
 
-"group_result_confirmed_toast" = "Keputusan disahkan dan diambil kira dalam kedudukan";
-"group_result_submitted_toast" = "Keputusan dihantar, menunggu pengesahan";
+/* Activity match actions */
 "group_activity_edit_lineup" = "Susun perlawanan";
 "group_activity_all_sessions" = "Lihat perlawanan";
 "group_activity_session_detail" = "Butiran perlawanan";

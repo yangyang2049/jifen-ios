@@ -28,6 +28,8 @@ struct BookingDetailPage: View {
                 Section {
                     Text(NSLocalizedString("schedule_booking_not_found", value: "未找到该预约", comment: ""))
                         .foregroundColor(Theme.textSecondary)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
             }
         }
@@ -175,7 +177,7 @@ struct BookingDetailPage: View {
                 HStack(spacing: 10) {
                     secondaryAction(
                         title: NSLocalizedString("schedule_copy_booking", value: "复制预约", comment: ""),
-                        tint: Theme.primaryDark
+                        tint: Theme.positiveText
                     ) {
                         showCopyPage = true
                     }
@@ -190,6 +192,7 @@ struct BookingDetailPage: View {
                     }
                 }
                 .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
             }
         }
     }

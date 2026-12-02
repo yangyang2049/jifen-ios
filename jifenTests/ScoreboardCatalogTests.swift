@@ -3,6 +3,7 @@ import PersistenceCore
 import RecordCore
 import ScoreCore
 import SessionCore
+import SwiftUI
 import UIKit
 @testable import jifen
 
@@ -475,6 +476,7 @@ final class ScoreboardCatalogTests: XCTestCase {
             rotatesContentClockwise: false
         )
         XCTAssertEqual(portrait.top, 65)
+        XCTAssertEqual(portrait.bottom, 40)
         XCTAssertEqual(portrait.leading, 16)
         XCTAssertEqual(portrait.trailing, 16)
 
@@ -483,6 +485,7 @@ final class ScoreboardCatalogTests: XCTestCase {
             rotatesContentClockwise: false
         )
         XCTAssertEqual(landscape.top, 6)
+        XCTAssertEqual(landscape.bottom, 27)
         XCTAssertEqual(landscape.leading, 65)
         XCTAssertEqual(landscape.trailing, 65)
     }
@@ -494,6 +497,7 @@ final class ScoreboardCatalogTests: XCTestCase {
         )
 
         XCTAssertEqual(rotated.top, 18)
+        XCTAssertEqual(rotated.bottom, 14)
         XCTAssertEqual(rotated.leading, 30)
         XCTAssertEqual(rotated.trailing, 26)
     }
@@ -2555,5 +2559,176 @@ final class ScoreboardCatalogTests: XCTestCase {
         let pair = DefaultParticipantNames.resolve(for: gameType)
         XCTAssertEqual(pair.left, NSLocalizedString(leftKey, comment: ""), file: file, line: line)
         XCTAssertEqual(pair.right, NSLocalizedString(rightKey, comment: ""), file: file, line: line)
+    }
+
+    func testRecordsFilterSheetRendersRecordTypeSegmentWithoutOuterCardBackground() throws {
+        func findSegmentedControl(in view: UIView) -> UISegmentedControl? {
+            if let control = view as? UISegmentedControl { return control }
+            for subview in view.subviews {
+                if let match = findSegmentedControl(in: subview) { return match }
+            }
+            return nil
+        }
+
+        let size = CGSize(width: 402, height: 620)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.overrideUserInterfaceStyle = .light
+        window.frame = CGRect(origin: .zero, size: size)
+        let hosting = UIHostingController(rootView: RecordsTab().recordsFilterSheet.environment(\.colorScheme, .light))
+        window.rootViewController = hosting
+        window.makeKeyAndVisible()
+        hosting.view.frame = window.bounds
+        hosting.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.35))
+        defer {
+            window.rootViewController = nil
+            window.isHidden = true
+        }
+
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            hosting.view.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        if let outputPath = ProcessInfo.processInfo.environment["TEST_RECORDS_FILTER_SNAPSHOT_PATH"],
+           !outputPath.isEmpty,
+           let pngData = image.pngData() {
+            try pngData.write(to: URL(fileURLWithPath: outputPath))
+        }
+
+        let segmentedControl = try XCTUnwrap(findSegmentedControl(in: hosting.view))
+        XCTAssertEqual(segmentedControl.numberOfSegments, 3)
+        let segmentFrame = segmentedControl.convert(segmentedControl.bounds, to: hosting.view)
+        XCTAssertGreaterThanOrEqual(segmentFrame.height, 28)
+        XCTAssertGreaterThanOrEqual(segmentFrame.width, 340)
+
+        let cgImage = try XCTUnwrap(image.cgImage)
+        let width = cgImage.width
+        let height = cgImage.height
+        let bytesPerRow = width * 4
+        var buffer = [UInt8](repeating: 0, count: height * bytesPerRow)
+        let context = try XCTUnwrap(CGContext(
+            data: &buffer,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        ))
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+        let corners = [
+            (Int(segmentFrame.minX + 1), Int(segmentFrame.minY + 1)),
+            (Int(segmentFrame.maxX - 2), Int(segmentFrame.minY + 1)),
+            (Int(segmentFrame.minX + 1), Int(segmentFrame.maxY - 2)),
+            (Int(segmentFrame.maxX - 2), Int(segmentFrame.maxY - 2)),
+        ]
+        for (x, y) in corners {
+            let clampedX = max(0, min(width - 1, x))
+            let clampedY = max(0, min(height - 1, y))
+            let offset = (clampedY * width + clampedX) * 4
+            let r = Int(buffer[offset])
+            let g = Int(buffer[offset + 1])
+            let b = Int(buffer[offset + 2])
+            XCTAssertGreaterThanOrEqual(r, 252, "Expected pure white surface outside segment capsule at (\(clampedX), \(clampedY)), got (\(r), \(g), \(b))")
+            XCTAssertGreaterThanOrEqual(g, 252, "Expected pure white surface outside segment capsule at (\(clampedX), \(clampedY)), got (\(r), \(g), \(b))")
+            XCTAssertGreaterThanOrEqual(b, 252, "Expected pure white surface outside segment capsule at (\(clampedX), \(clampedY)), got (\(r), \(g), \(b))")
+        }
+    }
+
+    func testSetupDialogHeaderMetricsAndRendering() throws {
+        XCTAssertEqual(SetupDialogHeaderMetrics.height, 56)
+        XCTAssertEqual(SetupDialogHeaderMetrics.iconSize, 24)
+        XCTAssertEqual(SetupDialogHeaderMetrics.iconArtworkSize, 30)
+        XCTAssertGreaterThan(SetupDialogHeaderMetrics.iconArtworkSize, SetupDialogHeaderMetrics.iconSize)
+        XCTAssertLessThanOrEqual(SetupDialogHeaderMetrics.iconArtworkSize, SetupDialogHeaderMetrics.height)
+        XCTAssertEqual(SetupDialogHeaderMetrics.contentTopPadding, Theme.xs)
+        XCTAssertLessThan(SetupDialogHeaderMetrics.contentTopPadding, Theme.md)
+
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let watchLink = PhoneWatchLinkService(
+            transport: FakeWatchLinkTransport(),
+            contextStore: InMemoryLinkDataStore(),
+            outboxStore: InMemoryLinkDataStore()
+        )
+        let snapshotDir = ProcessInfo.processInfo.environment["TEST_SETUP_DIALOG_SNAPSHOT_DIR"]
+
+        func renderSetupDialog<Content: View>(
+            name: String,
+            size: CGSize,
+            @ViewBuilder dialog: @escaping (_ maxHeight: CGFloat) -> Content
+        ) throws {
+            let rootView = CenteredSetupDialogContainer(onBackdropTap: {}) { maximum in
+                dialog(maximum)
+            }
+            .environment(watchLink)
+            .environment(\.colorScheme, .light)
+            .frame(width: size.width, height: size.height)
+
+            let window = UIWindow(windowScene: scene)
+            window.overrideUserInterfaceStyle = .light
+            window.frame = CGRect(origin: .zero, size: size)
+            let hosting = UIHostingController(rootView: rootView)
+            window.rootViewController = hosting
+            window.makeKeyAndVisible()
+            hosting.view.frame = window.bounds
+            hosting.view.layoutIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+            defer {
+                window.rootViewController = nil
+                window.isHidden = true
+            }
+
+            let image = UIGraphicsImageRenderer(size: size).image { _ in
+                hosting.view.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            let pngData = try XCTUnwrap(image.pngData())
+            XCTAssertGreaterThan(pngData.count, 10_000, "Expected non-empty render for \(name)")
+
+            if let snapshotDir, !snapshotDir.isEmpty {
+                let outputURL = URL(fileURLWithPath: snapshotDir).appendingPathComponent("\(name).png")
+                try pngData.write(to: outputURL)
+            }
+        }
+
+        let phoneSize = CGSize(width: 393, height: 852)
+        let compactSize = CGSize(width: 320, height: 667)
+
+        for gameType in [jifen.GameType.pickleball, .foosball, .badminton] {
+            let defaults = DefaultParticipantNames.resolve(for: gameType)
+            try renderSetupDialog(name: "\(gameType.rawValue)_393", size: phoneSize) { maximum in
+                SportsSetupDialogView(
+                    gameType: gameType,
+                    defaultTeam1Name: defaults.left,
+                    defaultTeam2Name: defaults.right,
+                    maxDialogHeight: maximum
+                )
+            }
+        }
+
+        try renderSetupDialog(name: "multi_score_393", size: phoneSize) { maximum in
+            MultiScoreSetupDialogView(
+                gameType: .multiScoreboard,
+                defaultPlayerCount: 4,
+                titleEmoji: jifen.GameType.multiScoreboard.icon,
+                titleKey: "game_multi_scoreboard",
+                titleFallback: jifen.GameType.multiScoreboard.displayName,
+                maxDialogHeight: maximum
+            )
+        }
+
+        try renderSetupDialog(name: "nine_ball_393", size: phoneSize) { maximum in
+            NineBallSetupDialogView(maxDialogHeight: maximum, onConfirm: { _ in })
+        }
+
+        try renderSetupDialog(name: "nine_ball_320", size: compactSize) { maximum in
+            NineBallSetupDialogView(maxDialogHeight: maximum, onConfirm: { _ in })
+        }
+
+        try renderSetupDialog(name: "shot_training_393", size: phoneSize) { maximum in
+            ShotTrainingSetupDialogView(maxDialogHeight: maximum)
+        }
     }
 }

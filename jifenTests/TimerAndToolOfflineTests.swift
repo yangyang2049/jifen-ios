@@ -160,6 +160,30 @@ final class TimerAndToolOfflineTests: XCTestCase {
         XCTAssertEqual(TimerToolStateStore.loadCountdown(defaults: defaults).phase, .idle)
     }
 
+    func testCountdownRuntimeUsesWallClockOnlyToRestoreRunningState() {
+        let instant = ContinuousClock.now
+        let persisted = CountdownPersistedState(phase: .running, endAt: 1_030)
+        var runtime = CountdownRuntime()
+
+        XCTAssertEqual(runtime.remainingMilliseconds(for: persisted, now: instant, wallNow: Date(timeIntervalSince1970: 1_000)), 30_000)
+        XCTAssertEqual(runtime.remainingMilliseconds(for: persisted, now: instant.advanced(by: .seconds(5)),
+                                                     wallNow: Date(timeIntervalSince1970: 5_000)), 25_000)
+        XCTAssertEqual(runtime.remainingMilliseconds(for: persisted, now: instant.advanced(by: .seconds(31)),
+                                                     wallNow: Date(timeIntervalSince1970: 500)), 0)
+    }
+
+    func testStopwatchRuntimeUsesMonotonicTimeAfterRestoring() {
+        let instant = ContinuousClock.now
+        let persisted = StopwatchPersistedState(phase: .running, baseMilliseconds: 2_000,
+                                                runStartedAt: 1_000_000, lapCumulativeMilliseconds: [4_000])
+        var runtime = StopwatchRuntime()
+        XCTAssertEqual(runtime.elapsedMilliseconds(for: persisted, now: instant, wallNow: Date(timeIntervalSince1970: 500)), 4_000)
+        XCTAssertEqual(runtime.elapsedMilliseconds(for: persisted, now: instant.advanced(by: .seconds(3)),
+                                                   wallNow: Date(timeIntervalSince1970: 5_000)), 7_000)
+        XCTAssertEqual(runtime.elapsedMilliseconds(for: persisted, now: instant.advanced(by: .seconds(5)),
+                                                   wallNow: Date(timeIntervalSince1970: 10)), 9_000)
+    }
+
     func testPointsTablePersistsAndCanBeCompletelyCleared() {
         let record = PointsTableRecord(
             id: "league",

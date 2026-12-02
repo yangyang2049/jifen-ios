@@ -100,7 +100,7 @@ struct RecordListPresentation {
     }
 }
 
-/// Read-only label policy. Missing version metadata denotes the historical
+/// Missing version metadata denotes the historical
 /// cumulative rules; opening a record never replays it under current rules.
 enum NineBallRecordRuleVersionPolicy {
     static func resolve(
@@ -110,6 +110,8 @@ enum NineBallRecordRuleVersionPolicy {
     ) -> Int {
         if let version = version(extraData?["chaseRuleVersion"]?.value) { return version }
         if let version = version(projectConfiguration?["nineBallRuleVersion"]?.value) { return version }
+        if let version = version(extraData?["nineBallRuleVersion"]?.value) { return version }
+        if let version = version(projectConfiguration?["chaseRuleVersion"]?.value) { return version }
         guard let stateSnapshot,
               let root = try? JSONSerialization.jsonObject(with: stateSnapshot) as? [String: Any] else {
             return 1

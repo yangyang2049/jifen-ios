@@ -81,6 +81,14 @@ struct NineBallPendingTransfer: Equatable {
     }
 }
 
+enum NineBallScoreboardLayerZIndex {
+    static let chaseDialog: Double = 30
+    static let transferDialog: Double = 40
+    static let breakerPicker: Double = 45
+    static let breakerIntro: Double = 50
+    static let toast: Double = 100
+}
+
 struct NineBallChaseScoreboardView: View {
     @Environment(\.scoreboardEditAboveMenu) private var editAboveMenu
     @Environment(\.dismiss) private var dismiss
@@ -102,7 +110,7 @@ struct NineBallChaseScoreboardView: View {
     @State private var recordID: String
     @State private var initialParticipantSelections: [String: ParticipantSelection]?
     @State private var playerNames: [String]
-    @State private var showMenu = false
+    @State private var showMenu: Bool
     @State private var showDisplaySettings = false
     @State private var showGameOverDialog = false
     @State private var showFinishedRecordDetail = false
@@ -117,11 +125,10 @@ struct NineBallChaseScoreboardView: View {
     @State private var showBreakerPicker = false
     @State private var showBreakerIntro = false
     @State private var exitConfirmDeadline: Date?
-    @State private var showToast = false
-    @State private var toastMessage = ""
+    @State private var showToast: Bool
+    @State private var toastMessage: String
     @State private var chromeVisible = true
     @State private var immersiveGeneration = 0
-    @State private var previousIdleTimerDisabled: Bool?
     @State private var watchSessionId: UUID?
     @State private var manualFinishRequested = false
     @State private var isStartingNewMatch = false
@@ -186,12 +193,17 @@ struct NineBallChaseScoreboardView: View {
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
-        onNavigationBack: (() -> Void)? = nil
+        onNavigationBack: (() -> Void)? = nil,
+        initialShowMenu: Bool = false,
+        initialToastMessage: String? = nil
     ) {
         self.initialSetup = initialSetup
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
         self.onNavigationBack = onNavigationBack
+        _showMenu = State(initialValue: initialShowMenu)
+        _showToast = State(initialValue: initialToastMessage != nil)
+        _toastMessage = State(initialValue: initialToastMessage ?? "")
         let projectedConfiguration = initialSetup?.billiardsConfiguration(for: .nineBall)
         let config: NineBallChaseConfig
         let projectedNames: [String]
@@ -212,7 +224,8 @@ struct NineBallChaseScoreboardView: View {
             config: config,
             playerCount: projectedNames.isEmpty ? 2 : projectedNames.count,
             playerNames: names,
-            ruleVersion: 3,
+            // Fresh starts are v3 unless the setup asked for classic cumulative scoring.
+            ruleVersion: initialSetup?.nineBallRuleVersion ?? 3,
             breakerPlayer: initialSetup?.nineBallBreakerPlayer ?? 0
         )
         var start = Date()
@@ -268,6 +281,17 @@ struct NineBallChaseScoreboardView: View {
     }
 
     private var state: NineBallChaseState { sessionStore.state }
+
+    private var activeWindowSafeAreaInsets: UIEdgeInsets {
+        let scenes = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first(where: { $0.activationState == .foregroundActive })
+            ?? scenes.first
+        return scene?.windows.first(where: \.isKeyWindow)?.safeAreaInsets
+            ?? scene?.windows.first?.safeAreaInsets
+            ?? .zero
+    }
+
     private func nineBallGridRows(containerSize: CGSize) -> [[Int]] {
         ScoreboardPlayerGridLayout.nineBallRows(
             playerCount: state.playerCount,
@@ -281,8 +305,14 @@ struct NineBallChaseScoreboardView: View {
             GeometryReader { proxy in
                 let spacing: CGFloat = 0
                 let rows = nineBallGridRows(containerSize: proxy.size)
+                let windowInsets = activeWindowSafeAreaInsets
+                let horizontalSafeInset = max(
+                    max(proxy.safeAreaInsets.leading, windowInsets.left),
+                    max(proxy.safeAreaInsets.trailing, windowInsets.right)
+                )
+                let bottomSafeInset = max(proxy.safeAreaInsets.bottom, windowInsets.bottom)
                 VStack(spacing: spacing) {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
                         let cellWidth = (
                             proxy.size.width - spacing * CGFloat(max(0, row.count - 1))
                         ) / CGFloat(max(1, row.count))
@@ -290,12 +320,15 @@ struct NineBallChaseScoreboardView: View {
                             proxy.size.height - spacing * CGFloat(max(0, rows.count - 1))
                         ) / CGFloat(max(1, rows.count))
                         HStack(spacing: spacing) {
-                            ForEach(row, id: \.self) { screenIndex in
+                            ForEach(Array(row.enumerated()), id: \.offset) { columnIndex, screenIndex in
                                 nineBallPlayerColumn(
                                     player: logicalPlayer(forScreenIndex: screenIndex),
                                     screenIndex: screenIndex,
                                     width: cellWidth,
-                                    height: cellHeight
+                                    height: cellHeight,
+                                    leadingSafeInset: columnIndex == 0 ? horizontalSafeInset : 0,
+                                    trailingSafeInset: columnIndex == row.count - 1 ? horizontalSafeInset : 0,
+                                    bottomSafeInset: rowIndex == rows.count - 1 ? bottomSafeInset : 0
                                 )
                             }
                         }
@@ -381,10 +414,6 @@ struct NineBallChaseScoreboardView: View {
                 ImmersiveCornerRevealZones(onReveal: revealImmersiveChrome)
             }
 
-            if showToast {
-                ToastView(message: toastMessage)
-                    .allowsHitTesting(false)
-            }
             if showGameOverDialog {
                 GameOverDialog(
                     winnerName: finishedWinnerName,
@@ -468,19 +497,24 @@ struct NineBallChaseScoreboardView: View {
 
             if let player = activeChasePlayer {
                 nineBallActionDialog(player: player)
-                    .zIndex(30)
+                    .zIndex(NineBallScoreboardLayerZIndex.chaseDialog)
             }
             if let pending = pendingTransfer {
                 nineBallTransferDialog(pending)
-                    .zIndex(40)
+                    .zIndex(NineBallScoreboardLayerZIndex.transferDialog)
             }
             if showBreakerPicker {
                 nineBallBreakerDialog
-                    .zIndex(45)
+                    .zIndex(NineBallScoreboardLayerZIndex.breakerPicker)
             }
             if showBreakerIntro {
                 nineBallBreakerIntro
-                    .zIndex(50)
+                    .zIndex(NineBallScoreboardLayerZIndex.breakerIntro)
+            }
+            if showToast {
+                ToastView(message: toastMessage)
+                    .allowsHitTesting(false)
+                    .zIndex(NineBallScoreboardLayerZIndex.toast)
             }
         }
         .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
@@ -511,18 +545,25 @@ struct NineBallChaseScoreboardView: View {
         .navigationBarBackButtonHidden(true).toolbar(.hidden, for: .navigationBar)
         .lockOrientation(.landscape)
         .sheet(isPresented: $showRules) {
-            NavigationStack { NineBallRulesView(folk: state.isTournament ? .init() : state.config,
-                tournament: state.isTournament ? state.config : .init(ruleFamily: .tournament),
-                presetFamily: state.isTournament ? .folk : .tournament) }
+            let isClassic = state.ruleVersion == 1
+            NavigationStack {
+                NineBallRulesView(
+                    folk: state.isTournament || isClassic ? .init() : state.config,
+                    tournament: state.isTournament ? state.config : .init(ruleFamily: .tournament),
+                    classic: isClassic ? state.config : nil,
+                    activeMatchFamily: NineBallSetupFamily.family(
+                        forRuleVersion: state.ruleVersion, ruleFamily: state.config.ruleFamily
+                    )
+                )
+            }
         }
         .registerParticipantSetupOnAppear(recordID: recordID, selections: initialParticipantSelections)
+        .keepsScreenAwake(appearance.keepScreenOn)
         .onAppear {
             onSetupConsumed?()
             typographySession.reload()
             registerSync()
             appearance = .current(styleID: typographySession.styleID)
-            previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
-            UIApplication.shared.isIdleTimerDisabled = appearance.keepScreenOn
             if let watchSessionId,
                let update = watchLinkService.attachPage(sessionId: watchSessionId) {
                 applyAuthoritativeNineBall(update)
@@ -535,7 +576,6 @@ struct NineBallChaseScoreboardView: View {
         }
         .onChange(of: preferences.scoreboardRevision) { _, _ in
             appearance = .current(styleID: typographySession.styleID)
-            UIApplication.shared.isIdleTimerDisabled = appearance.keepScreenOn
             revealImmersiveChrome()
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         }
@@ -583,7 +623,7 @@ struct NineBallChaseScoreboardView: View {
                 pendingTransfer = nil
                 correctingSmallGoldPayer = false
                 showBreakerPicker = false
-                showBreakerIntro = !UserDefaults.standard.bool(forKey: "nineBall14710BreakerIntroSeen")
+                showBreakerIntro = remote.usesRackRules && !UserDefaults.standard.bool(forKey: "nineBall14710BreakerIntroSeen")
                 showEditPanel = false
             }
             applyAuthoritativeNineBall(update)
@@ -610,7 +650,6 @@ struct NineBallChaseScoreboardView: View {
                     _ = saveRecord()
                 }
             }
-            if let previousIdleTimerDisabled { UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled }
         }
         .scoreboardDisplaySettingsOverlay(
             isPresented: $showDisplaySettings,
@@ -654,17 +693,26 @@ struct NineBallChaseScoreboardView: View {
         }
     }
 
-    private func nineBallPlayerColumn(player: Int, screenIndex: Int, width: CGFloat, height: CGFloat) -> some View {
+    private func nineBallPlayerColumn(
+        player: Int,
+        screenIndex: Int,
+        width: CGFloat,
+        height: CGFloat,
+        leadingSafeInset: CGFloat,
+        trailingSafeInset: CGFloat,
+        bottomSafeInset: CGFloat
+    ) -> some View {
         let compact = height < 300 || width < 230
         let editOffset = showEditPanel
             ? ScoreboardLayoutMetrics.editContentVerticalOffset(panelHeight: height)
             : 0
+        let horizontalEditInset = showEditPanel ? leadingSafeInset + trailingSafeInset : 0
         let scoreText = displayedEditingScore(for: player)
         let detailText = state.playerCounts[player].map(String.init).joined(separator: " ")
         let typography = ScoreboardTypographyResolver.resolve(
             ScoreboardTypographyLayoutContext(
                 profile: .nineBall,
-                containerSize: CGSize(width: width, height: height),
+                containerSize: CGSize(width: max(1, width - horizontalEditInset), height: height),
                 nameText: playerName(player),
                 scoreText: scoreText,
                 secondaryText: detailText,
@@ -693,6 +741,8 @@ struct NineBallChaseScoreboardView: View {
                             textColor: appearance.palette.control,
                             accessibilityIdentifier: "nine_ball_player_\(player)_name_editor"
                         )
+                        .padding(.leading, leadingSafeInset)
+                        .padding(.trailing, trailingSafeInset)
                     } else {
                         HStack(spacing: compact ? 6 : 8) {
                             if state.usesRackRules {
@@ -727,12 +777,14 @@ struct NineBallChaseScoreboardView: View {
                         chaseStatRow(player: player, kinds: Array(state.scoringKinds.prefix((state.scoringKinds.count + 1) / 2)))
                         chaseStatRow(player: player, kinds: Array(state.scoringKinds.dropFirst((state.scoringKinds.count + 1) / 2)))
                     }
-                    // Statistics extend to the panel bottom; floating controls do not reserve a footer.
-                    .padding(.bottom, 4)
+                    // Statistics extend to the panel bottom; reserve landscape bottom safe area above the Home Indicator.
+                    .padding(.bottom, max(4, bottomSafeInset))
                 }
             }
 
             nineBallScoreContent(player: player, scoreText: scoreText, displayedScoreSize: displayedScoreSize)
+                .padding(.leading, showEditPanel ? leadingSafeInset : 0)
+                .padding(.trailing, showEditPanel ? trailingSafeInset : 0)
                 .offset(y: (compact ? -4 : -8) + editOffset)
         }
         .foregroundStyle(appearance.theme.palette.foreground)
@@ -880,7 +932,7 @@ struct NineBallChaseScoreboardView: View {
                         .padding(.bottom, 12)
                     }
                 } actions: {
-                    if state.usesRackRules {
+                    if state.usesRackRules || state.ruleVersion == 1 {
                         Button {
                             activeChasePlayer = nil
                             showRules = true
@@ -1733,7 +1785,9 @@ struct NineBallChaseScoreboardView: View {
                 config: freshConfig,
                 playerCount: state.playerCount,
                 playerNames: activeNames,
-                ruleVersion: 3,
+                // A classic match stays classic on rematch; legacy v2 sessions keep
+                // upgrading to the current rack-aware rules.
+                ruleVersion: state.ruleVersion == 1 ? 1 : 3,
                 breakerPlayer: state.initialBreakerPlayer
             )
             let freshStore = BilliardsSessionStore(
@@ -1765,7 +1819,7 @@ struct NineBallChaseScoreboardView: View {
                 pendingTransfer = nil
                 correctingSmallGoldPayer = false
                 showBreakerPicker = false
-                showBreakerIntro = !UserDefaults.standard.bool(forKey: "nineBall14710BreakerIntroSeen")
+                showBreakerIntro = freshState.usesRackRules && !UserDefaults.standard.bool(forKey: "nineBall14710BreakerIntroSeen")
                 showEditPanel = false
                 manualFinishRequested = false
                 showGameOverDialog = false

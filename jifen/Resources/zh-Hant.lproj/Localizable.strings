@@ -736,7 +736,7 @@
 "game_tennis_doubles" = "網球雙打";
 "game_pingpong_doubles" = "乒乓球雙打";
 "game_pickleball_doubles" = "匹克球雙打";
-"game_eight_ball" = "黑八追局";
+"game_eight_ball" = "黑八搶局";
 "game_nine_ball" = "九球追分";
 "game_snooker" = "斯諾克";
 "setup_serving_side" = "發球方";
@@ -1110,6 +1110,8 @@
 "aa_enter_valid_amount" = "請輸入有效的金額";
 "add_score" = "加分";
 "archery_repeat_shoot_off" = "距離相同，繼續加賽";
+"archery_shoot_off_both_missed" = "雙方均脫靶";
+"archery_shoot_off_another_arrow" = "各重射一箭";
 "boxing_end_round" = "結束回合";
 "custom" = "自訂";
 "doudizhu_base_score" = "底分";
@@ -1564,6 +1566,7 @@
 "membership_unknown_result" = "未知購買結果";
 "network_invalid_response" = "服務器響應無效";
 "network_request_failed" = "請求失敗，請稍後重試";
+"operation_could_not_complete" = "未能完成操作";
 "qr_login_confirm_title" = "確認網頁登入";
 "qr_login_expired" = "QR Code 已過期，請在網頁重新整理後再試";
 "qr_login_invalid" = "不是有效的計分器登入二維碼";
@@ -1862,7 +1865,6 @@
 "group_added_members" = "已新增";
 "group_authority_confirm" = "確認賽果";
 "group_batch_names_hint" = "每行一個稱呼";
-"group_beta_notice" = "小組功能還在測試中，部分體驗會持續調整，歡迎提前體驗。";
 "group_cancel_dissolve" = "撤銷解散";
 "group_cancel_dissolve_hint" = "恢復後可繼續活動和計分。";
 "group_cancel_training_hint" = "已完成比賽保留歷史，已開局比賽仍可完成。";
@@ -1940,6 +1942,8 @@
 "group_notice_activity_cancelled" = "活動已取消";
 "group_notice_result_pending" = "賽果待確認";
 "group_notice_result_confirmed" = "賽果已確認";
+"group_result_confirmed_toast" = "已確認，已計入戰績";
+"group_result_submitted_toast" = "賽果已提交，等待確認";
 "group_notice_result_voided" = "賽果已作廢";
 "group_notice_role_changed" = "你的角色已變更";
 "group_notice_member_removed" = "你已被移出小組";
@@ -2074,12 +2078,6 @@
 "group_member_count_short" = "%d 人";
 
 "group_overdue_tasks" = "逾期待處理";
-
-/* Group beta notice card. */
-"group_beta_badge" = "測試版";
-"group_beta_supported_label" = "目前已支援";
-"group_beta_feedback_prompt" = "遇到問題或有建議？";
-"group_beta_feedback_action" = "前往回饋";
 
 "group_member_results_title" = "成員戰績";
 
@@ -2225,7 +2223,6 @@
 
 "group_copy_activity_section_past" = "歷史活動";
 
-"group_copy_beta_feedback_action" = "前往回饋";
 
 "group_copy_doubles" = "雙打";
 
@@ -2261,7 +2258,6 @@
 
 "group_copy_group_qr" = "小組 QR Code";
 
-"group_copy_beta_notice" = "小組功能還在測試中，部分體驗會持續調整，歡迎提前體驗。";
 
 "group_copy_created" = "小組已建立";
 
@@ -2405,7 +2401,6 @@
 
 "group_copy_activity_create_admin_hint" = "活動由組長或管理員建立";
 
-"group_copy_beta_badge" = "測試版";
 
 "group_copy_add_set" = "新增一局";
 
@@ -2417,7 +2412,6 @@
 
 "group_copy_join_message" = "申請留言（選填）";
 
-"group_copy_beta_supported_label" = "目前已支援";
 
 "group_copy_open" = "直接加入";
 
@@ -2469,7 +2463,6 @@
 
 "group_copy_overdue_tasks" = "逾期待處理";
 
-"group_copy_beta_feedback_prompt" = "遇到問題或有建議？";
 
 "group_copy_invite" = "邀請隊友";
 
@@ -2806,6 +2799,7 @@
 "billiards_group_new_member" = "臨時成員姓名";
 "billiards_group_add_member" = "新增臨時成員";
 "billiards_group_points" = "淨積分";
+"billiards_group_average_points" = "場均";
 "billiards_group_wins" = "勝場";
 
 /* Billiards group compatibility notice before creation. */
@@ -3118,8 +3112,7 @@
 "record_note_voice_play_failed" = "語音播放失敗，請重試";
 "sync_display_waiting_message" = "請在另一臺設備打開計分板並開始記分";
 
-"group_result_confirmed_toast" = "已確認，已計入戰績";
-"group_result_submitted_toast" = "賽果已提交，等待確認";
+/* Activity match actions */
 "group_activity_edit_lineup" = "編輯排陣";
 "group_activity_all_sessions" = "全部場次";
 "group_activity_session_detail" = "場次詳情";

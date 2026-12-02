@@ -917,8 +917,6 @@
 "player_b" = "Jucătorul B";
 "snooker_frames" = "Jocuri";
 "eight_ball_frames" = "Jocuri";
-"eight_ball_race_to" = "Cursă la";
-"eight_ball_race_help_detail" = "Alege 3. Câștigă meciul partea care câștigă prima 3 jocuri.";
 "eight_ball_handicap" = "Handicap";
 "eight_ball_left_lets_right" = "Avantaj oferit de stânga";
 "eight_ball_right_lets_left" = "Avantaj oferit de dreapta";
@@ -1110,6 +1108,8 @@
 "aa_enter_valid_amount" = "Introdu o sumă validă";
 "add_score" = "Adaugă puncte";
 "archery_repeat_shoot_off" = "Aceeași distanță. Continuă departajarea.";
+"archery_shoot_off_both_missed" = "Ambele săgeți au ratat ținta";
+"archery_shoot_off_another_arrow" = "Trageți câte o săgeată în plus";
 "boxing_end_round" = "Încheie runda";
 "custom" = "Personalizat";
 "doudizhu_base_score" = "Scor de bază";
@@ -1281,6 +1281,11 @@
 "cast_match_finished" = "Meciul s-a încheiat";
 "cast_winner_format" = "%@ Câștigă";
 "cast_result_draw" = "Rezultat confirmat";
+"multi_score_cast_settings" = "Setări de proiectare";
+"multi_score_display_previous" = "Pagina de afișare anterioară";
+"multi_score_display_next" = "Pagina de afișare următoare";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "Pagina de afișare %d din %d, jucătorii de la %d la %d";
 
 "record_note_action" = "Notă";
 "record_note_title" = "Note";
@@ -1559,6 +1564,7 @@
 "membership_unknown_result" = "Rezultat necunoscut al achiziției";
 "network_invalid_response" = "Răspuns server nevalid";
 "network_request_failed" = "Solicitarea a eșuat. Încearcă din nou mai târziu.";
+"operation_could_not_complete" = "Operațiunea nu a putut fi finalizată.";
 "qr_login_confirm_title" = "Confirmă conectarea web";
 "qr_login_expired" = "Codul QR a expirat";
 "qr_login_invalid" = "Acesta nu este un cod QR valid pentru conectarea iScoreboard";
@@ -1606,6 +1612,7 @@
 "voice_call_note_volleyball_en" = "Anunțuri internaționale · Doar scorul (3–2)";
 "voice_call_note_squash_zh" = "Anunțuri în chineză · 3–2 · 10–10 = 10 (Egalitate)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · Egalitate = “all” · Minge de ghem = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "Membru cu cont";
 "group_active_30d" = "Activ în ultimele 30 de zile";
@@ -1801,15 +1808,6 @@
 "group_lineup_conflict" = "Meciurile simultane trebuie să aibă terenuri și jucători diferiți.";
 "group_multi_match_hint" = "O activitate poate include mai multe meciuri. Membrii se înscriu la activitate; la stabilirea meciurilor, alege 2 înscriși pentru fiecare simplu sau 4 pentru fiecare dublu.";
 "group_single_match_hint" = "Fiecare activitate corespunde unui meci. Alege 2 membri înscriși pentru simplu sau 4 pentru dublu.";
-"group_rate_limited" = "Prea multe solicitări. Încearcă mai târziu.";
-"group_create_daily_limit" = "Ai atins limita de creare a grupurilor în 24 de ore. Încearcă mai târziu.";
-"group_join_daily_limit" = "Ai atins limita de aderare la grupuri în 24 de ore. Încearcă mai târziu.";
-"group_pending_request_limit" = "Prea multe cereri așteaptă aprobarea. Așteaptă o decizie sau retrage unele cereri.";
-"group_request_daily_limit" = "Grupul a atins limita cererilor de aderare în 24 de ore. Încearcă mai târziu.";
-"group_join_cooldown" = "După un refuz, trebuie să aștepți 24 de ore pentru a solicita din nou.";
-"group_result_group_daily_limit" = "Grupul a atins limita rezultatelor în 24 de ore. Încearcă mai târziu.";
-"group_result_submitter_daily_limit" = "Ai atins limita trimiterii rezultatelor în 24 de ore. Încearcă mai târziu.";
-"group_not_coach" = "Doar antrenorul poate programa sesiuni.";
 "group_activity_count" = "%1$d/%2$d înscriși";
 "group_activity_create_admin_hint" = "Activitățile sunt create de proprietarul grupului sau de un administrator";
 "group_activity_direct_hint" = "Alege direct dintre toți membrii activi ai grupului; înscrierea nu este necesară.";
@@ -1847,6 +1845,16 @@
 "group_ranking_sets" = "Scor";
 "group_ranking_title" = "Clasament %@";
 "group_ranking_wins" = "victorii";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "Prea multe solicitări. Încearcă mai târziu.";
+"group_create_daily_limit" = "Ai atins limita de creare a grupurilor în 24 de ore. Încearcă mai târziu.";
+"group_join_daily_limit" = "Ai atins limita de aderare la grupuri în 24 de ore. Încearcă mai târziu.";
+"group_pending_request_limit" = "Prea multe cereri așteaptă aprobarea. Așteaptă o decizie sau retrage unele cereri.";
+"group_request_daily_limit" = "Grupul a atins limita cererilor de aderare în 24 de ore. Încearcă mai târziu.";
+"group_join_cooldown" = "După un refuz, trebuie să aștepți 24 de ore pentru a solicita din nou.";
+"group_result_group_daily_limit" = "Grupul a atins limita rezultatelor în 24 de ore. Încearcă mai târziu.";
+"group_result_submitter_daily_limit" = "Ai atins limita trimiterii rezultatelor în 24 de ore. Încearcă mai târziu.";
+"group_not_coach" = "Doar antrenorul poate programa sesiuni.";
 "group_training_results_locked" = "Programele cu rezultate își păstrează orele și jucătorii. Poți edita locul și nota.";
 "group_temporary_hint" = "Membrii temporari nu au nevoie de cont și pot fi adăugați la introducerea rezultatelor.";
 
@@ -1859,7 +1867,6 @@
 "group_added_members" = "Adăugat";
 "group_authority_confirm" = "Confirmă rezultatul";
 "group_batch_names_hint" = "Un nume pe rând";
-"group_beta_notice" = "Grupurile sunt în faza beta. Unele funcții se pot schimba. Mulțumim că le încerci de la început.";
 "group_cancel_dissolve" = "Anulează dizolvarea";
 "group_cancel_dissolve_hint" = "Restaurează acest grup pentru a permite activități și ținerea scorului.";
 "group_cancel_training_hint" = "Meciurile încheiate rămân în istoric. Cele începute pot fi finalizate.";
@@ -1868,6 +1875,7 @@
 "group_clear_seat" = "Șterge";
 "group_common_names" = "Nume salvate";
 "group_complete_activity" = "Încheie activitatea";
+"group_complete_confirm" = "Verifică dacă toate meciurile au fost soluționate înainte de a încheia activitatea.";
 "group_completion_mode" = "Încheierea meciului";
 "group_default_rules" = "Regulile sportului";
 "group_discard_upload" = "Renunță la încărcare";
@@ -1936,6 +1944,8 @@
 "group_notice_activity_cancelled" = "Activitate anulată";
 "group_notice_result_pending" = "Rezultatul așteaptă confirmare";
 "group_notice_result_confirmed" = "Rezultat confirmat";
+"group_result_confirmed_toast" = "Rezultatul a fost confirmat și inclus în clasament";
+"group_result_submitted_toast" = "Rezultatul a fost trimis și așteaptă confirmarea";
 "group_notice_result_voided" = "Rezultat invalidat";
 "group_notice_role_changed" = "Rolul tău s-a schimbat";
 "group_notice_member_removed" = "Ai fost eliminat din grup";
@@ -2009,15 +2019,17 @@
 "group_empty_activities_hint" = "Creează o activitate la care membrii se pot înscrie. Înscrierile se închid când se ocupă toate locurile.";
 "group_temp_import_names" = "Importă numele salvate";
 "group_temp_import_count" = "Importă (%1$d)";
+"group_notice_target_unavailable" = "Acest conținut nu este disponibil sau nu mai aveți acces.";
 "group_result_information" = "Informații despre meci";
 "group_result_actions" = "Acțiuni pentru rezultat";
 "group_peer_confirmation" = "Confirmarea adversarului";
-"group_notice_target_unavailable" = "Acest conținut nu este disponibil sau nu mai aveți acces.";
+
+/* Group system notifications */
+"group_push_settings" = "Setări de notificări";
 "group_push_enabled" = "Notificări de grup";
 "group_push_group_enabled" = "Primește notificările acestui grup";
 "group_push_inbox_kept" = "Dezactivarea păstrează notificările din aplicație și mementourile de activități existente.";
 "group_push_permission" = "Activează notificările sistemului";
-"group_push_settings" = "Setări de notificări";
 
 // Shared group form controls
 "group_inline_seat_hint" = "Alege un loc, apoi un membru";
@@ -2035,34 +2047,45 @@
 "group_activity_my_registration" = "Înscrierea mea";
 "group_match_score" = "Scorul meciului";
 
+"group_best_of_format" = "Cel mai bun din %1$@ (sunt necesare %2$@ victorii)";
+
+"group_best_of_tennis_format" = "Cel mai bun din %1$@ (sunt necesare %2$@ victorii)";
+
+"group_temporary_member_count" = "%d membri";
+
 "group_lookup_available" = "Deschis";
 
-/* Group beta notice card. */
-"group_beta_badge" = "Beta";
-"group_beta_supported_label" = "Disponibil acum";
-"group_beta_feedback_prompt" = "Probleme sau sugestii?";
-"group_beta_feedback_action" = "Trimite feedback";
+"group_lookup_full_short" = "Complet";
+
+"group_lookup_closed_short" = "Închis";
+
+"group_lookup_archived_short" = "Arhivat";
+
+"group_lookup_closing_short" = "În curs de dizolvare";
+
+"group_lookup_pending_short" = "În așteptare";
+
+"group_lookup_member_short" = "Te-ai alăturat";
+
+"group_lookup_unavailable_short" = "Indisponibil";
+
+"group_join_scan_hint" = "Scanează codul QR al unui grup";
+
+"group_join_number_hint" = "6–8 cifre. Cere-l proprietarului grupului.";
+
+"group_request_join" = "Solicită înscrierea";
+
+"group_member_count_single" = "%d membru";
+
+"group_member_count_short" = "%d membri";
+
+"group_overdue_tasks" = "Sarcini restante";
 
 "group_member_results_title" = "Rezultatele membrului";
 
 "group_removed_members_expand" = "Extinde";
 "group_removed_members_collapse" = "Restrânge";
-"group_best_of_format" = "Cel mai bun din %1$@ (sunt necesare %2$@ victorii)";
-"group_member_count_single" = "%d membru";
-"group_member_count_short" = "%d membri";
-"group_lookup_closed_short" = "Închis";
-"group_lookup_closing_short" = "În curs de dizolvare";
-"group_lookup_member_short" = "Te-ai alăturat";
-"group_lookup_unavailable_short" = "Indisponibil";
-"group_join_scan_hint" = "Scanează codul QR al unui grup";
-"group_join_number_hint" = "6–8 cifre. Cere-l proprietarului grupului.";
-"group_request_join" = "Solicită înscrierea";
-"group_overdue_tasks" = "Sarcini restante";
-"group_apply_shift" = "Aplică modificările";
-"group_transfer_submit" = "Transferă";
-"group_rename_member" = "Redenumește";
-"group_set_admin" = "Numește administrator";
-"group_set_member" = "Retrage rolul de administrator";
+
 "group_confirm_authority_message" = "Toți jucătorii sunt membri temporari sau adversarii nu au un jucător cu cont care poate confirma. Proprietarul trebuie să verifice jucătorii și scorul. Confirmarea include rezultatul în evidențe și îl indică pe proprietar ca persoană care a confirmat.";
 "group_confirm_result_message" = "După confirmare, rezultatul intră în evidențele ambelor părți și nu poate fi modificat. Pentru corectare, anulează-l mai întâi.";
 "group_confirm_member_message" = "Confirmă jucătorii și scorul pentru a include rezultatul în evidențe. Pentru corectare, cere unui gestionar să anuleze rezultatul inițial.";
@@ -2072,14 +2095,22 @@
 "group_void_confirmed_message" = "Rezultatul nu va mai conta în statistici. Statisticile și clasamentele ambelor părți vor fi recalculate. Scorul inițial și motivul rămân vizibile membrilor grupului. Jucătorii și expeditorul vor fi notificați.";
 "group_remove_member_message" = "Elimini %@? Va trebui să solicite din nou înscrierea.";
 "group_reload_version_message" = "Renunți la modificările nesalvate ale programului meciurilor și încarci ultimul program salvat?";
+"group_apply_shift" = "Aplică modificările";
+
+"group_transfer_submit" = "Transferă";
+
 "group_transfer_confirmation" = "Transferi proprietatea către %@? Vei deveni membru obișnuit.";
+
 "group_approve_confirmation" = "%@ va deveni membru al grupului și va putea vedea activitățile și rezultatele.";
+
 "group_reject_confirmation" = "După respingere, %@ va trebui să trimită o nouă cerere.";
-"group_lookup_full_short" = "Complet";
-"group_lookup_archived_short" = "Arhivat";
-"group_lookup_pending_short" = "În așteptare";
-"group_temporary_member_count" = "%d membri";
-"group_best_of_tennis_format" = "Cel mai bun din %1$@ (sunt necesare %2$@ victorii)";
+
+"group_rename_member" = "Redenumește";
+
+"group_set_admin" = "Numește administrator";
+
+"group_set_member" = "Retrage rolul de administrator";
+
 "group_rename_member_title" = "Redenumește";
 
 "group_copy_transfer_title" = "Transferă proprietatea";
@@ -2194,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "Activități trecute";
 
-"group_copy_beta_feedback_action" = "Trimite feedback";
 
 "group_copy_doubles" = "Dublu";
 
@@ -2230,7 +2260,6 @@
 
 "group_copy_group_qr" = "Codul QR al grupului";
 
-"group_copy_beta_notice" = "Grupurile sunt în faza beta. Unele funcții se pot schimba. Mulțumim că le încerci de la început.";
 
 "group_copy_created" = "Grup creat";
 
@@ -2374,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "Activitățile sunt create de proprietarul grupului sau de un administrator";
 
-"group_copy_beta_badge" = "Beta";
 
 "group_copy_add_set" = "Adaugă scorul unui game";
 
@@ -2386,7 +2414,6 @@
 
 "group_copy_join_message" = "Mesaj pentru cererea de aderare (opțional)";
 
-"group_copy_beta_supported_label" = "Disponibil acum";
 
 "group_copy_open" = "Alătură-te direct";
 
@@ -2438,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "Sarcini restante";
 
-"group_copy_beta_feedback_prompt" = "Probleme sau sugestii?";
 
 "group_copy_invite" = "Invită coechipieri";
 
@@ -2482,6 +2508,8 @@
 "group_notice_training_changed" = "Antrenament actualizat";
 "group_notice_training_cancelled" = "Antrenament anulat";
 "group_notice_leave_changed" = "Absență actualizată";
+
+/* Group report evidence */
 "group_report_evidence_title" = "Dovezi în imagini (opțional)";
 "group_report_evidence_hint" = "Cel mult 3 imagini JPG sau PNG, de maximum 2 MB fiecare. Sunt vizibile doar pentru dvs. și platformă.";
 "group_report_add_image" = "Adaugă imagine";
@@ -2587,18 +2615,15 @@
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "Setări de proiectare";
-"multi_score_display_previous" = "Pagina de afișare anterioară";
-"multi_score_display_next" = "Pagina de afișare următoare";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "Pagina de afișare %d din %d, jucătorii de la %d la %d";
+// Basketball custom duration
 "basketball_period_minutes" = "Durarea unui sfert (min)";
 "basketball_overtime_minutes" = "Durata prelungirii (min)";
 "basketball_edit_timing" = "Editează duratele";
 "basketball_reset_current_clock" = "Resetează ceasul curent la %@";
 "basketball_record_timing" = "%@ · sferturi de %d min · prelungire de %d min";
 "basketball_custom_fiba_note" = "Personalizat respectă regulile FIBA.";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "Introduceți un număr întreg de la 3 la 50";
 "multi_score_common_counts" = "Număruri obișnuite de jucători";
@@ -2639,6 +2664,43 @@
 "multi_score_color_rose" = "Roz";
 "multi_score_color_clay" = "Teracotă";
 "multi_score_color_olive" = "Măsliniu";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "Stil";
+"style_workbench_reset" = "Restabilește stilul implicit";
+"style_workbench_reset_short" = "Resetare";
+"style_workbench_theme" = "Tema";
+"style_workbench_background" = "Fundal";
+"style_workbench_font" = "Font";
+"style_workbench_free" = "Editare liberă";
+"style_workbench_server" = "Indicator de serviciu";
+"style_workbench_phone" = "Acest dispozitiv";
+"style_workbench_cast" = "Proiectare";
+"style_workbench_full_preview" = "Previzualizare completă";
+"style_workbench_back" = "Înapoi la editor";
+"style_workbench_current" = "Tema curentă";
+"style_workbench_available" = "Teme disponibile";
+"style_workbench_photo" = "Fundal foto";
+"style_workbench_settings" = "Setări";
+"style_workbench_select_photo" = "Alege o fotografie";
+"style_workbench_restore_photo" = "Folosește fundalul implicit";
+"style_workbench_dim" = "Întunecarea fundalului";
+"style_workbench_opacity" = "Opacitatea panoului";
+"style_workbench_score_font" = "Font scor";
+"style_workbench_name_font" = "Fontul numelui";
+"style_workbench_name_default" = "Implicit";
+"style_workbench_name_rounded" = "Rotunjit";
+"style_workbench_name_serif" = "Cu serife";
+"style_workbench_server_visible" = "Afișează indicatorul de serviciu";
+"style_workbench_match_title" = "Titlul meciului";
+"style_workbench_team_name" = "Numele echipei";
+"style_workbench_player_name" = "Nume jucător";
+"style_workbench_main_score" = "Scor principal";
+"style_workbench_set_score" = "Seturi";
+"style_workbench_game_score" = "Ghemuri";
+"style_workbench_set_game_score" = "Seturi și game-uri";
+"style_workbench_photo_failed" = "Nu s-a putut deschide fotografia. Alege o altă imagine.";
+"style_workbench_image_advice" = "Folosește o imagine 16:9 în orientare peisaj, de exemplu 1920×1080. Imaginile umplu ecranul cu o decupare centrată.";
 
 "style_server_arrow" = "Săgeata implicită";
 "style_server_sport" = "Pictogramă sportivă";
@@ -2739,48 +2801,12 @@
 "billiards_group_new_member" = "Numele membrului temporar";
 "billiards_group_add_member" = "Adaugă membru temporar";
 "billiards_group_points" = "Puncte nete";
+"billiards_group_average_points" = "Medie";
 "billiards_group_wins" = "Victorii";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "Notificare de versiune pentru grupurile de biliard";
 "group_billiards_create_notice_message" = "Grupurile de biliard necesită iScoreboard %@ sau o versiune ulterioară.\n\nNoile versiuni sunt lansate treptat pe diferite platforme și în magazinele de aplicații. Membrii care nu au actualizat aplicația sau pe a căror platformă noua versiune nu este încă disponibilă nu se pot alătura și nu pot utiliza momentan grupurile de biliard.\n\nDupă crearea grupului, reamintește-le membrilor invitați să actualizeze aplicația. Cei pe a căror platformă noua versiune nu este încă disponibilă vor trebui să aștepte lansarea acesteia.";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "Stil";
-"style_workbench_reset" = "Restabilește stilul implicit";
-"style_workbench_reset_short" = "Resetare";
-"style_workbench_theme" = "Tema";
-"style_workbench_background" = "Fundal";
-"style_workbench_font" = "Font";
-"style_workbench_free" = "Editare liberă";
-"style_workbench_server" = "Indicator de serviciu";
-"style_workbench_phone" = "Acest dispozitiv";
-"style_workbench_cast" = "Proiectare";
-"style_workbench_full_preview" = "Previzualizare completă";
-"style_workbench_back" = "Înapoi la editor";
-"style_workbench_current" = "Tema curentă";
-"style_workbench_available" = "Teme disponibile";
-"style_workbench_photo" = "Fundal foto";
-"style_workbench_settings" = "Setări";
-"style_workbench_select_photo" = "Alege o fotografie";
-"style_workbench_restore_photo" = "Folosește fundalul implicit";
-"style_workbench_dim" = "Întunecarea fundalului";
-"style_workbench_opacity" = "Opacitatea panoului";
-"style_workbench_score_font" = "Font scor";
-"style_workbench_name_font" = "Fontul numelui";
-"style_workbench_name_default" = "Implicit";
-"style_workbench_name_rounded" = "Rotunjit";
-"style_workbench_name_serif" = "Cu serife";
-"style_workbench_server_visible" = "Afișează indicatorul de serviciu";
-"style_workbench_match_title" = "Titlul meciului";
-"style_workbench_team_name" = "Numele echipei";
-"style_workbench_player_name" = "Nume jucător";
-"style_workbench_main_score" = "Scor principal";
-"style_workbench_set_score" = "Seturi";
-"style_workbench_game_score" = "Ghemuri";
-"style_workbench_set_game_score" = "Seturi și game-uri";
-"style_workbench_photo_failed" = "Nu s-a putut deschide fotografia. Alege o altă imagine.";
-"style_workbench_image_advice" = "Folosește o imagine 16:9 în orientare peisaj, de exemplu 1920×1080. Imaginile umplu ecranul cu o decupare centrată.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "Gratuit";
@@ -2789,63 +2815,18 @@
 "style_workbench_photo_source_default" = "Fotografie implicită";
 "style_workbench_photo_source_custom" = "Fotografie proprie";
 "style_workbench_photo_crop_notice" = "Imaginea este decupată din centru pentru a umple ecranul";
+
 "billiards_group_switch_to_two" = "S-a trecut la 2 jucători";
-"group_complete_confirm" = "Verifică dacă toate meciurile au fost soluționate înainte de a încheia activitatea.";
 "billiards_group_score_panel_positive" = "Pozitiv";
 "billiards_group_score_panel_negative" = "Negativ";
 "group_error_applicant_inactive" = "Contul solicitantului este inactiv. Cererea nu poate fi aprobată.";
-"basketball_auto_buzzer" = "Sirenă auto";
-"basketball_auto_buzzer_on" = "Sirena automată pornită (sună la 00:00)";
-"basketball_auto_buzzer_off" = "Sirena automată oprită";
-"scoreboard_sound_disabled_hint" = "Efectele sonore sunt dezactivate. Activează-le în Configurări.";
-"linked_score_accept" = "Acceptă";
-"linked_score_error_title" = "Conectare eșuată";
-"linked_score_control_timeout" = "Preia controlul · Timp de așteptare expirat · Reîncearcă";
-"watch_sync_hero_title" = "Legătură ceas";
-"linked_score_takeover" = "Preia controlul";
-"linked_score_persistence_failed" = "Conectare telefon–ceas · Salvare eșuată: %@";
-"linked_score_sync_timeout" = "Timp de așteptare expirat · În așteptarea sincronizării";
-"watch_link_title" = "Legătură ceas";
-"linked_score_phone_started_scoreboard" = "Conectare telefon–ceas · Jocul a început";
-"linked_score_reject" = "Respinge";
 
-"linked_score_simultaneous_edit" = "Au fost făcute modificări pe ambele dispozitive. Verifică scorul.";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "Instrumente";
+"home_all_items" = "Toate proiectele";
 "watch_team_red" = "Roșu";
 "watch_team_blue" = "Albastru";
 "badminton_singles_doubles" = "Simplu/dublu";
-"sets_label" = "Seturi";
-"best_of_3_sets" = "2 victorii din 3";
-"best_of_5_sets" = "3 victorii din 5";
-"best_of_7_sets" = "4 victorii din 7";
-"sets_3_best_of_2" = "2 victorii din 3";
-"sets_5_best_of_3" = "3 victorii din 5";
-"tool_points_table" = "Clasament";
-"time_tool_title" = "Ceas cu clapete";
-"legal_consent_toggle" = "Acceptați Termenii și condițiile și Politica de confidențialitate";
-"record_start_time" = "Ora de început";
-"linked_score_confirm_title" = "Conectare telefon–ceas?";
-"linked_score_setup_rules_sets" = "%d seturi";
-"linked_score_sport_badminton" = "🏸 Badminton simplu";
-"linked_score_sport_badminton_doubles" = "🏸 Badminton dublu";
-"linked_score_sport_pingpong" = "🏓 Tenis de masă Simplu";
-"linked_score_sport_pingpong_doubles" = "🏓 Tenis de masă dublu";
-"linked_score_sport_tennis" = "🎾 Tenis simplu";
-"linked_score_sport_tennis_doubles" = "🎾 Tenis Dublu";
-"linked_score_sport_pickleball" = "🏓 Pickleball simplu";
-"linked_score_sport_pickleball_doubles" = "🏓 Pickleball Dublu";
-"linked_score_sport_archery" = "🏹 Tir cu arcul";
-"linked_score_sport_snooker" = "🎱 Snooker";
-"watch_sync_usage_title" = "Cum se utilizează";
-"linked_score_connected" = "Conectat";
-"cast_title" = "Proiectare";
-
-
-/* Additional UI copy */
-"home_all_items" = "Toate proiectele";
 "cube_hold_to_start" = "Ține apăsat 0,5 s pentru a începe";
 "cube_hold" = "Ține apăsat pentru a începe";
 "guandan_level" = "Nivel";
@@ -2860,12 +2841,18 @@
 "basketball_setup_title" = "Baschet: Configurare";
 "badminton_setup_title" = "Badminton: Configurare";
 "tennis_setup_title" = "Tenis: Configurare";
+"sets_label" = "Seturi";
+"best_of_3_sets" = "2 victorii din 3";
+"best_of_5_sets" = "3 victorii din 5";
+"best_of_7_sets" = "4 victorii din 7";
 "tennis_games_per_set_label" = "Game-uri pe set";
 "tennis_set_tiebreak_label" = "Departajare";
 "tennis_set_count_label" = "Seturi";
 "tennis_tiebreak_label" = "Departajare";
 "tennis_auto_change_sides" = "Schimbarea automată a terenurilor";
 "sets_1" = "1 set";
+"sets_3_best_of_2" = "2 victorii din 3";
+"sets_5_best_of_3" = "3 victorii din 5";
 "badminton_auto_change_sides" = "Schimbarea automată a terenurilor";
 "team_or_player_name" = "Numele echipei sau al jucătorului";
 "tap_to_quick_use" = "Atinge pentru a începe imediat";
@@ -2882,10 +2869,12 @@
 "halftime_break" = "Pauză între reprize";
 "rest_title_set_end" = "Setul %d s-a încheiat";
 "rest_title_mid_game" = "Setul %d · Pauză la mijlocul jocului";
+"tool_points_table" = "Clasament";
 "random_grouping" = "Echipe aleatorii";
 "no_players" = "Niciun jucător";
 "add_player" = "Adaugă jucător";
 "add_player_title" = "Adaugă jucător";
+"time_tool_title" = "Ceas cu clapete";
 "enter_barrage_content" = "Introdu mesajul derulant";
 "barrage_content" = "Mesaj derulant";
 "archery_wait_turn" = "Cealaltă parte trage în continuare";
@@ -2914,6 +2903,7 @@
 "legal_summary_title" = "Cum folosim datele";
 "legal_summary_body" = "• Scorurile, temporizatoarele, evidența meciurilor și rezervările se păstrează pe acest dispozitiv.\n• Aplicația folosește Umeng Analytics, un SDK terț, pentru a măsura utilizarea aplicației și a îmbunătăți experiența. Pentru detalii, consultă politica de confidențialitate.";
 "legal_consent_checkbox_markdown" = "Am citit și accept: [Termeni și condiții](%@) și [Politica de confidențialitate](%@)";
+"legal_consent_toggle" = "Acceptați Termenii și condițiile și Politica de confidențialitate";
 "legal_decline" = "Nu acum";
 "legal_decline_title" = "Este necesar acordul tău";
 "legal_decline_message" = "Până când îți dai acordul, aplicația nu pornește Umeng Analytics, iar funcțiile principale rămân indisponibile. Poți închide aplicația și decide mai târziu.";
@@ -2928,6 +2918,7 @@
 "language_restart_note" = "Repornește aplicația pentru a aplica schimbarea limbii";
 "share_match_record" = "Înregistrare meci";
 "deleting_record" = "Se șterge înregistrarea...";
+"record_start_time" = "Ora de început";
 "record_end_time" = "Ora de sfârșit";
 "set_end_winner_format" = "Setul %d s-a încheiat · %@ Câștigă";
 "schedule_entry_hint" = "Vezi programul și creează rezervări";
@@ -2957,20 +2948,39 @@
 "linked_score_watch_start_guide_message" = "Atinge butonul ceasului din dreapta pentru a trimite meciul. Ceasul controlează scorul, iar telefonul îl afișează și salvează înregistrarea.";
 "linked_score_watch_rejected" = "Cererea de punctaj conectat a fost respinsă pe ceas.";
 "linked_score_watch_timeout" = "Timpul de așteptare a confirmării pe ceas a expirat.";
+"linked_score_takeover" = "Preia controlul";
 "linked_score_resync" = "Sincronizează scorul";
 "linked_score_end" = "Încheie punctajul conectat";
 "linked_watch_backgrounded" = "⚠️ Aplicația de pe ceas a trecut în fundal. Vrei să preiei controlul scorului?";
 "linked_score_watch_reclaim_title" = "Ceasul cere controlul scorului";
 "linked_score_watch_reclaim_message" = "Lași ceasul să preia controlul scorului? Ai 5 secunde să răspunzi.";
 "linked_score_phone_follower" = "Ceasul controlează scorul";
+"linked_score_confirm_title" = "Conectare telefon–ceas?";
+"linked_score_phone_started_scoreboard" = "Conectare telefon–ceas · Jocul a început";
+"linked_score_accept" = "Acceptă";
+"linked_score_reject" = "Respinge";
 "linked_score_setup_rules" = "%1$d seturi · %2$d puncte";
+"linked_score_setup_rules_sets" = "%d seturi";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 Badminton simplu";
+"linked_score_sport_badminton_doubles" = "🏸 Badminton dublu";
+"linked_score_sport_pingpong" = "🏓 Tenis de masă Simplu";
+"linked_score_sport_pingpong_doubles" = "🏓 Tenis de masă dublu";
+"linked_score_sport_tennis" = "🎾 Tenis simplu";
+"linked_score_sport_tennis_doubles" = "🎾 Tenis Dublu";
+"linked_score_sport_pickleball" = "🏓 Pickleball simplu";
+"linked_score_sport_pickleball_doubles" = "🏓 Pickleball Dublu";
+"linked_score_sport_archery" = "🏹 Tir cu arcul";
 "linked_score_sport_eight_ball" = "🎱 Bila 8";
 "linked_score_sport_nine_ball" = "🎱 Bila 9 — puncte";
+"linked_score_sport_snooker" = "🎱 Snooker";
+"watch_link_title" = "Legătură ceas";
 "watch_link_help" = "În configurarea unui sport compatibil, alege „Începe pe Apple Watch”. Înregistrează punctele pe ceas și urmărește scorul pe telefon.";
+"watch_sync_hero_title" = "Legătură ceas";
 "watch_sync_hero_description" = "Sincronizează scorul în direct între telefon și ceas, partajează numele salvate și primește automat înregistrările meciurilor și ale exercițiilor de aruncări încheiate pe ceas.";
 "watch_sync_action_refresh" = "Reîmprospătează";
+"watch_sync_usage_title" = "Cum se utilizează";
 "watch_sync_usage_prerequisite" = "Instalează iScoreboard pe telefon și pe ceas și păstrează dispozitivele asociate.";
 "watch_sync_usage_tab_live_scoring" = "Punctaj în direct";
 "watch_sync_usage_tab_common_names" = "Nume salvate";
@@ -3027,6 +3037,8 @@
 "setup_break_side" = "Deschiderea primului joc";
 "foosball_default_red_doubles" = "Roșu A/Roșu B";
 "foosball_default_blue_doubles" = "Albastru A/Albastru B";
+"eight_ball_race_to" = "Cursă la";
+"eight_ball_race_help_detail" = "Alege 3. Câștigă meciul partea care câștigă prima 3 jocuri.";
 "eight_ball_team1_gets" = "Handicap · Roșu";
 "eight_ball_team2_gets" = "Handicap · Albastru";
 "eight_ball_handicap_racks_format" = "Manșe de handicap: %d";
@@ -3056,6 +3068,7 @@
 "record_date" = "Data meciului";
 "tennis_point_score" = "Puncte";
 "watch_set_end_format" = "Setul %d s-a încheiat";
+"linked_score_error_title" = "Conectare eșuată";
 "linked_score_force_takeover" = "Forțează preluarea controlului";
 "linked_score_force_takeover_confirm" = "Preia oricum controlul";
 "linked_score_force_takeover_warning" = "Acțiunile de pe ceas care nu s-au sincronizat se pot pierde. Telefonul va continua de la ultimul scor confirmat.";
@@ -3065,28 +3078,38 @@
 "linked_score_phone_controller" = "Telefonul controlează scorul";
 "linked_score_watch_controller" = "Ceasul controlează scorul";
 "linked_score_watch_control_readonly_toast" = "Ceasul controlează scorul";
+"linked_score_connected" = "Conectat";
 "linked_score_disconnected" = "Neconectat";
 "linked_score_interrupted" = "Conexiune întreruptă";
+"linked_score_persistence_failed" = "Conectare telefon–ceas · Salvare eșuată: %@";
+"linked_score_control_timeout" = "Preia controlul · Timp de așteptare expirat · Reîncearcă";
+"linked_score_sync_timeout" = "Timp de așteptare expirat · În așteptarea sincronizării";
 "soft_tennis_games_per_set" = "Game-uri pe set";
 "official_break_countdown" = "Pauza se încheie în %d s";
 "official_break_skip" = "Sari peste pauză";
 "official_break_start" = "Pornește pauza oficială";
 "record_note_empty" = "Adaugă o notă";
+"cast_title" = "Proiectare";
 "cast_disconnected" = "Neconectat";
 "cast_official_break" = "Pauza oficială";
 "cast_shot_clock_format" = "Timp de atac %d";
 "record_note_more_actions" = "Mai multe acțiuni de notă";
 "record_note_voice_play_failed" = "Nu s-a putut reda nota vocală. Încearcă din nou.";
 "sync_display_waiting_message" = "Deschide o tabelă de scor pe dispozitivul de control";
+"basketball_auto_buzzer" = "Sirenă auto";
+"basketball_auto_buzzer_on" = "Sirena automată pornită (sună la 00:00)";
+"basketball_auto_buzzer_off" = "Sirena automată oprită";
+"scoreboard_sound_disabled_hint" = "Efectele sonore sunt dezactivate. Activează-le în Configurări.";
+
 "linked_score_shared_mode" = "Înregistrează puncte pe ambele dispozitive";
 "linked_score_shared_start_guide_message" = "Atinge butonul ceasului. După acceptarea cererii, poți înregistra puncte de pe oricare dintre dispozitive.";
 "linked_score_rename_unavailable" = "Oprește înregistrarea comună a scorului înainte de a schimba numele jucătorilor.";
 "linked_score_reset_unavailable" = "Când înregistrezi scorul pe ambele dispozitive, încheie meciul în curs înainte de a începe altul.";
 "watch_sync_shared_usage_step_2" = "Trimite meciul pe ceas. După acceptarea cererii, poți înregistra puncte de pe oricare dintre dispozitive.";
 "watch_sync_shared_usage_step_3" = "Scorul se actualizează pe ambele dispozitive. La finalul meciului, telefonul salvează înregistrarea.";
+"linked_score_simultaneous_edit" = "Au fost făcute modificări pe ambele dispozitive. Verifică scorul.";
 
-"group_result_confirmed_toast" = "Rezultatul a fost confirmat și inclus în clasament";
-"group_result_submitted_toast" = "Rezultatul a fost trimis și așteaptă confirmarea";
+/* Activity match actions */
 "group_activity_edit_lineup" = "Programează meciuri";
 "group_activity_all_sessions" = "Vezi meciurile";
 "group_activity_session_detail" = "Detaliile meciului";

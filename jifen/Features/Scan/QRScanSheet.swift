@@ -70,6 +70,7 @@ struct QRScanSheet: View {
                                 }
                                 .buttonStyle(.borderedProminent)
                                 .tint(Theme.primary)
+                                .foregroundStyle(Theme.textOnPrimary)
                                 .accessibilityIdentifier("qr_scan_open_settings")
                             } else {
                                 Text(groupText("album", "Choose photo"))

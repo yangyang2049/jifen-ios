@@ -7,7 +7,7 @@ func nineBallText(_ key: String, _ fallback: String) -> String {
 }
 
 enum NineBallPointField: String, CaseIterable, Identifiable {
-    case bigGold, smallGold, goldenNine, normalWin, foul, thirdFoul
+    case bigGold, smallGold, goldenNine, normalWin, ballInHand, foul, thirdFoul
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -15,6 +15,7 @@ enum NineBallPointField: String, CaseIterable, Identifiable {
         case .smallGold: nineBallText("nine_ball_small_gold", "Small gold")
         case .goldenNine: nineBallText("nine_ball_golden_nine", "Golden 9")
         case .normalWin: nineBallText("nine_ball_normal_win", "Normal win")
+        case .ballInHand: nineBallText("nine_ball_ball_in_hand", "Ball in hand")
         case .foul: nineBallText("nine_ball_foul", "Foul")
         case .thirdFoul: nineBallText("nine_ball_third_foul", "Third-foul loss")
         }
@@ -25,12 +26,10 @@ enum NineBallPointField: String, CaseIterable, Identifiable {
         case .smallGold: \.smallGold
         case .goldenNine: \.goldenNine
         case .normalWin: \.normalWin
+        case .ballInHand: \.ballInHand
         case .foul: \.foul
         case .thirdFoul: \.thirdFoul
         }
-    }
-    static func summary(for family: NineBallRuleFamily) -> [Self] {
-        [.foul, .normalWin, .smallGold, .bigGold] + (family == .folk ? [.goldenNine] : [])
     }
 }
 private struct NineBallFieldScrollTarget: Equatable {
@@ -45,7 +44,8 @@ struct NineBallSetupDialogView: View {
     var onConfirm: (SportsSetupResult) -> Void
     var onCancel: (() -> Void)?
     var groupSelection: GroupSetupSelection? = nil
-    @State private var family: NineBallRuleFamily = .folk
+    @State private var family: NineBallSetupFamily = .folk
+    @State private var classic = NineBallChaseConfig(goldenNine: 8)
     @State private var folk = NineBallChaseConfig()
     @State private var tournament = NineBallChaseConfig(ruleFamily: .tournament)
     @State private var playerCount = 2
@@ -74,36 +74,60 @@ struct NineBallSetupDialogView: View {
 
     private var canStartOnWatch: Bool {
         groupSelection == nil
+            // Classic (ruleVersion 1) has no Watch mirror; keep it on the phone.
+            && !family.isClassic
             && AppFeatureFlags.watchLinkEntryEnabled
             && AppFeatureFlags.isWatchLinkSupportedOnCurrentDevice
             && supportsWatchProject
     }
 
     private var isFolk: Bool { family == .folk }
-    private var count: Int { isFolk ? playerCount : 2 }
-    private var config: NineBallChaseConfig { isFolk ? folk : tournament }
-    private var configBinding: Binding<NineBallChaseConfig> { isFolk ? $folk : $tournament }
-    private var breaker: Binding<Int> { isFolk ? $folkBreaker : $tournamentBreaker }
-    private var fields: [NineBallPointField] { isFolk ? [.bigGold, .smallGold, .goldenNine, .normalWin, .foul] : [.bigGold, .smallGold, .normalWin, .foul, .thirdFoul] }
+    private var count: Int { family.allowsThreeOrFourPlayers ? playerCount : 2 }
+    private var config: NineBallChaseConfig {
+        switch family {
+        case .classic: classic
+        case .folk: folk
+        case .tournament: tournament
+        }
+    }
+    private var configBinding: Binding<NineBallChaseConfig> {
+        switch family {
+        case .classic: $classic
+        case .folk: $folk
+        case .tournament: $tournament
+        }
+    }
+    private var breaker: Binding<Int> {
+        switch family {
+        case .classic: .constant(0)
+        case .folk: $folkBreaker
+        case .tournament: $tournamentBreaker
+        }
+    }
+    private var fields: [NineBallPointField] { family.pointFields }
+    /// Groups keep their two sanctioned families; classic is a personal preset only.
+    private var visibleFamilies: [NineBallSetupFamily] {
+        groupSelection == nil ? NineBallSetupFamily.allCases : [.folk, .tournament]
+    }
     private var modified: Bool {
-        config != .preset(config.pointScheme, family: family) || breaker.wrappedValue != 0 || !inputsValid
+        config != family.preset(scheme: config.pointScheme) || breaker.wrappedValue != 0 || !inputsValid
     }
     private var canStart: Bool { inputsValid && groupSelection?.ready(Array(0..<count)) != false }
     private var inputsValid: Bool {
         fields.allSatisfy { field in
             let value = pointDrafts[draftKey(field)] ?? String(config[keyPath: field.keyPath])
             return Int(value).map { (1...99).contains($0) } ?? false
-        } && (isFolk || !customRacksActive || Int(customRacksText).map { (1...99).contains($0) } ?? false)
+        } && (family != .tournament || !customRacksActive || Int(customRacksText).map { (1...99).contains($0) } ?? false)
     }
     private func draftKey(_ field: NineBallPointField) -> String { family.rawValue + field.rawValue }
     var body: some View {
         AdaptiveSetupDialogLayout(maxHeight: maxDialogHeight) {
             ZStack {
-                HStack(spacing: 6) {
-                    AppCatalogIcon(gameType: .nineBall, size: 17)
-                    Text(nineBallText("nine_ball_rules_title", "Nine-ball chase"))
-                        .font(.system(size: 20, weight: .medium)).foregroundStyle(Theme.textPrimary)
-                }.padding(.horizontal, 44)
+                SetupDialogHeaderTitle(
+                    gameType: .nineBall,
+                    title: nineBallText("nine_ball_rules_title", "Nine-ball chase"),
+                    horizontalPadding: 48
+                )
                 HStack {
                     Spacer()
                     Button { focusedInput = nil; showRules = true } label: {
@@ -112,17 +136,24 @@ struct NineBallSetupDialogView: View {
                     }.buttonStyle(.plain).accessibilityLabel(nineBallText("nine_ball_rules_help", "Format guide"))
                         .accessibilityIdentifier("nine_ball_setup_help")
                 }.padding(.horizontal, 8)
-            }.frame(height: 56)
+            }.frame(height: SetupDialogHeaderMetrics.height)
         } content: { maxContentHeight in
             ScrollViewReader { scrollProxy in
             AdaptiveSetupDialogScrollView(maxHeight: maxContentHeight) {
                 VStack(spacing: 18) {
                     groupSelection?.projectRow
                     Picker("", selection: $family) {
-                        Text(nineBallText("nine_ball_folk", "Casual chase")).tag(NineBallRuleFamily.folk)
-                        Text(nineBallText("nine_ball_tournament", "Tournament points")).tag(NineBallRuleFamily.tournament)
+                        ForEach(visibleFamilies) { option in
+                            Text(option.title).tag(option)
+                        }
                     }.pickerStyle(.segmented).accessibilityIdentifier("nine_ball_family")
-                    if isFolk {
+                    if family.isClassic {
+                        Text(nineBallText("nine_ball_compare_accumulate", "Scorer gains; opponent’s score stays unchanged."))
+                            .font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("nine_ball_classic_note")
+                    }
+                    if family.allowsThreeOrFourPlayers {
                         Picker("", selection: $playerCount) {
                             ForEach(2...4, id: \.self) { n in
                                 Text(String.localizedStringWithFormat(NSLocalizedString("players_count_format", value: "%d players", comment: ""), n)).tag(n)
@@ -140,13 +171,15 @@ struct NineBallSetupDialogView: View {
                         }
                     }
                     if groupSelection == nil { ParticipantDuplicateNamesHint(names: Array(playerNames.prefix(count))) }
-                    Text(NineBallPointField.summary(for: family).map { "\($0.title) \(config[keyPath: $0.keyPath])" }.joined(separator: " · "))
+                    Text(family.summaryFields.map { "\($0.title) \(config[keyPath: $0.keyPath])" }.joined(separator: " · "))
                         .font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("nine_ball_point_summary")
                     VStack(spacing: 0) {
                         Divider()
                         HStack(spacing: 12) {
-                            Text(nineBallText("nine_ball_points_break", "Points & break"))
+                            Text(family.isClassic
+                                 ? nineBallText("nine_ball_chase_points", "Event points")
+                                 : nineBallText("nine_ball_points_break", "Points & break"))
                                 .font(.system(size: 14)).foregroundStyle(Theme.textPrimary)
                             Spacer(minLength: 4)
                             if modified {
@@ -164,7 +197,11 @@ struct NineBallSetupDialogView: View {
                         }
                         if expanded { adjustments }
                     }
-                }.padding(.horizontal, 20).padding(.bottom, 16)
+                }
+                .disabled(isSendingSetupToWatch)
+                .padding(.horizontal, 20)
+                .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
+                .padding(.bottom, 16)
             }
             .task(id: NineBallFieldScrollTarget(fieldID: focusedInput, viewportHeight: maxContentHeight)) {
                 guard let fieldID = focusedInput else { return }
@@ -255,7 +292,12 @@ struct NineBallSetupDialogView: View {
                 ))
             }
         }
-        .sheet(isPresented: $showRules) { NavigationStack { NineBallRulesView(folk: folk, tournament: tournament) } }
+        .sheet(isPresented: $showRules) {
+            NavigationStack {
+                NineBallRulesView(folk: folk, tournament: tournament,
+                                 classic: groupSelection == nil ? classic : nil)
+            }
+        }
         .sheet(isPresented: Binding(get: { activeNameIndex != nil }, set: { if !$0 { activeNameIndex = nil } })) {
             if let index = activeNameIndex {
                 CommonNameSelectorDialog(nameType: .player,
@@ -313,19 +355,22 @@ struct NineBallSetupDialogView: View {
                 }
             }
             ForEach(fields) { field in pointRow(field) }
-            Divider().padding(.vertical, 4)
-            HStack {
-                Text(nineBallText("nine_ball_first_breaker", "First break"))
-                Spacer()
-                Picker("", selection: breaker) {
-                    ForEach(0..<count, id: \.self) { Text(resolvedName($0)).tag($0) }
-                }.pickerStyle(.menu).tint(Theme.primary)
+            // Classic has no rack tracking: no first break, handoff, break order or rack count.
+            if !family.isClassic {
+                Divider().padding(.vertical, 4)
+                HStack {
+                    Text(nineBallText("nine_ball_first_breaker", "First break"))
+                    Spacer()
+                    Picker("", selection: breaker) {
+                        ForEach(0..<count, id: \.self) { Text(resolvedName($0)).tag($0) }
+                    }.pickerStyle(.menu).tint(Theme.primary)
+                }
             }
             if isFolk {
                 if count > 2 { Toggle(nineBallText("nine_ball_small_gold_all_pay", "Small gold: all opponents pay"), isOn: $folk.smallGoldAllPay) }
                 Toggle(nineBallText("nine_ball_gold_retains_break", "Big gold / golden 9 winner breaks"), isOn: $folk.goldRetainsBreak)
                 Toggle(nineBallText("nine_ball_handoff_enabled", "Allow handoff"), isOn: $folk.handoffEnabled)
-            } else {
+            } else if family == .tournament {
                 HStack {
                     Text(nineBallText("nine_ball_break_rule", "Break order")); Spacer()
                     Picker("", selection: $tournament.breakRule) {
@@ -333,7 +378,7 @@ struct NineBallSetupDialogView: View {
                         Text(nineBallText("nine_ball_alternate_breaks", "Alternate breaks")).tag(NineBallBreakRule.alternate)
                     }.pickerStyle(.menu).tint(Theme.primary)
                 }
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text(nineBallText("nine_ball_total_racks", "Total racks"))
                     NineBallWrappingLayout(spacing: 8) {
                         ForEach([1, 5, 10, 20], id: \.self) { n in
@@ -394,9 +439,14 @@ struct NineBallSetupDialogView: View {
     private func restore() {
         numericRevision += 1
         focusedInput = nil
-        configBinding.wrappedValue = .preset(config.pointScheme, family: family)
-        pointDrafts = pointDrafts.filter { !$0.key.hasPrefix(family.rawValue) }; breaker.wrappedValue = 0
-        if !isFolk { customRacksActive = false; customRacksText = "" }; error = ""
+        configBinding.wrappedValue = family.preset(scheme: config.pointScheme)
+        pointDrafts = pointDrafts.filter { !$0.key.hasPrefix(family.rawValue) }
+        breaker.wrappedValue = 0
+        if family == .tournament {
+            customRacksActive = false
+            customRacksText = ""
+        }
+        error = ""
     }
     private func playerLabel(_ index: Int) -> String {
         String.localizedStringWithFormat(NSLocalizedString("multi_score_player_default_format", value: "Player %d", comment: ""), index + 1)
@@ -433,8 +483,13 @@ struct NineBallSetupDialogView: View {
     private func applyInitialSetup() {
         guard !initialized else { return }; initialized = true
         guard let setup = initialSetup, case let .nineBall(names, config) = setup.billiardsConfiguration(for: .nineBall) else { return }
-        family = config.ruleFamily
-        if family == .folk { folk = config; folkBreaker = setup.nineBallBreakerPlayer ?? 0 } else {
+        family = NineBallSetupFamily.family(forRuleVersion: setup.nineBallRuleVersion, ruleFamily: config.ruleFamily)
+        switch family {
+        case .classic:
+            classic = config
+        case .folk:
+            folk = config; folkBreaker = setup.nineBallBreakerPlayer ?? 0
+        case .tournament:
             tournament = config; tournamentBreaker = min(1, max(0, setup.nineBallBreakerPlayer ?? 0))
             if ![1, 5, 10, 20].contains(config.totalRacks) { customRacksActive = true; customRacksText = String(config.totalRacks) }
         }
@@ -448,11 +503,11 @@ struct NineBallSetupDialogView: View {
         guard !ParticipantIdentityRules.containsDuplicatePerson(Array(validParticipantSelections.values)) else { error = identityText("already_playing", "你已在其他位置参赛"); return }
         var result = SportsSetupResult(team1Name: names[0], team2Name: names[1], team3Name: names.count > 2 ? names[2] : nil,
             team4Name: names.count > 3 ? names[3] : nil, nineBallBigGold: config.bigGold, nineBallSmallGold: config.smallGold,
-            nineBallGoldenNine: config.goldenNine, nineBallNormalWin: config.normalWin, nineBallBallInHand: 1, nineBallFoul: config.foul,
-            nineBallBreakerPlayer: breaker.wrappedValue, nineBallSmallGoldAllPay: isFolk && count > 2 && config.smallGoldAllPay,
-            nineBallGoldRetainsBreak: config.goldRetainsBreak, nineBallRuleFamily: family.rawValue, nineBallPointScheme: config.pointScheme.rawValue,
+            nineBallGoldenNine: config.goldenNine, nineBallNormalWin: config.normalWin, nineBallBallInHand: config.ballInHand, nineBallFoul: config.foul,
+            nineBallBreakerPlayer: family.isClassic ? 0 : breaker.wrappedValue, nineBallSmallGoldAllPay: isFolk && count > 2 && config.smallGoldAllPay,
+            nineBallGoldRetainsBreak: config.goldRetainsBreak, nineBallRuleFamily: family.ruleFamily.rawValue, nineBallPointScheme: config.pointScheme.rawValue,
             nineBallHandoffEnabled: config.handoffEnabled, nineBallThirdFoul: config.thirdFoul, nineBallBreakRule: config.breakRule.rawValue,
-            nineBallTotalRacks: config.totalRacks, playerCount: count, playerNames: names)
+            nineBallTotalRacks: config.totalRacks, nineBallRuleVersion: family.ruleVersion, playerCount: count, playerNames: names)
         result.participantSelections = validParticipantSelections.isEmpty ? nil : validParticipantSelections
 
         if startOnWatch {

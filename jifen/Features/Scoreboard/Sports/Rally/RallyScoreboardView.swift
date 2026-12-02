@@ -386,7 +386,6 @@ struct RallyScoreboardView: View {
     @State private var photoTitle = ""
     @State private var photoTitleDraft = ""
     @State private var showMenu = false
-    @State private var previousIdleTimerDisabled: Bool?
     @State private var chromeVisible = true
     @State private var immersiveGeneration = 0
     @State private var exitConfirmDeadline: Date?
@@ -755,6 +754,7 @@ struct RallyScoreboardView: View {
                             .padding(.bottom, 40)
                     }
                     .allowsHitTesting(false)
+                    .zIndex(110)
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
@@ -788,6 +788,7 @@ struct RallyScoreboardView: View {
                 }
         )
         .registerParticipantSetupOnAppear(recordID: store.sessionId.uuidString, selections: initialParticipantSelections)
+        .keepsScreenAwake(appearance.keepScreenOn)
         .onAppear {
             onPresented()
             ScoreVoiceAnnouncer.shared.beginSession(store.sessionId)
@@ -795,8 +796,6 @@ struct RallyScoreboardView: View {
             typographySession.switchStyleID(ScoreboardStyleID(scoreCoreGameType: gameType))
             appearance = .current(styleID: ScoreboardStyleID(scoreCoreGameType: gameType))
             photoTitle = UserDefaults.standard.string(forKey: photoTitleKey) ?? ""
-            previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
-            UIApplication.shared.isIdleTimerDisabled = appearance.keepScreenOn
             registerScoreboardSync()
             if let watchSessionId {
                 store.isManagedByLink = true
@@ -819,7 +818,6 @@ struct RallyScoreboardView: View {
         }
         .onChange(of: preferences.scoreboardRevision) { _, _ in
             appearance = .current(styleID: ScoreboardStyleID(scoreCoreGameType: gameType))
-            UIApplication.shared.isIdleTimerDisabled = appearance.keepScreenOn
             // 对齐安卓 LaunchedEffect(onePointDoubleTapEnabled)：开关关掉时立刻丢掉挂起的单击。
             if !onePointDoubleTapEnabled { cancelPendingTap() }
             revealImmersiveChrome()
@@ -896,7 +894,6 @@ struct RallyScoreboardView: View {
             flashTask?.cancel()
             cancelTerminalSetPresentation()
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
-            if let previousIdleTimerDisabled { UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled }
             if let watchSessionId {
                 watchLinkService.detachPage(sessionId: watchSessionId)
             } else {

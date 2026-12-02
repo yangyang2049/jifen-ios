@@ -278,6 +278,9 @@ struct SportsSetupResult: Codable, Hashable {
     var nineBallThirdFoul: Int? = nil
     var nineBallBreakRule: String? = nil
     var nineBallTotalRacks: Int? = nil
+    /// 1 = classic cumulative scoring ("叠分"), absent = modern chase. Round-trips
+    /// through records so "再来一场" keeps the family the match started with.
+    var nineBallRuleVersion: Int? = nil
     var playerCount: Int? = nil // 多人计分：3-50（UNO 仍 2-10）
     var startOnWatch: Bool? = nil
     var linkedWatchSessionId: UUID? = nil

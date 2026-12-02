@@ -917,8 +917,6 @@
 "player_b" = "Игрок Б";
 "snooker_frames" = "Фреймы";
 "eight_ball_frames" = "Партии";
-"eight_ball_race_to" = "Гонка до";
-"eight_ball_race_help_detail" = "Выберите 3. Матч выиграет сторона, которая первой выиграет 3 партии.";
 "eight_ball_handicap" = "Гандикап";
 "eight_ball_left_lets_right" = "Левая сторона даёт фору";
 "eight_ball_right_lets_left" = "Правая сторона даёт фору";
@@ -1110,6 +1108,8 @@
 "aa_enter_valid_amount" = "Введите корректную сумму";
 "add_score" = "Добавить очки";
 "archery_repeat_shoot_off" = "Расстояние одинаковое. Продолжите перестрелку.";
+"archery_shoot_off_both_missed" = "Обе стрелы не попали в мишень";
+"archery_shoot_off_another_arrow" = "Выпустите ещё по одной стреле";
 "boxing_end_round" = "Завершить раунд";
 "custom" = "Пользовательский";
 "doudizhu_base_score" = "Базовый счёт";
@@ -1281,6 +1281,11 @@
 "cast_match_finished" = "Матч завершен.";
 "cast_winner_format" = "Победитель — %@";
 "cast_result_draw" = "Результат подтвержден";
+"multi_score_cast_settings" = "Настройки трансляции";
+"multi_score_display_previous" = "Предыдущая страница экрана";
+"multi_score_display_next" = "Следующая страница экрана";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "Страница экрана %d из %d, игроки с %d по %d";
 
 "record_note_action" = "Заметка";
 "record_note_title" = "Заметки";
@@ -1559,6 +1564,7 @@
 "membership_unknown_result" = "Неизвестный результат покупки";
 "network_invalid_response" = "Неверный ответ сервера.";
 "network_request_failed" = "Не удалось выполнить запрос. Повторите попытку позже.";
+"operation_could_not_complete" = "Не удалось завершить операцию.";
 "qr_login_confirm_title" = "Подтвердить вход в веб-приложение";
 "qr_login_expired" = "Срок действия QR-кода истёк";
 "qr_login_invalid" = "Это недействительный QR-код для входа в iScoreboard";
@@ -1606,6 +1612,7 @@
 "voice_call_note_volleyball_en" = "Международные объявления · Только счёт (3–2)";
 "voice_call_note_squash_zh" = "Объявления на китайском · 3–2 · 10–10 = 10 (Равный счёт)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · Равный счёт = “all” · Геймбол = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "Участник с аккаунтом";
 "group_active_30d" = "Активен за последние 30 дней";
@@ -1801,15 +1808,6 @@
 "group_lineup_conflict" = "У одновременных матчей должны быть разные корты и игроки.";
 "group_multi_match_hint" = "В одном мероприятии может быть несколько матчей. Участники записываются на мероприятие; при составлении пар выберите по 2 записавшихся для каждого одиночного матча или по 4 для парного.";
 "group_single_match_hint" = "Каждое мероприятие — один матч. Выберите 2 записавшихся участников для одиночного матча или 4 для парного.";
-"group_rate_limited" = "Слишком много запросов. Повторите попытку позже.";
-"group_create_daily_limit" = "Достигнут лимит создания групп за 24 часа. Повторите попытку позже.";
-"group_join_daily_limit" = "Достигнут лимит вступления в группы за 24 часа. Повторите попытку позже.";
-"group_pending_request_limit" = "Слишком много заявок ожидают одобрения. Дождитесь решения или отзовите часть заявок.";
-"group_request_daily_limit" = "Группа достигла лимита заявок на вступление за 24 часа. Повторите попытку позже.";
-"group_join_cooldown" = "После отказа повторную заявку можно подать только через 24 часа.";
-"group_result_group_daily_limit" = "Группа достигла лимита результатов за 24 часа. Повторите попытку позже.";
-"group_result_submitter_daily_limit" = "Достигнут лимит отправки результатов за 24 часа. Повторите попытку позже.";
-"group_not_coach" = "Планировать занятия может только тренер.";
 "group_activity_count" = "Записались: %1$d/%2$d";
 "group_activity_create_admin_hint" = "Мероприятия создаёт владелец группы или администратор";
 "group_activity_direct_hint" = "Выбирайте из всех активных участников группы; предварительная запись не нужна.";
@@ -1847,6 +1845,16 @@
 "group_ranking_sets" = "Счёт";
 "group_ranking_title" = "Таблица лидеров: %@";
 "group_ranking_wins" = "победы";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "Слишком много запросов. Повторите попытку позже.";
+"group_create_daily_limit" = "Достигнут лимит создания групп за 24 часа. Повторите попытку позже.";
+"group_join_daily_limit" = "Достигнут лимит вступления в группы за 24 часа. Повторите попытку позже.";
+"group_pending_request_limit" = "Слишком много заявок ожидают одобрения. Дождитесь решения или отзовите часть заявок.";
+"group_request_daily_limit" = "Группа достигла лимита заявок на вступление за 24 часа. Повторите попытку позже.";
+"group_join_cooldown" = "После отказа повторную заявку можно подать только через 24 часа.";
+"group_result_group_daily_limit" = "Группа достигла лимита результатов за 24 часа. Повторите попытку позже.";
+"group_result_submitter_daily_limit" = "Достигнут лимит отправки результатов за 24 часа. Повторите попытку позже.";
+"group_not_coach" = "Планировать занятия может только тренер.";
 "group_training_results_locked" = "В расписаниях с результатами время и участники сохраняются. Место и примечание можно изменить.";
 "group_temporary_hint" = "Временным участникам не нужен аккаунт. Их можно добавить при вводе результатов.";
 
@@ -1859,7 +1867,6 @@
 "group_added_members" = "Добавлено";
 "group_authority_confirm" = "Подтвердить результат";
 "group_batch_names_hint" = "По одному имени в строке";
-"group_beta_notice" = "Группы находятся в бета-тестировании. Некоторые функции могут измениться. Спасибо за раннее участие.";
 "group_cancel_dissolve" = "Отменить роспуск";
 "group_cancel_dissolve_hint" = "Восстановите группу, чтобы разрешить мероприятия и ведение счёта.";
 "group_cancel_training_hint" = "Завершённые матчи сохраняются в истории. Начатые можно закончить.";
@@ -1868,6 +1875,7 @@
 "group_clear_seat" = "Очистить";
 "group_common_names" = "Сохранённые имена";
 "group_complete_activity" = "Завершить мероприятие";
+"group_complete_confirm" = "Прежде чем завершить мероприятие, убедитесь, что все матчи обработаны.";
 "group_completion_mode" = "Завершение матча";
 "group_default_rules" = "По умолчанию для спорта";
 "group_discard_upload" = "Отменить загрузку";
@@ -1936,6 +1944,8 @@
 "group_notice_activity_cancelled" = "Мероприятие отменено";
 "group_notice_result_pending" = "Результат ожидает подтверждения";
 "group_notice_result_confirmed" = "Результат подтверждён";
+"group_result_confirmed_toast" = "Результат подтверждён и учтён в турнирной таблице";
+"group_result_submitted_toast" = "Результат отправлен и ожидает подтверждения";
 "group_notice_result_voided" = "Результат аннулирован";
 "group_notice_role_changed" = "Ваша роль изменилась";
 "group_notice_member_removed" = "Вас удалили из группы";
@@ -2009,15 +2019,17 @@
 "group_empty_activities_hint" = "Создайте мероприятие, чтобы участники могли записаться. Запись закроется, когда все места будут заняты.";
 "group_temp_import_names" = "Импортировать сохранённые имена";
 "group_temp_import_count" = "Импортировать (%1$d)";
+"group_notice_target_unavailable" = "Этот контент недоступен или у вас больше нет доступа.";
 "group_result_information" = "Информация о матче";
 "group_result_actions" = "Действия с результатом";
 "group_peer_confirmation" = "Подтверждение соперником";
-"group_notice_target_unavailable" = "Этот контент недоступен или у вас больше нет доступа.";
+
+/* Group system notifications */
+"group_push_settings" = "Настройки уведомлений";
 "group_push_enabled" = "Уведомления группы";
 "group_push_group_enabled" = "Получать уведомления этой группы";
 "group_push_inbox_kept" = "При отключении уведомления в приложении и существующие напоминания о событиях сохраняются.";
 "group_push_permission" = "Включить системные уведомления";
-"group_push_settings" = "Настройки уведомлений";
 
 // Shared group form controls
 "group_inline_seat_hint" = "Выберите место, затем участника";
@@ -2035,34 +2047,45 @@
 "group_activity_my_registration" = "Моя запись";
 "group_match_score" = "Счёт матча";
 
+"group_best_of_format" = "До %2$@ побед из %1$@";
+
+"group_best_of_tennis_format" = "До %2$@ побед из %1$@";
+
+"group_temporary_member_count" = "%d участников";
+
 "group_lookup_available" = "Открыта";
 
-/* Group beta notice card. */
-"group_beta_badge" = "Бета";
-"group_beta_supported_label" = "Доступно сейчас";
-"group_beta_feedback_prompt" = "Есть проблема или предложение?";
-"group_beta_feedback_action" = "Отправить отзыв";
+"group_lookup_full_short" = "Мест нет";
+
+"group_lookup_closed_short" = "Закрыта";
+
+"group_lookup_archived_short" = "В архиве";
+
+"group_lookup_closing_short" = "Расформировывается";
+
+"group_lookup_pending_short" = "Ожидает обработки";
+
+"group_lookup_member_short" = "Вы участник";
+
+"group_lookup_unavailable_short" = "Недоступна";
+
+"group_join_scan_hint" = "Отсканируйте QR-код группы";
+
+"group_join_number_hint" = "6–8 цифр. Узнайте у владельца группы.";
+
+"group_request_join" = "Подать заявку";
+
+"group_member_count_single" = "%d участник";
+
+"group_member_count_short" = "%d участников";
+
+"group_overdue_tasks" = "Просроченные задачи";
 
 "group_member_results_title" = "Результаты участника";
 
 "group_removed_members_expand" = "Развернуть";
 "group_removed_members_collapse" = "Свернуть";
-"group_best_of_format" = "До %2$@ побед из %1$@";
-"group_member_count_single" = "%d участник";
-"group_member_count_short" = "%d участников";
-"group_lookup_closed_short" = "Закрыта";
-"group_lookup_closing_short" = "Расформировывается";
-"group_lookup_member_short" = "Вы участник";
-"group_lookup_unavailable_short" = "Недоступна";
-"group_join_scan_hint" = "Отсканируйте QR-код группы";
-"group_join_number_hint" = "6–8 цифр. Узнайте у владельца группы.";
-"group_request_join" = "Подать заявку";
-"group_overdue_tasks" = "Просроченные задачи";
-"group_apply_shift" = "Применить изменения";
-"group_transfer_submit" = "Передать";
-"group_rename_member" = "Переименовать";
-"group_set_admin" = "Назначить администратором";
-"group_set_member" = "Снять права администратора";
+
 "group_confirm_authority_message" = "Все игроки — временные участники, либо на противоположной стороне нет игрока с аккаунтом, который может подтвердить результат. Владелец должен проверить игроков и счёт. После подтверждения результат войдёт в историю, а владелец будет указан как подтвердивший.";
 "group_confirm_result_message" = "После подтверждения результат учитывается в истории обеих сторон и не редактируется. Для исправления сначала аннулируйте его.";
 "group_confirm_member_message" = "Подтвердите игроков и счёт, чтобы включить результат в историю. Для исправления попросите управляющего аннулировать исходный результат.";
@@ -2072,14 +2095,22 @@
 "group_void_confirmed_message" = "Результат перестанет учитываться в статистике. Статистика и рейтинги обеих сторон будут пересчитаны. Исходный счёт и причина останутся видны участникам группы. Игроки и отправитель получат уведомление.";
 "group_remove_member_message" = "Удалить %@? Потребуется повторная заявка на вступление.";
 "group_reload_version_message" = "Отменить несохранённые изменения в расписании матчей и загрузить последнее сохранённое расписание?";
+"group_apply_shift" = "Применить изменения";
+
+"group_transfer_submit" = "Передать";
+
 "group_transfer_confirmation" = "Передать владение пользователю %@? Вы станете обычным участником.";
+
 "group_approve_confirmation" = "%@ станет участником группы и сможет видеть мероприятия и результаты.";
+
 "group_reject_confirmation" = "После отклонения %@ потребуется отправить новую заявку.";
-"group_lookup_full_short" = "Мест нет";
-"group_lookup_archived_short" = "В архиве";
-"group_lookup_pending_short" = "Ожидает обработки";
-"group_temporary_member_count" = "%d участников";
-"group_best_of_tennis_format" = "До %2$@ побед из %1$@";
+
+"group_rename_member" = "Переименовать";
+
+"group_set_admin" = "Назначить администратором";
+
+"group_set_member" = "Снять права администратора";
+
 "group_rename_member_title" = "Переименовать";
 
 "group_copy_transfer_title" = "Передать владение";
@@ -2194,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "Прошедшие мероприятия";
 
-"group_copy_beta_feedback_action" = "Отправить отзыв";
 
 "group_copy_doubles" = "Парный разряд";
 
@@ -2230,7 +2260,6 @@
 
 "group_copy_group_qr" = "QR-код группы";
 
-"group_copy_beta_notice" = "Группы находятся в бета-тестировании. Некоторые функции могут измениться. Спасибо за раннее участие.";
 
 "group_copy_created" = "Группа создана";
 
@@ -2374,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "Мероприятия создаёт владелец группы или администратор";
 
-"group_copy_beta_badge" = "Бета";
 
 "group_copy_add_set" = "Добавить счёт игры";
 
@@ -2386,7 +2414,6 @@
 
 "group_copy_join_message" = "Сообщение к заявке на вступление (необязательно)";
 
-"group_copy_beta_supported_label" = "Доступно сейчас";
 
 "group_copy_open" = "Вступить напрямую";
 
@@ -2438,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "Просроченные задачи";
 
-"group_copy_beta_feedback_prompt" = "Есть проблема или предложение?";
 
 "group_copy_invite" = "Пригласить товарищей";
 
@@ -2482,6 +2508,8 @@
 "group_notice_training_changed" = "Тренировка обновлена";
 "group_notice_training_cancelled" = "Тренировка отменена";
 "group_notice_leave_changed" = "Данные об отсутствии обновлены";
+
+/* Group report evidence */
 "group_report_evidence_title" = "Фотодоказательства (необязательно)";
 "group_report_evidence_hint" = "До 3 изображений JPG или PNG, не более 2 MB каждое. Доступны только вам и платформе.";
 "group_report_add_image" = "Добавить изображение";
@@ -2587,18 +2615,15 @@
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "Настройки трансляции";
-"multi_score_display_previous" = "Предыдущая страница экрана";
-"multi_score_display_next" = "Следующая страница экрана";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "Страница экрана %d из %d, игроки с %d по %d";
+// Basketball custom duration
 "basketball_period_minutes" = "Длительность четверти (мин)";
 "basketball_overtime_minutes" = "Длительность овертайма (мин)";
 "basketball_edit_timing" = "Изменить длительности";
 "basketball_reset_current_clock" = "Сбросить текущие часы на %@";
 "basketball_record_timing" = "%@ · четверти по %d мин · овертайм %d мин";
 "basketball_custom_fiba_note" = "Пользовательский режим следует правилам FIBA.";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "Введите целое число от 3 до 50";
 "multi_score_common_counts" = "Типовое число игроков";
@@ -2639,6 +2664,43 @@
 "multi_score_color_rose" = "Розовый";
 "multi_score_color_clay" = "Терракотовый";
 "multi_score_color_olive" = "Оливковый";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "Стиль";
+"style_workbench_reset" = "Восстановить стиль по умолчанию";
+"style_workbench_reset_short" = "Сбросить";
+"style_workbench_theme" = "Тема";
+"style_workbench_background" = "Фон";
+"style_workbench_font" = "Шрифт";
+"style_workbench_free" = "Свободное редактирование";
+"style_workbench_server" = "Индикатор подачи";
+"style_workbench_phone" = "Это устройство";
+"style_workbench_cast" = "Трансляция";
+"style_workbench_full_preview" = "Полный предпросмотр";
+"style_workbench_back" = "Вернуться к редактору";
+"style_workbench_current" = "Текущая тема";
+"style_workbench_available" = "Доступные темы";
+"style_workbench_photo" = "Фон из фото";
+"style_workbench_settings" = "Настройки";
+"style_workbench_select_photo" = "Выбрать фото";
+"style_workbench_restore_photo" = "Использовать фон по умолчанию";
+"style_workbench_dim" = "Затемнение фона";
+"style_workbench_opacity" = "Непрозрачность панели";
+"style_workbench_score_font" = "Шрифт счёта";
+"style_workbench_name_font" = "Шрифт имён";
+"style_workbench_name_default" = "По умолчанию";
+"style_workbench_name_rounded" = "Скруглённый";
+"style_workbench_name_serif" = "С засечками";
+"style_workbench_server_visible" = "Показывать индикатор подачи";
+"style_workbench_match_title" = "Название матча";
+"style_workbench_team_name" = "Название команды";
+"style_workbench_player_name" = "Имя игрока";
+"style_workbench_main_score" = "Основной счёт";
+"style_workbench_set_score" = "Партии";
+"style_workbench_game_score" = "Геймы";
+"style_workbench_set_game_score" = "Сеты и геймы";
+"style_workbench_photo_failed" = "Не удалось открыть это фото. Выберите другое изображение.";
+"style_workbench_image_advice" = "Используйте горизонтальное изображение 16:9, например 1920×1080. Изображение заполняет экран центральной обрезкой.";
 
 "style_server_arrow" = "Стандартная стрелка";
 "style_server_sport" = "Спортивная иконка";
@@ -2739,48 +2801,12 @@
 "billiards_group_new_member" = "Имя временного участника";
 "billiards_group_add_member" = "Добавить временного участника";
 "billiards_group_points" = "Чистые очки";
+"billiards_group_average_points" = "Среднее";
 "billiards_group_wins" = "Победы";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "Требования к версии для бильярдных групп";
 "group_billiards_create_notice_message" = "Для бильярдных групп требуется iScoreboard %@ или новее.\n\nНовые версии постепенно выходят на разных платформах и в магазинах приложений. Участники, которые не обновили приложение или на чьей платформе новая версия ещё недоступна, пока не могут вступать в бильярдные группы и пользоваться ими.\n\nПосле создания группы напомните приглашённым участникам обновить приложение. Если на их платформе новая версия ещё недоступна, им нужно дождаться её выхода.";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "Стиль";
-"style_workbench_reset" = "Восстановить стиль по умолчанию";
-"style_workbench_reset_short" = "Сбросить";
-"style_workbench_theme" = "Тема";
-"style_workbench_background" = "Фон";
-"style_workbench_font" = "Шрифт";
-"style_workbench_free" = "Свободное редактирование";
-"style_workbench_server" = "Индикатор подачи";
-"style_workbench_phone" = "Это устройство";
-"style_workbench_cast" = "Трансляция";
-"style_workbench_full_preview" = "Полный предпросмотр";
-"style_workbench_back" = "Вернуться к редактору";
-"style_workbench_current" = "Текущая тема";
-"style_workbench_available" = "Доступные темы";
-"style_workbench_photo" = "Фон из фото";
-"style_workbench_settings" = "Настройки";
-"style_workbench_select_photo" = "Выбрать фото";
-"style_workbench_restore_photo" = "Использовать фон по умолчанию";
-"style_workbench_dim" = "Затемнение фона";
-"style_workbench_opacity" = "Непрозрачность панели";
-"style_workbench_score_font" = "Шрифт счёта";
-"style_workbench_name_font" = "Шрифт имён";
-"style_workbench_name_default" = "По умолчанию";
-"style_workbench_name_rounded" = "Скруглённый";
-"style_workbench_name_serif" = "С засечками";
-"style_workbench_server_visible" = "Показывать индикатор подачи";
-"style_workbench_match_title" = "Название матча";
-"style_workbench_team_name" = "Название команды";
-"style_workbench_player_name" = "Имя игрока";
-"style_workbench_main_score" = "Основной счёт";
-"style_workbench_set_score" = "Партии";
-"style_workbench_game_score" = "Геймы";
-"style_workbench_set_game_score" = "Сеты и геймы";
-"style_workbench_photo_failed" = "Не удалось открыть это фото. Выберите другое изображение.";
-"style_workbench_image_advice" = "Используйте горизонтальное изображение 16:9, например 1920×1080. Изображение заполняет экран центральной обрезкой.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "Бесплатно";
@@ -2789,64 +2815,18 @@
 "style_workbench_photo_source_default" = "Фото по умолчанию";
 "style_workbench_photo_source_custom" = "Своё фото";
 "style_workbench_photo_crop_notice" = "Изображение обрезается по центру, чтобы заполнить экран";
+
 "billiards_group_switch_to_two" = "Включён режим на 2 игроков";
-"group_complete_confirm" = "Прежде чем завершить мероприятие, убедитесь, что все матчи обработаны.";
 "billiards_group_score_panel_positive" = "Плюс";
 "billiards_group_score_panel_negative" = "Минус";
 "group_error_applicant_inactive" = "Аккаунт заявителя неактивен. Одобрить заявку невозможно.";
-"basketball_auto_buzzer" = "Автозуммер";
-"basketball_auto_buzzer_on" = "Автозуммер включён (звучит в 00:00)";
-"basketball_auto_buzzer_off" = "Автозуммер выключен";
-"scoreboard_sound_disabled_hint" = "Звуковые эффекты выключены. Включите их в Настройках.";
-"linked_score_accept" = "Принять";
-"linked_score_error_title" = "Ошибка подключения";
-"linked_score_control_timeout" = "Взять управление · Время ожидания истекло · Повторить";
-"watch_sync_hero_title" = "Apple Watch";
-"linked_score_takeover" = "Взять управление";
-"linked_score_persistence_failed" = "Связь телефона и часов · Не удалось сохранить: %@";
-"linked_score_sync_timeout" = "Время ожидания истекло · Ожидает синхронизации";
-"watch_link_title" = "Apple Watch";
-"linked_score_phone_started_scoreboard" = "Связь телефона и часов · Игра началась.";
-"linked_score_reject" = "Отклонить";
 
-"linked_score_simultaneous_edit" = "На обоих устройствах внесены изменения. Проверьте счёт.";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "Инструменты";
+"home_all_items" = "Все проекты";
 "watch_team_red" = "Красный";
 "watch_team_blue" = "Синий";
 "badminton_singles_doubles" = "Одиночный/парный разряд";
-"sets_label" = "Партии";
-"best_of_3_sets" = "До 2 побед";
-"best_of_5_sets" = "До 3 побед";
-"best_of_7_sets" = "До 4 побед";
-"sets_3_best_of_2" = "До 2 побед";
-"sets_5_best_of_3" = "До 3 побед";
-"tool_points_table" = "Турнирная таблица";
-"time_tool_title" = "Перекидные часы";
-"legal_consent_toggle" = "Принять Условия использования и Политику конфиденциальности";
-"record_start_time" = "Время начала";
-"schedule_match_format" = "Формат";
-"linked_score_confirm_title" = "Связь телефона и часов?";
-"linked_score_setup_rules_sets" = "Сетов: %d";
-"linked_score_sport_badminton" = "🏸 Бадминтон в одиночном разряде";
-"linked_score_sport_badminton_doubles" = "🏸 Бадминтон, парный разряд";
-"linked_score_sport_pingpong" = "🏓 Настольный теннис, одиночный разряд";
-"linked_score_sport_pingpong_doubles" = "🏓 Пинг-понг · пары";
-"linked_score_sport_tennis" = "🎾 Теннис, одиночный разряд";
-"linked_score_sport_tennis_doubles" = "🎾 Теннис, парный разряд";
-"linked_score_sport_pickleball" = "🏓 Пиклбол, одиночный разряд";
-"linked_score_sport_pickleball_doubles" = "🏓 Пиклбол в парном разряде";
-"linked_score_sport_archery" = "🏹 Стрельба из лука";
-"linked_score_sport_snooker" = "🎱 Снукер";
-"watch_sync_usage_title" = "Как использовать";
-"linked_score_connected" = "Подключено";
-"cast_title" = "Трансляция";
-
-
-/* Additional UI copy */
-"home_all_items" = "Все проекты";
 "cube_hold_to_start" = "Для старта удерживайте 0,5 с";
 "cube_hold" = "Удерживайте для запуска";
 "guandan_level" = "Ранг";
@@ -2861,12 +2841,18 @@
 "basketball_setup_title" = "Баскетбол: настройки";
 "badminton_setup_title" = "Бадминтон: настройки";
 "tennis_setup_title" = "Теннис: настройки";
+"sets_label" = "Партии";
+"best_of_3_sets" = "До 2 побед";
+"best_of_5_sets" = "До 3 побед";
+"best_of_7_sets" = "До 4 побед";
 "tennis_games_per_set_label" = "Геймов в сете";
 "tennis_set_tiebreak_label" = "Тай-брейк";
 "tennis_set_count_label" = "Сеты";
 "tennis_tiebreak_label" = "Тай-брейк";
 "tennis_auto_change_sides" = "Автоматическая смена сторон";
 "sets_1" = "1 сет";
+"sets_3_best_of_2" = "До 2 побед";
+"sets_5_best_of_3" = "До 3 побед";
 "badminton_auto_change_sides" = "Автоматическая смена сторон";
 "team_or_player_name" = "Название команды или имя игрока";
 "tap_to_quick_use" = "Нажмите для быстрого запуска";
@@ -2883,10 +2869,12 @@
 "halftime_break" = "Перерыв между таймами";
 "rest_title_set_end" = "Партия %d завершена";
 "rest_title_mid_game" = "Сет %d · Перерыв в середине партии";
+"tool_points_table" = "Турнирная таблица";
 "random_grouping" = "Случайные команды";
 "no_players" = "Нет игроков";
 "add_player" = "Добавить игрока";
 "add_player_title" = "Добавить игрока";
+"time_tool_title" = "Перекидные часы";
 "enter_barrage_content" = "Введите текст бегущей строки";
 "barrage_content" = "Бегущая строка";
 "archery_wait_turn" = "Следующей стреляет другая сторона";
@@ -2915,6 +2903,7 @@
 "legal_summary_title" = "Как мы используем данные";
 "legal_summary_body" = "• Результаты, таймеры, записи матчей и бронирования хранятся на этом устройстве.\n• Приложение использует сторонний SDK Umeng Analytics для анализа использования приложения и улучшения его работы. Подробности см. в политике конфиденциальности.";
 "legal_consent_checkbox_markdown" = "Я прочитал(-а) и принимаю [Условия использования](%@) и [Политика конфиденциальности](%@)";
+"legal_consent_toggle" = "Принять Условия использования и Политику конфиденциальности";
 "legal_decline" = "Не сейчас";
 "legal_decline_title" = "Ваше согласие необходимо";
 "legal_decline_message" = "Пока вы не дадите согласие, приложение не запустит Umeng Analytics, а основные функции останутся недоступны. Вы можете закрыть приложение и принять решение позже.";
@@ -2929,10 +2918,12 @@
 "language_restart_note" = "Перезапустите приложение, чтобы применить изменение языка";
 "share_match_record" = "Запись матча";
 "deleting_record" = "Удаление записи…";
+"record_start_time" = "Время начала";
 "record_end_time" = "Время окончания";
 "set_end_winner_format" = "Партия %d завершена · Победитель — %@";
 "schedule_entry_hint" = "Просмотр расписания и добавление бронирований";
 "schedule_place_and_format" = "Место и формат";
+"schedule_match_format" = "Формат";
 "schedule_match_format_placeholder" = "Формат матча (необязательно)";
 "schedule_empty_state" = "Матчи пока не запланированы. Нажмите ниже, чтобы добавить бронирование.";
 "record_action_team_scored" = "%@ получает очко";
@@ -2957,20 +2948,39 @@
 "linked_score_watch_start_guide_message" = "Нажмите кнопку часов справа, чтобы отправить матч. Ведите счёт на часах. Телефон показывает счёт и сохраняет запись матча.";
 "linked_score_watch_rejected" = "Запрос на совместный подсчёт отклонён на часах.";
 "linked_score_watch_timeout" = "Истекло время ожидания подтверждения на часах.";
+"linked_score_takeover" = "Взять управление";
 "linked_score_resync" = "Синхронизировать счёт";
 "linked_score_end" = "Завершить совместный подсчёт";
 "linked_watch_backgrounded" = "⚠️ Приложение на часах ушло в фон. Перехватить управление счётом?";
 "linked_score_watch_reclaim_title" = "Часы запрашивают управление счётом";
 "linked_score_watch_reclaim_message" = "Передать управление счётом часам? Ответьте в течение 5 секунд.";
 "linked_score_phone_follower" = "Счётом управляют часы";
+"linked_score_confirm_title" = "Связь телефона и часов?";
+"linked_score_phone_started_scoreboard" = "Связь телефона и часов · Игра началась.";
+"linked_score_accept" = "Принять";
+"linked_score_reject" = "Отклонить";
 "linked_score_setup_rules" = "Сетов: %1$d · %2$d очк.";
+"linked_score_setup_rules_sets" = "Сетов: %d";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 Бадминтон в одиночном разряде";
+"linked_score_sport_badminton_doubles" = "🏸 Бадминтон, парный разряд";
+"linked_score_sport_pingpong" = "🏓 Настольный теннис, одиночный разряд";
+"linked_score_sport_pingpong_doubles" = "🏓 Пинг-понг · пары";
+"linked_score_sport_tennis" = "🎾 Теннис, одиночный разряд";
+"linked_score_sport_tennis_doubles" = "🎾 Теннис, парный разряд";
+"linked_score_sport_pickleball" = "🏓 Пиклбол, одиночный разряд";
+"linked_score_sport_pickleball_doubles" = "🏓 Пиклбол в парном разряде";
+"linked_score_sport_archery" = "🏹 Стрельба из лука";
 "linked_score_sport_eight_ball" = "🎱 Пул-8";
 "linked_score_sport_nine_ball" = "🎱 Пул-9 на очки";
+"linked_score_sport_snooker" = "🎱 Снукер";
+"watch_link_title" = "Apple Watch";
 "watch_link_help" = "В настройках поддерживаемого вида спорта выберите «Начать на Apple Watch». Ведите счёт на часах и следите за матчем на телефоне.";
+"watch_sync_hero_title" = "Apple Watch";
 "watch_sync_hero_description" = "Синхронизируйте счёт в реальном времени и сохранённые имена между телефоном и часами. Записи завершённых на часах матчей и тренировок бросков поступают автоматически.";
 "watch_sync_action_refresh" = "Обновить";
+"watch_sync_usage_title" = "Как использовать";
 "watch_sync_usage_prerequisite" = "Установите iScoreboard на телефон и на часы и убедитесь, что они остаются в паре.";
 "watch_sync_usage_tab_live_scoring" = "Счёт в реальном времени";
 "watch_sync_usage_tab_common_names" = "Сохранённые имена";
@@ -3027,6 +3037,8 @@
 "setup_break_side" = "Разбой в первом фрейме";
 "foosball_default_red_doubles" = "Красный А/Красный Б";
 "foosball_default_blue_doubles" = "Синий А/Синий Б";
+"eight_ball_race_to" = "Гонка до";
+"eight_ball_race_help_detail" = "Выберите 3. Матч выиграет сторона, которая первой выиграет 3 партии.";
 "eight_ball_team1_gets" = "Фора красной команде";
 "eight_ball_team2_gets" = "Фора синей команде";
 "eight_ball_handicap_racks_format" = "Партии форы: %d";
@@ -3056,6 +3068,7 @@
 "record_date" = "Дата матча";
 "tennis_point_score" = "Очки";
 "watch_set_end_format" = "Партия %d завершена";
+"linked_score_error_title" = "Ошибка подключения";
 "linked_score_force_takeover" = "Принудительно взять управление";
 "linked_score_force_takeover_confirm" = "Всё равно взять управление";
 "linked_score_force_takeover_warning" = "Действия на часах, которые ещё не синхронизировались, могут потеряться. Телефон продолжит с последнего подтверждённого счёта.";
@@ -3065,28 +3078,38 @@
 "linked_score_phone_controller" = "Счётом управляет телефон";
 "linked_score_watch_controller" = "Счётом управляют часы";
 "linked_score_watch_control_readonly_toast" = "Счётом управляют часы";
+"linked_score_connected" = "Подключено";
 "linked_score_disconnected" = "Нет подключения";
 "linked_score_interrupted" = "Соединение прервано";
+"linked_score_persistence_failed" = "Связь телефона и часов · Не удалось сохранить: %@";
+"linked_score_control_timeout" = "Взять управление · Время ожидания истекло · Повторить";
+"linked_score_sync_timeout" = "Время ожидания истекло · Ожидает синхронизации";
 "soft_tennis_games_per_set" = "Геймов в сете";
 "official_break_countdown" = "До конца перерыва: %d с";
 "official_break_skip" = "Пропустить перерыв";
 "official_break_start" = "Начать официальный перерыв";
 "record_note_empty" = "Добавить примечание";
+"cast_title" = "Трансляция";
 "cast_disconnected" = "Нет подключения";
 "cast_official_break" = "Официальный перерыв";
 "cast_shot_clock_format" = "Время на атаку %d";
 "record_note_more_actions" = "Другие действия с заметкой";
 "record_note_voice_play_failed" = "Не удалось воспроизвести голосовую заметку. Повторите попытку.";
 "sync_display_waiting_message" = "Откройте табло на устройстве подсчёта, чтобы начать.";
+"basketball_auto_buzzer" = "Автозуммер";
+"basketball_auto_buzzer_on" = "Автозуммер включён (звучит в 00:00)";
+"basketball_auto_buzzer_off" = "Автозуммер выключен";
+"scoreboard_sound_disabled_hint" = "Звуковые эффекты выключены. Включите их в Настройках.";
+
 "linked_score_shared_mode" = "Ведите счёт на обоих устройствах";
 "linked_score_shared_start_guide_message" = "Нажмите кнопку часов. Когда запрос подтвердят, вы сможете вести счёт с любого устройства.";
 "linked_score_rename_unavailable" = "Отключите совместный подсчёт очков, прежде чем менять имена игроков.";
 "linked_score_reset_unavailable" = "При совместном подсчёте очков сначала завершите текущий матч, затем начните новый.";
 "watch_sync_shared_usage_step_2" = "Отправьте матч на часы. Когда запрос подтвердят, вы сможете вести счёт с любого устройства.";
 "watch_sync_shared_usage_step_3" = "Счёт обновляется на обоих устройствах. Когда вы завершите матч, телефон сохранит запись.";
+"linked_score_simultaneous_edit" = "На обоих устройствах внесены изменения. Проверьте счёт.";
 
-"group_result_confirmed_toast" = "Результат подтверждён и учтён в турнирной таблице";
-"group_result_submitted_toast" = "Результат отправлен и ожидает подтверждения";
+/* Activity match actions */
 "group_activity_edit_lineup" = "Составить расписание";
 "group_activity_all_sessions" = "Посмотреть матчи";
 "group_activity_session_detail" = "Сведения о матче";

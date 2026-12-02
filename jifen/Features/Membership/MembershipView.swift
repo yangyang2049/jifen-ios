@@ -40,6 +40,8 @@ struct MembershipView: View {
     @State private var showLoginSheet = false
     @State private var showOfferCodeRedemption = false
     @State private var communityRequest = 0
+    /// 只有刚在本页购买成功后才允许自动弹出会员群邀请，对齐安卓 32b733ce。
+    @State private var communityPromptAfterPurchase = false
     @State private var agreementPage: MembershipAgreementPage?
 
     var body: some View {
@@ -87,7 +89,9 @@ struct MembershipView: View {
             AccountLoginSheet()
         }
         .vipCommunityInvitation(active: !isBusy && !showLoginSheet && !showOfferCodeRedemption && agreementPage == nil,
-                                manualRequest: communityRequest)
+                                manualRequest: communityRequest,
+                                autoPrompt: communityPromptAfterPurchase,
+                                onAutoPromptHandled: { communityPromptAfterPurchase = false })
     }
 
     private func membershipScrollContent(showLogo: Bool) -> some View {
@@ -857,6 +861,7 @@ struct MembershipView: View {
         }
         agreementHint = false
         await manager.purchase(product)
+        if manager.state == .succeeded { communityPromptAfterPurchase = true }
     }
 
     private var canStartPurchase: Bool {

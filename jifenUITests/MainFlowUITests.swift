@@ -794,6 +794,93 @@ final class MainFlowUITests: XCTestCase {
         attach(XCUIScreen.main.screenshot(), name: "custom-adjust-help-scroll")
     }
 
+    func testHomeShareInviteCanBeDismissed() {
+        let app = launchChineseApp(arguments: ["-UITestForceAppSharePrompt"])
+        let share = app.buttons["app_share_invite_action"]
+        XCTAssertTrue(share.waitForExistence(timeout: 8))
+        app.staticTexts["分享给朋友"].firstMatch.tap()
+        XCTAssertTrue(share.exists, "Tapping inside the invite card must keep it open.")
+        app.buttons["app_share_invite_later"].tap()
+        XCTAssertTrue(share.waitForNonExistence(timeout: 5))
+    }
+
+    func testNineBallClassicOpensBallInHandWithoutHandoff() {
+        let app = launchChineseApp(arguments: ["-nineBall14710BreakerIntroSeen", "NO"])
+        openSetupCatalogCardByScrolling("nine_ball", in: app)
+        app.buttons["叠分"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["nine_ball_classic_note"].exists)
+        app.buttons["nine_ball_setup_start"].tap()
+        let player = app.descendants(matching: .any)["nine_ball_player_0_tile"].firstMatch
+        XCTAssertTrue(player.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["nine_ball_breaker_intro_ack"].exists)
+        player.tap()
+        XCTAssertTrue(app.buttons["nine_ball_action_ball_in_hand"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(app.buttons["nine_ball_action_handoff"].exists)
+        let help = app.buttons["nine_ball_board_help"]
+        XCTAssertTrue(help.exists)
+        help.tap()
+        XCTAssertTrue(app.navigationBars["赛制说明"].waitForExistence(timeout: 5))
+    }
+
+    func testArcheryMutualMissOffersOnlyAnotherShootOff() {
+        let app = launchChineseApp()
+        openSetupCatalogCardByScrolling("archery", in: app)
+        app.buttons["开始"].tap()
+        XCTAssertTrue(app.buttons["scoreboard_menu_button"].waitForExistence(timeout: 8))
+        let window = app.windows.firstMatch
+        let left = window.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
+        let right = window.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))
+        let miss = app.buttons["M"].firstMatch
+        func recordMiss(at target: XCUICoordinate) {
+            target.tap()
+            XCTAssertTrue(miss.waitForExistence(timeout: 5))
+            miss.tap()
+        }
+
+        for _ in 0..<5 {
+            for _ in 0..<3 {
+                recordMiss(at: left)
+                recordMiss(at: right)
+            }
+            let frameEnd = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "结束")).firstMatch
+            XCTAssertTrue(frameEnd.waitForExistence(timeout: 3))
+            XCTAssertTrue(frameEnd.waitForNonExistence(timeout: 4))
+        }
+        recordMiss(at: left)
+        recordMiss(at: right)
+
+        let repeatShootOff = app.buttons["archery_shoot_off_repeat"]
+        XCTAssertTrue(repeatShootOff.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["双方均脱靶"].exists)
+        XCTAssertEqual(repeatShootOff.label, "各重射一箭")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "请选择更近心的一方")).firstMatch.exists)
+        repeatShootOff.tap()
+        XCTAssertTrue(repeatShootOff.waitForNonExistence(timeout: 5))
+        recordMiss(at: left)
+    }
+
+    func testSnookerFinishesFromPendingFrame() {
+        let app = launchChineseApp()
+        openSetupCatalogCardByScrolling("snooker", in: app)
+        let threeFrames = app.buttons["3"].firstMatch
+        revealSetupControl(threeFrames, in: app)
+        threeFrames.tap()
+        app.buttons["开始"].tap()
+        let red = app.buttons["snooker_ball_1"].firstMatch
+        let black = app.buttons["snooker_ball_7"].firstMatch
+        XCTAssertTrue(red.waitForExistence(timeout: 8))
+        for _ in 0..<15 {
+            red.tap()
+            black.tap()
+        }
+        for points in 2...7 { app.buttons["snooker_ball_\(points)"].firstMatch.tap() }
+        let end = app.buttons["snooker_finish_match_button"]
+        XCTAssertTrue(end.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons["snooker_next_frame_button"].exists)
+        end.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["game_over_dialog"].waitForExistence(timeout: 5))
+    }
+
     func testNineBallLandscapeDialogsKeepActionsInsideWindow() {
         let app = launchChineseApp(arguments: ["-nineBall14710BreakerIntroSeen", "NO"])
         defer {
@@ -823,12 +910,53 @@ final class MainFlowUITests: XCTestCase {
     }
 
     func testHomeCastEntryOpensConnectionGuide() {
-        let app = launchApp()
+        let app = launchChineseApp()
         let castButton = app.buttons["home_cast_button"]
         XCTAssertTrue(castButton.waitForExistence(timeout: 8))
         castButton.tap()
         XCTAssertTrue(app.descendants(matching: .any)["cast_connection_page"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["cast_status_disconnected"].exists)
+
+        let tabs = app.segmentedControls.firstMatch
+        let introToggle = app.buttons["display_connection_intro_toggle"]
+        let overview = app.staticTexts["display_connection_intro_overview"]
+        let castDetails = app.staticTexts["AirPlay 无线投屏步骤"]
+        let syncDetails = app.staticTexts["分享端"]
+        XCTAssertTrue(introToggle.exists)
+        XCTAssertTrue(overview.exists)
+        let castToggleFrame = introToggle.frame
+        let castOverviewFrame = overview.frame
+
+        func assertIntroAlignment(file: StaticString = #filePath, line: UInt = #line) {
+            XCTAssertTrue(introToggle.waitForExistence(timeout: 5), file: file, line: line)
+            XCTAssertTrue(overview.exists, file: file, line: line)
+            let toggleFrame = introToggle.frame
+            let overviewFrame = overview.frame
+            let accuracy: CGFloat = 0.25
+            XCTAssertEqual(toggleFrame.minX, castToggleFrame.minX, accuracy: accuracy, file: file, line: line)
+            XCTAssertEqual(toggleFrame.minY, castToggleFrame.minY, accuracy: accuracy, file: file, line: line)
+            XCTAssertEqual(toggleFrame.width, castToggleFrame.width, accuracy: accuracy, file: file, line: line)
+            XCTAssertEqual(toggleFrame.height, castToggleFrame.height, accuracy: accuracy, file: file, line: line)
+            XCTAssertEqual(overviewFrame.minX, castOverviewFrame.minX, accuracy: accuracy, file: file, line: line)
+            XCTAssertEqual(overviewFrame.minY, castOverviewFrame.minY, accuracy: accuracy, file: file, line: line)
+        }
+
+        introToggle.tap()
+        XCTAssertTrue(castDetails.waitForExistence(timeout: 5))
+        introToggle.tap()
+        XCTAssertTrue(castDetails.waitForNonExistence(timeout: 5))
+
+        tabs.buttons["跨设备同步"].tap()
+        assertIntroAlignment()
+
+        introToggle.tap()
+        XCTAssertTrue(syncDetails.waitForExistence(timeout: 5))
+        introToggle.tap()
+        XCTAssertTrue(syncDetails.waitForNonExistence(timeout: 5))
+
+        tabs.buttons["投屏"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["cast_status_disconnected"].waitForExistence(timeout: 5))
+        assertIntroAlignment()
     }
 
     func testQuickStartDefaultSportsFollowLanguageInsteadOfCountry() {
@@ -2149,6 +2277,18 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertEqual(field.value as? String, "14")
     }
 
+    func testEightBallRaceHelpStaysBesideCenteredLabel() {
+        let app = launchChineseApp()
+        openSetupCatalogCardByScrolling("eight_ball", in: app)
+        let help = app.buttons["eight_ball_race_help"]
+        revealSetupControl(help, in: app)
+        let window = app.windows.firstMatch.frame
+        XCTAssertFalse(help.frame.isEmpty)
+        XCTAssertLessThan(help.frame.midX, window.minX + window.width * 0.75)
+        help.tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "5局3胜")).firstMatch.waitForExistence(timeout: 3))
+    }
+
     private func revealSetupControl(_ control: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<6 {
             if control.exists && control.isHittable { break }
@@ -3251,11 +3391,10 @@ final class MainFlowUITests: XCTestCase {
             XCTAssertTrue(link.waitForExistence(timeout: 5), "Missing link row: \(item.link)")
             link.tap()
 
-            let webPage = app.descendants(matching: .any)["in_app_web_page"]
+            let webPage = app.webViews["in_app_web_page"].firstMatch
             let pushed = webPage.waitForExistence(timeout: 8)
             attachScreenshot(app, name: "\(item.shot)_after_tap")
             XCTAssertTrue(pushed, "\(item.title) link did not push in-app web page")
-            XCTAssertTrue(webPage.isHittable, "\(item.title) web page is not frontmost")
             XCTAssertGreaterThanOrEqual(
                 webPage.frame.maxY,
                 app.windows.firstMatch.frame.maxY - 1,
@@ -3267,8 +3406,9 @@ final class MainFlowUITests: XCTestCase {
             )
 
             // 返回关于页，继续下一条。
-            let back = app.navigationBars.buttons.element(boundBy: 0)
-            XCTAssertTrue(back.exists, "Missing back button on \(item.title) page")
+            let back = app.buttons["BackButton"].firstMatch
+            XCTAssertTrue(back.waitForExistence(timeout: 5), "Missing back button on \(item.title) page")
+            XCTAssertTrue(back.isHittable, "\(item.title) navigation is not frontmost")
             back.tap()
             XCTAssertTrue(
                 app.navigationBars["关于我们"].waitForExistence(timeout: 5),

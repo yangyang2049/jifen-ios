@@ -917,8 +917,6 @@
 "player_b" = "Người chơi B";
 "snooker_frames" = "Frame";
 "eight_ball_frames" = "Frame";
-"eight_ball_race_to" = "Đua đến";
-"eight_ball_race_help_detail" = "Chọn 3. Bên nào thắng đủ 3 ván trước sẽ thắng trận.";
 "eight_ball_handicap" = "Chấp";
 "eight_ball_left_lets_right" = "Bên trái chấp";
 "eight_ball_right_lets_left" = "Bên phải chấp";
@@ -1110,6 +1108,8 @@
 "aa_enter_valid_amount" = "Vui lòng nhập số tiền hợp lệ";
 "add_score" = "Thêm điểm";
 "archery_repeat_shoot_off" = "Khoảng cách như nhau. Tiếp tục bắn phân thắng bại.";
+"archery_shoot_off_both_missed" = "Cả hai mũi tên đều trượt đích";
+"archery_shoot_off_another_arrow" = "Mỗi bên bắn thêm một mũi tên";
 "boxing_end_round" = "Kết thúc vòng";
 "custom" = "Tùy chỉnh";
 "doudizhu_base_score" = "Điểm cơ bản";
@@ -1281,6 +1281,11 @@
 "cast_match_finished" = "Trận đấu đã kết thúc";
 "cast_winner_format" = "%@ Thắng";
 "cast_result_draw" = "Đã xác nhận kết quả";
+"multi_score_cast_settings" = "Cài đặt truyền hình";
+"multi_score_display_previous" = "Trang màn hình trước";
+"multi_score_display_next" = "Trang màn hình sau";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "Trang màn hình %d/%d, người chơi từ %d đến %d";
 
 "record_note_action" = "Ghi chú";
 "record_note_title" = "Ghi chú";
@@ -1559,6 +1564,7 @@
 "membership_unknown_result" = "Kết quả mua hàng không xác định";
 "network_invalid_response" = "Phản hồi của máy chủ không hợp lệ";
 "network_request_failed" = "Yêu cầu không thành công. Vui lòng thử lại sau.";
+"operation_could_not_complete" = "Không thể hoàn tất thao tác.";
 "qr_login_confirm_title" = "Xác nhận đăng nhập web";
 "qr_login_expired" = "Mã QR đã hết hạn";
 "qr_login_invalid" = "Không phải mã QR đăng nhập iScoreboard hợp lệ";
@@ -1606,6 +1612,7 @@
 "voice_call_note_volleyball_en" = "Xướng điểm quốc tế · Chỉ xướng điểm (3–2)";
 "voice_call_note_squash_zh" = "Xướng điểm tiếng Trung · 3–2 · 10–10 = 10 (Hòa)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · Hòa = “all” · Điểm kết thúc ván = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "Thành viên có tài khoản";
 "group_active_30d" = "Hoạt động trong 30 ngày";
@@ -1801,15 +1808,6 @@
 "group_lineup_conflict" = "Các trận trùng giờ phải dùng sân và người chơi khác nhau.";
 "group_multi_match_hint" = "Một hoạt động có thể có nhiều trận đấu. Thành viên đăng ký hoạt động; khi xếp trận, chọn 2 người đã đăng ký cho mỗi trận đơn hoặc 4 người cho mỗi trận đôi.";
 "group_single_match_hint" = "Mỗi hoạt động tương ứng với một trận đấu. Chọn 2 thành viên đã đăng ký cho đánh đơn hoặc 4 người cho đánh đôi.";
-"group_rate_limited" = "Quá nhiều yêu cầu. Hãy thử lại sau.";
-"group_create_daily_limit" = "Bạn đã đạt giới hạn tạo nhóm trong 24 giờ. Hãy thử lại sau.";
-"group_join_daily_limit" = "Bạn đã đạt giới hạn tham gia nhóm trong 24 giờ. Hãy thử lại sau.";
-"group_pending_request_limit" = "Có quá nhiều yêu cầu chờ duyệt. Hãy đợi quyết định hoặc rút bớt yêu cầu.";
-"group_request_daily_limit" = "Nhóm này đã đạt giới hạn yêu cầu tham gia trong 24 giờ. Hãy thử lại sau.";
-"group_join_cooldown" = "Bạn phải đợi 24 giờ sau khi bị từ chối mới có thể xin tham gia lại.";
-"group_result_group_daily_limit" = "Nhóm này đã đạt giới hạn kết quả trong 24 giờ. Hãy thử lại sau.";
-"group_result_submitter_daily_limit" = "Bạn đã đạt giới hạn gửi kết quả trong 24 giờ. Hãy thử lại sau.";
-"group_not_coach" = "Chỉ huấn luyện viên mới được xếp lịch tập.";
 "group_activity_count" = "%1$d/%2$d người đăng ký";
 "group_activity_create_admin_hint" = "Chủ nhóm hoặc quản trị viên tạo hoạt động";
 "group_activity_direct_hint" = "Chọn trực tiếp từ tất cả thành viên đang hoạt động, không cần đăng ký.";
@@ -1847,6 +1845,16 @@
 "group_ranking_sets" = "Điểm";
 "group_ranking_title" = "Bảng xếp hạng %@";
 "group_ranking_wins" = "Số trận thắng";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "Quá nhiều yêu cầu. Hãy thử lại sau.";
+"group_create_daily_limit" = "Bạn đã đạt giới hạn tạo nhóm trong 24 giờ. Hãy thử lại sau.";
+"group_join_daily_limit" = "Bạn đã đạt giới hạn tham gia nhóm trong 24 giờ. Hãy thử lại sau.";
+"group_pending_request_limit" = "Có quá nhiều yêu cầu chờ duyệt. Hãy đợi quyết định hoặc rút bớt yêu cầu.";
+"group_request_daily_limit" = "Nhóm này đã đạt giới hạn yêu cầu tham gia trong 24 giờ. Hãy thử lại sau.";
+"group_join_cooldown" = "Bạn phải đợi 24 giờ sau khi bị từ chối mới có thể xin tham gia lại.";
+"group_result_group_daily_limit" = "Nhóm này đã đạt giới hạn kết quả trong 24 giờ. Hãy thử lại sau.";
+"group_result_submitter_daily_limit" = "Bạn đã đạt giới hạn gửi kết quả trong 24 giờ. Hãy thử lại sau.";
+"group_not_coach" = "Chỉ huấn luyện viên mới được xếp lịch tập.";
 "group_training_results_locked" = "Lịch đã có kết quả giữ nguyên giờ và người chơi. Bạn có thể sửa địa điểm và ghi chú.";
 "group_temporary_hint" = "Thành viên tạm thời không cần tài khoản và có thể được thêm khi nhập kết quả.";
 
@@ -1859,7 +1867,6 @@
 "group_added_members" = "Đã thêm";
 "group_authority_confirm" = "Xác nhận kết quả";
 "group_batch_names_hint" = "Mỗi dòng một tên";
-"group_beta_notice" = "Nhóm đang trong giai đoạn thử nghiệm. Một số tính năng có thể thay đổi. Cảm ơn bạn đã trải nghiệm sớm.";
 "group_cancel_dissolve" = "Hủy giải tán";
 "group_cancel_dissolve_hint" = "Khôi phục nhóm để có thể tổ chức hoạt động và ghi điểm.";
 "group_cancel_training_hint" = "Trận đã hoàn tất được giữ trong lịch sử. Trận đã bắt đầu vẫn có thể kết thúc.";
@@ -1868,6 +1875,7 @@
 "group_clear_seat" = "Xóa";
 "group_common_names" = "Tên đã lưu";
 "group_complete_activity" = "Kết thúc hoạt động";
+"group_complete_confirm" = "Hãy kiểm tra mọi trận đấu đã được xử lý trước khi kết thúc hoạt động.";
 "group_completion_mode" = "Kết thúc trận";
 "group_default_rules" = "Thể thao mặc định";
 "group_discard_upload" = "Bỏ tải lên";
@@ -1936,6 +1944,8 @@
 "group_notice_activity_cancelled" = "Hoạt động đã bị hủy";
 "group_notice_result_pending" = "Kết quả đang chờ xác nhận";
 "group_notice_result_confirmed" = "Kết quả đã được xác nhận";
+"group_result_confirmed_toast" = "Kết quả đã được xác nhận và tính vào bảng xếp hạng";
+"group_result_submitted_toast" = "Đã gửi kết quả, đang chờ xác nhận";
 "group_notice_result_voided" = "Kết quả đã bị hủy hiệu lực";
 "group_notice_role_changed" = "Vai trò của bạn đã thay đổi";
 "group_notice_member_removed" = "Bạn đã bị xóa khỏi nhóm";
@@ -2009,15 +2019,17 @@
 "group_empty_activities_hint" = "Tạo hoạt động để thành viên đăng ký. Đăng ký sẽ đóng khi đủ người.";
 "group_temp_import_names" = "Nhập tên đã lưu";
 "group_temp_import_count" = "Nhập (%1$d)";
+"group_notice_target_unavailable" = "Nội dung này không khả dụng hoặc bạn không còn quyền truy cập.";
 "group_result_information" = "Thông tin trận đấu";
 "group_result_actions" = "Thao tác kết quả";
 "group_peer_confirmation" = "Đối thủ xác nhận";
-"group_notice_target_unavailable" = "Nội dung này không khả dụng hoặc bạn không còn quyền truy cập.";
+
+/* Group system notifications */
+"group_push_settings" = "Cài đặt thông báo";
 "group_push_enabled" = "Thông báo nhóm";
 "group_push_group_enabled" = "Nhận thông báo của nhóm này";
 "group_push_inbox_kept" = "Tắt các tùy chọn này vẫn giữ thông báo trong ứng dụng và lời nhắc hoạt động hiện có.";
 "group_push_permission" = "Bật thông báo hệ thống";
-"group_push_settings" = "Cài đặt thông báo";
 
 // Shared group form controls
 "group_inline_seat_hint" = "Chọn vị trí rồi chọn thành viên";
@@ -2035,34 +2047,45 @@
 "group_activity_my_registration" = "Đăng ký của tôi";
 "group_match_score" = "Tỉ số trận đấu";
 
+"group_best_of_format" = "Đấu tối đa %1$@ (thắng %2$@ để thắng trận)";
+
+"group_best_of_tennis_format" = "Đấu tối đa %1$@ (thắng %2$@ để thắng trận)";
+
+"group_temporary_member_count" = "%d thành viên";
+
 "group_lookup_available" = "Còn chỗ";
 
-/* Group beta notice card. */
-"group_beta_badge" = "Beta";
-"group_beta_supported_label" = "Hiện đã hỗ trợ";
-"group_beta_feedback_prompt" = "Có vấn đề hay góp ý?";
-"group_beta_feedback_action" = "Gửi góp ý";
+"group_lookup_full_short" = "Đã đầy";
+
+"group_lookup_closed_short" = "Đã đóng";
+
+"group_lookup_archived_short" = "Đã lưu trữ";
+
+"group_lookup_closing_short" = "Đang giải tán";
+
+"group_lookup_pending_short" = "Chờ xử lý";
+
+"group_lookup_member_short" = "Đã tham gia";
+
+"group_lookup_unavailable_short" = "Không khả dụng";
+
+"group_join_scan_hint" = "Quét mã QR của nhóm";
+
+"group_join_number_hint" = "6–8 chữ số. Hỏi chủ nhóm để lấy mã.";
+
+"group_request_join" = "Yêu cầu tham gia";
+
+"group_member_count_single" = "%d thành viên";
+
+"group_member_count_short" = "%d thành viên";
+
+"group_overdue_tasks" = "Việc quá hạn";
 
 "group_member_results_title" = "Thành tích thành viên";
 
 "group_removed_members_expand" = "Mở rộng";
 "group_removed_members_collapse" = "Thu gọn";
-"group_best_of_format" = "Đấu tối đa %1$@ (thắng %2$@ để thắng trận)";
-"group_member_count_single" = "%d thành viên";
-"group_member_count_short" = "%d thành viên";
-"group_lookup_closed_short" = "Đã đóng";
-"group_lookup_closing_short" = "Đang giải tán";
-"group_lookup_member_short" = "Đã tham gia";
-"group_lookup_unavailable_short" = "Không khả dụng";
-"group_join_scan_hint" = "Quét mã QR của nhóm";
-"group_join_number_hint" = "6–8 chữ số. Hỏi chủ nhóm để lấy mã.";
-"group_request_join" = "Yêu cầu tham gia";
-"group_overdue_tasks" = "Việc quá hạn";
-"group_apply_shift" = "Áp dụng thay đổi";
-"group_transfer_submit" = "Chuyển";
-"group_rename_member" = "Đổi tên";
-"group_set_admin" = "Đặt làm quản trị viên";
-"group_set_member" = "Gỡ quyền quản trị viên";
+
 "group_confirm_authority_message" = "Tất cả người chơi là thành viên tạm thời hoặc phía đối phương không có người chơi có tài khoản có thể xác nhận. Chủ nhóm phải kiểm tra người chơi và điểm số. Khi xác nhận, kết quả được tính vào thành tích và chủ nhóm được ghi là người xác nhận.";
 "group_confirm_result_message" = "Sau khi xác nhận, kết quả được tính vào thành tích hai bên và không thể sửa. Muốn sửa, hãy vô hiệu hóa kết quả trước.";
 "group_confirm_member_message" = "Xác nhận người chơi và điểm số để tính kết quả vào thành tích. Nếu cần sửa, hãy nhờ người quản lý vô hiệu hóa kết quả gốc.";
@@ -2072,14 +2095,22 @@
 "group_void_confirmed_message" = "Kết quả này sẽ không được tính vào thống kê. Thống kê và thứ hạng của hai bên được tính lại. Điểm gốc và lý do vẫn hiển thị cho thành viên nhóm. Người chơi và người gửi sẽ được thông báo.";
 "group_remove_member_message" = "Xóa %@? Người này phải yêu cầu tham gia lại.";
 "group_reload_version_message" = "Bỏ các thay đổi chưa lưu trong cách sắp xếp trận đấu và tải lịch thi đấu được lưu gần nhất?";
+"group_apply_shift" = "Áp dụng thay đổi";
+
+"group_transfer_submit" = "Chuyển";
+
 "group_transfer_confirmation" = "Chuyển quyền sở hữu cho %@? Bạn sẽ trở thành thành viên thường.";
+
 "group_approve_confirmation" = "%@ sẽ trở thành thành viên nhóm và có thể xem hoạt động và kết quả.";
+
 "group_reject_confirmation" = "Sau khi bị từ chối, %@ phải gửi yêu cầu mới.";
-"group_lookup_full_short" = "Đã đầy";
-"group_lookup_archived_short" = "Đã lưu trữ";
-"group_lookup_pending_short" = "Chờ xử lý";
-"group_temporary_member_count" = "%d thành viên";
-"group_best_of_tennis_format" = "Đấu tối đa %1$@ (thắng %2$@ để thắng trận)";
+
+"group_rename_member" = "Đổi tên";
+
+"group_set_admin" = "Đặt làm quản trị viên";
+
+"group_set_member" = "Gỡ quyền quản trị viên";
+
 "group_rename_member_title" = "Đổi tên";
 
 "group_copy_transfer_title" = "Chuyển quyền chủ nhóm";
@@ -2194,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "Hoạt động đã qua";
 
-"group_copy_beta_feedback_action" = "Gửi góp ý";
 
 "group_copy_doubles" = "Đôi";
 
@@ -2230,7 +2260,6 @@
 
 "group_copy_group_qr" = "Mã QR của nhóm";
 
-"group_copy_beta_notice" = "Nhóm đang trong giai đoạn thử nghiệm. Một số tính năng có thể thay đổi. Cảm ơn bạn đã trải nghiệm sớm.";
 
 "group_copy_created" = "Đã tạo nhóm";
 
@@ -2374,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "Chủ nhóm hoặc quản trị viên tạo hoạt động";
 
-"group_copy_beta_badge" = "Beta";
 
 "group_copy_add_set" = "Thêm điểm game";
 
@@ -2386,7 +2414,6 @@
 
 "group_copy_join_message" = "Lời nhắn xin tham gia (không bắt buộc)";
 
-"group_copy_beta_supported_label" = "Hiện đã hỗ trợ";
 
 "group_copy_open" = "Tham gia trực tiếp";
 
@@ -2438,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "Việc quá hạn";
 
-"group_copy_beta_feedback_prompt" = "Có vấn đề hay góp ý?";
 
 "group_copy_invite" = "Mời đồng đội";
 
@@ -2482,6 +2508,8 @@
 "group_notice_training_changed" = "Đã cập nhật buổi tập";
 "group_notice_training_cancelled" = "Đã hủy buổi tập";
 "group_notice_leave_changed" = "Đã cập nhật thông tin nghỉ";
+
+/* Group report evidence */
 "group_report_evidence_title" = "Hình ảnh bằng chứng (không bắt buộc)";
 "group_report_evidence_hint" = "Tối đa 3 hình ảnh JPG hoặc PNG, mỗi ảnh không quá 2 MB. Chỉ bạn và nền tảng mới xem được.";
 "group_report_add_image" = "Thêm hình ảnh";
@@ -2587,18 +2615,15 @@
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "Cài đặt truyền hình";
-"multi_score_display_previous" = "Trang màn hình trước";
-"multi_score_display_next" = "Trang màn hình sau";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "Trang màn hình %d/%d, người chơi từ %d đến %d";
+// Basketball custom duration
 "basketball_period_minutes" = "Thời lượng mỗi hiệp (phút)";
 "basketball_overtime_minutes" = "Thời lượng hiệp phụ (phút)";
 "basketball_edit_timing" = "Sửa thời lượng";
 "basketball_reset_current_clock" = "Đặt lại đồng hồ hiện tại về %@";
 "basketball_record_timing" = "%@ · mỗi hiệp %d phút · hiệp phụ %d phút";
 "basketball_custom_fiba_note" = "Tuỳ chỉnh theo luật FIBA.";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "Nhập số nguyên từ 3 đến 50";
 "multi_score_common_counts" = "Số người chơi thường dùng";
@@ -2639,6 +2664,43 @@
 "multi_score_color_rose" = "Hồng";
 "multi_score_color_clay" = "Đất nung";
 "multi_score_color_olive" = "Ô liu";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "Phong cách";
+"style_workbench_reset" = "Khôi phục kiểu mặc định";
+"style_workbench_reset_short" = "Đặt lại";
+"style_workbench_theme" = "Chủ đề";
+"style_workbench_background" = "Nền";
+"style_workbench_font" = "Phông chữ";
+"style_workbench_free" = "Chỉnh sửa tự do";
+"style_workbench_server" = "Chỉ báo giao bóng";
+"style_workbench_phone" = "Thiết bị này";
+"style_workbench_cast" = "Truyền màn hình";
+"style_workbench_full_preview" = "Xem trước toàn bộ";
+"style_workbench_back" = "Quay lại trình chỉnh sửa";
+"style_workbench_current" = "Chủ đề hiện tại";
+"style_workbench_available" = "Chủ đề khả dụng";
+"style_workbench_photo" = "Nền ảnh";
+"style_workbench_settings" = "Cài đặt";
+"style_workbench_select_photo" = "Chọn ảnh";
+"style_workbench_restore_photo" = "Dùng nền mặc định";
+"style_workbench_dim" = "Làm mờ nền";
+"style_workbench_opacity" = "Độ mờ của panel";
+"style_workbench_score_font" = "Phông chữ điểm";
+"style_workbench_name_font" = "Phông tên";
+"style_workbench_name_default" = "Mặc định";
+"style_workbench_name_rounded" = "Bo tròn";
+"style_workbench_name_serif" = "Có chân";
+"style_workbench_server_visible" = "Hiện chỉ báo giao bóng";
+"style_workbench_match_title" = "Tiêu đề trận đấu";
+"style_workbench_team_name" = "Tên đội";
+"style_workbench_player_name" = "Tên người chơi";
+"style_workbench_main_score" = "Điểm chính";
+"style_workbench_set_score" = "Set";
+"style_workbench_game_score" = "Trò chơi";
+"style_workbench_set_game_score" = "Set và game";
+"style_workbench_photo_failed" = "Không thể mở ảnh này. Hãy chọn ảnh khác.";
+"style_workbench_image_advice" = "Dùng ảnh ngang 16:9, ví dụ 1920×1080. Ảnh sẽ lấp đầy màn hình và được cắt ở giữa.";
 
 "style_server_arrow" = "Mũi tên mặc định";
 "style_server_sport" = "Biểu tượng môn thể thao";
@@ -2739,48 +2801,12 @@
 "billiards_group_new_member" = "Tên thành viên tạm";
 "billiards_group_add_member" = "Thêm thành viên tạm";
 "billiards_group_points" = "Điểm ròng";
+"billiards_group_average_points" = "Trung bình";
 "billiards_group_wins" = "Số trận thắng";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "Thông báo phiên bản cho nhóm bi-a";
 "group_billiards_create_notice_message" = "Nhóm bi-a yêu cầu iScoreboard %@ trở lên.\n\nCác phiên bản mới đang được phát hành lần lượt trên các nền tảng và cửa hàng ứng dụng. Thành viên chưa cập nhật ứng dụng hoặc chưa có phiên bản mới trên nền tảng đang dùng hiện chưa thể tham gia hay sử dụng nhóm bi-a.\n\nSau khi tạo nhóm, hãy nhắc các thành viên được mời cập nhật ứng dụng. Những người chưa có phiên bản mới trên nền tảng đang dùng cần chờ đến khi phiên bản đó được phát hành.";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "Phong cách";
-"style_workbench_reset" = "Khôi phục kiểu mặc định";
-"style_workbench_reset_short" = "Đặt lại";
-"style_workbench_theme" = "Chủ đề";
-"style_workbench_background" = "Nền";
-"style_workbench_font" = "Phông chữ";
-"style_workbench_free" = "Chỉnh sửa tự do";
-"style_workbench_server" = "Chỉ báo giao bóng";
-"style_workbench_phone" = "Thiết bị này";
-"style_workbench_cast" = "Truyền màn hình";
-"style_workbench_full_preview" = "Xem trước toàn bộ";
-"style_workbench_back" = "Quay lại trình chỉnh sửa";
-"style_workbench_current" = "Chủ đề hiện tại";
-"style_workbench_available" = "Chủ đề khả dụng";
-"style_workbench_photo" = "Nền ảnh";
-"style_workbench_settings" = "Cài đặt";
-"style_workbench_select_photo" = "Chọn ảnh";
-"style_workbench_restore_photo" = "Dùng nền mặc định";
-"style_workbench_dim" = "Làm mờ nền";
-"style_workbench_opacity" = "Độ mờ của panel";
-"style_workbench_score_font" = "Phông chữ điểm";
-"style_workbench_name_font" = "Phông tên";
-"style_workbench_name_default" = "Mặc định";
-"style_workbench_name_rounded" = "Bo tròn";
-"style_workbench_name_serif" = "Có chân";
-"style_workbench_server_visible" = "Hiện chỉ báo giao bóng";
-"style_workbench_match_title" = "Tiêu đề trận đấu";
-"style_workbench_team_name" = "Tên đội";
-"style_workbench_player_name" = "Tên người chơi";
-"style_workbench_main_score" = "Điểm chính";
-"style_workbench_set_score" = "Set";
-"style_workbench_game_score" = "Trò chơi";
-"style_workbench_set_game_score" = "Set và game";
-"style_workbench_photo_failed" = "Không thể mở ảnh này. Hãy chọn ảnh khác.";
-"style_workbench_image_advice" = "Dùng ảnh ngang 16:9, ví dụ 1920×1080. Ảnh sẽ lấp đầy màn hình và được cắt ở giữa.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "Miễn phí";
@@ -2789,64 +2815,18 @@
 "style_workbench_photo_source_default" = "Ảnh mặc định";
 "style_workbench_photo_source_custom" = "Ảnh tùy chọn";
 "style_workbench_photo_crop_notice" = "Ảnh được cắt theo tâm để lấp đầy màn hình";
+
 "billiards_group_switch_to_two" = "Đã chuyển sang 2 người chơi";
-"group_complete_confirm" = "Hãy kiểm tra mọi trận đấu đã được xử lý trước khi kết thúc hoạt động.";
 "billiards_group_score_panel_positive" = "Dương";
 "billiards_group_score_panel_negative" = "Âm";
 "group_error_applicant_inactive" = "Tài khoản người đăng ký không hoạt động. Không thể duyệt yêu cầu.";
-"basketball_auto_buzzer" = "Còi tự động";
-"basketball_auto_buzzer_on" = "Còi tự động bật (kêu lúc 00:00)";
-"basketball_auto_buzzer_off" = "Còi tự động tắt";
-"scoreboard_sound_disabled_hint" = "Hiệu ứng âm thanh đang tắt. Hãy bật trong Cài đặt.";
-"linked_score_accept" = "Chấp nhận";
-"linked_score_error_title" = "Kết nối thất bại";
-"linked_score_control_timeout" = "Tiếp quản · Đã hết thời gian chờ · Thử lại";
-"watch_sync_hero_title" = "Link đồng hồ";
-"linked_score_takeover" = "Tiếp quản";
-"linked_score_persistence_failed" = "Liên kết điện thoại–đồng hồ · Lưu không thành công: %@";
-"linked_score_sync_timeout" = "Đã hết thời gian chờ · Chờ đồng bộ";
-"watch_link_title" = "Link đồng hồ";
-"linked_score_phone_started_scoreboard" = "Liên kết điện thoại–đồng hồ · Trò chơi đã bắt đầu";
-"linked_score_reject" = "Từ chối";
 
-"linked_score_simultaneous_edit" = "Cả hai thiết bị đều đã thay đổi. Hãy kiểm tra tỉ số.";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "Công cụ";
+"home_all_items" = "Tất cả dự án";
 "watch_team_red" = "Đỏ";
 "watch_team_blue" = "Màu xanh";
 "badminton_singles_doubles" = "Đơn / Đôi";
-"sets_label" = "Set";
-"best_of_3_sets" = "Thắng 2 set";
-"best_of_5_sets" = "Thắng 3 set";
-"best_of_7_sets" = "Thắng 4 set";
-"sets_3_best_of_2" = "Thắng 2 set";
-"sets_5_best_of_3" = "Thắng 3 set";
-"tool_points_table" = "Bảng xếp hạng";
-"time_tool_title" = "Đồng hồ lật";
-"legal_consent_toggle" = "Đồng ý với Điều khoản dịch vụ và Chính sách quyền riêng tư";
-"record_start_time" = "Thời gian bắt đầu";
-"schedule_match_format" = "Thể thức";
-"linked_score_confirm_title" = "Liên kết điện thoại–đồng hồ?";
-"linked_score_setup_rules_sets" = "%d set";
-"linked_score_sport_badminton" = "🏸 Cầu lông đơn";
-"linked_score_sport_badminton_doubles" = "🏸 Cầu lông đôi";
-"linked_score_sport_pingpong" = "🏓 Đơn bóng bàn";
-"linked_score_sport_pingpong_doubles" = "🏓 Đôi bóng bàn";
-"linked_score_sport_tennis" = "🎾 Đơn quần vợt";
-"linked_score_sport_tennis_doubles" = "🎾 Quần vợt đôi";
-"linked_score_sport_pickleball" = "🏓 Pickleball đơn";
-"linked_score_sport_pickleball_doubles" = "🏓 Pickleball đôi";
-"linked_score_sport_archery" = "🏹 Bắn cung";
-"linked_score_sport_snooker" = "🎱 Snooker";
-"watch_sync_usage_title" = "Cách sử dụng";
-"linked_score_connected" = "Đã kết nối";
-"cast_title" = "Truyền màn hình";
-
-
-/* Additional UI copy */
-"home_all_items" = "Tất cả dự án";
 "cube_hold_to_start" = "Nhấn giữ 0,5 giây để bắt đầu";
 "cube_hold" = "Nhấn giữ để bắt đầu";
 "guandan_level" = "Bậc";
@@ -2861,12 +2841,18 @@
 "basketball_setup_title" = "Bóng rổ: Thiết lập";
 "badminton_setup_title" = "Cầu lông: Thiết lập";
 "tennis_setup_title" = "Quần vợt: Thiết lập";
+"sets_label" = "Set";
+"best_of_3_sets" = "Thắng 2 set";
+"best_of_5_sets" = "Thắng 3 set";
+"best_of_7_sets" = "Thắng 4 set";
 "tennis_games_per_set_label" = "Game mỗi set";
 "tennis_set_tiebreak_label" = "Tie-break";
 "tennis_set_count_label" = "Set";
 "tennis_tiebreak_label" = "Tie-break";
 "tennis_auto_change_sides" = "Đổi bên tự động";
 "sets_1" = "1 set";
+"sets_3_best_of_2" = "Thắng 2 set";
+"sets_5_best_of_3" = "Thắng 3 set";
 "badminton_auto_change_sides" = "Đổi bên tự động";
 "team_or_player_name" = "Tên đội hoặc người chơi";
 "tap_to_quick_use" = "Nhấn để bắt đầu ngay lập tức";
@@ -2883,10 +2869,12 @@
 "halftime_break" = "Giờ nghỉ giữa hiệp";
 "rest_title_set_end" = "Set %d kết thúc";
 "rest_title_mid_game" = "Set %d · Nghỉ giữa ván";
+"tool_points_table" = "Bảng xếp hạng";
 "random_grouping" = "Nhóm ngẫu nhiên";
 "no_players" = "Chưa có người chơi";
 "add_player" = "Thêm người chơi";
 "add_player_title" = "Thêm người chơi";
+"time_tool_title" = "Đồng hồ lật";
 "enter_barrage_content" = "Nhập nội dung tin nhắn chạy";
 "barrage_content" = "Tin nhắn chạy";
 "archery_wait_turn" = "Bên kia bắn tiếp";
@@ -2915,6 +2903,7 @@
 "legal_summary_title" = "Cách chúng tôi sử dụng dữ liệu";
 "legal_summary_body" = "• Điểm số, bộ hẹn giờ, bản ghi trận đấu và thông tin đặt lịch được lưu trên thiết bị này.\n• Ứng dụng dùng SDK của bên thứ ba Umeng Analytics để đo lường mức sử dụng và cải thiện trải nghiệm. Xem Chính sách quyền riêng tư để biết chi tiết.";
 "legal_consent_checkbox_markdown" = "Tôi đã đọc và đồng ý [Điều khoản dịch vụ](%@) và [Chính sách quyền riêng tư](%@)";
+"legal_consent_toggle" = "Đồng ý với Điều khoản dịch vụ và Chính sách quyền riêng tư";
 "legal_decline" = "Để sau";
 "legal_decline_title" = "Cần sự đồng ý của bạn";
 "legal_decline_message" = "Khi bạn chưa đồng ý, ứng dụng sẽ chưa khởi tạo Umeng Analytics và các tính năng chính sẽ chưa khả dụng. Bạn có thể đóng ứng dụng và quyết định sau.";
@@ -2929,10 +2918,12 @@
 "language_restart_note" = "Khởi động lại ứng dụng để áp dụng ngôn ngữ mới";
 "share_match_record" = "Bản ghi trận đấu";
 "deleting_record" = "Đang xóa bản ghi…";
+"record_start_time" = "Thời gian bắt đầu";
 "record_end_time" = "Thời gian kết thúc";
 "set_end_winner_format" = "Set %d kết thúc · %@ Thắng";
 "schedule_entry_hint" = "Xem lịch và đặt lịch thi đấu";
 "schedule_place_and_format" = "Địa điểm và thể thức";
+"schedule_match_format" = "Thể thức";
 "schedule_match_format_placeholder" = "Thể thức (không bắt buộc)";
 "schedule_empty_state" = "Chưa có trận nào được lên lịch. Nhấn bên dưới để tạo lịch đặt chỗ.";
 "record_action_team_scored" = "%@ ghi điểm";
@@ -2957,20 +2948,39 @@
 "linked_score_watch_start_guide_message" = "Chạm nút đồng hồ bên phải để gửi trận đấu. Đồng hồ điều khiển điểm số. Điện thoại hiển thị điểm số và lưu bản ghi.";
 "linked_score_watch_rejected" = "Yêu cầu ghi điểm liên kết đã bị từ chối trên đồng hồ.";
 "linked_score_watch_timeout" = "Đã hết thời gian chờ xác nhận trên đồng hồ.";
+"linked_score_takeover" = "Tiếp quản";
 "linked_score_resync" = "Đồng bộ điểm số";
 "linked_score_end" = "Kết thúc ghi điểm liên kết";
 "linked_watch_backgrounded" = "⚠️ Ứng dụng trên đồng hồ đã chuyển sang nền. Bạn muốn tiếp quản việc ghi điểm không?";
 "linked_score_watch_reclaim_title" = "Đồng hồ yêu cầu điều khiển điểm số";
 "linked_score_watch_reclaim_message" = "Cho phép đồng hồ tiếp quản việc ghi điểm? Bạn có 5 giây để trả lời.";
 "linked_score_phone_follower" = "Đồng hồ điều khiển điểm số";
+"linked_score_confirm_title" = "Liên kết điện thoại–đồng hồ?";
+"linked_score_phone_started_scoreboard" = "Liên kết điện thoại–đồng hồ · Trò chơi đã bắt đầu";
+"linked_score_accept" = "Chấp nhận";
+"linked_score_reject" = "Từ chối";
 "linked_score_setup_rules" = "%1$d set · %2$d điểm";
+"linked_score_setup_rules_sets" = "%d set";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 Cầu lông đơn";
+"linked_score_sport_badminton_doubles" = "🏸 Cầu lông đôi";
+"linked_score_sport_pingpong" = "🏓 Đơn bóng bàn";
+"linked_score_sport_pingpong_doubles" = "🏓 Đôi bóng bàn";
+"linked_score_sport_tennis" = "🎾 Đơn quần vợt";
+"linked_score_sport_tennis_doubles" = "🎾 Quần vợt đôi";
+"linked_score_sport_pickleball" = "🏓 Pickleball đơn";
+"linked_score_sport_pickleball_doubles" = "🏓 Pickleball đôi";
+"linked_score_sport_archery" = "🏹 Bắn cung";
 "linked_score_sport_eight_ball" = "🎱 Tám quả bóng";
 "linked_score_sport_nine_ball" = "🎱 Bida đuổi 9 bóng";
+"linked_score_sport_snooker" = "🎱 Snooker";
+"watch_link_title" = "Link đồng hồ";
 "watch_link_help" = "Trong phần thiết lập môn được hỗ trợ, chọn “Bắt đầu trên Apple Watch”. Ghi điểm trên đồng hồ và theo dõi tỷ số trên điện thoại.";
+"watch_sync_hero_title" = "Link đồng hồ";
 "watch_sync_hero_description" = "Đồng bộ điểm trực tiếp giữa điện thoại và đồng hồ, chia sẻ tên đã lưu và tự động nhận bản ghi trận đấu và bài tập ném rổ đã hoàn thành trên đồng hồ.";
 "watch_sync_action_refresh" = "Làm mới";
+"watch_sync_usage_title" = "Cách sử dụng";
 "watch_sync_usage_prerequisite" = "Cài iScoreboard trên cả điện thoại và đồng hồ, rồi duy trì ghép đôi hai thiết bị.";
 "watch_sync_usage_tab_live_scoring" = "Ghi điểm trực tiếp";
 "watch_sync_usage_tab_common_names" = "Tên đã lưu";
@@ -3027,6 +3037,8 @@
 "setup_break_side" = "Khai cuộc frame đầu";
 "foosball_default_red_doubles" = "Đỏ A/Đỏ B";
 "foosball_default_blue_doubles" = "Màu xanh A/Xanh B";
+"eight_ball_race_to" = "Đua đến";
+"eight_ball_race_help_detail" = "Chọn 3. Bên nào thắng đủ 3 ván trước sẽ thắng trận.";
 "eight_ball_team1_gets" = "Chấp · Đỏ";
 "eight_ball_team2_gets" = "Chấp · Màu xanh";
 "eight_ball_handicap_racks_format" = "Số ván chấp: %d";
@@ -3056,6 +3068,7 @@
 "record_date" = "Ngày thi đấu";
 "tennis_point_score" = "Điểm";
 "watch_set_end_format" = "Set %d kết thúc";
+"linked_score_error_title" = "Kết nối thất bại";
 "linked_score_force_takeover" = "Buộc tiếp quản";
 "linked_score_force_takeover_confirm" = "Vẫn tiếp quản";
 "linked_score_force_takeover_warning" = "Các thao tác trên đồng hồ chưa đồng bộ có thể bị mất. Điện thoại sẽ tiếp tục từ điểm số đã xác nhận gần nhất.";
@@ -3065,28 +3078,38 @@
 "linked_score_phone_controller" = "Điện thoại điều khiển điểm số";
 "linked_score_watch_controller" = "Đồng hồ điều khiển điểm số";
 "linked_score_watch_control_readonly_toast" = "Đồng hồ điều khiển điểm số";
+"linked_score_connected" = "Đã kết nối";
 "linked_score_disconnected" = "Chưa kết nối";
 "linked_score_interrupted" = "Kết nối bị gián đoạn";
+"linked_score_persistence_failed" = "Liên kết điện thoại–đồng hồ · Lưu không thành công: %@";
+"linked_score_control_timeout" = "Tiếp quản · Đã hết thời gian chờ · Thử lại";
+"linked_score_sync_timeout" = "Đã hết thời gian chờ · Chờ đồng bộ";
 "soft_tennis_games_per_set" = "Game mỗi set";
 "official_break_countdown" = "Còn %1$d giây để nghỉ ngơi.";
 "official_break_skip" = "Bỏ qua giờ nghỉ.";
 "official_break_start" = "Bắt đầu giờ nghỉ chính thức";
 "record_note_empty" = "Thêm ghi chú";
+"cast_title" = "Truyền màn hình";
 "cast_disconnected" = "Chưa kết nối";
 "cast_official_break" = "Nghỉ chính thức";
 "cast_shot_clock_format" = "Đồng hồ ném rổ %d";
 "record_note_more_actions" = "Thêm hành động ghi chú";
 "record_note_voice_play_failed" = "Không thể phát ghi chú thoại. Hãy thử lại.";
 "sync_display_waiting_message" = "Mở bảng điểm trên thiết bị ghi điểm";
+"basketball_auto_buzzer" = "Còi tự động";
+"basketball_auto_buzzer_on" = "Còi tự động bật (kêu lúc 00:00)";
+"basketball_auto_buzzer_off" = "Còi tự động tắt";
+"scoreboard_sound_disabled_hint" = "Hiệu ứng âm thanh đang tắt. Hãy bật trong Cài đặt.";
+
 "linked_score_shared_mode" = "Ghi điểm trên cả hai thiết bị";
 "linked_score_shared_start_guide_message" = "Chạm vào nút đồng hồ. Sau khi yêu cầu được chấp nhận, bạn có thể ghi điểm trên một trong hai thiết bị.";
 "linked_score_rename_unavailable" = "Hãy ngừng ghi điểm đồng bộ trước khi đổi tên người chơi.";
 "linked_score_reset_unavailable" = "Khi đang ghi điểm đồng bộ, hãy kết thúc trận hiện tại trước khi bắt đầu trận mới.";
 "watch_sync_shared_usage_step_2" = "Gửi trận đấu đến đồng hồ. Sau khi yêu cầu được chấp nhận, bạn có thể ghi điểm trên một trong hai thiết bị.";
 "watch_sync_shared_usage_step_3" = "Điểm số được cập nhật trên cả hai thiết bị. Khi bạn kết thúc trận đấu, điện thoại sẽ lưu bản ghi.";
+"linked_score_simultaneous_edit" = "Cả hai thiết bị đều đã thay đổi. Hãy kiểm tra tỉ số.";
 
-"group_result_confirmed_toast" = "Kết quả đã được xác nhận và tính vào bảng xếp hạng";
-"group_result_submitted_toast" = "Đã gửi kết quả, đang chờ xác nhận";
+/* Activity match actions */
 "group_activity_edit_lineup" = "Sắp xếp trận đấu";
 "group_activity_all_sessions" = "Xem trận đấu";
 "group_activity_session_detail" = "Chi tiết trận";

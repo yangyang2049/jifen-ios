@@ -326,7 +326,7 @@ struct QRLoginApprovalView: View {
     }
 
     private func scanErrorMessage(_ error: Error) -> String {
-        isExpiredCode(error) ? QRLoginError.expired.localizedDescription : error.localizedDescription
+        isExpiredCode(error) ? QRLoginError.expired.localizedDescription : UserFacingError.message(for: error)
     }
 
     private func isExpiredCode(_ error: Error) -> Bool {

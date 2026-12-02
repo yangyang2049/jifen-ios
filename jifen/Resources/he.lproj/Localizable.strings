@@ -917,8 +917,6 @@
 "player_b" = "שחקן ב";
 "snooker_frames" = "משחקונים";
 "eight_ball_frames" = "משחקונים";
-"eight_ball_race_to" = "מרוץ ל־";
-"eight_ball_race_help_detail" = "בחירה ב־3 קובעת שהצד הראשון שינצח ב־3 משחקונים ינצח במשחק.";
 "eight_ball_handicap" = "יתרון";
 "eight_ball_left_lets_right" = "שמאל מעניק יתרון";
 "eight_ball_right_lets_left" = "ימין מעניק יתרון";
@@ -1110,6 +1108,8 @@
 "aa_enter_valid_amount" = "אנא הזן סכום חוקי";
 "add_score" = "הוסף ציון";
 "archery_repeat_shoot_off" = "אותו מרחק. המשך את הירי.";
+"archery_shoot_off_both_missed" = "שני החצים החטיאו את המטרה";
+"archery_shoot_off_another_arrow" = "ירו חץ נוסף כל אחד";
 "boxing_end_round" = "סבב סיום";
 "custom" = "מותאם אישית";
 "doudizhu_base_score" = "ציון בסיס";
@@ -1281,6 +1281,11 @@
 "cast_match_finished" = "המשחק הסתיים";
 "cast_winner_format" = "%@ ניצח";
 "cast_result_draw" = "התוצאה אושרה";
+"multi_score_cast_settings" = "הגדרות שידור";
+"multi_score_display_previous" = "עמוד תצוגה קודם";
+"multi_score_display_next" = "עמוד תצוגה הבא";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "עמוד תצוגה %d מתוך %d, שחקנים %d עד %d";
 
 "record_note_action" = "הערה";
 "record_note_title" = "הערות";
@@ -1559,6 +1564,7 @@
 "membership_unknown_result" = "תוצאת רכישה לא ידועה";
 "network_invalid_response" = "תגובת שרת לא חוקית";
 "network_request_failed" = "הבקשה נכשלה. אנא נסה שוב מאוחר יותר.";
+"operation_could_not_complete" = "לא ניתן היה להשלים את הפעולה.";
 "qr_login_confirm_title" = "אשר כניסה לאינטרנט";
 "qr_login_expired" = "פג תוקף קוד ה-QR";
 "qr_login_invalid" = "זה אינו קוד QR תקין לכניסה ל-iScoreboard";
@@ -1606,6 +1612,7 @@
 "voice_call_note_volleyball_en" = "הכרזות בינלאומיות · התוצאה בלבד (3–2)";
 "voice_call_note_squash_zh" = "הכרזות בסינית · 3–2 · 10–10 = 10 (שוויון)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · שוויון = “all” · נקודת משחקון = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "חבר עם חשבון";
 "group_active_30d" = "פעיל ב־30 הימים האחרונים";
@@ -1801,15 +1808,6 @@
 "group_lineup_conflict" = "במשחקים חופפים חייבים להיות מגרשים ושחקנים שונים.";
 "group_multi_match_hint" = "פעילות יכולה לכלול כמה משחקים. החברים נרשמים לפעילות; בסידור המשחקים יש לבחור 2 נרשמים לכל משחק יחידים או 4 לכל משחק זוגות.";
 "group_single_match_hint" = "כל פעילות היא משחק אחד. יש לבחור 2 חברים רשומים ליחידים או 4 לזוגות.";
-"group_rate_limited" = "יותר מדי בקשות. יש לנסות מאוחר יותר.";
-"group_create_daily_limit" = "הגעת למגבלת יצירת הקבוצות ב־24 שעות. יש לנסות מאוחר יותר.";
-"group_join_daily_limit" = "הגעת למגבלת ההצטרפות לקבוצות ב־24 שעות. יש לנסות מאוחר יותר.";
-"group_pending_request_limit" = "יותר מדי בקשות ממתינות לאישור. יש להמתין להחלטה או לבטל חלק מהבקשות.";
-"group_request_daily_limit" = "קבוצה זו הגיעה למגבלת בקשות ההצטרפות ב־24 שעות. יש לנסות מאוחר יותר.";
-"group_join_cooldown" = "לא ניתן להגיש בקשה מחדש במשך 24 שעות לאחר דחייה.";
-"group_result_group_daily_limit" = "קבוצה זו הגיעה למגבלת התוצאות ב־24 שעות. יש לנסות מאוחר יותר.";
-"group_result_submitter_daily_limit" = "הגעת למגבלת שליחת התוצאות ב־24 שעות. יש לנסות מאוחר יותר.";
-"group_not_coach" = "רק המאמן יכול לתכנן אימונים.";
 "group_activity_count" = "נרשמו: %1$d/%2$d";
 "group_activity_create_admin_hint" = "בעל הקבוצה או מנהל יוצרים את הפעילויות";
 "group_activity_direct_hint" = "אפשר לבחור ישירות מכל חברי הקבוצה הפעילים; אין צורך בהרשמה.";
@@ -1847,6 +1845,16 @@
 "group_ranking_sets" = "תוצאה";
 "group_ranking_title" = "טבלת הדירוג של %@";
 "group_ranking_wins" = "ניצחונות";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "יותר מדי בקשות. יש לנסות מאוחר יותר.";
+"group_create_daily_limit" = "הגעת למגבלת יצירת הקבוצות ב־24 שעות. יש לנסות מאוחר יותר.";
+"group_join_daily_limit" = "הגעת למגבלת ההצטרפות לקבוצות ב־24 שעות. יש לנסות מאוחר יותר.";
+"group_pending_request_limit" = "יותר מדי בקשות ממתינות לאישור. יש להמתין להחלטה או לבטל חלק מהבקשות.";
+"group_request_daily_limit" = "קבוצה זו הגיעה למגבלת בקשות ההצטרפות ב־24 שעות. יש לנסות מאוחר יותר.";
+"group_join_cooldown" = "לא ניתן להגיש בקשה מחדש במשך 24 שעות לאחר דחייה.";
+"group_result_group_daily_limit" = "קבוצה זו הגיעה למגבלת התוצאות ב־24 שעות. יש לנסות מאוחר יותר.";
+"group_result_submitter_daily_limit" = "הגעת למגבלת שליחת התוצאות ב־24 שעות. יש לנסות מאוחר יותר.";
+"group_not_coach" = "רק המאמן יכול לתכנן אימונים.";
 "group_training_results_locked" = "בלוחות עם תוצאות אי אפשר לשנות זמנים ושחקנים. אפשר לערוך את המיקום וההערה.";
 "group_temporary_hint" = "חברים זמניים אינם זקוקים לחשבון וניתן להוסיף אותם בעת הזנת תוצאות.";
 
@@ -1859,7 +1867,6 @@
 "group_added_members" = "נוסף";
 "group_authority_confirm" = "אישור התוצאה";
 "group_batch_names_hint" = "שם אחד בכל שורה";
-"group_beta_notice" = "הקבוצות בגרסת בטא. חלק מהתכונות עשויות להשתנות. תודה על ההתנסות המוקדמת.";
 "group_cancel_dissolve" = "ביטול פירוק הקבוצה";
 "group_cancel_dissolve_hint" = "שחזרו קבוצה זו כדי לאפשר פעילויות ורישום ניקוד.";
 "group_cancel_training_hint" = "משחקים שהסתיימו נשארים בהיסטוריה. ניתן לסיים משחקים שכבר התחילו.";
@@ -1868,6 +1875,7 @@
 "group_clear_seat" = "נקה";
 "group_common_names" = "שמות שמורים";
 "group_complete_activity" = "סיום הפעילות";
+"group_complete_confirm" = "יש לוודא שכל המשחקים טופלו לפני סיום הפעילות.";
 "group_completion_mode" = "סיום המשחק";
 "group_default_rules" = "ברירת המחדל של הענף";
 "group_discard_upload" = "ביטול ההעלאה";
@@ -1936,6 +1944,8 @@
 "group_notice_activity_cancelled" = "הפעילות בוטלה";
 "group_notice_result_pending" = "התוצאה ממתינה לאישור";
 "group_notice_result_confirmed" = "התוצאה אושרה";
+"group_result_confirmed_toast" = "התוצאה אושרה ונכללה בדירוג";
+"group_result_submitted_toast" = "התוצאה נשלחה וממתינה לאישור";
 "group_notice_result_voided" = "התוצאה נפסלה";
 "group_notice_role_changed" = "התפקיד שלך השתנה";
 "group_notice_member_removed" = "הוסרת מהקבוצה";
@@ -2009,15 +2019,17 @@
 "group_empty_activities_hint" = "צרו פעילות שהחברים יוכלו להירשם אליה. ההרשמה נסגרת כשכל המקומות מתמלאים.";
 "group_temp_import_names" = "ייבוא שמות שמורים";
 "group_temp_import_count" = "ייבוא (%1$d)";
+"group_notice_target_unavailable" = "התוכן הזה אינו זמין או שאין לך עוד הרשאת גישה אליו.";
 "group_result_information" = "פרטי המשחק";
 "group_result_actions" = "פעולות בתוצאה";
 "group_peer_confirmation" = "אישור היריב";
-"group_notice_target_unavailable" = "התוכן הזה אינו זמין או שאין לך עוד הרשאת גישה אליו.";
+
+/* Group system notifications */
+"group_push_settings" = "הגדרות התראות";
 "group_push_enabled" = "התראות קבוצה";
 "group_push_group_enabled" = "קבלת התראות מקבוצה זו";
 "group_push_inbox_kept" = "כיבוי האפשרויות שומר על ההתראות בתוך האפליקציה ועל תזכורות הפעילות הקיימות.";
 "group_push_permission" = "הפעלת התראות מערכת";
-"group_push_settings" = "הגדרות התראות";
 
 // Shared group form controls
 "group_inline_seat_hint" = "בחרו מקום ואז חבר";
@@ -2035,34 +2047,45 @@
 "group_activity_my_registration" = "ההרשמה שלי";
 "group_match_score" = "תוצאת המשחק";
 
+"group_best_of_format" = "הטוב מ־%1$@ (נדרשים %2$@ ניצחונות)";
+
+"group_best_of_tennis_format" = "הטוב מ־%1$@ (נדרשים %2$@ ניצחונות)";
+
+"group_temporary_member_count" = "%d חברים";
+
 "group_lookup_available" = "פתוח";
 
-/* Group beta notice card. */
-"group_beta_badge" = "בטא";
-"group_beta_supported_label" = "זמין כעת";
-"group_beta_feedback_prompt" = "יש בעיה או הצעה?";
-"group_beta_feedback_action" = "שליחת משוב";
+"group_lookup_full_short" = "מלא";
+
+"group_lookup_closed_short" = "סגור";
+
+"group_lookup_archived_short" = "בארכיון";
+
+"group_lookup_closing_short" = "בתהליך פירוק";
+
+"group_lookup_pending_short" = "ממתין לטיפול";
+
+"group_lookup_member_short" = "כבר הצטרפת";
+
+"group_lookup_unavailable_short" = "לא זמין";
+
+"group_join_scan_hint" = "סריקת קוד QR של קבוצה";
+
+"group_join_number_hint" = "6–8 ספרות. אפשר לבקש מבעלי הקבוצה.";
+
+"group_request_join" = "בקשת הצטרפות";
+
+"group_member_count_single" = "חבר %d";
+
+"group_member_count_short" = "%d חברים";
+
+"group_overdue_tasks" = "משימות באיחור";
 
 "group_member_results_title" = "תוצאות החבר";
 
 "group_removed_members_expand" = "הרחבה";
 "group_removed_members_collapse" = "צמצום";
-"group_best_of_format" = "הטוב מ־%1$@ (נדרשים %2$@ ניצחונות)";
-"group_member_count_single" = "חבר %d";
-"group_member_count_short" = "%d חברים";
-"group_lookup_closed_short" = "סגור";
-"group_lookup_closing_short" = "בתהליך פירוק";
-"group_lookup_member_short" = "כבר הצטרפת";
-"group_lookup_unavailable_short" = "לא זמין";
-"group_join_scan_hint" = "סריקת קוד QR של קבוצה";
-"group_join_number_hint" = "6–8 ספרות. אפשר לבקש מבעלי הקבוצה.";
-"group_request_join" = "בקשת הצטרפות";
-"group_overdue_tasks" = "משימות באיחור";
-"group_apply_shift" = "החלת השינויים";
-"group_transfer_submit" = "העברה";
-"group_rename_member" = "שינוי שם";
-"group_set_admin" = "מינוי למנהל";
-"group_set_member" = "הסרת תפקיד מנהל";
+
 "group_confirm_authority_message" = "כל השחקנים חברים זמניים, או שאין בצד היריב שחקן בעל חשבון שיכול לאשר. בעלי הקבוצה חייבים לבדוק את השחקנים והתוצאה. לאחר האישור התוצאה תיכלל ברישומי המשחקים, ובעלי הקבוצה יירשמו כמאשרים.";
 "group_confirm_result_message" = "לאחר האישור, התוצאה נכללת ברישומים של שני הצדדים ואינה ניתנת לעריכה. לתיקון יש לבטל את התוצאה תחילה.";
 "group_confirm_member_message" = "יש לאשר את השחקנים והתוצאה כדי לכלול אותה ברישומים. אם נדרש תיקון, יש לבקש ממנהל לבטל את התוצאה המקורית.";
@@ -2072,14 +2095,22 @@
 "group_void_confirmed_message" = "התוצאה לא תיכלל עוד בסטטיסטיקת המשחקים. הנתונים והדירוגים של שני הצדדים יחושבו מחדש. התוצאה המקורית והסיבה יישארו גלויות לחברי הקבוצה. הודעה תישלח לשחקנים ולמי ששלח את התוצאה.";
 "group_remove_member_message" = "להסיר את %@? יהיה צורך לבקש להצטרף מחדש.";
 "group_reload_version_message" = "לוותר על השינויים שלא נשמרו בסידור המשחקים ולטעון את לוח המשחקים האחרון שנשמר?";
+"group_apply_shift" = "החלת השינויים";
+
+"group_transfer_submit" = "העברה";
+
 "group_transfer_confirmation" = "להעביר את הבעלות אל %@? מעמדך ישתנה לחבר רגיל.";
+
 "group_approve_confirmation" = "%@ יצטרף לקבוצה ויוכל לראות פעילויות ותוצאות.";
+
 "group_reject_confirmation" = "לאחר הדחייה, %@ יצטרך לשלוח בקשה חדשה.";
-"group_lookup_full_short" = "מלא";
-"group_lookup_archived_short" = "בארכיון";
-"group_lookup_pending_short" = "ממתין לטיפול";
-"group_temporary_member_count" = "%d חברים";
-"group_best_of_tennis_format" = "הטוב מ־%1$@ (נדרשים %2$@ ניצחונות)";
+
+"group_rename_member" = "שינוי שם";
+
+"group_set_admin" = "מינוי למנהל";
+
+"group_set_member" = "הסרת תפקיד מנהל";
+
 "group_rename_member_title" = "שינוי שם";
 
 "group_copy_transfer_title" = "העברת בעלות";
@@ -2194,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "פעילויות קודמות";
 
-"group_copy_beta_feedback_action" = "שליחת משוב";
 
 "group_copy_doubles" = "זוגות";
 
@@ -2230,7 +2260,6 @@
 
 "group_copy_group_qr" = "קוד QR של הקבוצה";
 
-"group_copy_beta_notice" = "הקבוצות בגרסת בטא. חלק מהתכונות עשויות להשתנות. תודה על ההתנסות המוקדמת.";
 
 "group_copy_created" = "הקבוצה נוצרה";
 
@@ -2374,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "בעל הקבוצה או מנהל יוצרים את הפעילויות";
 
-"group_copy_beta_badge" = "בטא";
 
 "group_copy_add_set" = "הוספת תוצאת משחקון";
 
@@ -2386,7 +2414,6 @@
 
 "group_copy_join_message" = "הודעה לבקשת הצטרפות (לא חובה)";
 
-"group_copy_beta_supported_label" = "זמין כעת";
 
 "group_copy_open" = "הצטרפות ישירה";
 
@@ -2438,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "משימות באיחור";
 
-"group_copy_beta_feedback_prompt" = "יש בעיה או הצעה?";
 
 "group_copy_invite" = "הזמנת חברים לקבוצה";
 
@@ -2482,6 +2508,8 @@
 "group_notice_training_changed" = "האימון עודכן";
 "group_notice_training_cancelled" = "האימון בוטל";
 "group_notice_leave_changed" = "ההיעדרות עודכנה";
+
+/* Group report evidence */
 "group_report_evidence_title" = "ראיות בתמונות (רשות)";
 "group_report_evidence_hint" = "עד 3 תמונות מסוג JPG או PNG, בגודל של עד 2 MB לכל תמונה. רק לך ולפלטפורמה יש גישה אליהן.";
 "group_report_add_image" = "הוספת תמונה";
@@ -2587,18 +2615,15 @@
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "הגדרות שידור";
-"multi_score_display_previous" = "עמוד תצוגה קודם";
-"multi_score_display_next" = "עמוד תצוגה הבא";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "עמוד תצוגה %d מתוך %d, שחקנים %d עד %d";
+// Basketball custom duration
 "basketball_period_minutes" = "משך רבע (דקות)";
 "basketball_overtime_minutes" = "משך ההארכה (דקות)";
 "basketball_edit_timing" = "עריכת משכי זמן";
 "basketball_reset_current_clock" = "איפוס השעון הנוכחי ל-%@";
 "basketball_record_timing" = "%@ · רבעים של %d דק' · הארכה %d דק'";
 "basketball_custom_fiba_note" = "מותאם אישית עוקב אחר חוקי FIBA.";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "הזינו מספר שלם בין 3 ל-50";
 "multi_score_common_counts" = "מספרי שחקנים נפוצים";
@@ -2639,6 +2664,43 @@
 "multi_score_color_rose" = "ורוד";
 "multi_score_color_clay" = "טרקוטה";
 "multi_score_color_olive" = "ירוק זית";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "סגנון";
+"style_workbench_reset" = "שחזור הסגנון המוגדר כברירת מחדל";
+"style_workbench_reset_short" = "איפוס";
+"style_workbench_theme" = "ערכת נושא";
+"style_workbench_background" = "רקע";
+"style_workbench_font" = "גופן";
+"style_workbench_free" = "עריכה חופשית";
+"style_workbench_server" = "מחוון הגשה";
+"style_workbench_phone" = "מכשיר זה";
+"style_workbench_cast" = "שידור";
+"style_workbench_full_preview" = "תצוגה מקדימה מלאה";
+"style_workbench_back" = "חזרה לעורך";
+"style_workbench_current" = "ערכת הנושא הנוכחית";
+"style_workbench_available" = "ערכות נושא זמינים";
+"style_workbench_photo" = "רקע מתמונה";
+"style_workbench_settings" = "הגדרות";
+"style_workbench_select_photo" = "בחירת תמונה";
+"style_workbench_restore_photo" = "שימוש ברקע ברירת המחדל";
+"style_workbench_dim" = "החשכת הרקע";
+"style_workbench_opacity" = "אטימות הפאנל";
+"style_workbench_score_font" = "גופן התוצאה";
+"style_workbench_name_font" = "גופן שמות";
+"style_workbench_name_default" = "ברירת מחדל";
+"style_workbench_name_rounded" = "מעוגל";
+"style_workbench_name_serif" = "Serif";
+"style_workbench_server_visible" = "הצגת חיווי ההגשה";
+"style_workbench_match_title" = "כותרת המשחק";
+"style_workbench_team_name" = "שם הקבוצה";
+"style_workbench_player_name" = "שם שחקן";
+"style_workbench_main_score" = "ניקוד ראשי";
+"style_workbench_set_score" = "סטים";
+"style_workbench_game_score" = "משחקים";
+"style_workbench_set_game_score" = "מערכות ומשחקונים";
+"style_workbench_photo_failed" = "לא ניתן לפתוח את התמונה הזו. בחרו תמונה אחרת.";
+"style_workbench_image_advice" = "השתמשו בתמונה אופקית 16:9, למשל 1920×1080. תמונות ממלאות את המסך בחיתוך ממורכז.";
 
 "style_server_arrow" = "חץ ברירת מחדל";
 "style_server_sport" = "סמל ספורט";
@@ -2739,48 +2801,12 @@
 "billiards_group_new_member" = "שם החבר הזמני";
 "billiards_group_add_member" = "הוספת חבר זמני";
 "billiards_group_points" = "נקודות נטו";
+"billiards_group_average_points" = "ממוצע";
 "billiards_group_wins" = "ניצחונות";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "הודעת גרסה לקבוצות ביליארד";
 "group_billiards_create_notice_message" = "קבוצות ביליארד דורשות iScoreboard בגרסה %@ ואילך.\n\nגרסאות חדשות מתפרסמות בהדרגה בפלטפורמות ובחנויות האפליקציות השונות. חברים שטרם עדכנו את האפליקציה, או שהגרסה החדשה עדיין אינה זמינה בפלטפורמה שלהם, אינם יכולים כרגע להצטרף לקבוצות ביליארד או להשתמש בהן.\n\nלאחר יצירת הקבוצה, יש להזכיר לחברים שהוזמנו לעדכן את האפליקציה. חברים שהגרסה החדשה עדיין אינה זמינה בפלטפורמה שלהם יצטרכו להמתין לפרסומה.";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "סגנון";
-"style_workbench_reset" = "שחזור הסגנון המוגדר כברירת מחדל";
-"style_workbench_reset_short" = "איפוס";
-"style_workbench_theme" = "ערכת נושא";
-"style_workbench_background" = "רקע";
-"style_workbench_font" = "גופן";
-"style_workbench_free" = "עריכה חופשית";
-"style_workbench_server" = "מחוון הגשה";
-"style_workbench_phone" = "מכשיר זה";
-"style_workbench_cast" = "שידור";
-"style_workbench_full_preview" = "תצוגה מקדימה מלאה";
-"style_workbench_back" = "חזרה לעורך";
-"style_workbench_current" = "ערכת הנושא הנוכחית";
-"style_workbench_available" = "ערכות נושא זמינים";
-"style_workbench_photo" = "רקע מתמונה";
-"style_workbench_settings" = "הגדרות";
-"style_workbench_select_photo" = "בחירת תמונה";
-"style_workbench_restore_photo" = "שימוש ברקע ברירת המחדל";
-"style_workbench_dim" = "החשכת הרקע";
-"style_workbench_opacity" = "אטימות הפאנל";
-"style_workbench_score_font" = "גופן התוצאה";
-"style_workbench_name_font" = "גופן שמות";
-"style_workbench_name_default" = "ברירת מחדל";
-"style_workbench_name_rounded" = "מעוגל";
-"style_workbench_name_serif" = "Serif";
-"style_workbench_server_visible" = "הצגת חיווי ההגשה";
-"style_workbench_match_title" = "כותרת המשחק";
-"style_workbench_team_name" = "שם הקבוצה";
-"style_workbench_player_name" = "שם שחקן";
-"style_workbench_main_score" = "ניקוד ראשי";
-"style_workbench_set_score" = "סטים";
-"style_workbench_game_score" = "משחקים";
-"style_workbench_set_game_score" = "מערכות ומשחקונים";
-"style_workbench_photo_failed" = "לא ניתן לפתוח את התמונה הזו. בחרו תמונה אחרת.";
-"style_workbench_image_advice" = "השתמשו בתמונה אופקית 16:9, למשל 1920×1080. תמונות ממלאות את המסך בחיתוך ממורכז.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "חינם";
@@ -2789,64 +2815,18 @@
 "style_workbench_photo_source_default" = "תמונת ברירת מחדל";
 "style_workbench_photo_source_custom" = "תמונה אישית";
 "style_workbench_photo_crop_notice" = "התמונה נחתכת סביב המרכז כדי למלא את המסך";
+
 "billiards_group_switch_to_two" = "הועבר למצב של 2 שחקנים";
-"group_complete_confirm" = "יש לוודא שכל המשחקים טופלו לפני סיום הפעילות.";
 "billiards_group_score_panel_positive" = "חיובי";
 "billiards_group_score_panel_negative" = "שלילי";
 "group_error_applicant_inactive" = "חשבון המבקש אינו פעיל. לא ניתן לאשר את הבקשה.";
-"basketball_auto_buzzer" = "זמזם אוטומטי";
-"basketball_auto_buzzer_on" = "זמזם אוטומטי מופעל (מצלצל ב-00:00)";
-"basketball_auto_buzzer_off" = "זמזם אוטומטי כבוי";
-"scoreboard_sound_disabled_hint" = "האפקטים הקוליים כבויים. הפעל אותם בהגדרות.";
-"linked_score_accept" = "אישור";
-"linked_score_error_title" = "כשל בחיבור";
-"linked_score_control_timeout" = "לקיחת שליטה · תם זמן ההמתנה · נסה שוב";
-"watch_sync_hero_title" = "קישור לשעון";
-"linked_score_takeover" = "לקיחת שליטה";
-"linked_score_persistence_failed" = "קישור טלפון ושעון · שמירה נכשלה: %@";
-"linked_score_sync_timeout" = "תם זמן ההמתנה · ממתין לסנכרון";
-"watch_link_title" = "קישור לשעון";
-"linked_score_phone_started_scoreboard" = "קישור טלפון ושעון · המשחק התחיל";
-"linked_score_reject" = "דחה";
 
-"linked_score_simultaneous_edit" = "בוצעו שינויים בשני המכשירים. כדאי לבדוק את התוצאה.";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "כלים";
+"home_all_items" = "כל הפרויקטים";
 "watch_team_red" = "אדום";
 "watch_team_blue" = "כחול";
 "badminton_singles_doubles" = "יחידים / זוגות";
-"sets_label" = "סטים";
-"best_of_3_sets" = "הטוב מ-3";
-"best_of_5_sets" = "הטוב מ-5";
-"best_of_7_sets" = "הטוב מ-7";
-"sets_3_best_of_2" = "הטוב מ-3";
-"sets_5_best_of_3" = "הטוב מ-5";
-"tool_points_table" = "טבלת דירוג";
-"time_tool_title" = "שעון מתהפך";
-"legal_consent_toggle" = "הסכים לתנאי השירות ולמדיניות הפרטיות";
-"record_start_time" = "שעת התחלה";
-"schedule_match_format" = "מתכונת";
-"linked_score_confirm_title" = "קישור טלפון ושעון?";
-"linked_score_setup_rules_sets" = "%d מערכות";
-"linked_score_sport_badminton" = "🏸 בדמינטון יחידים";
-"linked_score_sport_badminton_doubles" = "🏸 זוגות בדמינטון";
-"linked_score_sport_pingpong" = "🏓 טניס שולחן יחידים";
-"linked_score_sport_pingpong_doubles" = "🏓 זוגות טניס שולחן";
-"linked_score_sport_tennis" = "🎾 טניס יחידים";
-"linked_score_sport_tennis_doubles" = "🎾 זוגות טניס";
-"linked_score_sport_pickleball" = "🏓 פיקלבול יחידים";
-"linked_score_sport_pickleball_doubles" = "🏓 זוגות פיקלבול";
-"linked_score_sport_archery" = "🏹 חץ וקשת";
-"linked_score_sport_snooker" = "🎱 סנוקר";
-"watch_sync_usage_title" = "כיצד להשתמש";
-"linked_score_connected" = "מחובר";
-"cast_title" = "שידור";
-
-
-/* Additional UI copy */
-"home_all_items" = "כל הפרויקטים";
 "cube_hold_to_start" = "יש ללחוץ למשך חצי שנייה כדי להתחיל";
 "cube_hold" = "יש ללחוץ לחיצה ממושכת כדי להתחיל";
 "guandan_level" = "דרגה";
@@ -2861,12 +2841,18 @@
 "basketball_setup_title" = "כדורסל: הגדרות";
 "badminton_setup_title" = "בדמינטון: הגדרות";
 "tennis_setup_title" = "טניס: הגדרות";
+"sets_label" = "סטים";
+"best_of_3_sets" = "הטוב מ-3";
+"best_of_5_sets" = "הטוב מ-5";
+"best_of_7_sets" = "הטוב מ-7";
 "tennis_games_per_set_label" = "משחקונים בכל מערכה";
 "tennis_set_tiebreak_label" = "שובר שוויון";
 "tennis_set_count_label" = "סטים";
 "tennis_tiebreak_label" = "שובר שוויון";
 "tennis_auto_change_sides" = "החלפת צדדים אוטומטית";
 "sets_1" = "מערכה אחת";
+"sets_3_best_of_2" = "הטוב מ-3";
+"sets_5_best_of_3" = "הטוב מ-5";
 "badminton_auto_change_sides" = "החלפת צדדים אוטומטית";
 "team_or_player_name" = "שם הקבוצה או השחקן";
 "tap_to_quick_use" = "יש להקיש כדי להתחיל מיד";
@@ -2883,10 +2869,12 @@
 "halftime_break" = "הפסקת מחצית";
 "rest_title_set_end" = "סט %d הסתיים";
 "rest_title_mid_game" = "מערכה %d · הפסקה באמצע המערכה";
+"tool_points_table" = "טבלת דירוג";
 "random_grouping" = "קבוצה אקראית";
 "no_players" = "אין שחקנים";
 "add_player" = "הוספת שחקן";
 "add_player_title" = "הוספת שחקן";
+"time_tool_title" = "שעון מתהפך";
 "enter_barrage_content" = "הזינו את ההודעה הנגללת";
 "barrage_content" = "הודעה נגללת";
 "archery_wait_turn" = "הצד השני יורה הבא";
@@ -2915,6 +2903,7 @@
 "legal_summary_title" = "כיצד אנו משתמשים בנתונים";
 "legal_summary_body" = "• תוצאות, טיימרים, רישומי משחקים והזמנות נשמרים במכשיר זה.\n• היישום משתמש ב-Umeng Analytics, ערכת פיתוח מצד שלישי, כדי למדוד את השימוש ולשפר את החוויה. פרטים נוספים מופיעים במדיניות הפרטיות.";
 "legal_consent_checkbox_markdown" = "קראתי ואני מאשר/ת את [תנאי השימוש](%@) ואת [מדיניות הפרטיות](%@)";
+"legal_consent_toggle" = "הסכים לתנאי השירות ולמדיניות הפרטיות";
 "legal_decline" = "לא עכשיו";
 "legal_decline_title" = "נדרשת הסכמתך";
 "legal_decline_message" = "עד למתן הסכמה, היישום לא יפעיל את Umeng Analytics והאפשרויות העיקריות לא יהיו זמינות. אפשר לסגור את היישום ולהחליט מאוחר יותר.";
@@ -2929,10 +2918,12 @@
 "language_restart_note" = "כדי להחיל את שינוי השפה, יש להפעיל מחדש את היישום";
 "share_match_record" = "רשומת משחק";
 "deleting_record" = "מוחקים רשומה…";
+"record_start_time" = "שעת התחלה";
 "record_end_time" = "שעת סיום";
 "set_end_winner_format" = "סט %d הסתיים · %@ ניצח";
 "schedule_entry_hint" = "הצגת לוח הזמנים ויצירת הזמנות";
 "schedule_place_and_format" = "מיקום ופורמט";
+"schedule_match_format" = "מתכונת";
 "schedule_match_format_placeholder" = "פורמט המשחק (אופציונלי)";
 "schedule_empty_state" = "עדיין אין משחקים מתוכננים. לחץ למטה כדי להוסיף הזמנה.";
 "record_action_team_scored" = "הנקודה נרשמה לזכות %@";
@@ -2957,20 +2948,39 @@
 "linked_score_watch_start_guide_message" = "יש להקיש על כפתור השעון מימין כדי לשלוח את המשחק. השעון שולט ברישום התוצאה והטלפון מציג אותה ושומר את הרשומה.";
 "linked_score_watch_rejected" = "הבקשה לרישום מקושר נדחתה בשעון.";
 "linked_score_watch_timeout" = "תם הזמן להמתנה לאישור בשעון.";
+"linked_score_takeover" = "לקיחת שליטה";
 "linked_score_resync" = "סנכרון התוצאה";
 "linked_score_end" = "סיום רישום התוצאה המקושר";
 "linked_watch_backgrounded" = "⚠️ היישום בשעון עבר לרקע. להעביר את השליטה ברישום התוצאה?";
 "linked_score_watch_reclaim_title" = "השעון מבקש לשלוט ברישום התוצאה";
 "linked_score_watch_reclaim_message" = "להעביר את השליטה ברישום לשעון? ניתן להשיב תוך 5 שניות.";
 "linked_score_phone_follower" = "השעון שולט ברישום התוצאה";
+"linked_score_confirm_title" = "קישור טלפון ושעון?";
+"linked_score_phone_started_scoreboard" = "קישור טלפון ושעון · המשחק התחיל";
+"linked_score_accept" = "אישור";
+"linked_score_reject" = "דחה";
 "linked_score_setup_rules" = "%1$d מערכות · %2$d נקודות";
+"linked_score_setup_rules_sets" = "%d מערכות";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 בדמינטון יחידים";
+"linked_score_sport_badminton_doubles" = "🏸 זוגות בדמינטון";
+"linked_score_sport_pingpong" = "🏓 טניס שולחן יחידים";
+"linked_score_sport_pingpong_doubles" = "🏓 זוגות טניס שולחן";
+"linked_score_sport_tennis" = "🎾 טניס יחידים";
+"linked_score_sport_tennis_doubles" = "🎾 זוגות טניס";
+"linked_score_sport_pickleball" = "🏓 פיקלבול יחידים";
+"linked_score_sport_pickleball_doubles" = "🏓 זוגות פיקלבול";
+"linked_score_sport_archery" = "🏹 חץ וקשת";
 "linked_score_sport_eight_ball" = "🎱 כדור 8";
 "linked_score_sport_nine_ball" = "🎱 כדור 9 בנקודות";
+"linked_score_sport_snooker" = "🎱 סנוקר";
+"watch_link_title" = "קישור לשעון";
 "watch_link_help" = "בהגדרות של ענף נתמך, יש לבחור ״התחלה ב-Apple Watch״. רשמו את התוצאה בשעון ועקבו אחריה בטלפון.";
+"watch_sync_hero_title" = "קישור לשעון";
 "watch_sync_hero_description" = "סנכרנו את התוצאה בזמן אמת בין הטלפון לשעון, שתפו שמות שמורים וקבלו אוטומטית רשומות של משחקים ואימוני קליעה שהושלמו בשעון.";
 "watch_sync_action_refresh" = "רענון";
+"watch_sync_usage_title" = "כיצד להשתמש";
 "watch_sync_usage_prerequisite" = "יש להתקין את iScoreboard בטלפון ובשעון ולהשאיר את שני המכשירים מקושרים.";
 "watch_sync_usage_tab_live_scoring" = "רישום בזמן אמת";
 "watch_sync_usage_tab_common_names" = "שמות שמורים";
@@ -3027,6 +3037,8 @@
 "setup_break_side" = "מכת הפתיחה במשחקון הראשון";
 "foosball_default_red_doubles" = "אדום א׳/אדום ב׳";
 "foosball_default_blue_doubles" = "כחול א׳/כחול ב׳";
+"eight_ball_race_to" = "מרוץ ל־";
+"eight_ball_race_help_detail" = "בחירה ב־3 קובעת שהצד הראשון שינצח ב־3 משחקונים ינצח במשחק.";
 "eight_ball_team1_gets" = "יתרון · אדום";
 "eight_ball_team2_gets" = "יתרון · כחול";
 "eight_ball_handicap_racks_format" = "משחקוני הנדיקפ: %d";
@@ -3056,6 +3068,7 @@
 "record_date" = "תאריך המשחק";
 "tennis_point_score" = "נקודות";
 "watch_set_end_format" = "סט %d הסתיים";
+"linked_score_error_title" = "כשל בחיבור";
 "linked_score_force_takeover" = "העברת שליטה כפויה";
 "linked_score_force_takeover_confirm" = "העברת שליטה בכל זאת";
 "linked_score_force_takeover_warning" = "פעולות מהשעון שטרם סונכרנו עלולות ללכת לאיבוד. הטלפון ימשיך מהתוצאה האחרונה שאושרה.";
@@ -3065,28 +3078,38 @@
 "linked_score_phone_controller" = "הטלפון שולט ברישום התוצאה";
 "linked_score_watch_controller" = "השעון שולט ברישום התוצאה";
 "linked_score_watch_control_readonly_toast" = "השעון שולט ברישום התוצאה";
+"linked_score_connected" = "מחובר";
 "linked_score_disconnected" = "לא מחובר";
 "linked_score_interrupted" = "החיבור נותק";
+"linked_score_persistence_failed" = "קישור טלפון ושעון · שמירה נכשלה: %@";
+"linked_score_control_timeout" = "לקיחת שליטה · תם זמן ההמתנה · נסה שוב";
+"linked_score_sync_timeout" = "תם זמן ההמתנה · ממתין לסנכרון";
 "soft_tennis_games_per_set" = "משחקונים בכל מערכה";
 "official_break_countdown" = "נותרו %d שניות להפסקה";
 "official_break_skip" = "דילוג על ההפסקה";
 "official_break_start" = "התחלת הפסקה רשמית";
 "record_note_empty" = "הוסף הערה";
+"cast_title" = "שידור";
 "cast_disconnected" = "לא מחובר";
 "cast_official_break" = "הפסקה רשמית";
 "cast_shot_clock_format" = "שעון זריקות %d";
 "record_note_more_actions" = "פעולות נוספות להערה";
 "record_note_voice_play_failed" = "לא ניתן להשמיע את ההערה הקולית. נסו שוב.";
 "sync_display_waiting_message" = "פתחו לוח תוצאות במכשיר הניקוד כדי להתחיל.";
+"basketball_auto_buzzer" = "זמזם אוטומטי";
+"basketball_auto_buzzer_on" = "זמזם אוטומטי מופעל (מצלצל ב-00:00)";
+"basketball_auto_buzzer_off" = "זמזם אוטומטי כבוי";
+"scoreboard_sound_disabled_hint" = "האפקטים הקוליים כבויים. הפעל אותם בהגדרות.";
+
 "linked_score_shared_mode" = "רושמים את התוצאה בשני המכשירים";
 "linked_score_shared_start_guide_message" = "יש להקיש על כפתור השעון. לאחר אישור הבקשה ניתן לרשום את התוצאה בכל אחד מהמכשירים.";
 "linked_score_rename_unavailable" = "יש לסיים את רישום הניקוד המשותף לפני שינוי שמות השחקנים.";
 "linked_score_reset_unavailable" = "במהלך רישום ניקוד משותף, יש לסיים את המשחק הנוכחי לפני שמתחילים משחק חדש.";
 "watch_sync_shared_usage_step_2" = "יש לשלוח את המשחק לשעון. לאחר אישור הבקשה ניתן לרשום את התוצאה בכל אחד מהמכשירים.";
 "watch_sync_shared_usage_step_3" = "התוצאה מתעדכנת בשני המכשירים. בסיום המשחק הטלפון שומר את הרשומה.";
+"linked_score_simultaneous_edit" = "בוצעו שינויים בשני המכשירים. כדאי לבדוק את התוצאה.";
 
-"group_result_confirmed_toast" = "התוצאה אושרה ונכללה בדירוג";
-"group_result_submitted_toast" = "התוצאה נשלחה וממתינה לאישור";
+/* Activity match actions */
 "group_activity_edit_lineup" = "תכנון משחקים";
 "group_activity_all_sessions" = "הצגת משחקים";
 "group_activity_session_detail" = "פרטי המשחק";

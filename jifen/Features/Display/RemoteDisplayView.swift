@@ -49,9 +49,8 @@ struct RemoteDisplayView: View {
         .persistentSystemOverlays(.hidden)
         .contentShape(Rectangle())
         .onTapGesture { revealBackButton() }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .keepsScreenAwake()
         .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
             // 兜底：非按钮退出路径（如父级 pop）也要断开连接并注销监听。
             session.stop()
         }

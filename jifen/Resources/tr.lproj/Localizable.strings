@@ -917,8 +917,6 @@
 "player_b" = "Oyuncu B";
 "snooker_frames" = "Frame’ler";
 "eight_ball_frames" = "Frame’ler";
-"eight_ball_race_to" = "Yarış";
-"eight_ball_race_help_detail" = "3’ü seçin. Önce 3 set kazanan taraf maçı kazanır.";
 "eight_ball_handicap" = "Handikap";
 "eight_ball_left_lets_right" = "Sol Verir";
 "eight_ball_right_lets_left" = "Sağ Verir";
@@ -1110,6 +1108,8 @@
 "aa_enter_valid_amount" = "Lütfen geçerli bir tutar girin";
 "add_score" = "Puan Ekle";
 "archery_repeat_shoot_off" = "Aynı mesafe. Atışlara devam edin.";
+"archery_shoot_off_both_missed" = "İki ok da hedefi ıskaladı";
+"archery_shoot_off_another_arrow" = "Birer ok daha atın";
 "boxing_end_round" = "Raundu Bitir";
 "custom" = "Özel";
 "doudizhu_base_score" = "Temel Puan";
@@ -1281,6 +1281,11 @@
 "cast_match_finished" = "Maç Bitti";
 "cast_winner_format" = "%@ Kazanır";
 "cast_result_draw" = "Sonuç Onaylandı";
+"multi_score_cast_settings" = "Yayın ayarları";
+"multi_score_display_previous" = "Önceki ekran sayfası";
+"multi_score_display_next" = "Sonraki ekran sayfası";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "Ekran sayfası %d/%d, oyuncular %d-%d";
 
 "record_note_action" = "Not";
 "record_note_title" = "Notlar";
@@ -1559,6 +1564,7 @@
 "membership_unknown_result" = "Bilinmeyen satın alma sonucu";
 "network_invalid_response" = "Geçersiz sunucu yanıtı";
 "network_request_failed" = "İstek başarısız oldu. Lütfen daha sonra tekrar deneyin.";
+"operation_could_not_complete" = "İşlem tamamlanamadı.";
 "qr_login_confirm_title" = "Web'de Oturum Açmayı Onaylayın";
 "qr_login_expired" = "QR kodunun süresi doldu";
 "qr_login_invalid" = "Geçerli bir iScoreboard oturum açma QR kodu değil";
@@ -1606,6 +1612,7 @@
 "voice_call_note_volleyball_en" = "Uluslararası anonslar · Yalnızca skor (3–2)";
 "voice_call_note_squash_zh" = "Çince anonslar · 3–2 · 10–10 = 10 (Beraberlik)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · Beraberlik = “all” · Oyun puanı = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "Hesabı olan üye";
 "group_active_30d" = "Son 30 günde etkin";
@@ -1801,15 +1808,6 @@
 "group_lineup_conflict" = "Aynı saate denk gelen maçlarda farklı kortlar ve oyuncular olmalıdır.";
 "group_multi_match_hint" = "Bir etkinlik birden fazla maç içerebilir. Üyeler etkinliğe kaydolur; maçları düzenlerken her tekler maçı için 2, her çiftler maçı için 4 kayıtlı üye seçin.";
 "group_single_match_hint" = "Her etkinlik bir maçtır. Tekler için 2, çiftler için 4 kayıtlı üye seçin.";
-"group_rate_limited" = "Çok fazla istek. Daha sonra tekrar deneyin.";
-"group_create_daily_limit" = "24 saat içinde grup oluşturma sınırına ulaştınız. Daha sonra tekrar deneyin.";
-"group_join_daily_limit" = "24 saat içinde gruplara katılma sınırına ulaştınız. Daha sonra tekrar deneyin.";
-"group_pending_request_limit" = "Çok fazla katılma isteği onay bekliyor. Karar verilmesini bekleyin veya bazılarını geri çekin.";
-"group_request_daily_limit" = "Bu grup 24 saatlik katılma isteği sınırına ulaştı. Daha sonra tekrar deneyin.";
-"group_join_cooldown" = "Reddedildikten sonra 24 saat geçmeden yeniden başvuramazsınız.";
-"group_result_group_daily_limit" = "Bu grup 24 saatlik sonuç sınırına ulaştı. Daha sonra tekrar deneyin.";
-"group_result_submitter_daily_limit" = "24 saatlik sonuç gönderme sınırına ulaştınız. Daha sonra tekrar deneyin.";
-"group_not_coach" = "Yalnızca antrenör seans planlayabilir.";
 "group_activity_count" = "%1$d/%2$d kişi kaydoldu";
 "group_activity_create_admin_hint" = "Etkinlikleri grup sahibi veya bir yönetici oluşturur";
 "group_activity_direct_hint" = "Kayıt gerektirmeden tüm etkin grup üyeleri arasından doğrudan seçin.";
@@ -1847,6 +1845,16 @@
 "group_ranking_sets" = "Skor";
 "group_ranking_title" = "%@ sıralaması";
 "group_ranking_wins" = "galibiyetler";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "Çok fazla istek. Daha sonra tekrar deneyin.";
+"group_create_daily_limit" = "24 saat içinde grup oluşturma sınırına ulaştınız. Daha sonra tekrar deneyin.";
+"group_join_daily_limit" = "24 saat içinde gruplara katılma sınırına ulaştınız. Daha sonra tekrar deneyin.";
+"group_pending_request_limit" = "Çok fazla katılma isteği onay bekliyor. Karar verilmesini bekleyin veya bazılarını geri çekin.";
+"group_request_daily_limit" = "Bu grup 24 saatlik katılma isteği sınırına ulaştı. Daha sonra tekrar deneyin.";
+"group_join_cooldown" = "Reddedildikten sonra 24 saat geçmeden yeniden başvuramazsınız.";
+"group_result_group_daily_limit" = "Bu grup 24 saatlik sonuç sınırına ulaştı. Daha sonra tekrar deneyin.";
+"group_result_submitter_daily_limit" = "24 saatlik sonuç gönderme sınırına ulaştınız. Daha sonra tekrar deneyin.";
+"group_not_coach" = "Yalnızca antrenör seans planlayabilir.";
 "group_training_results_locked" = "Sonuç bulunan programların saatleri ve oyuncuları değişmez. Konum ve not düzenlenebilir.";
 "group_temporary_hint" = "Geçici üyelerin hesaba ihtiyacı yoktur ve sonuç girerken eklenebilirler.";
 
@@ -1859,7 +1867,6 @@
 "group_added_members" = "Eklendi";
 "group_authority_confirm" = "Sonucu doğrula";
 "group_batch_names_hint" = "Her satıra bir ad";
-"group_beta_notice" = "Gruplar beta aşamasındadır. Bazı özellikler değişebilir. Erken denediğiniz için teşekkürler.";
 "group_cancel_dissolve" = "Dağılmayı iptal et";
 "group_cancel_dissolve_hint" = "Etkinlik ve skor tutmaya izin vermek için grubu geri yükleyin.";
 "group_cancel_training_hint" = "Tamamlanan maçlar geçmişte kalır. Başlayan maçlar bitirilebilir.";
@@ -1868,6 +1875,7 @@
 "group_clear_seat" = "Temizle";
 "group_common_names" = "Kaydedilen Adlar";
 "group_complete_activity" = "Etkinliği bitir";
+"group_complete_confirm" = "Etkinliği bitirmeden önce tüm maçların işlendiğini kontrol et.";
 "group_completion_mode" = "Maç bitişi";
 "group_default_rules" = "Spor Varsayılanı";
 "group_discard_upload" = "Yüklemeyi sil";
@@ -1936,6 +1944,8 @@
 "group_notice_activity_cancelled" = "Etkinlik iptal edildi";
 "group_notice_result_pending" = "Sonuç onayı bekliyor";
 "group_notice_result_confirmed" = "Sonuç doğrulandı";
+"group_result_confirmed_toast" = "Sonuç onaylandı ve sıralamaya işlendi";
+"group_result_submitted_toast" = "Sonuç gönderildi, onay bekleniyor";
 "group_notice_result_voided" = "Sonuç geçersiz kılındı";
 "group_notice_role_changed" = "Rolünüz değişti";
 "group_notice_member_removed" = "Gruptan çıkarıldınız";
@@ -2009,15 +2019,17 @@
 "group_empty_activities_hint" = "Üyelerin katılabileceği bir etkinlik oluşturun. Kontenjan dolunca kayıt kapanır.";
 "group_temp_import_names" = "Kayıtlı adları içe aktar";
 "group_temp_import_count" = "İçe aktar (%1$d)";
+"group_notice_target_unavailable" = "Bu içerik kullanılamıyor veya artık erişim izniniz yok.";
 "group_result_information" = "Maç bilgileri";
 "group_result_actions" = "Sonuç işlemleri";
 "group_peer_confirmation" = "Rakip onayı";
-"group_notice_target_unavailable" = "Bu içerik kullanılamıyor veya artık erişim izniniz yok.";
+
+/* Group system notifications */
+"group_push_settings" = "Bildirim ayarları";
 "group_push_enabled" = "Grup bildirimleri";
 "group_push_group_enabled" = "Bu grubun bildirimlerini al";
 "group_push_inbox_kept" = "Kapatıldığında uygulama içi bildirimler ve mevcut etkinlik hatırlatıcıları korunur.";
 "group_push_permission" = "Sistem bildirimlerini etkinleştir";
-"group_push_settings" = "Bildirim ayarları";
 
 // Shared group form controls
 "group_inline_seat_hint" = "Önce bir yer, ardından bir üye seçin";
@@ -2035,34 +2047,45 @@
 "group_activity_my_registration" = "Kaydım";
 "group_match_score" = "Maç skoru";
 
+"group_best_of_format" = "%1$@ üzerinden %2$@ galibiyet";
+
+"group_best_of_tennis_format" = "%1$@ üzerinden %2$@ galibiyet";
+
+"group_temporary_member_count" = "%d üye";
+
 "group_lookup_available" = "Açık";
 
-/* Group beta notice card. */
-"group_beta_badge" = "Beta";
-"group_beta_supported_label" = "Şimdi kullanılabilir";
-"group_beta_feedback_prompt" = "Sorun veya öneriniz mi var?";
-"group_beta_feedback_action" = "Geri bildirim gönder";
+"group_lookup_full_short" = "Dolu";
+
+"group_lookup_closed_short" = "Kapalı";
+
+"group_lookup_archived_short" = "Arşivlendi";
+
+"group_lookup_closing_short" = "Dağıtılıyor";
+
+"group_lookup_pending_short" = "Bekliyor";
+
+"group_lookup_member_short" = "Katıldınız";
+
+"group_lookup_unavailable_short" = "Kullanılamıyor";
+
+"group_join_scan_hint" = "Grubun QR kodunu tarayın";
+
+"group_join_number_hint" = "6–8 rakam. Grup sahibinden isteyin.";
+
+"group_request_join" = "Katılma isteği gönder";
+
+"group_member_count_single" = "%d üye";
+
+"group_member_count_short" = "%d üye";
+
+"group_overdue_tasks" = "Gecikmiş görevler";
 
 "group_member_results_title" = "Üye sonuçları";
 
 "group_removed_members_expand" = "Genişlet";
 "group_removed_members_collapse" = "Daralt";
-"group_best_of_format" = "%1$@ üzerinden %2$@ galibiyet";
-"group_member_count_single" = "%d üye";
-"group_member_count_short" = "%d üye";
-"group_lookup_closed_short" = "Kapalı";
-"group_lookup_closing_short" = "Dağıtılıyor";
-"group_lookup_member_short" = "Katıldınız";
-"group_lookup_unavailable_short" = "Kullanılamıyor";
-"group_join_scan_hint" = "Grubun QR kodunu tarayın";
-"group_join_number_hint" = "6–8 rakam. Grup sahibinden isteyin.";
-"group_request_join" = "Katılma isteği gönder";
-"group_overdue_tasks" = "Gecikmiş görevler";
-"group_apply_shift" = "Değişiklikleri uygula";
-"group_transfer_submit" = "Devret";
-"group_rename_member" = "Yeniden adlandır";
-"group_set_admin" = "Yönetici yap";
-"group_set_member" = "Yönetici rolünü kaldır";
+
 "group_confirm_authority_message" = "Tüm oyuncular geçici üyedir veya karşı tarafta onay verebilecek hesap sahibi oyuncu yoktur. Grup sahibi oyuncuları ve skoru kontrol etmelidir. Onaydan sonra sonuç kayıtlara katılır ve grup sahibi onaylayan kişi olarak belirtilir.";
 "group_confirm_result_message" = "Onaydan sonra sonuç her iki tarafın kayıtlarına katılır ve düzenlenemez. Düzeltmek için önce geçersiz kılın.";
 "group_confirm_member_message" = "Sonucun kayıtlara katılması için oyuncuları ve skoru onaylayın. Düzeltme gerekiyorsa bir yöneticiden asıl sonucu geçersiz kılmasını isteyin.";
@@ -2072,14 +2095,22 @@
 "group_void_confirmed_message" = "Bu sonuç artık maç istatistiklerine katılmaz. Her iki tarafın istatistikleri ve sıralamaları yeniden hesaplanır. Asıl skor ve gerekçe grup üyelerine görünür kalır. Oyunculara ve gönderen kişiye bildirim iletilir.";
 "group_remove_member_message" = "%@ kaldırılsın mı? Yeniden katılma isteği göndermesi gerekir.";
 "group_reload_version_message" = "Maç düzenindeki kaydedilmemiş değişiklikler silinip son kaydedilen program yüklensin mi?";
+"group_apply_shift" = "Değişiklikleri uygula";
+
+"group_transfer_submit" = "Devret";
+
 "group_transfer_confirmation" = "Sahiplik %@ kişisine devredilsin mi? Normal üye olacaksınız.";
+
 "group_approve_confirmation" = "%@ grup üyesi olacak ve etkinlikleri ve sonuçları görebilecek.";
+
 "group_reject_confirmation" = "Retten sonra %@ yeni bir istek göndermelidir.";
-"group_lookup_full_short" = "Dolu";
-"group_lookup_archived_short" = "Arşivlendi";
-"group_lookup_pending_short" = "Bekliyor";
-"group_temporary_member_count" = "%d üye";
-"group_best_of_tennis_format" = "%1$@ üzerinden %2$@ galibiyet";
+
+"group_rename_member" = "Yeniden adlandır";
+
+"group_set_admin" = "Yönetici yap";
+
+"group_set_member" = "Yönetici rolünü kaldır";
+
 "group_rename_member_title" = "Yeniden adlandır";
 
 "group_copy_transfer_title" = "Sahipliği devret";
@@ -2194,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "Geçmiş etkinlikler";
 
-"group_copy_beta_feedback_action" = "Geri bildirim gönder";
 
 "group_copy_doubles" = "Çiftler";
 
@@ -2230,7 +2260,6 @@
 
 "group_copy_group_qr" = "Grup QR kodu";
 
-"group_copy_beta_notice" = "Gruplar beta aşamasındadır. Bazı özellikler değişebilir. Erken denediğiniz için teşekkürler.";
 
 "group_copy_created" = "Grup oluşturuldu";
 
@@ -2374,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "Etkinlikleri grup sahibi veya bir yönetici oluşturur";
 
-"group_copy_beta_badge" = "Beta";
 
 "group_copy_add_set" = "Oyun skoru ekle";
 
@@ -2386,7 +2414,6 @@
 
 "group_copy_join_message" = "Katılma isteği mesajı (isteğe bağlı)";
 
-"group_copy_beta_supported_label" = "Şimdi kullanılabilir";
 
 "group_copy_open" = "Doğrudan katıl";
 
@@ -2438,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "Gecikmiş görevler";
 
-"group_copy_beta_feedback_prompt" = "Sorun veya öneriniz mi var?";
 
 "group_copy_invite" = "Takım arkadaşlarını davet et";
 
@@ -2482,6 +2508,8 @@
 "group_notice_training_changed" = "Antrenman güncellendi";
 "group_notice_training_cancelled" = "Antrenman iptal edildi";
 "group_notice_leave_changed" = "Devamsızlık güncellendi";
+
+/* Group report evidence */
 "group_report_evidence_title" = "Görsel kanıt (isteğe bağlı)";
 "group_report_evidence_hint" = "Her biri en fazla 2 MB olan en çok 3 JPG veya PNG görsel. Yalnızca siz ve platform görebilirsiniz.";
 "group_report_add_image" = "Görsel ekle";
@@ -2587,18 +2615,15 @@
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "Yayın ayarları";
-"multi_score_display_previous" = "Önceki ekran sayfası";
-"multi_score_display_next" = "Sonraki ekran sayfası";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "Ekran sayfası %d/%d, oyuncular %d-%d";
+// Basketball custom duration
 "basketball_period_minutes" = "Çeyrek süresi (dk)";
 "basketball_overtime_minutes" = "Uzatma süresi (dk)";
 "basketball_edit_timing" = "Süreleri düzenle";
 "basketball_reset_current_clock" = "Mevcut saati %@ değerine sıfırla";
 "basketball_record_timing" = "%@ · %d dk çeyrek · %d dk uzatma";
 "basketball_custom_fiba_note" = "Özel, FIBA kurallarını izler.";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "3 ile 50 arasında bir tam sayı girin";
 "multi_score_common_counts" = "Yaygın oyuncu sayıları";
@@ -2639,6 +2664,43 @@
 "multi_score_color_rose" = "Gül rengi";
 "multi_score_color_clay" = "Terrakota";
 "multi_score_color_olive" = "Zeytin yeşili";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "Stil";
+"style_workbench_reset" = "Varsayılan stili geri yükle";
+"style_workbench_reset_short" = "Sıfırla";
+"style_workbench_theme" = "Tema";
+"style_workbench_background" = "Arka Plan";
+"style_workbench_font" = "Yazı Tipi";
+"style_workbench_free" = "Serbest düzenleme";
+"style_workbench_server" = "Servis Göstergesi";
+"style_workbench_phone" = "Bu cihaz";
+"style_workbench_cast" = "Ekran Yayını";
+"style_workbench_full_preview" = "Tam önizleme";
+"style_workbench_back" = "Düzenleyiciye dön";
+"style_workbench_current" = "Geçerli tema";
+"style_workbench_available" = "Kullanılabilir temalar";
+"style_workbench_photo" = "Fotoğraf arka planı";
+"style_workbench_settings" = "Ayarlar";
+"style_workbench_select_photo" = "Fotoğraf seç";
+"style_workbench_restore_photo" = "Varsayılan arka planı kullan";
+"style_workbench_dim" = "Arka plan karartması";
+"style_workbench_opacity" = "Panel opaklığı";
+"style_workbench_score_font" = "Puan Yazı Tipi";
+"style_workbench_name_font" = "Ad yazı tipi";
+"style_workbench_name_default" = "Varsayılan";
+"style_workbench_name_rounded" = "Yuvarlak";
+"style_workbench_name_serif" = "Serifli";
+"style_workbench_server_visible" = "Servis göstergesini göster";
+"style_workbench_match_title" = "Maç başlığı";
+"style_workbench_team_name" = "Takım Adı";
+"style_workbench_player_name" = "Oyuncu Adı";
+"style_workbench_main_score" = "Ana Skor";
+"style_workbench_set_score" = "Setler";
+"style_workbench_game_score" = "Oyunlar";
+"style_workbench_set_game_score" = "Set ve oyun";
+"style_workbench_photo_failed" = "Bu fotoğraf açılamadı. Başka bir görsel seçin.";
+"style_workbench_image_advice" = "16:9 yatay bir görsel kullanın, örneğin 1920×1080. Görseller ekranı ortadan kırpılarak doldurur.";
 
 "style_server_arrow" = "Varsayılan ok";
 "style_server_sport" = "Spor simgesi";
@@ -2739,48 +2801,12 @@
 "billiards_group_new_member" = "Geçici üye adı";
 "billiards_group_add_member" = "Geçici üye ekle";
 "billiards_group_points" = "Net puan";
+"billiards_group_average_points" = "Ortalama";
 "billiards_group_wins" = "Galibiyetler";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "Bilardo grupları için sürüm bildirimi";
 "group_billiards_create_notice_message" = "Bilardo grupları için iScoreboard %@ veya üzeri gerekir.\n\nYeni sürümler, farklı platformlarda ve uygulama mağazalarında kademeli olarak yayımlanmaktadır. Uygulamayı güncellememiş veya platformunda yeni sürüm henüz sunulmayan üyeler şu anda bilardo gruplarına katılamaz ve bu grupları kullanamaz.\n\nGrubu oluşturduktan sonra davet edilen üyelere uygulamayı güncellemelerini hatırlatın. Platformunda yeni sürüm henüz sunulmayan üyelerin sürüm kullanıma sunulana kadar beklemesi gerekir.";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "Stil";
-"style_workbench_reset" = "Varsayılan stili geri yükle";
-"style_workbench_reset_short" = "Sıfırla";
-"style_workbench_theme" = "Tema";
-"style_workbench_background" = "Arka Plan";
-"style_workbench_font" = "Yazı Tipi";
-"style_workbench_free" = "Serbest düzenleme";
-"style_workbench_server" = "Servis Göstergesi";
-"style_workbench_phone" = "Bu cihaz";
-"style_workbench_cast" = "Ekran Yayını";
-"style_workbench_full_preview" = "Tam önizleme";
-"style_workbench_back" = "Düzenleyiciye dön";
-"style_workbench_current" = "Geçerli tema";
-"style_workbench_available" = "Kullanılabilir temalar";
-"style_workbench_photo" = "Fotoğraf arka planı";
-"style_workbench_settings" = "Ayarlar";
-"style_workbench_select_photo" = "Fotoğraf seç";
-"style_workbench_restore_photo" = "Varsayılan arka planı kullan";
-"style_workbench_dim" = "Arka plan karartması";
-"style_workbench_opacity" = "Panel opaklığı";
-"style_workbench_score_font" = "Puan Yazı Tipi";
-"style_workbench_name_font" = "Ad yazı tipi";
-"style_workbench_name_default" = "Varsayılan";
-"style_workbench_name_rounded" = "Yuvarlak";
-"style_workbench_name_serif" = "Serifli";
-"style_workbench_server_visible" = "Servis göstergesini göster";
-"style_workbench_match_title" = "Maç başlığı";
-"style_workbench_team_name" = "Takım Adı";
-"style_workbench_player_name" = "Oyuncu Adı";
-"style_workbench_main_score" = "Ana Skor";
-"style_workbench_set_score" = "Setler";
-"style_workbench_game_score" = "Oyunlar";
-"style_workbench_set_game_score" = "Set ve oyun";
-"style_workbench_photo_failed" = "Bu fotoğraf açılamadı. Başka bir görsel seçin.";
-"style_workbench_image_advice" = "16:9 yatay bir görsel kullanın, örneğin 1920×1080. Görseller ekranı ortadan kırpılarak doldurur.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "Ücretsiz";
@@ -2789,63 +2815,18 @@
 "style_workbench_photo_source_default" = "Varsayılan fotoğraf";
 "style_workbench_photo_source_custom" = "Özel fotoğraf";
 "style_workbench_photo_crop_notice" = "Görüntü, ekranı doldurmak için ortadan kırpılır";
+
 "billiards_group_switch_to_two" = "2 oyuncuya geçildi";
-"group_complete_confirm" = "Etkinliği bitirmeden önce tüm maçların işlendiğini kontrol et.";
 "billiards_group_score_panel_positive" = "Pozitif";
 "billiards_group_score_panel_negative" = "Negatif";
 "group_error_applicant_inactive" = "Başvuranın hesabı etkin değil. Başvuru onaylanamaz.";
-"basketball_auto_buzzer" = "Oto Buzzer";
-"basketball_auto_buzzer_on" = "Otomatik buzzer açık (00:00'da çalar)";
-"basketball_auto_buzzer_off" = "Otomatik buzzer kapalı";
-"scoreboard_sound_disabled_hint" = "Ses efektleri kapalı. Ayarlar'dan açın.";
-"linked_score_accept" = "Kabul et";
-"linked_score_error_title" = "Bağlantı başarısız";
-"linked_score_control_timeout" = "Devral · Zaman aşımı · Tekrar Dene";
-"watch_sync_hero_title" = "Saat bağlantısı";
-"linked_score_takeover" = "Devral";
-"linked_score_persistence_failed" = "Telefon–saat bağlantısı · Kaydetme başarısız oldu: %@";
-"linked_score_sync_timeout" = "Zaman aşımı · Eşitleme bekleniyor";
-"watch_link_title" = "Saat bağlantısı";
-"linked_score_phone_started_scoreboard" = "Telefon–saat bağlantısı · Oyun başladı";
-"linked_score_reject" = "Reddet";
 
-"linked_score_simultaneous_edit" = "İki cihazda da değişiklik yapıldı. Skoru kontrol edin.";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "Araçlar";
+"home_all_items" = "Tüm projeler";
 "watch_team_red" = "Kırmızı";
 "watch_team_blue" = "Mavi";
 "badminton_singles_doubles" = "Tekler / Çiftler";
-"sets_label" = "Setler";
-"best_of_3_sets" = "2 Set Kazanan";
-"best_of_5_sets" = "3 Set Kazanan";
-"best_of_7_sets" = "4 Set Kazanan";
-"sets_3_best_of_2" = "2 Set Kazanan";
-"sets_5_best_of_3" = "3 Set Kazanan";
-"tool_points_table" = "Sıralamalar";
-"time_tool_title" = "Çevirmeli Saat";
-"legal_consent_toggle" = "Hizmet Koşullarını ve Gizlilik Politikasını kabul edin";
-"record_start_time" = "Başlangıç zamanı";
-"linked_score_confirm_title" = "Telefon–saat bağlantısı?";
-"linked_score_setup_rules_sets" = "%d set";
-"linked_score_sport_badminton" = "🏸 Badminton Tekler";
-"linked_score_sport_badminton_doubles" = "🏸 Badminton Çiftler";
-"linked_score_sport_pingpong" = "🏓 Masa Tenisi Tekli";
-"linked_score_sport_pingpong_doubles" = "🏓 Masa Tenisi Çiftler";
-"linked_score_sport_tennis" = "🎾 Tekli Tenis";
-"linked_score_sport_tennis_doubles" = "🎾 Çift Tenis";
-"linked_score_sport_pickleball" = "🏓 Pickleball Tekler";
-"linked_score_sport_pickleball_doubles" = "🏓 Pickleball Çiftler";
-"linked_score_sport_archery" = "🏹 Okçuluk";
-"linked_score_sport_snooker" = "🎱 Snooker";
-"watch_sync_usage_title" = "Nasıl Kullanılır";
-"linked_score_connected" = "Bağlı";
-"cast_title" = "Ekran Yayını";
-
-
-/* Additional UI copy */
-"home_all_items" = "Tüm projeler";
 "cube_hold_to_start" = "Başlatmak için 0,5 saniye basılı tutun";
 "cube_hold" = "Başlatmak için basılı tutun";
 "guandan_level" = "Seviye";
@@ -2860,12 +2841,18 @@
 "basketball_setup_title" = "Basketbol: Kurulum";
 "badminton_setup_title" = "Badminton: Kurulum";
 "tennis_setup_title" = "Tenis: Kurulum";
+"sets_label" = "Setler";
+"best_of_3_sets" = "2 Set Kazanan";
+"best_of_5_sets" = "3 Set Kazanan";
+"best_of_7_sets" = "4 Set Kazanan";
 "tennis_games_per_set_label" = "Set başına oyun";
 "tennis_set_tiebreak_label" = "Tie-break";
 "tennis_set_count_label" = "Setler";
 "tennis_tiebreak_label" = "Tie-break";
 "tennis_auto_change_sides" = "Tarafları Otomatik Değiştir";
 "sets_1" = "1 set";
+"sets_3_best_of_2" = "2 Set Kazanan";
+"sets_5_best_of_3" = "3 Set Kazanan";
 "badminton_auto_change_sides" = "Tarafları Otomatik Değiştir";
 "team_or_player_name" = "Takımın veya Oyuncunun Adı";
 "tap_to_quick_use" = "Hemen başlatmak için dokun";
@@ -2882,10 +2869,12 @@
 "halftime_break" = "Devre arası";
 "rest_title_set_end" = "Set %d Bitti";
 "rest_title_mid_game" = "Set %d · Oyun ortası molası";
+"tool_points_table" = "Sıralamalar";
 "random_grouping" = "Rastgele Takım";
 "no_players" = "Oyuncu yok";
 "add_player" = "Oyuncu ekle";
 "add_player_title" = "Oyuncu ekle";
+"time_tool_title" = "Çevirmeli Saat";
 "enter_barrage_content" = "Kayan mesajı yazın";
 "barrage_content" = "Kayan mesaj";
 "archery_wait_turn" = "Karşı taraf daha sonra ateş ediyor";
@@ -2914,6 +2903,7 @@
 "legal_summary_title" = "Verileri nasıl kullanıyoruz";
 "legal_summary_body" = "• Skorlar, zamanlayıcılar, maç kayıtları ve rezervasyonlar bu cihazda saklanır.\n• Uygulama kullanımını ölçmek ve kullanıcı deneyimini geliştirmek için üçüncü taraf Umeng Analytics SDK’sı kullanılır. Ayrıntılar için gizlilik politikasına bakın.";
 "legal_consent_checkbox_markdown" = "Şu belgeleri okudum ve kabul ediyorum: [Hizmet Şartları](%@) ve [Gizlilik Politikası](%@)";
+"legal_consent_toggle" = "Hizmet Koşullarını ve Gizlilik Politikasını kabul edin";
 "legal_decline" = "Şimdi değil";
 "legal_decline_title" = "Sizin onayınız gereklidir";
 "legal_decline_message" = "Onay verene kadar uygulama Umeng Analytics’i başlatmaz ve ana özellikler kullanılamaz. Uygulamayı kapatıp daha sonra karar verebilirsiniz.";
@@ -2928,6 +2918,7 @@
 "language_restart_note" = "Dil değişikliğini uygulamak için uygulamayı yeniden başlatın";
 "share_match_record" = "Maç Kaydı";
 "deleting_record" = "Kayıt siliniyor…";
+"record_start_time" = "Başlangıç zamanı";
 "record_end_time" = "Bitiş zamanı";
 "set_end_winner_format" = "Set %d Bitti · %@ Kazanır";
 "schedule_entry_hint" = "Takvimleri görüntüle ve rezervasyonlar oluştur";
@@ -2957,20 +2948,39 @@
 "linked_score_watch_start_guide_message" = "Maçı göndermek için sağdaki saat düğmesine dokunun. Saati kullanarak skoru kontrol edin. Telefon skoru gösterir ve maç kaydını saklar.";
 "linked_score_watch_rejected" = "Bağlantılı skor takibi isteği saatte reddedildi.";
 "linked_score_watch_timeout" = "Saatte onay bekleme süresi doldu.";
+"linked_score_takeover" = "Devral";
 "linked_score_resync" = "Skoru eşzamanla";
 "linked_score_end" = "Bağlantılı skor takibini sonlandır";
 "linked_watch_backgrounded" = "⚠️ Saat uygulaması arka plana geçti. Skor kontrolünü devralmak ister misiniz?";
 "linked_score_watch_reclaim_title" = "Saat skor kontrolünü istiyor";
 "linked_score_watch_reclaim_message" = "Skor kontrolü saate verilsin mi? Yanıtlamak için 5 saniyeniz var.";
 "linked_score_phone_follower" = "Skoru saat yönetiyor";
+"linked_score_confirm_title" = "Telefon–saat bağlantısı?";
+"linked_score_phone_started_scoreboard" = "Telefon–saat bağlantısı · Oyun başladı";
+"linked_score_accept" = "Kabul et";
+"linked_score_reject" = "Reddet";
 "linked_score_setup_rules" = "%1$d set · %2$d puan";
+"linked_score_setup_rules_sets" = "%d set";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 Badminton Tekler";
+"linked_score_sport_badminton_doubles" = "🏸 Badminton Çiftler";
+"linked_score_sport_pingpong" = "🏓 Masa Tenisi Tekli";
+"linked_score_sport_pingpong_doubles" = "🏓 Masa Tenisi Çiftler";
+"linked_score_sport_tennis" = "🎾 Tekli Tenis";
+"linked_score_sport_tennis_doubles" = "🎾 Çift Tenis";
+"linked_score_sport_pickleball" = "🏓 Pickleball Tekler";
+"linked_score_sport_pickleball_doubles" = "🏓 Pickleball Çiftler";
+"linked_score_sport_archery" = "🏹 Okçuluk";
 "linked_score_sport_eight_ball" = "🎱 Sekiz top";
 "linked_score_sport_nine_ball" = "🎱 9 Top Takibi";
+"linked_score_sport_snooker" = "🎱 Snooker";
+"watch_link_title" = "Saat bağlantısı";
 "watch_link_help" = "Desteklenen bir sporun ayarlarında “Apple Watch’ta başlat” seçeneğini seçin. Skoru saatte kaydedin ve telefondan takip edin.";
+"watch_sync_hero_title" = "Saat bağlantısı";
 "watch_sync_hero_description" = "Telefon ve saat arasında canlı skoru eşzamanlayın, kayıtlı adları paylaşın ve saatte tamamlanan maçlarla basketbol şut antrenmanlarının kayıtlarını otomatik olarak alın.";
 "watch_sync_action_refresh" = "Yenile";
+"watch_sync_usage_title" = "Nasıl Kullanılır";
 "watch_sync_usage_prerequisite" = "iScoreboard’u hem telefona hem saate yükleyin ve cihazları eşlenmiş durumda bırakın.";
 "watch_sync_usage_tab_live_scoring" = "Canlı skor takibi";
 "watch_sync_usage_tab_common_names" = "Kaydedilen Adlar";
@@ -3027,6 +3037,8 @@
 "setup_break_side" = "İlk Frame’in Açılış Vuruşu";
 "foosball_default_red_doubles" = "Kırmızı A/Kırmızı B";
 "foosball_default_blue_doubles" = "Mavi A/Mavi B";
+"eight_ball_race_to" = "Yarış";
+"eight_ball_race_help_detail" = "3’ü seçin. Önce 3 set kazanan taraf maçı kazanır.";
 "eight_ball_team1_gets" = "Handikap · Kırmızı";
 "eight_ball_team2_gets" = "Handikap · Mavi";
 "eight_ball_handicap_racks_format" = "Handikap seti: %d";
@@ -3056,6 +3068,7 @@
 "record_date" = "Maç tarihi";
 "tennis_point_score" = "Puanlar";
 "watch_set_end_format" = "Set %d Bitti";
+"linked_score_error_title" = "Bağlantı başarısız";
 "linked_score_force_takeover" = "Kontrolü zorla devral";
 "linked_score_force_takeover_confirm" = "Yine de kontrolü devral";
 "linked_score_force_takeover_warning" = "Saatteki eşzamanlanmamış işlemler kaybolabilir. Telefon son onaylanan skordan devam eder.";
@@ -3065,28 +3078,38 @@
 "linked_score_phone_controller" = "Skoru telefon yönetiyor";
 "linked_score_watch_controller" = "Skoru saat yönetiyor";
 "linked_score_watch_control_readonly_toast" = "Skoru saat yönetiyor";
+"linked_score_connected" = "Bağlı";
 "linked_score_disconnected" = "Bağlı değil";
 "linked_score_interrupted" = "Bağlantı kesildi";
+"linked_score_persistence_failed" = "Telefon–saat bağlantısı · Kaydetme başarısız oldu: %@";
+"linked_score_control_timeout" = "Devral · Zaman aşımı · Tekrar Dene";
+"linked_score_sync_timeout" = "Zaman aşımı · Eşitleme bekleniyor";
 "soft_tennis_games_per_set" = "Set başına oyun";
 "official_break_countdown" = "Molanın bitmesine %d sn";
 "official_break_skip" = "Molayı atla";
 "official_break_start" = "Resmî molayı başlat";
 "record_note_empty" = "Not ekle";
+"cast_title" = "Ekran Yayını";
 "cast_disconnected" = "Bağlı değil";
 "cast_official_break" = "Resmi Ara";
 "cast_shot_clock_format" = "Şut saati %d";
 "record_note_more_actions" = "Daha fazla not eylemi";
 "record_note_voice_play_failed" = "Sesli not çalınamadı. Tekrar deneyin.";
 "sync_display_waiting_message" = "Skor tutan cihazda bir skor tabelası açın";
+"basketball_auto_buzzer" = "Oto Buzzer";
+"basketball_auto_buzzer_on" = "Otomatik buzzer açık (00:00'da çalar)";
+"basketball_auto_buzzer_off" = "Otomatik buzzer kapalı";
+"scoreboard_sound_disabled_hint" = "Ses efektleri kapalı. Ayarlar'dan açın.";
+
 "linked_score_shared_mode" = "Her iki cihazda da skor kaydedin";
 "linked_score_shared_start_guide_message" = "Saat düğmesine dokunun. İstek kabul edildiğinde iki cihazdan da skor kaydedebilirsiniz.";
 "linked_score_rename_unavailable" = "Oyuncu adlarını değiştirmeden önce ortak skor tutmayı sonlandırın.";
 "linked_score_reset_unavailable" = "Birlikte skor tutarken yeni bir maça başlamadan önce devam eden maçı bitirin.";
 "watch_sync_shared_usage_step_2" = "Maçı saatinize gönderin. İstek kabul edildiğinde iki cihazdan da skor kaydedebilirsiniz.";
 "watch_sync_shared_usage_step_3" = "Skor her iki cihazda da güncellenir. Maçı bitirdiğinizde telefon kaydı saklar.";
+"linked_score_simultaneous_edit" = "İki cihazda da değişiklik yapıldı. Skoru kontrol edin.";
 
-"group_result_confirmed_toast" = "Sonuç onaylandı ve sıralamaya işlendi";
-"group_result_submitted_toast" = "Sonuç gönderildi, onay bekleniyor";
+/* Activity match actions */
 "group_activity_edit_lineup" = "Maçları planla";
 "group_activity_all_sessions" = "Maçları görüntüle";
 "group_activity_session_detail" = "Maç ayrıntıları";

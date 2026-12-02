@@ -1,4 +1,5 @@
 import XCTest
+import AuthenticationServices
 import Foundation
 import Security
 @testable import jifen
@@ -166,9 +167,10 @@ private nonisolated final class DelayedAuthURLProtocol: URLProtocol, @unchecked 
     }
 }
 
-@MainActor private final class CancelledAppleIdentityProvider: AccountIdentityProviding {
+@MainActor private struct FailingAppleIdentityProvider: AccountIdentityProviding {
     let providerID: AccountIdentityProviderID = .apple
-    func signIn() async throws -> AuthResponse { throw AppleAuthError.cancelled }
+    let failure: Error
+    func signIn() async throws -> AuthResponse { throw failure }
 }
 
 @MainActor final class APIClientSessionIsolationTests: XCTestCase {
@@ -462,7 +464,8 @@ private nonisolated final class DelayedAuthURLProtocol: URLProtocol, @unchecked 
         defer { session.invalidateAndCancel(); DelayedAuthURLProtocol.unregister(tokens: tokens + [""]) }
         try await store.setAuth(token: tokens[0], expiresAt: Date().addingTimeInterval(3600))
         let revision = await store.authSessionRevision()
-        let provider: (any AccountIdentityProviding)? = appleCancellation ? CancelledAppleIdentityProvider() : nil
+        let provider: (any AccountIdentityProviding)? = appleCancellation
+            ? FailingAppleIdentityProvider(failure: AppleAuthError.cancelled) : nil
         let account = SessionStore(client: client, tokenStore: store, appleProvider: provider,
                                    postAuthenticationWarmup: { _ in })
         let firstGate = AuthReplyGate(), retryGate = AuthReplyGate(), log = AuthRequestLog()
@@ -544,6 +547,33 @@ private nonisolated final class DelayedAuthURLProtocol: URLProtocol, @unchecked 
 
     func testCancelledAppleLoginRetriesInterruptedRestore() async throws {
         try await recoverInterruptedRestore(appleCancellation: true)
+    }
+
+    func testAppleAuthorizationFailureShowsOnlyTheLocalizedOperationMessage() async throws {
+        let (store, client, transport, _) = fixture()
+        defer { transport.invalidateAndCancel() }
+        let systemError = NSError(domain: ASAuthorizationError.errorDomain, code: ASAuthorizationError.Code.unknown.rawValue)
+        let provider = FailingAppleIdentityProvider(failure: ProductionAppleAuthProvider.authorizationFailure(systemError))
+        let account = SessionStore(client: client, tokenStore: store, appleProvider: provider)
+
+        await account.signInWithApple()
+
+        let genericMessage = UserFacingError.operationFailed.localizedDescription
+        XCTAssertEqual(account.lastError, genericMessage)
+        XCTAssertNotEqual(account.lastError, systemError.localizedDescription)
+        let chineseURL = try XCTUnwrap(Bundle.main.url(forResource: "zh-Hans", withExtension: "lproj"))
+        let chinese = try XCTUnwrap(Bundle(url: chineseURL))
+        XCTAssertEqual(chinese.localizedString(forKey: "operation_could_not_complete", value: nil, table: nil), "未能完成操作")
+    }
+
+    func testErrorPresentationKeepsHelpfulDetailsAndHidesUnmappedSystemErrors() {
+        let cancellation = NSError(domain: ASAuthorizationError.errorDomain, code: ASAuthorizationError.Code.canceled.rawValue)
+        XCTAssertEqual(ProductionAppleAuthProvider.authorizationFailure(cancellation).localizedDescription, AppleAuthError.cancelled.localizedDescription)
+        let offline = URLError(.notConnectedToInternet)
+        XCTAssertEqual(UserFacingError.message(for: offline), offline.localizedDescription)
+        XCTAssertEqual(UserFacingError.message(for: APIClientError.sessionExpired), APIClientError.sessionExpired.localizedDescription)
+        let cocoaError = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError)
+        XCTAssertEqual(UserFacingError.message(for: cocoaError), UserFacingError.operationFailed.localizedDescription)
     }
 
     func testInterruptedRestoreRetryFailureRemainsSignedOutAndCanRetry() async throws {

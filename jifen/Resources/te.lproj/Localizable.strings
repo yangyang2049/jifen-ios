@@ -917,8 +917,6 @@
 "player_b" = "ప్లేయర్ బి";
 "snooker_frames" = "ఫ్రేమ్‌లు";
 "eight_ball_frames" = "ఫ్రేమ్‌లు";
-"eight_ball_race_to" = "రేస్ టు";
-"eight_ball_race_help_detail" = "3 ఎంచుకోండి. ముందుగా 3 ర్యాక్‌లు గెలిచిన పక్షం మ్యాచ్ గెలుస్తుంది.";
 "eight_ball_handicap" = "హ్యాండిక్యాప్";
 "eight_ball_left_lets_right" = "లెఫ్ట్ గివ్స్";
 "eight_ball_right_lets_left" = "రైట్ గివ్స్";
@@ -1110,6 +1108,8 @@
 "aa_enter_valid_amount" = "దయచేసి చెల్లుబాటు అయ్యే మొత్తాన్ని నమోదు చేయండి";
 "add_score" = "స్కోర్ జోడించండి";
 "archery_repeat_shoot_off" = "అదే దూరం. షూట్-ఆఫ్‌ను కొనసాగించండి.";
+"archery_shoot_off_both_missed" = "రెండు బాణాలూ లక్ష్యాన్ని తప్పాయి";
+"archery_shoot_off_another_arrow" = "ఇద్దరూ మరో బాణం చొప్పున వేయండి";
 "boxing_end_round" = "రౌండ్ ముగించండి";
 "custom" = "కస్టమ్";
 "doudizhu_base_score" = "బేస్ స్కోర్";
@@ -1281,6 +1281,11 @@
 "cast_match_finished" = "మ్యాచ్ ముగిసింది";
 "cast_winner_format" = "%@ గెలుపొందారు";
 "cast_result_draw" = "ఫలితం నిర్ధారించబడింది";
+"multi_score_cast_settings" = "కాస్ట్ సెట్టింగ్‌లు";
+"multi_score_display_previous" = "మునుపటి డిస్‌ప్లే పేజీ";
+"multi_score_display_next" = "తర్వాతి డిస్‌ప్లే పేజీ";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "డిస్‌ప్లే పేజీ %d/%d, ఆటగాళ్లు %d నుండి %d";
 
 "record_note_action" = "గమనిక";
 "record_note_title" = "గమనికలు";
@@ -1559,6 +1564,7 @@
 "membership_unknown_result" = "తెలియని కొనుగోలు ఫలితం";
 "network_invalid_response" = "చెల్లని సర్వర్ ప్రతిస్పందన";
 "network_request_failed" = "అభ్యర్థన విఫలమైంది. దయచేసి తర్వాత మళ్లీ ప్రయత్నించండి.";
+"operation_could_not_complete" = "చర్యను పూర్తి చేయలేకపోయాము.";
 "qr_login_confirm_title" = "వెబ్ సైన్-ఇన్‌ని నిర్ధారించండి";
 "qr_login_expired" = "QR కోడ్ గడువు ముగిసింది";
 "qr_login_invalid" = "చెల్లుబాటు అయ్యే iScoreboard సైన్-ఇన్ QR కోడ్ కాదు";
@@ -1606,6 +1612,7 @@
 "voice_call_note_volleyball_en" = "అంతర్జాతీయ ప్రకటనలు · స్కోరు మాత్రమే (3–2)";
 "voice_call_note_squash_zh" = "చైనీస్ ప్రకటనలు · 3–2 · 10–10 = 10 (సమం)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · సమం = “all” · గేమ్ పాయింట్ = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "ఖాతా ఉన్న సభ్యుడు";
 "group_active_30d" = "గత 30 రోజుల్లో చురుకుగా ఉన్నవారు";
@@ -1801,15 +1808,6 @@
 "group_lineup_conflict" = "ఒకే సమయంలోని మ్యాచ్‌లకు వేర్వేరు కోర్టులు, ఆటగాళ్లు ఉండాలి.";
 "group_multi_match_hint" = "ఒక కార్యక్రమంలో అనేక మ్యాచ్‌లు ఉండవచ్చు. సభ్యులు కార్యక్రమానికి నమోదు చేసుకుంటారు; మ్యాచ్‌లు ఏర్పాటు చేసేటప్పుడు ప్రతి సింగిల్స్‌కు 2 లేదా డబుల్స్‌కు 4 నమోదైన సభ్యులను ఎంచుకోండి.";
 "group_single_match_hint" = "ప్రతి కార్యక్రమం ఒక మ్యాచ్. సింగిల్స్‌కు 2 లేదా డబుల్స్‌కు 4 నమోదైన సభ్యులను ఎంచుకోండి.";
-"group_rate_limited" = "అభ్యర్థనలు చాలా ఎక్కువగా ఉన్నాయి. తర్వాత ప్రయత్నించండి.";
-"group_create_daily_limit" = "24 గంటల్లో గ్రూపులు సృష్టించే పరిమితికి చేరారు. తర్వాత మళ్లీ ప్రయత్నించండి.";
-"group_join_daily_limit" = "24 గంటల్లో గ్రూపుల్లో చేరే పరిమితికి చేరారు. తర్వాత మళ్లీ ప్రయత్నించండి.";
-"group_pending_request_limit" = "అనేక చేరిక అభ్యర్థనలు ఆమోదం కోసం వేచి ఉన్నాయి. నిర్ణయం కోసం వేచి ఉండండి లేదా కొన్నింటిని ఉపసంహరించండి.";
-"group_request_daily_limit" = "ఈ గ్రూపు 24 గంటల చేరిక అభ్యర్థనల పరిమితికి చేరింది. తర్వాత ప్రయత్నించండి.";
-"group_join_cooldown" = "తిరస్కరణ తర్వాత 24 గంటల వరకు మళ్లీ దరఖాస్తు చేయలేరు.";
-"group_result_group_daily_limit" = "ఈ గ్రూపు 24 గంటల ఫలితాల పరిమితికి చేరింది. తర్వాత ప్రయత్నించండి.";
-"group_result_submitter_daily_limit" = "మీరు 24 గంటల్లో ఫలితాలు పంపే పరిమితికి చేరారు. తర్వాత ప్రయత్నించండి.";
-"group_not_coach" = "కోచ్ మాత్రమే శిక్షణ సెషన్‌లను నిర్ణయించగలరు.";
 "group_activity_count" = "%1$d/%2$d మంది నమోదయ్యారు";
 "group_activity_create_admin_hint" = "గ్రూపు యజమాని లేదా నిర్వాహకుడు కార్యక్రమాలను సృష్టిస్తారు";
 "group_activity_direct_hint" = "గ్రూపులోని సక్రియ సభ్యులందరి నుంచి నేరుగా ఎంచుకోండి; నమోదు అవసరం లేదు.";
@@ -1847,6 +1845,16 @@
 "group_ranking_sets" = "స్కోర్";
 "group_ranking_title" = "%@ ర్యాంకింగ్";
 "group_ranking_wins" = "విజయాల సంఖ్య";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "అభ్యర్థనలు చాలా ఎక్కువగా ఉన్నాయి. తర్వాత ప్రయత్నించండి.";
+"group_create_daily_limit" = "24 గంటల్లో గ్రూపులు సృష్టించే పరిమితికి చేరారు. తర్వాత మళ్లీ ప్రయత్నించండి.";
+"group_join_daily_limit" = "24 గంటల్లో గ్రూపుల్లో చేరే పరిమితికి చేరారు. తర్వాత మళ్లీ ప్రయత్నించండి.";
+"group_pending_request_limit" = "అనేక చేరిక అభ్యర్థనలు ఆమోదం కోసం వేచి ఉన్నాయి. నిర్ణయం కోసం వేచి ఉండండి లేదా కొన్నింటిని ఉపసంహరించండి.";
+"group_request_daily_limit" = "ఈ గ్రూపు 24 గంటల చేరిక అభ్యర్థనల పరిమితికి చేరింది. తర్వాత ప్రయత్నించండి.";
+"group_join_cooldown" = "తిరస్కరణ తర్వాత 24 గంటల వరకు మళ్లీ దరఖాస్తు చేయలేరు.";
+"group_result_group_daily_limit" = "ఈ గ్రూపు 24 గంటల ఫలితాల పరిమితికి చేరింది. తర్వాత ప్రయత్నించండి.";
+"group_result_submitter_daily_limit" = "మీరు 24 గంటల్లో ఫలితాలు పంపే పరిమితికి చేరారు. తర్వాత ప్రయత్నించండి.";
+"group_not_coach" = "కోచ్ మాత్రమే శిక్షణ సెషన్‌లను నిర్ణయించగలరు.";
 "group_training_results_locked" = "ఫలితాలున్న షెడ్యూల్‌లలో సమయాలు, ఆటగాళ్లు మారవు. స్థలం, గమనిక సవరించవచ్చు.";
 "group_temporary_hint" = "తాత్కాలిక సభ్యులకు ఖాతా అవసరం లేదు. ఫలితాలు నమోదు చేసేటప్పుడు వారిని జోడించవచ్చు.";
 
@@ -1859,7 +1867,6 @@
 "group_added_members" = "జోడించబడింది";
 "group_authority_confirm" = "ఫలితం నిర్ధారించండి";
 "group_batch_names_hint" = "ప్రతి పంక్తిలో ఒక పేరు";
-"group_beta_notice" = "గ్రూప్‌లు పరీక్ష దశలో ఉన్నాయి. కొన్ని ఫీచర్లు మారవచ్చు. ముందుగా ప్రయత్నించినందుకు ధన్యవాదాలు.";
 "group_cancel_dissolve" = "సమూహ రద్దును ఆపండి";
 "group_cancel_dissolve_hint" = "కార్యక్రమాలు, పాయింట్ల నమోదు కోసం గ్రూప్‌ను పునరుద్ధరించండి.";
 "group_cancel_training_hint" = "పూర్తయిన మ్యాచ్‌లు చరిత్రలో ఉంటాయి. మొదలైన మ్యాచ్‌లను పూర్తి చేయవచ్చు.";
@@ -1868,6 +1875,7 @@
 "group_clear_seat" = "క్లియర్";
 "group_common_names" = "సేవ్ చేసిన పేర్లు";
 "group_complete_activity" = "కార్యకలాపాన్ని ముగించండి";
+"group_complete_confirm" = "ఈ కార్యకలాపాన్ని ముగించే ముందు అన్ని మ్యాచ్‌లు పరిష్కరించబడ్డాయని నిర్ధారించుకోండి.";
 "group_completion_mode" = "మ్యాచ్ ముగింపు విధానం";
 "group_default_rules" = "స్పోర్ట్ డిఫాల్ట్";
 "group_discard_upload" = "అప్‌లోడ్‌ను విరమించండి";
@@ -1936,6 +1944,8 @@
 "group_notice_activity_cancelled" = "కార్యక్రమం రద్దు చేయబడింది";
 "group_notice_result_pending" = "ఫలితం నిర్ధారణ కోసం వేచి ఉంది";
 "group_notice_result_confirmed" = "ఫలితం నిర్ధారించబడింది";
+"group_result_confirmed_toast" = "ఫలితం నిర్ధారించబడింది, ర్యాంకింగ్‌లో చేర్చబడింది";
+"group_result_submitted_toast" = "ఫలితం సమర్పించబడింది, నిర్ధారణ పెండింగ్‌లో ఉంది";
 "group_notice_result_voided" = "ఫలితం చెల్లనిదిగా మార్చబడింది";
 "group_notice_role_changed" = "మీ పాత్ర మారింది";
 "group_notice_member_removed" = "మిమ్మల్ని గ్రూప్ నుండి తీసివేశారు";
@@ -2009,15 +2019,17 @@
 "group_empty_activities_hint" = "సభ్యులు చేరడానికి ఒక కార్యక్రమాన్ని సృష్టించండి. స్థానాలు నిండినప్పుడు నమోదు ముగుస్తుంది.";
 "group_temp_import_names" = "సేవ్ చేసిన పేర్లను దిగుమతి చేయండి";
 "group_temp_import_count" = "దిగుమతి చేయండి (%1$d)";
+"group_notice_target_unavailable" = "ఈ కంటెంట్ అందుబాటులో లేదు లేదా దీన్ని చూసేందుకు మీకు ఇక అనుమతి లేదు.";
 "group_result_information" = "మ్యాచ్ సమాచారం";
 "group_result_actions" = "ఫలితంపై చర్యలు";
 "group_peer_confirmation" = "ప్రత్యర్థి నిర్ధారణ";
-"group_notice_target_unavailable" = "ఈ కంటెంట్ అందుబాటులో లేదు లేదా దీన్ని చూసేందుకు మీకు ఇక అనుమతి లేదు.";
+
+/* Group system notifications */
+"group_push_settings" = "నోటిఫికేషన్ సెట్టింగ్‌లు";
 "group_push_enabled" = "గ్రూప్ నోటిఫికేషన్లు";
 "group_push_group_enabled" = "ఈ గ్రూప్ నోటిఫికేషన్లను స్వీకరించండి";
 "group_push_inbox_kept" = "వీటిని ఆఫ్ చేసినా యాప్‌లోని నోటిఫికేషన్లు మరియు ఇప్పటికే ఉన్న కార్యకలాప రిమైండర్లు అలాగే ఉంటాయి.";
 "group_push_permission" = "సిస్టమ్ నోటిఫికేషన్లను ఆన్ చేయండి";
-"group_push_settings" = "నోటిఫికేషన్ సెట్టింగ్‌లు";
 
 // Shared group form controls
 "group_inline_seat_hint" = "ముందుగా స్థానం, తర్వాత సభ్యుడిని ఎంచుకోండి";
@@ -2035,34 +2047,45 @@
 "group_activity_my_registration" = "నా నమోదు";
 "group_match_score" = "మ్యాచ్ స్కోరు";
 
+"group_best_of_format" = "%1$@లో ఉత్తమం (%2$@ విజయాలు అవసరం)";
+
+"group_best_of_tennis_format" = "%1$@లో ఉత్తమం (%2$@ విజయాలు అవసరం)";
+
+"group_temporary_member_count" = "%d సభ్యులు";
+
 "group_lookup_available" = "అందుబాటులో";
 
-/* Group beta notice card. */
-"group_beta_badge" = "బీటా";
-"group_beta_supported_label" = "ఇప్పుడు అందుబాటులో";
-"group_beta_feedback_prompt" = "సమస్య లేదా సూచన ఉందా?";
-"group_beta_feedback_action" = "అభిప్రాయం పంపండి";
+"group_lookup_full_short" = "స్థానాలు నిండాయి";
+
+"group_lookup_closed_short" = "మూసివేయబడింది";
+
+"group_lookup_archived_short" = "భద్రపరచబడింది";
+
+"group_lookup_closing_short" = "రద్దు ప్రక్రియలో ఉంది";
+
+"group_lookup_pending_short" = "పెండింగ్‌లో ఉంది";
+
+"group_lookup_member_short" = "చేరారు";
+
+"group_lookup_unavailable_short" = "అందుబాటులో లేదు";
+
+"group_join_scan_hint" = "గ్రూప్ QR కోడ్‌ను స్కాన్ చేయండి";
+
+"group_join_number_hint" = "6–8 అంకెలు. గ్రూప్ యజమానిని అడగండి.";
+
+"group_request_join" = "చేరడానికి అభ్యర్థించండి";
+
+"group_member_count_single" = "%d సభ్యుడు";
+
+"group_member_count_short" = "%d సభ్యులు";
+
+"group_overdue_tasks" = "గడువు దాటిన పనులు";
 
 "group_member_results_title" = "సభ్యుని ఫలితాలు";
 
 "group_removed_members_expand" = "విస్తరించు";
 "group_removed_members_collapse" = "కుదించు";
-"group_best_of_format" = "%1$@లో ఉత్తమం (%2$@ విజయాలు అవసరం)";
-"group_member_count_single" = "%d సభ్యుడు";
-"group_member_count_short" = "%d సభ్యులు";
-"group_lookup_closed_short" = "మూసివేయబడింది";
-"group_lookup_closing_short" = "రద్దు ప్రక్రియలో ఉంది";
-"group_lookup_member_short" = "చేరారు";
-"group_lookup_unavailable_short" = "అందుబాటులో లేదు";
-"group_join_scan_hint" = "గ్రూప్ QR కోడ్‌ను స్కాన్ చేయండి";
-"group_join_number_hint" = "6–8 అంకెలు. గ్రూప్ యజమానిని అడగండి.";
-"group_request_join" = "చేరడానికి అభ్యర్థించండి";
-"group_overdue_tasks" = "గడువు దాటిన పనులు";
-"group_apply_shift" = "మార్పులను వర్తింపజేయండి";
-"group_transfer_submit" = "బదిలీ చేయండి";
-"group_rename_member" = "పేరు మార్చండి";
-"group_set_admin" = "నిర్వాహకునిగా చేయండి";
-"group_set_member" = "నిర్వాహక పాత్రను తీసివేయండి";
+
 "group_confirm_authority_message" = "ఆటగాళ్లందరూ తాత్కాలిక సభ్యులు లేదా ప్రత్యర్థి వైపు నిర్ధారించగల ఖాతా ఉన్న ఆటగాడు లేరు. యజమాని ఆటగాళ్లను, స్కోరును తనిఖీ చేయాలి. నిర్ధారణ తరువాత ఫలితం రికార్డుల్లో చేరుతుంది, యజమాని నిర్ధారించిన వ్యక్తిగా నమోదవుతారు.";
 "group_confirm_result_message" = "నిర్ధారించిన తరువాత ఫలితం రెండు పక్షాల రికార్డుల్లో చేరుతుంది, సవరించలేరు. సరిదిద్దడానికి ముందుగా చెల్లనిదిగా చేయండి.";
 "group_confirm_member_message" = "రికార్డుల్లో చేర్చడానికి ఆటగాళ్లను, స్కోరును నిర్ధారించండి. సవరణ అవసరమైతే అసలు ఫలితాన్ని చెల్లనిదిగా చేయమని నిర్వాహకుడిని అడగండి.";
@@ -2072,14 +2095,22 @@
 "group_void_confirmed_message" = "ఈ ఫలితం మ్యాచ్ గణాంకాల్లో లెక్కించబడదు. రెండు పక్షాల గణాంకాలు, ర్యాంకులు మళ్లీ లెక్కిస్తారు. అసలు స్కోరు, కారణం సభ్యులకు కనిపిస్తూనే ఉంటాయి. ఆటగాళ్లకు, సమర్పించిన వ్యక్తికి తెలియజేస్తారు.";
 "group_remove_member_message" = "%@ను తొలగించాలా? మళ్లీ చేరడానికి అభ్యర్థించాలి.";
 "group_reload_version_message" = "సేవ్ చేయని మ్యాచ్ ఏర్పాట్లను వదిలేసి, తాజాగా సేవ్ చేసిన షెడ్యూల్‌ను లోడ్ చేయాలా?";
+"group_apply_shift" = "మార్పులను వర్తింపజేయండి";
+
+"group_transfer_submit" = "బదిలీ చేయండి";
+
 "group_transfer_confirmation" = "యాజమాన్యాన్ని %@కు బదిలీ చేయాలా? మీరు సాధారణ సభ్యులవుతారు.";
+
 "group_approve_confirmation" = "%@ గ్రూప్ సభ్యులై కార్యక్రమాలు, ఫలితాలను చూడగలరు.";
+
 "group_reject_confirmation" = "తిరస్కరణ తరువాత %@ కొత్త అభ్యర్థన పంపాలి.";
-"group_lookup_full_short" = "స్థానాలు నిండాయి";
-"group_lookup_archived_short" = "భద్రపరచబడింది";
-"group_lookup_pending_short" = "పెండింగ్‌లో ఉంది";
-"group_temporary_member_count" = "%d సభ్యులు";
-"group_best_of_tennis_format" = "%1$@లో ఉత్తమం (%2$@ విజయాలు అవసరం)";
+
+"group_rename_member" = "పేరు మార్చండి";
+
+"group_set_admin" = "నిర్వాహకునిగా చేయండి";
+
+"group_set_member" = "నిర్వాహక పాత్రను తీసివేయండి";
+
 "group_rename_member_title" = "పేరు మార్చండి";
 
 "group_copy_transfer_title" = "యాజమాన్యం బదిలీ చేయండి";
@@ -2194,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "గత కార్యక్రమాలు";
 
-"group_copy_beta_feedback_action" = "అభిప్రాయం పంపండి";
 
 "group_copy_doubles" = "డబుల్స్";
 
@@ -2230,7 +2260,6 @@
 
 "group_copy_group_qr" = "గ్రూప్ QR కోడ్";
 
-"group_copy_beta_notice" = "గ్రూప్‌లు పరీక్ష దశలో ఉన్నాయి. కొన్ని ఫీచర్లు మారవచ్చు. ముందుగా ప్రయత్నించినందుకు ధన్యవాదాలు.";
 
 "group_copy_created" = "గ్రూప్ సృష్టించబడింది";
 
@@ -2374,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "గ్రూపు యజమాని లేదా నిర్వాహకుడు కార్యక్రమాలను సృష్టిస్తారు";
 
-"group_copy_beta_badge" = "బీటా";
 
 "group_copy_add_set" = "గేమ్ స్కోర్ జోడించండి";
 
@@ -2386,7 +2414,6 @@
 
 "group_copy_join_message" = "చేరే అభ్యర్థన సందేశం (ఐచ్ఛికం)";
 
-"group_copy_beta_supported_label" = "ఇప్పుడు అందుబాటులో";
 
 "group_copy_open" = "నేరుగా చేరండి";
 
@@ -2438,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "గడువు దాటిన పనులు";
 
-"group_copy_beta_feedback_prompt" = "సమస్య లేదా సూచన ఉందా?";
 
 "group_copy_invite" = "సహచర ఆటగాళ్లను ఆహ్వానించండి";
 
@@ -2482,6 +2508,8 @@
 "group_notice_training_changed" = "శిక్షణ నవీకరించబడింది";
 "group_notice_training_cancelled" = "శిక్షణ రద్దయింది";
 "group_notice_leave_changed" = "గైర్హాజరు నవీకరించబడింది";
+
+/* Group report evidence */
 "group_report_evidence_title" = "ఆధార చిత్రం (ఐచ్ఛికం)";
 "group_report_evidence_hint" = "గరిష్ఠంగా 3 JPG లేదా PNG చిత్రాలు, ఒక్కొక్కటి 2 MB వరకు. మీరు, ప్లాట్‌ఫారమ్ మాత్రమే వీటిని చూడగలరు.";
 "group_report_add_image" = "చిత్రాన్ని జోడించండి";
@@ -2587,18 +2615,15 @@
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "కాస్ట్ సెట్టింగ్‌లు";
-"multi_score_display_previous" = "మునుపటి డిస్‌ప్లే పేజీ";
-"multi_score_display_next" = "తర్వాతి డిస్‌ప్లే పేజీ";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "డిస్‌ప్లే పేజీ %d/%d, ఆటగాళ్లు %d నుండి %d";
+// Basketball custom duration
 "basketball_period_minutes" = "ప్రతి క్వార్టర్ వ్యవధి (నిమిషాలు)";
 "basketball_overtime_minutes" = "ఓవర్‌టైమ్ వ్యవధి (నిమిషాలు)";
 "basketball_edit_timing" = "వ్యవధులను సవరించండి";
 "basketball_reset_current_clock" = "ప్రస్తుత గడియారాన్ని %@కి రీసెట్ చేయండి";
 "basketball_record_timing" = "%@ · క్వార్టర్ %d నిమిషాలు · ఓవర్‌టైమ్ %d నిమిషాలు";
 "basketball_custom_fiba_note" = "కస్టమ్ FIBA నియమాలను అనుసరిస్తుంది.";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "3 నుండి 50 వరకు పూర్ణాంకాన్ని నమోదు చేయండి";
 "multi_score_common_counts" = "సాధారణ ఆటగాళ్ల సంఖ్యలు";
@@ -2639,6 +2664,43 @@
 "multi_score_color_rose" = "గులాబీ";
 "multi_score_color_clay" = "టెర్రకోట";
 "multi_score_color_olive" = "ఆలివ్";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "శైలి";
+"style_workbench_reset" = "డిఫాల్ట్ స్టైల్‌ను పునరుద్ధరించండి";
+"style_workbench_reset_short" = "రీసెట్ చేయండి";
+"style_workbench_theme" = "థీమ్";
+"style_workbench_background" = "నేపథ్యం";
+"style_workbench_font" = "ఫాంట్";
+"style_workbench_free" = "స్వేచ్ఛా సవరణ";
+"style_workbench_server" = "సర్వ్ ఇండికేటర్";
+"style_workbench_phone" = "ఈ పరికరం";
+"style_workbench_cast" = "కాస్ట్";
+"style_workbench_full_preview" = "పూర్తి ప్రివ్యూ";
+"style_workbench_back" = "ఎడిటర్‌కి తిరిగి వెళ్లండి";
+"style_workbench_current" = "ప్రస్తుత థీమ్";
+"style_workbench_available" = "అందుబాటులో ఉన్న థీమ్‌లు";
+"style_workbench_photo" = "ఫోటో నేపథ్యం";
+"style_workbench_settings" = "సెట్టింగ్‌లు";
+"style_workbench_select_photo" = "ఫోటో ఎంచుకోండి";
+"style_workbench_restore_photo" = "డిఫాల్ట్ నేపథ్యాన్ని వాడండి";
+"style_workbench_dim" = "నేపథ్య మసకతనం";
+"style_workbench_opacity" = "ప్యానెల్ అపారదర్శకత";
+"style_workbench_score_font" = "స్కోర్ ఫాంట్";
+"style_workbench_name_font" = "పేరు ఫాంట్";
+"style_workbench_name_default" = "డిఫాల్ట్";
+"style_workbench_name_rounded" = "గుండ్రని";
+"style_workbench_name_serif" = "సెరిఫ్";
+"style_workbench_server_visible" = "సర్వ్ సూచికను చూపించు";
+"style_workbench_match_title" = "మ్యాచ్ టైటిల్";
+"style_workbench_team_name" = "జట్టు పేరు";
+"style_workbench_player_name" = "ప్లేయర్ పేరు";
+"style_workbench_main_score" = "ప్రధాన స్కోరు";
+"style_workbench_set_score" = "సెట్‌లు";
+"style_workbench_game_score" = "ఆటలు";
+"style_workbench_set_game_score" = "సెట్‌లు మరియు గేమ్‌లు";
+"style_workbench_photo_failed" = "ఈ ఫోటోను తెరవలేకపోయాం. వేరే చిత్రాన్ని ఎంచుకోండి.";
+"style_workbench_image_advice" = "16:9 ల్యాండ్‌స్కేప్ చిత్రాన్ని వాడండి, ఉదా. 1920×1080. చిత్రాలు మధ్యలో కత్తిరించి స్క్రీన్‌ని నింపుతాయి.";
 
 "style_server_arrow" = "డిఫాల్ట్ బాణం";
 "style_server_sport" = "స్పోర్ట్ ఐకాన్";
@@ -2739,48 +2801,12 @@
 "billiards_group_new_member" = "తాత్కాలిక సభ్యుడి పేరు";
 "billiards_group_add_member" = "తాత్కాలిక సభ్యుడిని జోడించండి";
 "billiards_group_points" = "నెట్ పాయింట్లు";
+"billiards_group_average_points" = "సగటు";
 "billiards_group_wins" = "విజయాలు";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "బిలియర్డ్స్ గ్రూప్ వెర్షన్ నోటీసు";
 "group_billiards_create_notice_message" = "బిలియర్డ్స్ గ్రూప్‌లకు iScoreboard %@ లేదా ఆ తర్వాతి వెర్షన్ అవసరం.\n\nకొత్త వెర్షన్‌లు వివిధ ప్లాట్‌ఫారమ్‌లు మరియు యాప్ స్టోర్‌లలో దశలవారీగా విడుదలవుతున్నాయి. యాప్‌ను అప్‌డేట్ చేయని లేదా తమ ప్లాట్‌ఫారమ్‌లో కొత్త వెర్షన్ ఇంకా అందుబాటులో లేని సభ్యులు ప్రస్తుతం బిలియర్డ్స్ గ్రూప్‌లలో చేరలేరు లేదా వాటిని ఉపయోగించలేరు.\n\nగ్రూప్ సృష్టించిన తర్వాత, ఆహ్వానించిన సభ్యులకు యాప్‌ను అప్‌డేట్ చేయమని గుర్తు చేయండి. తమ ప్లాట్‌ఫారమ్‌లో కొత్త వెర్షన్ ఇంకా అందుబాటులో లేని సభ్యులు అది అందుబాటులోకి వచ్చే వరకు వేచి ఉండాలి.";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "శైలి";
-"style_workbench_reset" = "డిఫాల్ట్ స్టైల్‌ను పునరుద్ధరించండి";
-"style_workbench_reset_short" = "రీసెట్ చేయండి";
-"style_workbench_theme" = "థీమ్";
-"style_workbench_background" = "నేపథ్యం";
-"style_workbench_font" = "ఫాంట్";
-"style_workbench_free" = "స్వేచ్ఛా సవరణ";
-"style_workbench_server" = "సర్వ్ ఇండికేటర్";
-"style_workbench_phone" = "ఈ పరికరం";
-"style_workbench_cast" = "కాస్ట్";
-"style_workbench_full_preview" = "పూర్తి ప్రివ్యూ";
-"style_workbench_back" = "ఎడిటర్‌కి తిరిగి వెళ్లండి";
-"style_workbench_current" = "ప్రస్తుత థీమ్";
-"style_workbench_available" = "అందుబాటులో ఉన్న థీమ్‌లు";
-"style_workbench_photo" = "ఫోటో నేపథ్యం";
-"style_workbench_settings" = "సెట్టింగ్‌లు";
-"style_workbench_select_photo" = "ఫోటో ఎంచుకోండి";
-"style_workbench_restore_photo" = "డిఫాల్ట్ నేపథ్యాన్ని వాడండి";
-"style_workbench_dim" = "నేపథ్య మసకతనం";
-"style_workbench_opacity" = "ప్యానెల్ అపారదర్శకత";
-"style_workbench_score_font" = "స్కోర్ ఫాంట్";
-"style_workbench_name_font" = "పేరు ఫాంట్";
-"style_workbench_name_default" = "డిఫాల్ట్";
-"style_workbench_name_rounded" = "గుండ్రని";
-"style_workbench_name_serif" = "సెరిఫ్";
-"style_workbench_server_visible" = "సర్వ్ సూచికను చూపించు";
-"style_workbench_match_title" = "మ్యాచ్ టైటిల్";
-"style_workbench_team_name" = "జట్టు పేరు";
-"style_workbench_player_name" = "ప్లేయర్ పేరు";
-"style_workbench_main_score" = "ప్రధాన స్కోరు";
-"style_workbench_set_score" = "సెట్‌లు";
-"style_workbench_game_score" = "ఆటలు";
-"style_workbench_set_game_score" = "సెట్‌లు మరియు గేమ్‌లు";
-"style_workbench_photo_failed" = "ఈ ఫోటోను తెరవలేకపోయాం. వేరే చిత్రాన్ని ఎంచుకోండి.";
-"style_workbench_image_advice" = "16:9 ల్యాండ్‌స్కేప్ చిత్రాన్ని వాడండి, ఉదా. 1920×1080. చిత్రాలు మధ్యలో కత్తిరించి స్క్రీన్‌ని నింపుతాయి.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "ఉచితం";
@@ -2789,64 +2815,18 @@
 "style_workbench_photo_source_default" = "డిఫాల్ట్ ఫోటో";
 "style_workbench_photo_source_custom" = "సొంత ఫోటో";
 "style_workbench_photo_crop_notice" = "స్క్రీన్ నిండేలా చిత్రాన్ని మధ్య నుంచి కత్తిరిస్తారు";
+
 "billiards_group_switch_to_two" = "2 మంది ఆటగాళ్లకు మార్చబడింది";
-"group_complete_confirm" = "ఈ కార్యకలాపాన్ని ముగించే ముందు అన్ని మ్యాచ్‌లు పరిష్కరించబడ్డాయని నిర్ధారించుకోండి.";
 "billiards_group_score_panel_positive" = "ధనాత్మకం";
 "billiards_group_score_panel_negative" = "రుణాత్మకం";
 "group_error_applicant_inactive" = "దరఖాస్తుదారు ఖాతా సక్రియంగా లేదు. అభ్యర్థనను ఆమోదించలేము.";
-"basketball_auto_buzzer" = "ఆటో బజర్";
-"basketball_auto_buzzer_on" = "ఆటో బజర్ ఆన్‌లో ఉంది (00:00 వద్ద మోగుతుంది)";
-"basketball_auto_buzzer_off" = "ఆటో బజర్ ఆఫ్‌లో ఉంది";
-"scoreboard_sound_disabled_hint" = "సౌండ్ ఎఫెక్ట్స్ ఆఫ్‌లో ఉన్నాయి. సెట్టింగ్స్‌లో వాటిని ఆన్ చేయండి.";
-"linked_score_error_title" = "లింక్ విఫలం";
-"linked_score_control_timeout" = "నియంత్రణ మార్చే సమయం ముగిసింది. మళ్లీ ప్రయత్నించండి.";
-"linked_score_sync_timeout" = "స్కోరు సింక్ సమయం ముగిసింది. మళ్లీ కనెక్ట్ అయ్యాక సింక్ అవుతుంది.";
-"watch_sync_hero_title" = "వాచ్ లింక్";
-"linked_score_phone_started_scoreboard" = "ఫోన్‌లో స్కోరింగ్ మొదలైంది";
-"linked_score_accept" = "అంగీకరించు";
-"linked_score_takeover" = "స్కోరింగ్ చేపట్టు";
-"linked_score_persistence_failed" = "లింక్ పునరుద్ధరణ డేటాను సేవ్ చేయలేకపోయాం: %@";
-"watch_link_title" = "వాచ్ లింక్";
-"linked_score_reject" = "తిరస్కరించు";
 
-"linked_score_simultaneous_edit" = "రెండు పరికరాల్లో మార్పులు జరిగాయి. స్కోరును తనిఖీ చేయండి.";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "సాధనాలు";
+"home_all_items" = "అన్ని ప్రాజెక్టులు";
 "watch_team_red" = "ఎరుపు";
 "watch_team_blue" = "నీలం";
 "badminton_singles_doubles" = "సింగిల్స్ / డబుల్స్";
-"sets_label" = "సెట్‌లు";
-"best_of_3_sets" = "3 సెట్‌లలో 2 విజయాలు";
-"best_of_5_sets" = "5 సెట్‌లలో 3 విజయాలు";
-"best_of_7_sets" = "7 సెట్‌లలో 4 విజయాలు";
-"sets_3_best_of_2" = "3 సెట్‌లలో 2 విజయాలు";
-"sets_5_best_of_3" = "5 సెట్‌లలో 3 విజయాలు";
-"tool_points_table" = "స్టాండింగ్‌లు";
-"time_tool_title" = "ఫ్లిప్ క్లాక్";
-"legal_consent_toggle" = "సేవా నిబంధనలు మరియు గోప్యతా విధానానికి అంగీకరిస్తున్నారు";
-"record_start_time" = "ప్రారంభ సమయం";
-"schedule_match_format" = "ఆట విధానం";
-"linked_score_confirm_title" = "ఫోన్ స్కోరు లింక్ కోరుతోంది";
-"linked_score_setup_rules_sets" = "%d సెట్‌లు";
-"linked_score_sport_badminton" = "🏸 బ్యాడ్మింటన్ సింగిల్స్";
-"linked_score_sport_badminton_doubles" = "🏸 బ్యాడ్మింటన్ డబుల్స్";
-"linked_score_sport_pingpong" = "🏓 టేబుల్ టెన్నిస్ సింగిల్స్";
-"linked_score_sport_pingpong_doubles" = "🏓 టేబుల్ టెన్నిస్ డబుల్స్";
-"linked_score_sport_tennis" = "🎾 టెన్నిస్ సింగిల్స్";
-"linked_score_sport_tennis_doubles" = "🎾 టెన్నిస్ డబుల్స్";
-"linked_score_sport_pickleball" = "🏓 పికిల్‌బాల్ సింగిల్స్";
-"linked_score_sport_pickleball_doubles" = "🏓 పికిల్‌బాల్ డబుల్స్";
-"linked_score_sport_archery" = "🏹 విలువిద్య";
-"linked_score_sport_snooker" = "🎱 స్నూకర్";
-"watch_sync_usage_title" = "ఎలా ఉపయోగించాలి";
-"linked_score_connected" = "కనెక్ట్ చేయబడింది";
-"cast_title" = "కాస్ట్";
-
-
-/* Additional UI copy */
-"home_all_items" = "అన్ని ప్రాజెక్టులు";
 "cube_hold_to_start" = "ప్రారంభించడానికి 0.5 సెకన్లు నొక్కి పట్టుకోండి";
 "cube_hold" = "ప్రారంభించడానికి నొక్కి పట్టుకోండి";
 "guandan_level" = "ర్యాంక్";
@@ -2861,12 +2841,18 @@
 "basketball_setup_title" = "బాస్కెట్‌బాల్ సెటప్";
 "badminton_setup_title" = "బ్యాడ్మింటన్ సెటప్";
 "tennis_setup_title" = "టెన్నిస్ సెటప్";
+"sets_label" = "సెట్‌లు";
+"best_of_3_sets" = "3 సెట్‌లలో 2 విజయాలు";
+"best_of_5_sets" = "5 సెట్‌లలో 3 విజయాలు";
+"best_of_7_sets" = "7 సెట్‌లలో 4 విజయాలు";
 "tennis_games_per_set_label" = "ప్రతి సెట్‌లో గేమ్‌లు";
 "tennis_set_tiebreak_label" = "టైబ్రేక్";
 "tennis_set_count_label" = "సెట్‌లు";
 "tennis_tiebreak_label" = "టైబ్రేక్";
 "tennis_auto_change_sides" = "స్వయంచాలకంగా వైపులు మార్చు";
 "sets_1" = "1 సెట్";
+"sets_3_best_of_2" = "3 సెట్‌లలో 2 విజయాలు";
+"sets_5_best_of_3" = "5 సెట్‌లలో 3 విజయాలు";
 "badminton_auto_change_sides" = "స్వయంచాలకంగా వైపులు మార్చు";
 "team_or_player_name" = "జట్టు లేదా ఆటగాడి పేరు";
 "tap_to_quick_use" = "వెంటనే ప్రారంభించడానికి తట్టండి";
@@ -2883,10 +2869,12 @@
 "halftime_break" = "హాఫ్‌టైమ్ విరామం";
 "rest_title_set_end" = "సెట్ %d పూర్తయింది";
 "rest_title_mid_game" = "సెట్ %d · మధ్య విరామం";
+"tool_points_table" = "స్టాండింగ్‌లు";
 "random_grouping" = "యాదృచ్ఛిక బృందం";
 "no_players" = "ఆటగాళ్లు లేరు";
 "add_player" = "ఆటగాడిని జోడించండి";
 "add_player_title" = "ఆటగాడిని జోడించండి";
+"time_tool_title" = "ఫ్లిప్ క్లాక్";
 "enter_barrage_content" = "స్క్రోల్ చేయాల్సిన సందేశాన్ని నమోదు చేయండి";
 "barrage_content" = "స్క్రోల్ అయ్యే సందేశం";
 "archery_wait_turn" = "మరొక వైపు తదుపరి షూట్";
@@ -2915,6 +2903,7 @@
 "legal_summary_title" = "మేము డేటాను ఎలా ఉపయోగిస్తాము";
 "legal_summary_body" = "• స్కోర్లు, టైమర్లు, మ్యాచ్ రికార్డులు, బుకింగ్‌లు ఈ పరికరంలోనే నిల్వ ఉంటాయి.\n• యాప్ వినియోగాన్ని కొలవడానికి, వినియోగ అనుభవాన్ని మెరుగుపరచడానికి మూడవ పక్షానికి చెందిన Umeng Analytics SDKని ఉపయోగిస్తాము. వివరాలకు గోప్యతా విధానాన్ని చూడండి.";
 "legal_consent_checkbox_markdown" = "కింది పత్రాలను చదివి అంగీకరిస్తున్నాను: [సేవా నిబంధనలు](%@) మరియు [గోప్యతా విధానం](%@)";
+"legal_consent_toggle" = "సేవా నిబంధనలు మరియు గోప్యతా విధానానికి అంగీకరిస్తున్నారు";
 "legal_decline" = "ఇప్పుడు వద్దు";
 "legal_decline_title" = "మీ సమ్మతి అవసరం";
 "legal_decline_message" = "మీరు సమ్మతించే వరకు యాప్ Umeng Analyticsను ప్రారంభించదు, ప్రధాన ఫీచర్లు అందుబాటులో ఉండవు. యాప్‌ను మూసివేసి తర్వాత నిర్ణయించుకోవచ్చు.";
@@ -2929,10 +2918,12 @@
 "language_restart_note" = "భాష మార్పును వర్తింపజేయడానికి యాప్‌ను మళ్లీ ప్రారంభించండి";
 "share_match_record" = "మ్యాచ్ రికార్డ్";
 "deleting_record" = "రికార్డును తొలగిస్తోంది...";
+"record_start_time" = "ప్రారంభ సమయం";
 "record_end_time" = "ముగింపు సమయం";
 "set_end_winner_format" = "సెట్ %d పూర్తయింది · %@ గెలుపొందారు";
 "schedule_entry_hint" = "షెడ్యూల్ చూడండి మరియు బుకింగ్స్ సృష్టించండి";
 "schedule_place_and_format" = "స్థలం మరియు మ్యాచ్ ఫార్మాట్";
+"schedule_match_format" = "ఆట విధానం";
 "schedule_match_format_placeholder" = "ఫార్మాట్ (ఐచ్ఛికం)";
 "schedule_empty_state" = "ఇంకా మ్యాచ్‌లు షెడ్యూల్ కాలేదు. బుకింగ్ జోడించడానికి కింద తట్టండి.";
 "record_action_team_scored" = "%@ పాయింట్ సాధించారు";
@@ -2957,20 +2948,39 @@
 "linked_score_watch_start_guide_message" = "మ్యాచ్ పంపడానికి కుడివైపు వాచ్ బటన్‌ను తట్టండి. వాచ్ స్కోర్‌ను నియంత్రిస్తుంది. ఫోన్ స్కోర్ చూపించి రికార్డును సేవ్ చేస్తుంది.";
 "linked_score_watch_rejected" = "అనుసంధానించిన స్కోరింగ్ అభ్యర్థనను వాచ్‌లో తిరస్కరించారు.";
 "linked_score_watch_timeout" = "వాచ్‌లో నిర్ధారించడానికి సమయం ముగిసింది.";
+"linked_score_takeover" = "స్కోరింగ్ చేపట్టు";
 "linked_score_resync" = "స్కోర్‌ను సింక్ చేయండి";
 "linked_score_end" = "అనుసంధానించిన స్కోరింగ్‌ను ముగించండి";
 "linked_watch_backgrounded" = "⚠️ వాచ్ యాప్ నేపథ్యంలోకి వెళ్లింది. స్కోర్ నియంత్రణ తీసుకోవాలా?";
 "linked_score_watch_reclaim_title" = "వాచ్ స్కోర్ నియంత్రణను కోరుతోంది";
 "linked_score_watch_reclaim_message" = "స్కోర్ నియంత్రణ వాచ్‌కు ఇవ్వాలా? సమాధానం ఇవ్వడానికి 5 సెకన్లు ఉన్నాయి.";
 "linked_score_phone_follower" = "స్కోర్‌ను వాచ్ నియంత్రిస్తోంది";
+"linked_score_confirm_title" = "ఫోన్ స్కోరు లింక్ కోరుతోంది";
+"linked_score_phone_started_scoreboard" = "ఫోన్‌లో స్కోరింగ్ మొదలైంది";
+"linked_score_accept" = "అంగీకరించు";
+"linked_score_reject" = "తిరస్కరించు";
 "linked_score_setup_rules" = "%d సెట్లు · %d పాయింట్లు";
+"linked_score_setup_rules_sets" = "%d సెట్‌లు";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 బ్యాడ్మింటన్ సింగిల్స్";
+"linked_score_sport_badminton_doubles" = "🏸 బ్యాడ్మింటన్ డబుల్స్";
+"linked_score_sport_pingpong" = "🏓 టేబుల్ టెన్నిస్ సింగిల్స్";
+"linked_score_sport_pingpong_doubles" = "🏓 టేబుల్ టెన్నిస్ డబుల్స్";
+"linked_score_sport_tennis" = "🎾 టెన్నిస్ సింగిల్స్";
+"linked_score_sport_tennis_doubles" = "🎾 టెన్నిస్ డబుల్స్";
+"linked_score_sport_pickleball" = "🏓 పికిల్‌బాల్ సింగిల్స్";
+"linked_score_sport_pickleball_doubles" = "🏓 పికిల్‌బాల్ డబుల్స్";
+"linked_score_sport_archery" = "🏹 విలువిద్య";
 "linked_score_sport_eight_ball" = "🎱 ఎనిమిది-బంతులు";
 "linked_score_sport_nine_ball" = "🎱 9-బాల్ చేజ్";
+"linked_score_sport_snooker" = "🎱 స్నూకర్";
+"watch_link_title" = "వాచ్ లింక్";
 "watch_link_help" = "మద్దతు ఉన్న క్రీడ సెట్టింగ్‌లో «Apple Watch‌లో ప్రారంభించండి» ఎంచుకోండి. వాచ్‌లో పాయింట్లు నమోదు చేసి, ఫోన్‌లో స్కోర్ చూడండి.";
+"watch_sync_hero_title" = "వాచ్ లింక్";
 "watch_sync_hero_description" = "ఫోన్, వాచ్ మధ్య లైవ్ స్కోర్‌ను సింక్ చేయండి, సేవ్ చేసిన పేర్లను పంచుకోండి, వాచ్‌లో పూర్తయిన మ్యాచ్‌లు మరియు బాస్కెట్‌బాల్ షూటింగ్ ప్రాక్టీస్ రికార్డులను ఆటోమేటిక్‌గా పొందండి.";
 "watch_sync_action_refresh" = "నవీకరించండి";
+"watch_sync_usage_title" = "ఎలా ఉపయోగించాలి";
 "watch_sync_usage_prerequisite" = "ఫోన్, వాచ్ రెండింటిలోనూ iScoreboard ఇన్‌స్టాల్ చేసి, పరికరాలను జత చేసి ఉంచండి.";
 "watch_sync_usage_tab_live_scoring" = "ప్రత్యక్ష స్కోరింగ్";
 "watch_sync_usage_tab_common_names" = "సేవ్ చేసిన పేర్లు";
@@ -3027,6 +3037,8 @@
 "setup_break_side" = "ఫస్ట్-ఫ్రేమ్ బ్రేక్";
 "foosball_default_red_doubles" = "రెడ్ ఎ/రెడ్ బి";
 "foosball_default_blue_doubles" = "బ్లూ A/బ్లూ బి";
+"eight_ball_race_to" = "రేస్ టు";
+"eight_ball_race_help_detail" = "3 ఎంచుకోండి. ముందుగా 3 ర్యాక్‌లు గెలిచిన పక్షం మ్యాచ్ గెలుస్తుంది.";
 "eight_ball_team1_gets" = "హ్యాండిక్యాప్ · ఎరుపు";
 "eight_ball_team2_gets" = "హ్యాండిక్యాప్ · నీలం";
 "eight_ball_handicap_racks_format" = "హ్యాండిక్యాప్ ర్యాక్‌లు: %d";
@@ -3056,6 +3068,7 @@
 "record_date" = "మ్యాచ్ తేదీ";
 "tennis_point_score" = "పాయింట్లు";
 "watch_set_end_format" = "సెట్ %d పూర్తయింది";
+"linked_score_error_title" = "లింక్ విఫలం";
 "linked_score_force_takeover" = "బలవంతంగా నియంత్రణ తీసుకోండి";
 "linked_score_force_takeover_confirm" = "అయినా నియంత్రణ తీసుకోండి";
 "linked_score_force_takeover_warning" = "వాచ్‌లో సింక్ కాని చర్యలు పోవచ్చు. చివరిగా నిర్ధారించిన స్కోర్ నుంచి ఫోన్ కొనసాగిస్తుంది.";
@@ -3065,28 +3078,38 @@
 "linked_score_phone_controller" = "స్కోర్‌ను ఫోన్ నియంత్రిస్తోంది";
 "linked_score_watch_controller" = "స్కోర్‌ను వాచ్ నియంత్రిస్తోంది";
 "linked_score_watch_control_readonly_toast" = "స్కోర్‌ను వాచ్ నియంత్రిస్తోంది";
+"linked_score_connected" = "కనెక్ట్ చేయబడింది";
 "linked_score_disconnected" = "కనెక్ట్ కాలేదు";
 "linked_score_interrupted" = "కనెక్షన్ తెగిపోయింది";
+"linked_score_persistence_failed" = "లింక్ పునరుద్ధరణ డేటాను సేవ్ చేయలేకపోయాం: %@";
+"linked_score_control_timeout" = "నియంత్రణ మార్చే సమయం ముగిసింది. మళ్లీ ప్రయత్నించండి.";
+"linked_score_sync_timeout" = "స్కోరు సింక్ సమయం ముగిసింది. మళ్లీ కనెక్ట్ అయ్యాక సింక్ అవుతుంది.";
 "soft_tennis_games_per_set" = "ప్రతి సెట్‌లో గేమ్‌లు";
 "official_break_countdown" = "%1$d సెకన్లు మిగిలివుంది";
 "official_break_skip" = "బ్రేక్ ను వదిలివేయి";
 "official_break_start" = "అధికారిక విరామం ప్రారంభించండి";
 "record_note_empty" = "ఒక గమనికను జతచేయుము";
+"cast_title" = "కాస్ట్";
 "cast_disconnected" = "కనెక్ట్ కాలేదు";
 "cast_official_break" = "అధికారిక విరామం";
 "cast_shot_clock_format" = "షాట్ క్లాక్ %d";
 "record_note_more_actions" = "మరిన్ని గమనిక చర్యలు";
 "record_note_voice_play_failed" = "వాయిస్ నోట్‌ని ప్లే చేయడం సాధ్యపడలేదు. మళ్లీ ప్రయత్నించండి.";
 "sync_display_waiting_message" = "కంట్రోలర్‌పై స్కోర్‌బోర్డ్‌ను తెరవండి";
+"basketball_auto_buzzer" = "ఆటో బజర్";
+"basketball_auto_buzzer_on" = "ఆటో బజర్ ఆన్‌లో ఉంది (00:00 వద్ద మోగుతుంది)";
+"basketball_auto_buzzer_off" = "ఆటో బజర్ ఆఫ్‌లో ఉంది";
+"scoreboard_sound_disabled_hint" = "సౌండ్ ఎఫెక్ట్స్ ఆఫ్‌లో ఉన్నాయి. సెట్టింగ్స్‌లో వాటిని ఆన్ చేయండి.";
+
 "linked_score_shared_mode" = "రెండు పరికరాల్లోనూ స్కోర్ నమోదు చేయండి";
 "linked_score_shared_start_guide_message" = "వాచ్ బటన్‌ను తట్టండి. అభ్యర్థనను ఆమోదించిన తర్వాత ఏ పరికరంలోనైనా స్కోర్ నమోదు చేయవచ్చు.";
 "linked_score_rename_unavailable" = "రెండు పరికరాల్లో స్కోరు నమోదు చేయడం ఆపిన తర్వాత ఆటగాళ్ల పేర్లను మార్చండి.";
 "linked_score_reset_unavailable" = "రెండు పరికరాల్లో స్కోరు నమోదు చేస్తున్నప్పుడు, కొత్త మ్యాచ్‌ను ప్రారంభించే ముందు ప్రస్తుత మ్యాచ్‌ను ముగించండి.";
 "watch_sync_shared_usage_step_2" = "మ్యాచ్‌ను మీ వాచ్‌కు పంపండి. అభ్యర్థనను ఆమోదించిన తర్వాత ఏ పరికరంలోనైనా స్కోర్ నమోదు చేయవచ్చు.";
 "watch_sync_shared_usage_step_3" = "రెండు పరికరాల్లోనూ స్కోర్ నవీకరించబడుతుంది. మ్యాచ్ ముగించినప్పుడు ఫోన్ రికార్డును సేవ్ చేస్తుంది.";
+"linked_score_simultaneous_edit" = "రెండు పరికరాల్లో మార్పులు జరిగాయి. స్కోరును తనిఖీ చేయండి.";
 
-"group_result_confirmed_toast" = "ఫలితం నిర్ధారించబడింది, ర్యాంకింగ్‌లో చేర్చబడింది";
-"group_result_submitted_toast" = "ఫలితం సమర్పించబడింది, నిర్ధారణ పెండింగ్‌లో ఉంది";
+/* Activity match actions */
 "group_activity_edit_lineup" = "మ్యాచ్‌లను అమర్చండి";
 "group_activity_all_sessions" = "మ్యాచ్‌లు చూడండి";
 "group_activity_session_detail" = "మ్యాచ్ వివరాలు";

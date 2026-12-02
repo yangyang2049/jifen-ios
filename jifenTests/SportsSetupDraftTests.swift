@@ -791,4 +791,49 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(ScoreboardMatchClockSession.formatElapsed(61), "01:01")
         XCTAssertEqual(ScoreboardMatchClockSession.formatElapsed(3_661), "1:01:01")
     }
+
+    func testNineBallClassicFamilyUsesLegacyCumulativeScoring() throws {
+        XCTAssertEqual(NineBallSetupFamily.classic.ruleVersion, 1)
+        XCTAssertEqual(NineBallSetupFamily.classic.ruleFamily, .folk)
+        XCTAssertEqual(NineBallSetupFamily.classic.preset().goldenNine, 8)
+        XCTAssertEqual(NineBallSetupFamily.classic.pointFields, [.bigGold, .smallGold, .goldenNine, .normalWin, .ballInHand, .foul])
+        XCTAssertEqual(NineBallSetupFamily.family(forRuleVersion: 1, ruleFamily: .folk), .classic)
+        XCTAssertEqual(NineBallSetupFamily.family(forRuleVersion: 3, ruleFamily: .tournament), .tournament)
+        XCTAssertEqual(NineBallSetupFamily.family(forRuleVersion: nil, ruleFamily: .folk), .folk)
+
+        let setup = SportsSetupResult(team1Name: "甲", team2Name: "乙", nineBallGoldenNine: 8,
+            nineBallBallInHand: 2, nineBallRuleVersion: 1, playerCount: 3, playerNames: ["甲", "乙", "丙"])
+        let decoded = try JSONDecoder().decode(SportsSetupResult.self, from: JSONEncoder().encode(setup))
+        XCTAssertEqual(decoded.nineBallRuleVersion, 1)
+        guard case let .nineBall(names, points) = decoded.billiardsConfiguration(for: .nineBall) else { return XCTFail() }
+        XCTAssertEqual(names.count, 3)
+        XCTAssertEqual(points.ruleFamily, .folk)
+        XCTAssertEqual(points.goldenNine, 8)
+        XCTAssertEqual(points.ballInHand, 2)
+    }
+
+    func testNineBallClassicRecordRestartKeepsLegacyRuleVersion() {
+        let record = ScoreboardRecord(id: UUID().uuidString, gameType: .nineBall, startTime: Date(),
+            team1Name: "甲", team2Name: "乙", team1FinalScore: 20, team2FinalScore: 12, totalScoreChanges: 6,
+            extraData: ["nineBallRuleVersion": AnyCodable(1), "nineBallRuleFamily": AnyCodable("folk"),
+                "nineBallGoldenNine": AnyCodable(8), "nineBallBallInHand": AnyCodable(2)])
+        let restart = ScoreboardRecordConfiguration.setup(from: record)
+        XCTAssertEqual(restart.nineBallRuleVersion, 1)
+        XCTAssertEqual(restart.nineBallGoldenNine, 8)
+        XCTAssertEqual(restart.nineBallBallInHand, 2)
+        XCTAssertEqual(restart.nineBallRuleFamily, "folk")
+    }
+
+    func testHistoricalNineBallWithoutVersionRestartsAsClassic() {
+        let record = ScoreboardRecord(id: UUID().uuidString, gameType: .nineBall, startTime: Date(),
+            team1Name: "甲", team2Name: "乙", team1FinalScore: 20, team2FinalScore: 12, totalScoreChanges: 6)
+        XCTAssertEqual(ScoreboardRecordConfiguration.setup(from: record).nineBallRuleVersion, 1)
+    }
+
+    func testNineBallCasualPresetRespectsSelectedPointScheme() {
+        let preset = NineBallSetupFamily.folk.preset(scheme: .classic)
+        XCTAssertEqual(preset.pointScheme, .classic)
+        XCTAssertEqual(preset.bigGold, 7)
+        XCTAssertEqual(preset.goldenNine, 3)
+    }
 }

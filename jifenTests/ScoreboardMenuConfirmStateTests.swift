@@ -291,7 +291,7 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
         XCTAssertTrue(NineBallUndoPolicy.isAllowed(finished: false, gameOverPresented: false))
     }
 
-    func testBasketballMenuMovesSwapSidesToToolsRemovesWhistleAndAddsAutoBuzzer() throws {
+    func testBasketballMenuKeepsSwapSidesInMatchGroupRemovesWhistleAndAddsAutoBuzzer() throws {
         let enabledItems = BasketballMenuItemPolicy.items(
             resetConfirming: false,
             exchangeConfirming: false,
@@ -303,14 +303,19 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
         let orderedMatch = ScoreboardMenuItemBuilder.orderedMatchItems(
             enabledItems.filter { $0.group == .match }
         )
-        XCTAssertEqual(orderedMatch.map(\.action), ["undo", "reset", "endGame"])
+        XCTAssertEqual(
+            orderedMatch.map(\.action),
+            ["undo", ScoreboardMenuActionID.exchangeSide.rawValue, "reset", "endGame"]
+        )
 
         let tools = enabledItems.filter { $0.group == .tools }
         XCTAssertFalse(tools.contains { $0.action == "whistle" })
+        XCTAssertFalse(tools.contains { $0.action == ScoreboardMenuActionID.exchangeSide.rawValue })
 
-        let exchange = try XCTUnwrap(tools.first { $0.action == ScoreboardMenuActionID.exchangeSide.rawValue })
+        let exchange = try XCTUnwrap(orderedMatch.first { $0.action == ScoreboardMenuActionID.exchangeSide.rawValue })
         XCTAssertTrue(exchange.enabled)
         XCTAssertFalse(exchange.confirming)
+        XCTAssertTrue(exchange.keepDialogOpen)
 
         let autoBuzzer = try XCTUnwrap(tools.first { $0.action == BasketballMenuItemPolicy.autoBuzzerActionID })
         XCTAssertEqual(autoBuzzer.icon, "bell.fill")
@@ -326,15 +331,38 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
             finished: true,
             sharingActive: false
         )
-        let disabledTools = disabledFinishedItems.filter { $0.group == .tools }
-        let disabledExchange = try XCTUnwrap(disabledTools.first { $0.action == ScoreboardMenuActionID.exchangeSide.rawValue })
+        let disabledMatch = disabledFinishedItems.filter { $0.group == .match }
+        let disabledExchange = try XCTUnwrap(disabledMatch.first { $0.action == ScoreboardMenuActionID.exchangeSide.rawValue })
         XCTAssertFalse(disabledExchange.enabled)
         XCTAssertTrue(disabledExchange.confirming)
 
+        let disabledTools = disabledFinishedItems.filter { $0.group == .tools }
+        XCTAssertFalse(disabledTools.contains { $0.action == ScoreboardMenuActionID.exchangeSide.rawValue })
         let disabledAutoBuzzer = try XCTUnwrap(disabledTools.first { $0.action == BasketballMenuItemPolicy.autoBuzzerActionID })
         XCTAssertEqual(disabledAutoBuzzer.icon, "bell.slash")
         XCTAssertNil(disabledAutoBuzzer.activeColor)
         XCTAssertTrue(disabledAutoBuzzer.enabled)
+    }
+
+    func testBasketballFoulDotRowsAndBottomStatsLayout() {
+        XCTAssertEqual(BasketballTeamPanelStatsLayout.foulDotRows(limit: 5), [[0, 1, 2, 3, 4]])
+        XCTAssertEqual(
+            BasketballTeamPanelStatsLayout.foulDotRows(limit: 10),
+            [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]
+        )
+        XCTAssertEqual(
+            BasketballTeamPanelStatsLayout.foulDotRows(limit: 12),
+            [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]
+        )
+        XCTAssertEqual(BasketballTeamPanelStatsLayout.timeoutBottomPadding, ScoreboardConstants.buttonPadding)
+        XCTAssertGreaterThan(
+            BasketballTeamPanelStatsLayout.foulBottomPadding(usesPadLayout: false),
+            ScoreboardConstants.buttonPadding + ScoreboardConstants.buttonSize
+        )
+        XCTAssertGreaterThan(
+            BasketballTeamPanelStatsLayout.foulBottomPadding(usesPadLayout: true),
+            ScoreboardConstants.buttonPadding + ScoreboardConstants.buttonSize
+        )
     }
 
     func testBasketballMainClockExpirationSoundsBeforeOvertimeConfirmation() {

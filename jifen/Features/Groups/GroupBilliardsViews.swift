@@ -189,6 +189,9 @@ private struct GroupBilliardsTabContent: View {
     @State private var promptBusy = false
     @State private var discardUpload: GroupBilliardsUpload?
     @State private var sharing = false
+    @State private var overviewScrollPosition = ScrollPosition(edge: .top)
+    @State private var activityScrollPosition = ScrollPosition(edge: .top)
+    @State private var recordsScrollPosition = ScrollPosition(edge: .top)
 
     init(detail: GroupDetailCache, tab: Int, initialActivityID: String? = nil, refreshKey: Int = 0,
          onSelectTab: @escaping (Int) -> Void = { _ in }, onStart: @escaping (GameType, SportsSetupResult, String) -> Void) {
@@ -249,24 +252,25 @@ private struct GroupBilliardsTabContent: View {
     }
 
     private var page: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.spacing) {
-                if let error { GroupNotice(text: error) }
-                if store.cached { GroupNotice(text: groupText("cached", "Showing saved data. Connect to refresh.")) }
-                if busy { ProgressView().frame(maxWidth: .infinity) }
-                switch tab {
-                case 0: overview
-                case 1: activitySection
-                default: recordsSection
+        Group {
+            switch tab {
+            case 0:
+                billiardsTabScrollView(scrollPosition: $overviewScrollPosition) {
+                    overview
                 }
+                .id(0)
+            case 1:
+                billiardsTabScrollView(scrollPosition: $activityScrollPosition) {
+                    activitySection
+                }
+                .id(1)
+            default:
+                billiardsTabScrollView(scrollPosition: $recordsScrollPosition) {
+                    recordsSection
+                }
+                .id(2)
             }
-            .padding(Theme.padding)
-            .frame(maxWidth: 960)
-            .frame(maxWidth: .infinity)
         }
-        .background(Theme.backgroundColor)
-        .scrollDismissesKeyboard(.interactively)
-        .refreshable { await reload() }
         .safeAreaInset(edge: .bottom, spacing: 0) { actionBar }
         .task(id: "\(tab)|\(variant.rawValue)|\(bucket)|\(store.identityRevision)") { await reload() }
         .task(id: activityBoundaries) {
@@ -305,6 +309,27 @@ private struct GroupBilliardsTabContent: View {
                     .groupAccountBoundary()
             }
         }
+    }
+
+    private func billiardsTabScrollView<Content: View>(
+        scrollPosition: Binding<ScrollPosition>,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.spacing) {
+                if let error { GroupNotice(text: error) }
+                if store.cached { GroupNotice(text: groupText("cached", "Showing saved data. Connect to refresh.")) }
+                if busy { ProgressView().frame(maxWidth: .infinity) }
+                content()
+            }
+            .padding(Theme.padding)
+            .frame(maxWidth: 960)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollPosition(scrollPosition)
+        .background(Theme.backgroundColor)
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { await reload() }
     }
 
     // MARK: 概览
@@ -548,7 +573,7 @@ private struct GroupBilliardsTabContent: View {
                 }
                 HStack(spacing: Theme.sm) {
                     GroupActivityTagChip(text: signup
-                        ? String(format: groupText("registration_ratio", "%1$d/%2$d signed up"), activity.registeredMemberIds.count, activity.capacity)
+                        ? String(format: groupText("activity_count", "%1$d/%2$d signed up"), activity.registeredMemberIds.count, activity.capacity)
                         : groupText("activity_direct_title", "Arrange now"))
                     if sessions > 0 { GroupActivityTagChip(text: activityCount(sessions)) }
                 }
@@ -773,7 +798,7 @@ private struct GroupBilliardsTabContent: View {
         if items.isEmpty && pendingRows.isEmpty && history.isEmpty {
             // 三个集合全空时只留一个空态，不要「空排行 + 空记录」两张卡叠在一起。
             GroupEmptyCard(text: groupText("no_results", "No matches recorded yet"),
-                           description: groupText("records_empty_hint", "Start a group match or enter a result; confirmed results go to the leaderboard automatically."))
+                           description: groupText("no_rankings", "Rankings appear after a match is confirmed."))
                 .accessibilityIdentifier("billiards_records_empty")
         } else {
             if !pendingRows.isEmpty {
@@ -788,7 +813,7 @@ private struct GroupBilliardsTabContent: View {
             }
             if items.isEmpty {
                 GroupSurface {
-                    Text(billiardsText("ranking_empty", "No leaderboard for this rules set yet. Confirmed results appear here automatically."))
+                    Text(groupText("no_rankings", "Rankings appear after a match is confirmed."))
                         .font(GroupTypography.caption).foregroundStyle(Theme.textSecondary)
                         .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, Theme.sm)
                         .groupLineHeight(.caption)
@@ -947,7 +972,7 @@ private struct GroupBilliardsTabContent: View {
 
     private func askVoid(_ row: GroupBilliardsRow) {
         openPrompt(.init(kind: .voidResult(row), title: billiardsText("void"),
-                         message: billiardsText("void_message", "Voiding removes this result from the ranking; re-record it as a correction."),
+                         message: row.voidConfirmationMessage,
                          confirm: billiardsText("confirm"), requiresReason: true))
     }
 
@@ -958,9 +983,9 @@ private struct GroupBilliardsTabContent: View {
     }
 
     private func askAbandon(_ item: BilliardsResume) {
-        openPrompt(.init(kind: .abandon(item), title: groupText("abandon_action", "Abandon match"),
-                         message: groupText("abandon_message", "Abandon this match to start another. Saved personal records will be kept."),
-                         confirm: groupText("abandon_action", "Abandon match")))
+        openPrompt(.init(kind: .abandon(item), title: groupText("abandon_game", "Abandon match"),
+                         message: groupText("abandon_game_message", "Abandon this match to start another. Saved personal records will be kept."),
+                         confirm: groupText("abandon_game", "Abandon match")))
     }
 
     private func confirmPrompt() {
@@ -968,7 +993,7 @@ private struct GroupBilliardsTabContent: View {
         let revision = store.identityRevision
         let reason = promptReason.trimmingCharacters(in: .whitespacesAndNewlines)
         if case .cancelActivity = current.kind, !GroupActivityPolicy.validCancellationReason(reason) {
-            promptError = groupText("cancel_reason_required", "Enter a reason for cancellation.")
+            promptError = groupText("error_reason_required", "Enter a reason before continuing.")
             return
         }
         promptBusy = true; promptError = nil
@@ -1002,7 +1027,7 @@ private struct GroupBilliardsTabContent: View {
                         try await store.repository.action("/\(groupID)/games/\(game)/abandon")
                     }
                     try GroupBilliardsPersistence.shared.abandon(recordID: item.id, source: item.source)
-                    // 开赛用全局「未完成会话」拦截：会话不清就再也开不了新赛（对齐安卓 discard + remove）。
+                    // 放弃未完成比赛时移除本机续打快照，避免界面继续提供该场续打入口。
                     if let session = ManualResumeSessionStore.sessionID(for: item.id) {
                         try? await ResumeSessionRepository().remove(sessionId: session)
                     }
@@ -1281,7 +1306,7 @@ struct GroupBilliardsResultDetail: View {
                         case .void:
                             promptReason = ""; promptError = nil
                             prompt = .init(kind: .voidResult(row), title: billiardsText("void"),
-                                           message: billiardsText("void_message", "Voiding removes this result from the ranking; re-record it as a correction."),
+                                           message: row.voidConfirmationMessage,
                                            confirm: billiardsText("confirm"), requiresReason: true)
                         default:
                             perform(action, row: row)
@@ -1383,11 +1408,11 @@ struct BilliardsRankingTable: View {
 
     private var folk: Bool { variant == .folk }
     private var setsHeader: String {
-        [.eight, .snooker].contains(variant) ? groupText("ranking_sets", "Score") : groupText("net_points", "Net points")
+        [.eight, .snooker].contains(variant) ? groupText("ranking_sets", "Score") : billiardsText("points")
     }
     private var headers: [String] {
         folk
-            ? [groupText("ranking_games", "GP"), groupText("net_points", "Net points"), groupText("average_points", "Average")]
+            ? [groupText("ranking_games", "GP"), billiardsText("points"), billiardsText("average_points")]
             : [groupText("ranking_games", "GP"), groupText("ranking_wins", "W"), groupText("ranking_losses", "L"),
                groupText("ranking_draws", "D"), setsHeader, groupText("ranking_rate", "Win rate")]
     }
@@ -1509,7 +1534,13 @@ private struct GroupBilliardsActivityEditor: View {
                     TextField(groupText("note", "Note (optional)"), text: $note, axis: .vertical).lineLimit(2...5)
                 }
                 GroupBilliardsRulesFields(rules: $rules)
-                if let error { GroupNotice(text: error) }
+                if let error {
+                    Section {
+                        GroupNotice(text: error)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets())
+                    }
+                }
             }
             .disabled(busy)
             .tint(Theme.primary)

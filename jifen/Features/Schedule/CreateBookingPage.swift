@@ -227,6 +227,8 @@ struct CreateBookingPage: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
 
             DatePicker(
@@ -330,6 +332,8 @@ struct CreateBookingPage: View {
                     Text(NSLocalizedString("doubles", value: "双打", comment: "")).tag(BookingMatchMode.doubles)
                 }
                 .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
 
             if isDoubles {
@@ -437,10 +441,20 @@ struct CreateBookingPage: View {
 
     private var reminderSection: some View {
         Section {
+            HStack(spacing: 10) {
+                ForEach(LocalBooking.reminderOptions, id: \.self) { minute in
+                    reminderChip(minute: minute)
+                }
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+        } header: {
             HStack(spacing: 8) {
                 Text(NSLocalizedString("schedule_reminders", value: "提醒", comment: ""))
                     .font(.subheadline)
                     .foregroundColor(Theme.textSecondary)
+                    .textCase(nil)
                 SystemHelpButton(
                     title: NSLocalizedString("schedule_reminder_help_title", value: "提醒说明", comment: ""),
                     message: NSLocalizedString(
@@ -453,11 +467,6 @@ struct CreateBookingPage: View {
                     showsDetailSheet: true
                 )
                 Spacer()
-            }
-            HStack(spacing: 10) {
-                ForEach(LocalBooking.reminderOptions, id: \.self) { minute in
-                    reminderChip(minute: minute)
-                }
             }
         }
     }

@@ -369,7 +369,8 @@ enum BookingStartPersistence {
             config: config,
             playerCount: playerCount,
             playerNames: names,
-            ruleVersion: 3,
+            // 预约开局沿用提交时的规则版本，避免经典（叠分）在预约路径被升级成 v3。
+            ruleVersion: setup.nineBallRuleVersion ?? 3,
             breakerPlayer: setup.nineBallBreakerPlayer ?? 0
         )
         let id = UUID().uuidString

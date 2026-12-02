@@ -4,18 +4,28 @@ import SwiftUI
 struct NineBallRulesView: View {
     var folk: NineBallChaseConfig = .init()
     var tournament = NineBallChaseConfig(ruleFamily: .tournament)
-    /// The other family has no saved match configuration, so label its values as examples.
-    var presetFamily: NineBallRuleFamily? = nil
+    /// Classic (ruleVersion 1) point values for the legacy guide.
+    var classic: NineBallChaseConfig? = NineBallChaseConfig(goldenNine: 8)
+    /// When opened from a board, the other formats show example values.
+    var activeMatchFamily: NineBallSetupFamily? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var feedback = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
+                if let classic {
+                    ruleGroup(nineBallText("nine_ball_legacy_rules", "Classic"), id: "classic") {
+                        paragraph("nine_ball_compare_accumulate", "Scorer gains; opponent’s score stays unchanged.")
+                        presetNotice(for: .classic)
+                        scores(classic, fields: NineBallSetupFamily.classic.summaryFields)
+                        paragraph("nine_ball_help_agreement", "These are app presets, not a national standard. Agree on the rules with everyone before starting.")
+                    }
+                }
                 ruleGroup(nineBallText("nine_ball_folk", "Casual chase"), id: "folk") {
                     paragraph("nine_ball_help_folk_intro", "Points transfer between players: the winner gains what the others pay. 14710 and 1357 use the same casual rules in this app, with different point values.")
                     presetNotice(for: .folk)
-                    scores(folk)
+                    scores(folk, fields: NineBallSetupFamily.folk.summaryFields)
                     item("nine_ball_help_wins", "Big gold, small gold and normal wins", String.localizedStringWithFormat(nineBallText("nine_ball_help_folk_wins", "Big gold: the breaker clears the rack; every opponent pays %1$d. Small gold: a qualifying clearance after taking over; the payer pays %2$d. Normal win: one payer pays %3$d, initially the winner’s previous seat. Players confirm the actual payer."), folk.bigGold, folk.smallGold, folk.normalWin))
                     paragraph(folk.smallGoldAllPay ? "nine_ball_help_all_pay" : "nine_ball_help_breaker_pay", folk.smallGoldAllPay ? "Small gold: every other player pays." : "Small gold: only this rack’s breaker pays; other players are unchanged.")
                     item("nine_ball_golden_nine", "Golden 9", String.localizedStringWithFormat(nineBallText("nine_ball_help_golden", "A legal 9 on the break or a legal combination into the 9 is a separate golden-9 result in this preset. Each opponent pays %d. Its value is configured separately from the four scheme numbers."), folk.goldenNine))
@@ -27,7 +37,7 @@ struct NineBallRulesView: View {
                 ruleGroup(nineBallText("nine_ball_tournament", "Tournament points"), id: "tournament") {
                     paragraph("nine_ball_help_tournament_intro", "Two players accumulate points independently. Scoring does not deduct points from the opponent. Losing a rack does not mean losing the match.")
                     presetNotice(for: .tournament)
-                    scores(tournament)
+                    scores(tournament, fields: NineBallSetupFamily.tournament.summaryFields)
                     item("nine_ball_help_wins", "Big gold, small gold and normal wins", String.localizedStringWithFormat(nineBallText("nine_ball_help_event_wins", "Big gold (%1$d): the breaker runs out. Small gold (%2$d): includes a legal 9 on the break, all nine object balls pocketed on the break, or a continuous break-and-combination into the 9 after potting on the break. Away from the break, a runout from a table still containing the 1 and 9 qualifies; a combination during that runout does not. Other legal wins score %3$d."), tournament.bigGold, tournament.smallGold, tournament.normalWin))
                     item("nine_ball_help_break_nine", "9 on the break", nineBallText("nine_ball_help_event_nine", "A legal 9 on the break scores small gold. There is no separate golden-9 category. If the break also contains a foul, spot the 9 and apply the foul; the opponent has ball in hand."))
                     item("nine_ball_third_foul", "Third-foul loss", String.localizedStringWithFormat(nineBallText("nine_ball_help_event_fouls", "For each player, count fouls within the same rack, not necessarily consecutively. The first two give the opponent %1$d each. The third gives %2$d and loses the rack. Do not add another foul or normal-win award. Three fouls therefore award %3$d in total. Clear both counts at the next rack."), tournament.foul, tournament.thirdFoul, 2 * tournament.foul + tournament.thirdFoul))
@@ -74,8 +84,8 @@ struct NineBallRulesView: View {
             }
         }.accessibilityIdentifier("nine_ball_help_\(id)")
     }
-    @ViewBuilder private func presetNotice(for family: NineBallRuleFamily) -> some View {
-        if presetFamily == family {
+    @ViewBuilder private func presetNotice(for family: NineBallSetupFamily) -> some View {
+        if let activeMatchFamily, activeMatchFamily != family {
             paragraph("nine_ball_help_preset_values", "Preset example; values are not from the current match.")
         }
     }
@@ -86,15 +96,21 @@ struct NineBallRulesView: View {
             Text(text).font(.system(size: 13)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
         }
     }
-    private func scores(_ config: NineBallChaseConfig) -> some View {
-        HStack(spacing: 0) {
-            ForEach(NineBallPointField.summary(for: config.ruleFamily)) { field in
+    private func scores(_ config: NineBallChaseConfig, fields: [NineBallPointField]) -> some View {
+        HStack(alignment: .top, spacing: 4) {
+            ForEach(fields) { field in
                 VStack(spacing: 5) {
                     Text(String(config[keyPath: field.keyPath])).font(.system(size: 19, weight: .semibold)).monospacedDigit()
-                    Text(field.title).font(.system(size: 10)).foregroundStyle(Theme.textSecondary).lineLimit(2)
+                    Text(field.title)
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
                 }.frame(maxWidth: .infinity)
             }
-        }.padding(.vertical, 12).background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 9))
+        }.padding(.horizontal, 6).padding(.vertical, 12)
+            .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 9))
     }
     private func comparisonRow(_ left: String, _ right: String, heading: Bool = false) -> some View {
         HStack(alignment: .top, spacing: 12) {

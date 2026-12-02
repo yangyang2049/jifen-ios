@@ -345,6 +345,7 @@ struct UnfinishedGameSummary: Sendable {
             result.nineBallThirdFoul = state.config.thirdFoul
             result.nineBallBreakRule = state.config.breakRule.rawValue
             result.nineBallTotalRacks = state.config.totalRacks
+            result.nineBallRuleVersion = state.ruleVersion
             result.nineBallBreakerPlayer = state.breakerPlayer
         case .snooker(let state):
             result.maxSets = state.maxFrames

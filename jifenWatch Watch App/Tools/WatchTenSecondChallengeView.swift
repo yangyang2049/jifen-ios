@@ -3,6 +3,7 @@ import SwiftUI
 enum WatchTenSecondChallengePolicy {
     static let presetSeconds: [Int] = [1, 3, 5, 10]
     static let defaultTargetSeconds: Int = 10
+    static let maximumElapsed: TimeInterval = 59.99
 
     static func normalizedTargetSeconds(_ seconds: Int) -> Int {
         presetSeconds.contains(seconds) ? seconds : defaultTargetSeconds
@@ -10,6 +11,12 @@ enum WatchTenSecondChallengePolicy {
 
     static func difference(elapsed: TimeInterval, targetSeconds: Int) -> TimeInterval {
         abs(max(0, elapsed) - TimeInterval(normalizedTargetSeconds(targetSeconds)))
+    }
+
+    static func elapsed(since start: ContinuousClock.Instant, now: ContinuousClock.Instant = .now) -> TimeInterval {
+        let parts = (now - start).components
+        let seconds = Double(parts.seconds) + Double(parts.attoseconds) / 1e18
+        return min(maximumElapsed, max(0, seconds))
     }
 
     static func hapticType(for difference: TimeInterval) -> WatchHapticType {
@@ -42,7 +49,7 @@ struct WatchTenSecondChallengeView: View {
     @State private var usagePromptShown = false
 
     @State private var timer: Timer? = nil
-    @State private var startTimestamp: Date = Date()
+    @State private var startInstant: ContinuousClock.Instant = .now
 
     private let historyRowHeight: CGFloat = 34
 
@@ -311,12 +318,11 @@ struct WatchTenSecondChallengeView: View {
         isRunning = true
         currentTime = 0
         lastStoppedReading = nil
-        startTimestamp = Date()
+        startInstant = .now
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.01, repeats: true) { _ in
-            let elapsed = Date().timeIntervalSince(startTimestamp)
-            currentTime = min(elapsed, 59.99)
-            if elapsed >= 59.99 {
+            currentTime = WatchTenSecondChallengePolicy.elapsed(since: startInstant)
+            if currentTime >= WatchTenSecondChallengePolicy.maximumElapsed {
                 stopChallenge()
             }
         }
@@ -325,6 +331,7 @@ struct WatchTenSecondChallengeView: View {
     private func stopChallenge() {
         timer?.invalidate()
         timer = nil
+        currentTime = WatchTenSecondChallengePolicy.elapsed(since: startInstant)
         isRunning = false
 
         // 复用仓库已有音效（哨声工具的蜂鸣）。此前引用的 ten_second_end.wav

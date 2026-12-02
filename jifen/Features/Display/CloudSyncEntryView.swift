@@ -27,25 +27,27 @@ struct CloudSyncEntryPanel: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 12) {
+            VStack(spacing: 16) {
                 CloudSyncIntroCard()
 
-                scorerCard
+                VStack(spacing: 12) {
+                    scorerCard
 
-                if session.isActive {
-                    Text(NSLocalizedString(
-                        "sync_display_unavailable_hint",
-                        value: "当前正在分享比分，结束分享后才能加入其他比赛。",
-                        comment: ""
-                    ))
-                    .font(.system(size: 12))
-                    .lineSpacing(4)
-                    .foregroundStyle(Theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 4)
-                } else {
-                    viewerCard
+                    if session.isActive {
+                        Text(NSLocalizedString(
+                            "sync_display_unavailable_hint",
+                            value: "当前正在分享比分，结束分享后才能加入其他比赛。",
+                            comment: ""
+                        ))
+                        .font(.system(size: 12))
+                        .lineSpacing(4)
+                        .foregroundStyle(Theme.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 4)
+                    } else {
+                        viewerCard
+                    }
                 }
             }
             .padding(.horizontal, Theme.pageHorizontalInset)
@@ -453,81 +455,49 @@ struct CloudSyncIntroCard: View {
     @State private var expanded = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    expanded.toggle()
-                }
-            } label: {
-                HStack {
-                    Text(NSLocalizedString("sync_intro_title", value: "同步比分怎么用", comment: ""))
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Theme.textPrimary)
-                    Spacer(minLength: 0)
-                    HStack(spacing: 4) {
-                        Text(NSLocalizedString(
-                            expanded ? "sync_intro_collapse" : "sync_intro_expand",
-                            value: expanded ? "收起" : "展开说明",
-                            comment: ""
-                        ))
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.textSecondary)
-                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(Theme.textSecondary)
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            Text(NSLocalizedString(
+        DisplayConnectionIntroCard(
+            title: NSLocalizedString("sync_intro_title", value: "同步比分怎么用", comment: ""),
+            overview: NSLocalizedString(
                 "sync_intro_overview",
                 value: "两台设备配合使用：分享端负责记分，显示端全屏展示比分。",
                 comment: ""
-            ))
-            .font(.system(size: 13))
-            .lineSpacing(4)
-            .foregroundStyle(Theme.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
+            ),
+            expandTitle: NSLocalizedString("sync_intro_expand", value: "展开说明", comment: ""),
+            collapseTitle: NSLocalizedString("sync_intro_collapse", value: "收起", comment: ""),
+            expanded: $expanded
+        ) {
+            VStack(alignment: .leading, spacing: 12) {
+                CloudSyncIntroSection(
+                    heading: NSLocalizedString("sync_intro_share_heading", value: "分享端", comment: ""),
+                    steps: [
+                        NSLocalizedString("sync_intro_share_1", value: "登录并开始同步，生成 6 位短码", comment: ""),
+                        NSLocalizedString("sync_intro_share_2", value: "把短码发给显示端", comment: ""),
+                        NSLocalizedString("sync_intro_share_3", value: "进入计分项目开始记分，比分会自动同步", comment: "")
+                    ]
+                )
 
-            if expanded {
-                VStack(alignment: .leading, spacing: 12) {
-                    CloudSyncIntroSection(
-                        heading: NSLocalizedString("sync_intro_share_heading", value: "分享端", comment: ""),
-                        steps: [
-                            NSLocalizedString("sync_intro_share_1", value: "登录并开始同步，生成 6 位短码", comment: ""),
-                            NSLocalizedString("sync_intro_share_2", value: "把短码发给显示端", comment: ""),
-                            NSLocalizedString("sync_intro_share_3", value: "进入计分项目开始记分，比分会自动同步", comment: "")
-                        ]
-                    )
+                Divider().foregroundStyle(Theme.divider)
 
-                    Divider().foregroundStyle(Theme.divider)
+                CloudSyncIntroSection(
+                    heading: NSLocalizedString("sync_intro_display_heading", value: "显示端", comment: ""),
+                    steps: [
+                        NSLocalizedString("sync_intro_display_1", value: "登录并输入分享端提供的 6 位短码", comment: ""),
+                        NSLocalizedString("sync_intro_display_2", value: "进入全屏展示页面，实时查看比分", comment: ""),
+                        NSLocalizedString("sync_intro_display_3", value: "分享端继续记分或更换项目，显示端都会同步更新", comment: "")
+                    ]
+                )
 
-                    CloudSyncIntroSection(
-                        heading: NSLocalizedString("sync_intro_display_heading", value: "显示端", comment: ""),
-                        steps: [
-                            NSLocalizedString("sync_intro_display_1", value: "登录并输入分享端提供的 6 位短码", comment: ""),
-                            NSLocalizedString("sync_intro_display_2", value: "进入全屏展示页面，实时查看比分", comment: ""),
-                            NSLocalizedString("sync_intro_display_3", value: "分享端继续记分或更换项目，显示端都会同步更新", comment: "")
-                        ]
-                    )
-
-                    Text(NSLocalizedString(
-                        "sync_intro_note",
-                        value: "例如：手机记分，平板或另一台手机展示；也可以打开官方网站（https://jifenqi.com），使用本机扫码登录后，将比分跨设备同步到网页端展示。",
-                        comment: ""
-                    ))
-                    .font(.system(size: 12))
-                    .lineSpacing(3)
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-                .transition(.move(edge: .top).combined(with: .opacity))
+                Text(NSLocalizedString(
+                    "sync_intro_note",
+                    value: "例如：手机记分，平板或另一台手机展示；也可以打开官方网站（https://jifenqi.com），使用本机扫码登录后，将比分跨设备同步到网页端展示。",
+                    comment: ""
+                ))
+                .font(.system(size: 12))
+                .lineSpacing(3)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(16)
-        .background(Theme.appCardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 

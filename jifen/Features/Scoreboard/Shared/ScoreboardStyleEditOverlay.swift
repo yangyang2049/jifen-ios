@@ -940,6 +940,7 @@ struct ScoreboardStyleEditOverlayView: View {
                 HStack(spacing: 8) {
                     PhotosPicker(selection: $selectedPhoto, matching: .images) {
                         Label(String(localized: "style_workbench_select_photo"), systemImage: "photo")
+                            .foregroundStyle(Theme.textOnPrimary)
                             .lineLimit(1).minimumScaleFactor(0.8)
                             .frame(maxWidth: .infinity, minHeight: 36)
                     }.buttonStyle(.borderedProminent)

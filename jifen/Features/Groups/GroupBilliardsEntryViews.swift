@@ -1,5 +1,4 @@
 import SwiftUI
-import PersistenceCore
 
 // MARK: - 入口参数
 
@@ -872,8 +871,6 @@ struct GroupBilliardsEntryView: View {
                 onStart(variant.gameType, setup, local.key)
                 return
             }
-            let existing = try await ResumeSessionRepository().liveEntries()
-            guard existing.isEmpty else { throw GroupBilliardsError.unfinished }
             nonisolated struct Game: Encodable, Sendable {
                 var clientSessionId: String; var rules: GroupBilliardsRules; var participants: [GroupBilliardsParticipant]
                 var activityId: String?; var activitySessionId: String?

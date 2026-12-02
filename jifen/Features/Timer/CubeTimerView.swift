@@ -26,7 +26,8 @@ struct CubeTimerView: View {
 
     @State private var displayTimer: Timer?
     @State private var handDownTimer: Timer?
-    @State private var startReference: Date?
+    /// 用单调钟计时：系统改时间不会让成绩跳变（对齐安卓 22f885a6 / bfc72288）。
+    @State private var startInstant: ContinuousClock.Instant?
 
     @State private var hideButtons = false
 
@@ -181,6 +182,7 @@ struct CubeTimerView: View {
                 }
             }
         }
+        .keepsScreenAwake(isRunning)
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
     }
@@ -298,6 +300,7 @@ struct CubeTimerView: View {
             bothHandsDown = true
 
             if isRunning {
+                if let startInstant { elapsedTime = Self.elapsed(since: startInstant) }
                 stopTimer()
                 isRunning = false
                 hasCompletedSolve = true
@@ -342,7 +345,6 @@ struct CubeTimerView: View {
                 isRunning = true
                 elapsedTime = 0
                 hasCompletedSolve = false
-                startReference = Date()
                 startTimer()
                 VibrationManager.shared.vibrateMedium()
                 AppAnalytics.track(.timerStart, parameters: [
@@ -357,19 +359,26 @@ struct CubeTimerView: View {
 
     private func startTimer() {
         displayTimer?.invalidate()
-        let base = Date().addingTimeInterval(-elapsedTime)
-        startReference = base
+        let base = ContinuousClock.now
+        startInstant = base
         displayTimer = Timer.scheduledTimer(withTimeInterval: 0.01, repeats: true) { _ in
-            elapsedTime = Date().timeIntervalSince(base)
+            elapsedTime = Self.elapsed(since: base)
         }
         if let displayTimer {
             RunLoop.current.add(displayTimer, forMode: .common)
         }
     }
 
+    /// 单调时钟差值；只用于同一进程内的计时，不跨进程持久化。
+    private static func elapsed(since instant: ContinuousClock.Instant) -> TimeInterval {
+        let parts = (ContinuousClock.now - instant).components
+        return TimeInterval(parts.seconds) + TimeInterval(parts.attoseconds) / 1e18
+    }
+
     private func stopTimer() {
         displayTimer?.invalidate()
         displayTimer = nil
+        startInstant = nil
     }
 
     private func resetTimer() {
@@ -388,7 +397,6 @@ struct CubeTimerView: View {
         rightHandDown = false
         canStart = false
         hasCompletedSolve = false
-        startReference = nil
 
         VibrationManager.shared.vibrateLight()
         trackCancelledSolveIfNeeded(

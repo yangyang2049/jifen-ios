@@ -177,7 +177,7 @@ final class SessionStore {
                 didRestore = false
                 user = nil
                 state = .signedOut
-                lastError = error.localizedDescription
+                lastError = UserFacingError.message(for: error)
             }
         }
     }
@@ -261,7 +261,7 @@ final class SessionStore {
             if error is CancellationError || (error as? URLError)?.code == .cancelled || generation != sessionGeneration { return .cancelled }
             if error as? APIClientError == .sessionExpired {
                 await expireSession()
-                return .failed(lastError ?? error.localizedDescription)
+                return .failed(lastError ?? UserFacingError.message(for: error))
             }
             let message = Self.profileUpdateErrorMessage(error)
             lastError = message
@@ -274,7 +274,7 @@ final class SessionStore {
               case .server(_, let code, _, let nextAvailableAt) = apiError,
               code == "NAME_COOLDOWN"
         else {
-            return error.localizedDescription
+            return UserFacingError.message(for: error)
         }
 
         if let nextAvailableAt,
@@ -385,7 +385,7 @@ final class SessionStore {
             if error as? APIClientError == .sessionExpired {
                 pendingAvatarURL = nil
                 await expireSession()
-                return .failed(lastError ?? error.localizedDescription)
+                return .failed(lastError ?? UserFacingError.message(for: error))
             }
             let message = Self.profileUpdateErrorMessage(error)
             lastError = message
@@ -720,7 +720,7 @@ final class SessionStore {
         if error as? APIClientError == .sessionExpired {
             await expireSession()
         } else {
-            lastError = error.localizedDescription
+            lastError = UserFacingError.message(for: error)
         }
     }
 

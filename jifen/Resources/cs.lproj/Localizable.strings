@@ -917,8 +917,6 @@
 "player_b" = "Hráč B";
 "snooker_frames" = "Framy";
 "eight_ball_frames" = "Framy";
-"eight_ball_race_to" = "Závod do";
-"eight_ball_race_help_detail" = "Vyberte 3. Zápas vyhraje ten, kdo jako první vyhraje 3 hry.";
 "eight_ball_handicap" = "Hendikep";
 "eight_ball_left_lets_right" = "Vlevo dává";
 "eight_ball_right_lets_left" = "Pravá strana dává";
@@ -1110,6 +1108,8 @@
 "aa_enter_valid_amount" = "Zadejte platnou částku";
 "add_score" = "Přidat skóre";
 "archery_repeat_shoot_off" = "Stejná vzdálenost. Pokračujte v rozstřelu.";
+"archery_shoot_off_both_missed" = "Oba šípy minuly terč";
+"archery_shoot_off_another_arrow" = "Vystřelte každý ještě jeden šíp";
 "boxing_end_round" = "Konec kola";
 "custom" = "Vlastní";
 "doudizhu_base_score" = "Základní skóre";
@@ -1281,6 +1281,11 @@
 "cast_match_finished" = "Zápas dokončen";
 "cast_winner_format" = "%@ Vyhrává";
 "cast_result_draw" = "Výsledek potvrzen";
+"multi_score_cast_settings" = "Nastavení přenosu";
+"multi_score_display_previous" = "Předchozí stránka displeje";
+"multi_score_display_next" = "Další stránka displeje";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "Stránka displeje %d z %d, hráči %d až %d";
 
 "record_note_action" = "Poznámka";
 "record_note_title" = "Poznámky";
@@ -1559,6 +1564,7 @@
 "membership_unknown_result" = "Neznámý výsledek nákupu";
 "network_invalid_response" = "Neplatná odpověď serveru";
 "network_request_failed" = "Požadavek se nezdařil. Zkuste to znovu později.";
+"operation_could_not_complete" = "Operaci se nepodařilo dokončit.";
 "qr_login_confirm_title" = "Potvrďte webové přihlášení";
 "qr_login_expired" = "QR kód vypršel";
 "qr_login_invalid" = "Neplatný přihlašovací kód iScoreboard QR";
@@ -1606,6 +1612,7 @@
 "voice_call_note_volleyball_en" = "Mezinárodní hlášení · Pouze skóre (3–2)";
 "voice_call_note_squash_zh" = "Hlášení v čínštině · 3–2 · 10–10 = 10 (Shoda)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · Shoda = “all” · Bod ke hře = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "Člen s účtem";
 "group_active_30d" = "Aktivní za posledních 30 dní";
@@ -1801,15 +1808,6 @@
 "group_lineup_conflict" = "Souběžné zápasy musí mít různé kurty a hráče.";
 "group_multi_match_hint" = "Aktivita může zahrnovat více zápasů. Členové se přihlásí na aktivitu; při sestavování rozpisu vyberte pro každou dvouhru 2 přihlášené nebo pro čtyřhru 4.";
 "group_single_match_hint" = "Každá aktivita představuje jeden zápas. Vyberte 2 přihlášené členy pro dvouhru nebo 4 pro čtyřhru.";
-"group_rate_limited" = "Příliš mnoho požadavků. Zkuste to později.";
-"group_create_daily_limit" = "Dosáhli jste limitu vytváření skupin za 24 hodin. Zkuste to později.";
-"group_join_daily_limit" = "Dosáhli jste limitu vstupů do skupin za 24 hodin. Zkuste to později.";
-"group_pending_request_limit" = "Příliš mnoho žádostí čeká na schválení. Vyčkejte na rozhodnutí nebo některé stáhněte.";
-"group_request_daily_limit" = "Skupina dosáhla limitu žádostí o vstup za 24 hodin. Zkuste to později.";
-"group_join_cooldown" = "Po zamítnutí musíte před novou žádostí počkat 24 hodin.";
-"group_result_group_daily_limit" = "Skupina dosáhla limitu výsledků za 24 hodin. Zkuste to později.";
-"group_result_submitter_daily_limit" = "Dosáhli jste limitu odesílání výsledků za 24 hodin. Zkuste to později.";
-"group_not_coach" = "Tréninky může plánovat pouze trenér.";
 "group_activity_count" = "Přihlášeno: %1$d/%2$d";
 "group_activity_create_admin_hint" = "Aktivity vytváří vlastník skupiny nebo správce";
 "group_activity_direct_hint" = "Vybírejte přímo ze všech aktivních členů skupiny; přihlášení není nutné.";
@@ -1847,6 +1845,16 @@
 "group_ranking_sets" = "Skóre";
 "group_ranking_title" = "Žebříček: %@";
 "group_ranking_wins" = "výhry";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "Příliš mnoho požadavků. Zkuste to později.";
+"group_create_daily_limit" = "Dosáhli jste limitu vytváření skupin za 24 hodin. Zkuste to později.";
+"group_join_daily_limit" = "Dosáhli jste limitu vstupů do skupin za 24 hodin. Zkuste to později.";
+"group_pending_request_limit" = "Příliš mnoho žádostí čeká na schválení. Vyčkejte na rozhodnutí nebo některé stáhněte.";
+"group_request_daily_limit" = "Skupina dosáhla limitu žádostí o vstup za 24 hodin. Zkuste to později.";
+"group_join_cooldown" = "Po zamítnutí musíte před novou žádostí počkat 24 hodin.";
+"group_result_group_daily_limit" = "Skupina dosáhla limitu výsledků za 24 hodin. Zkuste to později.";
+"group_result_submitter_daily_limit" = "Dosáhli jste limitu odesílání výsledků za 24 hodin. Zkuste to později.";
+"group_not_coach" = "Tréninky může plánovat pouze trenér.";
 "group_training_results_locked" = "U rozpisů s výsledky zůstávají časy a hráči stejní. Místo a poznámku lze upravit.";
 "group_temporary_hint" = "Dočasní členové nepotřebují účet a lze je přidat při zadávání výsledků.";
 
@@ -1859,7 +1867,6 @@
 "group_added_members" = "Přidáno";
 "group_authority_confirm" = "Potvrdit výsledek";
 "group_batch_names_hint" = "Jedno jméno na řádek";
-"group_beta_notice" = "Skupiny jsou v beta verzi. Některé funkce se mohou změnit. Děkujeme za včasné vyzkoušení.";
 "group_cancel_dissolve" = "Zrušit rozpuštění";
 "group_cancel_dissolve_hint" = "Obnovte skupinu, aby bylo možné pořádat aktivity a počítat skóre.";
 "group_cancel_training_hint" = "Dokončené zápasy zůstanou v historii. Zahájené lze dokončit.";
@@ -1868,6 +1875,7 @@
 "group_clear_seat" = "Vymazat";
 "group_common_names" = "Uložené názvy";
 "group_complete_activity" = "Ukončit aktivitu";
+"group_complete_confirm" = "Před ukončením aktivity zkontrolujte, že jsou vyřešeny všechny zápasy.";
 "group_completion_mode" = "Ukončení zápasu";
 "group_default_rules" = "Sportovní výchozí";
 "group_discard_upload" = "Zahodit nahrávání";
@@ -1936,6 +1944,8 @@
 "group_notice_activity_cancelled" = "Aktivita byla zrušena";
 "group_notice_result_pending" = "Výsledek čeká na potvrzení";
 "group_notice_result_confirmed" = "Výsledek byl potvrzen";
+"group_result_confirmed_toast" = "Výsledek byl potvrzen a započítán do pořadí";
+"group_result_submitted_toast" = "Výsledek byl odeslán a čeká na potvrzení";
 "group_notice_result_voided" = "Výsledek byl zneplatněn";
 "group_notice_role_changed" = "Vaše role se změnila";
 "group_notice_member_removed" = "Byli jste odebráni ze skupiny";
@@ -2009,15 +2019,17 @@
 "group_empty_activities_hint" = "Vytvořte aktivitu pro členy. Přihlašování se uzavře po naplnění kapacity.";
 "group_temp_import_names" = "Importovat uložená jména";
 "group_temp_import_count" = "Importovat (%1$d)";
+"group_notice_target_unavailable" = "Tento obsah není dostupný nebo k němu již nemáte přístup.";
 "group_result_information" = "Informace o zápase";
 "group_result_actions" = "Akce s výsledkem";
 "group_peer_confirmation" = "Potvrzení soupeřem";
-"group_notice_target_unavailable" = "Tento obsah není dostupný nebo k němu již nemáte přístup.";
+
+/* Group system notifications */
+"group_push_settings" = "Nastavení oznámení";
 "group_push_enabled" = "Oznámení skupiny";
 "group_push_group_enabled" = "Přijímat oznámení této skupiny";
 "group_push_inbox_kept" = "Vypnutím těchto možností zůstanou oznámení v aplikaci a stávající připomenutí aktivit zachována.";
 "group_push_permission" = "Povolit systémová oznámení";
-"group_push_settings" = "Nastavení oznámení";
 
 // Shared group form controls
 "group_inline_seat_hint" = "Vyberte místo a poté člena";
@@ -2035,34 +2047,45 @@
 "group_activity_my_registration" = "Moje přihláška";
 "group_match_score" = "Skóre zápasu";
 
+"group_best_of_format" = "Na %2$@ vítězných z %1$@";
+
+"group_best_of_tennis_format" = "Na %2$@ vítězných z %1$@";
+
+"group_temporary_member_count" = "%d členů";
+
 "group_lookup_available" = "Otevřená";
 
-/* Group beta notice card. */
-"group_beta_badge" = "Beta";
-"group_beta_supported_label" = "Nyní k dispozici";
-"group_beta_feedback_prompt" = "Máte problém nebo nápad?";
-"group_beta_feedback_action" = "Poslat zpětnou vazbu";
+"group_lookup_full_short" = "Obsazeno";
+
+"group_lookup_closed_short" = "Uzavřeno";
+
+"group_lookup_archived_short" = "Archivováno";
+
+"group_lookup_closing_short" = "Probíhá rozpuštění";
+
+"group_lookup_pending_short" = "Čeká na vyřízení";
+
+"group_lookup_member_short" = "Jste členem";
+
+"group_lookup_unavailable_short" = "Nedostupné";
+
+"group_join_scan_hint" = "Naskenujte QR kód skupiny";
+
+"group_join_number_hint" = "6–8 číslic. Zeptejte se vlastníka skupiny.";
+
+"group_request_join" = "Požádat o připojení";
+
+"group_member_count_single" = "%d člen";
+
+"group_member_count_short" = "%d členů";
+
+"group_overdue_tasks" = "Úkoly po termínu";
 
 "group_member_results_title" = "Výsledky člena";
 
 "group_removed_members_expand" = "Rozbalit";
 "group_removed_members_collapse" = "Sbalit";
-"group_best_of_format" = "Na %2$@ vítězných z %1$@";
-"group_member_count_single" = "%d člen";
-"group_member_count_short" = "%d členů";
-"group_lookup_closed_short" = "Uzavřeno";
-"group_lookup_closing_short" = "Probíhá rozpuštění";
-"group_lookup_member_short" = "Jste členem";
-"group_lookup_unavailable_short" = "Nedostupné";
-"group_join_scan_hint" = "Naskenujte QR kód skupiny";
-"group_join_number_hint" = "6–8 číslic. Zeptejte se vlastníka skupiny.";
-"group_request_join" = "Požádat o připojení";
-"group_overdue_tasks" = "Úkoly po termínu";
-"group_apply_shift" = "Použít změny";
-"group_transfer_submit" = "Převést";
-"group_rename_member" = "Přejmenovat";
-"group_set_admin" = "Jmenovat správcem";
-"group_set_member" = "Odebrat roli správce";
+
 "group_confirm_authority_message" = "Všichni hráči jsou dočasní členové nebo na protější straně není hráč s účtem, který může potvrdit výsledek. Vlastník musí ověřit hráče a skóre. Po potvrzení se výsledek započítá do záznamů a vlastník bude uveden jako potvrzující.";
 "group_confirm_result_message" = "Po potvrzení se výsledek započítá do záznamů obou stran a nelze jej upravit. Pro opravu jej nejprve zneplatněte.";
 "group_confirm_member_message" = "Potvrďte hráče a skóre pro zahrnutí výsledku do záznamů. Pro opravu požádejte správce o zneplatnění původního výsledku.";
@@ -2072,14 +2095,22 @@
 "group_void_confirmed_message" = "Výsledek se již nebude počítat do statistik. Statistiky a žebříčky obou stran se přepočítají. Původní skóre a důvod zůstanou viditelné členům skupiny. Hráči a odesílatel budou upozorněni.";
 "group_remove_member_message" = "Odebrat %@? Bude muset znovu požádat o připojení.";
 "group_reload_version_message" = "Zahodit neuložené změny v rozpisu zápasů a načíst poslední uložený rozpis?";
+"group_apply_shift" = "Použít změny";
+
+"group_transfer_submit" = "Převést";
+
 "group_transfer_confirmation" = "Převést vlastnictví na %@? Stanete se běžným členem.";
+
 "group_approve_confirmation" = "%@ se stane členem skupiny a uvidí aktivity i výsledky.";
+
 "group_reject_confirmation" = "Po zamítnutí musí %@ odeslat novou žádost.";
-"group_lookup_full_short" = "Obsazeno";
-"group_lookup_archived_short" = "Archivováno";
-"group_lookup_pending_short" = "Čeká na vyřízení";
-"group_temporary_member_count" = "%d členů";
-"group_best_of_tennis_format" = "Na %2$@ vítězných z %1$@";
+
+"group_rename_member" = "Přejmenovat";
+
+"group_set_admin" = "Jmenovat správcem";
+
+"group_set_member" = "Odebrat roli správce";
+
 "group_rename_member_title" = "Přejmenovat";
 
 "group_copy_transfer_title" = "Převést vlastnictví";
@@ -2194,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "Minulé aktivity";
 
-"group_copy_beta_feedback_action" = "Poslat zpětnou vazbu";
 
 "group_copy_doubles" = "Čtyřhra";
 
@@ -2230,7 +2260,6 @@
 
 "group_copy_group_qr" = "QR kód skupiny";
 
-"group_copy_beta_notice" = "Skupiny jsou v beta verzi. Některé funkce se mohou změnit. Děkujeme za včasné vyzkoušení.";
 
 "group_copy_created" = "Skupina vytvořena";
 
@@ -2374,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "Aktivity vytváří vlastník skupiny nebo správce";
 
-"group_copy_beta_badge" = "Beta";
 
 "group_copy_add_set" = "Přidat skóre hry";
 
@@ -2386,7 +2414,6 @@
 
 "group_copy_join_message" = "Zpráva k žádosti o přijetí (nepovinné)";
 
-"group_copy_beta_supported_label" = "Nyní k dispozici";
 
 "group_copy_open" = "Připojit se přímo";
 
@@ -2438,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "Úkoly po termínu";
 
-"group_copy_beta_feedback_prompt" = "Máte problém nebo nápad?";
 
 "group_copy_invite" = "Pozvat spoluhráče";
 
@@ -2482,6 +2508,8 @@
 "group_notice_training_changed" = "Trénink aktualizován";
 "group_notice_training_cancelled" = "Trénink zrušen";
 "group_notice_leave_changed" = "Omluva aktualizována";
+
+/* Group report evidence */
 "group_report_evidence_title" = "Obrazové důkazy (nepovinné)";
 "group_report_evidence_hint" = "Až 3 obrázky JPG nebo PNG, každý do 2 MB. Uvidíte je pouze vy a platforma.";
 "group_report_add_image" = "Přidat obrázek";
@@ -2587,18 +2615,15 @@
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "Nastavení přenosu";
-"multi_score_display_previous" = "Předchozí stránka displeje";
-"multi_score_display_next" = "Další stránka displeje";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "Stránka displeje %d z %d, hráči %d až %d";
+// Basketball custom duration
 "basketball_period_minutes" = "Délka čtvrtiny (min)";
 "basketball_overtime_minutes" = "Délka prodloužení (min)";
 "basketball_edit_timing" = "Upravit délky";
 "basketball_reset_current_clock" = "Obnovit aktuální hodiny na %@";
 "basketball_record_timing" = "%@ · čtvrtiny po %d min · prodloužení %d min";
 "basketball_custom_fiba_note" = "Vlastní nastavení následuje pravidla FIBA.";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "Zadejte celé číslo od 3 do 50";
 "multi_score_common_counts" = "Běžné počty hráčů";
@@ -2639,6 +2664,43 @@
 "multi_score_color_rose" = "Růžová";
 "multi_score_color_clay" = "Terakota";
 "multi_score_color_olive" = "Olivová";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "Styl";
+"style_workbench_reset" = "Obnovit výchozí styl";
+"style_workbench_reset_short" = "Resetovat";
+"style_workbench_theme" = "Téma";
+"style_workbench_background" = "Pozadí";
+"style_workbench_font" = "Písmo";
+"style_workbench_free" = "Volná úprava";
+"style_workbench_server" = "Indikátor podávání";
+"style_workbench_phone" = "Toto zařízení";
+"style_workbench_cast" = "Promítání";
+"style_workbench_full_preview" = "Kompletní náhled";
+"style_workbench_back" = "Zpět do editoru";
+"style_workbench_current" = "Aktuální motiv";
+"style_workbench_available" = "Dostupná témata";
+"style_workbench_photo" = "Fotografické pozadí";
+"style_workbench_settings" = "Nastavení";
+"style_workbench_select_photo" = "Vybrat fotografii";
+"style_workbench_restore_photo" = "Použít výchozí pozadí";
+"style_workbench_dim" = "Ztmavení pozadí";
+"style_workbench_opacity" = "Neprůhlednost panelu";
+"style_workbench_score_font" = "Písmo skóre";
+"style_workbench_name_font" = "Písmo názvů";
+"style_workbench_name_default" = "Výchozí";
+"style_workbench_name_rounded" = "Zaoblené";
+"style_workbench_name_serif" = "Patkové";
+"style_workbench_server_visible" = "Zobrazit indikátor podání";
+"style_workbench_match_title" = "Název zápasu";
+"style_workbench_team_name" = "Název týmu";
+"style_workbench_player_name" = "Jméno hráče";
+"style_workbench_main_score" = "Hlavní skóre";
+"style_workbench_set_score" = "Sety";
+"style_workbench_game_score" = "Gemy";
+"style_workbench_set_game_score" = "Sety a hry";
+"style_workbench_photo_failed" = "Tuto fotografii nelze otevřít. Zvolte jiný obrázek.";
+"style_workbench_image_advice" = "Použijte vodorovný obrázek 16:9, například 1920×1080. Obrázek vyplní obrazovku se středovým oříznutím.";
 
 "style_server_arrow" = "Výchozí šipka";
 "style_server_sport" = "Sportovní ikona";
@@ -2739,48 +2801,12 @@
 "billiards_group_new_member" = "Jméno dočasného člena";
 "billiards_group_add_member" = "Přidat dočasného člena";
 "billiards_group_points" = "Čisté body";
+"billiards_group_average_points" = "Průměr";
 "billiards_group_wins" = "Výhry";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "Upozornění na verzi pro kulečníkové skupiny";
 "group_billiards_create_notice_message" = "Kulečníkové skupiny vyžadují iScoreboard %@ nebo novější.\n\nNové verze se postupně vydávají na jednotlivých platformách a v obchodech s aplikacemi. Členové, kteří aplikaci neaktualizovali nebo na jejichž platformě nová verze zatím není dostupná, se nyní nemohou připojit ke kulečníkovým skupinám ani je používat.\n\nPo vytvoření skupiny připomeňte pozvaným členům, aby aplikaci aktualizovali. Pokud na jejich platformě nová verze zatím není dostupná, musí počkat na její vydání.";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "Styl";
-"style_workbench_reset" = "Obnovit výchozí styl";
-"style_workbench_reset_short" = "Resetovat";
-"style_workbench_theme" = "Téma";
-"style_workbench_background" = "Pozadí";
-"style_workbench_font" = "Písmo";
-"style_workbench_free" = "Volná úprava";
-"style_workbench_server" = "Indikátor podávání";
-"style_workbench_phone" = "Toto zařízení";
-"style_workbench_cast" = "Promítání";
-"style_workbench_full_preview" = "Kompletní náhled";
-"style_workbench_back" = "Zpět do editoru";
-"style_workbench_current" = "Aktuální motiv";
-"style_workbench_available" = "Dostupná témata";
-"style_workbench_photo" = "Fotografické pozadí";
-"style_workbench_settings" = "Nastavení";
-"style_workbench_select_photo" = "Vybrat fotografii";
-"style_workbench_restore_photo" = "Použít výchozí pozadí";
-"style_workbench_dim" = "Ztmavení pozadí";
-"style_workbench_opacity" = "Neprůhlednost panelu";
-"style_workbench_score_font" = "Písmo skóre";
-"style_workbench_name_font" = "Písmo názvů";
-"style_workbench_name_default" = "Výchozí";
-"style_workbench_name_rounded" = "Zaoblené";
-"style_workbench_name_serif" = "Patkové";
-"style_workbench_server_visible" = "Zobrazit indikátor podání";
-"style_workbench_match_title" = "Název zápasu";
-"style_workbench_team_name" = "Název týmu";
-"style_workbench_player_name" = "Jméno hráče";
-"style_workbench_main_score" = "Hlavní skóre";
-"style_workbench_set_score" = "Sety";
-"style_workbench_game_score" = "Gemy";
-"style_workbench_set_game_score" = "Sety a hry";
-"style_workbench_photo_failed" = "Tuto fotografii nelze otevřít. Zvolte jiný obrázek.";
-"style_workbench_image_advice" = "Použijte vodorovný obrázek 16:9, například 1920×1080. Obrázek vyplní obrazovku se středovým oříznutím.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "Zdarma";
@@ -2789,64 +2815,18 @@
 "style_workbench_photo_source_default" = "Výchozí fotografie";
 "style_workbench_photo_source_custom" = "Vlastní fotografie";
 "style_workbench_photo_crop_notice" = "Obrázek se ořízne kolem středu, aby vyplnil obrazovku";
+
 "billiards_group_switch_to_two" = "Přepnuto na 2 hráče";
-"group_complete_confirm" = "Před ukončením aktivity zkontrolujte, že jsou vyřešeny všechny zápasy.";
 "billiards_group_score_panel_positive" = "Kladné";
 "billiards_group_score_panel_negative" = "Záporné";
 "group_error_applicant_inactive" = "Účet žadatele není aktivní. Žádost nelze schválit.";
-"basketball_auto_buzzer" = "Auto bzučák";
-"basketball_auto_buzzer_on" = "Automatický bzučák zapnut (zazní v 00:00)";
-"basketball_auto_buzzer_off" = "Automatický bzučák vypnut";
-"scoreboard_sound_disabled_hint" = "Zvukové efekty jsou vypnuté. Zapněte je v Nastavení.";
-"linked_score_accept" = "Přijmout";
-"linked_score_error_title" = "Připojení selhalo";
-"linked_score_control_timeout" = "Převzít · Časový limit vypršel · Zkuste to znovu";
-"watch_sync_hero_title" = "Hodinky";
-"linked_score_takeover" = "Převzít";
-"linked_score_persistence_failed" = "Propojení hodinek · Uložení se nezdařilo: %@";
-"linked_score_sync_timeout" = "Časový limit vypršel · Čeká na synchronizaci";
-"watch_link_title" = "Hodinky";
-"linked_score_phone_started_scoreboard" = "Propojení hodinek · Hra začala";
-"linked_score_reject" = "Odmítnout";
 
-"linked_score_simultaneous_edit" = "Skóre se měnilo na obou zařízeních. Zkontrolujte ho.";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "Nástroje";
+"home_all_items" = "Všechny projekty";
 "watch_team_red" = "Červená";
 "watch_team_blue" = "Modrá";
 "badminton_singles_doubles" = "Dvouhra / čtyřhra";
-"sets_label" = "Sety";
-"best_of_3_sets" = "Na 2 vítězné sety";
-"best_of_5_sets" = "Na 3 vítězné sety";
-"best_of_7_sets" = "Na 4 vítězné sety";
-"sets_3_best_of_2" = "Na 2 vítězné sety";
-"sets_5_best_of_3" = "Na 3 vítězné sety";
-"tool_points_table" = "Pořadí";
-"time_tool_title" = "Překlápěcí hodiny";
-"legal_consent_toggle" = "Souhlasíte s podmínkami služby a zásadami ochrany osobních údajů";
-"record_start_time" = "Čas začátku";
-"schedule_match_format" = "Formát";
-"linked_score_confirm_title" = "Propojení hodinek?";
-"linked_score_setup_rules_sets" = "%d setů";
-"linked_score_sport_badminton" = "🏸 Badminton dvouhra";
-"linked_score_sport_badminton_doubles" = "🏸 Badmintonová čtyřhra";
-"linked_score_sport_pingpong" = "🏓 Stolní tenis dvouhra";
-"linked_score_sport_pingpong_doubles" = "🏓 Stolní tenis čtyřhra";
-"linked_score_sport_tennis" = "🎾 Tenisové dvouhry";
-"linked_score_sport_tennis_doubles" = "🎾 Tenisová čtyřhra";
-"linked_score_sport_pickleball" = "🏓 Pickleballová dvouhra";
-"linked_score_sport_pickleball_doubles" = "🏓 Pickleballová čtyřhra";
-"linked_score_sport_archery" = "🏹 Lukostřelba";
-"linked_score_sport_snooker" = "🎱 Snooker";
-"watch_sync_usage_title" = "Jak používat";
-"linked_score_connected" = "Připojeno";
-"cast_title" = "Promítání";
-
-
-/* Additional UI copy */
-"home_all_items" = "Všechny projekty";
 "cube_hold_to_start" = "Podržením na 0,5 s spustíte měření";
 "cube_hold" = "Podržením spustíte měření";
 "guandan_level" = "Úroveň";
@@ -2861,12 +2841,18 @@
 "basketball_setup_title" = "Basketbal: Nastavení";
 "badminton_setup_title" = "Badminton: Nastavení";
 "tennis_setup_title" = "Tenis: Nastavení";
+"sets_label" = "Sety";
+"best_of_3_sets" = "Na 2 vítězné sety";
+"best_of_5_sets" = "Na 3 vítězné sety";
+"best_of_7_sets" = "Na 4 vítězné sety";
 "tennis_games_per_set_label" = "Gamy v setu";
 "tennis_set_tiebreak_label" = "Tiebreak";
 "tennis_set_count_label" = "Sety";
 "tennis_tiebreak_label" = "Tiebreak";
 "tennis_auto_change_sides" = "Automatická změna stran";
 "sets_1" = "1 set";
+"sets_3_best_of_2" = "Na 2 vítězné sety";
+"sets_5_best_of_3" = "Na 3 vítězné sety";
 "badminton_auto_change_sides" = "Automatická změna stran";
 "team_or_player_name" = "Jméno týmu nebo hráče";
 "tap_to_quick_use" = "Klepnutím okamžitě spusťte";
@@ -2883,10 +2869,12 @@
 "halftime_break" = "Poločasová přestávka";
 "rest_title_set_end" = "Set %d dokončen";
 "rest_title_mid_game" = "Set %d · Přestávka uprostřed setu";
+"tool_points_table" = "Pořadí";
 "random_grouping" = "Náhodný tým";
 "no_players" = "Žádní hráči";
 "add_player" = "Přidat hráče";
 "add_player_title" = "Přidat hráče";
+"time_tool_title" = "Překlápěcí hodiny";
 "enter_barrage_content" = "Zadejte text posuvné zprávy";
 "barrage_content" = "Posuvná zpráva";
 "archery_wait_turn" = "Druhá strana střílí další";
@@ -2915,6 +2903,7 @@
 "legal_summary_title" = "Jak používáme data";
 "legal_summary_body" = "• Skóre, časovače, záznamy zápasů a rezervace se ukládají do tohoto zařízení.\n• Aplikace používá sadu SDK třetí strany Umeng Analytics k měření používání aplikace a zlepšování uživatelského prostředí. Podrobnosti najdete v zásadách ochrany osobních údajů.";
 "legal_consent_checkbox_markdown" = "Přečetl(a) jsem si a přijímám: [Podmínky služby](%@) a [Zásady ochrany osobních údajů](%@)";
+"legal_consent_toggle" = "Souhlasíte s podmínkami služby a zásadami ochrany osobních údajů";
 "legal_decline" = "Teď ne";
 "legal_decline_title" = "Je vyžadován váš souhlas";
 "legal_decline_message" = "Dokud neudělíte souhlas, aplikace nespustí Umeng Analytics ani nezpřístupní hlavní funkce. Aplikaci můžete zavřít a rozhodnout se později.";
@@ -2929,10 +2918,12 @@
 "language_restart_note" = "Změna jazyka se projeví po restartu aplikace";
 "share_match_record" = "Záznam zápasu";
 "deleting_record" = "Mazání záznamu…";
+"record_start_time" = "Čas začátku";
 "record_end_time" = "Čas ukončení";
 "set_end_winner_format" = "Set %d dokončen · %@ Vyhrává";
 "schedule_entry_hint" = "Zobrazit plán a vytvářet rezervace";
 "schedule_place_and_format" = "Místo a formát";
+"schedule_match_format" = "Formát";
 "schedule_match_format_placeholder" = "Formát (volitelné)";
 "schedule_empty_state" = "Zatím nejsou naplánovány žádné zápasy. Klepnutím níže přidejte rezervaci.";
 "record_action_team_scored" = "%@ boduje";
@@ -2957,20 +2948,39 @@
 "linked_score_watch_start_guide_message" = "Klepnutím na tlačítko hodinek vpravo odešlete zápas. Skóre ovládají hodinky, telefon je zobrazuje a ukládá záznam.";
 "linked_score_watch_rejected" = "Žádost o propojené bodování byla na hodinkách odmítnuta.";
 "linked_score_watch_timeout" = "Vypršel čas na potvrzení v hodinkách.";
+"linked_score_takeover" = "Převzít";
 "linked_score_resync" = "Synchronizovat skóre";
 "linked_score_end" = "Ukončit propojené zapisování";
 "linked_watch_backgrounded" = "⚠️ Aplikace v hodinkách přešla na pozadí. Převzít ovládání skóre?";
 "linked_score_watch_reclaim_title" = "Hodinky žádají o ovládání skóre";
 "linked_score_watch_reclaim_message" = "Předat ovládání skóre hodinkám? Na odpověď máte 5 sekund.";
 "linked_score_phone_follower" = "Skóre ovládají hodinky";
+"linked_score_confirm_title" = "Propojení hodinek?";
+"linked_score_phone_started_scoreboard" = "Propojení hodinek · Hra začala";
+"linked_score_accept" = "Přijmout";
+"linked_score_reject" = "Odmítnout";
 "linked_score_setup_rules" = "%1$d setů · %2$d bodů";
+"linked_score_setup_rules_sets" = "%d setů";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 Badminton dvouhra";
+"linked_score_sport_badminton_doubles" = "🏸 Badmintonová čtyřhra";
+"linked_score_sport_pingpong" = "🏓 Stolní tenis dvouhra";
+"linked_score_sport_pingpong_doubles" = "🏓 Stolní tenis čtyřhra";
+"linked_score_sport_tennis" = "🎾 Tenisové dvouhry";
+"linked_score_sport_tennis_doubles" = "🎾 Tenisová čtyřhra";
+"linked_score_sport_pickleball" = "🏓 Pickleballová dvouhra";
+"linked_score_sport_pickleball_doubles" = "🏓 Pickleballová čtyřhra";
+"linked_score_sport_archery" = "🏹 Lukostřelba";
 "linked_score_sport_eight_ball" = "🎱 Osmikoule";
 "linked_score_sport_nine_ball" = "🎱 Devítka – bodová honička";
+"linked_score_sport_snooker" = "🎱 Snooker";
+"watch_link_title" = "Hodinky";
 "watch_link_help" = "V nastavení podporovaného sportu zvolte „Začít na Apple Watch“. Body zapisujte na hodinkách a skóre sledujte v telefonu.";
+"watch_sync_hero_title" = "Hodinky";
 "watch_sync_hero_description" = "Synchronizujte skóre mezi telefonem a hodinkami v reálném čase, sdílejte uložená jména a přijímejte automaticky záznamy zápasů a tréninků střelby dokončených na hodinkách.";
 "watch_sync_action_refresh" = "Obnovit";
+"watch_sync_usage_title" = "Jak používat";
 "watch_sync_usage_prerequisite" = "Nainstalujte iScoreboard do telefonu i hodinek a nechte je spárované.";
 "watch_sync_usage_tab_live_scoring" = "Živé skóre";
 "watch_sync_usage_tab_common_names" = "Uložené názvy";
@@ -3027,6 +3037,8 @@
 "setup_break_side" = "Rozstřel prvního framu";
 "foosball_default_red_doubles" = "Červená A/Červená B";
 "foosball_default_blue_doubles" = "Modrá A/Modrá B";
+"eight_ball_race_to" = "Závod do";
+"eight_ball_race_help_detail" = "Vyberte 3. Zápas vyhraje ten, kdo jako první vyhraje 3 hry.";
 "eight_ball_team1_gets" = "Hendikep · Červená";
 "eight_ball_team2_gets" = "Hendikep · Modrá";
 "eight_ball_handicap_racks_format" = "Hendikep (hry): %d";
@@ -3056,6 +3068,7 @@
 "record_date" = "Datum zápasu";
 "tennis_point_score" = "Body";
 "watch_set_end_format" = "Set %d dokončen";
+"linked_score_error_title" = "Připojení selhalo";
 "linked_score_force_takeover" = "Vynutit převzetí ovládání";
 "linked_score_force_takeover_confirm" = "Přesto převzít ovládání";
 "linked_score_force_takeover_warning" = "Nesynchronizované akce z hodinek se mohou ztratit. Telefon bude pokračovat od posledního potvrzeného skóre.";
@@ -3065,28 +3078,38 @@
 "linked_score_phone_controller" = "Skóre ovládá telefon";
 "linked_score_watch_controller" = "Skóre ovládají hodinky";
 "linked_score_watch_control_readonly_toast" = "Skóre ovládají hodinky";
+"linked_score_connected" = "Připojeno";
 "linked_score_disconnected" = "Nepřipojeno";
 "linked_score_interrupted" = "Spojení přerušeno";
+"linked_score_persistence_failed" = "Propojení hodinek · Uložení se nezdařilo: %@";
+"linked_score_control_timeout" = "Převzít · Časový limit vypršel · Zkuste to znovu";
+"linked_score_sync_timeout" = "Časový limit vypršel · Čeká na synchronizaci";
 "soft_tennis_games_per_set" = "Gamy v setu";
 "official_break_countdown" = "Zbývající čas přestávky: %d s";
 "official_break_skip" = "Přeskočit přestávku";
 "official_break_start" = "Zahájit oficiální přestávku";
 "record_note_empty" = "Přidat poznámku";
+"cast_title" = "Promítání";
 "cast_disconnected" = "Nepřipojeno";
 "cast_official_break" = "Oficiální přestávka";
 "cast_shot_clock_format" = "Čas na střelu %d";
 "record_note_more_actions" = "Více akcí s poznámkami";
 "record_note_voice_play_failed" = "Hlasovou poznámku nelze přehrát. Zkuste to znovu.";
 "sync_display_waiting_message" = "Otevřete výsledkovou tabuli na ovládacím zařízení";
+"basketball_auto_buzzer" = "Auto bzučák";
+"basketball_auto_buzzer_on" = "Automatický bzučák zapnut (zazní v 00:00)";
+"basketball_auto_buzzer_off" = "Automatický bzučák vypnut";
+"scoreboard_sound_disabled_hint" = "Zvukové efekty jsou vypnuté. Zapněte je v Nastavení.";
+
 "linked_score_shared_mode" = "Zapisujte skóre na obou zařízeních";
 "linked_score_shared_start_guide_message" = "Klepněte na tlačítko hodinek. Po potvrzení můžete zapisovat skóre na kterémkoli zařízení.";
 "linked_score_rename_unavailable" = "Jména hráčů změňte po ukončení sdíleného počítání skóre.";
 "linked_score_reset_unavailable" = "Při sdíleném počítání skóre nejprve ukončete aktuální zápas a pak začněte nový.";
 "watch_sync_shared_usage_step_2" = "Odešlete zápas do hodinek. Po potvrzení můžete zapisovat skóre na kterémkoli zařízení.";
 "watch_sync_shared_usage_step_3" = "Skóre se aktualizuje na obou zařízeních. Po skončení telefon uloží záznam.";
+"linked_score_simultaneous_edit" = "Skóre se měnilo na obou zařízeních. Zkontrolujte ho.";
 
-"group_result_confirmed_toast" = "Výsledek byl potvrzen a započítán do pořadí";
-"group_result_submitted_toast" = "Výsledek byl odeslán a čeká na potvrzení";
+/* Activity match actions */
 "group_activity_edit_lineup" = "Naplánovat zápasy";
 "group_activity_all_sessions" = "Zobrazit zápasy";
 "group_activity_session_detail" = "Podrobnosti zápasu";

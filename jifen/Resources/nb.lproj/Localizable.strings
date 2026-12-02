@@ -917,8 +917,6 @@
 "player_b" = "Spiller B";
 "snooker_frames" = "Frames";
 "eight_ball_frames" = "Frames";
-"eight_ball_race_to" = "Løp til";
-"eight_ball_race_help_detail" = "Velg 3. Den som først vinner 3 partier, vinner kampen.";
 "eight_ball_handicap" = "Handicap";
 "eight_ball_left_lets_right" = "Venstre gir";
 "eight_ball_right_lets_left" = "Høyre gir";
@@ -1110,6 +1108,8 @@
 "aa_enter_valid_amount" = "Vennligst skriv inn et gyldig beløp";
 "add_score" = "Legg til poengsum";
 "archery_repeat_shoot_off" = "Samme avstand. Fortsett omskytingen.";
+"archery_shoot_off_both_missed" = "Begge pilene bommet";
+"archery_shoot_off_another_arrow" = "Skyt én pil til hver";
 "boxing_end_round" = "Avslutt runde";
 "custom" = "Egendefinert";
 "doudizhu_base_score" = "Grunnscore";
@@ -1281,6 +1281,11 @@
 "cast_match_finished" = "Kamp fullført";
 "cast_winner_format" = "%@ vinner";
 "cast_result_draw" = "Resultat bekreftet";
+"multi_score_cast_settings" = "Skjerminnstillinger";
+"multi_score_display_previous" = "Forrige skjermside";
+"multi_score_display_next" = "Neste skjermside";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "Skjermside %d av %d, spillere %d til %d";
 
 "record_note_action" = "Notat";
 "record_note_title" = "Merknader";
@@ -1559,6 +1564,7 @@
 "membership_unknown_result" = "Ukjent kjøpsresultat";
 "network_invalid_response" = "Ugyldig serversvar";
 "network_request_failed" = "Forespørsel mislyktes. Vennligst prøv igjen senere.";
+"operation_could_not_complete" = "Handlingen kunne ikke fullføres.";
 "qr_login_confirm_title" = "Bekreft nettpålogging";
 "qr_login_expired" = "QR-koden er utløpt";
 "qr_login_invalid" = "Ikke en gyldig QR-kode for iScoreboard-pålogging";
@@ -1606,6 +1612,7 @@
 "voice_call_note_volleyball_en" = "Internasjonale poengmeldinger · Bare stillingen (3–2)";
 "voice_call_note_squash_zh" = "Kinesiske poengmeldinger · 3–2 · 10–10 = 10 (Likt)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · Likt = “all” · Gameball = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "Medlem med konto";
 "group_active_30d" = "Aktiv de siste 30 dagene";
@@ -1801,15 +1808,6 @@
 "group_lineup_conflict" = "Samtidige kamper må ha ulike baner og spillere.";
 "group_multi_match_hint" = "En aktivitet kan inneholde flere kamper. Medlemmer melder seg på aktiviteten; velg 2 påmeldte til hver singlekamp eller 4 til hver doublekamp når kampene settes opp.";
 "group_single_match_hint" = "Hver aktivitet er én kamp. Velg 2 påmeldte medlemmer til single eller 4 til double.";
-"group_rate_limited" = "For mange forespørsler. Prøv igjen senere.";
-"group_create_daily_limit" = "Du har nådd grensen for å opprette grupper innen 24 timer. Prøv igjen senere.";
-"group_join_daily_limit" = "Du har nådd grensen for å bli med i grupper innen 24 timer. Prøv igjen senere.";
-"group_pending_request_limit" = "For mange forespørsler venter på godkjenning. Vent på svar eller trekk noen tilbake.";
-"group_request_daily_limit" = "Gruppen har nådd grensen for medlemsforespørsler innen 24 timer. Prøv igjen senere.";
-"group_join_cooldown" = "Du må vente 24 timer etter et avslag før du kan søke igjen.";
-"group_result_group_daily_limit" = "Gruppen har nådd resultatgrensen innen 24 timer. Prøv igjen senere.";
-"group_result_submitter_daily_limit" = "Du har nådd grensen for å sende inn resultater innen 24 timer. Prøv igjen senere.";
-"group_not_coach" = "Bare treneren kan planlegge økter.";
 "group_activity_count" = "%1$d/%2$d påmeldt";
 "group_activity_create_admin_hint" = "Aktiviteter opprettes av gruppeeieren eller en administrator";
 "group_activity_direct_hint" = "Velg direkte blant alle aktive gruppemedlemmer; påmelding er ikke nødvendig.";
@@ -1847,6 +1845,16 @@
 "group_ranking_sets" = "Poengsum";
 "group_ranking_title" = "%@ – toppliste";
 "group_ranking_wins" = "seire";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "For mange forespørsler. Prøv igjen senere.";
+"group_create_daily_limit" = "Du har nådd grensen for å opprette grupper innen 24 timer. Prøv igjen senere.";
+"group_join_daily_limit" = "Du har nådd grensen for å bli med i grupper innen 24 timer. Prøv igjen senere.";
+"group_pending_request_limit" = "For mange forespørsler venter på godkjenning. Vent på svar eller trekk noen tilbake.";
+"group_request_daily_limit" = "Gruppen har nådd grensen for medlemsforespørsler innen 24 timer. Prøv igjen senere.";
+"group_join_cooldown" = "Du må vente 24 timer etter et avslag før du kan søke igjen.";
+"group_result_group_daily_limit" = "Gruppen har nådd resultatgrensen innen 24 timer. Prøv igjen senere.";
+"group_result_submitter_daily_limit" = "Du har nådd grensen for å sende inn resultater innen 24 timer. Prøv igjen senere.";
+"group_not_coach" = "Bare treneren kan planlegge økter.";
 "group_training_results_locked" = "Oppsett med resultater beholder tider og spillere. Sted og merknad kan redigeres.";
 "group_temporary_hint" = "Midlertidige medlemmer trenger ingen konto og kan legges til når resultater føres.";
 
@@ -1859,7 +1867,6 @@
 "group_added_members" = "Lagt til";
 "group_authority_confirm" = "Bekreft resultat";
 "group_batch_names_hint" = "Ett navn per linje";
-"group_beta_notice" = "Grupper er i beta. Noen funksjoner kan endres. Takk for at du prøver dem tidlig.";
 "group_cancel_dissolve" = "Avbryt oppløsning";
 "group_cancel_dissolve_hint" = "Gjenopprett gruppen for å tillate aktiviteter og poengtelling.";
 "group_cancel_training_hint" = "Fullførte kamper blir i historikken. Påbegynte kamper kan fullføres.";
@@ -1868,6 +1875,7 @@
 "group_clear_seat" = "Slett";
 "group_common_names" = "Lagrede navn";
 "group_complete_activity" = "Avslutt aktivitet";
+"group_complete_confirm" = "Kontroller at alle kampene er håndtert før du avslutter aktiviteten.";
 "group_completion_mode" = "Avslutning av kamp";
 "group_default_rules" = "Sport Standard";
 "group_discard_upload" = "Forkast opplasting";
@@ -1936,6 +1944,8 @@
 "group_notice_activity_cancelled" = "Aktivitet avlyst";
 "group_notice_result_pending" = "Resultat venter på bekreftelse";
 "group_notice_result_confirmed" = "Resultat bekreftet";
+"group_result_confirmed_toast" = "Resultatet er bekreftet og tatt med i stillingen";
+"group_result_submitted_toast" = "Resultatet er sendt inn og venter på bekreftelse";
 "group_notice_result_voided" = "Resultat annullert";
 "group_notice_role_changed" = "Rollen din er endret";
 "group_notice_member_removed" = "Du er fjernet fra gruppen";
@@ -2009,15 +2019,17 @@
 "group_empty_activities_hint" = "Opprett en aktivitet som medlemmene kan melde seg på. Påmeldingen stenger når alle plassene er fylt.";
 "group_temp_import_names" = "Importer lagrede navn";
 "group_temp_import_count" = "Importer (%1$d)";
+"group_notice_target_unavailable" = "Dette innholdet er ikke tilgjengelig, eller du har ikke lenger tilgang.";
 "group_result_information" = "Kampinformasjon";
 "group_result_actions" = "Resultathandlinger";
 "group_peer_confirmation" = "Bekreftet av motstanderen";
-"group_notice_target_unavailable" = "Dette innholdet er ikke tilgjengelig, eller du har ikke lenger tilgang.";
+
+/* Group system notifications */
+"group_push_settings" = "Varslingsinnstillinger";
 "group_push_enabled" = "Gruppevarsler";
 "group_push_group_enabled" = "Motta varsler fra denne gruppen";
 "group_push_inbox_kept" = "Hvis du slår disse av, beholdes varsler i appen og eksisterende aktivitetspåminnelser.";
 "group_push_permission" = "Aktiver systemvarsler";
-"group_push_settings" = "Varslingsinnstillinger";
 
 // Shared group form controls
 "group_inline_seat_hint" = "Velg en plass og deretter et medlem";
@@ -2035,34 +2047,45 @@
 "group_activity_my_registration" = "Min påmelding";
 "group_match_score" = "Kampresultat";
 
+"group_best_of_format" = "Best av %1$@ (først til %2$@)";
+
+"group_best_of_tennis_format" = "Best av %1$@ (først til %2$@)";
+
+"group_temporary_member_count" = "%d medlemmer";
+
 "group_lookup_available" = "Åpen";
 
-/* Group beta notice card. */
-"group_beta_badge" = "Beta";
-"group_beta_supported_label" = "Tilgjengelig nå";
-"group_beta_feedback_prompt" = "Problemer eller forslag?";
-"group_beta_feedback_action" = "Send tilbakemelding";
+"group_lookup_full_short" = "Fullt";
+
+"group_lookup_closed_short" = "Stengt";
+
+"group_lookup_archived_short" = "Arkivert";
+
+"group_lookup_closing_short" = "Under oppløsning";
+
+"group_lookup_pending_short" = "Venter";
+
+"group_lookup_member_short" = "Du er medlem";
+
+"group_lookup_unavailable_short" = "Utilgjengelig";
+
+"group_join_scan_hint" = "Skann QR-koden til en gruppe";
+
+"group_join_number_hint" = "6–8 sifre. Spør gruppens eier.";
+
+"group_request_join" = "Be om å bli med";
+
+"group_member_count_single" = "%d medlem";
+
+"group_member_count_short" = "%d medlemmer";
+
+"group_overdue_tasks" = "Forfalte oppgaver";
 
 "group_member_results_title" = "Medlemsresultater";
 
 "group_removed_members_expand" = "Utvid";
 "group_removed_members_collapse" = "Skjul";
-"group_best_of_format" = "Best av %1$@ (først til %2$@)";
-"group_member_count_single" = "%d medlem";
-"group_member_count_short" = "%d medlemmer";
-"group_lookup_closed_short" = "Stengt";
-"group_lookup_closing_short" = "Under oppløsning";
-"group_lookup_member_short" = "Du er medlem";
-"group_lookup_unavailable_short" = "Utilgjengelig";
-"group_join_scan_hint" = "Skann QR-koden til en gruppe";
-"group_join_number_hint" = "6–8 sifre. Spør gruppens eier.";
-"group_request_join" = "Be om å bli med";
-"group_overdue_tasks" = "Forfalte oppgaver";
-"group_apply_shift" = "Bruk endringer";
-"group_transfer_submit" = "Overfør";
-"group_rename_member" = "Gi nytt navn";
-"group_set_admin" = "Gjør til administrator";
-"group_set_member" = "Fjern administratorrollen";
+
 "group_confirm_authority_message" = "Alle spillere er midlertidige medlemmer, eller motparten har ingen spiller med konto som kan bekrefte. Eieren må kontrollere spillere og resultat. Etter bekreftelse teller resultatet i kampregistrene, og eieren oppgis som den som bekreftet.";
 "group_confirm_result_message" = "Etter bekreftelse teller resultatet i begge siders registre og kan ikke redigeres. Annuller resultatet for å rette det.";
 "group_confirm_member_message" = "Bekreft spillere og resultat for å ta det med i registrene. Be en administrator annullere det opprinnelige resultatet hvis det må rettes.";
@@ -2072,14 +2095,22 @@
 "group_void_confirmed_message" = "Resultatet teller ikke lenger i kampstatistikken. Begge siders statistikk og rangering beregnes på nytt. Det opprinnelige resultatet og årsaken forblir synlige for gruppemedlemmene. Spillerne og innsenderen varsles.";
 "group_remove_member_message" = "Fjerne %@? Vedkommende må be om å bli med på nytt.";
 "group_reload_version_message" = "Forkaste ulagrede endringer i kampoppsettet og laste inn den sist lagrede planen?";
+"group_apply_shift" = "Bruk endringer";
+
+"group_transfer_submit" = "Overfør";
+
 "group_transfer_confirmation" = "Overføre eierskapet til %@? Du blir et vanlig medlem.";
+
 "group_approve_confirmation" = "%@ blir medlem av gruppen og kan se aktiviteter og resultater.";
+
 "group_reject_confirmation" = "Etter avvisning må %@ sende en ny forespørsel.";
-"group_lookup_full_short" = "Fullt";
-"group_lookup_archived_short" = "Arkivert";
-"group_lookup_pending_short" = "Venter";
-"group_temporary_member_count" = "%d medlemmer";
-"group_best_of_tennis_format" = "Best av %1$@ (først til %2$@)";
+
+"group_rename_member" = "Gi nytt navn";
+
+"group_set_admin" = "Gjør til administrator";
+
+"group_set_member" = "Fjern administratorrollen";
+
 "group_rename_member_title" = "Gi nytt navn";
 
 "group_copy_transfer_title" = "Overfør eierskap";
@@ -2194,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "Tidligere aktiviteter";
 
-"group_copy_beta_feedback_action" = "Send tilbakemelding";
 
 "group_copy_doubles" = "Double";
 
@@ -2230,7 +2260,6 @@
 
 "group_copy_group_qr" = "Gruppens QR-kode";
 
-"group_copy_beta_notice" = "Grupper er i beta. Noen funksjoner kan endres. Takk for at du prøver dem tidlig.";
 
 "group_copy_created" = "Gruppe opprettet";
 
@@ -2374,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "Aktiviteter opprettes av gruppeeieren eller en administrator";
 
-"group_copy_beta_badge" = "Beta";
 
 "group_copy_add_set" = "Legg til gameresultat";
 
@@ -2386,7 +2414,6 @@
 
 "group_copy_join_message" = "Melding med søknad om medlemskap (valgfritt)";
 
-"group_copy_beta_supported_label" = "Tilgjengelig nå";
 
 "group_copy_open" = "Bli med direkte";
 
@@ -2438,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "Forfalte oppgaver";
 
-"group_copy_beta_feedback_prompt" = "Problemer eller forslag?";
 
 "group_copy_invite" = "Inviter lagkamerater";
 
@@ -2482,6 +2508,8 @@
 "group_notice_training_changed" = "Trening oppdatert";
 "group_notice_training_cancelled" = "Trening avlyst";
 "group_notice_leave_changed" = "Fravær oppdatert";
+
+/* Group report evidence */
 "group_report_evidence_title" = "Bildebevis (valgfritt)";
 "group_report_evidence_hint" = "Opptil 3 JPG- eller PNG-bilder på maksimalt 2 MB hver. Bare du og plattformen kan se dem.";
 "group_report_add_image" = "Legg til bilde";
@@ -2587,18 +2615,15 @@
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "Skjerminnstillinger";
-"multi_score_display_previous" = "Forrige skjermside";
-"multi_score_display_next" = "Neste skjermside";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "Skjermside %d av %d, spillere %d til %d";
+// Basketball custom duration
 "basketball_period_minutes" = "Lengde per quarter (min)";
 "basketball_overtime_minutes" = "Lengde på overtid (min)";
 "basketball_edit_timing" = "Rediger varigheter";
 "basketball_reset_current_clock" = "Tilbakestill gjeldende klokke til %@";
 "basketball_record_timing" = "%@ · %d min quarters · %d min overtid";
 "basketball_custom_fiba_note" = "Egendefinert følger FIBA-reglene.";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "Skriv inn et heltall fra 3 til 50";
 "multi_score_common_counts" = "Vanlige spillertall";
@@ -2639,6 +2664,43 @@
 "multi_score_color_rose" = "Rosa";
 "multi_score_color_clay" = "Terrakotta";
 "multi_score_color_olive" = "Olivengrønn";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "Stil";
+"style_workbench_reset" = "Gjenopprett standardstilen";
+"style_workbench_reset_short" = "Tilbakestill";
+"style_workbench_theme" = "Tema";
+"style_workbench_background" = "Bakgrunn";
+"style_workbench_font" = "Skrift";
+"style_workbench_free" = "Fri redigering";
+"style_workbench_server" = "Serveindikator";
+"style_workbench_phone" = "Denne enheten";
+"style_workbench_cast" = "Ekstern skjerm";
+"style_workbench_full_preview" = "Full forhåndsvisning";
+"style_workbench_back" = "Tilbake til redigering";
+"style_workbench_current" = "Gjeldende tema";
+"style_workbench_available" = "Tilgjengelige temaer";
+"style_workbench_photo" = "Fotobakgrunn";
+"style_workbench_settings" = "Innstillinger";
+"style_workbench_select_photo" = "Velg bilde";
+"style_workbench_restore_photo" = "Bruk standardbakgrunnen";
+"style_workbench_dim" = "Bakgrunnsdemping";
+"style_workbench_opacity" = "Panelopasitet";
+"style_workbench_score_font" = "Poengskrift";
+"style_workbench_name_font" = "Navneskrift";
+"style_workbench_name_default" = "Standard";
+"style_workbench_name_rounded" = "Avrundet";
+"style_workbench_name_serif" = "Serif";
+"style_workbench_server_visible" = "Vis serveindikator";
+"style_workbench_match_title" = "Kamptittel";
+"style_workbench_team_name" = "Lagnavn";
+"style_workbench_player_name" = "Spillernavn";
+"style_workbench_main_score" = "Hovedpoeng";
+"style_workbench_set_score" = "Sett";
+"style_workbench_game_score" = "Spill";
+"style_workbench_set_game_score" = "Sett og games";
+"style_workbench_photo_failed" = "Kunne ikke åpne fotoet. Velg et annet bilde.";
+"style_workbench_image_advice" = "Bruk et 16:9-bilde i liggende format, for eksempel 1920×1080. Bilder fyller skjermen med sentrert beskjæring.";
 
 "style_server_arrow" = "Standardpil";
 "style_server_sport" = "Sportssymbol";
@@ -2739,48 +2801,12 @@
 "billiards_group_new_member" = "Navn på midlertidig medlem";
 "billiards_group_add_member" = "Legg til midlertidig medlem";
 "billiards_group_points" = "Nettopoeng";
+"billiards_group_average_points" = "Gjennomsnitt";
 "billiards_group_wins" = "Seiere";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "Versjonsvarsel for biljardgrupper";
 "group_billiards_create_notice_message" = "Biljardgrupper krever iScoreboard %@ eller nyere.\n\nNye versjoner lanseres gradvis på de ulike plattformene og i appbutikkene. Medlemmer som ikke har oppdatert appen, eller som ennå ikke har den nye versjonen tilgjengelig på sin plattform, kan foreløpig ikke bli med i eller bruke biljardgrupper.\n\nEtter at gruppen er opprettet, ber vi deg minne de inviterte medlemmene på å oppdatere appen. Medlemmer som ennå ikke har den nye versjonen tilgjengelig på sin plattform, må vente til den blir tilgjengelig.";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "Stil";
-"style_workbench_reset" = "Gjenopprett standardstilen";
-"style_workbench_reset_short" = "Tilbakestill";
-"style_workbench_theme" = "Tema";
-"style_workbench_background" = "Bakgrunn";
-"style_workbench_font" = "Skrift";
-"style_workbench_free" = "Fri redigering";
-"style_workbench_server" = "Serveindikator";
-"style_workbench_phone" = "Denne enheten";
-"style_workbench_cast" = "Ekstern skjerm";
-"style_workbench_full_preview" = "Full forhåndsvisning";
-"style_workbench_back" = "Tilbake til redigering";
-"style_workbench_current" = "Gjeldende tema";
-"style_workbench_available" = "Tilgjengelige temaer";
-"style_workbench_photo" = "Fotobakgrunn";
-"style_workbench_settings" = "Innstillinger";
-"style_workbench_select_photo" = "Velg bilde";
-"style_workbench_restore_photo" = "Bruk standardbakgrunnen";
-"style_workbench_dim" = "Bakgrunnsdemping";
-"style_workbench_opacity" = "Panelopasitet";
-"style_workbench_score_font" = "Poengskrift";
-"style_workbench_name_font" = "Navneskrift";
-"style_workbench_name_default" = "Standard";
-"style_workbench_name_rounded" = "Avrundet";
-"style_workbench_name_serif" = "Serif";
-"style_workbench_server_visible" = "Vis serveindikator";
-"style_workbench_match_title" = "Kamptittel";
-"style_workbench_team_name" = "Lagnavn";
-"style_workbench_player_name" = "Spillernavn";
-"style_workbench_main_score" = "Hovedpoeng";
-"style_workbench_set_score" = "Sett";
-"style_workbench_game_score" = "Spill";
-"style_workbench_set_game_score" = "Sett og games";
-"style_workbench_photo_failed" = "Kunne ikke åpne fotoet. Velg et annet bilde.";
-"style_workbench_image_advice" = "Bruk et 16:9-bilde i liggende format, for eksempel 1920×1080. Bilder fyller skjermen med sentrert beskjæring.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "Gratis";
@@ -2789,63 +2815,18 @@
 "style_workbench_photo_source_default" = "Standardbilde";
 "style_workbench_photo_source_custom" = "Eget bilde";
 "style_workbench_photo_crop_notice" = "Bildet beskjæres rundt midten for å fylle skjermen";
+
 "billiards_group_switch_to_two" = "Byttet til 2 spillere";
-"group_complete_confirm" = "Kontroller at alle kampene er håndtert før du avslutter aktiviteten.";
 "billiards_group_score_panel_positive" = "Positiv";
 "billiards_group_score_panel_negative" = "Negativ";
 "group_error_applicant_inactive" = "Søkerens konto er inaktiv. Søknaden kan ikke godkjennes.";
-"basketball_auto_buzzer" = "Auto-buzzer";
-"basketball_auto_buzzer_on" = "Automatisk buzzer på (lyder ved 00:00)";
-"basketball_auto_buzzer_off" = "Automatisk buzzer av";
-"scoreboard_sound_disabled_hint" = "Lydeffekter er slått av. Slå dem på i Innstillinger.";
-"linked_score_accept" = "Godta";
-"linked_score_error_title" = "Tilkoblingen mislyktes";
-"linked_score_control_timeout" = "Ta over · Tidsavbrudd · Prøv på nytt";
-"watch_sync_hero_title" = "Klokkekobling";
-"linked_score_takeover" = "Ta over";
-"linked_score_persistence_failed" = "Telefon–klokke-kobling · Lagring mislyktes: %@";
-"linked_score_sync_timeout" = "Tidsavbrudd · Venter på synkronisering";
-"watch_link_title" = "Klokkekobling";
-"linked_score_phone_started_scoreboard" = "Telefon–klokke-kobling · Spillet startet";
-"linked_score_reject" = "Avvis";
 
-"linked_score_simultaneous_edit" = "Det ble gjort endringer på begge enhetene. Sjekk stillingen.";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "Verktøy";
+"home_all_items" = "Alle prosjekter";
 "watch_team_red" = "Rød";
 "watch_team_blue" = "Blå";
 "badminton_singles_doubles" = "Single / Double";
-"sets_label" = "Sett";
-"best_of_3_sets" = "Best av 3";
-"best_of_5_sets" = "Best av 5";
-"best_of_7_sets" = "Best av 7";
-"sets_3_best_of_2" = "Best av 3";
-"sets_5_best_of_3" = "Best av 5";
-"tool_points_table" = "Stilling";
-"time_tool_title" = "Flippklokke";
-"legal_consent_toggle" = "Godta vilkårene for bruk og personvernerklæringen";
-"record_start_time" = "Starttid";
-"linked_score_confirm_title" = "Telefon–klokke-kobling?";
-"linked_score_setup_rules_sets" = "%d sett";
-"linked_score_sport_badminton" = "🏸 Badminton singler";
-"linked_score_sport_badminton_doubles" = "🏸 Badminton double";
-"linked_score_sport_pingpong" = "🏓 Bordtennissingler";
-"linked_score_sport_pingpong_doubles" = "🏓 Bordtennisdobler";
-"linked_score_sport_tennis" = "🎾 Tennissingler";
-"linked_score_sport_tennis_doubles" = "🎾 Tennisdobler";
-"linked_score_sport_pickleball" = "🏓 Pickleball-singler";
-"linked_score_sport_pickleball_doubles" = "🏓 Pickleball-dobler";
-"linked_score_sport_archery" = "🏹 Bueskyting";
-"linked_score_sport_snooker" = "🎱 Snooker";
-"watch_sync_usage_title" = "Slik bruker du";
-"linked_score_connected" = "Tilkoblet";
-"cast_title" = "Ekstern skjerm";
-
-
-/* Additional UI copy */
-"home_all_items" = "Alle prosjekter";
 "cube_hold_to_start" = "Hold inne i 0,5 sekunder for å starte";
 "cube_hold" = "Hold inne for å starte";
 "guandan_level" = "Nivå";
@@ -2860,12 +2841,18 @@
 "basketball_setup_title" = "Basketball: Oppsett";
 "badminton_setup_title" = "Badminton: Oppsett";
 "tennis_setup_title" = "Tennis: Oppsett";
+"sets_label" = "Sett";
+"best_of_3_sets" = "Best av 3";
+"best_of_5_sets" = "Best av 5";
+"best_of_7_sets" = "Best av 7";
 "tennis_games_per_set_label" = "Game per sett";
 "tennis_set_tiebreak_label" = "Tiebreak";
 "tennis_set_count_label" = "Sett";
 "tennis_tiebreak_label" = "Tiebreak";
 "tennis_auto_change_sides" = "Bytt side automatisk";
 "sets_1" = "1 sett";
+"sets_3_best_of_2" = "Best av 3";
+"sets_5_best_of_3" = "Best av 5";
 "badminton_auto_change_sides" = "Bytt side automatisk";
 "team_or_player_name" = "Lag- eller spillernavn";
 "tap_to_quick_use" = "Trykk for å starte med én gang";
@@ -2882,10 +2869,12 @@
 "halftime_break" = "Pause mellom omgangene";
 "rest_title_set_end" = "Sett %d fullført";
 "rest_title_mid_game" = "Sett %d · Pause midt i sett";
+"tool_points_table" = "Stilling";
 "random_grouping" = "Tilfeldig lag";
 "no_players" = "Ingen spillere";
 "add_player" = "Legg til spiller";
 "add_player_title" = "Legg til spiller";
+"time_tool_title" = "Flippklokke";
 "enter_barrage_content" = "Skriv inn den rullende meldingen";
 "barrage_content" = "Rullende melding";
 "archery_wait_turn" = "Den andre siden skyter neste";
@@ -2914,6 +2903,7 @@
 "legal_summary_title" = "Hvordan vi bruker data";
 "legal_summary_body" = "• Poeng, tidtakere, kampregistreringer og reservasjoner lagres på denne enheten.\n• Appen bruker Umeng Analytics, et tredjeparts-SDK, til å måle appbruken og forbedre brukeropplevelsen. Se personvernerklæringen for mer informasjon.";
 "legal_consent_checkbox_markdown" = "Jeg har lest og godtar [Vilkår for bruk](%@) og [Personvernerklæring](%@)";
+"legal_consent_toggle" = "Godta vilkårene for bruk og personvernerklæringen";
 "legal_decline" = "Ikke nå";
 "legal_decline_title" = "Ditt samtykke er nødvendig";
 "legal_decline_message" = "Før du samtykker, starter ikke appen Umeng Analytics, og hovedfunksjonene er utilgjengelige. Du kan lukke appen og bestemme deg senere.";
@@ -2928,6 +2918,7 @@
 "language_restart_note" = "Start appen på nytt for å bruke det nye språket";
 "share_match_record" = "Kamphistorikk";
 "deleting_record" = "Sletter posten …";
+"record_start_time" = "Starttid";
 "record_end_time" = "Sluttid";
 "set_end_winner_format" = "Sett %d fullført · %@ vinner";
 "schedule_entry_hint" = "Se tidsplanen og opprett bestillinger";
@@ -2957,20 +2948,39 @@
 "linked_score_watch_start_guide_message" = "Trykk på klokkeknappen til høyre for å sende kampen. Klokken styrer poengføringen, mens telefonen viser stillingen og lagrer registreringen.";
 "linked_score_watch_rejected" = "Forespørselen om sammenkoblet poengføring ble avslått på klokken.";
 "linked_score_watch_timeout" = "Tiden for å bekrefte på klokken er utløpt.";
+"linked_score_takeover" = "Ta over";
 "linked_score_resync" = "Synkroniser stillingen";
 "linked_score_end" = "Avslutt sammenkoblet poengføring";
 "linked_watch_backgrounded" = "⚠️ Klokkeappen gikk til bakgrunnen. Vil du overta poengføringen?";
 "linked_score_watch_reclaim_title" = "Klokken ber om å styre stillingen";
 "linked_score_watch_reclaim_message" = "Vil du la klokken overta poengføringen? Du har 5 sekunder til å svare.";
 "linked_score_phone_follower" = "Klokken styrer poengføringen";
+"linked_score_confirm_title" = "Telefon–klokke-kobling?";
+"linked_score_phone_started_scoreboard" = "Telefon–klokke-kobling · Spillet startet";
+"linked_score_accept" = "Godta";
+"linked_score_reject" = "Avvis";
 "linked_score_setup_rules" = "%1$d sett · %2$d poeng";
+"linked_score_setup_rules_sets" = "%d sett";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 Badminton singler";
+"linked_score_sport_badminton_doubles" = "🏸 Badminton double";
+"linked_score_sport_pingpong" = "🏓 Bordtennissingler";
+"linked_score_sport_pingpong_doubles" = "🏓 Bordtennisdobler";
+"linked_score_sport_tennis" = "🎾 Tennissingler";
+"linked_score_sport_tennis_doubles" = "🎾 Tennisdobler";
+"linked_score_sport_pickleball" = "🏓 Pickleball-singler";
+"linked_score_sport_pickleball_doubles" = "🏓 Pickleball-dobler";
+"linked_score_sport_archery" = "🏹 Bueskyting";
 "linked_score_sport_eight_ball" = "🎱 8-ball";
 "linked_score_sport_nine_ball" = "🎱 9-ball chase";
+"linked_score_sport_snooker" = "🎱 Snooker";
+"watch_link_title" = "Klokkekobling";
 "watch_link_help" = "Velg «Start på Apple Watch» i oppsettet for en støttet sport. Før poeng på klokken og følg stillingen på telefonen.";
+"watch_sync_hero_title" = "Klokkekobling";
 "watch_sync_hero_description" = "Synkroniser stillingen direkte mellom telefonen og klokken, del lagrede navn og motta automatisk registreringer av kamper og skuddtreninger som er avsluttet på klokken.";
 "watch_sync_action_refresh" = "Oppdater";
+"watch_sync_usage_title" = "Slik bruker du";
 "watch_sync_usage_prerequisite" = "Installer iScoreboard på telefonen og klokken, og hold dem sammenkoblet.";
 "watch_sync_usage_tab_live_scoring" = "Løpende poengføring";
 "watch_sync_usage_tab_common_names" = "Lagrede navn";
@@ -3027,6 +3037,8 @@
 "setup_break_side" = "Åpningsstøt i første frame";
 "foosball_default_red_doubles" = "Rød A/Rød B";
 "foosball_default_blue_doubles" = "Blå A/Blå B";
+"eight_ball_race_to" = "Løp til";
+"eight_ball_race_help_detail" = "Velg 3. Den som først vinner 3 partier, vinner kampen.";
 "eight_ball_team1_gets" = "Handicap · Rød";
 "eight_ball_team2_gets" = "Handicap · Blå";
 "eight_ball_handicap_racks_format" = "Handicap (partier): %d";
@@ -3056,6 +3068,7 @@
 "record_date" = "Kampdato";
 "tennis_point_score" = "Poeng";
 "watch_set_end_format" = "Sett %d fullført";
+"linked_score_error_title" = "Tilkoblingen mislyktes";
 "linked_score_force_takeover" = "Tving overtakelse";
 "linked_score_force_takeover_confirm" = "Ta over likevel";
 "linked_score_force_takeover_warning" = "Handlinger på klokken som ikke er synkronisert, kan gå tapt. Telefonen fortsetter fra den sist bekreftede stillingen.";
@@ -3065,28 +3078,38 @@
 "linked_score_phone_controller" = "Telefonen styrer poengføringen";
 "linked_score_watch_controller" = "Klokken styrer poengføringen";
 "linked_score_watch_control_readonly_toast" = "Klokken styrer poengføringen";
+"linked_score_connected" = "Tilkoblet";
 "linked_score_disconnected" = "Ikke tilkoblet";
 "linked_score_interrupted" = "Forbindelsen ble avbrutt";
+"linked_score_persistence_failed" = "Telefon–klokke-kobling · Lagring mislyktes: %@";
+"linked_score_control_timeout" = "Ta over · Tidsavbrudd · Prøv på nytt";
+"linked_score_sync_timeout" = "Tidsavbrudd · Venter på synkronisering";
 "soft_tennis_games_per_set" = "Game per sett";
 "official_break_countdown" = "%d sekunder igjen av pausen";
 "official_break_skip" = "Hopp over pausen";
 "official_break_start" = "Start den offisielle pausen";
 "record_note_empty" = "Legg til en merknad";
+"cast_title" = "Ekstern skjerm";
 "cast_disconnected" = "Ikke tilkoblet";
 "cast_official_break" = "Offisiell pause";
 "cast_shot_clock_format" = "Skuddklokke %d";
 "record_note_more_actions" = "Flere notathandlinger";
 "record_note_voice_play_failed" = "Kunne ikke spille av talenotatet. Prøv igjen.";
 "sync_display_waiting_message" = "Åpne en resultattavle på kontrolleren";
+"basketball_auto_buzzer" = "Auto-buzzer";
+"basketball_auto_buzzer_on" = "Automatisk buzzer på (lyder ved 00:00)";
+"basketball_auto_buzzer_off" = "Automatisk buzzer av";
+"scoreboard_sound_disabled_hint" = "Lydeffekter er slått av. Slå dem på i Innstillinger.";
+
 "linked_score_shared_mode" = "Før poeng på begge enheter";
 "linked_score_shared_start_guide_message" = "Trykk på klokkeknappen. Når forespørselen er godtatt, kan du føre poeng på begge enheter.";
 "linked_score_rename_unavailable" = "Avslutt den delte poengføringen før du endrer spillernes navn.";
 "linked_score_reset_unavailable" = "Når poengføringen er delt, må du avslutte den pågående kampen før du starter en ny.";
 "watch_sync_shared_usage_step_2" = "Send kampen til klokken. Når forespørselen er godtatt, kan du føre poeng på begge enheter.";
 "watch_sync_shared_usage_step_3" = "Stillingen oppdateres på begge enheter. Telefonen lagrer kampen når du avslutter den.";
+"linked_score_simultaneous_edit" = "Det ble gjort endringer på begge enhetene. Sjekk stillingen.";
 
-"group_result_confirmed_toast" = "Resultatet er bekreftet og tatt med i stillingen";
-"group_result_submitted_toast" = "Resultatet er sendt inn og venter på bekreftelse";
+/* Activity match actions */
 "group_activity_edit_lineup" = "Planlegg kamper";
 "group_activity_all_sessions" = "Se kamper";
 "group_activity_session_detail" = "Kampdetaljer";

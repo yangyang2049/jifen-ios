@@ -90,6 +90,7 @@ struct TenSecondChallengeView: View {
         }
         .navigationTitle(NSLocalizedString("ten_second_title", comment: "Stop the Clock title"))
         .navigationBarTitleDisplayMode(.inline)
+        .keepsScreenAwake()
         .onAppear {
             checkAndShowHint()
         }

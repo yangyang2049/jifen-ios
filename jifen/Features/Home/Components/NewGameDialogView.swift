@@ -24,6 +24,8 @@ struct NewGameDialogView: View {
     var sourcePage: SourcePage = .home
 
     @State private var selectedTab: NewGameDialogTab = .score
+    @State private var scoreScrollPosition = ScrollPosition(edge: .top)
+    @State private var timerScrollPosition = ScrollPosition(edge: .top)
 
     /// 计分 Tab：全部计分项目（英文界面隐藏毽球/气排球）
     private static var scoreGameTypes: [GameType] { GameCatalog.selectableScoreboardGameTypes }
@@ -44,20 +46,22 @@ struct NewGameDialogView: View {
                 .padding(.bottom, Theme.md)
 
                 GeometryReader { geo in
-                    ScrollView {
-                        LazyVGrid(columns: GameTypeGridLayout.columns(containerWidth: geo.size.width), spacing: GameTypeGridLayout.spacing) {
-                            if selectedTab == .score {
-                                ForEach(Self.scoreGameTypes, id: \.self) { gameType in
-                                    gameItem(gameType: gameType)
-                                }
-                            } else {
-                                ForEach(Self.timerGameTypes, id: \.self) { gameType in
-                                    gameItem(gameType: gameType)
-                                }
-                            }
-                        }
-                        .padding(.horizontal, Theme.lg)
-                        .padding(.vertical, Theme.md)
+                    let columns = GameTypeGridLayout.columns(containerWidth: geo.size.width)
+                    switch selectedTab {
+                    case .score:
+                        gameGridScrollView(
+                            gameTypes: Self.scoreGameTypes,
+                            columns: columns,
+                            scrollPosition: $scoreScrollPosition
+                        )
+                        .id(NewGameDialogTab.score)
+                    case .timer:
+                        gameGridScrollView(
+                            gameTypes: Self.timerGameTypes,
+                            columns: columns,
+                            scrollPosition: $timerScrollPosition
+                        )
+                        .id(NewGameDialogTab.timer)
                     }
                 }
             }
@@ -73,6 +77,23 @@ struct NewGameDialogView: View {
         .accessibilityIdentifier("new_game_dialog")
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+    }
+
+    private func gameGridScrollView(
+        gameTypes: [GameType],
+        columns: [GridItem],
+        scrollPosition: Binding<ScrollPosition>
+    ) -> some View {
+        ScrollView {
+            LazyVGrid(columns: columns, spacing: GameTypeGridLayout.spacing) {
+                ForEach(gameTypes, id: \.self) { gameType in
+                    gameItem(gameType: gameType)
+                }
+            }
+            .padding(.horizontal, Theme.lg)
+            .padding(.vertical, Theme.md)
+        }
+        .scrollPosition(scrollPosition)
     }
 
     private func gameItem(gameType: GameType) -> some View {

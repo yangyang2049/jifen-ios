@@ -177,7 +177,9 @@ struct SimpleScoreboardView: View {
         .lockOrientation(.landscape)
         .overlay(alignment: .bottom) {
             if let matchTimeToast {
-                ToastView(message: matchTimeToast).padding(.bottom, 96)
+                ToastView(message: matchTimeToast)
+                    .padding(.bottom, 96)
+                    .allowsHitTesting(false)
             }
         }
         .registerParticipantSetupOnAppear(recordID: recordID, selections: registersParticipantOwner ? [:] : nil)

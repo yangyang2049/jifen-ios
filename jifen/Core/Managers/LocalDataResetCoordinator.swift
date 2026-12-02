@@ -74,7 +74,7 @@ struct LocalDataResetCoordinator {
             } catch {
                 failures.append(LocalDataResetFailure(
                     category: step.category,
-                    message: error.localizedDescription
+                    message: UserFacingError.message(for: error)
                 ))
             }
         }

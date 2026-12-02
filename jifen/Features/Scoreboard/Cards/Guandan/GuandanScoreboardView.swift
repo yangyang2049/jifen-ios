@@ -705,7 +705,9 @@ struct GuandanScoreboardView: View {
         .onChange(of: matchClockSession?.isVisible) { _, _ in saveRecord() }
         .overlay(alignment: .bottom) {
             if let matchTimeToast {
-                ToastView(message: matchTimeToast).padding(.bottom, 96)
+                ToastView(message: matchTimeToast)
+                    .padding(.bottom, 96)
+                    .allowsHitTesting(false)
             }
         }
         .onDisappear {

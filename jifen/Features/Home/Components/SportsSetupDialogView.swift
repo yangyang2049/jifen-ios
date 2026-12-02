@@ -162,16 +162,11 @@ struct SportsSetupDialogView: View {
 
     var body: some View {
         AdaptiveSetupDialogLayout(maxHeight: maxDialogHeight) {
-            HStack(spacing: 6) {
-                AppCatalogIcon(gameType: gameType, size: 20)
-                Text(getProjectTitle())
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundColor(Theme.textPrimary)
-                    .accessibilityIdentifier("sports_setup_title")
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .padding(.horizontal, Theme.md)
+            SetupDialogHeaderTitle(
+                gameType: gameType,
+                title: getProjectTitle(),
+                titleAccessibilityIdentifier: "sports_setup_title"
+            )
         } content: { maxContentHeight in
             ScrollViewReader { scrollProxy in
                 AdaptiveSetupDialogScrollView(maxHeight: maxContentHeight) {
@@ -194,8 +189,10 @@ struct SportsSetupDialogView: View {
                             focusedSetupFieldID = $0
                         }
                     }
+                    .disabled(isSendingSetupToWatch)
                     .padding(.horizontal, 20)
-                    .padding(.vertical, Theme.md)
+                    .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
+                    .padding(.bottom, Theme.md)
                 }
                 .task(id: SetupFieldScrollTarget(fieldID: focusedSetupFieldID, viewportHeight: maxContentHeight)) {
                     guard let fieldID = focusedSetupFieldID else { return }

@@ -123,7 +123,8 @@ struct ScoreboardTemplate: View {
         config: TemplateConfig,
         typographySession: ScoreboardTypographySession? = nil,
         showsReset: Bool = true,
-        onBack: (() -> Void)? = nil
+        onBack: (() -> Void)? = nil,
+        initialShowMenu: Bool = false
     ) {
         self._config = State(initialValue: config)
         self._typographySession = State(initialValue: typographySession ?? ScoreboardTypographySession(
@@ -132,11 +133,12 @@ struct ScoreboardTemplate: View {
         self._appearance = State(initialValue: ScoreboardAppearanceSnapshot.current(
             styleID: ScoreboardStyleID(gameType: config.gameType)
         ))
+        self._showMenu = State(initialValue: initialShowMenu)
         self.contentOverlayProvider = config.contentOverlayProvider
         self.showsReset = showsReset
         self.onBack = onBack
     }
-    @State private var showMenu: Bool = false
+    @State private var showMenu: Bool
     @State private var isEditMode: Bool = false
     @State private var showToast: Bool = false
     @State private var toastMessage: String = ""
@@ -149,7 +151,6 @@ struct ScoreboardTemplate: View {
     @State private var preferences = PreferencesManager.shared
     @State private var chromeButtonsVisible = true
     @State private var immersiveGeneration = 0
-    @State private var previousIdleTimerDisabled: Bool?
     @State private var showDisplaySettings = false
     @State private var styleEditorUiState = ScoreboardStyleEditorUiState()
     @State private var styleEditorController: ScoreboardStyleEditorController?
@@ -520,13 +521,14 @@ struct ScoreboardTemplate: View {
                 }
 
                 // 中间层：仅比左右半区高一层，在编辑/底部按钮与菜单之下（如射箭的发球箭头+半区点击）；传入 isEditMode 以便编辑时隐藏/禁用，并传入指示器色
-                if !isEditMode && !isStyleEditing && !showDisplaySettings && !showMenu,
+                if !isEditMode && !isStyleEditing && !showDisplaySettings,
                    !(usesPhotoTheme && hasFootballClock), let provider = contentOverlayProvider {
                     provider(isEditMode, appearance.serverIndicatorColor)
                         .environment(\.scoreboardServerIndicatorStyle, appearance.styleProfileV2.serverIndicatorStyle ?? "arrow")
                         .environment(\.scoreboardServerIndicatorGame, typographySession.styleID.rawValue)
                         .opacity(!hasFootballClock && appearance.styleProfileV2.serverIndicatorHidden ? 0 : 1)
                         .frame(maxHeight: .infinity, alignment: hasFootballClock ? .top : .center)
+                        .allowsHitTesting(!showMenu)
                 }
 
                 if shouldShowImmersiveRevealZones {
@@ -630,17 +632,15 @@ struct ScoreboardTemplate: View {
         .onChange(of: preferences.scoreboardRevision) { _, _ in
             appearance = .current(styleID: typographySession.styleID)
             if !doubleTapSubtractEnabled { cancelPendingTap() }
-            applyScreenAwakePreference()
             updateImmersiveChromeForBlockingState()
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         }
+        .keepsScreenAwake(appearance.keepScreenOn)
         .onAppear {
             config.onEditModeChange?(isEditMode)
             typographySession.reload()
             appearance = .current(styleID: typographySession.styleID)
             photoTitle = UserDefaults.standard.string(forKey: photoTitleKey) ?? ""
-            previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
-            applyScreenAwakePreference()
             revealImmersiveChrome()
             registerScoreboardSync()
         }
@@ -648,9 +648,6 @@ struct ScoreboardTemplate: View {
             cancelPendingTap()
             immersiveGeneration += 1
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
-            if let previousIdleTimerDisabled {
-                UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
-            }
         }
         .scoreboardDisplaySettingsOverlay(
             isPresented: $showDisplaySettings,
@@ -860,7 +857,7 @@ struct ScoreboardTemplate: View {
 
     private var photoScene: some View {
         let style = appearance.styleProfileV2
-        let controls = hasFootballClock && !isStyleEditing && !showDisplaySettings && !showMenu
+        let controls = hasFootballClock && !isStyleEditing && !showDisplaySettings
             ? contentOverlayProvider?(false, appearance.serverIndicatorColor) : nil
         let canSwipe = supportsPanelSwipeScoring && scoringEnabled && !config.viewModel.gameFinished
             && !showMenu && !isStyleEditing && !showDisplaySettings
@@ -881,6 +878,7 @@ struct ScoreboardTemplate: View {
             } : nil,
             touchGuard: appearance.touchGuard, allowsSwipeScoring: canSwipe
         )
+        .allowsHitTesting(!showMenu)
     }
 
     private func photoTeam(screenLeft: Bool) -> ScoreboardPhotoScene.Team {
@@ -1053,10 +1051,6 @@ struct ScoreboardTemplate: View {
             gameType: exactScoreCoreGameType,
             enabled: appearance.touchGuard
         )
-    }
-
-    private func applyScreenAwakePreference() {
-        UIApplication.shared.isIdleTimerDisabled = appearance.keepScreenOn
     }
 
     private func updateImmersiveChromeForBlockingState() {
@@ -1672,6 +1666,7 @@ struct ToastView: View {
                         .fill(Color.black.opacity(0.7))
                 )
                 .padding(.bottom, Self.bottomPadding)
+                .accessibilityIdentifier("scoreboard_toast")
         }
         .transition(.identity)
         .transaction { $0.disablesAnimations = true }

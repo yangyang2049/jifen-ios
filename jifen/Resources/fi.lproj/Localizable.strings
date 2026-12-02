@@ -917,8 +917,6 @@
 "player_b" = "Pelaaja B";
 "snooker_frames" = "Freimit";
 "eight_ball_frames" = "Freimit";
-"eight_ball_race_to" = "Voittoja";
-"eight_ball_race_help_detail" = "Valitse 3, niin ottelun voittaa se, joka voittaa ensin 3 erää.";
 "eight_ball_handicap" = "Tasoitus";
 "eight_ball_left_lets_right" = "Vasen antaa";
 "eight_ball_right_lets_left" = "Oikea antaa";
@@ -1110,6 +1108,8 @@
 "aa_enter_valid_amount" = "Anna kelvollinen summa";
 "add_score" = "Lisää pisteet";
 "archery_repeat_shoot_off" = "Sama etäisyys. Jatka ratkaisunuolilla.";
+"archery_shoot_off_both_missed" = "Molemmat nuolet menivät ohi";
+"archery_shoot_off_another_arrow" = "Ampukaa kumpikin vielä yksi nuoli";
 "boxing_end_round" = "Päätä erä";
 "custom" = "Mukautettu";
 "doudizhu_base_score" = "Peruspisteet";
@@ -1281,6 +1281,11 @@
 "cast_match_finished" = "Ottelu päättynyt";
 "cast_winner_format" = "%@ Voittaa";
 "cast_result_draw" = "Tulos vahvistettu";
+"multi_score_cast_settings" = "Näyttöasetukset";
+"multi_score_display_previous" = "Edellinen näyttösivu";
+"multi_score_display_next" = "Seuraava näyttösivu";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "Näyttösivu %d/%d, pelaajat %d–%d";
 
 "record_note_action" = "Muistiinpano";
 "record_note_title" = "Huomautuksia";
@@ -1559,6 +1564,7 @@
 "membership_unknown_result" = "Tuntematon ostotulos";
 "network_invalid_response" = "Virheellinen palvelimen vastaus";
 "network_request_failed" = "Pyyntö epäonnistui. Yritä myöhemmin uudelleen.";
+"operation_could_not_complete" = "Toimintoa ei voitu suorittaa loppuun.";
 "qr_login_confirm_title" = "Vahvista Web-sisäänkirjautuminen";
 "qr_login_expired" = "QR-koodi vanhentunut";
 "qr_login_invalid" = "Ei kelvollinen iScoreboard-kirjautumisen QR-koodi";
@@ -1606,6 +1612,7 @@
 "voice_call_note_volleyball_en" = "Kansainväliset kuulutukset · Vain pistetilanne (3–2)";
 "voice_call_note_squash_zh" = "Kiinankieliset kuulutukset · 3–2 · 10–10 = 10 (Tasatilanne)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · Tasatilanne = “all” · Pelipallo = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "Tilin käyttäjä";
 "group_active_30d" = "Aktiivinen viimeisen 30 päivän aikana";
@@ -1801,15 +1808,6 @@
 "group_lineup_conflict" = "Päällekkäisissä otteluissa on oltava eri kentät ja pelaajat.";
 "group_multi_match_hint" = "Toiminta voi sisältää useita otteluita. Jäsenet ilmoittautuvat toimintaan; valitse otteluita järjestettäessä kuhunkin kaksinpeliin 2 tai nelinpeliin 4 ilmoittautunutta jäsentä.";
 "group_single_match_hint" = "Jokainen toiminta vastaa yhtä ottelua. Valitse 2 ilmoittautunutta jäsentä kaksinpeliin tai 4 nelinpeliin.";
-"group_rate_limited" = "Liian monta pyyntöä. Yritä myöhemmin uudelleen.";
-"group_create_daily_limit" = "Olet saavuttanut ryhmien luomisen 24 tunnin rajan. Yritä myöhemmin uudelleen.";
-"group_join_daily_limit" = "Olet saavuttanut ryhmiin liittymisen 24 tunnin rajan. Yritä myöhemmin uudelleen.";
-"group_pending_request_limit" = "Liian monta liittymispyyntöä odottaa hyväksyntää. Odota päätöksiä tai peruuta osa pyynnöistä.";
-"group_request_daily_limit" = "Ryhmä on saavuttanut liittymispyyntöjen 24 tunnin rajan. Yritä myöhemmin uudelleen.";
-"group_join_cooldown" = "Hylkäyksen jälkeen voit hakea uudelleen vasta 24 tunnin kuluttua.";
-"group_result_group_daily_limit" = "Ryhmä on saavuttanut tulosten 24 tunnin rajan. Yritä myöhemmin uudelleen.";
-"group_result_submitter_daily_limit" = "Olet saavuttanut tulosten lähettämisen 24 tunnin rajan. Yritä myöhemmin uudelleen.";
-"group_not_coach" = "Vain valmentaja voi suunnitella harjoituskertoja.";
 "group_activity_count" = "%1$d/%2$d ilmoittautunut";
 "group_activity_create_admin_hint" = "Ryhmän omistaja tai ylläpitäjä luo tapahtumat";
 "group_activity_direct_hint" = "Valitse suoraan kaikista aktiivisista ryhmän jäsenistä; ilmoittautumista ei tarvita.";
@@ -1847,6 +1845,16 @@
 "group_ranking_sets" = "Pisteet";
 "group_ranking_title" = "%@ – sijoitukset";
 "group_ranking_wins" = "voitot";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "Liian monta pyyntöä. Yritä myöhemmin uudelleen.";
+"group_create_daily_limit" = "Olet saavuttanut ryhmien luomisen 24 tunnin rajan. Yritä myöhemmin uudelleen.";
+"group_join_daily_limit" = "Olet saavuttanut ryhmiin liittymisen 24 tunnin rajan. Yritä myöhemmin uudelleen.";
+"group_pending_request_limit" = "Liian monta liittymispyyntöä odottaa hyväksyntää. Odota päätöksiä tai peruuta osa pyynnöistä.";
+"group_request_daily_limit" = "Ryhmä on saavuttanut liittymispyyntöjen 24 tunnin rajan. Yritä myöhemmin uudelleen.";
+"group_join_cooldown" = "Hylkäyksen jälkeen voit hakea uudelleen vasta 24 tunnin kuluttua.";
+"group_result_group_daily_limit" = "Ryhmä on saavuttanut tulosten 24 tunnin rajan. Yritä myöhemmin uudelleen.";
+"group_result_submitter_daily_limit" = "Olet saavuttanut tulosten lähettämisen 24 tunnin rajan. Yritä myöhemmin uudelleen.";
+"group_not_coach" = "Vain valmentaja voi suunnitella harjoituskertoja.";
 "group_training_results_locked" = "Tuloksia sisältävien ohjelmien ajat ja pelaajat säilyvät. Paikkaa ja muistiinpanoa voi muokata.";
 "group_temporary_hint" = "Tilapäiset jäsenet eivät tarvitse tiliä, ja heidät voi lisätä tuloksia syötettäessä.";
 
@@ -1859,7 +1867,6 @@
 "group_added_members" = "Lisätty";
 "group_authority_confirm" = "Vahvista tulos";
 "group_batch_names_hint" = "Yksi nimi riville";
-"group_beta_notice" = "Ryhmät ovat beetavaiheessa. Jotkin toiminnot voivat muuttua. Kiitos varhaisesta kokeilusta.";
 "group_cancel_dissolve" = "Peru ryhmän purkaminen";
 "group_cancel_dissolve_hint" = "Palauta tämä ryhmä salliaksesi tapahtumat ja pisteiden laskun.";
 "group_cancel_training_hint" = "Päättyneet ottelut säilyvät historiassa. Aloitetut voi pelata loppuun.";
@@ -1868,6 +1875,7 @@
 "group_clear_seat" = "Tyhjennä";
 "group_common_names" = "Tallennetut nimet";
 "group_complete_activity" = "Päätä tapahtuma";
+"group_complete_confirm" = "Varmista ennen tapahtuman päättämistä, että kaikki ottelut on käsitelty.";
 "group_completion_mode" = "Ottelun päättyminen";
 "group_default_rules" = "Urheiluoletus";
 "group_discard_upload" = "Hylkää lähetys";
@@ -1936,6 +1944,8 @@
 "group_notice_activity_cancelled" = "Tapahtuma peruttu";
 "group_notice_result_pending" = "Tulos odottaa vahvistusta";
 "group_notice_result_confirmed" = "Tulos vahvistettu";
+"group_result_confirmed_toast" = "Tulos on vahvistettu ja laskettu sijoituksiin";
+"group_result_submitted_toast" = "Tulos on lähetetty ja odottaa vahvistusta";
 "group_notice_result_voided" = "Tulos mitätöity";
 "group_notice_role_changed" = "Roolisi on muuttunut";
 "group_notice_member_removed" = "Sinut on poistettu ryhmästä";
@@ -2009,15 +2019,17 @@
 "group_empty_activities_hint" = "Luo aktiviteetti, johon jäsenet voivat ilmoittautua. Ilmoittautuminen sulkeutuu paikkojen täyttyessä.";
 "group_temp_import_names" = "Tuo tallennetut nimet";
 "group_temp_import_count" = "Tuo (%1$d)";
+"group_notice_target_unavailable" = "Tämä sisältö ei ole saatavilla tai sinulla ei enää ole siihen pääsyä.";
 "group_result_information" = "Ottelun tiedot";
 "group_result_actions" = "Tuloksen toiminnot";
 "group_peer_confirmation" = "Vastustajan vahvistus";
-"group_notice_target_unavailable" = "Tämä sisältö ei ole saatavilla tai sinulla ei enää ole siihen pääsyä.";
+
+/* Group system notifications */
+"group_push_settings" = "Ilmoitusasetukset";
 "group_push_enabled" = "Ryhmän ilmoitukset";
 "group_push_group_enabled" = "Vastaanota tämän ryhmän ilmoituksia";
 "group_push_inbox_kept" = "Näiden poistaminen käytöstä säilyttää sovelluksen sisäiset ilmoitukset ja nykyiset toimintamuistutukset.";
 "group_push_permission" = "Ota järjestelmäilmoitukset käyttöön";
-"group_push_settings" = "Ilmoitusasetukset";
 
 // Shared group form controls
 "group_inline_seat_hint" = "Valitse paikka ja sitten jäsen";
@@ -2035,34 +2047,45 @@
 "group_activity_my_registration" = "Oma ilmoittautuminen";
 "group_match_score" = "Ottelutulos";
 
+"group_best_of_format" = "Paras %1$@:stä (%2$@ voittoa tarvitaan)";
+
+"group_best_of_tennis_format" = "Paras %1$@:stä (%2$@ voittoa tarvitaan)";
+
+"group_temporary_member_count" = "%d jäsentä";
+
 "group_lookup_available" = "Avoin";
 
-/* Group beta notice card. */
-"group_beta_badge" = "Beeta";
-"group_beta_supported_label" = "Saatavilla nyt";
-"group_beta_feedback_prompt" = "Ongelmia tai ehdotuksia?";
-"group_beta_feedback_action" = "Lähetä palautetta";
+"group_lookup_full_short" = "Täynnä";
+
+"group_lookup_closed_short" = "Suljettu";
+
+"group_lookup_archived_short" = "Arkistoitu";
+
+"group_lookup_closing_short" = "Puretaan";
+
+"group_lookup_pending_short" = "Odottaa käsittelyä";
+
+"group_lookup_member_short" = "Liitytty";
+
+"group_lookup_unavailable_short" = "Ei saatavilla";
+
+"group_join_scan_hint" = "Skannaa ryhmän QR-koodi";
+
+"group_join_number_hint" = "6–8 numeroa. Pyydä ryhmän omistajalta.";
+
+"group_request_join" = "Pyydä liittymistä";
+
+"group_member_count_single" = "%d jäsen";
+
+"group_member_count_short" = "%d jäsentä";
+
+"group_overdue_tasks" = "Myöhässä olevat tehtävät";
 
 "group_member_results_title" = "Jäsenen tulokset";
 
 "group_removed_members_expand" = "Laajenna";
 "group_removed_members_collapse" = "Supista";
-"group_best_of_format" = "Paras %1$@:stä (%2$@ voittoa tarvitaan)";
-"group_member_count_single" = "%d jäsen";
-"group_member_count_short" = "%d jäsentä";
-"group_lookup_closed_short" = "Suljettu";
-"group_lookup_closing_short" = "Puretaan";
-"group_lookup_member_short" = "Liitytty";
-"group_lookup_unavailable_short" = "Ei saatavilla";
-"group_join_scan_hint" = "Skannaa ryhmän QR-koodi";
-"group_join_number_hint" = "6–8 numeroa. Pyydä ryhmän omistajalta.";
-"group_request_join" = "Pyydä liittymistä";
-"group_overdue_tasks" = "Myöhässä olevat tehtävät";
-"group_apply_shift" = "Ota muutokset käyttöön";
-"group_transfer_submit" = "Siirrä";
-"group_rename_member" = "Nimeä uudelleen";
-"group_set_admin" = "Nimitä ylläpitäjäksi";
-"group_set_member" = "Poista ylläpitäjän rooli";
+
 "group_confirm_authority_message" = "Kaikki pelaajat ovat tilapäisiä jäseniä tai vastapuolella ei ole tilillistä pelaajaa, joka voisi vahvistaa. Omistajan on tarkistettava pelaajat ja pisteet. Vahvistus lisää tuloksen ottelutietoihin ja merkitsee omistajan vahvistajaksi.";
 "group_confirm_result_message" = "Vahvistettu tulos lasketaan molempien osapuolten ottelutietoihin, eikä sitä voi muokata. Korjaus edellyttää tuloksen mitätöimistä.";
 "group_confirm_member_message" = "Vahvista pelaajat ja pisteet, jotta tulos lisätään ottelutietoihin. Pyydä ylläpitäjää mitätöimään alkuperäinen tulos, jos se vaatii korjausta.";
@@ -2072,14 +2095,22 @@
 "group_void_confirmed_message" = "Tulosta ei enää lasketa ottelutilastoihin. Molempien osapuolten tilastot ja sijoitukset lasketaan uudelleen. Alkuperäiset pisteet ja syy näkyvät edelleen ryhmän jäsenille. Pelaajille ja lähettäjälle ilmoitetaan.";
 "group_remove_member_message" = "Poistetaanko %@? Hänen on pyydettävä liittymistä uudelleen.";
 "group_reload_version_message" = "Hylätäänkö otteluohjelman tallentamattomat muutokset ja ladataanko viimeksi tallennettu ohjelma?";
+"group_apply_shift" = "Ota muutokset käyttöön";
+
+"group_transfer_submit" = "Siirrä";
+
 "group_transfer_confirmation" = "Siirretäänkö omistajuus käyttäjälle %@? Sinusta tulee tavallinen jäsen.";
+
 "group_approve_confirmation" = "%@ liittyy ryhmän jäseneksi ja voi nähdä tapahtumat ja tulokset.";
+
 "group_reject_confirmation" = "Hylkäyksen jälkeen käyttäjän %@ on lähetettävä uusi pyyntö.";
-"group_lookup_full_short" = "Täynnä";
-"group_lookup_archived_short" = "Arkistoitu";
-"group_lookup_pending_short" = "Odottaa käsittelyä";
-"group_temporary_member_count" = "%d jäsentä";
-"group_best_of_tennis_format" = "Paras %1$@:stä (%2$@ voittoa tarvitaan)";
+
+"group_rename_member" = "Nimeä uudelleen";
+
+"group_set_admin" = "Nimitä ylläpitäjäksi";
+
+"group_set_member" = "Poista ylläpitäjän rooli";
+
 "group_rename_member_title" = "Nimeä uudelleen";
 
 "group_copy_transfer_title" = "Siirrä omistajuus";
@@ -2194,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "Aiemmat tapahtumat";
 
-"group_copy_beta_feedback_action" = "Lähetä palautetta";
 
 "group_copy_doubles" = "Nelinpeli";
 
@@ -2230,7 +2260,6 @@
 
 "group_copy_group_qr" = "Ryhmän QR-koodi";
 
-"group_copy_beta_notice" = "Ryhmät ovat beetavaiheessa. Jotkin toiminnot voivat muuttua. Kiitos varhaisesta kokeilusta.";
 
 "group_copy_created" = "Ryhmä luotu";
 
@@ -2374,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "Ryhmän omistaja tai ylläpitäjä luo tapahtumat";
 
-"group_copy_beta_badge" = "Beeta";
 
 "group_copy_add_set" = "Lisää pelin tulos";
 
@@ -2386,7 +2414,6 @@
 
 "group_copy_join_message" = "Liittymispyynnön viesti (valinnainen)";
 
-"group_copy_beta_supported_label" = "Saatavilla nyt";
 
 "group_copy_open" = "Liity suoraan";
 
@@ -2438,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "Myöhässä olevat tehtävät";
 
-"group_copy_beta_feedback_prompt" = "Ongelmia tai ehdotuksia?";
 
 "group_copy_invite" = "Kutsu joukkuetovereita";
 
@@ -2482,6 +2508,8 @@
 "group_notice_training_changed" = "Harjoitus päivitetty";
 "group_notice_training_cancelled" = "Harjoitus peruttu";
 "group_notice_leave_changed" = "Poissaolo päivitetty";
+
+/* Group report evidence */
 "group_report_evidence_title" = "Kuvatodisteet (valinnainen)";
 "group_report_evidence_hint" = "Enintään 3 JPG- tai PNG-kuvaa, enintään 2 MB kukin. Vain sinä ja alusta voitte nähdä ne.";
 "group_report_add_image" = "Lisää kuva";
@@ -2587,18 +2615,15 @@
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "Näyttöasetukset";
-"multi_score_display_previous" = "Edellinen näyttösivu";
-"multi_score_display_next" = "Seuraava näyttösivu";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "Näyttösivu %d/%d, pelaajat %d–%d";
+// Basketball custom duration
 "basketball_period_minutes" = "Neljänneksen kesto (min)";
 "basketball_overtime_minutes" = "Jatkoajan pituus (min)";
 "basketball_edit_timing" = "Muokkaa kestoja";
 "basketball_reset_current_clock" = "Nollaa nykyinen kello arvoon %@";
 "basketball_record_timing" = "%@ · %d min erät · %d min jatkoaika";
 "basketball_custom_fiba_note" = "Mukautettu noudattaa FIBA-sääntöjä.";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "Syötä kokonaisluku väliltä 3–50";
 "multi_score_common_counts" = "Yleiset pelaajamäärät";
@@ -2639,6 +2664,43 @@
 "multi_score_color_rose" = "Ruusu";
 "multi_score_color_clay" = "Terrakotta";
 "multi_score_color_olive" = "Oliivinvihreä";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "Tyyli";
+"style_workbench_reset" = "Palauta oletustyyli";
+"style_workbench_reset_short" = "Nollaa";
+"style_workbench_theme" = "Teema";
+"style_workbench_background" = "Tausta";
+"style_workbench_font" = "Fontti";
+"style_workbench_free" = "Vapaa muokkaus";
+"style_workbench_server" = "Syötön ilmaisin";
+"style_workbench_phone" = "Tämä laite";
+"style_workbench_cast" = "Näytön jako";
+"style_workbench_full_preview" = "Täysi esikatselu";
+"style_workbench_back" = "Takaisin muokkaukseen";
+"style_workbench_current" = "Nykyinen teema";
+"style_workbench_available" = "Saatavilla olevat teemat";
+"style_workbench_photo" = "Valokuvatausta";
+"style_workbench_settings" = "Asetukset";
+"style_workbench_select_photo" = "Valitse kuva";
+"style_workbench_restore_photo" = "Käytä oletustaustaa";
+"style_workbench_dim" = "Taustan himmennys";
+"style_workbench_opacity" = "Paneelin peittävyys";
+"style_workbench_score_font" = "Pistefontti";
+"style_workbench_name_font" = "Nimen fontti";
+"style_workbench_name_default" = "Oletus";
+"style_workbench_name_rounded" = "Pyöristetty";
+"style_workbench_name_serif" = "Serif";
+"style_workbench_server_visible" = "Näytä syöttöilmaisin";
+"style_workbench_match_title" = "Ottelun otsikko";
+"style_workbench_team_name" = "Joukkueen nimi";
+"style_workbench_player_name" = "Pelaajan nimi";
+"style_workbench_main_score" = "Päätulos";
+"style_workbench_set_score" = "Erät";
+"style_workbench_game_score" = "Pelit";
+"style_workbench_set_game_score" = "Erät ja pelit";
+"style_workbench_photo_failed" = "Valokuvaa ei voitu avata. Valitse toinen kuva.";
+"style_workbench_image_advice" = "Käytä vaaka-asennossa olevaa 16:9-kuvaa, esimerkiksi 1920×1080. Kuvat täyttävät näytön keskellä suoritetulla rajauksella.";
 
 "style_server_arrow" = "Oletusnuoli";
 "style_server_sport" = "Urheilukuvake";
@@ -2739,48 +2801,12 @@
 "billiards_group_new_member" = "Väliaikaisen jäsenen nimi";
 "billiards_group_add_member" = "Lisää väliaikainen jäsen";
 "billiards_group_points" = "Nettipisteet";
+"billiards_group_average_points" = "Keskiarvo";
 "billiards_group_wins" = "Voitot";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "Biljardiryhmien versioilmoitus";
 "group_billiards_create_notice_message" = "Biljardiryhmät edellyttävät iScoreboard-versiota %@ tai uudempaa.\n\nUudet versiot julkaistaan vaiheittain eri alustoilla ja sovelluskaupoissa. Jäsenet, jotka eivät ole päivittäneet sovellusta tai joiden alustalla uutta versiota ei vielä ole saatavilla, eivät toistaiseksi voi liittyä biljardiryhmiin tai käyttää niitä.\n\nMuistuta kutsuttuja jäseniä päivittämään sovellus ryhmän luomisen jälkeen. Jos uutta versiota ei vielä ole saatavilla heidän alustallaan, heidän on odotettava sen julkaisua.";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "Tyyli";
-"style_workbench_reset" = "Palauta oletustyyli";
-"style_workbench_reset_short" = "Nollaa";
-"style_workbench_theme" = "Teema";
-"style_workbench_background" = "Tausta";
-"style_workbench_font" = "Fontti";
-"style_workbench_free" = "Vapaa muokkaus";
-"style_workbench_server" = "Syötön ilmaisin";
-"style_workbench_phone" = "Tämä laite";
-"style_workbench_cast" = "Näytön jako";
-"style_workbench_full_preview" = "Täysi esikatselu";
-"style_workbench_back" = "Takaisin muokkaukseen";
-"style_workbench_current" = "Nykyinen teema";
-"style_workbench_available" = "Saatavilla olevat teemat";
-"style_workbench_photo" = "Valokuvatausta";
-"style_workbench_settings" = "Asetukset";
-"style_workbench_select_photo" = "Valitse kuva";
-"style_workbench_restore_photo" = "Käytä oletustaustaa";
-"style_workbench_dim" = "Taustan himmennys";
-"style_workbench_opacity" = "Paneelin peittävyys";
-"style_workbench_score_font" = "Pistefontti";
-"style_workbench_name_font" = "Nimen fontti";
-"style_workbench_name_default" = "Oletus";
-"style_workbench_name_rounded" = "Pyöristetty";
-"style_workbench_name_serif" = "Serif";
-"style_workbench_server_visible" = "Näytä syöttöilmaisin";
-"style_workbench_match_title" = "Ottelun otsikko";
-"style_workbench_team_name" = "Joukkueen nimi";
-"style_workbench_player_name" = "Pelaajan nimi";
-"style_workbench_main_score" = "Päätulos";
-"style_workbench_set_score" = "Erät";
-"style_workbench_game_score" = "Pelit";
-"style_workbench_set_game_score" = "Erät ja pelit";
-"style_workbench_photo_failed" = "Valokuvaa ei voitu avata. Valitse toinen kuva.";
-"style_workbench_image_advice" = "Käytä vaaka-asennossa olevaa 16:9-kuvaa, esimerkiksi 1920×1080. Kuvat täyttävät näytön keskellä suoritetulla rajauksella.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "Maksuton";
@@ -2789,64 +2815,18 @@
 "style_workbench_photo_source_default" = "Oletuskuva";
 "style_workbench_photo_source_custom" = "Oma kuva";
 "style_workbench_photo_crop_notice" = "Kuva rajataan keskeltä niin, että se täyttää näytön";
+
 "billiards_group_switch_to_two" = "Vaihdettiin 2 pelaajaan";
-"group_complete_confirm" = "Varmista ennen tapahtuman päättämistä, että kaikki ottelut on käsitelty.";
 "billiards_group_score_panel_positive" = "Positiivinen";
 "billiards_group_score_panel_negative" = "Negatiivinen";
 "group_error_applicant_inactive" = "Hakijan tili ei ole aktiivinen. Pyyntöä ei voi hyväksyä.";
-"basketball_auto_buzzer" = "Auto-summeri";
-"basketball_auto_buzzer_on" = "Automaattinen summeri päällä (soi ajassa 00:00)";
-"basketball_auto_buzzer_off" = "Automaattinen summeri pois";
-"scoreboard_sound_disabled_hint" = "Äänitehosteet ovat pois päältä. Ota ne käyttöön Asetuksissa.";
-"linked_score_accept" = "Hyväksy";
-"linked_score_error_title" = "Yhteys epäonnistui";
-"linked_score_control_timeout" = "Ota ohjaus · Aikakatkaisu · Yritä uudelleen";
-"watch_sync_hero_title" = "Kelloyhteys";
-"linked_score_takeover" = "Ota ohjaus";
-"linked_score_persistence_failed" = "Puhelin–kello-yhteys · Tallennus epäonnistui: %@";
-"linked_score_sync_timeout" = "Aikakatkaisu · Odottaa synkronointia";
-"watch_link_title" = "Kelloyhteys";
-"linked_score_phone_started_scoreboard" = "Puhelin–kello-yhteys · Peli aloitettu";
-"linked_score_reject" = "Hylkää";
 
-"linked_score_simultaneous_edit" = "Molemmilla laitteilla tehtiin muutoksia. Tarkista pistetilanne.";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "Työkalut";
+"home_all_items" = "Kaikki projektit";
 "watch_team_red" = "Punainen";
 "watch_team_blue" = "Sininen";
 "badminton_singles_doubles" = "Yksinpelit/nelinpelit";
-"sets_label" = "Erät";
-"best_of_3_sets" = "Paras kolmesta";
-"best_of_5_sets" = "Paras viidestä";
-"best_of_7_sets" = "Paras seitsemästä";
-"sets_3_best_of_2" = "Paras kolmesta";
-"sets_5_best_of_3" = "Paras viidestä";
-"tool_points_table" = "Sarjataulukko";
-"time_tool_title" = "Kääntökello";
-"legal_consent_toggle" = "Hyväksy käyttöehdot ja tietosuojakäytäntö";
-"record_start_time" = "Alkamisaika";
-"schedule_match_format" = "Pelimuoto";
-"linked_score_confirm_title" = "Puhelin–kello-yhteys?";
-"linked_score_setup_rules_sets" = "%d erää";
-"linked_score_sport_badminton" = "🏸 Sulkapallo, kaksinpeli";
-"linked_score_sport_badminton_doubles" = "🏸 Sulkapallon nelinpeli";
-"linked_score_sport_pingpong" = "🏓 Pöytätennis, kaksinpeli";
-"linked_score_sport_pingpong_doubles" = "🏓 Pöytätennisnelinpelit";
-"linked_score_sport_tennis" = "🎾 Tennis, kaksinpeli";
-"linked_score_sport_tennis_doubles" = "🎾 Tennisnelinpelit";
-"linked_score_sport_pickleball" = "🏓 Pickleball, kaksinpeli";
-"linked_score_sport_pickleball_doubles" = "🏓 Pickleball-nelinpelit";
-"linked_score_sport_archery" = "🏹 Jousiammunta";
-"linked_score_sport_snooker" = "🎱 Snooker";
-"watch_sync_usage_title" = "Kuinka käyttää";
-"linked_score_connected" = "Yhdistetty";
-"cast_title" = "Näytön jako";
-
-
-/* Additional UI copy */
-"home_all_items" = "Kaikki projektit";
 "cube_hold_to_start" = "Aloita pitämällä painettuna 0,5 s";
 "cube_hold" = "Aloita pitämällä painettuna";
 "guandan_level" = "Taso";
@@ -2861,12 +2841,18 @@
 "basketball_setup_title" = "Koripallo: Asetukset";
 "badminton_setup_title" = "Sulkapallo: Asetukset";
 "tennis_setup_title" = "Tennis: Asetukset";
+"sets_label" = "Erät";
+"best_of_3_sets" = "Paras kolmesta";
+"best_of_5_sets" = "Paras viidestä";
+"best_of_7_sets" = "Paras seitsemästä";
 "tennis_games_per_set_label" = "Pelejä erässä";
 "tennis_set_tiebreak_label" = "Tie-break";
 "tennis_set_count_label" = "Erät";
 "tennis_tiebreak_label" = "Tie-break";
 "tennis_auto_change_sides" = "Vaihda puolia automaattisesti";
 "sets_1" = "1 erä";
+"sets_3_best_of_2" = "Paras kolmesta";
+"sets_5_best_of_3" = "Paras viidestä";
 "badminton_auto_change_sides" = "Vaihda puolia automaattisesti";
 "team_or_player_name" = "Joukkueen tai pelaajan nimi";
 "tap_to_quick_use" = "Napauta aloittaaksesi heti";
@@ -2883,10 +2869,12 @@
 "halftime_break" = "Puoliaikatauko";
 "rest_title_set_end" = "Erä %d päättynyt";
 "rest_title_mid_game" = "Erä %d · Tauko erän puolivälissä";
+"tool_points_table" = "Sarjataulukko";
 "random_grouping" = "Satunnainen joukkue";
 "no_players" = "Ei pelaajia";
 "add_player" = "Lisää pelaaja";
 "add_player_title" = "Lisää pelaaja";
+"time_tool_title" = "Kääntökello";
 "enter_barrage_content" = "Kirjoita vierivä viesti";
 "barrage_content" = "Vierivä viesti";
 "archery_wait_turn" = "Toinen puoli ampuu seuraavaksi";
@@ -2915,6 +2903,7 @@
 "legal_summary_title" = "Kuinka käytämme dataa";
 "legal_summary_body" = "• Pistetilanteet, ajastimet, ottelutiedot ja varaukset säilytetään tällä laitteella.\n• Sovellus käyttää kolmannen osapuolen Umeng Analytics -ohjelmistokehityspakettia sovelluksen käytön mittaamiseen ja käyttökokemuksen parantamiseen. Lisätietoja on tietosuojakäytännössä.";
 "legal_consent_checkbox_markdown" = "Olen lukenut ja hyväksyn [Palveluehdot](%@) ja [Tietosuojakäytäntö](%@)";
+"legal_consent_toggle" = "Hyväksy käyttöehdot ja tietosuojakäytäntö";
 "legal_decline" = "Ei nyt";
 "legal_decline_title" = "Suostumus vaaditaan";
 "legal_decline_message" = "Ennen kuin annat suostumuksesi, sovellus ei käynnistä Umeng Analyticsia eivätkä päätoiminnot ole käytettävissä. Voit sulkea sovelluksen ja päättää myöhemmin.";
@@ -2929,10 +2918,12 @@
 "language_restart_note" = "Käynnistä sovellus uudelleen, jotta kielenvaihto tulee voimaan";
 "share_match_record" = "Ottelutallenne";
 "deleting_record" = "Poistetaan tietuetta…";
+"record_start_time" = "Alkamisaika";
 "record_end_time" = "Päättymisaika";
 "set_end_winner_format" = "Erä %d päättynyt · %@ Voittaa";
 "schedule_entry_hint" = "Tarkastele aikataulua ja luo varauksia";
 "schedule_place_and_format" = "Paikka ja ottelumuoto";
+"schedule_match_format" = "Pelimuoto";
 "schedule_match_format_placeholder" = "Ottelumuoto (valinnainen)";
 "schedule_empty_state" = "Otteluita ei ole vielä suunniteltu. Lisää varaus napauttamalla alla olevaa kohtaa.";
 "record_action_team_scored" = "%@ saa pisteen";
@@ -2957,20 +2948,39 @@
 "linked_score_watch_start_guide_message" = "Lähetä ottelu napauttamalla oikealla olevaa kellopainiketta. Kello ohjaa pistelaskua. Puhelin näyttää pistetilanteen ja tallentaa ottelun.";
 "linked_score_watch_rejected" = "Yhdistetyn pistelaskun pyyntö hylättiin kellossa.";
 "linked_score_watch_timeout" = "Kellon vahvistuksen odotusaika päättyi.";
+"linked_score_takeover" = "Ota ohjaus";
 "linked_score_resync" = "Synkronoi pistetilanne";
 "linked_score_end" = "Lopeta yhdistetty pistelasku";
 "linked_watch_backgrounded" = "⚠️ Kellon sovellus siirtyi taustalle. Otetaanko pistelasku haltuun?";
 "linked_score_watch_reclaim_title" = "Kello pyytää pistelaskun hallintaa";
 "linked_score_watch_reclaim_message" = "Annetaanko kellolle pistelaskun hallinta? Voit vastata 5 sekunnin kuluessa.";
 "linked_score_phone_follower" = "Kello ohjaa pistelaskua";
+"linked_score_confirm_title" = "Puhelin–kello-yhteys?";
+"linked_score_phone_started_scoreboard" = "Puhelin–kello-yhteys · Peli aloitettu";
+"linked_score_accept" = "Hyväksy";
+"linked_score_reject" = "Hylkää";
 "linked_score_setup_rules" = "%1$d erää · %2$d pistettä";
+"linked_score_setup_rules_sets" = "%d erää";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 Sulkapallo, kaksinpeli";
+"linked_score_sport_badminton_doubles" = "🏸 Sulkapallon nelinpeli";
+"linked_score_sport_pingpong" = "🏓 Pöytätennis, kaksinpeli";
+"linked_score_sport_pingpong_doubles" = "🏓 Pöytätennisnelinpelit";
+"linked_score_sport_tennis" = "🎾 Tennis, kaksinpeli";
+"linked_score_sport_tennis_doubles" = "🎾 Tennisnelinpelit";
+"linked_score_sport_pickleball" = "🏓 Pickleball, kaksinpeli";
+"linked_score_sport_pickleball_doubles" = "🏓 Pickleball-nelinpelit";
+"linked_score_sport_archery" = "🏹 Jousiammunta";
 "linked_score_sport_eight_ball" = "🎱 8-pallo";
 "linked_score_sport_nine_ball" = "🎱 9-pallo chase";
+"linked_score_sport_snooker" = "🎱 Snooker";
+"watch_link_title" = "Kelloyhteys";
 "watch_link_help" = "Valitse tuetun lajin asetuksissa ”Aloita Apple Watchissa”. Kirjaa pisteet kellolla ja seuraa pistetilannetta puhelimessa.";
+"watch_sync_hero_title" = "Kelloyhteys";
 "watch_sync_hero_description" = "Synkronoi pistetilanne puhelimen ja kellon välillä reaaliajassa, jaa tallennetut nimet ja vastaanota kellossa päättyneiden otteluiden ja heittoharjoitusten tiedot automaattisesti.";
 "watch_sync_action_refresh" = "Päivitä";
+"watch_sync_usage_title" = "Kuinka käyttää";
 "watch_sync_usage_prerequisite" = "Asenna iScoreboard sekä puhelimeen että kelloon ja pidä ne pariliitettyinä.";
 "watch_sync_usage_tab_live_scoring" = "Reaaliaikainen pistelasku";
 "watch_sync_usage_tab_common_names" = "Tallennetut nimet";
@@ -3027,6 +3037,8 @@
 "setup_break_side" = "Ensimmäisen freimin aloituslyönti";
 "foosball_default_red_doubles" = "Punainen A/Punainen B";
 "foosball_default_blue_doubles" = "Sininen A/Sininen B";
+"eight_ball_race_to" = "Voittoja";
+"eight_ball_race_help_detail" = "Valitse 3, niin ottelun voittaa se, joka voittaa ensin 3 erää.";
 "eight_ball_team1_gets" = "Tasoitus · Punainen";
 "eight_ball_team2_gets" = "Tasoitus · Sininen";
 "eight_ball_handicap_racks_format" = "Tasoituserät: %d";
@@ -3056,6 +3068,7 @@
 "record_date" = "Ottelupäivä";
 "tennis_point_score" = "Pisteet";
 "watch_set_end_format" = "Erä %d päättynyt";
+"linked_score_error_title" = "Yhteys epäonnistui";
 "linked_score_force_takeover" = "Pakota hallinnan siirto";
 "linked_score_force_takeover_confirm" = "Ota silti hallintaan";
 "linked_score_force_takeover_warning" = "Kellossa tehdyt synkronoimattomat toiminnot voivat kadota. Puhelin jatkaa viimeisestä vahvistetusta pistetilanteesta.";
@@ -3065,28 +3078,38 @@
 "linked_score_phone_controller" = "Puhelin ohjaa pistelaskua";
 "linked_score_watch_controller" = "Kello ohjaa pistelaskua";
 "linked_score_watch_control_readonly_toast" = "Kello ohjaa pistelaskua";
+"linked_score_connected" = "Yhdistetty";
 "linked_score_disconnected" = "Ei yhteyttä";
 "linked_score_interrupted" = "Yhteys katkesi";
+"linked_score_persistence_failed" = "Puhelin–kello-yhteys · Tallennus epäonnistui: %@";
+"linked_score_control_timeout" = "Ota ohjaus · Aikakatkaisu · Yritä uudelleen";
+"linked_score_sync_timeout" = "Aikakatkaisu · Odottaa synkronointia";
 "soft_tennis_games_per_set" = "Pelejä erässä";
 "official_break_countdown" = "%1$d sekuntia lepoa jäljellä";
 "official_break_skip" = "Ohita tauko";
 "official_break_start" = "Aloita virallinen tauko";
 "record_note_empty" = "Lisää muistiinpano";
+"cast_title" = "Näytön jako";
 "cast_disconnected" = "Ei yhteyttä";
 "cast_official_break" = "Virallinen tauko";
 "cast_shot_clock_format" = "Heittokello %d";
 "record_note_more_actions" = "Lisää muistiinpanotoimintoja";
 "record_note_voice_play_failed" = "Äänimuistiinpanoa ei voitu toistaa. Yritä uudelleen.";
 "sync_display_waiting_message" = "Avaa tulostaulu ohjaimessa";
+"basketball_auto_buzzer" = "Auto-summeri";
+"basketball_auto_buzzer_on" = "Automaattinen summeri päällä (soi ajassa 00:00)";
+"basketball_auto_buzzer_off" = "Automaattinen summeri pois";
+"scoreboard_sound_disabled_hint" = "Äänitehosteet ovat pois päältä. Ota ne käyttöön Asetuksissa.";
+
 "linked_score_shared_mode" = "Kirjaa pisteitä molemmilla laitteilla";
 "linked_score_shared_start_guide_message" = "Napauta kellopainiketta. Kun pyyntö on hyväksytty, voit kirjata pisteitä kummalla tahansa laitteella.";
 "linked_score_rename_unavailable" = "Lopeta yhteinen pistelasku ennen pelaajien nimien muuttamista.";
 "linked_score_reset_unavailable" = "Kun yhteinen pistelasku on käytössä, päätä nykyinen ottelu ennen uuden aloittamista.";
 "watch_sync_shared_usage_step_2" = "Lähetä ottelu kelloosi. Kun pyyntö on hyväksytty, voit kirjata pisteitä kummalla tahansa laitteella.";
 "watch_sync_shared_usage_step_3" = "Pistetilanne päivittyy molemmissa laitteissa. Kun lopetat, puhelin tallentaa ottelun.";
+"linked_score_simultaneous_edit" = "Molemmilla laitteilla tehtiin muutoksia. Tarkista pistetilanne.";
 
-"group_result_confirmed_toast" = "Tulos on vahvistettu ja laskettu sijoituksiin";
-"group_result_submitted_toast" = "Tulos on lähetetty ja odottaa vahvistusta";
+/* Activity match actions */
 "group_activity_edit_lineup" = "Järjestä ottelut";
 "group_activity_all_sessions" = "Näytä ottelut";
 "group_activity_session_detail" = "Ottelun tiedot";

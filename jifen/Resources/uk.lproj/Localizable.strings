@@ -917,8 +917,6 @@
 "player_b" = "Гравець Б";
 "snooker_frames" = "Фрейми";
 "eight_ball_frames" = "Фрейми";
-"eight_ball_race_to" = "Гонка до";
-"eight_ball_race_help_detail" = "Виберіть 3. Матч виграє сторона, яка першою виграє 3 партії.";
 "eight_ball_handicap" = "Гандикап";
 "eight_ball_left_lets_right" = "Ліва сторона дає фору";
 "eight_ball_right_lets_left" = "Права сторона дає фору";
@@ -1110,6 +1108,8 @@
 "aa_enter_valid_amount" = "Введіть дійсну суму";
 "add_score" = "Додати очки";
 "archery_repeat_shoot_off" = "Відстань однакова. Продовжте додаткову стрільбу.";
+"archery_shoot_off_both_missed" = "Обидві стріли не влучили в мішень";
+"archery_shoot_off_another_arrow" = "Випустіть ще по одній стрілі";
 "boxing_end_round" = "Завершити раунд";
 "custom" = "Довільний";
 "doudizhu_base_score" = "Базовий бал";
@@ -1281,6 +1281,11 @@
 "cast_match_finished" = "Матч завершено";
 "cast_winner_format" = "Переможець: %@";
 "cast_result_draw" = "Результат підтверджено";
+"multi_score_cast_settings" = "Налаштування трансляції";
+"multi_score_display_previous" = "Попередня сторінка екрана";
+"multi_score_display_next" = "Наступна сторінка екрана";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "Сторінка екрана %d з %d, гравці від %d до %d";
 
 "record_note_action" = "Примітка";
 "record_note_title" = "Примітки";
@@ -1559,6 +1564,7 @@
 "membership_unknown_result" = "Невідомий результат покупки";
 "network_invalid_response" = "Недійсна відповідь сервера";
 "network_request_failed" = "Не вдалося виконати запит. Спробуйте ще раз пізніше.";
+"operation_could_not_complete" = "Не вдалося завершити операцію.";
 "qr_login_confirm_title" = "Підтвердити вхід у вебзастосунок";
 "qr_login_expired" = "Термін дії QR-коду минув";
 "qr_login_invalid" = "Це недійсний QR-код для входу в iScoreboard";
@@ -1606,6 +1612,7 @@
 "voice_call_note_volleyball_en" = "Міжнародні оголошення · Лише рахунок (3–2)";
 "voice_call_note_squash_zh" = "Оголошення китайською · 3–2 · 10–10 = 10 (Рівний рахунок)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · Рівний рахунок = “all” · Геймбол = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "Учасник з обліковим записом";
 "group_active_30d" = "Активний за останні 30 днів";
@@ -1801,15 +1808,6 @@
 "group_lineup_conflict" = "Одночасні матчі мають проводитися на різних кортах і з різними гравцями.";
 "group_multi_match_hint" = "Один захід може містити кілька матчів. Учасники реєструються на захід; під час складання пар виберіть по 2 зареєстрованих для кожного одиночного матчу або по 4 для парного.";
 "group_single_match_hint" = "Кожен захід — один матч. Виберіть 2 зареєстрованих учасників для одиночного матчу або 4 для парного.";
-"group_rate_limited" = "Забагато запитів. Спробуйте пізніше.";
-"group_create_daily_limit" = "Досягнуто ліміту створення груп за 24 години. Спробуйте пізніше.";
-"group_join_daily_limit" = "Досягнуто ліміту вступу до груп за 24 години. Спробуйте пізніше.";
-"group_pending_request_limit" = "Забагато заявок очікують схвалення. Дочекайтеся рішення або відкличте частину.";
-"group_request_daily_limit" = "Група досягла ліміту заявок на вступ за 24 години. Спробуйте пізніше.";
-"group_join_cooldown" = "Після відмови повторну заявку можна подати лише через 24 години.";
-"group_result_group_daily_limit" = "Група досягла ліміту результатів за 24 години. Спробуйте пізніше.";
-"group_result_submitter_daily_limit" = "Досягнуто ліміту надсилання результатів за 24 години. Спробуйте пізніше.";
-"group_not_coach" = "Планувати заняття може лише тренер.";
 "group_activity_count" = "Записалися: %1$d/%2$d";
 "group_activity_create_admin_hint" = "Заходи створює власник групи або адміністратор";
 "group_activity_direct_hint" = "Вибирайте серед усіх активних учасників групи; попередній запис не потрібен.";
@@ -1847,6 +1845,16 @@
 "group_ranking_sets" = "Рахунок";
 "group_ranking_title" = "Таблиця лідерів: %@";
 "group_ranking_wins" = "перемоги";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "Забагато запитів. Спробуйте пізніше.";
+"group_create_daily_limit" = "Досягнуто ліміту створення груп за 24 години. Спробуйте пізніше.";
+"group_join_daily_limit" = "Досягнуто ліміту вступу до груп за 24 години. Спробуйте пізніше.";
+"group_pending_request_limit" = "Забагато заявок очікують схвалення. Дочекайтеся рішення або відкличте частину.";
+"group_request_daily_limit" = "Група досягла ліміту заявок на вступ за 24 години. Спробуйте пізніше.";
+"group_join_cooldown" = "Після відмови повторну заявку можна подати лише через 24 години.";
+"group_result_group_daily_limit" = "Група досягла ліміту результатів за 24 години. Спробуйте пізніше.";
+"group_result_submitter_daily_limit" = "Досягнуто ліміту надсилання результатів за 24 години. Спробуйте пізніше.";
+"group_not_coach" = "Планувати заняття може лише тренер.";
 "group_training_results_locked" = "У розкладах із результатами час і учасники зберігаються. Місце та примітку можна змінити.";
 "group_temporary_hint" = "Тимчасовим учасникам не потрібен обліковий запис. Їх можна додати під час введення результатів.";
 
@@ -1859,7 +1867,6 @@
 "group_added_members" = "Додано";
 "group_authority_confirm" = "Підтвердити результат";
 "group_batch_names_hint" = "Одне ім’я в рядку";
-"group_beta_notice" = "Групи перебувають у бета-тестуванні. Деякі функції можуть змінитися. Дякуємо за раннє випробування.";
 "group_cancel_dissolve" = "Скасувати розпуск";
 "group_cancel_dissolve_hint" = "Відновіть групу, щоб дозволити події та ведення рахунку.";
 "group_cancel_training_hint" = "Завершені матчі залишаються в історії. Розпочаті можна завершити.";
@@ -1868,6 +1875,7 @@
 "group_clear_seat" = "Очистити";
 "group_common_names" = "Збережені імена";
 "group_complete_activity" = "Завершити захід";
+"group_complete_confirm" = "Перед завершенням події переконайтеся, що всі матчі опрацьовано.";
 "group_completion_mode" = "Завершення матчу";
 "group_default_rules" = "Стандарт для виду спорту";
 "group_discard_upload" = "Скасувати завантаження";
@@ -1936,6 +1944,8 @@
 "group_notice_activity_cancelled" = "Подію скасовано";
 "group_notice_result_pending" = "Результат очікує підтвердження";
 "group_notice_result_confirmed" = "Результат підтверджено";
+"group_result_confirmed_toast" = "Результат підтверджено й зараховано до турнірної таблиці";
+"group_result_submitted_toast" = "Результат надіслано, очікується підтвердження";
 "group_notice_result_voided" = "Результат анульовано";
 "group_notice_role_changed" = "Вашу роль змінено";
 "group_notice_member_removed" = "Вас видалено з групи";
@@ -2009,15 +2019,17 @@
 "group_empty_activities_hint" = "Створіть подію, щоб учасники могли записатися. Запис закриється, коли всі місця будуть зайняті.";
 "group_temp_import_names" = "Імпортувати збережені імена";
 "group_temp_import_count" = "Імпортувати (%1$d)";
+"group_notice_target_unavailable" = "Цей вміст недоступний або ви більше не маєте доступу.";
 "group_result_information" = "Інформація про матч";
 "group_result_actions" = "Дії з результатом";
 "group_peer_confirmation" = "Підтвердження суперником";
-"group_notice_target_unavailable" = "Цей вміст недоступний або ви більше не маєте доступу.";
+
+/* Group system notifications */
+"group_push_settings" = "Налаштування сповіщень";
 "group_push_enabled" = "Сповіщення групи";
 "group_push_group_enabled" = "Отримувати сповіщення цієї групи";
 "group_push_inbox_kept" = "Після вимкнення сповіщення в застосунку та наявні нагадування про події зберігаються.";
 "group_push_permission" = "Увімкнути системні сповіщення";
-"group_push_settings" = "Налаштування сповіщень";
 
 // Shared group form controls
 "group_inline_seat_hint" = "Виберіть місце, а потім учасника";
@@ -2035,34 +2047,45 @@
 "group_activity_my_registration" = "Мій запис";
 "group_match_score" = "Рахунок матчу";
 
+"group_best_of_format" = "До %2$@ перемог із %1$@";
+
+"group_best_of_tennis_format" = "До %2$@ перемог із %1$@";
+
+"group_temporary_member_count" = "%d учасників";
+
 "group_lookup_available" = "Відкрита";
 
-/* Group beta notice card. */
-"group_beta_badge" = "Бета";
-"group_beta_supported_label" = "Доступно зараз";
-"group_beta_feedback_prompt" = "Маєте проблему чи пропозицію?";
-"group_beta_feedback_action" = "Надіслати відгук";
+"group_lookup_full_short" = "Місць немає";
+
+"group_lookup_closed_short" = "Закрита";
+
+"group_lookup_archived_short" = "В архіві";
+
+"group_lookup_closing_short" = "Розформовується";
+
+"group_lookup_pending_short" = "Очікує обробки";
+
+"group_lookup_member_short" = "Ви учасник";
+
+"group_lookup_unavailable_short" = "Недоступна";
+
+"group_join_scan_hint" = "Відскануйте QR-код групи";
+
+"group_join_number_hint" = "6–8 цифр. Запитайте у власника групи.";
+
+"group_request_join" = "Подати заявку";
+
+"group_member_count_single" = "%d учасник";
+
+"group_member_count_short" = "%d учасників";
+
+"group_overdue_tasks" = "Прострочені завдання";
 
 "group_member_results_title" = "Результати учасника";
 
 "group_removed_members_expand" = "Розгорнути";
 "group_removed_members_collapse" = "Згорнути";
-"group_best_of_format" = "До %2$@ перемог із %1$@";
-"group_member_count_single" = "%d учасник";
-"group_member_count_short" = "%d учасників";
-"group_lookup_closed_short" = "Закрита";
-"group_lookup_closing_short" = "Розформовується";
-"group_lookup_member_short" = "Ви учасник";
-"group_lookup_unavailable_short" = "Недоступна";
-"group_join_scan_hint" = "Відскануйте QR-код групи";
-"group_join_number_hint" = "6–8 цифр. Запитайте у власника групи.";
-"group_request_join" = "Подати заявку";
-"group_overdue_tasks" = "Прострочені завдання";
-"group_apply_shift" = "Застосувати зміни";
-"group_transfer_submit" = "Передати";
-"group_rename_member" = "Перейменувати";
-"group_set_admin" = "Призначити адміністратором";
-"group_set_member" = "Зняти права адміністратора";
+
 "group_confirm_authority_message" = "Усі гравці — тимчасові учасники або на протилежному боці немає гравця з обліковим записом, який може підтвердити. Власник має перевірити гравців і рахунок. Після підтвердження результат увійде до історії, а власника буде вказано як того, хто підтвердив.";
 "group_confirm_result_message" = "Після підтвердження результат враховується в історії обох сторін і не редагується. Для виправлення спершу анулюйте його.";
 "group_confirm_member_message" = "Підтвердьте гравців і рахунок, щоб включити результат до історії. Для виправлення попросіть керівника анулювати початковий результат.";
@@ -2072,14 +2095,22 @@
 "group_void_confirmed_message" = "Результат більше не враховуватиметься в статистиці. Статистику та рейтинги обох сторін буде перераховано. Початковий рахунок і причина залишаться видимими учасникам групи. Гравці й відправник отримають сповіщення.";
 "group_remove_member_message" = "Видалити %@? Потрібно буде знову подати заявку на вступ.";
 "group_reload_version_message" = "Відкинути незбережені зміни в розкладі матчів і завантажити останній збережений розклад?";
+"group_apply_shift" = "Застосувати зміни";
+
+"group_transfer_submit" = "Передати";
+
 "group_transfer_confirmation" = "Передати право власності користувачу %@? Ви станете звичайним учасником.";
+
 "group_approve_confirmation" = "%@ стане учасником групи та зможе бачити події й результати.";
+
 "group_reject_confirmation" = "Після відхилення %@ потрібно буде надіслати нову заявку.";
-"group_lookup_full_short" = "Місць немає";
-"group_lookup_archived_short" = "В архіві";
-"group_lookup_pending_short" = "Очікує обробки";
-"group_temporary_member_count" = "%d учасників";
-"group_best_of_tennis_format" = "До %2$@ перемог із %1$@";
+
+"group_rename_member" = "Перейменувати";
+
+"group_set_admin" = "Призначити адміністратором";
+
+"group_set_member" = "Зняти права адміністратора";
+
 "group_rename_member_title" = "Перейменувати";
 
 "group_copy_transfer_title" = "Передати володіння";
@@ -2194,7 +2225,6 @@
 
 "group_copy_activity_section_past" = "Минулі заходи";
 
-"group_copy_beta_feedback_action" = "Надіслати відгук";
 
 "group_copy_doubles" = "Парний розряд";
 
@@ -2230,7 +2260,6 @@
 
 "group_copy_group_qr" = "QR-код групи";
 
-"group_copy_beta_notice" = "Групи перебувають у бета-тестуванні. Деякі функції можуть змінитися. Дякуємо за раннє випробування.";
 
 "group_copy_created" = "Групу створено";
 
@@ -2374,7 +2403,6 @@
 
 "group_copy_activity_create_admin_hint" = "Заходи створює власник групи або адміністратор";
 
-"group_copy_beta_badge" = "Бета";
 
 "group_copy_add_set" = "Додати рахунок гри";
 
@@ -2386,7 +2414,6 @@
 
 "group_copy_join_message" = "Повідомлення до заявки на вступ (необов’язково)";
 
-"group_copy_beta_supported_label" = "Доступно зараз";
 
 "group_copy_open" = "Приєднатися напряму";
 
@@ -2438,7 +2465,6 @@
 
 "group_copy_overdue_tasks" = "Прострочені завдання";
 
-"group_copy_beta_feedback_prompt" = "Маєте проблему чи пропозицію?";
 
 "group_copy_invite" = "Запросити товаришів";
 
@@ -2482,6 +2508,8 @@
 "group_notice_training_changed" = "Тренування оновлено";
 "group_notice_training_cancelled" = "Тренування скасовано";
 "group_notice_leave_changed" = "Дані про відсутність оновлено";
+
+/* Group report evidence */
 "group_report_evidence_title" = "Фотодокази (необов’язково)";
 "group_report_evidence_hint" = "До 3 зображень JPG або PNG, не більше 2 MB кожне. Доступні лише вам і платформі.";
 "group_report_add_image" = "Додати зображення";
@@ -2587,18 +2615,15 @@
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "Налаштування трансляції";
-"multi_score_display_previous" = "Попередня сторінка екрана";
-"multi_score_display_next" = "Наступна сторінка екрана";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "Сторінка екрана %d з %d, гравці від %d до %d";
+// Basketball custom duration
 "basketball_period_minutes" = "Тривалість чверті (хв)";
 "basketball_overtime_minutes" = "Тривалість овертайму (хв)";
 "basketball_edit_timing" = "Змінити тривалість";
 "basketball_reset_current_clock" = "Скинути поточний годинник на %@";
 "basketball_record_timing" = "%@ · чверті по %d хв · овертайм %d хв";
 "basketball_custom_fiba_note" = "Користувацький режим відповідає правилам FIBA.";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "Введіть ціле число від 3 до 50";
 "multi_score_common_counts" = "Типова кількість гравців";
@@ -2639,6 +2664,43 @@
 "multi_score_color_rose" = "Рожевий";
 "multi_score_color_clay" = "Теракотовий";
 "multi_score_color_olive" = "Оливковий";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "Стиль";
+"style_workbench_reset" = "Відновити типовий стиль";
+"style_workbench_reset_short" = "Скинути";
+"style_workbench_theme" = "Тема";
+"style_workbench_background" = "Фон";
+"style_workbench_font" = "Шрифт";
+"style_workbench_free" = "Вільне редагування";
+"style_workbench_server" = "Індикатор подачі";
+"style_workbench_phone" = "Цей пристрій";
+"style_workbench_cast" = "Трансляція";
+"style_workbench_full_preview" = "Повний попередній перегляд";
+"style_workbench_back" = "Повернутися до редактора";
+"style_workbench_current" = "Поточна тема";
+"style_workbench_available" = "Доступні теми";
+"style_workbench_photo" = "Фон із фото";
+"style_workbench_settings" = "Налаштування";
+"style_workbench_select_photo" = "Вибрати фото";
+"style_workbench_restore_photo" = "Використати типовий фон";
+"style_workbench_dim" = "Затемнення фону";
+"style_workbench_opacity" = "Непрозорість панелі";
+"style_workbench_score_font" = "Шрифт рахунку";
+"style_workbench_name_font" = "Шрифт імен";
+"style_workbench_name_default" = "За замовчуванням";
+"style_workbench_name_rounded" = "Заокруглений";
+"style_workbench_name_serif" = "З засічками";
+"style_workbench_server_visible" = "Показувати індикатор подачі";
+"style_workbench_match_title" = "Назва матчу";
+"style_workbench_team_name" = "Назва команди";
+"style_workbench_player_name" = "Ім'я гравця";
+"style_workbench_main_score" = "Основний рахунок";
+"style_workbench_set_score" = "Партії";
+"style_workbench_game_score" = "Гейми";
+"style_workbench_set_game_score" = "Сети та гейми";
+"style_workbench_photo_failed" = "Не вдалося відкрити це фото. Виберіть інше зображення.";
+"style_workbench_image_advice" = "Використовуйте горизонтальне зображення 16:9, наприклад 1920×1080. Зображення заповнює екран центральним обрізанням.";
 
 "style_server_arrow" = "Стандартна стрілка";
 "style_server_sport" = "Спортивна іконка";
@@ -2739,48 +2801,12 @@
 "billiards_group_new_member" = "Ім'я тимчасового учасника";
 "billiards_group_add_member" = "Додати тимчасового учасника";
 "billiards_group_points" = "Чисті очки";
+"billiards_group_average_points" = "Середнє";
 "billiards_group_wins" = "Перемоги";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "Вимоги до версії для більярдних груп";
 "group_billiards_create_notice_message" = "Для більярдних груп потрібен iScoreboard %@ або новіший.\n\nНові версії поступово виходять на різних платформах і в магазинах застосунків. Учасники, які не оновили застосунок або на чиїй платформі нова версія ще недоступна, поки не можуть приєднуватися до більярдних груп і користуватися ними.\n\nПісля створення групи нагадайте запрошеним учасникам оновити застосунок. Якщо на їхній платформі нова версія ще недоступна, їм потрібно дочекатися її виходу.";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "Стиль";
-"style_workbench_reset" = "Відновити типовий стиль";
-"style_workbench_reset_short" = "Скинути";
-"style_workbench_theme" = "Тема";
-"style_workbench_background" = "Фон";
-"style_workbench_font" = "Шрифт";
-"style_workbench_free" = "Вільне редагування";
-"style_workbench_server" = "Індикатор подачі";
-"style_workbench_phone" = "Цей пристрій";
-"style_workbench_cast" = "Трансляція";
-"style_workbench_full_preview" = "Повний попередній перегляд";
-"style_workbench_back" = "Повернутися до редактора";
-"style_workbench_current" = "Поточна тема";
-"style_workbench_available" = "Доступні теми";
-"style_workbench_photo" = "Фон із фото";
-"style_workbench_settings" = "Налаштування";
-"style_workbench_select_photo" = "Вибрати фото";
-"style_workbench_restore_photo" = "Використати типовий фон";
-"style_workbench_dim" = "Затемнення фону";
-"style_workbench_opacity" = "Непрозорість панелі";
-"style_workbench_score_font" = "Шрифт рахунку";
-"style_workbench_name_font" = "Шрифт імен";
-"style_workbench_name_default" = "За замовчуванням";
-"style_workbench_name_rounded" = "Заокруглений";
-"style_workbench_name_serif" = "З засічками";
-"style_workbench_server_visible" = "Показувати індикатор подачі";
-"style_workbench_match_title" = "Назва матчу";
-"style_workbench_team_name" = "Назва команди";
-"style_workbench_player_name" = "Ім'я гравця";
-"style_workbench_main_score" = "Основний рахунок";
-"style_workbench_set_score" = "Партії";
-"style_workbench_game_score" = "Гейми";
-"style_workbench_set_game_score" = "Сети та гейми";
-"style_workbench_photo_failed" = "Не вдалося відкрити це фото. Виберіть інше зображення.";
-"style_workbench_image_advice" = "Використовуйте горизонтальне зображення 16:9, наприклад 1920×1080. Зображення заповнює екран центральним обрізанням.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "Безкоштовно";
@@ -2789,64 +2815,18 @@
 "style_workbench_photo_source_default" = "Типове фото";
 "style_workbench_photo_source_custom" = "Власне фото";
 "style_workbench_photo_crop_notice" = "Зображення обрізається по центру, щоб заповнити екран";
+
 "billiards_group_switch_to_two" = "Увімкнено режим для 2 гравців";
-"group_complete_confirm" = "Перед завершенням події переконайтеся, що всі матчі опрацьовано.";
 "billiards_group_score_panel_positive" = "Плюс";
 "billiards_group_score_panel_negative" = "Мінус";
 "group_error_applicant_inactive" = "Обліковий запис заявника неактивний. Заявку неможливо схвалити.";
-"basketball_auto_buzzer" = "Автозумер";
-"basketball_auto_buzzer_on" = "Автозумер увімкнено (лунає о 00:00)";
-"basketball_auto_buzzer_off" = "Автозумер вимкнено";
-"scoreboard_sound_disabled_hint" = "Звукові ефекти вимкнено. Увімкніть їх у Налаштуваннях.";
-"linked_score_accept" = "Прийняти";
-"linked_score_error_title" = "Помилка підключення";
-"linked_score_control_timeout" = "Перебрати керування · Час очікування вичерпано · Повторіть спробу";
-"watch_sync_hero_title" = "Apple Watch";
-"linked_score_takeover" = "Перебрати керування";
-"linked_score_persistence_failed" = "Зв’язок телефона й годинника · Не вдалося зберегти: %@";
-"linked_score_sync_timeout" = "Час очікування вичерпано · Очікує синхронізації";
-"watch_link_title" = "Apple Watch";
-"linked_score_phone_started_scoreboard" = "Зв’язок телефона й годинника · Гра почалася";
-"linked_score_reject" = "Відхилити";
 
-"linked_score_simultaneous_edit" = "На обох пристроях внесено зміни. Перевірте рахунок.";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "Інструменти";
+"home_all_items" = "Всі проекти";
 "watch_team_red" = "Червоний";
 "watch_team_blue" = "Синій";
 "badminton_singles_doubles" = "Одиночний / Парний розряд";
-"sets_label" = "Партії";
-"best_of_3_sets" = "Кращий із 3";
-"best_of_5_sets" = "Кращий із 5";
-"best_of_7_sets" = "Кращий із 7";
-"sets_3_best_of_2" = "Кращий із 3";
-"sets_5_best_of_3" = "Кращий із 5";
-"tool_points_table" = "Турнірна таблиця";
-"time_tool_title" = "Перекидний годинник";
-"legal_consent_toggle" = "Погодитися з Умовами надання послуг і Політикою конфіденційності";
-"record_start_time" = "Час початку";
-"schedule_match_format" = "Формат";
-"linked_score_confirm_title" = "Зв’язок телефона й годинника?";
-"linked_score_setup_rules_sets" = "Сетів: %d";
-"linked_score_sport_badminton" = "🏸 Одиночний бадмінтон";
-"linked_score_sport_badminton_doubles" = "🏸 Парний бадмінтон";
-"linked_score_sport_pingpong" = "🏓 Настільний теніс, одиночний розряд";
-"linked_score_sport_pingpong_doubles" = "🏓 Парний настільний теніс";
-"linked_score_sport_tennis" = "🎾 Одиночний теніс";
-"linked_score_sport_tennis_doubles" = "🎾 Парний теніс";
-"linked_score_sport_pickleball" = "🏓 Одиночний піклбол";
-"linked_score_sport_pickleball_doubles" = "🏓 Парний піклбол";
-"linked_score_sport_archery" = "🏹 Стрільба з лука";
-"linked_score_sport_snooker" = "🎱 Снукер";
-"watch_sync_usage_title" = "Як використовувати";
-"linked_score_connected" = "Підключено";
-"cast_title" = "Трансляція";
-
-
-/* Additional UI copy */
-"home_all_items" = "Всі проекти";
 "cube_hold_to_start" = "Для початку утримуйте 0,5 с";
 "cube_hold" = "Утримуйте для початку";
 "guandan_level" = "Ранг";
@@ -2861,12 +2841,18 @@
 "basketball_setup_title" = "Баскетбол Налаштування";
 "badminton_setup_title" = "Бадмінтон Налаштування";
 "tennis_setup_title" = "Теніс Налаштування";
+"sets_label" = "Партії";
+"best_of_3_sets" = "Кращий із 3";
+"best_of_5_sets" = "Кращий із 5";
+"best_of_7_sets" = "Кращий із 7";
 "tennis_games_per_set_label" = "Геймів у сеті";
 "tennis_set_tiebreak_label" = "Тай-брейк";
 "tennis_set_count_label" = "Сети";
 "tennis_tiebreak_label" = "Тай-брейк";
 "tennis_auto_change_sides" = "Автоматична зміна сторін";
 "sets_1" = "1 сет";
+"sets_3_best_of_2" = "Кращий із 3";
+"sets_5_best_of_3" = "Кращий із 5";
 "badminton_auto_change_sides" = "Автоматична зміна сторін";
 "team_or_player_name" = "Назва команди або ім’я гравця";
 "tap_to_quick_use" = "Торкніться для швидкого старту";
@@ -2883,10 +2869,12 @@
 "halftime_break" = "Перерва між таймами";
 "rest_title_set_end" = "Партію %d завершено";
 "rest_title_mid_game" = "Сет %d · Перерва в середині партії";
+"tool_points_table" = "Турнірна таблиця";
 "random_grouping" = "Випадкова команда";
 "no_players" = "Без гравців";
 "add_player" = "Додати гравця";
 "add_player_title" = "Додати гравця";
+"time_tool_title" = "Перекидний годинник";
 "enter_barrage_content" = "Введіть текст рухомого рядка";
 "barrage_content" = "Рухомий рядок";
 "archery_wait_turn" = "Наступною стріляє інша сторона";
@@ -2915,6 +2903,7 @@
 "legal_summary_title" = "Як ми використовуємо дані";
 "legal_summary_body" = "• Рахунки, таймери, записи матчів і бронювання зберігаються на цьому пристрої.\n• Застосунок використовує сторонній SDK Umeng Analytics, щоб вимірювати використання та покращувати взаємодію із застосунком. Докладніше дивіться в політиці конфіденційності.";
 "legal_consent_checkbox_markdown" = "Я ознайомився(-лася) та погоджуюся з [Умовами надання послуг](%@) і [Політикою конфіденційності](%@)";
+"legal_consent_toggle" = "Погодитися з Умовами надання послуг і Політикою конфіденційності";
 "legal_decline" = "Не зараз";
 "legal_decline_title" = "Потрібна ваша згода";
 "legal_decline_message" = "Доки ви не надасте згоду, застосунок не запустить Umeng Analytics, а основні функції будуть недоступні. Ви можете закрити застосунок і вирішити пізніше.";
@@ -2929,10 +2918,12 @@
 "language_restart_note" = "Перезапустіть застосунок, щоб застосувати зміну мови";
 "share_match_record" = "Запис матчу";
 "deleting_record" = "Видалення запису…";
+"record_start_time" = "Час початку";
 "record_end_time" = "Час завершення";
 "set_end_winner_format" = "Партію %d завершено · Переможець: %@";
 "schedule_entry_hint" = "Перегляд розкладу та додавання бронювань";
 "schedule_place_and_format" = "Місце та формат";
+"schedule_match_format" = "Формат";
 "schedule_match_format_placeholder" = "Формат матчу (необов’язково)";
 "schedule_empty_state" = "Поки що не заплановано матчів. Натисніть нижче, щоб додати бронювання.";
 "record_action_team_scored" = "%@ здобуває очко";
@@ -2957,20 +2948,39 @@
 "linked_score_watch_start_guide_message" = "Торкніться кнопки годинника праворуч, щоб надіслати матч. Ведіть рахунок на годиннику. Телефон показує рахунок і зберігає запис матчу.";
 "linked_score_watch_rejected" = "Запит на спільний підрахунок відхилено на годиннику.";
 "linked_score_watch_timeout" = "Час очікування підтвердження на годиннику минув.";
+"linked_score_takeover" = "Перебрати керування";
 "linked_score_resync" = "Синхронізувати рахунок";
 "linked_score_end" = "Завершити спільний підрахунок";
 "linked_watch_backgrounded" = "⚠️ Застосунок на годиннику перейшов у фоновий режим. Перебрати керування рахунком?";
 "linked_score_watch_reclaim_title" = "Годинник запитує керування рахунком";
 "linked_score_watch_reclaim_message" = "Передати керування рахунком годиннику? Дайте відповідь протягом 5 секунд.";
 "linked_score_phone_follower" = "Рахунком керує годинник";
+"linked_score_confirm_title" = "Зв’язок телефона й годинника?";
+"linked_score_phone_started_scoreboard" = "Зв’язок телефона й годинника · Гра почалася";
+"linked_score_accept" = "Прийняти";
+"linked_score_reject" = "Відхилити";
 "linked_score_setup_rules" = "Сетів: %1$d · %2$d очк.";
+"linked_score_setup_rules_sets" = "Сетів: %d";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 Одиночний бадмінтон";
+"linked_score_sport_badminton_doubles" = "🏸 Парний бадмінтон";
+"linked_score_sport_pingpong" = "🏓 Настільний теніс, одиночний розряд";
+"linked_score_sport_pingpong_doubles" = "🏓 Парний настільний теніс";
+"linked_score_sport_tennis" = "🎾 Одиночний теніс";
+"linked_score_sport_tennis_doubles" = "🎾 Парний теніс";
+"linked_score_sport_pickleball" = "🏓 Одиночний піклбол";
+"linked_score_sport_pickleball_doubles" = "🏓 Парний піклбол";
+"linked_score_sport_archery" = "🏹 Стрільба з лука";
 "linked_score_sport_eight_ball" = "🎱 Вісімка";
 "linked_score_sport_nine_ball" = "🎱 Пул-9 на очки";
+"linked_score_sport_snooker" = "🎱 Снукер";
+"watch_link_title" = "Apple Watch";
 "watch_link_help" = "У налаштуваннях підтримуваного виду спорту виберіть «Почати на Apple Watch». Ведіть рахунок на годиннику та стежте за матчем на телефоні.";
+"watch_sync_hero_title" = "Apple Watch";
 "watch_sync_hero_description" = "Синхронізуйте рахунок наживо та збережені імена між телефоном і годинником. Записи завершених на годиннику матчів і тренувань кидків надходять автоматично.";
 "watch_sync_action_refresh" = "Оновити";
+"watch_sync_usage_title" = "Як використовувати";
 "watch_sync_usage_prerequisite" = "Установіть iScoreboard на телефоні й годиннику та залиште пристрої спареними.";
 "watch_sync_usage_tab_live_scoring" = "Рахунок наживо";
 "watch_sync_usage_tab_common_names" = "Збережені імена";
@@ -3027,6 +3037,8 @@
 "setup_break_side" = "Хто розбиває перший фрейм";
 "foosball_default_red_doubles" = "Червоний А/Червоний B";
 "foosball_default_blue_doubles" = "Синій А/Синій B";
+"eight_ball_race_to" = "Гонка до";
+"eight_ball_race_help_detail" = "Виберіть 3. Матч виграє сторона, яка першою виграє 3 партії.";
 "eight_ball_team1_gets" = "Фора червоній команді";
 "eight_ball_team2_gets" = "Фора синій команді";
 "eight_ball_handicap_racks_format" = "Партії фори: %d";
@@ -3056,6 +3068,7 @@
 "record_date" = "Дата матчу";
 "tennis_point_score" = "Очки";
 "watch_set_end_format" = "Партію %d завершено";
+"linked_score_error_title" = "Помилка підключення";
 "linked_score_force_takeover" = "Примусово перебрати керування";
 "linked_score_force_takeover_confirm" = "Усе одно перебрати керування";
 "linked_score_force_takeover_warning" = "Дії на годиннику, які ще не синхронізувалися, можуть загубитися. Телефон продовжить з останнього підтвердженого рахунку.";
@@ -3065,28 +3078,38 @@
 "linked_score_phone_controller" = "Рахунком керує телефон";
 "linked_score_watch_controller" = "Рахунком керує годинник";
 "linked_score_watch_control_readonly_toast" = "Рахунком керує годинник";
+"linked_score_connected" = "Підключено";
 "linked_score_disconnected" = "Немає з’єднання";
 "linked_score_interrupted" = "З’єднання перервано";
+"linked_score_persistence_failed" = "Зв’язок телефона й годинника · Не вдалося зберегти: %@";
+"linked_score_control_timeout" = "Перебрати керування · Час очікування вичерпано · Повторіть спробу";
+"linked_score_sync_timeout" = "Час очікування вичерпано · Очікує синхронізації";
 "soft_tennis_games_per_set" = "Геймів у сеті";
 "official_break_countdown" = "До кінця перерви: %d с";
 "official_break_skip" = "Пропустити перерву";
 "official_break_start" = "Почати офіційну перерву";
 "record_note_empty" = "Додати нотатку";
+"cast_title" = "Трансляція";
 "cast_disconnected" = "Немає з’єднання";
 "cast_official_break" = "Регламентна перерва";
 "cast_shot_clock_format" = "Час на атаку %d";
 "record_note_more_actions" = "Інші дії з нотаткою";
 "record_note_voice_play_failed" = "Не вдалося відтворити голосову нотатку. Спробуйте ще раз.";
 "sync_display_waiting_message" = "Відкрийте табло на пристрої підрахунку, щоб почати.";
+"basketball_auto_buzzer" = "Автозумер";
+"basketball_auto_buzzer_on" = "Автозумер увімкнено (лунає о 00:00)";
+"basketball_auto_buzzer_off" = "Автозумер вимкнено";
+"scoreboard_sound_disabled_hint" = "Звукові ефекти вимкнено. Увімкніть їх у Налаштуваннях.";
+
 "linked_score_shared_mode" = "Ведіть рахунок на обох пристроях";
 "linked_score_shared_start_guide_message" = "Торкніться кнопки годинника. Після підтвердження запиту можна вести рахунок із будь-якого пристрою.";
 "linked_score_rename_unavailable" = "Завершіть спільний підрахунок очок, перш ніж змінювати імена гравців.";
 "linked_score_reset_unavailable" = "Під час спільного підрахунку очок спочатку завершіть поточний матч, а потім починайте новий.";
 "watch_sync_shared_usage_step_2" = "Надішліть матч на годинник. Після підтвердження запиту можна вести рахунок із будь-якого пристрою.";
 "watch_sync_shared_usage_step_3" = "Рахунок оновлюється на обох пристроях. Після завершення матчу телефон зберігає запис.";
+"linked_score_simultaneous_edit" = "На обох пристроях внесено зміни. Перевірте рахунок.";
 
-"group_result_confirmed_toast" = "Результат підтверджено й зараховано до турнірної таблиці";
-"group_result_submitted_toast" = "Результат надіслано, очікується підтвердження";
+/* Activity match actions */
 "group_activity_edit_lineup" = "Запланувати матчі";
 "group_activity_all_sessions" = "Переглянути матчі";
 "group_activity_session_detail" = "Відомості про матч";

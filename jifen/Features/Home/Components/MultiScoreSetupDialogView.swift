@@ -181,15 +181,11 @@ struct MultiScoreSetupDialogView: View {
 
     var body: some View {
         AdaptiveSetupDialogLayout(maxHeight: maxDialogHeight) {
-            HStack(spacing: 6) {
-                AppCatalogIcon(gameType: gameType, fallbackEmoji: titleEmoji, size: 20)
-                Text(NSLocalizedString(titleKey, value: titleFallback, comment: ""))
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundColor(Theme.textPrimary)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .padding(.horizontal, Theme.md)
+            SetupDialogHeaderTitle(
+                gameType: gameType,
+                fallbackEmoji: titleEmoji,
+                title: NSLocalizedString(titleKey, value: titleFallback, comment: "")
+            )
         } content: { maxContentHeight in
             AdaptiveSetupDialogScrollView(
                 maxHeight: maxContentHeight,
@@ -233,7 +229,8 @@ struct MultiScoreSetupDialogView: View {
                     }
                 }
                 .padding(.horizontal, Theme.lg)
-                .padding(.vertical, Theme.md)
+                .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
+                .padding(.bottom, Theme.md)
             }
         } actions: {
             VStack(spacing: Theme.sm) {

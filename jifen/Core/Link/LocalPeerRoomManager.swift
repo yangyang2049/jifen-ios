@@ -97,7 +97,7 @@ final class LocalPeerRoomManager: NSObject, ObservableObject {
             advertiser.startAdvertisingPeer()
             phase = .advertising
         } catch {
-            fail(error.localizedDescription)
+            fail(UserFacingError.message(for: error))
         }
     }
 
@@ -133,7 +133,7 @@ final class LocalPeerRoomManager: NSObject, ObservableObject {
             browser.startBrowsingForPeers()
             phase = .browsing
         } catch {
-            fail(error.localizedDescription)
+            fail(UserFacingError.message(for: error))
         }
     }
 
@@ -164,7 +164,7 @@ final class LocalPeerRoomManager: NSObject, ObservableObject {
             let data = try JSONEncoder().encode(envelope)
             try session.send(data, toPeers: session.connectedPeers, with: .reliable)
         } catch {
-            fail(error.localizedDescription)
+            fail(UserFacingError.message(for: error))
         }
     }
 
@@ -192,7 +192,7 @@ final class LocalPeerRoomManager: NSObject, ObservableObject {
                 payload: try RealtimeSyncEnvelope.encodePayload(payload)
             ))
         } catch {
-            fail(error.localizedDescription)
+            fail(UserFacingError.message(for: error))
         }
     }
 
@@ -273,7 +273,7 @@ final class LocalPeerRoomManager: NSObject, ObservableObject {
             let data = try JSONEncoder().encode(envelope)
             try session?.send(data, toPeers: peers, with: .reliable)
         } catch {
-            fail(error.localizedDescription)
+            fail(UserFacingError.message(for: error))
         }
     }
 
@@ -292,7 +292,7 @@ final class LocalPeerRoomManager: NSObject, ObservableObject {
             )
             try session?.send(JSONEncoder().encode(envelope), toPeers: peers, with: .reliable)
         } catch {
-            fail(error.localizedDescription)
+            fail(UserFacingError.message(for: error))
         }
     }
 
@@ -330,7 +330,7 @@ final class LocalPeerRoomManager: NSObject, ObservableObject {
             lastEnvelope = envelope
             onEnvelope?(envelope)
         } catch {
-            fail(error.localizedDescription)
+            fail(UserFacingError.message(for: error))
         }
     }
 
@@ -423,7 +423,7 @@ extension LocalPeerRoomManager: MCNearbyServiceAdvertiserDelegate {
     }
 
     nonisolated func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didNotStartAdvertisingPeer error: Error) {
-        Task { @MainActor in fail(error.localizedDescription) }
+        Task { @MainActor in fail(UserFacingError.message(for: error)) }
     }
 }
 
@@ -444,7 +444,7 @@ extension LocalPeerRoomManager: MCNearbyServiceBrowserDelegate {
     nonisolated func browser(_ browser: MCNearbyServiceBrowser, lostPeer peerID: MCPeerID) {}
 
     nonisolated func browser(_ browser: MCNearbyServiceBrowser, didNotStartBrowsingForPeers error: Error) {
-        Task { @MainActor in fail(error.localizedDescription) }
+        Task { @MainActor in fail(UserFacingError.message(for: error)) }
     }
 }
 

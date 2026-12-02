@@ -151,11 +151,12 @@ struct GroupScheduleEditor: View {
         .background(Theme.backgroundColor).disabled(busy || !canArrange).scrollDismissesKeyboard(.interactively)
         .navigationTitle(editorTitle)
         .navigationBarTitleDisplayMode(.inline).groupAccountBoundary()
-        .navigationBarBackButtonHidden(usesParentNavigation)
+        .navigationBarBackButtonHidden(usesParentNavigation && busy)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                if usesParentNavigation { Button { requestClose() } label: { Image(systemName: "chevron.left") }.disabled(busy) }
-                else { ModalCloseButton { requestClose() }.disabled(busy) }
+            if !usesParentNavigation {
+                ToolbarItem(placement: .cancellationAction) {
+                    ModalCloseButton { requestClose() }.disabled(busy)
+                }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
