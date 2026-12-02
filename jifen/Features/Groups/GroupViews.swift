@@ -572,7 +572,7 @@ struct GroupResultDetailView: View {
             let loaded: GroupResult = try await store.repository.read("/\(initial.groupId)/results/\(initial.id)", expectedAuthRevision: authRevision)
             guard store.matchesIdentity(accountID, revision: revision), sequence == loadSequence else { return }
             result = loaded; error = nil
-        } catch { if store.matchesIdentity(accountID, revision: revision), sequence == loadSequence { self.error = groupErrorMessage(error) } }
+        } catch { if store.matchesIdentity(accountID, revision: revision), sequence == loadSequence, !groupReadWasCancelled(error) { self.error = groupErrorMessage(error) } }
     }
     private func action(_ name: String) {
         guard !busy, !store.cached, let accountID = store.accountID,
@@ -608,7 +608,7 @@ struct GroupMemberResultsView: View {
     @State private var rows: [GroupResult] = []
     @State private var cursor: String?
     @State private var error: String?
-    @State private var initialized = false
+    @State private var loadedFirstPage = false
     @State private var sequence = 0
     var body: some View {
         List {
@@ -627,12 +627,12 @@ struct GroupMemberResultsView: View {
                     Button(groupText("retry", "Retry")) { Task { await load(refresh: true) } }
                 }
             }
-            if rows.isEmpty && error == nil && (!initialized || loading) {
+            if rows.isEmpty && error == nil && (!loadedFirstPage || loading) {
                 ProgressView()
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
-            } else if initialized && !loading && rows.isEmpty && error == nil {
+            } else if loadedFirstPage && !loading && rows.isEmpty && error == nil {
                 Section {
                     Text(groupText("no_results", "No matches recorded yet"))
                         .foregroundStyle(Theme.textSecondary)
@@ -648,7 +648,7 @@ struct GroupMemberResultsView: View {
             }
         }.expandedPhonePageContent(existingHorizontalInset: Theme.padding).background(Theme.backgroundColor).accessibilityIdentifier("group_member_results")
             .navigationTitle(groupText("member_results_title", "Member results")).navigationBarTitleDisplayMode(.inline).groupAccountBoundary()
-            .task { if !initialized { initialized = true; await load() } }
+            .task { if !loadedFirstPage { await load(refresh: true) } }
             // 从详情页更正后回到列表：同一 result 的比分不能残留旧值。
             .onChange(of: store.resultRevisions[groupID]) { _, _ in Task { await load(refresh: true) } }
             .refreshable { await load(refresh: true) }
@@ -657,15 +657,16 @@ struct GroupMemberResultsView: View {
         guard !loading || refresh, let accountID = store.accountID else { return }
         let revision = store.identityRevision
         sequence += 1; let stamp = sequence, requestedCursor = refresh ? nil : cursor
-        loading = true; defer { if sequence == stamp { loading = false } }
+        loading = true; error = nil
+        defer { if sequence == stamp { loading = false } }
         do {
             let authRevision = await store.repository.client.authSessionRevision()
             guard store.matchesIdentity(accountID, revision: revision) else { return }
             let page = try await store.repository.results(groupID, cursor: requestedCursor, memberID: memberID, format: format, expectedAuthRevision: authRevision)
-            guard store.matchesIdentity(accountID, revision: revision), sequence == stamp else { return }
+            guard store.matchesIdentity(accountID, revision: revision), sequence == stamp, !Task.isCancelled else { return }
             guard page.nextCursor == nil || page.nextCursor != requestedCursor else { throw GroupFlowError.repeatedCursor }
             if refresh { rows = [] }; let existing = Set(rows.map(\.id))
-            rows += page.items.filter { !existing.contains($0.id) }; cursor = page.nextCursor; error = nil
-        } catch { if store.matchesIdentity(accountID, revision: revision), sequence == stamp { self.error = groupErrorMessage(error) } }
+            rows += page.items.filter { !existing.contains($0.id) }; cursor = page.nextCursor; loadedFirstPage = true
+        } catch { if store.matchesIdentity(accountID, revision: revision), sequence == stamp, !groupReadWasCancelled(error) { self.error = groupErrorMessage(error) } }
     }
 }

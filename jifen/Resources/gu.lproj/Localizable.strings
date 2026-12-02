@@ -2975,9 +2975,9 @@
 "linked_score_sport_eight_ball" = "🎱 આઠ-બોલ";
 "linked_score_sport_nine_ball" = "🎱 9-બોલ ચેઝ";
 "linked_score_sport_snooker" = "🎱 સ્નૂકર";
-"watch_link_title" = "ઘડિયાળ લિંક";
+"watch_link_title" = "ઘડિયાળ સાથે જોડાણ";
 "watch_link_help" = "સમર્થિત રમતની ગોઠવણીમાં «Apple Watch પર શરૂ કરો» પસંદ કરો. ઘડિયાળ પર સ્કોર નોંધો અને ફોન પર સ્કોર જુઓ.";
-"watch_sync_hero_title" = "ઘડિયાળ લિંક";
+"watch_sync_hero_title" = "ઘડિયાળ સાથે જોડાણ";
 "watch_sync_hero_description" = "ફોન અને ઘડિયાળ વચ્ચે લાઇવ સ્કોર સિંક કરો, સાચવેલા નામો શેર કરો અને ઘડિયાળ પર પૂરી થયેલી મેચો અને બાસ્કેટબોલ શૂટિંગ પ્રેક્ટિસના રેકોર્ડ આપમેળે મેળવો.";
 "watch_sync_action_refresh" = "તાજું કરો";
 "watch_sync_usage_title" = "કેવી રીતે ઉપયોગ કરવો";

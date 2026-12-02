@@ -49,6 +49,15 @@ final class GroupMatchSetupUITests: XCTestCase {
         tap("group_activity_session_edit", app)
         let court = app.textFields["group_schedule_court"]
         XCTAssertTrue(court.waitForExistence(timeout: 5), app.debugDescription)
+        let lastMember = app.buttons["group_member_pick_ui-d"]
+        let addMember = app.buttons["group_roster_add_temporary"]
+        XCTAssertTrue(lastMember.exists && addMember.exists)
+        let followsOnSameRow = abs(addMember.frame.minY - lastMember.frame.minY) < 1
+            && addMember.frame.minX >= lastMember.frame.maxX
+        XCTAssertTrue(followsOnSameRow || addMember.frame.minY >= lastMember.frame.maxY)
+        tap("group_roster_add_temporary", app)
+        XCTAssertTrue(app.descendants(matching: .any)["group_temporary_names"].firstMatch.waitForExistence(timeout: 5))
+        tap("modal_close_button", app)
         court.tap()
         court.typeText("-draft")
         tap("group_activity_session_edit_cancel", app)

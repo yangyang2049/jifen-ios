@@ -2975,9 +2975,9 @@
 "linked_score_sport_eight_ball" = "🎱 Osmikoule";
 "linked_score_sport_nine_ball" = "🎱 Devítka – bodová honička";
 "linked_score_sport_snooker" = "🎱 Snooker";
-"watch_link_title" = "Hodinky";
+"watch_link_title" = "Propojení s hodinkami";
 "watch_link_help" = "V nastavení podporovaného sportu zvolte „Začít na Apple Watch“. Body zapisujte na hodinkách a skóre sledujte v telefonu.";
-"watch_sync_hero_title" = "Hodinky";
+"watch_sync_hero_title" = "Propojení s hodinkami";
 "watch_sync_hero_description" = "Synchronizujte skóre mezi telefonem a hodinkami v reálném čase, sdílejte uložená jména a přijímejte automaticky záznamy zápasů a tréninků střelby dokončených na hodinkách.";
 "watch_sync_action_refresh" = "Obnovit";
 "watch_sync_usage_title" = "Jak používat";

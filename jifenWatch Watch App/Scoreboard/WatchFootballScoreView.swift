@@ -53,7 +53,6 @@ struct WatchFootballScoreView: View {
     @State private var clockFeedback = FootballClockFeedback()
     /// 首次显示时对齐到当前计数，之后只对新鲜的新事件震动一次。
     @State private var clockHapticLatch: FootballClockHapticLatch?
-    @State private var kickOffPulseScale: CGFloat = 1
     @State private var scoreboardLayout = "horizontal"
     @State private var showMenu = false
     @State private var showStoppagePanel = false
@@ -248,7 +247,6 @@ struct WatchFootballScoreView: View {
             if clockHapticLatch == nil {
                 clockHapticLatch = FootballClockHapticLatch(feedback: clockFeedback)
             }
-            applyLinkedIntentUpdate(linkService.intentSync.update)
         }
         .onReceive(NotificationCenter.default.publisher(for: .watchScoreboardLayoutDidChange)) { _ in
             scoreboardLayout = normalizedLayout(WatchPreferences.shared.scoreboardLayout)
@@ -256,7 +254,7 @@ struct WatchFootballScoreView: View {
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
             tickClock()
         }
-        .onChange(of: linkService.intentSync.update) { _, update in
+        .onChange(of: linkService.intentSync.update, initial: true) { _, update in
             applyLinkedIntentUpdate(update)
         }
         .onDisappear {
@@ -479,44 +477,40 @@ struct WatchFootballScoreView: View {
 
     @ViewBuilder
     private var fiveV5ClockIcon: some View {
-        let isRunning = clockRunning
-        let icon = Image(systemName: isRunning ? "pause.fill" : "play.fill")
-            .font(.system(size: isRunning ? 20 : 25, weight: .semibold))
-            .foregroundStyle(isRunning ? .white : WatchTheme.accent)
+        if clockRunning {
+            Image(systemName: "pause.fill")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white)
+        } else {
+            playIcon.font(.system(size: 25, weight: .semibold))
+        }
+    }
 
-        if !isRunning, !periodCompleted, interactionsEnabled, !reduceMotion {
-            icon.phaseAnimator([1.0, 1.16]) { content, scale in
-                content.scaleEffect(scale)
-            } animation: { _ in
-                .easeInOut(duration: 0.9)
-            }
+    @ViewBuilder
+    private var playIcon: some View {
+        let icon = Image(systemName: "play.fill").foregroundStyle(WatchTheme.accent)
+        if interactionsEnabled && !periodCompleted && !reduceMotion {
+            icon.phaseAnimator([1.0, 0.75]) { content, opacity in
+                content.opacity(opacity)
+            } animation: { _ in .easeInOut(duration: 0.9) }
         } else {
             icon
         }
     }
 
-    /// 5-a-side before kick-off: no time at all, just a pulsing start button.
     private var kickOffButton: some View {
         Button(action: kickOff) {
-            Image(systemName: "play.fill")
+            playIcon
                 .font(.system(size: isHorizontal ? 26 : 18, weight: .bold))
-                .foregroundStyle(WatchTheme.accent)
-                .scaleEffect(isHorizontal ? 1 : kickOffPulseScale)
                 .frame(width: isHorizontal ? 64 : 32, height: isHorizontal ? 64 : 32)
                 .background(Color(hex: 0x2C2C2E), in: Circle())
-                .scaleEffect(isHorizontal ? kickOffPulseScale : 1)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .padding(.bottom, isHorizontal ? 10 : 0)
         .accessibilityLabel(NSLocalizedString("watch_football_start", value: "开始", comment: ""))
-        .onAppear(perform: startKickOffPulse)
-    }
-
-    private func startKickOffPulse() {
-        kickOffPulseScale = 1
-        withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
-            kickOffPulseScale = 1.1
-        }
+        .accessibilityIdentifier("watch_football_kickoff")
     }
 
     // MARK: - Panels
@@ -959,7 +953,7 @@ struct WatchFootballScoreView: View {
             kickOff()
             return
         }
-        guard case .accepted(_, _) = store.dispatch(.toggleClock) else { return }
+        guard case .accepted(_, _) = store.dispatch(clockRunning ? .pauseClock : .startClock) else { return }
         clockNowMilliseconds = Self.nowMilliseconds()
         WatchHaptics.shared.play(.light)
         persistResumeSession()
@@ -1116,7 +1110,6 @@ struct WatchFootballScoreView: View {
         store.beginRemoteMatch(at: restartedAt)
         store.clearSavedRecord()
         clockNowMilliseconds = Self.nowMilliseconds()
-        kickOffPulseScale = 1
         matchStartTime = restartedAt
         recordID = "w_\(UUID().uuidString)"
         didSaveRecord = false

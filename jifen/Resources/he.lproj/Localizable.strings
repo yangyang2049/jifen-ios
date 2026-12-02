@@ -2975,9 +2975,9 @@
 "linked_score_sport_eight_ball" = "🎱 כדור 8";
 "linked_score_sport_nine_ball" = "🎱 כדור 9 בנקודות";
 "linked_score_sport_snooker" = "🎱 סנוקר";
-"watch_link_title" = "קישור לשעון";
+"watch_link_title" = "חיבור לשעון";
 "watch_link_help" = "בהגדרות של ענף נתמך, יש לבחור ״התחלה ב-Apple Watch״. רשמו את התוצאה בשעון ועקבו אחריה בטלפון.";
-"watch_sync_hero_title" = "קישור לשעון";
+"watch_sync_hero_title" = "חיבור לשעון";
 "watch_sync_hero_description" = "סנכרנו את התוצאה בזמן אמת בין הטלפון לשעון, שתפו שמות שמורים וקבלו אוטומטית רשומות של משחקים ואימוני קליעה שהושלמו בשעון.";
 "watch_sync_action_refresh" = "רענון";
 "watch_sync_usage_title" = "כיצד להשתמש";

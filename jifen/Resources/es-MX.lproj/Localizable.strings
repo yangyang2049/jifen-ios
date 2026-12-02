@@ -2975,9 +2975,9 @@
 "linked_score_sport_eight_ball" = "🎱 Bola 8";
 "linked_score_sport_nine_ball" = "🎱 Bola 9 por puntos";
 "linked_score_sport_snooker" = "🎱 Snooker";
-"watch_link_title" = "Enlace al reloj";
+"watch_link_title" = "Conexión con el reloj";
 "watch_link_help" = "En los ajustes de un deporte compatible, selecciona «Iniciar en el Apple Watch». Anota puntos en el reloj y sigue el marcador en el teléfono.";
-"watch_sync_hero_title" = "Enlace al reloj";
+"watch_sync_hero_title" = "Conexión con el reloj";
 "watch_sync_hero_description" = "Sincroniza el marcador en vivo entre el teléfono y el reloj, comparte los nombres guardados y recibe automáticamente los registros de los partidos y entrenamientos de tiro terminados en el reloj.";
 "watch_sync_action_refresh" = "Actualizar";
 "watch_sync_usage_title" = "Cómo usar";

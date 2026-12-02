@@ -2975,9 +2975,9 @@
 "linked_score_sport_eight_ball" = "🎱 8-ball";
 "linked_score_sport_nine_ball" = "🎱 9-ball chase";
 "linked_score_sport_snooker" = "🎱 Σνούκερ";
-"watch_link_title" = "Ρολόι";
+"watch_link_title" = "Σύνδεση με το ρολόι";
 "watch_link_help" = "Στη ρύθμιση ενός υποστηριζόμενου αθλήματος, επιλέξτε «Έναρξη στο Apple Watch». Καταγράψτε πόντους στο ρολόι και παρακολουθήστε το σκορ στο τηλέφωνο.";
-"watch_sync_hero_title" = "Ρολόι";
+"watch_sync_hero_title" = "Σύνδεση με το ρολόι";
 "watch_sync_hero_description" = "Συγχρονίστε το σκορ ζωντανά ανάμεσα στο τηλέφωνο και το ρολόι, μοιραστείτε αποθηκευμένα ονόματα και λάβετε αυτόματα τα αρχεία αγώνων και ασκήσεων σουτ που ολοκληρώθηκαν στο ρολόι.";
 "watch_sync_action_refresh" = "Ανανέωση";
 "watch_sync_usage_title" = "Τρόπος χρήσης";

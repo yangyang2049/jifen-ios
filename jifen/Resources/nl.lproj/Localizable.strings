@@ -2975,9 +2975,9 @@
 "linked_score_sport_eight_ball" = "🎱 8-ball";
 "linked_score_sport_nine_ball" = "🎱 9-ball puntenjacht";
 "linked_score_sport_snooker" = "🎱 Snooker";
-"watch_link_title" = "Horlogelink";
+"watch_link_title" = "Verbinding met horloge";
 "watch_link_help" = "Kies ‘Start op Apple Watch’ in de instellingen van een ondersteunde sport. Houd de score bij op het horloge en volg de stand op je telefoon.";
-"watch_sync_hero_title" = "Horlogelink";
+"watch_sync_hero_title" = "Verbinding met horloge";
 "watch_sync_hero_description" = "Synchroniseer de score live tussen je telefoon en horloge, deel opgeslagen namen en ontvang automatisch verslagen van wedstrijden en schietoefeningen die je op je horloge hebt afgerond.";
 "watch_sync_action_refresh" = "Vernieuwen";
 "watch_sync_usage_title" = "Gebruiksaanwijzing";

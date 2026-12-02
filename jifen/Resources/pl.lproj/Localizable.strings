@@ -2975,9 +2975,9 @@
 "linked_score_sport_eight_ball" = "🎱 Ósemka";
 "linked_score_sport_nine_ball" = "🎱 Dziewiątka — punkty";
 "linked_score_sport_snooker" = "🎱 Snooker";
-"watch_link_title" = "Połącz zegarek";
+"watch_link_title" = "Połączenie z zegarkiem";
 "watch_link_help" = "W ustawieniach obsługiwanej dyscypliny wybierz „Rozpocznij na Apple Watch”. Zapisuj punkty na zegarku i śledź wynik na telefonie.";
-"watch_sync_hero_title" = "Połącz zegarek";
+"watch_sync_hero_title" = "Połączenie z zegarkiem";
 "watch_sync_hero_description" = "Synchronizuj wynik na żywo między telefonem a zegarkiem, udostępniaj zapisane nazwy i automatycznie odbieraj zapisy meczów oraz ćwiczeń rzutów zakończonych na zegarku.";
 "watch_sync_action_refresh" = "Odśwież";
 "watch_sync_usage_title" = "Jak używać";

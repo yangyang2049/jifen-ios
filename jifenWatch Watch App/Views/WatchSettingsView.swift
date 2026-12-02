@@ -33,7 +33,7 @@ struct WatchSettingsView: View {
                     destination: .commonNames
                 )
                 navigationRow(
-                    title: NSLocalizedString("watch_phone_link_title", value: "手机联动", comment: ""),
+                    title: NSLocalizedString("watch_phone_link_title", tableName: "WatchLinkSettings", value: "Phone Link", comment: ""),
                     destination: .phoneLink
                 )
                 settingRow(title: NSLocalizedString("vibration", comment: "Vibration"), isOn: $vibrationEnabled)

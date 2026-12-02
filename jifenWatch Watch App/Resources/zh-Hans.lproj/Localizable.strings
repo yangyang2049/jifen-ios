@@ -225,7 +225,6 @@
 "watch_common_names_never_synced" = "尚未与手机同步";
 "watch_common_names_last_sync" = "最近同步 %@";
 
-"watch_phone_link_title" = "手表联动";
 "watch_phone_link_intro" = "由手机发起，手表主控计分";
 "watch_phone_link_support" = "项目由手机端发起后，手表即可同步计分。";
 "watch_phone_link_status" = "连接状态";

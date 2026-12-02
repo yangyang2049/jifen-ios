@@ -555,6 +555,44 @@ final class WatchLinkServiceTests: XCTestCase {
         XCTAssertEqual(WatchRecordManager.shared.syncState(for: recordId), .sent)
     }
 
+    func testWatchStartsPausesAndResumesFiveAsideBeforeAnyPhoneInput() async throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let transport = WatchLinkTestTransport()
+        let watch = makeService(directory: directory, transport: transport)
+        let handle = LinkedMatchHandle(sessionId: UUID())
+        let state = FootballMatchReducer.initial(leftName: "A", rightName: "B", isFiveAside: true, at: 1_000)
+        let launch = phoneFrame(.setupRequest, handle: handle, revision: 0, at: 1_000,
+                                payload: LinkedScoreboardSetup(gameType: .football5v5, maxSets: 1, initialSnapshot: .football(state)))
+        try open(launch, on: watch)
+        XCTAssertTrue(watch.canEditLinkedMatch)
+        let host = try WatchTestHost(launch: launch)
+        let descriptor = ScoreboardKernelRegistry.descriptor(for: .football5v5)
+        let session = ScoreSession<FootballMatchState, FootballMatchEvent>(
+            gameType: .football5v5, ruleFamily: descriptor.ruleFamily, reducerType: descriptor.reducerType, state: state
+        )
+        let board = WatchReducerSessionStore(seedSession: session, reducer: FootballMatchReducer(),
+                                             binding: WatchBoardBindings.football(isFiveAside: true),
+                                             actionLog: WatchScoreActionLog(startedAt: Date(timeIntervalSince1970: 1)))
+        board.attachLinkedMatch(handle, sync: watch.intentSync, intent: LinkedScoreboardIntent.football) { $0.footballState }
+        for (index, intent) in [FootballMatchIntent.kickOff, .pauseClock, .startClock].enumerated() {
+            let time = Date(timeIntervalSince1970: Double(2 + index * 2))
+            guard case .accepted = board.dispatch(intent, at: time) else {
+                XCTFail("Watch rejected football clock input \(intent)")
+                return
+            }
+            let running = index != 1
+            XCTAssertEqual(board.state.timer.isRunning, running)
+            await waitFor { transport.operations.contains { $0.clientSeq == UInt64(index + 1) } }
+            let operation = try XCTUnwrap(transport.operations.first { $0.clientSeq == UInt64(index + 1) })
+            let commit = try host.process(operation)
+            XCTAssertEqual(commit.outcome, .accepted)
+            try deliverCommit(commit, to: watch)
+            XCTAssertEqual(host.snapshot.footballState?.timer.isRunning, running)
+            XCTAssertEqual(watch.intentSync.update?.confirmedSnapshot, host.snapshot)
+        }
+    }
+
     func testOfflineWatchFinishRestoresQueueAndReplaysExistingOperationIDsInOrder() async throws {
         let directory = makeResumeStoreDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

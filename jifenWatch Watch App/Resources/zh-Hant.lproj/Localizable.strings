@@ -199,7 +199,6 @@
 "watch_common_names_pending_count" = "%d 項修改將在連線手機後自動同步";
 "watch_common_names_never_synced" = "尚未與手機同步";
 "watch_common_names_last_sync" = "最近同步 %@";
-"watch_phone_link_title" = "手錶聯動";
 "watch_phone_link_intro" = "由手機發起，手錶主控計分";
 "watch_phone_link_support" = "項目由手機端發起後，手錶即可同步計分。";
 "watch_phone_link_status" = "連線狀態";

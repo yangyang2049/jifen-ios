@@ -2975,9 +2975,9 @@
 "linked_score_sport_eight_ball" = "🎱 Bola 8";
 "linked_score_sport_nine_ball" = "🎱 Bola 9 — punts";
 "linked_score_sport_snooker" = "🎱 Snooker";
-"watch_link_title" = "Enllaç rellotge";
+"watch_link_title" = "Connexió amb el rellotge";
 "watch_link_help" = "A la configuració d’un esport compatible, tria «Comença a l’Apple Watch». Anota els punts al rellotge i segueix el marcador al telèfon.";
-"watch_sync_hero_title" = "Enllaç rellotge";
+"watch_sync_hero_title" = "Connexió amb el rellotge";
 "watch_sync_hero_description" = "Sincronitza el marcador en directe entre el telèfon i el rellotge, comparteix els noms desats i rep automàticament el registre dels partits i dels entrenaments de tir acabats al rellotge.";
 "watch_sync_action_refresh" = "Actualitza";
 "watch_sync_usage_title" = "Com s'utilitza";

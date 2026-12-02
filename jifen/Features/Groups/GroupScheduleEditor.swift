@@ -101,7 +101,6 @@ struct GroupScheduleEditor: View {
                 } else if let activity {
                     Text(activity.title).font(.subheadline).foregroundStyle(Theme.textSecondary)
                 }
-                if activity?.isDirect == true { GroupRosterAddButton(groupID: detail.group.id) }
                 ForEach($sessions) { $session in
                     if sessionID == nil || session.serverID == sessionID {
                         sessionCard($session).id(session.id)
@@ -306,7 +305,8 @@ struct GroupScheduleEditor: View {
                             .accessibilityIdentifier("group_schedule_court")
                     }
                     GroupInlineMatchRoster(format: row.format, ids: session.memberIDs, members: members,
-                                           frozenSeats: snapshot, showSeatLabels: false, prominentText: true)
+                                           frozenSeats: snapshot, showSeatLabels: false, prominentText: true,
+                                           rosterGroupID: activity?.isDirect == true ? detail.group.id : nil)
                     if sessionID == nil {
                         if !sequenced {
                             Button(groupText("shift_following", "Shift this and following matches")) {

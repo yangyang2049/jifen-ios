@@ -225,7 +225,6 @@
 "watch_common_names_never_synced" = "まだ同期していません";
 "watch_common_names_last_sync" = "最終同期 %@";
 
-"watch_phone_link_title" = "腕時計と連携";
 "watch_phone_link_intro" = "スマホで開始、腕時計で得点を記録";
 "watch_phone_link_support" = "バドミントン · サッカー · アーチェリー · シュート練習…";
 "watch_phone_link_status" = "接続状況";

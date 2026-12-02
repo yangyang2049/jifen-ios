@@ -556,9 +556,16 @@ struct GroupActivityView: View {
                     .modifier(ActivityHeaderActionStyle())
             }
         } else {
-            Button(groupText("activity_all_sessions", "All Matches")) { viewingLineup = true }
-                .accessibilityIdentifier("group_activity_lineup_open")
-                .modifier(ActivityHeaderActionStyle())
+            Button { viewingLineup = true } label: {
+                Image(systemName: "chevron.forward")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(groupText("activity_all_sessions", "All Matches"))
+            .accessibilityIdentifier("group_activity_lineup_open")
         }
     }
     private var activityMatches: some View {
@@ -803,7 +810,11 @@ struct GroupActivityView: View {
             gameCreators = Dictionary(uniqueKeysWithValues: snapshots.compactMap { row in row.creatorMemberId.map { (row.gameId, $0) } })
             gameStates = Dictionary(uniqueKeysWithValues: snapshots.map { ($0.gameId, $0.state) })
             reminder = GroupActivityReminder.shared.enabled(accountID: account, activityID: fresh.id)
-        } catch { if store.matchesIdentity(account, revision: revision), loadSequence == sequence { self.error = groupErrorMessage(error) } }
+        } catch {
+            if store.matchesIdentity(account, revision: revision), loadSequence == sequence, !groupReadWasCancelled(error) {
+                self.error = groupErrorMessage(error)
+            }
+        }
     }
     private func registration(_ id: String) { Task { busy = true; defer { busy = false }; let action = current.registeredMemberIds.contains(id) ? "unregister" : "register"; if await store.perform({ try await store.repository.action("/\(latest.group.id)/activities/\(current.id)/\(action)", body: .init(memberId: id)) }) { await reload() } } }
 }
@@ -823,12 +834,33 @@ struct GroupRemoteResultView: View {
     var groupID: String; var resultID: String
     @State private var result: GroupResult?
     @State private var error: String?
+    @State private var attempt = 0
+
     var body: some View {
-        Group { if let result { GroupResultDetailView(initial: result) } else if let error { GroupNotice(text: error) } else { ProgressView() } }.task {
-            let store = GroupStore.shared; guard let account = store.accountID else { return }; let revision = store.identityRevision
-            do { let loaded: GroupResult = try await store.repository.read("/\(groupID)/results/\(resultID)"); if store.matchesIdentity(account, revision: revision) { result = loaded } }
-            catch { if store.matchesIdentity(account, revision: revision) { self.error = groupErrorMessage(error) } }
-        }.groupAccountBoundary()
+        Group {
+            if let result { GroupResultDetailView(initial: result) }
+            else if let error {
+                GroupEmptyCard(text: error, actionTitle: groupText("retry", "Retry")) {
+                    self.error = nil
+                    attempt += 1
+                }
+            } else { ProgressView() }
+        }
+        .task(id: attempt) {
+            let store = GroupStore.shared
+            guard let account = store.accountID else { return }
+            let revision = store.identityRevision
+            do {
+                let loaded: GroupResult = try await store.repository.read("/\(groupID)/results/\(resultID)")
+                guard store.matchesIdentity(account, revision: revision), !Task.isCancelled else { return }
+                result = loaded
+            } catch {
+                if store.matchesIdentity(account, revision: revision), !groupReadWasCancelled(error) {
+                    self.error = groupErrorMessage(error)
+                }
+            }
+        }
+        .groupAccountBoundary()
     }
 }
 

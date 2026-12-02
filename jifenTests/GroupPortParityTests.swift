@@ -935,6 +935,84 @@ extension GroupPortParityTests {
         let session = URLSession(configuration: config)
         return (tokens, GroupRepository(client: APIClient(session: session, tokenStore: tokens)), session, token)
     }
+    func testLeavingGroupDuringHistoryRequestDoesNotPublishAnError() async throws {
+        let (tokens, repository, session, token) = wireFixture()
+        let store = GroupStore(observeConnectivity: false)
+        let previous = UserDefaults.standard.object(forKey: "groups.lastAccountID")
+        defer {
+            session.invalidateAndCancel()
+            GroupWireProtocol.remove(token)
+            store.sessionDidChange(userID: nil)
+            UserDefaults.standard.set(previous, forKey: "groups.lastAccountID")
+        }
+        store.sessionDidChange(userID: token)
+        store.repository = repository
+        try await tokens.setAuth(token: token, expiresAt: Date().addingTimeInterval(3600))
+        let started = expectation(description: "History request in flight")
+        GroupWireProtocol.register(token) { _ in started.fulfill() }
+        let task = Task { await store.loadHistory("g", format: nil) }
+        await fulfillment(of: [started], timeout: 5)
+        task.cancel()
+        await task.value
+        XCTAssertNil(store.error)
+        XCTAssertNil(store.historyRows["g:all"])
+        XCTAssertNil(store.historyErrors["g:all"])
+        XCTAssertNil(store.historyLoads["g:all"])
+        GroupWireProtocol.register(token) { $0.reply(#"{"error":"ROLE_FORBIDDEN"}"#, status: 403) }
+        await store.loadHistory("g", format: .singles)
+        XCTAssertEqual(store.historyErrors["g:singles"], NSLocalizedString("group_error_permission", comment: ""))
+        XCTAssertNil(store.error, "A history error should not appear on the activity page")
+        await tokens.clearAuth()
+    }
+
+    func testSwitchingRankFormatDuringLoadAndRetryingATimeout() async throws {
+        let (tokens, repository, session, token) = wireFixture()
+        let previous = UserDefaults.standard.object(forKey: "groups.lastAccountID")
+        let store = GroupStore(observeConnectivity: false, signedInAccountID: { token })
+        defer {
+            session.invalidateAndCancel()
+            GroupWireProtocol.remove(token)
+            store.sessionDidChange(userID: nil)
+            UserDefaults.standard.set(previous, forKey: "groups.lastAccountID")
+        }
+        var cache = GroupAccountCache()
+        cache.details["group"] = GroupDetailCache(group: group(), members: [], activities: [], results: [],
+                                                  rankings: [], stats: nil, nextCursor: nil, syncedAt: Date())
+        try GroupLocalPersistence.shared.saveCache(cache, accountID: token)
+        store.sessionDidChange(userID: token)
+        store.repository = repository
+        try await tokens.setAuth(token: token, expiresAt: Date().addingTimeInterval(3600))
+        let singlesKey = GroupStore.rankKey("group", format: .singles)
+        let doublesKey = GroupStore.rankKey("group", format: .doubles)
+        let started = expectation(description: "Singles leaderboard loading")
+        GroupWireProtocol.register(token) { _ in started.fulfill() }
+        let singles = Task { await store.loadRankings("group", format: .singles, useCached: true) }
+        await fulfillment(of: [started], timeout: 5)
+        XCTAssertTrue(store.loadingRanks.contains(singlesKey))
+        singles.cancel()
+        GroupWireProtocol.register(token) { $0.client?.urlProtocol($0, didFailWithError: URLError(.timedOut)) }
+        await store.loadRankings("group", format: .doubles, useCached: true)
+        await singles.value
+        XCTAssertNil(store.rankErrors[singlesKey])
+        XCTAssertEqual(store.rankErrors[doublesKey], URLError(.timedOut).localizedDescription)
+        XCTAssertTrue(store.loadingRanks.isEmpty)
+        XCTAssertNil(store.error)
+
+        GroupWireProtocol.register(token) { $0.reply(#"{"error":"ROLE_FORBIDDEN"}"#, status: 403) }
+        await store.loadRankings("group", format: .doubles)
+        XCTAssertEqual(store.rankErrors[doublesKey], NSLocalizedString("group_error_permission", comment: ""))
+        GroupWireProtocol.register(token) { $0.reply(#"{"items":[]}"#) }
+        await store.loadRankings("group", format: .doubles)
+        XCTAssertNil(store.rankErrors[doublesKey])
+        XCTAssertNotNil(store.cache.details["group"]?.rankingsByFormat?["doubles"])
+        GroupWireProtocol.register(token) { proto in
+            XCTFail("Switching to a loaded leaderboard should use the existing rows")
+            proto.reply("{}", status: 400)
+        }
+        await store.loadRankings("group", format: .doubles, useCached: true)
+        await tokens.clearAuth()
+    }
+
     func testPaginationReadsAllPagesWithPinnedAuthentication() async throws {
         let (tokens, repository, session, token) = wireFixture()
         defer { session.invalidateAndCancel(); GroupWireProtocol.remove(token) }

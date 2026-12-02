@@ -2975,9 +2975,9 @@
 "linked_score_sport_eight_ball" = "🎱 Bola delapan";
 "linked_score_sport_nine_ball" = "🎱 Kejar 9 Bola";
 "linked_score_sport_snooker" = "🎱 Snooker";
-"watch_link_title" = "Tautan jam";
+"watch_link_title" = "Koneksi ke jam tangan";
 "watch_link_help" = "Di pengaturan olahraga yang didukung, pilih “Mulai di Apple Watch”. Catat skor di jam dan ikuti skornya di ponsel.";
-"watch_sync_hero_title" = "Tautan jam";
+"watch_sync_hero_title" = "Koneksi ke jam tangan";
 "watch_sync_hero_description" = "Sinkronkan skor langsung antara ponsel dan jam, bagikan nama tersimpan, dan terima otomatis catatan pertandingan serta latihan tembakan yang diselesaikan di jam.";
 "watch_sync_action_refresh" = "Perbarui";
 "watch_sync_usage_title" = "Cara Menggunakan";

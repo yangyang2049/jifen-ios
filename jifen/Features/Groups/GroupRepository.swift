@@ -208,6 +208,7 @@ struct GroupResultSubmissionToast: Equatable {
     /// 排行榜按「小组 + 赛制」独立记错，对应安卓 sectionErrors[SINGLES_RANK/DOUBLES_RANK]，
     /// 这样单项失败不会把整页判成失败，也不至于让空榜看起来像「还没有比赛」。
     private(set) var rankErrors: [String: String] = [:]
+    private(set) var loadingRanks = Set<String>()
     private var detailRequests: [String: Int] = [:]
     private var rankRequests: [String: Int] = [:]
     private var requestedRankFormats: [String: GroupFormat] = [:]
@@ -216,6 +217,8 @@ struct GroupResultSubmissionToast: Equatable {
     private var syncRequested = false
     private var retryTask: Task<Void, Never>?
     private var historyRequests: [String: Int] = [:]
+    private(set) var historyLoads: [String: Int] = [:]
+    private(set) var historyErrors: [String: String] = [:]
     private(set) var historyRows: [String: [GroupResult]] = [:]
     private(set) var historyCursors: [String: String] = [:]
     /// 赛果更正版本号：台球页签的列表/榜单是独立请求，用它触发一次重拉（对齐「保存后同源刷新」）。
@@ -266,13 +269,14 @@ struct GroupResultSubmissionToast: Equatable {
         if let previous = accountID { GroupLocalPersistence.shared.removeCache(accountID: previous) }
         retryTask?.cancel(); retryTask = nil
         historyRequests.removeAll(); historyRows.removeAll(); historyCursors.removeAll(); resultRevisions.removeAll()
+        historyLoads.removeAll(); historyErrors.removeAll()
         noticeRequest += 1; notices = []; unreadCount = 0; noticeCursor = nil; confirmedSeen.removeAll()
         noticeError = nil; noticesLoading = false; noticesMarkingAll = false
         mutationCount = 0; mutating = false
         submissionToasts.removeAll()
         GroupActivityReminder.shared.clearAccount(previous: accountID)
         identityRevision &+= 1
-        detailErrors.removeAll(); rankErrors.removeAll(); rankRequests.removeAll(); requestedRankFormats.removeAll()
+        detailErrors.removeAll(); rankErrors.removeAll(); loadingRanks.removeAll(); rankRequests.removeAll(); requestedRankFormats.removeAll()
         accountID = userID
         capabilities = nil
         defaults.set(userID, forKey: "groups.lastAccountID")
@@ -308,8 +312,10 @@ struct GroupResultSubmissionToast: Equatable {
         guard !refreshing else { return }
         let startingIdentityRevision = identityRevision
         refreshing = true
+        loading = true
         defer {
             refreshing = false
+            loading = false
             if identityRevision != startingIdentityRevision, enabled, SessionStore.shared.isAuthenticated {
                 Task { await self.refresh() }
             }
@@ -317,7 +323,6 @@ struct GroupResultSubmissionToast: Equatable {
         await restoreIdentity(); await refreshFeatureFlag()
         guard enabled, let id = accountID, SessionStore.shared.user?.id == id else { return }
         let revision = identityRevision
-        loading = true; defer { loading = false }
         // 首页铃铛独立更新，列表或申请读取失败也不阻塞通知提醒。
         async let noticeRefresh = loadNotices()
         do {
@@ -334,6 +339,7 @@ struct GroupResultSubmissionToast: Equatable {
             await sync()
         } catch {
             guard matchesIdentity(id, revision: revision) else { return }
+            guard !groupReadWasCancelled(error) else { return }
             self.error = groupErrorMessage(error); cached = cache.syncedAt != nil
         }
         _ = await noticeRefresh
@@ -376,6 +382,7 @@ struct GroupResultSubmissionToast: Equatable {
         let revision = identityRevision
         let sequence = (detailRequests[groupID] ?? 0) + 1
         detailRequests[groupID] = sequence
+        detailErrors[groupID] = nil
         do {
             let authRevision = await repository.client.authSessionRevision()
             let g: ScoreGroup = try await repository.read("/\(groupID)", expectedAuthRevision: authRevision)
@@ -434,6 +441,7 @@ struct GroupResultSubmissionToast: Equatable {
             }
         } catch {
             guard matchesIdentity(id, revision: revision), detailRequests[groupID] == sequence else { return }
+            guard !groupReadWasCancelled(error) else { return }
             self.error = groupErrorMessage(error); cached = cache.details[groupID] != nil
             detailErrors[groupID] = groupErrorMessage(error)
             if case APIClientError.server(status: 404, code: _, message: _, nextAvailableAt: _) = error {
@@ -441,7 +449,7 @@ struct GroupResultSubmissionToast: Equatable {
             }
         }
     }
-    func loadRankings(_ groupID: String, format: GroupFormat, select: Bool = true) async {
+    func loadRankings(_ groupID: String, format: GroupFormat, select: Bool = true, useCached: Bool = false) async {
         #if DEBUG
         if GroupCaptureFixture.enabled {
             do { cache.details[groupID]?.setRankings(try GroupCaptureFixture.rankings(groupID, format: format), format: format) }
@@ -452,12 +460,20 @@ struct GroupResultSubmissionToast: Equatable {
         #if DEBUG
         if loadUITestFixtureIfRequested() { return }
         #endif
-        guard enabled, let id = accountID, SessionStore.shared.user?.id == id else { return }
+        guard !Task.isCancelled, enabled, let id = accountID, signedInAccountID() == id else { return }
         let revision = identityRevision
         if select { requestedRankFormats[groupID] = format }
         let key = Self.rankKey(groupID, format: format)
+        if useCached, rankErrors[key] == nil, let rows = cache.details[groupID]?.rankingsByFormat?[format.rawValue] {
+            cache.details[groupID]?.rankings = rows
+            return
+        }
         let sequence = (rankRequests[key] ?? 0) + 1
         rankRequests[key] = sequence
+        loadingRanks.insert(key)
+        defer {
+            if matchesIdentity(id, revision: revision), rankRequests[key] == sequence { loadingRanks.remove(key) }
+        }
         do {
             let ranks: GroupPage<GroupRanking> = try await repository.read("/\(groupID)/rankings", query: [.init(name: "format", value: format.rawValue)])
             guard matchesIdentity(id, revision: revision), rankRequests[key] == sequence, !Task.isCancelled else { return }
@@ -465,7 +481,7 @@ struct GroupResultSubmissionToast: Equatable {
             if (requestedRankFormats[groupID] ?? .singles) == format { cache.details[groupID]?.rankings = ranks.items }
             rankErrors[key] = nil; saveCache()
         } catch {
-            guard matchesIdentity(id, revision: revision), rankRequests[key] == sequence else { return }
+            guard matchesIdentity(id, revision: revision), rankRequests[key] == sequence, !groupReadWasCancelled(error) else { return }
             // 排行榜失败不该污染整页 error：安卓只把失败记在该 section 上。
             rankErrors[key] = groupErrorMessage(error)
         }
@@ -537,7 +553,7 @@ struct GroupResultSubmissionToast: Equatable {
             let old = Set(cache.details[groupID]?.results.map(\.id) ?? [])
             cache.details[groupID]?.results.append(contentsOf: page.items.filter { !old.contains($0.id) })
             cache.details[groupID]?.nextCursor = page.nextCursor; saveCache()
-        } catch { if matchesIdentity(id, revision: revision) { self.error = groupErrorMessage(error) } }
+        } catch { if matchesIdentity(id, revision: revision), !groupReadWasCancelled(error) { self.error = groupErrorMessage(error) } }
     }
     private func saveCache() { if let accountID { try? GroupLocalPersistence.shared.saveCache(cache, accountID: accountID) } }
     func perform(_ operation: () async throws -> Void) async -> Bool {
@@ -662,26 +678,37 @@ struct GroupResultSubmissionToast: Equatable {
         cache.groups.removeAll { $0.id == groupID }; cache.details.removeValue(forKey: groupID)
         submissionToasts.removeValue(forKey: groupID)
         historyRows = historyRows.filter { !$0.key.hasPrefix(groupID + ":") }; historyCursors = historyCursors.filter { !$0.key.hasPrefix(groupID + ":") }
+        historyErrors = historyErrors.filter { !$0.key.hasPrefix(groupID + ":") }
         detailRequests[groupID, default: 0] += 1; historyRequests[groupID, default: 0] += 1
         GroupActivityReminder.shared.clearGroup(groupID, accountID: accountID); saveCache()
     }
-    func loadHistory(_ groupID: String, format: GroupFormat?, more: Bool = false) async {
+    func loadHistory(_ groupID: String, format: GroupFormat?, more: Bool = false, useCached: Bool = false) async {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-UITestGroupsFixture") { return }
         #endif
-        guard let id = accountID else { return }
+        guard !Task.isCancelled, let id = accountID else { return }
         let revision = identityRevision, key = groupID + ":" + (format?.rawValue ?? "all")
+        if useCached && !more && historyErrors[key] == nil && historyRows[key] != nil { return }
         if more && historyCursors[key] == nil { return }
         let cursor = more ? historyCursors[key] : nil
         historyRequests[groupID, default: 0] += 1; let sequence = historyRequests[groupID]
+        historyLoads[key] = sequence
+        defer {
+            if matchesIdentity(id, revision: revision), historyLoads[key] == sequence { historyLoads[key] = nil }
+        }
         do {
             let page = try await repository.results(groupID, cursor: cursor, format: format)
-            guard matchesIdentity(id, revision: revision), historyRequests[groupID] == sequence else { return }
+            guard matchesIdentity(id, revision: revision), historyRequests[groupID] == sequence, !Task.isCancelled else { return }
             guard page.nextCursor == nil || page.nextCursor != cursor else { throw GroupFlowError.repeatedCursor }
             var rows = more ? historyRows[key] ?? [] : []
             let ids = Set(rows.map(\.id)); rows.append(contentsOf: page.items.filter { !ids.contains($0.id) })
             historyRows[key] = rows; historyCursors[key] = page.nextCursor
-        } catch { if matchesIdentity(id, revision: revision), historyRequests[groupID] == sequence { self.error = groupErrorMessage(error) } }
+            historyErrors[key] = nil
+        } catch {
+            if matchesIdentity(id, revision: revision), historyRequests[groupID] == sequence, !groupReadWasCancelled(error) {
+                historyErrors[key] = groupErrorMessage(error)
+            }
+        }
     }
     @discardableResult func loadNotices(more: Bool = false) async -> Bool {
         #if DEBUG
@@ -706,7 +733,8 @@ struct GroupResultSubmissionToast: Equatable {
             return true
         } catch {
             guard matchesIdentity(id, revision: revision), noticeRequest == sequence else { return false }
-            noticeError = groupErrorMessage(error); noticesLoading = false
+            noticesLoading = false
+            if !groupReadWasCancelled(error) { noticeError = groupErrorMessage(error) }
             return false
         }
     }

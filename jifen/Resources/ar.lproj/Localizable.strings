@@ -2975,9 +2975,9 @@
 "linked_score_sport_eight_ball" = "🎱 ثماني كرات";
 "linked_score_sport_nine_ball" = "🎱 9 كرات بالنقاط";
 "linked_score_sport_snooker" = "🎱 سنوكر";
-"watch_link_title" = "ربط الساعة";
+"watch_link_title" = "الاتصال بالساعة";
 "watch_link_help" = "في شاشة إعداد رياضة مدعومة، اختر «بدء على Apple Watch» لتسجيل النقاط على الساعة ومتابعة النتيجة على الهاتف.";
-"watch_sync_hero_title" = "ربط الساعة";
+"watch_sync_hero_title" = "الاتصال بالساعة";
 "watch_sync_hero_description" = "زامن النتيجة لحظيًا بين الهاتف والساعة، وشارك الأسماء المحفوظة، واستلم سجلات المباريات وتدريبات التسديد المكتملة على الساعة تلقائيًا.";
 "watch_sync_action_refresh" = "تحديث";
 "watch_sync_usage_title" = "كيفية الاستخدام";

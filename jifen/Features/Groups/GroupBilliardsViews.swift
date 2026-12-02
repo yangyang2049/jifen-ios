@@ -32,6 +32,8 @@ nonisolated enum BilliardsResultAction: String, Sendable { case correct, correct
 /// 联网后会重新取，不需要进缓存。
 nonisolated private struct BilliardsBrowseCache: Codable, Sendable {
     var rows: [GroupBilliardsRow]; var activities: [GroupActivity]; var ranking: GroupBilliardsRanking
+    var variant: GroupBilliardsVariant?
+    var bucket: String?
 }
 private enum BilliardsActivityCreation {
     case signup, direct
@@ -178,6 +180,7 @@ private struct GroupBilliardsTabContent: View {
     @State private var resumes: [BilliardsResume] = []
     @State private var error: String?
     @State private var busy = false
+    @State private var reloadSequence = 0
     @State private var loaded = false
     @State private var activityCreation: BilliardsActivityCreation?
     @State private var overviewSetup = false
@@ -226,7 +229,7 @@ private struct GroupBilliardsTabContent: View {
 
     private func selectFilterVariant(_ value: GroupBilliardsVariant) {
         guard variant != value else { return }
-        variant = value; bucket = ""
+        variant = value; bucket = ""; ranking = .init()
         if let account = store.accountID {
             try? GroupLocalPersistence.shared.saveDraft(value, key: Self.filterKey(groupID), accountID: account)
         }
@@ -272,7 +275,7 @@ private struct GroupBilliardsTabContent: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { actionBar }
-        .task(id: "\(tab)|\(variant.rawValue)|\(bucket)|\(store.identityRevision)") { await reload() }
+        .task(id: "\(tab)|\(variant.rawValue)|\(bucket)|\(lineupActivityID ?? "")|\(store.identityRevision)") { await reload() }
         .task(id: activityBoundaries) {
             activityNow = GroupActivityPolicy.now
             for boundary in activityBoundaries where boundary > activityNow {
@@ -517,8 +520,11 @@ private struct GroupBilliardsTabContent: View {
     // MARK: 活动
 
     @ViewBuilder private var activitySection: some View {
-        if let lineup, lineupActivityID != nil { lineupDetail(lineup) }
-        else if lineupActivityID != nil, !loaded { ProgressView().frame(maxWidth: .infinity).padding(.vertical, Theme.padding) }
+        if let lineupActivityID {
+            if let lineup, lineup.activity.id == lineupActivityID { lineupDetail(lineup) }
+            else if error == nil { ProgressView().frame(maxWidth: .infinity).padding(.vertical, Theme.padding) }
+            else { Button(groupText("retry", "Retry")) { Task { await reload() } } }
+        }
         else { activityList }
     }
 
@@ -563,7 +569,7 @@ private struct GroupBilliardsTabContent: View {
                 HStack(spacing: Theme.sm) {
                     Text(activity.title).font(GroupTypography.cardTitle).lineLimit(1).truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    BilliardsStatusChip(text: activityStatusLabel(activity), tone: activityTone(activity.status))
+                    GroupActivityStatusChip(text: activityStatusLabel(activity), status: activity.status)
                 }
                 Text(activityTimeLine(activity)).font(GroupTypography.caption).foregroundStyle(Theme.textSecondary)
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true)
@@ -596,14 +602,8 @@ private struct GroupBilliardsTabContent: View {
     }
 
     private func openActivity(_ item: GroupBilliardsActivity) {
+        lineup = nil
         lineupActivityID = item.id
-        Task {
-            do {
-                let loaded: GroupBilliardsLineup = try await store.repository.read("/\(groupID)/activities/\(item.id)/lineup")
-                guard lineupActivityID == item.id, !Task.isCancelled else { return }
-                lineup = loaded
-            } catch { self.error = groupErrorMessage(error) }
-        }
     }
 
     @State private var activityNow = GroupActivityPolicy.now
@@ -636,7 +636,7 @@ private struct GroupBilliardsTabContent: View {
                     }
                     Text(activity.title).font(GroupTypography.body.weight(.semibold)).lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    BilliardsStatusChip(text: activityStatusLabel(activity), tone: activityTone(activity.status))
+                    GroupActivityStatusChip(text: activityStatusLabel(activity), status: activity.status)
                     if lineup.canManage && serverWritable && activity.canCancel {
                         Menu {
                             Button(billiardsText("cancel_activity"), role: .destructive) { askCancelActivity() }
@@ -694,7 +694,7 @@ private struct GroupBilliardsTabContent: View {
                     Text(String(format: groupText("activity_lineup_session", "%1$d"), session.orderNo) + " · " + (session.rules.knownVariant?.title ?? billiardsText("unsupported")))
                         .font(GroupTypography.body.weight(.semibold)).lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    BilliardsStatusChip(text: sessionStatusText(session.status), tone: sessionTone(session.status))
+                    GroupActivityStatusChip(text: sessionStatusText(session.status), status: session.status)
                 }
                 if !session.participants.isEmpty {
                     let columns = [GridItem(.adaptive(minimum: 120), alignment: .leading)]
@@ -761,24 +761,6 @@ private struct GroupBilliardsTabContent: View {
         case "cancelled": groupText("cancelled", "Cancelled")
         case "in_progress": groupText("in_progress", "In progress")
         default: groupText("activity_status_scheduled", "Scheduled")
-        }
-    }
-
-    private func sessionTone(_ status: String) -> BilliardsChipTone {
-        switch status {
-        case "completed": .neutral
-        case "cancelled": .danger
-        case "in_progress": .warning
-        default: .primary
-        }
-    }
-
-    private func activityTone(_ status: String) -> BilliardsChipTone {
-        switch status {
-        case "in_progress": .warning
-        case "completed": .neutral
-        case "cancelled": .danger
-        default: .primary
         }
     }
 
@@ -856,7 +838,9 @@ private struct GroupBilliardsTabContent: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Theme.sm) {
                     ForEach(buckets) { option in
-                        Button { bucket = option.key } label: {
+                        Button {
+                            if bucket != option.key { ranking.items = nil; bucket = option.key }
+                        } label: {
                             Text(option.rules.summary).font(.caption)
                                 .lineLimit(1)
                                 .billiardsChoice(active: selectedKey == option.key)
@@ -1068,33 +1052,43 @@ private struct GroupBilliardsTabContent: View {
             bucket = ""
         }
         let revision = store.identityRevision
+        reloadSequence += 1
+        let sequence = reloadSequence
+        let requestedVariant = variant, requestedBucket = bucket, requestedActivity = lineupActivityID
+        func isCurrent() -> Bool {
+            store.matchesIdentity(account, revision: revision) && reloadSequence == sequence && !Task.isCancelled
+                && variant == requestedVariant && bucket == requestedBucket && lineupActivityID == requestedActivity
+        }
+        error = nil
         if !loaded, let cached = GroupLocalPersistence.shared.loadDraft(BilliardsBrowseCache.self, key: cacheKey, accountID: account) {
-            rows = cached.rows; activities = cached.activities.map { GroupBilliardsActivity(activity: $0) }; ranking = cached.ranking
+            rows = cached.rows
+            activities = cached.activities.map { GroupBilliardsActivity(activity: $0) }
+            if cached.variant == requestedVariant, cached.bucket == requestedBucket { ranking = cached.ranking }
         }
         do {
             let resultRows: [GroupBilliardsRow] = try await store.repository.allPages("/\(groupID)/results")
             let activityRows: [GroupBilliardsActivity] = try await store.repository.allPages("/\(groupID)/activities")
             var query: [URLQueryItem] = []
-            query.append(.init(name: "variant", value: variant.rawValue))
-            if !bucket.isEmpty { query.append(.init(name: "bucket", value: bucket)) }
+            query.append(.init(name: "variant", value: requestedVariant.rawValue))
+            if !requestedBucket.isEmpty { query.append(.init(name: "bucket", value: requestedBucket)) }
             let rank: GroupBilliardsRanking = try await store.repository.read("/\(groupID)/rankings", query: query)
             var freshLineup: GroupBilliardsLineup?
-            if let id = lineupActivityID { freshLineup = try await store.repository.read("/\(groupID)/activities/\(id)/lineup") }
-            guard store.matchesIdentity(account, revision: revision), !Task.isCancelled else { return }
+            if let id = requestedActivity { freshLineup = try await store.repository.read("/\(groupID)/activities/\(id)/lineup") }
+            guard isCurrent() else { return }
             rows = resultRows; activities = activityRows; ranking = rank; lineup = freshLineup; loaded = true
-            try? GroupLocalPersistence.shared.saveDraft(BilliardsBrowseCache(rows: resultRows, activities: activityRows.map(\.activity), ranking: rank), key: cacheKey, accountID: account)
+            try? GroupLocalPersistence.shared.saveDraft(BilliardsBrowseCache(rows: resultRows, activities: activityRows.map(\.activity), ranking: rank, variant: requestedVariant, bucket: requestedBucket), key: cacheKey, accountID: account)
             uploads = try GroupBilliardsPersistence.shared.rows(accountID: account, groupID: groupID)
             let sources = try GroupBilliardsPersistence.shared.sources(accountID: account, groupID: groupID)
             let live = try await ResumeSessionRepository().liveEntries()
             let liveIDs = Set(live.map(\.sessionId))
-            guard store.matchesIdentity(account, revision: revision), !Task.isCancelled else { return }
+            guard isCurrent() else { return }
             resumes = sources.compactMap { key, source in
                 guard let session = ManualResumeSessionStore.sessionID(for: key), liveIDs.contains(session) else { return nil }
                 return BilliardsResume(id: key, source: source)
             }.sorted { $0.id < $1.id }
             error = nil
         } catch {
-            if store.matchesIdentity(account, revision: revision), !Task.isCancelled { self.error = groupErrorMessage(error) }
+            if isCurrent(), !groupReadWasCancelled(error) { self.error = groupErrorMessage(error) }
         }
     }
 
@@ -1235,7 +1229,7 @@ struct BilliardsResultCard: View {
         let tint: Color = value == nil || value == 0 ? Theme.textSecondary : (value! > 0 ? .red : .blue)
         let signed = (value ?? 0) > 0 && folk ? "+" : ""
         return HStack(spacing: Theme.sm) {
-            GroupAvatar(name: name(seat), size: 24)
+            GroupAvatar(name: name(seat), url: GroupStore.shared.cache.details[groupID]?.members.first { $0.id == seat.memberId }?.avatarUrl, size: 24)
             Text(name(seat)).font(GroupTypography.body).lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(signed + String(value ?? 0)).font(GroupTypography.body.weight(.semibold))

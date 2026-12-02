@@ -2975,9 +2975,9 @@
 "linked_score_sport_eight_ball" = "🎱 8-Ball";
 "linked_score_sport_nine_ball" = "🎱 9-Ball-Punktejagd";
 "linked_score_sport_snooker" = "🎱 Snooker";
-"watch_link_title" = "Uhr-Link";
+"watch_link_title" = "Mit Uhr verbinden";
 "watch_link_help" = "Wähle bei einer unterstützten Sportart „Auf der Apple Watch starten“. Du erfasst die Punkte auf der Uhr und siehst den Spielstand auf dem iPhone.";
-"watch_sync_hero_title" = "Uhr-Link";
+"watch_sync_hero_title" = "Mit Uhr verbinden";
 "watch_sync_hero_description" = "Der Spielstand wird live zwischen iPhone und Apple Watch synchronisiert. Gespeicherte Namen werden abgeglichen. Abgeschlossene Spiele und Wurftrainings werden automatisch von der Uhr übertragen.";
 "watch_sync_action_refresh" = "Aktualisieren";
 "watch_sync_usage_title" = "Bedienung";

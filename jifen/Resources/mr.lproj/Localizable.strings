@@ -2975,9 +2975,9 @@
 "linked_score_sport_eight_ball" = "🎱 आठ-बॉल";
 "linked_score_sport_nine_ball" = "🎱 9-बॉल चेस";
 "linked_score_sport_snooker" = "🎱 स्नूकर";
-"watch_link_title" = "घड्याळ लिंक";
+"watch_link_title" = "घड्याळाशी कनेक्शन";
 "watch_link_help" = "समर्थित खेळाच्या सेटअपमध्ये «Apple Watch वर सुरू करा» निवडा. घड्याळावर स्कोअर नोंदवा आणि फोनवर तो पाहा.";
-"watch_sync_hero_title" = "घड्याळ लिंक";
+"watch_sync_hero_title" = "घड्याळाशी कनेक्शन";
 "watch_sync_hero_description" = "फोन आणि घड्याळाचा लाइव्ह स्कोअर सिंक करा, जतन केलेली नावे शेअर करा आणि घड्याळावर संपवलेले सामने व बास्केटबॉल शूटिंग सरावाचे रेकॉर्ड आपोआप मिळवा.";
 "watch_sync_action_refresh" = "अद्यतन करा";
 "watch_sync_usage_title" = "कसे वापरावे";

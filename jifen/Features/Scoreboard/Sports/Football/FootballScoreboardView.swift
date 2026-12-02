@@ -39,7 +39,7 @@ struct FootballScoreboardView: View {
     /// 首次组合时对齐到当前计数，之后只对新鲜的新事件震动一次。
     @State private var clockHapticLatch: FootballClockHapticLatch?
     @State private var didApplyInitialSetup = false
-    @State private var clockPulseScale: CGFloat = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var watchSessionId: UUID?
     @State private var detachedLinkedFinishedRecordID: String?
     /// 最后一次收到的联动权威动作历史（会话清空后仍用于转独立重建时间线）。
@@ -672,12 +672,10 @@ struct FootballScoreboardView: View {
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(background))
     }
 
-    /// 1:1 复刻安卓 CompactClockCapsule：阶段徽标（1H/2H/1T/2T）+ mm:ss + 补时 + 内联暂停图标，
-    /// 黑色 42% 圆角底（AppRadius.sm = 10），未运行且允许手动暂停时做脉冲呼吸动画。
+    /// 计时条保持固定，停表时只提示可以点击的播放图标。
     private var footballClockCapsule: some View {
         let canToggle = viewModel.allowsManualClockPause && !viewModel.clockPeriodCompleted
             && !viewModel.gameFinished && !scoringLocked
-        let shouldPulse = canToggle && !viewModel.clockIsRunning
         return HStack(spacing: 10) {
             Text(clockStageBadge)
                 .font(.system(size: 13, weight: .heavy))
@@ -699,7 +697,15 @@ struct FootballScoreboardView: View {
             }
 
             if canToggle {
-                Image(systemName: viewModel.clockIsRunning ? "pause.fill" : "play.fill")
+                Group {
+                    if !viewModel.clockIsRunning && !reduceMotion {
+                        Image(systemName: "play.fill").phaseAnimator([1.0, 0.75]) { icon, opacity in
+                            icon.opacity(opacity)
+                        } animation: { _ in .easeInOut(duration: 0.9) }
+                    } else {
+                        Image(systemName: viewModel.clockIsRunning ? "pause.fill" : "play.fill")
+                    }
+                }
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(.white.opacity(0.85))
                     .padding(.leading, 2)
@@ -708,18 +714,7 @@ struct FootballScoreboardView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .background(Color.black.opacity(0.42), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        // 对齐安卓 resolveBasketballClockPulseScale：900ms 半周期往复，最大放大 1.12，smoothstep≈easeInOut。
-        .scaleEffect(clockPulseScale)
-        .animation(
-            shouldPulse ? .easeInOut(duration: 0.9).repeatForever(autoreverses: true) : .easeInOut(duration: 0.2),
-            value: clockPulseScale
-        )
-        .onChange(of: shouldPulse) { _, pulsing in
-            clockPulseScale = pulsing ? 1.12 : 1
-        }
-        .onAppear {
-            clockPulseScale = shouldPulse ? 1.12 : 1
-        }
+        .contentShape(Rectangle())
         .onTapGesture {
             if canToggle {
                 viewModel.toggleClock()

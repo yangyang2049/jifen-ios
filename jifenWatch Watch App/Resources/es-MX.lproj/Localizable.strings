@@ -225,7 +225,6 @@
 "watch_common_names_never_synced" = "Aún no sincronizado";
 "watch_common_names_last_sync" = "Última sincronización %@";
 
-"watch_phone_link_title" = "Enlace al reloj";
 "watch_phone_link_intro" = "Empieza en el celular y anota en el reloj";
 "watch_phone_link_support" = "Bádminton · Fútbol · Tiro con arco · Práctica de tiro…";
 "watch_phone_link_status" = "Estado de conexión";

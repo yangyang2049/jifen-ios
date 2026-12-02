@@ -199,8 +199,8 @@ struct GroupDetailView: View {
                     : operation.member.displayName)
             }
         }
-        .task(id: recordFormat) { await store.loadHistory(groupID, format: recordFormat) }
-        .task(id: rankFormat) { await store.loadRankings(groupID, format: rankFormat) }
+        .task(id: recordFormat) { await store.loadHistory(groupID, format: recordFormat, useCached: true) }
+        .task(id: rankFormat) { await store.loadRankings(groupID, format: rankFormat, useCached: true) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 billiardsRefresh += 1
@@ -387,6 +387,7 @@ struct GroupDetailView: View {
     private func reload() async {
         billiardsRefresh += 1
         await store.loadDetail(groupID, format: rankFormat)
+        guard !Task.isCancelled else { return }
         await store.loadHistory(groupID, format: recordFormat)
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-UITestGroupsFixture") {
@@ -402,7 +403,7 @@ struct GroupDetailView: View {
             let loaded: [GroupJoinRequest] = try await store.repository.allPages("/\(groupID)/join-requests")
             guard store.matchesIdentity(account, revision: revision), !Task.isCancelled else { return }
             requests = loaded.filter { $0.status == "pending" }; requestError = nil
-        } catch { if store.matchesIdentity(account, revision: revision), !Task.isCancelled { requestError = groupErrorMessage(error) } }
+        } catch { if store.matchesIdentity(account, revision: revision), !groupReadWasCancelled(error) { requestError = groupErrorMessage(error) } }
     }
 
     @ViewBuilder private func overview(_ d: GroupDetailCache) -> some View {
@@ -673,7 +674,9 @@ struct GroupDetailView: View {
         let historyKey = groupID + ":" + (recordFormat?.rawValue ?? "all")
         let rows = GroupPermissions.resultHistory(store.historyRows[historyKey] ?? d.results,
             pending: allPending, tasks: pending, format: recordFormat)
-        if !rows.isEmpty {
+        let historyLoading = store.historyLoads[historyKey] != nil
+        let historyError = store.historyErrors[historyKey]
+        if !rows.isEmpty || recordFormat != nil || historyError != nil {
             HStack {
                 GroupSectionTitle(title: groupText("match_log", "Match history"))
                 Menu { Button(groupText("all_formats", "All formats")) { recordFormat = nil }; ForEach(GroupFormat.allCases) { option in Button(option.title) { recordFormat = option } } } label: {
@@ -684,7 +687,14 @@ struct GroupDetailView: View {
                 }.buttonStyle(.plain)
                     .accessibilityIdentifier("group_record_filter")
             }
-        } else {
+        }
+        if historyLoading {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 44)
+        } else if let historyError {
+            GroupEmptyCard(text: historyError, actionTitle: groupText("retry", "Retry")) {
+                Task { await store.loadHistory(groupID, format: recordFormat) }
+            }
+        } else if rows.isEmpty {
             let canAddResult = d.group.isActive && me != nil && writable
                 && (!d.group.isCoaching || GroupPermissions.coach(d.group, member: me))
             if recordsEmpty && canAddResult {
@@ -695,7 +705,7 @@ struct GroupDetailView: View {
             }
         }
         ForEach(rows) { resultRow($0) }
-        if store.historyCursors[historyKey] != nil { Button(groupText("load_more", "Load more")) { Task { await store.loadHistory(groupID, format: recordFormat, more: true) } } }
+        if store.historyCursors[historyKey] != nil { Button(groupText("load_more", "Load more")) { Task { await store.loadHistory(groupID, format: recordFormat, more: true) } }.disabled(historyLoading) }
     }
     private func resultRow(_ result: GroupResult) -> some View {
         GroupSurface { GroupResultLink(result: result) }.buttonStyle(.plain)
@@ -709,7 +719,9 @@ struct GroupDetailView: View {
     @ViewBuilder private func rankingSection(_ d: GroupDetailCache) -> some View {
         let rankingError = GroupFormat.allCases.contains { store.rankErrors[GroupStore.rankKey(groupID, format: $0)] != nil }
         let rows = d.rankings(for: rankFormat)
-        if d.hasAnyRanking || rankingError {
+        let key = GroupStore.rankKey(groupID, format: rankFormat)
+        let loading = store.loadingRanks.contains(key)
+        if d.hasAnyRanking || rankingError || loading {
             HStack(spacing: Theme.sm) {
                 ForEach(GroupFormat.allCases) { option in
                     Button { rankFormat = option } label: {
@@ -722,17 +734,18 @@ struct GroupDetailView: View {
                 }
                 Spacer(minLength: 0)
             }
-            if rows.isEmpty {
-                if let failure = store.rankErrors[GroupStore.rankKey(groupID, format: rankFormat)] {
-                    GroupEmptyCard(text: failure, actionTitle: groupText("retry", "Retry")) { Task { await store.loadRankings(groupID, format: rankFormat) } }
-                        .accessibilityIdentifier("group_rank_error")
-                } else {
-                    Text(String(format: groupText("ranking_empty", "No %@ leaderboard yet"), groupText("filter_" + rankFormat.rawValue, rankFormat.title)))
-                        .font(GroupTypography.body).foregroundStyle(Theme.textSecondary)
-                        .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44)
-                        .accessibilityIdentifier("group_rank_empty")
-                }
-            } else {
+            if loading {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 44)
+            } else if let failure = store.rankErrors[key] {
+                GroupEmptyCard(text: failure, actionTitle: groupText("retry", "Retry")) { Task { await store.loadRankings(groupID, format: rankFormat) } }
+                    .accessibilityIdentifier("group_rank_error")
+            } else if rows.isEmpty {
+                Text(String(format: groupText("ranking_empty", "No %@ leaderboard yet"), groupText("filter_" + rankFormat.rawValue, rankFormat.title)))
+                    .font(GroupTypography.body).foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44)
+                    .accessibilityIdentifier("group_rank_empty")
+            }
+            if !rows.isEmpty {
                 GroupRankingTable(rows: rows, members: d.members, myMemberID: me?.id, groupID: groupID, format: rankFormat)
             }
         }
@@ -964,14 +977,13 @@ struct GroupResultSubmissionToastHost: ViewModifier {
     }
 }
 
-/// 活动状态 chip（报名中绿 / 进行中橙 / 已完成灰 / 已取消红）。
 struct GroupActivityStatusChip: View {
     var text: String
     var status: String
     private var tone: Color {
         switch status {
         case "in_progress", "pending_confirmation": Theme.warningText
-        case "completed": Theme.textSecondary
+        case "completed": Theme.positiveText
         case "cancelled", "voided": Theme.destructiveText
         case "recruiting": Theme.primary
         default: Theme.textSecondary
@@ -1002,9 +1014,20 @@ struct GroupAvatar: View {
     var size: CGFloat = 38
     var isVip = false
 
+    // Dark enough for white initials, including the small avatars beside a score.
+    private static let colors = ["3268A8", "14736D", "7D4D9E", "A54765", "956023", "426F45", "485B99"].map { Color(hex: $0) }
+    private var fallbackColor: Color {
+        let hash = name.utf8.reduce(UInt32(2166136261)) { ($0 ^ UInt32($1)) &* 16777619 }
+        return Self.colors[Int(hash) % Self.colors.count]
+    }
+
     var body: some View {
         RemoteImage(url: APIAssetURLResolver.resolve(url)) { $0.resizable().scaledToFill() } placeholder: {
-            Text(String(name.prefix(1))).font(.system(size: size <= 24 ? Theme.fontCaption : Theme.fontBody1, weight: .regular)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, maxHeight: .infinity).background(GroupEditorColors.avatar).foregroundStyle(Theme.textSecondary)
+            Text(String(name.prefix(1)))
+                .font(.system(size: size <= 24 ? Theme.fontCaption : Theme.fontBody1, weight: .semibold))
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .foregroundStyle(.white).background(fallbackColor)
         }
         .frame(width: size, height: size)
         .clipShape(Circle())

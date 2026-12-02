@@ -2975,9 +2975,9 @@
 "linked_score_sport_eight_ball" = "🎱 Bila 8";
 "linked_score_sport_nine_ball" = "🎱 Bila 9 — puncte";
 "linked_score_sport_snooker" = "🎱 Snooker";
-"watch_link_title" = "Legătură ceas";
+"watch_link_title" = "Conexiune cu ceasul";
 "watch_link_help" = "În configurarea unui sport compatibil, alege „Începe pe Apple Watch”. Înregistrează punctele pe ceas și urmărește scorul pe telefon.";
-"watch_sync_hero_title" = "Legătură ceas";
+"watch_sync_hero_title" = "Conexiune cu ceasul";
 "watch_sync_hero_description" = "Sincronizează scorul în direct între telefon și ceas, partajează numele salvate și primește automat înregistrările meciurilor și ale exercițiilor de aruncări încheiate pe ceas.";
 "watch_sync_action_refresh" = "Reîmprospătează";
 "watch_sync_usage_title" = "Cum se utilizează";

@@ -2975,9 +2975,9 @@
 "linked_score_sport_eight_ball" = "🎱 Åttaboll";
 "linked_score_sport_nine_ball" = "🎱 9-Ball-poängjakt";
 "linked_score_sport_snooker" = "🎱 Snooker";
-"watch_link_title" = "Klocklänk";
+"watch_link_title" = "Anslutning till klockan";
 "watch_link_help" = "Välj ”Starta på Apple Watch” i inställningarna för en sport som stöds. Registrera poäng på klockan och följ ställningen på telefonen.";
-"watch_sync_hero_title" = "Klocklänk";
+"watch_sync_hero_title" = "Anslutning till klockan";
 "watch_sync_hero_description" = "Synkronisera ställningen i realtid mellan telefonen och klockan, dela sparade namn och ta automatiskt emot protokoll från matcher och skottövningar som avslutats på klockan.";
 "watch_sync_action_refresh" = "Uppdatera";
 "watch_sync_usage_title" = "Hur man använder";

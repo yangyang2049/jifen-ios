@@ -2975,9 +2975,9 @@
 "linked_score_sport_eight_ball" = "🎱 Вісімка";
 "linked_score_sport_nine_ball" = "🎱 Пул-9 на очки";
 "linked_score_sport_snooker" = "🎱 Снукер";
-"watch_link_title" = "Apple Watch";
+"watch_link_title" = "Зв’язок із годинником";
 "watch_link_help" = "У налаштуваннях підтримуваного виду спорту виберіть «Почати на Apple Watch». Ведіть рахунок на годиннику та стежте за матчем на телефоні.";
-"watch_sync_hero_title" = "Apple Watch";
+"watch_sync_hero_title" = "Зв’язок із годинником";
 "watch_sync_hero_description" = "Синхронізуйте рахунок наживо та збережені імена між телефоном і годинником. Записи завершених на годиннику матчів і тренувань кидків надходять автоматично.";
 "watch_sync_action_refresh" = "Оновити";
 "watch_sync_usage_title" = "Як використовувати";
