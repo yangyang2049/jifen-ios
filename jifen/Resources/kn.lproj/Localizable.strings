@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "ಎರಡೂ ಸಾಧನಗಳಲ್ಲಿ ಸ್ಕೋರ್ ದಾಖಲಿಸುವಾಗ ಹೊಸ ಪಂದ್ಯವನ್ನು ಪ್ರಾರಂಭಿಸುವ ಮೊದಲು ಈಗಿನ ಪಂದ್ಯವನ್ನು ಮುಗಿಸಿ.";
 "watch_sync_shared_usage_step_2" = "ಪಂದ್ಯವನ್ನು ನಿಮ್ಮ ಗಡಿಯಾರಕ್ಕೆ ಕಳುಹಿಸಿ. ವಿನಂತಿಯನ್ನು ಒಪ್ಪಿಕೊಂಡ ನಂತರ ಯಾವ ಸಾಧನದಲ್ಲಾದರೂ ಸ್ಕೋರ್ ದಾಖಲಿಸಬಹುದು.";
 "watch_sync_shared_usage_step_3" = "ಸ್ಕೋರ್ ಎರಡೂ ಸಾಧನಗಳಲ್ಲಿ ನವೀಕರಿಸುತ್ತದೆ. ಪಂದ್ಯ ಮುಗಿಸಿದಾಗ ಫೋನ್ ದಾಖಲೆಯನ್ನು ಉಳಿಸುತ್ತದೆ.";
+
+"group_result_confirmed_toast" = "ಫಲಿತಾಂಶ ದೃಢಪಟ್ಟಿದೆ ಮತ್ತು ಶ್ರೇಯಾಂಕದಲ್ಲಿ ಸೇರಿಸಲಾಗಿದೆ";
+"group_result_submitted_toast" = "ಫಲಿತಾಂಶವನ್ನು ಸಲ್ಲಿಸಲಾಗಿದೆ, ದೃಢೀಕರಣ ಬಾಕಿಯಿದೆ";
+"group_activity_edit_lineup" = "ಪಂದ್ಯಗಳನ್ನು ನಿಗದಿಪಡಿಸಿ";
+"group_activity_all_sessions" = "ಪಂದ್ಯಗಳನ್ನು ವೀಕ್ಷಿಸಿ";
+"group_activity_session_detail" = "ಪಂದ್ಯದ ವಿವರಗಳು";
+"group_activity_edit_session" = "ಸಂಪಾದಿಸಿ";
+"group_activity_start_scoring" = "ಈಗ ಅಂಕ ದಾಖಲಿಸಿ";
+"group_activity_resume_scoring" = "ಈ ಸಾಧನದ ಪಂದ್ಯವನ್ನು ಮುಂದುವರಿಸಿ";
+"group_activity_record_result" = "ಪಂದ್ಯದ ಫಲಿತಾಂಶ ಸೇರಿಸಿ";
+"group_activity_view_result" = "ಕ್ಲೌಡ್ ಫಲಿತಾಂಶ ನೋಡಿ";
+"group_activity_remote_scoring" = "ಮೂಲ ಸಾಧನದಲ್ಲಿ ಅಂಕ ದಾಖಲಿಸುವುದನ್ನು ಮುಂದುವರಿಸಿ ಅಥವಾ ಆ ಪಂದ್ಯದ ಫಲಿತಾಂಶ ಸೇರಿಸಿ.";
+"group_activity_finish_editing" = "ಮುಗಿದಿದೆ";
+"group_activity_start_session" = "ಪ್ರಾರಂಭ · ಪಂದ್ಯ %1$d";
+"group_activity_resume_session" = "ಮುಂದುವರಿಸಿ · ಪಂದ್ಯ %1$d";

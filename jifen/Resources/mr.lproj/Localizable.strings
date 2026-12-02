@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "दोन्ही डिव्हाइसवर स्कोअर नोंदवत असताना नवीन सामना सुरू करण्यापूर्वी चालू सामना संपवा.";
 "watch_sync_shared_usage_step_2" = "सामना तुमच्या घड्याळावर पाठवा. विनंती स्वीकारल्यावर कोणत्याही डिव्हाइसवर स्कोअर नोंदवता येईल.";
 "watch_sync_shared_usage_step_3" = "दोन्ही डिव्हाइसवर स्कोअर अपडेट होतो. सामना संपवल्यावर फोन रेकॉर्ड जतन करतो.";
+
+"group_result_confirmed_toast" = "निकालाची पुष्टी झाली आणि तो क्रमवारीत समाविष्ट झाला";
+"group_result_submitted_toast" = "निकाल सादर केला आहे, पुष्टी बाकी आहे";
+"group_activity_edit_lineup" = "सामने ठरवा";
+"group_activity_all_sessions" = "सामने पहा";
+"group_activity_session_detail" = "सामन्याचा तपशील";
+"group_activity_edit_session" = "संपादित करा";
+"group_activity_start_scoring" = "आता गुण नोंदवा";
+"group_activity_resume_scoring" = "या डिव्हाइसवरील सामना पुढे सुरू करा";
+"group_activity_record_result" = "सामन्याचा निकाल जोडा";
+"group_activity_view_result" = "क्लाउडमधील निकाल पाहा";
+"group_activity_remote_scoring" = "मूळ डिव्हाइसवर गुणांकन सुरू ठेवा किंवा त्या सामन्याचा निकाल जोडा.";
+"group_activity_finish_editing" = "पूर्ण झाले";
+"group_activity_start_session" = "प्रारंभ करा · सामना %1$d";
+"group_activity_resume_session" = "पुन्हा सुरू करा · सामना %1$d";

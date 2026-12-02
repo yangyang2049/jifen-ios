@@ -28,6 +28,127 @@ final class GroupMatchSetupUITests: XCTestCase {
         }
     }
 
+    func testActivitySessionEditAndRecordStayOnTheSelectedMatch() {
+        let app = launch(sport: "badminton", singles: true, extra: ["-UITestActivityWrites"])
+        openActivity(app)
+        let second = app.buttons["group_activity_session_2"]
+        XCTAssertTrue(second.waitForExistence(timeout: 5), app.debugDescription)
+        let quickStart = app.buttons["group_activity_quick_start"]
+        for _ in 0..<4 where !second.isHittable || second.frame.maxY >= quickStart.frame.minY {
+            app.swipeUp()
+        }
+        XCTAssertTrue(second.isHittable && second.frame.midY < quickStart.frame.minY, app.debugDescription)
+        second.tap()
+        XCTAssertTrue(app.navigationBars["场次详情"].waitForExistence(timeout: 5), app.debugDescription)
+        let record = app.buttons["group_activity_record_2"]
+        let start = app.buttons["group_activity_start_2"]
+        XCTAssertTrue(record.exists)
+        XCTAssertTrue(start.exists)
+        XCTAssertLessThan(record.frame.midX, start.frame.midX)
+
+        tap("group_activity_session_edit", app)
+        let court = app.textFields["group_schedule_court"]
+        XCTAssertTrue(court.waitForExistence(timeout: 5), app.debugDescription)
+        court.tap()
+        court.typeText("-draft")
+        tap("group_activity_session_edit_cancel", app)
+        XCTAssertTrue(app.navigationBars["场次详情"].waitForExistence(timeout: 5))
+        tap("group_activity_session_edit", app)
+        XCTAssertEqual(court.value as? String, "2 号场")
+        court.tap()
+        court.typeText("-A")
+        tap("group_training_publish", app)
+        XCTAssertTrue(app.navigationBars["场次详情"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "2 号场-A")).firstMatch.waitForExistence(timeout: 5))
+
+        tap("group_activity_record_2", app)
+        XCTAssertTrue(app.navigationBars["记赛果"].waitForExistence(timeout: 5))
+        tap("group_quick_score_2_0", app)
+        tap("group_match_submit", app)
+        let toast = app.staticTexts["group_toast"]
+        XCTAssertTrue(toast.waitForExistence(timeout: 8))
+        XCTAssertEqual(toast.label, "赛果已提交，等待确认")
+        XCTAssertTrue(app.buttons["group_activity_result_2"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["group_activity_start_2"].exists)
+        XCTAssertTrue(app.staticTexts["待确认"].exists)
+        tap("group_activity_result_2", app)
+        let resultScore = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "2 : 0")).firstMatch
+        XCTAssertTrue(resultScore.waitForExistence(timeout: 8), app.debugDescription)
+    }
+
+    func testAutoConfirmedResultToastReturnsToMatchDetails() {
+        let app = launch(sport: "badminton", singles: true,
+                         extra: ["-UITestActivityWrites", "-UITestAutoConfirmGroupResult"])
+        openActivity(app)
+        tap("group_activity_session_1", app)
+        tap("group_activity_record_1", app)
+        tap("group_quick_score_2_0", app)
+        tap("group_match_submit", app)
+        let toast = app.staticTexts["group_toast"]
+        XCTAssertTrue(toast.waitForExistence(timeout: 8))
+        XCTAssertEqual(toast.label, "已确认，已计入战绩")
+        XCTAssertTrue(app.buttons["group_activity_result_1"].waitForExistence(timeout: 8))
+        app.navigationBars["场次详情"].buttons.firstMatch.tap()
+        let next = app.buttons["group_activity_quick_start"]
+        XCTAssertTrue(next.waitForExistence(timeout: 8))
+        XCTAssertEqual(next.label, "开始第 2 场")
+        let progress = app.descendants(matching: .any)["group_activity_progress"].firstMatch
+        XCTAssertTrue(progress.waitForExistence(timeout: 5))
+        XCTAssertTrue(progress.label.contains("1 / 4"), progress.label)
+    }
+
+    func testActivityLineupExpandsFromTheCardAndLocatesMissingPlayers() {
+        let app = launch(sport: "badminton", singles: true, extra: ["-UITestActivityWrites"])
+        openActivity(app)
+        tap("group_activity_quick_edit", app)
+        let second = app.buttons["group_schedule_session_2"]
+        for _ in 0..<5 where !second.isHittable { app.swipeUp() }
+        XCTAssertTrue(second.isHittable)
+        second.coordinate(withNormalizedOffset: CGVector(dx: 0.68, dy: 0.78)).tap()
+        tap("group_schedule_done_2", app)
+        XCTAssertFalse(app.buttons["group_schedule_done_2"].exists)
+        tap("group_schedule_add", app)
+        tap("group_schedule_add", app)
+        tap("group_schedule_done_6", app)
+        XCTAssertTrue(app.descendants(matching: .any)["group_schedule_validation"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["group_schedule_done_6"].exists)
+        tap("group_training_publish", app)
+        XCTAssertTrue(app.descendants(matching: .any)["group_schedule_validation"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["group_schedule_done_5"].exists)
+    }
+
+    func testActivityQuickStartEntersLiveScoring() {
+        let app = launch(sport: "badminton", singles: true, extra: ["-UITestActivityWrites"])
+        openActivity(app)
+        let quick = app.buttons["group_activity_quick_start"]
+        XCTAssertTrue(quick.waitForExistence(timeout: 5))
+        XCTAssertEqual(quick.label, "开始第 1 场")
+        quick.tap()
+        tap("group_match_submit", app)
+        XCTAssertTrue(app.buttons["scoreboard_menu_button"].waitForExistence(timeout: 12), app.debugDescription)
+        let point = app.staticTexts["rally_score_left"]
+        XCTAssertTrue(point.waitForExistence(timeout: 5))
+        point.tap()
+        XCTAssertEqual(point.label, "1")
+        let back = app.buttons["scoreboard_back_button"]
+        back.tap()
+        back.tap()
+        let resume = app.buttons["group_activity_quick_resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 8), app.debugDescription)
+        resume.tap()
+        XCTAssertTrue(point.waitForExistence(timeout: 8))
+        XCTAssertEqual(point.label, "1")
+    }
+
+    func testActivityCanBeFinishedFromItsDetail() {
+        let app = launch(sport: "badminton", singles: true, extra: ["-UITestActivityWrites", "-UITestActivityFinishReady"])
+        openActivity(app)
+        XCTAssertFalse(app.buttons["group_activity_quick_start"].exists)
+        tap("group_activity_finish", app)
+        XCTAssertTrue(app.staticTexts["已完成"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["group_activity_finish"].exists)
+    }
+
     func testMatchCompletionMenuKeepsClassicAndPlayAllNextToSetCount() {
         let app = launch(sport: "badminton", singles: false)
         openActivityMatchSetup(app, format: "doubles")
@@ -100,7 +221,7 @@ final class GroupMatchSetupUITests: XCTestCase {
         app.terminate()
     }
 
-    private func launch(sport: String, singles: Bool) -> XCUIApplication {
+    private func launch(sport: String, singles: Bool, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         var arguments = [
             "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
@@ -109,19 +230,22 @@ final class GroupMatchSetupUITests: XCTestCase {
             "-UITestMatchSetupSport", sport
         ]
         if singles { arguments.append("-UITestGroupsScheduledSingles") }
-        app.launchArguments = arguments
+        app.launchArguments = arguments + extra
         app.launch()
         XCTAssertTrue(app.buttons["group_create"].waitForExistence(timeout: 20))
         return app
     }
 
-    private func openActivityMatchSetup(_ app: XCUIApplication, format: String) {
+    private func openActivity(_ app: XCUIApplication) {
         tap("group_card_ui-group", app)
         tap("group_tab_1", app)
         tap("周末羽毛球", app)
+    }
+    private func openActivityMatchSetup(_ app: XCUIApplication, format: String) {
+        openActivity(app)
         tap("group_activity_lineup_open", app)
-        let start = app.buttons["开始计分"].firstMatch
-        XCTAssertTrue(start.waitForExistence(timeout: 10), "排阵后的场次要能点「开始计分」")
+        let start = app.buttons["group_activity_start_1"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "排阵后的场次要能点「开始记分」")
         XCTAssertTrue(start.isEnabled)
         start.tap()
         XCTAssertTrue(app.descendants(matching: .any)["group_match_setup_summary"].firstMatch.waitForExistence(timeout: 10),

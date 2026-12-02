@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "ขณะบันทึกคะแนนร่วมกัน ให้จบการแข่งขันปัจจุบันก่อนเริ่มการแข่งขันใหม่";
 "watch_sync_shared_usage_step_2" = "ส่งการแข่งขันไปยังนาฬิกา เมื่อยอมรับคำขอแล้ว คุณจะบันทึกคะแนนจากอุปกรณ์ใดก็ได้";
 "watch_sync_shared_usage_step_3" = "คะแนนจะอัปเดตบนอุปกรณ์ทั้งสอง เมื่อจบการแข่งขัน โทรศัพท์จะบันทึกผล";
+
+"group_result_confirmed_toast" = "ยืนยันผลและนับรวมในอันดับแล้ว";
+"group_result_submitted_toast" = "ส่งผลแล้ว กำลังรอการยืนยัน";
+"group_activity_edit_lineup" = "จัดการแข่งขัน";
+"group_activity_all_sessions" = "ดูแมตช์";
+"group_activity_session_detail" = "รายละเอียดการแข่งขัน";
+"group_activity_edit_session" = "แก้ไข";
+"group_activity_start_scoring" = "บันทึกคะแนนตอนนี้";
+"group_activity_resume_scoring" = "เล่นเกมของอุปกรณ์นี้ต่อ";
+"group_activity_record_result" = "เพิ่มผลการแข่งขัน";
+"group_activity_view_result" = "ดูผลในคลาวด์";
+"group_activity_remote_scoring" = "เล่นต่อบนอุปกรณ์เดิมหรือเพิ่มผลของเกมนั้น";
+"group_activity_finish_editing" = "เสร็จแล้ว";
+"group_activity_start_session" = "เริ่มต้น · การแข่งขันที่ %1$d";
+"group_activity_resume_session" = "เล่นต่อ · การแข่งขันที่ %1$d";

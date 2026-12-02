@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "במהלך רישום ניקוד משותף, יש לסיים את המשחק הנוכחי לפני שמתחילים משחק חדש.";
 "watch_sync_shared_usage_step_2" = "יש לשלוח את המשחק לשעון. לאחר אישור הבקשה ניתן לרשום את התוצאה בכל אחד מהמכשירים.";
 "watch_sync_shared_usage_step_3" = "התוצאה מתעדכנת בשני המכשירים. בסיום המשחק הטלפון שומר את הרשומה.";
+
+"group_result_confirmed_toast" = "התוצאה אושרה ונכללה בדירוג";
+"group_result_submitted_toast" = "התוצאה נשלחה וממתינה לאישור";
+"group_activity_edit_lineup" = "תכנון משחקים";
+"group_activity_all_sessions" = "הצגת משחקים";
+"group_activity_session_detail" = "פרטי המשחק";
+"group_activity_edit_session" = "ערוך";
+"group_activity_start_scoring" = "התחלת רישום ניקוד";
+"group_activity_resume_scoring" = "המשך המשחק במכשיר זה";
+"group_activity_record_result" = "הוספת תוצאת משחק";
+"group_activity_view_result" = "הצגת תוצאה בענן";
+"group_activity_remote_scoring" = "יש להמשיך במכשיר המקורי או להוסיף את תוצאת המשחק.";
+"group_activity_finish_editing" = "בוצע";
+"group_activity_start_session" = "התחל · משחק %1$d";
+"group_activity_resume_session" = "המשך · משחק %1$d";

@@ -3085,3 +3085,18 @@
 "linked_score_reset_unavailable" = "أنهِ المباراة الحالية قبل أن تبدأ مباراة جديدة أثناء تسجيل النقاط المشترك.";
 "watch_sync_shared_usage_step_2" = "أرسل المباراة إلى ساعتك. بعد قبول الطلب، يمكنك تسجيل النقاط من أيٍّ من الجهازين.";
 "watch_sync_shared_usage_step_3" = "تُحدَّث النتيجة على الجهازين. يحفظ الهاتف السجل عند إنهاء المباراة.";
+
+"group_result_confirmed_toast" = "تم تأكيد النتيجة واحتسابها في الترتيب";
+"group_result_submitted_toast" = "تم إرسال النتيجة وهي بانتظار التأكيد";
+"group_activity_edit_lineup" = "ترتيب المباريات";
+"group_activity_all_sessions" = "عرض المباريات";
+"group_activity_session_detail" = "تفاصيل المباراة";
+"group_activity_edit_session" = "تحرير";
+"group_activity_start_scoring" = "بدء تسجيل النقاط";
+"group_activity_resume_scoring" = "متابعة المباراة على هذا الجهاز";
+"group_activity_record_result" = "إضافة نتيجة مباراة";
+"group_activity_view_result" = "عرض النتيجة في السحابة";
+"group_activity_remote_scoring" = "تابع تسجيل النقاط على الجهاز الأصلي أو أضف نتيجة المباراة.";
+"group_activity_finish_editing" = "تم";
+"group_activity_start_session" = "ابدأ · المباراة %1$d";
+"group_activity_resume_session" = "استئناف · المباراة %1$d";

@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Під час спільного підрахунку очок спочатку завершіть поточний матч, а потім починайте новий.";
 "watch_sync_shared_usage_step_2" = "Надішліть матч на годинник. Після підтвердження запиту можна вести рахунок із будь-якого пристрою.";
 "watch_sync_shared_usage_step_3" = "Рахунок оновлюється на обох пристроях. Після завершення матчу телефон зберігає запис.";
+
+"group_result_confirmed_toast" = "Результат підтверджено й зараховано до турнірної таблиці";
+"group_result_submitted_toast" = "Результат надіслано, очікується підтвердження";
+"group_activity_edit_lineup" = "Запланувати матчі";
+"group_activity_all_sessions" = "Переглянути матчі";
+"group_activity_session_detail" = "Відомості про матч";
+"group_activity_edit_session" = "Редагувати";
+"group_activity_start_scoring" = "Почати вести рахунок";
+"group_activity_resume_scoring" = "Продовжити матч на цьому пристрої";
+"group_activity_record_result" = "Додати результат матчу";
+"group_activity_view_result" = "Переглянути результат у хмарі";
+"group_activity_remote_scoring" = "Продовжте підрахунок на початковому пристрої або додайте результат матчу.";
+"group_activity_finish_editing" = "Готово";
+"group_activity_start_session" = "Почати · Матч %1$d";
+"group_activity_resume_session" = "Продовжити · Матч %1$d";

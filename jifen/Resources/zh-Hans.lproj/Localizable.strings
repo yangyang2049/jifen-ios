@@ -3116,3 +3116,18 @@
 "watch_sync_shared_usage_step_2" = "发送到手表，手表确认后，两端都可以计分。";
 "watch_sync_shared_usage_step_3" = "两端实时同步比分，结束后手机会保存记录。";
 "linked_score_simultaneous_edit" = "两端刚刚都改了比分，请核对";
+
+"group_result_confirmed_toast" = "已确认，已计入战绩";
+"group_result_submitted_toast" = "赛果已提交，等待确认";
+"group_activity_edit_lineup" = "编辑排阵";
+"group_activity_all_sessions" = "全部场次";
+"group_activity_session_detail" = "场次详情";
+"group_activity_edit_session" = "编辑场次";
+"group_activity_start_scoring" = "开始记分";
+"group_activity_resume_scoring" = "继续记分";
+"group_activity_record_result" = "记赛果";
+"group_activity_view_result" = "查看赛果";
+"group_activity_remote_scoring" = "请在原设备继续记分，也可以记赛果。";
+"group_activity_finish_editing" = "完成编辑";
+"group_activity_start_session" = "开始第 %1$d 场";
+"group_activity_resume_session" = "继续第 %1$d 场";

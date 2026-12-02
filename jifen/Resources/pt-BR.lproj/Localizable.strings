@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Durante a contagem compartilhada de pontos, encerre a partida atual antes de iniciar outra.";
 "watch_sync_shared_usage_step_2" = "Envie a partida para o relógio. Depois que a solicitação for aceita, você poderá marcar pontos em qualquer um dos dispositivos.";
 "watch_sync_shared_usage_step_3" = "O placar é atualizado nos dois dispositivos. Ao encerrar a partida, o celular salva o registro.";
+
+"group_result_confirmed_toast" = "Resultado confirmado e contabilizado na classificação";
+"group_result_submitted_toast" = "Resultado enviado, aguardando confirmação";
+"group_activity_edit_lineup" = "Organizar partidas";
+"group_activity_all_sessions" = "Ver partidas";
+"group_activity_session_detail" = "Detalhes da partida";
+"group_activity_edit_session" = "Editar";
+"group_activity_start_scoring" = "Registar pontos agora";
+"group_activity_resume_scoring" = "Continuar a partida deste dispositivo";
+"group_activity_record_result" = "Adicionar resultado da partida";
+"group_activity_view_result" = "Ver resultado na nuvem";
+"group_activity_remote_scoring" = "Continue no dispositivo original ou adicione o resultado dessa partida.";
+"group_activity_finish_editing" = "Concluir";
+"group_activity_start_session" = "Iniciar · Partida %1$d";
+"group_activity_resume_session" = "Retomar · Partida %1$d";

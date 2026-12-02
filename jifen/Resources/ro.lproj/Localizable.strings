@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Când înregistrezi scorul pe ambele dispozitive, încheie meciul în curs înainte de a începe altul.";
 "watch_sync_shared_usage_step_2" = "Trimite meciul pe ceas. După acceptarea cererii, poți înregistra puncte de pe oricare dintre dispozitive.";
 "watch_sync_shared_usage_step_3" = "Scorul se actualizează pe ambele dispozitive. La finalul meciului, telefonul salvează înregistrarea.";
+
+"group_result_confirmed_toast" = "Rezultatul a fost confirmat și inclus în clasament";
+"group_result_submitted_toast" = "Rezultatul a fost trimis și așteaptă confirmarea";
+"group_activity_edit_lineup" = "Programează meciuri";
+"group_activity_all_sessions" = "Vezi meciurile";
+"group_activity_session_detail" = "Detaliile meciului";
+"group_activity_edit_session" = "Editează";
+"group_activity_start_scoring" = "Începe punctajul acum";
+"group_activity_resume_scoring" = "Continuă meciul de pe acest dispozitiv";
+"group_activity_record_result" = "Adaugă rezultatul unui meci";
+"group_activity_view_result" = "Vezi rezultatul în cloud";
+"group_activity_remote_scoring" = "Continuă pe dispozitivul original sau adaugă rezultatul acelui meci.";
+"group_activity_finish_editing" = "Gata";
+"group_activity_start_session" = "Începe · Meciul %1$d";
+"group_activity_resume_session" = "Reia · Meciul %1$d";

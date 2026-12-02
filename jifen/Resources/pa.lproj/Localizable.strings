@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "ਦੋਵਾਂ ਡਿਵਾਈਸਾਂ ’ਤੇ ਸਕੋਰ ਦਰਜ ਕਰਦੇ ਸਮੇਂ ਨਵਾਂ ਮੈਚ ਸ਼ੁਰੂ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਮੌਜੂਦਾ ਮੈਚ ਖ਼ਤਮ ਕਰੋ।";
 "watch_sync_shared_usage_step_2" = "ਮੈਚ ਆਪਣੀ ਘੜੀ ’ਤੇ ਭੇਜੋ। ਬੇਨਤੀ ਮਨਜ਼ੂਰ ਹੋਣ ਤੋਂ ਬਾਅਦ ਤੁਸੀਂ ਕਿਸੇ ਵੀ ਡਿਵਾਈਸ ’ਤੇ ਸਕੋਰ ਦਰਜ ਕਰ ਸਕਦੇ ਹੋ।";
 "watch_sync_shared_usage_step_3" = "ਦੋਵੇਂ ਡਿਵਾਈਸਾਂ ’ਤੇ ਸਕੋਰ ਅੱਪਡੇਟ ਹੁੰਦਾ ਹੈ। ਮੈਚ ਖ਼ਤਮ ਕਰਨ ’ਤੇ ਫ਼ੋਨ ਰਿਕਾਰਡ ਸੰਭਾਲਦਾ ਹੈ।";
+
+"group_result_confirmed_toast" = "ਨਤੀਜੇ ਦੀ ਪੁਸ਼ਟੀ ਹੋ ਗਈ ਹੈ ਅਤੇ ਇਸ ਨੂੰ ਦਰਜਾਬੰਦੀ ਵਿੱਚ ਜੋੜ ਦਿੱਤਾ ਗਿਆ ਹੈ";
+"group_result_submitted_toast" = "ਨਤੀਜਾ ਜਮ੍ਹਾਂ ਹੋ ਗਿਆ ਹੈ, ਪੁਸ਼ਟੀ ਬਾਕੀ ਹੈ";
+"group_activity_edit_lineup" = "ਮੈਚ ਤੈਅ ਕਰੋ";
+"group_activity_all_sessions" = "ਮੈਚ ਵੇਖੋ";
+"group_activity_session_detail" = "ਮੈਚ ਦੇ ਵੇਰਵੇ";
+"group_activity_edit_session" = "ਸੰਪਾਦਿਤ ਕਰੋ";
+"group_activity_start_scoring" = "ਹੁਣ ਅੰਕ ਦਰਜ ਕਰੋ";
+"group_activity_resume_scoring" = "ਇਸ ਡਿਵਾਈਸ ਦਾ ਮੈਚ ਜਾਰੀ ਰੱਖੋ";
+"group_activity_record_result" = "ਮੈਚ ਦਾ ਨਤੀਜਾ ਜੋੜੋ";
+"group_activity_view_result" = "ਕਲਾਊਡ ਨਤੀਜਾ ਵੇਖੋ";
+"group_activity_remote_scoring" = "ਅਸਲ ਡਿਵਾਈਸ ਉੱਤੇ ਸਕੋਰ ਜਾਰੀ ਰੱਖੋ ਜਾਂ ਉਸ ਦਾ ਨਤੀਜਾ ਜੋੜੋ।";
+"group_activity_finish_editing" = "ਹੋ ਗਿਆ";
+"group_activity_start_session" = "ਸ਼ੁਰੂ ਕਰੋ · ਮੈਚ %1$d";
+"group_activity_resume_session" = "ਮੁੜ ਸ਼ੁਰੂ ਕਰੋ · ਮੈਚ %1$d";

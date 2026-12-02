@@ -35,10 +35,22 @@ final class ActionForegroundTests: XCTestCase {
         }
     }
 
-    /// 浅色模式主题绿继续白字；深色模式沿用既有规则。
-    func testLightThemeGreenKeepsWhiteLabel() {
-        XCTAssertEqual(foreground("4CAF50", appearance: .light), .white)
-        XCTAssertEqual(foreground("248A3D", appearance: .light), .white)
+    /// 实心绿底（品牌绿 / 成功绿）在深浅模式都用白字，不再被对比度算成黑字。
+    func testSolidGreenActionsUseWhiteInBothAppearances() {
+        for hex in ["4CAF50", "248A3D", "16A34A", "34C759", "30D158", "22C55E"] {
+            XCTAssertEqual(foreground(hex, appearance: .light), .white, "light \(hex)")
+            XCTAssertEqual(foreground(hex, appearance: .dark), .white, "dark \(hex)")
+        }
+    }
+
+    /// 浅绿提示底与青色不按实心绿处理，仍走对比度。
+    func testPaleGreenAndTealKeepContrastPolicy() {
+        // 浅绿不属于实心绿：浅色沿用旧规则（绿主导给白字），深色按对比度给黑字。
+        XCTAssertEqual(foreground("A5D6A7", appearance: .light), .white)
+        XCTAssertEqual(foreground("A5D6A7", appearance: .dark), .black)
+        // 青色不属于绿区：浅色沿用旧规则给白字，深色按对比度给黑字。
+        XCTAssertEqual(foreground("14B8A6", appearance: .light), .white)
+        XCTAssertEqual(foreground("14B8A6", appearance: .dark), .black)
     }
 
     /// 中性色与蓝色仍按对比度计算。
@@ -58,6 +70,11 @@ final class ActionForegroundTests: XCTestCase {
         XCTAssertFalse(Theme.isSolidRedAction(red: r2, green: g2, blue: b2))
         let (r3, g3, b3) = rgb("4CAF50")
         XCTAssertFalse(Theme.isSolidRedAction(red: r3, green: g3, blue: b3))
+        XCTAssertTrue(Theme.isSolidGreenAction(red: r3, green: g3, blue: b3))
+        let (r4, g4, b4) = rgb("14B8A6")
+        XCTAssertFalse(Theme.isSolidGreenAction(red: r4, green: g4, blue: b4))
+        let (r5, g5, b5) = rgb("A5D6A7")
+        XCTAssertFalse(Theme.isSolidGreenAction(red: r5, green: g5, blue: b5))
     }
 
     /// 多行说明文案行高：换算后必须非负，且 caption/body 都落在可读范围。

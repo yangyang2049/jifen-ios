@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Saat mencatat skor bersama, akhiri pertandingan saat ini sebelum memulai pertandingan baru.";
 "watch_sync_shared_usage_step_2" = "Kirim pertandingan ke jam Anda. Setelah permintaan diterima, Anda bisa mencatat skor di salah satu perangkat.";
 "watch_sync_shared_usage_step_3" = "Skor diperbarui di kedua perangkat. Saat pertandingan diakhiri, ponsel menyimpan catatannya.";
+
+"group_result_confirmed_toast" = "Hasil dikonfirmasi dan diperhitungkan dalam peringkat";
+"group_result_submitted_toast" = "Hasil dikirim, menunggu konfirmasi";
+"group_activity_edit_lineup" = "Atur pertandingan";
+"group_activity_all_sessions" = "Lihat pertandingan";
+"group_activity_session_detail" = "Detail pertandingan";
+"group_activity_edit_session" = "Sunting";
+"group_activity_start_scoring" = "Catat poin sekarang";
+"group_activity_resume_scoring" = "Lanjutkan pertandingan di perangkat ini";
+"group_activity_record_result" = "Tambahkan hasil pertandingan";
+"group_activity_view_result" = "Lihat hasil di cloud";
+"group_activity_remote_scoring" = "Lanjutkan di perangkat awal atau tambahkan hasil pertandingan tersebut.";
+"group_activity_finish_editing" = "Selesai";
+"group_activity_start_session" = "Mulai · Pertandingan %1$d";
+"group_activity_resume_session" = "Lanjutkan · Pertandingan %1$d";

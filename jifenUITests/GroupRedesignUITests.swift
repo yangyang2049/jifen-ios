@@ -809,12 +809,12 @@ final class GroupRedesignUITests: XCTestCase {
         app.buttons["group_tab_1"].tap()
         let card = app.staticTexts["周末羽毛球"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5)); card.tap()
-        let summary = app.staticTexts["group_activity_session_1"]
+        let summary = app.buttons["group_activity_session_1"]
         if !summary.isHittable { app.swipeUp() }
         XCTAssertTrue(summary.waitForExistence(timeout: 5))
         let open = app.buttons["group_activity_lineup_open"]
         XCTAssertTrue(open.isHittable); open.tap()
-        XCTAssertTrue(app.staticTexts["group_activity_session_1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["group_activity_session_1"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["group_activity_lineup_edit"].exists)
         XCTAssertFalse(app.buttons["group_training_publish"].exists)
     }

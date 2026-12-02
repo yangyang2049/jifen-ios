@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "دونوں ڈیوائسز پر اسکور درج کرتے وقت نیا میچ شروع کرنے سے پہلے موجودہ میچ ختم کریں۔";
 "watch_sync_shared_usage_step_2" = "میچ اپنی گھڑی پر بھیجیں۔ درخواست قبول ہونے کے بعد آپ کسی بھی ڈیوائس پر اسکور درج کر سکتے ہیں۔";
 "watch_sync_shared_usage_step_3" = "دونوں ڈیوائسز پر اسکور اپ ڈیٹ ہوتا ہے۔ میچ ختم کرنے پر فون ریکارڈ محفوظ کرتا ہے۔";
+
+"group_result_confirmed_toast" = "نتیجے کی تصدیق ہو گئی اور اسے درجہ بندی میں شامل کر لیا گیا";
+"group_result_submitted_toast" = "نتیجہ جمع ہو گیا ہے، تصدیق کا انتظار ہے";
+"group_activity_edit_lineup" = "میچ ترتیب دیں";
+"group_activity_all_sessions" = "میچ دیکھیں";
+"group_activity_session_detail" = "میچ کی تفصیل";
+"group_activity_edit_session" = "ترمیم کریں۔";
+"group_activity_start_scoring" = "ابھی پوائنٹس درج کریں";
+"group_activity_resume_scoring" = "اس ڈیوائس کا میچ جاری رکھیں";
+"group_activity_record_result" = "میچ کا نتیجہ شامل کریں";
+"group_activity_view_result" = "کلاؤڈ کا نتیجہ دیکھیں";
+"group_activity_remote_scoring" = "اصل ڈیوائس پر اسکورنگ جاری رکھیں یا اسی میچ کا نتیجہ شامل کریں۔";
+"group_activity_finish_editing" = "ہو گیا۔";
+"group_activity_start_session" = "شروع کریں۔ · میچ %1$d";
+"group_activity_resume_session" = "دوبارہ شروع کریں۔ · میچ %1$d";

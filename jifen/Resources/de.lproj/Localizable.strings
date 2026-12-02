@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Beende bei gemeinsamer Punktezählung zuerst das laufende Spiel, bevor du ein neues startest.";
 "watch_sync_shared_usage_step_2" = "Sende das Spiel an deine Uhr. Sobald die Anfrage bestätigt ist, kannst du Punkte auf beiden Geräten erfassen.";
 "watch_sync_shared_usage_step_3" = "Der Spielstand wird auf beiden Geräten aktualisiert. Beim Beenden speichert das iPhone den Spielverlauf.";
+
+"group_result_confirmed_toast" = "Ergebnis bestätigt und in die Rangliste aufgenommen";
+"group_result_submitted_toast" = "Ergebnis eingereicht, Bestätigung steht aus";
+"group_activity_edit_lineup" = "Spiele planen";
+"group_activity_all_sessions" = "Spiele ansehen";
+"group_activity_session_detail" = "Spieldetails";
+"group_activity_edit_session" = "Bearbeiten";
+"group_activity_start_scoring" = "Jetzt Punkte zählen";
+"group_activity_resume_scoring" = "Spiel auf diesem Gerät fortsetzen";
+"group_activity_record_result" = "Spielergebnis hinzufügen";
+"group_activity_view_result" = "Cloud-Ergebnis anzeigen";
+"group_activity_remote_scoring" = "Auf dem ursprünglichen Gerät weiterspielen oder dessen Ergebnis hinzufügen.";
+"group_activity_finish_editing" = "Fertig";
+"group_activity_start_session" = "Starten · Spiel %1$d";
+"group_activity_resume_session" = "Fortsetzen · Spiel %1$d";

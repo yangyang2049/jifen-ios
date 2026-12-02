@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "இரு சாதனங்களிலும் புள்ளிகளைப் பதிவு செய்யும்போது, புதிய போட்டியைத் தொடங்குவதற்கு முன் நடப்புப் போட்டியை முடிக்கவும்.";
 "watch_sync_shared_usage_step_2" = "போட்டியைக் கடிகாரத்துக்கு அனுப்பவும். கோரிக்கை ஏற்கப்பட்டதும் எந்தச் சாதனத்திலும் ஸ்கோரைப் பதிவு செய்யலாம்.";
 "watch_sync_shared_usage_step_3" = "இரு சாதனங்களிலும் ஸ்கோர் புதுப்பிக்கப்படும். போட்டியை முடிக்கும்போது தொலைபேசி பதிவைச் சேமிக்கும்.";
+
+"group_result_confirmed_toast" = "முடிவு உறுதிசெய்யப்பட்டு தரவரிசையில் சேர்க்கப்பட்டது";
+"group_result_submitted_toast" = "முடிவு சமர்ப்பிக்கப்பட்டது, உறுதிப்படுத்தல் நிலுவையில் உள்ளது";
+"group_activity_edit_lineup" = "போட்டிகளை ஏற்பாடு செய்";
+"group_activity_all_sessions" = "போட்டிகளைக் காண்";
+"group_activity_session_detail" = "போட்டி விவரங்கள்";
+"group_activity_edit_session" = "திருத்து";
+"group_activity_start_scoring" = "இப்போது புள்ளிகளைப் பதிவு செய்";
+"group_activity_resume_scoring" = "இந்தச் சாதனத்தின் போட்டியைத் தொடரு";
+"group_activity_record_result" = "போட்டி முடிவைச் சேர்";
+"group_activity_view_result" = "கிளவுட் முடிவைக் காண்க";
+"group_activity_remote_scoring" = "அசல் சாதனத்தில் புள்ளிக் கணக்கைத் தொடரவும் அல்லது அந்தப் போட்டியின் முடிவைச் சேர்க்கவும்.";
+"group_activity_finish_editing" = "முடிந்தது";
+"group_activity_start_session" = "தொடக்கம் · போட்டி %1$d";
+"group_activity_resume_session" = "தொடரவும் · போட்டி %1$d";

@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Når poengføringen er delt, må du avslutte den pågående kampen før du starter en ny.";
 "watch_sync_shared_usage_step_2" = "Send kampen til klokken. Når forespørselen er godtatt, kan du føre poeng på begge enheter.";
 "watch_sync_shared_usage_step_3" = "Stillingen oppdateres på begge enheter. Telefonen lagrer kampen når du avslutter den.";
+
+"group_result_confirmed_toast" = "Resultatet er bekreftet og tatt med i stillingen";
+"group_result_submitted_toast" = "Resultatet er sendt inn og venter på bekreftelse";
+"group_activity_edit_lineup" = "Planlegg kamper";
+"group_activity_all_sessions" = "Se kamper";
+"group_activity_session_detail" = "Kampdetaljer";
+"group_activity_edit_session" = "Rediger";
+"group_activity_start_scoring" = "Tell poeng nå";
+"group_activity_resume_scoring" = "Fortsett kampen på denne enheten";
+"group_activity_record_result" = "Legg til kampresultat";
+"group_activity_view_result" = "Vis resultat i skyen";
+"group_activity_remote_scoring" = "Fortsett på den opprinnelige enheten eller legg til kampresultatet.";
+"group_activity_finish_editing" = "Ferdig";
+"group_activity_start_session" = "Start · Kamp %1$d";
+"group_activity_resume_session" = "Fortsett · Kamp %1$d";

@@ -163,17 +163,25 @@ struct GroupActivityMatchDestination: Identifiable {
     var id = UUID(); var manual: Bool; var session: GroupActivitySession?
 }
 
+private struct GroupActivityScoringDestination: Identifiable {
+    var gameType: GameType
+    var id: String
+}
+
 struct GroupActivityView: View {
     var detail: GroupDetailCache
     var activity: GroupActivity
     var onStart: (GameType, SportsSetupResult, String) -> Void
     @State private var store = GroupStore.shared
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var loaded: GroupActivity?
     @State private var lineup: GroupActivityLineup?
     @State private var match: GroupActivityMatchDestination?
     @State private var editing = false
     @State private var editingLineup = false
     @State private var viewingLineup = false
+    @State private var selectedSessionID: String?
+    @State private var scoring: GroupActivityScoringDestination?
     @State private var registrationEditing = false
     @State private var busy = false
     @State private var reason = ""
@@ -186,22 +194,30 @@ struct GroupActivityView: View {
     @State private var gameCreators: [String: String] = [:]
     @State private var gameStates: [String: String] = [:]
     @State private var now = Int64(Date().timeIntervalSince1970 * 1000)
-    private var current: GroupActivity { loaded ?? store.cache.details[detail.group.id]?.activities.first { $0.id == activity.id } ?? activity }
     private var latest: GroupDetailCache { store.cache.details[detail.group.id] ?? detail }
+    private var cachedActivity: GroupActivity? { latest.activities.first { $0.id == activity.id } }
+    private var current: GroupActivity { loaded ?? cachedActivity ?? activity }
     private var me: GroupMember? { latest.members.first { $0.accountId == store.accountID && $0.status == "active" } }
     private var manager: Bool { GroupPermissions.manager(me) || me?.id == current.creatorMemberId }
     private var showsArrange: Bool { current.canArrange(at: now, lineup: lineup) && lineup?.canManage == true }
     private var canArrange: Bool { showsArrange && writable && store.allows("update_activity") }
     private var writable: Bool { latest.group.isActive && !store.cached && store.enabled }
+    private var sessions: [GroupActivitySession] { (lineup?.sessions ?? []).sorted { $0.orderNo < $1.orderNo } }
+    private var selectedSession: GroupActivitySession? { sessions.first { $0.id == selectedSessionID } }
+    private var canFinish: Bool {
+        lineup?.canManage == true && writable && store.allows("update_activity")
+            && !sessions.isEmpty && sessions.allSatisfy { ["completed", "cancelled"].contains($0.status) }
+            && !["completed", "cancelled"].contains(current.status)
+    }
     @ViewBuilder var body: some View {
         if detail.group.sport == .billiards {
             // 台球活动页直接复用台球页签的「场次编排」：它自带滚动、下拉刷新与底部操作栏。
             GroupBilliardsTab(detail: latest, tab: 1, initialActivityID: activity.id, onStart: onStart)
                 .navigationTitle(groupText("activity_detail", "Activity details")).navigationBarTitleDisplayMode(.inline)
                 .groupAccountBoundary()
-        } else { legacyBody }
+        } else { activityBody }
     }
-    private var legacyBody: some View {
+    private var activityBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.padding) {
                 HStack(spacing: Theme.sm) {
@@ -209,11 +225,12 @@ struct GroupActivityView: View {
                     if manager && (current.canEdit(at: now) || current.canCancel) { activityMenu }
                 }
                 activityInformation
-                if let lineup {
-                    GroupActivityLineupHeading(count: lineup.sessions.count)
-                    if lineup.sessions.isEmpty { GroupNotice(text: groupText("no_sessions", "No matches arranged yet.")) }
-                    ForEach(lineup.sessions) { session in
-                        GroupActivitySurface { sessionSummary(session, timingMode: lineup.timingMode) }
+                if lineup != nil {
+                    lineupHeading(inList: false)
+                    if sessions.isEmpty { GroupNotice(text: groupText("no_sessions", "No matches arranged yet.")) }
+                    ForEach(sessions) { session in sessionCard(session, showsActions: false) }
+                    if !sessions.isEmpty, showsArrange, nextScoringSession == nil {
+                        HStack { Spacer(); lineupHeadingAction(inList: true) }
                     }
                 }
                 if !current.isDirect { registrationCard }
@@ -227,16 +244,19 @@ struct GroupActivityView: View {
         .navigationTitle(groupText("activity_detail", "Activity details")).navigationBarTitleDisplayMode(.inline)
         .groupAccountBoundary().task { await reload() }.refreshable { await reload() }
         .safeAreaInset(edge: .bottom, spacing: 0) { activityFooter }
-        .task(id: [current.registrationClosesAt ?? current.startsAt, current.startsAt]) {
+        .modifier(GroupResultSubmissionToastHost(groupID: detail.group.id))
+        .task(id: [current.registrationClosesAt ?? current.startsAt, current.startsAt, current.lineupClosesAt]) {
             now = GroupActivityPolicy.now
-            for boundary in [current.registrationClosesAt ?? current.startsAt, current.startsAt].sorted() {
+            for boundary in Set([current.registrationClosesAt ?? current.startsAt, current.startsAt, current.lineupClosesAt]).sorted() {
                 guard await GroupActivityPolicy.waitForBoundary(boundary) else { return }
                 now = GroupActivityPolicy.now
             }
         }
         .navigationDestination(isPresented: Binding(get: { match != nil }, set: { if !$0 { match = nil } })) {
             if let destination = match {
-                GroupMatchEditor(detail: latest, activity: current, activitySession: destination.session, manual: destination.manual, usesParentNavigation: true, onStart: onStart)
+                GroupMatchEditor(detail: latest, activity: current, activitySession: destination.session,
+                                 manual: destination.manual, usesParentNavigation: true,
+                                 onStart: destination.session == nil ? onStart : startActivityScoring)
             }
         }
         .navigationDestination(isPresented: $editing) {
@@ -246,13 +266,25 @@ struct GroupActivityView: View {
             if let lineup { GroupActivityLineupEditor(detail: latest, activity: current, initial: lineup, usesParentNavigation: true) }
         }
         .navigationDestination(isPresented: $viewingLineup) { activityMatches }
+        .navigationDestination(isPresented: Binding(get: { selectedSessionID != nil }, set: { if !$0 { selectedSessionID = nil } })) {
+            activitySessionDetail
+        }
+        .fullScreenCover(item: $scoring, onDismiss: { Task { await reload() } }) { destination in
+            ScoreboardLaunchView(gameType: destination.gameType, initialResumeSessionId: destination.id,
+                                 analyticsEntryPoint: .bookingDetail, onBack: { scoring = nil })
+                .groupAccountBoundary()
+        }
         // Registration is intentionally a sheet: it remains a short, guarded batch operation.
         .sheet(isPresented: $registrationEditing, onDismiss: { Task { await reload() } }) {
-            GroupRegistrationEditor(detail: latest, activity: current, onReload: reload)
+            GroupRegistrationEditor(detail: latest, activity: current, onReload: { await reload() })
         }
         .onChange(of: editing) { _, value in if !value { Task { await reload() } } }
         .onChange(of: editingLineup) { _, value in if !value { Task { await reload() } } }
         .onChange(of: match != nil) { _, value in if !value { Task { await reload() } } }
+        .onChange(of: cachedActivity?.revision) { _, revision in
+            guard current.isMulti, let loaded, let revision, revision > loaded.revision else { return }
+            Task { await reload(refreshGroup: false) }
+        }
         .groupAlert(groupText("cancel_activity", "Cancel activity?"), isPresented: $cancel) {
             Button(NSLocalizedString("cancel", value: "Cancel", comment: ""), role: .cancel) { }
             Button(groupText("cancel_activity", "Cancel activity"), role: .destructive) { Task { await cancelActivity() } }
@@ -272,9 +304,10 @@ struct GroupActivityView: View {
             Text(groupText("abandon_game_message", "Release this match’s scoring slot? The unfinished local score will no longer be submitted for this match. Existing results are not changed."))
         }
     }
-    private func abandonPresentation(inLineup: Bool) -> Binding<Bool> {
-        Binding(get: { abandonID != nil && viewingLineup == inLineup }, set: { shown in
-            if !shown && viewingLineup == inLineup { abandonID = nil }
+    private func abandonPresentation(inLineup: Bool = false, inSession: Bool = false) -> Binding<Bool> {
+        let isSource = { inSession ? selectedSessionID != nil : selectedSessionID == nil && viewingLineup == inLineup }
+        return Binding(get: { abandonID != nil && isSource() }, set: { shown in
+            if !shown && isSource() { abandonID = nil }
         })
     }
     @ViewBuilder private var abandonActions: some View {
@@ -313,20 +346,64 @@ struct GroupActivityView: View {
         return current.registrationOpen(at: now) ? current.statusLabel : groupText("error_registration_closed", "Registration has closed.")
     }
 
-    @ViewBuilder private func sessionSummary(_ session: GroupActivitySession, timingMode: String?) -> some View {
-        let heading = [
-            String(format: groupText("activity_lineup_session", "Match %d"), session.orderNo),
-            session.format.title, session.court
-        ].filter { !$0.isEmpty }.joined(separator: " · ")
-        Text(heading).font(.system(size: Theme.fontBody1, weight: .medium))
+    private func sessionResult(_ session: GroupActivitySession) -> GroupResult? {
+        let results = (latest.pendingResults ?? []) + latest.results
+        return results.first { result in
+            result.status != "voided" && (result.id == session.resultId || result.activitySessionId == session.id)
+        }
+    }
+    private func sessionSummary(_ session: GroupActivitySession, disclosure: Bool) -> some View {
+        let result = sessionResult(session)
+        let time = lineup?.isSequenced == true
+            ? groupText(session.orderNo == 1 ? "activity_time_unspecified" : "activity_time_after_previous", "No fixed time")
+            : session.date.formatted(date: Calendar.current.isDate(session.date, inSameDayAs: current.date) ? .omitted : .abbreviated,
+                                     time: .shortened)
+        let status = session.status == "cancelled" ? "cancelled" : result?.status == "pending_confirmation" ? "pending_confirmation" : session.status
+        let title: String
+        switch status {
+        case "cancelled": title = groupText("cancelled", "Cancelled")
+        case "completed": title = groupText("completed", "Completed")
+        case "pending_confirmation": title = groupText("pending_confirmation", "Awaiting Confirmation")
+        case "in_progress": title = groupText("in_progress", "In progress")
+        default: title = session.needsLineup == true ? groupText("activity_lineup_incomplete", "Select all players for this match")
+            : groupText("activity_status_scheduled", "Ready to start")
+        }
+        return VStack(alignment: .leading, spacing: Theme.sm) {
+            HStack(spacing: Theme.sm) {
+                Text(String(format: groupText("activity_lineup_session", "Match %d"), session.orderNo))
+                    .font(.subheadline.weight(.semibold))
+                Spacer(minLength: 0)
+                GroupActivityStatusChip(text: title, status: status)
+                if disclosure {
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
+                }
+            }
+            Text([session.format.title, time, session.court].filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.caption).foregroundStyle(Theme.textSecondary)
+            GroupActivityMatchup(format: session.format, seats: session.seats,
+                                 members: latest.members, score: result?.setScore)
+        }
+        .foregroundStyle(Theme.textPrimary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private func sessionCard(_ session: GroupActivitySession, showsActions: Bool) -> some View {
+        VStack(spacing: 0) {
+            Button { selectedSessionID = session.id } label: {
+                sessionSummary(session, disclosure: true)
+                    .padding(Theme.padding)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
             .accessibilityIdentifier("group_activity_session_\(session.orderNo)")
-        Text(timingMode == "sequence"
-             ? groupText(session.orderNo == 1 ? "activity_time_unspecified" : "activity_time_after_previous", "No fixed time")
-             : session.date.formatted())
-            .font(.system(size: Theme.fontBody2)).foregroundStyle(Theme.textSecondary)
-        Text(session.seats.sorted { ($0.side, $0.seat) < ($1.side, $1.seat) }.compactMap { seat in
-            seat.displayName ?? latest.members.first(where: { $0.id == seat.memberId })?.displayName
-        }.joined(separator: " / ")).font(.system(size: Theme.fontBody2))
+            if showsActions && hasSessionActions(session) {
+                VStack(spacing: Theme.sm) {
+                    sessionActions(session)
+                }
+                .padding([.horizontal, .bottom], Theme.padding)
+            }
+        }
+        .background(Theme.cardBackground, in: RoundedRectangle(cornerRadius: 12))
     }
     private var activityInformation: some View {
         GroupActivitySurface {
@@ -345,6 +422,9 @@ struct GroupActivityView: View {
             } else {
                 Text(groupText("registration_closes", "Registration closes") + " · " + Date(timeIntervalSince1970: Double(current.registrationClosesAt ?? current.startsAt) / 1000).formatted())
                     .font(.system(size: Theme.fontCaption)).foregroundStyle(Theme.textSecondary)
+            }
+            if !sessions.isEmpty {
+                GroupActivityProgress(completed: sessions.filter { $0.status == "completed" }.count, count: sessions.count)
             }
             if current.titleModerationStatus == "pending" { GroupNotice(text: groupText("moderation_pending", "Your changes are awaiting review.")) }
             if let account = store.accountID, let me, current.registeredMemberIds.contains(me.id), current.status == "recruiting" {
@@ -380,7 +460,7 @@ struct GroupActivityView: View {
                     }.frame(maxWidth: .infinity)
                 }
             }
-            if registrationVisible, let me, manager {
+            if registrationVisible, let me, manager || current.isMulti {
                 Divider()
                 HStack(spacing: Theme.sm) {
                     VStack(alignment: .leading, spacing: Theme.xs) {
@@ -398,25 +478,42 @@ struct GroupActivityView: View {
     private var registrationVisible: Bool {
         !current.isDirect && (current.status == "recruiting" || (current.isMulti && current.status == "in_progress"))
     }
-    private var activityFooter: some View {
-        GroupAlignedFooter {
-            if current.isMulti {
-                if let lineup {
-                    if !manager, !current.isDirect, current.registrationOpen(at: now), let me, !current.registeredMemberIds.contains(me.id) {
-                        registrationButton(me.id).buttonStyle(GroupAlignedActionStyle())
-                    }
-                    Button(canArrange ? groupText("activity_lineup", "Match schedule") : groupText("view_schedule", "View matches")) {
-                        if canArrange && lineup.sessions.isEmpty { editingLineup = true }
-                        else { viewingLineup = true }
-                    }.buttonStyle(GroupAlignedActionStyle()).disabled(busy)
-                        .accessibilityIdentifier("group_activity_lineup_open")
-                    if !manager, !current.isDirect, current.registrationOpen(at: now), let me, current.registeredMemberIds.contains(me.id) {
-                        registrationButton(me.id).buttonStyle(GroupAlignedActionStyle(secondary: true))
-                    }
-                } else {
-                    Button(groupText("retry", "Retry")) { Task { await reload() } }.buttonStyle(GroupAlignedActionStyle()).disabled(busy)
+    @ViewBuilder private var activityFooter: some View {
+        if current.isMulti {
+            if lineup == nil {
+                GroupAlignedFooter {
+                    Button(groupText("retry", "Retry")) { Task { await reload() } }
+                        .buttonStyle(GroupAlignedActionStyle()).disabled(busy)
                 }
-            } else if current.status != "cancelled" {
+            } else if let session = nextScoringSession {
+                GroupAlignedFooter {
+                    actionRow {
+                        if canArrange {
+                            Button(groupText("activity_edit_lineup", "Edit Lineup")) { editingLineup = true }
+                                .buttonStyle(GroupAlignedActionStyle(secondary: true))
+                                .frame(maxWidth: 140).disabled(busy)
+                                .accessibilityIdentifier("group_activity_quick_edit")
+                        }
+                        if let gameID = resumableGame(for: session) {
+                            Button(String(format: groupText("activity_resume_session", "Continue Match %1$d"), session.orderNo)) {
+                                Task { await resume(gameID) }
+                            }
+                            .buttonStyle(GroupAlignedActionStyle()).disabled(busy)
+                            .accessibilityIdentifier("group_activity_quick_resume")
+                        } else {
+                            Button(String(format: groupText("activity_start_session", "Start Match %1$d"), session.orderNo)) {
+                                match = .init(manual: false, session: session)
+                            }
+                            .buttonStyle(GroupAlignedActionStyle()).disabled(busy)
+                            .accessibilityIdentifier("group_activity_quick_start")
+                        }
+                    }
+                }
+            } else if canFinish {
+                finishFooter
+            }
+        } else if current.status != "cancelled" {
+            GroupAlignedFooter {
                 VStack(spacing: Theme.sm) {
                     if !manager, current.registrationOpen(at: now), let me { registrationButton(me.id) }
                     matchActions(session: nil, localGameIDs: resumableGames, snapshotCreators: gameCreators, snapshotStates: gameStates)
@@ -424,64 +521,212 @@ struct GroupActivityView: View {
             }
         }
     }
+    private var nextScoringSession: GroupActivitySession? {
+        sessions.first { resumableGame(for: $0) != nil } ?? sessions.first { canStartSession($0) }
+    }
+    private var finishFooter: some View {
+        GroupAlignedFooter {
+            Button(groupText("complete_activity", "Finish activity")) { Task { await finishActivity() } }
+                .buttonStyle(GroupAlignedActionStyle()).disabled(busy)
+                .accessibilityIdentifier("group_activity_finish")
+        }
+    }
     private func registrationButton(_ id: String) -> some View {
         Button(current.registeredMemberIds.contains(id) ? groupText("unregister", "Cancel registration") : groupText("register", "Sign up")) { registration(id) }
             .disabled(busy || !writable || !current.registrationOpen(at: now) || !store.allows("register_activity") || (!current.registeredMemberIds.contains(id) && current.registeredMemberIds.count >= current.capacity))
     }
+    private func lineupHeading(inList: Bool) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.sm) {
+                GroupActivityLineupHeading(count: sessions.count)
+                lineupHeadingAction(inList: inList)
+            }
+            VStack(alignment: .leading, spacing: Theme.xs) {
+                GroupActivityLineupHeading(count: sessions.count)
+                lineupHeadingAction(inList: inList)
+            }
+        }
+    }
+    @ViewBuilder private func lineupHeadingAction(inList: Bool) -> some View {
+        if inList || sessions.isEmpty {
+            if showsArrange {
+                Button(groupText("activity_edit_lineup", "Edit Lineup")) { editingLineup = true }
+                    .disabled(busy || !canArrange)
+                    .accessibilityIdentifier("group_activity_lineup_edit")
+                    .modifier(ActivityHeaderActionStyle())
+            }
+        } else {
+            Button(groupText("activity_all_sessions", "All Matches")) { viewingLineup = true }
+                .accessibilityIdentifier("group_activity_lineup_open")
+                .modifier(ActivityHeaderActionStyle())
+        }
+    }
     private var activityMatches: some View {
-        let localGameIDs = resumableGames
-        let snapshotCreators = gameCreators
-        let snapshotStates = gameStates
-        return ScrollView {
+        ScrollView {
             VStack(alignment: .leading, spacing: Theme.padding) {
-                if let lineup {
-                    ForEach(lineup.sessions) { session in
-                        GroupActivitySurface {
-                            sessionSummary(session, timingMode: lineup.timingMode)
-                            matchActions(session: session, localGameIDs: localGameIDs, snapshotCreators: snapshotCreators, snapshotStates: snapshotStates)
-                                .buttonStyle(GroupAlignedActionStyle(secondary: true))
-                            if let resultID = session.resultId, !resultID.isEmpty {
-                                NavigationLink(groupText("match_detail", "Match details")) { GroupRemoteResultView(groupID: latest.group.id, resultID: resultID) }
-                            }
-                        }
-                    }
-                    if lineup.sessions.isEmpty { GroupNotice(text: groupText("no_sessions", "No matches arranged yet.")) }
-                    if lineup.canManage && !lineup.sessions.isEmpty && !["completed", "cancelled"].contains(current.status) {
-                        Button(groupText("complete_activity", "Finish activity")) {
-                            Task {
-                                busy = true; defer { busy = false }
-                                if await store.perform({ let _: GroupActivityLineup = try await store.repository.write("/\(latest.group.id)/activities/\(current.id)/complete", revision: lineup.revision) }) { await reload() }
-                            }
-                        }.buttonStyle(GroupAlignedActionStyle(secondary: true))
-                            .disabled(busy || !writable || lineup.sessions.contains { !["completed", "cancelled"].contains($0.status) })
-                            .accessibilityIdentifier("group_activity_finish")
-                    }
+                lineupHeading(inList: true)
+                if sessions.isEmpty { GroupNotice(text: groupText("no_sessions", "No matches arranged yet.")) }
+                ForEach(sessions) { session in sessionCard(session, showsActions: true) }
+                ForEach(latest.results.filter { result in
+                    result.activityId == current.id && !sessions.contains { $0.id == result.activitySessionId || $0.resultId == result.id }
+                }) { result in
+                    GroupResultLink(result: result, showDisclosure: false)
                 }
-                ForEach(latest.results.filter { $0.activityId == current.id }) { GroupResultLink(result: $0, showDisclosure: false) }
                 if let error = error ?? store.error { GroupNotice(text: error) }
             }.padding(Theme.padding).frame(maxWidth: Theme.focusedContentMaxWidth).frame(maxWidth: .infinity)
-        }.background(Theme.backgroundColor).navigationTitle(groupText("activity_lineup", "Match schedule"))
-            .navigationBarTitleDisplayMode(.inline).groupAccountBoundary()
-            .task(id: current.lineupClosesAt) {
-                now = GroupActivityPolicy.now
-                if await GroupActivityPolicy.waitForBoundary(current.lineupClosesAt) {
-                    now = GroupActivityPolicy.now
-                }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if showsArrange {
-                    GroupAlignedFooter {
-                        Button(groupText("edit_lineup", "Arrange matches")) { editingLineup = true }
-                            .buttonStyle(GroupAlignedActionStyle()).disabled(busy || !writable || !store.allows("update_activity"))
-                            .accessibilityIdentifier("group_activity_lineup_edit")
+        }
+        .background(Theme.backgroundColor)
+        .navigationTitle(groupText("activity_all_sessions", "All Matches")).navigationBarTitleDisplayMode(.inline)
+        .groupAccountBoundary().refreshable { await reload() }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if canFinish { finishFooter } }
+        .modifier(GroupResultSubmissionToastHost(groupID: detail.group.id))
+        .groupAlert(groupText("abandon_game", "Release this match?"), isPresented: abandonPresentation(inLineup: true)) {
+            abandonActions
+        } message: {
+            Text(groupText("abandon_game_message", "Release this match’s scoring slot? The unfinished local score will no longer be submitted for this match. Existing results are not changed."))
+        }
+    }
+    private var activitySessionDetail: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.padding) {
+                if let session = selectedSession {
+                    Text(current.title).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    if !current.place.isEmpty {
+                        Text(current.place).font(.caption).foregroundStyle(Theme.textSecondary)
                     }
+                    GroupActivitySurface { sessionSummary(session, disclosure: false) }
+                    if let error = error ?? store.error { GroupNotice(text: error) }
+                } else {
+                    GroupNotice(text: groupText("no_sessions", "No matches arranged yet."))
                 }
             }
-            .groupAlert(groupText("abandon_game", "Release this match?"), isPresented: abandonPresentation(inLineup: true)) {
-                abandonActions
-            } message: {
-                Text(groupText("abandon_game_message", "Release this match’s scoring slot? The unfinished local score will no longer be submitted for this match. Existing results are not changed."))
+            .padding(Theme.padding).frame(maxWidth: Theme.focusedContentMaxWidth).frame(maxWidth: .infinity)
+        }
+        .background(Theme.backgroundColor)
+        .navigationTitle(groupText("activity_session_detail", "Match Details")).navigationBarTitleDisplayMode(.inline)
+        .groupAccountBoundary().refreshable { await reload() }
+        .toolbar {
+            if let session = selectedSession, let lineup, canArrange && !session.frozen {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        GroupActivityLineupEditor(detail: latest, activity: current, initial: lineup,
+                                                  usesParentNavigation: true, sessionID: session.id)
+                            .onDisappear { Task { await reload() } }
+                    } label: {
+                        Text(NSLocalizedString("edit", comment: ""))
+                    }
+                    .disabled(busy).accessibilityIdentifier("group_activity_session_edit")
+                }
             }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let session = selectedSession, hasSessionActions(session, showRelease: true) {
+                GroupAlignedFooter { sessionActions(session, showRelease: true) }
+            }
+        }
+        .modifier(GroupResultSubmissionToastHost(groupID: detail.group.id))
+        .groupAlert(groupText("abandon_game", "Release this match?"), isPresented: abandonPresentation(inSession: true)) {
+            abandonActions
+        } message: {
+            Text(groupText("abandon_game_message", "Release this match’s scoring slot? The unfinished local score will no longer be submitted for this match. Existing results are not changed."))
+        }
+    }
+    private func actionRow<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Theme.sm))
+            : AnyLayout(HStackLayout(spacing: Theme.sm))
+        return layout { content() }
+    }
+    private func canScoreSession(_ session: GroupActivitySession) -> Bool {
+        guard GroupActivityPolicy.allowsMatchEntry(activityStatus: current.status, sessionStatus: session.status) else { return false }
+        return GroupPermissions.canScore(current, me: me, seats: session.seats)
+            || (me != nil && session.gameID.flatMap { gameCreators[$0] } == me?.id)
+    }
+    private func canStartSession(_ session: GroupActivitySession) -> Bool {
+        writable && store.allows("start_game") && !session.frozen && session.needsLineup != true
+            && session.gameID == nil && resultID(for: session) == nil && !["completed", "cancelled"].contains(current.status)
+            && canScoreSession(session)
+    }
+    private func resumableGame(for session: GroupActivitySession) -> String? {
+        guard canScoreSession(session), session.status != "completed", !["completed", "cancelled"].contains(current.status),
+              resultID(for: session) == nil, let id = session.gameID, resumableGames.contains(id), gameStates[id] == "started" else { return nil }
+        return id
+    }
+    private func canRecordSession(_ session: GroupActivitySession) -> Bool {
+        guard writable, store.allows("submit_result"), session.needsLineup != true,
+              GroupActivityPolicy.allowsMatchEntry(activityStatus: current.status, sessionStatus: session.status) else { return false }
+        if session.canCorrectResult == true { return true }
+        return session.status != "completed" && current.status != "completed"
+            && resultID(for: session) == nil && canScoreSession(session)
+    }
+    private func resultID(for session: GroupActivitySession) -> String? {
+        sessionResult(session)?.id ?? session.resultId.flatMap { $0.isEmpty ? nil : $0 }
+    }
+    private func canRelease(_ session: GroupActivitySession) -> Bool {
+        guard writable, session.status != "completed", !["completed", "cancelled"].contains(current.status), session.status != "cancelled",
+              let id = session.gameID else { return false }
+        return GroupPermissions.manager(me) || (me != nil && gameCreators[id] == me?.id)
+    }
+    private func hasSessionActions(_ session: GroupActivitySession, showRelease: Bool = false) -> Bool {
+        resultID(for: session) != nil || canStartSession(session) || canRecordSession(session)
+            || resumableGame(for: session) != nil || (showRelease && canRelease(session))
+    }
+    @ViewBuilder private func sessionActions(_ session: GroupActivitySession, showRelease: Bool = false) -> some View {
+        let canRecord = canRecordSession(session)
+        let canStart = canStartSession(session)
+        let localGameID = resumableGame(for: session)
+        if let resultID = resultID(for: session) {
+            NavigationLink(groupText("activity_view_result", "View Result")) {
+                GroupRemoteResultView(groupID: latest.group.id, resultID: resultID)
+            }
+            .buttonStyle(GroupAlignedActionStyle(secondary: true))
+            .accessibilityIdentifier("group_activity_result_\(session.orderNo)")
+        }
+        if session.gameID != nil && localGameID == nil && canRecord && session.canCorrectResult != true {
+            GroupNotice(text: groupText("activity_remote_scoring", "Continue scoring on the original device or record the result."))
+        }
+        if canRecord || canStart || localGameID != nil {
+            actionRow {
+                if canRecord {
+                    NavigationLink(groupText("activity_record_result", "Record Result")) {
+                        sessionMatchEditor(session, manual: true)
+                    }
+                        .buttonStyle(GroupAlignedActionStyle(secondary: true)).disabled(busy)
+                        .accessibilityIdentifier(session.gameID == nil ? "group_activity_record_\(session.orderNo)" : "group_activity_frozen_manual_\(session.orderNo)")
+                }
+                if let localGameID {
+                    Button(groupText("activity_resume_scoring", "Continue Scoring")) { Task { await resume(localGameID) } }
+                        .buttonStyle(GroupAlignedActionStyle()).disabled(busy)
+                        .accessibilityIdentifier("group_activity_resume_\(session.orderNo)")
+                } else if canStart {
+                    NavigationLink(groupText("activity_start_scoring", "Start Scoring")) {
+                        sessionMatchEditor(session, manual: false)
+                    }
+                        .buttonStyle(GroupAlignedActionStyle()).disabled(busy)
+                        .accessibilityIdentifier("group_activity_start_\(session.orderNo)")
+                }
+            }
+        }
+        if showRelease && canRelease(session), let gameID = session.gameID {
+            Button(groupText("abandon_game", "Release match"), role: .destructive) { abandonID = gameID }
+                .buttonStyle(GroupAlignedActionStyle(destructive: true)).disabled(busy)
+                .accessibilityIdentifier("group_activity_abandon_" + gameID)
+        }
+    }
+    private func sessionMatchEditor(_ session: GroupActivitySession, manual: Bool) -> some View {
+        GroupMatchEditor(detail: latest, activity: current, activitySession: session,
+                         manual: manual, usesParentNavigation: true, onStart: startActivityScoring)
+            .onDisappear { Task { await reload() } }
+    }
+    private func startActivityScoring(_ gameType: GameType, _: SportsSetupResult, _ sessionID: String) {
+        scoring = GroupActivityScoringDestination(gameType: gameType, id: sessionID)
+    }
+    private func finishActivity() async {
+        guard !busy, canFinish, let lineup else { return }
+        busy = true; defer { busy = false }
+        if await store.perform({
+            let _: GroupActivityLineup = try await store.repository.write("/\(latest.group.id)/activities/\(current.id)/complete", revision: lineup.revision)
+        }) { await reload() }
     }
     private func cancelActivity() async {
         guard !busy, writable, manager, current.canCancel, store.allows("update_activity"),
@@ -517,19 +762,28 @@ struct GroupActivityView: View {
         }
     }
     private func resume(_ gameID: String) async {
-        guard let account = store.accountID else { return }
+        guard !busy, let account = store.accountID else { return }
+        busy = true; defer { busy = false }
         do {
             let sessionID = try await GroupGameOperations.resumeID(gameID: gameID, groupID: latest.group.id, accountID: account)
-            onStart(latest.group.sport.gameType, SportsSetupResult(team1Name: "", team2Name: ""), sessionID)
+            let gameType = latest.group.sport.gameType
+            let setup = SportsSetupResult(team1Name: "", team2Name: "")
+            if current.isMulti { startActivityScoring(gameType, setup, sessionID) }
+            else { onStart(gameType, setup, sessionID) }
         } catch { self.error = groupErrorMessage(error) }
     }
-    private func reload() async {
-        await store.loadDetail(detail.group.id)
+    private func reload(refreshGroup: Bool = true) async {
+        loadSequence += 1; let sequence = loadSequence
+        if refreshGroup { await store.loadDetail(detail.group.id) }
+        guard loadSequence == sequence, !Task.isCancelled else { return }
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-UITestGroupsFixture") { loaded = latest.activities.first { $0.id == activity.id }; lineup = latest.activityLineups?[activity.id]; return }
+        if ProcessInfo.processInfo.arguments.contains("-UITestGroupsFixture"), !GroupStore.activityUITestWritesEnabled {
+            loaded = latest.activities.first { $0.id == activity.id }
+            lineup = latest.activityLineups?[activity.id]
+            return
+        }
         #endif
         guard let account = store.accountID else { return }; let revision = store.identityRevision
-        loadSequence += 1; let sequence = loadSequence
         do {
             let fresh: GroupActivity = try await store.repository.read("/\(detail.group.id)/activities/\(activity.id)")
             let schedule: GroupActivityLineup? = (fresh.isMulti || (fresh.sessionCount ?? 0) > 0) ? try await store.repository.read("/\(detail.group.id)/activities/\(activity.id)/lineup") : nil
@@ -551,6 +805,17 @@ struct GroupActivityView: View {
         } catch { if store.matchesIdentity(account, revision: revision), loadSequence == sequence { self.error = groupErrorMessage(error) } }
     }
     private func registration(_ id: String) { Task { busy = true; defer { busy = false }; let action = current.registeredMemberIds.contains(id) ? "unregister" : "register"; if await store.perform({ try await store.repository.action("/\(latest.group.id)/activities/\(current.id)/\(action)", body: .init(memberId: id)) }) { await reload() } } }
+}
+
+private struct ActivityHeaderActionStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.subheadline.weight(.semibold))
+            .frame(minHeight: 44)
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.primary)
+            .fixedSize(horizontal: true, vertical: false)
+    }
 }
 
 struct GroupRemoteResultView: View {
@@ -582,6 +847,8 @@ struct GroupDirectScheduleView: View {
     @State private var error: String?
     @State private var showCommonPlaces = false
     @State private var expandedID: UUID?
+    @State private var scrollToSessionID: UUID?
+    @State private var invalidSessionID: UUID?
     private var members: [GroupMember] { (store.cache.details[detail.group.id] ?? detail).members.filter { $0.status == "active" } }
     private var limit: Int { store.capabilities?.activitySessionMax ?? 12 }
     private var memberMax: Int { store.capabilities?.activityMemberSessionMax ?? 8 }
@@ -595,6 +862,11 @@ struct GroupDirectScheduleView: View {
         }
     }
     private var editor: some View {
+        ScrollViewReader { scroll in
+            editorContent(scroll: scroll)
+        }
+    }
+    private func editorContent(scroll: ScrollViewProxy) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.padding) {
                 VStack(alignment: .leading, spacing: Theme.sm) {
@@ -626,14 +898,18 @@ struct GroupDirectScheduleView: View {
                 Divider()
                 GroupActivityLineupHeading(count: draft.sessions.count)
                 GroupRosterAddButton(groupID: detail.group.id)
-                ForEach($draft.sessions) { $session in sessionRow($session) }
-                Button { addSession(); expandedID = draft.sessions.last?.id } label: {
+                ForEach($draft.sessions) { $session in sessionRow($session).id(session.id) }
+                Button {
+                    addSession()
+                    expandedID = draft.sessions.last?.id
+                    scrollToSessionID = expandedID
+                } label: {
                     Label(groupText("activity_lineup_add", "Add a match"), systemImage: "plus")
                 }.buttonStyle(GroupAlignedActionStyle(secondary: true)).disabled(draft.sessions.count >= limit)
                 if !enoughMembers {
                     GroupNotice(text: groupText("need_members", "Invite friends or add temporary members before starting a match.") + " (\(members.count) / \(format.seatsPerSide * 2))")
                 }
-                if let issue { GroupNotice(text: issue) }
+                if invalidSessionID == nil, let issue { GroupNotice(text: issue) }
                 if let error = error ?? store.error { GroupNotice(text: error) }
             }.padding(Theme.padding).frame(maxWidth: Theme.focusedContentMaxWidth).frame(maxWidth: .infinity)
         }.background(Theme.backgroundColor).disabled(busy).scrollDismissesKeyboard(.interactively)
@@ -657,49 +933,79 @@ struct GroupDirectScheduleView: View {
             .onChange(of: format) { _, value in
                 for index in draft.sessions.indices { draft.sessions[index].format = value; draft.sessions[index].memberIDs = ["", "", "", ""] }
             }
+            .onChange(of: expandedID) { _, _ in invalidSessionID = nil }
+            .onChange(of: scrollToSessionID) { _, value in
+                if let value {
+                    withAnimation(.easeInOut(duration: 0.2)) { scroll.scrollTo(value, anchor: .top) }
+                    scrollToSessionID = nil
+                }
+            }
+            .onChange(of: draft.sessions) { _, _ in invalidSessionID = nil }
             .task { guard !initialized else { return }; initialized = true; expandedID = draft.sessions.first?.id }
     }
     @ViewBuilder private func sessionRow(_ session: Binding<GroupTrainingDraftSession>) -> some View {
         let row = session.wrappedValue
         let index = draft.sessions.firstIndex(where: { $0.id == row.id }) ?? 0
         let expanded = expandedID == row.id
-        VStack(alignment: .leading, spacing: Theme.sm) {
-            HStack(spacing: Theme.sm) {
+        let time = draft.timingMode == "estimated" ? row.startsAt.formatted(date: .abbreviated, time: .shortened)
+            : groupText(index == 0 ? "activity_time_unspecified" : "activity_time_after_previous", "No fixed time")
+        let seats = row.body(orderNo: index + 1).seats.map { GroupSeat(memberId: $0.memberId, side: $0.side, seat: $0.seat) }
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .topTrailing) {
                 Button { expandedID = expanded ? nil : row.id } label: {
-                    HStack(spacing: Theme.sm) {
-                        Text(String(format: groupText("activity_lineup_session", "Match %d"), index + 1)).font(.system(size: Theme.fontBody1, weight: .semibold))
-                        Spacer(minLength: 0)
-                        Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: Theme.fontCaption))
-                    }.foregroundStyle(Theme.textPrimary).frame(minHeight: 40)
-                }.buttonStyle(.plain)
+                    VStack(alignment: .leading, spacing: Theme.sm) {
+                        HStack(spacing: Theme.sm) {
+                            Text(String(format: groupText("activity_lineup_session", "Match %d"), index + 1)).font(.subheadline.weight(.semibold))
+                            Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                                .font(.caption).accessibilityHidden(true)
+                            Spacer()
+                        }.frame(minHeight: 30)
+                        Text([row.format.title, time, row.court].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.caption).foregroundStyle(Theme.textSecondary)
+                        GroupActivityMatchup(format: row.format, seats: seats, members: members)
+                    }
+                    .padding(Theme.padding).frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("group_direct_session_\(index + 1)")
                 if draft.sessions.count > 1 {
                     Button(role: .destructive) { draft.sessions.removeAll { $0.id == row.id } } label: {
-                        Image(systemName: "xmark").frame(width: 40, height: 40)
+                        Image(systemName: "xmark").frame(width: 44, height: 44)
+                            .contentShape(Rectangle()).foregroundStyle(Theme.destructiveText)
                     }.buttonStyle(.plain).accessibilityLabel(groupText("activity_lineup_remove", "Remove"))
                 }
             }
             if expanded {
-                HStack(spacing: Theme.sm) {
-                    if draft.timingMode == "estimated" {
-                        GroupActivityDateField(selection: session.startsAt, compact: true, initiallySelectsTime: true)
-                            .onChange(of: row.startsAt) { _, _ in reorder() }
-                    } else {
-                        Text(index == 0 ? groupText("activity_time_unspecified", "Time to be decided") : groupText("activity_time_after_previous", "After the previous match"))
-                            .font(.system(size: Theme.fontBody2)).foregroundStyle(Theme.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: Theme.sm) {
+                    HStack(spacing: Theme.sm) {
+                        if draft.timingMode == "estimated" {
+                            GroupActivityDateField(selection: session.startsAt, compact: true, initiallySelectsTime: true)
+                                .onChange(of: row.startsAt) { _, _ in reorder() }
+                        } else {
+                            Text(time).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        TextField(groupText("activity_lineup_court", "Court"), text: session.court).groupAlignedInput(minHeight: 44)
                     }
-                    TextField(groupText("activity_lineup_court", "Court"), text: session.court).groupAlignedInput(minHeight: 44)
-                }
-                GroupInlineMatchRoster(format: row.format, ids: session.memberIDs, members: members, showSeatLabels: false, prominentText: true)
-            } else {
-                VStack(alignment: .leading, spacing: Theme.xs) {
-                    Text(draft.timingMode == "estimated" ? row.startsAt.formatted(date: .abbreviated, time: .shortened) : groupText(index == 0 ? "activity_time_unspecified" : "activity_time_after_previous", index == 0 ? "Time to be decided" : "After the previous match"))
-                    if !row.court.isEmpty { Text(row.court) }
-                    Text(row.selectedIDs.map { id in members.first(where: { $0.id == id })?.displayName ?? groupText("choose_member", "Choose a member") }.joined(separator: " / "))
-                }.font(.system(size: Theme.fontBody2)).foregroundStyle(Theme.textSecondary)
+                    GroupInlineMatchRoster(format: row.format, ids: session.memberIDs, members: members,
+                                           showSeatLabels: false, prominentText: true)
+                    if invalidSessionID == row.id {
+                        GroupNotice(text: groupText("activity_lineup_incomplete", "Select all players for this match"))
+                    }
+                    HStack {
+                        Spacer()
+                        Button {
+                            if GroupTrainingValidation.validSeats(row.selectedIDs, format: row.format) { expandedID = nil }
+                            else { invalidSessionID = row.id }
+                        } label: {
+                            Label(groupText("activity_finish_editing", "Done Editing"), systemImage: "checkmark")
+                        }
+                        .buttonStyle(GroupAlignedActionStyle(secondary: true)).frame(maxWidth: 175)
+                        .accessibilityIdentifier("group_direct_session_done_\(index + 1)")
+                    }
+                }.padding([.horizontal, .bottom], Theme.padding)
             }
-        }.padding(.horizontal, Theme.padding).padding(.vertical, Theme.sm)
-            .background(GroupEditorColors.control, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.divider.opacity(0.45), lineWidth: 1))
+        }.background(Theme.cardBackground, in: RoundedRectangle(cornerRadius: 12))
     }
     private func requestClose() { guard !busy else { return }; dismiss() }
     private func addSession() { draft.add(format: format) }

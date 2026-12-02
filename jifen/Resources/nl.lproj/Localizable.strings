@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Als je de score gezamenlijk bijhoudt, rond dan de huidige wedstrijd af voordat je een nieuwe begint.";
 "watch_sync_shared_usage_step_2" = "Stuur de wedstrijd naar je horloge. Zodra het verzoek is geaccepteerd, kun je de score op beide apparaten bijhouden.";
 "watch_sync_shared_usage_step_3" = "De score wordt op beide apparaten bijgewerkt. Wanneer je klaar bent, slaat je telefoon de wedstrijd op.";
+
+"group_result_confirmed_toast" = "Uitslag bevestigd en meegeteld in het klassement";
+"group_result_submitted_toast" = "Uitslag ingediend, wacht op bevestiging";
+"group_activity_edit_lineup" = "Wedstrijden plannen";
+"group_activity_all_sessions" = "Wedstrijden bekijken";
+"group_activity_session_detail" = "Wedstrijddetails";
+"group_activity_edit_session" = "Bewerken";
+"group_activity_start_scoring" = "Nu score bijhouden";
+"group_activity_resume_scoring" = "Wedstrijd op dit apparaat hervatten";
+"group_activity_record_result" = "Wedstrijdresultaat toevoegen";
+"group_activity_view_result" = "Cloudresultaat bekijken";
+"group_activity_remote_scoring" = "Ga verder op het oorspronkelijke apparaat of voeg het resultaat toe.";
+"group_activity_finish_editing" = "Klaar";
+"group_activity_start_session" = "Starten · Wedstrijd %1$d";
+"group_activity_resume_session" = "Hervatten · Wedstrijd %1$d";

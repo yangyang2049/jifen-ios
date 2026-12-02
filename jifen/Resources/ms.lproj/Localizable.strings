@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Semasa mencatat skor bersama, tamatkan perlawanan semasa sebelum memulakan perlawanan baharu.";
 "watch_sync_shared_usage_step_2" = "Hantar perlawanan ke jam anda. Selepas permintaan diterima, anda boleh mencatat skor pada mana-mana peranti.";
 "watch_sync_shared_usage_step_3" = "Skor dikemas kini pada kedua-dua peranti. Telefon menyimpan rekod apabila anda menamatkan perlawanan.";
+
+"group_result_confirmed_toast" = "Keputusan disahkan dan diambil kira dalam kedudukan";
+"group_result_submitted_toast" = "Keputusan dihantar, menunggu pengesahan";
+"group_activity_edit_lineup" = "Susun perlawanan";
+"group_activity_all_sessions" = "Lihat perlawanan";
+"group_activity_session_detail" = "Butiran perlawanan";
+"group_activity_edit_session" = "Edit";
+"group_activity_start_scoring" = "Rekod mata sekarang";
+"group_activity_resume_scoring" = "Sambung perlawanan pada peranti ini";
+"group_activity_record_result" = "Tambah keputusan perlawanan";
+"group_activity_view_result" = "Lihat keputusan di awan";
+"group_activity_remote_scoring" = "Teruskan pada peranti asal atau tambah keputusan perlawanan itu.";
+"group_activity_finish_editing" = "Selesai";
+"group_activity_start_session" = "Mula · Perlawanan %1$d";
+"group_activity_resume_session" = "Sambung semula · Perlawanan %1$d";

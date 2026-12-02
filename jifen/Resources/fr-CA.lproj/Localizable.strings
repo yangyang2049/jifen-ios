@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Pendant le pointage partagé, terminez la partie en cours avant d’en commencer une autre.";
 "watch_sync_shared_usage_step_2" = "Envoyez le match à votre montre. Une fois la demande acceptée, vous pourrez compter les points depuis l’un ou l’autre appareil.";
 "watch_sync_shared_usage_step_3" = "Le pointage se met à jour sur les deux appareils. À la fin du match, le téléphone enregistre le résultat.";
+
+"group_result_confirmed_toast" = "Résultat confirmé et comptabilisé dans le classement";
+"group_result_submitted_toast" = "Résultat soumis, en attente de confirmation";
+"group_activity_edit_lineup" = "Planifier les matchs";
+"group_activity_all_sessions" = "Voir les matchs";
+"group_activity_session_detail" = "Détails du match";
+"group_activity_edit_session" = "Modifier";
+"group_activity_start_scoring" = "Compter les points maintenant";
+"group_activity_resume_scoring" = "Reprendre le match sur cet appareil";
+"group_activity_record_result" = "Ajouter un résultat de match";
+"group_activity_view_result" = "Voir le résultat dans le cloud";
+"group_activity_remote_scoring" = "Continuez sur l’appareil d’origine ou ajoutez le résultat de ce match.";
+"group_activity_finish_editing" = "Terminé";
+"group_activity_start_session" = "Démarrer · Match %1$d";
+"group_activity_resume_session" = "Reprendre · Match %1$d";

@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Durant la puntuació compartida, acaba el partit actual abans de començar-ne un de nou.";
 "watch_sync_shared_usage_step_2" = "Envia el partit al rellotge. Un cop acceptada la sol·licitud, pots anotar punts des de qualsevol dels dos dispositius.";
 "watch_sync_shared_usage_step_3" = "El marcador s’actualitza en tots dos dispositius. En acabar, el telèfon desa el registre.";
+
+"group_result_confirmed_toast" = "Resultat confirmat i comptabilitzat a la classificació";
+"group_result_submitted_toast" = "Resultat enviat, pendent de confirmació";
+"group_activity_edit_lineup" = "Organitza partits";
+"group_activity_all_sessions" = "Mostra els partits";
+"group_activity_session_detail" = "Detalls de la partida";
+"group_activity_edit_session" = "Edita";
+"group_activity_start_scoring" = "Comença a puntuar";
+"group_activity_resume_scoring" = "Continua el partit d’aquest dispositiu";
+"group_activity_record_result" = "Afegeix un resultat";
+"group_activity_view_result" = "Mostra el resultat al núvol";
+"group_activity_remote_scoring" = "Continua al dispositiu original o afegeix el resultat d’aquell partit.";
+"group_activity_finish_editing" = "Fet";
+"group_activity_start_session" = "Inicia · Partit %1$d";
+"group_activity_resume_session" = "Reprèn · Partit %1$d";

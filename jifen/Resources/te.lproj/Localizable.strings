@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "రెండు పరికరాల్లో స్కోరు నమోదు చేస్తున్నప్పుడు, కొత్త మ్యాచ్‌ను ప్రారంభించే ముందు ప్రస్తుత మ్యాచ్‌ను ముగించండి.";
 "watch_sync_shared_usage_step_2" = "మ్యాచ్‌ను మీ వాచ్‌కు పంపండి. అభ్యర్థనను ఆమోదించిన తర్వాత ఏ పరికరంలోనైనా స్కోర్ నమోదు చేయవచ్చు.";
 "watch_sync_shared_usage_step_3" = "రెండు పరికరాల్లోనూ స్కోర్ నవీకరించబడుతుంది. మ్యాచ్ ముగించినప్పుడు ఫోన్ రికార్డును సేవ్ చేస్తుంది.";
+
+"group_result_confirmed_toast" = "ఫలితం నిర్ధారించబడింది, ర్యాంకింగ్‌లో చేర్చబడింది";
+"group_result_submitted_toast" = "ఫలితం సమర్పించబడింది, నిర్ధారణ పెండింగ్‌లో ఉంది";
+"group_activity_edit_lineup" = "మ్యాచ్‌లను అమర్చండి";
+"group_activity_all_sessions" = "మ్యాచ్‌లు చూడండి";
+"group_activity_session_detail" = "మ్యాచ్ వివరాలు";
+"group_activity_edit_session" = "సవరించు";
+"group_activity_start_scoring" = "ఇప్పుడే పాయింట్లు నమోదు చేయండి";
+"group_activity_resume_scoring" = "ఈ పరికరంలోని మ్యాచ్‌ను కొనసాగించండి";
+"group_activity_record_result" = "మ్యాచ్ ఫలితం జోడించండి";
+"group_activity_view_result" = "క్లౌడ్ ఫలితాన్ని చూడండి";
+"group_activity_remote_scoring" = "మొదటి పరికరంలో స్కోరింగ్ కొనసాగించండి లేదా ఆ మ్యాచ్ ఫలితాన్ని జోడించండి.";
+"group_activity_finish_editing" = "పూర్తయింది";
+"group_activity_start_session" = "ప్రారంభం · మ్యాచ్ %1$d";
+"group_activity_resume_session" = "కొనసాగించండి · మ్యాచ్ %1$d";

@@ -137,3 +137,70 @@ struct GroupActivityLineupHeading: View {
         }
     }
 }
+
+struct GroupActivityMatchup: View {
+    let format: GroupFormat
+    let seats: [GroupSeat]
+    let members: [GroupMember]
+    var score: GroupScore?
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Theme.sm) {
+            team("A")
+            if let score {
+                Text("\(score.a) : \(score.b)")
+                    .font(.headline).monospacedDigit().fixedSize()
+            } else {
+                Text(verbatim: "VS")
+                    .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                    .accessibilityHidden(true)
+            }
+            team("B")
+        }
+    }
+
+    private func team(_ side: String) -> some View {
+        let trailing = side == "B"
+        return VStack(alignment: trailing ? .trailing : .leading, spacing: Theme.xs) {
+            ForEach(0..<format.seatsPerSide, id: \.self) { index in
+                let seat = seats.first { $0.side == side && $0.seat == index }
+                let member = seat.flatMap { seat in members.first { $0.id == seat.memberId || $0.ownsHistoricalMember(seat.memberId) } }
+                let name = seat?.displayName.flatMap { $0.isEmpty ? nil : $0 } ?? member?.displayName
+                    ?? (seat == nil ? groupText("choose_member", "Choose a member") : groupText("former_member", "Former member"))
+                let avatar = GroupAvatar(name: name, url: member?.avatarUrl, size: 26).accessibilityHidden(true)
+                HStack(spacing: Theme.xs) {
+                    if !trailing { avatar }
+                    Text(name).font(.subheadline.weight(.medium))
+                        .multilineTextAlignment(trailing ? .trailing : .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if trailing { avatar }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: trailing ? .trailing : .leading)
+    }
+}
+
+struct GroupActivityProgress: View {
+    let completed: Int
+    let count: Int
+
+    var body: some View {
+        VStack(spacing: Theme.sm) {
+            Divider()
+            HStack(spacing: Theme.sm) {
+                Text(groupText("completed", "Completed")).font(.caption)
+                HStack(spacing: 3) {
+                    ForEach(0..<count, id: \.self) { index in
+                        Capsule().fill(index < completed ? Theme.primary : Theme.divider.opacity(0.35))
+                    }
+                }
+                .frame(height: 6).accessibilityHidden(true)
+                Text("\(completed) / \(count)").font(.subheadline.weight(.semibold)).monospacedDigit()
+            }
+        }
+        .foregroundStyle(Theme.textSecondary)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("group_activity_progress")
+    }
+}

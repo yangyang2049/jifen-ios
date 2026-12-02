@@ -3,7 +3,11 @@ import SwiftUI
 struct GroupActivityLineupEditor: View {
     var detail: GroupDetailCache; var activity: GroupActivity; var initial: GroupActivityLineup
     var usesParentNavigation = false
-    var body: some View { GroupScheduleEditor(detail: detail, activity: activity, lineup: initial, usesParentNavigation: usesParentNavigation) }
+    var sessionID: String?
+    var body: some View {
+        GroupScheduleEditor(detail: detail, activity: activity, lineup: initial,
+                            usesParentNavigation: usesParentNavigation, sessionID: sessionID)
+    }
 }
 
 struct GroupScheduleEditor: View {
@@ -12,6 +16,7 @@ struct GroupScheduleEditor: View {
     var activity: GroupActivity? = nil
     var lineup: GroupActivityLineup? = nil
     var usesParentNavigation = false
+    var sessionID: String?
     @State private var store = GroupStore.shared
     @Environment(\.dismiss) private var dismiss
     @State private var sessions: [GroupTrainingDraftSession] = []
@@ -26,6 +31,9 @@ struct GroupScheduleEditor: View {
     @State private var initialized = false
     @State private var error: String?
     @State private var expandedID: UUID?
+    @State private var scrollToSessionID: UUID?
+    @State private var invalidSessionID: UUID?
+    @State private var validationMessage: String?
     @State private var shiftPreview: [GroupTrainingDraftSession]?
     @State private var latestPlan: GroupTrainingPlan?
     @State private var latestLineup: GroupActivityLineup?
@@ -46,7 +54,8 @@ struct GroupScheduleEditor: View {
         guard activity == nil else { return [] }
         return GroupTrainingValidation.otherPlanConflicts(sessions, minutes: minutes, place: place, plans: store.cache.details[detail.group.id]?.trainingPlans ?? detail.trainingPlans ?? [], excluding: plan?.id)
     }
-    private var issue: String? {
+    private var issue: String? { validateLineup() }
+    private func validateLineup(onInvalidSession: ((UUID) -> Void)? = nil) -> String? {
         if !changedSessions && currentPlan?.sessionMinutes == minutes { return nil }
         if let lineup = currentLineup, lineup.sessions.contains(where: \.frozen),
            (minutes != lineup.sessionMinutes || timingMode != (lineup.timingMode ?? "estimated")) {
@@ -56,12 +65,18 @@ struct GroupScheduleEditor: View {
         return GroupTrainingValidation.lineupIssue(sessions, minutes: minutes, maximumSessions: limit,
             maximumPerMember: (activity == nil ? store.capabilities?.trainingMemberSessionMax : store.capabilities?.activityMemberSessionMax) ?? 8,
             skipsConflicts: sequenced, allowsEmpty: activity != nil, originals: currentLineup?.sessions ?? [],
-            allowedMemberIDs: activity == nil ? nil : Set(members.map(\.id)))
+            allowedMemberIDs: activity == nil ? nil : Set(members.map(\.id)), onInvalidSession: onInvalidSession)
     }
     @State private var now = GroupActivityPolicy.now
-    private var canArrange: Bool { activity?.canArrange(at: now, lineup: currentLineup) ?? true }
+    private var canArrange: Bool {
+        guard let activity else { return true }
+        guard activity.canArrange(at: now, lineup: currentLineup), currentLineup?.canManage == true,
+              store.enabled, !store.cached, detail.group.isActive else { return false }
+        guard let sessionID else { return true }
+        return currentLineup?.sessions.first { $0.id == sessionID }?.frozen == false
+    }
     private var canSave: Bool {
-        issue == nil && GroupTrainingValidation.validText(place: place, note: note) && !busy
+        initialized && (activity != nil || issue == nil) && GroupTrainingValidation.validText(place: place, note: note) && !busy
             && canArrange && (activity == nil || store.allows("update_activity"))
     }
     var body: some View {
@@ -71,28 +86,48 @@ struct GroupScheduleEditor: View {
         }
     }
     private var editor: some View {
+        ScrollViewReader { scroll in
+            editorContent(scroll: scroll)
+        }
+    }
+    private func editorContent(scroll: ScrollViewProxy) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.padding) {
                 if !canArrange {
                     GroupNotice(text: groupText("error_activity_locked", "This schedule can no longer be edited."))
                 }
-                arrangementControls
-                Divider()
-                GroupActivityLineupHeading(count: sessions.count)
+                if sessionID == nil {
+                    arrangementControls
+                    Divider()
+                    GroupActivityLineupHeading(count: sessions.count)
+                } else if let activity {
+                    Text(activity.title).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                }
                 if activity?.isDirect == true { GroupRosterAddButton(groupID: detail.group.id) }
-                ForEach($sessions) { $session in sessionCard($session) }
-                if sessions.isEmpty {
+                ForEach($sessions) { $session in
+                    if sessionID == nil || session.serverID == sessionID {
+                        sessionCard($session).id(session.id)
+                    }
+                }
+                if sessions.isEmpty && sessionID == nil {
                     GroupNotice(text: groupText("no_sessions", "No matches arranged yet."))
                         .accessibilityIdentifier("group_schedule_empty")
                 }
-                Button {
-                    var next = GroupTrainingDraftSession()
-                    next.startsAt = (sessions.last?.startsAt ?? activity?.date ?? date).addingTimeInterval(Double(minutes) * 60)
-                    if let activity { next.format = activity.format }
-                    sessions.append(next); expandedID = next.id
-                } label: { Label(groupText("add_session", "Add a session"), systemImage: "plus") }
+                if sessionID == nil {
+                    Button {
+                        var next = GroupTrainingDraftSession()
+                        next.startsAt = (sessions.last?.startsAt ?? activity?.date ?? date).addingTimeInterval(Double(minutes) * 60)
+                        if let activity { next.format = activity.format }
+                        sessions.append(next)
+                        expandedID = next.id
+                        if activity != nil { scrollToSessionID = next.id }
+                    } label: { Label(groupText("add_session", "Add a session"), systemImage: "plus") }
                     .buttonStyle(GroupAlignedActionStyle(secondary: true)).disabled(sessions.count >= limit)
-                if let issue { GroupNotice(text: issue) }
+                    .accessibilityIdentifier("group_schedule_add")
+                }
+                if let message = activity == nil ? issue : validationMessage, activity == nil || invalidSessionID == nil || sessionID != nil {
+                    GroupNotice(text: message).accessibilityIdentifier("group_schedule_validation")
+                }
                 if !otherConflicts.isEmpty {
                     GroupActivitySurface {
                         ForEach(otherConflicts) { row in
@@ -107,8 +142,14 @@ struct GroupScheduleEditor: View {
                 if let error = error ?? store.error { GroupNotice(text: error) }
             }.padding(Theme.padding).frame(maxWidth: Theme.focusedContentMaxWidth).frame(maxWidth: .infinity)
         }
+        .onChange(of: scrollToSessionID) { _, value in
+            if let value {
+                withAnimation(.easeInOut(duration: 0.2)) { scroll.scrollTo(value, anchor: .top) }
+                scrollToSessionID = nil
+            }
+        }
         .background(Theme.backgroundColor).disabled(busy || !canArrange).scrollDismissesKeyboard(.interactively)
-        .navigationTitle(groupText(activity == nil ? "training_schedule" : "activity_lineup", "Match schedule"))
+        .navigationTitle(editorTitle)
         .navigationBarTitleDisplayMode(.inline).groupAccountBoundary()
         .navigationBarBackButtonHidden(usesParentNavigation)
         .toolbar {
@@ -119,10 +160,14 @@ struct GroupScheduleEditor: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             GroupAlignedFooter {
-                Button(activity != nil || plan != nil ? NSLocalizedString("save", value: "Save", comment: "") : groupText("publish_schedule", "Publish schedule")) {
-                    Task { await submit() }
-                }.buttonStyle(GroupAlignedActionStyle()).disabled(!canSave)
-                    .accessibilityIdentifier("group_training_publish")
+                if sessionID != nil {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Theme.sm) { cancelButton; saveButton(scroll: scroll) }
+                        VStack(spacing: Theme.sm) { cancelButton; saveButton(scroll: scroll) }
+                    }
+                } else {
+                    saveButton(scroll: scroll)
+                }
             }
         }
         .interactiveDismissDisabled(busy)
@@ -133,12 +178,29 @@ struct GroupScheduleEditor: View {
             Text(rows.enumerated().map { index, row in "\(index + 1). " + row.startsAt.formatted(date: .numeric, time: .shortened) + (row.court.isEmpty ? "" : " · " + row.court) }.joined(separator: "\n"))
         }
         .task { initialize() }
+        .onChange(of: sessions) { _, _ in invalidSessionID = nil; validationMessage = nil }
         .task(id: activity?.lineupClosesAt) {
             now = GroupActivityPolicy.now
             if let closes = activity?.lineupClosesAt, await GroupActivityPolicy.waitForBoundary(closes) {
                 now = GroupActivityPolicy.now
             }
         }
+    }
+    private var editorTitle: String {
+        if sessionID != nil { return groupText("activity_edit_session", "Edit Match") }
+        return groupText(activity == nil ? "training_schedule" : "activity_lineup", "Match schedule")
+    }
+    private var cancelButton: some View {
+        Button(NSLocalizedString("cancel", comment: "")) { requestClose() }
+            .buttonStyle(GroupAlignedActionStyle(secondary: true)).disabled(busy)
+            .accessibilityIdentifier("group_activity_session_edit_cancel")
+    }
+    private func saveButton(scroll: ScrollViewProxy) -> some View {
+        Button(activity != nil || plan != nil ? NSLocalizedString("save", value: "Save", comment: "") : groupText("publish_schedule", "Publish schedule")) {
+            Task { await submit(scroll: scroll) }
+        }
+        .buttonStyle(GroupAlignedActionStyle()).disabled(!canSave)
+        .accessibilityIdentifier("group_training_publish")
     }
     @ViewBuilder private var arrangementControls: some View {
         if activity == nil {
@@ -177,7 +239,118 @@ struct GroupScheduleEditor: View {
             Label(groupText("place", "Location"), systemImage: "lock.fill").font(.caption).foregroundStyle(Theme.textSecondary)
         }
     }
-    private func sessionCard(_ session: Binding<GroupTrainingDraftSession>) -> some View {
+    @ViewBuilder private func sessionCard(_ session: Binding<GroupTrainingDraftSession>) -> some View {
+        if activity != nil { activitySessionCard(session) }
+        else { trainingSessionCard(session) }
+    }
+    private func activitySessionCard(_ session: Binding<GroupTrainingDraftSession>) -> some View {
+        let row = session.wrappedValue
+        let order = sessions.firstIndex { $0.id == row.id }.map { $0 + 1 } ?? 1
+        let frozen = row.frozen == true
+        let expanded = sessionID != nil || expandedID == row.id
+        let snapshot = currentLineup?.sessions.first { $0.id == row.serverID }?.seats ?? []
+        let seats = row.body(orderNo: order).seats.map { seat in
+            GroupSeat(memberId: seat.memberId, side: seat.side, seat: seat.seat,
+                      displayName: snapshot.first { $0.memberId == seat.memberId }?.displayName)
+        }
+        let title = String(format: groupText("activity_lineup_session", "Match %d"), order)
+        let time = sequenced ? groupText(order == 1 ? "activity_time_unspecified" : "activity_time_after_previous", "No fixed time")
+            : row.startsAt.formatted(date: .omitted, time: .shortened)
+        return VStack(alignment: .leading, spacing: 0) {
+            let summary = VStack(alignment: .leading, spacing: Theme.sm) {
+                HStack {
+                    Text(title).font(.subheadline.weight(.semibold))
+                    if frozen { Image(systemName: "lock.fill").font(.caption) }
+                    if sessionID == nil && !frozen {
+                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                            .font(.caption.weight(.semibold)).accessibilityHidden(true)
+                    }
+                    Spacer()
+                }.frame(minHeight: 30)
+                if sessionID == nil {
+                    Text([row.format.title, time, row.court].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(Theme.textSecondary)
+                    GroupActivityMatchup(format: row.format, seats: seats, members: members)
+                }
+            }
+            .padding(Theme.padding).frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            if frozen || sessionID != nil { summary }
+            else {
+                ZStack(alignment: .topTrailing) {
+                    Button {
+                        expandedID = expanded ? nil : row.id
+                        if !expanded { scrollToSessionID = row.id }
+                    } label: { summary }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("group_schedule_session_\(order)")
+                    Button(role: .destructive) { sessions.removeAll { $0.id == row.id } } label: {
+                        Image(systemName: "xmark").frame(width: 44, height: 44)
+                            .contentShape(Rectangle()).foregroundStyle(Theme.destructiveText)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(groupText("remove_session", "Remove session"))
+                    .accessibilityIdentifier("group_schedule_remove_" + (row.serverID ?? row.id.uuidString))
+                }
+            }
+            if expanded && !frozen {
+                VStack(alignment: .leading, spacing: Theme.sm) {
+                    HStack(spacing: Theme.sm) {
+                        if sequenced {
+                            Text(time).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            GroupActivityDateField(selection: session.startsAt, compact: true, initiallySelectsTime: true)
+                                .accessibilityIdentifier("group_schedule_starts_" + (row.serverID ?? row.id.uuidString))
+                        }
+                        TextField(groupText("court", "Court"), text: session.court).groupAlignedInput(minHeight: 44)
+                            .accessibilityIdentifier("group_schedule_court")
+                    }
+                    GroupInlineMatchRoster(format: row.format, ids: session.memberIDs, members: members,
+                                           frozenSeats: snapshot, showSeatLabels: false, prominentText: true)
+                    if sessionID == nil {
+                        if !sequenced {
+                            Button(groupText("shift_following", "Shift this and following matches")) {
+                                shiftPreview = GroupTrainingValidation.shifted(sessions, from: row.id, minutes: minutes)
+                            }
+                            .font(.subheadline).foregroundStyle(Theme.primary)
+                            .accessibilityIdentifier("group_schedule_shift_" + (row.serverID ?? row.id.uuidString))
+                        }
+                        if invalidSessionID == row.id, let validationMessage {
+                            GroupNotice(text: validationMessage).accessibilityIdentifier("group_schedule_validation")
+                        }
+                        HStack {
+                            Spacer()
+                            Button { finishEditing(row) } label: {
+                                Label(groupText("activity_finish_editing", "Done Editing"), systemImage: "checkmark")
+                            }
+                            .buttonStyle(GroupAlignedActionStyle(secondary: true))
+                            .frame(maxWidth: 175)
+                            .accessibilityIdentifier("group_schedule_done_\(order)")
+                        }
+                    }
+                }.padding([.horizontal, .bottom], Theme.padding)
+            }
+        }
+        .background(Theme.cardBackground, in: RoundedRectangle(cornerRadius: 12))
+    }
+    private func finishEditing(_ row: GroupTrainingDraftSession) {
+        if let issue = GroupTrainingValidation.lineupIssue([row], minutes: minutes, allowedMemberIDs: Set(members.map(\.id))) {
+            invalidSessionID = row.id
+            validationMessage = issue
+            return
+        }
+        var target: UUID?
+        if let issue = validateLineup(onInvalidSession: { target = $0 }), target == row.id {
+            invalidSessionID = row.id
+            validationMessage = issue
+            return
+        }
+        invalidSessionID = nil
+        validationMessage = nil
+        expandedID = nil
+    }
+    private func trainingSessionCard(_ session: Binding<GroupTrainingDraftSession>) -> some View {
         let row = session.wrappedValue
         let index = sessions.firstIndex { $0.id == row.id } ?? 0
         let frozen = row.frozen == true
@@ -251,19 +424,34 @@ struct GroupScheduleEditor: View {
         }
         date = Date(timeIntervalSince1970: Double(plan?.trainingDate ?? Int64((sessions.first?.startsAt ?? activity?.date ?? Date()).timeIntervalSince1970 * 1000)) / 1000)
         if sessions.isEmpty && activity == nil { var first = GroupTrainingDraftSession(); first.startsAt = Date().addingTimeInterval(3600); sessions = [first] }
-        initialized = true; expandedID = sessions.first?.id
+        initialized = true
+        expandedID = sessionID.flatMap { id in sessions.first { $0.serverID == id }?.id } ?? sessions.first?.id
     }
     private func bodyForSession(_ row: GroupTrainingDraftSession) -> GroupTrainingSessionBody {
         row.body(orderNo: (sessions.firstIndex(where: { $0.id == row.id }) ?? 0) + 1)
     }
-    private func submit() async {
-        guard activity?.canArrange(at: GroupActivityPolicy.now, lineup: currentLineup) ?? true else { return }
-        guard GroupTrainingValidation.validText(place: place, note: note) else { return }
-        guard issue == nil, !busy, activity == nil || store.allows("update_activity") else { return }; busy = true; defer { busy = false }
-        let bodies = sessions.map(bodyForSession)
+    private func submit(scroll: ScrollViewProxy) async {
+        guard canSave, activity?.canArrange(at: GroupActivityPolicy.now, lineup: currentLineup) ?? true else { return }
+        var invalid: UUID?
+        if let issue = validateLineup(onInvalidSession: { invalid = $0 }) {
+            invalidSessionID = invalid
+            validationMessage = issue
+            if let invalid, sessionID == nil {
+                expandedID = invalid
+                withAnimation(.easeInOut(duration: 0.2)) { scroll.scrollTo(invalid, anchor: .top) }
+            }
+            return
+        }
+        busy = true; defer { busy = false }
+        let bodies = sessions.enumerated().map { index, row in
+            if let sessionID, row.serverID != sessionID { return initialBodies[index] }
+            return bodyForSession(row)
+        }
         if await store.perform({
             if let activity {
-                let _: GroupActivityLineup = try await store.repository.write("/\(detail.group.id)/activities/\(activity.id)/lineup", body: GroupLineupBody(timingMode: timingMode, sessionMinutes: minutes, sessions: bodies), method: .put)
+                guard let revision else { throw GroupFlowError.gameUnavailable }
+                try await store.repository.updateActivityLineup(groupID: detail.group.id, activityID: activity.id,
+                    body: GroupLineupBody(timingMode: timingMode, sessionMinutes: minutes, sessions: bodies), revision: revision)
             } else if let plan = currentPlan {
                 let patch = GroupSchedulePatch(trainingDate: Int64(Calendar.current.startOfDay(for: date).timeIntervalSince1970 * 1000), place: place, note: note, sessionMinutes: changedSessions || minutes != plan.sessionMinutes ? minutes : nil, sessions: changedSessions ? bodies : nil)
                 let _: GroupTrainingPlan = try await store.repository.write("/\(detail.group.id)/training-plans/\(plan.id)", body: patch, method: .patch)

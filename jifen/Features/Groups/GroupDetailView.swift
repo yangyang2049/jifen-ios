@@ -46,6 +46,10 @@ struct GroupDetailView: View {
     @State private var repairUpload: GroupPendingUpload?
     /// 台球页签的数据是独立请求：父级下拉刷新/回到前台时用它单独触发一次。
     @State private var billiardsRefresh = 0
+    @State private var overviewScrollPosition = ScrollPosition(edge: .top)
+    @State private var activitiesScrollPosition = ScrollPosition(edge: .top)
+    @State private var resultsScrollPosition = ScrollPosition(edge: .top)
+    @State private var membersScrollPosition = ScrollPosition(edge: .top)
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var detail: GroupDetailCache? { store.cache.details[groupID] }
@@ -62,28 +66,46 @@ struct GroupDetailView: View {
                     // 因此不再套外层的 ScrollView，避免嵌套滚动与底栏被内容带走。
                     GroupBilliardsTab(detail: detail, tab: tab, refreshKey: billiardsRefresh, onSelectTab: { tab = $0 }, onStart: onStart)
                 } else {
-                ScrollView {
-                    VStack(spacing: Theme.spacing) {
-                        if let error = store.detailErrors[groupID] { GroupNotice(text: error) }
-                        if store.cached { GroupNotice(text: groupText("cached", "Showing saved data. Connect to refresh.")) }
-                        if detail.group.status == "dissolving", let date = detail.group.dissolveAt {
-                            dissolveBanner(date: date)
-                        } else if !detail.group.isActive {
-                            GroupNotice(text: groupText("archive_readonly", "This group is archived. Its history is read-only."))
+                    switch tab {
+                    case 0:
+                        detailTabScrollView(detail: detail, scrollPosition: $overviewScrollPosition) {
+                            if detail.group.sport == .unsupported {
+                                GroupNotice(text: billiardsText("unsupported"))
+                            } else {
+                                overview(detail)
+                            }
                         }
-                        if detail.group.sport == .unsupported {
-                            GroupNotice(text: billiardsText("unsupported"))
-                        } else { switch tab {
-                        case 0: overview(detail)
-                        case 1:
-                            if detail.group.isCoaching { GroupTrainingTab(detail: detail, onStart: onStart, onReload: reload) }
-                            else { activities(detail) }
-                        case 2: results(detail)
-                        default: members(detail)
-                        } }
-                    }.padding(Theme.padding).frame(maxWidth: 960).expandedPhonePageContent(existingHorizontalInset: Theme.padding)
-                        .frame(maxWidth: .infinity)
-                }.scrollDismissesKeyboard(.interactively).refreshable { await reload() }
+                        .id(0)
+                    case 1:
+                        detailTabScrollView(detail: detail, scrollPosition: $activitiesScrollPosition) {
+                            if detail.group.sport == .unsupported {
+                                GroupNotice(text: billiardsText("unsupported"))
+                            } else if detail.group.isCoaching {
+                                GroupTrainingTab(detail: detail, onStart: onStart, onReload: reload)
+                            } else {
+                                activities(detail)
+                            }
+                        }
+                        .id(1)
+                    case 2:
+                        detailTabScrollView(detail: detail, scrollPosition: $resultsScrollPosition) {
+                            if detail.group.sport == .unsupported {
+                                GroupNotice(text: billiardsText("unsupported"))
+                            } else {
+                                results(detail)
+                            }
+                        }
+                        .id(2)
+                    default:
+                        detailTabScrollView(detail: detail, scrollPosition: $membersScrollPosition) {
+                            if detail.group.sport == .unsupported {
+                                GroupNotice(text: billiardsText("unsupported"))
+                            } else {
+                                members(detail)
+                            }
+                        }
+                        .id(3)
+                    }
                 }
             } else if let error = store.detailErrors[groupID] {
                 GroupEmptyCard(text: error, actionTitle: groupText("retry", "Retry"), isCard: false) { Task { await reload() } }
@@ -112,6 +134,7 @@ struct GroupDetailView: View {
                 .overlay(alignment: .top) { Divider() }
             }
         }
+        .modifier(GroupResultSubmissionToastHost(groupID: groupID))
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(detail?.group.name ?? groupText("group", "Group"))
         .navigationBarTitleDisplayMode(.inline).groupAccountBoundary()
@@ -333,6 +356,32 @@ struct GroupDetailView: View {
         .padding(.horizontal, Theme.md).padding(.vertical, Theme.sm)
         .background(Theme.tintedFill(Theme.warningText, lightAlpha: 0.12, darkAlpha: 0.18), in: RoundedRectangle(cornerRadius: 12))
         .accessibilityIdentifier("group_dissolve_banner")
+    }
+
+    private func detailTabScrollView<Content: View>(
+        detail: GroupDetailCache,
+        scrollPosition: Binding<ScrollPosition>,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        ScrollView {
+            VStack(spacing: Theme.spacing) {
+                if let error = store.detailErrors[groupID] { GroupNotice(text: error) }
+                if store.cached { GroupNotice(text: groupText("cached", "Showing saved data. Connect to refresh.")) }
+                if detail.group.status == "dissolving", let date = detail.group.dissolveAt {
+                    dissolveBanner(date: date)
+                } else if !detail.group.isActive {
+                    GroupNotice(text: groupText("archive_readonly", "This group is archived. Its history is read-only."))
+                }
+                content()
+            }
+            .padding(Theme.padding)
+            .frame(maxWidth: 960)
+            .expandedPhonePageContent(existingHorizontalInset: Theme.padding)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollPosition(scrollPosition)
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { await reload() }
     }
 
     private func reload() async {
@@ -884,6 +933,34 @@ struct GroupToast: View {
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
             }
         }.animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: message)
+    }
+}
+
+struct GroupResultSubmissionToastHost: ViewModifier {
+    let groupID: String
+    @State private var store = GroupStore.shared
+    @State private var visible = false
+    @State private var shown: GroupResultSubmissionToast?
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .bottom) {
+                GroupToast(message: shown?.message)
+                    .padding(.horizontal, Theme.lg)
+                    .padding(.bottom, Theme.lg)
+                    .allowsHitTesting(false)
+            }
+            .onAppear { visible = true }
+            .onDisappear { visible = false; shown = nil }
+            .onChange(of: visible ? store.submissionToasts[groupID] : nil, initial: true) { _, toast in
+                guard toast != nil, let next = store.takeSubmissionToast(groupID: groupID) else { return }
+                shown = next
+            }
+            .onChange(of: store.identityRevision) { _, _ in shown = nil }
+            .task(id: shown?.uploadID) {
+                guard shown != nil else { return }
+                do { try await Task.sleep(for: .seconds(4)); shown = nil } catch { }
+            }
     }
 }
 

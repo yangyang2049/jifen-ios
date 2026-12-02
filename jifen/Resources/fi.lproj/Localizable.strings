@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Kun yhteinen pistelasku on käytössä, päätä nykyinen ottelu ennen uuden aloittamista.";
 "watch_sync_shared_usage_step_2" = "Lähetä ottelu kelloosi. Kun pyyntö on hyväksytty, voit kirjata pisteitä kummalla tahansa laitteella.";
 "watch_sync_shared_usage_step_3" = "Pistetilanne päivittyy molemmissa laitteissa. Kun lopetat, puhelin tallentaa ottelun.";
+
+"group_result_confirmed_toast" = "Tulos on vahvistettu ja laskettu sijoituksiin";
+"group_result_submitted_toast" = "Tulos on lähetetty ja odottaa vahvistusta";
+"group_activity_edit_lineup" = "Järjestä ottelut";
+"group_activity_all_sessions" = "Näytä ottelut";
+"group_activity_session_detail" = "Ottelun tiedot";
+"group_activity_edit_session" = "Muokkaa";
+"group_activity_start_scoring" = "Aloita pisteiden lasku";
+"group_activity_resume_scoring" = "Jatka ottelua tällä laitteella";
+"group_activity_record_result" = "Lisää ottelutulos";
+"group_activity_view_result" = "Näytä pilvessä oleva tulos";
+"group_activity_remote_scoring" = "Jatka alkuperäisellä laitteella tai lisää ottelun tulos.";
+"group_activity_finish_editing" = "Valmis";
+"group_activity_start_session" = "Aloita · Ottelu %1$d";
+"group_activity_resume_session" = "Jatka · Ottelu %1$d";

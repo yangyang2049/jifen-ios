@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Pri spoločnom počítaní skóre najprv ukončite aktuálny zápas a až potom začnite nový.";
 "watch_sync_shared_usage_step_2" = "Odošlite zápas do hodiniek. Po prijatí žiadosti môžete zapisovať skóre na ktoromkoľvek zariadení.";
 "watch_sync_shared_usage_step_3" = "Skóre sa aktualizuje na oboch zariadeniach. Po skončení telefón uloží záznam.";
+
+"group_result_confirmed_toast" = "Výsledok bol potvrdený a započítaný do poradia";
+"group_result_submitted_toast" = "Výsledok bol odoslaný a čaká na potvrdenie";
+"group_activity_edit_lineup" = "Naplánovať zápasy";
+"group_activity_all_sessions" = "Zobraziť zápasy";
+"group_activity_session_detail" = "Podrobnosti zápasu";
+"group_activity_edit_session" = "Upraviť";
+"group_activity_start_scoring" = "Začať počítať skóre";
+"group_activity_resume_scoring" = "Pokračovať v zápase na tomto zariadení";
+"group_activity_record_result" = "Pridať výsledok zápasu";
+"group_activity_view_result" = "Zobraziť výsledok v cloude";
+"group_activity_remote_scoring" = "Pokračujte na pôvodnom zariadení alebo pridajte výsledok zápasu.";
+"group_activity_finish_editing" = "Hotovo";
+"group_activity_start_session" = "Štart · Zápas %1$d";
+"group_activity_resume_session" = "Obnoviť · Zápas %1$d";

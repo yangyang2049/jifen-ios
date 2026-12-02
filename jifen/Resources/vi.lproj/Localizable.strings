@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Khi đang ghi điểm đồng bộ, hãy kết thúc trận hiện tại trước khi bắt đầu trận mới.";
 "watch_sync_shared_usage_step_2" = "Gửi trận đấu đến đồng hồ. Sau khi yêu cầu được chấp nhận, bạn có thể ghi điểm trên một trong hai thiết bị.";
 "watch_sync_shared_usage_step_3" = "Điểm số được cập nhật trên cả hai thiết bị. Khi bạn kết thúc trận đấu, điện thoại sẽ lưu bản ghi.";
+
+"group_result_confirmed_toast" = "Kết quả đã được xác nhận và tính vào bảng xếp hạng";
+"group_result_submitted_toast" = "Đã gửi kết quả, đang chờ xác nhận";
+"group_activity_edit_lineup" = "Sắp xếp trận đấu";
+"group_activity_all_sessions" = "Xem trận đấu";
+"group_activity_session_detail" = "Chi tiết trận";
+"group_activity_edit_session" = "Chỉnh sửa";
+"group_activity_start_scoring" = "Ghi điểm ngay";
+"group_activity_resume_scoring" = "Tiếp tục trận trên thiết bị này";
+"group_activity_record_result" = "Thêm kết quả trận đấu";
+"group_activity_view_result" = "Xem kết quả trên đám mây";
+"group_activity_remote_scoring" = "Tiếp tục trên thiết bị ban đầu hoặc thêm kết quả của trận đó.";
+"group_activity_finish_editing" = "Xong";
+"group_activity_start_session" = "Bắt đầu · Trận %1$d";
+"group_activity_resume_session" = "Tiếp tục · Trận %1$d";

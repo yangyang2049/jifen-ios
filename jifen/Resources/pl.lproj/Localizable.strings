@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Podczas wspólnego liczenia punktów zakończ bieżący mecz, zanim rozpoczniesz nowy.";
 "watch_sync_shared_usage_step_2" = "Wyślij mecz na zegarek. Po zaakceptowaniu prośby możesz zapisywać punkty na dowolnym z urządzeń.";
 "watch_sync_shared_usage_step_3" = "Wynik aktualizuje się na obu urządzeniach. Po zakończeniu meczu telefon zapisuje wynik.";
+
+"group_result_confirmed_toast" = "Wynik potwierdzony i uwzględniony w klasyfikacji";
+"group_result_submitted_toast" = "Wynik przesłany, oczekuje na potwierdzenie";
+"group_activity_edit_lineup" = "Zaplanuj mecze";
+"group_activity_all_sessions" = "Zobacz mecze";
+"group_activity_session_detail" = "Szczegóły meczu";
+"group_activity_edit_session" = "Edytuj";
+"group_activity_start_scoring" = "Zacznij liczyć punkty";
+"group_activity_resume_scoring" = "Wznów mecz na tym urządzeniu";
+"group_activity_record_result" = "Dodaj wynik meczu";
+"group_activity_view_result" = "Zobacz wynik w chmurze";
+"group_activity_remote_scoring" = "Kontynuuj na pierwotnym urządzeniu lub dodaj wynik tego meczu.";
+"group_activity_finish_editing" = "Gotowe";
+"group_activity_start_session" = "Rozpocznij · Mecz %1$d";
+"group_activity_resume_session" = "Wznów · Mecz %1$d";

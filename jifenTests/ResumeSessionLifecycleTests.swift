@@ -549,6 +549,61 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         XCTAssertEqual(saved.payload, newest.payload)
     }
 
+    func testHomeScannerPreservesUnexpiredGroupSessionWhileArchivingOlderPersonalAndExpiredGroupSessions() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let resumeRoot = root.appendingPathComponent("resume")
+        let history = ScoreboardRecordFileStore(rootURL: root.appendingPathComponent("history"))
+
+        let newestPersonal = try manualEnvelope(score: 3, totalScoreChanges: 1, startedAtMilliseconds: 199_000_000)
+        let activeGroup = try manualEnvelope(score: 4, totalScoreChanges: 1, startedAtMilliseconds: 190_000_000)
+        let olderPersonal = try manualEnvelope(score: 5, totalScoreChanges: 1, startedAtMilliseconds: 185_000_000)
+        let expiredGroup = try manualEnvelope(score: 9, totalScoreChanges: 1, startedAtMilliseconds: 1_000_000)
+
+        for envelope in [newestPersonal, activeGroup, olderPersonal, expiredGroup] {
+            try ResumeSessionRepository.saveManualPayload(
+                sessionId: envelope.sessionId, gameType: envelope.gameType,
+                startedAtEpochMilliseconds: envelope.startedAtEpochMilliseconds,
+                participants: envelope.participants, scoreSummary: envelope.scoreSummary,
+                payload: envelope.payload, rootURL: resumeRoot,
+                updatedAtEpochMilliseconds: envelope.updatedAtEpochMilliseconds
+            )
+        }
+
+        let coordinator = AbandonedResumeSessionCoordinator(
+            rootURL: resumeRoot,
+            recordLookup: { id in history.loadRecords().first { $0.id == id } },
+            recordWriter: { try history.save($0) }
+        )
+        let now = Date(timeIntervalSince1970: 200_000)
+        let groupIDs: Set<UUID> = [activeGroup.sessionId, expiredGroup.sessionId]
+        var failures: [UUID] = []
+        let scanner = HomeResumeSessionScanner<UUID>(
+            reconcileCommittedRecord: { _ in false },
+            archiveIfExpired: { try await coordinator.archiveIfExpired(sessionID: $0, now: now) },
+            abandon: { try await coordinator.abandon(sessionID: $0, now: now) },
+            loadCandidate: { entry in
+                try? ResumeSessionRepository.loadEnvelope(sessionId: entry.sessionId, rootURL: resumeRoot)?.sessionId
+            },
+            onFailure: { _, entry in failures.append(entry.sessionId) },
+            preservesOlderEntry: { groupIDs.contains($0.sessionId) }
+        )
+
+        let repository = ResumeSessionRepository(rootURL: resumeRoot)
+        let outcome = await scanner.scan(try await repository.liveEntries())
+
+        XCTAssertEqual(outcome.candidate, newestPersonal.sessionId)
+        XCTAssertTrue(outcome.recordsNeedRefresh)
+        XCTAssertTrue(failures.isEmpty)
+
+        let remainingIDs = try await repository.liveEntries().map(\.sessionId)
+        XCTAssertEqual(remainingIDs, [newestPersonal.sessionId, activeGroup.sessionId])
+
+        let archivedIDs = Set(history.loadRecords().map(\.id))
+        XCTAssertEqual(archivedIDs, [olderPersonal.sessionId.uuidString, expiredGroup.sessionId.uuidString])
+        XCTAssertTrue(history.loadRecords().allSatisfy { $0.status == .abandoned })
+    }
+
     private var participants: [SessionParticipant] {
         [
             .init(id: TeamID.team0.rawValue, name: "A", role: "team"),

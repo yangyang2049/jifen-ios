@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "När poängräkningen är delad ska du avsluta den pågående matchen innan du startar en ny.";
 "watch_sync_shared_usage_step_2" = "Skicka matchen till klockan. När förfrågan har godkänts kan du registrera poäng på båda enheterna.";
 "watch_sync_shared_usage_step_3" = "Ställningen uppdateras på båda enheterna. Telefonen sparar matchen när du avslutar den.";
+
+"group_result_confirmed_toast" = "Resultatet har bekräftats och räknats in i tabellen";
+"group_result_submitted_toast" = "Resultatet har skickats in och väntar på bekräftelse";
+"group_activity_edit_lineup" = "Planera matcher";
+"group_activity_all_sessions" = "Visa matcher";
+"group_activity_session_detail" = "Matchdetaljer";
+"group_activity_edit_session" = "Redigera";
+"group_activity_start_scoring" = "Börja räkna poäng";
+"group_activity_resume_scoring" = "Fortsätt matchen på denna enhet";
+"group_activity_record_result" = "Lägg till matchresultat";
+"group_activity_view_result" = "Visa resultat i molnet";
+"group_activity_remote_scoring" = "Fortsätt på den ursprungliga enheten eller lägg till matchens resultat.";
+"group_activity_finish_editing" = "Klart";
+"group_activity_start_session" = "Starta · Match %1$d";
+"group_activity_resume_session" = "Återuppta · Match %1$d";

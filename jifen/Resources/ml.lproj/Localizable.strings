@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "രണ്ട് ഉപകരണങ്ങളിലും സ്‌കോർ രേഖപ്പെടുത്തുമ്പോൾ പുതിയ മത്സരം തുടങ്ങുന്നതിന് മുമ്പ് ഇപ്പോഴത്തെ മത്സരം അവസാനിപ്പിക്കുക.";
 "watch_sync_shared_usage_step_2" = "മത്സരം നിങ്ങളുടെ വാച്ചിലേക്ക് അയയ്ക്കുക. അഭ്യർത്ഥന സ്വീകരിച്ചാൽ ഏത് ഉപകരണത്തിലും സ്കോർ രേഖപ്പെടുത്താം.";
 "watch_sync_shared_usage_step_3" = "രണ്ട് ഉപകരണങ്ങളിലും സ്കോർ പുതുക്കും. മത്സരം അവസാനിപ്പിക്കുമ്പോൾ ഫോൺ റെക്കോർഡ് സംരക്ഷിക്കും.";
+
+"group_result_confirmed_toast" = "ഫലം സ്ഥിരീകരിച്ച് റാങ്കിങ്ങിൽ ഉൾപ്പെടുത്തി";
+"group_result_submitted_toast" = "ഫലം സമർപ്പിച്ചു, സ്ഥിരീകരണം കാത്തിരിക്കുന്നു";
+"group_activity_edit_lineup" = "മത്സരങ്ങൾ ക്രമീകരിക്കുക";
+"group_activity_all_sessions" = "മത്സരങ്ങൾ കാണുക";
+"group_activity_session_detail" = "മത്സര വിവരങ്ങൾ";
+"group_activity_edit_session" = "എഡിറ്റ് ചെയ്യുക";
+"group_activity_start_scoring" = "ഇപ്പോൾ പോയിന്റ് രേഖപ്പെടുത്തുക";
+"group_activity_resume_scoring" = "ഈ ഉപകരണത്തിലെ മത്സരം തുടരുക";
+"group_activity_record_result" = "മത്സരഫലം ചേർക്കുക";
+"group_activity_view_result" = "ക്ലൗഡിലെ ഫലം കാണുക";
+"group_activity_remote_scoring" = "ആദ്യ ഉപകരണത്തിൽ സ്കോറിങ് തുടരുക അല്ലെങ്കിൽ ആ മത്സരത്തിന്റെ ഫലം ചേർക്കുക.";
+"group_activity_finish_editing" = "ചെയ്തു";
+"group_activity_start_session" = "ആരംഭിക്കുക · മത്സരം %1$d";
+"group_activity_resume_session" = "പുനരാരംഭിക്കുക · മത്സരം %1$d";

@@ -60,6 +60,9 @@ nonisolated struct GroupRepository: Sendable {
             await MainActor.run { GroupJoinAuthUITestFixture.shared.joinAttempts += 1 }
         }
         if ProcessInfo.processInfo.arguments.contains("-UITestGroupsFixture") {
+            if GroupStore.activityUITestWritesEnabled {
+                return try await GroupStore.shared.writeActivityUITestFixture(path, body: body, method: method, revision: revision)
+            }
             throw GroupUITestFixtureError.blockedWrite(path)
         }
         #endif
@@ -169,8 +172,18 @@ nonisolated struct GroupAccountCache: Codable, Sendable {
     var unreadCount: Int? = nil
 }
 
+struct GroupResultSubmissionToast: Equatable {
+    let uploadID: String
+    let message: String
+}
+
 @MainActor @Observable final class GroupStore {
     #if DEBUG
+    nonisolated static var activityUITestWritesEnabled: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.contains("-UITestGroupsFixture") && arguments.contains("-UITestActivityWrites")
+    }
+    private var activityUITestGames: [String: GroupGameSnapshot] = [:]
     private var reportReadFixtureFailures: Set<String> = []
     func consumeUITestReportReadFailure(_ path: String) -> Bool {
         ProcessInfo.processInfo.arguments.contains("-UITestReportReadFailureOnce") && reportReadFixtureFailures.insert(path).inserted
@@ -190,6 +203,7 @@ nonisolated struct GroupAccountCache: Codable, Sendable {
     private(set) var enabled = UserDefaults.standard.object(forKey: "groups.enabled") as? Bool ?? true
     private(set) var capabilities: GroupCapabilities?
     var error: String?
+    private(set) var submissionToasts: [String: GroupResultSubmissionToast] = [:]
     private(set) var detailErrors: [String: String] = [:]
     /// 排行榜按「小组 + 赛制」独立记错，对应安卓 sectionErrors[SINGLES_RANK/DOUBLES_RANK]，
     /// 这样单项失败不会把整页判成失败，也不至于让空榜看起来像「还没有比赛」。
@@ -255,6 +269,7 @@ nonisolated struct GroupAccountCache: Codable, Sendable {
         noticeRequest += 1; notices = []; unreadCount = 0; noticeCursor = nil; confirmedSeen.removeAll()
         noticeError = nil; noticesLoading = false; noticesMarkingAll = false
         mutationCount = 0; mutating = false
+        submissionToasts.removeAll()
         GroupActivityReminder.shared.clearAccount(previous: accountID)
         identityRevision &+= 1
         detailErrors.removeAll(); rankErrors.removeAll(); rankRequests.removeAll(); requestedRankFormats.removeAll()
@@ -577,6 +592,9 @@ nonisolated struct GroupAccountCache: Codable, Sendable {
                     let result: GroupResult = try await repository.write("/\(upload.groupID)/results", body: upload.body, key: upload.key, expectedAuthRevision: authRevision)
                     try GroupLocalPersistence.shared.markUploaded(upload.id, accountID: id, resultID: result.id)
                     changed.insert(upload.groupID)
+                    if matchesIdentity(id, revision: revision) {
+                        publishSubmissionToast(status: result.status, groupID: upload.groupID, uploadID: upload.id)
+                    }
                 } catch {
                     if error is CancellationError { return }
                     guard matchesIdentity(id, revision: revision) else { return }
@@ -596,6 +614,21 @@ nonisolated struct GroupAccountCache: Codable, Sendable {
         } while syncRequested || GroupLocalPersistence.shared.uploads(accountID: id).contains(where: { $0.failure == nil && ($0.nextAttemptAt ?? .distantPast) <= Date() && !attempted.contains($0.id) })
         for group in changed { await loadDetail(group, format: requestedRankFormats[group] ?? .singles) }
     }
+    private func publishSubmissionToast(status: String, groupID: String, uploadID: String) {
+        let message: String
+        switch status {
+        case "confirmed":
+            message = groupText("result_confirmed_toast", "Confirmed and counted in the standings")
+        case "pending_confirmation":
+            message = groupText("result_submitted_toast", "Submitted, pending confirmation")
+        default:
+            return
+        }
+        submissionToasts[groupID] = GroupResultSubmissionToast(uploadID: uploadID, message: message)
+    }
+    func takeSubmissionToast(groupID: String) -> GroupResultSubmissionToast? {
+        submissionToasts.removeValue(forKey: groupID)
+    }
     private func scheduleRetry() {
         guard capabilities?.allows("submit_result") != false else { return }
         guard enabled, let id = accountID, SessionStore.shared.user?.id == id,
@@ -613,6 +646,12 @@ nonisolated struct GroupAccountCache: Codable, Sendable {
     }
     func queuedResult(_ body: GroupResultBody, groupID: String, id: String, key: String) throws {
         guard enabled, let accountID, SessionStore.shared.user?.id == accountID else { throw GroupFlowError.staleSession }
+        #if DEBUG
+        if Self.activityUITestWritesEnabled {
+            try recordActivityUITestResult(body, groupID: groupID, id: id)
+            return
+        }
+        #endif
         try GroupLocalPersistence.shared.enqueueManual(body, id: id, accountID: accountID, groupID: groupID, key: key)
         uploadRevision += 1
         Task { await self.sync() }
@@ -621,6 +660,7 @@ nonisolated struct GroupAccountCache: Codable, Sendable {
         guard let accountID else { return }
         try? GroupLocalPersistence.shared.forgetGroup(groupID, accountID: accountID)
         cache.groups.removeAll { $0.id == groupID }; cache.details.removeValue(forKey: groupID)
+        submissionToasts.removeValue(forKey: groupID)
         historyRows = historyRows.filter { !$0.key.hasPrefix(groupID + ":") }; historyCursors = historyCursors.filter { !$0.key.hasPrefix(groupID + ":") }
         detailRequests[groupID, default: 0] += 1; historyRequests[groupID, default: 0] += 1
         GroupActivityReminder.shared.clearGroup(groupID, accountID: accountID); saveCache()
@@ -730,13 +770,17 @@ private nonisolated enum GroupUITestFixtureError: LocalizedError {
 
 extension GroupStore {
     /// Supplies the same process-local sample cache to production detail pages.
-    /// Every unmatched read and every write fail locally instead of reaching the API.
+    /// Unmatched operations fail locally instead of reaching the API.
     func readUITestFixture<T: Decodable & Sendable>(_ path: String, query: [URLQueryItem]) throws -> T {
         guard ProcessInfo.processInfo.arguments.contains("-UITestGroupsFixture"),
               !query.contains(where: { $0.name == "cursor" && !($0.value ?? "").isEmpty }) else {
             throw GroupUITestFixtureError.unsupportedRead(path)
         }
         let parts = path.split(separator: "/").map(String.init)
+        if Self.activityUITestWritesEnabled, parts.count == 3, parts[0] == "ui-group", parts[1] == "games",
+           let game = activityUITestGames[parts[2]] as? T {
+            return game
+        }
         let payload: Data
         func encoded<U: Encodable>(_ value: U) throws -> Data { try JSONEncoder().encode(value) }
         func page<U: Codable & Sendable>(_ rows: [U]) throws -> Data {
@@ -826,6 +870,94 @@ extension GroupStore {
         var unreadCount: Int
     }
 
+    func writeActivityUITestFixture<T: Decodable & Sendable>(_ path: String, body: (any Encodable & Sendable)?,
+                                                              method: HTTPMethod, revision: Int64?) throws -> T {
+        let parts = path.split(separator: "/").map(String.init)
+        guard Self.activityUITestWritesEnabled, parts.first == "ui-group", var detail = cache.details["ui-group"] else {
+            throw GroupUITestFixtureError.blockedWrite(path)
+        }
+        if method == .put, parts.count == 4, parts[1] == "activities", parts[3] == "lineup",
+           let body = body as? GroupLineupBody, var lineup = detail.activityLineups?[parts[2]], lineup.revision == revision {
+            lineup.sessions = body.sessions.map { row in
+                let id = row.id ?? UUID().uuidString
+                var session = lineup.sessions.first { $0.id == id }
+                    ?? GroupActivitySession(id: id, activityId: parts[2], groupId: detail.group.id, orderNo: row.orderNo,
+                                            court: row.court, startsAt: row.startsAt, endsAt: row.startsAt,
+                                            format: row.format, status: "scheduled", seats: [])
+                session.orderNo = row.orderNo
+                session.court = row.court
+                session.startsAt = row.startsAt
+                session.endsAt = row.startsAt + Int64(body.sessionMinutes) * 60_000
+                session.seats = row.seats.map { seat in
+                    GroupSeat(memberId: seat.memberId, side: seat.side, seat: seat.seat,
+                              displayName: detail.members.first { $0.id == seat.memberId }?.displayName)
+                }
+                return session
+            }
+            lineup.revision += 1
+            lineup.sessionMinutes = body.sessionMinutes
+            lineup.timingMode = body.timingMode
+            detail.activityLineups?[parts[2]] = lineup
+            if let index = detail.activities.firstIndex(where: { $0.id == parts[2] }) {
+                detail.activities[index].sessionCount = lineup.sessions.count
+            }
+            cache.details[detail.group.id] = detail
+            if let response = lineup as? T { return response }
+        } else if method == .post, parts.count == 4, parts[1] == "activities", parts[3] == "complete",
+                  var lineup = detail.activityLineups?[parts[2]], lineup.revision == revision,
+                  !lineup.sessions.isEmpty, lineup.sessions.allSatisfy({ ["completed", "cancelled"].contains($0.status) }),
+                  let index = detail.activities.firstIndex(where: { $0.id == parts[2] }) {
+            lineup.revision += 1
+            detail.activityLineups?[parts[2]] = lineup
+            detail.activities[index].status = "completed"
+            cache.details[detail.group.id] = detail
+            if let response = lineup as? T { return response }
+        } else if method == .post, parts == ["ui-group", "games"],
+                  let body = body as? GroupGameBody, let activityID = body.activityId, let sessionID = body.activitySessionId,
+                  var lineup = detail.activityLineups?[activityID], let index = lineup.sessions.firstIndex(where: { $0.id == sessionID }),
+                  !lineup.sessions[index].frozen {
+            let gameID = UUID().uuidString
+            lineup.sessions[index].startedGameId = gameID
+            lineup.sessions[index].status = "in_progress"
+            lineup.revision += 1
+            detail.activityLineups?[activityID] = lineup
+            if let index = detail.activities.firstIndex(where: { $0.id == activityID }) {
+                detail.activities[index].status = "in_progress"
+            }
+            cache.details[detail.group.id] = detail
+            activityUITestGames[gameID] = GroupGameSnapshot(gameId: gameID, groupId: detail.group.id, activityId: activityID,
+                clientSessionId: body.clientSessionId, format: body.format, state: "started", rules: body.rules,
+                participants: body.participants, activitySessionId: sessionID, creatorMemberId: "ui-a")
+            if let response = GroupGameResponse(gameId: gameID, clientSessionId: body.clientSessionId) as? T { return response }
+        }
+        throw GroupUITestFixtureError.blockedWrite(path)
+    }
+
+    private func recordActivityUITestResult(_ body: GroupResultBody, groupID: String, id: String) throws {
+        guard groupID == "ui-group", var detail = cache.details[groupID], let activityID = body.activityId,
+              let sessionID = body.activitySessionId, var lineup = detail.activityLineups?[activityID],
+              let index = lineup.sessions.firstIndex(where: { $0.id == sessionID }) else {
+            throw GroupUITestFixtureError.blockedWrite("/results")
+        }
+        let confirmsImmediately = ProcessInfo.processInfo.arguments.contains("-UITestAutoConfirmGroupResult")
+        let result = GroupResult(id: id, groupId: groupID, activityId: activityID, gameId: body.gameId ?? "",
+            format: body.format, sport: detail.group.sport, bestOf: body.bestOf, setScore: body.setScore,
+            sets: body.sets, rules: body.rules, participants: lineup.sessions[index].seats, playedAt: body.playedAt,
+            submitterMemberId: "ui-a", confirmedByMemberId: "", status: confirmsImmediately ? "confirmed" : "pending_confirmation",
+            source: body.source, reason: "", createdAt: body.playedAt, revision: 1, activitySessionId: sessionID)
+        lineup.sessions[index].resultId = id
+        lineup.sessions[index].status = "completed"
+        lineup.revision += 1
+        detail.activityLineups?[activityID] = lineup
+        if let index = detail.activities.firstIndex(where: { $0.id == activityID }) {
+            detail.activities[index].status = "in_progress"
+        }
+        detail.results.append(result)
+        if !confirmsImmediately { detail.pendingResults = (detail.pendingResults ?? []) + [result] }
+        cache.details[groupID] = detail
+        publishSubmissionToast(status: result.status, groupID: groupID, uploadID: id)
+    }
+
     func loadUITestFixtureIfRequested() -> Bool {
         if GroupCaptureFixture.enabled {
             do {
@@ -848,6 +980,11 @@ extension GroupStore {
             } catch { self.error = error.localizedDescription; return true }
         }
         guard ProcessInfo.processInfo.arguments.contains("-UITestGroupsFixture") else { return false }
+        if Self.activityUITestWritesEnabled {
+            if cache.details["ui-group"] != nil { return true }
+            do { try ParticipantIdentityStore.shared.beginAccount("ui-test-user") }
+            catch { self.error = error.localizedDescription; return true }
+        }
         if GroupJoinAuthUITestFixture.enabled {
             sessionDidChange(userID: SessionStore.shared.user?.id)
             enabled = true; cached = false; error = nil
@@ -932,6 +1069,7 @@ extension GroupStore {
             var session = GroupActivitySession(id: "ui-activity-session", activityId: multi.id, groupId: group.id, orderNo: 1, court: "1 号场", startsAt: multi.startsAt, endsAt: multi.startsAt + 1800000, format: .doubles, status: "scheduled", seats: members.enumerated().map { i, m in .init(memberId: m.id, side: i < 2 ? "A" : "B", seat: i % 2, displayName: m.displayName) }, resultId: "", startedGameId: "", frozenGameId: "", mySide: "A", needsLineup: false, isFrozen: false, canCorrectResult: false)
             if ProcessInfo.processInfo.arguments.contains("-UITestGroupsScheduledSingles") {
                 multi.activityType = "direct"
+                multi.format = .singles
                 session.format = .singles
                 session.seats = [
                     .init(memberId: "ui-a", side: "A", seat: 0, displayName: "甲"),
@@ -943,7 +1081,25 @@ extension GroupStore {
                 session.seats.removeLast(); session.needsLineup = true
                 multi.registeredMemberIds.removeLast(); cache.details[group.id]?.activities = [multi]
             }
-            cache.details[group.id]?.activityLineups = [multi.id: .init(activityId: multi.id, matchMode: "multi", sessionMinutes: 30, revision: 1, canManage: true, sessions: [session])]
+            var sessions = [session]
+            if Self.activityUITestWritesEnabled {
+                for order in 2...4 {
+                    var next = session
+                    next.id += "-\(order)"
+                    next.orderNo = order
+                    next.startsAt += Int64(order - 1) * 1_800_000
+                    next.endsAt += Int64(order - 1) * 1_800_000
+                    next.court = "\(order) 号场"
+                    sessions.append(next)
+                }
+                multi.sessionCount = sessions.count
+                if ProcessInfo.processInfo.arguments.contains("-UITestActivityFinishReady") {
+                    for index in sessions.indices { sessions[index].status = "completed" }
+                    multi.status = "in_progress"
+                }
+                cache.details[group.id]?.activities = [multi]
+            }
+            cache.details[group.id]?.activityLineups = [multi.id: .init(activityId: multi.id, matchMode: "multi", sessionMinutes: 30, revision: 1, canManage: true, sessions: sessions)]
         }
         let fixtureRanks = cache.details[group.id]?.rankings ?? []
         cache.details[group.id]?.setRankings(fixtureRanks, format: .singles)

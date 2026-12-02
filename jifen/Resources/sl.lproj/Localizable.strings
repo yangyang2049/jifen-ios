@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Med skupnim beleženjem rezultata končajte trenutno tekmo, preden začnete novo.";
 "watch_sync_shared_usage_step_2" = "Pošljite tekmo na uro. Ko je zahteva sprejeta, lahko točke beležite na kateri koli napravi.";
 "watch_sync_shared_usage_step_3" = "Rezultat se posodablja na obeh napravah. Ko končate tekmo, telefon shrani zapis.";
+
+"group_result_confirmed_toast" = "Rezultat je potrjen in upoštevan na lestvici";
+"group_result_submitted_toast" = "Rezultat je oddan in čaka na potrditev";
+"group_activity_edit_lineup" = "Razporedi tekme";
+"group_activity_all_sessions" = "Ogled dvobojev";
+"group_activity_session_detail" = "Podrobnosti tekme";
+"group_activity_edit_session" = "Uredi";
+"group_activity_start_scoring" = "Začni beležiti rezultat";
+"group_activity_resume_scoring" = "Nadaljuj tekmo na tej napravi";
+"group_activity_record_result" = "Dodaj rezultat dvoboja";
+"group_activity_view_result" = "Prikaži rezultat v oblaku";
+"group_activity_remote_scoring" = "Nadaljujte na izvirni napravi ali dodajte rezultat te tekme.";
+"group_activity_finish_editing" = "Končano";
+"group_activity_start_session" = "Začetek · Tekma %1$d";
+"group_activity_resume_session" = "Nadaljuj · Tekma %1$d";

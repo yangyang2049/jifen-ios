@@ -150,9 +150,11 @@ nonisolated enum GroupTrainingValidation {
     enum LineupIssue: Equatable { case incomplete, duplicate, sessions, memberLimit, conflict, invalid, frozen }
     static func lineupIssue(_ sessions: [GroupTrainingDraftSession], minutes: Int, maximumSessions: Int = 12, maximumPerMember: Int = 8,
                             skipsConflicts: Bool = false, allowsEmpty: Bool = false,
-                            originals: [GroupActivitySession] = [], allowedMemberIDs: Set<String>? = nil) -> String? {
+                            originals: [GroupActivitySession] = [], allowedMemberIDs: Set<String>? = nil,
+                            onInvalidSession: ((UUID) -> Void)? = nil) -> String? {
         switch lineupProblem(sessions, minutes: minutes, maximumSessions: maximumSessions, maximumPerMember: maximumPerMember,
-                             skipsConflicts: skipsConflicts, allowsEmpty: allowsEmpty, originals: originals, allowedMemberIDs: allowedMemberIDs) {
+                             skipsConflicts: skipsConflicts, allowsEmpty: allowsEmpty, originals: originals,
+                             allowedMemberIDs: allowedMemberIDs, onInvalidSession: onInvalidSession) {
         case nil: return nil
         case .incomplete: return groupText("activity_lineup_incomplete", "Select all players for this match")
         case .duplicate: return groupText("activity_lineup_duplicate", "Each player can appear only once in this match")
@@ -165,7 +167,8 @@ nonisolated enum GroupTrainingValidation {
     }
     static func lineupProblem(_ sessions: [GroupTrainingDraftSession], minutes: Int, maximumSessions: Int = 12, maximumPerMember: Int = 8,
                               skipsConflicts: Bool = false, allowsEmpty: Bool = false,
-                              originals: [GroupActivitySession] = [], allowedMemberIDs: Set<String>? = nil) -> LineupIssue? {
+                              originals: [GroupActivitySession] = [], allowedMemberIDs: Set<String>? = nil,
+                              onInvalidSession: ((UUID) -> Void)? = nil) -> LineupIssue? {
         for original in originals where original.frozen {
             guard let index = sessions.firstIndex(where: { $0.serverID == original.id }),
                   sessions[index].matches(original, orderNo: index + 1) else { return .frozen }
@@ -174,16 +177,34 @@ nonisolated enum GroupTrainingValidation {
         guard sessions.count <= maximumSessions else { return .sessions }
         let duration = Double(minutes < 5 ? 30 : min(minutes, 240)) * 60
         var countByMember: [String: Int] = [:]
+        var memberLimitSession: UUID?
         for (index, session) in sessions.enumerated() {
             let unchangedMissing = originals.contains { $0.needsLineup == true && session.matches($0, orderNo: index + 1) }
             if session.frozen != true && !unchangedMissing &&
-                (session.selectedIDs.count != session.format.seatsPerSide * 2 || session.selectedIDs.contains(where: { $0.isEmpty || allowedMemberIDs?.contains($0) == false })) { return .incomplete }
+                (session.selectedIDs.count != session.format.seatsPerSide * 2 || session.selectedIDs.contains(where: { $0.isEmpty || allowedMemberIDs?.contains($0) == false })) {
+                onInvalidSession?(session.id)
+                return .incomplete
+            }
             let selected = session.selectedIDs.filter { !$0.isEmpty }
-            if Set(selected).count != selected.count { return .duplicate }
-            if session.court.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count > 16 || !session.startsAt.timeIntervalSince1970.isFinite || (!skipsConflicts && index > 0 && session.startsAt < sessions[index - 1].startsAt) { return .invalid }
-            for id in selected { countByMember[id, default: 0] += 1 }
+            if Set(selected).count != selected.count {
+                onInvalidSession?(session.id)
+                return .duplicate
+            }
+            if session.court.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count > 16 || !session.startsAt.timeIntervalSince1970.isFinite || (!skipsConflicts && index > 0 && session.startsAt < sessions[index - 1].startsAt) {
+                onInvalidSession?(session.id)
+                return .invalid
+            }
+            for id in selected {
+                countByMember[id, default: 0] += 1
+                if memberLimitSession == nil && countByMember[id, default: 0] > maximumPerMember {
+                    memberLimitSession = session.id
+                }
+            }
         }
-        if countByMember.values.contains(where: { $0 > maximumPerMember }) { return .memberLimit }
+        if let memberLimitSession {
+            onInvalidSession?(memberLimitSession)
+            return .memberLimit
+        }
         // 顺序模式（time-unspecified）没有具体开赛时间，安卓同样跳过重叠冲突校验。
         guard !skipsConflicts else { return nil }
         for i in sessions.indices {
@@ -194,6 +215,7 @@ nonisolated enum GroupTrainingValidation {
                 let courtA = a.court.trimmingCharacters(in: .whitespacesAndNewlines)
                 let courtB = b.court.trimmingCharacters(in: .whitespacesAndNewlines)
                 if courtA.isEmpty || courtB.isEmpty || courtA == courtB || !Set(a.selectedIDs.filter { !$0.isEmpty }).isDisjoint(with: Set(b.selectedIDs.filter { !$0.isEmpty })) {
+                    onInvalidSession?(b.frozen == true ? a.id : b.id)
                     return .conflict
                 }
             }

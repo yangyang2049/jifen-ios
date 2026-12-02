@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Όσο καταγράφετε το σκορ από κοινού, ολοκληρώστε τον τρέχοντα αγώνα πριν ξεκινήσετε νέο.";
 "watch_sync_shared_usage_step_2" = "Στείλτε τον αγώνα στο ρολόι σας. Μόλις γίνει αποδεκτό το αίτημα, μπορείτε να καταγράφετε πόντους από οποιαδήποτε από τις δύο συσκευές.";
 "watch_sync_shared_usage_step_3" = "Το σκορ ενημερώνεται και στις δύο συσκευές. Όταν τελειώσετε, το τηλέφωνο αποθηκεύει το ιστορικό.";
+
+"group_result_confirmed_toast" = "Το αποτέλεσμα επιβεβαιώθηκε και προσμετρήθηκε στην κατάταξη";
+"group_result_submitted_toast" = "Το αποτέλεσμα υποβλήθηκε και αναμένει επιβεβαίωση";
+"group_activity_edit_lineup" = "Προγραμματισμός αγώνων";
+"group_activity_all_sessions" = "Προβολή αγώνων";
+"group_activity_session_detail" = "Λεπτομέρειες αγώνα";
+"group_activity_edit_session" = "Επεξεργασία";
+"group_activity_start_scoring" = "Έναρξη καταγραφής σκορ";
+"group_activity_resume_scoring" = "Συνέχεια αγώνα σε αυτή τη συσκευή";
+"group_activity_record_result" = "Προσθήκη αποτελέσματος αγώνα";
+"group_activity_view_result" = "Προβολή αποτελέσματος στο cloud";
+"group_activity_remote_scoring" = "Συνεχίστε στην αρχική συσκευή ή προσθέστε το αποτέλεσμα του αγώνα.";
+"group_activity_finish_editing" = "Έγινε";
+"group_activity_start_session" = "Έναρξη · Αγώνας %1$d";
+"group_activity_resume_session" = "Συνέχιση · Αγώνας %1$d";

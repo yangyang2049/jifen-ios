@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Közös pontszámlálás közben fejezd be az aktuális mérkőzést, mielőtt újat kezdesz.";
 "watch_sync_shared_usage_step_2" = "Küldd el a mérkőzést az órádra. A kérés elfogadása után bármelyik eszközön rögzítheted a pontokat.";
 "watch_sync_shared_usage_step_3" = "Az eredmény mindkét eszközön frissül. A mérkőzés végén a telefon menti az eredményt.";
+
+"group_result_confirmed_toast" = "Az eredményt megerősítették és beszámították a rangsorba";
+"group_result_submitted_toast" = "Az eredményt beküldték, megerősítésre vár";
+"group_activity_edit_lineup" = "Mérkőzések beosztása";
+"group_activity_all_sessions" = "Mérkőzések megtekintése";
+"group_activity_session_detail" = "Mérkőzés részletei";
+"group_activity_edit_session" = "Szerkesztés";
+"group_activity_start_scoring" = "Pontozás indítása";
+"group_activity_resume_scoring" = "Mérkőzés folytatása ezen az eszközön";
+"group_activity_record_result" = "Mérkőzéseredmény hozzáadása";
+"group_activity_view_result" = "Felhőben tárolt eredmény";
+"group_activity_remote_scoring" = "Folytasd az eredeti eszközön, vagy add hozzá a mérkőzés eredményét.";
+"group_activity_finish_editing" = "Kész";
+"group_activity_start_session" = "Indítás · %1$d. mérkőzés";
+"group_activity_resume_session" = "Folytatás · %1$d. mérkőzés";

@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "ଦୁଇଟି ଡିଭାଇସ୍‌ରେ ସ୍କୋର ଲେଖୁଥିବାବେଳେ ନୂଆ ମ୍ୟାଚ୍ ଆରମ୍ଭ କରିବା ପୂର୍ବରୁ ବର୍ତ୍ତମାନର ମ୍ୟାଚ୍ ଶେଷ କରନ୍ତୁ।";
 "watch_sync_shared_usage_step_2" = "ମ୍ୟାଚ୍‌ଟି ଆପଣଙ୍କ ଘଣ୍ଟାକୁ ପଠାନ୍ତୁ। ଅନୁରୋଧ ଗ୍ରହଣ ହେଲେ ଯେକୌଣସି ଡିଭାଇସ୍‌ରେ ସ୍କୋର ଲେଖିପାରିବେ।";
 "watch_sync_shared_usage_step_3" = "ଉଭୟ ଡିଭାଇସ୍‌ରେ ସ୍କୋର ଅପଡେଟ୍ ହୁଏ। ମ୍ୟାଚ୍ ଶେଷ କରିବା ପରେ ଫୋନ୍ ରେକର୍ଡ ସଞ୍ଚୟ କରେ।";
+
+"group_result_confirmed_toast" = "ଫଳାଫଳ ନିଶ୍ଚିତ ହୋଇ ମାନ୍ୟତା ତାଲିକାରେ ଯୋଡ଼ାଗଲା";
+"group_result_submitted_toast" = "ଫଳାଫଳ ଦାଖଲ ହୋଇଛି, ନିଶ୍ଚିତକରଣ ବାକି ଅଛି";
+"group_activity_edit_lineup" = "ମ୍ୟାଚ୍ ସଜାନ୍ତୁ";
+"group_activity_all_sessions" = "ମ୍ୟାଚ୍ ଦେଖନ୍ତୁ";
+"group_activity_session_detail" = "ମ୍ୟାଚ୍ ବିବରଣୀ";
+"group_activity_edit_session" = "ସଂପାଦନ କରନ୍ତୁ";
+"group_activity_start_scoring" = "ଏବେ ପଏଣ୍ଟ ଲେଖନ୍ତୁ";
+"group_activity_resume_scoring" = "ଏହି ଡିଭାଇସ୍‌ର ମ୍ୟାଚ୍ ଜାରି ରଖନ୍ତୁ";
+"group_activity_record_result" = "ମ୍ୟାଚ୍ ଫଳାଫଳ ଯୋଡ଼ନ୍ତୁ";
+"group_activity_view_result" = "କ୍ଲାଉଡ୍ ଫଳାଫଳ ଦେଖନ୍ତୁ";
+"group_activity_remote_scoring" = "ମୂଳ ଡିଭାଇସ୍‌ରେ ସ୍କୋର୍ ଜାରି ରଖନ୍ତୁ କିମ୍ବା ତାହାର ଫଳାଫଳ ଯୋଡ଼ନ୍ତୁ।";
+"group_activity_finish_editing" = "ସମାପ୍ତ ହୋଇଛି";
+"group_activity_start_session" = "ଆରମ୍ଭ କରନ୍ତୁ · ମ୍ୟାଚ୍ %1$d";
+"group_activity_resume_session" = "ପୁଣି ଆରମ୍ଭ କରନ୍ତୁ · ମ୍ୟାଚ୍ %1$d";

@@ -3,28 +3,36 @@ import SwiftUI
 struct GroupResultScoreControls: View {
     @Binding var draft: GroupResultEntryDraft
     let rules: GroupMatchRules
+    var sideA: String? = nil
+    var sideB: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.sm) {
         let quick = rules.maxSets <= 5 ? rules.overallScores : []
         if !quick.isEmpty {
             HStack(alignment: .top, spacing: Theme.sm) {
-                quickColumn(groupText("entry_a_wins", "A wins"), scores: quick.filter { $0.a > $0.b }, tone: .red)
-                quickColumn(groupText("entry_b_wins", "B wins"), scores: quick.filter { $0.b > $0.a }, tone: .blue)
+                quickColumn(groupText("entry_a_wins", "A wins"), team: sideA, scores: quick.filter { $0.a > $0.b }, tone: .red)
+                quickColumn(groupText("entry_b_wins", "B wins"), team: sideB, scores: quick.filter { $0.b > $0.a }, tone: .blue)
             }
             let draws = quick.filter { $0.a == $0.b }
             if !draws.isEmpty { quickColumn(groupText("result_draw", "Draw"), scores: draws) }
         }
         disclosure(groupText("entry_manual", "Manual entry"), expanded: $draft.manualExpanded, identifier: "group_result_manual")
         if draft.manualExpanded {
-            HStack {
-                GroupResultNumericField(text: $draft.total.a, title: groupText("overall_score", "Match score") + " A", identifier: "group_score_A")
-                Text(":")
-                GroupResultNumericField(text: $draft.total.b, title: groupText("overall_score", "Match score") + " B", identifier: "group_score_B")
+            HStack(alignment: .bottom) {
+                overallScoreField($draft.total.a, side: "A", team: sideA)
+                Text(":").frame(minHeight: 44)
+                overallScoreField($draft.total.b, side: "B", team: sideB)
             }
         }
         disclosure(groupText("set_details", "Set details"), expanded: $draft.detailsExpanded, identifier: "group_result_sets_toggle")
         if draft.detailsExpanded {
+            if let sideA, let sideB {
+                HStack(spacing: Theme.sm) {
+                    Text("A · \(sideA)").frame(maxWidth: .infinity, alignment: .leading)
+                    Text("B · \(sideB)").frame(maxWidth: .infinity, alignment: .trailing)
+                }.font(.caption).foregroundStyle(Theme.textSecondary)
+            }
             if draft.total.hasInput {
                 Button { draft.clearTotal() } label: {
                     Label(NSLocalizedString("clear", comment: "") + ": " + groupText("overall_score", "Match score"), systemImage: "xmark.circle")
@@ -69,9 +77,21 @@ struct GroupResultScoreControls: View {
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color(uiColor: .separator), lineWidth: 1))
         }.buttonStyle(.plain).accessibilityIdentifier(identifier)
     }
-    private func quickColumn(_ title: String, scores: [GroupScore], tone: Color = Theme.textSecondary) -> some View {
+    private func overallScoreField(_ text: Binding<String>, side: String, team: String?) -> some View {
+        VStack(spacing: Theme.xs) {
+            if let team {
+                Text("\(side) · \(team)").font(.caption).multilineTextAlignment(.center)
+            }
+            GroupResultNumericField(text: text, title: groupText("overall_score", "Match score") + " " + side,
+                                    identifier: "group_score_" + side)
+        }
+    }
+    private func quickColumn(_ title: String, team: String? = nil, scores: [GroupScore], tone: Color = Theme.textSecondary) -> some View {
         VStack(alignment: .leading, spacing: Theme.sm) {
             Text(title).font(.system(size: Theme.fontCaption, weight: .medium)).foregroundStyle(tone).frame(maxWidth: .infinity)
+            if let team {
+                Text(team).font(.caption).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+            }
             ForEach(Array(scores.enumerated()), id: \.offset) { _, score in
                 let chosen = draft.total.score == score
                 Button { draft.selectTotal(score, rules: rules) } label: {

@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "Når pointtællingen er delt, skal du afslutte den aktuelle kamp, før du starter en ny.";
 "watch_sync_shared_usage_step_2" = "Send kampen til dit ur. Når anmodningen er accepteret, kan du registrere point på begge enheder.";
 "watch_sync_shared_usage_step_3" = "Stillingen opdateres på begge enheder. Telefonen gemmer kampen, når du afslutter den.";
+
+"group_result_confirmed_toast" = "Resultatet er bekræftet og medregnet i stillingen";
+"group_result_submitted_toast" = "Resultatet er indsendt og afventer bekræftelse";
+"group_activity_edit_lineup" = "Planlæg kampe";
+"group_activity_all_sessions" = "Se kampe";
+"group_activity_session_detail" = "Kampdetaljer";
+"group_activity_edit_session" = "Rediger";
+"group_activity_start_scoring" = "Tæl point nu";
+"group_activity_resume_scoring" = "Fortsæt kampen på denne enhed";
+"group_activity_record_result" = "Tilføj kampresultat";
+"group_activity_view_result" = "Se resultat i skyen";
+"group_activity_remote_scoring" = "Fortsæt på den oprindelige enhed, eller tilføj kampens resultat.";
+"group_activity_finish_editing" = "Udført";
+"group_activity_start_session" = "Start · Kamp %1$d";
+"group_activity_resume_session" = "Genoptag · Kamp %1$d";

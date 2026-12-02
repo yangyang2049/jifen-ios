@@ -1636,7 +1636,7 @@ extension GroupPortParityTests {
                 let foreground = UIColor(Theme.actionForeground(on: fill)).resolvedColor(with: traits)
                 // Solid red labels follow the existing cross-platform white
                 // action-label policy, just like light-theme green labels.
-                if fill == Theme.toolWhistleRed || (appearance == .light && (fill == Theme.primary || fill == Theme.primaryDark)) {
+                if fill == Theme.toolWhistleRed || fill == Theme.primary || fill == Theme.primaryDark {
                     assertRGBAEqual(foreground, UIColor.white)
                 } else {
                     let a = luminance(background), b = luminance(foreground)

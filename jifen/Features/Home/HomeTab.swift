@@ -47,12 +47,14 @@ struct HomeResumeSessionScanner<Candidate> {
     typealias Abandon = (UUID) async throws -> ResumeSessionDisposition
     typealias CandidateLoader = (ResumeSessionSummary) async -> Candidate?
     typealias FailureHandler = (Error, ResumeSessionSummary) -> Void
+    typealias OlderEntryPreservation = (ResumeSessionSummary) -> Bool
 
     let reconcileCommittedRecord: ReconcileCommittedRecord
     let archiveIfExpired: ArchiveIfExpired
     let abandon: Abandon
     let loadCandidate: CandidateLoader
     let onFailure: FailureHandler
+    var preservesOlderEntry: OlderEntryPreservation = { _ in false }
 
     func scan(_ entries: [ResumeSessionSummary]) async -> HomeResumeSessionScanOutcome<Candidate> {
         var outcome = HomeResumeSessionScanOutcome<Candidate>()
@@ -115,6 +117,20 @@ struct HomeResumeSessionScanner<Candidate> {
             }
 
             if await reconcileCommittedRecord(entry) {
+                continue
+            }
+
+            if preservesOlderEntry(entry) {
+                do {
+                    if let disposition = try await archiveIfExpired(entry.sessionId) {
+                        outcome.recordsNeedRefresh = outcome.recordsNeedRefresh
+                            || disposition.containsHistoricalRecord
+                    }
+                } catch {
+                    onFailure(error, entry)
+                    outcome.shouldReload = true
+                    outcome.hasUnreadableEntry = true
+                }
                 continue
             }
 
@@ -812,7 +828,8 @@ struct HomeTab: View {
                                 + "could not be reconciled: \(error.localizedDescription)"
                         )
                         #endif
-                    }
+                    },
+                    preservesOlderEntry: { Self.isActiveGroupSession($0.sessionId) }
                 )
 
                 let entries = try await repository.liveEntries()
@@ -882,6 +899,15 @@ struct HomeTab: View {
                 )
             }
         }
+    }
+
+    private static func isActiveGroupSession(_ sessionID: UUID) -> Bool {
+        let sessionKey = sessionID.uuidString
+        if GroupLocalPersistence.shared.hasActiveContext(sessionID: sessionKey) {
+            return true
+        }
+        let recordID = ManualResumeSessionStore.recordID(for: sessionID) ?? sessionKey
+        return (try? GroupBilliardsPersistence.shared.source(recordID: recordID)) != nil
     }
 
     private func canAccessUnfinishedRecord(_ summary: UnfinishedGameSummary) -> Bool {

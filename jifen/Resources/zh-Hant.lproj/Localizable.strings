@@ -3117,3 +3117,18 @@
 "record_note_more_actions" = "筆記更多操作";
 "record_note_voice_play_failed" = "語音播放失敗，請重試";
 "sync_display_waiting_message" = "請在另一臺設備打開計分板並開始記分";
+
+"group_result_confirmed_toast" = "已確認，已計入戰績";
+"group_result_submitted_toast" = "賽果已提交，等待確認";
+"group_activity_edit_lineup" = "編輯排陣";
+"group_activity_all_sessions" = "全部場次";
+"group_activity_session_detail" = "場次詳情";
+"group_activity_edit_session" = "編輯場次";
+"group_activity_start_scoring" = "開始記分";
+"group_activity_resume_scoring" = "繼續記分";
+"group_activity_record_result" = "記賽果";
+"group_activity_view_result" = "查看賽果";
+"group_activity_remote_scoring" = "請在原裝置繼續記分，也可以記賽果。";
+"group_activity_finish_editing" = "完成編輯";
+"group_activity_start_session" = "開始第 %1$d 場";
+"group_activity_resume_session" = "繼續第 %1$d 場";

@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "連携中に新しい試合を始めるには、先に現在の試合を終了してください。";
 "watch_sync_shared_usage_step_2" = "試合をウォッチに送信します。ウォッチで承認すると、どちらの端末でも得点を記録できます。";
 "watch_sync_shared_usage_step_3" = "両方の端末でスコアが更新されます。試合を終了すると、iPhoneに記録が保存されます。";
+
+"group_result_confirmed_toast" = "結果が確定し、ランキングに反映されました";
+"group_result_submitted_toast" = "結果を送信しました。確認待ちです";
+"group_activity_edit_lineup" = "試合を組む";
+"group_activity_all_sessions" = "試合を表示";
+"group_activity_session_detail" = "試合の詳細";
+"group_activity_edit_session" = "編集";
+"group_activity_start_scoring" = "今すぐ記分";
+"group_activity_resume_scoring" = "この端末の試合を再開";
+"group_activity_record_result" = "試合結果を追加";
+"group_activity_view_result" = "クラウドの結果を表示";
+"group_activity_remote_scoring" = "元の端末で計分を続けるか、その試合の結果を追加してください。";
+"group_activity_finish_editing" = "完了";
+"group_activity_start_session" = "スタート · 第 %1$d 試合";
+"group_activity_resume_session" = "再開 · 第 %1$d 試合";

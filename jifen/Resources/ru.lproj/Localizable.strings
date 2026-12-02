@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "При совместном подсчёте очков сначала завершите текущий матч, затем начните новый.";
 "watch_sync_shared_usage_step_2" = "Отправьте матч на часы. Когда запрос подтвердят, вы сможете вести счёт с любого устройства.";
 "watch_sync_shared_usage_step_3" = "Счёт обновляется на обоих устройствах. Когда вы завершите матч, телефон сохранит запись.";
+
+"group_result_confirmed_toast" = "Результат подтверждён и учтён в турнирной таблице";
+"group_result_submitted_toast" = "Результат отправлен и ожидает подтверждения";
+"group_activity_edit_lineup" = "Составить расписание";
+"group_activity_all_sessions" = "Посмотреть матчи";
+"group_activity_session_detail" = "Сведения о матче";
+"group_activity_edit_session" = "Изменить";
+"group_activity_start_scoring" = "Начать вести счёт";
+"group_activity_resume_scoring" = "Продолжить матч на этом устройстве";
+"group_activity_record_result" = "Добавить результат матча";
+"group_activity_view_result" = "Посмотреть результат в облаке";
+"group_activity_remote_scoring" = "Продолжите счёт на исходном устройстве или добавьте результат этого матча.";
+"group_activity_finish_editing" = "Готово";
+"group_activity_start_session" = "Старт · Матч %1$d";
+"group_activity_resume_session" = "Продолжить · Матч %1$d";

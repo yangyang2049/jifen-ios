@@ -578,4 +578,64 @@ extension GroupContractTests {
         XCTAssertNil(GroupResultCorrection.frames(keeping: frames, score: .init(a: 2, b: 0)))
         XCTAssertNil(GroupResultCorrection.frames(keeping: nil, score: .init(a: 2, b: 1)))
     }
+
+    func testHasActiveContextClearsAfterAbandonOrFinishedUpload() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let persistence = GroupLocalPersistence(root: root)
+        let participants: [GroupSeat] = [
+            .init(memberId: "a", side: "A", seat: 0, displayName: "A"),
+            .init(memberId: "b", side: "B", seat: 0, displayName: "B")
+        ]
+        let contextA = GroupMatchContext(
+            accountID: "account-a",
+            groupID: "g",
+            groupName: "friends",
+            gameID: "game-a",
+            clientSessionID: "client-a",
+            format: .singles,
+            rules: rules("best_of", sets: 3),
+            participants: participants
+        )
+        let contextB = GroupMatchContext(
+            accountID: "account-a",
+            groupID: "g",
+            groupName: "friends",
+            gameID: "game-b",
+            clientSessionID: "client-b",
+            format: .singles,
+            rules: rules("best_of", sets: 3),
+            participants: participants
+        )
+        try persistence.saveContext(contextA, sessionID: "session-a")
+        try persistence.saveContext(contextB, sessionID: "session-b")
+
+        XCTAssertTrue(persistence.hasActiveContext(sessionID: "session-a"))
+        XCTAssertTrue(persistence.hasActiveContext(sessionID: "session-b"))
+        XCTAssertFalse(persistence.hasActiveContext(sessionID: "missing"))
+
+        try persistence.abandonGame(groupID: "g", gameID: "game-a", accountID: "account-a")
+        XCTAssertFalse(persistence.hasActiveContext(sessionID: "session-a"))
+        XCTAssertTrue(persistence.hasActiveContext(sessionID: "session-b"))
+
+        let finished = persistence.annotate(ScoreboardRecord(
+            id: "session-b",
+            gameType: .badminton,
+            startTime: Date(),
+            endTime: Date(),
+            duration: 120,
+            team1Name: "A",
+            team2Name: "B",
+            team1FinalScore: 2,
+            team2FinalScore: 0,
+            team1SetScore: 2,
+            team2SetScore: 0,
+            winner: nil,
+            totalScoreChanges: 30,
+            status: .finished
+        ))
+        try persistence.enqueue(finished)
+        try persistence.markUploaded("session-b", accountID: "account-a")
+        XCTAssertFalse(persistence.hasActiveContext(sessionID: "session-b"))
+    }
 }

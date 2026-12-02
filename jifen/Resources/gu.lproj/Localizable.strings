@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "બંને ઉપકરણો પર સાથે સ્કોર રાખતી વખતે નવી મેચ શરૂ કરતાં પહેલાં ચાલુ મેચ પૂરી કરો.";
 "watch_sync_shared_usage_step_2" = "મેચ તમારી ઘડિયાળ પર મોકલો. વિનંતી સ્વીકારાય પછી તમે કોઈપણ ઉપકરણ પર સ્કોર નોંધી શકશો.";
 "watch_sync_shared_usage_step_3" = "બંને ઉપકરણો પર સ્કોર અપડેટ થાય છે. તમે મેચ પૂરી કરો ત્યારે ફોન રેકોર્ડ સાચવે છે.";
+
+"group_result_confirmed_toast" = "પરિણામની પુષ્ટિ થઈ અને તે ક્રમાંકમાં ગણાયું";
+"group_result_submitted_toast" = "પરિણામ સબમિટ થયું, પુષ્ટિ બાકી છે";
+"group_activity_edit_lineup" = "મેચો ગોઠવો";
+"group_activity_all_sessions" = "મેચ જુઓ";
+"group_activity_session_detail" = "મેચની વિગતો";
+"group_activity_edit_session" = "સંપાદિત કરો";
+"group_activity_start_scoring" = "હમણાં ગુણ નોંધો";
+"group_activity_resume_scoring" = "આ ડિવાઇસની મેચ ચાલુ રાખો";
+"group_activity_record_result" = "મેચનું પરિણામ ઉમેરો";
+"group_activity_view_result" = "ક્લાઉડનું પરિણામ જુઓ";
+"group_activity_remote_scoring" = "મૂળ ડિવાઇસ પર સ્કોરિંગ ચાલુ રાખો અથવા તે મેચનું પરિણામ ઉમેરો.";
+"group_activity_finish_editing" = "થઈ ગયું";
+"group_activity_start_session" = "પ્રારંભ કરો · મેચ %1$d";
+"group_activity_resume_session" = "ફરી શરૂ કરો · મેચ %1$d";

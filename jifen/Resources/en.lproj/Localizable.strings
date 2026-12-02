@@ -3114,3 +3114,18 @@
 "watch_sync_shared_usage_step_2" = "Send the match to your watch. Once accepted, you can score on either device.";
 "watch_sync_shared_usage_step_3" = "Scores update on both devices. The phone saves the record when you finish.";
 "linked_score_simultaneous_edit" = "Both devices made changes. Check the score.";
+
+"group_result_confirmed_toast" = "Confirmed and counted in the standings";
+"group_result_submitted_toast" = "Submitted, pending confirmation";
+"group_activity_edit_lineup" = "Edit Lineup";
+"group_activity_all_sessions" = "All Matches";
+"group_activity_session_detail" = "Match Details";
+"group_activity_edit_session" = "Edit Match";
+"group_activity_start_scoring" = "Start Scoring";
+"group_activity_resume_scoring" = "Continue Scoring";
+"group_activity_record_result" = "Record Result";
+"group_activity_view_result" = "View Result";
+"group_activity_remote_scoring" = "Continue scoring on the original device or record the result.";
+"group_activity_finish_editing" = "Done Editing";
+"group_activity_start_session" = "Start Match %1$d";
+"group_activity_resume_session" = "Continue Match %1$d";

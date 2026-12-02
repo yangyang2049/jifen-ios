@@ -3084,3 +3084,18 @@
 "linked_score_reset_unavailable" = "두 기기에서 점수를 기록하는 중에는 현재 경기를 종료한 후 새 경기를 시작하세요.";
 "watch_sync_shared_usage_step_2" = "경기를 시계로 보내세요. 요청을 수락하면 어느 기기에서든 점수를 기록할 수 있습니다.";
 "watch_sync_shared_usage_step_3" = "두 기기에서 점수가 업데이트됩니다. 경기를 종료하면 휴대폰에 기록이 저장됩니다.";
+
+"group_result_confirmed_toast" = "결과가 확정되어 순위에 반영되었습니다";
+"group_result_submitted_toast" = "결과를 제출했습니다. 확인 대기 중입니다";
+"group_activity_edit_lineup" = "경기 편성";
+"group_activity_all_sessions" = "경기 보기";
+"group_activity_session_detail" = "경기 상세";
+"group_activity_edit_session" = "편집";
+"group_activity_start_scoring" = "지금 점수 기록";
+"group_activity_resume_scoring" = "이 기기의 경기 계속";
+"group_activity_record_result" = "경기 결과 추가";
+"group_activity_view_result" = "클라우드 결과 보기";
+"group_activity_remote_scoring" = "원래 기기에서 계속 기록하거나 해당 경기 결과를 추가하세요.";
+"group_activity_finish_editing" = "완료";
+"group_activity_start_session" = "시작 · %1$d번째 경기";
+"group_activity_resume_session" = "재개 · %1$d번째 경기";
