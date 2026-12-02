@@ -733,6 +733,23 @@ final class ScoreboardCatalogTests: XCTestCase {
         }
         XCTAssertEqual(allItems.count, Set(allItems).count)
         XCTAssertEqual(Set(allItems), Set(GameCatalog.scoreboardGameTypes))
+
+        for localization in ["zh-Hans", "zh-Hant-TW"] {
+            XCTAssertEqual(
+                Array(GameCatalog.selectableScoreboardGameTypes(localization: localization).prefix(4)),
+                [.pingpong, .badminton, .tennis, .pickleball]
+            )
+        }
+        XCTAssertEqual(
+            Array(GameCatalog.selectableScoreboardGameTypes(localization: "ja").prefix(4)),
+            [.badminton, .tennis, .pingpong, .pickleball]
+        )
+        XCTAssertEqual(
+            Array(GameCatalog.selectableScoreboardGameTypes(localization: "en-GB").prefix(4)),
+            [.tennis, .pickleball, .badminton, .pingpong]
+        )
+        XCTAssertFalse(GameCatalog.selectableScoreboardGameTypes(localization: "en").contains(.shuttlecock))
+        XCTAssertTrue(GameCatalog.selectableScoreboardGameTypes(localization: "en").contains(.airVolleyball))
     }
 
     func testExactScoreboardIdentifiersMatchAndroid31Reference() {

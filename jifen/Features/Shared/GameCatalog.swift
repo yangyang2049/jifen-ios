@@ -155,7 +155,11 @@ enum GameCatalog {
     }
 
     private static func preferredRacketOrder(for localization: String) -> [GameType] {
-        prefersBadminton(for: localization)
+        let language = Locale(identifier: localization).language.languageCode?.identifier
+        if language == "zh" {
+            return [.pingpong, .badminton, .tennis, .pickleball]
+        }
+        return prefersBadminton(for: localization)
             ? [.badminton, .tennis, .pingpong, .pickleball]
             : [.tennis, .pickleball, .badminton, .pingpong]
     }
@@ -178,10 +182,7 @@ enum GameCatalog {
         }
         switch section {
         case .racketSports:
-            let leading: [GameType] = language == "zh"
-                ? [.pingpong, .badminton, .tennis, .pickleball]
-                : preferredRacketOrder(for: localization)
-            return prioritizing(leading, in: items)
+            return prioritizing(preferredRacketOrder(for: localization), in: items)
         case .otherSports:
             return prioritizing([.archery, .boxing, .foosball], in: items)
         case .cardGames:
@@ -191,9 +192,10 @@ enum GameCatalog {
         }
     }
 
-    static var selectableScoreboardGameTypes: [GameType] {
-        let eligible = scoreboardItems.filter { isSelectable($0.gameType) }
-        let ordered = prioritizing(preferredRacketOrder(for: uiLocalization), in: eligible)
+    static func selectableScoreboardGameTypes(localization: String = uiLocalization) -> [GameType] {
+        let language = Locale(identifier: localization).language.languageCode?.identifier
+        let eligible = scoreboardItems.filter { isSelectable($0.gameType, isEnglish: language == "en") }
+        let ordered = prioritizing(preferredRacketOrder(for: localization), in: eligible)
         guard let firstCard = ordered.firstIndex(where: { $0.section == .cardGames }) else {
             return ordered.map(\.gameType)
         }
@@ -202,7 +204,11 @@ enum GameCatalog {
         return (ordered[..<firstCard] + tail).map(\.gameType)
     }
 
-    /// 英文界面隐藏的项目：毽球/气排球只在中文等其余语言展示，英文版不再提供入口。
+    static var selectableScoreboardGameTypes: [GameType] {
+        selectableScoreboardGameTypes(localization: uiLocalization)
+    }
+
+    /// 英文界面隐藏的项目：毽球只在中文等其余语言展示，英文版不再提供入口。
     /// 记录目录不受影响（`scoreboardItems` 保持完整），已有对局与筛选不受影响。
     private static let hiddenInEnglishGameTypes: Set<GameType> = [.shuttlecock]
 

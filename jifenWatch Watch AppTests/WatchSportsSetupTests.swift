@@ -649,6 +649,24 @@ final class WatchSportsSetupTests: XCTestCase {
         )
     }
 
+    func testWatchHomeDefaultOrderStartsWithBadmintonPingpongAndTennis() {
+        let ordered = WatchHomePinning.orderedItems(pinnedItems: [])
+        XCTAssertEqual(
+            Array(ordered.prefix(8)),
+            [
+                .badminton,
+                .pingpong,
+                .tennis,
+                .badmintonDoubles,
+                .pingpongDoubles,
+                .tennisDoubles,
+                .pickleball,
+                .pickleballDoubles
+            ]
+        )
+        XCTAssertEqual(Set(ordered.map(\.rawValue)).count, ordered.count)
+    }
+
     func testWatchHomePinningKeepsPinnedOrderAndDefaultOrderForTheRest() {
         let ordered = WatchHomePinning.orderedItems(
             pinnedItems: [.tennis, .badmintonDoubles]

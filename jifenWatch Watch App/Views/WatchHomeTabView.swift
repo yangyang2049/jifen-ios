@@ -6,11 +6,11 @@ enum WatchHomeItem: String, CaseIterable {
     // Regulation 3x3/5v5 basketball is intentionally absent: its retained
     // scoreboard can only be opened by a phone-initiated linked session.
     case badminton
-    case badmintonDoubles
-    case tennis
-    case tennisDoubles
     case pingpong
+    case tennis
+    case badmintonDoubles
     case pingpongDoubles
+    case tennisDoubles
     case pickleball
     case pickleballDoubles
     case football
@@ -107,7 +107,9 @@ struct WatchHomeTabView: View {
     @Environment(WatchLinkService.self) private var linkService
     @Binding var scoreboardRoute: WatchScoreboardRoute?
     let onResume: (WatchResumeSession) -> Void
-    @State private var pinnedItems: [WatchHomeItem] = []
+    @State private var pinnedItems: [WatchHomeItem] = WatchHomePinning.normalizedItems(
+        from: WatchPreferences.shared.pinnedHomeItemIDs
+    )
     @State private var preflightPicker: WatchHomePreflightPicker?
     @State private var pinDialogItem: WatchHomeItem?
     @State private var showPinLimitAlert = false

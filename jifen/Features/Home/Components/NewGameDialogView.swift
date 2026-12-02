@@ -27,7 +27,7 @@ struct NewGameDialogView: View {
     @State private var scoreScrollPosition = ScrollPosition(edge: .top)
     @State private var timerScrollPosition = ScrollPosition(edge: .top)
 
-    /// 计分 Tab：全部计分项目（英文界面隐藏毽球/气排球）
+    /// 计分 Tab：全部计分项目（英文界面隐藏毽球）
     private static var scoreGameTypes: [GameType] { GameCatalog.selectableScoreboardGameTypes }
     /// 计时 Tab：可选计时项目（不含秒表）
     private static let timerGameTypes: [GameType] = GameCatalog.timerSelectableGameTypes.filter { $0 != .stopwatch }
