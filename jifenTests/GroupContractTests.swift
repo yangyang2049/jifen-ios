@@ -153,6 +153,15 @@ import PersistenceCore
         lineup.sessions[0].isFrozen = false
         lineup.sessions[0].needsLineup = false
         XCTAssertFalse(activity.canArrange(at: 2000, lineup: lineup))
+        XCTAssertTrue(activity.canArrange(at: 2000, lineup: lineup, sessionID: "s"))
+        XCTAssertFalse(activity.canArrange(at: 2000, lineup: lineup, sessionID: "missing"))
+        lineup.sessions[0].frozenGameId = "old-game"
+        XCTAssertFalse(activity.canArrange(at: 2000, lineup: lineup, sessionID: "s"))
+        lineup.sessions[0].frozenGameId = nil
+        for status in ["completed", "cancelled"] {
+            activity.status = status
+            XCTAssertFalse(activity.canArrange(at: 1499, lineup: lineup, sessionID: "s"))
+        }
     }
 
     func testSharedRulesFixtures() throws {

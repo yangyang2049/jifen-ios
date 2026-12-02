@@ -39,7 +39,7 @@ nonisolated struct GroupActivitySession: Codable, Identifiable, Sendable {
     var needsLineup: Bool?
     var isFrozen: Bool?
     var canCorrectResult: Bool?
-    var frozen: Bool { isFrozen == true || !(startedGameId ?? "").isEmpty || !(resultId ?? "").isEmpty || status != "scheduled" }
+    var frozen: Bool { isFrozen == true || gameID != nil || !(resultId ?? "").isEmpty || status != "scheduled" }
     var gameID: String? { [startedGameId, frozenGameId].compactMap { $0 }.first { !$0.isEmpty } }
     var date: Date { Date(timeIntervalSince1970: Double(startsAt) / 1000) }
 }

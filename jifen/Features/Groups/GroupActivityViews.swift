@@ -606,7 +606,8 @@ struct GroupActivityView: View {
         .navigationTitle(groupText("activity_session_detail", "Match Details")).navigationBarTitleDisplayMode(.inline)
         .groupAccountBoundary().refreshable { await reload() }
         .toolbar {
-            if let session = selectedSession, let lineup, canArrange && !session.frozen {
+            if let session = selectedSession, let lineup, lineup.canManage, writable, store.allows("update_activity"),
+               current.canArrange(at: now, lineup: lineup, sessionID: session.id) {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
                         GroupActivityLineupEditor(detail: latest, activity: current, initial: lineup,

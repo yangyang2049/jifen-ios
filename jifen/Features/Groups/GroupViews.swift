@@ -510,16 +510,11 @@ struct GroupResultDetailView: View {
                                     .accessibilityIdentifier("group_result_correct")
                             }
                             if canVoid {
-                                VStack(alignment: .leading, spacing: Theme.md) {
-                                    Text(groupText(current.status == "pending_confirmation" ? "void_pending_message" : "void_confirmed_message", "This result will no longer count toward match records. The original score and reason will remain visible to group members."))
-                                        .font(GroupTypography.caption).foregroundStyle(Theme.textSecondary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Button(role: .destructive) { reason = ""; voiding = true } label: {
-                                        Text(groupText("void_result", "Void result")).foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 48)
-                                            .contentShape(Capsule())
-                                            .overlay(Capsule().stroke(Color.red, lineWidth: 1))
-                                    }.buttonStyle(.plain).disabled(busy || store.cached)
-                                }
+                                Button(role: .destructive) { reason = ""; voiding = true } label: {
+                                    Text(groupText("void_result", "Void result")).foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 48)
+                                        .contentShape(Capsule())
+                                        .overlay(Capsule().stroke(Color.red, lineWidth: 1))
+                                }.buttonStyle(.plain).disabled(busy || store.cached)
                             }
                         }
                     }
@@ -555,12 +550,16 @@ struct GroupResultDetailView: View {
                 .disabled(reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         } message: {
             VStack(alignment: .leading, spacing: Theme.md) {
-            Text(groupText(current.status == "pending_confirmation" ? "void_pending_message" : "void_confirmed_message", "This result will no longer count toward match records. The original score and reason will remain visible to group members."))
+                Text(voidMessage)
                 TextField(groupText("void_reason", "Reason for voiding"), text: $reason)
                     .groupAlignedInput()
                     .onChange(of: reason) { _, value in reason = GroupInputValidation.limitedText(value, maximum: 300) }
             }
         }
+    }
+    private var voidMessage: String {
+        groupText(current.status == "pending_confirmation" ? "void_pending_message" : "void_confirmed_message",
+                  "This result will no longer count toward match records. The original score and reason will remain visible to group members.")
     }
     private func memberName(_ id: String) -> String { store.cache.details[current.groupId]?.members.first { $0.id == id }?.displayName ?? current.participants.first { $0.memberId == id }?.displayName ?? groupText("former_member", "Former member") }
     private func reload() async {

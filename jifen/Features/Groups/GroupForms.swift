@@ -61,7 +61,7 @@ struct GroupMatchEditor: View {
     private var editableRules: Bool {
         // 排定活动锁定席位，未开赛的场次仍可选规则。
         boundGameID == nil && frozenRules == nil && !frozenLoading && !frozenLoadFailed &&
-        trainingSession == nil && (activitySession == nil || (!manual && activitySession?.frozen == false)) &&
+        trainingSession == nil && activitySession?.frozen != true &&
         store.capabilities?.sport(detail.group.sport) != nil &&
         store.capabilities?.sport(detail.group.sport)?.supportsCustomRules != false
     }

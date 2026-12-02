@@ -29,7 +29,7 @@ final class GroupMatchSetupUITests: XCTestCase {
     }
 
     func testActivitySessionEditAndRecordStayOnTheSelectedMatch() {
-        let app = launch(sport: "badminton", singles: true, extra: ["-UITestActivityWrites"])
+        let app = launch(sport: "badminton", singles: true, extra: ["-UITestActivityWrites", "-UITestGroupsExpiredActivity"])
         openActivity(app)
         let second = app.buttons["group_activity_session_2"]
         XCTAssertTrue(second.waitForExistence(timeout: 5), app.debugDescription)
@@ -63,17 +63,29 @@ final class GroupMatchSetupUITests: XCTestCase {
 
         tap("group_activity_record_2", app)
         XCTAssertTrue(app.navigationBars["记赛果"].waitForExistence(timeout: 5))
-        tap("group_quick_score_2_0", app)
+        tap("group_match_rules_summary", app)
+        tap("5", app)
+        tap("group_match_rules_summary", app)
+        tap("group_quick_score_3_1", app)
         tap("group_match_submit", app)
         let toast = app.staticTexts["group_toast"]
         XCTAssertTrue(toast.waitForExistence(timeout: 8))
         XCTAssertEqual(toast.label, "赛果已提交，等待确认")
         XCTAssertTrue(app.buttons["group_activity_result_2"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["group_activity_start_2"].exists)
+        XCTAssertFalse(app.buttons["group_activity_session_edit"].exists)
         XCTAssertTrue(app.staticTexts["待确认"].exists)
         tap("group_activity_result_2", app)
-        let resultScore = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "2 : 0")).firstMatch
+        let resultScore = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "3 : 1")).firstMatch
         XCTAssertTrue(resultScore.waitForExistence(timeout: 8), app.debugDescription)
+        let voidMessage = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "作废后不再等待确认")).firstMatch
+        XCTAssertFalse(voidMessage.exists)
+        tap("作废", app)
+        XCTAssertTrue(voidMessage.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["作废原因"].exists)
+        app.buttons["取消"].tap()
+        XCTAssertTrue(resultScore.waitForExistence(timeout: 5))
+        XCTAssertFalse(voidMessage.exists)
     }
 
     func testAutoConfirmedResultToastReturnsToMatchDetails() {

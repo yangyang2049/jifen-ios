@@ -70,10 +70,8 @@ struct GroupScheduleEditor: View {
     @State private var now = GroupActivityPolicy.now
     private var canArrange: Bool {
         guard let activity else { return true }
-        guard activity.canArrange(at: now, lineup: currentLineup), currentLineup?.canManage == true,
-              store.enabled, !store.cached, detail.group.isActive else { return false }
-        guard let sessionID else { return true }
-        return currentLineup?.sessions.first { $0.id == sessionID }?.frozen == false
+        return activity.canArrange(at: now, lineup: currentLineup, sessionID: sessionID)
+            && currentLineup?.canManage == true && store.enabled && !store.cached && detail.group.isActive
     }
     private var canSave: Bool {
         initialized && (activity != nil || issue == nil) && GroupTrainingValidation.validText(place: place, note: note) && !busy
@@ -432,7 +430,7 @@ struct GroupScheduleEditor: View {
         row.body(orderNo: (sessions.firstIndex(where: { $0.id == row.id }) ?? 0) + 1)
     }
     private func submit(scroll: ScrollViewProxy) async {
-        guard canSave, activity?.canArrange(at: GroupActivityPolicy.now, lineup: currentLineup) ?? true else { return }
+        guard canSave, activity?.canArrange(at: GroupActivityPolicy.now, lineup: currentLineup, sessionID: sessionID) ?? true else { return }
         var invalid: UUID?
         if let issue = validateLineup(onInvalidSession: { invalid = $0 }) {
             invalidSessionID = invalid
