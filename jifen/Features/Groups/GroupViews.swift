@@ -72,7 +72,7 @@ struct GroupListView: View {
             .background(Theme.backgroundColor.ignoresSafeArea(edges: .bottom))
             .overlay(alignment: .top) { Divider() }
         }
-        .navigationTitle(groupText("my_groups", "My groups")).groupAdaptiveOrientation()
+        .navigationTitle(groupText("my_groups", "My Groups")).groupAdaptiveOrientation()
         .toolbar(.visible, for: .navigationBar)
         .toolbar { NavigationLink { GroupNoticeInbox(onStart: onStart) } label: {
             Image(systemName: "bell").frame(width: 24, height: 24)
@@ -322,7 +322,7 @@ private struct GroupCreatedView: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         GroupShareView(group: group).navigationTitle(groupText("created", "Group created"))
-            .safeAreaInset(edge: .bottom) { Text(groupText("created_hint", "Share the group number or QR code, then open your group from My groups.")).font(GroupTypography.body).padding().expandedPhonePageContent(existingHorizontalInset: Theme.padding).frame(maxWidth: .infinity).background(.regularMaterial) }
+            .safeAreaInset(edge: .bottom) { Text(groupText("created_hint", "Share the group number or QR code, then open your group from My Groups.")).font(GroupTypography.body).padding().expandedPhonePageContent(existingHorizontalInset: Theme.padding).frame(maxWidth: .infinity).background(.regularMaterial) }
     }
 }
 

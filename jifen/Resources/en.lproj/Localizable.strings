@@ -580,14 +580,14 @@
 "common_places_batch_empty" = "Enter at least one valid place";
 "common_places_batch_result" = "Added %d, skipped %d";
 "common_places_empty_hint" = "Add places from Saved Places on Home";
-"common_places_select" = "Choose saved location";
+"common_places_select" = "Choose Saved Location";
 "common_places_added" = "Added";
 "common_places_updated" = "Updated";
 "common_places_deleted" = "Deleted";
 "common_places_batch_delete_confirm" = "Delete %d selected places?";
 "schedule_pick_common_place" = "Select a Saved Place";
 "faq_question_1" = "How do I start a match quickly?";
-"faq_answer_1" = "On Home, pick a sport, or open New match for more options. Add frequent sports and setups to Quick start so the next match opens faster.\n\nSports that need team names, sets, format, or serving rules open Game setup first. After confirming, the scoreboard opens; some settings can still be adjusted during scoring.";
+"faq_answer_1" = "On Home, pick a sport, or open New Game for more options. Add frequent sports and setups to Quick Start so the next match opens faster.\n\nSports that need team names, sets, format, or serving rules open game setup first. After confirming, the scoreboard opens; some settings can still be adjusted during scoring.";
 "faq_question_2" = "How do I score and fix mistakes?";
 "faq_answer_2" = "Ball sports usually let you tap the left/right or top/bottom side to award a point, while sets, serve, and side changes follow the rules. Basketball, football, and simple scoreboards show common point values. Billiards, archery, boxing, and card games use score, round, or result panels.\n\nIf you make a mistake, use Undo or Back first. For manual fixes, open the edit/settings entry from the scoreboard. Not every sport has separate plus and minus buttons.";
 "faq_question_3" = "I left the scoreboard. How do I continue or review it?";
@@ -597,7 +597,7 @@
 "faq_question_5" = "How do I connect a display or another phone?";
 "faq_answer_5" = "Use two devices together: one keeps score, the other shows it full screen. Sharing device: Sign in and start sync to get a 6-digit code. Display device: Sign in and enter the 6-digit code from the sharing device. Start scoring — the score syncs automatically.\n\nAirPlay Screen Mirroring is recommended. Once connected and detected, the scoreboard shows up on the big screen automatically. Open Control Center and tap Screen Mirroring (AirPlay). Make the AirPlay connection in system settings first; the app can use only one connected display at a time and cannot search for TVs or projectors itself. Disconnecting AirPlay also ends the cast session.";
 "faq_question_6" = "I cannot find my sport. What should I do?";
-"faq_answer_6" = "Start with the closest sport. If only names, sets, teams, or starting order differ, adjust them in Game setup and add the setup to Quick start.\n\nIf the current sports cannot cover the rules, send Feedback with the sport name, common format, scoring method, and expected flow.";
+"faq_answer_6" = "Start with the closest sport. If only names, sets, teams, or starting order differ, adjust them in game setup and add the setup to Quick Start.\n\nIf the current sports cannot cover the rules, send Feedback with the sport name, common format, scoring method, and expected flow.";
 "faq_question_7" = "How do membership, sign-in, and new devices work?";
 "faq_answer_7" = "Membership benefits and purchase records are tied to the current account. Sign in before buying, redeeming, or restoring membership. On a new device, sign in with the same account and refresh Membership Center.\n\nIf payment succeeds but membership is not active, refresh the membership page first. If it is still wrong, send Feedback with the order number, purchase time, and signed-in account.";
 "faq_question_8" = "How do I report a problem or suggest a feature?";
@@ -854,7 +854,7 @@
 "scoreboard_double_tap_subtract" = "Double-tap −1";
 "scoreboard_touch_guard_help_title" = "Touch Guard";
 "scoreboard_touch_guard_help_message" = "Only taps near the score are accepted, reducing accidental input while holding or cleaning the screen.";
-"scoreboard_double_tap_help_title" = "Double-tap −1";
+"scoreboard_double_tap_help_title" = "Double-Tap −1";
 "scoreboard_double_tap_subtract_help_message" = "When on, double-tap the same score area or player tile to subtract 1. When off, swipe down to subtract or swipe left to undo. Button scoreboards like basketball and snooker are unchanged.";
 "scoreboard_official_break_help_title" = "Official Breaks";
 "scoreboard_official_break_help_message" = "When enabled, official breaks pause scoring. You can skip or undo a break.\n\nTable tennis and Jianzi: 60s between games\nBadminton: 60s mid-game, 120s between games\nSquash: 90s between games\nTennis and Padel: 90s changeovers, 120s between sets\nSoft tennis: 60s changeovers\nPickleball: 60s mid-game in the deciding game, 120s between games";
@@ -1003,7 +1003,7 @@
 "timer_countdown_notification_title" = "Countdown finished";
 "timer_countdown_notification_content" = "Your countdown has ended. Tap to return.";
 "scoreboard_usage_hint_menu" = "Guide";
-"scoreboard_usage_hint_title" = "How to use";
+"scoreboard_usage_hint_title" = "How to Use";
 "scoreboard_usage_hint_got_it" = "Got It";
 "scoreboard_usage_hint_football" = "👆 Tap left/right score area to add 1 goal\n⬆️ Swipe up to add\n⬇️ Swipe down to subtract\n↩️ Swipe left to undo\n⏱️ Open Injury time from the bottom-right menu, choose a duration, then undo or confirm\n🏁 After the second half and injury time, a tied match can continue to two 15-minute periods of extra time";
 "scoreboard_usage_hint_basketball" = "👆 Tap +1, +2, or +3 for the team\n↩️ Swipe left to undo\n🚩 Tap the foul area to add a foul; long-press to remove one\n⏱️ Use the basketball panel for the clock, period, and timeouts";
@@ -1163,7 +1163,7 @@
 "basketball_timeout_confirm" = "Confirm timeout";
 "basketball_timeout_resume_hint" = "Tap the center play button to resume";
 "basketball_timeout_timeup" = "Timeout over. Tap the center play button to resume";
-"match_title" = "Match title";
+"match_title" = "Match Title";
 "match_title_placeholder" = "e.g. 2026 City Open";
 "basketball_next_period" = "Next Period";
 "basketball_extra_overtime" = "Extra OT";
@@ -1258,9 +1258,9 @@
 "home_sync_connected_devices" = "%d devices connected";
 "home_sync_copy" = "Copy";
 "cast_mirroring" = "Connected · Mirroring";
-"cast_intro_title" = "How to use cast";
+"cast_intro_title" = "How to Use Cast";
 "cast_intro_overview" = "AirPlay Screen Mirroring is recommended. Once connected and detected, the scoreboard shows up on the big screen automatically.";
-"cast_intro_heading" = "AirPlay wireless casting steps";
+"cast_intro_heading" = "AirPlay Wireless Casting Steps";
 "cast_intro_step_1" = "Open Control Center and tap Screen Mirroring (AirPlay)";
 "cast_intro_step_2" = "Once the display is detected, the scoreboard shows up automatically";
 "cast_intro_step_3" = "Keep scoring on the phone while the big screen shows the live score";
@@ -1281,7 +1281,7 @@
 "cast_match_finished" = "Match Finished";
 "cast_winner_format" = "%@ Wins";
 "cast_result_draw" = "Result Confirmed";
-"multi_score_cast_settings" = "Cast settings";
+"multi_score_cast_settings" = "Cast Settings";
 "multi_score_display_previous" = "Previous display page";
 "multi_score_display_next" = "Next display page";
 "multi_score_display_page_number" = "%d/%d";
@@ -1354,15 +1354,15 @@
 "sync_force_sync_done" = "Display force-synced";
 "sync_connected_display_role" = "Remote display";
 "sync_connected_display_status" = "Connected";
-"sync_intro_title" = "How score sync works";
+"sync_intro_title" = "How Score Sync Works";
 "sync_intro_expand" = "Details";
 "sync_intro_collapse" = "Hide";
 "sync_intro_overview" = "Use two devices together: one keeps score, the other shows it full screen.";
-"sync_intro_share_heading" = "Sharing device";
+"sync_intro_share_heading" = "Sharing Device";
 "sync_intro_share_1" = "Sign in and start sync to get a 6-digit code";
 "sync_intro_share_2" = "Send the code to the display device";
 "sync_intro_share_3" = "Start scoring — the score syncs automatically";
-"sync_intro_display_heading" = "Display device";
+"sync_intro_display_heading" = "Display Device";
 "sync_intro_display_1" = "Sign in and enter the 6-digit code from the sharing device";
 "sync_intro_display_2" = "Open the full-screen page to view the score live";
 "sync_intro_display_3" = "The display updates whenever the sharing device keeps scoring or switches sports";
@@ -1651,7 +1651,7 @@
 "group_create" = "Create Group";
 "group_create_activity" = "Create Activity";
 "group_created" = "Group Created";
-"group_created_hint" = "Share the group number or QR code, then open your group from My groups.";
+"group_created_hint" = "Share the group number or QR code, then open your group from My Groups.";
 "group_description" = "Description (Optional)";
 "group_disputed" = "Disputed";
 "group_doubles" = "Doubles";
@@ -1675,7 +1675,7 @@
 "group_join_message" = "Join Request Message (Optional)";
 "group_join_policy" = "Joining Options";
 "group_leave" = "Leave Group";
-"group_leave_hint" = "After leaving, you will no longer be a member, and this group will be removed from “My groups”. You will no longer be able to access or participate in it. Existing group match records and personal records on this device will be kept. You must rejoin to access the group again.";
+"group_leave_hint" = "After leaving, you will no longer be a member, and this group will be removed from “My Groups”. You will no longer be able to access or participate in it. Existing group match records and personal records on this device will be kept. You must rejoin to access the group again.";
 "group_load_failed" = "Could not load group";
 "group_load_more" = "Load More";
 "group_losses" = "L";
@@ -2149,7 +2149,7 @@
 
 "group_copy_leave_action" = "Leave Group";
 
-"group_copy_leave_message" = "After leaving, you will no longer be a member, and this group will be removed from “My groups”. You will no longer be able to access or participate in it. Existing group match records and personal records on this device will be kept. You must rejoin to access the group again.";
+"group_copy_leave_message" = "After leaving, you will no longer be a member, and this group will be removed from “My Groups”. You will no longer be able to access or participate in it. Existing group match records and personal records on this device will be kept. You must rejoin to access the group again.";
 
 "group_copy_archive_action" = "Archive";
 
@@ -2605,8 +2605,8 @@
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
-"nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_help" = "Format Guide";
+"nine_ball_rules_title" = "Nine-Ball Chase";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2649,7 +2649,7 @@
 "multi_score_player_names" = "Player names";
 
 // Multi-player scoreboard appearance
-"multi_score_style" = "Scoreboard style";
+"multi_score_style" = "Scoreboard Style";
 "multi_score_style_solid" = "Solid";
 "multi_score_style_colorful" = "Colorful";
 "multi_score_color_ink" = "Ink black";
@@ -2692,7 +2692,7 @@
 "style_workbench_name_rounded" = "Rounded";
 "style_workbench_name_serif" = "Serif";
 "style_workbench_server_visible" = "Show serving indicator";
-"style_workbench_match_title" = "Match title";
+"style_workbench_match_title" = "Match Title";
 "style_workbench_team_name" = "Team name";
 "style_workbench_player_name" = "Player name";
 "style_workbench_main_score" = "Main score";
@@ -2724,10 +2724,10 @@
 "billiards_group_confirmed" = "Confirmed";
 "billiards_group_voided" = "Voided";
 "billiards_group_owner_confirm" = "Owner confirmation";
-"billiards_group_void" = "Void result";
+"billiards_group_void" = "Void Result";
 "billiards_group_correction_reason" = "Result correction";
-"billiards_group_ranking" = "Ranking for these rules";
-"billiards_group_records" = "All match results";
+"billiards_group_ranking" = "Ranking for These Rules";
+"billiards_group_records" = "All Match Results";
 "billiards_group_match_count" = "%1$d confirmed matches";
 "billiards_group_choose_member" = "Choose player %1$d";
 "billiards_group_count_mismatch" = "Return to choose matching members and variant before starting.";
@@ -2754,9 +2754,9 @@
 "billiards_group_signup" = "Members register before lineup";
 "billiards_group_register" = "Register";
 "billiards_group_unregister" = "Cancel registration";
-"billiards_group_discard_upload" = "Remove from upload queue";
+"billiards_group_discard_upload" = "Remove from Upload Queue";
 "billiards_group_discard_message" = "Stop uploading this result. The local match record will be kept.";
-"billiards_group_remove_session" = "Remove match %1$d";
+"billiards_group_remove_session" = "Remove Match %1$d";
 "billiards_group_correct" = "Record a correction";
 "billiards_group_default_rules" = "Default rules for this activity";
 "billiards_group_golden_nine" = "Golden nine %1$d";
@@ -2805,7 +2805,7 @@
 "billiards_group_wins" = "Wins";
 
 /* Billiards group compatibility notice before creation. */
-"group_billiards_create_notice_title" = "Billiards group version notice";
+"group_billiards_create_notice_title" = "Billiards Group Version Notice";
 "group_billiards_create_notice_message" = "Billiards groups require iScoreboard %@ or later.\n\nNew versions are being released gradually across platforms and app stores. Members who have not updated, or whose platform does not yet offer the new version, cannot join or use billiards groups yet.\n\nAfter creating the group, please remind invited members to update the app. Members whose platform does not yet offer the new version will need to wait until it is available.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
@@ -2868,7 +2868,7 @@
 "game_ended_score" = "Game %d ended, score %d-%d";
 "halftime_break" = "Halftime Break";
 "rest_title_set_end" = "End of Game %d";
-"rest_title_mid_game" = "Game %d · Mid-game break";
+"rest_title_mid_game" = "Game %d · Mid-Game Break";
 "tool_points_table" = "Standings";
 "random_grouping" = "Random Grouping";
 "no_players" = "No players";
@@ -2896,8 +2896,8 @@
 "settings_help_support" = "Help & Support";
 "about_legal" = "Information";
 "about_qq_group_number" = "825096333";
-"about_open_source_licenses" = "Open source licenses";
-"open_source_licenses_title" = "Open source licenses";
+"about_open_source_licenses" = "Open Source Licenses";
+"open_source_licenses_title" = "Open Source Licenses";
 "legal_consent_title" = "Please Review Before Using";
 "legal_consent_subtitle" = "Please read and agree to the Terms of Service and Privacy Policy before using the app.";
 "legal_summary_title" = "How We Use Data";
@@ -2944,7 +2944,7 @@
 "linked_score_setup_exit_title" = "Leave linked scoring?";
 "linked_score_setup_exit_message" = "Waiting for watch confirmation. Leaving will cancel this linked start.";
 "linked_score_setup_exit_confirm" = "Leave";
-"linked_score_watch_start_guide_title" = "Watch-controlled scoring";
+"linked_score_watch_start_guide_title" = "Watch-Controlled Scoring";
 "linked_score_watch_start_guide_message" = "Tap the watch button on the right to send the match. The watch controls scoring; the phone follows and saves the record.";
 "linked_score_watch_rejected" = "The watch rejected the linked session.";
 "linked_score_watch_timeout" = "Timed out waiting for watch confirmation.";
@@ -2973,18 +2973,18 @@
 "linked_score_sport_pickleball_doubles" = "🏓 Pickleball Doubles";
 "linked_score_sport_archery" = "🏹 Archery";
 "linked_score_sport_eight_ball" = "🎱 Eight-ball";
-"linked_score_sport_nine_ball" = "🎱 Nine-ball Chase";
+"linked_score_sport_nine_ball" = "🎱 Nine-Ball Chase";
 "linked_score_sport_snooker" = "🎱 Snooker";
 "watch_link_title" = "Watch Link";
 "watch_link_help" = "In supported setup dialogs, choose “Start on Apple Watch” to score on the watch while the phone follows the match.";
 "watch_sync_hero_title" = "Watch Link";
 "watch_sync_hero_description" = "Score live across phone and watch, sync common names, and automatically receive finished matches and shooting drills from the watch.";
 "watch_sync_action_refresh" = "Refresh";
-"watch_sync_usage_title" = "How to use";
+"watch_sync_usage_title" = "How to Use";
 "watch_sync_usage_prerequisite" = "Make sure iScoreboard is installed on both phone and watch, and keep them paired.";
-"watch_sync_usage_tab_live_scoring" = "Live scoring";
-"watch_sync_usage_tab_common_names" = "Common names";
-"watch_sync_usage_tab_watch_records" = "Watch records";
+"watch_sync_usage_tab_live_scoring" = "Live Scoring";
+"watch_sync_usage_tab_common_names" = "Common Names";
+"watch_sync_usage_tab_watch_records" = "Watch Records";
 "watch_sync_usage_step_1" = "Choose a supported activity on the phone, such as Shot Training.";
 "watch_sync_usage_step_2" = "Send to the watch; after confirmation the watch controls scoring.";
 "watch_sync_usage_step_3" = "The phone shows live scores and saves the record when the match or drill ends.";

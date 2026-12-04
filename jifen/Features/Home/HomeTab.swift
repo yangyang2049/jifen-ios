@@ -1181,7 +1181,7 @@ struct HomeTab: View {
             // 标题栏的 44pt 操作按钮已提供上下留白，避免重复叠加标题间距。
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 0) {
-                    SectionTitleView(title: groupText("my_groups", "My groups"))
+                    SectionTitleView(title: groupText("my_groups", "My Groups"))
                         .frame(minHeight: 44)
                     Spacer()
                     Button {
@@ -1207,7 +1207,7 @@ struct HomeTab: View {
                             .foregroundColor(Theme.textSecondary)
                             .frame(width: 32, height: 44, alignment: .trailing)
                             .contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityLabel(groupText("my_groups", "My groups"))
+                    }.buttonStyle(.plain).accessibilityLabel(groupText("my_groups", "My Groups"))
                         .accessibilityIdentifier("home_groups")
                 }
                 VStack(spacing: 12) {
