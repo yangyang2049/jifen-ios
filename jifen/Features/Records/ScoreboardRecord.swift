@@ -926,6 +926,8 @@ enum ScoreboardRecordConfiguration {
         let identity = identity ?? .shared
         let data = record.mergedProjectConfiguration
         var setup = SportsSetupResult(team1Name: record.team1Name, team2Name: record.team2Name)
+        let recordAvatars = record.participantAvatarMap
+        setup.participantAvatars = recordAvatars.isEmpty ? nil : recordAvatars
         if record.groupMatchContext == nil, identity.canRead(recordKey: record.id) {
             let seats = PersonalRecordAdapter.seats(record, identity: identity)
             let personalSeats = identity.personalSeats(for: record.id, matchingSeatNames: Dictionary(uniqueKeysWithValues: seats.map { ($0.id, $0.name) }))
@@ -1164,6 +1166,52 @@ private func scoreboardRecordParticipants(gameType: GameType, from extraData: [S
         else if let wrapped = rawScore as? AnyCodable, let int = wrapped.value as? Int { score = int }
         else { score = 0 }
         return ScoreboardRecordParticipant(name: name, score: score)
+    }
+}
+
+// MARK: - Participant avatar snapshot
+
+extension ScoreboardRecord {
+    /// `extraData.participantAvatars` is the cross-client private-record
+    /// contract. The map is optional so old records remain avatar-free.
+    var participantAvatarMap: [String: AvatarRef] {
+        ScoreboardRecordAvatarCodec.decode(extraData?["participantAvatars"]?.value)
+    }
+
+    static func avatarExtraData(_ avatars: [String: AvatarRef], force: Bool = false) -> [String: AnyCodable]? {
+        guard force || !avatars.isEmpty else { return nil }
+        return ["participantAvatars": AnyCodable(
+            Dictionary(uniqueKeysWithValues: avatars.map { seat, ref in
+                (seat, ["kind": ref.kind.rawValue, "value": ref.value] as [String: String])
+            })
+        )]
+    }
+}
+
+extension ScoreboardRecordSummary {
+    var participantAvatarMap: [String: AvatarRef] {
+        ScoreboardRecordAvatarCodec.decode(extraData?["participantAvatars"]?.value)
+    }
+}
+
+enum ScoreboardRecordAvatarCodec {
+    static func decode(_ raw: Any?) -> [String: AvatarRef] {
+        guard let dictionary = raw as? [String: Any] else { return [:] }
+        var result: [String: AvatarRef] = [:]
+        for (seat, value) in dictionary {
+            guard let entry = value as? [String: Any],
+                  let kind = entry["kind"] as? String,
+                  let rawValue = entry["value"] as? String,
+                  let ref = AvatarRef.fromCloud(kind: kind, value: rawValue) else { continue }
+            result[seat] = ref
+        }
+        return AvatarRef.sanitizeMap(result)
+    }
+
+    static func encode(_ avatars: [String: AvatarRef]) -> [String: [String: String]] {
+        Dictionary(uniqueKeysWithValues: AvatarRef.sanitizeMap(avatars).map { seat, ref in
+            (seat, ["kind": ref.kind.rawValue, "value": ref.value])
+        })
     }
 }
 

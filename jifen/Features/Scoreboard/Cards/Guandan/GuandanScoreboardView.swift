@@ -449,6 +449,8 @@ struct GuandanScoreboardView: View {
     @State private var typographyPreference = PreferencesManager.shared.scoreboardTypography(
         for: ScoreboardStyleID(gameType: .guandan)
     )
+    @State private var participantAvatars: [String: AvatarRef] = [:]
+    @State private var participantAvatarsCaptured = false
 
     private let reducer = GuandanSessionReducer()
 
@@ -537,6 +539,8 @@ struct GuandanScoreboardView: View {
         _detailedActions = State(initialValue: restoredDetailedActions)
         _pendingEditWrapSide = State(initialValue: nil)
         _registersParticipantOwner = State(initialValue: initialResumeSessionId == nil)
+        _participantAvatars = State(initialValue: AvatarRef.sanitizeMap(initialSetup?.participantAvatars))
+        _participantAvatarsCaptured = State(initialValue: initialSetup?.participantAvatars != nil || (initialResumeSessionId.flatMap { ScoreboardRecordManager.shared.getRecordById($0)?.extraData?["participantAvatars"] } != nil))
     }
 
     var body: some View {
@@ -545,6 +549,8 @@ struct GuandanScoreboardView: View {
                 gameType: .guandan,
                 leftName: guandanName(onScreen: .left),
                 rightName: guandanName(onScreen: .right),
+                leftAvatar: participantAvatars[AvatarSeatKeys.side(firstTeam: guandanSide(onScreen: .left) == .red)],
+                rightAvatar: participantAvatars[AvatarSeatKeys.side(firstTeam: guandanSide(onScreen: .right) == .red)],
                 leftScore: editDraft?.rank(for: guandanSide(onScreen: .left))
                     ?? state.displayRank(for: guandanSide(onScreen: .left)),
                 rightScore: editDraft?.rank(for: guandanSide(onScreen: .right))
@@ -570,6 +576,13 @@ struct GuandanScoreboardView: View {
                 showEndGame: true,
                 onEndGame: finishMatch,
                 onEditCommit: applyEdit,
+                onAvatarChange: { isLeftScreen, ref in
+                    let isLeft = guandanSide(onScreen: isLeftScreen ? .left : .right) == .red
+                    participantAvatarsCaptured = true
+                    let seat = AvatarSeatKeys.side(firstTeam: isLeft)
+                    if let clean = ref?.normalized() { participantAvatars[seat] = clean }
+                    else { participantAvatars.removeValue(forKey: seat) }
+                },
                 onEditAdjust: { isLeft, delta in
                     adjustRankInEditMode(side: guandanSide(onScreen: isLeft ? .left : .right), delta: delta)
                 },
@@ -632,6 +645,7 @@ struct GuandanScoreboardView: View {
                 case nil: []
                 }
                 GameOverDialog(
+                    participantAvatarMap: participantAvatars,
                     winnerName: winnerName,
                     gameType: .guandan,
                     leftName: state.redTeam.name,
@@ -1035,7 +1049,8 @@ struct GuandanScoreboardView: View {
             detailedActions: detailedActions,
             setResults: ScoreboardRecordActionAdapter.setResults(from: detailedActions),
             totalScoreChanges: max(actionCount, history.count),
-            extraData: [
+            extraData: {
+                var extra: [String: AnyCodable] = [
                 "schemaVersion": AnyCodable(3),
                 "guandanTripleAEnabled": AnyCodable(state.aStageMode == .tripleA),
                 "guandanPassACondition": AnyCodable(state.passACondition.rawValue),
@@ -1050,7 +1065,14 @@ struct GuandanScoreboardView: View {
                 "guandanRedAFailCount": AnyCodable(state.aFailCount(for: .red)),
                 "guandanBlueAFailCount": AnyCodable(state.aFailCount(for: .blue)),
                 "showMatchTime": AnyCodable(matchClockSession?.isVisible ?? false)
-            ],
+                ]
+                if participantAvatarsCaptured {
+                    extra["participantAvatars"] = AnyCodable(Dictionary(uniqueKeysWithValues: participantAvatars.map { seat, ref in
+                        (seat, ["kind": ref.kind.rawValue, "value": ref.value] as [String: String])
+                    }))
+                }
+                return extra
+            }(),
             projectConfiguration: [
                 ScoreboardRecordConfiguration.Key.scoreCoreGameType: AnyCodable(ScoreCore.GameType.guandan.rawValue),
                 "showMatchTime": AnyCodable(matchClockSession?.isVisible ?? false)

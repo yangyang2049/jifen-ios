@@ -10,7 +10,12 @@ struct GroupSetupSelection {
     var projectRow: AnyView? = nil
 
     func name(at index: Int) -> String {
-        members.first { $0.id == ids.wrappedValue[index] }?.displayName ?? ""
+        member(at: index)?.displayName ?? ""
+    }
+
+    func member(at index: Int) -> GroupMember? {
+        guard ids.wrappedValue.indices.contains(index) else { return nil }
+        return members.first { $0.id == ids.wrappedValue[index] }
     }
 
     func ready(_ indices: [Int]) -> Bool {
@@ -31,6 +36,10 @@ struct GroupSetupSeatField: View {
     var body: some View {
         Button { picking = true } label: {
             HStack(spacing: Theme.sm) {
+                if let member = selection.member(at: index), !member.displayName.isEmpty {
+                    GroupAvatar(name: member.displayName, url: member.avatarUrl, size: 30)
+                        .accessibilityHidden(true)
+                }
                 Text(selection.name(at: index).isEmpty ? groupText("choose_member", "Choose a member") : selection.name(at: index))
                     .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                     .foregroundStyle(selection.name(at: index).isEmpty ? Theme.textSecondary : Theme.textPrimary)

@@ -190,6 +190,7 @@ struct FootballScoreboardView: View {
 
             if showGameOverDialog {
                 GameOverDialog(
+                    participantAvatarMap: controller.participantAvatars,
                     winnerName: viewModel.getWinnerName(),
                     gameType: isFiveAside ? .football5v5 : .football,
                     leftName: viewModel.leftTeam.name,
@@ -310,6 +311,8 @@ struct FootballScoreboardView: View {
                 viewModel.rightTeam.name = setup.team2Name.isEmpty
                     ? NSLocalizedString("team_away", comment: "")
                     : setup.team2Name
+                viewModel.applyParticipantAvatars(from: setup, isDoubles: false)
+                controller.setParticipantAvatars(viewModel.participantAvatarSnapshot(isDoubles: false))
                 viewModel.resetClock(halfLengthSeconds: setup.footballHalfLengthSeconds)
                 didApplyInitialSetup = true
                 onSetupConsumed?()

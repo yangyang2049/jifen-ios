@@ -311,7 +311,9 @@ struct ScoreboardRecordDetailPage: View {
                         scoreSide(
                             participant.name,
                             score: participant.score,
-                            isWinner: record.resolvedWinnerIdentity == .participant(index: index)
+                            isWinner: record.resolvedWinnerIdentity == .participant(index: index),
+                            avatar: record.participantAvatarMap[AvatarSeatKeys.player(index)],
+                            allowsAvatar: !record.participantAvatarMap.isEmpty
                         )
                     }
                 }
@@ -321,13 +323,17 @@ struct ScoreboardRecordDetailPage: View {
                     scoreSide(
                         record.team1Name,
                         score: score.left,
-                        isWinner: record.resolvedWinnerRecordTeam == .team1
+                        isWinner: record.resolvedWinnerRecordTeam == .team1,
+                        avatar: record.participantAvatarMap[AvatarSeatKeys.left],
+                        allowsAvatar: !record.participantAvatarMap.isEmpty
                     )
                     Text(":").font(.title.bold()).foregroundStyle(Theme.textSecondary)
                     scoreSide(
                         record.team2Name,
                         score: score.right,
-                        isWinner: record.resolvedWinnerRecordTeam == .team2
+                        isWinner: record.resolvedWinnerRecordTeam == .team2,
+                        avatar: record.participantAvatarMap[AvatarSeatKeys.right],
+                        allowsAvatar: !record.participantAvatarMap.isEmpty
                     )
                 }
                 // Hide score correction until validation and correction history are fully designed.
@@ -347,9 +353,22 @@ struct ScoreboardRecordDetailPage: View {
         }
     }
 
-    private func scoreSide(_ name: String, score: Int, isWinner: Bool) -> some View {
+    private func scoreSide(_ name: String, score: Int, isWinner: Bool, avatar: AvatarRef? = nil, allowsAvatar: Bool = false) -> some View {
         VStack(spacing: 6) {
-            Text(name).font(.subheadline).lineLimit(1)
+            if allowsAvatar {
+                ParticipantAvatarNameRow(
+                    names: [name],
+                    avatars: [avatar],
+                    anyAvatar: true,
+                    isTeam: false,
+                    font: .subheadline,
+                    color: Theme.textPrimary,
+                    diameter: 26,
+                    lineLimit: 1
+                )
+            } else {
+                Text(name).font(.subheadline).lineLimit(1)
+            }
             Text("\(score)").font(.system(size: 42, weight: .bold, design: .rounded)).foregroundStyle(isWinner ? Theme.positiveText : Theme.textPrimary)
         }
         .frame(maxWidth: .infinity)

@@ -56,6 +56,7 @@ struct NineBallSetupDialogView: View {
     @State private var tournamentBreaker = 0
     @State private var activeNameIndex: Int?
     @State private var participantSelections: [String: ParticipantSelection] = [:]
+    @State private var participantAvatars: [String: AvatarRef] = [:]
     @State private var expanded = false
     @State private var showRules = false
     @State private var pointDrafts: [String: String] = [:]
@@ -135,7 +136,15 @@ struct NineBallSetupDialogView: View {
                                 GroupSetupSeatField(selection: groupSelection, indices: Array(0..<count), index: index, label: String(index + 1))
                             } else {
                                 InlineCommonNameTextField(placeholder: playerLabel(index), text: nameBinding(index),
-                                    onChevronTap: { focusedInput = nil; activeNameIndex = index }, leadingLabel: String(index + 1))
+                                    onChevronTap: { focusedInput = nil; activeNameIndex = index },
+                                    leadingLabel: String(index + 1),
+                                    avatar: participantAvatars[AvatarSeatKeys.player(index)],
+                                    isTeamAvatar: false,
+                                    onAvatarChange: { avatar in
+                                        let seat = AvatarSeatKeys.player(index)
+                                        if let clean = avatar?.normalized() { participantAvatars[seat] = clean }
+                                        else { participantAvatars.removeValue(forKey: seat) }
+                                    })
                             }
                         }
                     }
@@ -397,6 +406,7 @@ struct NineBallSetupDialogView: View {
         playerCount = min(4, max(2, names.count)); folkBreaker = min(playerCount - 1, max(0, folkBreaker))
         for (index, name) in names.prefix(4).enumerated() { playerNames[index] = name }
         participantSelections = setup.participantSelections ?? [:]
+        participantAvatars = AvatarRef.sanitizeMap(setup.participantAvatars)
     }
     @MainActor private func confirm(startOnWatch: Bool = false) async {
         guard canStart else { return }
@@ -413,6 +423,12 @@ struct NineBallSetupDialogView: View {
             nineBallHandoffEnabled: config.handoffEnabled, nineBallThirdFoul: config.thirdFoul, nineBallBreakRule: config.breakRule.rawValue,
             nineBallTotalRacks: config.totalRacks, playerCount: count, playerNames: names)
         result.participantSelections = validParticipantSelections.isEmpty ? nil : validParticipantSelections
+        let avatars = (0..<count).reduce(into: [String: AvatarRef]()) { map, index in
+            if let avatar = participantAvatars[AvatarSeatKeys.player(index)]?.normalized() {
+                map[AvatarSeatKeys.player(index)] = avatar
+            }
+        }
+        result.participantAvatars = avatars.isEmpty ? nil : avatars
 
         if startOnWatch {
             guard canStartOnWatch else {

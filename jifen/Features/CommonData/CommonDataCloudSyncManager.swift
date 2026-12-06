@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import Observation
+import ScoreCore
 
 nonisolated enum CommonDataSyncPhase: String, Codable, Sendable {
     case signedOut
@@ -24,6 +25,16 @@ nonisolated private struct CloudNameRecord: Codable, Hashable, Sendable {
     var lastUsed: Int64
     var createTime: Int64
     var updatedAt: Int64
+    // Optional avatar fields are omitted by older clients. An explicit clear
+    // keeps avatarUpdatedAt but sends nil kind/value.
+    var avatarKind: String? = nil
+    var avatarValue: String? = nil
+    var avatarUpdatedAt: Int64? = nil
+}
+
+nonisolated private struct CommonAvatarUploadResponse: Decodable, Sendable {
+    var sha256: String
+    var deduplicated: Bool?
 }
 
 nonisolated private struct CloudPlaceRecord: Codable, Hashable, Sendable {
@@ -72,6 +83,8 @@ nonisolated private struct PersistedCommonDataState: Codable {
     var deletedPlaces: [DeletedCloudPlace] = []
     var lastSyncAt: Int64 = 0
     var limits = CommonDataLimits()
+    var uploadedAvatarShas: Set<String> = []
+    var avatarUploadFailureShas: Set<String> = []
 }
 
 nonisolated struct CommonDataSyncEpoch: Equatable, Sendable {
@@ -320,6 +333,16 @@ final class CommonDataCloudSyncManager {
         phase = .syncing
         lastError = nil
         captureLocalChanges()
+        do {
+            try await uploadReferencedAvatarAssets()
+        } catch {
+            lastError = error.localizedDescription
+            phase = .failed
+            inFlight = false
+            schedule(reason: "avatar_upload_retry", delaySeconds: retryDelays[min(retryIndex, retryDelays.count - 1)])
+            retryIndex = min(retryIndex + 1, retryDelays.count - 1)
+            return
+        }
         let requestEpoch = CommonDataSyncEpoch(
             userId: userId,
             sessionRevision: sessionRevision,
@@ -346,8 +369,9 @@ final class CommonDataCloudSyncManager {
                 mutationRevision: localMutationRevision
             ) {
                 apply(snapshot, ownerUserId: userId)
+                await downloadMissingAvatarAssets(in: snapshot)
                 retryIndex = 0
-                phase = .synced
+                phase = lastError == nil ? .synced : .failed
             } else if requestEpoch.belongsTo(userId: activeUserId, sessionRevision: sessionRevision) {
                 // Local edits made during the request stay authoritative until
                 // the immediate follow-up round merges them with the cloud.
@@ -389,9 +413,10 @@ final class CommonDataCloudSyncManager {
                 mutationRevision: localMutationRevision
             ) {
                 apply(snapshot, ownerUserId: userId)
+                await downloadMissingAvatarAssets(in: snapshot)
                 retryIndex = 0
-                phase = .synced
-                lastError = nil
+                phase = lastError == nil ? .synced : .failed
+                if lastError == nil { lastError = nil }
             } else if requestEpoch.belongsTo(userId: activeUserId, sessionRevision: sessionRevision) {
                 pendingAfterFlight = true
             }
@@ -415,8 +440,8 @@ final class CommonDataCloudSyncManager {
     /// users, including while the new account's first pull is offline.
     private func replaceLocalDataForAccount(_ userId: String) {
         applyingRemote = true
-        CommonNamesManager.shared.replaceNamesFromCloud([], type: .team)
-        CommonNamesManager.shared.replaceNamesFromCloud([], type: .player)
+        CommonNamesManager.shared.replaceNamesFromCloud([], type: .team, avatarRecords: [:])
+        CommonNamesManager.shared.replaceNamesFromCloud([], type: .player, avatarRecords: [:])
         CommonPlacesManager.shared.replacePlacesFromCloud([])
         applyingRemote = false
         state = PersistedCommonDataState(ownerUserId: userId)
@@ -430,13 +455,17 @@ final class CommonDataCloudSyncManager {
 
     private func apply(_ snapshot: CommonDataSnapshot, ownerUserId: String) {
         applyingRemote = true
+        let teamAvatars = cloudAvatarRecords(snapshot.names.filter { $0.type == "TEAM" })
+        let playerAvatars = cloudAvatarRecords(snapshot.names.filter { $0.type == "PLAYER" })
         CommonNamesManager.shared.replaceNamesFromCloud(
             snapshot.names.filter { $0.type == "TEAM" }.map(\.name),
-            type: .team
+            type: .team,
+            avatarRecords: teamAvatars
         )
         CommonNamesManager.shared.replaceNamesFromCloud(
             snapshot.names.filter { $0.type == "PLAYER" }.map(\.name),
-            type: .player
+            type: .player,
+            avatarRecords: playerAvatars
         )
         CommonPlacesManager.shared.replacePlacesFromCloud(snapshot.places.map(\.name))
         applyingRemote = false
@@ -456,6 +485,85 @@ final class CommonDataCloudSyncManager {
         persist()
     }
 
+    private func cloudAvatarRecords(_ names: [CloudNameRecord]) -> [String: CommonNameAvatarRecord] {
+        var result: [String: CommonNameAvatarRecord] = [:]
+        for item in names {
+            guard let updatedAt = item.avatarUpdatedAt, updatedAt > 0 else { continue }
+            result[item.name] = CommonNameAvatarRecord(
+                kind: item.avatarKind,
+                value: item.avatarValue,
+                updatedAt: updatedAt
+            )
+        }
+        return result
+    }
+
+    /// Upload every locally referenced asset before any metadata that points
+    /// at it. A failure stops the round: syncing a dangling digest would make
+    /// another device show a broken avatar.
+    func ensureAvatarAssetsUploaded(_ shas: Set<String>) async throws {
+        let pending = shas.filter { !state.uploadedAvatarShas.contains($0) && LocalAvatarStore.shared.hasAsset($0) }
+        guard !pending.isEmpty else { return }
+        let revision = await client.authSessionRevision()
+        for sha in pending.sorted() {
+            guard let data = LocalAvatarStore.shared.readBytes(for: sha) else { continue }
+            let boundary = "AvatarBoundary-" + UUID().uuidString
+            var multipart = Data()
+            multipart.append(Data("--\(boundary)\r\n".utf8))
+            multipart.append(Data("Content-Disposition: form-data; name=\"file\"; filename=\"avatar.jpg\"\r\n".utf8))
+            multipart.append(Data("Content-Type: image/jpeg\r\n\r\n".utf8))
+            multipart.append(data)
+            multipart.append(Data("\r\n--\(boundary)--\r\n".utf8))
+            let response: CommonAvatarUploadResponse = try await client.upload(
+                "/api/common-data/avatars",
+                multipartBody: multipart,
+                boundary: boundary,
+                requiresAuth: true,
+                expectedAuthRevision: revision
+            )
+            guard response.sha256.lowercased() == sha else { throw APIClientError.invalidResponse }
+            state.uploadedAvatarShas.insert(sha)
+            state.avatarUploadFailureShas.remove(sha)
+            persist()
+        }
+    }
+
+    private func uploadReferencedAvatarAssets() async throws {
+        try await ensureAvatarAssetsUploaded(
+            Set(CommonNamesManager.shared.allAvatarRefs().compactMap(\.assetSha256))
+        )
+    }
+
+    func ensureAvatarAssetsDownloaded(_ shas: Set<String>) async throws {
+        let missing = shas.filter { !LocalAvatarStore.shared.hasAsset($0) }
+        guard !missing.isEmpty else { return }
+        let revision = await client.authSessionRevision()
+        for sha in missing.sorted() {
+            let data = try await client.authenticatedAssetBytes(
+                "/api/common-data/avatars/\(sha)",
+                expectedAuthRevision: revision
+            )
+            guard LocalAvatarStore.shared.writeRemoteBytes(data, expectedSha256: sha) != nil else {
+                throw APIClientError.invalidResponse
+            }
+        }
+    }
+
+    private func downloadMissingAvatarAssets(in snapshot: CommonDataSnapshot) async {
+        let shas = Set(snapshot.names.compactMap { item -> String? in
+            guard item.avatarUpdatedAt != nil,
+                  item.avatarKind?.lowercased() == "asset",
+                  let value = item.avatarValue else { return nil }
+            return AvatarRef.fromCloud(kind: item.avatarKind, value: value)?.assetSha256
+        })
+        do {
+            try await ensureAvatarAssetsDownloaded(shas)
+        } catch {
+            lastError = error.localizedDescription
+            schedule(reason: "avatar_download_retry")
+        }
+    }
+
     private func captureLocalChanges() {
         let now = nowMillis
         let localNames: [(String, String)] =
@@ -471,9 +579,31 @@ final class CommonDataCloudSyncManager {
                     state.names[index].updatedAt = now
                 }
             } else {
-                state.names.append(.init(type: type, name: name, useCount: 0, lastUsed: 0, createTime: now, updatedAt: now))
+                let localAvatar = CommonNamesManager.shared.avatarRecord(name: name, type: type == "TEAM" ? .team : .player)
+                state.names.append(.init(
+                    type: type, name: name, useCount: 0, lastUsed: 0, createTime: now, updatedAt: now,
+                    avatarKind: localAvatar?.ref?.kind.rawValue,
+                    avatarValue: localAvatar?.ref?.value,
+                    avatarUpdatedAt: localAvatar?.hasAvatarFields == true ? localAvatar?.updatedAt : nil
+                ))
             }
             state.deletedNames.removeAll { $0.type == type && normalized($0.name) == normalized(name) }
+            if let record = CommonNamesManager.shared.avatarRecord(name: name, type: type == "TEAM" ? .team : .player),
+               record.hasAvatarFields,
+               state.names.first(where: { "\($0.type)::\(normalized($0.name))" == key }).map({
+                   record.updatedAt >= ($0.avatarUpdatedAt ?? Int64.min)
+               }) == true {
+                if let index = state.names.firstIndex(where: { "\($0.type)::\(normalized($0.name))" == key }) {
+                    if record.ref != nil {
+                        state.names[index].avatarKind = record.kind
+                        state.names[index].avatarValue = record.value
+                    } else {
+                        state.names[index].avatarKind = nil
+                        state.names[index].avatarValue = nil
+                    }
+                    state.names[index].avatarUpdatedAt = record.updatedAt
+                }
+            }
         }
         for old in oldNames where !localNameKeys.contains("\(old.type)::\(normalized(old.name))") {
             if !state.deletedNames.contains(where: { $0.type == old.type && normalized($0.name) == normalized(old.name) }) {

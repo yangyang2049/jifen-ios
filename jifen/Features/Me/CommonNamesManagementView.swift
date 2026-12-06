@@ -21,6 +21,8 @@ struct CommonNamesManagementView: View {
     @State private var addType: NameType = .player
     @State private var editingOriginalName: String?
     @State private var editInput = ""
+    @State private var editAvatar: AvatarRef?
+    @State private var editAvatarChanged = false
 
     @State private var toastMessage = ""
     @State private var showToast = false
@@ -284,6 +286,23 @@ struct CommonNamesManagementView: View {
                 .buttonStyle(.plain)
             }
 
+            if !isEditMode {
+                ParticipantAvatarSlot(
+                    avatar: Binding(
+                        get: { manager.avatar(name: name, type: selectedType) },
+                        set: { avatar in
+                            _ = manager.setAvatar(name: name, type: selectedType, avatar: avatar)
+                            reload()
+                        }
+                    ),
+                    name: name,
+                    isTeam: selectedType == .team,
+                    size: 30
+                )
+                .padding(.leading, 8)
+                .accessibilityIdentifier("common_name_avatar_\(name)")
+            }
+
             Button {
                 if isEditMode {
                     toggleSelection(name)
@@ -292,17 +311,19 @@ struct CommonNamesManagementView: View {
                 }
             } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: selectedType == .team ? "person.2" : "person")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundColor(Theme.textSecondary)
-                        .frame(width: 24)
+                    if isEditMode {
+                        Image(systemName: selectedType == .team ? "person.2" : "person")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundColor(Theme.textSecondary)
+                            .frame(width: 24)
+                    }
                     Text(name)
                         .font(.system(size: 17, weight: .medium))
                         .foregroundColor(Theme.textPrimary)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.leading, isEditMode ? 8 : 16)
+                .padding(.leading, isEditMode ? 8 : 8)
                 .padding(.trailing, 8)
                 .padding(.vertical, 14)
                 .contentShape(Rectangle())
@@ -421,6 +442,21 @@ struct CommonNamesManagementView: View {
             ZStack {
                 Theme.dialogSurfaceBackground.ignoresSafeArea()
                 VStack(spacing: 16) {
+                    HStack(spacing: 12) {
+                        ParticipantAvatarSlot(
+                            avatar: Binding(
+                                get: { editAvatar },
+                                set: { editAvatar = $0; editAvatarChanged = true }
+                            ),
+                            name: editInput,
+                            isTeam: selectedType == .team,
+                            size: 44
+                        )
+                        Text(NSLocalizedString("me_profile_avatar_source_title", value: "修改头像", comment: ""))
+                            .font(.system(size: 14))
+                            .foregroundStyle(Theme.textSecondary)
+                        Spacer()
+                    }
                     TextField(
                         selectedType == .team
                             ? NSLocalizedString("common_names_team_placeholder", value: "输入队伍名称", comment: "")
@@ -514,6 +550,8 @@ struct CommonNamesManagementView: View {
     private func openEditSheet(name: String) {
         editingOriginalName = name
         editInput = name
+        editAvatar = manager.avatar(name: name, type: selectedType)
+        editAvatarChanged = false
         showEditSheet = true
     }
 
@@ -522,12 +560,17 @@ struct CommonNamesManagementView: View {
         showEditSheet = false
         editingOriginalName = nil
         editInput = ""
+        editAvatar = nil
+        editAvatarChanged = false
     }
 
     private func submitEdit() {
         guard let oldName = editingOriginalName else { return }
         do {
             try manager.updateName(oldName: oldName, newName: editInput, type: selectedType)
+            if editAvatarChanged {
+                _ = manager.setAvatar(name: editInput, type: selectedType, avatar: editAvatar)
+            }
             trackNameForm(action: "update", result: .success)
             reload()
             closeEditSheet()

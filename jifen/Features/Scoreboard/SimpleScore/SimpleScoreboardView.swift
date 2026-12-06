@@ -129,6 +129,7 @@ struct SimpleScoreboardView: View {
 
             if showGameOverDialog {
                 GameOverDialog(
+                    participantAvatarMap: controller.participantAvatars,
                     winnerName: winnerName,
                     gameType: .simpleScore,
                     leftName: viewModel.leftTeam.name,
@@ -185,6 +186,8 @@ struct SimpleScoreboardView: View {
             if let setup = initialSetup {
                 if !setup.team1Name.isEmpty { viewModel.leftTeam.name = setup.team1Name }
                 if !setup.team2Name.isEmpty { viewModel.rightTeam.name = setup.team2Name }
+                viewModel.applyParticipantAvatars(from: setup, isDoubles: false)
+                controller.setParticipantAvatars(viewModel.participantAvatarSnapshot(isDoubles: false))
                 if let flag = setup.multiScoreCustomAdjustEnabled {
                     customAdjustEnabled = flag
                 }

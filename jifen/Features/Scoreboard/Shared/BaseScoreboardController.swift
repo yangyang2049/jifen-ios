@@ -21,6 +21,19 @@ enum ScoreboardRecordIdentity {
 }
 
 class BaseScoreboardController: BaseScoreboardControllerProtocol {
+    /// Match-scoped participant avatar snapshot. Injected into every record
+    /// written through this controller so history is independent of later
+    /// common-name avatar edits.
+    var participantAvatars: [String: AvatarRef] = [:]
+    /// True once this match produced an explicit avatar snapshot (including an
+    /// empty one after clearing the last avatar). Legacy records leave it false
+    /// so they never overwrite server avatars with an omitted/empty field.
+    var participantAvatarsCaptured = false
+
+    func setParticipantAvatars(_ avatars: [String: AvatarRef]) {
+        participantAvatars = AvatarRef.sanitizeMap(avatars)
+        participantAvatarsCaptured = true
+    }
     // MARK: - Properties
     
     let config: ScoreboardControllerConfig
@@ -312,9 +325,15 @@ class BaseScoreboardController: BaseScoreboardControllerProtocol {
             status: .finished
         )
         
-        // Convert extraData to AnyCodable
-        if !extraData.isEmpty {
-            record.extraData = extraData.mapValues { AnyCodable($0) }
+        // Convert extraData to AnyCodable and freeze the match avatar snapshot.
+        var resolvedExtraData = extraData
+        if participantAvatarsCaptured {
+            resolvedExtraData["participantAvatars"] = Dictionary(uniqueKeysWithValues: participantAvatars.map { seat, ref in
+                (seat, ["kind": ref.kind.rawValue, "value": ref.value] as [String: String])
+            })
+        }
+        if !resolvedExtraData.isEmpty {
+            record.extraData = resolvedExtraData.mapValues { AnyCodable($0) }
         }
         
         // Save to manager (will update if same ID exists)

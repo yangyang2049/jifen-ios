@@ -24,6 +24,8 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     let gameType: GameType
     let leftName: String
     let rightName: String
+    var leftAvatar: AvatarRef? = nil
+    var rightAvatar: AvatarRef? = nil
     let leftScore: String
     let rightScore: String
     let leftDetail: String?
@@ -41,6 +43,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     var showEndGame: Bool = false
     var onEndGame: (() -> Void)? = nil
     var onEditCommit: ((String, String, String, String) -> Void)? = nil
+    var onAvatarChange: ((Bool, AvatarRef?) -> Void)? = nil
     /// Defaults to the shared game policy so a new two-side scoreboard
     /// cannot silently read the wrong common-name collection.
     var nameType: NameType? = nil
@@ -624,6 +627,18 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                 .offset(y: editOffset)
 
                 VStack {
+                    if let onAvatarChange {
+                        ParticipantAvatarSlot(
+                            avatar: Binding(
+                                get: { isLeft ? leftAvatar : rightAvatar },
+                                set: { onAvatarChange(isLeft, $0) }
+                            ),
+                            name: name,
+                            isTeam: resolvedNameType == .team,
+                            size: 30
+                        )
+                        .padding(.top, 4)
+                    }
                     ScoreboardNameEditorField(
                         placeholder: resolvedNameType == .player
                             ? NSLocalizedString("setup_player_name", value: "选手名称", comment: "")
@@ -643,16 +658,18 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                 // matches the rally and standard templates and prevents a
                 // top-pinned name from making the main score look too high.
                 VStack(spacing: 0) {
-                    Text(name)
-                        .font(appearance.nameFont(
-                            size: nameSize,
-                            weight: .bold
-                        ))
-                        .foregroundStyle(elementColor(.teamName, fallback: appearance.theme.palette.foreground, isLeftScreen: isLeft))
-                        .styleElementSelectable(.teamName, slotKey: isLeft ? .sideLeft : .sideRight)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .padding(.horizontal, 8)
+                    ParticipantAvatarNameRow(
+                        names: [name],
+                        avatars: [isLeft ? leftAvatar : rightAvatar],
+                        anyAvatar: leftAvatar != nil || rightAvatar != nil,
+                        isTeam: resolvedNameType == .team,
+                        font: appearance.nameFont(size: nameSize, weight: .bold),
+                        color: elementColor(.teamName, fallback: appearance.theme.palette.foreground, isLeftScreen: isLeft),
+                        diameter: min(34, max(20, nameSize * 0.72)),
+                        lineLimit: 1,
+                        minimumScaleFactor: 0.6
+                    )
+                    .padding(.horizontal, 8)
 
                     Spacer().frame(height: typography.nameToScoreSpacing)
 

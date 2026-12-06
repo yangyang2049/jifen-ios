@@ -490,6 +490,7 @@ private enum DisplayTwoSideStatMode {
 
 private struct DisplayTwoSideSideModel {
     var name: String
+    var avatar: AvatarRef? = nil
     var scoreText: String
     var secondaryText: String
     var setsText: String
@@ -1294,6 +1295,7 @@ struct ScoreboardExternalLiveView: View {
 
         return DisplayTwoSideSideModel(
             name: team?.name ?? "",
+            avatar: ScoreboardDisplayOutputs.shared.localParticipantAvatars[isLeft ? LocalProjectionAvatarSeat.left : LocalProjectionAvatarSeat.right],
             scoreText: scoreText,
             secondaryText: secondaryText,
             setsText: "\(rawSets)",
@@ -1607,6 +1609,8 @@ struct ScoreboardExternalLiveView: View {
         return DisplayDoublesSideRenderModel(
             topName: name(for: "top"),
             bottomName: name(for: "bottom"),
+            topAvatar: ScoreboardDisplayOutputs.shared.localParticipantAvatars[isLeft ? LocalProjectionAvatarSeat.leftTop : LocalProjectionAvatarSeat.rightTop],
+            bottomAvatar: ScoreboardDisplayOutputs.shared.localParticipantAvatars[isLeft ? LocalProjectionAvatarSeat.leftBottom : LocalProjectionAvatarSeat.rightBottom],
             scoreText: formattedTwoSideScore(
                 gameType: gameType,
                 isLeft: isLeft,
@@ -1808,6 +1812,45 @@ struct ScoreboardExternalLiveView: View {
     private func displayFont(size: CGFloat, weight: Font.Weight = .bold) -> Font {
         (ScoreboardFont(displayCode: state.appearance.fontCode) ?? .default)
             .swiftUIFont(size: size, weight: weight)
+    }
+}
+
+// MARK: - local projection avatars
+
+private struct ExternalDisplayAvatarBadge: View {
+    var avatar: AvatarRef?
+    var name: String
+    var diameter: CGFloat
+
+    @State private var store = LocalAvatarStore.shared
+
+    var body: some View {
+        Group {
+            if let image = store.image(for: avatar) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    Circle().fill(Color.black.opacity(0.18))
+                    Text(initial)
+                        .font(.system(size: max(10, diameter * 0.44), weight: .bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+            }
+        }
+        .frame(width: diameter, height: diameter)
+        .clipShape(Circle())
+        .overlay(Circle().stroke(Color.white.opacity(0.55), lineWidth: 0.6))
+        .accessibilityHidden(true)
+    }
+
+    private var initial: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let first = trimmed.first else { return "" }
+        return String(first).uppercased()
     }
 }
 
@@ -2122,6 +2165,9 @@ private struct DisplayTwoSideSurface: View {
         let slot: ScoreboardStyleSlotKeyV2 = isLeft ? .sideLeft : .sideRight
         return VStack(spacing: 0) {
             HStack(spacing: model.nameFontSize * 0.3) {
+                if !ScoreboardDisplayOutputs.shared.localParticipantAvatars.isEmpty {
+                    ExternalDisplayAvatarBadge(avatar: side.avatar, name: side.name, diameter: model.nameFontSize * 0.92)
+                }
                 if side.reservesBreakerMark {
                     DisplayBreakerCueMark(
                         visible: side.showsBreakerMark,
@@ -2201,13 +2247,18 @@ private struct DisplayTwoSideSurface: View {
             let nameHeight = max(1, (proxy.size.height - centerHeight) / 2 - nameTopPadding - 8 * chrome)
             let fittedNameFont = min(model.nameFontSize, max(12, nameHeight / (CGFloat(model.nameMaxLines) * 1.2)))
             ZStack {
-                Text(side.name)
-                    .font(ScoreboardNameFont.font(code: state.appearance.style?.nameFontCode, inherited: ScoreboardFont(displayCode: state.appearance.fontCode) ?? .default, size: fittedNameFont))
-                    .foregroundStyle(Color(hex: side.textHex))
-                    .styleElementSelectable(.teamName, slotKey: isLeft ? .sideLeft : .sideRight)
-                    .lineLimit(model.nameMaxLines)
-                    .minimumScaleFactor(0.5)
-                    .multilineTextAlignment(.center)
+                HStack(spacing: fittedNameFont * 0.25) {
+                    if !ScoreboardDisplayOutputs.shared.localParticipantAvatars.isEmpty {
+                        ExternalDisplayAvatarBadge(avatar: side.avatar, name: side.name, diameter: fittedNameFont * 0.92)
+                    }
+                    Text(side.name)
+                        .font(ScoreboardNameFont.font(code: state.appearance.style?.nameFontCode, inherited: ScoreboardFont(displayCode: state.appearance.fontCode) ?? .default, size: fittedNameFont))
+                        .foregroundStyle(Color(hex: side.textHex))
+                        .styleElementSelectable(.teamName, slotKey: isLeft ? .sideLeft : .sideRight)
+                        .lineLimit(model.nameMaxLines)
+                        .minimumScaleFactor(0.5)
+                        .multilineTextAlignment(.center)
+                }
                     .padding(.horizontal, max(model.nameHorizontalPadding, 16))
                     .frame(height: nameHeight, alignment: .top)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -2431,6 +2482,8 @@ private struct ServingTriangle: View {
 private struct DisplayDoublesSideRenderModel {
     var topName: String
     var bottomName: String
+    var topAvatar: AvatarRef? = nil
+    var bottomAvatar: AvatarRef? = nil
     var scoreText: String
     var setsText: String
     var gamesText: String
@@ -2495,8 +2548,10 @@ private struct DisplayDoublesCourtSurface: View {
                     nameRow(
                         leftName: model.left.topName,
                         leftTextHex: model.left.textHex,
+                        leftAvatar: model.left.topAvatar,
                         rightName: model.right.topName,
-                        rightTextHex: model.right.textHex
+                        rightTextHex: model.right.textHex,
+                        rightAvatar: model.right.topAvatar
                     )
                         .padding(.horizontal, 8)
                         .padding(.vertical, scoreGap)
@@ -2506,8 +2561,10 @@ private struct DisplayDoublesCourtSurface: View {
                     nameRow(
                         leftName: model.left.bottomName,
                         leftTextHex: model.left.textHex,
+                        leftAvatar: model.left.bottomAvatar,
                         rightName: model.right.bottomName,
-                        rightTextHex: model.right.textHex
+                        rightTextHex: model.right.textHex,
+                        rightAvatar: model.right.bottomAvatar
                     )
                         .padding(.horizontal, 8)
                         .padding(.vertical, scoreGap)
@@ -2529,19 +2586,25 @@ private struct DisplayDoublesCourtSurface: View {
     private func nameRow(
         leftName: String,
         leftTextHex: String,
+        leftAvatar: AvatarRef?,
         rightName: String,
-        rightTextHex: String
+        rightTextHex: String,
+        rightAvatar: AvatarRef?
     ) -> some View {
         HStack(spacing: 0) {
-            doublesPlayerName(leftName, textHex: leftTextHex, slot: .sideLeft)
+            doublesPlayerName(leftName, avatar: leftAvatar, textHex: leftTextHex, slot: .sideLeft)
                 .padding(.trailing, model.nameCenterGutter)
-            doublesPlayerName(rightName, textHex: rightTextHex, slot: .sideRight)
+            doublesPlayerName(rightName, avatar: rightAvatar, textHex: rightTextHex, slot: .sideRight)
                 .padding(.leading, model.nameCenterGutter)
         }
     }
 
-    private func doublesPlayerName(_ name: String, textHex: String, slot: ScoreboardStyleSlotKeyV2) -> some View {
-        Text(name)
+    private func doublesPlayerName(_ name: String, avatar: AvatarRef?, textHex: String, slot: ScoreboardStyleSlotKeyV2) -> some View {
+        HStack(spacing: model.nameFontSize * 0.25) {
+            if !ScoreboardDisplayOutputs.shared.localParticipantAvatars.isEmpty {
+                ExternalDisplayAvatarBadge(avatar: avatar, name: name, diameter: model.nameFontSize * 0.92)
+            }
+            Text(name)
                 .font(ScoreboardNameFont.font(code: state.appearance.style?.nameFontCode, inherited: ScoreboardFont(displayCode: state.appearance.fontCode) ?? .default, size: model.nameFontSize))
                 .foregroundStyle(Color(hex: textHex))
                 .styleElementSelectable(.playerName, slotKey: slot)
@@ -2549,6 +2612,7 @@ private struct DisplayDoublesCourtSurface: View {
                 .minimumScaleFactor(0.5)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
+        }
     }
 
     /// 比分簇（对齐安卓 DoublesRallyScoreCluster / DoublesTennisScoreCluster）。
@@ -2786,6 +2850,8 @@ private struct DisplayMultiGridSurface: View {
                                         fontCode: state.appearance.fontCode,
                                         nameMaxLines: nameMaxLines,
                                         nameHorizontalPadding: nameHorizontalPadding,
+                                        avatar: ScoreboardDisplayOutputs.shared.localParticipantAvatars[LocalProjectionAvatarSeat.player(index)],
+                                        showsAvatar: !ScoreboardDisplayOutputs.shared.localParticipantAvatars.isEmpty,
                                         nameFont: typography.nameFontSize,
                                         scoreFont: typography.scoreFontSize,
                                         panelColor: Color(hex: panelHex ?? player.color ?? slot.panel),
@@ -3031,6 +3097,8 @@ private struct DisplayMultiGridSurface: View {
         var fontCode: String = ""
         var nameMaxLines: Int = 1
         var nameHorizontalPadding: CGFloat = 0
+        var avatar: AvatarRef? = nil
+        var showsAvatar = false
         let nameFont: CGFloat
         let scoreFont: CGFloat
         let panelColor: Color
@@ -3107,6 +3175,9 @@ private struct DisplayMultiGridSurface: View {
 
             return VStack(spacing: requestedGap * contentScale) {
                 HStack(spacing: fittedName * 0.3) {
+                    if showsAvatar {
+                        ExternalDisplayAvatarBadge(avatar: avatar, name: name, diameter: fittedName * 0.92)
+                    }
                     if reservesBreakerMark {
                         DisplayBreakerCueMark(visible: showsBreakerMark, height: fittedName * 1.05, color: nameColor)
                     }

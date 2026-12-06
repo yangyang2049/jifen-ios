@@ -26,6 +26,8 @@ final class BasketballSessionStore {
     var actionTimeline: [DetailedScoreAction] { recordContext.detailedActions }
     let sessionId: UUID
     let startedAt: Date
+    private(set) var participantAvatars: [String: AvatarRef] = [:]
+    private(set) var participantAvatarsCaptured = false
 
     /// HOS-aligned screen placement derived from engine `sidesSwapped`.
     var teamScreenLayout: TeamScreenLayout {
@@ -47,6 +49,7 @@ final class BasketballSessionStore {
         ruleSet: BasketballRuleSet = .fiba,
         periodDurationSeconds: Int? = nil,
         overtimeDurationSeconds: Int? = nil,
+        participantAvatars: [String: AvatarRef] = [:],
         resumeRepository: ResumeSessionRepository? = nil
     ) {
         var initial = BasketballMatchEngine.initial(
@@ -78,6 +81,8 @@ final class BasketballSessionStore {
             metadata: .init(extras: ["startedAtEpochMilliseconds": String(Int64(Date().timeIntervalSince1970 * 1_000))])
         )
         self.init(session: session, resumeRepository: resumeRepository)
+        self.participantAvatars = AvatarRef.sanitizeMap(participantAvatars)
+        self.participantAvatarsCaptured = true
     }
 
     private init(
@@ -93,9 +98,11 @@ final class BasketballSessionStore {
             shouldFinish: { _, state in state.finished }
         )
         self.resumeRepository = resumeRepository ?? ResumeSessionRepository()
+        let restoredRecord = ScoreboardRecordManager.shared.getRecordById(session.sessionId.uuidString)
+        participantAvatars = AvatarRef.sanitizeMap(restoredRecord?.participantAvatarMap)
+        participantAvatarsCaptured = restoredRecord?.extraData?["participantAvatars"] != nil
         state = session.state
-        let restoredActions = ScoreboardRecordManager.shared
-            .getRecordById(session.sessionId.uuidString)?.detailedActions ?? []
+        let restoredActions = restoredRecord?.detailedActions ?? []
         var initialContext = ScoreSessionRecordContext(
             detailedActions: restoredActions,
             actionCount: restoredActions.count
@@ -488,6 +495,17 @@ final class BasketballSessionStore {
         }
     }
 
+    func avatar(forLogicalSide isLeft: Bool) -> AvatarRef? {
+        participantAvatars[AvatarSeatKeys.side(firstTeam: isLeft)]
+    }
+
+    func setAvatar(_ avatar: AvatarRef?, forLogicalSide isLeft: Bool) {
+        let seat = AvatarSeatKeys.side(firstTeam: isLeft)
+        participantAvatarsCaptured = true
+        if let clean = avatar?.normalized() { participantAvatars[seat] = clean }
+        else { participantAvatars.removeValue(forKey: seat) }
+    }
+
     private func makeFinishedRecord(
         _ session: ScoreSession<BasketballMatchState, BasketballMatchEvent>,
         context: ScoreSessionRecordContext
@@ -511,6 +529,7 @@ final class BasketballSessionStore {
             detailedActions: context.detailedActions,
             setResults: ScoreboardRecordActionAdapter.setResults(from: context.detailedActions),
             totalScoreChanges: context.actionCount,
+            extraData: ScoreboardRecord.avatarExtraData(participantAvatars, force: participantAvatarsCaptured),
             projectConfiguration: [
                 "basketballMode": AnyCodable(state.gameMode == .threeXThree ? "three_x_three" : "five_v_five"),
                 "basketballRuleSet": AnyCodable(state.ruleSet.rawValue),

@@ -86,6 +86,41 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertFalse(points.goldRetainsBreak)
     }
 
+
+    func testParticipantAvatarAddChangeClearAndRecordSnapshot() throws {
+        let suite = "participant-avatar-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let manager = CommonNamesManager(userDefaults: defaults)
+        try manager.addName("甲", type: .player)
+        let first = AvatarRef.asset(String(repeating: "a", count: 64))
+        let second = AvatarRef.asset(String(repeating: "b", count: 64))
+        XCTAssertTrue(manager.setAvatar(name: "甲", type: .player, avatar: first))
+        XCTAssertEqual(manager.avatar(name: "甲", type: .player), first)
+        XCTAssertTrue(manager.setAvatar(name: "甲", type: .player, avatar: second))
+        XCTAssertEqual(manager.avatar(name: "甲", type: .player), second)
+        XCTAssertTrue(manager.setAvatar(name: "甲", type: .player, avatar: nil))
+        XCTAssertNil(manager.avatar(name: "甲", type: .player))
+        XCTAssertNotNil(manager.avatarRecord(name: "甲", type: .player)?.updatedAt)
+
+        var draft = SportsSetupDraft()
+        draft.initialize(gameType: .pingpong, initialSetup: nil, initialMaxSets: nil,
+                         initialPointsPerSet: nil, initialTieBreakPoints: nil)
+        draft.team1Name = "甲"
+        draft.team2Name = "乙"
+        draft.setManualAvatar(first, for: AvatarSeatKeys.left)
+        let withAvatar = draft.makeResult(gameType: .pingpong, usesDoublesPlayerInputs: false)
+        XCTAssertEqual(withAvatar.participantAvatars?[AvatarSeatKeys.left], first)
+        draft.setManualAvatar(nil, for: AvatarSeatKeys.left)
+        let cleared = draft.makeResult(gameType: .pingpong, usesDoublesPlayerInputs: false)
+        XCTAssertNil(cleared.participantAvatars)
+
+        let emptySnapshot = ScoreboardRecord.avatarExtraData([:], force: true)
+        XCTAssertNotNil(emptySnapshot?["participantAvatars"])
+        let legacySnapshot = ScoreboardRecord.avatarExtraData([:])
+        XCTAssertNil(legacySnapshot)
+    }
+
     // MARK: - Match feature matrix (对齐安卓 SportsSetupMatchFeatures)
 
     func testMatchFeatureMatrixMirrorsAndroid() {

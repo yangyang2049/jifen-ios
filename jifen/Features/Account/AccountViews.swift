@@ -1279,7 +1279,7 @@ private struct ProfileHeaderCard: View {
 }
 
 /// 系统相机拍照包装（UIImagePickerController.sourceType = .camera）。
-private struct CameraImagePicker: UIViewControllerRepresentable {
+struct CameraImagePicker: UIViewControllerRepresentable {
     let onImage: (UIImage) -> Void
     @Environment(\.dismiss) private var dismiss
 

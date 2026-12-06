@@ -31,6 +31,7 @@ struct RallyScoreboardLaunch: View {
             rules: rules,
             participants: participants,
             participantSelections: participantSelections,
+            participantAvatars: AvatarRef.sanitizeMap(initialSetup?.participantAvatars),
             openingServer: Self.openingServer(for: initialSetup),
             voiceAnnouncementEnabled: voiceAnnouncementEnabled,
             showMatchTimeEnabled: showMatchTimeEnabled,

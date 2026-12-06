@@ -15,6 +15,12 @@ struct SportsSetupDraft: Equatable {
     var team1Name = ""
     var team2Name = ""
     var participantSelections: [String: ParticipantSelection] = [:]
+    /// Setup-scoped avatar draft keyed by logical `AvatarSeatKeys`.
+    var participantAvatars: [String: AvatarRef] = [:]
+    /// Seats whose avatar was chosen by the user in this Setup session. An
+    /// inherited common-name avatar is dropped when its name is emptied; a
+    /// manual one survives name edits.
+    var manuallyEditedAvatarSeats: Set<String> = []
 
     var selectedMaxSets = 0
     var selectedPointsPerSet = 0
@@ -86,6 +92,8 @@ extension SportsSetupDraft {
         preferences: PreferencesManager = .shared
     ) {
         participantSelections = initialSetup?.participantSelections ?? [:]
+        participantAvatars = AvatarRef.sanitizeMap(initialSetup?.participantAvatars)
+        manuallyEditedAvatarSeats = []
         let setup = initialSetup
         let defaultSingles = gameType != .foosball && gameType != .shuttlecock && gameType != .softTennis && gameType != .padel
         isSingles = setup?.isSingles
@@ -373,6 +381,42 @@ extension SportsSetupDraft {
         return SetupInputCorrection.sets(raw, oddOnly: requiresOddSets(for: gameType), fallback: fallback)
     }
 
+    func avatar(for seat: String) -> AvatarRef? {
+        participantAvatars[seat]
+    }
+
+    mutating func setManualAvatar(_ avatar: AvatarRef?, for seat: String) {
+        manuallyEditedAvatarSeats.insert(seat)
+        if let avatar, let clean = avatar.normalized() {
+            participantAvatars[seat] = clean
+        } else {
+            participantAvatars.removeValue(forKey: seat)
+        }
+    }
+
+    mutating func setInheritedAvatar(_ avatar: AvatarRef?, for seat: String) {
+        manuallyEditedAvatarSeats.remove(seat)
+        if let avatar, let clean = avatar.normalized() {
+            participantAvatars[seat] = clean
+        } else {
+            participantAvatars.removeValue(forKey: seat)
+        }
+    }
+
+    /// Emptying an inherited name also drops its inherited avatar. Typing a
+    /// different non-empty name leaves the inherited image until explicitly
+    /// replaced, matching the Android SetupAvatarState.
+    mutating func nameDidChange(_ name: String, for seat: String) {
+        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           !manuallyEditedAvatarSeats.contains(seat) {
+            participantAvatars.removeValue(forKey: seat)
+        }
+    }
+
+    func isAvatarManuallyEdited(seat: String) -> Bool {
+        manuallyEditedAvatarSeats.contains(seat)
+    }
+
     func makeResult(gameType: GameType, usesDoublesPlayerInputs: Bool, voiceSupported: Bool = SportsVoiceSupport.isSupported) -> SportsSetupResult {
         let usesTeamPlayerInputs = gameType == .shuttlecock && competitionFormat == .team
         let usesNamedPlayerInputs = usesDoublesPlayerInputs || usesTeamPlayerInputs
@@ -574,6 +618,24 @@ extension SportsSetupDraft {
 
         let identity = validParticipantSelections(gameType: gameType)
         result.participantSelections = identity.isEmpty ? nil : identity
+
+        let avatarSeats: [String]
+        if gameType == .shuttlecock, competitionFormat == .team {
+            avatarSeats = (0..<3).flatMap { index in
+                [AvatarSeatKeys.doubles(firstTeam: true, index: index),
+                 AvatarSeatKeys.doubles(firstTeam: false, index: index)]
+            }
+        } else if usesDoublesPlayerInputs {
+            avatarSeats = [AvatarSeatKeys.redTop, AvatarSeatKeys.redBottom,
+                           AvatarSeatKeys.blueTop, AvatarSeatKeys.blueBottom]
+        } else {
+            avatarSeats = [AvatarSeatKeys.left, AvatarSeatKeys.right]
+        }
+        var avatars: [String: AvatarRef] = [:]
+        for seat in avatarSeats {
+            if let avatar = participantAvatars[seat]?.normalized() { avatars[seat] = avatar }
+        }
+        result.participantAvatars = avatars.isEmpty ? nil : avatars
         return result
     }
 

@@ -707,6 +707,11 @@ final class PersonalRecordsCloudSync {
             }
             try check(id, epoch)
             try await captureLocalRecordsInBackground(accountId: id, epoch: epoch)
+            let avatarShas = recordAvatarAssetShas(accountId: id)
+            if !avatarShas.isEmpty {
+                try await CommonDataCloudSyncManager.shared.ensureAvatarAssetsUploaded(avatarShas)
+                try check(id, epoch)
+            }
             try await pull(id: id, epoch: epoch, authRevision: revision)
             while account(id).outbox.contains(where: { account(id).conflicts?[$0.mutationId] == nil && account(id).blockedMutations?[$0.mutationId] == nil }) {
                 try check(id, epoch); try Task.checkCancellation()
@@ -862,6 +867,24 @@ final class PersonalRecordsCloudSync {
         } while cursor != nil
     }
 
+    private func recordAvatarAssetShas(accountId id: String) -> Set<String> {
+        var result = Set<String>()
+        func collect(_ envelope: PersonalRecordEnvelope?) {
+            guard let map = envelope?.nativePayload["extraData"]?.object?["participantAvatars"]?.object else { return }
+            for value in map.values {
+                guard let entry = value.object,
+                      let kind = entry["kind"]?.string, kind.lowercased() == "asset",
+                      let raw = entry["value"]?.string,
+                      let sha = AvatarRef.fromCloud(kind: kind, value: raw)?.assetSha256 else { continue }
+                result.insert(sha)
+            }
+        }
+        let state = account(id)
+        for mutation in state.outbox { collect(mutation.envelope) }
+        for record in state.records.values { collect(record) }
+        return result
+    }
+
     private func pull(id: String, epoch: UInt64, authRevision: UInt64) async throws {
         var hasMore = true
         while hasMore {
@@ -882,6 +905,19 @@ final class PersonalRecordsCloudSync {
                     persisted.accounts[id]?.records[cacheKey] = record
                 }
                 try identity.recordReceived(key: record.recordKey, libraryId: record.libraryId)
+            }
+            let avatarShas = Set(response.records.compactMap { record -> Set<String>? in
+                guard let map = record.nativePayload["extraData"]?.object?["participantAvatars"]?.object else { return nil }
+                return Set(map.values.compactMap { value -> String? in
+                    guard let entry = value.object,
+                          let kind = entry["kind"]?.string,
+                          let raw = entry["value"]?.string else { return nil }
+                    return AvatarRef.fromCloud(kind: kind, value: raw)?.assetSha256
+                })
+            }.flatMap { $0 })
+            if !avatarShas.isEmpty {
+                try await CommonDataCloudSyncManager.shared.ensureAvatarAssetsDownloaded(avatarShas)
+                try check(id, epoch)
             }
             persisted.accounts[id]?.cursor = response.nextCursor; try await persistInBackground(); hasMore = response.hasMore
         }

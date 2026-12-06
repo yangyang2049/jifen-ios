@@ -34,6 +34,8 @@ struct EightBallScoreboardView: View {
     @State private var typographyPreference = PreferencesManager.shared.scoreboardTypography(
         for: ScoreboardStyleID(gameType: .eightBall)
     )
+    @State private var participantAvatars: [String: AvatarRef] = [:]
+    @State private var participantAvatarsCaptured = false
 
     init(
         initialSetup: SportsSetupResult? = nil,
@@ -121,6 +123,8 @@ struct EightBallScoreboardView: View {
         _showGameOverDialog = State(initialValue: showFinished)
         _initialParticipantSelections = State(initialValue: initialResumeSessionId == nil ? (initialSetup?.participantSelections ?? [:]) : nil)
         _watchSessionId = State(initialValue: initialSetup?.linkedWatchSessionId)
+        _participantAvatars = State(initialValue: AvatarRef.sanitizeMap(initialSetup?.participantAvatars))
+        _participantAvatarsCaptured = State(initialValue: initialSetup?.participantAvatars != nil || (initialResumeSessionId.flatMap { ScoreboardRecordManager.shared.getRecordById($0)?.extraData?["participantAvatars"] } != nil))
     }
 
     private var state: EightBallState { sessionStore.state }
@@ -200,6 +204,7 @@ struct EightBallScoreboardView: View {
 
             if showGameOverDialog {
                 GameOverDialog(
+                    participantAvatarMap: participantAvatars,
                     winnerName: finishedWinnerName,
                     gameType: .eightBall,
                     leftName: leftName,
@@ -250,6 +255,8 @@ struct EightBallScoreboardView: View {
             gameType: .eightBall,
             leftName: displayName(onScreen: .left),
             rightName: displayName(onScreen: .right),
+            leftAvatar: participantAvatars[AvatarSeatKeys.side(firstTeam: screenSide(.left) == .left)],
+            rightAvatar: participantAvatars[AvatarSeatKeys.side(firstTeam: screenSide(.right) == .left)],
             leftScore: "\(logical(.left))",
             rightScore: "\(logical(.right))",
             leftDetail: nil,
@@ -285,6 +292,13 @@ struct EightBallScoreboardView: View {
             onEditCommit: { left, right, leftScore, rightScore in
                 guard !scoringLocked else { return }
                 applyEditNames(left: left, right: right)
+            },
+            onAvatarChange: { isLeftScreen, ref in
+                let isLeft = screenSide(isLeftScreen ? .left : .right) == .left
+                participantAvatarsCaptured = true
+                let seat = AvatarSeatKeys.side(firstTeam: isLeft)
+                if let clean = ref?.normalized() { participantAvatars[seat] = clean }
+                else { participantAvatars.removeValue(forKey: seat) }
             },
             nameType: ScoreboardCommonNamePolicy.nameType(for: .eightBall),
             editingEnabled: !scoringLocked,
@@ -731,6 +745,7 @@ struct EightBallScoreboardView: View {
             left: state.leftPoints, right: state.rightPoints,
             actionCount: actionCount, actions: actionLog, detailedActions: detailedActions, undoStates: sessionStore.undoStates, finished: state.finished, snapshot: state,
             sessionSnapshotData: sessionStore.encodedResumeBundle,
+            participantAvatars: participantAvatarsCaptured ? participantAvatars : nil,
             projectConfiguration: [
                 "maxSets": state.targetPoints,
                 "eightBallHandicapRacks": state.handicapRacks,

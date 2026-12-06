@@ -272,6 +272,9 @@ struct ScoreboardTemplate: View {
                             onConfirmEditName: {
                                 baseViewModel.confirmEditName(isLeft: leftLogicalIsLeft)
                             },
+                            onAvatarChange: { avatar in
+                                applyAvatar(avatar, logicalLeft: leftLogicalIsLeft, viewModel: baseViewModel)
+                            },
                             gameType: config.gameType,
                             nameType: config.nameType,
                             isDoublesMode: config.isDoublesModeProvider?() ?? false,
@@ -359,6 +362,9 @@ struct ScoreboardTemplate: View {
                             },
                             onConfirmEditName: {
                                 baseViewModel.confirmEditName(isLeft: rightLogicalIsLeft)
+                            },
+                            onAvatarChange: { avatar in
+                                applyAvatar(avatar, logicalLeft: rightLogicalIsLeft, viewModel: baseViewModel)
                             },
                             gameType: config.gameType,
                             nameType: config.nameType,
@@ -814,6 +820,42 @@ struct ScoreboardTemplate: View {
         TeamScreenLayout(sidesSwapped: config.viewModel.sidesSwapped)
     }
 
+    private func applyAvatar(_ avatar: AvatarRef?, logicalLeft: Bool, viewModel: BaseScoreViewModel) {
+        let team = logicalLeft ? viewModel.leftTeam : viewModel.rightTeam
+        let isDoubles = config.isDoublesModeProvider?() ?? false
+        if isDoubles {
+            if team.memberAvatars.isEmpty {
+                team.memberAvatars = isDoubles ? [team.avatar, nil] : [team.avatar]
+            }
+            team.memberAvatars[0] = avatar?.normalized()
+            team.avatar = team.memberAvatars.compactMap { $0 }.first
+        } else {
+            team.avatar = avatar?.normalized()
+            team.memberAvatars = [team.avatar]
+        }
+        syncParticipantAvatars(viewModel: viewModel)
+    }
+
+    /// Logical seat keys never change on a side swap. Mapping each team's
+    /// avatar by identity (not screen position) makes images follow the person.
+    private func syncParticipantAvatars(viewModel: BaseScoreViewModel) {
+        let isDoubles = config.isDoublesModeProvider?() ?? false
+        var avatars: [String: AvatarRef] = [:]
+        func add(_ team: TeamData, firstTeam: Bool) {
+            if isDoubles {
+                let values = team.memberAvatars.isEmpty ? [team.avatar] : team.memberAvatars
+                for (index, value) in values.enumerated() {
+                    if let value { avatars[AvatarSeatKeys.doubles(firstTeam: firstTeam, index: index)] = value }
+                }
+            } else if let value = team.avatar {
+                avatars[AvatarSeatKeys.side(firstTeam: firstTeam)] = value
+            }
+        }
+        add(viewModel.leftTeam, firstTeam: true)
+        add(viewModel.rightTeam, firstTeam: false)
+        (config.controller as? BaseScoreboardController)?.setParticipantAvatars(avatars)
+    }
+
     private func logicalIsLeft(forScreen isLeft: Bool) -> Bool {
         teamScreenLayout.engineSide(onScreen: isLeft ? .left : .right) == .left
     }
@@ -1220,6 +1262,7 @@ struct TeamSection: View {
     let onStartEditName: () -> Void
     let onUpdateInput: (String) -> Void
     let onConfirmEditName: () -> Void
+    var onAvatarChange: ((AvatarRef?) -> Void)? = nil
     let gameType: GameType
     let nameType: NameType
     let isDoublesMode: Bool
@@ -1364,6 +1407,16 @@ struct TeamSection: View {
         if isEditMode {
             let isEditing = editState.editingSide == (isLeft ? .left : .right)
             HStack(spacing: 6) {
+                ParticipantAvatarSlot(
+                    avatar: Binding(
+                        get: { team.avatar },
+                        set: { onAvatarChange?($0) }
+                    ),
+                    name: team.name,
+                    isTeam: nameType == .team,
+                    size: 30
+                )
+                .accessibilityIdentifier("scoreboard_avatar_\(isLeft ? "left" : "right")")
                 TextField("", text: Binding(
                     get: {
                         if isEditing { return editState.currentInput }
@@ -1421,29 +1474,45 @@ struct TeamSection: View {
                 isNameFocused = newValue == (isLeft ? .left : .right)
             }
         } else if let doublesNames = doublesDisplayNames {
-            VStack(spacing: 2) {
-                Text(doublesNames.0)
-                    .font(ScoreboardNameFont.font(code: styleProfile?.nameFontCode, inherited: scoreboardFont, size: doublesNameSize, weight: .bold))
-                    .foregroundColor(elementColor(.playerName, fallback: foregroundColor))
-                    .styleElementSelectable(.playerName, slotKey: isLeft ? .sideLeft : .sideRight)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text(doublesNames.1)
-                    .font(ScoreboardNameFont.font(code: styleProfile?.nameFontCode, inherited: scoreboardFont, size: doublesNameSize, weight: .bold))
-                    .foregroundColor(elementColor(.playerName, fallback: foregroundColor))
-                    .styleElementSelectable(.playerName, slotKey: isLeft ? .sideLeft : .sideRight)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
+            let font = ScoreboardNameFont.font(code: styleProfile?.nameFontCode, inherited: scoreboardFont, size: doublesNameSize, weight: .bold)
+            let avatars = resolvedAvatars(count: 2)
+            ParticipantAvatarNameRow(
+                names: [doublesNames.0, doublesNames.1],
+                avatars: avatars,
+                anyAvatar: team.hasAnyAvatar,
+                isTeam: false,
+                font: font,
+                color: elementColor(.playerName, fallback: foregroundColor),
+                diameter: avatarDiameter(for: doublesNameSize),
+                lineLimit: 1,
+                minimumScaleFactor: 0.7
+            )
             .padding(.horizontal, 8)
         } else {
-            Text(team.name)
-                .font(ScoreboardNameFont.font(code: styleProfile?.nameFontCode, inherited: scoreboardFont, size: nameSize, weight: .bold))
-                .foregroundColor(elementColor(.teamName, fallback: foregroundColor))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, 8)
+            ParticipantAvatarNameRow(
+                names: [team.name],
+                avatars: resolvedAvatars(count: 1),
+                anyAvatar: team.hasAnyAvatar,
+                isTeam: nameType == .team,
+                font: ScoreboardNameFont.font(code: styleProfile?.nameFontCode, inherited: scoreboardFont, size: nameSize, weight: .bold),
+                color: elementColor(.teamName, fallback: foregroundColor),
+                diameter: avatarDiameter(for: nameSize),
+                lineLimit: 1,
+                minimumScaleFactor: 0.7
+            )
+            .padding(.horizontal, 8)
         }
+    }
+
+    private func avatarDiameter(for nameSize: CGFloat) -> CGFloat {
+        min(36, max(20, nameSize * 0.72))
+    }
+
+    private func resolvedAvatars(count: Int) -> [AvatarRef?] {
+        var values = Array(team.memberAvatars.prefix(count))
+        if values.isEmpty { values = [team.avatar] }
+        while values.count < count { values.append(nil) }
+        return values
     }
 
     @ViewBuilder

@@ -280,12 +280,28 @@ class TeamData {
     var score: Int = 0
     var sets: Int? = nil  // 局数（用于乒乓球、排球、羽毛球等）；盘数/Set（用于网球等）
     var games: Int? = nil  // 局数/Game（用于网球等）
-    
-    init(name: String = "", score: Int = 0, sets: Int? = nil, games: Int? = nil) {
+    /// Primary logical avatar for this side. For doubles this is the first
+    /// member; `memberAvatars` carries the per-player images in seat order.
+    var avatar: AvatarRef? = nil
+    var memberAvatars: [AvatarRef?] = []
+
+    var hasAnyAvatar: Bool {
+        avatar != nil || memberAvatars.contains { $0 != nil }
+    }
+
+    var displayAvatars: [AvatarRef?] {
+        if memberAvatars.isEmpty { return [avatar] }
+        return memberAvatars
+    }
+
+    init(name: String = "", score: Int = 0, sets: Int? = nil, games: Int? = nil,
+         avatar: AvatarRef? = nil, memberAvatars: [AvatarRef?] = []) {
         self.name = name
         self.score = score
         self.sets = sets
         self.games = games
+        self.avatar = avatar
+        self.memberAvatars = memberAvatars
     }
 }
 
@@ -416,6 +432,45 @@ extension ScoreViewModelProtocol {
     /// Backward-compatible generic side fallback for callers without a game type.
     func applyStandardTeamNamesIfNeeded() {
         applyDefaultParticipantNamesIfNeeded(for: .simpleScore)
+    }
+
+    /// Applies the match-start avatar snapshot without changing names/score.
+    /// Doubles uses per-member seats (redTop/redBottom, blueTop/blueBottom).
+    func applyParticipantAvatars(
+        from setup: SportsSetupResult,
+        isDoubles: Bool,
+        memberCount: Int = 2
+    ) {
+        func apply(_ team: TeamData, firstTeam: Bool) {
+            if isDoubles {
+                let values = setup.memberAvatars(isLeft: firstTeam, isDoubles: true, memberCount: memberCount)
+                team.memberAvatars = values
+                team.avatar = values.compactMap { $0 }.first
+            } else {
+                team.avatar = setup.sideAvatar(isLeft: firstTeam, isDoubles: false)
+                team.memberAvatars = [team.avatar]
+            }
+        }
+        apply(leftTeam, firstTeam: true)
+        apply(rightTeam, firstTeam: false)
+    }
+
+    /// Logical seat snapshot shared by local record persistence and private sync.
+    func participantAvatarSnapshot(isDoubles: Bool) -> [String: AvatarRef] {
+        var result: [String: AvatarRef] = [:]
+        func add(_ team: TeamData, firstTeam: Bool) {
+            if isDoubles {
+                let values = team.memberAvatars.isEmpty ? [team.avatar] : team.memberAvatars
+                for (index, value) in values.enumerated() {
+                    if let value { result[AvatarSeatKeys.doubles(firstTeam: firstTeam, index: index)] = value }
+                }
+            } else if let value = team.avatar {
+                result[AvatarSeatKeys.side(firstTeam: firstTeam)] = value
+            }
+        }
+        add(leftTeam, firstTeam: true)
+        add(rightTeam, firstTeam: false)
+        return result
     }
 }
 

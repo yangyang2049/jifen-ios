@@ -3280,6 +3280,52 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertFalse(app.tabBars.firstMatch.isHittable, "Tab bar reappeared on About page")
     }
 
+    func testParticipantAvatarSetupEntrySmoke() {
+        let app = launchApp()
+        defer { terminateAndWait(app) }
+
+        let newGame = app.buttons["home_quick_start_new_game"]
+        XCTAssertTrue(newGame.waitForExistence(timeout: 8), "New Game entry missing")
+        newGame.tap()
+
+        let basketball = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@", "Basketball")
+        ).firstMatch
+        XCTAssertTrue(basketball.waitForExistence(timeout: 6), "Basketball game entry missing")
+        basketball.tap()
+
+        let start = app.buttons["sports_setup_start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 6), "Basketball setup did not open")
+
+        // Setup 两翼名称框各有一个方案 B 头像槽；无头像时也不占位。
+        let slots = app.descendants(matching: .any)
+            .matching(identifier: "setup_participant_avatar")
+        XCTAssertGreaterThanOrEqual(slots.count, 2, "Both setup sides need an avatar entry")
+        let firstSlot = slots.element(boundBy: 0)
+        XCTAssertTrue(firstSlot.waitForExistence(timeout: 3), "Avatar slot is not hittable")
+        firstSlot.tap()
+
+        // 原生 Menu 行由系统渲染，按 launchApp 锁定的英文文案查询。
+        let library = app.buttons["Choose from Library"]
+        XCTAssertTrue(library.waitForExistence(timeout: 5), "Avatar library entry missing")
+        library.tap()
+
+        let cancel = app.buttons["Cancel"].firstMatch
+        if cancel.waitForExistence(timeout: 5) {
+            cancel.tap()
+        } else {
+            // 系统菜单/选择器若在原地收起，只保留页面仍可运行的最小断言。
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        }
+
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "Setup should remain after avatar cancel")
+        XCTAssertGreaterThanOrEqual(
+            app.descendants(matching: .any).matching(identifier: "setup_participant_avatar").count,
+            2,
+            "Avatar entries should remain after cancel"
+        )
+    }
+
     private func attachScreenshot(_ app: XCUIApplication, name: String) {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = name

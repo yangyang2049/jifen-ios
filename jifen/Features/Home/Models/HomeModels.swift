@@ -228,6 +228,10 @@ struct SportsSetupResult: Codable, Hashable {
     var team1Name: String
     var team2Name: String
     var participantSelections: [String: ParticipantSelection]? = nil
+    /// Match-scoped avatar snapshot keyed by logical `AvatarSeatKeys` (left,
+    /// right, redTop, player:N, ...). Kept separate from identity selections so
+    /// an image never becomes a person identifier.
+    var participantAvatars: [String: AvatarRef]? = nil
     /// Optional snooker event/match heading. Normalized to 40 Unicode code points.
     var matchTitle: String? = nil
     var team3Name: String? = nil
@@ -294,6 +298,35 @@ struct SportsSetupResult: Codable, Hashable {
     var ruleProfileVersion: Int? = nil
     var footballHalfLengthSeconds: Int? = nil
     var showMatchTime: Bool? = nil
+}
+
+extension SportsSetupResult {
+    var hasParticipantAvatars: Bool {
+        !(participantAvatars?.isEmpty ?? true)
+    }
+
+    func sideAvatar(isLeft: Bool, isDoubles: Bool) -> AvatarRef? {
+        guard let avatars = participantAvatars, !avatars.isEmpty else { return nil }
+        if isDoubles {
+            return avatars[AvatarSeatKeys.doubles(firstTeam: isLeft, index: 0)]
+        }
+        return avatars[AvatarSeatKeys.side(firstTeam: isLeft)]
+    }
+
+    func memberAvatars(isLeft: Bool, isDoubles: Bool, memberCount: Int = 2) -> [AvatarRef?] {
+        guard isDoubles else { return [sideAvatar(isLeft: isLeft, isDoubles: false)] }
+        return (0..<memberCount).map { index in
+            participantAvatars?[AvatarSeatKeys.doubles(firstTeam: isLeft, index: index)]
+        }
+    }
+
+    func playerAvatar(at index: Int) -> AvatarRef? {
+        participantAvatars?[AvatarSeatKeys.player(index)]
+    }
+
+    func teamAvatar(at index: Int) -> AvatarRef? {
+        participantAvatars?[AvatarSeatKeys.teamSeat(index + 1)]
+    }
 }
 
 enum ScoreboardMatchTitlePolicy {

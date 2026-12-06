@@ -79,6 +79,17 @@ struct LocalScoreboardDisplayState: Codable, Equatable {
     /// 网球家族的局数/Game（对齐安卓 DisplayTeamState.games）。
     var leftGames: Int? = nil
     var rightGames: Int? = nil
+    /// Local-only participant avatar projection. Explicitly excluded from
+    /// Codable below so it can never enter cloud/Watch/wire snapshots.
+    var participantAvatars: [String: AvatarRef]? = nil
+
+    private enum CodingKeys: String, CodingKey {
+        case gameID, title, leftName, rightName, leftScore, rightScore
+        case leftDetail, rightDetail, themeID, fontID
+        case scoreMultiplier, nameMultiplier, secondaryMultiplier
+        case finished, keyPoint, revision, externalState
+        case leftSets, rightSets, leftGames, rightGames
+    }
 }
 
 enum LocalScoreboardIntent: String, Codable, CaseIterable {
@@ -152,7 +163,8 @@ final class LocalScoreboardSyncCoordinator: ObservableObject {
         externalOwnerID = ownerID
         externalLeaseID = ScoreboardDisplayOutputs.shared.bind(
             ownerID: ownerID,
-            initial: initialExternalState
+            initial: initialExternalState,
+            localParticipantAvatars: initial.participantAvatars ?? [:]
         )
         displayState = initial
         attachCloudSyncIfSharing(gameType: initialExternalState.gameType, ownerID: ownerID)
@@ -222,6 +234,7 @@ final class LocalScoreboardSyncCoordinator: ObservableObject {
                 ownerID: externalOwnerID,
                 leaseID: externalLeaseID,
                 state: externalState,
+                localParticipantAvatars: state.participantAvatars ?? [:],
                 priority: state.finished ? .urgent : .normal
             )
         }

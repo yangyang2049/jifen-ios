@@ -39,6 +39,7 @@ struct MultiPlayerItem: Identifiable, Codable, Equatable {
     let id: Int
     var name: String
     var score: Int
+    var avatar: AvatarRef? = nil
 }
 
 struct MultiScoreResumeState: Codable, Equatable {
@@ -63,6 +64,8 @@ struct MultiScoreboardView: View {
     var onNavigationBack: (() -> Void)? = nil
 
     @State private var players: [MultiPlayerItem]
+    @State private var participantAvatars: [String: AvatarRef] = [:]
+    @State private var participantAvatarsCaptured = false
     @State private var history: [[Int]] = []
     @State private var actions: [String] = []
     @State private var gameStartTime = Date()
@@ -164,6 +167,12 @@ struct MultiScoreboardView: View {
         _useLandscapeLayout = State(initialValue: UserDefaults.standard.object(forKey: layoutKey) as? Bool ?? true)
         _initialParticipantSelections = State(initialValue: initialResumeSessionId == nil
             ? (initialSetup?.participantSelections ?? [:]) : nil)
+        let resumedAvatarRecord = initialResumeSessionId.flatMap { ScoreboardRecordManager.shared.getRecordById($0) }
+        _participantAvatars = State(initialValue: AvatarRef.sanitizeMap(
+            initialSetup?.participantAvatars ?? resumedAvatarRecord?.participantAvatarMap
+        ))
+        _participantAvatarsCaptured = State(initialValue: initialSetup?.participantAvatars != nil
+            || resumedAvatarRecord?.extraData?["participantAvatars"] != nil)
     }
 
     /// 多人计分与 UNO 各有自己的「彩色 / 纯色」样式，分开读取；其它项目固定默认样式。
@@ -277,6 +286,7 @@ struct MultiScoreboardView: View {
 
                     if showGameOverDialog {
                         GameOverDialog(
+                    participantAvatarMap: participantAvatars,
                             winnerName: finishedWinnerName,
                             gameType: gameType,
                             multiNames: players.map(\.name),
@@ -428,6 +438,7 @@ struct MultiScoreboardView: View {
                             if let playerIndex, players.indices.contains(playerIndex) {
                                 playerPanel(
                                     index: playerIndex, player: players[playerIndex], height: cellHeight,
+                                    showAvatar: !participantAvatars.isEmpty,
                                     seatNumber: showsSeatNumbers ? playerIndex + 1 : nil,
                                     scoreBottomInset: scoreBottomInset,
                                     nameInsets: EdgeInsets(
@@ -636,6 +647,7 @@ struct MultiScoreboardView: View {
         index: Int,
         player: MultiPlayerItem,
         height: CGFloat,
+        showAvatar: Bool = false,
         seatNumber: Int? = nil,
         scoreBottomInset: CGFloat = 0,
         nameInsets: EdgeInsets
@@ -674,15 +686,21 @@ struct MultiScoreboardView: View {
                 - nameScoreGap - scoreBottomInset
             // 下移只使用比分区的剩余留白，不侵占姓名或底部悬浮控件的净空。
             let scoreDownshift = min(18, max(0, (scoreAreaHeight - scoreLineHeight - 2) / 2))
-            let nameLabel = Text(player.name)
-                .font(typographySession.effectivePreference.font.swiftUIFont(
+            let nameLabel = ParticipantAvatarNameRow(
+                names: [player.name],
+                avatars: [player.avatar],
+                anyAvatar: showAvatar,
+                isTeam: false,
+                font: typographySession.effectivePreference.font.swiftUIFont(
                     size: typography.nameFontSize,
                     weight: .medium
-                ))
-                .foregroundColor(Color(hex: gridStyle.foregroundHex))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, Theme.sm)
+                ),
+                color: Color(hex: gridStyle.foregroundHex),
+                diameter: min(30, max(16, typography.nameFontSize * 0.7)),
+                lineLimit: 1,
+                minimumScaleFactor: 0.7
+            )
+            .padding(.horizontal, Theme.sm)
             let scoreLabel = Text("\(player.score)")
                 .font(typographySession.effectivePreference.font.swiftUIFont(size: typography.scoreFontSize))
                 .foregroundColor(Color(hex: gridStyle.foregroundHex))
@@ -1122,6 +1140,25 @@ struct MultiScoreboardView: View {
                     Text(NSLocalizedString("multi_score_edit_title", value: "编辑玩家", comment: ""))
                         .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(.white)
+
+                    ParticipantAvatarSlot(
+                        avatar: Binding(
+                            get: {
+                                guard players.indices.contains(index) else { return nil }
+                                return participantAvatars[AvatarSeatKeys.player(index)]
+                            },
+                            set: { avatar in
+                                participantAvatarsCaptured = true
+                                let seat = AvatarSeatKeys.player(index)
+                                if let clean = avatar?.normalized() { participantAvatars[seat] = clean }
+                                else { participantAvatars.removeValue(forKey: seat) }
+                                if players.indices.contains(index) { players[index].avatar = avatar }
+                            }
+                        ),
+                        name: playerEditName,
+                        isTeam: false,
+                        size: 34
+                    )
 
                     ScoreboardNameEditorField(
                         placeholder: NSLocalizedString("multi_score_rename_placeholder", value: "玩家名称", comment: ""),
@@ -1594,6 +1631,13 @@ struct MultiScoreboardView: View {
                     finished: gameFinished,
                     revision: 0
                 )
+                var avatars: [String: AvatarRef] = [:]
+                for (index, player) in players.enumerated() {
+                    if let avatar = player.avatar {
+                        avatars[LocalProjectionAvatarSeat.player(index)] = avatar
+                    }
+                }
+                compact.participantAvatars = avatars.isEmpty ? nil : avatars
                 let displayPlayers = players.enumerated().map { index, player in
                     ScoreboardDisplayPlayer(
                         id: "player_\(player.id)",
@@ -1688,7 +1732,15 @@ struct MultiScoreboardView: View {
             if !name2.isEmpty && names.count > 1 { names[1] = name2 }
         }
 
-        players = names.enumerated().map { MultiPlayerItem(id: $0.offset, name: $0.element, score: 0) }
+        participantAvatars = AvatarRef.sanitizeMap(setup.participantAvatars)
+        players = names.enumerated().map { index, name in
+            MultiPlayerItem(
+                id: index,
+                name: name,
+                score: 0,
+                avatar: participantAvatars[AvatarSeatKeys.player(index)]
+            )
+        }
         #if DEBUG
         if MarketingScreenshotFixture.isRequested("multi") {
             let scores = [12, 8, 15, 3]
@@ -1808,6 +1860,13 @@ struct MultiScoreboardView: View {
         if gameType == .uno {
             extraData["unoTargetScore"] = AnyCodable(effectiveTargetScore)
             extraData["unoRoundCount"] = AnyCodable(unoRoundCount)
+        }
+        if participantAvatarsCaptured {
+            extraData["participantAvatars"] = AnyCodable(
+                Dictionary(uniqueKeysWithValues: participantAvatars.map { seat, ref in
+                    (seat, ["kind": ref.kind.rawValue, "value": ref.value] as [String: String])
+                })
+            )
         }
 
         var winner: String?
