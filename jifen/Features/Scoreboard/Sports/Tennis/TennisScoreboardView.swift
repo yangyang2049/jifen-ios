@@ -90,6 +90,8 @@ struct TennisScoreboardView: View {
     @State private var pendingTapSide: MatchSide?
     @State private var pendingTapAt: Date = .distantPast
     @State private var tapGeneration = 0
+    @State private var participantAvatars: [String: AvatarRef] = [:]
+    @State private var participantAvatarsCaptured = false
 
     private let doubleTapWindow: TimeInterval = 0.24
 
@@ -169,6 +171,14 @@ struct TennisScoreboardView: View {
         ))
         _initialParticipantSelections = State(initialValue: initialResumeSessionId == nil ? (initialSetup?.participantSelections ?? [:]) : nil)
         _watchSessionId = State(initialValue: initialSetup?.linkedWatchSessionId)
+        let resumeRecord = initialResumeSessionId.flatMap { ScoreboardRecordManager.shared.getRecordById($0) }
+        _participantAvatars = State(initialValue: AvatarRef.sanitizeMap(
+            initialSetup?.participantAvatars ?? resumeRecord?.participantAvatarMap
+        ))
+        _participantAvatarsCaptured = State(initialValue:
+            initialSetup?.participantAvatars != nil
+                || resumeRecord?.extraData?["participantAvatars"] != nil
+        )
     }
 
     private var linkScoringLocked: Bool {
@@ -293,6 +303,7 @@ struct TennisScoreboardView: View {
                 }
                 if showGameOverDialog {
                     GameOverDialog(
+                        participantAvatarMap: participantAvatars,
                         winnerName: finishedWinnerName,
                         gameType: GameType(scoreCoreGameType: store.gameType) ?? .tennis,
                         resultText: store.state.rules.setScoringMode == .tiebreakOnly
@@ -439,6 +450,8 @@ struct TennisScoreboardView: View {
                 )
             }
             typographySession.switchStyleID(ScoreboardStyleID(scoreCoreGameType: store.gameType))
+            store.participantAvatars = participantAvatars
+            store.participantAvatarsCaptured = participantAvatarsCaptured
             syncEditNamesFromState()
             registerScoreboardSync()
             if let watchSessionId {
@@ -583,14 +596,20 @@ struct TennisScoreboardView: View {
         )
 
         return VStack(spacing: 0) {
-            Text(name)
-                .font(appearance.nameFont(size: nameSize, weight: .bold))
-                .foregroundStyle(appearance.elementForeground(
+            ParticipantAvatarNameRow(
+                names: [name],
+                avatars: [participantAvatars[AvatarSeatKeys.side(firstTeam: side == .left)]],
+                anyAvatar: !participantAvatars.isEmpty,
+                isTeam: false,
+                font: appearance.nameFont(size: nameSize, weight: .bold),
+                color: appearance.elementForeground(
                     .teamName,
                     slotKey: side == .left ? .sideLeft : .sideRight
-                ))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                ),
+                diameter: min(34, max(20, nameSize * 0.72)),
+                lineLimit: 1,
+                minimumScaleFactor: 0.6
+            )
                 .padding(.horizontal, 72)
                 .frame(maxWidth: .infinity)
                 .frame(height: nameRegionHeight, alignment: .bottom)
@@ -860,16 +879,28 @@ struct TennisScoreboardView: View {
     }
 
     private func tennisSinglesEditNameField(side: MatchSide) -> some View {
-        ScoreboardNameEditorField(
-            placeholder: NSLocalizedString("setup_player_name", value: "选手名称", comment: ""),
-            text: side == .left ? $editLeftName : $editRightName,
-            nameType: ScoreboardCommonNamePolicy.nameType(for: .tennis),
-            scoreboardFont: typographyPreference.font,
-            textColor: appearance.palette.control,
-            accessibilityIdentifier: side == .left
-                ? "tennis_left_name_edit"
-                : "tennis_right_name_edit"
-        )
+        let seat = AvatarSeatKeys.side(firstTeam: side == .left)
+        let name = side == .left ? editLeftName : editRightName
+        return HStack(spacing: 8) {
+            ParticipantAvatarSlot(
+                avatar: Binding(
+                    get: { participantAvatars[seat] },
+                    set: { updateTennisAvatar($0, seat: seat, name: name, type: ScoreboardCommonNamePolicy.nameType(for: .tennis)) }
+                ),
+                name: name,
+                size: 30
+            )
+            ScoreboardNameEditorField(
+                placeholder: NSLocalizedString("setup_player_name", value: "选手名称", comment: ""),
+                text: side == .left ? $editLeftName : $editRightName,
+                nameType: ScoreboardCommonNamePolicy.nameType(for: .tennis),
+                scoreboardFont: typographyPreference.font,
+                textColor: appearance.palette.control,
+                accessibilityIdentifier: side == .left
+                    ? "tennis_left_name_edit"
+                    : "tennis_right_name_edit"
+            )
+        }
     }
 
     private func tennisDoublesEditNameField(
@@ -878,23 +909,45 @@ struct TennisScoreboardView: View {
         let fallback = store.state.doublesPlayerNames?.indices.contains(slot) == true
             ? store.state.doublesPlayerNames?[slot] ?? ""
             : ""
-        return ScoreboardNameEditorField(
-            placeholder: NSLocalizedString("multi_score_player_default", value: "玩家", comment: ""),
-            text: Binding(
-                get: {
-                    guard editDoublesNames.indices.contains(slot) else { return fallback }
-                    return editDoublesNames[slot]
-                },
-                set: { value in
-                    guard editDoublesNames.indices.contains(slot) else { return }
-                    editDoublesNames[slot] = value
-                }
-            ),
-            nameType: .player,
-            scoreboardFont: typographyPreference.font,
-            textColor: appearance.palette.control,
-            accessibilityIdentifier: "tennis_doubles_player_\(slot)_edit"
-        )
+        let seat = AvatarSeatKeys.doubles(firstTeam: slot.isMultiple(of: 2), index: slot / 2)
+        return HStack(spacing: 8) {
+            ParticipantAvatarSlot(
+                avatar: Binding(
+                    get: { participantAvatars[seat] },
+                    set: { updateTennisAvatar($0, seat: seat, name: fallback, type: .player) }
+                ),
+                name: fallback,
+                size: 30
+            )
+            ScoreboardNameEditorField(
+                placeholder: NSLocalizedString("multi_score_player_default", value: "玩家", comment: ""),
+                text: Binding(
+                    get: {
+                        guard editDoublesNames.indices.contains(slot) else { return fallback }
+                        return editDoublesNames[slot]
+                    },
+                    set: { value in
+                        guard editDoublesNames.indices.contains(slot) else { return }
+                        editDoublesNames[slot] = value
+                    }
+                ),
+                nameType: .player,
+                scoreboardFont: typographyPreference.font,
+                textColor: appearance.palette.control,
+                accessibilityIdentifier: "tennis_doubles_player_\(slot)_edit"
+            )
+        }
+    }
+
+    private func updateTennisAvatar(_ avatar: AvatarRef?, seat: String, name: String, type: NameType) {
+        participantAvatarsCaptured = true
+        if let clean = avatar?.normalized() { participantAvatars[seat] = clean }
+        else { participantAvatars.removeValue(forKey: seat) }
+        store.participantAvatars = participantAvatars
+        store.participantAvatarsCaptured = participantAvatarsCaptured
+        Task { @MainActor in
+            _ = CommonNamesManager.shared.setAvatar(name: name, type: type, avatar: avatar)
+        }
     }
 
     private func tennisEditAdjustRow(
@@ -1186,19 +1239,26 @@ struct TennisScoreboardView: View {
         height: CGFloat
     ) -> some View {
         let showFlash = flashSlots.contains(slot) && flashActive
+        let seat = AvatarSeatKeys.doubles(firstTeam: slot.isMultiple(of: 2), index: slot / 2)
+        let avatar = participantAvatars[seat]
         return ZStack {
             if showFlash {
                 Color(red: 1, green: 215 / 255, blue: 0).opacity(0.45)
             }
-            Text(name)
-                .font(appearance.nameFont(size: fontSize, weight: .bold))
-                .foregroundStyle(appearance.hasElementColor(.playerName, slotKey: slot.isMultiple(of: 2) ? .sideLeft : .sideRight)
+            ParticipantAvatarNameRow(
+                names: [name],
+                avatars: [avatar],
+                anyAvatar: !participantAvatars.isEmpty,
+                font: appearance.nameFont(size: fontSize, weight: .bold),
+                color: appearance.hasElementColor(.playerName, slotKey: slot.isMultiple(of: 2) ? .sideLeft : .sideRight)
                     ? appearance.elementForeground(.playerName, slotKey: slot.isMultiple(of: 2) ? .sideLeft : .sideRight)
-                    : (isReceiver ? appearance.palette.secondary : appearance.palette.foreground.opacity(isServer ? 1 : 0.85)))
-                .styleElementSelectable(.playerName, slotKey: slot.isMultiple(of: 2) ? .sideLeft : .sideRight)
-                .lineLimit(1)
-                .minimumScaleFactor(0.65)
-                .padding(.horizontal, 36)
+                    : (isReceiver ? appearance.palette.secondary : appearance.palette.foreground.opacity(isServer ? 1 : 0.85)),
+                diameter: min(34, max(20, fontSize * 0.72)),
+                lineLimit: 1,
+                minimumScaleFactor: 0.65
+            )
+            .styleElementSelectable(.playerName, slotKey: slot.isMultiple(of: 2) ? .sideLeft : .sideRight)
+            .padding(.horizontal, 36)
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
@@ -1787,6 +1847,29 @@ struct TennisScoreboardView: View {
             rightGames: rightSide == .left ? state.leftGames : state.rightGames
         )
         let isDoubles = state.doublesPlayerNames != nil
+        var localAvatars: [String: AvatarRef] = [:]
+        if isDoubles {
+            if let avatar = participantAvatars[AvatarSeatKeys.doubles(firstTeam: leftSide == .left, index: 0)] {
+                localAvatars[LocalProjectionAvatarSeat.leftTop] = avatar
+            }
+            if let avatar = participantAvatars[AvatarSeatKeys.doubles(firstTeam: leftSide == .left, index: 1)] {
+                localAvatars[LocalProjectionAvatarSeat.leftBottom] = avatar
+            }
+            if let avatar = participantAvatars[AvatarSeatKeys.doubles(firstTeam: rightSide == .left, index: 0)] {
+                localAvatars[LocalProjectionAvatarSeat.rightTop] = avatar
+            }
+            if let avatar = participantAvatars[AvatarSeatKeys.doubles(firstTeam: rightSide == .left, index: 1)] {
+                localAvatars[LocalProjectionAvatarSeat.rightBottom] = avatar
+            }
+        } else {
+            if let avatar = participantAvatars[AvatarSeatKeys.side(firstTeam: leftSide == .left)] {
+                localAvatars[LocalProjectionAvatarSeat.left] = avatar
+            }
+            if let avatar = participantAvatars[AvatarSeatKeys.side(firstTeam: rightSide == .left)] {
+                localAvatars[LocalProjectionAvatarSeat.right] = avatar
+            }
+        }
+        compact.participantAvatars = localAvatars.isEmpty ? nil : localAvatars
         var displayPlayers: [ScoreboardDisplayPlayer]?
         if let names = state.doublesPlayerNames {
             let leftSlots = tennisDoublesDisplaySlots(screenSide: .left, logicalSide: leftSide)

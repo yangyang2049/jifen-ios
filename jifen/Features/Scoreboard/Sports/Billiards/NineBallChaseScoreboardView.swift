@@ -110,6 +110,8 @@ struct NineBallChaseScoreboardView: View {
     @State private var showEditPanel = false
     @State private var editPlayerNames: [String] = []
     @State private var editPlayerScores: [String] = []
+    @State private var participantAvatars: [String: AvatarRef] = [:]
+    @State private var participantAvatarsCaptured = false
     @State private var activeChasePlayer: Int?
     @State private var pendingTransfer: NineBallPendingTransfer?
     @State private var correctingSmallGoldPayer = false
@@ -242,6 +244,14 @@ struct NineBallChaseScoreboardView: View {
             showFinished = initial.finished
         }
 
+        let resumedAvatarRecord: ScoreboardRecord? = initialResumeSessionId.flatMap { sessionId in
+            if let record = ScoreboardRecordManager.shared.getRecordById(id) {
+                return record
+            }
+            guard id != sessionId else { return nil }
+            return ScoreboardRecordManager.shared.getRecordById(sessionId)
+        }
+
         let store = resumeBundle.map {
             BilliardsSessionStore(resumeBundle: $0, reducer: NineBallChaseReducer())
         } ?? BilliardsSessionStore(
@@ -264,6 +274,11 @@ struct NineBallChaseScoreboardView: View {
         _playerNames = State(initialValue: names)
         _showGameOverDialog = State(initialValue: showFinished)
         _initialParticipantSelections = State(initialValue: initialResumeSessionId == nil ? (initialSetup?.participantSelections ?? [:]) : nil)
+        _participantAvatars = State(initialValue: AvatarRef.sanitizeMap(
+            initialSetup?.participantAvatars ?? resumedAvatarRecord?.participantAvatarMap
+        ))
+        _participantAvatarsCaptured = State(initialValue: initialSetup?.participantAvatars != nil
+            || resumedAvatarRecord?.extraData?["participantAvatars"] != nil)
         _watchSessionId = State(initialValue: initialSetup?.linkedWatchSessionId)
     }
 
@@ -387,6 +402,7 @@ struct NineBallChaseScoreboardView: View {
             }
             if showGameOverDialog {
                 GameOverDialog(
+                    participantAvatarMap: participantAvatars,
                     winnerName: finishedWinnerName,
                     gameType: .nineBall,
                     multiNames: (0..<state.playerCount).map { playerName($0) },
@@ -669,17 +685,27 @@ struct NineBallChaseScoreboardView: View {
             VStack(spacing: 0) {
                 Group {
                     if showEditPanel {
-                        ScoreboardNameEditorField(
-                            placeholder: NSLocalizedString("multi_score_player_default", value: "玩家", comment: ""),
-                            text: Binding(
-                                get: { editPlayerNames[safe: player] ?? "" },
-                                set: { if editPlayerNames.indices.contains(player) { editPlayerNames[player] = $0 } }
-                            ),
-                            nameType: ScoreboardCommonNamePolicy.nameType(for: .nineBall),
-                            scoreboardFont: typographySession.effectivePreference.font,
-                            textColor: appearance.palette.control,
-                            accessibilityIdentifier: "nine_ball_player_\(player)_name_editor"
-                        )
+                        HStack(spacing: 8) {
+                            ParticipantAvatarSlot(
+                                avatar: Binding(
+                                    get: { participantAvatars[AvatarSeatKeys.player(player)] },
+                                    set: { updateParticipantAvatar($0, for: player) }
+                                ),
+                                name: playerName(player),
+                                size: 30
+                            )
+                            ScoreboardNameEditorField(
+                                placeholder: NSLocalizedString("multi_score_player_default", value: "玩家", comment: ""),
+                                text: Binding(
+                                    get: { editPlayerNames[safe: player] ?? "" },
+                                    set: { if editPlayerNames.indices.contains(player) { editPlayerNames[player] = $0 } }
+                                ),
+                                nameType: ScoreboardCommonNamePolicy.nameType(for: .nineBall),
+                                scoreboardFont: typographySession.effectivePreference.font,
+                                textColor: appearance.palette.control,
+                                accessibilityIdentifier: "nine_ball_player_\(player)_name_editor"
+                            )
+                        }
                     } else {
                         HStack(spacing: compact ? 6 : 8) {
                             if state.usesRackRules {
@@ -691,8 +717,20 @@ struct NineBallChaseScoreboardView: View {
                                     .opacity(player == state.breakerPlayer ? 1 : 0)
                                     .accessibilityHidden(true)
                             }
-                            Text(playerName(player))
-                                .minimumScaleFactor(0.6)
+                            ParticipantAvatarNameRow(
+                                names: [playerName(player)],
+                                avatars: [participantAvatars[AvatarSeatKeys.player(player)]],
+                                anyAvatar: !participantAvatars.isEmpty,
+                                font: typographySession.effectivePreference.font.swiftUIFont(
+                                    size: typography.nameFontSize,
+                                    weight: .semibold
+                                ),
+                                color: appearance.theme.palette.foreground,
+                                diameter: min(30, max(20, typography.nameFontSize * 0.72)),
+                                spacing: compact ? 5 : 6,
+                                lineLimit: 1,
+                                minimumScaleFactor: 0.6
+                            )
                         }
                     }
                 }
@@ -1343,6 +1381,20 @@ struct NineBallChaseScoreboardView: View {
         showEditPanel = true
     }
 
+    private func updateParticipantAvatar(_ avatar: AvatarRef?, for player: Int) {
+        participantAvatarsCaptured = true
+        let seat = AvatarSeatKeys.player(player)
+        if let clean = avatar?.normalized() {
+            participantAvatars[seat] = clean
+        } else {
+            participantAvatars.removeValue(forKey: seat)
+        }
+        let name = playerName(player)
+        Task { @MainActor in
+            _ = CommonNamesManager.shared.setAvatar(name: name, type: .player, avatar: avatar)
+        }
+    }
+
     private func adjustEditingScore(player: Int, delta: Int) {
         guard showEditPanel, !scoringLocked, editPlayerScores.indices.contains(player) else { return }
         let current = Int(editPlayerScores[player]) ?? state.playerPoints[safe: player] ?? 0
@@ -1776,6 +1828,19 @@ struct NineBallChaseScoreboardView: View {
             finished: state.finished,
             revision: 0
         )
+        var localAvatars: [String: AvatarRef] = [:]
+        if state.playerCount <= 2, let avatar = participantAvatars[AvatarSeatKeys.player(0)] {
+            localAvatars[LocalProjectionAvatarSeat.left] = avatar
+        }
+        if state.playerCount <= 2, let avatar = participantAvatars[AvatarSeatKeys.player(1)] {
+            localAvatars[LocalProjectionAvatarSeat.right] = avatar
+        }
+        for index in 0..<state.playerCount {
+            if let avatar = participantAvatars[AvatarSeatKeys.player(index)] {
+                localAvatars[LocalProjectionAvatarSeat.player(index)] = avatar
+            }
+        }
+        compact.participantAvatars = localAvatars.isEmpty ? nil : localAvatars
         let displayPlayers = (0..<state.playerCount).map { index in
             ScoreboardDisplayPlayer(
                 id: "player_\(index)",
@@ -1883,6 +1948,7 @@ struct NineBallChaseScoreboardView: View {
                 "chaseRuleFamily": state.config.ruleFamily.rawValue,
                 "chaseRackFouls": state.rackFouls
             ],
+            participantAvatars: participantAvatarsCaptured ? participantAvatars : nil,
             projectConfiguration: [
                 "playerCount": state.playerCount,
                 "nineBallBigGold": state.config.bigGold,

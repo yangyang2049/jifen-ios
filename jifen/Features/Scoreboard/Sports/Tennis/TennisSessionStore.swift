@@ -52,6 +52,8 @@ final class TennisSessionStore {
     let sessionId: UUID
     let startedAt: Date
     var voiceAnnouncementEnabled: Bool = false
+    var participantAvatars: [String: AvatarRef] = [:]
+    var participantAvatarsCaptured = false
 
     convenience init(
         leftName: String,
@@ -171,12 +173,15 @@ final class TennisSessionStore {
             intent: .reset,
             at: Int64(Date().timeIntervalSince1970 * 1_000)
         ).state
-        return TennisSessionStore(
+        let fresh = TennisSessionStore(
             gameType: gameType,
             state: resetState,
             voiceAnnouncementEnabled: voiceAnnouncementEnabled,
             resumeRepository: resumeRepository
         )
+        fresh.participantAvatars = participantAvatars
+        fresh.participantAvatarsCaptured = participantAvatarsCaptured
+        return fresh
     }
 
     func setVoiceAnnouncementEnabled(_ enabled: Bool) {
@@ -586,6 +591,9 @@ final class TennisSessionStore {
             detailedActions: actions,
             setResults: ScoreboardRecordActionAdapter.setResults(from: actions),
             totalScoreChanges: actions.count,
+            extraData: participantAvatarsCaptured
+                ? ScoreboardRecord.avatarExtraData(participantAvatars, force: true)
+                : nil,
             projectConfiguration: ScoreboardRecordConfiguration.tennis(
                 gameType: gameType,
                 state: state,

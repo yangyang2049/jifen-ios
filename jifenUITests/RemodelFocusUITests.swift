@@ -57,7 +57,17 @@ final class RemodelFocusUITests: XCTestCase {
 
         XCTAssertTrue(selectTab("计分", in: app))
         XCTAssertTrue(openCatalogCard("tennis", label: "网球", in: app))
-        tapStart(in: app)
+        let watchGuideClose = app.buttons["linked_score_watch_start_guide_close"]
+        if watchGuideClose.waitForExistence(timeout: 1.5) {
+            XCTAssertTrue(watchGuideClose.isHittable, "Watch start guide close is not tappable")
+            watchGuideClose.tap()
+        }
+        let avatarEntry = app.buttons["setup_participant_avatar"].firstMatch
+        XCTAssertTrue(
+            avatarEntry.waitForExistence(timeout: 3),
+            "Tennis setup missing the participant avatar entry"
+        )
+        XCTAssertTrue(startTennisSetup(in: app), "Tennis setup did not dismiss into the scoreboard")
         XCUIDevice.shared.orientation = .landscapeLeft
         let back = app.descendants(matching: .any)["scoreboard_back_button"]
         XCTAssertTrue(back.waitForExistence(timeout: 10))
@@ -285,6 +295,26 @@ final class RemodelFocusUITests: XCTestCase {
                 return
             }
         }
+    }
+
+    private func startTennisSetup(in app: XCUIApplication) -> Bool {
+        let start = app.buttons["sports_setup_start"]
+        guard start.waitForExistence(timeout: 6) else {
+            XCTFail("Tennis setup missing sports_setup_start; buttons=\(app.buttons.allElementsBoundByIndex.map(\.label))")
+            return false
+        }
+        let reachable = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: start)
+        guard XCTWaiter.wait(for: [reachable], timeout: 5) == .completed else {
+            XCTFail("sports_setup_start is not hittable; frame=\(start.frame)")
+            return false
+        }
+        start.tap()
+        let dismissed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: start)
+        guard XCTWaiter.wait(for: [dismissed], timeout: 4) == .completed else {
+            XCTFail("Tennis setup did not start; start frame=\(start.frame)")
+            return false
+        }
+        return true
     }
 
     private func firstHittable(among ids: [String], in app: XCUIApplication) -> XCUIElement? {

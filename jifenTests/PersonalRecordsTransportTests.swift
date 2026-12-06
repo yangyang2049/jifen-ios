@@ -268,6 +268,50 @@ private nonisolated final class GroupResponseGate: @unchecked Sendable {
         }
     }
 
+    func testDeferredAvatarRecordDoesNotBlockUnrelatedOrClearTheLocalIntent() async throws {
+        let f = try await fixture(), server = IdentityTransportServer()
+        IdentityTransportProtocol.register(f.token) { server.respond($0) }
+        let missing = String(repeating: "c", count: 64)
+        var deferred = ScoreboardRecord(id: "avatar-pending", gameType: .pingpong, startTime: Date(), team1Name: "YY", team2Name: "Bob", team1FinalScore: 11, team2FinalScore: 9, totalScoreChanges: 1)
+        deferred.extraData = ScoreboardRecord.avatarExtraData(["left": .asset(missing)])
+        let plain = ScoreboardRecord(id: "avatar-unrelated", gameType: .pingpong, startTime: Date(), team1Name: "YY", team2Name: "Bob", team1FinalScore: 12, team2FinalScore: 9, totalScoreChanges: 1)
+        try f.identity.registerRecord(deferred.id); try f.identity.registerRecord(plain.id)
+        let setup = sync(f, records: [deferred, plain])
+        await setup.sessionDidAuthenticate(userId: "account")
+        // Capture the two local records without pushing: retryBlockedRecords()
+        // persists the same AccountState that a real sync uses.
+        await setup.retryBlockedRecords()
+        setup.signedOut(explicit: false)
+        let journalURL = f.root.appendingPathComponent("cloud.json")
+        var root = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: Data(contentsOf: journalURL)) as? [String: Any]
+        )
+        var accounts = try XCTUnwrap(root["accounts"] as? [String: Any])
+        var account = try XCTUnwrap(accounts["account"] as? [String: Any])
+        let sourceOutbox = try XCTUnwrap(account["outbox"] as? [[String: Any]])
+        XCTAssertEqual(sourceOutbox.compactMap { $0["recordKey"] as? String }, [deferred.id, plain.id])
+        account["pushBatchLimit"] = 1
+        accounts["account"] = account
+        root["accounts"] = accounts
+        let journalData = try JSONSerialization.data(withJSONObject: root)
+        try journalData.write(to: journalURL, options: .atomic)
+        let service = sync(f, records: [deferred, plain])
+        await service.sessionDidAuthenticate(userId: "account"); await service.synchronizeNow()
+        XCTAssertTrue(server.pushedKeys.contains(plain.id), "A later independent record must use the next batch")
+        XCTAssertFalse(server.pushedKeys.contains(deferred.id))
+        XCTAssertEqual(server.pushAttempts.count, 1)
+        XCTAssertEqual(server.pushAttempts.first?.count, 1)
+        XCTAssertEqual(service.pendingCount, 1)
+        let journal = try accountJournal(f)
+        let outbox = journal["outbox"] as? [[String: Any]] ?? []
+        XCTAssertEqual(outbox.compactMap { $0["recordKey"] as? String }, [deferred.id])
+        let envelope = outbox.first?["envelope"] as? [String: Any]
+        let extra = envelope?["nativePayload"] as? [String: Any]
+        let avatarData = (extra?["extraData"] as? [String: Any])?["participantAvatars"] as? [String: Any]
+        XCTAssertEqual((avatarData?["left"] as? [String: Any])?["value"] as? String, missing)
+        service.signedOut(explicit: false); await cleanup(f)
+    }
+
     func testCompactedIdentityReceiptUsesProofOrRetainsOriginalIntentWithoutBlockingRecords() async throws {
         for proven in [true, false] {
             let f = try await fixture(), server = IdentityTransportServer(); server.expiredIdentity = true; server.mismatchedIdentityProof = !proven

@@ -809,4 +809,30 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(ScoreboardMatchClockSession.formatElapsed(61), "01:01")
         XCTAssertEqual(ScoreboardMatchClockSession.formatElapsed(3_661), "1:01:01")
     }
+
+    func testFailedAvatarDigestOnlySuppressesThatOpinion() {
+        let failed = String(repeating: "a", count: 64)
+        let uploaded = String(repeating: "b", count: 64)
+        func record(_ name: String, kind: String? = nil, value: String? = nil, updatedAt: Int64? = nil) -> CloudNameRecord {
+            CloudNameRecord(type: "PLAYER", name: name, useCount: 0, lastUsed: 0, createTime: 0, updatedAt: 0,
+                avatarKind: kind, avatarValue: value, avatarUpdatedAt: updatedAt)
+        }
+        let names = [
+            record("pending", kind: "asset", value: failed, updatedAt: 10),
+            record("clear", updatedAt: 20),
+            record("uploaded", kind: "asset", value: uploaded, updatedAt: 30),
+            record("preset", kind: "preset", value: "fox", updatedAt: 40),
+            record("plain")
+        ]
+        let result = CommonDataCloudSyncManager.uploadableNames(names, failedAvatarShas: [failed])
+        XCTAssertEqual(result.count, names.count)
+        XCTAssertNil(result[0].avatarKind)
+        XCTAssertNil(result[0].avatarValue)
+        XCTAssertNil(result[0].avatarUpdatedAt, "A deferred avatar must become no opinion, not an explicit clear")
+        XCTAssertNil(result[1].avatarKind, "An explicit clear must still be sent")
+        XCTAssertEqual(result[1].avatarUpdatedAt, 20)
+        XCTAssertEqual(result[2].avatarValue, uploaded)
+        XCTAssertEqual(result[3].avatarValue, "fox")
+        XCTAssertNil(result[4].avatarUpdatedAt)
+    }
 }

@@ -18,7 +18,7 @@ nonisolated struct CommonDataLimits: Codable, Equatable, Sendable {
     var PLACE: Int = 50
 }
 
-nonisolated private struct CloudNameRecord: Codable, Hashable, Sendable {
+nonisolated struct CloudNameRecord: Codable, Hashable, Sendable {
     var type: String
     var name: String
     var useCount: Int
@@ -333,23 +333,36 @@ final class CommonDataCloudSyncManager {
         phase = .syncing
         lastError = nil
         captureLocalChanges()
-        do {
-            try await uploadReferencedAvatarAssets()
-        } catch {
-            lastError = error.localizedDescription
-            phase = .failed
-            inFlight = false
-            schedule(reason: "avatar_upload_retry", delaySeconds: retryDelays[min(retryIndex, retryDelays.count - 1)])
-            retryIndex = min(retryIndex + 1, retryDelays.count - 1)
-            return
-        }
         let requestEpoch = CommonDataSyncEpoch(
             userId: userId,
             sessionRevision: sessionRevision,
             mutationRevision: localMutationRevision
         )
+        let failedAvatarShas = await uploadReferencedAvatarAssets(
+            userId: userId,
+            sessionRevision: requestEpoch.sessionRevision
+        )
+        // The account or its token may have changed while the uploads were in
+        // flight. Never send this account's names under the next session.
+        guard requestEpoch.belongsTo(userId: activeUserId, sessionRevision: sessionRevision) else {
+            inFlight = false
+            if pendingAfterFlight {
+                pendingAfterFlight = false
+                await syncNow(reason: "session_followup", force: true)
+            }
+            return
+        }
+        if !failedAvatarShas.isEmpty {
+            lastError = APIClientError.invalidResponse.localizedDescription
+            phase = .failed
+            schedule(
+                reason: "avatar_upload_retry",
+                delaySeconds: retryDelays[min(retryIndex, retryDelays.count - 1)]
+            )
+            retryIndex = min(retryIndex + 1, retryDelays.count - 1)
+        }
         let request = CommonDataSyncRequest(
-            names: Array(state.names.prefix(500)),
+            names: Self.uploadableNames(Array(state.names.prefix(500)), failedAvatarShas: failedAvatarShas),
             places: Array(state.places.prefix(500)),
             deletedNames: Array(state.deletedNames.prefix(500)),
             deletedPlaces: Array(state.deletedPlaces.prefix(500))
@@ -370,7 +383,7 @@ final class CommonDataCloudSyncManager {
             ) {
                 apply(snapshot, ownerUserId: userId)
                 await downloadMissingAvatarAssets(in: snapshot)
-                retryIndex = 0
+                if state.avatarUploadFailureShas.isEmpty { retryIndex = 0 }
                 phase = lastError == nil ? .synced : .failed
             } else if requestEpoch.belongsTo(userId: activeUserId, sessionRevision: sessionRevision) {
                 // Local edits made during the request stay authoritative until
@@ -414,7 +427,7 @@ final class CommonDataCloudSyncManager {
             ) {
                 apply(snapshot, ownerUserId: userId)
                 await downloadMissingAvatarAssets(in: snapshot)
-                retryIndex = 0
+                if state.avatarUploadFailureShas.isEmpty { retryIndex = 0 }
                 phase = lastError == nil ? .synced : .failed
                 if lastError == nil { lastError = nil }
             } else if requestEpoch.belongsTo(userId: activeUserId, sessionRevision: sessionRevision) {
@@ -455,22 +468,35 @@ final class CommonDataCloudSyncManager {
 
     private func apply(_ snapshot: CommonDataSnapshot, ownerUserId: String) {
         applyingRemote = true
-        let teamAvatars = cloudAvatarRecords(snapshot.names.filter { $0.type == "TEAM" })
-        let playerAvatars = cloudAvatarRecords(snapshot.names.filter { $0.type == "PLAYER" })
+        let deferredAvatarShas = state.avatarUploadFailureShas
+        let teamNames = snapshot.names.filter { $0.type == "TEAM" }.map(\.name)
+        let playerNames = snapshot.names.filter { $0.type == "PLAYER" }.map(\.name)
+        let teamAvatars = mergingDeferredAvatars(
+            cloudAvatarRecords(snapshot.names.filter { $0.type == "TEAM" }),
+            names: teamNames,
+            type: .team,
+            deferredShas: deferredAvatarShas
+        )
+        let playerAvatars = mergingDeferredAvatars(
+            cloudAvatarRecords(snapshot.names.filter { $0.type == "PLAYER" }),
+            names: playerNames,
+            type: .player,
+            deferredShas: deferredAvatarShas
+        )
         CommonNamesManager.shared.replaceNamesFromCloud(
-            snapshot.names.filter { $0.type == "TEAM" }.map(\.name),
+            teamNames,
             type: .team,
             avatarRecords: teamAvatars
         )
         CommonNamesManager.shared.replaceNamesFromCloud(
-            snapshot.names.filter { $0.type == "PLAYER" }.map(\.name),
+            playerNames,
             type: .player,
             avatarRecords: playerAvatars
         )
         CommonPlacesManager.shared.replacePlacesFromCloud(snapshot.places.map(\.name))
         applyingRemote = false
         let now = snapshot.serverTime ?? nowMillis
-        state = PersistedCommonDataState(
+        var next = PersistedCommonDataState(
             ownerUserId: ownerUserId,
             names: snapshot.names,
             places: snapshot.places,
@@ -479,17 +505,43 @@ final class CommonDataCloudSyncManager {
             lastSyncAt: now,
             limits: snapshot.limits ?? state.limits
         )
+        // Uploaded digests and deferred local intents survive a server snapshot;
+        // otherwise every sync would re-upload or forget a pending avatar.
+        next.uploadedAvatarShas = state.uploadedAvatarShas
+        next.avatarUploadFailureShas = deferredAvatarShas
+        state = next
         limits = state.limits
         lastTrimmedTotal = snapshot.trimmed?.total ?? 0
         lastSyncAt = Date(timeIntervalSince1970: Double(now) / 1000)
         persist()
     }
 
+    /// Cloud records and local records use different key normalization. Keep
+    /// the local avatar when its digest is still deferred so the next retry can
+    /// upload it instead of silently erasing the user's choice.
+    private func mergingDeferredAvatars(
+        _ incoming: [String: CommonNameAvatarRecord],
+        names: [String],
+        type: NameType,
+        deferredShas: Set<String>
+    ) -> [String: CommonNameAvatarRecord] {
+        guard !deferredShas.isEmpty else { return incoming }
+        var merged = incoming
+        let local = CommonNamesManager.shared.avatarRecords(for: names, type: type)
+        for (key, record) in local {
+            guard let sha = record.ref?.assetSha256, deferredShas.contains(sha) else { continue }
+            if (merged[key]?.updatedAt ?? Int64.min) <= record.updatedAt {
+                merged[key] = record
+            }
+        }
+        return merged
+    }
+
     private func cloudAvatarRecords(_ names: [CloudNameRecord]) -> [String: CommonNameAvatarRecord] {
         var result: [String: CommonNameAvatarRecord] = [:]
         for item in names {
             guard let updatedAt = item.avatarUpdatedAt, updatedAt > 0 else { continue }
-            result[item.name] = CommonNameAvatarRecord(
+            result[normalized(item.name)] = CommonNameAvatarRecord(
                 kind: item.avatarKind,
                 value: item.avatarValue,
                 updatedAt: updatedAt
@@ -498,15 +550,29 @@ final class CommonDataCloudSyncManager {
         return result
     }
 
-    /// Upload every locally referenced asset before any metadata that points
-    /// at it. A failure stops the round: syncing a dangling digest would make
-    /// another device show a broken avatar.
-    func ensureAvatarAssetsUploaded(_ shas: Set<String>) async throws {
-        let pending = shas.filter { !state.uploadedAvatarShas.contains($0) && LocalAvatarStore.shared.hasAsset($0) }
-        guard !pending.isEmpty else { return }
+    /// Uploads only the avatar digests referenced by this round's metadata.
+    /// Returns digests that cannot be confirmed. A caller must omit references
+    /// to those digests from the same round; the local intent stays persisted
+    /// and is retried on its own.
+    @discardableResult
+    func uploadAvatarAssets(
+        _ shas: Set<String>,
+        userId: String? = nil,
+        sessionRevision: UInt64? = nil
+    ) async -> Set<String> {
+        let pending = shas.filter { !state.uploadedAvatarShas.contains($0) }
+        guard !pending.isEmpty else { return [] }
         let revision = await client.authSessionRevision()
+        var failed = Set<String>()
+        var abandoned = false
         for sha in pending.sorted() {
-            guard let data = LocalAvatarStore.shared.readBytes(for: sha) else { continue }
+            if let userId, activeUserId != userId { abandoned = true; failed.formUnion(pending); break }
+            if let sessionRevision, self.sessionRevision != sessionRevision { abandoned = true; failed.formUnion(pending); break }
+            guard LocalAvatarStore.shared.hasAsset(sha),
+                  let data = LocalAvatarStore.shared.readBytes(for: sha) else {
+                failed.insert(sha)
+                continue
+            }
             let boundary = "AvatarBoundary-" + UUID().uuidString
             var multipart = Data()
             multipart.append(Data("--\(boundary)\r\n".utf8))
@@ -514,24 +580,61 @@ final class CommonDataCloudSyncManager {
             multipart.append(Data("Content-Type: image/jpeg\r\n\r\n".utf8))
             multipart.append(data)
             multipart.append(Data("\r\n--\(boundary)--\r\n".utf8))
-            let response: CommonAvatarUploadResponse = try await client.upload(
-                "/api/common-data/avatars",
-                multipartBody: multipart,
-                boundary: boundary,
-                requiresAuth: true,
-                expectedAuthRevision: revision
-            )
-            guard response.sha256.lowercased() == sha else { throw APIClientError.invalidResponse }
-            state.uploadedAvatarShas.insert(sha)
-            state.avatarUploadFailureShas.remove(sha)
-            persist()
+            do {
+                let response: CommonAvatarUploadResponse = try await client.upload(
+                    "/api/common-data/avatars",
+                    multipartBody: multipart,
+                    boundary: boundary,
+                    requiresAuth: true,
+                    expectedAuthRevision: revision
+                )
+                guard response.sha256.lowercased() == sha else { throw APIClientError.invalidResponse }
+                state.uploadedAvatarShas.insert(sha)
+                state.avatarUploadFailureShas.remove(sha)
+            } catch {
+                // Keep trying the remaining digests: one unsupported or
+                // oversized avatar must not strand unrelated metadata.
+                failed.insert(sha)
+            }
         }
+        guard !abandoned else { return failed }
+        state.avatarUploadFailureShas.subtract(pending.subtracting(failed))
+        state.avatarUploadFailureShas.formUnion(failed)
+        persist()
+        return failed
     }
 
-    private func uploadReferencedAvatarAssets() async throws {
-        try await ensureAvatarAssetsUploaded(
-            Set(CommonNamesManager.shared.allAvatarRefs().compactMap(\.assetSha256))
+    /// Strict wrapper for callers that cannot continue without every asset.
+    func ensureAvatarAssetsUploaded(_ shas: Set<String>) async throws {
+        let failed = await uploadAvatarAssets(shas)
+        guard failed.isEmpty else { throw APIClientError.invalidResponse }
+    }
+
+    private func uploadReferencedAvatarAssets(userId: String, sessionRevision: UInt64) async -> Set<String> {
+        await uploadAvatarAssets(
+            Set(CommonNamesManager.shared.allAvatarRefs().compactMap(\.assetSha256)),
+            userId: userId,
+            sessionRevision: sessionRevision
         )
+    }
+
+    /// Drops a pending avatar opinion when its digest could not be confirmed.
+    /// An explicit clear has no digest and must still be sent; a deferred
+    /// avatar becomes "no opinion" rather than a dangling reference or a clear.
+    nonisolated static func uploadableNames(
+        _ names: [CloudNameRecord],
+        failedAvatarShas: Set<String>
+    ) -> [CloudNameRecord] {
+        guard !failedAvatarShas.isEmpty else { return names }
+        return names.map { item in
+            guard let sha = AvatarRef.fromCloud(kind: item.avatarKind, value: item.avatarValue)?.assetSha256,
+                  failedAvatarShas.contains(sha) else { return item }
+            var copy = item
+            copy.avatarKind = nil
+            copy.avatarValue = nil
+            copy.avatarUpdatedAt = nil
+            return copy
+        }
     }
 
     func ensureAvatarAssetsDownloaded(_ shas: Set<String>) async throws {
