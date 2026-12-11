@@ -516,6 +516,24 @@ enum DisplayStateWireCodec {
         "leftDisplayScore", "rightDisplayScore", "leftDetail", "rightDetail", "resultScoreLevel"
     ]
 
+    /// S1 project checkpoints carry the rule snapshot and server/rotation
+    /// metadata in `sportState`. These keys are shared by every S1 game type
+    /// (simple score, badminton, table tennis, volleyball, football, ...).
+    private static let s1SportKeys: Set<String> = [
+        "matchCompletionMode", "maxSets", "pointsToSet", "pointCap", "winByTwo",
+        "autoChangeSides", "decidingSetSideSwitchPoint", "finalSetPointsToWin",
+        "badmintonMode", "competitionFormat", "forfeitWinnerId", "clockStage",
+        "receiverSlotIndex", "team0CourtOrderSwapped", "team1CourtOrderSwapped",
+        "serverVisualSlot", "doublesLeftTopName", "doublesLeftBottomName",
+        "doublesRightTopName", "doublesRightBottomName"
+    ]
+
+    private static let s1GameTypes: Set<String> = [
+        "simple_score", "badminton", "badminton_doubles", "pingpong", "pingpong_doubles",
+        "volleyball", "beach_volleyball", "air_volleyball", "football", "football_5v5",
+        "shuttlecock", "squash"
+    ]
+
     private static let sportKeysByGameType: [String: Set<String>] = [
         "badminton": ["badmintonServerSide", "competitionFormat", "ruleProfileVersion", "layoutKind", "teamCourtPlayers",
                       "badmintonTeam0YellowCount", "badmintonTeam0RedCount", "badmintonTeam0Disqualified",
@@ -547,10 +565,10 @@ enum DisplayStateWireCodec {
                       "chaseSmallGoldAllPay", "chaseGoldRetainsBreak", "chaseRuleFamily", "chasePointScheme", "chaseBreakRule", "chaseHandoffEnabled", "chaseTotalRacks", "chaseRackFouls"],
         "archery_dual": ["archeryCurrentShooter"],
         "basketball": ["basketballRuleSet", "basketballPeriodSeconds", "basketballOvertimeSeconds", "basketballCurrentPeriod", "basketballIsOT", "basketballLeftFouls", "basketballRightFouls",
-                       "basketballGameTime", "basketballShotTime", "basketballGameRunning", "basketballShotRunning",
+                       "basketballGameTime", "basketballShotTime", "basketballGameTimeMs", "basketballShotTimeMs", "basketballGameRunning", "basketballShotRunning",
                        "basketballClockRevision", "basketballClockStarted"],
         "three_basketball": ["basketballCurrentPeriod", "basketballIsOT", "basketballLeftFouls", "basketballRightFouls",
-                             "basketballGameTime", "basketballShotTime", "basketballGameRunning", "basketballShotRunning",
+                             "basketballGameTime", "basketballShotTime", "basketballGameTimeMs", "basketballShotTimeMs", "basketballGameRunning", "basketballShotRunning",
                              "basketballClockRevision", "basketballClockStarted"],
         "basketball_training": ["trainingMode", "trainingPoints",
                                 "trainingOneMade", "trainingOneMiss", "trainingTwoMade", "trainingTwoMiss",
@@ -565,8 +583,11 @@ enum DisplayStateWireCodec {
     private static func projectSportState(_ state: ScoreboardDisplayState) -> [String: Any]? {
         guard let sportState = state.sportState, !sportState.isEmpty else { return nil }
         var allowed = commonSportKeys.union(sportKeysByGameType[state.gameType] ?? [])
+        if s1GameTypes.contains(state.gameType) {
+            allowed.formUnion(s1SportKeys)
+        }
         if state.gameType == "basketball" || state.gameType == "three_basketball" {
-            allowed.formUnion(["basketballGameTime", "basketballShotTime", "basketballClockRevision",
+            allowed.formUnion(["basketballGameTime", "basketballShotTime", "basketballGameTimeMs", "basketballShotTimeMs", "basketballClockRevision",
                                "basketballGameRunning", "basketballShotRunning", "basketballClockStarted"])
         }
         var projected: [String: Any] = [:]

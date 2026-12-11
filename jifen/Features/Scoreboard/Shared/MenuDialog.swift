@@ -61,6 +61,7 @@ enum ScoreboardMenuActionPolicy {
 
 enum ScoreboardMenuActionID: String {
     case exchangeSide
+    case coScoreInvite
 }
 
 // MARK: - Default items (aligned with HarmonyOS groups)
@@ -263,6 +264,8 @@ enum ScoreboardMenuItemBuilder {
 // MARK: - Dialog
 
 struct MenuDialog: View {
+    @Environment(\.inviteFromScoreboard) private var inviteFromScoreboard
+
     @Environment(\.scoreboardUsageHintCoordinator) private var usageHintCoordinator
     @Environment(\.scoreboardUsageHintPresenter) private var usageHintPresenter
     let isVisible: Bool
@@ -330,11 +333,20 @@ struct MenuDialog: View {
     private let confirmBackground = Theme.accentColor.opacity(0.55)
 
     private var resolvedItems: [ScoreboardMenuItem] {
-        items ?? ScoreboardMenuItemBuilder.defaultItems(
+        var resolved = items ?? ScoreboardMenuItemBuilder.defaultItems(
             showEndGame: showEndGame,
             showExchangeSide: showExchangeSide,
             resetConfirming: resetConfirming
         )
+        if inviteFromScoreboard != nil, !resolved.contains(where: { $0.action == ScoreboardMenuActionID.coScoreInvite.rawValue }) {
+            resolved.append(ScoreboardMenuItem(
+                title: NSLocalizedString("co_score_entry", value: "邀请一起计分", comment: ""),
+                action: ScoreboardMenuActionID.coScoreInvite.rawValue,
+                group: .sync,
+                icon: "person.badge.plus"
+            ))
+        }
+        return resolved
     }
 
     private var syncItems: [ScoreboardMenuItem] {
@@ -731,6 +743,11 @@ struct MenuDialog: View {
         Button {
             guard item.enabled else { return }
             trackMenuAction(item)
+            if item.action == ScoreboardMenuActionID.coScoreInvite.rawValue, let inviteFromScoreboard {
+                onClose()
+                DispatchQueue.main.async(execute: inviteFromScoreboard)
+                return
+            }
             if item.action == "usageHint" {
                 onClose()
                 // Let the menu leave the hierarchy before presenting the

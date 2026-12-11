@@ -53,6 +53,7 @@ struct ShotTrainingScoreboardView: View {
     /// 鸿蒙端 FREE_ENTRY_SIDE_PROMPT_DURATION_MS
     private static let entrySidePromptDuration: TimeInterval = 2
 
+    private let room: NativeRoomProjectBridge?
     @State private var training: ShotTrainingSession
     @State private var watchSessionId: UUID?
     @State private var appliedWatchMatchGeneration: UInt64?
@@ -76,12 +77,14 @@ struct ShotTrainingScoreboardView: View {
         onSetupConsumed: (() -> Void)? = nil,
         onNavigationBack: (() -> Void)? = nil,
         initialShowMenu: Bool = false,
-        initialToastMessage: String? = nil
+        initialToastMessage: String? = nil,
+        room: NativeRoomProjectBridge? = nil
     ) {
         self.initialSetup = initialSetup
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
         self.onNavigationBack = onNavigationBack
+        self.room = room
         _showMenu = State(initialValue: initialShowMenu)
         _showToast = State(initialValue: initialToastMessage != nil)
         _toastMessage = State(initialValue: initialToastMessage ?? "")
@@ -143,7 +146,7 @@ struct ShotTrainingScoreboardView: View {
     }
 
     private var scoringLocked: Bool {
-        watchSessionId != nil && (!watchLinkService.canEditLinkedMatch)
+        room?.readOnly == true || (watchSessionId != nil && !watchLinkService.canEditLinkedMatch)
     }
 
     private var currentFinishedRecordID: String? {
@@ -154,6 +157,9 @@ struct ShotTrainingScoreboardView: View {
 
     var body: some View {
         board
+            .observeSpecialtyRoom(room) { state in
+                if let session = TrainingRoomRules().trainingSession(state) { training = session }
+            }
             .onChange(of: watchLinkService.incomingSnapshot) { _, update in
                 guard let watchSessionId, let update, update.sessionId == watchSessionId,
                       let state = update.snapshot.basketballTrainingState else { return }
@@ -171,6 +177,14 @@ struct ShotTrainingScoreboardView: View {
                 }
                 self.watchSessionId = nil
             }
+        .scoreboardRoomInvitation(
+            enabled: room == nil && watchSessionId == nil && !gameFinished,
+            capture: {
+                let rules = TrainingRoomRules()
+                return .specialty(rules, root: rules.boardSeed(training), recordID: recordID)
+            },
+            onLeaveBoard: onNavigationBack
+        )
     }
 
     private var board: some View {
@@ -230,8 +244,10 @@ struct ShotTrainingScoreboardView: View {
                 applyLinkedState(state)
             }
             onSetupConsumed?()
-            registerScoreboardSync()
-            openEntrySidePrompt()
+            if room == nil {
+                registerScoreboardSync()
+                openEntrySidePrompt()
+            }
             saveRecord(finished: false)
         }
         .onChange(of: shots.count) { _, _ in
@@ -247,7 +263,7 @@ struct ShotTrainingScoreboardView: View {
             clearEntrySidePromptTimer()
             if let watchSessionId { watchLinkService.detachPage(sessionId: watchSessionId) }
             saveRecord(finished: gameFinished)
-            LocalScoreboardSyncCoordinator.shared.unregisterHost()
+            if room == nil { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
         }
         .fullScreenCover(isPresented: $showFinishedRecordDetail) {
             NavigationStack {
@@ -521,9 +537,10 @@ struct ShotTrainingScoreboardView: View {
                 keepDialogOpen: true
             )
         ]
-        let availableItems = scoringLocked
+        let availableItems = scoringLocked || room != nil
             ? items.filter { !["undo", "reset", "finish"].contains($0.action) }
             : items
+        guard room == nil else { return availableItems }
         return availableItems + WatchLinkMenuSupport.extraItems(
             entryEnabled: AppFeatureFlags.watchLinkEntryEnabled,
             sessionId: watchSessionId
@@ -570,7 +587,7 @@ struct ShotTrainingScoreboardView: View {
     private var undoSwipeGesture: some Gesture {
         DragGesture(minimumDistance: 50)
             .onEnded { value in
-                guard !showMenu, !gameFinished,
+                guard room == nil, !showMenu, !gameFinished,
                       value.translation.width < -50,
                       abs(value.translation.width) > abs(value.translation.height) else { return }
                 undoLastShot()
@@ -638,7 +655,9 @@ struct ShotTrainingScoreboardView: View {
     private func record(points: Int, made: Bool) {
         guard !gameFinished, !scoringLocked else { return }
         hideEntrySidePrompt()
-        if let watchSessionId {
+        if let room {
+            guard room.submitSpecialty(.shot(points: points, made: made)) else { return }
+        } else if let watchSessionId {
             guard applyLinkedTrainingIntent(.shotTraining(.recordShot(points: points, made: made)), sessionId: watchSessionId) else {
                 return
             }
@@ -656,7 +675,7 @@ struct ShotTrainingScoreboardView: View {
     /// - Parameter made: 显示端只撤销指定一侧的最近一次出手；页面自身（菜单 / 左滑）撤销全局最后一次。
     /// - Parameter points: 分区下滑撤销用：指定分值时只撤销该侧该分值的最近一次出手。
     private func undoLastShot(made: Bool? = nil, points: Int? = nil) {
-        guard !gameFinished, !scoringLocked else { return }
+        guard room == nil, !gameFinished, !scoringLocked else { return }
         if let watchSessionId {
             guard let target = watchLinkService.intentCoordinator.activeCheckpoint?.state
                 .latestShotTrainingUndoTargetId(made: made, points: points),
@@ -746,6 +765,10 @@ struct ShotTrainingScoreboardView: View {
     }
 
     private func requestBack() {
+        if room != nil {
+            performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+            return
+        }
         let now = Date()
         if exitConfirmDeadline.map({ now <= $0 }) != true {
             exitConfirmDeadline = now.addingTimeInterval(2)
@@ -880,7 +903,7 @@ struct ShotTrainingScoreboardView: View {
 
     @discardableResult
     private func saveRecord(finished: Bool) -> Bool {
-        if scoringLocked || watchSessionId != nil {
+        if room != nil || scoringLocked || watchSessionId != nil {
             return true
         }
         let end = Date()

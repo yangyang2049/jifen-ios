@@ -16,6 +16,7 @@ struct SimpleScoreboardView: View {
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)? = nil
     var onNavigationBack: (() -> Void)? = nil
+    var collaborative: CoScoringS1Bridge? = nil
 
     @State private var controller: BaseScoreboardController
     @State private var viewModel: LineScoreViewModel
@@ -33,12 +34,14 @@ struct SimpleScoreboardView: View {
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
-        onNavigationBack: (() -> Void)? = nil
+        onNavigationBack: (() -> Void)? = nil,
+        collaborative: CoScoringS1Bridge? = nil
     ) {
         self.initialSetup = initialSetup
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
         self.onNavigationBack = onNavigationBack
+        self.collaborative = collaborative
         let c = BaseScoreboardController.simpleScore()
         _controller = State(initialValue: c)
         _viewModel = State(initialValue: LineScoreViewModel(
@@ -69,8 +72,9 @@ struct SimpleScoreboardView: View {
                     onEditModeChange: { editing in
                         if editing { adjustTargetIsLeft = nil }
                     },
-                    showEndGame: true,
-                    showSettleMatch: true,
+                    showEndGame: collaborative == nil,
+                    showSettleMatch: collaborative == nil,
+                    showsLocalMutatingChrome: collaborative == nil,
                     extraMenuItemsProvider: { [matchClockSession] in
                         // 对齐安卓 S1DualSideScoreRouteScreen supportsMatchTime：简单计分提供
                         // "显示/隐藏比赛时间"菜单项。
@@ -98,7 +102,7 @@ struct SimpleScoreboardView: View {
                         )
                         showMatchTimeToast(session.isVisible)
                     },
-                    onScorePanelTap: customAdjustEnabled
+                    onScorePanelTap: (collaborative == nil && customAdjustEnabled)
                         ? { isLeft in
                             guard !viewModel.gameFinished else { return }
                             adjustTargetIsLeft = isLeft
@@ -122,7 +126,7 @@ struct SimpleScoreboardView: View {
                     onDismiss: { adjustTargetIsLeft = nil },
                     onAdjust: { delta in
                         viewModel.adjustScore(isLeft: isLeft, delta: delta)
-                        LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+                        if collaborative == nil { LocalScoreboardSyncCoordinator.shared.publishSnapshot() }
                     }
                 )
             }
@@ -194,6 +198,9 @@ struct SimpleScoreboardView: View {
             }
             restoreResumeIfNeeded()
             bindMatchClock()
+            if let collaborative {
+                collaborative.attach(lineViewModel: viewModel)
+            }
         }
         .onGeometryChange(for: CGFloat.self) { proxy in
             min(proxy.size.width, proxy.size.height)
@@ -220,6 +227,14 @@ struct SimpleScoreboardView: View {
         .onDisappear {
             saveGameRecordInRealTime(isGameFinished: viewModel.gameFinished)
         }
+        .scoreboardRoomInvitation(
+            enabled: collaborative == nil && !viewModel.gameFinished,
+            capture: {
+                .line(game: .simpleScore, state: viewModel.sessionState, controller: controller, recordID: recordID,
+                      showMatchTime: matchClockSession?.isVisible ?? false)
+            },
+            onLeaveBoard: onNavigationBack
+        )
     }
 
     private var winnerName: String {
@@ -234,6 +249,7 @@ struct SimpleScoreboardView: View {
     }
 
     private func startNewMatch() {
+        guard collaborative == nil else { return }
         saveGameRecordInRealTime(isGameFinished: true)
 
         let freshState = viewModel.makeFreshMatchState()
@@ -246,7 +262,7 @@ struct SimpleScoreboardView: View {
         viewModel.restoreSession(state: freshState, history: [])
         adjustTargetIsLeft = nil
         showGameOverDialog = false
-        LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+        if collaborative == nil { LocalScoreboardSyncCoordinator.shared.publishSnapshot() }
     }
 
     /// 菜单保持打开，用 toast 说明时间显示已被切换。
@@ -310,6 +326,9 @@ struct SimpleScoreboardView: View {
     }
 
     private func saveGameRecordInRealTime(isGameFinished: Bool = false) {
+        // Collaborative sessions own the authoritative record; local writes
+        // would duplicate every score event and fight the room checkpoint.
+        guard collaborative == nil else { return }
         let finished = isGameFinished || viewModel.gameFinished
         let hasProgress = !controller.getGameActions().isEmpty
             || viewModel.leftTeam.score != 0

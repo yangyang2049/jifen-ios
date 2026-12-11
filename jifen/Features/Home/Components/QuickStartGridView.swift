@@ -83,28 +83,22 @@ struct QuickStartGridView: View {
                         Button(action: { onNewGameClick?() }) {
                             ZStack {
                                 RoundedRectangle(cornerRadius: Theme.xxl)
-                                    .fill(
-                                        LinearGradient(
-                                            gradient: Gradient(colors: [Theme.primary, Theme.primaryDark]),
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
-                                        )
-                                    )
+                                    .fill(Theme.adaptive(Color(hex: "E3F4E8"), Color(hex: "263D31")))
 
                                 VStack(alignment: .leading, spacing: 0) {
                                     Image(systemName: "plus")
                                         .resizable()
                                         .scaledToFit()
                                         .fontWeight(.bold)
-                                        .foregroundColor(.white)
-                                        .frame(width: 36, height: 36)
+                                        .foregroundColor(Theme.adaptive(Color(hex: "245A3C"), Color(hex: "BDEBD0")))
+                                        .frame(width: 24, height: 24)
                                         .frame(maxWidth: .infinity, alignment: .leading)
 
                                     Spacer()
 
                                     Text(newGameShortText)
                                         .font(.system(size: Theme.fontH5, weight: .bold))
-                                        .foregroundColor(.white)
+                                        .foregroundColor(Theme.adaptive(Color(hex: "245A3C"), Color(hex: "BDEBD0")))
                                         .lineLimit(2)
                                         .minimumScaleFactor(0.85)
                                         .fixedSize(horizontal: false, vertical: true)

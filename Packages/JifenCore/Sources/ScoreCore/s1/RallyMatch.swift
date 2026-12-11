@@ -608,8 +608,8 @@ public enum RallyMatchIntent: Codable, Equatable, Sendable {
 public enum RallyMatchEvent: Codable, Equatable, Sendable {
     case pointScored(side: MatchSide, leftPoints: Int, rightPoints: Int)
     case pointsAdjusted(side: MatchSide, delta: Int, leftPoints: Int, rightPoints: Int)
-    /// Traditional pickleball side-out: serve changes without a point.
     case sideOut(servingSide: MatchSide, leftPoints: Int, rightPoints: Int)
+    case pickleballSecondServer(servingSide: MatchSide, leftPoints: Int, rightPoints: Int)
     case setCompleted(winner: MatchSide, setNumber: Int, leftPoints: Int, rightPoints: Int, leftSets: Int, rightSets: Int)
     case sidesExchangeReminder
     case sidesExchanged
@@ -652,13 +652,17 @@ public enum RallyMatchEngine {
             competitionPlayerNames: competitionPlayerNames,
             officialBreakState: nil
         )
+        if rules.useRallyScoring, case .pickleball(var rotation) = state.doubles?.rotation {
+            rotation.serverNumber = 1
+            state.doubles?.rotation = .pickleball(rotation)
+        }
         state.currentSetReplay = RallyCurrentSetReplay(
             baselineLeftPoints: 0,
             baselineRightPoints: 0,
             baselineServingSide: openingServer,
             baselineFirstServerInSet: openingServer,
             baselineSidesSwapped: false,
-            baselineDoubles: doubles
+            baselineDoubles: state.doubles
         )
         return state
     }
@@ -907,16 +911,10 @@ public struct RallyMatchReducer: DomainReducer {
         if side != state.servingSide {
             var next = state
             applyPickleballSideOut(&next)
-            return .init(
-                state: next,
-                events: [
-                    .sideOut(
-                        servingSide: next.servingSide,
-                        leftPoints: next.leftPoints,
-                        rightPoints: next.rightPoints
-                    )
-                ]
-            )
+            let event: RallyMatchEvent = next.servingSide == state.servingSide
+                ? .pickleballSecondServer(servingSide: next.servingSide, leftPoints: next.leftPoints, rightPoints: next.rightPoints)
+                : .sideOut(servingSide: next.servingSide, leftPoints: next.leftPoints, rightPoints: next.rightPoints)
+            return .init(state: next, events: [event])
         }
 
         var next = state
@@ -949,16 +947,15 @@ public struct RallyMatchReducer: DomainReducer {
         }
 
         if case .pickleball(var rotation) = next.doubles?.rotation {
+            togglePickleballPartnerSwap(&rotation, servingTeam0: side == .left)
+            rotation.serverNumber = 1
+            rotation.isFirstServeOfGame = false
             if side == state.servingSide {
-                togglePickleballPartnerSwap(&rotation, servingTeam0: state.servingSide == .left)
-            }
-            if rotation.serverNumber == 1 {
-                rotation.serverNumber = 2
+                refreshPickleballDoublesSlots(&rotation, servingTeam0: side == .left)
             } else {
-                next.servingSide = state.servingSide.opposite
-                rotation.serverNumber = 1
+                next.servingSide = side
+                startPickleballDoublesService(&rotation, servingTeam0: side == .left)
             }
-            refreshPickleballDoublesSlots(&rotation, servingTeam0: next.servingSide == .left)
             next.doubles?.rotation = .pickleball(rotation)
         } else {
             next.servingSide = state.servingSide.opposite
@@ -969,17 +966,15 @@ public struct RallyMatchReducer: DomainReducer {
 
     private func applyPickleballSideOut(_ state: inout RallyMatchState) {
         if case .pickleball(var rotation) = state.doubles?.rotation {
-            if rotation.isFirstServeOfGame {
-                state.servingSide = state.servingSide.opposite
-                rotation.serverNumber = 1
-                rotation.isFirstServeOfGame = false
-            } else if rotation.serverNumber == 1 {
+            if !rotation.isFirstServeOfGame && rotation.serverNumber == 1 {
                 rotation.serverNumber = 2
+                rotation.serverSlotIndex = doublesPartnerSlot(rotation.serverSlotIndex)
+                refreshPickleballDoublesSlots(&rotation, servingTeam0: state.servingSide == .left)
             } else {
                 state.servingSide = state.servingSide.opposite
-                rotation.serverNumber = 1
+                rotation.isFirstServeOfGame = false
+                startPickleballDoublesService(&rotation, servingTeam0: state.servingSide == .left)
             }
-            refreshPickleballDoublesSlots(&rotation, servingTeam0: state.servingSide == .left)
             state.doubles?.rotation = .pickleball(rotation)
         } else {
             state.servingSide = state.servingSide.opposite
@@ -1018,13 +1013,20 @@ public struct RallyMatchReducer: DomainReducer {
             next.rightPoints = 0
             next.firstServerInSet = nextFirstServer(for: next)
             next.servingSide = next.firstServerInSet
-            next.doubles = startNextSetDoubles(next.doubles, servingSide: next.firstServerInSet)
+            next.doubles = startNextSetDoubles(
+                next.doubles, servingSide: next.firstServerInSet, useRallyScoring: next.rules.useRallyScoring
+            )
             if next.rules.autoChangeSides {
                 next = exchanged(next, recordsReplay: false)
                 events.append(.sidesExchanged)
             }
             next.currentSetReplay = makeCurrentSetReplayBaseline(from: next)
             return .init(state: next, events: events)
+        }
+
+        if previous.rules.useRallyScoring, case .pickleball = next.doubles?.rotation,
+           previous.servingSide != next.servingSide {
+            events.append(.sideOut(servingSide: next.servingSide, leftPoints: next.leftPoints, rightPoints: next.rightPoints))
         }
 
         if shouldRemindSideChange(previous: previous, next: next) {
@@ -1154,7 +1156,8 @@ public struct RallyMatchReducer: DomainReducer {
 
     private func startNextSetDoubles(
         _ doubles: RallyDoublesState?,
-        servingSide: MatchSide
+        servingSide: MatchSide,
+        useRallyScoring: Bool
     ) -> RallyDoublesState? {
         guard var doubles else { return nil }
         switch doubles.rotation {
@@ -1190,7 +1193,9 @@ public struct RallyMatchReducer: DomainReducer {
                 team1CourtOrderSwapped: rotation.team1CourtOrderSwapped
             ))
         case .pickleball:
-            doubles.rotation = .pickleball(createPickleballDoublesRotation(servingTeam0: servingSide == .left))
+            var rotation = createPickleballDoublesRotation(servingTeam0: servingSide == .left)
+            if useRallyScoring { rotation.serverNumber = 1 }
+            doubles.rotation = .pickleball(rotation)
         case .foosball:
             break
         }
@@ -1251,6 +1256,11 @@ public struct RallyMatchReducer: DomainReducer {
                     )])
                 }
                 next.currentSetReplay = replay
+            }
+            if !delta.isMultiple(of: 2), case .pickleball(var rotation) = next.doubles?.rotation {
+                togglePickleballPartnerSwap(&rotation, servingTeam0: side == .left)
+                refreshPickleballDoublesSlots(&rotation, servingTeam0: next.servingSide == .left)
+                next.doubles?.rotation = .pickleball(rotation)
             }
             return .init(state: next, events: [.pointsAdjusted(
                 side: side,

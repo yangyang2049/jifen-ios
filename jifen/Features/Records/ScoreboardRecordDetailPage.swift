@@ -242,14 +242,19 @@ struct ScoreboardRecordDetailPage: View {
     }
 
     private func overviewCard(_ record: ScoreboardRecord) -> some View {
-        overviewContent(record, dateText: formattedDate(record.startTime))
+        overviewContent(record)
             .padding(18)
             .background(Theme.surface)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     /// 概览卡内容（与安卓 GameInfoCard 对齐），详情页与分享卡共用。
-    private func overviewContent(_ record: ScoreboardRecord, dateText: String) -> some View {
+    private func overviewContent(_ record: ScoreboardRecord, forShare: Bool = false) -> some View {
+        let segmentUnit = RecordSegmentUnit(record.gameType)
+        return overviewBody(record, segmentUnit: segmentUnit, forShare: forShare)
+    }
+
+    private func overviewBody(_ record: ScoreboardRecord, segmentUnit: RecordSegmentUnit?, forShare: Bool) -> some View {
         VStack(spacing: 16) {
             HStack(spacing: 8) {
                 AppCatalogIcon(gameType: record.gameType, size: 28)
@@ -341,12 +346,25 @@ struct ScoreboardRecordDetailPage: View {
                 Text(format)
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            if let segmentUnit {
+                let scores = RecordSegmentScore.completed(in: record, unit: segmentUnit)
+                let shootOff = segmentUnit.hasShootOffColumn ? RecordSegmentScore.archeryShootOff(in: record) : nil
+                if !scores.isEmpty || shootOff != nil {
+                    RecordSegmentOverview(scores: scores, unit: segmentUnit, team1: record.team1Name,
+                                          team2: record.team2Name, isShare: forShare, shootOff: shootOff)
+                }
             }
             Divider()
             HStack {
-                Label(formattedDate(record.startTime), systemImage: "calendar")
+                Label(formattedDate(record.startTime, compact: segmentUnit != nil), systemImage: "calendar")
                 Spacer()
-                if let duration = record.duration { Label(formatScoreboardDuration(duration), systemImage: "clock") }
+                if let duration = record.duration {
+                    Label(formatScoreboardDuration(duration), systemImage: "clock")
+                        .fixedSize(horizontal: true, vertical: false)
+                        .accessibilityLabel("\(NSLocalizedString("record_duration", comment: "")) \(formatScoreboardDuration(duration))")
+                }
             }
             .font(.caption).foregroundStyle(Theme.textSecondary)
         }
@@ -1068,9 +1086,22 @@ struct ScoreboardRecordDetailPage: View {
             return rallyFormatDescription(record)
         case .pickleball:
             return pickleballFormatDescription(record)
+        case .archery:
+            // 射箭顶部大数字是累计局分，说明行只写「局分制」。
+            return NSLocalizedString("record_format_archery_set_points", comment: "")
+        case .softTennis:
+            return softTennisFormatDescription(record)
         default:
             return nil
         }
+    }
+
+    /// 软式网球：整场 7 局或 9 局，平分需领先 2 分。
+    private func softTennisFormatDescription(_ record: ScoreboardRecord) -> String {
+        let games = intValue(record.mergedProjectConfiguration["softTennisMatchGames"]) == 9 ? 9 : 7
+        return String(
+            format: NSLocalizedString("record_format_soft_tennis_games", comment: ""), games
+        )
     }
 
     /// 网球：赛制从大到小 = 三盘两胜/打满 · 每盘局数 · 抢七/抢十；tiebreak-only 仅显示抢七。
@@ -1201,7 +1232,7 @@ struct ScoreboardRecordDetailPage: View {
         guard let record, canAccessRecord, !isPreparingShare else { return }
         isPreparingShare = true
         // 对齐安卓 shareScoreboardRecord：渲染 GameInfoCard（含品牌页脚）位图。
-        let content = overviewContent(record, dateText: formattedDate(record.startTime))
+        let content = overviewContent(record, forShare: true)
         let renderer = ImageRenderer(
             content: RecordDetailShareCardView(content: content)
                 .frame(width: 328)
@@ -1226,10 +1257,15 @@ struct ScoreboardRecordDetailPage: View {
         shareFileURL = nil
     }
 
-    private func formattedDate(_ date: Date) -> String {
+    private func formattedDate(_ date: Date, compact: Bool) -> String {
         let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
+        if compact {
+            let sameYear = Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year)
+            formatter.setLocalizedDateFormatFromTemplate(sameYear ? "MMMdHm" : "yMMMdHm")
+        } else {
+            formatter.dateStyle = .medium
+            formatter.timeStyle = .short
+        }
         return formatter.string(from: date)
     }
 }

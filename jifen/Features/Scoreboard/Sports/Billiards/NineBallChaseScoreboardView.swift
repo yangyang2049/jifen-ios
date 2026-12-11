@@ -97,6 +97,7 @@ struct NineBallChaseScoreboardView: View {
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)?
     var onNavigationBack: (() -> Void)?
+    var room: NativeRoomProjectBridge?
     @State private var sessionStore: BilliardsSessionStore<NineBallChaseReducer>
     @State private var actionLog: [String] = []
     @State private var detailedActions: [DetailedScoreAction] = []
@@ -176,10 +177,10 @@ struct NineBallChaseScoreboardView: View {
                     enabled: !state.finished
                 )
             ] : []) + WatchLinkMenuSupport.extraItems(
-                entryEnabled: AppFeatureFlags.watchLinkEntryEnabled,
+                entryEnabled: room == nil && AppFeatureFlags.watchLinkEntryEnabled,
                 sessionId: watchSessionId
             )
-        )
+        ).filter { room == nil || $0.action != "undo" }
     }
 
     private var nineBallActionRows: [[NineBallChaseKind]] {
@@ -195,12 +196,14 @@ struct NineBallChaseScoreboardView: View {
         onSetupConsumed: (() -> Void)? = nil,
         onNavigationBack: (() -> Void)? = nil,
         initialShowMenu: Bool = false,
-        initialToastMessage: String? = nil
+        initialToastMessage: String? = nil,
+        room: NativeRoomProjectBridge? = nil
     ) {
         self.initialSetup = initialSetup
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
         self.onNavigationBack = onNavigationBack
+        self.room = room
         _showMenu = State(initialValue: initialShowMenu)
         _showToast = State(initialValue: initialToastMessage != nil)
         _toastMessage = State(initialValue: initialToastMessage ?? "")
@@ -527,7 +530,7 @@ struct NineBallChaseScoreboardView: View {
             revealImmersiveChrome()
         })
         .simultaneousGesture(DragGesture(minimumDistance: 36).onEnded { value in
-            guard !scoringLocked,
+            guard room == nil, !scoringLocked,
                   NineBallUndoPolicy.isAllowed(
                     finished: state.finished,
                     gameOverPresented: showGameOverDialog
@@ -562,7 +565,7 @@ struct NineBallChaseScoreboardView: View {
         .onAppear {
             onSetupConsumed?()
             typographySession.reload()
-            registerSync()
+            if room == nil { registerSync() }
             appearance = .current(styleID: typographySession.styleID)
             if let watchSessionId,
                let update = watchLinkService.attachPage(sessionId: watchSessionId) {
@@ -589,7 +592,13 @@ struct NineBallChaseScoreboardView: View {
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         }
         .onChange(of: showEditPanel) { _, _ in updateImmersiveForBlocking() }
+        .observeSpecialtyRoom(room) { root in
+            guard let match = NineBallRoomRules().match(root) else { return }
+            sessionStore.installRoomProjection(match)
+            playerNames = match.playerNames
+        }
         .onChange(of: state.finished) { _, finished in
+            guard room == nil else { return }
             if finished {
                 showGameOverDialog = true
             }
@@ -666,6 +675,17 @@ struct NineBallChaseScoreboardView: View {
                     }
             }
         }
+        .scoreboardRoomInvitation(
+            enabled: watchSessionId == nil && !state.finished,
+            capture: {
+                let rules = NineBallRoomRules()
+                let checkpoint = rules.boardSeed(state, playerNames: playerNames,
+                                                 startedAt: Int(CoScoringBoardInvitation.milliseconds(startedAt)),
+                                                 actions: CoScoringBoardActionRows.encode(detailedActions))
+                return .specialty(rules, root: checkpoint, recordID: recordID)
+            },
+            onLeaveBoard: onNavigationBack
+        )
     }
 
     private var finishedWinnerName: String {
@@ -1434,6 +1454,17 @@ struct NineBallChaseScoreboardView: View {
         if !state.isTournament && state.usesRackRules && scores.reduce(0, +) != 0 {
             showNineBallToast(nineBallText("nine_ball_unbalanced_edit", "The edited scores do not total zero."))
         }
+        if let room {
+            let deltas = scores.indices.map { scores[$0] - state.playerPoints[$0] }
+            for seat in 0..<state.playerCount {
+                if names[seat] != playerName(seat) {
+                    room.submitSpecialty(.rename(seat: seat, name: names[seat]))
+                }
+                if deltas[seat] != 0 { room.submitSpecialty(.score(seat: seat, delta: deltas[seat])) }
+            }
+            showEditPanel = false
+            return
+        }
         if linkedMatch == nil {
             playerNames = Array((names + Array(playerNames.dropFirst(state.playerCount))).prefix(4))
         }
@@ -1452,6 +1483,26 @@ struct NineBallChaseScoreboardView: View {
         switch intent {
         case .chaseTransfer, .tournamentEvent: transferContext = expectedContext ?? NineBallTransferContext(state: state)
         default: transferContext = nil
+        }
+        if let room {
+            guard let adapter = room.adapter as? NativeSpecialtyAdapter,
+                  let root = adapter.data(room.projected), let projected = NineBallRoomRules().match(root) else { return }
+            let checked: NineBallChaseIntent
+            if let transferContext {
+                guard let valid = transferContext.validatedIntent(intent, in: projected) else {
+                    pendingTransfer = nil
+                    activeChasePlayer = nil
+                    showNineBallRetryToast()
+                    return
+                }
+                checked = valid.checkingRack(roundNumber: transferContext.roundNumber, breakerPlayer: transferContext.breakerPlayer)
+            } else {
+                checked = intent
+            }
+            if let action = NineBallRoomRules.action(checked, in: projected) {
+                room.submitSpecialty(action)
+            }
+            return
         }
         sessionStore.sendDerived(
             { reservedState in
@@ -1582,13 +1633,18 @@ struct NineBallChaseScoreboardView: View {
     }
     private func confirmSettle() {
         if menuConfirm.armOrConfirm(.settleMatch) {
-            markFinished()
+            if let room {
+                room.submitSpecialty(.sport("settle_match", 0, 0))
+            } else {
+                markFinished()
+            }
             showMenu = false
             return
         }
         showNineBallToast(ScoreboardMenuConfirmAction.settleMatch.localizedToast)
     }
     private func undo() -> Bool {
+        guard room == nil else { return false }
         guard !scoringLocked else { return false }
         return NineBallUndoPolicy.performIfAllowed(
             finished: state.finished,
@@ -1655,6 +1711,10 @@ struct NineBallChaseScoreboardView: View {
         showNineBallToast(NSLocalizedString("nine_ball_state_changed_retry", value: "对局已更新，请重新选择", comment: ""))
     }
     private func requestBack() {
+        if room != nil {
+            exit()
+            return
+        }
         let now = Date()
         if exitConfirmDeadline.map({ now <= $0 }) != true {
             exitConfirmDeadline = now.addingTimeInterval(2)
@@ -1712,6 +1772,10 @@ struct NineBallChaseScoreboardView: View {
     }
 
     private func exit() {
+        if room != nil, let onNavigationBack {
+            onNavigationBack()
+            return
+        }
         if let id = watchSessionId {
             watchLinkService.leaveSessionIfMatchFinished(id)
         }
@@ -1916,6 +1980,7 @@ struct NineBallChaseScoreboardView: View {
     }
     @discardableResult
     private func saveRecord() -> Bool {
+        guard room == nil else { return true }
         if watchSessionId != nil { return true }
         if state.finished, sessionStore.hasCommittedFinishedRecord {
             return true

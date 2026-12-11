@@ -152,3 +152,31 @@ import Testing
     let undoScore = BasketballMatchEngine.mergeUndoTiming(before, current)
     #expect(undoScore.leftTimeouts == 0 && undoScore.rightTimeouts == 0)
 }
+
+@Test func basketballTenthsPersistAcrossPauseAndResumeInBothModes() throws {
+    for mode in [BasketballGameMode.fiveVFive, .threeXThree] {
+        var state = BasketballMatchEngine.initial(leftName: "A", rightName: "B", gameMode: mode)
+        state.gameTimeSeconds = 1
+        state.shotTimeSeconds = 5
+        state = BasketballMatchEngine.setClockRunning(state, running: true)
+        state = BasketballMatchEngine.advanceClock(state, milliseconds: 250)
+        state = BasketballMatchEngine.setClockRunning(state, running: false)
+        let saved = try JSONEncoder().encode(state)
+        let paused = try JSONDecoder().decode(BasketballMatchState.self, from: saved)
+        #expect(BasketballClockDisplay.game(paused.gameTimeMs) == "0.8")
+        #expect(BasketballClockDisplay.shot(paused.shotTimeMs) == "4.8")
+        #expect(BasketballMatchEngine.advanceClock(paused, milliseconds: 500) == paused)
+        let resumed = BasketballMatchEngine.setClockRunning(paused, running: true)
+        let last = BasketballMatchEngine.advanceClock(resumed, milliseconds: 749)
+        #expect(last.gameRunning)
+        #expect(BasketballClockDisplay.game(last.gameTimeMs) == "0.1")
+        let expired = BasketballMatchEngine.advanceClock(last, milliseconds: 1)
+        #expect(expired.periodEnded)
+        #expect(!expired.gameRunning)
+        #expect(BasketballClockDisplay.game(expired.gameTimeMs) == "0.0")
+    }
+    #expect(BasketballClockDisplay.game(60_001) == "01:01")
+    #expect(BasketballClockDisplay.game(60_000) == "60.0")
+    #expect(BasketballClockDisplay.shot(5_000) == "5")
+    #expect(BasketballClockDisplay.shot(4_900) == "4.9")
+}

@@ -1962,8 +1962,8 @@ import SessionCore
         logicalSide: .left,
         screenSide: .left
     )
-    #expect(left.bottomPlayerIndex == leftServing.serverSlotIndex)
-    #expect(left.serverIsTop == false)
+    #expect(left.topPlayerIndex == leftServing.serverSlotIndex)
+    #expect(left.serverIsTop == true)
 
     let rightServing = RallyDoublesState.pickleball(
         playerNames: ["R1", "B1", "R2", "B2"],
@@ -1974,8 +1974,8 @@ import SessionCore
         logicalSide: .right,
         screenSide: .right
     )
-    #expect(right.bottomPlayerIndex == rightServing.serverSlotIndex)
-    #expect(right.serverIsTop == false)
+    #expect(right.topPlayerIndex == rightServing.serverSlotIndex)
+    #expect(right.serverIsTop == true)
 }
 
 

@@ -79,6 +79,11 @@ public struct BasketballMatchState: Codable, Equatable, Sendable {
     public var overtimeStartScore: Int
     public var gameTimeSeconds: Int
     public var shotTimeSeconds: Int
+    public var gameTimeElapsedMs: Int = 0
+    public var shotTimeElapsedMs: Int = 0
+    public var gameTimeMs: Int { max(0, gameTimeSeconds * 1_000 - gameTimeElapsedMs) }
+    public var shotTimeMs: Int { max(0, shotTimeSeconds * 1_000 - shotTimeElapsedMs) }
+    public var displayedShotClockMs: Int { periodEnded || finished ? 0 : shotTimeMs }
     public var displayedShotClockSeconds: Int { periodEnded || finished ? 0 : shotTimeSeconds }
     public var gameRunning: Bool
     public var shotRunning: Bool
@@ -167,7 +172,7 @@ public struct BasketballMatchState: Codable, Equatable, Sendable {
         case leftName, rightName, leftScore, rightScore, leftFouls, rightFouls
         case sidesSwapped, finished, gameMode, ruleSet, currentPeriod, periodEnded
         case canAdvancePeriod, isOvertime, overtimeStartScore, gameTimeSeconds
-        case shotTimeSeconds, gameRunning, shotRunning, timeoutPools
+        case shotTimeSeconds, gameTimeElapsedMs, shotTimeElapsedMs, gameRunning, shotRunning, timeoutPools
         case leftTimeouts, rightTimeouts, timeoutActiveSide
         case timeoutRemainingSeconds = "timeoutRemainingSec"
     }
@@ -202,6 +207,8 @@ public struct BasketballMatchState: Codable, Equatable, Sendable {
             periodDurationSeconds: try container.decodeIfPresent(Int.self, forKey: .periodDurationSeconds),
             overtimeDurationSeconds: try container.decodeIfPresent(Int.self, forKey: .overtimeDurationSeconds)
         )
+        gameTimeElapsedMs = min(999, max(0, try container.decodeIfPresent(Int.self, forKey: .gameTimeElapsedMs) ?? 0))
+        shotTimeElapsedMs = min(999, max(0, try container.decodeIfPresent(Int.self, forKey: .shotTimeElapsedMs) ?? 0))
         if gameMode == .threeXThree, isOvertime {
             gameTimeSeconds = 0
         }
@@ -223,6 +230,7 @@ public enum BasketballMatchIntent: Codable, Equatable, Sendable {
     case setRuleSet(BasketballRuleSet)
     case setClockRunning(Bool)
     case tickClock
+    case advanceClock(milliseconds: Int)
     case resetGameClock
     case resetShotClock(seconds: Int? = nil)
     case advanceToNextPeriod
@@ -328,6 +336,8 @@ public enum BasketballMatchEngine {
         next.overtimeStartScore = current.overtimeStartScore
         next.gameTimeSeconds = current.gameTimeSeconds
         next.shotTimeSeconds = current.shotTimeSeconds
+        next.gameTimeElapsedMs = current.gameTimeElapsedMs
+        next.shotTimeElapsedMs = current.shotTimeElapsedMs
         next.gameRunning = current.gameRunning
         next.shotRunning = current.shotRunning
         next.timeoutActiveSide = current.timeoutActiveSide
@@ -434,6 +444,7 @@ public enum BasketballMatchEngine {
         next.overtimeDurationSeconds = ruleSet == .custom ? state.overtimeDurationSeconds : 300
         if next.gameMode == .fiveVFive && !next.isOvertime {
             next.gameTimeSeconds = periodSeconds(next)
+            next.gameTimeElapsedMs = 0
         }
         next.timeoutPools.leftOvertime = ruleSet == .nba ? 2 : 1
         next.timeoutPools.rightOvertime = ruleSet == .nba ? 2 : 1
@@ -449,21 +460,23 @@ public enum BasketballMatchEngine {
     }
 
     public static func tickClock(_ state: BasketballMatchState) -> BasketballMatchState {
-        guard state.gameRunning, !state.periodEnded, !state.finished else { return state }
-        if state.gameMode == .threeXThree && state.isOvertime {
-            guard state.shotRunning, state.shotTimeSeconds > 0 else { return state }
-            var next = state
-            next.shotTimeSeconds -= 1
-            return next
-        }
-        guard state.gameTimeSeconds > 0 else { return state }
+        advanceClock(state, milliseconds: 1_000)
+    }
 
+    public static func advanceClock(_ state: BasketballMatchState, milliseconds: Int) -> BasketballMatchState {
+        guard state.gameRunning, !state.periodEnded, !state.finished, milliseconds > 0 else { return state }
+        let shotOnly = state.gameMode == .threeXThree && state.isOvertime
+        let gameMs = state.gameTimeMs
+        guard shotOnly || gameMs > 0 else { return state }
+        let elapsed = shotOnly ? milliseconds : min(gameMs, milliseconds)
+        let gameRemaining = shotOnly ? gameMs : gameMs - elapsed
+        let shotRemaining = state.shotRunning ? max(0, state.shotTimeMs - elapsed) : state.shotTimeMs
         var next = state
-        next.gameTimeSeconds -= 1
-        if next.shotRunning, next.shotTimeSeconds > 0 {
-            next.shotTimeSeconds -= 1
-        }
-        guard next.gameTimeSeconds == 0 else { return next }
+        next.gameTimeSeconds = (gameRemaining + 999) / 1_000
+        next.shotTimeSeconds = (shotRemaining + 999) / 1_000
+        next.gameTimeElapsedMs = next.gameTimeSeconds * 1_000 - gameRemaining
+        next.shotTimeElapsedMs = next.shotTimeSeconds * 1_000 - shotRemaining
+        guard !shotOnly, gameRemaining == 0 else { return next }
 
         next.gameRunning = false
         next.shotRunning = false
@@ -483,7 +496,9 @@ public enum BasketballMatchEngine {
         next.isOvertime = state.isOvertime && state.gameMode == .fiveVFive
         next.overtimeStartScore = next.isOvertime ? state.overtimeStartScore : 0
         next.gameTimeSeconds = next.gameMode == .threeXThree ? 600 : next.isOvertime ? overtimeSeconds(next) : periodSeconds(next)
+        next.gameTimeElapsedMs = 0
         next.shotTimeSeconds = defaultShotSeconds(next.gameMode)
+        next.shotTimeElapsedMs = 0
         next.timeoutActiveSide = nil
         next.timeoutRemainingSeconds = 0
         return next
@@ -493,6 +508,7 @@ public enum BasketballMatchEngine {
         guard !state.periodEnded, !state.finished else { return state }
         var next = state
         next.shotTimeSeconds = max(0, seconds ?? defaultShotSeconds(next.gameMode))
+        next.shotTimeElapsedMs = 0
         return next
     }
 
@@ -516,7 +532,9 @@ public enum BasketballMatchEngine {
         next.isOvertime = false
         next.overtimeStartScore = 0
         next.gameTimeSeconds = periodSeconds(next)
+        next.gameTimeElapsedMs = 0
         next.shotTimeSeconds = defaultShotSeconds(next.gameMode)
+        next.shotTimeElapsedMs = 0
         next.gameRunning = false
         next.shotRunning = false
         next.timeoutActiveSide = nil
@@ -537,7 +555,9 @@ public enum BasketballMatchEngine {
         next.canAdvancePeriod = false
         next.overtimeStartScore = next.leftScore
         next.gameTimeSeconds = overtimeSeconds(next)
+        next.gameTimeElapsedMs = 0
         next.shotTimeSeconds = defaultShotSeconds(next.gameMode)
+        next.shotTimeElapsedMs = 0
         next.leftFouls = 0
         next.rightFouls = 0
         next.finished = false
@@ -641,7 +661,9 @@ public enum BasketballMatchEngine {
         next.canAdvancePeriod = false
         next.overtimeStartScore = next.leftScore
         next.gameTimeSeconds = 0
+        next.gameTimeElapsedMs = 0
         next.shotTimeSeconds = defaultShotSeconds(next.gameMode)
+        next.shotTimeElapsedMs = 0
         next.finished = false
         next.gameRunning = false
         next.shotRunning = false
@@ -739,6 +761,8 @@ public struct BasketballMatchReducer: DomainReducer {
             next = BasketballMatchEngine.setClockRunning(state, running: running)
         case .tickClock:
             next = BasketballMatchEngine.tickClock(state)
+        case .advanceClock(let milliseconds):
+            next = BasketballMatchEngine.advanceClock(state, milliseconds: milliseconds)
         case .resetGameClock:
             next = BasketballMatchEngine.resetGameClock(state)
         case .resetShotClock(let seconds):
@@ -768,6 +792,9 @@ public struct BasketballMatchReducer: DomainReducer {
         guard next != state else {
             return .rejected(state: state, reason: "State unchanged")
         }
+        if case .advanceClock = intent, next.gameRunning == state.gameRunning, next.finished == state.finished {
+            return .init(state: next, events: [])
+        }
         // The current state already holds the clock values. Keep tick events
         // only at clock boundaries so the saved history does not grow per second.
         switch intent {
@@ -785,5 +812,24 @@ public struct BasketballMatchReducer: DomainReducer {
             state: next,
             events: [.stateChanged(at: epochMilliseconds, intent: intent, before: state, after: next)]
         )
+    }
+}
+
+public enum BasketballClockDisplay {
+    public static func units(_ ms: Int, threshold: Int) -> Int {
+        let remaining = max(0, ms)
+        return remaining <= threshold * 1_000 ? (remaining + 99) / 100 : ((remaining + 999) / 1_000) * 10
+    }
+
+    public static func game(_ ms: Int) -> String {
+        let tenths = units(ms, threshold: 60)
+        if tenths <= 600 { return "\(tenths / 10).\(tenths % 10)" }
+        let seconds = tenths / 10
+        return String(format: "%02d:%02d", seconds / 60, seconds % 60)
+    }
+
+    public static func shot(_ ms: Int) -> String {
+        let tenths = units(ms, threshold: 5)
+        return tenths < 50 ? "\(tenths / 10).\(tenths % 10)" : String(tenths / 10)
     }
 }

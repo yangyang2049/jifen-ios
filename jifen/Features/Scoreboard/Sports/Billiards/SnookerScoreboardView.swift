@@ -22,6 +22,7 @@ struct SnookerScoreboardView: View {
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)?
     var onNavigationBack: (() -> Void)?
+    var room: NativeRoomProjectBridge?
     @State private var sessionStore: BilliardsSessionStore<SnookerReducer>
     @State private var actionLog: [String] = []
     @State private var detailedActions: [DetailedScoreAction] = []
@@ -69,12 +70,14 @@ struct SnookerScoreboardView: View {
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
-        onNavigationBack: (() -> Void)? = nil
+        onNavigationBack: (() -> Void)? = nil,
+        room: NativeRoomProjectBridge? = nil
     ) {
         self.initialSetup = initialSetup
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
         self.onNavigationBack = onNavigationBack
+        self.room = room
 
         let defaults = DefaultParticipantNames.resolve(for: .snooker)
         var left = initialSetup?.team1Name.nonEmpty ?? defaults.left
@@ -188,13 +191,33 @@ struct SnookerScoreboardView: View {
         .registerParticipantSetupOnAppear(recordID: recordID, selections: initialParticipantSelections)
         .onAppear {
             onSetupConsumed?()
-            registerSync()
+            if room == nil { registerSync() }
             if let watchSessionId,
                let update = watchLinkService.attachPage(sessionId: watchSessionId) {
                 applyAuthoritativeSnooker(update)
             }
         }
+        .observeSpecialtyRoom(room) { root in
+            let rules = CueRoomRules(game: "snooker")
+            guard let match = rules.snookerMatch(root), let labels = rules.labels(root) else { return }
+            if match.currentFrame != state.currentFrame || match.striker != state.striker {
+                showFoulPanel = false
+                showSettlePanel = false
+            }
+            sessionStore.installRoomProjection(match)
+            leftName = labels.left
+            rightName = labels.right
+            matchTitle = labels.title
+            actionLog = rules.snookerHistoryRows(root).map { row in
+                ReducerScoreboardRecordPersistence.snapshot(
+                    code: row["description"]?.stringValue ?? "",
+                    scores: (1...2).compactMap { row["team\($0)Score"]?.roomInt },
+                    setScores: (1...2).compactMap { row["team\($0)SetScore"]?.roomInt }
+                )
+            }
+        }
         .onChange(of: state.finished) { _, finished in
+            guard room == nil else { return }
             if finished, terminalFrameHold.value == nil {
                 showGameOverDialog = true
             }
@@ -246,7 +269,7 @@ struct SnookerScoreboardView: View {
         .onDisappear {
             cancelTerminalFramePresentation()
             bottomBarShakeTask?.cancel()
-            LocalScoreboardSyncCoordinator.shared.unregisterHost()
+            if room == nil { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
             let skipSave = watchSessionId != nil
             if let watchSessionId { watchLinkService.detachPage(sessionId: watchSessionId) }
             if !skipSave {
@@ -274,6 +297,17 @@ struct SnookerScoreboardView: View {
         } message: {
             Text(NSLocalizedString("scoreboard_save_failed", value: "保存失败，请稍后重试", comment: ""))
         }
+        .scoreboardRoomInvitation(
+            enabled: watchSessionId == nil && !state.finished,
+            capture: {
+                let rules = CueRoomRules(game: "snooker")
+                let checkpoint = rules.boardSeed(state, left: leftName, right: rightName, title: matchTitle,
+                                                 startedAt: Int(CoScoringBoardInvitation.milliseconds(startedAt)),
+                                                 actions: CoScoringBoardActionRows.encode(detailedActions))
+                return .specialty(rules, root: checkpoint, recordID: recordID)
+            },
+            onLeaveBoard: onNavigationBack
+        )
     }
 
     private var snookerContent: some View {
@@ -402,7 +436,8 @@ struct SnookerScoreboardView: View {
     }
 
     private var snookerScaffold: some View {
-        TwoSideScoreboardScaffold(
+        let undoAction: (() -> Bool)? = room == nil ? { undo() } : nil
+        return TwoSideScoreboardScaffold(
             gameType: .snooker,
             leftName: snookerName(onScreen: .left),
             rightName: snookerName(onScreen: .right),
@@ -416,7 +451,7 @@ struct SnookerScoreboardView: View {
             // 对齐安卓 panelAttentionCallbacks.onTap：点击分数面板时底栏抖动提示。
             onLeftTap: { bottomBarAttentionTrigger += 1 },
             onRightTap: { bottomBarAttentionTrigger += 1 },
-            onUndo: { undo() },
+            onUndo: undoAction,
             onReset: { resetMatch() },
             // Android 3.1 removes the generic side-exchange action for snooker.
             onExchange: nil,
@@ -456,7 +491,7 @@ struct SnookerScoreboardView: View {
                     backgroundColor: Color(red: 0x30 / 255, green: 0xD1 / 255, blue: 0x58 / 255).opacity(0.20)
                 )
             ] + WatchLinkMenuSupport.extraItems(
-                entryEnabled: AppFeatureFlags.watchLinkEntryEnabled,
+                entryEnabled: room == nil && AppFeatureFlags.watchLinkEntryEnabled,
                 sessionId: watchSessionId
             ),
             onMenuAction: { action in
@@ -630,6 +665,10 @@ struct SnookerScoreboardView: View {
     private func commitMatchTitle() {
         let normalized = ScoreboardMatchTitlePolicy.sanitize(matchTitleDraft)
         guard normalized != matchTitle else { return }
+        if let room {
+            room.submitSpecialty(.roomTitle(normalized))
+            return
+        }
         matchTitle = normalized
         matchTitleDraft = normalized ?? ""
         sessionStore.updateMetadataTitle(normalized)
@@ -1016,7 +1055,9 @@ struct SnookerScoreboardView: View {
 
     private func snookerRecordTitle(_ raw: String) -> String {
         let code = snookerNormalizedRecordCode(raw)
-        if code.contains("potball") { return NSLocalizedString("snooker_record_pot", value: "进球", comment: "") }
+        if code.contains("potball") || code.hasPrefix("snooker_pot") {
+            return NSLocalizedString("snooker_record_pot", value: "进球", comment: "")
+        }
         if code.contains("foul") { return NSLocalizedString("snooker_foul_button", value: "犯规", comment: "") }
         if code.contains("handover") { return NSLocalizedString("snooker_handover", value: "交杆", comment: "") }
         if code.contains("settleframe") { return NSLocalizedString("snooker_settle_frame", value: "结算本局", comment: "") }
@@ -1034,6 +1075,10 @@ struct SnookerScoreboardView: View {
     }
 
     private func send(_ intent: SnookerIntent) {
+        if let room {
+            if let action = CueRoomRules.snookerAction(intent) { room.submitSpecialty(action) }
+            return
+        }
         guard !linkScoringLocked, terminalFrameHold.value == nil,
               !state.frameCompletePending || intent == .finishMatch else { return }
         sessionStore.send(
@@ -1081,6 +1126,10 @@ struct SnookerScoreboardView: View {
     }
 
     private func confirmPendingFrame() {
+        if room != nil {
+            send(.confirmNextFrame)
+            return
+        }
         guard state.frameCompletePending, !linkScoringLocked else { return }
         sessionStore.send(.confirmNextFrame, linked: linkedMatch, completion: { _, next, _ in
             if linkedMatch != nil {
@@ -1100,6 +1149,10 @@ struct SnookerScoreboardView: View {
     }
 
     private func settleCurrentFrame(winner: MatchSide) {
+        if room != nil {
+            send(.settleFrame(winner: winner))
+            return
+        }
         guard !scoringLocked else { return }
         sessionStore.send(
             .settleFrame(winner: winner),
@@ -1136,6 +1189,7 @@ struct SnookerScoreboardView: View {
     }
 
     private func undo() -> Bool {
+        guard room == nil else { return false }
         guard !linkScoringLocked,
               !state.frameCompletePending,
               (!state.finished || (linkedMatch == nil && terminalFrameHold.value != nil)) else { return false }
@@ -1149,6 +1203,10 @@ struct SnookerScoreboardView: View {
         }
     }
     private func exit() {
+        if room != nil, let onNavigationBack {
+            onNavigationBack()
+            return
+        }
         cancelTerminalFramePresentation()
         if let id = watchSessionId {
             watchLinkService.leaveSessionIfMatchFinished(id)
@@ -1215,6 +1273,10 @@ struct SnookerScoreboardView: View {
         return snapshot
     }
     private func resetMatch() {
+        if room != nil {
+            send(.reset)
+            return
+        }
         guard !linkScoringLocked else { return }
         if linkedMatch != nil {
             linkedActionNotice = BilliardsWatchLink.resetUnavailableMessage
@@ -1238,6 +1300,12 @@ struct SnookerScoreboardView: View {
         manualFinishRequested = false
     }
     private func applyEditNames(left: String, right: String) {
+        if let room {
+            for (screen, name) in [(MatchSide.left, left), (.right, right)] where name != snookerName(onScreen: screen) {
+                room.submitSpecialty(.rename(seat: snookerLogicalSide(onScreen: screen) == .left ? 0 : 1, name: name))
+            }
+            return
+        }
         guard !scoringLocked else { return }
         if linkedMatch != nil {
             if left != snookerName(onScreen: .left) || right != snookerName(onScreen: .right) {
@@ -1264,6 +1332,10 @@ struct SnookerScoreboardView: View {
 
     private func adjustSnookerScore(side: MatchSide, delta: Int) {
         guard delta != 0, !scoringLocked else { return }
+        if let room {
+            room.submitSpecialty(.score(seat: side == .left ? 0 : 1, delta: delta))
+            return
+        }
         sessionStore.sendDerived(
             { current in
                 let left = max(0, current.leftScore + (side == .left ? delta : 0))
@@ -1452,6 +1524,7 @@ struct SnookerScoreboardView: View {
     }
     @discardableResult
     private func saveRecord() -> Bool {
+        guard room == nil else { return true }
         if watchSessionId != nil { return true }
         if state.finished, sessionStore.hasCommittedFinishedRecord {
             return true

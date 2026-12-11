@@ -8,17 +8,20 @@ import SwiftUI
 struct RemoteDisplayView: View {
     @ObservedObject var session: RemoteDisplaySession
 
-    @State private var backVisible = false
-    @State private var backRevealRevision = 0
-    @State private var lastExitTapAt: Date?
+    /// 左上联动入口与左下返回共用一个 3 秒可见状态。
+    @State private var controlsVisible = false
+    @State private var controlsHideRevision = 0
+    @State private var showExitConfirmation = false
     @State private var toastMessage: String?
     /// 接收端自己的多人计分分页锚点（对齐安卓 viewerAnchor）：
     /// 横屏每页 15 人、竖屏每页 9 人；翻页只影响本接收端，不改变发送手机的大屏选择。
     @State private var multiScoreViewerAnchor = 0
+    /// 纯显示端同步入口默认隐藏：轻点画面与返回按钮一起出现，再点入口打开只读面板。
+    @State private var showSyncPanel = false
+    @State private var showLeaveConfirmation = false
+    @State private var didAutoShowControls = false
     @Environment(\.dismiss) private var dismiss
 
-    /// 与安卓 REMOTE_DISPLAY_EXIT_DOUBLE_TAP_MS 一致。
-    private static let exitDoubleTapWindowMs: Int64 = 3000
     private static let backButtonAutoHideMs: UInt64 = 3000
 
     var body: some View {
@@ -36,6 +39,48 @@ struct RemoteDisplayView: View {
             }
 
             floatingBackButton
+
+            if shouldShowDisplaySyncEntry {
+                displaySyncEntry
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: controlsVisible)
+        .onAppear { autoShowControlsOnFirstLive() }
+        .onChange(of: session.mode) { _, _ in
+            autoShowControlsOnFirstLive()
+        }
+        .alert(
+            NSLocalizedString("scoring_room_leave_confirm_title", value: "退出房间？", comment: ""),
+            isPresented: $showExitConfirmation
+        ) {
+            Button(NSLocalizedString("cancel", value: "取消", comment: ""), role: .cancel) {}
+            Button(NSLocalizedString("scoring_room_leave", value: "退出房间", comment: ""), role: .destructive) {
+                exitImmediately()
+            }
+        } message: {
+            Text(NSLocalizedString("scoring_room_leave_confirm_message", value: "退出后会断开和本房间的连接。再次加入时，请重新输入房间码。", comment: ""))
+        }
+        .overlay {
+            if showSyncPanel {
+                displaySyncPanel.transition(.opacity)
+            }
+        }
+        .overlay {
+            if showLeaveConfirmation {
+                CoScoringConfirmDialog(
+                    title: NSLocalizedString("scoring_room_leave_confirm_title", value: "退出房间？", comment: ""),
+                    message: NSLocalizedString("scoring_room_leave_confirm_message", value: "退出后会断开和本房间的连接。再次加入时，请重新输入房间码。", comment: ""),
+                    confirmTitle: NSLocalizedString("scoring_room_confirm_leave", value: "确认退出", comment: ""),
+                    confirmIdentifier: "co_score_display_confirm_leave",
+                    onCancel: { showLeaveConfirmation = false },
+                    onConfirm: {
+                        showLeaveConfirmation = false
+                        exitImmediately()
+                    }
+                )
+                .transition(.opacity)
+            }
         }
         .ignoresSafeArea()
         .preferredColorScheme(.dark)
@@ -51,7 +96,7 @@ struct RemoteDisplayView: View {
         .onTapGesture { revealBackButton() }
         .keepsScreenAwake()
         .onDisappear {
-            // 兜底：非按钮退出路径（如父级 pop）也要断开连接并注销监听。
+            // 兜底：显示页被父级关闭时也要断开连接并注销监听。
             session.stop()
         }
         .overlay {
@@ -93,6 +138,7 @@ struct RemoteDisplayView: View {
                     onMultiScorePage: multiScorePageCallback(for: state),
                     onExit: exitImmediately
                 )
+                .accessibilityIdentifier("remote_display_live")
                 .id("\(state.gameType)-\(state.layoutKind.rawValue)")
                 .transition(.opacity)
                 // 重新开局（结束态回到进行中）回到第一屏，与安卓 viewerAnchor 复位一致。
@@ -197,6 +243,7 @@ struct RemoteDisplayView: View {
             }
             .background(.white.opacity(0.14), in: Capsule())
         }
+        .accessibilityIdentifier("remote_display_error")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -263,6 +310,110 @@ struct RemoteDisplayView: View {
         }
     }
 
+    // MARK: 纯显示同步入口（默认隐藏）
+
+    private var shouldShowDisplaySyncEntry: Bool {
+        controlsVisible &&
+            session.mode != .connecting &&
+            session.mode != .error &&
+            session.controllerStatus != .disconnected
+    }
+
+    private var displaySyncEntry: some View {
+        VStack {
+            HStack {
+                Button {
+                    showSyncPanel = true
+                } label: {
+                    RoomSyncRadioIcon()
+                        .foregroundStyle(.white)
+                        .frame(width: 24, height: 24)
+                        .frame(width: 48, height: 48)
+                        .background(Color(hex: "22C55E"), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("remote_display_sync_entry")
+                Spacer()
+            }
+            .padding(.leading, 20 + displaySafeInsets.left)
+            .padding(.top, 20)
+            Spacer()
+        }
+    }
+
+    private var displaySyncPanel: some View {
+        ZStack {
+            Color.black.opacity(0.45)
+                .ignoresSafeArea()
+                .onTapGesture { showSyncPanel = false }
+            VStack(spacing: 12) {
+                HStack {
+                    Text(NSLocalizedString("scoring_room_role_display", value: "只看比分", comment: ""))
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Spacer()
+                    Button { showSyncPanel = false } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 32, height: 32)
+                            .background(.white.opacity(0.12), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                Text(displayConnectionText)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.syncDialogStatusSecondary)
+                HStack(spacing: 6) {
+                    Text(NSLocalizedString("scoring_room_code_label", value: "房间码", comment: ""))
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.syncDialogStatusSecondary)
+                    Text(CoScoreRoomCode.sixDigits(session.joinedCode))
+                        .font(.system(size: 20, weight: .semibold, design: .monospaced))
+                        .kerning(2)
+                        .foregroundStyle(.white)
+                        .accessibilityIdentifier("remote_display_room_code")
+                }
+                Text(NSLocalizedString("scoring_room_readonly_hint", value: "可以实时看比分", comment: ""))
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.syncDialogStatusSecondary)
+                Button {
+                    showSyncPanel = false
+                    showLeaveConfirmation = true
+                } label: {
+                    Text(NSLocalizedString("scoring_room_leave", value: "退出房间", comment: ""))
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Color(hex: "FF453A"))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .overlay(Capsule().strokeBorder(Color(hex: "FF453A"), lineWidth: 1))
+                .accessibilityIdentifier("remote_display_leave")
+            }
+            .padding(20)
+            .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(.horizontal, 24)
+            .frame(maxWidth: 360)
+        }
+    }
+
+    private var displayConnectionText: String {
+        switch session.connectionState {
+        case .connected: return NSLocalizedString("sync_connected_service", value: "已连接到同步服务", comment: "")
+        case .connecting: return NSLocalizedString("sync_connecting", value: "正在连接同步服务…", comment: "")
+        case .reconnecting: return NSLocalizedString("sync_reconnecting", value: "正在重新连接同步服务…", comment: "")
+        case .disconnected: return NSLocalizedString("sync_disconnected", value: "未连接到同步服务", comment: "")
+        }
+    }
+
+    private var displaySafeInsets: UIEdgeInsets {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+        return scene?.windows.first(where: { $0.isKeyWindow })?.safeAreaInsets ?? .zero
+    }
+
     // MARK: 悬浮返回按钮
 
     /// 对齐安卓 shouldShowRemoteDisplayBackButton：结束态 / 断开遮罩已有退出入口时隐藏。
@@ -270,7 +421,7 @@ struct RemoteDisplayView: View {
         session.mode != .finished &&
             session.controllerStatus != .disconnected &&
             session.mode != .error &&
-            backVisible
+            controlsVisible
     }
 
     private var floatingBackButton: some View {
@@ -278,16 +429,17 @@ struct RemoteDisplayView: View {
             Spacer()
             HStack {
                 if shouldShowBackButton {
-                    Button(action: handleExitTap) {
+                    Button {
+                        // 单击左下返回：弹出系统浅色确认框，不再依赖双击。
+                        showExitConfirmation = true
+                    } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: 48, height: 48)
                             .background(.black.opacity(0.55), in: Circle())
                     }
-                    .simultaneousGesture(LongPressGesture().onEnded { _ in
-                        exitImmediately()
-                    })
+                    .accessibilityIdentifier("remote_display_back")
                     .transition(.opacity)
                 }
                 Spacer()
@@ -298,36 +450,34 @@ struct RemoteDisplayView: View {
         .animation(.easeInOut(duration: 0.2), value: shouldShowBackButton)
     }
 
+    /// 首次 live 与 Android LaunchedEffect 一致：同时露出同步入口和返回，3 秒后一起淡出。
+    private func autoShowControlsOnFirstLive() {
+        guard session.mode == .live, !didAutoShowControls else { return }
+        didAutoShowControls = true
+        withAnimation(.easeInOut(duration: 0.2)) { controlsVisible = true }
+        controlsHideRevision += 1
+        scheduleControlsHide()
+    }
+
     private func revealBackButton() {
         guard session.mode != .finished,
               session.controllerStatus != .disconnected,
               session.mode != .error else { return }
-        backVisible = true
-        backRevealRevision += 1
-        scheduleBackHide()
+        withAnimation(.easeInOut(duration: 0.2)) { controlsVisible = true }
+        controlsHideRevision += 1
+        scheduleControlsHide()
     }
 
-    private func scheduleBackHide() {
-        let revision = backRevealRevision
+    private func scheduleControlsHide() {
+        let revision = controlsHideRevision
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: Self.backButtonAutoHideMs * 1_000_000)
-            guard revision == backRevealRevision else { return }
-            backVisible = false
+            guard revision == controlsHideRevision, !showSyncPanel else { return }
+            withAnimation(.easeInOut(duration: 0.2)) { controlsVisible = false }
         }
     }
 
     // MARK: 退出
-
-    private func handleExitTap() {
-        let now = Date()
-        if let lastExitTapAt,
-           now.timeIntervalSince(lastExitTapAt) <= Double(Self.exitDoubleTapWindowMs) / 1000 {
-            exitImmediately()
-        } else {
-            lastExitTapAt = now
-            showToast(NSLocalizedString("scoreboard_tap_exit_again", value: "再点一次退出", comment: ""))
-        }
-    }
 
     private func exitImmediately() {
         session.stop()

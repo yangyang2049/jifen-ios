@@ -179,6 +179,7 @@ struct HomeTab: View {
     @State private var privateRecords = PersonalRecordsCloudSync.shared
     @State private var showGroupNoticeLogin = false
     @State private var showHomeQRScan = false
+    @State private var showScoringRoom = false
     @State private var pendingGroupNumber: String?
     @State private var groupReminders = GroupActivityReminder.shared
     @State private var groupPush = GroupPushManager.shared
@@ -278,7 +279,17 @@ struct HomeTab: View {
                         headerDate: headerDate,
                         windowWidth: geo.size.width,
                         horizontalInset: HomeLayoutPolicy.horizontalInset(size: geo.size, horizontalSizeClass: horizontalSizeClass),
-                        onCastTapped: {
+                        onScanTapped: { showHomeQRScan = true },
+                        onSyncBannerTapped: {
+                            if usesExpandedLayout {
+                                homeSheet = .cast
+                            } else {
+                                path.append(NavigationDestination.cast)
+                            }
+                        }
+                    )
+                    HomeFeatureShortcuts(
+                        onCast: {
                             // 宽窗口使用 form sheet，合拢后的窄窗口使用页面。
                             if usesExpandedLayout {
                                 homeSheet = .cast
@@ -286,8 +297,10 @@ struct HomeTab: View {
                                 path.append(NavigationDestination.cast)
                             }
                         },
-                        onScanTapped: { showHomeQRScan = true }
+                        onRooms: { showScoringRoom = true }
                     )
+                    .padding(.horizontal, HomeLayoutPolicy.horizontalInset(size: geo.size, horizontalSizeClass: horizontalSizeClass))
+                    .padding(.bottom, 8)
 
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 0) {
@@ -298,6 +311,7 @@ struct HomeTab: View {
                                 isPresenting: $weekendMembershipPresented,
                                 shareInvitePresented: $showAppShareInvite
                             )
+                            FirstRunMemberWelcome(records: scoreboardVM.records)
                             buildContent(isWide: isWide, contentWidth: contentWidth)
                         }
                         .padding(.horizontal, HomeLayoutPolicy.horizontalInset(size: geo.size, horizontalSizeClass: horizontalSizeClass))
@@ -506,6 +520,9 @@ struct HomeTab: View {
         .sheet(isPresented: $showGroupNoticeLogin, onDismiss: {
             if SessionStore.shared.isAuthenticated { path.append(NavigationDestination.groupNotices) }
         }) { AccountLoginSheet() }
+        .fullScreenCover(isPresented: $showScoringRoom) {
+            CoScoringRoomHomeView()
+        }
         .sheet(isPresented: $showHomeQRScan, onDismiss: {
             guard let number = pendingGroupNumber else { return }
             pendingGroupNumber = nil

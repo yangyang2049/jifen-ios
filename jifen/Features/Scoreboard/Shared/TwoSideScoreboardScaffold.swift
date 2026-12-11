@@ -21,6 +21,7 @@ enum TwoSideScoreboardText {
 /// Two-side 50/50 scaffold aligned with the HOS boards for eight-ball, shengji, and guandan.
 struct TwoSideScoreboardScaffold<Center: View>: View {
     @Environment(\.scoreboardEditAboveMenu) private var editAboveMenu
+    @Environment(\.isCoScoringBoard) private var isCoScoringBoard
     let gameType: GameType
     let leftName: String
     let rightName: String
@@ -34,7 +35,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     let finished: Bool
     let onLeftTap: () -> Void
     let onRightTap: () -> Void
-    let onUndo: () -> Bool
+    let onUndo: (() -> Bool)?
     let onReset: () -> Void
     let onExchange: (() -> Void)?
     let onBack: () -> Void
@@ -45,6 +46,8 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     /// cannot silently read the wrong common-name collection.
     var nameType: NameType? = nil
     var editingEnabled: Bool = true
+    var nameEditingEnabled: Bool = true
+    var resetEnabled: Bool = true
     var scoringEnabled: Bool = true
     /// Optional step-based editor used by rank/score boards that mirror the
     /// badminton singles edit layout instead of accepting raw score text.
@@ -112,7 +115,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
         finished: Bool,
         onLeftTap: @escaping () -> Void,
         onRightTap: @escaping () -> Void,
-        onUndo: @escaping () -> Bool,
+        onUndo: (() -> Bool)?,
         onReset: @escaping () -> Void,
         onExchange: (() -> Void)?,
         onBack: @escaping () -> Void,
@@ -121,6 +124,8 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
         onEditCommit: ((String, String, String, String) -> Void)? = nil,
         nameType: NameType? = nil,
         editingEnabled: Bool = true,
+        nameEditingEnabled: Bool = true,
+        resetEnabled: Bool = true,
         scoringEnabled: Bool = true,
         onEditAdjust: ((Bool, Int) -> Void)? = nil,
         onPanelSwipe: ((Bool, Int) -> Void)? = nil,
@@ -160,6 +165,8 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
         self.onEditCommit = onEditCommit
         self.nameType = nameType
         self.editingEnabled = editingEnabled
+        self.nameEditingEnabled = nameEditingEnabled
+        self.resetEnabled = resetEnabled
         self.scoringEnabled = scoringEnabled
         self.onEditAdjust = onEditAdjust
         self.onPanelSwipe = onPanelSwipe
@@ -355,7 +362,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                 revealImmersiveChrome()
             })
             .simultaneousGesture(DragGesture(minimumDistance: 36).onEnded { value in
-                guard !isStyleEditing, scoringEnabled,
+                guard let onUndo, !isStyleEditing, scoringEnabled,
                       !isEditMode,
                       value.translation.width < -60,
                       abs(value.translation.width) > abs(value.translation.height) else { return }
@@ -424,6 +431,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                     menuConfirm.prepare(forMenuAction: action)
                     switch action {
                     case "undo":
+                        guard let onUndo else { return }
                         if onUndo() {
                             showToastMessage(NSLocalizedString("undone", value: "已撤销", comment: "Undo done"))
                         } else {
@@ -475,7 +483,9 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                     finishConfirming: menuConfirm.finishConfirming,
                     scoringEnabled: scoringEnabled,
                     extraItems: extraMenuItems
-                ),
+                ).filter {
+                    (onUndo != nil || $0.action != "undo") && (resetEnabled || $0.action != "reset")
+                },
                 analyticsGameType: gameType
             )
         }
@@ -563,6 +573,10 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     }
 
     private func requestBack() {
+        if isCoScoringBoard {
+            onBack()
+            return
+        }
         let now = Date()
         if exitConfirmDeadline.map({ now <= $0 }) != true {
             exitConfirmDeadline = now.addingTimeInterval(2)
@@ -711,6 +725,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                         scoreboardFont: typographySession.effectivePreference.font,
                         textColor: appearance.palette.control
                     )
+                    .disabled(!nameEditingEnabled)
                     .padding(.horizontal, 16)
                     .padding(.top, topPad)
                     .offset(y: editOffset)

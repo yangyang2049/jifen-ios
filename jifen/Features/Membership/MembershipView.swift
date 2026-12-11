@@ -32,6 +32,7 @@ nonisolated enum MembershipSummarySourcePolicy {
 }
 
 struct MembershipView: View {
+    var onVerifiedPurchase: (() -> Void)? = nil
     @Environment(SessionStore.self) private var session
     @State private var manager = StoreKitPurchaseManager.shared
     @State private var acceptedTerms = false
@@ -79,7 +80,7 @@ struct MembershipView: View {
             )
         )
         .task {
-            await manager.loadProducts()
+            if onVerifiedPurchase == nil || manager.products.isEmpty { await manager.loadProducts() }
             await session.reloadProfile()
         }
         .navigationDestination(item: $agreementPage) { page in
@@ -860,8 +861,15 @@ struct MembershipView: View {
             return
         }
         agreementHint = false
+        if onVerifiedPurchase != nil { FirstRunPolicy.startPurchase(product.id) }
         await manager.purchase(product)
-        if manager.state == .succeeded { communityPromptAfterPurchase = true }
+        if onVerifiedPurchase != nil, manager.state != .pending, manager.state != .succeeded {
+            UserDefaults.standard.removeObject(forKey: FirstRunPolicy.pendingPurchaseKey)
+        }
+        if manager.state == .succeeded {
+            if let onVerifiedPurchase { onVerifiedPurchase() }
+            else { communityPromptAfterPurchase = true }
+        }
     }
 
     private var canStartPurchase: Bool {

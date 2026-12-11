@@ -317,7 +317,7 @@ final class WatchSportsSetupTests: XCTestCase {
         )
         XCTAssertEqual(left.topPlayerIndex, 2)
         XCTAssertEqual(left.bottomPlayerIndex, 0)
-        XCTAssertEqual(left.serverIsTop, false)
+        XCTAssertEqual(left.serverIsTop, true)
 
         let right = WatchDoublesDisplayState.resolve(
             doubles: doubles,

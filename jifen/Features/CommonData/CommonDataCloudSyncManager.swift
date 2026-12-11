@@ -74,6 +74,17 @@ nonisolated private struct PersistedCommonDataState: Codable {
     var limits = CommonDataLimits()
 }
 
+nonisolated struct CommonDataRateLimit: LocalizedError {
+    var error: APIClientError
+    var retryAfterSeconds: Double?
+    var errorDescription: String? { error.errorDescription }
+
+    func delay(attempt: Int, backoff: UInt64) -> UInt64 {
+        let wait = retryAfterSeconds.flatMap { $0.isFinite ? UInt64(min(max(ceil($0), 1), 60)) : nil }
+        return attempt == 0 ? (wait ?? 2) : max(wait ?? 0, backoff)
+    }
+}
+
 nonisolated struct CommonDataSyncEpoch: Equatable, Sendable {
     let userId: String
     let sessionRevision: UInt64
@@ -113,6 +124,7 @@ final class CommonDataCloudSyncManager {
     private let storageKey = "jifen-v3.commonDataCloudState"
     private var state: PersistedCommonDataState
     private var activeUserId: String?
+    private var activeAuthRevision: UInt64?
     private var inFlight = false
     private var pendingAfterFlight = false
     private var applyingRemote = false
@@ -146,10 +158,15 @@ final class CommonDataCloudSyncManager {
         sessionRevision &+= 1
         accountLinkPause = nil
         activeUserId = userId
+        activeAuthRevision = nil
         guard let userId else {
             phase = .signedOut
             return
         }
+        let generation = sessionRevision
+        let authRevision = await client.authSessionRevision()
+        guard sessionRevision == generation, activeUserId == userId else { return }
+        activeAuthRevision = authRevision
         if let owner = state.ownerUserId, owner != userId {
             replaceLocalDataForAccount(userId)
             await pullAndReplace(for: userId)
@@ -159,6 +176,8 @@ final class CommonDataCloudSyncManager {
             state.ownerUserId = userId
             persist()
         }
+        try? await Task.sleep(for: .seconds(1))
+        guard !Task.isCancelled, sessionRevision == generation, activeUserId == userId, accountLinkPause == nil else { return }
         await syncNow(reason: "session", force: true)
     }
 
@@ -247,7 +266,11 @@ final class CommonDataCloudSyncManager {
         accountLinkPause = nil
         scheduledTask?.cancel()
         sessionRevision &+= 1
+        let generation = sessionRevision
+        let authRevision = await client.authSessionRevision()
+        guard sessionRevision == generation else { throw CancellationError() }
         activeUserId = userID
+        activeAuthRevision = authRevision
         pendingAfterFlight = false
         replaceLocalDataForAccount(userID)
         await pullAndReplace(for: userID)
@@ -311,7 +334,7 @@ final class CommonDataCloudSyncManager {
     }
 
     private func syncNow(reason: String, force: Bool = false) async {
-        guard let userId = activeUserId else { phase = .signedOut; return }
+        guard let userId = activeUserId, let authRevision = activeAuthRevision else { phase = .signedOut; return }
         if inFlight {
             pendingAfterFlight = true
             return
@@ -340,7 +363,7 @@ final class CommonDataCloudSyncManager {
                 "/api/common-data/sync",
                 method: .post,
                 body: request,
-                requiresAuth: true
+                requiresAuth: true, expectedAuthRevision: authRevision
             )
             // An A-account response may arrive after the user has switched to
             // B. Never apply it, and never let it seed B's follow-up request.
@@ -361,8 +384,7 @@ final class CommonDataCloudSyncManager {
             if requestEpoch.belongsTo(userId: activeUserId, sessionRevision: sessionRevision) {
                 lastError = error.localizedDescription
                 phase = .failed
-                let delay = retryDelays[min(retryIndex, retryDelays.count - 1)]
-                retryIndex = min(retryIndex + 1, retryDelays.count - 1)
+                let delay = nextRetryDelay(for: error)
                 schedule(reason: "retry_\(reason)", delaySeconds: delay)
             }
         }
@@ -373,7 +395,14 @@ final class CommonDataCloudSyncManager {
         }
     }
 
+    private func nextRetryDelay(for error: Error) -> UInt64 {
+        let backoff = retryDelays[min(retryIndex, retryDelays.count - 1)]
+        defer { retryIndex = min(retryIndex + 1, retryDelays.count - 1) }
+        return (error as? CommonDataRateLimit)?.delay(attempt: retryIndex, backoff: backoff) ?? backoff
+    }
+
     private func pullAndReplace(for userId: String) async {
+        guard let authRevision = activeAuthRevision, userId == activeUserId else { return }
         guard !inFlight else { pendingAfterFlight = true; return }
         inFlight = true
         phase = .syncing
@@ -385,7 +414,7 @@ final class CommonDataCloudSyncManager {
         do {
             let snapshot: CommonDataSnapshot = try await client.request(
                 "/api/common-data",
-                requiresAuth: true
+                requiresAuth: true, expectedAuthRevision: authRevision
             )
             if requestEpoch.canApply(
                 userId: activeUserId,
@@ -403,8 +432,7 @@ final class CommonDataCloudSyncManager {
             if requestEpoch.belongsTo(userId: activeUserId, sessionRevision: sessionRevision) {
                 phase = .failed
                 lastError = error.localizedDescription
-                let delay = retryDelays[min(retryIndex, retryDelays.count - 1)]
-                retryIndex = min(retryIndex + 1, retryDelays.count - 1)
+                let delay = nextRetryDelay(for: error)
                 schedule(reason: "account_switch_retry", delaySeconds: delay)
             }
         }

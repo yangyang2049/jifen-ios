@@ -450,7 +450,7 @@ struct GroupScheduleEditor: View {
             if let activity {
                 guard let revision else { throw GroupFlowError.gameUnavailable }
                 try await store.repository.updateActivityLineup(groupID: detail.group.id, activityID: activity.id,
-                    body: GroupLineupBody(timingMode: timingMode, sessionMinutes: minutes, sessions: bodies), revision: revision)
+                    body: GroupLineupBody(editingSessionId: sessionID, timingMode: timingMode, sessionMinutes: minutes, sessions: bodies), revision: revision)
             } else if let plan = currentPlan {
                 let patch = GroupSchedulePatch(trainingDate: Int64(Calendar.current.startOfDay(for: date).timeIntervalSince1970 * 1000), place: place, note: note, sessionMinutes: changedSessions || minutes != plan.sessionMinutes ? minutes : nil, sessions: changedSessions ? bodies : nil)
                 let _: GroupTrainingPlan = try await store.repository.write("/\(detail.group.id)/training-plans/\(plan.id)", body: patch, method: .patch)

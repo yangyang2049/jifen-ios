@@ -596,17 +596,20 @@ struct SportsSetupSettingsSection: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(NSLocalizedString("eight_ball_handicap", value: "让局", comment: ""))
                     .settingsLabelStyle()
-                chipRow(options: ["none", "team2", "team1"], selection: $draft.eightBallHandicapMode) { value in
+                chipRow(options: ["team2", "none", "team1"], selection: $draft.eightBallHandicapMode) { value in
                     switch value {
                     case "team2":
                         return NSLocalizedString("eight_ball_left_lets_right", value: "左让右", comment: "")
                     case "team1":
                         return NSLocalizedString("eight_ball_right_lets_left", value: "右让左", comment: "")
                     default:
-                        return NSLocalizedString("pickleball_no_cap", value: "无", comment: "")
+                        return NSLocalizedString("eight_ball_handicap_none", value: "不让", comment: "Start without a handicap")
                     }
                 }
+                .environment(\.layoutDirection, .leftToRight)
                 if draft.eightBallHandicapMode != "none" {
+                    Text(NSLocalizedString("billiards_group_handicap", value: "让局数", comment: ""))
+                        .settingsLabelStyle()
                     SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
                         ForEach(Array(1..<draft.selectedMaxSets), id: \.self) { racks in
                             numberChip(racks, selection: $draft.eightBallHandicapRacks)

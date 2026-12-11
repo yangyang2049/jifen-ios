@@ -779,7 +779,7 @@ private struct BasketballProgress {
 private extension RallyMatchEvent {
     var isMeaningfulScoreOperation: Bool {
         switch self {
-        case .pointScored, .pointsAdjusted, .sideOut, .setCompleted:
+        case .pointScored, .pointsAdjusted, .sideOut, .pickleballSecondServer, .setCompleted:
             true
         default:
             false

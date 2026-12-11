@@ -36,6 +36,11 @@ nonisolated struct CloudRtTokenResponse: Codable, Sendable {
     var matchId: String
     var role: String?
     var wsUrl: String?
+    // 协同房续票额外字段（普通房为 nil）。
+    var started: Bool?
+    var guestWriteAllowed: Bool?
+    var guestSeatId: String?
+    var gameType: String?
 
     var resolvedWsUrl: String {
         WebSocketEndpointResolver.resolve(serverURL: wsUrl)
@@ -119,7 +124,8 @@ struct MatchSyncAPI: Sendable {
         try await APIClient.shared.request(
             "/api/matches/join-by-code",
             method: .post,
-            body: CloudJoinByCodeRequest(code: code)
+            body: CloudJoinByCodeRequest(code: code),
+            requiresAuth: true
         )
     }
 

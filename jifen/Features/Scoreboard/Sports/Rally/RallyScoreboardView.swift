@@ -363,6 +363,7 @@ private struct RallyPhotoDisplayObserver<Content: View>: View {
 struct RallyScoreboardView: View {
     @Environment(\.scoreboardEditAboveMenu) private var editAboveMenu
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isCoScoringBoard) private var isCoScoringBoard
     @Environment(\.scoreboardUsageHintCoordinator) private var usageHintCoordinator
     @Environment(\.scoreboardMatchClockSession) private var matchClockSession
     @Environment(PhoneWatchLinkService.self) private var watchLinkService
@@ -429,6 +430,7 @@ struct RallyScoreboardView: View {
         openingServer: MatchSide = .left,
         voiceAnnouncementEnabled: Bool = false,
         showMatchTimeEnabled: Bool = false,
+        collaborativeStore: RallySessionStore? = nil,
         initialWatchSessionId: UUID? = nil,
         initialResumeSessionId: String? = nil,
         onNavigationBack: (() -> Void)? = nil,
@@ -440,7 +442,15 @@ struct RallyScoreboardView: View {
         self.usageHintCoordinatorOverride = usageHintCoordinatorOverride
         _watchSessionId = State(initialValue: initialWatchSessionId)
 
-        if let initialResumeSessionId,
+        if let collaborativeStore {
+            self.gameType = collaborativeStore.gameType
+            _store = State(initialValue: collaborativeStore)
+            _initialParticipantSelections = State(initialValue: nil)
+            _voiceAnnouncementEnabled = State(initialValue: collaborativeStore.voiceAnnouncementEnabled)
+            _showGameOverDialog = State(initialValue: false)
+            _officialBreakSession = State(initialValue: OfficialBreakSession(state: collaborativeStore.state.officialBreakState))
+            _didSpeakOpeningAnnouncement = State(initialValue: true)
+        } else if let initialResumeSessionId,
            let sessionId = UUID(uuidString: initialResumeSessionId),
            let restoredStore = RallySessionStore(restoring: sessionId) {
             self.gameType = restoredStore.gameType
@@ -555,6 +565,7 @@ struct RallyScoreboardView: View {
     }
     private var scoringLocked: Bool {
         terminalSetPresentation != nil || linkScoringLocked || officialBreakSession.inputFrozen
+            || (store.collaborativeMode && !store.collaborativeWritable)
     }
     private var palette: ScoreboardPalette { appearance.palette }
     private var activeUsageHintCoordinator: ScoreboardUsageHintCoordinator? {
@@ -656,7 +667,7 @@ struct RallyScoreboardView: View {
                     },
                     onMenuItemClick: handleMenuAction,
                     onUsageHint: { activeUsageHintCoordinator?.presentFromMenu() },
-                    showEndGame: true,
+                    showEndGame: !isSpecialtyRallyRoom,
                     items: menuItems,
                     analyticsGameType: GameType(scoreCoreGameType: store.gameType) ?? .simpleScore,
                     voiceAnnouncementEnabled: voiceAnnouncementEnabled
@@ -796,7 +807,7 @@ struct RallyScoreboardView: View {
             typographySession.switchStyleID(ScoreboardStyleID(scoreCoreGameType: gameType))
             appearance = .current(styleID: ScoreboardStyleID(scoreCoreGameType: gameType))
             photoTitle = UserDefaults.standard.string(forKey: photoTitleKey) ?? ""
-            registerScoreboardSync()
+            if !store.collaborativeMode { registerScoreboardSync() }
             if let watchSessionId {
                 store.isManagedByLink = true
                 if let update = watchLinkService.attachPage(sessionId: watchSessionId) {
@@ -893,7 +904,7 @@ struct RallyScoreboardView: View {
             cancelPendingOpeningAnnouncement()
             flashTask?.cancel()
             cancelTerminalSetPresentation()
-            LocalScoreboardSyncCoordinator.shared.unregisterHost()
+            if !store.collaborativeMode { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
             if let watchSessionId {
                 watchLinkService.detachPage(sessionId: watchSessionId)
             } else {
@@ -930,6 +941,13 @@ struct RallyScoreboardView: View {
         } message: {
             Text(badmintonDisqualifyConfirmMessage)
         }
+        .scoreboardRoomInvitation(
+            enabled: !store.collaborativeMode && watchSessionId == nil && !store.state.finished,
+            capture: {
+                .rally(store, showMatchTime: matchClockSession?.isVisible ?? false)
+            },
+            onLeaveBoard: onNavigationBack
+        )
     }
 
     // MARK: - Singles
@@ -1880,23 +1898,29 @@ struct RallyScoreboardView: View {
 
     // MARK: - Chrome
 
+    private var isSpecialtyRallyRoom: Bool {
+        store.collaborativeMode && [.pickleball, .pickleballDoubles, .foosball, .foosballDoubles].contains(gameType)
+    }
+
     private var chromeOverlay: some View {
         ZStack {
             VStack {
                 if editAboveMenu { Spacer() }
                 HStack(spacing: 8) {
                     Spacer()
-                    chromeButton(
-                        systemName: isEditMode ? "checkmark" : "pencil",
-                        background: isEditMode ? Color(hex: "00C853") : Color.black.opacity(0.25)
-                    ) {
-                        if isEditMode && !isFoosballDoubles {
-                            commitSinglesNamesIfNeeded()
+                    if !store.collaborativeMode {
+                        chromeButton(
+                            systemName: isEditMode ? "checkmark" : "pencil",
+                            background: isEditMode ? Color(hex: "00C853") : Color.black.opacity(0.25)
+                        ) {
+                            if isEditMode && !isFoosballDoubles {
+                                commitSinglesNamesIfNeeded()
+                            }
+                            isEditMode.toggle()
+                            VibrationManager.shared.vibrateMedium()
                         }
-                        isEditMode.toggle()
-                        VibrationManager.shared.vibrateMedium()
+                        .accessibilityLabel(isEditMode ? NSLocalizedString("done", value: "完成", comment: "") : NSLocalizedString("edit", value: "编辑", comment: ""))
                     }
-                    .accessibilityLabel(isEditMode ? NSLocalizedString("done", value: "完成", comment: "") : NSLocalizedString("edit", value: "编辑", comment: ""))
                 }
                 if !editAboveMenu { Spacer() }
             }
@@ -2007,19 +2031,22 @@ struct RallyScoreboardView: View {
             extras.append(contentsOf: badmintonAdministrativeMenuItems)
         }
         return ScoreboardMenuItemBuilder.defaultItems(
-            showEndGame: true,
+            showEndGame: !isSpecialtyRallyRoom,
             showExchangeSide: true,
             showWhistle: true,
             showScreenshot: true,
             showDisplaySettings: true,
-            showSettleMatch: gameType == .foosball || gameType == .foosballDoubles,
+            showSettleMatch: !store.collaborativeMode && (gameType == .foosball || gameType == .foosballDoubles),
             resetConfirming: menuConfirm.resetConfirming,
             exchangeConfirming: menuConfirm.exchangeConfirming,
             finishConfirming: menuConfirm.finishConfirming,
             settleConfirming: menuConfirm.settleConfirming,
             scoringEnabled: !linkScoringLocked,
             extraItems: extras
-        ).filter { watchSessionId == nil || $0.action != "reset" }
+        ).filter { item in
+            if store.collaborativeMode, ["undo", "reset"].contains(item.action) { return false }
+            return watchSessionId == nil || item.action != "reset"
+        }
     }
 
     private func handleMenuAction(_ action: String) {
@@ -2231,7 +2258,7 @@ struct RallyScoreboardView: View {
                 rightScore: store.state.rightPoints,
                 servingSide: store.state.servingSide,
                 serverName: store.state.doubles?.serverName,
-                serverNumber: store.state.doubles?.pickleballServerNumber,
+                serverNumber: store.state.rules.useRallyScoring ? nil : store.state.doubles?.pickleballServerNumber,
                 currentSet: store.state.currentSet
               ) else { return }
         ScoreVoiceAnnouncer.shared.speak(payload)
@@ -2913,6 +2940,10 @@ struct RallyScoreboardView: View {
     }
 
     private func requestBack() {
+        if isCoScoringBoard {
+            onNavigationBack?()
+            return
+        }
         let now = Date()
         if exitConfirmDeadline.map({ now <= $0 }) != true {
             exitConfirmDeadline = now.addingTimeInterval(2)
@@ -3103,7 +3134,7 @@ struct RallyScoreboardView: View {
                 sideToast = NSLocalizedString("please_change_sides_manually", value: "请手动换边", comment: "")
             case .matchFinished:
                 matchFinished = true
-            case .pointScored, .pointsAdjusted, .sideOut:
+            case .pointScored, .pointsAdjusted, .sideOut, .pickleballSecondServer:
                 break
             case .pingPongAdministrativeAction(let action):
                 let label: String
@@ -3387,7 +3418,7 @@ struct RallyScoreboardView: View {
     }
 
     private func performUndo() {
-        guard !isStyleEditing, !isEditMode,
+        guard !store.collaborativeMode, !isStyleEditing, !isEditMode,
               officialBreakSession.state == nil,
               !linkScoringLocked,
               (!store.state.finished || terminalSetPresentation != nil) else { return }

@@ -19,6 +19,7 @@ struct FootballScoreboardView: View {
     @Environment(PhoneWatchLinkService.self) private var watchLinkService
     @ScaledMetric(relativeTo: .body) private var stoppageButtonFontSize: CGFloat = 17
     var onNavigationBack: (() -> Void)? = nil
+    var collaborative: CoScoringS1Bridge? = nil
     var initialSetup: SportsSetupResult? = nil
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)? = nil
@@ -52,8 +53,10 @@ struct FootballScoreboardView: View {
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
-        isFiveAside: Bool = false
+        isFiveAside: Bool = false,
+        collaborative: CoScoringS1Bridge? = nil
     ) {
+        self.collaborative = collaborative
         self.onNavigationBack = onNavigationBack
         self.initialSetup = initialSetup
         self.initialResumeSessionId = initialResumeSessionId
@@ -78,6 +81,16 @@ struct FootballScoreboardView: View {
 
     var body: some View {
         boardWithLink
+        .scoreboardRoomInvitation(
+            enabled: collaborative == nil && watchSessionId == nil && !viewModel.gameFinished,
+            capture: {
+                let clock = viewModel.roomInvitationClock(at: CoScoringBoardInvitation.milliseconds(Date()))
+                return .line(game: isFiveAside ? .football5v5 : .football, state: viewModel.sessionState,
+                             controller: controller, recordID: recordID,
+                             footballClock: FootballRoomClock.invitation(clock), stoppage: clock.stoppageHistory)
+            },
+            onLeaveBoard: onNavigationBack
+        )
     }
 
     private var boardContent: some View {
@@ -333,7 +346,9 @@ struct FootballScoreboardView: View {
                 didApplyInitialSetup = true
                 onSetupConsumed?()
             }
-            if let watchSessionId {
+            if let collaborative {
+                collaborative.attach(football: viewModel)
+            } else if let watchSessionId {
                 viewModel.submitLinkedIntent = { intent in
                     submitLinkedFootballIntent(intent, sessionId: watchSessionId)
                 }

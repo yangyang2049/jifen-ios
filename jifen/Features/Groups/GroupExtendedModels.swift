@@ -60,6 +60,7 @@ nonisolated struct GroupActivityLineup: Codable, Sendable {
 }
 
 nonisolated struct GroupLineupBody: Encodable, Sendable {
+    var editingSessionId: String? = nil
     var timingMode: String
     var sessionMinutes: Int
     var sessions: [GroupTrainingSessionBody]

@@ -111,6 +111,7 @@ struct ScoreboardNameEditorField: View {
 struct ScoreboardTemplate: View {
     @Environment(\.scoreboardEditAboveMenu) private var editAboveMenu
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isCoScoringBoard) private var isCoScoringBoard
     @Environment(\.scoreboardUsageHintCoordinator) private var usageHintCoordinator
     @State private var config: TemplateConfig
     @State private var typographySession: ScoreboardTypographySession
@@ -287,7 +288,7 @@ struct ScoreboardTemplate: View {
                             DragGesture(minimumDistance: 50)
                                 .onEnded { value in
                                     // Swipe left to undo
-                                    if scoringEnabled,
+                                    if config.showsUndo, scoringEnabled,
                                        value.translation.width < -50 && abs(value.translation.height) < 50 {
                                         if !isEditMode {
                                             let success = config.viewModel.undo()
@@ -375,7 +376,7 @@ struct ScoreboardTemplate: View {
                             DragGesture(minimumDistance: 50)
                                 .onEnded { value in
                                     // Swipe left to undo
-                                    if scoringEnabled,
+                                    if config.showsUndo, scoringEnabled,
                                        value.translation.width < -50 && abs(value.translation.height) < 50 {
                                         if !isEditMode {
                                             let success = config.viewModel.undo()
@@ -414,7 +415,7 @@ struct ScoreboardTemplate: View {
                 }
 
                 // Edit / done stays immediately above the bottom-right Menu slot.
-                if shouldShowChromeButtons && (scoringEnabled || isEditMode) {
+                if shouldShowChromeButtons && (scoringEnabled || isEditMode) && config.showsLocalMutatingChrome {
                     VStack {
                         if editAboveMenu { Spacer() }
                         HStack {
@@ -470,8 +471,9 @@ struct ScoreboardTemplate: View {
                             Button(action: {
                                 config.controller.performVibration(type: .heavy)
 
-                                // Handle double tap exit
-                                if config.controller.handleExitClick() {
+                                if isCoScoringBoard {
+                                    onBack?()
+                                } else if config.controller.handleExitClick() {
                                     performBack()
                                 } else {
                                     toastMessage = NSLocalizedString("press_again_to_exit", comment: "Press again to exit")
@@ -545,25 +547,31 @@ struct ScoreboardTemplate: View {
                     onMenuItemClick: { action in
                         handleMenuItemClick(action)
                     },
-                    showEndGame: config.showEndGame
+                    showEndGame: config.showsLocalMutatingChrome && (config.showEndGame
                         || config.gameType == .football
                         || config.gameType == .basketball
-                        || config.gameType == .simpleScore,
+                        || config.gameType == .simpleScore),
                     resetConfirming: menuConfirm.resetConfirming,
                     items: ScoreboardMenuItemBuilder.defaultItems(
-                        showEndGame: config.showEndGame
+                        showEndGame: config.showsLocalMutatingChrome && (config.showEndGame
                             || config.gameType == .football
                             || config.gameType == .basketball
-                            || config.gameType == .simpleScore,
-                        showExchangeSide: true,
-                        showSettleMatch: config.showSettleMatch,
+                            || config.gameType == .simpleScore),
+                        showExchangeSide: config.showsLocalMutatingChrome && config.showsExchangeSides,
+                        showSettleMatch: config.showSettleMatch && config.showsLocalMutatingChrome,
                         resetConfirming: menuConfirm.resetConfirming,
                         exchangeConfirming: menuConfirm.exchangeConfirming,
                         finishConfirming: menuConfirm.finishConfirming,
                         settleConfirming: menuConfirm.settleConfirming,
                         scoringEnabled: scoringEnabled,
                         extraItems: config.extraMenuItemsProvider?() ?? []
-                    ).filter { showsReset || $0.action != "reset" },
+                    ).filter { item in
+                        if !config.showsLocalMutatingChrome {
+                            return !["undo", ScoreboardMenuActionID.exchangeSide.rawValue, "reset", "endGame", "settleMatch"].contains(item.action)
+                        }
+                        if !config.showsUndo, item.action == "undo" { return false }
+                        return showsReset || item.action != "reset"
+                    },
                     analyticsGameType: config.gameType
                 )
                 
@@ -642,12 +650,12 @@ struct ScoreboardTemplate: View {
             appearance = .current(styleID: typographySession.styleID)
             photoTitle = UserDefaults.standard.string(forKey: photoTitleKey) ?? ""
             revealImmersiveChrome()
-            registerScoreboardSync()
+            if !isCoScoringBoard { registerScoreboardSync() }
         }
         .onDisappear {
             cancelPendingTap()
             immersiveGeneration += 1
-            LocalScoreboardSyncCoordinator.shared.unregisterHost()
+            if !isCoScoringBoard { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
         }
         .scoreboardDisplaySettingsOverlay(
             isPresented: $showDisplaySettings,
@@ -725,6 +733,7 @@ struct ScoreboardTemplate: View {
             }
             
         case "undo":
+            guard config.showsUndo, config.showsLocalMutatingChrome else { return }
             // Undo (keep dialog open)
             let success = config.viewModel.undo()
             if success {
@@ -859,7 +868,7 @@ struct ScoreboardTemplate: View {
         let style = appearance.styleProfileV2
         let controls = hasFootballClock && !isStyleEditing && !showDisplaySettings
             ? contentOverlayProvider?(false, appearance.serverIndicatorColor) : nil
-        let canSwipe = supportsPanelSwipeScoring && scoringEnabled && !config.viewModel.gameFinished
+        let canSwipe = config.showsLocalMutatingChrome && supportsPanelSwipeScoring && scoringEnabled && !config.viewModel.gameFinished
             && !showMenu && !isStyleEditing && !showDisplaySettings
         return ScoreboardPhotoScene(
             left: photoTeam(screenLeft: true), right: photoTeam(screenLeft: false), title: photoTitle,
@@ -871,7 +880,7 @@ struct ScoreboardTemplate: View {
                 config.viewModel.subtractScore(isLeft: logicalIsLeft(forScreen: screenLeft), points: 1)
                 LocalScoreboardSyncCoordinator.shared.publishSnapshot()
             } : nil,
-            onUndo: canSwipe ? {
+            onUndo: canSwipe && config.showsUndo ? {
                 cancelPendingTap()
                 _ = config.viewModel.undo()
                 LocalScoreboardSyncCoordinator.shared.publishSnapshot()
@@ -902,8 +911,7 @@ struct ScoreboardTemplate: View {
 
     private func handleScorePanelTap(isLeft: Bool) {
         guard !isStyleEditing, scoringEnabled, !isEditMode, config.tapToAddEnabled,
-              !showMenu, !showDisplaySettings, !config.viewModel.gameFinished,
-              config.gameType != .boxing else { return }
+              !showMenu, !showDisplaySettings, !config.viewModel.gameFinished else { return }
         if let onScorePanelTap = config.onScorePanelTap {
             cancelPendingTap()
             VibrationManager.shared.vibrateLight()
@@ -911,6 +919,7 @@ struct ScoreboardTemplate: View {
             revealImmersiveChrome()
             return
         }
+        guard config.gameType != .boxing else { return }
         guard doubleTapSubtractEnabled else {
             cancelPendingTap()
             VibrationManager.shared.vibrateLight()

@@ -419,9 +419,13 @@ struct ScoreboardRecordPresentation {
         } else {
             recordedActions = ScoreboardRecordActionAdapter.actions(for: record)
         }
-        actions = record.isTennisTiebreakOnly
-            ? recordedActions.filter { $0.type != .matchFinished }
-            : recordedActions
+        if record.isTennisTiebreakOnly {
+            actions = recordedActions.filter { $0.type != .matchFinished }
+        } else if record.gameType == .basketball {
+            actions = recordedActions.filter { $0.operationCode != "basketball_period_end" }
+        } else {
+            actions = recordedActions
+        }
         let recapBuild = ScoreboardRecordRecapBuilder.build(
             record: record,
             actions: actions,

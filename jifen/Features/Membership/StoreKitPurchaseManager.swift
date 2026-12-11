@@ -185,6 +185,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
                     signedTransactionInfo: verification.jwsRepresentation
                 )
                 await SessionStore.shared.reloadProfile()
+                FirstRunPolicy.confirmPurchase(productID: transaction.productID, date: transaction.purchaseDate)
                 state = .succeeded
                 message = NSLocalizedString("membership_purchase_success", value: "购买成功，会员状态已更新", comment: "")
             case .pending:
@@ -268,6 +269,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
                     signedTransactionInfo: verification.jwsRepresentation
                 )
                 await refreshLocalEntitlement()
+                FirstRunPolicy.confirmPurchase(productID: transaction.productID, date: transaction.purchaseDate)
                 state = .succeeded
                 message = NSLocalizedString(
                     "membership_purchase_success_signed_out",
@@ -461,6 +463,10 @@ final class StoreKitPurchaseManager: PurchaseProviding {
         await refreshLocalEntitlement()
         if SessionStore.shared.isAuthenticated {
             await SessionStore.shared.reloadProfile()
+        }
+        if transaction.revocationDate == nil, !transaction.isUpgraded,
+           transaction.expirationDate.map({ $0 > Date() }) ?? true {
+            FirstRunPolicy.confirmPurchase(productID: transaction.productID, date: transaction.purchaseDate)
         }
         state = .succeeded
         if transaction.offer?.type == .code {

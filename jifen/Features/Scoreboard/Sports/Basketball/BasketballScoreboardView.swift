@@ -54,6 +54,8 @@ struct BasketballScoreboardView: View {
     var initialSetup: SportsSetupResult? = nil
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)? = nil
+    /// 协作计分房间：使用房间检查点驱动的 store，并收起会改共享状态的入口。
+    var collaborative: CoScoringBasketballBridge? = nil
 
     @State private var store: BasketballSessionStore
     @State private var registersParticipantOwner: Bool
@@ -93,18 +95,25 @@ struct BasketballScoreboardView: View {
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
         initialShowMenu: Bool = false,
-        initialToastMessage: String? = nil
+        initialToastMessage: String? = nil,
+        collaborative: CoScoringBasketballBridge? = nil
     ) {
         self.onNavigationBack = onNavigationBack
         self.initialSetup = initialSetup
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
+        self.collaborative = collaborative
         _showMenu = State(initialValue: initialShowMenu)
         _showToast = State(initialValue: initialToastMessage != nil)
         _toastMessage = State(initialValue: initialToastMessage ?? "")
 
         let initialStyleID: ScoreboardStyleID
-        if let initialResumeSessionId,
+        if let collaborative {
+            _store = State(initialValue: collaborative.store)
+            _registersParticipantOwner = State(initialValue: false)
+            _showGameOverDialog = State(initialValue: false)
+            initialStyleID = ScoreboardStyleID(gameType: collaborative.gameType == "three_basketball" ? .threeBasketball : .basketball)
+        } else if let initialResumeSessionId,
            let sessionId = UUID(uuidString: initialResumeSessionId),
            let restoredStore = BasketballSessionStore(restoring: sessionId) {
             _store = State(initialValue: restoredStore)
@@ -346,8 +355,13 @@ struct BasketballScoreboardView: View {
                 VibrationManager.shared.vibrateHeavy()
             }
         }
-        .onChange(of: store.state) { _, state in
-            LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+        .onChange(of: store.state) { previous, state in
+            var priorSnapshot = previous
+            priorSnapshot.gameTimeElapsedMs = state.gameTimeElapsedMs
+            priorSnapshot.shotTimeElapsedMs = state.shotTimeElapsedMs
+            if priorSnapshot != state {
+                LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+            }
             if state.finished {
                 showGameOverDialog = true
             }
@@ -413,16 +427,28 @@ struct BasketballScoreboardView: View {
                     .allowsHitTesting(false)
             }
         }
+        .scoreboardRoomInvitation(
+            enabled: collaborative == nil && !store.state.finished,
+            capture: { .basketball(store) },
+            onLeaveBoard: onNavigationBack
+        )
     }
 
     private var basketballMenuItems: [ScoreboardMenuItem] {
-        BasketballMenuItemPolicy.items(
+        let items = BasketballMenuItemPolicy.items(
             resetConfirming: menuConfirm.resetConfirming,
             exchangeConfirming: menuConfirm.exchangeConfirming,
             finishConfirming: menuConfirm.finishConfirming,
             autoBuzzerEnabled: autoBuzzerEnabled,
             finished: store.state.finished
         )
+        guard collaborative != nil else { return items }
+        // 协同期间收起撤销、清零、换边、改名、结算等会改共享状态的入口。
+        let blocked: Set<String> = [
+            "undo", "reset", "endGame",
+            ScoreboardMenuActionID.exchangeSide.rawValue
+        ]
+        return items.filter { !blocked.contains($0.action) }
     }
 
     private var chromeOverlay: some View {
@@ -438,8 +464,9 @@ struct BasketballScoreboardView: View {
                     }
                 }
                 .accessibilityLabel(isEditMode ? NSLocalizedString("done", value: "完成", comment: "") : NSLocalizedString("edit", value: "编辑", comment: ""))
-                .disabled(store.state.finished || store.state.timeoutActiveSide != nil)
+                .disabled(store.state.finished || store.state.timeoutActiveSide != nil || collaborative != nil)
                 .opacity(store.state.finished || store.state.timeoutActiveSide != nil ? 0.45 : 1)
+                .opacity(collaborative != nil ? 0 : 1)
                 .padding(.trailing, ScoreboardConstants.buttonPadding)
                 .padding(.bottom, editAboveMenu ? ScoreboardConstants.buttonSpacing : 0)
                 .padding(.top, editAboveMenu ? 0 : ScoreboardConstants.buttonPadding)
@@ -743,6 +770,10 @@ struct BasketballScoreboardView: View {
 
     private func triggerSignalSound(_ soundName: String) {
         dismissSignalButtonHints()
+        if soundName == "whistle", soundManager.activeSoundName != soundName,
+           store.state.gameRunning || store.state.shotRunning {
+            store.send(.setClockRunning(false), recordsUndo: false)
+        }
         switch soundManager.toggleSound(soundName) {
         case .started:
             if soundName == "buzzer" {
@@ -831,7 +862,9 @@ struct BasketballScoreboardView: View {
                         "basketballIsOT": .boolean(store.state.isOvertime),
                         "basketballGameTime": .integer(store.state.gameTimeSeconds),
                         "basketballShotTime": .integer(store.state.displayedShotClockSeconds),
-                        "basketballClockRevision": .integer(Int(Date().timeIntervalSince1970)),
+                        "basketballGameTimeMs": .integer(store.state.gameTimeMs),
+                        "basketballShotTimeMs": .integer(store.state.displayedShotClockMs),
+                        "basketballClockRevision": .integer(Int(Date().timeIntervalSince1970 * 1_000)),
                         "basketballGameRunning": .boolean(store.state.gameRunning),
                         "basketballShotRunning": .boolean(store.state.shotRunning),
                         "basketballClockStarted": .boolean(store.basketballClockStarted)
@@ -875,6 +908,10 @@ struct BasketballScoreboardView: View {
     }
 
     private func requestBack() {
+        if collaborative != nil {
+            onNavigationBack?()
+            return
+        }
         let now = Date()
         if exitConfirmDeadline.map({ now <= $0 }) != true {
             exitConfirmDeadline = now.addingTimeInterval(2)
@@ -1126,6 +1163,7 @@ enum BasketballTeamPanelStatsLayout {
 
 private struct BasketballTeamPanel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var coScoringSession = CoScoringSession.shared
 
     let name: String
     let score: Int
@@ -1533,6 +1571,7 @@ private struct SignalHintPointer: Shape {
 
 private struct BasketballCenterPanel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var coScoringSession = CoScoringSession.shared
 
     let state: BasketballMatchState
     let typography: ScoreboardTypographyPreference
@@ -1563,8 +1602,8 @@ private struct BasketballCenterPanel: View {
                         profile: .basketball,
                         containerSize: proxy.size,
                         nameText: periodTitle,
-                        scoreText: clockText(state.gameTimeSeconds),
-                        secondaryText: "\(state.shotTimeSeconds)",
+                        scoreText: BasketballClockDisplay.game(state.gameTimeMs),
+                        secondaryText: BasketballClockDisplay.shot(state.displayedShotClockMs),
                         preference: typography,
                         horizontalPadding: 12,
                         reservedHeight: proxy.size.height * 0.42,
@@ -1637,7 +1676,7 @@ private struct BasketballCenterPanel: View {
             }
 
             if showsGameClock {
-                Text(clockText(state.gameTimeSeconds))
+                Text(BasketballClockDisplay.game(state.gameTimeMs))
                     .font(typographyPreferenceFont(size: typography.scoreFontSize))
                     .monospacedDigit()
                     .foregroundStyle(.white)
@@ -1681,7 +1720,7 @@ private struct BasketballCenterPanel: View {
 
     private func lowerZone(typography: ScoreboardTypographyResult) -> some View {
         VStack(spacing: Theme.usesPadLayout ? 14 : 10) {
-            Text("\(state.displayedShotClockSeconds)″")
+            Text("\(BasketballClockDisplay.shot(state.displayedShotClockMs))″")
                 .font(typographyPreferenceFont(size: max(18, typography.secondaryFontSize * 0.56)))
                 .monospacedDigit()
                 .foregroundStyle(shotClockLocked ? Color.white.opacity(0.45) : shotClockExpired ? shotExpired : shotYellow)
@@ -1868,9 +1907,6 @@ private struct BasketballCenterPanel: View {
         }
     }
 
-    private func clockText(_ seconds: Int) -> String {
-        String(format: "%02d:%02d", seconds / 60, seconds % 60)
-    }
 }
 
 struct BasketballScoreboardView_Previews: PreviewProvider {

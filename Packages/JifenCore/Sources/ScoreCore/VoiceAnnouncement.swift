@@ -315,11 +315,13 @@ public enum RallyVoiceAnnouncementMapper {
             return nil
         }.last
 
-        let sideOut = events.compactMap { event -> (MatchSide, Int, Int)? in
-            if case let .sideOut(servingSide, left, right) = event {
+        let serviceChange = events.compactMap { event -> (MatchSide, Int, Int)? in
+            switch event {
+            case let .sideOut(servingSide, left, right), let .pickleballSecondServer(servingSide, left, right):
                 return (servingSide, left, right)
+            default:
+                return nil
             }
-            return nil
         }.last
 
         let setEnd = events.compactMap { event -> (MatchSide, Int, Int, Int, Int, Int)? in
@@ -347,7 +349,7 @@ public enum RallyVoiceAnnouncementMapper {
         }
 
         // Manual exchange-only intent.
-        if point == nil, sideOut == nil, setEnd == nil, !matchFinished {
+        if point == nil, serviceChange == nil, setEnd == nil, !matchFinished {
             if sideChanged || sideReminder {
                 return [sideChangePayload(gameType: gameType, state: after)]
             }
@@ -355,7 +357,7 @@ public enum RallyVoiceAnnouncementMapper {
         }
 
         // Manual finish. A tied score intentionally has no inferred winner.
-        if point == nil, sideOut == nil, setEnd == nil, matchFinished {
+        if point == nil, serviceChange == nil, setEnd == nil, matchFinished {
             return [basePayload(
                 gameType: gameType,
                 phase: .matchEnd,
@@ -373,7 +375,7 @@ public enum RallyVoiceAnnouncementMapper {
         }
 
         // Traditional pickleball side-out (no point scored).
-        if point == nil, let sideOut, setEnd == nil, !matchFinished {
+        if point == nil, let serviceChange, setEnd == nil, !matchFinished {
             let useRally = after.rules.useRallyScoring
             let secondServer = gameType == .pickleballDoubles
                 && before.servingSide == after.servingSide
@@ -384,11 +386,11 @@ public enum RallyVoiceAnnouncementMapper {
                     gameType: gameType,
                     phase: .scoreChange,
                     state: after,
-                    leftScore: sideOut.1,
-                    rightScore: sideOut.2,
+                    leftScore: serviceChange.1,
+                    rightScore: serviceChange.2,
                     leftSets: after.leftSets,
                     rightSets: after.rightSets,
-                    serverSide: sideOut.0,
+                    serverSide: serviceChange.0,
                     serviceOver: !useRally && !secondServer,
                     secondServer: secondServer,
                     serverNumber: pickleballServerNumber(gameType: gameType, state: after)
@@ -410,8 +412,7 @@ public enum RallyVoiceAnnouncementMapper {
             if VoiceAnnouncementSupport.isVolleyball(gameType) {
                 return before.servingSide != point.0
             }
-            // Pickleball traditional: only server scores — serviceOver only on sideOut path.
-            return false
+            return gameType == .pickleballDoubles && after.rules.useRallyScoring && serviceChange != nil
         }()
 
         let leftAtEnd = setEnd?.2 ?? point.1

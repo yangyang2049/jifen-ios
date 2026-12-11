@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct MainTabView: View {
+    @Environment(\.firstRunInvitationURL) private var initialInvitationURL
     @Environment(SessionStore.self) private var session
     @Environment(PhoneWatchLinkService.self) private var watchLinkService: PhoneWatchLinkService?
     @Environment(WatchLinkIntroPresentation.self) private var watchLinkIntro: WatchLinkIntroPresentation?
@@ -21,6 +22,7 @@ struct MainTabView: View {
     @State private var showAppShareInvite = false
     @State private var showAppShareActivity = false
     @State private var weekendMembershipPresented = false
+    @State private var showGlobalScoringRoom = false
 
     var body: some View {
         ZStack {
@@ -82,6 +84,16 @@ struct MainTabView: View {
         }
         .sheet(isPresented: $showWechatBinding) { WechatBindingSheet() }
         .sheet(isPresented: $showBindingLogin) { AccountLoginSheet() }
+        .fullScreenCover(isPresented: $showGlobalScoringRoom) {
+            CoScoringRoomHomeView()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .coScoringOpenRoomRequested)) { _ in
+            showGlobalScoringRoom = true
+        }
+        .onAppear { CoScoringNoticeOverlayPresenter.shared.start() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { CoScoringNoticeOverlayPresenter.shared.start() }
+        }
         .overlay {
             if showAppShareInvite {
                 AppShareInviteOverlay(
@@ -119,6 +131,7 @@ struct MainTabView: View {
         }
         .onAppear {
             configureTabBarPresentation()
+            if let url = initialInvitationURL { receiveGroupInvitation(url) }
             #if DEBUG
             if !hasOpenedBindingPreview && ProcessInfo.processInfo.arguments.contains("-PreviewWechatBindingPrompt") {
                 hasOpenedBindingPreview = true

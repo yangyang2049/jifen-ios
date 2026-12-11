@@ -26,6 +26,8 @@ struct BoxingScoreboardView: View {
     @State private var showFinishedRecordDetail = false
     @State private var roundLeftPoints: Int = 10
     @State private var roundRightPoints: Int = 10
+    @State private var roundFrame: CoScoreProjectState?
+    private let room: NativeRoomProjectBridge?
     @State private var recordID: String
     @State private var initialParticipantSelections: [String: ParticipantSelection]?
 
@@ -33,12 +35,14 @@ struct BoxingScoreboardView: View {
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
-        onNavigationBack: (() -> Void)? = nil
+        onNavigationBack: (() -> Void)? = nil,
+        room: NativeRoomProjectBridge? = nil
     ) {
         self.initialSetup = initialSetup
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
         self.onNavigationBack = onNavigationBack
+        self.room = room
         let controller = BaseScoreboardController.boxing()
         _controller = State(initialValue: controller)
         _viewModel = State(initialValue: BoxingViewModel(controller: controller))
@@ -50,39 +54,76 @@ struct BoxingScoreboardView: View {
             ? (initialSetup?.participantSelections ?? [:]) : nil)
     }
 
-    var body: some View {
-        ZStack {
-            ScoreboardTemplate(
-                config: TemplateConfig(
-                    gameType: .boxing,
-                    controller: controller,
-                    viewModel: viewModel,
-                    nameType: ScoreboardCommonNamePolicy.nameType(for: .boxing),
-                    scoreTextProvider: { _, team in "\(team.score)" },
-                    contentOverlayProvider: { _, _ in AnyView(roundControlsOverlay) },
-                    showEndGame: true,
-                    syncSportStateProvider: {
-                        [
-                            "boxingCurrentRound": .integer(viewModel.currentRound),
-                            "boxingMaxRounds": .integer(viewModel.maxRounds)
-                        ]
-                    }
-                ),
-                typographySession: typographySession,
-                onBack: {
-                    viewModel.saveGameRecordInRealTime(
-                        recordID: recordID,
-                        isGameFinished: viewModel.gameFinished
-                    )
-                    if let onNavigationBack {
-                        onNavigationBack()
-                    } else {
-                        dismiss()
-                    }
-                }
-            )
+    private var boxingBoard: some View {
+        let roomTap: ((Bool) -> Void)? = room == nil ? nil : { _ in openRoundDialog() }
+        return ScoreboardTemplate(
+        config: TemplateConfig(
+            gameType: .boxing,
+            controller: controller,
+            viewModel: viewModel,
+            nameType: ScoreboardCommonNamePolicy.nameType(for: .boxing),
+            scoreTextProvider: { _, team in "\(team.score)" },
+            contentOverlayProvider: { _, _ in AnyView(roundControlsOverlay) },
+            showEndGame: true,
+            showsUndo: room == nil,
+            showsExchangeSides: room == nil,
+            scoringEnabledProvider: { room?.readOnly != true },
+            syncSportStateProvider: {
+                [
+                    "boxingCurrentRound": .integer(viewModel.currentRound),
+                    "boxingMaxRounds": .integer(viewModel.maxRounds)
+                ]
+            },
+            onScorePanelTap: roomTap
+        ),
+        typographySession: typographySession,
+        onBack: {
+            if room == nil {
+                viewModel.saveGameRecordInRealTime(recordID: recordID, isGameFinished: viewModel.gameFinished)
+            }
+            if let onNavigationBack {
+                onNavigationBack()
+            } else {
+                dismiss()
+            }
+        }
+    )
+    }
 
-            if showGameOverDialog {
+    var body: some View {
+        boxingContent
+        .observeSpecialtyRoom(room, onUpdate: updateRoom)
+        .scoreboardRoomInvitation(
+            enabled: room == nil && !viewModel.gameFinished,
+            capture: captureRoomInvitation,
+            onLeaveBoard: onNavigationBack
+        )
+    }
+
+    private func captureRoomInvitation() -> CoScoringBoardInvitation? {
+        let rules = BoxingRoomRules()
+        let startedAt = Int(CoScoringBoardInvitation.milliseconds(controller.gameStartTime))
+        let checkpoint = rules.boardSeed(viewModel.matchState, startedAt: startedAt,
+                                         actions: CoScoringBoardInvitation.controllerActions(controller, game: .boxing))
+        return .specialty(rules, root: checkpoint, recordID: recordID)
+    }
+
+    private func updateRoom(_ root: RoomFields) {
+        let rules = BoxingRoomRules()
+        guard let match = rules.match(root) else { return }
+        if showRoundDialog, let room, let frame = roundFrame,
+           let adapter = room.adapter as? NativeSpecialtyAdapter, let previous = adapter.data(frame),
+           rules.revisionKey(previous, action: .boxing(left: 0, right: 0)) != rules.revisionKey(root, action: .boxing(left: 0, right: 0)) {
+            showRoundDialog = false
+        }
+        viewModel.apply(match)
+    }
+
+    private var boxingContent: some View {
+        ZStack {
+            boxingBoard
+
+            if showGameOverDialog, room == nil {
                 GameOverDialog(
                     winnerName: viewModel.getWinnerName(),
                     gameType: .boxing,
@@ -126,7 +167,9 @@ struct BoxingScoreboardView: View {
                     rightScore: $roundRightPoints,
                     onConfirm: {
                         VibrationManager.shared.vibrateLight()
-                        if viewModel.sidesSwapped {
+                        if let room {
+                            room.submitSpecialty(.boxing(left: roundLeftPoints, right: roundRightPoints), from: roundFrame)
+                        } else if viewModel.sidesSwapped {
                             viewModel.addRoundScore(leftPoints: roundRightPoints, rightPoints: roundLeftPoints)
                         } else {
                             viewModel.addRoundScore(leftPoints: roundLeftPoints, rightPoints: roundRightPoints)
@@ -160,6 +203,8 @@ struct BoxingScoreboardView: View {
         .registerParticipantSetupOnAppear(recordID: recordID, selections: initialParticipantSelections)
         .onAppear {
             viewModel.controller = controller
+            if let room { viewModel.roomAction = { room.submitSpecialty($0) } }
+            guard room == nil else { return }
             if let setup = initialSetup {
                 if !setup.team1Name.isEmpty { viewModel.leftTeam.name = setup.team1Name }
                 if !setup.team2Name.isEmpty { viewModel.rightTeam.name = setup.team2Name }
@@ -174,19 +219,20 @@ struct BoxingScoreboardView: View {
             scoreboardSize = size
         }
         .onChange(of: viewModel.gameFinished) { _, finished in
-            if finished {
+            if finished, room == nil {
                 showGameOverDialog = true
                 viewModel.saveGameRecordInRealTime(recordID: recordID, isGameFinished: true)
             }
         }
         .onChange(of: viewModel.persistenceRevision) { _, _ in
+            guard room == nil else { return }
             viewModel.saveGameRecordInRealTime(
                 recordID: recordID,
                 isGameFinished: viewModel.gameFinished
             )
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active {
+            if phase != .active, room == nil {
                 viewModel.saveGameRecordInRealTime(
                     recordID: recordID,
                     isGameFinished: viewModel.gameFinished
@@ -194,11 +240,13 @@ struct BoxingScoreboardView: View {
             }
         }
         .onDisappear {
+            guard room == nil else { return }
             viewModel.saveGameRecordInRealTime(
                 recordID: recordID,
                 isGameFinished: viewModel.gameFinished
             )
         }
+
     }
 
     private var roundControlsOverlay: some View {
@@ -250,12 +298,7 @@ struct BoxingScoreboardView: View {
     }
 
     private var centerAddRoundButton: some View {
-        Button {
-            roundLeftPoints = 10
-            roundRightPoints = 10
-            showRoundDialog = true
-            controller.performVibration(type: .light)
-        } label: {
+        Button(action: openRoundDialog) {
             Image(systemName: "plus")
                 .font(.system(size: 32, weight: .bold))
                 .foregroundColor(.white)
@@ -269,6 +312,15 @@ struct BoxingScoreboardView: View {
         .accessibilityIdentifier("boxing_add_round")
         .disabled(viewModel.gameFinished)
         .opacity(viewModel.gameFinished ? 0.45 : 1)
+    }
+
+    private func openRoundDialog() {
+        guard !viewModel.gameFinished, room?.readOnly != true else { return }
+        roundFrame = room?.projected
+        roundLeftPoints = 10
+        roundRightPoints = 10
+        showRoundDialog = true
+        controller.performVibration(type: .light)
     }
 
     private func boxingName(onScreen side: MatchSide) -> String {

@@ -57,6 +57,7 @@ struct BoxingResumeState: Codable, Equatable {
 
 @Observable
 class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
+    @ObservationIgnored var roomAction: ((SpecialtyAction) -> Bool)?
     private let reducer = BoxingMatchReducer()
     var currentRound: Int = 1
     var maxRounds: Int = 3
@@ -80,6 +81,12 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
         let defaults = DefaultParticipantNames.resolve(for: .boxing)
         let input = editState.currentInput.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolved = input.isEmpty ? (isLeft ? defaults.left : defaults.right) : input
+        if let roomAction {
+            _ = roomAction(.rename(seat: isLeft ? 0 : 1, name: resolved))
+            editState.editingSide = nil
+            editState.currentInput = ""
+            return
+        }
         saveFullStateToHistory(restoresNames: true)
         let result = reduce(.setNames(
             left: isLeft ? resolved : leftTeam.name,
@@ -221,6 +228,10 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
     }
 
     func adjustSets(isLeft: Bool, delta: Int) {
+        if let roomAction {
+            _ = roomAction(.sport("boxing_adjust_rounds", isLeft ? 0 : 1, delta))
+            return
+        }
         let result = reduce(.adjust(
             leftTotal: leftTeam.score,
             rightTotal: rightTeam.score,
@@ -243,6 +254,10 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
     }
 
     override func addScore(isLeft: Bool, points: Int) {
+        if let roomAction {
+            _ = roomAction(.score(seat: isLeft ? 0 : 1, delta: points))
+            return
+        }
         guard !gameFinished else { return }
         saveFullStateToHistory()
         let result = reduce(.addPoints(side: isLeft ? .left : .right, points: points))
@@ -258,6 +273,10 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
     }
 
     override func subtractScore(isLeft: Bool, points: Int) {
+        if let roomAction {
+            _ = roomAction(.score(seat: isLeft ? 0 : 1, delta: -points))
+            return
+        }
         guard !gameFinished else { return }
         saveFullStateToHistory()
         let result = reduce(.adjust(
@@ -321,6 +340,10 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
     }
 
     override func reset() {
+        if let roomAction {
+            _ = roomAction(.sport("reset", 0, 0))
+            return
+        }
         saveFullStateToHistory()
         apply(reduce(.reset).state)
         controller?.clearHistory()
@@ -330,6 +353,10 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
     }
 
     override func endGame() {
+        if let roomAction {
+            _ = roomAction(.sport("finish", 0, 0))
+            return
+        }
         guard !gameFinished else { return }
         saveFullStateToHistory()
         let result = reduce(.finish)
@@ -388,7 +415,7 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
         )
     }
 
-    private func apply(_ state: BoxingMatchState) {
+    func apply(_ state: BoxingMatchState) {
         leftTeam.name = state.leftName
         rightTeam.name = state.rightName
         leftTeam.score = state.leftTotal

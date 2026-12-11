@@ -13,6 +13,7 @@ struct EightBallScoreboardView: View {
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)?
     var onNavigationBack: (() -> Void)?
+    var room: NativeRoomProjectBridge?
 
     @State private var sessionStore: BilliardsSessionStore<EightBallReducer>
     @State private var actionLog: [String] = []
@@ -39,12 +40,14 @@ struct EightBallScoreboardView: View {
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
-        onNavigationBack: (() -> Void)? = nil
+        onNavigationBack: (() -> Void)? = nil,
+        room: NativeRoomProjectBridge? = nil
     ) {
         self.initialSetup = initialSetup
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
         self.onNavigationBack = onNavigationBack
+        self.room = room
 
         let defaults = DefaultParticipantNames.resolve(for: .eightBall)
         var left = initialSetup?.team1Name.nonEmpty ?? defaults.left
@@ -142,13 +145,21 @@ struct EightBallScoreboardView: View {
         .registerParticipantSetupOnAppear(recordID: recordID, selections: initialParticipantSelections)
         .onAppear {
             onSetupConsumed?()
-            registerSync()
+            if room == nil { registerSync() }
             if let watchSessionId,
                let update = watchLinkService.attachPage(sessionId: watchSessionId) {
                 applyAuthoritativeEightBall(update)
             }
         }
+        .observeSpecialtyRoom(room) { root in
+            let rules = CueRoomRules(game: "eight_ball")
+            guard let match = rules.eightBallMatch(root), let labels = rules.labels(root) else { return }
+            sessionStore.installRoomProjection(match)
+            leftName = labels.left
+            rightName = labels.right
+        }
         .onChange(of: state.finished) { _, finished in
+            guard room == nil else { return }
             if finished {
                 showGameOverDialog = true
             }
@@ -205,6 +216,17 @@ struct EightBallScoreboardView: View {
         } message: {
             Text(NSLocalizedString("scoreboard_save_failed", value: "保存失败，请稍后重试", comment: ""))
         }
+        .scoreboardRoomInvitation(
+            enabled: watchSessionId == nil && !state.finished,
+            capture: {
+                let rules = CueRoomRules(game: "eight_ball")
+                let checkpoint = rules.boardSeed(state, left: leftName, right: rightName,
+                                                 startedAt: Int(CoScoringBoardInvitation.milliseconds(startedAt)),
+                                                 actions: CoScoringBoardActionRows.encode(detailedActions))
+                return .specialty(rules, root: checkpoint, recordID: recordID)
+            },
+            onLeaveBoard: onNavigationBack
+        )
     }
 
     private var eightBallContent: some View {
@@ -259,7 +281,8 @@ struct EightBallScoreboardView: View {
     }
 
     private var eightBallScaffold: some View {
-        TwoSideScoreboardScaffold(
+        let undoAction: (() -> Bool)? = room == nil ? { scoringLocked ? false : undo() } : nil
+        return TwoSideScoreboardScaffold(
             gameType: .eightBall,
             leftName: displayName(onScreen: .left),
             rightName: displayName(onScreen: .right),
@@ -282,7 +305,7 @@ struct EightBallScoreboardView: View {
                 }
                 send(.addRack(screenSide(.right)))
             },
-            onUndo: { scoringLocked ? false : undo() },
+            onUndo: undoAction,
             onReset: {
                 guard !scoringLocked else { return }
                 if linkedMatch != nil {
@@ -325,7 +348,7 @@ struct EightBallScoreboardView: View {
                 adjustScore(onScreen: isLeft ? .left : .right, delta: -1)
             },
             extraMenuItems: WatchLinkMenuSupport.extraItems(
-                entryEnabled: AppFeatureFlags.watchLinkEntryEnabled,
+                entryEnabled: room == nil && AppFeatureFlags.watchLinkEntryEnabled,
                 sessionId: watchSessionId
             ),
             onMenuAction: handleWatchMenu,
@@ -453,6 +476,19 @@ struct EightBallScoreboardView: View {
         screenSide(screen) == .left ? leftName : rightName
     }
     private func send(_ intent: EightBallIntent) {
+        if let room {
+            let action: SpecialtyAction
+            switch intent {
+            case .addRack(let side): action = .sport("rack", side == .left ? 0 : 1, 1)
+            case .applyPot(let side, let ball): action = .sport("pot_ball", side == .left ? 0 : 1, ball)
+            case .exchangeSides: action = .sport("exchange", 0, 0)
+            case .reset: action = .sport("reset", 0, 0)
+            case .finishMatch: action = .sport("finish", 0, 0)
+            case .adminAdjust: return
+            }
+            room.submitSpecialty(action)
+            return
+        }
         guard !scoringLocked else { return }
         sessionStore.send(
             intent,
@@ -496,6 +532,12 @@ struct EightBallScoreboardView: View {
             }
             return
         }
+        if let room {
+            for (screen, name) in [(MatchSide.left, left), (.right, right)] where name != displayName(onScreen: screen) {
+                room.submitSpecialty(.rename(seat: screenSide(screen) == .left ? 0 : 1, name: name))
+            }
+            return
+        }
         let screenEdits: [(MatchSide, String)] = [(.left, left), (.right, right)]
         for (screen, name) in screenEdits where !name.isEmpty {
             if screenSide(screen) == .left {
@@ -521,6 +563,10 @@ struct EightBallScoreboardView: View {
 
     private func adjustScore(onScreen screen: MatchSide, delta: Int) {
         let side = screenSide(screen)
+        if let room {
+            room.submitSpecialty(.score(seat: side == .left ? 0 : 1, delta: delta))
+            return
+        }
         guard state.canAdjustRacks(side: side, delta: delta) else {
             if delta > 0 {
                 showOverflowToast(NSLocalizedString("scoreboard_set_score_overflow", value: "局分超限", comment: ""))
@@ -554,6 +600,7 @@ struct EightBallScoreboardView: View {
         }
     }
     private func undo() -> Bool {
+        guard room == nil else { return false }
         guard !scoringLocked else { return false }
         return sessionStore.undo(linked: linkedMatch) { success, restored in
             guard success else { return }
@@ -607,6 +654,10 @@ struct EightBallScoreboardView: View {
         )
     }
     private func exit() {
+        if room != nil, let onNavigationBack {
+            onNavigationBack()
+            return
+        }
         if let id = watchSessionId {
             watchLinkService.leaveSessionIfMatchFinished(id)
         }
@@ -734,6 +785,7 @@ struct EightBallScoreboardView: View {
     }
     @discardableResult
     private func saveRecord() -> Bool {
+        guard room == nil else { return true }
         if watchSessionId != nil { return true }
         if state.finished, sessionStore.hasCommittedFinishedRecord {
             return true

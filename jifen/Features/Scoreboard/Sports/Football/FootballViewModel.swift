@@ -72,6 +72,10 @@ class FootballViewModel: LineScoreViewModel {
     }
 
     private var activeFootballState: FootballMatchState { confirmedLinkedState ?? standaloneState }
+    func roomInvitationClock(at time: Int64) -> FootballMatchState {
+        FootballMatchReducer.settleClock(state: activeFootballState, at: time)
+    }
+
     var clockStage: Int { activeFootballState.timer.stage }
     var clockPeriodLengthSeconds: Int { activeFootballState.currentPeriodLengthSeconds }
     var clockStoppageSeconds: Int { activeFootballState.currentStoppageSeconds }

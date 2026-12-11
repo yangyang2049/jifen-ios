@@ -43,6 +43,7 @@ struct DoudizhuScoreboardView: View {
     var initialSetup: SportsSetupResult? = nil
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)? = nil
+    var room: NativeRoomProjectBridge?
     var onNavigationBack: (() -> Void)? = nil
     @State private var players: [DoudizhuPlayerItem]
     @State private var history: [[Int]] = []
@@ -58,6 +59,7 @@ struct DoudizhuScoreboardView: View {
     @State private var exitClickTime: TimeInterval = 0
     @State private var toastMessage: String? = nil
     @State private var showScorePanel = false
+    @State private var roomRoundFrame: CoScoreProjectState?
     @State private var selectedBaseScore = 1
     @State private var selectedMultiplierPower = 0 // 0番=1倍 … 5番=32倍
     @State private var selectedWinners: [Bool]
@@ -92,12 +94,14 @@ struct DoudizhuScoreboardView: View {
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
-        onNavigationBack: (() -> Void)? = nil
+        onNavigationBack: (() -> Void)? = nil,
+        room: NativeRoomProjectBridge? = nil
     ) {
         self.initialSetup = initialSetup
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
         self.onNavigationBack = onNavigationBack
+        self.room = room
 
         var start = Date()
         var id = ScoreboardRecordIdentity.next(prefix: GameType.doudizhu.canonicalScoreboardIdentifier)
@@ -359,7 +363,7 @@ struct DoudizhuScoreboardView: View {
         .simultaneousGesture(
             DragGesture(minimumDistance: 50)
                 .onEnded { value in
-                    guard !isEditMode,
+                    guard room == nil, !isEditMode,
                           !showScorePanel,
                           DoudizhuUndoPolicy.isAllowed(gameFinished: gameFinished),
                           value.translation.width < -50,
@@ -386,11 +390,24 @@ struct DoudizhuScoreboardView: View {
                 onSetupConsumed?()
             }
             appearance = .current(styleID: ScoreboardStyleID(gameType: .doudizhu))
-            registerSync()
+            if room == nil { registerSync() }
             revealImmersiveChrome()
         }
+        .observeSpecialtyRoom(room) { root in
+            let rules = CardRoomRules(game: "doudizhu")
+            guard let match = rules.project(root) else { return }
+            players = match.names.indices.map { DoudizhuPlayerItem(id: $0, name: match.names[$0], score: match.scores[$0]) }
+            if let opened = roomRoundFrame, let room, let adapter = room.adapter as? NativeSpecialtyAdapter,
+               let openingRoot = adapter.data(opened) {
+                let action = SpecialtyAction.landlordRound(winners: [], base: 0, multiplier: 0)
+                if rules.revisionKey(openingRoot, action: action) != rules.revisionKey(root, action: action) {
+                    showScorePanel = false
+                    roomRoundFrame = nil
+                }
+            }
+        }
         .onDisappear {
-            LocalScoreboardSyncCoordinator.shared.unregisterHost()
+            if room == nil { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
             saveRecord(finished: gameFinished)
         }
         .scoreboardDisplaySettingsOverlay(
@@ -428,6 +445,17 @@ struct DoudizhuScoreboardView: View {
         .onChange(of: showDisplaySettings) { _, _ in updateImmersiveForBlocking() }
         .onChange(of: isEditMode) { _, _ in updateImmersiveForBlocking() }
         .onChange(of: showScorePanel) { _, _ in updateImmersiveForBlocking() }
+        .scoreboardRoomInvitation(
+            enabled: !gameFinished,
+            capture: {
+                let rules = CardRoomRules(game: "doudizhu")
+                let checkpoint = rules.boardSeed(names: players.map(\.name), scores: players.map(\.score),
+                                                 startedAt: Int(CoScoringBoardInvitation.milliseconds(gameStartTime)),
+                                                 actions: CoScoringBoardActionRows.encode(detailedActions))
+                return .specialty(rules, root: checkpoint, recordID: recordID)
+            },
+            onLeaveBoard: onNavigationBack
+        )
     }
 
     private func registerSync() {
@@ -548,12 +576,7 @@ struct DoudizhuScoreboardView: View {
 
                 Spacer()
 
-                Button {
-                    selectedBaseScore = 1
-                    selectedMultiplierPower = 0
-                    selectedWinners = Array(repeating: false, count: players.count)
-                    showScorePanel = true
-                } label: {
+                Button(action: openRoundPanel) {
                     Image(systemName: "plus")
                         .font(.system(size: ScoreboardConstants.buttonIconSize, weight: .bold))
                         .foregroundStyle(.white)
@@ -647,6 +670,7 @@ struct DoudizhuScoreboardView: View {
                             textColor: textColor,
                             accessibilityIdentifier: "doudizhu_player_\(index)_name_editor"
                         )
+                        .disabled(room != nil)
                         .padding(.horizontal, 16)
                         .padding(.leading, leadingSafeInset)
                         .padding(.trailing, trailingSafeInset)
@@ -685,6 +709,18 @@ struct DoudizhuScoreboardView: View {
         }
         .frame(width: panelSize.width, height: panelSize.height)
         .contentShape(Rectangle())
+        .onTapGesture {
+            if room != nil, !isEditMode { openRoundPanel() }
+        }
+    }
+
+    private func openRoundPanel() {
+        guard !gameFinished, !showScorePanel else { return }
+        selectedBaseScore = 1
+        selectedMultiplierPower = 0
+        selectedWinners = Array(repeating: false, count: players.count)
+        roomRoundFrame = room?.projected
+        showScorePanel = true
     }
 
     private func playerNameBinding(_ index: Int) -> Binding<String> {
@@ -698,6 +734,7 @@ struct DoudizhuScoreboardView: View {
     }
 
     private func commitDoudizhuEditNames() {
+        guard room == nil else { return }
         var changed = false
         for index in players.indices where editNames.indices.contains(index) {
             let name = editNames[index].trimmingCharacters(in: .whitespacesAndNewlines)
@@ -725,6 +762,10 @@ struct DoudizhuScoreboardView: View {
     }
 
     private func adjustDoudizhuEditScore(index: Int, delta: Int) {
+        if let room {
+            room.submitSpecialty(.score(seat: index, delta: delta))
+            return
+        }
         let timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
         let result = reducer.reduce(
             state: .init(scores: players.map(\.score)),
@@ -1043,6 +1084,12 @@ struct DoudizhuScoreboardView: View {
     /// One winner or one loser; settlement stays zero-sum for 3/4 players.
     private func applyDoudizhuRound() {
         guard !gameFinished else { return }
+        if let room {
+            room.submitSpecialty(.landlordRound(winners: selectedWinners, base: selectedBaseScore,
+                                                multiplier: selectedMultiplierPower), from: roomRoundFrame)
+            roomRoundFrame = nil
+            return
+        }
         let timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
         let result = reducer.reduce(
             state: .init(scores: players.map(\.score)),
@@ -1086,17 +1133,17 @@ struct DoudizhuScoreboardView: View {
 
     private var doudizhuMenuItems: [ScoreboardMenuItem] {
         return ScoreboardMenuItemBuilder.defaultItems(
-            showEndGame: true,
+            showEndGame: room == nil,
             showExchangeSide: false,
             // 对齐安卓 DoudizhuScoreScreen：菜单无哨子项。
             showWhistle: false,
             showScreenshot: true,
             showDisplaySettings: true,
-            showSettleMatch: true,
+            showSettleMatch: room == nil,
             resetConfirming: menuConfirm.resetConfirming,
             finishConfirming: menuConfirm.finishConfirming,
             settleConfirming: menuConfirm.settleConfirming
-        ).map { item in
+        ).filter { room == nil || ($0.action != "undo" && $0.action != "reset") }.map { item in
             if item.action == "undo" {
                 return ScoreboardMenuItem(
                     title: item.title,
@@ -1263,6 +1310,7 @@ struct DoudizhuScoreboardView: View {
     }
 
     private func saveRecord(finished: Bool = false, force: Bool = false) {
+        guard room == nil else { return }
         let totalChanges = actionCount
         let hasProgress = totalChanges > 0 || players.contains(where: { $0.score != 0 }) || finished || gameFinished
         guard hasProgress || force else { return }
@@ -1401,6 +1449,10 @@ struct DoudizhuScoreboardView: View {
     }
 
     private func handleExitAttempt(fromMenu: Bool) {
+        if room != nil, let onNavigationBack {
+            onNavigationBack()
+            return
+        }
         if fromMenu {
             if menuConfirm.armOrConfirm(.exit) {
                 toastMessage = nil

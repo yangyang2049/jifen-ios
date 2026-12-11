@@ -14,6 +14,7 @@ final class RallySessionStore {
     @ObservationIgnored private var machine: ScoreSessionMachine<RallyMatchReducer>
     private let resumeRepository: ResumeSessionRepository
     private var detailedActions: [DetailedScoreAction]
+    var roomInvitationActions: [DetailedScoreAction] { detailedActions }
     private(set) var completedSetScores: [VoiceSetScore]
     private var recordUndoCheckpoints: [ScoreSessionRecordCheckpoint]
     @ObservationIgnored private var persistenceTask: Task<Void, Never>?
@@ -22,6 +23,12 @@ final class RallySessionStore {
     private var lastPersistenceErrorPresentationAt: Date?
     private var hasPersistedFinishedRecord = false
     private var reopenedResumeID: UUID?
+    /// Collaborative project mode: local score intents are forwarded to the
+    /// room bridge instead of mutating the local session/record/persistence.
+    @ObservationIgnored var collaborativeMode = false
+    @ObservationIgnored var collaborativeWritable = true
+    @ObservationIgnored var collaborativeObserver: ((RallyMatchIntent) -> Void)?
+
     @ObservationIgnored var isManagedByLink = false {
         didSet {
             if isManagedByLink && !oldValue {
@@ -381,6 +388,22 @@ final class RallySessionStore {
         _ intent: RallyMatchIntent,
         onTransition: ((RallyMatchState, RallyMatchState, [RallyMatchEvent]) -> Void)?
     ) {
+        if collaborativeMode {
+            guard collaborativeWritable else { return }
+            let before = state
+            let result = RallyMatchReducer().reduce(
+                state: before,
+                intent: intent,
+                at: Int64(Date().timeIntervalSince1970 * 1_000)
+            )
+            guard result.accepted else { return }
+            // Surface the optimistic transition for the board's own game-over
+            // / terminal-set presentation. The authoritative application
+            // happens when the bridge projects/publishes the checkpoint.
+            onTransition?(before, result.state, result.events)
+            collaborativeObserver?(intent)
+            return
+        }
         guard !isManagedByLink, !scoreInputFrozen || !Self.isScoreChanging(intent) else { return }
         let before = state
         let now = Int64(Date().timeIntervalSince1970 * 1_000)
@@ -419,7 +442,24 @@ final class RallySessionStore {
         }
     }
 
+    /// Applies the room projection without writing a local record or resume
+    /// snapshot. The bridge owns the authoritative checkpoint and pending ops.
+    func applyCollaborativeState(_ next: RallyMatchState) {
+        let before = state
+        state = next
+        if before != next {
+            detailedActions = []
+            completedSetScores = []
+            synchronizeParticipants(for: next)
+        }
+        scoreInputFrozen = next.officialBreakState?.isRunning == true
+    }
+
     func undo(completion: ((Bool) -> Void)? = nil) {
+        guard !collaborativeMode else {
+            completion?(false)
+            return
+        }
         let wasFinished = state.finished
         let undoneIntentEpochMilliseconds = machine.intentTimeline().last?.epochMilliseconds
         guard !isManagedByLink, machine.undo(actorId: "phone") else {
@@ -500,8 +540,10 @@ final class RallySessionStore {
                 detailedActions.append(.init(type: .scoreChanged, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [left, right], setScores: [state.leftSets, state.rightSets], setNumber: completedSetNumber ?? state.currentSet, scoreChange: 1, operationCode: "point"))
             case .pointsAdjusted(let side, let delta, let left, let right):
                 detailedActions.append(.init(type: .scoreChanged, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [left, right], setScores: [state.leftSets, state.rightSets], setNumber: completedSetNumber ?? state.currentSet, scoreChange: delta, operationCode: "adjust"))
-            case .sideOut(_, let left, let right):
-                detailedActions.append(.init(type: .stateChanged, epochMilliseconds: milliseconds, scores: [left, right], setScores: [state.leftSets, state.rightSets], setNumber: state.currentSet, operationCode: "side_out"))
+            case .sideOut(let side, let left, let right):
+                detailedActions.append(.init(type: .serveChanged, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [left, right], setScores: [state.leftSets, state.rightSets], setNumber: state.currentSet, operationCode: "side_out"))
+            case .pickleballSecondServer(let side, let left, let right):
+                detailedActions.append(.init(type: .serveChanged, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [left, right], setScores: [state.leftSets, state.rightSets], setNumber: state.currentSet, operationCode: "second_server"))
             case .setCompleted(let winner, let number, let left, let right, let leftSets, let rightSets):
                 detailedActions.append(.init(type: .setFinished, epochMilliseconds: milliseconds, team: winner == .left ? .team1 : .team2, scores: [left, right], setScores: [leftSets, rightSets], setNumber: number, winner: winner == .left ? .team1 : .team2, operationCode: "set_completed"))
             case .sidesExchanged:
@@ -649,7 +691,7 @@ final class RallySessionStore {
         completion: ((Bool) -> Void)? = nil,
         forceFailurePresentation: Bool = false
     ) {
-        guard !isManagedByLink else {
+        guard !isManagedByLink, !collaborativeMode else {
             completion?(true)
             return
         }
@@ -665,6 +707,10 @@ final class RallySessionStore {
         persistenceTask = Task {
             defer { ScoreSessionPersistenceSupport.finishQueuedWrite() }
             _ = await pending?.value
+            guard !CoScoringDraftHandoff.blocksLocalWrites(sessionId) else {
+                completion?(true)
+                return
+            }
             guard generation == persistenceGeneration else {
                 completion?(true)
                 return

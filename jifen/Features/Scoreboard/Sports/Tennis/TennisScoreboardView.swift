@@ -57,6 +57,7 @@ private struct TennisTieBreakIndicator: View {
 struct TennisScoreboardView: View {
     @Environment(\.scoreboardEditAboveMenu) private var editAboveMenu
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isCoScoringBoard) private var isCoScoringBoard
     @Environment(\.scoreboardUsageHintCoordinator) private var usageHintCoordinator
     @Environment(PhoneWatchLinkService.self) private var watchLinkService
     var onNavigationBack: (() -> Void)? = nil
@@ -118,6 +119,7 @@ struct TennisScoreboardView: View {
         onSetupConsumed: (() -> Void)? = nil,
         forcedGameType: ScoreCore.GameType? = nil,
         usageHintCoordinatorOverride: ScoreboardUsageHintCoordinator? = nil,
+        collaborativeStore: TennisSessionStore? = nil,
         initialShowMenu: Bool = false
     ) {
         self.onNavigationBack = onNavigationBack
@@ -168,7 +170,7 @@ struct TennisScoreboardView: View {
             tennisState.leftName = tennisState.doublesTeamDisplayName(for: .left)
             tennisState.rightName = tennisState.doublesTeamDisplayName(for: .right)
         }
-        _store = State(initialValue: TennisSessionStore(
+        _store = State(initialValue: collaborativeStore ?? TennisSessionStore(
             gameType: gameType,
             state: tennisState,
             voiceAnnouncementEnabled: setup?.voiceAnnouncement == true
@@ -557,6 +559,13 @@ struct TennisScoreboardView: View {
                 store.persistSnapshot()
             }
         }
+        .scoreboardRoomInvitation(
+            enabled: store.roomSend == nil && watchSessionId == nil && !store.state.finished,
+            capture: {
+                .tennis(store)
+            },
+            onLeaveBoard: onNavigationBack
+        )
     }
 
     @ViewBuilder
@@ -1092,6 +1101,7 @@ struct TennisScoreboardView: View {
 
     private func tennisMainScore(side: MatchSide, fontSize: CGFloat) -> some View {
         Text(displayedPointText(for: side))
+            .accessibilityIdentifier(side == .left ? "tennis_score_left" : "tennis_score_right")
             .font(typographyPreference.font.swiftUIFont(size: fontSize, weight: .bold))
             .foregroundStyle(mainScoreColor(side: side))
             .monospacedDigit()
@@ -2131,6 +2141,10 @@ struct TennisScoreboardView: View {
     }
 
     private func requestBack() {
+        if isCoScoringBoard {
+            onNavigationBack?()
+            return
+        }
         let now = Date()
         if exitConfirmDeadline.map({ now <= $0 }) != true {
             exitConfirmDeadline = now.addingTimeInterval(2)

@@ -53,6 +53,8 @@ struct Theme {
     static let scoreboardDialogScrim = Color.black.opacity(0.45)
     /// 普通页面控件仍保留 secondary gray；Dialog / Sheet 请使用 dialogControlBackground。
     static let controlBackground = Color(uiColor: .secondarySystemFill)
+    /// 与 Android textTertiary 对齐的弱化文本色（占位与禁用态）。
+    static let textTertiary = Color(uiColor: .tertiaryLabel)
     /// 页面级文本输入框统一底色：不透明动态色。深色用 #2C2C2E 从近黑页面底色中明确抬升，
     /// 避免 secondarySystemFill 半透明叠色导致"输入框融进背景 + 描边显脏"的问题。
     static let inputFieldBackground = Color(uiColor: UIColor { traits in

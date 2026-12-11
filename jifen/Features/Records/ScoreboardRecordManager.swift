@@ -375,7 +375,9 @@ enum ScoreboardLifecyclePersistence {
         return normalized
     }
 
-    static func save(_ record: ScoreboardRecord, finished: Bool) throws {
+    static func save(_ record: ScoreboardRecord, finished: Bool, fromCoScoringRoom: Bool = false) throws {
+        if !fromCoScoringRoom, let id = ManualResumeSessionStore.sessionID(for: record.id),
+           CoScoringDraftHandoff.blocksLocalWrites(id) { return }
         let record = normalizedRecord(record, finished: finished)
         if finished {
             try ScoreboardRecordManager.shared.saveScoreboardRecord(record)

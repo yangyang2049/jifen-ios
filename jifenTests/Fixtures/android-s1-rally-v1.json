@@ -1,0 +1,80 @@
+{
+  "codec": "s1-rally-v1",
+  "payload": {
+    "session": {
+      "sessionId": "project-score",
+      "gameType": "badminton",
+      "ruleFamily": "S1_DUAL_SIDE_SCORE",
+      "reducerType": "s1/rally",
+      "version": 7,
+      "state": {
+        "leftName": "红方",
+        "rightName": "蓝方",
+        "leftScore": 19,
+        "rightScore": 18,
+        "leftGames": 0,
+        "rightGames": 0,
+        "leftSets": 1,
+        "rightSets": 0,
+        "servingSide": "left",
+        "firstServerInSet": "left",
+        "openingServerSide": "left",
+        "finished": false,
+        "sidesSwapped": false,
+        "isTieBreak": false,
+        "tiebreakPlayed": false,
+        "starPointReturnedAdvantages": 0
+      },
+      "spec": {
+        "maxSets": 3,
+        "pointsToWinSet": 21,
+        "pointCap": 30,
+        "winByTwo": true,
+        "decidingSetSideSwitchPoint": 11,
+        "autoChangeSides": false,
+        "servingModel": "SCORER_SERVES",
+        "nextSetServerModel": "WINNER_SERVES",
+        "matchCompletionMode": "best_of"
+      },
+      "events": [],
+      "status": "LIVE",
+      "participants": [],
+      "metadata": {},
+      "schema": 2,
+      "metadataTitle": null,
+      "replaySeedState": {
+        "leftName": "红方",
+        "rightName": "蓝方",
+        "leftScore": 19,
+        "rightScore": 18,
+        "leftGames": 0,
+        "rightGames": 0,
+        "leftSets": 1,
+        "rightSets": 0,
+        "servingSide": "left",
+        "firstServerInSet": "left",
+        "openingServerSide": "left",
+        "finished": false,
+        "sidesSwapped": false,
+        "isTieBreak": false,
+        "tiebreakPlayed": false,
+        "starPointReturnedAdvantages": 0
+      }
+    },
+    "settings": {
+      "doublesNames": {
+        "redTopName": "",
+        "redBottomName": "",
+        "blueTopName": "",
+        "blueBottomName": "",
+        "redThirdName": "",
+        "blueThirdName": ""
+      },
+      "startedAt": 1796400910019,
+      "frozenAt": 0,
+      "showMatchTime": false,
+      "footballInjuryHistory": []
+    },
+    "actions": []
+  }
+}

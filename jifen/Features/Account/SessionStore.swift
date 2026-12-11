@@ -127,6 +127,18 @@ final class SessionStore {
             state = .authenticated; uiTestFakeSessionActive = true
             return
         }
+        // 协作计分模拟器验收：仅 Debug + 显式 UI 测试参数时用环境变量登录隔离测试账号，
+        // 凭据只来自启动环境，不写入源码或仓库。
+        if ProcessInfo.processInfo.arguments.contains("-UITestCoScoringLogin"),
+           let email = ProcessInfo.processInfo.environment["JIFEN_TEST_EMAIL"],
+           let password = ProcessInfo.processInfo.environment["JIFEN_TEST_PASSWORD"],
+           !email.isEmpty, !password.isEmpty {
+            if ProcessInfo.processInfo.arguments.contains("-UITestClearSession") {
+                await client.clearSession()
+            }
+            await signInWithEmail(account: email, password: password)
+            return
+        }
         if ProcessInfo.processInfo.arguments.contains("-UITestFakeSession") {
             var stub = AppUser(
                 uid: "ui-test-uid",

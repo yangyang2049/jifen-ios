@@ -138,7 +138,8 @@ nonisolated struct GroupRepository: Sendable {
         try await read("/\(groupID)/activities/\(activityID)/lineup")
     }
     func updateActivityLineup(groupID: String, activityID: String, body: GroupLineupBody, revision: Int64) async throws {
-        let _: GroupActivityLineup = try await write("/\(groupID)/activities/\(activityID)/lineup", body: body, method: .put, revision: revision)
+        let _: GroupActivityLineup = try await write("/\(groupID)/activities/\(activityID)/lineup", body: body, method: .put,
+            revision: body.editingSessionId == nil ? nil : revision)
     }
 }
 
@@ -905,7 +906,8 @@ extension GroupStore {
             throw GroupUITestFixtureError.blockedWrite(path)
         }
         if method == .put, parts.count == 4, parts[1] == "activities", parts[3] == "lineup",
-           let body = body as? GroupLineupBody, var lineup = detail.activityLineups?[parts[2]], lineup.revision == revision {
+           let body = body as? GroupLineupBody, var lineup = detail.activityLineups?[parts[2]],
+           body.editingSessionId == nil || lineup.revision == revision {
             lineup.sessions = body.sessions.map { row in
                 let id = row.id ?? UUID().uuidString
                 var session = lineup.sessions.first { $0.id == id }

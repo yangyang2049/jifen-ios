@@ -508,10 +508,10 @@ struct WatchRecordDetailView: View {
                 NSLocalizedString("watch_action_score_format", value: "%@得分 +%d", comment: ""),
                 actorPrefix, delta
             )
-        case "side_out":
+        case "side_out", "second_server":
             return String.localizedStringWithFormat(
                 NSLocalizedString("watch_action_side_out_format", value: "%@获得发球权", comment: ""),
-                actor ?? ""
+                action.operationPayload ?? actor ?? ""
             )
         // L-P1-9（验收口径）：不改 44 个生成 locale 的键值语义，恢复两个键的
         // 原始文案（game=盘/Set，set=局/Game），改为按 operationCode 路由——

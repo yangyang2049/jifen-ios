@@ -308,32 +308,33 @@ private struct CounterReducer: DomainReducer {
         doubles: .pickleball(playerNames: ["Red A", "Blue A", "Red B", "Blue B"])
     )
 
-    #expect(state.servingSide == .left)
-    #expect(state.doubles?.pickleballServerNumber == 2)
-    #expect(state.doubles?.serverSlotIndex == 0)
-    state = reducer.reduce(state: state, intent: .pointWon(.left), at: 1).state
-    #expect(state.leftPoints == 1)
-    #expect(state.servingSide == .right)
     #expect(state.doubles?.pickleballServerNumber == 1)
-    #expect(state.doubles?.serverSlotIndex == 3)
+    #expect(state.doubles?.serverSlotIndex == 2)
+    #expect(state.doubles?.receiverSlotIndex == 3)
+    let servingWin = reducer.reduce(state: state, intent: .pointWon(.left), at: 1)
+    state = servingWin.state
+    #expect(state.leftPoints == 1)
+    #expect(state.servingSide == .left)
+    #expect(state.doubles?.serverSlotIndex == 2)
+    #expect(state.doubles?.receiverSlotIndex == 1)
 
-    state = reducer.reduce(state: state, intent: .pointWon(.right), at: 2).state
+    let receivingWin = reducer.reduce(state: state, intent: .pointWon(.right), at: 2)
+    state = receivingWin.state
     #expect(state.rightPoints == 1)
     #expect(state.servingSide == .right)
-    #expect(state.doubles?.pickleballServerNumber == 2)
+    #expect(state.doubles?.pickleballServerNumber == 1)
     #expect(state.doubles?.serverSlotIndex == 1)
+    #expect(receivingWin.events.contains(.sideOut(servingSide: .right, leftPoints: 1, rightPoints: 1)))
 
     state = reducer.reduce(state: state, intent: .pointWon(.right), at: 3).state
     #expect(state.rightPoints == 2)
-    #expect(state.servingSide == .left)
-    #expect(state.doubles?.pickleballServerNumber == 1)
-    #expect(state.doubles?.serverSlotIndex == 2)
+    #expect(state.servingSide == .right)
+    #expect(state.doubles?.serverSlotIndex == 1)
 
     state = reducer.reduce(state: state, intent: .pointWon(.left), at: 4).state
     #expect(state.leftPoints == 2)
     #expect(state.servingSide == .left)
-    #expect(state.doubles?.pickleballServerNumber == 2)
-    #expect(state.doubles?.serverSlotIndex == 0)
+    #expect(state.doubles?.serverSlotIndex == 2)
 }
 
 @Test func pickleballRallyScoringReceiverCanWinGamePointUnder2026Rules() {
@@ -385,7 +386,7 @@ private struct CounterReducer: DomainReducer {
     #expect(state.firstServerInSet == .left)
 }
 
-@Test func pickleballDoublesStartsAtServerTwoAndRotates() {
+@Test func pickleballDoublesStartsAtServerTwoAndRotates() throws {
     let reducer = RallyMatchReducer()
     var rules = RallyRuleSet.pickleball(maxSets: 3)
     rules.nextSetServerModel = .alternateFromOpening
@@ -408,7 +409,7 @@ private struct CounterReducer: DomainReducer {
     #expect(opening.serverNumber == 2)
     #expect(opening.isFirstServeOfGame)
     #expect(opening.team0PartnersSwapped == false)
-    #expect(opening.serverSlotIndex == 0)
+    #expect(opening.serverSlotIndex == 2)
 
     // First rally lost while still on opening second server → side-out to other team as server 1.
     state = reducer.reduce(state: state, intent: .pointWon(.right), at: 1).state
@@ -424,7 +425,9 @@ private struct CounterReducer: DomainReducer {
     #expect(afterFirstSideOut.serverSlotIndex == 3)
 
     // Server 1 loses → server 2, same team.
-    state = reducer.reduce(state: state, intent: .pointWon(.left), at: 2).state
+    let secondServer = reducer.reduce(state: state, intent: .pointWon(.left), at: 2)
+    #expect(secondServer.events == [.pickleballSecondServer(servingSide: .right, leftPoints: 0, rightPoints: 0)])
+    state = secondServer.state
     #expect(state.servingSide == .right)
     guard case .pickleball(let serverTwo) = state.doubles?.rotation else {
         Issue.record("Expected pickleball doubles rotation")
@@ -464,6 +467,17 @@ private struct CounterReducer: DomainReducer {
     }
     #expect(backToLeft.serverNumber == 1)
     #expect(backToLeft.team1PartnersSwapped)
+    #expect(backToLeft.serverSlotIndex == 2)
+
+    // Blue is on an odd score when it next wins serve. Its other player starts on the right.
+    for point in 5...6 {
+        state = reducer.reduce(state: state, intent: .pointWon(.right), at: Int64(point)).state
+    }
+    let blueDoubles = try #require(state.doubles)
+    #expect(blueDoubles.serverSlotIndex == 1)
+    #expect(blueDoubles.pickleballServerNumber == 1)
+    #expect(RallyDoublesDisplayState.resolve(doubles: blueDoubles, logicalSide: .right, screenSide: .right).serverIsTop == true)
+    #expect(RallyDoublesDisplayState.resolve(doubles: blueDoubles, logicalSide: .right, screenSide: .left).serverIsTop == false)
 }
 
 @Test func pickleballDoublesNextSetAlternatesFromOpening() {

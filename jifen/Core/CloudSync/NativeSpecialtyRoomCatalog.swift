@@ -1,0 +1,395 @@
+import SwiftUI
+import ScoreCore
+
+typealias RoomFields = [String: CoScoreJSON]
+
+enum SpecialtyAction: Hashable {
+    case score(seat: Int, delta: Int)
+    case rename(seat: Int, name: String)
+    case playerEdit(seat: Int, name: String?, score: Int?)
+    case roomTitle(String?)
+    case snooker(CoScoreJSON)
+    case shot(points: Int, made: Bool)
+    case uno(seat: Int, numbers: Int, actions: Int, wild40: Int, wild50: Int)
+    case landlord(seat: Int, otherWinners: Bool, base: Int, multiplier: Int)
+    case landlordRound(winners: [Bool], base: Int, multiplier: Int)
+    case guandanCorrection(red: String, blue: String, redRank: String, blueRank: String)
+    case boxing(left: Int, right: Int)
+    case nineBall(seat: Int, event: Int, payer: Int?, next: Int?)
+    case sport(String, Int, Int)
+}
+
+struct SpecialtyControl: Identifiable {
+    let label: String
+    let action: SpecialtyAction
+    var id: SpecialtyAction { action }
+}
+
+struct SpecialtyProjection {
+    var names: [String]
+    var scores: [Int]
+    var sets: [Int]? = nil
+    var sport: [String: ScoreboardDisplayValue] = [:]
+    var finished = false
+    var usesPlayers = false
+    var controls: [SpecialtyControl] = []
+    var winner: String? = nil
+    var manualEnd = false
+}
+
+@MainActor
+protocol SpecialtyRules {
+    var game: String { get }
+    var codec: String { get }
+    func revisionKey(_ root: RoomFields, action: SpecialtyAction) -> CoScoreJSON?
+    func seed(_ setup: SportsSetupResult, at: Int) -> RoomFields?
+    func project(_ root: RoomFields) -> SpecialtyProjection?
+    func apply(_ action: SpecialtyAction, to root: RoomFields, at: Int) -> RoomFields?
+}
+
+extension SpecialtyRules {
+    func revisionKey(_ root: RoomFields, action: SpecialtyAction) -> CoScoreJSON? { nil }
+}
+
+@MainActor
+enum NativeSpecialtyRoomCatalog {
+    nonisolated static let gameTypes: Set<String> = ["basketball_training", "multi_scoreboard", "uno", "guandan", "doudizhu", "shengji",
+         "pickleball","pickleball_doubles","foosball","foosball_doubles","archery_dual","boxing","eight_ball","nine_ball","snooker"]
+    static func adapter(for gameType: String) -> NativeSpecialtyAdapter? {
+        switch gameType {
+        case "pickleball","pickleball_doubles","foosball","foosball_doubles","archery_dual":
+            return NativeSpecialtyAdapter(NativeRoomCourtRules(game:gameType))
+        case "boxing": return NativeSpecialtyAdapter(BoxingRoomRules())
+        case "eight_ball", "snooker": return NativeSpecialtyAdapter(CueRoomRules(game: gameType))
+        case "nine_ball": return NativeSpecialtyAdapter(NineBallRoomRules())
+        case "guandan","doudizhu","shengji": return NativeSpecialtyAdapter(CardRoomRules(game:gameType))
+        case "basketball_training": return NativeSpecialtyAdapter(TrainingRoomRules())
+        case "multi_scoreboard", "uno": return NativeSpecialtyAdapter(MultiRoomRules(game: gameType))
+        default: return nil
+        }
+    }
+
+    static func initial(gameType: GameType, setup: SportsSetupResult) -> (any NativeRoomProjectAdapter, CoScoreProjectState)? {
+        let wireID = gameType.scoreCoreGameType(isSingles: setup.isSingles ?? true)?.rawValue ?? gameType.canonicalScoreboardIdentifier
+        guard let adapter = adapter(for: wireID),
+              let payload = adapter.rules.seed(setup, at: Int(Date().timeIntervalSince1970 * 1000)) else { return nil }
+        let state = CoScoreProjectState(codec: adapter.rules.codec, payload: .object(payload))
+        return adapter.accepts(state) ? (adapter, state) : nil
+    }
+}
+
+@MainActor
+final class NativeSpecialtyAdapter: NativeRoomProjectAdapter {
+    let rules: any SpecialtyRules
+    init(_ rules: any SpecialtyRules) { self.rules = rules }
+    var gameType: String { rules.game }
+    func data(_ state: CoScoreProjectState) -> RoomFields? {
+        guard state.codec == rules.codec else { return nil }
+        return CoScoreS1WireCodec.unpackProjectScorePayload(state.payload)
+    }
+    func accepts(_ state: CoScoreProjectState) -> Bool { data(state).flatMap(rules.project) != nil }
+    func reduce(_ action: SpecialtyAction, project: CoScoreProjectState, at: Int) -> CoScoreProjectState? {
+        guard let base = data(project), rules.project(base) != nil,
+              let next = rules.apply(action, to: base, at: at), next != base else { return nil }
+        // The Android multiplayer and cue codecs decode their room object directly.
+        let rawCodecs = ["s3.multi.v1", "s2.eight-ball.v1", "s2.nine-ball.v1", "s2.snooker.v1"]
+        guard let payload = rawCodecs.contains(rules.codec) ? CoScoreJSON.object(next) : RoomWirePacking.pack(next) else { return nil }
+        return CoScoreProjectState(codec: rules.codec, payload: payload)
+    }
+    func display(_ project: CoScoreProjectState) -> ScoreboardDisplayState? {
+        guard let root = data(project), let view = rules.project(root), view.names.count == view.scores.count else { return nil }
+        let colors = ["#EF4444", "#3B82F6", "#F59E0B", "#10B981"]
+        let players: [ScoreboardDisplayPlayer]?
+        if view.usesPlayers {
+            players = view.names.indices.map { i in
+                ScoreboardDisplayPlayer(id: "player_\(i)", name: view.names[i], score: view.scores[i], order: i, color: colors[i % colors.count])
+            }
+        } else {
+            players = (rules as? NativeRoomCourtRules)?.displayPlayers(root)
+        }
+        let teams = view.usesPlayers ? [] : view.names.indices.map { i in
+            ScoreboardDisplayTeam(id: "team_\(i)", name: view.names[i], score: view.scores[i],
+                                  sets: view.sets?[i], color: colors[i % colors.count], order: i)
+        }
+        let appearance = ScoreboardAppearanceSnapshot.current(styleID: ScoreboardStyleID(gameType: GameType.allCases.first(where: { $0.canonicalScoreboardIdentifier == gameType }) ?? .simpleScore))
+        return ScoreboardDisplayState(gameType: gameType, orientation: .landscape,
+            layoutKind: gameType == "basketball_training" ? .shotTrainingGrid : .resolve(gameID: gameType, playerCount: view.names.count),
+            teams: teams, matchTitle: view.sport["matchTitle"]?.stringValue, players: players, sportState: view.sport, appearance: .init(snapshot: appearance),
+            result: view.finished ? .init(ended: true, manualEnd: view.manualEnd, winnerID: view.winner) : nil, updatedAt: UInt64(Date().timeIntervalSince1970 * 1000))
+    }
+
+}
+
+extension CoScoreJSON {
+    static func n(_ value: Int) -> Self { .number(Double(value)) }
+    var roomInt: Int? { if case .number(let value) = self { return Int(exactly: value) }; return nil }
+}
+
+extension NativeRoomProjectBridge {
+    /// A dialog can pass the frame it opened on to pin its command to that round.
+    @discardableResult
+    func submitSpecialty(_ action: SpecialtyAction, from displayed: CoScoreProjectState? = nil) -> Bool {
+        guard let adapter = adapter as? NativeSpecialtyAdapter,
+              let root = adapter.data(displayed ?? projected) else { return false }
+        let expected = adapter.rules.revisionKey(root, action: action)
+        let now = Int(Date().timeIntervalSince1970 * 1_000)
+        return enqueue { project in
+            guard let root = adapter.data(project),
+                  adapter.rules.revisionKey(root, action: action) == expected else { return nil }
+            return adapter.reduce(action, project: project, at: now)
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func observeSpecialtyRoom(_ room: NativeRoomProjectBridge?, onUpdate: @escaping (RoomFields) -> Void) -> some View {
+        if let room, let adapter = room.adapter as? NativeSpecialtyAdapter {
+            onReceive(room.$projected) { state in
+                if let root = adapter.data(state) { onUpdate(root) }
+            }
+        } else {
+            self
+        }
+    }
+}
+
+struct NativeSpecialtyRoomBoard: View {
+    @ObservedObject var bridge: NativeRoomProjectBridge
+    let onExit: () -> Void
+    @State private var selectedSeat = 0
+    @State private var base = 1
+    @State private var power = 0
+    @State private var othersWin = false
+    private struct NineBallSelection {
+        let seat: Int
+        let event: Int
+        let selectingPayer: Bool
+        let revision: CoScoreJSON?
+    }
+
+    @State private var boxingVersion: CoScoreJSON?
+    @State private var nineBallSelection: NineBallSelection?
+    @State private var confirmCommand: SpecialtyAction?
+    @State private var snookerSwitchTurn = true
+    @State private var leftRoundPoints = 10
+    @State private var rightRoundPoints = 9
+    @State private var selectedUnoSeat: Int?
+    @State private var numbers = 0
+    @State private var actions = 0
+    @State private var wild40 = 0
+    @State private var wild50 = 0
+    var body: some View {
+        if let adapter = bridge.adapter as? NativeSpecialtyAdapter, let root = adapter.data(bridge.projected),
+           let projection = adapter.rules.project(root) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        Button(action: onExit) { Image(systemName: "chevron.backward").frame(width: 44, height: 44) }
+                            .accessibilityLabel(Text("back"))
+                        Text((GameType.allCases.first(where: { $0.canonicalScoreboardIdentifier == adapter.gameType }) ?? .simpleScore).displayName).font(.title2.bold())
+                        Spacer()
+                        if bridge.pendingCount > 0 { ProgressView() }
+                        if !projection.finished && !bridge.readOnly && ["boxing", "eight_ball", "nine_ball", "snooker"].contains(adapter.gameType) {
+                            specialtyMenu(adapter, projection: projection)
+                        }
+                    }
+                    if let title = projection.sport["matchTitle"]?.stringValue { Text(title).font(.headline) }
+                    if let round = projection.sport["boxingCurrentRound"]?.intValue {
+                        Text(String(format: NSLocalizedString("boxing_round_n", comment: ""), round))
+                    }
+                    if let maxFrames = projection.sport["snookerMaxFrames"]?.intValue, let frame = projection.sport["currentSet"]?.intValue {
+                        Text(String(format: NSLocalizedString("snooker_current_frame_short", comment: ""), frame, maxFrames))
+                    }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140))], spacing: 10) {
+                        ForEach(displayOrder(projection), id: \.self) { i in
+                            VStack(spacing: 8) {
+                                Text(projection.names[i]).font(.headline)
+                                Text(projection.sport[i == 0 ? "leftDisplayScore" : "rightDisplayScore"]?.stringValue ?? String(projection.scores[i]))
+                                    .font(.system(size: 54, weight: .bold, design: .rounded)).monospacedDigit()
+                                if projection.sport["currentShooter"]?.stringValue == "team_\(i)" ||
+                                    projection.sport["servingTeam"]?.stringValue == "team_\(i)" ||
+                                    projection.sport["chaseBreakerPlayer"]?.intValue == i {
+                                    Label(projection.sport["serverNumber"]?.intValue.map(String.init) ?? "", systemImage: "circle.fill")
+                                        .font(.caption.bold()).foregroundStyle(Theme.accentColor)
+                                }
+                                if let sets = projection.sets {
+                                    if let breakScore = projection.sport[i == 0 ? "snookerLeftBreak" : "snookerRightBreak"]?.intValue {
+                                        Text(String(format: NSLocalizedString("snooker_frame_break_format", comment: ""), sets[i], breakScore)).font(.caption)
+                                    } else {
+                                        Text("\(sets[i])").font(.title3)
+                                    }
+                                }
+                                if !bridge.readOnly && adapter.gameType == "shengji" {
+                                    HStack {
+                                        Button("−1") { send(.score(seat: i, delta: -1), adapter) }
+                                        if !projection.finished {
+                                            Button("+1") { send(.score(seat: i, delta: 1), adapter) }
+                                        }
+                                    }.buttonStyle(.bordered)
+                                }
+                                if !projection.finished && !bridge.readOnly {
+                                    if adapter.gameType == "uno" {
+                                        Button("settle_match") { selectedUnoSeat = i; numbers = 0; actions = 0; wild40 = 0; wild50 = 0 }
+                                    } else if ["multi_scoreboard", "nine_ball", "doudizhu"].contains(adapter.gameType) {
+                                        HStack { Button("−1") { send(.score(seat:i,delta:-1), adapter) }
+                                            Button("+1") { send(.score(seat:i,delta:1), adapter) } }.buttonStyle(.bordered)
+                                    }
+                                }
+                            }.frame(maxWidth: .infinity, minHeight: 112).padding(8)
+                                .background((i.isMultiple(of: 2) ? Color.red : .blue).opacity(0.13), in: RoundedRectangle(cornerRadius: 16))
+                        }
+                    }
+                    if !projection.finished && !bridge.readOnly {
+                        if adapter.gameType == "doudizhu" {
+                            Picker("doudizhu_role_landlord", selection: $selectedSeat) {
+                                ForEach(projection.names.indices, id: \.self) { Text(projection.names[$0]).tag($0) }
+                            }.pickerStyle(.segmented)
+                            Toggle("doudizhu_role_farmer", isOn: $othersWin)
+                            Stepper("\(NSLocalizedString("doudizhu_base_score",comment:""))  \(base)", value: $base, in: 1...3)
+                            Stepper("\(NSLocalizedString("doudizhu_multiplier",comment:""))  ×\(1 << power)", value: $power, in: 0...5)
+                            Button("settle_match") { send(.landlord(seat:selectedSeat,otherWinners:othersWin,base:base,multiplier:power), adapter) }
+                        }
+                        if adapter.gameType == "boxing" {
+                            Button("boxing_end_round") {
+                                let action: SpecialtyAction = .boxing(left: 10, right: 9)
+                                boxingVersion = adapter.rules.revisionKey(root, action: action)
+                                leftRoundPoints = 10
+                                rightRoundPoints = 9
+                            }.buttonStyle(.borderedProminent)
+                        }
+                        if adapter.gameType == "snooker", projection.controls.contains(where: { item in
+                            if case .sport("foul", _, _) = item.action { return true }; return false
+                        }) {
+                            Toggle("snooker_foul_switch_turn", isOn: $snookerSwitchTurn)
+                        }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140))]) {
+                            ForEach(projection.controls) { item in
+                                Button(item.label) { activate(item.action, adapter, root: root, projection: projection) }.buttonStyle(.borderedProminent)
+                            }
+                        }
+                    }
+                }.padding().frame(maxWidth: 820)
+            }
+            .confirmationDialog(
+                LocalizedStringKey(nineBallSelection?.selectingPayer == true ? "nine_ball_payer" : "nine_ball_continue_player"),
+                isPresented: Binding(get: { nineBallSelection != nil }, set: { if !$0 { nineBallSelection = nil } })
+            ) {
+                if let selection = nineBallSelection {
+                    ForEach(projection.names.indices.filter { $0 != selection.seat }, id: \.self) { seat in
+                        Button(projection.names[seat]) {
+                            let action = SpecialtyAction.nineBall(seat: selection.seat, event: selection.event,
+                                payer: selection.selectingPayer ? seat : nil, next: selection.selectingPayer ? nil : seat)
+                            send(action, adapter, expectedRevision: selection.revision)
+                        }
+                    }
+                }
+                Button("cancel", role: .cancel) {}
+            }
+            .confirmationDialog(
+                LocalizedStringKey(confirmCommand == .sport("reset", 0, 0) ? "reset" : "finish"),
+                isPresented: Binding(get: { confirmCommand != nil }, set: { if !$0 { confirmCommand = nil } })
+            ) {
+                if let command = confirmCommand {
+                    Button("confirm", role: .destructive) { send(command, adapter) }
+                }
+                Button("cancel", role: .cancel) {}
+            }
+            .sheet(isPresented: Binding(get: { boxingVersion != nil }, set: { if !$0 { boxingVersion = nil } })) {
+                if projection.names.count == 2 {
+                    VStack(spacing: 16) {
+                        Stepper("\(projection.names[0])   \(leftRoundPoints)", value: $leftRoundPoints, in: 0...10)
+                        Stepper("\(projection.names[1])   \(rightRoundPoints)", value: $rightRoundPoints, in: 0...10)
+                        Button("confirm") {
+                            let action = SpecialtyAction.boxing(left: leftRoundPoints, right: rightRoundPoints)
+                            if let boxingVersion { send(action, adapter, expectedRevision: boxingVersion) }
+                            boxingVersion = nil
+                        }.buttonStyle(.borderedProminent).foregroundStyle(.white)
+                            .disabled(bridge.readOnly || leftRoundPoints + rightRoundPoints == 0)
+                    }.padding().presentationDetents([.medium])
+                }
+            }
+            .sheet(isPresented: Binding(get: { selectedUnoSeat != nil }, set: { if !$0 { selectedUnoSeat = nil } })) {
+                VStack(spacing: 16) {
+                    Stepper("\(NSLocalizedString("uno_number_total", comment: ""))  \(numbers)", value: $numbers, in: 0...9999)
+                    Stepper("×20   \(actions)", value: $actions, in: 0...99)
+                    Stepper("×40   \(wild40)", value: $wild40, in: 0...99)
+                    Stepper("×50   \(wild50)", value: $wild50, in: 0...99)
+                    Button("confirm") {
+                        if let i = selectedUnoSeat { send(.uno(seat:i,numbers:numbers,actions:actions,wild40:wild40,wild50:wild50), adapter) }
+                        selectedUnoSeat = nil
+                    }.buttonStyle(.borderedProminent).foregroundStyle(.white)
+                        .disabled(bridge.readOnly || numbers + actions + wild40 + wild50 == 0)
+                }.padding().presentationDetents([.medium])
+            }
+        }
+    }
+    private func displayOrder(_ projection: SpecialtyProjection) -> [Int] {
+        if projection.names.count == 2 && projection.sport["team0ScreenSide"] == .string("right") { return [1, 0] }
+        return Array(projection.names.indices)
+    }
+
+    private func activate(_ action: SpecialtyAction, _ adapter: NativeSpecialtyAdapter, root: RoomFields, projection: SpecialtyProjection) {
+        if case .sport("foul", let seat, let points) = action, !snookerSwitchTurn {
+            send(.sport("foul_continue", seat, points), adapter)
+            return
+        }
+        if case .nineBall(let seat, let event, _, _) = action, NineBallChaseKind.allCases.indices.contains(event),
+           (projection.sport["chaseRuleVersion"]?.intValue ?? 1) > 1, projection.sport["chaseRuleFamily"] != .string("tournament") {
+            let kind = NineBallChaseKind.allCases[event]
+            let payer = kind == .normalWin || (kind == .smallGold && projection.sport["chaseSmallGoldAllPay"] != .boolean(true))
+            if payer || kind == .handoff {
+                nineBallSelection = .init(seat: seat, event: event, selectingPayer: payer, revision: adapter.rules.revisionKey(root, action: action))
+                return
+            }
+        }
+        send(action, adapter)
+    }
+
+    private func specialtyMenu(_ adapter: NativeSpecialtyAdapter, projection: SpecialtyProjection) -> some View {
+        Menu {
+            if adapter.gameType == "boxing" {
+                Menu("boxing_rounds") {
+                    ForEach(projection.names.indices, id: \.self) { seat in
+                        Button(projection.names[seat] + " +1") { send(.sport("boxing_adjust_rounds", seat, 1), adapter) }
+                        Button(projection.names[seat] + " −1") { send(.sport("boxing_adjust_rounds", seat, -1), adapter) }
+                    }
+                }
+            }
+            if adapter.gameType == "eight_ball" {
+                Button("change_sides") { send(.sport("exchange", 0, 0), adapter) }
+            }
+            if adapter.gameType == "snooker" {
+                Menu("nine_ball_adjust") {
+                    ForEach(projection.names.indices, id: \.self) { seat in
+                        Button(projection.names[seat] + " +1") { send(.score(seat: seat, delta: 1), adapter) }
+                        Button(projection.names[seat] + " −1") { send(.score(seat: seat, delta: -1), adapter) }
+                    }
+                }
+            }
+            if adapter.gameType == "nine_ball", (projection.sport["chaseRuleVersion"]?.intValue ?? 0) > 1 {
+                Menu("nine_ball_current_breaker") {
+                    ForEach(projection.names.indices, id: \.self) { seat in
+                        Button(projection.names[seat]) { send(.sport("breaker", seat, 0), adapter) }
+                    }
+                }
+            }
+            Button("reset", role: .destructive) { confirmCommand = .sport("reset", 0, 0) }
+            Button("finish", role: .destructive) { confirmCommand = .sport("finish", 0, 0) }
+        } label: {
+            Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
+        }.accessibilityLabel(Text("menu"))
+    }
+
+    private func send(_ action: SpecialtyAction, _ adapter: NativeSpecialtyAdapter, expectedRevision: CoScoreJSON? = nil) {
+        let now = Int(Date().timeIntervalSince1970 * 1000)
+        guard let shown = adapter.data(bridge.projected) else { return }
+        let shownRevision = adapter.rules.revisionKey(shown, action: action)
+        guard expectedRevision == nil || expectedRevision == shownRevision else { return }
+        let expected = expectedRevision ?? shownRevision
+        _ = bridge.enqueue { project in
+            guard let root = adapter.data(project), adapter.rules.revisionKey(root,action:action) == expected else { return nil }
+            return adapter.reduce(action,project:project,at:now)
+        }
+    }
+}

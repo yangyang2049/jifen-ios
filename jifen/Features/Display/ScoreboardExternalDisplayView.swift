@@ -1841,8 +1841,10 @@ private struct DisplayTwoSideSurface: View {
             basketballClockPill
         }
         .onChange(of: basketballClockRevision) { _ in
-            // 记录锚点接收时刻，用于时钟投影（对齐安卓 anchorReceivedRealtimeMs）。
-            basketballReceiptMs = Int64(Date().timeIntervalSince1970 * 1_000)
+            basketballReceiptMs = Int64(ProcessInfo.processInfo.systemUptime * 1_000)
+        }
+        .onAppear {
+            basketballReceiptMs = Int64(ProcessInfo.processInfo.systemUptime * 1_000)
         }
     }
 
@@ -1947,7 +1949,7 @@ private struct DisplayTwoSideSurface: View {
 
     /// 对齐安卓 readBasketballClockAnchor。
     private var basketballClockAnchor: (
-        gameSeconds: Int, shotSeconds: Int, gameRunning: Bool, shotRunning: Bool, clockStarted: Bool
+        gameMs: Int, shotMs: Int, gameRunning: Bool, shotRunning: Bool, clockStarted: Bool
     )? {
         guard state.gameType == "basketball" || state.gameType == "three_basketball" else { return nil }
         guard let game = state.sportInt("basketballGameTime"),
@@ -1956,14 +1958,15 @@ private struct DisplayTwoSideSurface: View {
               let shotRunning = state.sportBoolValue("basketballShotRunning") else {
             return nil
         }
-        return (game, shot, gameRunning, shotRunning, state.sportBoolValue("basketballClockStarted") ?? true)
+        return (state.sportInt("basketballGameTimeMs") ?? game * 1_000,
+                state.sportInt("basketballShotTimeMs") ?? shot * 1_000,
+                gameRunning, shotRunning, state.sportBoolValue("basketballClockStarted") ?? true)
     }
 
-    /// 对齐安卓 projectBasketballRemaining：按锚点接收时刻做秒级投影。
-    private func projectedBasketballRemaining(_ anchorSeconds: Int, running: Bool, nowMs: Int64) -> Int {
-        guard running, basketballReceiptMs > 0, nowMs > basketballReceiptMs else { return max(0, anchorSeconds) }
-        let elapsedSeconds = Int((nowMs - basketballReceiptMs) / 1_000)
-        return max(0, anchorSeconds - elapsedSeconds)
+    /// 对齐安卓 projectBasketballRemaining：按锚点接收时刻投影毫秒余量。
+    private func projectedBasketballRemaining(_ anchorMs: Int, running: Bool, nowMs: Int64) -> Int {
+        guard running, basketballReceiptMs > 0, nowMs > basketballReceiptMs else { return max(0, anchorMs) }
+        return max(0, anchorMs - Int(nowMs - basketballReceiptMs))
     }
 
     /// 对齐安卓 formatBasketballPeriod：OT 加时、3x3 常规阶段无节次文案。
@@ -1985,16 +1988,16 @@ private struct DisplayTwoSideSurface: View {
             let suffix = periodText.dropFirst(digits.count)
             let showGameTime = state.gameType != "three_basketball"
                 || state.sportBoolValue("basketballIsOT") != true
-            TimelineView(.periodic(from: .now, by: 0.25)) { context in
-                let nowMs = Int64(context.date.timeIntervalSince1970 * 1_000)
+            TimelineView(.periodic(from: .now, by: 0.05)) { _ in
+                let nowMs = Int64(ProcessInfo.processInfo.systemUptime * 1_000)
                 let gameRemaining = projectedBasketballRemaining(
-                    anchor.gameSeconds, running: anchor.gameRunning, nowMs: nowMs
+                    anchor.gameMs, running: anchor.gameRunning, nowMs: nowMs
                 )
                 let shotRemaining = projectedBasketballRemaining(
-                    anchor.shotSeconds, running: anchor.shotRunning, nowMs: nowMs
+                    anchor.shotMs, running: anchor.shotRunning, nowMs: nowMs
                 )
-                let urgent = shotRemaining <= 5
-                let pulse: CGFloat = (1...5).contains(shotRemaining) && anchor.shotRunning
+                let urgent = shotRemaining <= 5_000
+                let pulse: CGFloat = (1...5_000).contains(shotRemaining) && anchor.shotRunning
                     ? 1 + 0.035 * CGFloat(abs(sin(Double(nowMs) / 320.0)))
                     : 1
                 VStack(spacing: 10 * chrome) {
@@ -2026,7 +2029,7 @@ private struct DisplayTwoSideSurface: View {
                                 .foregroundStyle(.white.opacity(0.32))
                         }
                         if showGameTime {
-                            Text(String(format: "%02d:%02d", gameRemaining / 60, gameRemaining % 60))
+                            Text(BasketballClockDisplay.game(gameRemaining))
                                 .font(scoreFont(size: 21 * scoreScale))
                                 .foregroundStyle(.white)
                                 .monospacedDigit()
@@ -2034,7 +2037,7 @@ private struct DisplayTwoSideSurface: View {
                                 .font(scoreFont(size: 16 * chrome))
                                 .foregroundStyle(.white.opacity(0.32))
                         }
-                        Text(String(format: "%02d", max(0, shotRemaining)))
+                        Text(BasketballClockDisplay.shot(shotRemaining))
                             .font(scoreFont(size: 21 * scoreScale))
                             .foregroundStyle(
                                 urgent

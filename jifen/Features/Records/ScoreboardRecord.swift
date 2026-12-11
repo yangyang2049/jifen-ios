@@ -617,6 +617,7 @@ extension ScoreboardRecord {
     /// 当记录没有局分结构（如台球/篮球/简单计分，或网球仅抢七）时退回小分/总分。
     /// 与 `shouldDisplaySecondaryScore` 共用同一判定，保证大比分与历史副标题语义一致。
     var primaryScore: (left: Int, right: Int, usesSetScore: Bool) {
+        if gameType == .softTennis { return (team1FinalScore, team2FinalScore, false) }
         if shouldDisplaySecondaryScore,
            let leftSets = team1SetScore,
            let rightSets = team2SetScore {

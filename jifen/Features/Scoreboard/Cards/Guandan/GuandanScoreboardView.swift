@@ -426,6 +426,7 @@ struct GuandanScoreboardView: View {
     var initialSetup: SportsSetupResult? = nil
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)? = nil
+    var room: NativeRoomProjectBridge?
     var onNavigationBack: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
@@ -456,12 +457,14 @@ struct GuandanScoreboardView: View {
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
-        onNavigationBack: (() -> Void)? = nil
+        onNavigationBack: (() -> Void)? = nil,
+        room: NativeRoomProjectBridge? = nil
     ) {
         self.initialSetup = initialSetup
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
         self.onNavigationBack = onNavigationBack
+        self.room = room
 
         let defaults = DefaultParticipantNames.resolve(for: .guandan)
         let red = initialSetup?.team1Name.nonEmpty ?? defaults.left
@@ -539,86 +542,91 @@ struct GuandanScoreboardView: View {
         _registersParticipantOwner = State(initialValue: initialResumeSessionId == nil)
     }
 
+    private var guandanBoard: some View {
+        let undoAction: (() -> Bool)? = room == nil ? { undo() } : nil
+        return TwoSideScoreboardScaffold(
+        gameType: .guandan,
+        leftName: guandanName(onScreen: .left),
+        rightName: guandanName(onScreen: .right),
+        leftScore: editDraft?.rank(for: guandanSide(onScreen: .left))
+            ?? state.displayRank(for: guandanSide(onScreen: .left)),
+        rightScore: editDraft?.rank(for: guandanSide(onScreen: .right))
+            ?? state.displayRank(for: guandanSide(onScreen: .right)),
+        leftDetail: nil,
+        rightDetail: nil,
+        finished: state.phase == .finished,
+        onLeftTap: {},
+        onRightTap: {},
+        onUndo: undoAction,
+        onReset: resetMatch,
+        // Android 3.0/3.1 does not expose a local exchange-side action
+        // for Guandan. Logical red/blue identity therefore stays fixed.
+        onExchange: nil,
+        onBack: {
+            saveRecord()
+            if let onNavigationBack {
+                onNavigationBack()
+            } else {
+                dismiss()
+            }
+        },
+        showEndGame: true,
+        onEndGame: finishMatch,
+        onEditCommit: applyEdit,
+        onEditAdjust: { isLeft, delta in
+            adjustRankInEditMode(side: guandanSide(onScreen: isLeft ? .left : .right), delta: delta)
+        },
+        onPanelSwipe: { isLeft, delta in
+            let side = guandanSide(onScreen: isLeft ? .left : .right)
+            if delta > 0 {
+                applyGuandanRound(side: side, step: 1)
+            } else {
+                send(.adjustRank(side: side, delta: -1))
+            }
+        },
+        extraMenuItems: guandanMatchClockMenuItems,
+        onMenuAction: { action in
+            guard action == "toggleMatchTime" else { return }
+            toggleMatchClockVisibility()
+        },
+        seamOverlay: state.lastRoundWinner == nil ? nil : { indicatorColor in
+            AnyView(
+                GeometryReader { geo in
+                    let indicatorSize = ScoreboardLayoutMetrics.serveIndicatorSize(
+                        halfViewportSize: CGSize(width: geo.size.width / 2, height: geo.size.height)
+                    )
+                    CenterLineServeIndicator(
+                        isLeftServing: state.lastRoundWinner == guandanSide(onScreen: .left),
+                        triangleSize: indicatorSize,
+                        color: indicatorColor
+                    )
+                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                }
+                .allowsHitTesting(false)
+            )
+        },
+        panelAccessory: { isLeft in
+            AnyView(guandanPanelActions(side: guandanSide(onScreen: isLeft ? .left : .right), isLeftScreen: isLeft))
+        },
+        onEditModeChange: { editing in
+            scoreboardEditing = editing
+            pendingEditWrapSide = nil
+            editDraft = editing ? GuandanRankEditDraft(state: state) : nil
+        },
+        onTypographyChange: { preference in
+            typographyPreference = preference
+            LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+        },
+        sidesSwapped: false,
+        center: { _, _ in
+            EmptyView()
+        }
+    )
+    }
+
     var body: some View {
         ZStack {
-            TwoSideScoreboardScaffold(
-                gameType: .guandan,
-                leftName: guandanName(onScreen: .left),
-                rightName: guandanName(onScreen: .right),
-                leftScore: editDraft?.rank(for: guandanSide(onScreen: .left))
-                    ?? state.displayRank(for: guandanSide(onScreen: .left)),
-                rightScore: editDraft?.rank(for: guandanSide(onScreen: .right))
-                    ?? state.displayRank(for: guandanSide(onScreen: .right)),
-                leftDetail: nil,
-                rightDetail: nil,
-                finished: state.phase == .finished,
-                onLeftTap: {},
-                onRightTap: {},
-                onUndo: undo,
-                onReset: resetMatch,
-                // Android 3.0/3.1 does not expose a local exchange-side action
-                // for Guandan. Logical red/blue identity therefore stays fixed.
-                onExchange: nil,
-                onBack: {
-                    saveRecord()
-                    if let onNavigationBack {
-                        onNavigationBack()
-                    } else {
-                        dismiss()
-                    }
-                },
-                showEndGame: true,
-                onEndGame: finishMatch,
-                onEditCommit: applyEdit,
-                onEditAdjust: { isLeft, delta in
-                    adjustRankInEditMode(side: guandanSide(onScreen: isLeft ? .left : .right), delta: delta)
-                },
-                onPanelSwipe: { isLeft, delta in
-                    let side = guandanSide(onScreen: isLeft ? .left : .right)
-                    if delta > 0 {
-                        applyGuandanRound(side: side, step: 1)
-                    } else {
-                        send(.adjustRank(side: side, delta: -1))
-                    }
-                },
-                extraMenuItems: guandanMatchClockMenuItems,
-                onMenuAction: { action in
-                    guard action == "toggleMatchTime" else { return }
-                    toggleMatchClockVisibility()
-                },
-                seamOverlay: state.lastRoundWinner == nil ? nil : { indicatorColor in
-                    AnyView(
-                        GeometryReader { geo in
-                            let indicatorSize = ScoreboardLayoutMetrics.serveIndicatorSize(
-                                halfViewportSize: CGSize(width: geo.size.width / 2, height: geo.size.height)
-                            )
-                            CenterLineServeIndicator(
-                                isLeftServing: state.lastRoundWinner == guandanSide(onScreen: .left),
-                                triangleSize: indicatorSize,
-                                color: indicatorColor
-                            )
-                            .position(x: geo.size.width / 2, y: geo.size.height / 2)
-                        }
-                        .allowsHitTesting(false)
-                    )
-                },
-                panelAccessory: { isLeft in
-                    AnyView(guandanPanelActions(side: guandanSide(onScreen: isLeft ? .left : .right), isLeftScreen: isLeft))
-                },
-                onEditModeChange: { editing in
-                    scoreboardEditing = editing
-                    pendingEditWrapSide = nil
-                    editDraft = editing ? GuandanRankEditDraft(state: state) : nil
-                },
-                onTypographyChange: { preference in
-                    typographyPreference = preference
-                    LocalScoreboardSyncCoordinator.shared.publishSnapshot()
-                },
-                sidesSwapped: false,
-                center: { _, _ in
-                    EmptyView()
-                }
-            )
+            guandanBoard
 
             if showGameOverDialog {
                 let winnerName: String = switch state.finalWinner {
@@ -675,7 +683,7 @@ struct GuandanScoreboardView: View {
         }
         .registerParticipantSetupOnAppear(recordID: recordID, selections: registersParticipantOwner ? [:] : nil)
         .onAppear {
-            if state.phase == .notStarted {
+            if room == nil, state.phase == .notStarted {
                 // Opening the page is lifecycle setup, not an undoable scoring
                 // action. Android starts the state machine on the first round
                 // settlement and never enables Undo on an untouched board.
@@ -685,8 +693,19 @@ struct GuandanScoreboardView: View {
                 )
             }
             onSetupConsumed?()
-            registerSync()
+            if room == nil { registerSync() }
             bindMatchClock()
+        }
+        .observeSpecialtyRoom(room) { root in
+            guard let match = CardRoomRules(game: "guandan").guandanMatch(root) else { return }
+            state = match
+            if let timestamp = root["settings"]?["startedAt"]?.roomInt {
+                let started = Date(timeIntervalSince1970: Double(timestamp) / 1_000)
+                if started != gameStartAt {
+                    gameStartAt = started
+                    matchClockSession?.reset(startedAt: started)
+                }
+            }
         }
         .onChange(of: state) { _, _ in
             if scoreboardEditing, editDraft?.originalState != state {
@@ -698,7 +717,7 @@ struct GuandanScoreboardView: View {
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         }
         .onChange(of: state.phase) { _, phase in
-            if phase == .finished {
+            if room == nil, phase == .finished {
                 showGameOverDialog = true
             }
         }
@@ -714,7 +733,7 @@ struct GuandanScoreboardView: View {
             editDraft = nil
             scoreboardEditing = false
             pendingEditWrapSide = nil
-            LocalScoreboardSyncCoordinator.shared.unregisterHost()
+            if room == nil { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
             saveRecord()
         }
         .alert(
@@ -739,6 +758,17 @@ struct GuandanScoreboardView: View {
                 comment: ""
             ))
         }
+        .scoreboardRoomInvitation(
+            enabled: state.phase != .finished,
+            capture: {
+                let rules = CardRoomRules(game: "guandan")
+                let checkpoint = rules.boardSeed(state, startedAt: Int(CoScoringBoardInvitation.milliseconds(gameStartAt)),
+                                                 actions: CoScoringBoardActionRows.encode(detailedActions),
+                                                 showMatchTime: matchClockSession?.isVisible ?? false)
+                return .specialty(rules, root: checkpoint, recordID: recordID)
+            },
+            onLeaveBoard: onNavigationBack
+        )
     }
 
     private func guandanSide(onScreen screen: MatchSide) -> GuandanSide {
@@ -771,6 +801,10 @@ struct GuandanScoreboardView: View {
 
     private func applyGuandanRound(side: GuandanSide, step: Int) {
         guard state.phase != .finished else { return }
+        if let room {
+            room.submitSpecialty(.sport("settle", side == .red ? 0 : 1, step))
+            return
+        }
         let timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
         let before = state
         guard let settled = guandanRoundStateAfterTap(
@@ -805,6 +839,18 @@ struct GuandanScoreboardView: View {
     }
 
     private func send(_ intent: GuandanSessionIntent) {
+        if let room {
+            let action: SpecialtyAction
+            switch intent {
+            case .finish: action = .sport("finish", 0, 0)
+            case .adjustRank(let side, let delta): action = .score(seat: side == .red ? 0 : 1, delta: delta)
+            case .adminCorrect(let red, let blue, let redRank, let blueRank):
+                action = .guandanCorrection(red: red, blue: blue, redRank: redRank, blueRank: blueRank)
+            default: return
+            }
+            room.submitSpecialty(action)
+            return
+        }
         let timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
         let previous = state
         let result = reducer.reduce(state: state, intent: intent, at: timestamp)
@@ -834,6 +880,10 @@ struct GuandanScoreboardView: View {
     }
 
     private func resetMatch() {
+        if let room {
+            room.submitSpecialty(.sport("reset", 0, 0))
+            return
+        }
         let previousRecordID = recordID
         let reset = reducer.reduce(
             state: state,
@@ -951,6 +1001,7 @@ struct GuandanScoreboardView: View {
                   redName: leftIsRed ? left : right,
                   blueName: leftIsRed ? right : left
               ) else { return }
+        if room != nil { send(intent); return }
         let timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
         let result = reducer.reduce(
             state: state,
@@ -1001,6 +1052,7 @@ struct GuandanScoreboardView: View {
     }
 
     private func saveRecord() {
+        guard room == nil else { return }
         guard actionCount > 0 || state.phase != .notStarted else { return }
         let finished = state.phase == .finished
         let end = (finished ? detailedActions.matchFinishedAt : nil) ?? Date()

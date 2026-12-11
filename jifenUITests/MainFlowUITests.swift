@@ -2311,6 +2311,46 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["开始"].waitForExistence(timeout: 5))
     }
 
+    func testPairingStopsAtFourPlayersInBothModes() {
+        let app = launchChineseApp(arguments: ["-UITestOpenTools"])
+        defer { app.terminate() }
+        continueAfterFailure = false
+
+        XCTAssertTrue(openToolsList(in: app))
+        app.descendants(matching: .any)["tool_card_random_team"].tap()
+        XCTAssertTrue(app.buttons["random_team_players_4"].waitForExistence(timeout: 5))
+        let pairing = app.buttons["配对"]
+        XCTAssertTrue(pairing.waitForExistence(timeout: 5))
+        pairing.tap()
+
+        let count = app.staticTexts["random_team_pair_count_label"]
+        let fewer = app.buttons["random_team_pair_count_minus"]
+        let more = app.buttons["random_team_pair_count_plus"]
+        let fourth = app.descendants(matching: .any)["random_team_pair_cell_3"]
+        let fifth = app.descendants(matching: .any)["random_team_pair_cell_4"]
+
+        for mode in ["随机配对", "固定左列"] {
+            let segment = app.buttons[mode]
+            XCTAssertTrue(segment.waitForExistence(timeout: 5))
+            segment.tap()
+            XCTAssertTrue(count.waitForExistence(timeout: 5))
+            XCTAssertEqual(count.label, "8人", mode)
+            XCTAssertTrue(fewer.isEnabled, mode)
+            fewer.tap()
+            XCTAssertEqual(count.label, "6人", mode)
+            XCTAssertTrue(fewer.isEnabled, mode)
+            fewer.tap()
+            XCTAssertEqual(count.label, "4人", mode)
+            XCTAssertFalse(fewer.isEnabled, mode)
+            XCTAssertTrue(fourth.exists, mode)
+            XCTAssertFalse(fifth.exists, mode)
+            XCTAssertTrue(more.isEnabled, mode)
+            more.tap()
+            XCTAssertEqual(count.label, "6人", mode)
+            more.tap()
+        }
+    }
+
     func testNewTimerAndToolsParityFlow() {
         var app = launchChineseApp()
         defer { app.terminate() }
@@ -3603,5 +3643,32 @@ final class WebViewResilienceUITests: XCTestCase {
             message.waitForExistence(timeout: 3),
             "Simulated failure should persist after tapping retry"
         )
+    }
+}
+
+@MainActor
+final class FirstRunScoreboardUITests: XCTestCase {
+    func testSportSelectionPracticeUndoAndHome() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestFirstRun", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let next = app.buttons["onboarding_continue"]
+        XCTAssertTrue(next.waitForExistence(timeout: 12))
+        next.tap()
+        XCTAssertFalse(next.isEnabled)
+        app.buttons["onboarding_sport_tennis"].tap()
+        app.buttons["onboarding_sport_badminton"].tap()
+        next.tap()
+        let undo = app.buttons["onboarding_demo_undo"]
+        XCTAssertFalse(undo.isEnabled)
+        app.buttons["onboarding_demo_side_0"].tap()
+        XCTAssertTrue(undo.isEnabled)
+        undo.tap()
+        XCTAssertFalse(undo.isEnabled)
+        next.tap()
+        XCTAssertTrue(app.staticTexts["Your scoreboard is ready"].waitForExistence(timeout: 3))
+        next.tap()
+        if app.buttons["onboarding_continue_free"].waitForExistence(timeout: 2) { app.buttons["onboarding_continue_free"].tap() }
+        XCTAssertTrue(app.buttons["home_quick_start_primary"].waitForExistence(timeout: 12))
     }
 }

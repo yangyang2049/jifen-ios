@@ -63,12 +63,13 @@ struct CloudSyncEntryPanel: View {
         .sheet(isPresented: $showLoginSheet, onDismiss: consumePendingAction) {
             AccountLoginSheet()
         }
-        .navigationDestination(isPresented: Binding(
+        .fullScreenCover(isPresented: Binding(
             get: { joinedSession != nil },
             set: { if !$0 { joinedSession = nil } }
         )) {
             if let joinedSession {
                 RemoteDisplayView(session: joinedSession)
+                    .interactiveDismissDisabled()
             }
         }
         .alert(
