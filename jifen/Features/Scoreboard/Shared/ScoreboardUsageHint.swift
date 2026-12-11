@@ -184,6 +184,19 @@ enum ScoreboardUsageHintAutomaticPresentationPolicy {
         guard requested else { return false }
         return setup?.startOnWatch != true && setup?.linkedWatchSessionId == nil
     }
+
+    /// 羽毛球双打从新建入口进来时先做站位确认；使用说明延后到确认之后再弹，
+    /// 避免两个全屏遮罩同时出现。续赛、手表联动与单打保持原有节奏。
+    static func defersToOpeningCourt(
+        gameType: GameType,
+        setup: SportsSetupResult?,
+        resumesSession: Bool
+    ) -> Bool {
+        gameType == .badminton
+            && setup?.isSingles == false
+            && !resumesSession
+            && setup?.linkedWatchSessionId == nil
+    }
 }
 
 @MainActor

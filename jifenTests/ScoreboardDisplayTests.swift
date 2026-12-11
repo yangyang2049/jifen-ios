@@ -1321,6 +1321,79 @@ final class ScoreboardDisplayTests: XCTestCase {
         XCTAssertEqual(DisplayStateWireCodec.decode(prepareWire)?.rest?.phase, "preparation")
     }
 
+    /// 休息帧的总时长必须跨帧稳定：安卓/鸿蒙接收端用 endsAt-startedAt 当总时长画进度条，
+    /// iOS 若每帧把 startedAt 重锚成 now，进度条会在每次发布后回满。
+    func testOfficialBreakWireKeepsDurationStableAcrossFrames() throws {
+        func restFrame(duration: Int?, remaining: Int, now: Int64, phase: String = "countdown") throws -> [String: Any] {
+            var state = fixture(gameID: "badminton", score: 8)
+            state.rest = ScoreboardDisplayRest(
+                kind: "game_break",
+                phase: phase,
+                remainingSeconds: remaining,
+                isRunning: true,
+                updatedWallClockMilliseconds: now,
+                sport: "badminton",
+                afterAction: "advance_and_exchange",
+                durationSeconds: duration
+            )
+            let wire = try XCTUnwrap(DisplayStateWireCodec.encode(state, atWallClockMilliseconds: now))
+            return try XCTUnwrap(wire["rest"] as? [String: Any])
+        }
+
+        let t0: Int64 = 1_000_000
+        let first = try restFrame(duration: 60, remaining: 58, now: t0)
+        let firstStarted = try XCTUnwrap(first["startedAt"] as? Int64)
+        let firstEnds = try XCTUnwrap(first["endsAt"] as? Int64)
+        XCTAssertEqual(firstEnds, t0 + 58_000)
+        XCTAssertEqual(firstEnds - firstStarted, 60_000)
+
+        // 5 秒后再发布一帧：结束时刻与总时长都保持不变，不把本帧剩余当成总时长。
+        let later = try restFrame(duration: 60, remaining: 53, now: t0 + 5_000)
+        let laterStarted = try XCTUnwrap(later["startedAt"] as? Int64)
+        let laterEnds = try XCTUnwrap(later["endsAt"] as? Int64)
+        XCTAssertEqual(laterEnds, firstEnds)
+        XCTAssertEqual(laterStarted, firstStarted)
+        XCTAssertEqual(laterEnds - laterStarted, 60_000)
+
+        let legacy = try restFrame(duration: nil, remaining: 58, now: t0)
+        XCTAssertEqual(legacy["startedAt"] as? Int64, t0)
+        let roundedDuration = try restFrame(duration: 57, remaining: 58, now: t0)
+        XCTAssertEqual(roundedDuration["startedAt"] as? Int64, t0)
+        let oversizedDuration = try restFrame(duration: Int.max, remaining: 58, now: t0)
+        XCTAssertEqual(oversizedDuration["startedAt"] as? Int64, 0)
+
+        // 解码回填 durationSeconds 后可再次稳定编码（本地编码 → 解码 → 再编码幂等）。
+        var state = fixture(gameID: "badminton", score: 8)
+        state.rest = ScoreboardDisplayRest(
+            kind: "game_break",
+            phase: "countdown",
+            remainingSeconds: 58,
+            isRunning: true,
+            updatedWallClockMilliseconds: t0,
+            sport: "badminton",
+            durationSeconds: 60
+        )
+        let decoded = try XCTUnwrap(
+            DisplayStateWireCodec.decode(try XCTUnwrap(DisplayStateWireCodec.encode(state, atWallClockMilliseconds: t0)))
+        )
+        XCTAssertEqual(decoded.rest?.durationSeconds, 60)
+        let reencodedWire = try XCTUnwrap(DisplayStateWireCodec.encode(decoded, atWallClockMilliseconds: t0))
+        let reencoded = try XCTUnwrap(reencodedWire["rest"] as? [String: Any])
+        XCTAssertEqual(
+            (try XCTUnwrap(reencoded["endsAt"] as? Int64)) - (try XCTUnwrap(reencoded["startedAt"] as? Int64)),
+            60_000
+        )
+
+        // 准备阶段同样按已知总时长回推起点：进度条按 prepareRemaining/total 递减而非回满。
+        let prepare = try restFrame(duration: 5, remaining: 3, now: t0, phase: "preparation")
+        let prepareStarted = try XCTUnwrap(prepare["startedAt"] as? Int64)
+        let prepareEnds = try XCTUnwrap(prepare["endsAt"] as? Int64)
+        XCTAssertEqual(prepare["phase"] as? String, "prepare")
+        XCTAssertEqual(prepare["remainingMs"] as? Int, 0)
+        XCTAssertEqual(prepare["prepareRemaining"] as? Int, 3)
+        XCTAssertEqual(prepareEnds - prepareStarted, 5_000)
+    }
+
     func testTableTennisAdministrativeFieldsSurviveWhitelistAndSideMapping() throws {
         var state = fixture(gameID: "pingpong", score: 7)
         state.sportState = [

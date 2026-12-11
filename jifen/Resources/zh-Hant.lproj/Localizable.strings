@@ -3262,3 +3262,15 @@
 "onboarding_ready" = "你的計分板已就緒";
 "onboarding_free" = "免費進入首頁";
 "onboarding_intro" = "將手機橫放，即可使用全螢幕計分板。";
+
+/* Badminton doubles opening court confirmation */
+"badminton_opening_title" = "確認開賽站位";
+"badminton_opening_orientation" = "左右區以各自面向球網時為準";
+"badminton_opening_swap_ends" = "交換場地";
+"badminton_opening_swap_players" = "換位";
+"badminton_opening_left_court" = "左區";
+"badminton_opening_right_court" = "右區";
+"badminton_opening_serve" = "發球";
+"badminton_opening_receive" = "接發";
+"badminton_opening_net" = "球網";
+"badminton_opening_start" = "確認開賽";

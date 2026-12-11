@@ -369,9 +369,16 @@ struct RallyScoreboardView: View {
     @Environment(PhoneWatchLinkService.self) private var watchLinkService
 
     let gameType: ScoreCore.GameType
+    /// 本页是否需要在 0:0 计分板上先做一次开赛站位确认。
+    /// 只有本机新建的羽毛球双打成立：续赛、手表联动、小组已有比赛与单打都不弹。
+    let openingCourtEligible: Bool
     let onNavigationBack: (() -> Void)?
     let onPresented: () -> Void
     let usageHintCoordinatorOverride: ScoreboardUsageHintCoordinator?
+    /// 开赛站位确认完成（或本来不需要确认）。
+    let onOpeningCourtConfirmed: (() -> Void)?
+    /// 确认前「返回设置」改成单打：交回启动入口用同一链路开一局单打。
+    let onSetupReplaced: ((SportsSetupResult) -> Void)?
     @State private var voiceAnnouncementEnabled: Bool
     @State private var store: RallySessionStore
     @State private var initialParticipantSelections: [String: ParticipantSelection]?
@@ -417,6 +424,11 @@ struct RallyScoreboardView: View {
     @State private var pendingTapSide: MatchSide?
     @State private var pendingTapAt: Date = .distantPast
     @State private var tapGeneration = 0
+    /// 非 nil 表示站位确认弹窗正在显示；值就是尚未确认的预览。
+    @State private var openingCourt: BadmintonOpeningCourt?
+    /// 「返回」到设置时用于预填的表单值（四名队员、首发队、赛制、语音）。
+    @State private var openingSetupResult: SportsSetupResult?
+    @State private var openingSetupItem: ScoreboardSetupItem?
 
     init(
         leftName: String,
@@ -433,14 +445,27 @@ struct RallyScoreboardView: View {
         collaborativeStore: RallySessionStore? = nil,
         initialWatchSessionId: UUID? = nil,
         initialResumeSessionId: String? = nil,
+        initialSetup: SportsSetupResult? = nil,
         onNavigationBack: (() -> Void)? = nil,
         onPresented: @escaping () -> Void = {},
-        usageHintCoordinatorOverride: ScoreboardUsageHintCoordinator? = nil
+        usageHintCoordinatorOverride: ScoreboardUsageHintCoordinator? = nil,
+        onOpeningCourtConfirmed: (() -> Void)? = nil,
+        onSetupReplaced: ((SportsSetupResult) -> Void)? = nil
     ) {
         self.onNavigationBack = onNavigationBack
         self.onPresented = onPresented
         self.usageHintCoordinatorOverride = usageHintCoordinatorOverride
+        self.onOpeningCourtConfirmed = onOpeningCourtConfirmed
+        self.onSetupReplaced = onSetupReplaced
         _watchSessionId = State(initialValue: initialWatchSessionId)
+        // 只有本机新建的羽毛球双打要确认站位：恢复草稿、小组房、手表接管都不弹。
+        let openingEligible = gameType == .badmintonDoubles
+            && collaborativeStore == nil
+            && initialResumeSessionId == nil
+            && initialWatchSessionId == nil
+        self.openingCourtEligible = openingEligible
+        _openingCourt = State(initialValue: openingEligible ? .initial : nil)
+        _openingSetupResult = State(initialValue: initialSetup)
 
         if let collaborativeStore {
             self.gameType = collaborativeStore.gameType
@@ -504,7 +529,7 @@ struct RallyScoreboardView: View {
     /// 对齐安卓 ScoreboardDoubleTapSubtractHandler：挂起窗口内同侧第二次点击 = 减 1 分，
     /// 异侧点击则先把挂起的这一次结算掉，再为新的半区重新挂起。
     private func handlePanelTap(_ side: MatchSide) {
-        guard !isStyleEditing, !isEditMode, !store.state.finished else { return }
+        guard !isStyleEditing, !isEditMode, !openingCourtLocked, !store.state.finished else { return }
         guard onePointDoubleTapEnabled else {
             cancelPendingTap()
             handlePointWon(side)
@@ -563,10 +588,13 @@ struct RallyScoreboardView: View {
         watchSessionId != nil
             && !watchLinkService.canEditLinkedMatch
     }
+    /// 站位确认弹窗期间锁定一切计分、手势、快捷键与辅助功能计分动作。
+    private var openingCourtLocked: Bool { openingCourt != nil }
     private var scoringLocked: Bool {
-        terminalSetPresentation != nil || linkScoringLocked || officialBreakSession.inputFrozen
+        openingCourtLocked || terminalSetPresentation != nil || linkScoringLocked || officialBreakSession.inputFrozen
             || (store.collaborativeMode && !store.collaborativeWritable)
     }
+    private var openingCourtNames: [String] { store.state.doubles?.playerNames ?? [] }
     private var palette: ScoreboardPalette { appearance.palette }
     private var activeUsageHintCoordinator: ScoreboardUsageHintCoordinator? {
         usageHintCoordinator ?? usageHintCoordinatorOverride
@@ -605,6 +633,8 @@ struct RallyScoreboardView: View {
                 if appearance.styleProfileV2.isPhotoTheme, !isEditMode,
                    RallyDisplayProjectionResolver.teamCourtRoster(gameType: gameType, state: store.state) == nil {
                     RallyPhotoDisplayObserver { photoScene($0) }
+                        .allowsHitTesting(!openingCourtLocked)
+                        .accessibilityHidden(openingCourtLocked)
                 } else {
                 HStack(spacing: 0) {
                     if teamCourtRoster != nil, !isEditMode {
@@ -621,6 +651,9 @@ struct RallyScoreboardView: View {
                         singlesHalf(screenSide: .right, size: CGSize(width: proxy.size.width / 2, height: halfH))
                     }
                 }
+                // 弹窗期间比分板对辅助功能隐藏（对齐鸿蒙 no-hide-descendants）。
+                .allowsHitTesting(!openingCourtLocked)
+                .accessibilityHidden(openingCourtLocked)
 
                 }
 
@@ -758,6 +791,22 @@ struct RallyScoreboardView: View {
                     )
                 }
 
+                if let court = openingCourt {
+                    BadmintonOpeningCourtDialog(
+                        playerNames: openingCourtNames,
+                        servingTeam0: store.state.servingSide == .left,
+                        redTeamName: store.state.leftName,
+                        blueTeamName: store.state.rightName,
+                        court: Binding(
+                            get: { openingCourt ?? court },
+                            set: { openingCourt = $0 }
+                        ),
+                        onBack: { returnToOpeningSetup() },
+                        onConfirm: { confirmOpeningCourt() }
+                    )
+                    .zIndex(120)
+                }
+
                 if let toastMessage {
                     VStack {
                         Spacer()
@@ -793,7 +842,7 @@ struct RallyScoreboardView: View {
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.55)
                 .onEnded { _ in
-                    guard !isStyleEditing, !isEditMode else { return }
+                    guard !isStyleEditing, !isEditMode, !openingCourtLocked else { return }
                     showMenu = true
                     revealImmersiveChrome()
                 }
@@ -807,7 +856,8 @@ struct RallyScoreboardView: View {
             typographySession.switchStyleID(ScoreboardStyleID(scoreCoreGameType: gameType))
             appearance = .current(styleID: ScoreboardStyleID(scoreCoreGameType: gameType))
             photoTitle = UserDefaults.standard.string(forKey: photoTitleKey) ?? ""
-            if !store.collaborativeMode { registerScoreboardSync() }
+            // 未确认站位前不注册投屏/联动宿主：确认后才把 0:0 板对外发布。
+            if !openingCourtLocked && !store.collaborativeMode { registerScoreboardSync() }
             if let watchSessionId {
                 store.isManagedByLink = true
                 if let update = watchLinkService.attachPage(sessionId: watchSessionId) {
@@ -824,8 +874,11 @@ struct RallyScoreboardView: View {
                     nowMilliseconds: Int64(Date().timeIntervalSince1970 * 1_000)
                 )
             }
-            speakOpeningAnnouncementIfNeeded()
-            bindMatchClock()
+            // 开场语音与比赛计时都要等用户确认站位后才启动。
+            if !openingCourtLocked {
+                speakOpeningAnnouncementIfNeeded()
+                bindMatchClock()
+            }
         }
         .onChange(of: preferences.scoreboardRevision) { _, _ in
             appearance = .current(styleID: ScoreboardStyleID(scoreCoreGameType: gameType))
@@ -907,7 +960,8 @@ struct RallyScoreboardView: View {
             if !store.collaborativeMode { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
             if let watchSessionId {
                 watchLinkService.detachPage(sessionId: watchSessionId)
-            } else {
+            } else if !openingCourtLocked {
+                // 未确认的站位不写草稿：不留 0:0 空记录。
                 store.persistSnapshot()
             }
         }
@@ -916,6 +970,27 @@ struct RallyScoreboardView: View {
             session: typographySession,
             metrics: ScoreboardTypographyProfile.rally.adjustableMetrics
         )
+        // 站位确认前「返回」：原地重新打开本机运动设置，预填当前输入。
+        .overlay {
+            CenteredSetupDialogPresenter(
+                item: $openingSetupItem,
+                allowsBackdropDismiss: false
+            ) { _, _, maxDialogHeight in
+                scoreboardSetupDialog(
+                    for: .badminton,
+                    initialSetup: openingSetupResult,
+                    maxDialogHeight: maxDialogHeight,
+                    onConfirm: { setup in
+                        openingSetupItem = nil
+                        applyOpeningCourtSetup(setup)
+                    },
+                    onCancel: {
+                        openingSetupItem = nil
+                        exitAfterOpeningCourtReturn()
+                    }
+                )
+            }
+        }
         .confirmationDialog(
             pingPongPenaltyConfirmationTitle,
             isPresented: $showPingPongPenaltyConfirmation,
@@ -948,6 +1023,124 @@ struct RallyScoreboardView: View {
             },
             onLeaveBoard: onNavigationBack
         )
+    }
+
+    // MARK: - Opening court
+
+    /// 站位确认前「返回」：回到现有比赛设置，预填四名队员、首发队、赛制与语音。
+    private func returnToOpeningSetup() {
+        guard openingCourtLocked else { return }
+        openingSetupResult = openingCourtPrefillSetup
+        openingSetupItem = ScoreboardSetupItem(gameType: .badminton)
+    }
+
+    /// 返回设置期间取消：不写任何比赛，直接回到入口。
+    private func exitAfterOpeningCourtReturn() {
+        openingCourt = nil
+        performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+    }
+
+    /// 把当前草稿还原成设置表单值（四名队员按槽位 0/2/1/3 拆回两队）。
+    private var openingCourtPrefillSetup: SportsSetupResult {
+        let names = openingCourtNames
+        var setup = openingSetupResult
+            ?? SportsSetupResult(team1Name: store.state.leftName, team2Name: store.state.rightName)
+        setup.isSingles = false
+        setup.competitionFormat = .doubles
+        setup.team1Name = store.state.leftName
+        setup.team2Name = store.state.rightName
+        setup.team1Player1Name = names.indices.contains(0) ? names[0] : nil
+        setup.team1Player2Name = names.indices.contains(2) ? names[2] : nil
+        setup.team2Player1Name = names.indices.contains(1) ? names[1] : nil
+        setup.team2Player2Name = names.indices.contains(3) ? names[3] : nil
+        setup.maxSets = store.state.rules.maxSets
+        setup.pointsPerSet = store.state.rules.pointsToWinSet
+        setup.autoChangeSides = store.state.rules.autoChangeSides
+        setup.servingSide = store.state.servingSide == .left
+            ? MatchSide.left.rawValue
+            : MatchSide.right.rawValue
+        setup.voiceAnnouncement = voiceAnnouncementEnabled
+        return setup
+    }
+
+    /// 返回设置后重新确认：用新输入替换尚未落盘的草稿，再回到站位确认。
+    ///
+    /// 会话 ID 不变：组赛的记录 ID、参与者身份与赛后统计归属都挂在这个 ID 上。
+    private func applyOpeningCourtSetup(_ setup: SportsSetupResult) {
+        guard openingCourtLocked else { return }
+        if setup.isSingles == true {
+            // 双打页不能就地切成单打：交回启动入口，用同一开赛链路开一局单打并保留设置。
+            guard let onSetupReplaced else {
+                // 没有可用的替换入口（记录回放等只读场景）：不写任何比赛，退回入口。
+                exitAfterOpeningCourtReturn()
+                return
+            }
+            onSetupReplaced(setup)
+            return
+        }
+        let fallback = DefaultParticipantNames.resolve(for: .badminton, isSingles: false)
+        let openingServer: MatchSide = setup.servingSide == MatchSide.right.rawValue ? .right : .left
+        let nextState = RallyMatchEngine.initial(
+            leftName: resolvedScoreboardSetupName(setup.team1Name, fallback: fallback.left),
+            rightName: resolvedScoreboardSetupName(setup.team2Name, fallback: fallback.right),
+            rules: setup.badmintonRules,
+            openingServer: openingServer,
+            doubles: .badminton(
+                playerNames: doublesSlotNames(doublesParticipants(setup)),
+                servingTeam0: openingServer == .left
+            )
+        )
+        guard store.replaceOpeningDraft(
+            state: nextState,
+            voiceAnnouncementEnabled: setup.voiceAnnouncement == true
+        ) else { return }
+        voiceAnnouncementEnabled = store.voiceAnnouncementEnabled
+        openingSetupResult = setup
+        initialParticipantSelections = setup.participantSelections
+        openingCourt = .initial
+        openingSetupItem = nil
+        // 改人之后身份台账仍挂在同一会话 ID 下，按新选择覆盖登记。
+        if let selections = setup.participantSelections, !selections.isEmpty {
+            do {
+                try ParticipantIdentityStore.shared.registerRecord(
+                    store.sessionId.uuidString,
+                    selections: selections
+                )
+            } catch {
+                ScoreboardPersistenceFailureReporter.report(error, context: "Opening court setup identity")
+            }
+        }
+        syncEditNamesFromState()
+    }
+
+    /// 设置里的四名队员映射到双打槽位（0=左上，1=右上，2=左下，3=右下）。
+    private func doublesSlotNames(_ participants: [SessionParticipant]) -> [String] {
+        let byID = participants.reduce(into: [String: String]()) { names, participant in
+            names[participant.id] = participant.name
+        }
+        let defaults = DefaultParticipantNames.doublesMembers
+        return [
+            byID["left-top"] ?? defaults[0],
+            byID["right-top"] ?? defaults[2],
+            byID["left-bottom"] ?? defaults[1],
+            byID["right-bottom"] ?? defaults[3]
+        ]
+    }
+
+    /// 确认站位：写进比赛、启动计时与开场语音，并在这里写出第一份草稿。
+    private func confirmOpeningCourt() {
+        guard let court = openingCourt else { return }
+        // 先落闸再落库：双击确认只能开一场。
+        openingCourt = nil
+        openingSetupItem = nil
+        guard store.beginOpeningPlay(with: court) else { return }
+        registerScoreboardSync()
+        bindMatchClock()
+        speakOpeningAnnouncementIfNeeded()
+        LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+        revealImmersiveChrome()
+        // 首次使用说明由启动入口按原策略在确认之后再判断，避免两个遮罩同时出现。
+        onOpeningCourtConfirmed?()
     }
 
     // MARK: - Singles
@@ -988,7 +1181,7 @@ struct RallyScoreboardView: View {
         .simultaneousGesture(
             DragGesture(minimumDistance: 50)
                 .onEnded { value in
-                    guard !isStyleEditing, !isEditMode else { return }
+                    guard !isStyleEditing, !isEditMode, !openingCourtLocked else { return }
                     cancelPendingTap()
                     if value.translation.width < -50 && abs(value.translation.height) < 50 {
                         performUndo()
@@ -1067,7 +1260,7 @@ struct RallyScoreboardView: View {
         .simultaneousGesture(
             DragGesture(minimumDistance: 50)
                 .onEnded { value in
-                    guard !isStyleEditing, !isEditMode else { return }
+                    guard !isStyleEditing, !isEditMode, !openingCourtLocked else { return }
                     cancelPendingTap()
                     if value.translation.width < -50 && abs(value.translation.height) < 50 {
                         performUndo()
@@ -1236,7 +1429,7 @@ struct RallyScoreboardView: View {
         .simultaneousGesture(
             DragGesture(minimumDistance: 50)
                 .onEnded { value in
-                    guard !isStyleEditing, !isEditMode else { return }
+                    guard !isStyleEditing, !isEditMode, !openingCourtLocked else { return }
                     cancelPendingTap()
                     if value.translation.width < -50 && abs(value.translation.height) < 50 {
                         performUndo()
@@ -1444,7 +1637,7 @@ struct RallyScoreboardView: View {
         .simultaneousGesture(
             DragGesture(minimumDistance: 50)
                 .onEnded { value in
-                    guard !isStyleEditing, !isEditMode else { return }
+                    guard !isStyleEditing, !isEditMode, !openingCourtLocked else { return }
                     cancelPendingTap()
                     if value.translation.width < -50 && abs(value.translation.height) < 50 {
                         performUndo()
@@ -1496,6 +1689,7 @@ struct RallyScoreboardView: View {
                     .foregroundStyle(scoreColor)
                     .styleElementSelectable(.mainScore, slotKey: slotKey)
                     .accessibilityIdentifier("rally_doubles_score_\(side == .left ? "left" : "right")")
+                    .accessibilityHidden(openingCourtLocked)
                     .monospacedDigit()
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
@@ -1522,6 +1716,7 @@ struct RallyScoreboardView: View {
                     .foregroundStyle(scoreColor)
                     .styleElementSelectable(.mainScore, slotKey: slotKey)
                     .accessibilityIdentifier("rally_doubles_score_\(side == .left ? "left" : "right")")
+                    .accessibilityHidden(openingCourtLocked)
                     .monospacedDigit()
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
@@ -1798,6 +1993,7 @@ struct RallyScoreboardView: View {
     }
 
     private func handlePointWon(_ side: MatchSide) {
+        guard !openingCourtLocked else { return }
         guard !scoringLocked else {
             showToast(NSLocalizedString("linked_score_watch_control_readonly_toast", value: "手表计分中，手机暂不能计分", comment: ""))
             return
@@ -1936,6 +2132,23 @@ struct RallyScoreboardView: View {
                             .padding(.leading, ScoreboardConstants.buttonPadding)
                             .padding(.bottom, ScoreboardConstants.buttonPadding)
                         Spacer()
+                        if showsVolleyballWhistle {
+                            Button {
+                                SoundManager.shared.playSound("whistle")
+                                revealImmersiveChrome()
+                            } label: {
+                                Image("icon_3d_whistle")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 24, height: 24)
+                                    .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
+                                    .background(Circle().fill(Color.black.opacity(0.25)))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(NSLocalizedString("menu_whistle", comment: "Whistle")))
+                            .accessibilityIdentifier("volleyball_whistle_button")
+                            .padding(.bottom, ScoreboardConstants.buttonPadding)
+                        }
                         chromeButton(systemName: "line.3.horizontal") {
                             showMenu = true
                         }
@@ -1951,6 +2164,11 @@ struct RallyScoreboardView: View {
             }
         }
         .allowsHitTesting(true)
+    }
+
+    private var showsVolleyballWhistle: Bool {
+        !store.state.finished && !linkScoringLocked && !isEditMode
+            && [.volleyball, .beachVolleyball, .airVolleyball].contains(gameType)
     }
 
     private func chromeButton(
@@ -2033,7 +2251,7 @@ struct RallyScoreboardView: View {
         return ScoreboardMenuItemBuilder.defaultItems(
             showEndGame: !isSpecialtyRallyRoom,
             showExchangeSide: true,
-            showWhistle: true,
+            showWhistle: !showsVolleyballWhistle,
             showScreenshot: true,
             showDisplaySettings: true,
             showSettleMatch: !store.collaborativeMode && (gameType == .foosball || gameType == .foosballDoubles),
@@ -2739,7 +2957,9 @@ struct RallyScoreboardView: View {
     private var isStyleEditing: Bool { styleEditorEntry.isEditing }
 
     private var shouldShowChrome: Bool {
-        !isStyleEditing && (!appearance.immersiveMode || chromeVisible || isEditMode || showDisplaySettings || showMenu)
+        !openingCourtLocked
+            && !isStyleEditing
+            && (!appearance.immersiveMode || chromeVisible || isEditMode || showDisplaySettings || showMenu)
     }
 
     private func revealImmersiveChrome() {
@@ -3004,6 +3224,7 @@ struct RallyScoreboardView: View {
         _ intent: RallyMatchIntent,
         onApplied: (() -> Void)? = nil
     ) {
+        guard !openingCourtLocked else { return }
         guard !scoringLocked else { return }
         switch intent {
         case .pointWon:
@@ -3418,7 +3639,7 @@ struct RallyScoreboardView: View {
     }
 
     private func performUndo() {
-        guard !store.collaborativeMode, !isStyleEditing, !isEditMode,
+        guard !store.collaborativeMode, !isStyleEditing, !isEditMode, !openingCourtLocked,
               officialBreakSession.state == nil,
               !linkScoringLocked,
               (!store.state.finished || terminalSetPresentation != nil) else { return }

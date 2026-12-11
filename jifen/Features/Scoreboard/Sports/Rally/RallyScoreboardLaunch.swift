@@ -22,6 +22,10 @@ struct RallyScoreboardLaunch: View {
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)? = nil
     var usageHintCoordinatorOverride: ScoreboardUsageHintCoordinator? = nil
+    /// 羽毛球双打开赛站位确认完成；首次使用说明据此从启动入口再判断一次。
+    var onOpeningCourtConfirmed: (() -> Void)? = nil
+    /// 站位确认前「返回设置」把双打改成单打：交回启动入口用同一链路重开一局。
+    var onSetupReplaced: ((SportsSetupResult) -> Void)? = nil
 
     var body: some View {
         RallyScoreboardView(
@@ -38,9 +42,12 @@ struct RallyScoreboardLaunch: View {
             showMatchTimeEnabled: showMatchTimeEnabled,
             initialWatchSessionId: initialWatchSessionId,
             initialResumeSessionId: initialResumeSessionId,
+            initialSetup: initialSetup,
             onNavigationBack: onNavigationBack,
             onPresented: { onSetupConsumed?() },
-            usageHintCoordinatorOverride: usageHintCoordinatorOverride
+            usageHintCoordinatorOverride: usageHintCoordinatorOverride,
+            onOpeningCourtConfirmed: onOpeningCourtConfirmed,
+            onSetupReplaced: onSetupReplaced
         )
     }
 

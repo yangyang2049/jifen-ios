@@ -3250,3 +3250,15 @@
 "onboarding_ready" = "점수판이 준비되었습니다";
 "onboarding_free" = "무료로 계속";
 "onboarding_intro" = "휴대폰을 가로로 돌리면 점수판이 전체 화면으로 표시됩니다.";
+
+/* Badminton doubles opening court confirmation */
+"badminton_opening_title" = "Confirm court positions";
+"badminton_opening_orientation" = "Left and right as you face the net";
+"badminton_opening_swap_ends" = "Swap ends";
+"badminton_opening_swap_players" = "Swap";
+"badminton_opening_left_court" = "Left";
+"badminton_opening_right_court" = "Right";
+"badminton_opening_serve" = "Serve";
+"badminton_opening_receive" = "Receive";
+"badminton_opening_net" = "Net";
+"badminton_opening_start" = "Start match";

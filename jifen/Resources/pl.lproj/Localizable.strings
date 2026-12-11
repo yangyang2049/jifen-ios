@@ -3250,3 +3250,15 @@
 "onboarding_ready" = "Tablica wyników jest gotowa";
 "onboarding_free" = "Kontynuuj bezpłatnie";
 "onboarding_intro" = "Obróć telefon poziomo, aby wyświetlić tablicę na pełnym ekranie.";
+
+/* Badminton doubles opening court confirmation */
+"badminton_opening_title" = "Confirm court positions";
+"badminton_opening_orientation" = "Left and right as you face the net";
+"badminton_opening_swap_ends" = "Swap ends";
+"badminton_opening_swap_players" = "Swap";
+"badminton_opening_left_court" = "Left";
+"badminton_opening_right_court" = "Right";
+"badminton_opening_serve" = "Serve";
+"badminton_opening_receive" = "Receive";
+"badminton_opening_net" = "Net";
+"badminton_opening_start" = "Start match";

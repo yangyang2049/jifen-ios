@@ -3261,3 +3261,15 @@
 "onboarding_ready" = "你的计分板已就绪";
 "onboarding_free" = "免费进入首页";
 "onboarding_intro" = "横过手机，即可使用全屏计分板。";
+
+/* Badminton doubles opening court confirmation */
+"badminton_opening_title" = "确认开赛站位";
+"badminton_opening_orientation" = "左右区以各自面向球网时为准";
+"badminton_opening_swap_ends" = "交换场地";
+"badminton_opening_swap_players" = "换位";
+"badminton_opening_left_court" = "左区";
+"badminton_opening_right_court" = "右区";
+"badminton_opening_serve" = "发球";
+"badminton_opening_receive" = "接发";
+"badminton_opening_net" = "球网";
+"badminton_opening_start" = "确认开赛";
