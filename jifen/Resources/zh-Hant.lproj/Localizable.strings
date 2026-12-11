@@ -3125,3 +3125,15 @@
 "group_activity_finish_editing" = "完成編輯";
 "group_activity_start_session" = "開始第 %1$d 場";
 "group_activity_resume_session" = "繼續第 %1$d 場";
+
+/* Badminton doubles opening court confirmation */
+"badminton_opening_title" = "確認開賽站位";
+"badminton_opening_orientation" = "左右區以各自面向球網時為準";
+"badminton_opening_swap_ends" = "交換場地";
+"badminton_opening_swap_players" = "換位";
+"badminton_opening_left_court" = "左區";
+"badminton_opening_right_court" = "右區";
+"badminton_opening_serve" = "發球";
+"badminton_opening_receive" = "接發";
+"badminton_opening_net" = "球網";
+"badminton_opening_start" = "確認開賽";

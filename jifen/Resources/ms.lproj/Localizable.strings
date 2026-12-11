@@ -3122,3 +3122,15 @@
 "group_activity_finish_editing" = "Selesai";
 "group_activity_start_session" = "Mula · Perlawanan %1$d";
 "group_activity_resume_session" = "Sambung semula · Perlawanan %1$d";
+
+/* Badminton doubles opening court confirmation */
+"badminton_opening_title" = "Confirm court positions";
+"badminton_opening_orientation" = "Left and right as you face the net";
+"badminton_opening_swap_ends" = "Swap ends";
+"badminton_opening_swap_players" = "Swap";
+"badminton_opening_left_court" = "Left";
+"badminton_opening_right_court" = "Right";
+"badminton_opening_serve" = "Serve";
+"badminton_opening_receive" = "Receive";
+"badminton_opening_net" = "Net";
+"badminton_opening_start" = "Start match";

@@ -38,7 +38,9 @@ final class RallySessionStore {
     var actionTimeline: [DetailedScoreAction] { detailedActions }
     let gameType: ScoreCore.GameType
     let sessionId: UUID
-    let startedAt: Date
+    /// 开赛时间：站位确认前不采集，确认时才认领（对齐鸿蒙 startMatchClock 只在
+    /// 确认后启动）。比赛记录时长以它为起点。
+    private(set) var startedAt: Date
     var voiceAnnouncementEnabled: Bool
     private(set) var showMatchTimeEnabled: Bool
 
@@ -327,6 +329,61 @@ final class RallySessionStore {
             showMatchTimeEnabled: showMatchTimeEnabled,
             resumeRepository: resumeRepository
         )
+    }
+
+    /// 站位确认后正式开赛：把确认的开赛站位写进比赛、认领开始时间，
+    /// 并在这里才写出第一份草稿。
+    ///
+    /// 返回 false 表示比赛已经不在可确认状态（已计分、已结束或手表接管），
+    /// 调用方必须放弃本次确认，避免重复保存或改到既有比赛。
+    @discardableResult
+    func beginOpeningPlay(with court: BadmintonOpeningCourt, at date: Date = Date()) -> Bool {
+        guard !isManagedByLink,
+              !state.finished,
+              state.leftPoints == 0,
+              state.rightPoints == 0,
+              state.doubles != nil else { return false }
+        let next = BadmintonOpeningCourtLayout.apply(court, to: state)
+        state = next
+        startedAt = date
+        // 认领开始时间后必须同步元数据：恢复草稿与完赛记录都读这里。
+        var metadata = machine.currentSession.metadata
+        metadata.extras["startedAtEpochMilliseconds"] = String(Int64(date.timeIntervalSince1970 * 1_000))
+        metadata.extras["voiceAnnouncementEnabled"] = String(voiceAnnouncementEnabled)
+        metadata.extras["showMatchTime"] = String(showMatchTimeEnabled)
+        machine.updateMetadata(metadata)
+        // 确认是撤销与重放边界：确认前的意图历史一律丢弃。
+        machine.rebase(to: next, status: .live)
+        synchronizeParticipants(for: next)
+        enqueuePersistence()
+        return true
+    }
+
+    /// 站位确认前「返回」到设置并重新确认后，用新输入替换这份尚未落盘的草稿。
+    ///
+    /// 关键约束：会话 ID、开始时间与参与者身份都不变。组赛的记录 ID 由会话 ID
+    /// 承载，重开一次会话会让组织方拿不到刚才那场比赛，所以这里只重设 reducer
+    /// 基线，不重新生成 ID。
+    @discardableResult
+    func replaceOpeningDraft(
+        state newState: RallyMatchState,
+        voiceAnnouncementEnabled enabled: Bool
+    ) -> Bool {
+        guard !isManagedByLink,
+              !state.finished,
+              state.leftPoints == 0,
+              state.rightPoints == 0,
+              state.doubles != nil else { return false }
+        voiceAnnouncementEnabled = enabled
+        state = newState
+        var metadata = machine.currentSession.metadata
+        metadata.extras["voiceAnnouncementEnabled"] = String(enabled)
+        metadata.extras["showMatchTime"] = String(showMatchTimeEnabled)
+        machine.updateMetadata(metadata)
+        machine.rebase(to: newState, status: .live)
+        synchronizeParticipants(for: newState)
+        // 仍然不落盘：站位未确认前不产生草稿。
+        return true
     }
 
     func setVoiceAnnouncementEnabled(_ enabled: Bool) {

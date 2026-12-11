@@ -3122,3 +3122,15 @@
 "group_activity_finish_editing" = "Kész";
 "group_activity_start_session" = "Indítás · %1$d. mérkőzés";
 "group_activity_resume_session" = "Folytatás · %1$d. mérkőzés";
+
+/* Badminton doubles opening court confirmation */
+"badminton_opening_title" = "Confirm court positions";
+"badminton_opening_orientation" = "Left and right as you face the net";
+"badminton_opening_swap_ends" = "Swap ends";
+"badminton_opening_swap_players" = "Swap";
+"badminton_opening_left_court" = "Left";
+"badminton_opening_right_court" = "Right";
+"badminton_opening_serve" = "Serve";
+"badminton_opening_receive" = "Receive";
+"badminton_opening_net" = "Net";
+"badminton_opening_start" = "Start match";

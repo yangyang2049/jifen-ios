@@ -183,6 +183,11 @@ struct ScoreboardLaunchView: View {
     @State private var iPadOrientationOwnerID = UUID()
     @State private var matchClockSession: ScoreboardMatchClockSession?
     @State private var matchClockOutputOwnerID = "scoreboard-match-clock-\(UUID().uuidString)"
+    /// 羽毛球双打新开要等站位确认：确认前把首次使用说明推迟，确认后再按原策略判断。
+    @State private var openingCourtSettled = false
+    /// 站位确认前的「返回设置」把双打改成单打时，用同一启动入口换成新的一局。
+    @State private var replacedSetup: SportsSetupResult?
+    @State private var scoreboardSurfaceGeneration = 0
 
     init(
         gameType: GameType,
@@ -241,7 +246,20 @@ struct ScoreboardLaunchView: View {
             case .pingpong:
                 RallyScoreboardLaunch(sport: .pingPong, onNavigationBack: onBack, initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, usageHintCoordinatorOverride: usageHintCoordinator)
             case .badminton:
-                RallyScoreboardLaunch(sport: .badminton, onNavigationBack: onBack, initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, usageHintCoordinatorOverride: usageHintCoordinator)
+                RallyScoreboardLaunch(
+                    sport: .badminton,
+                    onNavigationBack: onBack,
+                    initialSetup: replacedSetup ?? setupResult,
+                    initialResumeSessionId: initialResumeSessionId,
+                    onSetupConsumed: onSetupConsumed,
+                    usageHintCoordinatorOverride: usageHintCoordinator,
+                    onOpeningCourtConfirmed: {
+                        openingCourtSettled = true
+                        presentAutomaticUsageHintIfNeeded()
+                    },
+                    onSetupReplaced: replaceScoreboardSetup
+                )
+                .id(scoreboardSurfaceGeneration)
             case .shuttlecock:
                 RallyScoreboardView(
                     leftName: setupResult?.team1Name ?? DefaultParticipantNames.resolve(for: .shuttlecock).left,
@@ -480,12 +498,31 @@ struct ScoreboardLaunchView: View {
     }
 
     private func presentAutomaticUsageHintIfNeeded() {
+        // 羽毛球双打新开时站位确认独占屏幕：首次使用说明推迟到确认之后，
+        // 其余判断（是否请求、手表开局、联动）仍由原策略决定。
+        if !openingCourtSettled,
+           ScoreboardUsageHintAutomaticPresentationPolicy.defersToOpeningCourt(
+               gameType: gameType,
+               setup: replacedSetup ?? setupResult,
+               resumesSession: initialResumeSessionId != nil
+           ) {
+            return
+        }
         if ScoreboardUsageHintAutomaticPresentationPolicy.allows(
             requested: automaticallyShowsUsageHint,
-            setup: setupResult
+            setup: replacedSetup ?? setupResult
         ) {
             usageHintCoordinator?.presentAutomaticallyIfNeeded()
         }
+    }
+
+    /// 站位确认前把双打改成单打：用同一启动入口重开一局，保留刚确认的设置。
+    /// 旧的一局尚未落盘，因此直接换掉页面即可，不产生草稿。
+    private func replaceScoreboardSetup(_ setup: SportsSetupResult) {
+        replacedSetup = setup
+        scoreboardSurfaceGeneration += 1
+        // 新的一局没有站位确认弹窗，首次使用说明按原策略立即判断。
+        presentAutomaticUsageHintIfNeeded()
     }
 
     private func registerMatchClockOutput() {
