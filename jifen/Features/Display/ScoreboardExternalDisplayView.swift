@@ -1301,12 +1301,13 @@ struct ScoreboardExternalLiveView: View {
         let isBoardSeatGame = ["xiangqi", "go", "chess", "checkers"].contains(gameType)
         let scoreText = isBoardSeatGame
             ? (state.sportString(isLeft ? "leftClock" : "rightClock") ?? "")
-            : formattedTwoSideScore(
+            : state.formattedTwoSideScore(
                 gameType: gameType,
                 isLeft: isLeft,
                 isLogicalTeam0: isLogicalTeam0,
                 rawScoreText: state.displayScore(forVisualIndex: isLeft ? 0 : 1),
-                rawScore: team?.score ?? 0
+                rawScore: team?.score ?? 0,
+                isLocalProjection: projection.isLocalProjection
             )
 
         return DisplayTwoSideSideModel(
@@ -1352,81 +1353,6 @@ struct ScoreboardExternalLiveView: View {
         guard keys.indices.contains(index) else { return "" }
         let values = ["大", "小", "九", "胜", "让", "犯"]
         return NSLocalizedString(keys[index], value: values[index], comment: "")
-    }
-
-    /// 主分文案（对齐安卓 formatTwoSideScoreText：网球系按原始分转换，其他项目透传）。
-    private func formattedTwoSideScore(
-        gameType: String,
-        isLeft: Bool,
-        isLogicalTeam0: Bool,
-        rawScoreText: String,
-        rawScore: Int
-    ) -> String {
-        let isTennisFamily = displayTennisFamilyTypes.contains(gameType)
-        guard isTennisFamily else {
-            if gameType == "guandan" {
-                let rank = state.sportString(isLogicalTeam0 ? "guandanRedRank" : "guandanBlueRank")
-                if let rank, !rank.isEmpty { return rank }
-            }
-            if gameType == "shengji" {
-                let rank = state.sportString(isLogicalTeam0 ? "shengjiRedRank" : "shengjiBlueRank")
-                if let rank, !rank.isEmpty { return rank }
-            }
-            return rawScoreText
-        }
-        // 有显示层覆盖（iOS 分享端已格式化）时直接使用。
-        if state.sportString(isLeft ? "leftDisplayScore" : "rightDisplayScore") != nil {
-            return rawScoreText
-        }
-        let isTieBreak = state.sportBoolValue("tennisIsTieBreak") == true
-        let isDeuce = state.sportBoolValue("tennisIsDeuce") == true
-        if isTieBreak { return "\(rawScore)" }
-        if gameType == "soft_tennis" {
-            let opponent = opponentScore(isLeft: isLeft)
-            return formatSoftTennisPoint(rawScore, opponentScore: opponent)
-        }
-        if isDeuce {
-            if state.sportString("tennisDeuceMode") == "no_ad" { return "40" }
-            let advantage = state.sportString("tennisAdvantage")
-            guard let advantage, !advantage.isEmpty, advantage != "none" else { return "40" }
-            let advantageScreenSide = servingScreenSide(forTeam: advantage)
-            let hasAdvantage = isLeft ? advantageScreenSide == "left" : advantageScreenSide == "right"
-            return hasAdvantage ? "Ad" : "40"
-        }
-        if ExternalTennisScoreProjection.hidesTransientCompletedGameOrdinal(
-            rawScore: rawScore,
-            isTieBreak: isTieBreak,
-            isDeuce: isDeuce,
-            isLocalProjection: projection.isLocalProjection
-        ) {
-            // Completed games can briefly publish ordinal 4 before games/sets
-            // catch up. Do not flash a false Ad during that transition.
-            return "0"
-        }
-        return formatTennisPointScore(rawScore)
-    }
-
-    private func formatTennisPointScore(_ score: Int) -> String {
-        switch score {
-        case 0: "0"
-        case 1: "15"
-        case 2: "30"
-        case 3: "40"
-        case 4: "Ad"
-        default: "--"
-        }
-    }
-
-    private func formatSoftTennisPoint(_ score: Int, opponentScore: Int) -> String {
-        if score <= 3 { return "\(score)" }
-        if score - opponentScore == 1 { return "Ad" }
-        return "3"
-    }
-
-    private func opponentScore(isLeft: Bool) -> Int {
-        let isOpponentTeam0 = logicalTeam0(isOnScreenSide: isLeft) == false
-        let team = state.teams.first(where: { $0.id == (isOpponentTeam0 ? "team_0" : "team_1") })
-        return team?.score ?? 0
     }
 
     // MARK: doubles 模型构建（对齐安卓 DisplaySurfaceAdapter.buildDoubles）
@@ -1624,12 +1550,13 @@ struct ScoreboardExternalLiveView: View {
         return DisplayDoublesSideRenderModel(
             topName: name(for: "top"),
             bottomName: name(for: "bottom"),
-            scoreText: formattedTwoSideScore(
+            scoreText: state.formattedTwoSideScore(
                 gameType: gameType,
                 isLeft: isLeft,
                 isLogicalTeam0: isLogicalTeam0,
                 rawScoreText: state.displayScore(forVisualIndex: isLeft ? 0 : 1),
-                rawScore: team?.score ?? 0
+                rawScore: team?.score ?? 0,
+                isLocalProjection: projection.isLocalProjection
             ),
             setsText: "\(team?.sets ?? 0)",
             gamesText: "\(team?.games ?? 0)",
@@ -1737,15 +1664,6 @@ struct ScoreboardExternalLiveView: View {
             (tokens.meta * chrome).clamped(12, 30),
             (tokens.badge * secondaryScale).clamped(14, 48)
         )
-    }
-
-    private func servingScreenSide(forTeam teamID: String) -> String? {
-        let team0Side = state.sportString("team0ScreenSide") == "right" ? "right" : "left"
-        switch teamID.lowercased() {
-        case "team_0": return team0Side
-        case "team_1": return team0Side == "left" ? "right" : "left"
-        default: return nil
-        }
     }
 
     // MARK: 结束遮罩
@@ -3819,5 +3737,93 @@ extension ScoreboardDisplayState {
         guard let version = sportInt("chaseRuleVersion"), (2...3).contains(version) else { return nil }
         let breaker = sportInt("chaseBreakerPlayer") ?? 0
         return breaker >= 0 ? breaker : nil
+    }
+}
+
+
+extension ScoreboardDisplayState {
+    /// 主分文案（对齐安卓 formatTwoSideScoreText：网球系按原始分转换，其他项目透传）。
+    func formattedTwoSideScore(
+        gameType: String,
+        isLeft: Bool,
+        isLogicalTeam0: Bool,
+        rawScoreText: String,
+        rawScore: Int,
+        isLocalProjection: Bool = false
+    ) -> String {
+        let isTennisFamily = displayTennisFamilyTypes.contains(gameType)
+        guard isTennisFamily else {
+            if gameType == "guandan" {
+                let rank = sportString(isLogicalTeam0 ? "guandanRedRank" : "guandanBlueRank")
+                if let rank, !rank.isEmpty { return rank }
+            }
+            if gameType == "shengji" {
+                let rank = sportString(isLogicalTeam0 ? "shengjiRedRank" : "shengjiBlueRank")
+                if let rank, !rank.isEmpty { return rank }
+            }
+            return rawScoreText
+        }
+        // 有显示层覆盖（iOS 分享端已格式化）时直接使用。
+        if sportString(isLeft ? "leftDisplayScore" : "rightDisplayScore") != nil {
+            return rawScoreText
+        }
+        let isTieBreak = sportBoolValue("tennisIsTieBreak") == true
+        let isDeuce = sportBoolValue("tennisIsDeuce") == true
+        if isTieBreak { return "\(rawScore)" }
+        if gameType == "soft_tennis" {
+            let opponent = opponentScore(isLeft: isLeft)
+            return formatSoftTennisPoint(rawScore, opponentScore: opponent)
+        }
+        if isDeuce {
+            if sportString("tennisDeuceMode") == "no_ad" { return "40" }
+            let advantage = sportString("tennisAdvantage")
+            guard let advantage, !advantage.isEmpty, advantage != "none" else { return "40" }
+            let advantageScreenSide = servingScreenSide(forTeam: advantage)
+            let hasAdvantage = isLeft ? advantageScreenSide == "left" : advantageScreenSide == "right"
+            return hasAdvantage ? "Ad" : "40"
+        }
+        if ExternalTennisScoreProjection.hidesTransientCompletedGameOrdinal(
+            rawScore: rawScore,
+            isTieBreak: isTieBreak,
+            isDeuce: isDeuce,
+            isLocalProjection: isLocalProjection
+        ) {
+            // Completed games can briefly publish ordinal 4 before games/sets
+            // catch up. Do not flash a false Ad during that transition.
+            return "0"
+        }
+        return formatTennisPointScore(rawScore)
+    }
+
+    private func formatTennisPointScore(_ score: Int) -> String {
+        switch score {
+        case 0: "0"
+        case 1: "15"
+        case 2: "30"
+        case 3: "40"
+        case 4: "Ad"
+        default: "--"
+        }
+    }
+
+    private func formatSoftTennisPoint(_ score: Int, opponentScore: Int) -> String {
+        if score <= 3 { return "\(score)" }
+        if score - opponentScore == 1 { return "Ad" }
+        return "3"
+    }
+
+    private func opponentScore(isLeft: Bool) -> Int {
+        let isOpponentTeam0 = (sportString("team0ScreenSide") == "right") == isLeft
+        let team = teams.first(where: { $0.id == (isOpponentTeam0 ? "team_0" : "team_1") })
+        return team?.score ?? 0
+    }
+
+    private func servingScreenSide(forTeam teamID: String) -> String? {
+        let team0Side = sportString("team0ScreenSide") == "right" ? "right" : "left"
+        switch teamID.lowercased() {
+        case "team_0": return team0Side
+        case "team_1": return team0Side == "left" ? "right" : "left"
+        default: return nil
+        }
     }
 }

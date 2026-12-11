@@ -3806,6 +3806,41 @@ extension MainFlowUITests {
 }
 
 extension MainFlowUITests {
+    func testElevenAsideFootballWhistlePausesUntilClockResumes() throws {
+        let app = launchApp()
+        defer { app.terminate() }
+
+        let catalog = app.buttons["main_tab_2"]
+        XCTAssertTrue(catalog.waitForExistence(timeout: 8))
+        catalog.tap()
+        let football = app.descendants(matching: .any)["scoreboard_catalog_football"]
+        for _ in 0..<6 where !football.isHittable { app.swipeUp() }
+        XCTAssertTrue(football.isHittable)
+        football.tap()
+        app.buttons["sports_setup_start"].tap()
+
+        let clock = app.descendants(matching: .any)["football_timer_toggle"].firstMatch
+        let whistle = app.buttons["football_whistle_button"]
+        XCTAssertTrue(clock.waitForExistence(timeout: 8))
+        XCTAssertTrue(whistle.isHittable)
+
+        func expectClockChange(from label: String, changes: Bool) {
+            let advance = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", label), object: clock)
+            advance.isInverted = !changes
+            XCTAssertEqual(XCTWaiter.wait(for: [advance], timeout: changes ? 5 : 2), .completed)
+        }
+
+        let kickoff = clock.label
+        expectClockChange(from: kickoff, changes: false)
+        clock.tap()
+        expectClockChange(from: kickoff, changes: true)
+        whistle.tap()
+        let paused = clock.label
+        expectClockChange(from: paused, changes: false)
+        clock.tap()
+        expectClockChange(from: paused, changes: true)
+    }
+
     func testVolleyballWhistleIsBesideMoreDuringPlay() throws {
         let app = launchApp()
         defer { app.terminate() }

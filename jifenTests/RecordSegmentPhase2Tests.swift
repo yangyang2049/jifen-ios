@@ -25,6 +25,18 @@ final class RecordSegmentPhase2Tests: XCTestCase {
         XCTAssertEqual(scores.map(\.winner), [.team1, .team1, .team1])
     }
 
+    func testLegacyRallySetUsesTheWinningPointAndPrefersAnExplicitBoundary() {
+        let points: [DetailedScoreAction] = [
+            .init(type: .scoreChanged, team: .team1, scores: [20, 15], setScores: [0, 0], scoreChange: 1),
+            .init(type: .scoreChanged, team: .team1, scores: [0, 0], setScores: [1, 0], scoreChange: 1)
+        ]
+        let inferred = RecordSegmentScore.completed(in: record(.badminton, actions: points), unit: .game)
+        XCTAssertEqual(inferred.map { [$0.left, $0.right] }, [[21, 15]])
+        let explicit = DetailedScoreAction(type: .setFinished, team: .team1, scores: [22, 16], setNumber: 1)
+        let finished = RecordSegmentScore.completed(in: record(.badminton, actions: points + [explicit]), unit: .game)
+        XCTAssertEqual(finished.map { [$0.left, $0.right] }, [[22, 16]])
+    }
+
     func testTiedRegulationSetKeepsBothValuesAndHighlightsNobody() {
         let record = archeryRecord(actions: [
             archerySet(number: 1, left: 28, right: 28, leftSets: 1, rightSets: 1, winner: nil)

@@ -39,6 +39,8 @@ struct FootballScoreboardView: View {
     @State private var lastOutcomeSignature: String? = nil
     /// 首次组合时对齐到当前计数，之后只对新鲜的新事件震动一次。
     @State private var clockHapticLatch: FootballClockHapticLatch?
+    @AppStorage("football_auto_buzzer_enabled") private var footballAutoBuzzer = false
+    @AppStorage("futsal_auto_buzzer_enabled") private var futsalAutoBuzzer = true
     @State private var didApplyInitialSetup = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var watchSessionId: UUID?
@@ -93,6 +95,13 @@ struct FootballScoreboardView: View {
         )
     }
 
+    private var autoBuzzer: Bool {
+        get { isFiveAside ? futsalAutoBuzzer : footballAutoBuzzer }
+        nonmutating set {
+            if isFiveAside { futsalAutoBuzzer = newValue } else { footballAutoBuzzer = newValue }
+        }
+    }
+
     private var boardContent: some View {
         ZStack {
         ScoreboardTemplate(
@@ -108,6 +117,12 @@ struct FootballScoreboardView: View {
                     // 对齐安卓 S1DualSideScoreRouteScreen 的足球菜单项。
                     var items: [ScoreboardMenuItem] = []
                     if !scoringLocked {
+                        items.append(ScoreboardMenuItem(
+                            title: NSLocalizedString("basketball_auto_buzzer", value: "自动蜂鸣", comment: ""),
+                            action: "footballAutoBuzzer", group: .tools,
+                            icon: autoBuzzer ? "bell.fill" : "bell.slash",
+                            activeColor: autoBuzzer ? Theme.primary : nil
+                        ))
                         if viewModel.allowsStoppageTime {
                             items.append(ScoreboardMenuItem(
                                 title: NSLocalizedString("football_injury_title", value: "伤停补时", comment: ""),
@@ -142,6 +157,9 @@ struct FootballScoreboardView: View {
                 },
                 onMenuAction: { action in
                     switch action {
+                    case "footballAutoBuzzer":
+                        guard !scoringLocked else { return }
+                        autoBuzzer.toggle()
                     case "footballInjury":
                         guard !scoringLocked else { return }
                         showStoppageSettings = true
@@ -422,7 +440,26 @@ struct FootballScoreboardView: View {
         }
         if decision.periodEnd {
             VibrationManager.shared.vibrateHeavy()
+            if autoBuzzer && !scoringLocked { _ = SoundManager.shared.playSound("buzzer") }
         }
+    }
+
+    private func playSignal(_ whistle: Bool) {
+        guard !viewModel.gameFinished, !scoringLocked else { return }
+        if whistle && viewModel.clockIsRunning { viewModel.toggleClock() }
+        _ = SoundManager.shared.playSound(whistle ? "whistle" : "buzzer")
+        if whistle {
+            VibrationManager.shared.vibrateLight()
+        } else {
+            VibrationManager.shared.vibrateHeavy()
+        }
+    }
+
+    @discardableResult
+    private func advancePeriod() -> Bool {
+        let advanced = viewModel.advanceClockStage()
+        if advanced && !isFiveAside { _ = SoundManager.shared.playSound("whistle") }
+        return advanced
     }
 
     private func showToast(_ message: String) {
@@ -632,7 +669,13 @@ struct FootballScoreboardView: View {
                         showPostRegulationDialog = true
                     }
                 } else {
+                    if !scoringLocked && !viewModel.gameFinished {
+                        footballSignalButton(whistle: false)
+                    }
                     footballClockCapsule
+                    if !scoringLocked && !viewModel.gameFinished {
+                        footballSignalButton(whistle: true)
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -699,8 +742,23 @@ struct FootballScoreboardView: View {
         }
     }
 
+    private func footballSignalButton(whistle: Bool) -> some View {
+        Button { playSignal(whistle) } label: {
+            Image(whistle ? "icon_3d_whistle" : "icon_3d_buzzer")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 26, height: 26)
+                .frame(width: 44, height: 44)
+                .background(Color.black.opacity(0.42), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(whistle ? NSLocalizedString("menu_whistle", comment: "")
+                                    : NSLocalizedString("long_whistle", comment: ""))
+        .accessibilityIdentifier(whistle ? "football_whistle_button" : "football_buzzer_button")
+    }
+
     private func clockCapsule(text: String) -> some View {
-        let canToggle = viewModel.allowsManualClockPause && !viewModel.clockPeriodCompleted
+        let canToggle = !viewModel.clockPeriodCompleted
             && !viewModel.gameFinished && !scoringLocked
         return HStack(spacing: 10) {
             Text(clockStageBadge)
@@ -742,9 +800,9 @@ struct FootballScoreboardView: View {
         .background(Color.black.opacity(0.42), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .contentShape(Rectangle())
         .onTapGesture {
-            if canToggle {
-                viewModel.toggleClock()
-            }
+            guard canToggle else { return }
+            let kickoff = viewModel.awaitsKickoff
+            if viewModel.toggleClock() && kickoff { _ = SoundManager.shared.playSound("whistle") }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(clockStageTitle) \(text)")
@@ -864,7 +922,7 @@ struct FootballScoreboardView: View {
             confirmColor: Theme.primary,
             confirmForeground: Theme.textOnPrimary,
             onConfirm: {
-                if viewModel.advanceClockStage() {
+                if advancePeriod() {
                     showPostRegulationDialog = false
                 }
             },
@@ -940,7 +998,7 @@ struct FootballScoreboardView: View {
             confirmForeground: Theme.textOnPrimary,
             onConfirm: {
                 halfToConfirm = nil
-                if canSwitchHalf(stage) { _ = viewModel.advanceClockStage() }
+                if canSwitchHalf(stage) { advancePeriod() }
             },
             onDismiss: {
                 halfToConfirm = nil

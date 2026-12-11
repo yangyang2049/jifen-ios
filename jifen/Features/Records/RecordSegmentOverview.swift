@@ -111,6 +111,31 @@ struct RecordSegmentScore: Identifiable, Equatable {
             completed[number] = Self(number: number, left: action.scores[0], right: action.scores[1],
                                      winner: action.winner ?? action.team)
         }
+        if unit == .game || unit == .set {
+            // Some older records clear the scores on the winning point and only increase the set count.
+            for (before, after) in zip(actions, actions.dropFirst()) {
+                guard after.type == .scoreChanged, after.scores.count >= 2, before.scores.count >= 2,
+                      after.scores[0] == 0, after.scores[1] == 0, after.setScores.count >= 2,
+                      let team = after.team else { continue }
+
+                let leftSets = after.setScores[0]
+                let rightSets = after.setScores[1]
+                let number = leftSets + rightSets
+                guard number > 0, completed[number] == nil else { continue }
+                let leftChange = leftSets - (before.setScores.first ?? 0)
+                let rightChange = rightSets - (before.setScores.dropFirst().first ?? 0)
+                let delta = after.scoreChange ?? 1
+                guard delta > 0 else { continue }
+
+                if leftChange == 1, rightChange == 0, team == .team1 {
+                    completed[number] = Self(number: number, left: before.scores[0] + delta,
+                                             right: before.scores[1], winner: team)
+                } else if leftChange == 0, rightChange == 1, team == .team2 {
+                    completed[number] = Self(number: number, left: before.scores[0],
+                                             right: before.scores[1] + delta, winner: team)
+                }
+            }
+        }
         return completed.values.sorted { $0.id < $1.id }
     }
 

@@ -770,7 +770,7 @@ struct BasketballScoreboardView: View {
 
     private func triggerSignalSound(_ soundName: String) {
         dismissSignalButtonHints()
-        if soundName == "whistle", soundManager.activeSoundName != soundName,
+        if soundName == "whistle",
            store.state.gameRunning || store.state.shotRunning {
             store.send(.setClockRunning(false), recordsUndo: false)
         }

@@ -45,7 +45,7 @@ class FootballViewModel: LineScoreViewModel {
         let right = NSLocalizedString("team_away", comment: "Away Team")
         standaloneState = FootballMatchReducer.initial(
             leftName: left, rightName: right, isFiveAside: gameType == .football5v5,
-            halfLengthSeconds: halfLengthSeconds, at: now
+            halfLengthSeconds: halfLengthSeconds, startsImmediately: false, at: now
         )
         super.init(controller: controller, rules: .nonNegative)
         leftTeam = TeamData(name: left, score: 0)
@@ -100,7 +100,10 @@ class FootballViewModel: LineScoreViewModel {
     }
     var clockStoppageElapsedSeconds: Int { max(0, clockElapsedSeconds - clockPeriodLengthSeconds) }
     var clockPeriodCompleted: Bool { clockIsTimeUp }
-    var allowsManualClockPause: Bool { activeFootballState.allowsManualClockPause }
+    var awaitsKickoff: Bool {
+        !clockIsRunning && (!activeFootballState.kickedOff
+            || (gameType == .football5v5 && clockStage == 2 && clockDisplayElapsedMilliseconds == 0))
+    }
     var allowsStoppageTime: Bool { activeFootballState.allowsStoppageTime }
 
     func formattedClock() -> String {
@@ -117,9 +120,9 @@ class FootballViewModel: LineScoreViewModel {
         return String(format: "+%02d:%02d", seconds / 60, seconds % 60)
     }
 
-    func toggleClock() {
-        guard allowsManualClockPause else { return }
-        sendClockIntent(.toggleClock)
+    @discardableResult
+    func toggleClock() -> Bool {
+        sendClockIntent(clockIsRunning ? .pauseClock : .startClock)
     }
 
     func addStoppage(_ seconds: Int) {
@@ -220,7 +223,7 @@ class FootballViewModel: LineScoreViewModel {
         standaloneState = FootballMatchReducer.initial(
             leftName: leftTeam.name, rightName: rightTeam.name, isFiveAside: gameType == .football5v5,
             halfLengthSeconds: halfLengthSeconds ?? standaloneState.timer.halfLengthSeconds,
-            at: localClockMilliseconds
+            startsImmediately: false, at: localClockMilliseconds
         )
         clockFeedback.align(
             state: standaloneState,

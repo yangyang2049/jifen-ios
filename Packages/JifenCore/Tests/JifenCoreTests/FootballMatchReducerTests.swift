@@ -26,6 +26,21 @@ import Testing
         #expect(clockText(resumed, at: 67_750) == "00:00.0")
     }
 
+    @Test func phoneFootballCanWaitForKickoffAndPauseTheRunningClock() {
+        let initial = FootballMatchReducer.initial(
+            leftName: "Home", rightName: "Away", startsImmediately: false, at: 1_000
+        )
+        #expect(!initial.timer.isRunning)
+        #expect(!initial.kickedOff)
+        let start = reducer.reduce(state: initial, intent: .startClock, at: 2_000)
+        #expect(start.accepted)
+        #expect(start.state.kickedOff)
+        let pause = reducer.reduce(state: start.state, intent: .pauseClock, at: 4_000)
+        #expect(pause.accepted)
+        #expect(!pause.state.timer.isRunning)
+        #expect(pause.state.displayElapsedSeconds(at: 6_000) == 2)
+    }
+
     @Test func elevenAsideStartsAutomaticallyAndFiveAsideWaitsForKickOff() {
         let eleven = FootballMatchReducer.initial(leftName: "Home", rightName: "Away", at: 1_000)
         #expect(eleven.timer.halfLengthSeconds == 2_700)

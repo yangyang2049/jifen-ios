@@ -162,19 +162,21 @@ public struct FootballMatchReducer: DomainReducer {
         isFiveAside: Bool = false,
         halfLengthSeconds: Int? = nil,
         extraHalfLengthSeconds: Int = FootballGoalMinute.extraHalfMinutes * 60,
+        startsImmediately: Bool? = nil,
         at epochMilliseconds: Int64
     ) -> FootballMatchState {
-        FootballMatchState(
+        let running = startsImmediately ?? !isFiveAside
+        return FootballMatchState(
             leftName: leftName,
             rightName: rightName,
             timer: FootballTimerStateV2(
                 halfLengthSeconds: halfLengthSeconds ?? FootballMatchState.defaultHalfLength(isFiveAside: isFiveAside),
                 extraHalfLengthSeconds: extraHalfLengthSeconds,
-                isRunning: !isFiveAside,
+                isRunning: running,
                 savedWallClockMilliseconds: epochMilliseconds
             ),
             isFiveAside: isFiveAside,
-            kickedOff: !isFiveAside
+            kickedOff: running
         )
     }
 

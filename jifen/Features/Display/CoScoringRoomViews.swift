@@ -601,6 +601,59 @@ struct CoScoringRoomHomeView: View {
 
 // MARK: - 房间详情 / 等待房
 
+struct CoScoringRoomScorePreview {
+    struct Entry: Identifiable {
+        let id: String
+        let name: String
+        let score: String
+    }
+
+    let entries: [Entry]
+    var visible: ArraySlice<Entry> { entries.prefix(entries.count > 4 ? 3 : 4) }
+    var remaining: Int { entries.count - visible.count }
+
+    init(snapshot: CoScoreSnapshot?, matchID: String?, gameType: String?) {
+        guard let snapshot, snapshot.matchId == matchID else {
+            entries = []
+            return
+        }
+        let participants = snapshot.participants ?? []
+        if let raw = participants.lazy.compactMap({ $0["metadata"]?["displayState"]?.objectValue }).first,
+           raw["gameType"]?.stringValue == (snapshot.gameType ?? gameType) {
+            if let state = DisplayStateWireCodec.decode(raw.mapValues(\.anyValue)) {
+                let orderedTeams = state.teams.sorted { $0.order < $1.order }
+                let swapsTwoTeams = orderedTeams.count == 2 && state.sportString("team0ScreenSide") == "right"
+                let teams = swapsTwoTeams ? Array(orderedTeams.reversed()) : orderedTeams
+                entries = teams.enumerated().map { index, team in
+                    let score = teams.count == 2 ? state.formattedTwoSideScore(
+                        gameType: state.gameType, isLeft: index == 0, isLogicalTeam0: team.id == "team_0",
+                        rawScoreText: state.sportString(index == 0 ? "leftDisplayScore" : "rightDisplayScore")
+                            ?? team.score.formatted(),
+                        rawScore: team.score
+                    ) : team.score.formatted()
+                    return Entry(id: team.id, name: team.name, score: score)
+                }
+            } else {
+                let players = raw["players"]?.arrayValue ?? []
+                entries = players.sorted { ($0["order"]?.intValue ?? 0) < ($1["order"]?.intValue ?? 0) }
+                    .compactMap { player in
+                        guard let id = player["id"]?.stringValue, let name = player["name"]?.stringValue else { return nil }
+                        return Entry(id: id, name: name, score: player["score"]?.intValue?.formatted() ?? "–")
+                    }
+            }
+        } else if snapshot.projectState == nil {
+            entries = [
+                Entry(id: "red", name: participants.first?["name"]?.stringValue
+                      ?? NSLocalizedString("co_score_default_red", comment: ""), score: snapshot.red.formatted()),
+                Entry(id: "blue", name: participants.dropFirst().first?["name"]?.stringValue
+                      ?? NSLocalizedString("co_score_default_blue", comment: ""), score: snapshot.blue.formatted())
+            ]
+        } else {
+            entries = []
+        }
+    }
+}
+
 struct CoScoringRoomContent: View {
     @ObservedObject private var session = CoScoringSession.shared
     let onOpenBoard: (CoScoringActiveBoard) -> Void
@@ -745,9 +798,6 @@ struct CoScoringRoomContent: View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 12) {
                 codeCard
-                if room?.started == true {
-                    projectBadge
-                }
                 devicesSection
                 actions
                 if let toast = copiedToast {
@@ -775,6 +825,10 @@ struct CoScoringRoomContent: View {
 
     private var codeCard: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if room?.started == true {
+                matchOverview
+                Divider().foregroundStyle(Theme.divider).padding(.vertical, 6)
+            }
             Text(NSLocalizedString("scoring_room_code_label", value: "房间码", comment: ""))
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.textSecondary)
@@ -836,18 +890,70 @@ struct CoScoringRoomContent: View {
         .background(Theme.tintedFill(Theme.primary, lightAlpha: 0.10, darkAlpha: 0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    private var projectBadge: some View {
-        Text(projectTitle)
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(Theme.primary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(Theme.tintedFill(Theme.primary, lightAlpha: 0.10, darkAlpha: 0.18), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    private var matchOverview: some View {
+        let preview = CoScoringRoomScorePreview(
+            snapshot: session.snapshot, matchID: room?.matchId, gameType: room?.gameType
+        )
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(CoScoringProjectSupport.displayName(session.snapshot?.gameType ?? room?.gameType))
+                    .font(.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(roomConnectionText)
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            if preview.entries.count > 2 {
+                Text(String.localizedStringWithFormat(
+                    NSLocalizedString("players_count_format", comment: ""), preview.entries.count
+                ))
+                .font(.caption)
+                .foregroundStyle(Theme.textSecondary)
+            }
+            if preview.entries.count == 2 {
+                HStack(spacing: 12) {
+                    ForEach(preview.visible) { entry in
+                        VStack(spacing: 3) {
+                            Text(entry.score).font(.title2.bold()).monospacedDigit()
+                            Text(entry.name).font(.caption).foregroundStyle(Theme.textSecondary)
+                        }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            } else {
+                ForEach(preview.visible) { entry in
+                    HStack {
+                        Text(entry.name).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(entry.score).font(.body.bold()).monospacedDigit()
+                    }
+                }
+                if preview.remaining > 0 {
+                    Text("+\(preview.remaining.formatted())")
+                        .font(.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                        .accessibilityLabel(String.localizedStringWithFormat(
+                            NSLocalizedString("players_count_format", comment: ""), preview.remaining
+                        ))
+                }
+            }
+        }
+        .foregroundStyle(Theme.textPrimary)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("co_score_room_match_overview")
     }
 
-    private var projectTitle: String {
-        CoScoringProjectSupport.displayName(room?.gameType)
+    private var roomConnectionText: String {
+        switch session.connectionState {
+        case .connected: NSLocalizedString("scoring_room_connected", comment: "")
+        case .connecting: NSLocalizedString("sync_connecting", comment: "")
+        case .reconnecting: NSLocalizedString("sync_reconnecting", comment: "")
+        case .disconnected: NSLocalizedString("scoring_room_offline", comment: "")
+        }
     }
 
     // MARK: 设备列表（Android RoomDetail + RoomDeviceRow）

@@ -14,6 +14,7 @@ enum FootballRoomClock {
             "version": .n(2), "currentHalf": .n(clock.stage), "halfLengthSeconds": .n(clock.halfLengthSeconds),
             "extraTimeHalfLengthSeconds": .n(clock.extraHalfLengthSeconds), "elapsedSeconds": .n(clock.elapsedSeconds),
             "running": .bool(clock.isRunning),
+            "periodStartedAtEpochMs": .n(state.kickedOff ? Int(max(1, anchor - Int64(clock.elapsedSeconds) * 1000)) : 0),
             "snapshotAtEpochMs": .n(Int(anchor))
         ]
         if state.isFiveAside, fraction != 0 {
@@ -39,7 +40,10 @@ enum FootballRoomClock {
         let fraction = isFiveAside ? min(999, max(0, clock["elapsedSubsecondMilliseconds"]?.intValue ?? 0)) : 0
         return .init(leftName: line.leftName, rightName: line.rightName, leftScore: line.leftScore,
                      rightScore: line.rightScore, timer: timer, stoppageHistory: checkpoint.settings.footballInjuryHistory,
-                     isFiveAside: isFiveAside, sidesSwapped: line.sidesSwapped, finished: line.finished,
+                     isFiveAside: isFiveAside,
+                     kickedOff: timer.isRunning || timer.elapsedSeconds > 0 || fraction > 0
+                        || (clock["periodStartedAtEpochMs"]?.intValue ?? 0) > 0,
+                     sidesSwapped: line.sidesSwapped, finished: line.finished,
                      elapsedSubsecondMilliseconds: fraction)
     }
 
@@ -79,8 +83,10 @@ enum FootballRoomClock {
         clock["currentHalf"] = .number(Double(next.timer.stage))
         clock["elapsedSeconds"] = .number(Double(next.timer.elapsedSeconds))
         clock["running"] = .bool(clockRunning)
-        if next.timer.stage != state.timer.stage || raw["periodStartedAtEpochMs"]?.intValue == nil {
-            clock["periodStartedAtEpochMs"] = .number(Double(next.timer.savedWallClockMilliseconds))
+        if !next.kickedOff || (next.timer.stage != state.timer.stage && !clockRunning) {
+            clock["periodStartedAtEpochMs"] = .n(0)
+        } else if next.timer.stage != state.timer.stage || (raw["periodStartedAtEpochMs"]?.intValue ?? 0) == 0 {
+            clock["periodStartedAtEpochMs"] = .n(Int(max(1, next.timer.savedWallClockMilliseconds)))
         }
         let fraction = next.elapsedSubsecondMilliseconds
         let anchor = next.timer.savedWallClockMilliseconds - (clockRunning && !next.isFiveAside ? Int64(fraction) : 0)

@@ -22,6 +22,28 @@ final class CoScoringProtocolTests: XCTestCase {
         XCTAssertNil(coScoreJSONBool(raw["zero"]))
     }
 
+    func testRoomOverviewUsesCurrentSnapshotAndLimitsScoresAfterFourPlayers() throws {
+        var frame = try XCTUnwrap(CoScoreSnapshot.parse([
+            "matchId": "current", "gameType": "multi_score", "started": true
+        ]))
+        func exports(playerCount: Int) -> [CoScoreJSON] {
+            let teams = (0..<playerCount).map { index -> [String: Any] in
+                ["id": "player_\(index)", "name": "P\(index)", "score": index, "order": index]
+            }
+            return [CoScoreJSON(any: ["metadata": ["displayState": [
+                "schemaVersion": 1, "gameType": "multi_score", "layoutKind": "multi_grid",
+                "updatedAt": 1, "teams": teams
+            ]]])]
+        }
+        frame.participants = exports(playerCount: 4)
+        XCTAssertEqual(CoScoringRoomScorePreview(snapshot: frame, matchID: "current", gameType: nil).visible.count, 4)
+        frame.participants = exports(playerCount: 5)
+        let preview = CoScoringRoomScorePreview(snapshot: frame, matchID: "current", gameType: nil)
+        XCTAssertEqual(preview.visible.map(\.name), ["P0", "P1", "P2"])
+        XCTAssertEqual(preview.remaining, 2)
+        XCTAssertTrue(CoScoringRoomScorePreview(snapshot: frame, matchID: "previous", gameType: nil).entries.isEmpty)
+    }
+
     func testSnapshotParsingKeepsScoresAndFlagsIndependent() throws {
         let raw = try jsonObject("""
         {"matchId":"m1","revision":2,"scores":{"red":1,"blue":0},
