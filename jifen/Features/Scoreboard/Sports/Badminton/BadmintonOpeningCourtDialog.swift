@@ -141,7 +141,6 @@ struct BadmintonOpeningCourtDialog: View {
 
     private func halfCourt(screenLeft: Bool) -> some View {
         GeometryReader { proxy in
-            let inset = proxy.size.width * 0.30
             ZStack {
                 VStack(spacing: 0) {
                     seatRow(screenLeft: screenLeft, topRow: true)
@@ -153,9 +152,8 @@ struct BadmintonOpeningCourtDialog: View {
                     .frame(height: 1)
 
                 swapPlayersButton(screenLeft: screenLeft)
-                    .frame(maxWidth: .infinity)
-                    .padding(.leading, screenLeft ? inset : 0)
-                    .padding(.trailing, screenLeft ? 0 : inset)
+                    .frame(maxWidth: .infinity, alignment: screenLeft ? .leading : .trailing)
+                    .padding(.horizontal, 7)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }

@@ -3675,6 +3675,12 @@ extension MainFlowUITests {
             XCTAssertEqual(redA.frame.midY < redB.frame.midY, redTop, file: file, line: line)
             XCTAssertEqual(blueA.frame.midY < blueB.frame.midY, blueTop, file: file, line: line)
             XCTAssertEqual(redA.frame.midX > blueA.frame.midX, reversed, file: file, line: line)
+            let leftSwap = reversed ? swapTeamB : swapTeamA
+            let rightSwap = reversed ? swapTeamA : swapTeamB
+            let leftHalf = (reversed ? blueA : redA).frame
+            let rightHalf = (reversed ? redA : blueA).frame
+            XCTAssertLessThan(leftSwap.frame.midX, leftHalf.midX - leftHalf.width * 0.2, file: file, line: line)
+            XCTAssertGreaterThan(rightSwap.frame.midX, rightHalf.midX + rightHalf.width * 0.2, file: file, line: line)
         }
         assertLocation(redTop: originalRedOrder, blueTop: originalBlueOrder, reversed: false)
         swapTeamA.tap()
