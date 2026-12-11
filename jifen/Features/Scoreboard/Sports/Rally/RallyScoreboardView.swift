@@ -2107,6 +2107,23 @@ struct RallyScoreboardView: View {
                             .padding(.leading, ScoreboardConstants.buttonPadding)
                             .padding(.bottom, ScoreboardConstants.buttonPadding)
                         Spacer()
+                        if showsVolleyballWhistle {
+                            Button {
+                                SoundManager.shared.playSound("whistle")
+                                revealImmersiveChrome()
+                            } label: {
+                                Image("icon_3d_whistle")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 24, height: 24)
+                                    .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
+                                    .background(Circle().fill(Color.black.opacity(0.25)))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(NSLocalizedString("menu_whistle", comment: "Whistle")))
+                            .accessibilityIdentifier("volleyball_whistle_button")
+                            .padding(.bottom, ScoreboardConstants.buttonPadding)
+                        }
                         chromeButton(systemName: "line.3.horizontal") {
                             showMenu = true
                         }
@@ -2122,6 +2139,11 @@ struct RallyScoreboardView: View {
             }
         }
         .allowsHitTesting(true)
+    }
+
+    private var showsVolleyballWhistle: Bool {
+        !store.state.finished && !linkScoringLocked && !isEditMode
+            && [.volleyball, .beachVolleyball, .airVolleyball].contains(gameType)
     }
 
     private func chromeButton(
@@ -2204,7 +2226,7 @@ struct RallyScoreboardView: View {
         return ScoreboardMenuItemBuilder.defaultItems(
             showEndGame: true,
             showExchangeSide: true,
-            showWhistle: true,
+            showWhistle: !showsVolleyballWhistle,
             showScreenshot: true,
             showDisplaySettings: true,
             showSettleMatch: gameType == .foosball || gameType == .foosballDoubles,

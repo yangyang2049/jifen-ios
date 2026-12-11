@@ -3739,6 +3739,44 @@ extension MainFlowUITests {
 }
 
 extension MainFlowUITests {
+    func testVolleyballWhistleIsBesideMoreDuringPlay() throws {
+        let app = launchApp()
+        defer { app.terminate() }
+
+        let score = app.tabBars.buttons["Score"]
+        XCTAssertTrue(score.waitForExistence(timeout: 8))
+        score.tap()
+        let volleyball = app.descendants(matching: .any)["scoreboard_catalog_volleyball"]
+        if !volleyball.waitForExistence(timeout: 3), score.isHittable { score.tap() }
+        for _ in 0..<6 where !volleyball.isHittable { app.swipeUp() }
+        XCTAssertTrue(volleyball.isHittable, app.debugDescription)
+        volleyball.tap()
+        app.buttons["sports_setup_start"].tap()
+
+        let more = app.buttons["scoreboard_menu_button"]
+        let whistle = app.buttons["volleyball_whistle_button"]
+        XCTAssertTrue(whistle.waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertTrue(more.isHittable)
+        XCTAssertLessThan(whistle.frame.maxX, more.frame.minX)
+        XCTAssertLessThan(more.frame.minX - whistle.frame.maxX, 24)
+        XCTAssertEqual(whistle.frame.midY, more.frame.midY, accuracy: 2)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Volleyball whistle beside More"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        let left = app.staticTexts["rally_score_left"]
+        let right = app.staticTexts["rally_score_right"]
+        XCTAssertEqual(left.label, "0")
+        XCTAssertEqual(right.label, "0")
+        whistle.tap()
+        XCTAssertEqual(left.label, "0")
+        XCTAssertEqual(right.label, "0")
+        XCTAssertTrue(more.isHittable)
+    }
+}
+
+extension MainFlowUITests {
     func testBadmintonOpeningCourtSimplifiedChineseAndSingles() throws {
         let app = XCUIApplication()
         app.launchArguments += UITestLocale.launchArguments(UITestLocale.zhHans) + [
