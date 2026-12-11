@@ -1,5 +1,7 @@
 import XCTest
+import PersistenceCore
 import ScoreCore
+import SessionCore
 @testable import jifen
 
 /// 羽毛球双打开赛站位：预览座位映射与确认后的落库必须一致，

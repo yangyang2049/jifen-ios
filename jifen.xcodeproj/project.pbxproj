@@ -63,6 +63,7 @@
 		D670D0030000000000000002 /* DuoTimerWalkthroughUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D670D0030000000000000001 /* DuoTimerWalkthroughUITests.swift */; };
 		D987C048DDD2CFB6D1560D48 /* jifenUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC914C3D9245625EBEA43CF8 /* jifenUITests.swift */; };
 		E10000000000000000000002 /* RallySessionStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000001 /* RallySessionStoreTests.swift */; };
+		E391361A55CF44D0A49CFB33 /* BadmintonOpeningCourtTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E391361A55CF44D0A49CFB32 /* BadmintonOpeningCourtTests.swift */; };
 		E10000000000000000000004 /* BoardTimerConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000003 /* BoardTimerConfigTests.swift */; };
 		E20000000000000000000002 /* RecordRecapUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E20000000000000000000001 /* RecordRecapUITests.swift */; };
 		E925086AC2DF541DDDFC17C9 /* PickleballTargetScoreSetupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43CCE66F82DF4346759C6C83 /* PickleballTargetScoreSetupTests.swift */; };
@@ -198,6 +199,7 @@
 		D8B51BCB1FC8EEE1F9DFA4A8 /* jifenUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = jifenUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		DF4CE2EEF5E63287FE52FB39 /* GroupBilliardsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupBilliardsUITests.swift; sourceTree = "<group>"; };
 		E10000000000000000000001 /* RallySessionStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RallySessionStoreTests.swift; sourceTree = "<group>"; };
+		E391361A55CF44D0A49CFB32 /* BadmintonOpeningCourtTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BadmintonOpeningCourtTests.swift; sourceTree = "<group>"; };
 		E10000000000000000000003 /* BoardTimerConfigTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardTimerConfigTests.swift; sourceTree = "<group>"; };
 		E20000000000000000000001 /* RecordRecapUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordRecapUITests.swift; sourceTree = "<group>"; };
 		E90000000000000000000001 /* jifenWatch Watch AppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "jifenWatch Watch AppUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -389,6 +391,7 @@
 				D44000000000000000000001 /* TimerAndToolOfflineTests.swift */,
 				07D82E75ABD730744578E876 /* ScheduleModelTests.swift */,
 				E10000000000000000000001 /* RallySessionStoreTests.swift */,
+				E391361A55CF44D0A49CFB32 /* BadmintonOpeningCourtTests.swift */,
 				E10000000000000000000003 /* BoardTimerConfigTests.swift */,
 				F20000000000000000000001 /* ScoreboardCatalogTests.swift */,
 				F30000000000000000000001 /* RandomTeamAssignmentTests.swift */,
@@ -853,6 +856,7 @@
 				D44000000000000000000002 /* TimerAndToolOfflineTests.swift in Sources */,
 				B27931C15EF1056A3BF7C5E2 /* ScheduleModelTests.swift in Sources */,
 				E10000000000000000000002 /* RallySessionStoreTests.swift in Sources */,
+				E391361A55CF44D0A49CFB33 /* BadmintonOpeningCourtTests.swift in Sources */,
 				E10000000000000000000004 /* BoardTimerConfigTests.swift in Sources */,
 				F20000000000000000000002 /* ScoreboardCatalogTests.swift in Sources */,
 				F30000000000000000000002 /* RandomTeamAssignmentTests.swift in Sources */,
