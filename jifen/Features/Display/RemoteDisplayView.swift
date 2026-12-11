@@ -91,6 +91,8 @@ struct RemoteDisplayView: View {
                     projection: .synchronizedDisplay,
                     multiScoreAnchorPlayer: multiScoreViewerAnchor,
                     onMultiScorePage: multiScorePageCallback(for: state),
+                    // 断线/离开时状态横幅优先，休息时间条让位（对齐安卓 controllerStatus 判定）。
+                    restBarEnabled: session.controllerStatus == .none || session.controllerStatus == .away,
                     onExit: exitImmediately
                 )
                 .id("\(state.gameType)-\(state.layoutKind.rawValue)")

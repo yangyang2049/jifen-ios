@@ -141,7 +141,8 @@ enum DisplaySnapshotFixture {
     private static func rest(
         kind: String,
         phase: String = "countdown",
-        remainingSeconds: Int
+        remainingSeconds: Int,
+        durationSeconds: Int? = nil
     ) -> ScoreboardDisplayRest {
         ScoreboardDisplayRest(
             kind: kind,
@@ -149,7 +150,8 @@ enum DisplaySnapshotFixture {
             remainingSeconds: remainingSeconds,
             isRunning: true,
             updatedWallClockMilliseconds: nowMilliseconds,
-            sport: "pingpong"
+            sport: "pingpong",
+            durationSeconds: durationSeconds ?? remainingSeconds
         )
     }
 

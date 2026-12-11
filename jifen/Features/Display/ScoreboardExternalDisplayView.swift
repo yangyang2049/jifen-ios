@@ -577,6 +577,9 @@ struct ScoreboardExternalLiveView: View {
     /// 接收端分页回调（目标屏的锚点玩家）。为本机投屏时为 nil：大屏只有圆点。
     var onMultiScorePage: ((Int) -> Void)? = nil
 
+    /// 休息时间条是否允许出现：接收端 left/disconnected 时由外层连接横幅接管，置 false。
+    var restBarEnabled: Bool = true
+
     var onExit: (() -> Void)? = nil
 
     private var template: ScoreboardExternalTemplate {
@@ -628,8 +631,13 @@ struct ScoreboardExternalLiveView: View {
 
                 if !usesPhoto { topChrome }
 
-                if let rest = state.rest {
-                    ScoreboardExternalRestOverlay(rest: rest, viewport: proxy.size, projection: projection)
+                if let rest = state.rest, showsRestBar(twoSideModel: twoSideModel) {
+                    ScoreboardExternalRestBar(
+                        rest: rest,
+                        viewport: proxy.size,
+                        projection: projection,
+                        bottomReserve: twoSideModel?.contentBottomInset ?? 0
+                    )
                 }
                 if state.result?.ended == true, template != .shotTrainingGrid {
                     resultOverlay(viewport: proxy.size)
@@ -639,6 +647,14 @@ struct ScoreboardExternalLiveView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("external_display_live_\(state.layoutKind.rawValue)")
+    }
+
+    /// 休息时间条优先级（对齐安卓 DisplayScoreboardView）：完赛隐藏、篮球钟占住底部时钟区时
+    /// 隐藏、连接状态横幅（left/disconnected）优先。
+    private func showsRestBar(twoSideModel: DisplayTwoSideRenderModel?) -> Bool {
+        guard restBarEnabled else { return false }
+        guard state.result?.ended != true else { return false }
+        return twoSideModel?.basketballClockVisible != true
     }
 
     private var photoScene: some View {
@@ -3650,61 +3666,79 @@ private struct ScoreboardExternalBadmintonMarkerLayer: View {
     }
 }
 
-private struct ScoreboardExternalRestOverlay: View {
+/// 显示端/只读端休息时间条（1:1 对齐安卓 OfficialBreakDisplayBar）：
+/// 比分下方、底部居中的被动信息条，无按钮、不吃点击、不遮比分。
+private struct ScoreboardExternalRestBar: View {
     let rest: ScoreboardDisplayRest
     let viewport: CGSize
     let projection: ScoreboardExternalProjection
+    /// 本机投屏底部浮层预留（对齐安卓 bottomOverlayInset：篮球时钟/九球追分带占位）。
+    var bottomReserve: CGFloat = 0
 
     var body: some View {
-        // 1:1 对齐安卓显示端 OfficialBreakPill（showAction=false，scale=1f）：
-        // 8% 黑遮罩保持比分可见，深色圆角卡 + 绿色 mm:ss 倒计时。
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let now = Int64(context.date.timeIntervalSince1970 * 1_000)
             let clockText = restClockText(now: now)
             let scale = projection.isLocalProjection
                 ? DisplayTypographyResolver.chromeScale(for: viewport).clamped(1, 1.5)
                 : 1
-            let titleLines = officialBreakTitle.components(separatedBy: " · ")
-            ZStack {
-                Color.black.opacity(0.08).ignoresSafeArea()
-                VStack(spacing: 10 * scale) {
-                    VStack(spacing: 2 * scale) {
-                        Text(titleLines[0])
-                            .font(.system(size: 18 * scale, weight: .medium))
-                            .foregroundColor(.white)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity)
-                            .multilineTextAlignment(.center)
-                        if titleLines.count > 1 {
-                            Text(titleLines.dropFirst().joined(separator: " · "))
-                                .font(.system(size: 16 * scale, weight: .medium))
-                                .foregroundColor(.white)
-                                .lineLimit(2)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity)
-                                .multilineTextAlignment(.center)
-                        }
-                    }
+            VStack(spacing: 6 * scale) {
+                HStack(spacing: 10 * scale) {
+                    Text(officialBreakTitle)
+                        .font(.system(size: 14 * scale, weight: .medium))
+                        .foregroundColor(.white.opacity(0.86))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                     Text(clockText)
-                        .font(.system(size: 44 * scale, weight: .bold, design: .monospaced))
+                        .font(.system(size: 20 * scale, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundColor(Color(red: 0x31 / 255, green: 0xD1 / 255, blue: 0x58 / 255))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
-                .padding(.horizontal, 24 * scale)
-                .padding(.vertical, 14 * scale)
-                .frame(width: min(viewport.width * 0.9, 360 * scale))
-                .background(
-                    Color(red: 0x0C / 255, green: 0x0C / 255, blue: 0x0E / 255).opacity(0.8),
-                    in: RoundedRectangle(cornerRadius: 32 * scale, style: .continuous)
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: 32 * scale, style: .continuous)
-                        .stroke(.white.opacity(0.16), lineWidth: max(1, scale))
+                if let fraction = progressFraction(now: now) {
+                    progressBar(fraction: fraction, scale: scale)
                 }
-                .shadow(color: .black.opacity(0.35), radius: 14 * scale, y: 6 * scale)
+            }
+            .padding(.horizontal, 12 * scale)
+            .padding(.top, 6 * scale)
+            .padding(.bottom, 8 * scale)
+            .background(
+                RoundedRectangle(cornerRadius: 12 * scale, style: .continuous)
+                    .fill(Color(red: 0x0D / 255, green: 0x14 / 255, blue: 0x10 / 255).opacity(0.74))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12 * scale, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.13), lineWidth: max(1, scale))
+            )
+            // 按内容自适应宽度（不撑满），上限 252*scale。
+            .frame(maxWidth: 252 * scale)
+            .fixedSize(horizontal: true, vertical: false)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .padding(.bottom, bottomReserve + 12 * scale)
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// 进度条（对齐安卓 OfficialBreakProgress）：2pt 高，绿色 58%，无时限不显示。
+    private func progressBar(fraction: Double, scale: CGFloat) -> some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(Color.white.opacity(0.13))
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(Color(red: 0x30 / 255, green: 0xD1 / 255, blue: 0x58 / 255).opacity(0.58))
+                    .frame(width: max(0, proxy.size.width * CGFloat(min(max(fraction, 0), 1))))
             }
         }
+        .frame(height: 2)
+    }
+
+    /// 只在“有时限”的休息显示进度条：正计时（羽毛球医疗中断）/ 时长未知返回 nil。
+    private func progressFraction(now: Int64) -> Double? {
+        guard rest.countUp != true, let duration = rest.durationSeconds, duration > 0 else { return nil }
+        let remaining = rest.projectedRemainingSeconds(atWallClockMilliseconds: now)
+        return Double(min(max(0, remaining), duration)) / Double(duration)
     }
 
     private var officialBreakTitle: String {
