@@ -697,7 +697,8 @@ struct ScoreboardExternalLiveView: View {
                         timeScale: projection.isLocalProjection
                             ? (min(proxy.size.width, proxy.size.height) / 360).clamped(1.5, 2)
                             : DisplayTypographyResolver.chromeScale(for: proxy.size),
-                        animateIdleClock: animateIdleClock
+                        animateIdleClock: animateIdleClock,
+                        footballCountsDown: state.gameType == "football_5v5"
                     )
                     .padding(.top, clockTopInset)
                 }
@@ -3401,10 +3402,11 @@ private struct ScoreboardExternalClockView: View {
     let fontCode: String
     let timeScale: CGFloat
     let animateIdleClock: Bool
+    let footballCountsDown: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(.periodic(from: .now, by: footballCountsDown && clock.isRunning ? 0.1 : 1)) { context in
             let projectedMs = clock.projectedMilliseconds(
                 atWallClockMilliseconds: Int64(context.date.timeIntervalSince1970 * 1_000)
             )
@@ -3422,7 +3424,9 @@ private struct ScoreboardExternalClockView: View {
                                 stageColor(football.half),
                                 in: RoundedRectangle(cornerRadius: 6 * timeScale)
                             )
-                        Text(formatMilliseconds(football.mainElapsedMs))
+                        Text(footballCountsDown
+                            ? formatFootballCountdownTenths(remainingMilliseconds: football.mainTimeMs)
+                            : formatMilliseconds(football.mainTimeMs))
                             .font(font(size: 22 * timeScale))
                         if football.injuryElapsedMs > 0 {
                             Text("+\(formatMilliseconds(football.injuryElapsedMs))")
@@ -3455,7 +3459,7 @@ private struct ScoreboardExternalClockView: View {
     }
 
     /// 对齐安卓 resolveFootballClockPresentation：用数字字段投影足球阶段时钟。
-    private func footballPresentation(projectedMs: Int64) -> (half: Int, mainElapsedMs: Int64, injuryElapsedMs: Int64)? {
+    private func footballPresentation(projectedMs: Int64) -> (half: Int, mainTimeMs: Int64, injuryElapsedMs: Int64)? {
         guard let half = clock.footballHalf, (1...4).contains(half),
               let halfLengthMs = clock.footballHalfLengthMs, halfLengthMs > 0 else {
             return nil
@@ -3463,9 +3467,11 @@ private struct ScoreboardExternalClockView: View {
         let injuryTargetMs = max(0, clock.footballInjuryTargetMs ?? 0)
         let totalLimitMs = halfLengthMs + injuryTargetMs
         let cappedElapsedMs = min(max(0, projectedMs), totalLimitMs)
+        let mainElapsedMs = min(cappedElapsedMs, halfLengthMs)
+        let mainTimeMs = footballCountsDown ? halfLengthMs - mainElapsedMs : mainElapsedMs
         return (
             half: half,
-            mainElapsedMs: min(cappedElapsedMs, halfLengthMs),
+            mainTimeMs: mainTimeMs,
             injuryElapsedMs: max(0, cappedElapsedMs - halfLengthMs)
         )
     }

@@ -5,6 +5,27 @@ import Testing
 @Suite struct FootballMatchReducerTests {
     private let reducer = FootballMatchReducer()
 
+    @Test func futsalDisplaysTenthsAcrossKickoffPauseAndExpiry() {
+        let initial = FootballMatchReducer.initial(
+            leftName: "Home", rightName: "Away", isFiveAside: true, halfLengthSeconds: 60, at: 1_000
+        )
+        func clockText(_ state: FootballMatchState, at time: Int64) -> String {
+            formatFootballCountdownTenths(
+                remainingMilliseconds: 60_000 - state.displayElapsedMilliseconds(at: time)
+            )
+        }
+
+        #expect(clockText(initial, at: 1_000) == "01:00.0")
+        let running = reducer.reduce(state: initial, intent: .startClock, at: 1_000).state
+        #expect(clockText(running, at: 1_250) == "00:59.8")
+        let paused = reducer.reduce(state: running, intent: .pauseClock, at: 1_250).state
+        #expect(clockText(paused, at: 8_000) == "00:59.8")
+        let resumed = reducer.reduce(state: paused, intent: .startClock, at: 8_000).state
+        #expect(resumed.displayElapsedMilliseconds(at: 8_750) == 1_000)
+        #expect(clockText(resumed, at: 67_749) == "00:00.1")
+        #expect(clockText(resumed, at: 67_750) == "00:00.0")
+    }
+
     @Test func elevenAsideStartsAutomaticallyAndFiveAsideWaitsForKickOff() {
         let eleven = FootballMatchReducer.initial(leftName: "Home", rightName: "Away", at: 1_000)
         #expect(eleven.timer.halfLengthSeconds == 2_700)

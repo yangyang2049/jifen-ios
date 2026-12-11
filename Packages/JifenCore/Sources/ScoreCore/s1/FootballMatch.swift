@@ -47,7 +47,8 @@ public struct FootballMatchState: Codable, Equatable, Sendable {
         )
         self.stoppageHistory = isFiveAside ? [] : stoppageHistory.filter { $0 > 0 }
         self.isFiveAside = isFiveAside
-        self.kickedOff = kickedOff ?? (!isFiveAside || timer.isRunning || timer.elapsedSeconds > 0 || timer.stage > 1)
+        self.kickedOff = kickedOff ?? (!isFiveAside || timer.isRunning || timer.elapsedSeconds > 0 ||
+                                        elapsedSubsecondMilliseconds > 0 || timer.stage > 1)
         self.sidesSwapped = sidesSwapped
         self.finished = finished
         self.elapsedSubsecondMilliseconds = min(999, max(0, elapsedSubsecondMilliseconds))
@@ -84,6 +85,11 @@ public extension FootballMatchState {
         FootballMatchReducer.displayElapsedSeconds(state: self, at: epochMilliseconds)
     }
 
+    /// Projects the same anchor as the reducer, including its subsecond carry.
+    func displayElapsedMilliseconds(at epochMilliseconds: Int64) -> Int64 {
+        FootballMatchReducer.displayElapsedMilliseconds(state: self, at: epochMilliseconds)
+    }
+
     /// 当前半场常规时间内的显示秒数（封顶到半场长度）。
     func mainDisplaySeconds(at epochMilliseconds: Int64) -> Int {
         min(displayElapsedSeconds(at: epochMilliseconds), currentPeriodLengthSeconds)
@@ -105,6 +111,16 @@ public extension FootballMatchState {
     /// 11 人制允许补时与加时。
     var allowsStoppageTime: Bool { !isFiveAside }
     var allowsExtraTime: Bool { !isFiveAside }
+}
+
+/// Futsal's remaining time rounded up to the next tenth until it actually reaches zero.
+public func formatFootballCountdownTenths(remainingMilliseconds: Int64) -> String {
+    let remaining = max(0, remainingMilliseconds)
+    let tenths = remaining / 100 + (remaining % 100 == 0 ? 0 : 1)
+    let minutes = tenths / 600
+    let seconds = (tenths / 10) % 60
+    let fraction = tenths % 10
+    return "\(minutes < 10 ? "0" : "")\(minutes):\(seconds < 10 ? "0" : "")\(seconds).\(fraction)"
 }
 
 public enum FootballMatchIntent: Codable, Equatable, Sendable {
@@ -164,6 +180,12 @@ public struct FootballMatchReducer: DomainReducer {
 
     public static func displayElapsedSeconds(state: FootballMatchState, at epochMilliseconds: Int64) -> Int {
         elapsedTime(in: state, at: epochMilliseconds).seconds
+    }
+
+    public static func displayElapsedMilliseconds(state: FootballMatchState, at epochMilliseconds: Int64) -> Int64 {
+        let elapsed = elapsedTime(in: state, at: epochMilliseconds)
+        let fraction = Int64(elapsed.milliseconds)
+        return min(Int64(elapsed.seconds), (Int64.max - fraction) / 1_000) * 1_000 + fraction
     }
 
     /// Materializes the running clock without recording an intent.

@@ -162,7 +162,7 @@ struct FootballScoreboardView: View {
                             "clockStageTitle": .string(clockStageTitle)
                         ],
                         clock: ScoreboardDisplayClock(
-                            elapsedMilliseconds: Int64(viewModel.clockElapsedSeconds * 1_000),
+                            elapsedMilliseconds: viewModel.clockDisplayElapsedMilliseconds,
                             isRunning: viewModel.clockIsRunning,
                             anchorWallClockMilliseconds: Int64(Date().timeIntervalSince1970 * 1_000),
                             label: clockStageTitle,
@@ -673,7 +673,18 @@ struct FootballScoreboardView: View {
     }
 
     /// 计时条保持固定，停表时只提示可以点击的播放图标。
+    @ViewBuilder
     private var footballClockCapsule: some View {
+        if isFiveAside && viewModel.clockIsRunning && !viewModel.gameFinished {
+            TimelineView(.periodic(from: .now, by: 0.1)) { _ in
+                clockCapsule(text: viewModel.formattedClock())
+            }
+        } else {
+            clockCapsule(text: viewModel.formattedClock())
+        }
+    }
+
+    private func clockCapsule(text: String) -> some View {
         let canToggle = viewModel.allowsManualClockPause && !viewModel.clockPeriodCompleted
             && !viewModel.gameFinished && !scoringLocked
         return HStack(spacing: 10) {
@@ -684,7 +695,7 @@ struct FootballScoreboardView: View {
                 .padding(.vertical, 2)
                 .background(clockStageAccent, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
 
-            Text(viewModel.formattedClock())
+            Text(text)
                 .font(.system(size: 22, weight: .heavy))
                 .monospacedDigit()
                 .foregroundStyle(.white)
@@ -721,7 +732,7 @@ struct FootballScoreboardView: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(clockStageTitle) \(viewModel.formattedClock())")
+        .accessibilityLabel("\(clockStageTitle) \(text)")
         .accessibilityAddTraits(canToggle ? [.isButton] : [])
         .accessibilityIdentifier("football_timer_toggle")
     }

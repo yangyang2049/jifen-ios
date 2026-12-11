@@ -15,6 +15,7 @@ struct FootballResumeStateV2: Codable {
     var schemaVersion = currentSchemaVersion
     let lineScore: LineScoreResumeState
     var timer: FootballTimerStateV2
+    var elapsedSubsecondMilliseconds: Int? = nil
 }
 
 @Observable
@@ -83,13 +84,26 @@ class FootballViewModel: LineScoreViewModel {
             at: confirmedLinkedState == nil ? localClockMilliseconds : linkedDisplayEpochMilliseconds
         )
     }
-    var clockMainDisplaySeconds: Int { min(clockElapsedSeconds, clockPeriodLengthSeconds) }
+    var clockDisplayElapsedMilliseconds: Int64 {
+        guard gameType == .football5v5 else { return Int64(clockElapsedSeconds) * 1_000 }
+        let sample = confirmedLinkedState == nil ? localClockMilliseconds : Self.wallClockMilliseconds()
+        return activeFootballState.displayElapsedMilliseconds(at: sample)
+    }
+
+    var clockMainDisplaySeconds: Int {
+        let elapsed = min(clockElapsedSeconds, clockPeriodLengthSeconds)
+        return gameType == .football5v5 ? clockPeriodLengthSeconds - elapsed : elapsed
+    }
     var clockStoppageElapsedSeconds: Int { max(0, clockElapsedSeconds - clockPeriodLengthSeconds) }
     var clockPeriodCompleted: Bool { clockIsTimeUp }
     var allowsManualClockPause: Bool { activeFootballState.allowsManualClockPause }
     var allowsStoppageTime: Bool { activeFootballState.allowsStoppageTime }
 
     func formattedClock() -> String {
+        if gameType == .football5v5 {
+            let remaining = Int64(clockPeriodLengthSeconds) * 1_000 - clockDisplayElapsedMilliseconds
+            return formatFootballCountdownTenths(remainingMilliseconds: remaining)
+        }
         let seconds = max(0, clockMainDisplaySeconds)
         return String(format: "%02d:%02d", seconds / 60, seconds % 60)
     }
@@ -158,12 +172,22 @@ class FootballViewModel: LineScoreViewModel {
 
     func restoreFootballSession(_ resumeState: FootballResumeStateV2) {
         restoreSession(resumeState.lineScore)
-        // Read the shipped V2 timer with its original upgrade semantics.
-        var restored = FootballMatchClockSession(state: resumeState.timer, gameType: gameType)
-        restored.reconcileAfterRestore()
-        var timer = restored.state
-        timer.savedWallClockMilliseconds = localClockMilliseconds
-        standaloneState = makeStandaloneState(timer: timer)
+        if gameType == .football5v5 {
+            var restored = makeStandaloneState(
+                timer: resumeState.timer, elapsedSubsecondMilliseconds: resumeState.elapsedSubsecondMilliseconds ?? 0
+            )
+            if restored.timer.savedWallClockMilliseconds > 0 {
+                restored = FootballMatchReducer.settleClock(state: restored, at: Self.wallClockMilliseconds())
+            }
+            restored.timer.savedWallClockMilliseconds = localClockMilliseconds
+            standaloneState = restored
+        } else {
+            var restored = FootballMatchClockSession(state: resumeState.timer, gameType: gameType)
+            restored.reconcileAfterRestore()
+            var timer = restored.state
+            timer.savedWallClockMilliseconds = localClockMilliseconds
+            standaloneState = makeStandaloneState(timer: timer)
+        }
         clockFeedback.align(
             state: standaloneState,
             elapsedSeconds: clockElapsedSeconds,
@@ -202,11 +226,14 @@ class FootballViewModel: LineScoreViewModel {
         clockRevision &+= 1
     }
 
-    private func makeStandaloneState(timer: FootballTimerStateV2) -> FootballMatchState {
+    private func makeStandaloneState(
+        timer: FootballTimerStateV2, elapsedSubsecondMilliseconds: Int = 0
+    ) -> FootballMatchState {
         FootballMatchState(
             leftName: leftTeam.name, rightName: rightTeam.name, leftScore: leftTeam.score,
             rightScore: rightTeam.score, timer: timer, isFiveAside: gameType == .football5v5,
-            sidesSwapped: sidesSwapped, finished: gameFinished
+            sidesSwapped: sidesSwapped, finished: gameFinished,
+            elapsedSubsecondMilliseconds: elapsedSubsecondMilliseconds
         )
     }
 
@@ -417,7 +444,7 @@ class FootballViewModel: LineScoreViewModel {
             || leftTeam.score != 0
             || rightTeam.score != 0
             || standaloneState.timer.stage != 1
-            || clockElapsedSeconds > 0
+            || clockDisplayElapsedMilliseconds > 0
             || standaloneState.timer.stoppageSeconds.contains(where: { $0 > 0 })
             || finished
         guard hasProgress else { return }
@@ -427,14 +454,17 @@ class FootballViewModel: LineScoreViewModel {
             undoHistory: resumeHistory,
             intentTimeline: controller?.getGameActions() ?? []
         )
-        var persistedTimer = FootballMatchReducer.settleClock(
-            state: standaloneState, at: localClockMilliseconds
-        ).timer
-        persistedTimer.savedWallClockMilliseconds = Self.wallClockMilliseconds()
+        let savedWallClock = Self.wallClockMilliseconds()
+        let settled = FootballMatchReducer.settleClock(state: standaloneState, at: localClockMilliseconds)
+        var persistedTimer = settled.timer
+        persistedTimer.savedWallClockMilliseconds = savedWallClock
         if finished {
             persistedTimer.isRunning = false
         }
-        let footballResume = FootballResumeStateV2(lineScore: resumeState, timer: persistedTimer)
+        let footballResume = FootballResumeStateV2(
+            lineScore: resumeState, timer: persistedTimer,
+            elapsedSubsecondMilliseconds: gameType == .football5v5 ? settled.elapsedSubsecondMilliseconds : nil
+        )
 
         controller?.saveRealtimeRecord(
             id: recordID,
