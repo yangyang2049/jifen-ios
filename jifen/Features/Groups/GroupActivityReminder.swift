@@ -10,8 +10,20 @@ nonisolated struct GroupReminderDestination: Identifiable, Equatable, Sendable {
     static let shared = GroupActivityReminder()
     var destination: GroupReminderDestination?
     private let defaults: UserDefaults
+    // Notification removal can synchronously wait for the system service.
+    // Serialize it with replacement requests without blocking the main actor.
+    private let notificationQueue = DispatchQueue(label: "jifen.group.activity-reminders", qos: .utility)
+
+    private func cancelNotification(_ identifier: String, delivered: Bool = false) {
+        notificationQueue.async {
+            let center = UNUserNotificationCenter.current()
+            center.removePendingNotificationRequests(withIdentifiers: [identifier])
+            if delivered { center.removeDeliveredNotifications(withIdentifiers: [identifier]) }
+        }
+    }
+
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
-    private struct Reminder: Codable {
+    private nonisolated struct Reminder: Codable, Sendable, Equatable {
         var accountID: String; var groupID: String; var activityID: String
         var title: String; var place: String; var startsAt: Int64
         var identifier: String { "group.activity." + Data("\(accountID):\(groupID):\(activityID)".utf8).base64EncodedString() }
@@ -35,10 +47,10 @@ nonisolated struct GroupReminderDestination: Identifiable, Equatable, Sendable {
             let fire = Date(timeIntervalSince1970: Double(row.startsAt) / 1000 - 900)
             guard fire > Date() else { throw ReminderError.tooLate }
             try await schedule(row)
-            guard store.matchesIdentity(accountID, revision: revision) else { center.removePendingNotificationRequests(withIdentifiers: [row.identifier]); throw GroupFlowError.staleSession }
+            guard store.matchesIdentity(accountID, revision: revision) else { cancelNotification(row.identifier); throw GroupFlowError.staleSession }
             var current = rows; current.removeAll { $0.accountID == accountID && $0.activityID == activity.id }; current.append(row); rows = current
         } else {
-            center.removePendingNotificationRequests(withIdentifiers: [row.identifier])
+            cancelNotification(row.identifier)
             rows.removeAll { $0.accountID == accountID && $0.activityID == activity.id }
         }
     }
@@ -47,12 +59,22 @@ nonisolated struct GroupReminderDestination: Identifiable, Equatable, Sendable {
         guard store.accountID == row.accountID else { throw GroupFlowError.staleSession }
         let fire = Date(timeIntervalSince1970: Double(row.startsAt) / 1000 - 900)
         guard fire > Date() else { return }
-        let content = UNMutableNotificationContent()
-        content.title = row.title; content.body = groupText("reminder_body", "Your activity starts in 15 minutes.") + " " + row.place; content.sound = .default
-        content.userInfo = ["groupAccountID": row.accountID, "groupID": row.groupID, "groupActivityID": row.activityID]
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, fire.timeIntervalSinceNow), repeats: false)
-        try await UNUserNotificationCenter.current().add(.init(identifier: row.identifier, content: content, trigger: trigger))
-        guard store.matchesIdentity(row.accountID, revision: revision) else { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [row.identifier]); throw GroupFlowError.staleSession }
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            notificationQueue.async {
+                let content = UNMutableNotificationContent()
+                content.title = row.title
+                content.body = groupText("reminder_body", "Your activity starts in 15 minutes.") + " " + row.place
+                content.sound = .default
+                content.userInfo = ["groupAccountID": row.accountID, "groupID": row.groupID, "groupActivityID": row.activityID]
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, fire.timeIntervalSinceNow), repeats: false)
+                let request = UNNotificationRequest(identifier: row.identifier, content: content, trigger: trigger)
+                UNUserNotificationCenter.current().add(request) { error in
+                    if let error { continuation.resume(throwing: error) }
+                    else { continuation.resume() }
+                }
+            }
+        }
+        guard store.matchesIdentity(row.accountID, revision: revision) else { cancelNotification(row.identifier); throw GroupFlowError.staleSession }
     }
     func synchronize(accountID: String, group: ScoreGroup, memberID: String, activities: [GroupActivity]?) {
         guard group.isActive else { clearGroup(group.id, accountID: accountID); return }
@@ -63,15 +85,17 @@ nonisolated struct GroupReminderDestination: Identifiable, Equatable, Sendable {
             if activity.startsAt != row.startsAt || activity.place != row.place || activity.title != row.title {
                 let updated = Reminder(accountID: row.accountID, groupID: row.groupID, activityID: row.activityID,
                     title: activity.title, place: activity.place, startsAt: activity.startsAt)
-                UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [row.identifier])
+                cancelNotification(row.identifier)
                 rows = rows.filter { $0.identifier != row.identifier } + [updated]
-                Task { try? await schedule(updated) }
+                Task {
+                    guard rows.contains(updated) else { return }
+                    try? await schedule(updated)
+                }
             }
         }
     }
     private func remove(_ row: Reminder) {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [row.identifier]); center.removeDeliveredNotifications(withIdentifiers: [row.identifier])
+        cancelNotification(row.identifier, delivered: true)
         rows.removeAll { $0.identifier == row.identifier }
     }
     func clearAccount(previous accountID: String?) {

@@ -1472,8 +1472,8 @@ final class MainFlowUITests: XCTestCase {
         let app = launchApp()
         XCTAssertTrue(waitForTabNavigationReady(in: app, timeout: 8))
 
-        let names = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Common Names")).firstMatch
-        let places = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Common Places")).firstMatch
+        let names = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Saved Names")).firstMatch
+        let places = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Saved Places")).firstMatch
         XCTAssertTrue(names.waitForExistence(timeout: 5))
         let screenWidth = app.windows.firstMatch.frame.width
         XCTAssertTrue(places.exists)
@@ -3468,12 +3468,12 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(newGame.waitForExistence(timeout: 8), "New Game entry missing")
         newGame.tap()
 
-        let basketball = app.buttons.matching(
-            NSPredicate(format: "label CONTAINS %@", "Basketball")
-        ).firstMatch
+        let basketball = app.descendants(matching: .any)["new_game_option_basketball"]
         XCTAssertTrue(basketball.waitForExistence(timeout: 6), "Basketball game entry missing")
         basketball.tap()
 
+        let guide = app.buttons["linked_score_watch_start_guide_close"]
+        if guide.waitForExistence(timeout: 1.5) { guide.tap() }
         let start = app.buttons["sports_setup_start"]
         XCTAssertTrue(start.waitForExistence(timeout: 6), "Basketball setup did not open")
 
@@ -3910,7 +3910,7 @@ extension MainFlowUITests {
         let app = launchApp()
         defer { app.terminate() }
 
-        let catalog = app.buttons["main_tab_2"]
+        let catalog = app.tabBars.buttons["Score"]
         XCTAssertTrue(catalog.waitForExistence(timeout: 8))
         catalog.tap()
         let football = app.descendants(matching: .any)["scoreboard_catalog_football"]

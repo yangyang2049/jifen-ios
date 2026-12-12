@@ -1205,7 +1205,7 @@ private func scoreboardRecordParticipants(gameType: GameType, from extraData: [S
 
 // MARK: - AnyCodable Helper
 
-struct AnyCodable: Codable {
+nonisolated struct AnyCodable: Codable {
     let value: Any
 
     init(_ value: Any) {
@@ -1300,7 +1300,7 @@ extension AnyCodable: Equatable {
     }
 }
 
-private func anyCodableEqual(_ lhs: Any, _ rhs: Any) -> Bool {
+nonisolated private func anyCodableEqual(_ lhs: Any, _ rhs: Any) -> Bool {
     if lhs is NSNull || rhs is NSNull { return lhs is NSNull && rhs is NSNull }
     switch (lhs, rhs) {
     case let (lhs as Bool, rhs as Bool): return lhs == rhs

@@ -82,7 +82,7 @@ struct FirstRunFlow: View {
             await manager.loadProducts()
             AppAnalytics.track(.onboardingOffer, parameters: [.actionName: .string("offer_check"), .result: .string(hasOffer ? "available" : "unavailable")])
         }
-        .alert(Text("save_failed"), isPresented: $saveError) { Button("confirm") {} }
+        .alert(Text("scoreboard_save_failed"), isPresented: $saveError) { Button("confirm") {} }
     }
 
     private var purchaseBusy: Bool { if case .purchasing = manager.state { return true }; return false }

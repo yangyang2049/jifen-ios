@@ -69,7 +69,7 @@ func randomTeamGroupLabel(_ index: Int) -> String {
  no fixed player cap and no scrolling: an area shorter than two rows holds no playable
  cells at all.
  */
-enum RandomTeamPairing {
+nonisolated enum RandomTeamPairing {
     /// Hard floor for a touch row (two rows fit in 108pt with a 12pt gap).
     static let minRowHeight: CGFloat = 48
 
@@ -189,14 +189,14 @@ enum RandomTeamPairing {
     }
 }
 
-enum RandomTeamPairPhase {
+nonisolated enum RandomTeamPairPhase: Sendable {
     case waiting
     case drawing
     case complete
 }
 
 /// One pairing round: numbers, currently held cells and the hold/draw phase.
-struct RandomTeamPairRound: Equatable {
+nonisolated struct RandomTeamPairRound: Equatable, Sendable {
     let playerCount: Int
     private(set) var numbers: [Int]
     private(set) var pickedCells: Set<Int>

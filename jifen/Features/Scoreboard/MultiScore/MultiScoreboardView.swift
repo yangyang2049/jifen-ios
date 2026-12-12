@@ -73,7 +73,6 @@ struct MultiScoreboardView: View {
 
     @State private var roomEditBase: MultiPlayerItem?
     @State private var roomDialogFrame: CoScoreProjectState?
- = nil
 
     @State private var players: [MultiPlayerItem]
     @State private var history: [MultiScoreUndoEntry] = []

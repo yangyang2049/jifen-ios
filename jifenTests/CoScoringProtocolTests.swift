@@ -252,6 +252,91 @@ final class CoScoringProtocolTests: XCTestCase {
         XCTAssertEqual(CoScoreRoomCode.sixDigits(nil), "")
     }
 
+    private func seedRecovery(_ defaults: UserDefaults, owner: String, match: String, legacy: Bool = false) throws {
+        let saved = CoScoringSession.Recovery(
+            matchId: match, shortCode: "123456", role: "host", started: true,
+            redName: "Red", blueName: "Blue", protocolVersion: 2, confirmedRed: 11, confirmedBlue: 8,
+            accountId: legacy ? nil : owner
+        )
+        defaults.set(try JSONEncoder().encode(saved), forKey: "coScoring.recovery." + owner)
+    }
+
+    func testLateRoomErrorCannotForgetTheNextAccountsRecovery() async throws {
+        let suite = "room-accounts-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        try seedRecovery(defaults, owner: "A", match: "old", legacy: true)
+        try seedRecovery(defaults, owner: "B", match: "current")
+        var owner: String? = "A"
+        let session = CoScoringSession(defaults: defaults, currentAccount: { owner }) { _, _ in
+            owner = "B"
+            throw APIClientError.server(status: 410, code: "SESSION_ENDED", message: nil, nextAvailableAt: nil)
+        }
+        session.accountDidChange()
+        XCTAssertEqual(session.recovery?.matchId, "old")
+        let resumed = await session.resumeFromRecovery()
+        XCTAssertFalse(resumed)
+        session.accountDidChange()
+        XCTAssertEqual(session.recovery?.matchId, "current")
+        owner = nil
+        session.accountDidChange()
+        XCTAssertNil(session.recovery)
+        owner = "B"
+        session.accountDidChange()
+        XCTAssertEqual(session.recovery?.confirmedRed, 11)
+    }
+
+    func testLateTicketCannotReopenAForgottenRoom() async throws {
+        let suite = "room-forgotten-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        try seedRecovery(defaults, owner: "A", match: "old")
+        var forget: (() -> Void)?
+        let session = CoScoringSession(defaults: defaults, currentAccount: { "A" }) { match, _ in
+            forget?()
+            return CloudRtTokenResponse(rtToken: "unused", matchId: match)
+        }
+        forget = { [weak session] in session?.forgetRecovery() }
+        let resumed = await session.resumeFromRecovery()
+        XCTAssertFalse(resumed)
+        XCTAssertNil(session.room)
+        session.refreshRecovery()
+        XCTAssertNil(session.recovery)
+    }
+
+    func testStaleRoomErrorDoesNotDeleteNewerSavedRoomForSameAccount() async throws {
+        let suite = "room-replacement-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        try seedRecovery(defaults, owner: "A", match: "old")
+        let session = CoScoringSession(defaults: defaults, currentAccount: { "A" }) { _, _ in
+            try self.seedRecovery(defaults, owner: "A", match: "new")
+            throw APIClientError.server(status: 410, code: "SESSION_ENDED", message: nil, nextAvailableAt: nil)
+        }
+        let resumed = await session.resumeFromRecovery()
+        XCTAssertFalse(resumed)
+        XCTAssertEqual(session.recovery?.matchId, "new")
+        session.refreshRecovery()
+        XCTAssertEqual(session.recovery?.matchId, "new")
+    }
+
+    func testLateTicketCannotOverwriteAnotherSavedRoomForSameAccount() async throws {
+        let suite = "room-replaced-before-ticket-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        try seedRecovery(defaults, owner: "A", match: "old")
+        let session = CoScoringSession(defaults: defaults, currentAccount: { "A" }) { match, _ in
+            try self.seedRecovery(defaults, owner: "A", match: "new")
+            return CloudRtTokenResponse(rtToken: "unused", matchId: match)
+        }
+        let resumed = await session.resumeFromRecovery()
+        XCTAssertFalse(resumed)
+        XCTAssertNil(session.room)
+        XCTAssertEqual(session.recovery?.matchId, "new")
+        session.refreshRecovery()
+        XCTAssertEqual(session.recovery?.confirmedBlue, 8)
+    }
+
     func testRecoveryClearsOnlyOnTerminalServerErrors() {
         XCTAssertTrue(CoScoringErrorMapper.shouldClearRecovery(
             APIClientError.server(status: 410, code: "SESSION_ENDED", message: nil, nextAvailableAt: nil)

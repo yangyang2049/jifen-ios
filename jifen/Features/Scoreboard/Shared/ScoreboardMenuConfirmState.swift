@@ -47,12 +47,19 @@ enum ScoreboardMenuConfirmAction: String, Equatable {
 @MainActor
 @Observable
 final class ScoreboardMenuConfirmState {
-    private(set) var pending: ScoreboardMenuConfirmAction?
+    private var armed: (action: ScoreboardMenuConfirmAction, deadline: ContinuousClock.Instant)?
     @ObservationIgnored private let confirmationDuration: Duration
-    private var dismissTask: Task<Void, Never>?
+    @ObservationIgnored private var dismissTask: Task<Void, Never>?
 
     init(confirmationDuration: Duration = .seconds(2)) {
         self.confirmationDuration = confirmationDuration
+    }
+
+    // The main actor may be busy or the app may be suspended when the timer fires.
+    // A late second tap must never confirm an expired destructive action.
+    var pending: ScoreboardMenuConfirmAction? {
+        guard let armed, ContinuousClock.now < armed.deadline else { return nil }
+        return armed.action
     }
 
     var resetConfirming: Bool { pending == .reset }
@@ -62,43 +69,34 @@ final class ScoreboardMenuConfirmState {
     var exitConfirming: Bool { pending == .exit }
 
     func clear() {
-        pending = nil
+        armed = nil
         dismissTask?.cancel()
         dismissTask = nil
     }
 
     /// Clear pending when the user taps a different menu action.
     func prepare(forMenuAction action: String) {
-        guard let confirm = ScoreboardMenuConfirmAction.fromMenuAction(action) else {
-            pending = nil
-            dismissTask?.cancel()
-            dismissTask = nil
-            return
-        }
-        if pending != confirm {
-            pending = nil
-            dismissTask?.cancel()
-            dismissTask = nil
-        }
+        if let confirm = ScoreboardMenuConfirmAction.fromMenuAction(action), pending == confirm { return }
+        clear()
     }
 
     /// - Returns: `true` if this is the confirming (second) tap and the action should run.
     func armOrConfirm(_ action: ScoreboardMenuConfirmAction) -> Bool {
         if pending == action {
-            pending = nil
-            dismissTask?.cancel()
-            dismissTask = nil
+            clear()
             return true
         }
-        pending = action
+        let deadline = ContinuousClock.now.advanced(by: confirmationDuration)
+        armed = (action, deadline)
         dismissTask?.cancel()
-        dismissTask = Task { [weak self, confirmationDuration] in
+        dismissTask = Task { [weak self] in
             do {
-                try await Task.sleep(for: confirmationDuration)
+                try await Task.sleep(until: deadline, clock: .continuous)
             } catch {
                 return
             }
-            self?.pending = nil
+            guard !Task.isCancelled else { return }
+            self?.armed = nil
         }
         return false
     }

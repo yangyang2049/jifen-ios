@@ -342,6 +342,54 @@ final class CoScoringS1ProtocolTests: XCTestCase {
         }
     }
 
+    func testPickleballRoomProjectionMirrorsTheServingPairAfterChangingEnds() throws {
+        var setup = SportsSetupResult(team1Name: "Red", team2Name: "Blue")
+        setup.isSingles = false
+        setup.servingSide = "right"
+        setup.team1Player1Name = "A"; setup.team1Player2Name = "B"
+        setup.team2Player1Name = "C"; setup.team2Player2Name = "D"
+        let rules = NativeRoomCourtRules(game: "pickleball_doubles")
+        let initial = try XCTUnwrap(rules.seed(setup, at: 1_000))
+        let changed = try XCTUnwrap(rules.applyRally(.exchangeSides, to: initial, at: 2_000))
+        for (root, expectedRow) in [(initial, "top"), (changed, "bottom")] {
+            let players = try XCTUnwrap(rules.displayPlayers(root))
+            let server = try XCTUnwrap(players.first { $0.isServer == true })
+            XCTAssertEqual(server.id, "player_3")
+            XCTAssertEqual(server.name, "D")
+            XCTAssertEqual(server.teamID, "team_1")
+            XCTAssertEqual(server.slot, expectedRow)
+            XCTAssertEqual(Set(players.filter { $0.teamID == "team_1" }.compactMap(\.slot)), ["top", "bottom"])
+        }
+    }
+
+    func testBadmintonRoomProjectionMovesPartnersWithoutRenamingSeats() throws {
+        var doubles = RallyDoublesState.badminton(playerNames: ["A", "C", "B", "D"])
+        guard case .badminton(var rotation) = doubles.rotation else { return XCTFail("Missing rotation") }
+        rotation.team0CourtOrderSwapped = true
+        rotation.serverSlotIndex = 2
+        doubles.rotation = .badminton(rotation)
+        var setup = SportsSetupResult(team1Name: "Red", team2Name: "Blue")
+        setup.isSingles = false
+        var checkpoint = try XCTUnwrap(CoScoreS1CheckpointFactory.checkpoint(gameType: .badmintonDoubles, setup: setup))
+        guard case .rally(var state) = checkpoint.payload else { return XCTFail("Missing rally") }
+        state.doubles = doubles
+        for (swapped, side) in [(false, "Left"), (true, "Right")] {
+            state.sidesSwapped = swapped
+            checkpoint.payload = .rally(state: state)
+            let display = CoScoreS1Display.displayState(checkpoint: checkpoint, updatedAt: 1000)
+            let players = try XCTUnwrap(display.players)
+            let server = try XCTUnwrap(players.first { $0.isServer == true })
+            XCTAssertEqual(server.id, "player_2")
+            XCTAssertEqual(server.name, "B")
+            XCTAssertEqual(server.slot, "top")
+            XCTAssertEqual(players.first { $0.id == "player_0" }?.slot, "bottom")
+            let wire = try XCTUnwrap(DisplayStateWireCodec.encode(display)?["sportState"] as? [String: Any])
+            XCTAssertEqual(wire["doubles\(side)TopName"] as? String, "B")
+            XCTAssertEqual(wire["doubles\(side)BottomName"] as? String, "A")
+            XCTAssertEqual(wire["serverVisualSlot"] as? String, side.lowercased() + "_top")
+        }
+    }
+
     func testSimpleScoreRejectsNonAtomicLocalMutations() throws {
         let checkpoint = try XCTUnwrap(
             CoScoreS1WireCodec.decode(try fixture("android-s1-line-v1"), gameType: .simpleScore)

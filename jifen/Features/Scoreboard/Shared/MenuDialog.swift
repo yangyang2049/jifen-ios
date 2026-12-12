@@ -264,7 +264,7 @@ enum ScoreboardMenuItemBuilder {
 // MARK: - Dialog
 
 struct MenuDialog: View {
-    @Environment(\.inviteFromScoreboard) private var inviteFromScoreboard
+    @Environment(\.scoreboardInvitationRequested) private var invitationRequested
 
     @Environment(\.scoreboardUsageHintCoordinator) private var usageHintCoordinator
     @Environment(\.scoreboardUsageHintPresenter) private var usageHintPresenter
@@ -338,7 +338,7 @@ struct MenuDialog: View {
             showExchangeSide: showExchangeSide,
             resetConfirming: resetConfirming
         )
-        if inviteFromScoreboard != nil, !resolved.contains(where: { $0.action == ScoreboardMenuActionID.coScoreInvite.rawValue }) {
+        if invitationRequested != nil, !resolved.contains(where: { $0.action == ScoreboardMenuActionID.coScoreInvite.rawValue }) {
             resolved.append(ScoreboardMenuItem(
                 title: NSLocalizedString("co_score_entry", value: "邀请一起计分", comment: ""),
                 action: ScoreboardMenuActionID.coScoreInvite.rawValue,
@@ -414,12 +414,16 @@ struct MenuDialog: View {
 
     var body: some View {
         if isVisible {
-            ZStack {
-                menuScrim
-                    .ignoresSafeArea()
-                    .onTapGesture(perform: onClose)
-                    .transition(.opacity)
-
+            // Only the scrim measures the available area. The panel uses that
+            // measurement to cap its grid and must not resize its own container.
+            menuScrim
+                .ignoresSafeArea()
+                .onTapGesture(perform: onClose)
+                .transition(.opacity)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                    containerSize = size
+                }
+            .overlay {
                 VStack(spacing: 0) {
                     if syncItems.isEmpty {
                         closeOnlyHeader
@@ -494,11 +498,6 @@ struct MenuDialog: View {
                     value: "结束同步后将断开与当前显示端的连接。",
                     comment: ""
                 ))
-            }
-            .onGeometryChange(for: CGSize.self) { proxy in
-                proxy.size
-            } action: { size in
-                containerSize = size
             }
         }
     }
@@ -742,9 +741,9 @@ struct MenuDialog: View {
         Button {
             guard item.enabled else { return }
             trackMenuAction(item)
-            if item.action == ScoreboardMenuActionID.coScoreInvite.rawValue, let inviteFromScoreboard {
+            if item.action == ScoreboardMenuActionID.coScoreInvite.rawValue, let invitationRequested {
                 onClose()
-                DispatchQueue.main.async(execute: inviteFromScoreboard)
+                DispatchQueue.main.async { invitationRequested.wrappedValue = true }
                 return
             }
             if item.action == "usageHint" {

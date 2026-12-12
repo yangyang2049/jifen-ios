@@ -458,6 +458,9 @@ struct jifenApp: App {
                 guard AppFeatureFlags.accountFeaturesEnabled else { return }
                 await sessionStore.restore()
             }
+            .onChange(of: sessionStore.user?.id, initial: true) { _, _ in
+                CoScoringSession.shared.accountDidChange()
+            }
             .task(id: RevenueCatMembership.identity(for: sessionStore)) {
                 await RevenueCatMembership.sessionDidChange()
             }
@@ -491,7 +494,7 @@ struct jifenApp: App {
                 Text(voiceDownloadMessage).accessibilityIdentifier("sports_voice_download_guide")
             }
             .alert(
-                NSLocalizedString("save_failed", value: "保存失败", comment: ""),
+                NSLocalizedString("common_places_save_failed", value: "保存失败", comment: ""),
                 isPresented: alertUnlessWatchLinkIntro($showPersistenceFailure)
             ) {
                 Button(NSLocalizedString("confirm", value: "确定", comment: ""), role: .cancel) { }

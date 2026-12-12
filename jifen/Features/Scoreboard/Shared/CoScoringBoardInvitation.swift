@@ -91,7 +91,7 @@ extension CoScoringActiveBoard {
 }
 
 extension EnvironmentValues {
-    @Entry var inviteFromScoreboard: (@MainActor () -> Void)? = nil
+    @Entry var scoreboardInvitationRequested: Binding<Bool>? = nil
     @Entry var isCoScoringBoard = false
 }
 
@@ -111,6 +111,7 @@ private struct ScoreboardRoomInvitationModifier: ViewModifier {
     let onLeaveBoard: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isCoScoringBoard) private var isCoScoringBoard
+    @State private var invitationRequested = false
     @State private var working = false
     @State private var login = false
     @State private var showingRoom = false
@@ -120,7 +121,13 @@ private struct ScoreboardRoomInvitationModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(\.inviteFromScoreboard, inviteAction)
+            // Keep the menu's environment stable as the underlying board lays out.
+            .environment(\.scoreboardInvitationRequested, enabled && !working && !isCoScoringBoard ? $invitationRequested : nil)
+            .onChange(of: invitationRequested) { _, requested in
+                guard requested else { return }
+                invitationRequested = false
+                invite()
+            }
             .allowsHitTesting(!working && !showingRoom)
             .accessibilityHidden(showingRoom)
             .sheet(isPresented: $login, onDismiss: loginDismissed) {
@@ -133,11 +140,6 @@ private struct ScoreboardRoomInvitationModifier: ViewModifier {
             .alert(error ?? "", isPresented: showsError, actions: {
                 Button(NSLocalizedString("confirm", comment: ""), action: clearError)
             })
-    }
-
-    private var inviteAction: (@MainActor () -> Void)? {
-        guard enabled, !working, !isCoScoringBoard else { return nil }
-        return { invite() }
     }
 
     private var showsError: Binding<Bool> {

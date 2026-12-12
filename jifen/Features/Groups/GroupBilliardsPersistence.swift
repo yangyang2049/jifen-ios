@@ -140,7 +140,7 @@ nonisolated final class GroupBilliardsPersistence: @unchecked Sendable {
     }
 }
 extension ScoreboardRecord {
-    var billiardsSource: GroupBilliardsSource? {
+    nonisolated var billiardsSource: GroupBilliardsSource? {
         guard let text = extraData?["groupBilliardsSource"]?.value as? String else { return nil }
         return try? JSONDecoder().decode(GroupBilliardsSource.self, from: Data(text.utf8))
     }

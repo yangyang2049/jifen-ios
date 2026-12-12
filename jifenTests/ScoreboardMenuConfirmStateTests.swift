@@ -82,6 +82,14 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
         XCTAssertEqual(items.filter { $0.action == "screenshot" }.count, 1)
     }
 
+    func testExpiredTapCannotConfirmBeforeTheDismissTaskHasRun() {
+        let state = ScoreboardMenuConfirmState(confirmationDuration: .zero)
+        XCTAssertFalse(state.armOrConfirm(.reset))
+        // Both taps occur on this main-actor turn, with no chance to run the timer.
+        XCTAssertFalse(state.armOrConfirm(.reset))
+        XCTAssertNil(state.pending)
+    }
+
     func testConfirmationAutomaticallyExpires() async throws {
         let state = ScoreboardMenuConfirmState(confirmationDuration: .milliseconds(20))
         XCTAssertFalse(state.armOrConfirm(.reset))

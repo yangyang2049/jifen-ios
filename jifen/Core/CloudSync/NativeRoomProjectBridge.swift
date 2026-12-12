@@ -31,7 +31,8 @@ final class NativeRoomProjectBridge: ObservableObject {
     private let session: CoScoringSession
     private var attached = true
 
-    init?(adapter: any NativeRoomProjectAdapter, snapshot: CoScoreSnapshot, session: CoScoringSession = .shared) {
+    init?(adapter: any NativeRoomProjectAdapter, snapshot: CoScoreSnapshot, session: CoScoringSession? = nil) {
+        let session = session ?? .shared
         guard let project = snapshot.projectState, adapter.accepts(project),
               let room = session.room, room.matchId == snapshot.matchId else { return nil }
         self.adapter = adapter
@@ -145,7 +146,7 @@ final class NativeRoomProjectBridge: ObservableObject {
     }
 }
 
-nonisolated enum CoScoringRoomParticipants {
+@MainActor enum CoScoringRoomParticipants {
     static func encode(_ state: ScoreboardDisplayState, at time: Int64) -> [CoScoreJSON] {
         guard let wire = DisplayStateWireCodec.encode(state, atWallClockMilliseconds: time) else { return [] }
         let players = state.players ?? []

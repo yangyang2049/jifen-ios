@@ -341,8 +341,16 @@ final class WatchSportsSetupTests: XCTestCase {
             screenSide: .right
         )
 
-        XCTAssertEqual(right.bottomPlayerIndex, doubles.serverSlotIndex)
-        XCTAssertEqual(right.serverIsTop, false)
+        // The opening server is D (logical right court), mirrored on the right half.
+        XCTAssertEqual(doubles.serverSlotIndex, 3)
+        XCTAssertEqual(right.topPlayerIndex, doubles.serverSlotIndex)
+        XCTAssertEqual(right.serverIsTop, true)
+
+        let afterChangingEnds = WatchDoublesDisplayState.resolve(
+            doubles: doubles, logicalSide: .right, screenSide: .left
+        )
+        XCTAssertEqual(afterChangingEnds.bottomPlayerIndex, doubles.serverSlotIndex)
+        XCTAssertEqual(afterChangingEnds.serverIsTop, false)
     }
 
     func testTennisDoublesServerSlotsForGamesAndTieBreak() {

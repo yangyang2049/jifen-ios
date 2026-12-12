@@ -19,14 +19,14 @@ enum DisplayStateWireCodec {
             "gameType": state.gameType,
             "orientation": state.orientation.rawValue,
             "layoutKind": state.layoutKind.rawValue,
-            "teams": state.teams.map(encodeTeam),
+            "teams": state.teams.map { encodeTeam($0) },
             "updatedAt": state.updatedAt
         ]
         if let matchTitle = state.matchTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !matchTitle.isEmpty {
             map["matchTitle"] = matchTitle
         }
         if let players = state.players, !players.isEmpty {
-            map["players"] = players.map(encodePlayer)
+            map["players"] = players.map { encodePlayer($0) }
         }
         if let sportState = projectSportState(state) {
             map["sportState"] = sportState
@@ -230,9 +230,9 @@ enum DisplayStateWireCodec {
             layoutKind = kind
         }
 
-        let result = (map["result"] as? [String: Any]).flatMap(decodeResult)
-        let keyPoint = (map["keyPoint"] as? [String: Any]).flatMap(decodeKeyPoint)
-        let clock = (map["clock"] as? [String: Any]).flatMap(decodeClock)
+        let result = (map["result"] as? [String: Any]).flatMap { decodeResult($0) }
+        let keyPoint = (map["keyPoint"] as? [String: Any]).flatMap { decodeKeyPoint($0) }
+        let clock = (map["clock"] as? [String: Any]).flatMap { decodeClock($0) }
         let rest = (map["rest"] as? [String: Any]).flatMap { decodeRest($0) }
         let appearance = decodeAppearance(map["appearance"] as? [String: Any], gameType: gameType)
 

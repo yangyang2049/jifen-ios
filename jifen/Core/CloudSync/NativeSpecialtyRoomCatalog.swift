@@ -121,7 +121,7 @@ final class NativeSpecialtyAdapter: NativeRoomProjectAdapter {
 }
 
 extension CoScoreJSON {
-    static func n(_ value: Int) -> Self { .number(Double(value)) }
+    nonisolated static func n(_ value: Int) -> Self { .number(Double(value)) }
     var roomInt: Int? { if case .number(let value) = self { return Int(exactly: value) }; return nil }
 }
 

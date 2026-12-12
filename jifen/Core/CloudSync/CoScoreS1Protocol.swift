@@ -780,7 +780,7 @@ nonisolated enum CoScoreS1WireCodec {
 // team_0/team_1 stay stable, `team0ScreenSide` carries the swap, `sportState`
 // carries current set / server / marker counts, and the same display frame is
 // used for the local board and read-only screens.
-nonisolated enum CoScoreS1Display {
+@MainActor enum CoScoreS1Display {
     static let team0Color = "#EF4444"
     static let team1Color = "#3B82F6"
 
@@ -798,8 +798,6 @@ nonisolated enum CoScoreS1Display {
         updatedAt: Int64
     ) -> ScoreboardDisplayState {
         let swapped = checkpoint.payload.sidesSwapped
-        let leftID = swapped ? "team_1" : "team_0"
-        let rightID = swapped ? "team_0" : "team_1"
         let names = checkpoint.names
         let snapshot = ScoreboardAppearanceSnapshot.current(
             styleID: ScoreboardStyleID(scoreCoreGameType: checkpoint.gameType)
@@ -849,22 +847,14 @@ nonisolated enum CoScoreS1Display {
             }()
             if let servingID { sport["servingTeam"] = .string(servingID) }
             if let doubles = state.doubles {
-                players = doublesPlayers(
-                    doubles: doubles,
-                    servingSlot: doubles.serverSlotIndex
-                )
-                if let point = KeyPointResolver.rally(state: state) {
-                    let screenSide: MatchSide = {
-                        let logical = point.side
-                        return swapped ? logical.opposite : logical
-                    }()
-                    keyPoint = .init(kind: keyKind(point.kind), side: screenSide.rawValue)
-                }
-            } else if let point = KeyPointResolver.rally(state: state) {
+                let court = doublesPlayers(doubles: doubles, sidesSwapped: swapped)
+                players = court
+                addDoublesSportKeys(&sport, doubles: doubles, players: court, swapped: swapped)
+            }
+            if let point = KeyPointResolver.rally(state: state) {
                 let screenSide = swapped ? point.side.opposite : point.side
                 keyPoint = .init(kind: keyKind(point.kind), side: screenSide.rawValue)
             }
-            addDoublesSportKeys(&sport, state: state, swapped: swapped, leftID: leftID, rightID: rightID)
             addPingPongMarkers(&sport, state: state)
             addBadmintonMarkers(&sport, state: state)
             if state.finished, let forfeit = state.pingPongForfeitSide {
@@ -983,51 +973,55 @@ nonisolated enum CoScoreS1Display {
         )
     }
 
-    private static func doublesPlayers(
-        doubles: RallyDoublesState,
-        servingSlot: Int
+    /// Keep participant IDs in roster order. The slot describes the visible row on the current end.
+    static func doublesPlayers(
+        doubles: RallyDoublesState, sidesSwapped: Bool, includeTeamColors: Bool = true
     ) -> [ScoreboardDisplayPlayer] {
-        // Slot order matches RallySessionStore: red-top, blue-top,
-        // red-bottom, blue-bottom.
-        let slotNames = ["top", "top", "bottom", "bottom"]
-        let teamIDs = ["team_0", "team_1", "team_0", "team_1"]
-        return (0..<4).map { index in
-            let teamID = teamIDs[index]
+        let left = RallyDoublesDisplayState.resolve(
+            doubles: doubles, logicalSide: .left, screenSide: sidesSwapped ? .right : .left
+        )
+        let right = RallyDoublesDisplayState.resolve(
+            doubles: doubles, logicalSide: .right, screenSide: sidesSwapped ? .left : .right
+        )
+        let hasServer: Bool
+        if case .foosball = doubles.rotation { hasServer = false } else { hasServer = true }
+        return doubles.playerNames.prefix(4).enumerated().map { index, name in
+            let team0 = index.isMultiple(of: 2)
+            let display = team0 ? left : right
             return ScoreboardDisplayPlayer(
                 id: "player_\(index)",
-                name: doubles.playerNames[index],
-                teamID: teamID,
-                slot: slotNames[index],
+                name: name,
+                teamID: team0 ? "team_0" : "team_1",
+                slot: index == display.topPlayerIndex ? "top" : "bottom",
                 order: index,
-                color: teamID == "team_0" ? team0Color : team1Color,
-                isServer: index == servingSlot
+                color: includeTeamColors ? (team0 ? team0Color : team1Color) : nil,
+                isServer: hasServer && index == doubles.serverSlotIndex
             )
         }
     }
 
     private static func addDoublesSportKeys(
         _ sport: inout [String: ScoreboardDisplayValue],
-        state: RallyMatchState,
-        swapped: Bool,
-        leftID: String,
-        rightID: String
+        doubles: RallyDoublesState,
+        players: [ScoreboardDisplayPlayer],
+        swapped: Bool
     ) {
-        guard let doubles = state.doubles else { return }
         switch doubles.rotation {
         case .badminton(let rotation):
             sport["serverSlotIndex"] = .integer(rotation.serverSlotIndex)
             sport["receiverSlotIndex"] = .integer(rotation.receiverSlotIndex)
             sport["team0CourtOrderSwapped"] = .boolean(rotation.team0CourtOrderSwapped)
             sport["team1CourtOrderSwapped"] = .boolean(rotation.team1CourtOrderSwapped)
-            let names = doubles.playerNames
-            let leftTop = swapped ? names[1] : names[0]
-            let leftBottom = swapped ? names[3] : names[2]
-            let rightTop = swapped ? names[0] : names[1]
-            let rightBottom = swapped ? names[2] : names[3]
-            sport["doublesLeftTopName"] = .string(leftTop)
-            sport["doublesLeftBottomName"] = .string(leftBottom)
-            sport["doublesRightTopName"] = .string(rightTop)
-            sport["doublesRightBottomName"] = .string(rightBottom)
+            // Older displays use the four visual labels instead of the players array.
+            let leftID = swapped ? "team_1" : "team_0"
+            for player in players {
+                let side = player.teamID == leftID ? "Left" : "Right"
+                let row = player.slot == "top" ? "Top" : "Bottom"
+                sport["doubles\(side)\(row)Name"] = .string(player.name)
+                if player.isServer == true {
+                    sport["serverVisualSlot"] = .string("\(side)_\(row)".lowercased())
+                }
+            }
         case .pingPong(let rotation):
             sport["serverSlotIndex"] = .integer(rotation.serverSlotIndex)
             sport["receiverSlotIndex"] = .integer(rotation.receiverSlotIndex)
@@ -1037,9 +1031,6 @@ nonisolated enum CoScoreS1Display {
         case .foosball:
             break
         }
-        _ = leftID
-        _ = rightID
-        _ = swapped
     }
 
     private static func addPingPongMarkers(
@@ -1101,7 +1092,7 @@ nonisolated enum CoScoreS1Display {
 // serving side, doubles lineup and football half length), never a blank 0:0
 // board.
 
-nonisolated enum CoScoreS1CheckpointFactory {
+@MainActor enum CoScoreS1CheckpointFactory {
     static func checkpoint(
         gameType: ScoreCore.GameType,
         setup: SportsSetupResult,

@@ -41,7 +41,11 @@ final class CoScoringSession: ObservableObject {
         var projectStartRevision: Int? = nil
     }
 
-    static let shared = CoScoringSession()
+    static let shared = CoScoringSession(
+        defaults: .standard,
+        currentAccount: { SessionStore.shared.user?.id },
+        requestTicket: { try await CoScoringAPI.shared.rtToken(matchId: $0, guestSeatId: $1) }
+    )
     static let bannerDurationSeconds: TimeInterval = 20
 
     @Published private(set) var room: RoomState?
@@ -78,10 +82,15 @@ final class CoScoringSession: ObservableObject {
     private var roomRevision = 0
     private var attached = false
     private var boundAccountId: String?
-    private var accountGuardTask: Task<Void, Never>?
+    private let defaults: UserDefaults
+    private let currentAccount: () -> String?
+    private let requestTicket: (String, String?) async throws -> CloudRtTokenResponse
 
-    private init() {
-        startAccountGuard()
+    init(defaults: UserDefaults, currentAccount: @escaping () -> String?,
+         requestTicket: @escaping (String, String?) async throws -> CloudRtTokenResponse) {
+        self.defaults = defaults
+        self.currentAccount = currentAccount
+        self.requestTicket = requestTicket
     }
 
     var isActive: Bool { room != nil }
@@ -129,7 +138,7 @@ final class CoScoringSession: ObservableObject {
     /// 首页「创建房间」：先建房发码，房主稍后通过 startProject 选项目。
     @discardableResult
     func createRoom() async -> Bool {
-        guard !isBusy else { return false }
+        guard !isBusy, let account = recoveryAccountId else { return false }
         refreshRecovery()
         guard recovery == nil, room == nil else {
             errorMessage = NSLocalizedString(
@@ -146,8 +155,11 @@ final class CoScoringSession: ObservableObject {
             let match = try await CoScoringAPI.shared.createWaitingRoom(
                 name: "scoring_room_" + String(Int(Date().timeIntervalSince1970 * 1_000))
             )
-            let token = try await CoScoringAPI.shared.rtToken(matchId: match.id)
-            let code = try await createShortCode(matchId: match.id)
+            guard account == recoveryAccountId else { return false }
+            let token = try await requestTicket(match.id, nil)
+            guard account == recoveryAccountId, token.matchId == match.id else { return false }
+            let code = try await createShortCode(matchId: match.id, account: account)
+            guard account == recoveryAccountId else { return false }
             connect(matchId: match.id, token: token.rtToken, wsUrl: token.resolvedWsUrl)
             setRoom(RoomState(
                 matchId: match.id,
@@ -225,9 +237,10 @@ final class CoScoringSession: ObservableObject {
         }
     }
 
-    private func createShortCode(matchId: String) async throws -> CloudShortCodeResponse {
+    private func createShortCode(matchId: String, account: String) async throws -> CloudShortCodeResponse {
         var lastError: Error?
         for attempt in 0..<3 {
+            guard recoveryAccountId == account, !Task.isCancelled else { throw CancellationError() }
             do {
                 let response = try await CoScoringAPI.shared.shortCode(matchId: matchId)
                 if !response.code.isEmpty { return response }
@@ -281,7 +294,7 @@ final class CoScoringSession: ObservableObject {
     /// 用六位码加入协作计分（joinMode=co_scoring），默认只读，等待房主授权。
     @discardableResult
     func joinCoScoring(code: String) async -> Bool {
-        guard !isBusy else { return false }
+        guard !isBusy, let account = recoveryAccountId else { return false }
         let normalized = code.trimmingCharacters(in: .whitespacesAndNewlines)
         guard normalized.count == 6, normalized.allSatisfy(\.isNumber) else {
             errorMessage = NSLocalizedString("sync_code_invalid", value: "短码无效", comment: "")
@@ -293,6 +306,7 @@ final class CoScoringSession: ObservableObject {
         do {
             // 老服务端可能把请求当观看端并消耗短码：先查 join options 再决定用哪种模式。
             let options = try await CoScoringAPI.shared.joinOptions(code: normalized)
+            guard account == recoveryAccountId else { return false }
             guard options.supportsCoScoring else {
                 errorMessage = NSLocalizedString("co_score_join_not_available", value: "该房间未开放协同计分", comment: "")
                 return false
@@ -309,6 +323,7 @@ final class CoScoringSession: ObservableObject {
                 mode: "co_scoring",
                 scoringDevice: registration
             )
+            guard account == recoveryAccountId else { return false }
             guard response.joinMode == nil || response.joinMode == "co_scoring",
                   response.role != CoScoreRole.host.rawValue else {
                 errorMessage = NSLocalizedString("co_score_join_not_available", value: "该房间未开放协同计分", comment: "")
@@ -761,7 +776,8 @@ final class CoScoringSession: ObservableObject {
     }
 
     private func retainHostProject(_ frame: CoScoreSnapshot?, finishRoom: Bool) {
-        guard let room, room.role == .host, let frame, frame.started, frame.matchId == room.matchId,
+        guard let room, boundAccountId == recoveryAccountId,
+              room.role == .host, let frame, frame.started, frame.matchId == room.matchId,
               let gameType = frame.gameType ?? room.gameType, let project = frame.projectState,
               let recordID = recovery?.localRecordID,
               let record = CoScoringRoomRecord.make(id: recordID, gameType: gameType, project: project, end: Date(),
@@ -772,7 +788,7 @@ final class CoScoringSession: ObservableObject {
         do {
             try ScoreboardLifecyclePersistence.save(record, finished: finished, fromCoScoringRoom: true)
         } catch {
-            let message = NSLocalizedString("save_failed", comment: "")
+            let message = NSLocalizedString("scoreboard_save_failed", comment: "")
             Task { @MainActor [weak self] in self?.showToast(message) }
         }
     }
@@ -793,7 +809,7 @@ final class CoScoringSession: ObservableObject {
     }
 
     private func setRoom(_ value: RoomState?, hostRecordID: UUID? = nil, hostBoardRecordID: String? = nil) {
-        boundAccountId = value == nil ? boundAccountId : recoveryAccountId
+        boundAccountId = value == nil ? nil : recoveryAccountId
         room = value
         if value != nil { endFailed = false }
         if value == nil {
@@ -862,15 +878,13 @@ final class CoScoringSession: ObservableObject {
 
     /// 断线/重连后主动补票：先取 rt-token 再 JOIN，服务端会补发权威快照。
     func reconnectIfNeeded(force: Bool = false) async {
-        guard let room else { return }
+        guard let room, let owner = boundAccountId, recoveryAccountId == owner else { return }
         let ws = MatchWebSocketManager.shared
         if !force, ws.isConnected && ws.currentMatchId == room.matchId { return }
         do {
-            let token = try await CoScoringAPI.shared.rtToken(
-                matchId: room.matchId,
-                guestSeatId: room.role == .guest ? room.guestSeatId : nil
-            )
-            guard self.room?.matchId == room.matchId else { return }
+            let token = try await requestTicket(room.matchId, room.role == .guest ? room.guestSeatId : nil)
+            guard recoveryAccountId == owner, self.room?.matchId == room.matchId,
+                  token.matchId == room.matchId else { return }
             if attached {
                 ws.enableAutoReconnect()
                 ws.connect(matchId: room.matchId, token: token.rtToken, wsUrl: token.resolvedWsUrl, displayMode: false)
@@ -882,6 +896,7 @@ final class CoScoringSession: ObservableObject {
             if let seat = token.guestSeatId { self.room?.guestSeatId = seat }
             saveRecovery()
         } catch {
+            guard recoveryAccountId == owner, self.room?.matchId == room.matchId else { return }
             if CoScoringErrorMapper.shouldClearRecovery(error) {
                 teardown()
             } else {
@@ -892,7 +907,7 @@ final class CoScoringSession: ObservableObject {
 
     // MARK: - 恢复记录
 
-    var recoveryAccountId: String? { SessionStore.shared.user?.id }
+    var recoveryAccountId: String? { currentAccount() }
 
     func refreshRecovery() {
         guard let accountId = recoveryAccountId else {
@@ -902,13 +917,13 @@ final class CoScoringSession: ObservableObject {
         let key = Self.recoveryKey(accountId: accountId)
         #if DEBUG
         if room == nil, ProcessInfo.processInfo.arguments.contains("-UITestClearCoScoringRecovery") {
-            UserDefaults.standard.removeObject(forKey: key)
+            defaults.removeObject(forKey: key)
         }
         if room == nil, ProcessInfo.processInfo.arguments.contains("-UITestClearCoScoringLastProject") {
-            UserDefaults.standard.removeObject(forKey: Self.lastProjectKey(accountId: accountId))
+            defaults.removeObject(forKey: Self.lastProjectKey(accountId: accountId))
         }
         #endif
-        guard let data = UserDefaults.standard.data(forKey: key),
+        guard let data = defaults.data(forKey: key),
               let decoded = try? JSONDecoder().decode(Recovery.self, from: data),
               decoded.accountId == nil || decoded.accountId == accountId else {
             recovery = nil
@@ -920,20 +935,22 @@ final class CoScoringSession: ObservableObject {
     /// 从恢复记录重连房间（首页/房间页进入时调用）。
     func resumeFromRecovery() async -> Bool {
         refreshRecovery()
-        guard let saved = recovery, room == nil else { return room != nil }
+        guard let owner = recoveryAccountId, let saved = recovery, room == nil else { return room != nil }
+        // A ticket can return after switching accounts, forgetting a room, or starting another one.
+        // Old recovery records do not contain accountId, so bind to the owner of the defaults key.
+        func stillPending() -> Bool {
+            guard recoveryAccountId == owner, room == nil, recovery == saved, !Task.isCancelled else { return false }
+            // Local reset or a different scene may have replaced the persisted room during the request.
+            refreshRecovery()
+            return recovery == saved
+        }
         do {
-            let token = try await CoScoringAPI.shared.rtToken(
-                matchId: saved.matchId,
-                guestSeatId: saved.role == CoScoreRole.guest.rawValue ? saved.guestSeatId : nil
-            )
+            let token = try await requestTicket(saved.matchId, saved.role == CoScoreRole.guest.rawValue ? saved.guestSeatId : nil)
+            guard stillPending(), token.matchId == saved.matchId else { return false }
             if let savedSeat = saved.guestSeatId, let serverSeat = token.guestSeatId,
                saved.role == CoScoreRole.guest.rawValue, savedSeat != serverSeat {
                 // 旧座位已被替换：不得复用旧占位。
                 clearRecovery(matchId: saved.matchId)
-                recovery = nil
-                return false
-            }
-            guard recoveryAccountId == saved.accountId || saved.accountId == nil else {
                 recovery = nil
                 return false
             }
@@ -953,9 +970,8 @@ final class CoScoringSession: ObservableObject {
             ))
             return true
         } catch {
-            if CoScoringErrorMapper.shouldClearRecovery(error) {
+            if stillPending(), CoScoringErrorMapper.shouldClearRecovery(error) {
                 clearRecovery(matchId: saved.matchId)
-                recovery = nil
             }
             return false
         }
@@ -975,7 +991,7 @@ final class CoScoringSession: ObservableObject {
     /// 最近一次由本账号在协作房间「服务端确认成功开赛」的项目；取消 Setup、加入他人房间不写入。
     func lastStartedProjectGameType() -> GameType? {
         guard let accountId = recoveryAccountId,
-              let raw = UserDefaults.standard.string(forKey: Self.lastProjectKey(accountId: accountId)),
+              let raw = defaults.string(forKey: Self.lastProjectKey(accountId: accountId)),
               CoScoringProjectSupport.supportsCollaborativeWrite(raw) else {
             return nil
         }
@@ -985,11 +1001,11 @@ final class CoScoringSession: ObservableObject {
     private func saveLastStartedProject(_ gameType: String) {
         guard CoScoringProjectSupport.supportsCollaborativeWrite(gameType),
               let accountId = recoveryAccountId else { return }
-        UserDefaults.standard.set(gameType, forKey: Self.lastProjectKey(accountId: accountId))
+        defaults.set(gameType, forKey: Self.lastProjectKey(accountId: accountId))
     }
 
     private func saveRecovery(hostRecordID: UUID? = nil, hostBoardRecordID: String? = nil) {
-        guard let room, let accountId = recoveryAccountId else { return }
+        guard let room, let accountId = recoveryAccountId, boundAccountId == accountId else { return }
         let generation = snapshot?.projectStartRevision
         let previous = recovery.flatMap { (saved: Recovery) -> Recovery? in
             guard saved.matchId == room.matchId,
@@ -1010,13 +1026,13 @@ final class CoScoringSession: ObservableObject {
             shortCodeExpiry: room.shortCodeExpiry,
             localRecordID: room.role == .host ? (hostRecordID ?? previous?.localRecordID ?? UUID()) : nil,
             localBoardRecordID: room.role == .host ? (hostBoardRecordID ?? previous?.localBoardRecordID) : nil,
-            confirmedRed: confirmed?.0,
-            confirmedBlue: confirmed?.1,
+            confirmedRed: confirmed?.0 ?? previous?.confirmedRed,
+            confirmedBlue: confirmed?.1 ?? previous?.confirmedBlue,
             accountId: accountId,
             projectStartRevision: generation ?? previous?.projectStartRevision
         )
         if let data = try? JSONEncoder().encode(value) {
-            UserDefaults.standard.set(data, forKey: Self.recoveryKey(accountId: accountId))
+            defaults.set(data, forKey: Self.recoveryKey(accountId: accountId))
             recovery = value
         }
     }
@@ -1032,33 +1048,22 @@ final class CoScoringSession: ObservableObject {
 
     private func clearRecovery(matchId: String) {
         guard let accountId = recoveryAccountId else { return }
-        UserDefaults.standard.removeObject(forKey: Self.recoveryKey(accountId: accountId))
-        recovery = nil
+        let key = Self.recoveryKey(accountId: accountId)
+        if let data = defaults.data(forKey: key),
+           let saved = try? JSONDecoder().decode(Recovery.self, from: data),
+           saved.matchId == matchId, saved.accountId == nil || saved.accountId == accountId {
+            defaults.removeObject(forKey: key)
+        }
+        if recovery?.matchId == matchId { recovery = nil }
     }
 
     // MARK: - 账号隔离
 
-    /// 切账号/退出登录：立即断开并隐藏旧房，绝不把旧房号或设备列表带给新账号。
-    private func startAccountGuard() {
-        guard accountGuardTask == nil else { return }
-        accountGuardTask = Task { @MainActor [weak self] in
-            var lastAccount: String?
-            while !Task.isCancelled {
-                guard let self else { return }
-                let current = self.recoveryAccountId
-                if current != lastAccount {
-                    lastAccount = current
-                    if let room = self.room, let bound = self.boundAccountId, bound != current {
-                        self.abandonForAccountChange()
-                    } else if self.recovery != nil, self.recoveryAccountId != current {
-                        self.recovery = nil
-                    } else if current != nil, self.recovery == nil {
-                        self.refreshRecovery()
-                    }
-                }
-                try? await Task.sleep(nanoseconds: 750_000_000)
-            }
+    func accountDidChange() {
+        if room != nil, boundAccountId != recoveryAccountId {
+            abandonForAccountChange()
         }
+        if room == nil { refreshRecovery() }
     }
 
     private func abandonForAccountChange() {
@@ -1068,18 +1073,13 @@ final class CoScoringSession: ObservableObject {
         detach()
         MatchWebSocketManager.shared.disableAutoReconnect()
         MatchWebSocketManager.shared.disconnect(sendLeave: false)
-        room = nil
-        snapshot = nil
-        devices = []
-        roomVersion = nil
-        permissionVersion = nil
-        deviceListVersion = nil
-        roomRevision = 0
-        joined = false
-        joinBanner = nil
+        setRoom(nil)
+        dismissJoinBanner()
+        errorMessage = nil
+        toastTask?.cancel()
+        toast = nil
         recovery = nil
         endFailed = false
-        boundAccountId = nil
     }
 
     // MARK: - 连接与事件
@@ -1159,6 +1159,11 @@ final class CoScoringSession: ObservableObject {
     }
 
     private func detach() {
+        onSnapshotUpdated = nil
+        onSnapshotConflict = nil
+        onWriteRejected = nil
+        onPermissionChanged = nil
+        drainPending = nil
         guard attached else { return }
         attached = false
         wsHandlerIDs.forEach { type, id in MatchWebSocketManager.shared.off(type, id: id) }

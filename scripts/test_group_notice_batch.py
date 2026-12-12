@@ -6,6 +6,9 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 source = (root / "jifen/Features/Groups/GroupRepository.swift").read_text()
+errors = (root / "jifen/Features/Groups/GroupErrorMessage.swift").read_text()
+cancelled = re.search(r"^nonisolated func groupReadWasCancelled\([^\n]*\{[\s\S]*?^}", errors, re.M)
+assert cancelled, "groupReadWasCancelled"
 methods = []
 for name in ("loadNotices", "markNoticeSeen", "markAllNoticesSeen"):
     match = re.search(r"^    (?:@discardableResult )?func " + name + r"\([^\n]*\{[\s\S]*?^    }", source, re.M)
@@ -60,6 +63,11 @@ tests = r'''
 }
 @main struct Main {
     @MainActor static func main() async {
+        let cancelled = Subject()
+        cancelled.repository.onPage = { _ in throw URLError(.cancelled) }
+        let loaded = await cancelled.loadNotices()
+        precondition(!loaded && !cancelled.noticesLoading && cancelled.noticeError == nil)
+
         let failed = Subject()
         failed.repository.onMark = { _ in throw GroupFlowError.rateLimited }
         await failed.markAllNoticesSeen()
@@ -125,7 +133,7 @@ tests = r'''
             nextCursor: cursor == "a" ? "b" : nil, unreadCount: 1) }
         await empty.markAllNoticesSeen()
         precondition(empty.repository.marks == ["n", "last"] && empty.unreadCount == 0)
-        print("Group notice production-method regressions: PASS (8 cases)")
+        print("Group notice production-method regressions: PASS (9 cases)")
     }
 }
 '''
@@ -133,6 +141,6 @@ tests = r'''
 with tempfile.TemporaryDirectory(prefix="jifen-notice-tests-") as directory:
     script = Path(directory) / "NoticeTests.swift"
     binary = Path(directory) / "NoticeTests"
-    script.write_text(fixture + "\n".join(methods) + tests)
+    script.write_text(fixture + "\n".join(methods) + tests + "\n" + cancelled.group())
     subprocess.run(["swiftc", "-parse-as-library", str(script), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True, timeout=30)

@@ -159,7 +159,7 @@ struct ShengjiScoreboardView: View {
             saveRecord()
         }
         .alert(
-            NSLocalizedString("save_failed", value: "保存失败", comment: ""),
+            NSLocalizedString("common_places_save_failed", value: "保存失败", comment: ""),
             isPresented: $showPersistenceError
         ) {
             Button(NSLocalizedString("confirm", value: "确定", comment: ""), role: .cancel) { }

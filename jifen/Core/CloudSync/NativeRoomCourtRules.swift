@@ -121,21 +121,7 @@ struct NativeRoomCourtRules: SpecialtyRules {
 
     func displayPlayers(_ root: RoomFields) -> [ScoreboardDisplayPlayer]? {
         guard doubles, let state = rallyState(root), let lineup = state.doubles else { return nil }
-        var server: Int?
-        var leftPartnersSwapped = false
-        var rightPartnersSwapped = false
-        if case .pickleball(let rotation) = lineup.rotation {
-            server = rotation.serverSlotIndex
-            leftPartnersSwapped = rotation.team0PartnersSwapped
-            rightPartnersSwapped = rotation.team1PartnersSwapped
-        }
-        return lineup.playerNames.enumerated().map { slot, name in
-            let left = slot.isMultiple(of: 2)
-            let swapped = left ? leftPartnersSwapped : rightPartnersSwapped
-            let top = (slot < 2) != swapped
-            return ScoreboardDisplayPlayer(id: "player_\(slot)", name: name, teamID: left ? "team_0" : "team_1",
-                                          slot: top ? "top" : "bottom", order: slot, isServer: server == slot)
-        }
+        return CoScoreS1Display.doublesPlayers(doubles: lineup, sidesSwapped: state.sidesSwapped, includeTeamColors: false)
     }
 
     func applyRally(_ intent: RallyMatchIntent, to root: RoomFields, at: Int) -> RoomFields? {
@@ -363,9 +349,9 @@ struct NativeRoomRallyBoard: View {
             let board = RallySessionStore(gameType: sport, state: state)
             board.collaborativeMode = true
             board.collaborativeWritable = !bridge.readOnly
-            board.collaborativeObserver = { [weak bridge] intent in
+            board.collaborativeObserver = { [weak roomBridge = bridge, adapter, rules] intent in
                 let now = Int(Date().timeIntervalSince1970 * 1_000)
-                _ = bridge?.enqueue { project in
+                _ = roomBridge?.enqueue { project in
                     guard let root = adapter.data(project), let next = rules.applyRally(intent, to: root, at: now),
                           let payload = RoomWirePacking.pack(next) else { return nil }
                     return .init(codec: rules.codec, payload: payload)

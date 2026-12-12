@@ -213,9 +213,9 @@ struct TennisRoomBoard: View {
             let sessionStore = recordID.flatMap(TennisSessionStore.init(restoring:))
                 ?? TennisSessionStore(gameType: adapter.sport, state: state, sessionID: recordID ?? UUID())
             sessionStore.roomHost = bridge.isHost
-            sessionStore.roomSend = { [weak bridge] intent in
+            sessionStore.roomSend = { [weak roomBridge = bridge, adapter] intent in
                 let now = Int64(Date().timeIntervalSince1970 * 1000)
-                return bridge?.enqueue { adapter.apply(intent, at: now, to: $0) } ?? false
+                return roomBridge?.enqueue { adapter.apply(intent, at: now, to: $0) } ?? false
             }
             store = sessionStore
             sessionStore.applyRoomState(state, sets: adapter.sets(bridge.confirmed), confirmed: true)

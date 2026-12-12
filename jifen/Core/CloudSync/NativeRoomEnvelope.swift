@@ -50,7 +50,7 @@ struct RoomSessionEnvelope {
     }
 }
 
-enum RoomWirePacking {
+nonisolated enum RoomWirePacking {
     static func pack(_ fields: RoomFields) -> CoScoreJSON? {
         let value = CoScoreJSON.object(fields)
         guard let raw = try? JSONEncoder().encode(value), raw.count < 4 * 1024 * 1024 else { return nil }
