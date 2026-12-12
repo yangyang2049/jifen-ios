@@ -8,8 +8,8 @@ public struct PingPongDoublesRotationState: Codable, Equatable, Sendable {
     public let openingServerSlotIndex: DoublesPlayerSlotIndex
     public let openingReceiverSlotIndex: DoublesPlayerSlotIndex
     public var decidingReceiverOrderChanged: Bool
-    /// Legacy persisted state from versions that prompted for an opening order.
-    /// New matches leave this nil, and scoring clears any restored value.
+    /// Only opted-in local matches prompt again. Older snapshots retain automatic rotation.
+    public var confirmedOpeningOrder: Bool? = nil
     public var pendingGameOpening: PingPongDoublesGameOpening?
 
     public init(
@@ -80,7 +80,7 @@ public struct BadmintonDoublesRotationState: Codable, Equatable, Sendable {
     }
 }
 
-/// USA pickleball doubles: server #1/#2, first-serve-of-game (0-0-2), partner swap on serve score.
+/// The server and receiver slots identify players in the original roster.
 public struct PickleballDoublesRotationState: Codable, Equatable, Sendable {
     public var serverNumber: Int
     public var isFirstServeOfGame: Bool
@@ -418,38 +418,41 @@ public func resolveTennisDoublesReceiverSlot(
         : doublesPartnerSlot(firstReceiver)
 }
 
-/// Aligns with Android `resolvePickleballDoublesServingTop` + initial `serverNumber = 2`.
 public func createPickleballDoublesRotation(servingTeam0: Bool = true) -> PickleballDoublesRotationState {
-    var state = PickleballDoublesRotationState(
-        serverNumber: 2,
-        isFirstServeOfGame: true,
-        team0PartnersSwapped: false,
-        team1PartnersSwapped: false
+    var state = PickleballDoublesRotationState()
+    startPickleballDoublesService(&state, servingTeam0: servingTeam0)
+    state.serverNumber = 2
+    return state
+}
+
+func startPickleballDoublesService(
+    _ state: inout PickleballDoublesRotationState,
+    servingTeam0: Bool
+) {
+    // Each team's right court is the bottom logical row before screen mirroring.
+    state.serverNumber = 1
+    state.serverSlotIndex = pickleballDisplayedSlot(
+        team0: servingTeam0,
+        displayedLogicalTop: false,
+        rotation: state
     )
     refreshPickleballDoublesSlots(&state, servingTeam0: servingTeam0)
-    return state
 }
 
 public func refreshPickleballDoublesSlots(
     _ state: inout PickleballDoublesRotationState,
     servingTeam0: Bool
 ) {
-    let logicalServerOnTop = state.serverNumber == 2
+    let logicalServerOnTop = state.serverSlotIndex < 2
     let servingTeamSwapped = servingTeam0
         ? state.team0PartnersSwapped
         : state.team1PartnersSwapped
     let serverDisplayedLogicalTop = logicalServerOnTop != servingTeamSwapped
 
-    state.serverSlotIndex = pickleballDisplayedSlot(
-        team0: servingTeam0,
-        displayedLogicalTop: serverDisplayedLogicalTop,
-        rotation: state
-    )
-    // Opponents face each other, so the diagonal receiver occupies the
-    // opposite logical row before the right-hand panel is mirrored onscreen.
+    // Opponents face each other, so the same logical court is diagonal onscreen.
     state.receiverSlotIndex = pickleballDisplayedSlot(
         team0: !servingTeam0,
-        displayedLogicalTop: !serverDisplayedLogicalTop,
+        displayedLogicalTop: serverDisplayedLogicalTop,
         rotation: state
     )
 }

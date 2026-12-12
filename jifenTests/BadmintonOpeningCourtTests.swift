@@ -111,6 +111,44 @@ final class BadmintonOpeningCourtTests: XCTestCase {
         }
     }
 
+    func testNewDoublesChoicesKeepRosterAndOpeningBaseline() {
+        for red in [true, false] {
+            for blue in [true, false] {
+                let choice = BadmintonOpeningCourt(redSwapped: red, blueSwapped: blue, endsSwapped: true)
+                for ping in [true, false] {
+                    let state = RallyMatchEngine.initial(
+                        leftName: "A", rightName: "B", rules: ping ? .pingPong() : .pickleball(maxSets: 3),
+                        openingServer: .right, doubles: ping ? .pingPong(playerNames: names) : .pickleball(playerNames: names)
+                    )
+                    let result = choice.applying(to: state)
+                    XCTAssertTrue(result.sidesSwapped)
+                    XCTAssertEqual(result.doubles?.playerNames, names)
+                    XCTAssertEqual(result.doubles?.serverSlotIndex, blue == ping ? 3 : 1)
+                    XCTAssertEqual(result.doubles?.receiverSlotIndex, red == ping ? 2 : 0)
+                }
+            }
+        }
+    }
+
+    func testConfirmedTableTennisPairingSurvivesGameBoundaryAndReceiverCannotBeOverridden() throws {
+        let reducer = RallyMatchReducer()
+        let start = RallyMatchEngine.initial(leftName: "A", rightName: "B", rules: .pingPong(),
+            openingServer: .left, doubles: .pingPong(playerNames: names))
+        var game = BadmintonOpeningCourt(redSwapped: false, blueSwapped: true).applying(to: start)
+        for i in 1...11 {
+            game = reducer.reduce(state: game, intent: .pointWon(.left), at: Int64(i)).state
+        }
+        XCTAssertEqual(game.currentSet, 2)
+        guard case .pingPong(let rotation) = game.doubles?.rotation else { return XCTFail("Missing rotation") }
+        XCTAssertNotNil(rotation.pendingGameOpening)
+        XCTAssertEqual(rotation.serverSlotIndex, 3)
+        let saved = try JSONDecoder().decode(RallyMatchState.self, from: JSONEncoder().encode(game))
+        let result = reducer.reduce(state: saved, intent: .confirmPingPongDoublesOpening(serverSlot: 1, receiverSlot: 0), at: 12).state
+        XCTAssertEqual(result.doubles?.serverSlotIndex, 1)
+        XCTAssertEqual(result.doubles?.receiverSlotIndex, 2)
+        XCTAssertEqual(result.doubles?.playerNames, names)
+    }
+
     func testOtherSportsAreLeftUntouched() {
         let pickleball = RallyMatchEngine.initial(
             leftName: "Red",

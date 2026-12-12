@@ -369,7 +369,7 @@ struct RallyScoreboardView: View {
 
     let gameType: ScoreCore.GameType
     /// 本页是否需要在 0:0 计分板上先做一次开赛站位确认。
-    /// 只有本机新建的羽毛球双打成立：续赛、手表联动、小组已有比赛与单打都不弹。
+    /// 只有本机新建的羽毛球、匹克球和乒乓球双打成立：续赛、手表联动、小组已有比赛与单打都不弹。
     let openingCourtEligible: Bool
     let onNavigationBack: (() -> Void)?
     let onPresented: () -> Void
@@ -425,6 +425,19 @@ struct RallyScoreboardView: View {
     @State private var tapGeneration = 0
     /// 非 nil 表示站位确认弹窗正在显示；值就是尚未确认的预览。
     @State private var openingCourt: BadmintonOpeningCourt?
+    @State private var nextGameAlternate = false
+
+    private var openingSetupSport: GameType {
+        GameType(scoreCoreGameType: store.gameType) ?? .badminton
+    }
+
+    private var pendingPingPongOpening: PingPongDoublesRotationState? {
+        guard store.gameType == .pingpongDoubles, watchSessionId == nil,
+              !store.state.finished, store.state.leftPoints == 0, store.state.rightPoints == 0,
+              case .pingPong(let rotation) = store.state.doubles?.rotation,
+              rotation.confirmedOpeningOrder == true, rotation.pendingGameOpening != nil else { return nil }
+        return rotation
+    }
     /// 「返回」到设置时用于预填的表单值（四名队员、首发队、赛制、语音）。
     @State private var openingSetupResult: SportsSetupResult?
     @State private var openingSetupItem: ScoreboardSetupItem?
@@ -456,8 +469,8 @@ struct RallyScoreboardView: View {
         self.onOpeningCourtConfirmed = onOpeningCourtConfirmed
         self.onSetupReplaced = onSetupReplaced
         _watchSessionId = State(initialValue: initialWatchSessionId)
-        // 只有本机新建的羽毛球双打要确认站位：恢复草稿、小组房、手表接管都不弹。
-        let openingEligible = gameType == .badmintonDoubles
+        // 只有本机新建的羽毛球、匹克球和乒乓球双打要确认站位：恢复草稿、小组房、手表接管都不弹。
+        let openingEligible = [.badmintonDoubles, .pingpongDoubles, .pickleballDoubles].contains(gameType)
             && initialResumeSessionId == nil
             && initialWatchSessionId == nil
         self.openingCourtEligible = openingEligible
@@ -580,7 +593,7 @@ struct RallyScoreboardView: View {
     /// 站位确认弹窗期间锁定一切计分、手势、快捷键与辅助功能计分动作。
     private var openingCourtLocked: Bool { openingCourt != nil }
     private var scoringLocked: Bool {
-        openingCourtLocked || terminalSetPresentation != nil || linkScoringLocked || officialBreakSession.inputFrozen
+        openingCourtLocked || pendingPingPongOpening != nil || terminalSetPresentation != nil || linkScoringLocked || officialBreakSession.inputFrozen
     }
     private var openingCourtNames: [String] { store.state.doubles?.playerNames ?? [] }
     private var palette: ScoreboardPalette { appearance.palette }
@@ -781,6 +794,7 @@ struct RallyScoreboardView: View {
 
                 if let court = openingCourt {
                     BadmintonOpeningCourtDialog(
+                        sport: store.gameType, rallyScoring: store.state.rules.useRallyScoring, nextGame: false,
                         playerNames: openingCourtNames,
                         servingTeam0: store.state.servingSide == .left,
                         redTeamName: store.state.leftName,
@@ -793,6 +807,10 @@ struct RallyScoreboardView: View {
                         onConfirm: { confirmOpeningCourt() }
                     )
                     .zIndex(120)
+                } else if let rotation = pendingPingPongOpening, officialBreakSession.state == nil,
+                          terminalSetPresentation == nil {
+                    nextGameOrder(rotation)
+                        .zIndex(120)
                 }
 
                 if let toastMessage {
@@ -965,7 +983,7 @@ struct RallyScoreboardView: View {
                 allowsBackdropDismiss: false
             ) { _, _, maxDialogHeight in
                 scoreboardSetupDialog(
-                    for: .badminton,
+                    for: openingSetupSport,
                     initialSetup: openingSetupResult,
                     maxDialogHeight: maxDialogHeight,
                     onConfirm: { setup in
@@ -1012,7 +1030,7 @@ struct RallyScoreboardView: View {
     private func returnToOpeningSetup() {
         guard openingCourtLocked else { return }
         openingSetupResult = openingCourtPrefillSetup
-        openingSetupItem = ScoreboardSetupItem(gameType: .badminton)
+        openingSetupItem = ScoreboardSetupItem(gameType: openingSetupSport)
     }
 
     /// 返回设置期间取消：不写任何比赛，直接回到入口。
@@ -1059,17 +1077,23 @@ struct RallyScoreboardView: View {
             onSetupReplaced(setup)
             return
         }
-        let fallback = DefaultParticipantNames.resolve(for: .badminton, isSingles: false)
+        let fallback = DefaultParticipantNames.resolve(for: openingSetupSport, isSingles: false)
         let openingServer: MatchSide = setup.servingSide == MatchSide.right.rawValue ? .right : .left
         let nextState = RallyMatchEngine.initial(
             leftName: resolvedScoreboardSetupName(setup.team1Name, fallback: fallback.left),
             rightName: resolvedScoreboardSetupName(setup.team2Name, fallback: fallback.right),
-            rules: setup.badmintonRules,
+            rules: gameType == .pingpongDoubles ? setup.pingPongRules :
+                (gameType == .pickleballDoubles ? setup.pickleballRules : setup.badmintonRules),
             openingServer: openingServer,
-            doubles: .badminton(
-                playerNames: doublesSlotNames(doublesParticipants(setup)),
-                servingTeam0: openingServer == .left
-            )
+            doubles: {
+                let names = doublesSlotNames(doublesParticipants(setup))
+                if gameType == .pingpongDoubles {
+                    return .pingPong(playerNames: names, openingServerSlotIndex: openingServer == .left ? 0 : 1,
+                                     openingReceiverSlotIndex: openingServer == .left ? 1 : 0)
+                }
+                if gameType == .pickleballDoubles { return .pickleball(playerNames: names, servingTeam0: openingServer == .left) }
+                return .badminton(playerNames: names, servingTeam0: openingServer == .left)
+            }()
         )
         guard store.replaceOpeningDraft(
             state: nextState,
@@ -1108,7 +1132,30 @@ struct RallyScoreboardView: View {
         ]
     }
 
-    /// 确认站位：写进比赛、启动计时与开场语音，并在这里写出第一份草稿。
+    /// 下一局只改发球人，接发人跟随上一局的配对。
+    private func nextGameOrder(_ rotation: PingPongDoublesRotationState) -> some View {
+        let s = rotation.openingServerSlotIndex
+        let r = rotation.openingReceiverSlotIndex
+        let preview = BadmintonOpeningCourt(
+            redSwapped: (s == 2 || r == 2) != nextGameAlternate,
+            blueSwapped: (s == 3 || r == 3) != nextGameAlternate,
+            endsSwapped: store.state.sidesSwapped
+        )
+        return BadmintonOpeningCourtDialog(
+            sport: store.gameType, rallyScoring: false, nextGame: true,
+            playerNames: openingCourtNames, servingTeam0: s.isMultiple(of: 2),
+            redTeamName: store.state.leftName, blueTeamName: store.state.rightName,
+            court: Binding(get: { preview }, set: { _ in nextGameAlternate.toggle() }),
+            onBack: {},
+            onConfirm: {
+                sendScoreboardIntent(.confirmPingPongDoublesOpening(
+                    serverSlot: nextGameAlternate ? doublesPartnerSlot(s) : s, receiverSlot: nil
+                ))
+                nextGameAlternate = false
+            }
+        )
+    }
+
     private func confirmOpeningCourt() {
         guard let court = openingCourt else { return }
         // 先落闸再落库：双击确认只能开一场。

@@ -3126,6 +3126,16 @@
 "group_activity_resume_session" = "继续第 %1$d 场";
 
 /* Badminton doubles opening court confirmation */
+"court_order_title" = "确认发接发顺序";
+"court_choose" = "双方分别选择首发和首接发人";
+"court_locked" = "接发人按上局顺序确定";
+"court_auto" = "自动确定";
+"court_server" = "换发球人";
+"court_receiver" = "换接发人";
+"court_order" = "发球顺序";
+"court_score" = "开局报分";
+"court_next" = "开始下一局";
+"court_close" = "关闭";
 "badminton_opening_title" = "确认开赛站位";
 "badminton_opening_orientation" = "左右区以各自面向球网时为准";
 "badminton_opening_swap_ends" = "交换场地";

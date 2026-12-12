@@ -3124,6 +3124,16 @@
 "group_activity_resume_session" = "Folytatás · %1$d. mérkőzés";
 
 /* Badminton doubles opening court confirmation */
+"court_order_title" = "Confirm service order";
+"court_choose" = "Choose the first server and receiver";
+"court_locked" = "Receiver follows the previous game";
+"court_auto" = "Automatic";
+"court_server" = "Change server";
+"court_receiver" = "Change receiver";
+"court_order" = "Service order";
+"court_score" = "Opening score";
+"court_next" = "Start next game";
+"court_close" = "Close";
 "badminton_opening_title" = "Confirm court positions";
 "badminton_opening_orientation" = "Left and right as you face the net";
 "badminton_opening_swap_ends" = "Swap ends";
