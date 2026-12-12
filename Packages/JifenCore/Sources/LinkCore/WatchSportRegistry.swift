@@ -52,9 +52,12 @@ public enum WatchSportRegistry {
         .init(.pickleball, .rally, defaultMaxSets: 3),
         .init(.pickleballDoubles, .rally, isDoubles: true, defaultMaxSets: 3),
         .init(.shuttlecock, .rally, defaultMaxSets: 3),
+        .init(.volleyball, .rally, defaultMaxSets: 5),
+        .init(.beachVolleyball, .rally, defaultMaxSets: 3),
+        .init(.airVolleyball, .rally, defaultMaxSets: 3),
         .init(.squash, .rally, defaultMaxSets: 5),
         .init(.foosball, .rally, defaultMaxSets: 3),
-        .init(.foosballDoubles, .rally, supportsWatchLocalSetup: false, isDoubles: true, defaultMaxSets: 3),
+        .init(.foosballDoubles, .rally, isDoubles: true, defaultMaxSets: 3),
         .init(.tennis, .tennis, defaultMaxSets: 3),
         .init(.tennisDoubles, .tennis, isDoubles: true, defaultMaxSets: 3),
         .init(.archeryDual, .archery),
@@ -101,6 +104,7 @@ public enum WatchSportRegistry {
 
         switch snapshot {
         case .rally(let state):
+            guard setup.gameType != .shuttlecock || state.competitionFormat != .team else { return false }
             let hasFourDoublesPlayers = state.doubles?.playerNames.count == 4
             if descriptor.isDoubles { return hasFourDoublesPlayers }
             return state.doubles == nil || (setup.gameType == .shuttlecock && hasFourDoublesPlayers)
@@ -110,7 +114,11 @@ public enum WatchSportRegistry {
             return setup.participantNames.count == 2
         case .nineBall(let state):
             return nineBallPlayerCounts.contains(state.playerCount)
-        case .archery, .football, .basketballTraining:
+                && (1...3).contains(state.ruleVersion)
+                && (!state.isTournament || state.playerCount == 2)
+        case .football(let state):
+            return state.isFiveAside == (setup.gameType == .football5v5)
+        case .archery, .basketballTraining:
             return true
         }
     }

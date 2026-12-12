@@ -126,12 +126,15 @@ extension PhoneWatchLinkService {
         guard let session = activeSession, session.sessionId == sessionId else { return }
         let request = LinkPendingSessionEnd(
             handle: session.handle,
-            revision: session.revision
+            revision: session.revision,
+            receiptId: negotiatedPeerCapabilities.contains(.sessionEndReceipt) ? UUID() : nil
         )
         if let index = pendingSessionEnds.firstIndex(where: {
             $0.handle.sessionId == sessionId
         }) {
-            pendingSessionEnds[index] = request
+            if pendingSessionEnds[index].handle != session.handle {
+                pendingSessionEnds[index] = request
+            }
         } else {
             pendingSessionEnds.append(request)
         }
@@ -171,6 +174,9 @@ extension PhoneWatchLinkService {
         activeSession = nil
         peerSupportsCompressedFinish = false
         sessionMachine = nil
+        pendingSetupMessageId = nil
+        pendingSetupEpochMilliseconds = nil
+        committedSetupRequestID = nil
         pendingStatusCorrelationId = nil
         statusTimeoutTask?.cancel()
         statusTimeoutTask = nil

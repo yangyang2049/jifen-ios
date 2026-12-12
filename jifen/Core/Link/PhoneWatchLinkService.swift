@@ -64,6 +64,9 @@ final class PhoneWatchLinkService {
     internal(set) var lastSetupRejectionReason: LinkSetupRejectionReason?
     var setupContinuation: CheckedContinuation<UUID, Error>?
     var pendingSetupMessageId: UUID?
+    var pendingSetupEpochMilliseconds: Int64?
+    var committedSetupRequestID: UUID?
+    var sentSessionEndsAwaitingReceipt: Set<UUID> = []
     var setupTimeoutTask: Task<Void, Never>?
     var setupAnalyticsGameType: String?
     var didTrackSetupAnalyticsResult = false
@@ -207,6 +210,9 @@ final class PhoneWatchLinkService {
         transport.onSendError = { [weak self] error in
             DispatchQueue.main.async {
                 self?.lastErrorMessage = error.localizedDescription
+                // 异步发送失败同样要驱动重试调度（结束帧等队列工作），
+                // 而不是只记录一条错误信息。
+                self?.rescheduleRetryIfNeeded()
             }
         }
         transport.onWatchRecordData = { [weak self] data in
@@ -265,10 +271,12 @@ final class PhoneWatchLinkService {
 
     /// Cancel an in-flight setup handshake (user left Setup while waiting).
     func cancelPendingSetupHandshake() {
+        guard setupContinuation != nil else { return }
         setupTimeoutTask?.cancel()
         setupTimeoutTask = nil
         let continuation = setupContinuation
         setupContinuation = nil
+        pendingSetupMessageId = nil
         if let sessionId = activeSession?.sessionId {
             leaveSession(sessionId)
         } else {
@@ -280,7 +288,8 @@ final class PhoneWatchLinkService {
 
     /// 共享会话下两端都可计分；只有会话未建立时才只读。
     var canEditLinkedMatch: Bool {
-        guard let machine = sessionMachine else { return false }
+        guard let machine = sessionMachine,
+              !pendingSessionEnds.contains(where: { $0.handle == machine.handle }) else { return false }
         return machine.lifecycle == .active || machine.lifecycle == .matchFinished
     }
 
@@ -307,7 +316,8 @@ final class PhoneWatchLinkService {
               !pendingSessionEnds.contains(where: { $0.handle.sessionId == session.sessionId }),
               let snapshot = latestRemoteSnapshot?.sessionId == session.sessionId
                 ? latestRemoteSnapshot?.snapshot
-                : session.setup.initialSnapshot else {
+                : session.setup.initialSnapshot,
+              !snapshot.isFinished else {
             return nil
         }
         return LinkedResumeDescriptor(
@@ -354,6 +364,7 @@ final class PhoneWatchLinkService {
 
         pendingSessionEnds.removeAll()
         pendingSessionEndInFlight.removeAll()
+        sentSessionEndsAwaitingReceipt.removeAll()
         ackRetryTask?.cancel()
         ackRetryTask = nil
         mergedDetailedActions.removeAll()

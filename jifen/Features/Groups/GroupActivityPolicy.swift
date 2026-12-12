@@ -1,6 +1,20 @@
 import Foundation
 
 nonisolated enum GroupActivityPolicy {
+    static var upcomingTitle: String {
+        groupText("upcoming", "Upcoming") + " · " + groupText("in_progress", "In progress")
+    }
+
+    static var now: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
+
+    static func waitForBoundary(_ boundary: Int64) async -> Bool {
+        let remaining = Double(boundary - now) / 1000
+        if remaining > 0 {
+            do { try await Task.sleep(for: .seconds(remaining)) } catch { return false }
+        }
+        return !Task.isCancelled
+    }
+
     static let defaultJoinPolicy = "open"
     static let commonDurations = [20, 30, 45, 60]
     // z.string().max(300) on the server counts UTF-16 code units.

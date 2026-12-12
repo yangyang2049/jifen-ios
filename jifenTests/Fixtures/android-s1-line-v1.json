@@ -1,0 +1,68 @@
+{
+  "codec": "s1-line-v1",
+  "payload": {
+    "session": {
+      "sessionId": "project-score",
+      "gameType": "simple_score",
+      "ruleFamily": "S1_DUAL_SIDE_SCORE",
+      "reducerType": "s1/line",
+      "version": 3,
+      "state": {
+        "leftName": "主队",
+        "rightName": "客队",
+        "leftScore": 4,
+        "rightScore": 2,
+        "leftGames": 0,
+        "rightGames": 0,
+        "leftSets": 0,
+        "rightSets": 0,
+        "finished": false,
+        "sidesSwapped": false,
+        "isTieBreak": false,
+        "tiebreakPlayed": false,
+        "starPointReturnedAdvantages": 0
+      },
+      "spec": {
+        "minScore": -9999,
+        "maxScore": 9999,
+        "line": true
+      },
+      "events": [],
+      "status": "LIVE",
+      "participants": [],
+      "metadata": {},
+      "schema": 3,
+      "metadataTitle": null,
+      "replaySeedState": {
+        "leftName": "主队",
+        "rightName": "客队",
+        "leftScore": 4,
+        "rightScore": 2,
+        "leftGames": 0,
+        "rightGames": 0,
+        "leftSets": 0,
+        "rightSets": 0,
+        "finished": false,
+        "sidesSwapped": false,
+        "isTieBreak": false,
+        "tiebreakPlayed": false,
+        "starPointReturnedAdvantages": 0
+      }
+    },
+    "settings": {
+      "doublesNames": {
+        "redTopName": "",
+        "redBottomName": "",
+        "blueTopName": "",
+        "blueBottomName": "",
+        "redThirdName": "",
+        "blueThirdName": ""
+      },
+      "startedAt": 1796400910019,
+      "frozenAt": 0,
+      "showMatchTime": true,
+      "footballInjuryHistory": []
+    },
+    "actions": []
+  }
+}

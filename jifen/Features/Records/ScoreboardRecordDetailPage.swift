@@ -69,7 +69,6 @@ struct ScoreboardRecordDetailPage: View {
 
     var body: some View {
         ZStack {
-            Theme.backgroundColor.ignoresSafeArea()
             if let record, canAccessRecord {
                 recordContent(record)
                     .appAnalyticsScreen(record.gameType == .multiScoreboard ? .multiscoreRecordDetail : .sportsRecordDetail)
@@ -85,6 +84,7 @@ struct ScoreboardRecordDetailPage: View {
                     .overlay { ProgressView(NSLocalizedString("share_preparing", value: "正在生成分享图片…", comment: "")).tint(.white).foregroundStyle(.white) }
             }
         }
+        .background(Theme.backgroundColor)
         .navigationTitle(canAccessRecord ? record?.gameType.recordDetailTitle ?? GameType.defaultRecordDetailTitle : GameType.defaultRecordDetailTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
@@ -242,14 +242,19 @@ struct ScoreboardRecordDetailPage: View {
     }
 
     private func overviewCard(_ record: ScoreboardRecord) -> some View {
-        overviewContent(record, dateText: formattedDate(record.startTime))
+        overviewContent(record)
             .padding(18)
             .background(Theme.surface)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     /// 概览卡内容（与安卓 GameInfoCard 对齐），详情页与分享卡共用。
-    private func overviewContent(_ record: ScoreboardRecord, dateText: String) -> some View {
+    private func overviewContent(_ record: ScoreboardRecord, forShare: Bool = false) -> some View {
+        let segmentUnit = RecordSegmentUnit(record.gameType)
+        return overviewBody(record, segmentUnit: segmentUnit, forShare: forShare)
+    }
+
+    private func overviewBody(_ record: ScoreboardRecord, segmentUnit: RecordSegmentUnit?, forShare: Bool) -> some View {
         VStack(spacing: 16) {
             HStack(spacing: 8) {
                 AppCatalogIcon(gameType: record.gameType, size: 28)
@@ -338,16 +343,34 @@ struct ScoreboardRecordDetailPage: View {
                 }
                 // Hide score correction until validation and correction history are fully designed.
             }
+            if let start = record.threeBasketballOvertimeStartScore {
+                Text("\(NSLocalizedString("basketball_enter_overtime", comment: "Overtime")) \(start):\(start)")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+            }
             if let format = recordFormatDescription(record) {
                 Text(format)
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            if let segmentUnit {
+                let scores = RecordSegmentScore.completed(in: record, unit: segmentUnit)
+                let shootOff = segmentUnit.hasShootOffColumn ? RecordSegmentScore.archeryShootOff(in: record) : nil
+                if !scores.isEmpty || shootOff != nil {
+                    RecordSegmentOverview(scores: scores, unit: segmentUnit, team1: record.team1Name,
+                                          team2: record.team2Name, isShare: forShare, shootOff: shootOff)
+                }
             }
             Divider()
             HStack {
-                Label(formattedDate(record.startTime), systemImage: "calendar")
+                Label(formattedDate(record.startTime, compact: segmentUnit != nil), systemImage: "calendar")
                 Spacer()
-                if let duration = record.duration { Label(formatScoreboardDuration(duration), systemImage: "clock") }
+                if let duration = record.duration {
+                    Label(formatScoreboardDuration(duration), systemImage: "clock")
+                        .fixedSize(horizontal: true, vertical: false)
+                        .accessibilityLabel("\(NSLocalizedString("record_duration", comment: "")) \(formatScoreboardDuration(duration))")
+                }
             }
             .font(.caption).foregroundStyle(Theme.textSecondary)
         }
@@ -438,23 +461,25 @@ struct ScoreboardRecordDetailPage: View {
                             .keyboardType(.numberPad)
                     }
                 }
-                Section(NSLocalizedString("record_correction_final_score", value: "当局分 / 总分", comment: "")) {
+                Section {
                     TextField(record.team1Name, text: $correctionTeam1Text)
                         .keyboardType(.numberPad)
                     TextField(record.team2Name, text: $correctionTeam2Text)
                         .keyboardType(.numberPad)
-                }
-                Section {
-                    Text(NSLocalizedString(
-                        "record_correction_hint",
-                        value: "保存后胜者将按新比分重算；原始比分保留在记录中，不影响回放。",
-                        comment: ""
-                    ))
+                } header: {
+                    Text(NSLocalizedString("record_correction_final_score", value: "当局分 / 总分", comment: ""))
+                } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(NSLocalizedString(
+                            "record_correction_hint",
+                            value: "保存后胜者将按新比分重算；原始比分保留在记录中，不影响回放。",
+                            comment: ""
+                        ))
+                        if let correctionError {
+                            Text(correctionError).foregroundStyle(.red)
+                        }
+                    }
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
-                }
-                if let correctionError {
-                    Text(correctionError).font(.footnote).foregroundStyle(.red)
                 }
             }
             .navigationTitle(NSLocalizedString("record_score_correction", value: "纠错", comment: ""))
@@ -476,9 +501,10 @@ struct ScoreboardRecordDetailPage: View {
     private func submitScoreCorrection(_ record: ScoreboardRecord) {
         guard canAccessRecord, cloudRecord == nil else { loadRecord(); return }
         guard let team1 = correctionTeam1Value, let team2 = correctionTeam2Value else { return }
-        let set1 = correctionSet1Value ?? record.team1SetScore
-        let set2 = correctionSet2Value ?? record.team2SetScore
-        if (set1 == nil) != (set2 == nil) {
+        let hasSetScores = record.team1SetScore != nil || record.team2SetScore != nil
+        let set1 = hasSetScores ? correctionSet1Value : nil
+        let set2 = hasSetScores ? correctionSet2Value : nil
+        if hasSetScores && (set1 == nil || set2 == nil) {
             correctionError = NSLocalizedString(
                 "record_correction_set_mismatch",
                 value: "局分需要两侧同时填写",
@@ -497,7 +523,7 @@ struct ScoreboardRecordDetailPage: View {
             showingScoreCorrection = false
             loadRecord()
         } catch {
-            correctionError = error.localizedDescription
+            correctionError = UserFacingError.message(for: error)
         }
     }
 
@@ -998,6 +1024,7 @@ struct ScoreboardRecordDetailPage: View {
                 ShotTrainingSetupDialogView(
                     maxDialogHeight: maxDialogHeight,
                     initialMode: ShotTrainingMode(rawValue: setup.basketballTrainingScoringMode ?? "") ?? .fixed1,
+                    allowsStartOnWatch: true,
                     onConfirm: startReplay,
                     onCancel: onCancel
                 )
@@ -1078,9 +1105,22 @@ struct ScoreboardRecordDetailPage: View {
             return rallyFormatDescription(record)
         case .pickleball:
             return pickleballFormatDescription(record)
+        case .archery:
+            // 射箭顶部大数字是累计局分，说明行只写「局分制」。
+            return NSLocalizedString("record_format_archery_set_points", comment: "")
+        case .softTennis:
+            return softTennisFormatDescription(record)
         default:
             return nil
         }
+    }
+
+    /// 软式网球：整场 7 局或 9 局，平分需领先 2 分。
+    private func softTennisFormatDescription(_ record: ScoreboardRecord) -> String {
+        let games = intValue(record.mergedProjectConfiguration["softTennisMatchGames"]) == 9 ? 9 : 7
+        return String(
+            format: NSLocalizedString("record_format_soft_tennis_games", comment: ""), games
+        )
     }
 
     /// 网球：赛制从大到小 = 三盘两胜/打满 · 每盘局数 · 抢七/抢十；tiebreak-only 仅显示抢七。
@@ -1211,7 +1251,7 @@ struct ScoreboardRecordDetailPage: View {
         guard let record, canAccessRecord, !isPreparingShare else { return }
         isPreparingShare = true
         // 对齐安卓 shareScoreboardRecord：渲染 GameInfoCard（含品牌页脚）位图。
-        let content = overviewContent(record, dateText: formattedDate(record.startTime))
+        let content = overviewContent(record, forShare: true)
         let renderer = ImageRenderer(
             content: RecordDetailShareCardView(content: content)
                 .frame(width: 328)
@@ -1226,7 +1266,7 @@ struct ScoreboardRecordDetailPage: View {
             showingShareSheet = true
         } catch {
             AppAnalytics.trackShareFailure(contentType: "score_record", errorCategory: "prepare")
-            explanation = error.localizedDescription
+            explanation = UserFacingError.message(for: error)
         }
         isPreparingShare = false
     }
@@ -1236,10 +1276,15 @@ struct ScoreboardRecordDetailPage: View {
         shareFileURL = nil
     }
 
-    private func formattedDate(_ date: Date) -> String {
+    private func formattedDate(_ date: Date, compact: Bool) -> String {
         let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
+        if compact {
+            let sameYear = Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year)
+            formatter.setLocalizedDateFormatFromTemplate(sameYear ? "MMMdHm" : "yMMMdHm")
+        } else {
+            formatter.dateStyle = .medium
+            formatter.timeStyle = .short
+        }
         return formatter.string(from: date)
     }
 }

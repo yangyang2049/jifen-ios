@@ -180,7 +180,10 @@ public struct SnookerReducer: DomainReducer {
         }
         if state.frameCompletePending {
             switch intent {
-            case .confirmNextFrame, .adminCorrect, .reset:
+            // 局末弹层同时提供「下一局」与「结束比赛」：frameCompletePending 只是
+            // 局末确认挂起，胜局计数已在结算时写入，finishMatch 必须可受理，
+            // 否则单机与联动的「结束比赛→确认」都会被这里静默拒绝。
+            case .confirmNextFrame, .finishMatch, .adminCorrect, .reset:
                 break
             default:
                 return .rejected(state: state, reason: "Frame pending confirmation")
@@ -221,6 +224,8 @@ public struct SnookerReducer: DomainReducer {
         case .finishMatch:
             var next = state
             next.finished = true
+            next.frameCompletePending = false
+            next.pendingFrameWinner = nil
             next.leftBreak = 0
             next.rightBreak = 0
             return .init(state: next, events: [.matchFinished])
@@ -236,6 +241,11 @@ public struct SnookerReducer: DomainReducer {
             next.striker = striker
             next.redBallsRemaining = min(15, max(0, next.redBallsRemaining))
             next.maxFrames = SnookerState.normalizedMaxFrames(next.maxFrames)
+            if next.redBallsRemaining > 0, next.nextBallStage != .red, next.nextBallStage != .color {
+                next.nextBallStage = .red
+            } else if next.redBallsRemaining == 0, next.nextBallStage == .red {
+                next.nextBallStage = .color
+            }
             return .init(state: next, events: [.adminCorrected])
         }
     }

@@ -14,6 +14,7 @@ final class RallySessionStore {
     @ObservationIgnored private var machine: ScoreSessionMachine<RallyMatchReducer>
     private let resumeRepository: ResumeSessionRepository
     private var detailedActions: [DetailedScoreAction]
+    var roomInvitationActions: [DetailedScoreAction] { detailedActions }
     private(set) var completedSetScores: [VoiceSetScore]
     private var recordUndoCheckpoints: [ScoreSessionRecordCheckpoint]
     @ObservationIgnored private var persistenceTask: Task<Void, Never>?
@@ -22,6 +23,12 @@ final class RallySessionStore {
     private var lastPersistenceErrorPresentationAt: Date?
     private var hasPersistedFinishedRecord = false
     private var reopenedResumeID: UUID?
+    /// Collaborative project mode: local score intents are forwarded to the
+    /// room bridge instead of mutating the local session/record/persistence.
+    @ObservationIgnored var collaborativeMode = false
+    @ObservationIgnored var collaborativeWritable = true
+    @ObservationIgnored var collaborativeObserver: ((RallyMatchIntent) -> Void)?
+
     @ObservationIgnored var isManagedByLink = false {
         didSet {
             if isManagedByLink && !oldValue {
@@ -38,7 +45,9 @@ final class RallySessionStore {
     var actionTimeline: [DetailedScoreAction] { detailedActions }
     let gameType: ScoreCore.GameType
     let sessionId: UUID
-    let startedAt: Date
+    /// 开赛时间：站位确认前不采集，确认时才认领（对齐鸿蒙 startMatchClock 只在
+    /// 确认后启动）。比赛记录时长以它为起点。
+    private(set) var startedAt: Date
     var voiceAnnouncementEnabled: Bool
     private(set) var showMatchTimeEnabled: Bool
     private(set) var participantAvatars: [String: AvatarRef] = [:]
@@ -283,7 +292,7 @@ final class RallySessionStore {
     ) -> RallyDoublesState? {
         guard var doubles,
               case .pingPong(let rotation) = doubles.rotation,
-              rotation.pendingGameOpening == nil else { return doubles }
+              rotation.confirmedOpeningOrder != true, rotation.pendingGameOpening == nil else { return doubles }
 
         let slotMap: [Int]
         let openingReceiver: Int
@@ -335,6 +344,61 @@ final class RallySessionStore {
             showMatchTimeEnabled: showMatchTimeEnabled,
             resumeRepository: resumeRepository
         )
+    }
+
+    /// 站位确认后正式开赛：把确认的开赛站位写进比赛、认领开始时间，
+    /// 并在这里才写出第一份草稿。
+    ///
+    /// 返回 false 表示比赛已经不在可确认状态（已计分、已结束或手表接管），
+    /// 调用方必须放弃本次确认，避免重复保存或改到既有比赛。
+    @discardableResult
+    func beginOpeningPlay(with court: BadmintonOpeningCourt, at date: Date = Date()) -> Bool {
+        guard !isManagedByLink,
+              !state.finished,
+              state.leftPoints == 0,
+              state.rightPoints == 0,
+              state.doubles != nil else { return false }
+        let next = court.applying(to: state)
+        state = next
+        startedAt = date
+        // 认领开始时间后必须同步元数据：恢复草稿与完赛记录都读这里。
+        var metadata = machine.currentSession.metadata
+        metadata.extras["startedAtEpochMilliseconds"] = String(Int64(date.timeIntervalSince1970 * 1_000))
+        metadata.extras["voiceAnnouncementEnabled"] = String(voiceAnnouncementEnabled)
+        metadata.extras["showMatchTime"] = String(showMatchTimeEnabled)
+        machine.updateMetadata(metadata)
+        // 确认是撤销与重放边界：确认前的意图历史一律丢弃。
+        machine.rebase(to: next, status: .live)
+        synchronizeParticipants(for: next)
+        enqueuePersistence()
+        return true
+    }
+
+    /// 站位确认前「返回」到设置并重新确认后，用新输入替换这份尚未落盘的草稿。
+    ///
+    /// 关键约束：会话 ID、开始时间与参与者身份都不变。组赛的记录 ID 由会话 ID
+    /// 承载，重开一次会话会让组织方拿不到刚才那场比赛，所以这里只重设 reducer
+    /// 基线，不重新生成 ID。
+    @discardableResult
+    func replaceOpeningDraft(
+        state newState: RallyMatchState,
+        voiceAnnouncementEnabled enabled: Bool
+    ) -> Bool {
+        guard !isManagedByLink,
+              !state.finished,
+              state.leftPoints == 0,
+              state.rightPoints == 0,
+              state.doubles != nil else { return false }
+        voiceAnnouncementEnabled = enabled
+        state = newState
+        var metadata = machine.currentSession.metadata
+        metadata.extras["voiceAnnouncementEnabled"] = String(enabled)
+        metadata.extras["showMatchTime"] = String(showMatchTimeEnabled)
+        machine.updateMetadata(metadata)
+        machine.rebase(to: newState, status: .live)
+        synchronizeParticipants(for: newState)
+        // 仍然不落盘：站位未确认前不产生草稿。
+        return true
     }
 
     func setVoiceAnnouncementEnabled(_ enabled: Bool) {
@@ -389,6 +453,22 @@ final class RallySessionStore {
         _ intent: RallyMatchIntent,
         onTransition: ((RallyMatchState, RallyMatchState, [RallyMatchEvent]) -> Void)?
     ) {
+        if collaborativeMode {
+            guard collaborativeWritable else { return }
+            let before = state
+            let result = RallyMatchReducer().reduce(
+                state: before,
+                intent: intent,
+                at: Int64(Date().timeIntervalSince1970 * 1_000)
+            )
+            guard result.accepted else { return }
+            // Surface the optimistic transition for the board's own game-over
+            // / terminal-set presentation. The authoritative application
+            // happens when the bridge projects/publishes the checkpoint.
+            onTransition?(before, result.state, result.events)
+            collaborativeObserver?(intent)
+            return
+        }
         guard !isManagedByLink, !scoreInputFrozen || !Self.isScoreChanging(intent) else { return }
         let before = state
         let now = Int64(Date().timeIntervalSince1970 * 1_000)
@@ -427,7 +507,24 @@ final class RallySessionStore {
         }
     }
 
+    /// Applies the room projection without writing a local record or resume
+    /// snapshot. The bridge owns the authoritative checkpoint and pending ops.
+    func applyCollaborativeState(_ next: RallyMatchState) {
+        let before = state
+        state = next
+        if before != next {
+            detailedActions = []
+            completedSetScores = []
+            synchronizeParticipants(for: next)
+        }
+        scoreInputFrozen = next.officialBreakState?.isRunning == true
+    }
+
     func undo(completion: ((Bool) -> Void)? = nil) {
+        guard !collaborativeMode else {
+            completion?(false)
+            return
+        }
         let wasFinished = state.finished
         let undoneIntentEpochMilliseconds = machine.intentTimeline().last?.epochMilliseconds
         guard !isManagedByLink, machine.undo(actorId: "phone") else {
@@ -508,8 +605,10 @@ final class RallySessionStore {
                 detailedActions.append(.init(type: .scoreChanged, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [left, right], setScores: [state.leftSets, state.rightSets], setNumber: completedSetNumber ?? state.currentSet, scoreChange: 1, operationCode: "point"))
             case .pointsAdjusted(let side, let delta, let left, let right):
                 detailedActions.append(.init(type: .scoreChanged, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [left, right], setScores: [state.leftSets, state.rightSets], setNumber: completedSetNumber ?? state.currentSet, scoreChange: delta, operationCode: "adjust"))
-            case .sideOut(_, let left, let right):
-                detailedActions.append(.init(type: .stateChanged, epochMilliseconds: milliseconds, scores: [left, right], setScores: [state.leftSets, state.rightSets], setNumber: state.currentSet, operationCode: "side_out"))
+            case .sideOut(let side, let left, let right):
+                detailedActions.append(.init(type: .serveChanged, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [left, right], setScores: [state.leftSets, state.rightSets], setNumber: state.currentSet, operationCode: "side_out"))
+            case .pickleballSecondServer(let side, let left, let right):
+                detailedActions.append(.init(type: .serveChanged, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [left, right], setScores: [state.leftSets, state.rightSets], setNumber: state.currentSet, operationCode: "second_server"))
             case .setCompleted(let winner, let number, let left, let right, let leftSets, let rightSets):
                 detailedActions.append(.init(type: .setFinished, epochMilliseconds: milliseconds, team: winner == .left ? .team1 : .team2, scores: [left, right], setScores: [leftSets, rightSets], setNumber: number, winner: winner == .left ? .team1 : .team2, operationCode: "set_completed"))
             case .sidesExchanged:
@@ -657,7 +756,7 @@ final class RallySessionStore {
         completion: ((Bool) -> Void)? = nil,
         forceFailurePresentation: Bool = false
     ) {
-        guard !isManagedByLink else {
+        guard !isManagedByLink, !collaborativeMode else {
             completion?(true)
             return
         }
@@ -669,8 +768,14 @@ final class RallySessionStore {
         let generation = persistenceGeneration
         let reopenedResumeID = reopenedResumeID
         let pending = persistenceTask
+        ScoreSessionPersistenceSupport.beginQueuedWrite()
         persistenceTask = Task {
+            defer { ScoreSessionPersistenceSupport.finishQueuedWrite() }
             _ = await pending?.value
+            guard !CoScoringDraftHandoff.blocksLocalWrites(sessionId) else {
+                completion?(true)
+                return
+            }
             guard generation == persistenceGeneration else {
                 completion?(true)
                 return
@@ -725,6 +830,7 @@ final class RallySessionStore {
         let state = session.state
         guard session.status == .finished, state.finished else { return nil }
         guard let appGameType = GameType(scoreCoreGameType: gameType) else { return nil }
+        let endTime = actions.matchFinishedAt ?? Date()
         let snapshot = try JSONEncoder().encode(session)
         let winner: String? = if let forfeitingSide = state.pingPongForfeitSide {
             forfeitingSide == .left ? "right" : "left"
@@ -737,8 +843,8 @@ final class RallySessionStore {
             id: sessionId.uuidString,
             gameType: appGameType,
             startTime: startedAt,
-            endTime: state.finished ? Date() : nil,
-            duration: Date().timeIntervalSince(startedAt),
+            endTime: endTime,
+            duration: endTime.timeIntervalSince(startedAt),
             team1Name: state.leftName,
             team2Name: state.rightName,
             team1FinalScore: state.leftPoints,

@@ -85,14 +85,19 @@ final class WatchLinkIntroPresentationTests: XCTestCase {
     }
 }
 
-/// 3.4.4 的启动介绍依赖三套真实素材；缺素材时 present 永远不会发生，
-/// 而 DEBUG 的占位图会让 UI 测试照样通过。这里在版本号与 releaseVersion
-/// 对齐时强制校验素材存在，把「静默不上线」变成一条明确的红。
+/// 发布版的启动介绍依赖三套真实素材。DEBUG 的占位图不能用于这里的校验。
 final class WatchLinkIntroArtworkTests: XCTestCase {
+    func testIntroReleasesShareTheOriginalSeenKey() {
+        XCTAssertTrue(WatchLinkIntroPresentation.isIntroRelease("3.4.4"))
+        XCTAssertTrue(WatchLinkIntroPresentation.isIntroRelease("3.5"))
+        XCTAssertFalse(WatchLinkIntroPresentation.isIntroRelease("3.5.1"))
+        XCTAssertEqual(WatchLinkIntroPresentation.seenKey, "watch_link_intro_seen_3.4.4")
+    }
+
     func testReleaseArtworkAssetsExistForEveryShippedLocale() throws {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        guard version == WatchLinkIntroPresentation.releaseVersion else {
-            throw XCTSkip("版本号 \(version ?? "nil") 尚未对齐 \(WatchLinkIntroPresentation.releaseVersion)，暂不校验素材")
+        guard WatchLinkIntroPresentation.isIntroRelease(version) else {
+            throw XCTSkip("版本 \(version ?? "nil") 不展示手表启动介绍")
         }
 
         let catalog = URL(fileURLWithPath: #filePath)
@@ -103,7 +108,7 @@ final class WatchLinkIntroArtworkTests: XCTestCase {
         for locale in ["en", "zh-Hans", "zh-Hant"] {
             let name = "\(prefix)\(locale)"
             let imageset = catalog.appendingPathComponent("\(name).imageset")
-            let hint = "用 scripts/compose_watch_link_intro_artwork.py 合成后放入 jifen/Assets.xcassets，否则 3.4.4 的启动介绍永远不会出现"
+            let hint = "用 scripts/compose_watch_link_intro_artwork.py 合成后放入 jifen/Assets.xcassets"
             guard FileManager.default.fileExists(atPath: imageset.path) else {
                 XCTFail("缺少启动介绍素材 \(name).imageset；\(hint)")
                 continue

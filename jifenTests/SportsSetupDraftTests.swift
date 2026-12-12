@@ -65,6 +65,22 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(points.foul, 1)
         XCTAssertFalse(points.smallGoldAllPay)
         XCTAssertTrue(points.goldRetainsBreak)
+        XCTAssertEqual(points.effectiveFolkBreakRule, .winner)
+    }
+
+    func testNineBallFolkBreakRuleThroughGroupSetup() throws {
+        for count in 2...4 {
+            var rules = GroupBilliardsRules.defaults(.folk, count: count)
+            XCTAssertEqual(rules.config.effectiveFolkBreakRule, .winner)
+            for rule in NineBallFolkBreakRule.allCases {
+                rules.config.effectiveFolkBreakRule = rule
+                let setup = try rules.setup(names: Array(["A", "B", "C", "D"].prefix(count)))
+                let decoded = try JSONDecoder().decode(SportsSetupResult.self, from: JSONEncoder().encode(setup))
+                guard case let .nineBall(_, points) = decoded.billiardsConfiguration(for: .nineBall) else { return XCTFail() }
+                XCTAssertEqual(points.effectiveFolkBreakRule, rule)
+                XCTAssertEqual(points.goldRetainsBreak, rule != .next)
+            }
+        }
     }
 
     func testNineBallSetupOptionsRoundTripWithoutChangingLegacyPointValues() throws {
@@ -84,6 +100,7 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(points.goldenNine, 8, "Explicit saved/custom values are not rewritten")
         XCTAssertTrue(points.smallGoldAllPay)
         XCTAssertFalse(points.goldRetainsBreak)
+        XCTAssertEqual(points.effectiveFolkBreakRule, .next)
     }
 
 
@@ -312,6 +329,23 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(result.team1Player2Name, "甲二")
         XCTAssertEqual(result.team2Player1Name, "乙一")
         XCTAssertEqual(result.team2Player2Name, "乙二")
+    }
+
+    func testBeachVolleyballSetupBuildsTwoPlayerLabels() {
+        var draft = SportsSetupDraft()
+        draft.team1Player1Name = " Ada / Club "
+        draft.team1Player2Name = "Bea"
+        draft.team2Player1Name = "Cai"
+        draft.team2Player2Name = " Dee "
+        let result = draft.makeResult(gameType: .beachVolleyball, usesDoublesPlayerInputs: true)
+        XCTAssertEqual(result.team1Name, "Ada / Club / Bea")
+        XCTAssertEqual(result.team2Name, "Cai / Dee")
+        XCTAssertEqual(result.team1Player1Name, "Ada / Club")
+        XCTAssertEqual(result.team1Player2Name, "Bea")
+        XCTAssertEqual(result.team2Player1Name, "Cai")
+        XCTAssertEqual(result.team2Player2Name, "Dee")
+        XCTAssertEqual(result.beachVolleyballPlayerNames, ["Ada / Club", "Bea", "Cai", "Dee"])
+        XCTAssertEqual(result.competitionFormat, .doubles)
     }
 
     func testShuttlecockTeamFormatBuildsThreePlayerTeamNames() {
@@ -834,5 +868,51 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(result[2].avatarValue, uploaded)
         XCTAssertEqual(result[3].avatarValue, "fox")
         XCTAssertNil(result[4].avatarUpdatedAt)
+    }
+
+    func testNineBallClassicFamilyUsesLegacyCumulativeScoring() throws {
+        XCTAssertEqual(NineBallSetupFamily.classic.ruleVersion, 1)
+        XCTAssertEqual(NineBallSetupFamily.classic.ruleFamily, .folk)
+        XCTAssertEqual(NineBallSetupFamily.classic.preset().goldenNine, 8)
+        XCTAssertEqual(NineBallSetupFamily.classic.pointFields, [.bigGold, .smallGold, .goldenNine, .normalWin, .ballInHand, .foul])
+        XCTAssertEqual(NineBallSetupFamily.family(forRuleVersion: 1, ruleFamily: .folk), .classic)
+        XCTAssertEqual(NineBallSetupFamily.family(forRuleVersion: 3, ruleFamily: .tournament), .tournament)
+        XCTAssertEqual(NineBallSetupFamily.family(forRuleVersion: nil, ruleFamily: .folk), .folk)
+
+        let setup = SportsSetupResult(team1Name: "甲", team2Name: "乙", nineBallGoldenNine: 8,
+            nineBallBallInHand: 2, nineBallRuleVersion: 1, playerCount: 3, playerNames: ["甲", "乙", "丙"])
+        let decoded = try JSONDecoder().decode(SportsSetupResult.self, from: JSONEncoder().encode(setup))
+        XCTAssertEqual(decoded.nineBallRuleVersion, 1)
+        guard case let .nineBall(names, points) = decoded.billiardsConfiguration(for: .nineBall) else { return XCTFail() }
+        XCTAssertEqual(names.count, 3)
+        XCTAssertEqual(points.ruleFamily, .folk)
+        XCTAssertEqual(points.goldenNine, 8)
+        XCTAssertEqual(points.ballInHand, 2)
+    }
+
+    func testNineBallClassicRecordRestartKeepsLegacyRuleVersion() {
+        let record = ScoreboardRecord(id: UUID().uuidString, gameType: .nineBall, startTime: Date(),
+            team1Name: "甲", team2Name: "乙", team1FinalScore: 20, team2FinalScore: 12, totalScoreChanges: 6,
+            extraData: ["nineBallRuleVersion": AnyCodable(1), "nineBallRuleFamily": AnyCodable("folk"),
+                "nineBallGoldenNine": AnyCodable(8), "nineBallBallInHand": AnyCodable(2)])
+        let restart = ScoreboardRecordConfiguration.setup(from: record)
+        XCTAssertEqual(restart.nineBallRuleVersion, 1)
+        XCTAssertEqual(restart.nineBallGoldenNine, 8)
+        XCTAssertEqual(restart.nineBallBallInHand, 2)
+        XCTAssertEqual(restart.nineBallRuleFamily, "folk")
+    }
+
+    func testHistoricalNineBallWithoutVersionRestartsAsClassic() {
+        let record = ScoreboardRecord(id: UUID().uuidString, gameType: .nineBall, startTime: Date(),
+            team1Name: "甲", team2Name: "乙", team1FinalScore: 20, team2FinalScore: 12, totalScoreChanges: 6)
+        XCTAssertEqual(ScoreboardRecordConfiguration.setup(from: record).nineBallRuleVersion, 1)
+    }
+
+    func testNineBallCasualPresetRespectsSelectedPointScheme() {
+        let preset = NineBallSetupFamily.folk.preset(scheme: .classic)
+        XCTAssertEqual(preset.pointScheme, .classic)
+        XCTAssertEqual(preset.effectiveFolkBreakRule, .winner)
+        XCTAssertEqual(preset.bigGold, 7)
+        XCTAssertEqual(preset.goldenNine, 3)
     }
 }

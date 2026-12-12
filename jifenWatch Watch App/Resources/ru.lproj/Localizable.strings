@@ -225,7 +225,6 @@
 "watch_common_names_never_synced" = "Ещё не синхронизировано";
 "watch_common_names_last_sync" = "Последняя синхронизация %@";
 
-"watch_phone_link_title" = "Apple Watch";
 "watch_phone_link_intro" = "Начните на телефоне, ведите счёт на часах";
 "watch_phone_link_support" = "Бадминтон · Футбол · Стрельба из лука · Тренировка бросков…";
 "watch_phone_link_status" = "Состояние подключения";

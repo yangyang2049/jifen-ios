@@ -177,7 +177,7 @@ private struct CustomDialogCard<Content: View>: View {
     }
 }
 
-/// 胶囊按钮（高 48，文字 16 Medium）。
+/// 胶囊按钮（高 48，文字 16 SemiBold）。
 private struct CustomDialogPillButton: View {
     let title: String
     let background: Color
@@ -187,7 +187,7 @@ private struct CustomDialogPillButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 16, weight: .medium))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundColor(foreground)
                 .frame(maxWidth: .infinity)
                 .frame(height: 48)

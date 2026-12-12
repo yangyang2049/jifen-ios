@@ -225,7 +225,6 @@
 "watch_common_names_never_synced" = "Még nem szinkronizált";
 "watch_common_names_last_sync" = "Utolsó szinkronizálás %@";
 
-"watch_phone_link_title" = "Órakapcsolat";
 "watch_phone_link_intro" = "Indítsd el a telefonon, pontozz az órán";
 "watch_phone_link_support" = "Tollaslabda · Labdarúgás · Íjászat · Dobóedzés…";
 "watch_phone_link_status" = "Kapcsolat állapota";

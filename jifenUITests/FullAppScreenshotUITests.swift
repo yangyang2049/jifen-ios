@@ -21,7 +21,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         ("archery", "射箭"),
         ("boxing", "拳击"),
         ("billiards", "台球"),
-        ("eight_ball", "黑八追局"),
+        ("eight_ball", "黑八抢局"),
         ("nine_ball", "追分"),
         ("snooker", "斯诺克"),
         ("doudizhu", "斗地主"),
@@ -493,6 +493,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         assertReleaseMultiScore("0", at: 1)
 
         XCTAssertTrue(openPriorityScoreboardMenu())
+        XCTAssertFalse(app.buttons["scoreboard_menu_action_roster"].exists)
         let close = app.descendants(matching: .any)["scoreboard_menu_close_button"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 3) && close.isHittable)
         close.tap()
@@ -507,6 +508,10 @@ final class FullAppScreenshotUITests: XCTestCase {
         let next = app.buttons["multi_score_next_page"].firstMatch
         let previous = app.buttons["multi_score_previous_page"].firstMatch
         XCTAssertTrue(next.waitForExistence(timeout: 8) && next.isHittable)
+
+        XCTAssertTrue(openPriorityScoreboardMenu())
+        XCTAssertTrue(app.buttons["scoreboard_menu_action_roster"].waitForExistence(timeout: 3))
+        app.buttons["scoreboard_menu_close_button"].firstMatch.tap()
 
         let firstPage = (0..<50).prefix { releaseMultiScore($0).isHittable }
         guard let bottomPlayer = firstPage.last, bottomPlayer > 0, bottomPlayer < 49 else {

@@ -47,12 +47,14 @@ struct HomeResumeSessionScanner<Candidate> {
     typealias Abandon = (UUID) async throws -> ResumeSessionDisposition
     typealias CandidateLoader = (ResumeSessionSummary) async -> Candidate?
     typealias FailureHandler = (Error, ResumeSessionSummary) -> Void
+    typealias OlderEntryPreservation = (ResumeSessionSummary) -> Bool
 
     let reconcileCommittedRecord: ReconcileCommittedRecord
     let archiveIfExpired: ArchiveIfExpired
     let abandon: Abandon
     let loadCandidate: CandidateLoader
     let onFailure: FailureHandler
+    var preservesOlderEntry: OlderEntryPreservation = { _ in false }
 
     func scan(_ entries: [ResumeSessionSummary]) async -> HomeResumeSessionScanOutcome<Candidate> {
         var outcome = HomeResumeSessionScanOutcome<Candidate>()
@@ -118,6 +120,20 @@ struct HomeResumeSessionScanner<Candidate> {
                 continue
             }
 
+            if preservesOlderEntry(entry) {
+                do {
+                    if let disposition = try await archiveIfExpired(entry.sessionId) {
+                        outcome.recordsNeedRefresh = outcome.recordsNeedRefresh
+                            || disposition.containsHistoricalRecord
+                    }
+                } catch {
+                    onFailure(error, entry)
+                    outcome.shouldReload = true
+                    outcome.hasUnreadableEntry = true
+                }
+                continue
+            }
+
             do {
                 let disposition = try await abandon(entry.sessionId)
                 outcome.recordsNeedRefresh = outcome.recordsNeedRefresh
@@ -139,13 +155,20 @@ struct HomeResumeSessionScanner<Candidate> {
 struct HomeTab: View {
     var onNavigateToTab: ((Int, GameType?) -> Void)? = nil
     @Binding var groupInvitation: GroupInvitation?
+    /// 邀请弹窗由根视图持有并呈现：HomeTab 启动时会重建，局部 @State 会丢。
+    @Binding var showAppShareInvite: Bool
+    @Binding var weekendMembershipPresented: Bool
     let allowsWeekendMembershipPresentation: Bool
 
     init(onNavigateToTab: ((Int, GameType?) -> Void)? = nil,
          groupInvitation: Binding<GroupInvitation?> = .constant(nil),
+         showAppShareInvite: Binding<Bool> = .constant(false),
+         weekendMembershipPresented: Binding<Bool> = .constant(false),
          allowsWeekendMembershipPresentation: Bool) {
         self.onNavigateToTab = onNavigateToTab
         _groupInvitation = groupInvitation
+        _showAppShareInvite = showAppShareInvite
+        _weekendMembershipPresented = weekendMembershipPresented
         self.allowsWeekendMembershipPresentation = allowsWeekendMembershipPresentation
     }
 
@@ -156,6 +179,7 @@ struct HomeTab: View {
     @State private var privateRecords = PersonalRecordsCloudSync.shared
     @State private var showGroupNoticeLogin = false
     @State private var showHomeQRScan = false
+    @State private var showScoringRoom = false
     @State private var pendingGroupNumber: String?
     @State private var groupReminders = GroupActivityReminder.shared
     @State private var groupPush = GroupPushManager.shared
@@ -255,7 +279,17 @@ struct HomeTab: View {
                         headerDate: headerDate,
                         windowWidth: geo.size.width,
                         horizontalInset: HomeLayoutPolicy.horizontalInset(size: geo.size, horizontalSizeClass: horizontalSizeClass),
-                        onCastTapped: {
+                        onScanTapped: { showHomeQRScan = true },
+                        onSyncBannerTapped: {
+                            if usesExpandedLayout {
+                                homeSheet = .cast
+                            } else {
+                                path.append(NavigationDestination.cast)
+                            }
+                        }
+                    )
+                    HomeFeatureShortcuts(
+                        onCast: {
                             // 宽窗口使用 form sheet，合拢后的窄窗口使用页面。
                             if usesExpandedLayout {
                                 homeSheet = .cast
@@ -263,16 +297,21 @@ struct HomeTab: View {
                                 path.append(NavigationDestination.cast)
                             }
                         },
-                        onScanTapped: { showHomeQRScan = true }
+                        onRooms: { showScoringRoom = true }
                     )
+                    .padding(.horizontal, HomeLayoutPolicy.horizontalInset(size: geo.size, horizontalSizeClass: horizontalSizeClass))
+                    .padding(.bottom, 8)
 
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 0) {
                             // Keep the sheet host alive when the Duo switches between Home layouts.
                             WeekendMembershipEntry(
                                 isHomeVisible: canPresentWeekendMembership,
-                                hasPlayed: !scoreboardVM.records.isEmpty
+                                hasPlayed: !scoreboardVM.records.isEmpty,
+                                isPresenting: $weekendMembershipPresented,
+                                shareInvitePresented: $showAppShareInvite
                             )
+                            FirstRunMemberWelcome(records: scoreboardVM.records)
                             buildContent(isWide: isWide, contentWidth: contentWidth)
                         }
                         .padding(.horizontal, HomeLayoutPolicy.horizontalInset(size: geo.size, horizontalSizeClass: horizontalSizeClass))
@@ -481,6 +520,9 @@ struct HomeTab: View {
         .sheet(isPresented: $showGroupNoticeLogin, onDismiss: {
             if SessionStore.shared.isAuthenticated { path.append(NavigationDestination.groupNotices) }
         }) { AccountLoginSheet() }
+        .fullScreenCover(isPresented: $showScoringRoom) {
+            CoScoringRoomHomeView()
+        }
         .sheet(isPresented: $showHomeQRScan, onDismiss: {
             guard let number = pendingGroupNumber else { return }
             pendingGroupNumber = nil
@@ -513,10 +555,8 @@ struct HomeTab: View {
             showCreateBookingSheet = false
             showQuickStartEditSheet = false
         }
-        .vipCommunityInvitation(active: watchLinkIntro?.reservesLaunchPresentation != true && homeSheet == nil && !showNewGameDialog &&
-            !showQuickStartEditSheet && !showCreateBookingSheet && pendingScoreboardSetupItem == nil &&
-            path.isEmpty && groupPush.destination == nil && groupReminders.destination == nil &&
-            !SessionStore.shared.presentsWechatUpgradePrompt)
+
+        // 会员群邀请只在会员中心出现（购买后自动一次 + 常驻入口），首页不再主动弹，对齐安卓 32b733ce。
         #if DEBUG
         .overlay(alignment: .topLeading) {
             if GroupCaptureFixture.enabled && GroupCaptureFixture.nativeScene == "home" {
@@ -537,7 +577,7 @@ struct HomeTab: View {
                         throw GroupCaptureFailure.invalidFixture("home contains an unrelated live game; preserving it")
                     }
                     unfinishedRecord = nil; resumeLoadErrorMessage = nil; groupCaptureHomePrepared = true
-                } catch { resumeLoadErrorMessage = error.localizedDescription }
+                } catch { resumeLoadErrorMessage = UserFacingError.message(for: error) }
             }
             #endif
         }
@@ -548,6 +588,7 @@ struct HomeTab: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await groups.refresh() } }
         }
+        .task(id: canPresentAppSharePrompt) { await scheduleAppShareInvite() }
         .onAppear {
             // Home is a normal page: iPad follows the physical device in all
             // directions, while iPhone returns to portrait.
@@ -812,7 +853,8 @@ struct HomeTab: View {
                                 + "could not be reconciled: \(error.localizedDescription)"
                         )
                         #endif
-                    }
+                    },
+                    preservesOlderEntry: { Self.isActiveGroupSession($0.sessionId) }
                 )
 
                 let entries = try await repository.liveEntries()
@@ -882,6 +924,15 @@ struct HomeTab: View {
                 )
             }
         }
+    }
+
+    private static func isActiveGroupSession(_ sessionID: UUID) -> Bool {
+        let sessionKey = sessionID.uuidString
+        if GroupLocalPersistence.shared.hasActiveContext(sessionID: sessionKey) {
+            return true
+        }
+        let recordID = ManualResumeSessionStore.recordID(for: sessionID) ?? sessionKey
+        return (try? GroupBilliardsPersistence.shared.source(recordID: recordID)) != nil
     }
 
     private func canAccessUnfinishedRecord(_ summary: UnfinishedGameSummary) -> Bool {
@@ -1118,6 +1169,20 @@ struct HomeTab: View {
         }
     }
 
+    /// 邀请弹窗与其它首页弹层互斥；评价/会员群占用前台时也跳过。
+    private var canPresentAppSharePrompt: Bool {
+        canPresentWeekendMembership && !showAppShareInvite && !weekendMembershipPresented
+            && !AppReviewPrompt.requestedThisLaunch
+    }
+
+    private func scheduleAppShareInvite() async {
+        guard canPresentAppSharePrompt else { return }
+        // 首页离开或其它弹层取得展示权时，SwiftUI 取消这次等待。
+        do { try await Task.sleep(for: .milliseconds(800)) } catch { return }
+        guard !Task.isCancelled, canPresentAppSharePrompt, AppSharePrompt.takePresentationSlot() else { return }
+        withAnimation(.easeInOut(duration: 0.2)) { showAppShareInvite = true }
+    }
+
     private var canPresentWeekendMembership: Bool {
         allowsWeekendMembershipPresentation && path.isEmpty && scenePhase == .active
             && homeSheet == nil && groupInvitation == nil && groupPush.destination == nil
@@ -1133,7 +1198,7 @@ struct HomeTab: View {
             // 标题栏的 44pt 操作按钮已提供上下留白，避免重复叠加标题间距。
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 0) {
-                    SectionTitleView(title: groupText("my_groups", "My groups"))
+                    SectionTitleView(title: groupText("my_groups", "My Groups"))
                         .frame(minHeight: 44)
                     Spacer()
                     Button {
@@ -1159,7 +1224,7 @@ struct HomeTab: View {
                             .foregroundColor(Theme.textSecondary)
                             .frame(width: 32, height: 44, alignment: .trailing)
                             .contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityLabel(groupText("my_groups", "My groups"))
+                    }.buttonStyle(.plain).accessibilityLabel(groupText("my_groups", "My Groups"))
                         .accessibilityIdentifier("home_groups")
                 }
                 VStack(spacing: 12) {
@@ -1195,7 +1260,7 @@ struct HomeTab: View {
                     path.append(NavigationDestination.groupCreate)
                 } label: {
                     Text(groupText("create", "Create"))
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.textOnPrimary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 40)
@@ -1209,7 +1274,7 @@ struct HomeTab: View {
                     path.append(NavigationDestination.groupJoin)
                 } label: {
                     Text(groupText("join", "Join"))
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 40)
@@ -1390,7 +1455,7 @@ struct HomeTab: View {
                         showCreateBookingSheet = true
                     } label: {
                         Text(NSLocalizedString("schedule_new_booking", value: "预约新球局", comment: ""))
-                            .font(.system(size: 15, weight: .medium))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundColor(Theme.textOnPrimary)
                             .frame(height: 42)
                             .padding(.horizontal, 20)

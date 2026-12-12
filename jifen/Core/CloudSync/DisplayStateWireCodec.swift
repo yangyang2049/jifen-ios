@@ -325,9 +325,16 @@ enum DisplayStateWireCodec {
         let seconds = rest.projectedRemainingSeconds(atWallClockMilliseconds: now)
         guard seconds > 0 else { return nil }
         let preparing = rest.phase == "preparation" || rest.phase == "prepare"
+        // 结束时刻仍按本帧剩余推算（倒计时/prepare 语义不变），但 startedAt 一旦已知总时长就
+        // 固定为「官方起点 = endsAt - duration」：安卓/鸿蒙接收端用 endsAt-startedAt 当总时长，
+        // 若每帧重锚点成 now，进度条会在每次发布会回满。无 duration 的旧模型维持 now 回退。
+        let endsAt = now + Int64(seconds) * 1000
+        let duration = max(seconds, rest.durationSeconds ?? seconds)
+        let elapsedSeconds = min(duration - seconds, Int(max(0, now) / 1000))
+        let startedAt = now - Int64(elapsedSeconds) * 1000
         var encoded: [String: Any] = ["version": 1, "sport": sport, "kind": rest.kind,
                                       "phase": preparing ? "prepare" : "countdown",
-                                      "startedAt": now, "endsAt": now + Int64(seconds) * 1000,
+                                      "startedAt": startedAt, "endsAt": endsAt,
                                       "remainingMs": preparing ? 0 : seconds * 1000,
                                       "prepareRemaining": preparing ? seconds : 0,
                                       "revision": rest.revision ?? max(0, rest.updatedWallClockMilliseconds),
@@ -376,7 +383,10 @@ enum DisplayStateWireCodec {
             afterAction: map["afterAction"] as? String,
             revision: revision,
             subjectName: map["subjectName"] as? String,
-            title: map["title"] as? String)
+            title: map["title"] as? String,
+            // 发射端（安卓/鸿蒙）的 startedAt/endsAt 是休息官方起止，差值即总时长；
+            // 显示端只读据此画进度条，协议字段本身不变。
+            durationSeconds: Int((ends - started) / 1_000))
     }
 
     /// 安卓 DisplayAppearanceState → iOS appearance；缺省字段用本地主题兜底。
@@ -516,6 +526,24 @@ enum DisplayStateWireCodec {
         "leftDisplayScore", "rightDisplayScore", "leftDetail", "rightDetail", "resultScoreLevel"
     ]
 
+    /// S1 project checkpoints carry the rule snapshot and server/rotation
+    /// metadata in `sportState`. These keys are shared by every S1 game type
+    /// (simple score, badminton, table tennis, volleyball, football, ...).
+    private static let s1SportKeys: Set<String> = [
+        "matchCompletionMode", "maxSets", "pointsToSet", "pointCap", "winByTwo",
+        "autoChangeSides", "decidingSetSideSwitchPoint", "finalSetPointsToWin",
+        "badmintonMode", "competitionFormat", "forfeitWinnerId", "clockStage",
+        "receiverSlotIndex", "team0CourtOrderSwapped", "team1CourtOrderSwapped",
+        "serverVisualSlot", "doublesLeftTopName", "doublesLeftBottomName",
+        "doublesRightTopName", "doublesRightBottomName"
+    ]
+
+    private static let s1GameTypes: Set<String> = [
+        "simple_score", "badminton", "badminton_doubles", "pingpong", "pingpong_doubles",
+        "volleyball", "beach_volleyball", "air_volleyball", "football", "football_5v5",
+        "shuttlecock", "squash"
+    ]
+
     private static let sportKeysByGameType: [String: Set<String>] = [
         "badminton": ["badmintonServerSide", "competitionFormat", "ruleProfileVersion", "layoutKind", "teamCourtPlayers",
                       "badmintonTeam0YellowCount", "badmintonTeam0RedCount", "badmintonTeam0Disqualified",
@@ -544,13 +572,13 @@ enum DisplayStateWireCodec {
         "eight_ball": ["eightBallTargetRacks", "eightBallHandicapRacks", "eightBallHandicapBeneficiary"],
         "nine_ball": ["chasePlayerCount", "chasePlayerNames", "chasePlayerCounts", "chaseLeftCounts", "chaseRightCounts", "chasePoints",
                       "chaseRuleVersion", "chaseRoundNumber", "chaseBreakerPlayer", "chaseCurrentShooter", "chasePlayerPoints",
-                      "chaseSmallGoldAllPay", "chaseGoldRetainsBreak", "chaseRuleFamily", "chasePointScheme", "chaseBreakRule", "chaseHandoffEnabled", "chaseTotalRacks", "chaseRackFouls"],
+                      "chaseSmallGoldAllPay", "chaseGoldRetainsBreak", "chaseFolkBreakRule", "chaseRuleFamily", "chasePointScheme", "chaseBreakRule", "chaseHandoffEnabled", "chaseTotalRacks", "chaseRackFouls"],
         "archery_dual": ["archeryCurrentShooter"],
         "basketball": ["basketballRuleSet", "basketballPeriodSeconds", "basketballOvertimeSeconds", "basketballCurrentPeriod", "basketballIsOT", "basketballLeftFouls", "basketballRightFouls",
-                       "basketballGameTime", "basketballShotTime", "basketballGameRunning", "basketballShotRunning",
+                       "basketballGameTime", "basketballShotTime", "basketballGameTimeMs", "basketballShotTimeMs", "basketballGameRunning", "basketballShotRunning",
                        "basketballClockRevision", "basketballClockStarted"],
         "three_basketball": ["basketballCurrentPeriod", "basketballIsOT", "basketballLeftFouls", "basketballRightFouls",
-                             "basketballGameTime", "basketballShotTime", "basketballGameRunning", "basketballShotRunning",
+                             "basketballGameTime", "basketballShotTime", "basketballGameTimeMs", "basketballShotTimeMs", "basketballGameRunning", "basketballShotRunning",
                              "basketballClockRevision", "basketballClockStarted"],
         "basketball_training": ["trainingMode", "trainingPoints",
                                 "trainingOneMade", "trainingOneMiss", "trainingTwoMade", "trainingTwoMiss",
@@ -565,8 +593,11 @@ enum DisplayStateWireCodec {
     private static func projectSportState(_ state: ScoreboardDisplayState) -> [String: Any]? {
         guard let sportState = state.sportState, !sportState.isEmpty else { return nil }
         var allowed = commonSportKeys.union(sportKeysByGameType[state.gameType] ?? [])
+        if s1GameTypes.contains(state.gameType) {
+            allowed.formUnion(s1SportKeys)
+        }
         if state.gameType == "basketball" || state.gameType == "three_basketball" {
-            allowed.formUnion(["basketballGameTime", "basketballShotTime", "basketballClockRevision",
+            allowed.formUnion(["basketballGameTime", "basketballShotTime", "basketballGameTimeMs", "basketballShotTimeMs", "basketballClockRevision",
                                "basketballGameRunning", "basketballShotRunning", "basketballClockStarted"])
         }
         var projected: [String: Any] = [:]

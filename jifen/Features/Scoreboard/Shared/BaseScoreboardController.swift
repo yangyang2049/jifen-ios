@@ -233,7 +233,7 @@ class BaseScoreboardController: BaseScoreboardControllerProtocol {
     ) {
         guard hasProgress else { return }
 
-        let endTime = Date()
+        let endTime = (isFinished ? detailedActions?.matchFinishedAt : nil) ?? Date()
         let duration = endTime.timeIntervalSince(gameStartTime)
 
         var winnerIdentity: ScoreboardWinnerIdentity?

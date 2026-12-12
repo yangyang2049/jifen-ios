@@ -6,24 +6,27 @@ enum WatchHomeItem: String, CaseIterable {
     // Regulation 3x3/5v5 basketball is intentionally absent: its retained
     // scoreboard can only be opened by a phone-initiated linked session.
     case badminton
-    case badmintonDoubles
-    case tennis
-    case tennisDoubles
     case pingpong
+    case tennis
+    case badmintonDoubles
     case pingpongDoubles
+    case tennisDoubles
     case pickleball
     case pickleballDoubles
-    case shuttlecock
-    case squash
-    case foosball
     case football
     case football5v5
-    case archery
+    case volleyball
+    case beachVolleyball = "beach_volleyball"
+    case airVolleyball = "air_volleyball"
+    case foosball
+    /// Watch-only tool (not synced to phone).
+    case basketball_training
     case eightBall
     case nineBall
     case snooker
-    /// Watch-only tool (not synced to phone).
-    case basketball_training
+    case archery
+    case shuttlecock
+    case squash
 
     /// Game identity used for the shared phone artwork.
     var gameType: WatchGameType {
@@ -33,6 +36,9 @@ enum WatchHomeItem: String, CaseIterable {
         case .pingpong, .pingpongDoubles: return .pingpong
         case .pickleball, .pickleballDoubles: return .pickleball
         case .shuttlecock: return .shuttlecock
+        case .volleyball: return .volleyball
+        case .beachVolleyball: return .beachVolleyball
+        case .airVolleyball: return .airVolleyball
         case .squash: return .squash
         case .foosball: return .foosball
         case .football: return .football
@@ -101,7 +107,9 @@ struct WatchHomeTabView: View {
     @Environment(WatchLinkService.self) private var linkService
     @Binding var scoreboardRoute: WatchScoreboardRoute?
     let onResume: (WatchResumeSession) -> Void
-    @State private var pinnedItems: [WatchHomeItem] = []
+    @State private var pinnedItems: [WatchHomeItem] = WatchHomePinning.normalizedItems(
+        from: WatchPreferences.shared.pinnedHomeItemIDs
+    )
     @State private var preflightPicker: WatchHomePreflightPicker?
     @State private var pinDialogItem: WatchHomeItem?
     @State private var showPinLimitAlert = false
@@ -169,7 +177,10 @@ struct WatchHomeTabView: View {
             }
 
             if let preflightPicker {
+                // 人数/模式弹窗必须压过 zIndex(1) 的续玩条，否则弹窗标题与
+                // 关闭键被绿条遮挡且无法点击。
                 preflightOverlay(preflightPicker)
+                    .zIndex(2)
             }
 
             if let toastMessage {
@@ -281,6 +292,7 @@ struct WatchHomeTabView: View {
         case .tennis, .tennisDoubles: return "🎾"
         case .pingpong, .pingpongDoubles: return "🏓"
         case .pickleball, .pickleballDoubles: return "🏓"
+        case .volleyball, .beachVolleyball, .airVolleyball: return "🏐"
         case .shuttlecock: return "🏸"
         case .squash: return "🎾"
         case .foosball: return "⚽"
@@ -301,6 +313,7 @@ struct WatchHomeTabView: View {
         case .pingpongDoubles: return NSLocalizedString("game_pingpong_doubles", value: "乒乓球双打", comment: "")
         case .pickleball: return NSLocalizedString("game_pickleball", comment: "")
         case .pickleballDoubles: return NSLocalizedString("game_pickleball_doubles", value: "匹克球双打", comment: "")
+        case .volleyball, .beachVolleyball, .airVolleyball: return item.gameType.displayName
         case .shuttlecock: return NSLocalizedString("game_shuttlecock", value: "毽子", comment: "")
         case .squash: return NSLocalizedString("game_squash", value: "壁球", comment: "")
         case .foosball: return NSLocalizedString("game_foosball", value: "桌上足球", comment: "")
@@ -346,6 +359,9 @@ struct WatchHomeTabView: View {
         case .pingpongDoubles: .pingpongDoubles
         case .pickleball: .pickleball
         case .pickleballDoubles: .pickleballDoubles
+        case .volleyball: .volleyball
+        case .beachVolleyball: .beachVolleyball
+        case .airVolleyball: .airVolleyball
         case .shuttlecock: .shuttlecock
         case .squash: .squash
         case .foosball: .foosball

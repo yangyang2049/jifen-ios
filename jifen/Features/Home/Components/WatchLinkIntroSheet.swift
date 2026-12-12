@@ -4,12 +4,15 @@ import UIKit
 /// Launch-only introduction for the release that brings back Apple Watch linking.
 @MainActor @Observable
 final class WatchLinkIntroPresentation {
-    static let releaseVersion = "3.4.4"
-    static let seenKey = "watch_link_intro_seen_" + releaseVersion
+    nonisolated static let seenKey = "watch_link_intro_seen_3.4.4"
+
+    nonisolated static func isIntroRelease(_ version: String?) -> Bool {
+        version == "3.4.4" || version == "3.5"
+    }
     /// 素材命名：WatchLinkIntroArtwork-<locale>。
     /// 三套素材由 scripts/compose_watch_link_intro_artwork.py 合成，
-    /// 由 WatchLinkIntroLaunchTests 在版本号等于 releaseVersion 时强制校验存在。
-    static let artworkNamePrefix = "WatchLinkIntroArtwork-"
+    /// WatchLinkIntroArtworkTests 校验会展示介绍的版本都包含素材。
+    nonisolated static let artworkNamePrefix = "WatchLinkIntroArtwork-"
     private static let supportedLocalizations = ["zh-Hans", "zh-Hant", "en"]
 
     let hasLaunchPriority: Bool
@@ -49,7 +52,7 @@ final class WatchLinkIntroPresentation {
             && !ProcessInfo.processInfo.isiOSAppOnMac
             && self.artwork != nil
             && !defaults.bool(forKey: Self.seenKey)
-            && (previewsIntro || (version == Self.releaseVersion && !isAutomation))
+            && (previewsIntro || (Self.isIntroRelease(version) && !isAutomation))
     }
 
     /// 只发出「请展示」的请求；遮住首页要等 sheet 的 onAppear。

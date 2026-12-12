@@ -80,6 +80,10 @@ public struct TennisRuleSet: Codable, Equatable, Sendable {
     public var softTennisFinalGameAt: Int {
         softTennisMatchGames == 9 ? 4 : 3
     }
+
+    public static func isSoftTennisFinalGameSideChange(atTotalPoints points: Int) -> Bool {
+        points >= 2 && (points - 2).isMultiple(of: 4)
+    }
 }
 
 public struct TennisMatchState: Codable, Equatable, Sendable {
@@ -523,8 +527,6 @@ public struct TennisMatchReducer: DomainReducer {
         let finalGameAt = state.rules.softTennisFinalGameAt
         let finalGame = state.isTieBreak
             || (state.leftGames == finalGameAt && state.rightGames == finalGameAt)
-        let pointsBefore = state.leftPoints + state.rightPoints
-
         next.isTieBreak = finalGame
         if side == .left { next.leftPoints += 1 } else { next.rightPoints += 1 }
         events.append(.pointScored(side: side, left: next.leftPoints, right: next.rightPoints))
@@ -546,7 +548,7 @@ public struct TennisMatchReducer: DomainReducer {
                 completeSoftTennisMatch(state: &next, winner: winner, events: &events)
             } else {
                 let total = next.leftPoints + next.rightPoints
-                if pointsBefore > 0, total / 2 != pointsBefore / 2 {
+                if TennisRuleSet.isSoftTennisFinalGameSideChange(atTotalPoints: total) {
                     applySideChange(state: &next, events: &events)
                 }
                 synchronizeServingState(&next)

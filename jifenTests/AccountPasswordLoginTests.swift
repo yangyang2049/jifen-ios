@@ -76,16 +76,16 @@ final class AccountPasswordLoginTests: XCTestCase {
         )
     }
 
-    func testPasswordLoginEntryHiddenOnChinesePanelsOnly() {
+    func testPasswordLoginEntryVisibleWithAndWithoutWechat() {
         for language in ["zh", "zh-Hans", "zh-Hant", "zh_CN", "zh-Hans-US"] {
-            XCTAssertFalse(PasswordLoginEntryPolicy.isVisible(language: language), language)
+            XCTAssertTrue(PasswordLoginEntryPolicy.isVisible(language: language), language)
         }
         for language in ["en", "en-CN", "ja-CN", "fr", ""] {
             XCTAssertTrue(PasswordLoginEntryPolicy.isVisible(language: language), language)
         }
     }
 
-    func testPasswordLoginEntryCanBeForceShownForChineseTesting() {
+    func testLegacyLaunchArgumentKeepsPasswordEntryVisible() {
         XCTAssertTrue(PasswordLoginEntryPolicy.isVisible(
             language: "zh-Hans",
             launchArguments: ["-UITestShowPasswordLogin"]

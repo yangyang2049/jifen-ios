@@ -49,8 +49,12 @@ public enum MatchRecordProjector {
         source: RecordSource = .linkedWatch
     ) -> SnapshotProjection {
         let isStandalone = source == .watchLocal
-        func resolvedWinner(fallbackLeft: Int, fallbackRight: Int) -> ScoreboardWinnerIdentity? {
-            switch winnerSide {
+        func resolvedWinner(
+            fallbackLeft: Int,
+            fallbackRight: Int,
+            declaredSide: MatchSide? = nil
+        ) -> ScoreboardWinnerIdentity? {
+            switch declaredSide ?? winnerSide {
             case .left:
                 return .team(.team0)
             case .right:
@@ -63,6 +67,40 @@ public enum MatchRecordProjector {
 
         switch snapshot {
         case .rally(let state):
+            // 判负完赛（乒乓两红牌判负 / 羽毛球取消资格复用同一字段）：胜方 =
+            // 判负边的对面，不能按盘分推断——被判负的可能正是盘分领先的一方。
+            let forfeitWinnerSide = state.pingPongForfeitSide.map(\.opposite)
+            let isDoubles = state.doubles != nil || gameType == .beachVolleyball
+            var configuration: [String: String] = [
+                "scoreCoreGameType": gameType.rawValue,
+                "isSingles": String(!isDoubles),
+                "isDoubles": String(isDoubles),
+                "maxSets": String(state.rules.maxSets),
+                "pointsPerSet": String(state.rules.pointsToWinSet),
+                "useRallyScoring": String(state.rules.useRallyScoring),
+                "rallyScoring": String(state.rules.useRallyScoring)
+            ]
+            if let format = state.competitionFormat {
+                configuration["competitionFormat"] = format.rawValue
+            }
+            if gameType == .beachVolleyball || gameType == .shuttlecock || gameType == .foosballDoubles {
+                let seats: [String]
+                if let names = state.competitionPlayerNames, !names.isEmpty {
+                    seats = names
+                } else if let names = state.doubles?.playerNames, names.count == 4 {
+                    seats = [names[0], names[2], names[1], names[3]]
+                } else {
+                    seats = []
+                }
+                if seats.count == 4 || seats.count == 6 {
+                    let teamSize = seats.count / 2
+                    for index in seats.indices {
+                        let team = index / teamSize + 1
+                        let player = index % teamSize + 1
+                        configuration["team\(team)Player\(player)Name"] = seats[index]
+                    }
+                }
+            }
             return SnapshotProjection(
                 team1Name: state.leftName,
                 team2Name: state.rightName,
@@ -71,20 +109,14 @@ public enum MatchRecordProjector {
                 team1SetScore: state.leftSets,
                 team2SetScore: state.rightSets,
                 winnerIdentity: resolvedWinner(
-                    fallbackLeft: state.leftSets, fallbackRight: state.rightSets
+                    fallbackLeft: state.leftSets,
+                    fallbackRight: state.rightSets,
+                    declaredSide: forfeitWinnerSide ?? winnerSide
                 ),
                 participants: state.doubles?.playerNames.map {
                     RecordParticipantScore(name: $0, score: 0)
                 },
-                projectConfiguration: [
-                    "scoreCoreGameType": gameType.rawValue,
-                    "isSingles": String(state.doubles == nil),
-                    "isDoubles": String(state.doubles != nil),
-                    "maxSets": String(state.rules.maxSets),
-                    "pointsPerSet": String(state.rules.pointsToWinSet),
-                    "useRallyScoring": String(state.rules.useRallyScoring),
-                    "rallyScoring": String(state.rules.useRallyScoring)
-                ]
+                projectConfiguration: configuration
             )
         case .tennis(let state):
             let isTiebreakOnly = state.rules.setScoringMode == .tiebreakOnly

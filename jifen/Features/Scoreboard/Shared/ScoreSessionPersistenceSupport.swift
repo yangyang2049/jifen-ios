@@ -3,9 +3,38 @@ import PersistenceCore
 import RecordCore
 import ScoreCore
 import SessionCore
+import UIKit
 
 @MainActor
 enum ScoreSessionPersistenceSupport {
+    private static var queuedWrites = 0
+    private static var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+    private static var backgroundTaskGeneration = UUID()
+
+    static func beginQueuedWrite() {
+        queuedWrites += 1
+        guard backgroundTask == .invalid else { return }
+        let generation = UUID()
+        backgroundTaskGeneration = generation
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Save scoreboard") {
+            Task { @MainActor in
+                guard generation == backgroundTaskGeneration else { return }
+                endBackgroundTask()
+            }
+        }
+    }
+
+    static func finishQueuedWrite() {
+        queuedWrites -= 1
+        if queuedWrites == 0 { endBackgroundTask() }
+    }
+
+    private static func endBackgroundTask() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
+    }
+
     static func loadLiveResumeBundle<
         State: Codable & Sendable,
         Event: Codable & Sendable,

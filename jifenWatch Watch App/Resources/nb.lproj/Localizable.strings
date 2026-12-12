@@ -225,7 +225,6 @@
 "watch_common_names_never_synced" = "Ikke synkronisert ennå";
 "watch_common_names_last_sync" = "Sist synkronisert %@";
 
-"watch_phone_link_title" = "Klokkekobling";
 "watch_phone_link_intro" = "Start på telefonen, før poeng på klokka";
 "watch_phone_link_support" = "Badminton · Fotball · Bueskyting · Skudstrening…";
 "watch_phone_link_status" = "Tilkoblingsstatus";

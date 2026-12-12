@@ -44,9 +44,26 @@ class CommonNamesManager {
     private let teamsKey = "commonTeamNames"
     private let playersKey = "commonPlayerNames"
     private let avatarRecordsKey = "commonNameAvatarRecordsV1"
-    private let revisionKey = "commonNamesSyncRevisionV2"
-    private let processedWatchMutationIDsKey = "processedWatchCommonNameMutationIDsV1"
-    private let processedWatchMutationResultsKey = "processedWatchCommonNameMutationResultsV1"
+    private static let revisionKey = "commonNamesSyncRevisionV2"
+    private static let processedWatchMutationIDsKey = "processedWatchCommonNameMutationIDsV1"
+    private static let processedWatchMutationResultsKey = "processedWatchCommonNameMutationResultsV1"
+
+    /// 「清除本地数据」必须跨重置保留的键：手表按 `revision` 单调校验手机
+    /// 快照，revision 被清零后手表会静默拒绝后续所有同步（含手动立即同步）；
+    /// 去重账本丢失则让在途的旧 mutation 重放复活刚清空的名单。
+    static let resetPreservedKeys: [String] = [
+        CommonNamesManager.revisionKey,
+        CommonNamesManager.processedWatchMutationIDsKey,
+        CommonNamesManager.processedWatchMutationResultsKey,
+    ]
+
+    /// 清除本地数据后将常用名同步游标递增 1，确保紧接着的「手动立即同步」
+    /// 也严格高于手表已保存的旧游标（`snapshot.revision > revision`），立即清空手表缓存。
+    static func advanceRevisionAfterReset(in defaults: UserDefaults) {
+        let current = (defaults.object(forKey: revisionKey) as? NSNumber)?.uint64Value ?? 0
+        let next = current == .max ? UInt64.max : current + 1
+        defaults.set(NSNumber(value: next), forKey: revisionKey)
+    }
 
     // Keep the local cache large enough for the server's canonical snapshot.
     // BASIC/VIP trimming remains a server policy and is reflected back after sync.
@@ -61,7 +78,7 @@ class CommonNamesManager {
     }
 
     var currentRevision: UInt64 {
-        if let number = userDefaults.object(forKey: revisionKey) as? NSNumber {
+        if let number = userDefaults.object(forKey: Self.revisionKey) as? NSNumber {
             return number.uint64Value
         }
         return 0
@@ -169,7 +186,7 @@ class CommonNamesManager {
         PresetCommonNames.isPreset(normalized)
     }
 
-    /// Automatically save a newly entered name without tracking usage or reordering existing names.
+    /// Save a name used in setup or scoring while preserving the local list order.
     func saveNameIfNeeded(_ name: String, _ type: NameType) async {
         let normalized = normalizeName(name)
         guard !normalized.isEmpty else { return }
@@ -177,14 +194,13 @@ class CommonNamesManager {
 
         var names = getNames(type: type)
         let key = normalizedKey(normalized)
-        guard !names.contains(where: { normalizedKey($0) == key }) else { return }
-        names.insert(normalized, at: 0)
-
-        if names.count > maxNames(for: type) {
-            names = Array(names.prefix(maxNames(for: type)))
+        if !names.contains(where: { normalizedKey($0) == key }) {
+            names.insert(normalized, at: 0)
+            saveNames(names, type: type)
         }
-
-        saveNames(names, type: type)
+        if self === Self.shared {
+            CommonDataCloudSyncManager.shared.noteNameUsed(normalized, type: type)
+        }
     }
 
     // Get a list of common names for a given type.
@@ -330,9 +346,9 @@ class CommonNamesManager {
     func applyWatchMutations(_ mutations: [CommonNameMutation]) -> CommonNameMutationAcknowledgement {
         var teams = getNames(type: .team)
         var players = getNames(type: .player)
-        var processed = Set(userDefaults.stringArray(forKey: processedWatchMutationIDsKey) ?? [])
-        var processedOrder = userDefaults.stringArray(forKey: processedWatchMutationIDsKey) ?? []
-        var processedResults = userDefaults.dictionary(forKey: processedWatchMutationResultsKey) as? [String: String] ?? [:]
+        var processed = Set(userDefaults.stringArray(forKey: Self.processedWatchMutationIDsKey) ?? [])
+        var processedOrder = userDefaults.stringArray(forKey: Self.processedWatchMutationIDsKey) ?? []
+        var processedResults = userDefaults.dictionary(forKey: Self.processedWatchMutationResultsKey) as? [String: String] ?? [:]
         var results: [CommonNameMutationResult] = []
         var didChange = false
 
@@ -366,8 +382,8 @@ class CommonNamesManager {
         }
         let retainedIDs = Set(processedOrder)
         processedResults = processedResults.filter { retainedIDs.contains($0.key) }
-        userDefaults.set(processedOrder, forKey: processedWatchMutationIDsKey)
-        userDefaults.set(processedResults, forKey: processedWatchMutationResultsKey)
+        userDefaults.set(processedOrder, forKey: Self.processedWatchMutationIDsKey)
+        userDefaults.set(processedResults, forKey: Self.processedWatchMutationResultsKey)
 
         if didChange {
             let savedTeams = Array(teams.prefix(maxNames(for: .team)))
@@ -476,7 +492,7 @@ class CommonNamesManager {
 
     private func incrementRevisionAndNotify() {
         let nextRevision = currentRevision == .max ? UInt64.max : currentRevision + 1
-        userDefaults.set(NSNumber(value: nextRevision), forKey: revisionKey)
+        userDefaults.set(NSNumber(value: nextRevision), forKey: Self.revisionKey)
         NotificationCenter.default.post(name: .commonNamesDidChange, object: nil)
     }
 

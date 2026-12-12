@@ -276,12 +276,16 @@ struct SportsSetupResult: Codable, Hashable {
     var nineBallBreakerPlayer: Int? = nil
     var nineBallSmallGoldAllPay: Bool? = nil
     var nineBallGoldRetainsBreak: Bool? = nil
+    var nineBallFolkBreakRule: String? = nil
     var nineBallRuleFamily: String? = nil
     var nineBallPointScheme: String? = nil
     var nineBallHandoffEnabled: Bool? = nil
     var nineBallThirdFoul: Int? = nil
     var nineBallBreakRule: String? = nil
     var nineBallTotalRacks: Int? = nil
+    /// 1 = classic cumulative scoring ("叠分"), absent = modern chase. Round-trips
+    /// through records so "再来一场" keeps the family the match started with.
+    var nineBallRuleVersion: Int? = nil
     var playerCount: Int? = nil // 多人计分：3-50（UNO 仍 2-10）
     var startOnWatch: Bool? = nil
     var linkedWatchSessionId: UUID? = nil
@@ -377,6 +381,11 @@ extension SportsSetupResult {
             )
         case .nineBall:
             let candidates = playerNames ?? [team1Name, team2Name, team3Name, team4Name].compactMap { $0 }
+            // Room setup can supply just the player names, without a saved rule set.
+            let freshFolk = nineBallRuleVersion == nil && nineBallRuleFamily != "tournament" &&
+                nineBallGoldRetainsBreak == nil && nineBallBigGold == nil
+            let folkBreak = nineBallFolkBreakRule.flatMap(NineBallFolkBreakRule.init(rawValue:))
+                ?? (freshFolk ? NineBallFolkBreakRule.winner : nil)
             let count = nineBallRuleFamily == "tournament" ? 2 : min(4, max(2, playerCount ?? candidates.count))
             let names = (0..<count).map { index in
                 let trimmed = index < candidates.count
@@ -395,6 +404,7 @@ extension SportsSetupResult {
                     foul: min(99, max(1, nineBallFoul ?? 1)),
                     smallGoldAllPay: nineBallSmallGoldAllPay ?? false,
                     goldRetainsBreak: nineBallGoldRetainsBreak ?? true,
+                    folkBreakRule: nineBallRuleFamily == "tournament" ? nil : folkBreak,
                     ruleFamily: NineBallRuleFamily(rawValue: nineBallRuleFamily ?? "") ?? .folk,
                     pointScheme: NineBallPointScheme(rawValue: nineBallPointScheme ?? "") ?? .standard,
                     handoffEnabled: nineBallHandoffEnabled ?? true,

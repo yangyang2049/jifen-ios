@@ -23,6 +23,26 @@ struct StopwatchPersistedState: Codable {
     }
 }
 
+struct StopwatchRuntime {
+    private var running: (runStartedAt: TimeInterval, instant: ContinuousClock.Instant, elapsed: Double)?
+
+    mutating func elapsedMilliseconds(
+        for state: StopwatchPersistedState,
+        now: ContinuousClock.Instant = .now,
+        wallNow: Date = Date()
+    ) -> Double {
+        guard state.phase == .running else { return state.elapsedMilliseconds(at: wallNow) }
+        if let running, running.runStartedAt == state.runStartedAt {
+            let parts = (now - running.instant).components
+            return running.elapsed + max(0, Double(parts.seconds) * 1_000 + Double(parts.attoseconds) / 1e15)
+        }
+        let elapsed = max(state.elapsedMilliseconds(at: wallNow),
+                          state.baseMilliseconds, state.lapCumulativeMilliseconds.last ?? 0)
+        running = (state.runStartedAt, now, elapsed)
+        return elapsed
+    }
+}
+
 enum StopwatchSummaryFormatter {
     static func elapsed(_ milliseconds: Double) -> String {
         let totalSeconds = max(0, Int(milliseconds) / 1_000)
@@ -58,6 +78,29 @@ struct CountdownPersistedState: Codable {
             return max(0, remainingMilliseconds)
         }
         return max(0, (endAt - date.timeIntervalSince1970) * 1_000)
+    }
+}
+
+struct CountdownRuntime {
+    private var running: (endAt: TimeInterval, deadline: ContinuousClock.Instant)?
+
+    mutating func start(endAt: TimeInterval, remainingMilliseconds: Double, now: ContinuousClock.Instant = .now) {
+        running = (endAt, now.advanced(by: .seconds(max(0, remainingMilliseconds) / 1_000)))
+    }
+
+    mutating func remainingMilliseconds(
+        for state: CountdownPersistedState,
+        now: ContinuousClock.Instant = .now,
+        wallNow: Date = Date()
+    ) -> Double {
+        guard state.phase == .running else { return state.remainingMilliseconds(at: wallNow) }
+        if let running, running.endAt == state.endAt {
+            let parts = (running.deadline - now).components
+            return max(0, Double(parts.seconds) * 1_000 + Double(parts.attoseconds) / 1e15)
+        }
+        let remaining = state.remainingMilliseconds(at: wallNow)
+        start(endAt: state.endAt, remainingMilliseconds: remaining, now: now)
+        return remaining
     }
 }
 

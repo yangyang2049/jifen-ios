@@ -391,7 +391,13 @@ actor APIClient {
                 return data
             } catch APIRetryTerminalError.retryable(let underlying, let retryAfterSeconds) {
                 if let auth { try await ensureCurrent(auth) }
-                guard attemptsMade < retryBudget else { throw underlying }
+                guard attemptsMade < retryBudget else {
+                    if path == "/api/common-data" || path == "/api/common-data/sync",
+                       let server = underlying as? APIClientError, case .server(429, _, _, _) = server {
+                        throw CommonDataRateLimit(error: server, retryAfterSeconds: retryAfterSeconds)
+                    }
+                    throw underlying
+                }
                 attemptsMade += 1
                 let delay = APIRetryPolicy.retryDelay(attempt: attemptsMade, retryAfterSeconds: retryAfterSeconds)
                 if delay > 0 { try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }

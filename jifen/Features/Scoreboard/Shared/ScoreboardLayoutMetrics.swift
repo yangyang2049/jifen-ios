@@ -15,6 +15,8 @@ struct TennisDoublesEditLayoutMetrics: Equatable, Sendable {
 
 struct BasketballTeamPanelLayoutMetrics: Equatable, Sendable {
     static let contentPadding: CGFloat = 8
+    static let baseScoreButtonsOuterPadding: CGFloat = 32
+    static let minPanelWidthForBaseOuterPadding: CGFloat = 220
 
     let scoreButtonSize: CGFloat
     let scoreButtonFontSize: CGFloat
@@ -23,6 +25,9 @@ struct BasketballTeamPanelLayoutMetrics: Equatable, Sendable {
     let nameOuterPadding: CGFloat
     let scoreContentWidth: CGFloat
     let nameContentWidth: CGFloat
+    let scoreButtonsInRow: Bool
+
+    var scoreReservedHeight: CGFloat { scoreButtonsInRow ? scoreButtonSize + 148 : 76 }
 }
 
 /// Font/spacing curves aligned with HOS `helpers/baseMainScoreFontSize.ts`.
@@ -448,30 +453,50 @@ enum ScoreboardLayoutMetrics {
         return 200
     }
 
+    static func basketballUsesScoreButtonRow(viewport: CGSize) -> Bool {
+        let shortSide = min(viewport.width, viewport.height)
+        return shortSide > 0 && max(viewport.width, viewport.height) / shortSide <= 1.5
+    }
+
     static func basketballTeamPanelLayout(
         panelSize: CGSize,
         outerSafeAreaInset: CGFloat,
-        isLargeScreen: Bool
+        isLargeScreen: Bool,
+        scoreButtonsInRow: Bool = false,
+        scoreButtonCount: Int = 3
     ) -> BasketballTeamPanelLayoutMetrics {
-        let buttonSize: CGFloat = isLargeScreen
-            ? min(72, max(44, min(panelSize.width * 0.3, (panelSize.height - 96) / 3.25)))
-            : 50
         let contentPadding = BasketballTeamPanelLayoutMetrics.contentPadding
-        // Scoring controls mirror each other at the physical outer edges.
-        // A one-sided camera inset must not push just one button column inward.
-        // Only the team name continues to reserve the camera's safe area.
-        let outerPadding = contentPadding
-        let nameOuterPadding = max(0, outerSafeAreaInset) + contentPadding
+        let growth = min(22, max(0, floor((panelSize.height - 466) / 24)))
+        let spacing = 10 + floor(growth / 3)
+        let count = CGFloat(max(1, scoreButtonCount))
+        let gap = spacing * (count - 1)
+        let rowButtonLimit = (panelSize.width - contentPadding * 2 - gap) / count
+        let useScoreButtonRow = scoreButtonsInRow && rowButtonLimit >= ScoreboardConstants.minimumTouchTarget
+        let sizeLimit = useScoreButtonRow
+            ? rowButtonLimit
+            : min(max(50, panelSize.width * 0.28), (panelSize.height - 96 - gap) / count)
+        let buttonSize = max(1, min(50 + growth, sizeLimit))
+        let safeInset = max(0, outerSafeAreaInset)
+        let baseOuterPadding = panelSize.width >= BasketballTeamPanelLayoutMetrics.minPanelWidthForBaseOuterPadding
+            ? BasketballTeamPanelLayoutMetrics.baseScoreButtonsOuterPadding
+            : contentPadding
+        // Respect the horizontal safe area (Dynamic Island / notch / sensor housing)
+        // so +1/+2/+3 controls never sit beneath it, while keeping a 32pt outer
+        // floor on regular phone/tablet widths (matching Android/HOS 32dp/vp).
+        // Callers mirror max(leading, trailing) symmetrically across both sides.
+        let outerPadding = max(baseOuterPadding, safeInset + contentPadding)
+        let nameOuterPadding = safeInset + contentPadding
         return BasketballTeamPanelLayoutMetrics(
             scoreButtonSize: buttonSize,
             scoreButtonFontSize: isLargeScreen
                 ? min(22, max(15, 16 + (buttonSize - 50) * 6 / 22)) : 16,
-            scoreButtonSpacing: isLargeScreen
-                ? min(16, max(8, 10 + (buttonSize - 50) * 6 / 22)) : 10,
+            scoreButtonSpacing: spacing,
             outerPadding: outerPadding,
             nameOuterPadding: nameOuterPadding,
-            scoreContentWidth: max(1, panelSize.width - outerPadding - buttonSize - contentPadding * 2),
-            nameContentWidth: max(1, panelSize.width - nameOuterPadding - contentPadding)
+            scoreContentWidth: max(1, panelSize.width - contentPadding * 2
+                - (useScoreButtonRow ? 0 : outerPadding + buttonSize)),
+            nameContentWidth: max(1, panelSize.width - nameOuterPadding - contentPadding),
+            scoreButtonsInRow: useScoreButtonRow
         )
     }
 

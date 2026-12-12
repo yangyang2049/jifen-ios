@@ -74,7 +74,7 @@ struct CreateBookingPage: View {
     }
 
     private var isDoubles: Bool {
-        sportType.supportsSinglesAndDoubles && matchMode == .doubles
+        sportType == .beachVolleyball || (sportType.supportsSinglesAndDoubles && matchMode == .doubles)
     }
 
     var body: some View {
@@ -227,6 +227,8 @@ struct CreateBookingPage: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
 
             DatePicker(
@@ -330,6 +332,8 @@ struct CreateBookingPage: View {
                     Text(NSLocalizedString("doubles", value: "双打", comment: "")).tag(BookingMatchMode.doubles)
                 }
                 .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
 
             if isDoubles {
@@ -437,10 +441,20 @@ struct CreateBookingPage: View {
 
     private var reminderSection: some View {
         Section {
+            HStack(spacing: 10) {
+                ForEach(LocalBooking.reminderOptions, id: \.self) { minute in
+                    reminderChip(minute: minute)
+                }
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+        } header: {
             HStack(spacing: 8) {
                 Text(NSLocalizedString("schedule_reminders", value: "提醒", comment: ""))
                     .font(.subheadline)
                     .foregroundColor(Theme.textSecondary)
+                    .textCase(nil)
                 SystemHelpButton(
                     title: NSLocalizedString("schedule_reminder_help_title", value: "提醒说明", comment: ""),
                     message: NSLocalizedString(
@@ -453,11 +467,6 @@ struct CreateBookingPage: View {
                     showsDetailSheet: true
                 )
                 Spacer()
-            }
-            HStack(spacing: 10) {
-                ForEach(LocalBooking.reminderOptions, id: \.self) { minute in
-                    reminderChip(minute: minute)
-                }
             }
         }
     }
@@ -617,8 +626,8 @@ struct CreateBookingPage: View {
             locationLat: source?.locationLat,
             locationLng: source?.locationLng,
             matchMode: sportType.supportsSinglesAndDoubles ? matchMode : nil,
-            team1Name: cleaned(team1Name),
-            team2Name: cleaned(team2Name),
+            team1Name: cleaned(sportType == .beachVolleyball ? BeachVolleyballNames.join(redTopName, redBottomName) : team1Name),
+            team2Name: cleaned(sportType == .beachVolleyball ? BeachVolleyballNames.join(blueTopName, blueBottomName) : team2Name),
             redTopName: isDoubles ? cleaned(redTopName) : nil,
             redBottomName: isDoubles ? cleaned(redBottomName) : nil,
             blueTopName: isDoubles ? cleaned(blueTopName) : nil,
@@ -681,10 +690,19 @@ struct CreateBookingPage: View {
         matchMode = booking.matchMode ?? .singles
         team1Name = booking.team1Name ?? ""
         team2Name = booking.team2Name ?? ""
-        redTopName = booking.redTopName ?? ""
-        redBottomName = booking.redBottomName ?? ""
-        blueTopName = booking.blueTopName ?? ""
-        blueBottomName = booking.blueBottomName ?? ""
+        if booking.sportType == .beachVolleyball {
+            let left = BeachVolleyballNames.split(team1Name, first: booking.redTopName, second: booking.redBottomName)
+            let right = BeachVolleyballNames.split(team2Name, first: booking.blueTopName, second: booking.blueBottomName)
+            redTopName = left[0]
+            redBottomName = left[1]
+            blueTopName = right[0]
+            blueBottomName = right[1]
+        } else {
+            redTopName = booking.redTopName ?? ""
+            redBottomName = booking.redBottomName ?? ""
+            blueTopName = booking.blueTopName ?? ""
+            blueBottomName = booking.blueBottomName ?? ""
+        }
         maxSets = booking.maxSets
         pointsPerSet = booking.pointsPerSet
         tieBreakPoints = booking.tieBreakPoints

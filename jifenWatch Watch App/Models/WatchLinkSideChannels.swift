@@ -93,7 +93,7 @@ extension WatchLinkService {
     /// Player-name usage now flows through the single `CommonNameMutation(.add)`
     /// channel (offline-capable via `transferUserInfo`), replacing the removed
     /// dedicated usage-event channel.
-    func recordCommonNameUsage(_ names: [String]) {
+    func recordCommonNameUsage(_ names: [String], type: CommonNameSyncType = .player) {
         let normalized = names
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
@@ -101,7 +101,7 @@ extension WatchLinkService {
 
         let store = WatchCommonNamesStore.shared
         var addedLocally = false
-        for name in normalized where store.recordUsage(name, type: .player) {
+        for name in normalized where store.recordUsage(name, type: type) {
             addedLocally = true
         }
 
@@ -139,7 +139,7 @@ extension WatchLinkService {
             commonNamesSyncFailed = true
             return .connectionInactive
         }
-        guard connectivityStatus.isReachable else {
+        guard connectivityStatus.isWatchAppInstalled, connectivityStatus.isReachable else {
             commonNamesSyncFailed = true
             return .queuedUntilPhoneAvailable
         }
@@ -156,7 +156,7 @@ extension WatchLinkService {
             phoneLinkTestFailure = .inactive
             return
         }
-        guard connectivityStatus.isReachable else {
+        guard connectivityStatus.isWatchAppInstalled, connectivityStatus.isReachable else {
             phoneLinkTestState = .failed
             phoneLinkTestFailure = .unreachable
             return

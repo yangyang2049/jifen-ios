@@ -347,6 +347,18 @@
 "random_team_team_count_format" = "%d隊";
 "random_team_reselect" = "重選人數";
 
+/* Random Team pairing. */
+"random_team_tab_grouping" = "分組";
+"random_team_tab_pairing" = "配對";
+"random_team_pair_mode_random" = "隨機配對";
+"random_team_pair_mode_fixed" = "固定左列";
+"random_team_pairing_decrease" = "減少人數";
+"random_team_pairing_increase" = "增加人數";
+"random_team_pairing_hint_random" = "同時按住全部編號，自動配對";
+"random_team_pairing_hint_fixed" = "同時按住右欄全部編號，左欄可不按";
+"random_team_pairing_limit" = "目前螢幕最多顯示 %d 人";
+"random_team_pairing_complete" = "配對完成";
+
 /* Flip Coin Tool */
 "tap_to_flip" = "點選螢幕拋硬幣";
 "heads" = "正面";
@@ -736,7 +748,7 @@
 "game_tennis_doubles" = "網球雙打";
 "game_pingpong_doubles" = "乒乓球雙打";
 "game_pickleball_doubles" = "匹克球雙打";
-"game_eight_ball" = "黑八追局";
+"game_eight_ball" = "黑八搶局";
 "game_nine_ball" = "九球追分";
 "game_snooker" = "斯諾克";
 "setup_serving_side" = "發球方";
@@ -920,6 +932,7 @@
 "eight_ball_race_to" = "搶局";
 "eight_ball_race_help_detail" = "選 3 就是撞球常說的「搶3」：先贏 3 局獲勝（5局3勝）。";
 "eight_ball_handicap" = "讓局";
+"eight_ball_handicap_none" = "不讓";
 "eight_ball_left_lets_right" = "左讓右";
 "eight_ball_right_lets_left" = "右讓左";
 "uno_target_score" = "目標分";
@@ -1067,6 +1080,15 @@
 "record_recap_period_format" = "第 %d 節";
 "record_recap_round_format" = "第 %d 回合";
 "record_recap_frame_format" = "第 %d 局";
+"record_recap_archery_set_format" = "第 %d 局";
+"record_recap_soft_tennis_game_format" = "第 %d 局";
+"record_recap_snooker_frame_format" = "第 %d 局";
+"record_recap_eight_ball_rack_format" = "第 %d 局";
+"record_recap_shoot_off_short" = "決勝";
+"record_recap_shoot_off_title" = "決勝箭";
+"record_recap_eight_ball_rack_won_format" = "第 %d 局，%@勝";
+"record_format_archery_set_points" = "局分制";
+"record_format_soft_tennis_games" = "%d 局";
 "record_recap_full_match" = "全場";
 "record_recap_adjustments" = "調整明細";
 "record_recap_overall" = "全場復盤";
@@ -1110,6 +1132,8 @@
 "aa_enter_valid_amount" = "請輸入有效的金額";
 "add_score" = "加分";
 "archery_repeat_shoot_off" = "距離相同，繼續加賽";
+"archery_shoot_off_both_missed" = "雙方均脫靶";
+"archery_shoot_off_another_arrow" = "各重射一箭";
 "boxing_end_round" = "結束回合";
 "custom" = "自訂";
 "doudizhu_base_score" = "底分";
@@ -1200,6 +1224,7 @@
 "key_point_match" = "賽點";
 "football_post_regulation_action" = "賽後處理";
 "football_second_half" = "下半場";
+"football_second_half_over" = "下半場結束";
 "football_switch_extra_time_half" = "進入加時賽下半場";
 "football_switch_half" = "進入下半場";
 "football_switch_half_message" = "上半場將暫停，且不能切回。";
@@ -1563,6 +1588,7 @@
 "membership_unknown_result" = "未知購買結果";
 "network_invalid_response" = "服務器響應無效";
 "network_request_failed" = "請求失敗，請稍後重試";
+"operation_could_not_complete" = "未能完成操作";
 "qr_login_confirm_title" = "確認網頁登入";
 "qr_login_expired" = "QR Code 已過期，請在網頁重新整理後再試";
 "qr_login_invalid" = "不是有效的計分器登入二維碼";
@@ -1861,7 +1887,6 @@
 "group_added_members" = "已新增";
 "group_authority_confirm" = "確認賽果";
 "group_batch_names_hint" = "每行一個稱呼";
-"group_beta_notice" = "小組功能還在測試中，部分體驗會持續調整，歡迎提前體驗。";
 "group_cancel_dissolve" = "撤銷解散";
 "group_cancel_dissolve_hint" = "恢復後可繼續活動和計分。";
 "group_cancel_training_hint" = "已完成比賽保留歷史，已開局比賽仍可完成。";
@@ -1939,6 +1964,8 @@
 "group_notice_activity_cancelled" = "活動已取消";
 "group_notice_result_pending" = "賽果待確認";
 "group_notice_result_confirmed" = "賽果已確認";
+"group_result_confirmed_toast" = "已確認，已計入戰績";
+"group_result_submitted_toast" = "賽果已提交，等待確認";
 "group_notice_result_voided" = "賽果已作廢";
 "group_notice_role_changed" = "你的角色已變更";
 "group_notice_member_removed" = "你已被移出小組";
@@ -2073,12 +2100,6 @@
 "group_member_count_short" = "%d 人";
 
 "group_overdue_tasks" = "逾期待處理";
-
-/* Group beta notice card. */
-"group_beta_badge" = "測試版";
-"group_beta_supported_label" = "目前已支援";
-"group_beta_feedback_prompt" = "遇到問題或有建議？";
-"group_beta_feedback_action" = "前往回饋";
 
 "group_member_results_title" = "成員戰績";
 
@@ -2224,7 +2245,6 @@
 
 "group_copy_activity_section_past" = "歷史活動";
 
-"group_copy_beta_feedback_action" = "前往回饋";
 
 "group_copy_doubles" = "雙打";
 
@@ -2260,7 +2280,6 @@
 
 "group_copy_group_qr" = "小組 QR Code";
 
-"group_copy_beta_notice" = "小組功能還在測試中，部分體驗會持續調整，歡迎提前體驗。";
 
 "group_copy_created" = "小組已建立";
 
@@ -2404,7 +2423,6 @@
 
 "group_copy_activity_create_admin_hint" = "活動由組長或管理員建立";
 
-"group_copy_beta_badge" = "測試版";
 
 "group_copy_add_set" = "新增一局";
 
@@ -2416,7 +2434,6 @@
 
 "group_copy_join_message" = "申請留言（選填）";
 
-"group_copy_beta_supported_label" = "目前已支援";
 
 "group_copy_open" = "直接加入";
 
@@ -2468,7 +2485,6 @@
 
 "group_copy_overdue_tasks" = "逾期待處理";
 
-"group_copy_beta_feedback_prompt" = "遇到問題或有建議？";
 
 "group_copy_invite" = "邀請隊友";
 
@@ -2541,8 +2557,8 @@
 /* Nine-ball 14710 transfer rules. */
 "nine_ball_first_breaker" = "首局開球";
 "nine_ball_small_gold_all_pay" = "小金全員付分";
-"nine_ball_gold_retains_break" = "大金／黃金9贏家續開";
-"nine_ball_legacy_rules" = "舊版規則";
+"nine_ball_gold_retains_break" = "僅大金、黃金九續開";
+"nine_ball_legacy_rules" = "疊分";
 "nine_ball_current_breaker" = "本局開球人";
 "nine_ball_correct_breaker_hint" = "請更正本局開球人";
 "nine_ball_no_score" = "不計分";
@@ -2616,7 +2632,8 @@
 "nine_ball_total_racks" = "比賽局數";
 "nine_ball_tournament" = "賽事積分";
 "nine_ball_unbalanced_edit" = "修改後的積分合計不為0。";
-"nine_ball_winner_breaks" = "贏家續開";
+"nine_ball_next_seat_breaks" = "下家開球";
+"nine_ball_winner_breaks" = "勝方開球";
 "nine_ball_help_preset_values" = "預設範例；此處數值不是目前比賽的設定。";
 
 // Basketball custom duration
@@ -2805,6 +2822,7 @@
 "billiards_group_new_member" = "臨時成員姓名";
 "billiards_group_add_member" = "新增臨時成員";
 "billiards_group_points" = "淨積分";
+"billiards_group_average_points" = "場均";
 "billiards_group_wins" = "勝場";
 
 /* Billiards group compatibility notice before creation. */
@@ -3116,3 +3134,196 @@
 "record_note_more_actions" = "筆記更多操作";
 "record_note_voice_play_failed" = "語音播放失敗，請重試";
 "sync_display_waiting_message" = "請在另一臺設備打開計分板並開始記分";
+
+/* Activity match actions */
+"group_activity_edit_lineup" = "編輯排陣";
+"group_activity_all_sessions" = "全部場次";
+"group_activity_session_detail" = "場次詳情";
+"group_activity_edit_session" = "編輯場次";
+"group_activity_start_scoring" = "開始記分";
+"group_activity_resume_scoring" = "繼續記分";
+"group_activity_record_result" = "記賽果";
+"group_activity_view_result" = "查看賽果";
+"group_activity_remote_scoring" = "請在原裝置繼續記分，也可以記賽果。";
+"group_activity_finish_editing" = "完成編輯";
+"group_activity_start_session" = "開始第 %1$d 場";
+"group_activity_resume_session" = "繼續第 %1$d 場";
+
+/* Scoring rooms and co-scoring */
+"co_score_board_not_allowed" = "房主已撤銷寫權限，當前為只讀";
+"co_score_board_read_only" = "只讀 · 等待房主授權";
+"co_score_board_ready" = "協同計分中";
+"co_score_board_reconnecting" = "連接中斷，正在重連…";
+"co_score_board_resync" = "狀態已變化，正在重新同步";
+"co_score_board_status" = "房間狀態";
+"co_score_board_synced" = "已同步";
+"co_score_board_syncing" = "同步中…";
+"co_score_code_placeholder" = "0 0 0 0 0 0";
+"co_score_default_blue" = "客隊";
+"co_score_default_red" = "主隊";
+"co_score_device_unnamed" = "顯示設備";
+"co_score_end_confirm_message" = "結束後協作手機和顯示端都會斷開，恢復記錄同時清除。";
+"co_score_end_confirm_title" = "結束房間？";
+"co_score_end_failed" = "結束未被服務端確認，請稍後重試";
+"co_score_end_pending_network" = "仍有計分未同步，房間保留；聯網後可重試結束。";
+"co_score_end_room" = "結束房間";
+"co_score_ended" = "房間已結束";
+"co_score_entry" = "邀請一起計分";
+"co_score_home_active" = "房間中";
+"co_score_home_entry" = "計分房間";
+"co_score_intro_collapse" = "收起";
+"co_score_intro_expand" = "展開說明";
+"co_score_join_failed" = "加入房間失敗，請檢查短碼和網絡後重試";
+"co_score_join_not_available" = "該房間未開放協同計分";
+"co_score_join_slot_full" = "該房間的協作計分名額已滿";
+"co_score_leave_confirm_message" = "退出後會釋放協作名額；房主仍可繼續房間。";
+"co_score_leave_confirm_title" = "退出房間？";
+"co_score_leave_failed" = "退出未被服務端確認，請稍後重試";
+"co_score_leave_pending_seat" = "正在等待服務端確認座位，請稍後重試";
+"co_score_leave_room" = "退出";
+"co_score_left" = "已退出房間";
+"co_score_offline_local" = "已斷線 · 本機繼續計分";
+"co_score_pending" = "待同步 %d 筆";
+"co_score_project_unsupported_join" = "該項目的房間暫不支持在 iPhone 上一起計分，可選擇「僅觀看」。";
+"co_score_recovery_failed" = "無法恢復該房間，可能已結束";
+"co_score_request_failed" = "操作失敗，請稍後重試";
+"co_score_role_display" = "只讀顯示";
+"co_score_role_guest" = "協作計分";
+"co_score_role_host" = "房主";
+"co_score_session_ended" = "房間已結束";
+"login_required" = "請先登入後再邀請一起計分";
+"scoring_room_closed_title" = "房間已結束";
+"scoring_room_code_label" = "房間碼";
+"scoring_room_code_refresh_failed" = "房間碼刷新失敗，請稍後重試";
+"scoring_room_confirm_leave" = "確認退出";
+"scoring_room_connected" = "已連接";
+"scoring_room_continue_scoring" = "繼續計分";
+"scoring_room_start_new_scoring" = "開始新一局";
+"co_score_host_leave_message" = "離開這個頁面？房間會保留，回來後可以繼續計分。";
+"scoring_room_copied" = "已複製房間碼";
+"scoring_room_copy" = "複製房間碼";
+"scoring_room_create" = "創建房間";
+"scoring_room_detail" = "房間詳情";
+"scoring_room_device_count" = "%d 臺設備";
+"scoring_room_device_role_sheet_title" = "修改設備身份";
+"scoring_room_devices" = "房間設備";
+"scoring_room_end" = "結束房間";
+"scoring_room_end_retry_message" = "房間仍在，結束失敗，請重試。";
+"scoring_room_ending" = "正在結束房間…";
+"scoring_room_forget" = "忘記該房間";
+"scoring_room_help" = "輸入房間碼看實時比分。";
+"scoring_room_intro_guest_join" = "在另一臺設備點「加入房間」，輸入房間碼。";
+"scoring_room_intro_guest_view" = "房主開始計分後，比分會自動顯示。獲得授權後也能一起計分。";
+"scoring_room_intro_host_create" = "點「創建房間」，把 6 位房間碼發給其他設備。";
+"scoring_room_intro_host_start" = "點「開始計分」並選擇項目。需要別人幫忙時，在房間設備裡授權「一起計分」。";
+"scoring_room_join" = "加入房間";
+"scoring_room_join_code_label" = "6 位房間碼";
+"scoring_room_join_watch" = "只看比分";
+"scoring_room_lead_hint" = "用 6 位房間碼，讓計分和看比分的設備連到同一塊記分板。";
+"scoring_room_lead_title" = "如何使用計分房間";
+"scoring_room_leave" = "退出房間";
+"scoring_room_leave_confirm_message" = "退出後會斷開和本房間的連接。再次加入時，請重新輸入房間碼。";
+"scoring_room_leave_confirm_title" = "退出房間？";
+"scoring_room_leave_failed" = "退出失敗，請稍後重試";
+"scoring_room_local_device" = "本機";
+"scoring_room_notice_joined" = "已加入，可以看比分";
+"scoring_room_notice_score" = "一起計分";
+"scoring_room_notice_view" = "只看比分";
+"scoring_room_offline" = "離線";
+"scoring_room_permission_failed" = "權限修改失敗，請稍後重試";
+"scoring_room_permission_granted" = "已允許協作設備計分";
+"scoring_room_permission_revoked" = "已改為只讀";
+"scoring_room_permission_stale" = "協作設備已更換，請刷新房間設備後再調整權限";
+"scoring_room_readonly_hint" = "可以實時看比分";
+"scoring_room_replace_confirm" = "切換設備";
+"scoring_room_replace_message" = "同一時間只有一臺設備能一起計分。%@ 正在計分；切換到 %@ 後，原設備會保留在房間內只看比分。";
+"scoring_room_replace_title" = "切換協作設備？";
+"scoring_room_resume" = "繼續房間";
+"scoring_room_resume_title" = "未結束的房間";
+"scoring_room_role_display" = "只看比分";
+"scoring_room_role_guest" = "一起計分";
+"scoring_room_role_host" = "房主";
+"scoring_room_scoring_hint" = "在支持協同的項目中可以改分";
+"scoring_room_share" = "分享";
+"scoring_room_share_text" = "打開全能計分器，在手機或網頁輸入房間碼 %@ 查看實時比分。";
+"scoring_room_slot_busy" = "已有一臺協同計分設備";
+"scoring_room_start_scoring" = "開始計分";
+"scoring_room_title" = "計分房間";
+"scoring_room_waiting_hint" = "開始後會自動顯示比分";
+"scoring_room_waiting_short" = "待開賽";
+"scoring_room_waiting_title" = "等待房主開始計分";
+"scoring_room_finish_current_first" = "請先繼續或結束目前房間";
+"scoring_room_share_unavailable" = "系統分享無法使用，請改為複製房間碼";
+
+/* First-run scoreboard guide. */
+"onboarding_skip" = "略過";
+"onboarding_pick" = "選擇你常玩的項目";
+"onboarding_quick_picks" = "前兩個項目會顯示在首頁的快速開始中。";
+"onboarding_practice" = "試試計分";
+"onboarding_ready" = "你的計分板已就緒";
+"onboarding_free" = "免費進入首頁";
+"onboarding_intro" = "將手機橫放，即可使用全螢幕計分板。";
+
+/* Badminton doubles opening court confirmation */
+"court_order_title" = "確認發接發順序";
+"court_choose" = "雙方分別選擇首發和首接發人";
+"court_locked" = "接發人按上局順序確定";
+"court_auto" = "自動確定";
+"court_server" = "換發球人";
+"court_receiver" = "換接發人";
+"court_order" = "發球順序";
+"court_score" = "開局報分";
+"court_next" = "開始下一局";
+"court_close" = "關閉";
+"badminton_opening_title" = "確認開賽站位";
+"badminton_opening_orientation" = "左右區以各自面向球網時為準";
+"badminton_opening_swap_ends" = "交換場地";
+"badminton_opening_swap_players" = "換位";
+"badminton_opening_left_court" = "左區";
+"badminton_opening_right_court" = "右區";
+"badminton_opening_serve" = "發球";
+"badminton_opening_receive" = "接發";
+"badminton_opening_net" = "球網";
+"badminton_opening_start" = "確認開賽";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "點選比分區加分";
+"hint_score_badminton" = "點選一方的比分加 1 分。得分方發球，綠色三角指向發球方。";
+"hint_score_pingpong" = "點選一方的比分加 1 分。每兩分換發，綠色三角指向發球方。";
+"hint_goal" = "點選比分記進球";
+"hint_score_goal" = "點選進球隊伍的比分，加 1 球。";
+"hint_score_billiards" = "點選一方的比分加 1 分。也可用編輯模式修正比分。";
+"hint_rack" = "點選比分記錄勝局";
+"hint_score_rack" = "每打完一局，點選勝方的比分加 1 局。";
+"hint_adjust" = "滑動微調比分";
+"hint_adjust_racks" = "滑動微調局數";
+"hint_swipe" = "在比分區上滑加分，下滑減分。左滑撤銷上一步。";
+"hint_swipe_racks" = "在比分區上滑加 1 局，下滑減 1 局。左滑撤銷上一步。";
+"hint_double" = "點兩下減分";
+"hint_double_rack" = "點兩下減 1 局";
+"hint_guard" = "防誤觸保護";
+"hint_deuce" = "10 平後，每分換發";
+"hint_deuce_body" = "10 平後，每得 1 分就換發球方。看中間的綠色三角。";
+"hint_match_point" = "賽點與勝負判定";
+"hint_badminton_win" = "三局兩勝，紅方已贏 1 局。20 比 18 是賽點，再得 1 分自動獲勝。";
+"hint_pingpong_win" = "五局三勝，紅方已贏 2 局。10 平後領先 1 分拿到賽點，領先 2 分獲勝。";
+"hint_football_clock" = "比賽計時與補時";
+"hint_football_clock_body" = "點選時鐘暫停或繼續。在右下角選單選擇「補時」設定時長，黃色數字顯示已走的補時。";
+"hint_race" = "先到目標局數獲勝";
+"hint_race_body" = "以搶 3 為例，先贏 3 局的一方獲勝，比賽自動結束。";
+"hint_basket_clock" = "先開啟比賽時鐘";
+"hint_basket_clock_body" = "點選中間的播放鍵，同時啟動比賽鐘和進攻鐘。再點一次暫停計時。";
+"hint_basket_score" = "加分與撤銷";
+"hint_basket_score_body" = "點選球隊旁的 +1、+2 或 +3 加分，進攻鐘回到 24 秒。加錯了就左滑撤銷。";
+"hint_basket_foul" = "記錄犯規";
+"hint_basket_foul_body" = "點選犯規區加 1 次並停錶，長按減 1 次。5 個點全部亮起時顯示 BONUS。";
+"hint_basket_timeout" = "請求球隊暫停";
+"hint_basket_timeout_body" = "點選「暫停」，再點「確認暫停」扣 1 次並開始倒數。點選中間播放鍵繼續比賽。";
+"hint_basket_whistle" = "吹哨自動停錶";
+"hint_basket_whistle_body" = "點選右下角的哨子，比賽鐘和進攻鐘會同時暫停。點選中間播放鍵繼續。";
+"hint_won" = "紅方 %1$d∶%2$d 獲勝";
+"hint_replay" = "重播示範";
+"scoring_room_entry_hint" = "房間管理與連線狀態";
+
+"search_projects" = "搜尋項目";
+"scoring_room_project_not_ready" = "項目尚未就緒，請稍後再試。";

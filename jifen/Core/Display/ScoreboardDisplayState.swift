@@ -187,6 +187,8 @@ struct ScoreboardDisplayRest: Codable, Equatable, Sendable {
     var countUp: Bool? = nil
     /// 正计时已用秒数；倒计时模式为 nil。
     var elapsedSeconds: Int? = nil
+    /// 本次休息的总时长（秒）：决定显示端是否绘制进度条；nil/0 表示无时限（正计时）或未知。
+    var durationSeconds: Int? = nil
 
     func projectedRemainingSeconds(atWallClockMilliseconds now: Int64) -> Int {
         guard isRunning else { return remainingSeconds }

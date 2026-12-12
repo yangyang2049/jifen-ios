@@ -341,7 +341,7 @@ struct MultiScoreBulkNamesDialog: View {
                     onApply(batch.names)
                 } label: {
                     Text(NSLocalizedString("confirm", value: "确定", comment: ""))
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(batch.error == nil ? Theme.textOnPrimary : Theme.textSecondary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 48)

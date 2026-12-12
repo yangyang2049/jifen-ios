@@ -63,6 +63,9 @@ struct VipCommunityInvitationModifier: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     var active: Bool = true
     var manualRequest: Int = 0
+    /// 自动弹出只在“刚完成购买”的会员中心出现；首页不再主动弹邀请。
+    var autoPrompt: Bool = false
+    var onAutoPromptHandled: (() -> Void)? = nil
     @State private var owner = UUID()
     @State private var invitation: VipCommunityConfig?
     @State private var invitationRevision: UInt64?
@@ -70,7 +73,10 @@ struct VipCommunityInvitationModifier: ViewModifier {
     @State private var lastManualRequest = 0
     @State private var errorMessage: String?
     @State private var pageVisible = false
-    private var taskKey: String { "\(session.user?.id ?? "guest"):\(session.user?.isVIP == true):\(session.state):\(session.isWorking):\(session.isVIP):\(active):\(scenePhase):\(manualRequest):\(pageVisible)" }
+    private var taskKey: String {
+        "\(session.user?.id ?? "guest"):\(session.user?.isVIP == true):\(session.state):\(session.isWorking):\(session.isVIP)"
+            + ":\(active):\(scenePhase):\(manualRequest):\(pageVisible):\(autoPrompt):\(session.presentsWechatUpgradePrompt)"
+    }
     func body(content: Content) -> some View {
         content
             .onAppear { pageVisible = true }
@@ -91,9 +97,13 @@ struct VipCommunityInvitationModifier: ViewModifier {
     }
     @MainActor private func offer() async {
         guard pageVisible, active, scenePhase == .active, session.state != .restoring, !session.isWorking,
-              session.isVIP, invitation == nil else { return }
+              session.isVIP, invitation == nil, !session.presentsWechatUpgradePrompt else { return }
         let manual = manualRequest > lastManualRequest
+        guard manual || autoPrompt else { return }
         lastManualRequest = manualRequest
+        defer {
+            if autoPrompt && !Task.isCancelled { onAutoPromptHandled?() }
+        }
         let accountID = session.user?.id
         let revision = await AuthTokenStore.shared.authSessionRevision()
         do {
@@ -117,7 +127,7 @@ struct VipCommunityInvitationModifier: ViewModifier {
             let seen = UserDefaults.standard.bool(forKey: VipCommunityPresentation.localKey(config)) ||
                 (storeKey.map { UserDefaults.standard.bool(forKey: $0) } ?? false)
             if !manual, seen, config.shouldPrompt { await acknowledge(config, revision: revision); return }
-            guard manual || (config.shouldPrompt && !seen && !AppReviewPrompt.requestedThisLaunch),
+            guard manual || (autoPrompt && config.shouldPrompt && !seen && !AppReviewPrompt.requestedThisLaunch),
                   !session.presentsWechatUpgradePrompt, VipCommunityPresentation.owner == nil else { return }
             VipCommunityPresentation.owner = owner
             VipCommunityAvailability.shared.isPresenting = true
@@ -272,7 +282,9 @@ private struct VipCommunitySheet: View {
     }
 }
 extension View {
-    func vipCommunityInvitation(active: Bool = true, manualRequest: Int = 0) -> some View {
-        modifier(VipCommunityInvitationModifier(active: active, manualRequest: manualRequest))
+    func vipCommunityInvitation(active: Bool = true, manualRequest: Int = 0, autoPrompt: Bool = false,
+                                onAutoPromptHandled: (() -> Void)? = nil) -> some View {
+        modifier(VipCommunityInvitationModifier(active: active, manualRequest: manualRequest,
+                                                autoPrompt: autoPrompt, onAutoPromptHandled: onAutoPromptHandled))
     }
 }

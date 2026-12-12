@@ -5,6 +5,43 @@ final class RecordRecapUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testPreviewedRecordUsesSystemBackToRecords() {
+        let app = openPreviewedTableTennisRecord()
+        defer { app.terminate() }
+
+        let back = app.buttons["BackButton"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 8))
+        XCTAssertTrue(back.isHittable)
+        back.tap()
+        XCTAssertTrue(app.navigationBars["记录"].waitForExistence(timeout: 5))
+        XCTAssertFalse(back.exists)
+    }
+
+    func testDuoCanReopenPreviewedRecordFromRecords() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] == "iPhone19,4", "Requires iPhone Duo")
+        let app = openPreviewedTableTennisRecord()
+        defer { app.terminate() }
+
+        let back = app.buttons["BackButton"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 8))
+        back.tap()
+        let record = app.buttons["record_row_pingpong"]
+        for _ in 0..<5 where !record.isHittable { app.swipeUp() }
+        XCTAssertTrue(record.waitForExistence(timeout: 8))
+        record.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 8))
+        back.tap()
+        XCTAssertTrue(record.waitForExistence(timeout: 8))
+    }
+
+    private func openPreviewedTableTennisRecord() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+            "-UITestSkipLegalConsent", "-UITestRecordFixtures", "-UITestRecordDetail", "pingpong"]
+        app.launch()
+        return app
+    }
+
     func testCloudTableTennisUsesFullRecapTrendAndTimeline() {
         let app = cloudRecordApp("pingpong")
         app.launch()

@@ -65,12 +65,6 @@ struct RecordListRow: View {
             }
             .font(.system(size: Theme.fontCaption))
             .foregroundStyle(Theme.textSecondary)
-            if record.isLegacyNineBall {
-                Text(NineBallRecordRuleVersionPolicy.legacyLabel)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
-            }
         }
     }
 
@@ -177,7 +171,7 @@ struct RecentRecordsSectionView: View {
                         if let onViewAllTapped = onViewAllTapped {
                             Button(action: onViewAllTapped) {
                                 Text(NSLocalizedString("home_view_all_records", comment: "View all records button"))
-                                    .font(.system(size: Theme.fontBody2, weight: .medium))
+                                    .font(.system(size: Theme.fontBody2, weight: .semibold))
                                     .foregroundColor(Theme.homeNeutralCardTextPrimary)
                                     .frame(maxWidth: .infinity, alignment: .center)
                                     .padding(.vertical, Theme.sm)

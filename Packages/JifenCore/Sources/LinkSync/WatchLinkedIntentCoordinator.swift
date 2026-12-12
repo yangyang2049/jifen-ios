@@ -10,6 +10,7 @@ public final class WatchLinkedIntentCoordinator {
         case handleMismatch
         case gameTypeMismatch
         case invalidCheckpoint
+        case incompatibleScoreSemantics
     }
 
     private typealias Checkpoint = WatchReplayCheckpoint<LinkedReducerState>
@@ -17,6 +18,13 @@ public final class WatchLinkedIntentCoordinator {
     private struct Stored: Codable {
         let checkpoint: Checkpoint
         let confirmedActions: [DetailedScoreAction]
+        let scoreSemanticsVersion: Int?
+
+        init(checkpoint: Checkpoint, confirmedActions: [DetailedScoreAction]) {
+            self.checkpoint = checkpoint
+            self.confirmedActions = confirmedActions
+            scoreSemanticsVersion = LinkProtocol.scoreSemanticsVersion
+        }
     }
 
     private let store: FileLinkDataStore
@@ -181,6 +189,9 @@ public final class WatchLinkedIntentCoordinator {
     private static func load(handle: LinkedMatchHandle, store: FileLinkDataStore) throws -> Stored? {
         guard let data = try store.dataOrThrow(forKey: key(for: handle)) else { return nil }
         let stored = try JSONDecoder().decode(Stored.self, from: data)
+        guard (stored.scoreSemanticsVersion ?? 1) == LinkProtocol.scoreSemanticsVersion else {
+            throw RecoveryError.incompatibleScoreSemantics
+        }
         let checkpoint = stored.checkpoint
         guard checkpoint.handle == handle else { throw RecoveryError.handleMismatch }
         guard checkpoint.watchClientSeq <= checkpoint.committedRevision,

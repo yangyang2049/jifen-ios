@@ -81,6 +81,8 @@ nonisolated struct HintAnimation: Equatable {
     var beats: [HintBeat] = []
     var camera: [HintCameraKeyframe] = [HintCameraKeyframe(0, 0.5, 0.5, 1)]
     var duration: Double = 4
+    var game: ScoreCore.GameType = .badminton
+    var scene: String = ""
 }
 
 nonisolated struct HintPage: Equatable {

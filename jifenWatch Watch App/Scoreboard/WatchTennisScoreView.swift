@@ -548,7 +548,9 @@ struct WatchTennisScoreView: View {
     }
 
     private var interactionsEnabled: Bool {
-        !scoringLocked
+        // 联动不可用时保持手势可用（菜单/退出仍可达）；计分 tap 自身经
+        // dispatchScore 的 scoringLocked 守卫拦截，不会误触发本地计分。
+        (!scoringLocked || linkedMatchUnavailable)
             && !store.state.finished
             && completedSetPresentation == nil
             && restState == nil
@@ -1058,10 +1060,13 @@ struct WatchTennisScoreView: View {
         return true
     }
 
+    private var canExitBoard: Bool {
+        linkService.canExitScoreboard(sessionId: linkedSessionId, isPendingFinish: store.isPendingLinkedFinish)
+    }
+
     private func exitBoard() {
-        guard !store.isPendingLinkedFinish else { return }
+        guard canExitBoard else { return }
         if let linkedSessionId {
-            guard !linkedMatchUnavailable else { return }
             linkService.exitScoreboard(sessionId: linkedSessionId)
         }
         dismiss()

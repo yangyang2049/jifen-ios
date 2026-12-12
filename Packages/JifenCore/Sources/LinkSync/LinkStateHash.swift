@@ -36,7 +36,9 @@ extension LinkStateHash {
     /// to stable anchors before constructing the snapshot. Audit new fields for
     /// stable ordering and keep client-only metadata out of this representation.
     public static func snapshot(_ snapshot: LinkedScoreboardSnapshot) throws -> UInt64 {
-        try fnv1a64(orderedJSON: VersionedSnapshot(schemaVersion: 1, snapshot: snapshot))
+        try fnv1a64(orderedJSON: VersionedSnapshot(
+            schemaVersion: LinkProtocol.scoreSemanticsVersion, snapshot: snapshot
+        ))
     }
 
     private struct VersionedSnapshot: LinkStateHashSnapshot {

@@ -28,6 +28,12 @@ enum WsMessageType: String, CaseIterable, Sendable {
     case displayJoined = "DISPLAY_JOINED"
     case displayLeft = "DISPLAY_LEFT"
     case displayDisconnected = "DISPLAY_DISCONNECTED"
+    case coScoreState = "CO_SCORE_STATE"
+    case coScoreRoom = "CO_SCORE_ROOM"
+    case coScoreDeviceJoined = "CO_SCORE_DEVICE_JOINED"
+    case coScoreRejected = "CO_SCORE_REJECTED"
+    case coScoreProjectCommit = "CO_SCORE_PROJECT_COMMIT"
+    case coScoreProjectConflict = "CO_SCORE_PROJECT_CONFLICT"
     case error = "ERROR"
     case pong = "PONG"
 }
@@ -413,6 +419,15 @@ final class MatchWebSocketManager: NSObject, ObservableObject, URLSessionWebSock
     func sendMatchStarted(gameType: String) {
         guard let matchId else { return }
         send(.matchStarted, ["matchId": matchId, "gameType": gameType])
+    }
+
+    /// 协同计分自定义帧（CO_SCORE_*）：payload 已按服务端契约组装。
+    func sendCoScoring(type: String, payload: [String: Any]) {
+        sendEnvelope(WsEnvelope(
+            type: type,
+            payload: payload,
+            timestamp: DisplayStateWireCodec.currentWallClockMs()
+        ))
     }
 
     private func send(_ type: WsMessageType, _ payload: [String: Any]) {

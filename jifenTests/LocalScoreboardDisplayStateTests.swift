@@ -1,5 +1,7 @@
 import XCTest
 import ScoreCore
+import SwiftUI
+import UIKit
 @testable import jifen
 
 @MainActor
@@ -26,8 +28,12 @@ final class LocalScoreboardDisplayStateTests: XCTestCase {
         )
 
         var nextServerRotation = pickleballRotation
+        // A new service turn starts on the right. The server number alone is not a player ID.
         nextServerRotation.serverNumber = 1
+        nextServerRotation.isFirstServeOfGame = false
+        nextServerRotation.serverSlotIndex = doublesPartnerSlot(pickleballRotation.serverSlotIndex)
         refreshPickleballDoublesSlots(&nextServerRotation, servingTeam0: true)
+        XCTAssertNotEqual(pickleballAfter.serverSlotIndex, nextServerRotation.serverSlotIndex)
         let nextServer = RallyDoublesState(
             playerNames: pickleballBefore.playerNames,
             rotation: .pickleball(nextServerRotation)
@@ -555,7 +561,7 @@ final class LocalScoreboardDisplayStateTests: XCTestCase {
         XCTAssertLessThanOrEqual(constrained.nameToScoreSpacing, short.nameToScoreSpacing)
     }
 
-    func testBasketballButtonColumnsStaySymmetricWhileNamesRespectTheSafeEdge() {
+    func testBasketballButtonColumnsRespectSafeEdgeAndDefaultEdgePadding() {
         let panel = CGSize(width: 259, height: 466)
         let inset = ScoreboardLayoutMetrics.basketballTeamPanelLayout(
             panelSize: panel, outerSafeAreaInset: 61, isLargeScreen: false
@@ -565,15 +571,61 @@ final class LocalScoreboardDisplayStateTests: XCTestCase {
         )
 
         XCTAssertEqual(inset.scoreButtonSize, 50)
-        XCTAssertEqual(inset.outerPadding, 8)
-        XCTAssertEqual(inset.outerPadding, clear.outerPadding)
+        XCTAssertEqual(inset.outerPadding, 69)
+        XCTAssertEqual(clear.outerPadding, 32)
         XCTAssertEqual(inset.nameOuterPadding, 69)
-        XCTAssertEqual(inset.scoreContentWidth, 185)
-        XCTAssertEqual(clear.scoreContentWidth, 185)
-        XCTAssertEqual(clear.scoreContentWidth, inset.scoreContentWidth)
+        XCTAssertEqual(inset.scoreContentWidth, 124)
+        XCTAssertEqual(clear.scoreContentWidth, 161)
         XCTAssertEqual(inset.nameContentWidth, 182)
         XCTAssertEqual(clear.nameContentWidth, 243)
         XCTAssertEqual(clear.nameOuterPadding, 8)
+
+        let iphone18ProPanel = CGSize(width: 347, height: 402)
+        let pro5v5 = ScoreboardLayoutMetrics.basketballTeamPanelLayout(
+            panelSize: iphone18ProPanel, outerSafeAreaInset: 62, isLargeScreen: false, scoreButtonCount: 3
+        )
+        let pro3x3 = ScoreboardLayoutMetrics.basketballTeamPanelLayout(
+            panelSize: iphone18ProPanel, outerSafeAreaInset: 62, isLargeScreen: false, scoreButtonCount: 2
+        )
+        XCTAssertEqual(pro5v5.outerPadding, 70)
+        XCTAssertEqual(pro5v5.nameOuterPadding, 70)
+        XCTAssertEqual(pro5v5.scoreContentWidth, 211)
+        XCTAssertEqual(pro5v5.nameContentWidth, 269)
+        XCTAssertEqual(pro3x3.outerPadding, 70)
+        XCTAssertEqual(pro3x3.nameOuterPadding, 70)
+        XCTAssertEqual(pro3x3.scoreContentWidth, 211)
+        XCTAssertEqual(pro3x3.nameContentWidth, 269)
+
+        let iphoneSEPanel = CGSize(width: 253.5, height: 375)
+        let seLayout = ScoreboardLayoutMetrics.basketballTeamPanelLayout(
+            panelSize: iphoneSEPanel, outerSafeAreaInset: 0, isLargeScreen: false
+        )
+        XCTAssertEqual(seLayout.outerPadding, 32)
+        XCTAssertEqual(seLayout.nameOuterPadding, 8)
+        XCTAssertEqual(seLayout.scoreContentWidth, 155.5)
+
+        let ultraNarrow = ScoreboardLayoutMetrics.basketballTeamPanelLayout(
+            panelSize: CGSize(width: 140, height: 480), outerSafeAreaInset: 0, isLargeScreen: false
+        )
+        XCTAssertEqual(ultraNarrow.outerPadding, 8)
+    }
+
+    func testBasketballScoreButtonsRequireFullTouchTargetsToUseARow() {
+        let viewport = CGSize(width: 440, height: 480)
+        let narrow = ScoreboardLayoutMetrics.basketballTeamPanelLayout(
+            panelSize: CGSize(width: 140, height: 480), outerSafeAreaInset: 0, isLargeScreen: false,
+            scoreButtonsInRow: ScoreboardLayoutMetrics.basketballUsesScoreButtonRow(viewport: viewport)
+        )
+        XCTAssertFalse(narrow.scoreButtonsInRow)
+        XCTAssertGreaterThanOrEqual(narrow.scoreButtonSize, 44)
+        let wide = ScoreboardLayoutMetrics.basketballTeamPanelLayout(
+            panelSize: CGSize(width: 180, height: 480), outerSafeAreaInset: 0, isLargeScreen: false,
+            scoreButtonsInRow: true
+        )
+        XCTAssertTrue(wide.scoreButtonsInRow)
+        XCTAssertGreaterThanOrEqual(wide.scoreButtonSize, 44)
+        XCTAssertLessThanOrEqual(wide.scoreButtonSize * 3 + wide.scoreButtonSpacing * 2, wide.scoreContentWidth)
+        XCTAssertFalse(ScoreboardLayoutMetrics.basketballUsesScoreButtonRow(viewport: CGSize(width: 844, height: 390)))
     }
 
     func testBasketballTeamsUseTheSameReadableScoreSizeWithAnAsymmetricSafeArea() {
@@ -1050,5 +1102,40 @@ final class LocalScoreboardDisplayStateTests: XCTestCase {
         outputs.release(ownerID: owner, leaseID: lease)
         XCTAssertTrue(outputs.localParticipantAvatars.isEmpty)
         XCTAssertFalse(String(data: try JSONEncoder().encode(compact), encoding: .utf8)?.contains("participantAvatars") == true)
+    }
+
+    func testScoreboardOverlaySafeAreaResolverAvoidsDoublePadding() {
+        let windowBounds = CGRect(x: 0, y: 0, width: 874, height: 402)
+        let windowInsets = UIEdgeInsets(top: 0, left: 62, bottom: 21, right: 62)
+
+        let fullBleed = ScoreboardOverlaySafeAreaResolver.remainingInsets(
+            globalFrame: windowBounds,
+            windowBounds: windowBounds,
+            windowSafeAreaInsets: windowInsets
+        )
+        XCTAssertEqual(fullBleed.top, 0)
+        XCTAssertEqual(fullBleed.leading, 62)
+        XCTAssertEqual(fullBleed.bottom, 21)
+        XCTAssertEqual(fullBleed.trailing, 62)
+
+        let alreadySafe = ScoreboardOverlaySafeAreaResolver.remainingInsets(
+            globalFrame: CGRect(x: 62, y: 0, width: 750, height: 381),
+            windowBounds: windowBounds,
+            windowSafeAreaInsets: windowInsets
+        )
+        XCTAssertEqual(alreadySafe.top, 0)
+        XCTAssertEqual(alreadySafe.leading, 0)
+        XCTAssertEqual(alreadySafe.bottom, 0)
+        XCTAssertEqual(alreadySafe.trailing, 0)
+
+        let portraitFullBleed = ScoreboardOverlaySafeAreaResolver.remainingInsets(
+            globalFrame: CGRect(x: 0, y: 0, width: 402, height: 874),
+            windowBounds: CGRect(x: 0, y: 0, width: 402, height: 874),
+            windowSafeAreaInsets: UIEdgeInsets(top: 62, left: 0, bottom: 34, right: 0)
+        )
+        XCTAssertEqual(portraitFullBleed.top, 62)
+        XCTAssertEqual(portraitFullBleed.bottom, 34)
+        XCTAssertEqual(portraitFullBleed.leading, 0)
+        XCTAssertEqual(portraitFullBleed.trailing, 0)
     }
 }

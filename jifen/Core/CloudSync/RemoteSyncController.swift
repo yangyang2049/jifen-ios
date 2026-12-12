@@ -164,7 +164,7 @@ final class RemoteSyncController: ObservableObject {
             }
             return ws.isConnected
         } catch {
-            state.errorMessage = error.localizedDescription
+            state.errorMessage = CloudSyncErrorMapper.genericFailureMessage(error)
             return false
         }
     }

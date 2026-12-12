@@ -8,6 +8,8 @@ struct RallyMiniScoreboard: View {
     let time: Double
     let leftName: String
     let rightName: String
+    let showSets: Bool
+    let guardEnabled: Bool
 
     private var palette: ScoreboardPalette { ScoreboardTheme.defaultTheme.palette }
 
@@ -19,7 +21,7 @@ struct RallyMiniScoreboard: View {
                 half(side: .right, name: rightName, unit: unit)
             }
             .overlay {
-                serveIndicator(size: proxy.size)
+                if showSets && state.setFlashText == nil { serveIndicator(size: proxy.size) }
             }
         }
     }
@@ -50,8 +52,12 @@ struct RallyMiniScoreboard: View {
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
                 .scaleEffect(bumpScale(bumpTime: bumpTime))
+                .padding(.horizontal, 10)
+                .overlay {
+                    if guardEnabled { RoundedRectangle(cornerRadius: 8).stroke(.yellow, lineWidth: 2) }
+                }
             Spacer().frame(height: unit * 0.05)
-            Text("\(sets)")
+            Text(showSets ? "\(sets)" : " ")
                 .font(.system(size: unit * 0.13, weight: .bold))
                 .foregroundStyle(palette.foreground.opacity(0.7))
                 .monospacedDigit()
@@ -122,12 +128,35 @@ struct HintAnimationPlayerView: View {
         let dy = min(max((CGFloat(0.5 - camera.focus.y) * size.height) * scale, -maxOffsetY), maxOffsetY)
         return ZStack {
             // 示例名字跟随应用语言：与记分板缺省名同源（选手A/选手B…），见 DefaultParticipantNames。
-            let names = DefaultParticipantNames.resolve(for: .badminton)
-            RallyMiniScoreboard(state: state, time: time, leftName: names.left, rightName: names.right)
+            if animation.game == .basketball {
+                BasketballHintBoard(state: state, scene: animation.scene, time: time)
+            } else {
+                let names = DefaultParticipantNames.resolve(for: GameType(scoreCoreGameType: animation.game) ?? .badminton)
+                RallyMiniScoreboard(state: state, time: time, leftName: names.left, rightName: names.right,
+                                    showSets: animation.game == .pingpong || animation.game == .badminton,
+                                    guardEnabled: animation.scene == "hint_guard")
+                if animation.game == .football {
+                    footballClock(height: size.height, time: time)
+                }
+            }
             gestureLayer(time: time, size: size)
         }
         .scaleEffect(scale)
         .offset(x: dx, y: dy)
+    }
+
+    private func footballClock(height: CGFloat, time: Double) -> some View {
+        let demo = animation.scene == "hint_football_clock"
+        let paused = demo && time >= 1.2 && time < 2.6
+        let elapsed = (demo ? 2698 : 754) + Int(time - (demo ? min(1.4, max(0, time - 1.2)) : 0))
+        return HStack(spacing: 5) {
+            Image(systemName: paused ? "play.fill" : "pause.fill")
+            Text(String(format: "%02d:%02d", min(45, elapsed / 60), elapsed >= 2700 ? 0 : elapsed % 60))
+            if elapsed >= 2700 { Text(String(format: "+00:%02d", elapsed - 2700)).foregroundStyle(.yellow) }
+        }
+        .font(.system(size: height * 0.105, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
+        .padding(6).background(.black.opacity(0.85), in: Capsule())
+        .offset(y: -height * 0.32)
     }
 
     private func gestureLayer(time: Double, size: CGSize) -> some View {
@@ -181,11 +210,11 @@ struct HintAnimationPlayerView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .padding(.top, unit * 0.05)
             }
-            if let text = state.setFlashText, time - state.setFlashTime < 1.1 {
+            if let text = state.setFlashText, time >= state.setFlashTime {
                 Text(text)
                     .font(.system(size: max(13, unit * 0.09), weight: .heavy))
                     .foregroundStyle(Color(hex: "3DDC84"))
-                    .shadow(color: Color(hex: "3DDC84").opacity(0.5), radius: 8)
+                    .padding(5).background(.black.opacity(0.85), in: Capsule())
                     .padding(.horizontal, 12)
                     .multilineTextAlignment(.center)
                     // 局分结果横幅放顶部，避开中线上的绿色发球三角（两者都在正中会叠字）
@@ -224,5 +253,99 @@ struct HintAnimationPlayerView: View {
             return beat.time
         }
         return .infinity
+    }
+}
+
+private struct BasketballHintBoard: View {
+    let state: HintFrameState
+    let scene: String
+    let time: Double
+
+    private var foul: Bool { scene == "hint_basket_foul" }
+    private var timeout: Bool { scene == "hint_basket_timeout" }
+    private var elapsed: Double {
+        switch scene {
+        case "hint_basket_clock": min(2.6, max(0, time - 0.9))
+        case "hint_basket_foul": min(1.6, time)
+        case "hint_basket_timeout": min(time, 2.2) + max(0, time - 4.65)
+        case "hint_basket_whistle": min(time, 2.25)
+        default: 0
+        }
+    }
+    private var running: Bool {
+        switch scene {
+        case "hint_basket_clock": (0.9..<3.5).contains(time)
+        case "hint_basket_foul": time < 1.6
+        case "hint_basket_timeout": time < 2.2 || time >= 4.65
+        case "hint_basket_whistle": time < 2.25
+        default: false
+        }
+    }
+    private var shot: Int {
+        switch scene {
+        case "hint_basket_score": time < 0.9 ? 18 : 24
+        case "hint_basket_foul": 14 - Int(elapsed)
+        case "hint_basket_timeout": 20 - Int(elapsed)
+        case "hint_basket_whistle": 16 - Int(elapsed)
+        default: 24 - Int(elapsed)
+        }
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let h = proxy.size.height
+            let seconds = 240 - Int(elapsed)
+            let inTimeout = timeout && (2.2..<4.65).contains(time)
+            HStack(spacing: 0) {
+                half(left: true, h: h)
+                VStack(spacing: h * 0.035) {
+                    Text("Q2")
+                    Text(inTimeout ? String(format: "1:%02d", 40 - Int(time - 2.2)) :
+                         String(format: "%02d:%02d", seconds / 60, seconds % 60))
+                        .foregroundStyle(.yellow)
+                    Image(systemName: running ? "pause.circle.fill" : "play.circle.fill")
+                        .font(.system(size: h * 0.19))
+                    Text(String(shot)).foregroundStyle(.orange)
+                }
+                .font(.system(size: h * 0.112, weight: .bold)).monospacedDigit()
+                .frame(width: proxy.size.width * 0.22)
+                half(left: false, h: h)
+            }
+            .foregroundStyle(.white)
+            .overlay {
+                if timeout && (0.9..<2.2).contains(time) {
+                    Text("basketball_timeout_confirm").font(.system(size: h * 0.1, weight: .semibold))
+                        .foregroundStyle(.white).padding(10).background(Theme.primaryDark, in: Capsule())
+                }
+            }
+        }
+    }
+
+    private func half(left: Bool, h: CGFloat) -> some View {
+        let bonus = left && foul && (1.6..<3.65).contains(time)
+        let count = left && foul ? (bonus ? 5 : 4) : 2
+        return VStack(spacing: 0) {
+            HStack(spacing: 3) {
+                Text(bonus ? "BONUS" : NSLocalizedString("basketball_fouls", comment: ""))
+                ForEach(0..<5, id: \.self) { i in
+                    Circle().fill(i < count ? Color.yellow : Color.white.opacity(0.26)).frame(width: h * 0.046)
+                }
+            }.frame(height: h * 0.2)
+            Text(String(left ? state.left : state.right))
+                .font(.system(size: h * 0.34, weight: .bold)).monospacedDigit().frame(height: h * 0.34)
+            HStack(spacing: 0) {
+                ForEach(1...3, id: \.self) { n in
+                    Text("+\(n)").font(.system(size: h * 0.115, weight: .bold)).frame(maxWidth: .infinity)
+                }
+            }.frame(height: h * 0.22).background(.black.opacity(0.18))
+            HStack {
+                Text("basketball_timeout")
+                Text(left && timeout && time >= 2.2 ? "1" : "2")
+                if !left { Image("icon_3d_whistle").resizable().scaledToFit().frame(width: h * 0.18) }
+            }.frame(height: h * 0.24)
+        }
+        .font(.system(size: h * 0.078, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.55)
+        .frame(maxWidth: .infinity)
+        .background(left ? ScoreboardTheme.defaultTheme.palette.left : ScoreboardTheme.defaultTheme.palette.right)
     }
 }

@@ -39,7 +39,7 @@ nonisolated struct GroupActivitySession: Codable, Identifiable, Sendable {
     var needsLineup: Bool?
     var isFrozen: Bool?
     var canCorrectResult: Bool?
-    var frozen: Bool { isFrozen == true || !(startedGameId ?? "").isEmpty || !(resultId ?? "").isEmpty || status != "scheduled" }
+    var frozen: Bool { isFrozen == true || gameID != nil || !(resultId ?? "").isEmpty || status != "scheduled" }
     var gameID: String? { [startedGameId, frozenGameId].compactMap { $0 }.first { !$0.isEmpty } }
     var date: Date { Date(timeIntervalSince1970: Double(startsAt) / 1000) }
 }
@@ -52,11 +52,15 @@ nonisolated struct GroupActivityLineup: Codable, Sendable {
     var revision: Int64
     var canManage: Bool
     var sessions: [GroupActivitySession]
+    var requiresRepair: Bool {
+        sessions.isEmpty || sessions.contains { !$0.frozen && $0.needsLineup == true }
+    }
     /// 排赛时间模式：`sequence` 按顺序、`estimated` 预计时间（服务端缺省）。
     var isSequenced: Bool { timingMode == "sequence" }
 }
 
 nonisolated struct GroupLineupBody: Encodable, Sendable {
+    var editingSessionId: String? = nil
     var timingMode: String
     var sessionMinutes: Int
     var sessions: [GroupTrainingSessionBody]

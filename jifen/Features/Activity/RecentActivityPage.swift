@@ -7,40 +7,37 @@ struct RecentActivityPage: View {
     @State private var isEditMode = false
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Theme.backgroundColor.edgesIgnoringSafeArea(.all)
+        ZStack {
+            Theme.backgroundColor.edgesIgnoringSafeArea(.all)
 
-                VStack(spacing: 0) {
-                    if scoreboardVM.records.isEmpty && timerVM.records.isEmpty {
-                        if scoreboardVM.isLoading {
-                            loadingState
-                        } else {
-                            emptyState
-                        }
+            VStack(spacing: 0) {
+                if scoreboardVM.records.isEmpty && timerVM.records.isEmpty {
+                    if scoreboardVM.isLoading {
+                        loadingState
                     } else {
-                        recordsList
+                        emptyState
                     }
+                } else {
+                    recordsList
                 }
-                .frame(maxWidth: Theme.secondaryPageContentMaxWidth, maxHeight: .infinity)
-                .expandedPhonePageContent(existingHorizontalInset: Theme.md)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .navigationTitle(NSLocalizedString("recent_records", comment: ""))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar(.hidden, for: .tabBar)
-            .appAnalyticsScreen(.recentActivityPage)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: { withAnimation { isEditMode.toggle() } }) {
-                        Image(systemName: isEditMode ? "checkmark" : "pencil")
-                            .foregroundColor(Theme.accentColor)
-                    }
-                    .accessibilityLabel(NSLocalizedString(isEditMode ? "done" : "edit", comment: ""))
+            .frame(maxWidth: Theme.secondaryPageContentMaxWidth, maxHeight: .infinity)
+            .expandedPhonePageContent(existingHorizontalInset: Theme.md)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .navigationTitle(NSLocalizedString("recent_records", comment: ""))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .appAnalyticsScreen(.recentActivityPage)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: { withAnimation { isEditMode.toggle() } }) {
+                    Image(systemName: isEditMode ? "checkmark" : "pencil")
+                        .foregroundColor(Theme.accentColor)
                 }
+                .accessibilityLabel(NSLocalizedString(isEditMode ? "done" : "edit", comment: ""))
             }
         }
-
     }
 
     private var loadingState: some View {
@@ -308,5 +305,5 @@ private struct ActivityRecordGroup: Identifiable {
 // MARK: - Preview
 
 #Preview {
-    RecentActivityPage()
+    NavigationStack { RecentActivityPage() }
 }

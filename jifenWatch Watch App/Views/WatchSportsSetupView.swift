@@ -1,3 +1,5 @@
+import LinkCore
+import ScoreCore
 import SwiftUI
 
 /// Setup 选项尺寸：与鸿蒙手表（36×36 / r10）、iOS 手机（44×44 / r12）同属「圆角方块」语言，
@@ -94,7 +96,7 @@ struct WatchSportsSetupView: View {
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(selectedNameIndex != nil)
+        .navigationBarBackButtonHidden(selectedNameIndex != nil || keypadField != nil)
     }
 
     /// 悬浮「开始」：watchOS 26 起用系统 Liquid Glass 主按钮样式（旧系统回退实色胶囊）。
@@ -137,79 +139,113 @@ struct WatchSportsSetupView: View {
                 title: NSLocalizedString("watch_setup_sets", value: "局数", comment: ""),
                 values: [1, 3, 5],
                 selection: $draft.maxSets,
-                customRange: 1...99,
+                customRange: WatchSportsSetupDraft.customRuleRange,
                 requiresOdd: true
             )
             integerSection(
                 title: NSLocalizedString("watch_setup_points_per_set", value: "每局分数", comment: ""),
                 values: [11, 15, 21],
                 selection: $draft.pointsPerSet,
-                customRange: 1...999
+                customRange: WatchSportsSetupDraft.extendedPointsRange
             )
         case .pingpong, .pingpongDoubles:
             integerSection(
                 title: NSLocalizedString("watch_setup_sets", value: "局数", comment: ""),
                 values: [1, 3, 5, 7],
                 selection: $draft.maxSets,
-                customRange: 1...99,
+                customRange: WatchSportsSetupDraft.customRuleRange,
                 requiresOdd: true
             )
             integerSection(
                 title: NSLocalizedString("watch_setup_points_per_set", value: "每局分数", comment: ""),
                 values: draft.pingpongPointOptions,
                 selection: $draft.pointsPerSet,
-                customRange: 1...999
+                customRange: WatchSportsSetupDraft.extendedPointsRange
             )
         case .shuttlecock:
+            stringSection(
+                title: setupModeTitle,
+                values: CompetitionFormat.allCases.map { ($0.rawValue, competitionFormatLabel($0)) },
+                selection: Binding(
+                    get: { draft.shuttlecockFormat.rawValue },
+                    set: { if let format = CompetitionFormat(rawValue: $0) { draft.shuttlecockFormat = format } }
+                )
+            )
             integerSection(
                 title: NSLocalizedString("watch_setup_sets", value: "局数", comment: ""),
                 values: [1, 3, 5],
                 selection: $draft.maxSets,
-                customRange: 1...99,
+                customRange: WatchSportsSetupDraft.customRuleRange,
                 requiresOdd: true
             )
             integerSection(
                 title: NSLocalizedString("watch_setup_points_per_set", value: "每局分数", comment: ""),
                 values: [11, 15, 21],
                 selection: $draft.pointsPerSet,
-                customRange: 1...999
+                customRange: WatchSportsSetupDraft.extendedPointsRange
             )
         case .squash:
             integerSection(
                 title: NSLocalizedString("watch_setup_sets", value: "局数", comment: ""),
                 values: [1, 3, 5, 7],
                 selection: $draft.maxSets,
-                customRange: 1...99,
+                customRange: WatchSportsSetupDraft.customRuleRange,
                 requiresOdd: true
             )
         case .foosball:
+            stringSection(
+                title: setupModeTitle,
+                values: [("singles", "1 × 1"), ("doubles", "2 × 2")],
+                selection: Binding(
+                    get: { draft.foosballDoubles ? "doubles" : "singles" },
+                    set: { draft.foosballDoubles = $0 == "doubles" }
+                )
+            )
             integerSection(
                 title: NSLocalizedString("watch_setup_sets", value: "局数", comment: ""),
                 values: [1, 3, 5, 7],
                 selection: $draft.maxSets,
-                customRange: 1...99,
+                customRange: WatchSportsSetupDraft.customRuleRange,
                 requiresOdd: true
             )
             integerSection(
                 title: NSLocalizedString("watch_setup_points_per_set", value: "每局分数", comment: ""),
                 values: [5, 7, 8],
                 selection: $draft.pointsPerSet,
-                customRange: 1...99
+                customRange: WatchSportsSetupDraft.customRuleRange
             )
             // 对齐手机：净胜 2 分只作用于决胜局，开启后才可设封顶分。
             toggleSection(
                 title: NSLocalizedString("watch_setup_win_by_two", value: "决胜局净胜 2 分", comment: ""),
                 isOn: $draft.foosballWinByTwo
             )
+            .onChange(of: draft.foosballWinByTwo) { _, enabled in
+                // 开启净胜 2 分且尚未选择封顶时立即落默认值，避免高亮
+                // 与实际 nil 状态不符（nil 在 mapper 里表示不封顶）。
+                if enabled, draft.foosballScoreCap == nil || (draft.foosballScoreCap ?? 0) < draft.pointsPerSet {
+                    draft.foosballScoreCap = min(99, max(1, draft.pointsPerSet) + 2)
+                }
+            }
+            .onChange(of: draft.pointsPerSet) { _, points in
+                guard draft.foosballWinByTwo else { return }
+                let minimumCap = min(99, max(1, points))
+                if let cap = draft.foosballScoreCap {
+                    if cap < minimumCap {
+                        draft.foosballScoreCap = min(99, max(1, points) + 2)
+                    }
+                } else {
+                    draft.foosballScoreCap = min(99, max(1, points) + 2)
+                }
+            }
             if draft.foosballWinByTwo {
                 integerSection(
                     title: NSLocalizedString("watch_setup_score_cap", value: "封顶分", comment: ""),
                     values: scoreCapOptions,
                     selection: Binding(
-                        get: { draft.foosballScoreCap ?? draft.pointsPerSet + 2 },
+                        get: { draft.foosballScoreCap ?? min(99, max(1, draft.pointsPerSet) + 2) },
                         set: { draft.foosballScoreCap = $0 }
                     ),
-                    customRange: max(1, draft.pointsPerSet)...99
+                    customRange: min(99, max(1, draft.pointsPerSet))...99
                 )
             }
         case .tennis, .tennisDoubles:
@@ -217,7 +253,7 @@ struct WatchSportsSetupView: View {
                 title: NSLocalizedString("watch_setup_sets", value: "局数", comment: ""),
                 values: [1, 3, 5],
                 selection: $draft.maxSets,
-                customRange: 1...99,
+                customRange: WatchSportsSetupDraft.customRuleRange,
                 requiresOdd: true
             )
             stringSection(
@@ -233,14 +269,14 @@ struct WatchSportsSetupView: View {
                 title: NSLocalizedString("watch_setup_sets", value: "局数", comment: ""),
                 values: [1, 3, 5],
                 selection: $draft.maxSets,
-                customRange: 1...99,
+                customRange: WatchSportsSetupDraft.customRuleRange,
                 requiresOdd: true
             )
             integerSection(
                 title: NSLocalizedString("watch_setup_target_score", value: "目标分", comment: ""),
                 values: [11, 15, 21],
                 selection: $draft.pickleballTargetScore,
-                customRange: 1...99
+                customRange: WatchSportsSetupDraft.customRuleRange
             )
             toggleSection(
                 title: NSLocalizedString("watch_setup_rally_scoring", value: "每球得分", comment: ""),
@@ -249,7 +285,7 @@ struct WatchSportsSetupView: View {
         case .eightBall:
             integerSection(
                 title: NSLocalizedString("watch_setup_race_racks", value: "抢局", comment: ""),
-                values: WatchSportsSetupDraft.eightBallRackValues(including: draft.eightBallTargetRacks),
+                values: WatchSportsSetupDraft.eightBallRackOptions,
                 selection: Binding(
                     get: { draft.eightBallTargetRacks },
                     set: {
@@ -257,7 +293,7 @@ struct WatchSportsSetupView: View {
                         draft.normalizeEightBallHandicap()
                     }
                 ),
-                customRange: 1...99
+                customRange: WatchSportsSetupDraft.customRuleRange
             )
             // 与手机端一致：档位只显示纯数字，含义用一句例子说明，不做整表枚举。
             Text(NSLocalizedString(
@@ -289,7 +325,8 @@ struct WatchSportsSetupView: View {
                     get: { draft.maxSets },
                     set: { draft.maxSets = $0 }
                 ),
-                customRange: 1...99
+                customRange: WatchSportsSetupDraft.customRuleRange,
+                requiresOdd: true
             )
         case .football, .football5v5:
             integerSection(
@@ -298,7 +335,7 @@ struct WatchSportsSetupView: View {
                 selection: $draft.footballHalfLengthMinutes,
                 customRange: WatchSportsSetupDraft.footballHalfLengthRange
             )
-        case .archery, .nineBall:
+        case .archery, .nineBall, .volleyball, .beachVolleyball, .airVolleyball:
             EmptyView()
         }
     }
@@ -382,22 +419,23 @@ struct WatchSportsSetupView: View {
     }
 
     private var visibleNameCount: Int {
-        draft.sport.isDoubles ? 4 : draft.playerCount
+        draft.visiblePlayerCount
     }
 
     private func nameInputRow(index: Int) -> some View {
-        HStack(spacing: 4) {
+        let slot = draft.visibleNameIndices[index]
+        return HStack(spacing: 4) {
             TextFieldLink(
                 prompt: Text(namePlaceholder(index: index)),
                 label: {
                     Text(
-                        draft.playerNames[index].isEmpty
+                        draft.playerNames[slot].isEmpty
                             ? namePlaceholder(index: index)
-                            : draft.playerNames[index]
+                            : draft.playerNames[slot]
                     )
                     .font(.system(size: 13))
                     .foregroundStyle(
-                        draft.playerNames[index].isEmpty
+                        draft.playerNames[slot].isEmpty
                             ? WatchTheme.secondaryText
                             : WatchTheme.primaryText
                     )
@@ -406,7 +444,7 @@ struct WatchSportsSetupView: View {
                     .contentShape(Rectangle())
                 },
                 onSubmit: {
-                    draft.playerNames[index] = String($0.prefix(24))
+                    draft.playerNames[slot] = String($0.prefix(24))
                 }
             )
             .buttonStyle(.plain)
@@ -422,7 +460,11 @@ struct WatchSportsSetupView: View {
                     .frame(width: 34, height: 34)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(NSLocalizedString("watch_common_names_select_player", value: "选择选手", comment: ""))
+            .accessibilityLabel(NSLocalizedString(
+                draft.sport.isFootball ? "watch_common_names_teams" : "watch_common_names_select_player",
+                value: draft.sport.isFootball ? "队伍" : "选择选手",
+                comment: ""
+            ))
         }
         .padding(.trailing, 4)
         .frame(maxWidth: .infinity)
@@ -432,7 +474,7 @@ struct WatchSportsSetupView: View {
     }
 
     private func namePlaceholder(index: Int) -> String {
-        WatchDefaultTeamNames.setupParticipantName(for: draft.sport, index: index)
+        WatchDefaultTeamNames.setupParticipantName(for: draft.sport, index: index, playerCount: draft.visiblePlayerCount)
     }
 
     private func integerSection(
@@ -512,19 +554,22 @@ struct WatchSportsSetupView: View {
     }
 
     /// 封顶分候选：每局分数 +2 起，最多到 99（对齐手机 5...99 的合法区间）。
+    /// 必须去重：每局 9/11/13 时 15 会与 base+6 重复，ForEach(id: \.) 撞 ID。
     private var scoreCapOptions: [Int] {
-        let base = max(1, draft.pointsPerSet)
-        return [base + 2, base + 4, base + 6, 15].filter { $0 >= base && $0 <= 99 }
+        let base = min(99, max(1, draft.pointsPerSet))
+        var seen = Set<Int>()
+        return [min(99, base + 2), min(99, base + 4), min(99, base + 6), 15]
+            .filter { $0 >= base && $0 <= 99 }
+            .filter { seen.insert($0).inserted }
     }
 
-    /// 发球/开球方：仅对抢分制项目有意义（壁球/射箭/台球各自有专门入口）。
+    /// 发球/开球方：仅对球拍/抢分制项目有意义（足球核心状态无开球方字段；
+    /// 壁球按需保留或各自有专门入口，不展示无效占位控件）。
     @ViewBuilder
     private var servingSideSection: some View {
         if supportsServingSide {
             stringSection(
-                title: draft.sport.isFootball
-                    ? NSLocalizedString("watch_setup_kickoff_side", value: "开球方", comment: "")
-                    : NSLocalizedString("watch_setup_serving_side", value: "发球方", comment: ""),
+                title: NSLocalizedString("watch_setup_serving_side", value: "发球方", comment: ""),
                 values: [
                     ("left", leftSideLabel),
                     ("right", rightSideLabel)
@@ -538,7 +583,7 @@ struct WatchSportsSetupView: View {
         switch draft.sport {
         case .badminton, .badmintonDoubles, .pingpong, .pingpongDoubles,
              .tennis, .tennisDoubles, .pickleball, .pickleballDoubles,
-             .shuttlecock, .squash, .foosball, .football, .football5v5:
+             .shuttlecock, .squash, .foosball, .volleyball, .beachVolleyball, .airVolleyball:
             return true
         default:
             return false
@@ -555,6 +600,19 @@ struct WatchSportsSetupView: View {
         draft.sport.isFootball
             ? NSLocalizedString("team_away", value: "客队", comment: "")
             : NSLocalizedString("watch_setup_side_right", value: "蓝方", comment: "")
+    }
+
+    private var setupModeTitle: String {
+        NSLocalizedString("schedule_match_mode", tableName: "WatchSportNames", value: "Match Mode", comment: "")
+    }
+
+    private func competitionFormatLabel(_ format: CompetitionFormat) -> String {
+        switch format {
+        case .singles: NSLocalizedString("competition_format_singles", tableName: "WatchSportNames", value: "Singles", comment: "")
+        case .doubles: NSLocalizedString("competition_format_doubles", tableName: "WatchSportNames", value: "Doubles", comment: "")
+        case .mixedDoubles: NSLocalizedString("competition_format_mixed_doubles", tableName: "WatchSportNames", value: "Mixed Doubles", comment: "")
+        case .team: NSLocalizedString("competition_format_team", tableName: "WatchSportNames", value: "Team", comment: "")
+        }
     }
 
     private func stringSection(
@@ -678,6 +736,7 @@ struct WatchSportsSetupView: View {
 
     private func commonNamePicker(for index: Int) -> some View {
         let compact = WatchLayout.isCompactScreen
+        let usesTeamNames = draft.sport.usesTeamNames
         return ZStack {
             Color.black.opacity(0.76)
                 .ignoresSafeArea()
@@ -685,14 +744,20 @@ struct WatchSportsSetupView: View {
 
             VStack(spacing: 0) {
                 WatchDialogHeader(
-                    title: NSLocalizedString("watch_common_names_select_player", value: "选择选手", comment: ""),
+                    title: NSLocalizedString(
+                        usesTeamNames ? "watch_common_names_teams" : "watch_common_names_select_player",
+                        value: usesTeamNames ? "队伍" : "选择选手",
+                        comment: ""
+                    ),
                     onClose: { selectedNameIndex = nil }
                 )
                 .padding(.bottom, compact ? 10 : 12)
 
-                let names = WatchCommonNamesStore.shared.players
+                let names = usesTeamNames
+                    ? WatchCommonNamesStore.shared.teams
+                    : WatchCommonNamesStore.shared.players
                 if names.isEmpty {
-                    Text(NSLocalizedString("watch_common_names_no_records", value: "暂无常用名称", comment: ""))
+                    Text(NSLocalizedString("watch_common_names_empty", value: "暂无常用名称", comment: ""))
                         .font(.system(size: 13))
                         .foregroundStyle(WatchTheme.secondaryText)
                         .frame(maxWidth: .infinity)
@@ -702,7 +767,7 @@ struct WatchSportsSetupView: View {
                         VStack(spacing: compact ? 6 : 8) {
                             ForEach(names, id: \.self) { name in
                                 Button {
-                                    draft.playerNames[index] = String(name.prefix(24))
+                                    draft.playerNames[draft.visibleNameIndices[index]] = String(name.prefix(24))
                                     selectedNameIndex = nil
                                 } label: {
                                     Text(name)
@@ -737,7 +802,7 @@ struct WatchSportsSetupView: View {
     }
 
     private func start() {
-        let enteredNames = Array(draft.playerNames.prefix(visibleNameCount))
+        let enteredNames = draft.enteredPlayerNames
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         if !draft.namesAreValid(whenExpanded: namesExpanded) {
             showToast(
@@ -752,7 +817,7 @@ struct WatchSportsSetupView: View {
 
         draft.normalizeEightBallHandicap()
         draft.persistRules()
-        linkService.recordCommonNameUsage(enteredNames)
+        linkService.recordCommonNameUsage(enteredNames, type: draft.sport.usesTeamNames ? .team : .player)
         onStart(WatchScoreboardLaunchConfig(draft: draft))
     }
 

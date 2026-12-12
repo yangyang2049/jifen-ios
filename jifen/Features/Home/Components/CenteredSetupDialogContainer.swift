@@ -75,7 +75,7 @@ struct AdaptiveSetupDialogLayout<Header: View, DialogContent: View, Actions: Vie
     private let dialogContent: (CGFloat) -> DialogContent
     private let actions: Actions
 
-    @State private var measuredHeaderHeight: CGFloat = 56
+    @State private var measuredHeaderHeight: CGFloat = SetupDialogHeaderMetrics.height
     @State private var measuredActionsHeight: CGFloat = 88
 
     init(
@@ -142,6 +142,58 @@ struct AdaptiveSetupDialogLayout<Header: View, DialogContent: View, Actions: Vie
     }
 }
 
+/// 统一 Setup 弹窗标题栏尺寸与内容顶边距：保持 56pt 标题高度，放大 3D 图标并收紧顶部留白。
+enum SetupDialogHeaderMetrics {
+    /// 与 AdaptiveSetupDialogLayout 的默认标题高度保持一致，放大图标时不抬高整个弹窗。
+    static let height: CGFloat = 56
+    static let titleFontSize: CGFloat = 20
+    /// 3D 图标自带约 20%~31% 透明留白：布局占位 24pt、实际绘制 30pt，
+    /// 把透明边距吃进标题栏原有留白里，让视觉大小与 20pt 标题协调。
+    static let iconSize: CGFloat = 24
+    static let iconArtworkSize: CGFloat = 30
+    static let iconTitleSpacing: CGFloat = 7
+    /// 标题栏内部已有约 16pt 底部留白，内容区顶部收紧至 4pt，收掉多余空白并避免拉高弹窗。
+    static let contentTopPadding: CGFloat = Theme.xs
+}
+
+/// 居中 Setup Dialog 共享标题组件，统一图标占位、真实绘制尺寸与标题字号。
+struct SetupDialogHeaderTitle: View {
+    let gameType: GameType
+    var fallbackEmoji: String? = nil
+    let title: String
+    var horizontalPadding: CGFloat = Theme.md
+    var titleAccessibilityIdentifier: String? = nil
+
+    var body: some View {
+        HStack(spacing: SetupDialogHeaderMetrics.iconTitleSpacing) {
+            AppCatalogIcon(
+                gameType: gameType,
+                fallbackEmoji: fallbackEmoji,
+                size: SetupDialogHeaderMetrics.iconSize,
+                artworkSize: SetupDialogHeaderMetrics.iconArtworkSize
+            )
+            titleText
+        }
+        .padding(.horizontal, horizontalPadding)
+        .frame(maxWidth: .infinity)
+        .frame(height: SetupDialogHeaderMetrics.height)
+    }
+
+    @ViewBuilder
+    private var titleText: some View {
+        let label = Text(title)
+            .font(.system(size: SetupDialogHeaderMetrics.titleFontSize, weight: .medium))
+            .foregroundStyle(Theme.textPrimary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+        if let titleAccessibilityIdentifier {
+            label.accessibilityIdentifier(titleAccessibilityIdentifier)
+        } else {
+            label
+        }
+    }
+}
+
 /// 居中 Setup Dialog 壳：与计分板操作菜单一致，遮罩和卡片直接出现、直接消失。
 struct CenteredSetupDialogContainer<Content: View>: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -175,6 +227,7 @@ struct CenteredSetupDialogContainer<Content: View>: View {
                     .shadow(color: .black.opacity(0.28), radius: 28, y: 12)
                     .contentShape(Rectangle())
                     .onTapGesture { }
+                    .padding(.vertical, 24)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -191,7 +244,9 @@ struct CenteredSetupDialogPresenter<Item: Identifiable, Content: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let cardMaxHeight = max(280, proxy.size.height - 48)
+            let topInset: CGFloat = alignment == .bottom ? 16 : 24
+            let bottomInset: CGFloat = alignment == .bottom ? 16 : 24
+            let cardMaxHeight = max(280, proxy.size.height - topInset - bottomInset)
             let cardWidth = Theme.dialogWidth(
                 availableWidth: proxy.size.width,
                 role: .setup,
@@ -217,6 +272,8 @@ struct CenteredSetupDialogPresenter<Item: Identifiable, Content: View>: View {
                         .shadow(color: .black.opacity(0.28), radius: 28, y: 12)
                         .contentShape(Rectangle())
                         .onTapGesture { }
+                        .padding(.top, topInset)
+                        .padding(.bottom, bottomInset)
                         .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 }
             }

@@ -2,7 +2,7 @@ import StoreKit
 import SwiftUI
 import UIKit
 
-private enum AppSupportURLs {
+enum AppSupportURLs {
     static let website = URL(string: "https://jifenqi.com?utm_source=ios_app&utm_medium=me_tab&utm_campaign=official_website&utm_content=website_entry")!
     static let download = URL(string: "https://jifenqi.com/download?utm_source=ios_app&utm_medium=share&utm_campaign=share_app")!
     static let appStore = URL(string: "https://apps.apple.com/us/app/iscoreboard-score-and-timer/id6759768784")!
@@ -361,6 +361,8 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 settingsRowDivider
                 Button {
+                    // 手动分享也占用首页邀请的 90 天冷却，对齐安卓 SupportActions。
+                    AppSharePrompt.recordShared(fromHomeInvite: false)
                     showAppShareSheet = true
                 } label: {
                     SettingsNavigationRow(title: NSLocalizedString("settings_share_app", value: "分享给朋友", comment: ""))

@@ -109,7 +109,7 @@ struct TableTennisCardsDialog: View {
                      : selectedStage == .report
                      ? NSLocalizedString("confirm_forfeit", value: "确认判负", comment: "")
                      : NSLocalizedString("confirm", value: "确认", comment: ""))
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(selectedStage == .report ? Theme.actionForeground(on: Color.red) : Theme.textOnPrimary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 46)
@@ -121,8 +121,7 @@ struct TableTennisCardsDialog: View {
             .opacity(selectedSide == nil ? 0.38 : 1)
             .accessibilityIdentifier("pingpong_cards_confirm")
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, compact ? 12 : 16)
+        .padding(compact ? 12 : 16)
         .fixedSize(horizontal: false, vertical: true)
         .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20))
     }

@@ -13,7 +13,6 @@ struct RecordListPresentation {
     var duration: TimeInterval?
     var score: String?
     var participantCount = 2
-    var isLegacyNineBall = false
     var isSyncedFromWatch = false
     var avatars: [AvatarRef?] = []
     var hasAvatars: Bool { avatars.contains { $0 != nil } }
@@ -30,7 +29,6 @@ struct RecordListPresentation {
         duration = record.duration
         score = record.displayScore()
         participantCount = max(2, record.displayParticipants.count)
-        isLegacyNineBall = record.isLegacyNineBallRecord
         isSyncedFromWatch = record.isSyncedFromWatch
         let avatarMap = record.participantAvatarMap
         if !avatarMap.isEmpty {
@@ -112,7 +110,7 @@ struct RecordListPresentation {
     }
 }
 
-/// Read-only label policy. Missing version metadata denotes the historical
+/// Missing version metadata denotes the historical
 /// cumulative rules; opening a record never replays it under current rules.
 enum NineBallRecordRuleVersionPolicy {
     static func resolve(
@@ -122,6 +120,8 @@ enum NineBallRecordRuleVersionPolicy {
     ) -> Int {
         if let version = version(extraData?["chaseRuleVersion"]?.value) { return version }
         if let version = version(projectConfiguration?["nineBallRuleVersion"]?.value) { return version }
+        if let version = version(extraData?["nineBallRuleVersion"]?.value) { return version }
+        if let version = version(projectConfiguration?["chaseRuleVersion"]?.value) { return version }
         guard let stateSnapshot,
               let root = try? JSONSerialization.jsonObject(with: stateSnapshot) as? [String: Any] else {
             return 1
@@ -139,7 +139,7 @@ enum NineBallRecordRuleVersionPolicy {
     }
 
     static var legacyLabel: String {
-        NSLocalizedString("nine_ball_legacy_rules", value: "旧版规则", comment: "")
+        NSLocalizedString("nine_ball_legacy_rules", value: "叠分", comment: "")
     }
 
     private static func version(_ raw: Any?) -> Int? {
@@ -429,9 +429,13 @@ struct ScoreboardRecordPresentation {
         } else {
             recordedActions = ScoreboardRecordActionAdapter.actions(for: record)
         }
-        actions = record.isTennisTiebreakOnly
-            ? recordedActions.filter { $0.type != .matchFinished }
-            : recordedActions
+        if record.isTennisTiebreakOnly {
+            actions = recordedActions.filter { $0.type != .matchFinished }
+        } else if record.gameType == .basketball {
+            actions = recordedActions.filter { $0.operationCode != "basketball_period_end" }
+        } else {
+            actions = recordedActions
+        }
         let recapBuild = ScoreboardRecordRecapBuilder.build(
             record: record,
             actions: actions,

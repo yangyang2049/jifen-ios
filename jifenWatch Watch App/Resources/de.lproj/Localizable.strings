@@ -225,7 +225,6 @@
 "watch_common_names_never_synced" = "Noch nicht synchronisiert";
 "watch_common_names_last_sync" = "Zuletzt synchronisiert %@";
 
-"watch_phone_link_title" = "Uhr-Link";
 "watch_phone_link_intro" = "Am Handy starten, auf der Uhr zählen";
 "watch_phone_link_support" = "Badminton · Fußball · Bogenschießen · Wurftraining…";
 "watch_phone_link_status" = "Verbindungsstatus";

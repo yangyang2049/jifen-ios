@@ -18,6 +18,8 @@ final class TennisSessionStore {
     private var recordUndoCheckpoints: [ScoreSessionRecordCheckpoint]
     @ObservationIgnored private var persistenceTask: Task<Void, Never>?
     @ObservationIgnored private var persistenceGeneration: UInt64 = 0
+    @ObservationIgnored var roomSend: ((TennisMatchIntent) -> Bool)?
+    var roomHost = false
     private var scoreInputFrozen: Bool
     private var lastPersistenceErrorPresentationAt: Date?
     private var hasPersistedFinishedRecord = false
@@ -81,11 +83,12 @@ final class TennisSessionStore {
     convenience init(
         gameType: ScoreCore.GameType,
         state: TennisMatchState,
+        sessionID: UUID = UUID(),
         voiceAnnouncementEnabled: Bool = false,
         resumeRepository: ResumeSessionRepository? = nil
     ) {
         let session = ScoreSession<TennisMatchState, TennisMatchEvent>(
-            gameType: gameType,
+            sessionId: sessionID, gameType: gameType,
             ruleFamily: .s1,
             reducerType: ScoreboardKernelRegistry.descriptor(for: gameType).reducerType,
             state: state,
@@ -225,6 +228,12 @@ final class TennisSessionStore {
         _ intent: TennisMatchIntent,
         onTransition: ((TennisMatchState, TennisMatchState, [TennisMatchEvent]) -> Void)?
     ) {
+        if let roomSend {
+            let before = state
+            let result = TennisMatchReducer().reduce(state: before, intent: intent, at: Int64(Date().timeIntervalSince1970 * 1000))
+            if result.accepted, roomSend(intent) { onTransition?(before, result.state, result.events) }
+            return
+        }
         guard !isManagedByLink, !scoreInputFrozen || !Self.isScoreChanging(intent) else { return }
         let before = state
         let now = Int64(Date().timeIntervalSince1970 * 1_000)
@@ -265,6 +274,7 @@ final class TennisSessionStore {
     }
 
     func undo(completion: ((Bool) -> Void)? = nil) {
+        guard roomSend == nil else { completion?(false); return }
         let wasFinished = state.finished
         let undoneIntentEpochMilliseconds = machine.intentTimeline().last?.epochMilliseconds
         guard !isManagedByLink, machine.undo(actorId: "phone") else {
@@ -282,6 +292,7 @@ final class TennisSessionStore {
     }
 
     func persistSnapshot(completion: ((Bool) -> Void)? = nil) {
+        guard roomSend == nil else { completion?(true); return }
         enqueuePersistence(completion: completion, forceFailurePresentation: true)
     }
 
@@ -331,6 +342,16 @@ final class TennisSessionStore {
         machine.updateMetadata(metadata)
         synchronizeParticipants(for: state)
         enqueuePersistence()
+    }
+
+    func applyRoomState(_ state: TennisMatchState, sets: [VoiceSetScore], confirmed: Bool) {
+        self.state = state
+        completedSetScores = sets
+        if confirmed && roomHost {
+            _ = machine.rebase(to: state, status: state.finished ? .finished : .live)
+            synchronizeParticipants(for: state)
+            enqueuePersistence()
+        }
     }
 
     private func synchronizeParticipants(for state: TennisMatchState) {
@@ -453,14 +474,16 @@ final class TennisSessionStore {
                     operationCode: "point"
                 ))
             case .gameCompleted(let winner, let leftGames, let rightGames, _):
+                let terminal = ScoreActionProjector.softTennisTerminalPoint(in: events, state: state)
                 detailedActions.append(.init(
                     type: .stateChanged,
                     epochMilliseconds: milliseconds,
                     team: winner == .left ? .team1 : .team2,
-                    scores: [leftGames, rightGames],
+                    scores: terminal.map { [$0.left, $0.right] } ?? [leftGames, rightGames],
                     setScores: recordedSetScores,
                     setNumber: completedSetNumber ?? state.currentSet,
-                    operationCode: "game_completed"
+                    gameNumber: terminal == nil ? nil : leftGames + rightGames,
+                    operationCode: terminal == nil ? "game_completed" : "soft_tennis_game_end"
                 ))
             case .setCompleted(let winner, let number, let leftGames, let rightGames, let leftSets, let rightSets):
                 detailedActions.append(.init(
@@ -524,8 +547,14 @@ final class TennisSessionStore {
         let generation = persistenceGeneration
         let reopenedResumeID = reopenedResumeID
         let pending = persistenceTask
+        ScoreSessionPersistenceSupport.beginQueuedWrite()
         persistenceTask = Task {
+            defer { ScoreSessionPersistenceSupport.finishQueuedWrite() }
             _ = await pending?.value
+            guard roomHost || !CoScoringDraftHandoff.blocksLocalWrites(sessionId) else {
+                completion?(true)
+                return
+            }
             guard generation == persistenceGeneration else {
                 completion?(true)
                 return
@@ -566,6 +595,7 @@ final class TennisSessionStore {
         let state = session.state
         guard session.status == .finished, state.finished else { return nil }
         guard let appGameType = GameType(scoreCoreGameType: gameType) else { return nil }
+        let endTime = actions.matchFinishedAt ?? Date()
         let snapshot = try JSONEncoder().encode(session)
         let usePointScore = state.rules.setScoringMode == .tiebreakOnly
         let leftFinalScore = usePointScore ? state.leftPoints : state.leftGames
@@ -579,8 +609,8 @@ final class TennisSessionStore {
             id: sessionId.uuidString,
             gameType: appGameType,
             startTime: startedAt,
-            endTime: state.finished ? Date() : nil,
-            duration: Date().timeIntervalSince(startedAt),
+            endTime: endTime,
+            duration: endTime.timeIntervalSince(startedAt),
             team1Name: state.leftName,
             team2Name: state.rightName,
             team1FinalScore: leftFinalScore,

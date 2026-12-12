@@ -54,6 +54,7 @@ enum WatchTelemetry {
         switch gameType {
         case .pingpong: return "pingpong"
         case .badminton: return "badminton"
+        case .volleyball, .beachVolleyball, .airVolleyball: return gameType.rawValue
         case .shuttlecock: return "shuttlecock"
         case .squash: return "squash"
         case .foosball: return "foosball"

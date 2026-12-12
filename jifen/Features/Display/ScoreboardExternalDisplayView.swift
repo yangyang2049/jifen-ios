@@ -578,6 +578,9 @@ struct ScoreboardExternalLiveView: View {
     /// 接收端分页回调（目标屏的锚点玩家）。为本机投屏时为 nil：大屏只有圆点。
     var onMultiScorePage: ((Int) -> Void)? = nil
 
+    /// 休息时间条是否允许出现：接收端 left/disconnected 时由外层连接横幅接管，置 false。
+    var restBarEnabled: Bool = true
+
     var onExit: (() -> Void)? = nil
 
     private var template: ScoreboardExternalTemplate {
@@ -629,8 +632,13 @@ struct ScoreboardExternalLiveView: View {
 
                 if !usesPhoto { topChrome }
 
-                if let rest = state.rest {
-                    ScoreboardExternalRestOverlay(rest: rest, viewport: proxy.size, projection: projection)
+                if let rest = state.rest, showsRestBar(twoSideModel: twoSideModel) {
+                    ScoreboardExternalRestBar(
+                        rest: rest,
+                        viewport: proxy.size,
+                        projection: projection,
+                        bottomReserve: twoSideModel?.contentBottomInset ?? 0
+                    )
                 }
                 if state.result?.ended == true, template != .shotTrainingGrid {
                     resultOverlay(viewport: proxy.size)
@@ -640,6 +648,14 @@ struct ScoreboardExternalLiveView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("external_display_live_\(state.layoutKind.rawValue)")
+    }
+
+    /// 休息时间条优先级（对齐安卓 DisplayScoreboardView）：完赛隐藏、篮球钟占住底部时钟区时
+    /// 隐藏、连接状态横幅（left/disconnected）优先。
+    private func showsRestBar(twoSideModel: DisplayTwoSideRenderModel?) -> Bool {
+        guard restBarEnabled else { return false }
+        guard state.result?.ended != true else { return false }
+        return twoSideModel?.basketballClockVisible != true
     }
 
     private var photoScene: some View {
@@ -698,7 +714,8 @@ struct ScoreboardExternalLiveView: View {
                         timeScale: projection.isLocalProjection
                             ? (min(proxy.size.width, proxy.size.height) / 360).clamped(1.5, 2)
                             : DisplayTypographyResolver.chromeScale(for: proxy.size),
-                        animateIdleClock: animateIdleClock
+                        animateIdleClock: animateIdleClock,
+                        footballCountsDown: state.gameType == "football_5v5"
                     )
                     .padding(.top, clockTopInset)
                 }
@@ -1285,12 +1302,13 @@ struct ScoreboardExternalLiveView: View {
         let isBoardSeatGame = ["xiangqi", "go", "chess", "checkers"].contains(gameType)
         let scoreText = isBoardSeatGame
             ? (state.sportString(isLeft ? "leftClock" : "rightClock") ?? "")
-            : formattedTwoSideScore(
+            : state.formattedTwoSideScore(
                 gameType: gameType,
                 isLeft: isLeft,
                 isLogicalTeam0: isLogicalTeam0,
                 rawScoreText: state.displayScore(forVisualIndex: isLeft ? 0 : 1),
-                rawScore: team?.score ?? 0
+                rawScore: team?.score ?? 0,
+                isLocalProjection: projection.isLocalProjection
             )
 
         return DisplayTwoSideSideModel(
@@ -1337,81 +1355,6 @@ struct ScoreboardExternalLiveView: View {
         guard keys.indices.contains(index) else { return "" }
         let values = ["大", "小", "九", "胜", "让", "犯"]
         return NSLocalizedString(keys[index], value: values[index], comment: "")
-    }
-
-    /// 主分文案（对齐安卓 formatTwoSideScoreText：网球系按原始分转换，其他项目透传）。
-    private func formattedTwoSideScore(
-        gameType: String,
-        isLeft: Bool,
-        isLogicalTeam0: Bool,
-        rawScoreText: String,
-        rawScore: Int
-    ) -> String {
-        let isTennisFamily = displayTennisFamilyTypes.contains(gameType)
-        guard isTennisFamily else {
-            if gameType == "guandan" {
-                let rank = state.sportString(isLogicalTeam0 ? "guandanRedRank" : "guandanBlueRank")
-                if let rank, !rank.isEmpty { return rank }
-            }
-            if gameType == "shengji" {
-                let rank = state.sportString(isLogicalTeam0 ? "shengjiRedRank" : "shengjiBlueRank")
-                if let rank, !rank.isEmpty { return rank }
-            }
-            return rawScoreText
-        }
-        // 有显示层覆盖（iOS 分享端已格式化）时直接使用。
-        if state.sportString(isLeft ? "leftDisplayScore" : "rightDisplayScore") != nil {
-            return rawScoreText
-        }
-        let isTieBreak = state.sportBoolValue("tennisIsTieBreak") == true
-        let isDeuce = state.sportBoolValue("tennisIsDeuce") == true
-        if isTieBreak { return "\(rawScore)" }
-        if gameType == "soft_tennis" {
-            let opponent = opponentScore(isLeft: isLeft)
-            return formatSoftTennisPoint(rawScore, opponentScore: opponent)
-        }
-        if isDeuce {
-            if state.sportString("tennisDeuceMode") == "no_ad" { return "40" }
-            let advantage = state.sportString("tennisAdvantage")
-            guard let advantage, !advantage.isEmpty, advantage != "none" else { return "40" }
-            let advantageScreenSide = servingScreenSide(forTeam: advantage)
-            let hasAdvantage = isLeft ? advantageScreenSide == "left" : advantageScreenSide == "right"
-            return hasAdvantage ? "Ad" : "40"
-        }
-        if ExternalTennisScoreProjection.hidesTransientCompletedGameOrdinal(
-            rawScore: rawScore,
-            isTieBreak: isTieBreak,
-            isDeuce: isDeuce,
-            isLocalProjection: projection.isLocalProjection
-        ) {
-            // Completed games can briefly publish ordinal 4 before games/sets
-            // catch up. Do not flash a false Ad during that transition.
-            return "0"
-        }
-        return formatTennisPointScore(rawScore)
-    }
-
-    private func formatTennisPointScore(_ score: Int) -> String {
-        switch score {
-        case 0: "0"
-        case 1: "15"
-        case 2: "30"
-        case 3: "40"
-        case 4: "Ad"
-        default: "--"
-        }
-    }
-
-    private func formatSoftTennisPoint(_ score: Int, opponentScore: Int) -> String {
-        if score <= 3 { return "\(score)" }
-        if score - opponentScore == 1 { return "Ad" }
-        return "3"
-    }
-
-    private func opponentScore(isLeft: Bool) -> Int {
-        let isOpponentTeam0 = logicalTeam0(isOnScreenSide: isLeft) == false
-        let team = state.teams.first(where: { $0.id == (isOpponentTeam0 ? "team_0" : "team_1") })
-        return team?.score ?? 0
     }
 
     // MARK: doubles 模型构建（对齐安卓 DisplaySurfaceAdapter.buildDoubles）
@@ -1611,12 +1554,13 @@ struct ScoreboardExternalLiveView: View {
             bottomName: name(for: "bottom"),
             topAvatar: ScoreboardDisplayOutputs.shared.localParticipantAvatars[isLeft ? LocalProjectionAvatarSeat.leftTop : LocalProjectionAvatarSeat.rightTop],
             bottomAvatar: ScoreboardDisplayOutputs.shared.localParticipantAvatars[isLeft ? LocalProjectionAvatarSeat.leftBottom : LocalProjectionAvatarSeat.rightBottom],
-            scoreText: formattedTwoSideScore(
+            scoreText: state.formattedTwoSideScore(
                 gameType: gameType,
                 isLeft: isLeft,
                 isLogicalTeam0: isLogicalTeam0,
                 rawScoreText: state.displayScore(forVisualIndex: isLeft ? 0 : 1),
-                rawScore: team?.score ?? 0
+                rawScore: team?.score ?? 0,
+                isLocalProjection: projection.isLocalProjection
             ),
             setsText: "\(team?.sets ?? 0)",
             gamesText: "\(team?.games ?? 0)",
@@ -1724,15 +1668,6 @@ struct ScoreboardExternalLiveView: View {
             (tokens.meta * chrome).clamped(12, 30),
             (tokens.badge * secondaryScale).clamped(14, 48)
         )
-    }
-
-    private func servingScreenSide(forTeam teamID: String) -> String? {
-        let team0Side = state.sportString("team0ScreenSide") == "right" ? "right" : "left"
-        switch teamID.lowercased() {
-        case "team_0": return team0Side
-        case "team_1": return team0Side == "left" ? "right" : "left"
-        default: return nil
-        }
     }
 
     // MARK: 结束遮罩
@@ -1883,8 +1818,10 @@ private struct DisplayTwoSideSurface: View {
             basketballClockPill
         }
         .onChange(of: basketballClockRevision) { _ in
-            // 记录锚点接收时刻，用于时钟投影（对齐安卓 anchorReceivedRealtimeMs）。
-            basketballReceiptMs = Int64(Date().timeIntervalSince1970 * 1_000)
+            basketballReceiptMs = Int64(ProcessInfo.processInfo.systemUptime * 1_000)
+        }
+        .onAppear {
+            basketballReceiptMs = Int64(ProcessInfo.processInfo.systemUptime * 1_000)
         }
     }
 
@@ -1989,7 +1926,7 @@ private struct DisplayTwoSideSurface: View {
 
     /// 对齐安卓 readBasketballClockAnchor。
     private var basketballClockAnchor: (
-        gameSeconds: Int, shotSeconds: Int, gameRunning: Bool, shotRunning: Bool, clockStarted: Bool
+        gameMs: Int, shotMs: Int, gameRunning: Bool, shotRunning: Bool, clockStarted: Bool
     )? {
         guard state.gameType == "basketball" || state.gameType == "three_basketball" else { return nil }
         guard let game = state.sportInt("basketballGameTime"),
@@ -1998,14 +1935,15 @@ private struct DisplayTwoSideSurface: View {
               let shotRunning = state.sportBoolValue("basketballShotRunning") else {
             return nil
         }
-        return (game, shot, gameRunning, shotRunning, state.sportBoolValue("basketballClockStarted") ?? true)
+        return (state.sportInt("basketballGameTimeMs") ?? game * 1_000,
+                state.sportInt("basketballShotTimeMs") ?? shot * 1_000,
+                gameRunning, shotRunning, state.sportBoolValue("basketballClockStarted") ?? true)
     }
 
-    /// 对齐安卓 projectBasketballRemaining：按锚点接收时刻做秒级投影。
-    private func projectedBasketballRemaining(_ anchorSeconds: Int, running: Bool, nowMs: Int64) -> Int {
-        guard running, basketballReceiptMs > 0, nowMs > basketballReceiptMs else { return max(0, anchorSeconds) }
-        let elapsedSeconds = Int((nowMs - basketballReceiptMs) / 1_000)
-        return max(0, anchorSeconds - elapsedSeconds)
+    /// 对齐安卓 projectBasketballRemaining：按锚点接收时刻投影毫秒余量。
+    private func projectedBasketballRemaining(_ anchorMs: Int, running: Bool, nowMs: Int64) -> Int {
+        guard running, basketballReceiptMs > 0, nowMs > basketballReceiptMs else { return max(0, anchorMs) }
+        return max(0, anchorMs - Int(nowMs - basketballReceiptMs))
     }
 
     /// 对齐安卓 formatBasketballPeriod：OT 加时、3x3 常规阶段无节次文案。
@@ -2027,16 +1965,16 @@ private struct DisplayTwoSideSurface: View {
             let suffix = periodText.dropFirst(digits.count)
             let showGameTime = state.gameType != "three_basketball"
                 || state.sportBoolValue("basketballIsOT") != true
-            TimelineView(.periodic(from: .now, by: 0.25)) { context in
-                let nowMs = Int64(context.date.timeIntervalSince1970 * 1_000)
+            TimelineView(.periodic(from: .now, by: 0.05)) { _ in
+                let nowMs = Int64(ProcessInfo.processInfo.systemUptime * 1_000)
                 let gameRemaining = projectedBasketballRemaining(
-                    anchor.gameSeconds, running: anchor.gameRunning, nowMs: nowMs
+                    anchor.gameMs, running: anchor.gameRunning, nowMs: nowMs
                 )
                 let shotRemaining = projectedBasketballRemaining(
-                    anchor.shotSeconds, running: anchor.shotRunning, nowMs: nowMs
+                    anchor.shotMs, running: anchor.shotRunning, nowMs: nowMs
                 )
-                let urgent = shotRemaining <= 5
-                let pulse: CGFloat = (1...5).contains(shotRemaining) && anchor.shotRunning
+                let urgent = shotRemaining <= 5_000
+                let pulse: CGFloat = (1...5_000).contains(shotRemaining) && anchor.shotRunning
                     ? 1 + 0.035 * CGFloat(abs(sin(Double(nowMs) / 320.0)))
                     : 1
                 VStack(spacing: 10 * chrome) {
@@ -2068,7 +2006,7 @@ private struct DisplayTwoSideSurface: View {
                                 .foregroundStyle(.white.opacity(0.32))
                         }
                         if showGameTime {
-                            Text(String(format: "%02d:%02d", gameRemaining / 60, gameRemaining % 60))
+                            Text(BasketballClockDisplay.game(gameRemaining))
                                 .font(scoreFont(size: 21 * scoreScale))
                                 .foregroundStyle(.white)
                                 .monospacedDigit()
@@ -2076,7 +2014,7 @@ private struct DisplayTwoSideSurface: View {
                                 .font(scoreFont(size: 16 * chrome))
                                 .foregroundStyle(.white.opacity(0.32))
                         }
-                        Text(String(format: "%02d", max(0, shotRemaining)))
+                        Text(BasketballClockDisplay.shot(shotRemaining))
                             .font(scoreFont(size: 21 * scoreScale))
                             .foregroundStyle(
                                 urgent
@@ -3472,10 +3410,11 @@ private struct ScoreboardExternalClockView: View {
     let fontCode: String
     let timeScale: CGFloat
     let animateIdleClock: Bool
+    let footballCountsDown: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(.periodic(from: .now, by: footballCountsDown && clock.isRunning ? 0.1 : 1)) { context in
             let projectedMs = clock.projectedMilliseconds(
                 atWallClockMilliseconds: Int64(context.date.timeIntervalSince1970 * 1_000)
             )
@@ -3493,7 +3432,9 @@ private struct ScoreboardExternalClockView: View {
                                 stageColor(football.half),
                                 in: RoundedRectangle(cornerRadius: 6 * timeScale)
                             )
-                        Text(formatMilliseconds(football.mainElapsedMs))
+                        Text(footballCountsDown
+                            ? formatFootballCountdownTenths(remainingMilliseconds: football.mainTimeMs)
+                            : formatMilliseconds(football.mainTimeMs))
                             .font(font(size: 22 * timeScale))
                         if football.injuryElapsedMs > 0 {
                             Text("+\(formatMilliseconds(football.injuryElapsedMs))")
@@ -3526,7 +3467,7 @@ private struct ScoreboardExternalClockView: View {
     }
 
     /// 对齐安卓 resolveFootballClockPresentation：用数字字段投影足球阶段时钟。
-    private func footballPresentation(projectedMs: Int64) -> (half: Int, mainElapsedMs: Int64, injuryElapsedMs: Int64)? {
+    private func footballPresentation(projectedMs: Int64) -> (half: Int, mainTimeMs: Int64, injuryElapsedMs: Int64)? {
         guard let half = clock.footballHalf, (1...4).contains(half),
               let halfLengthMs = clock.footballHalfLengthMs, halfLengthMs > 0 else {
             return nil
@@ -3534,9 +3475,11 @@ private struct ScoreboardExternalClockView: View {
         let injuryTargetMs = max(0, clock.footballInjuryTargetMs ?? 0)
         let totalLimitMs = halfLengthMs + injuryTargetMs
         let cappedElapsedMs = min(max(0, projectedMs), totalLimitMs)
+        let mainElapsedMs = min(cappedElapsedMs, halfLengthMs)
+        let mainTimeMs = footballCountsDown ? halfLengthMs - mainElapsedMs : mainElapsedMs
         return (
             half: half,
-            mainElapsedMs: min(cappedElapsedMs, halfLengthMs),
+            mainTimeMs: mainTimeMs,
             injuryElapsedMs: max(0, cappedElapsedMs - halfLengthMs)
         )
     }
@@ -3715,61 +3658,79 @@ private struct ScoreboardExternalBadmintonMarkerLayer: View {
     }
 }
 
-private struct ScoreboardExternalRestOverlay: View {
+/// 显示端/只读端休息时间条（1:1 对齐安卓 OfficialBreakDisplayBar）：
+/// 比分下方、底部居中的被动信息条，无按钮、不吃点击、不遮比分。
+private struct ScoreboardExternalRestBar: View {
     let rest: ScoreboardDisplayRest
     let viewport: CGSize
     let projection: ScoreboardExternalProjection
+    /// 本机投屏底部浮层预留（对齐安卓 bottomOverlayInset：篮球时钟/九球追分带占位）。
+    var bottomReserve: CGFloat = 0
 
     var body: some View {
-        // 1:1 对齐安卓显示端 OfficialBreakPill（showAction=false，scale=1f）：
-        // 8% 黑遮罩保持比分可见，深色圆角卡 + 绿色 mm:ss 倒计时。
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let now = Int64(context.date.timeIntervalSince1970 * 1_000)
             let clockText = restClockText(now: now)
             let scale = projection.isLocalProjection
                 ? DisplayTypographyResolver.chromeScale(for: viewport).clamped(1, 1.5)
                 : 1
-            let titleLines = officialBreakTitle.components(separatedBy: " · ")
-            ZStack {
-                Color.black.opacity(0.08).ignoresSafeArea()
-                VStack(spacing: 10 * scale) {
-                    VStack(spacing: 2 * scale) {
-                        Text(titleLines[0])
-                            .font(.system(size: 18 * scale, weight: .medium))
-                            .foregroundColor(.white)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity)
-                            .multilineTextAlignment(.center)
-                        if titleLines.count > 1 {
-                            Text(titleLines.dropFirst().joined(separator: " · "))
-                                .font(.system(size: 16 * scale, weight: .medium))
-                                .foregroundColor(.white)
-                                .lineLimit(2)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity)
-                                .multilineTextAlignment(.center)
-                        }
-                    }
+            VStack(spacing: 6 * scale) {
+                HStack(spacing: 10 * scale) {
+                    Text(officialBreakTitle)
+                        .font(.system(size: 14 * scale, weight: .medium))
+                        .foregroundColor(.white.opacity(0.86))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                     Text(clockText)
-                        .font(.system(size: 44 * scale, weight: .bold, design: .monospaced))
+                        .font(.system(size: 20 * scale, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundColor(Color(red: 0x31 / 255, green: 0xD1 / 255, blue: 0x58 / 255))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
-                .padding(.horizontal, 24 * scale)
-                .padding(.vertical, 14 * scale)
-                .frame(width: min(viewport.width * 0.9, 360 * scale))
-                .background(
-                    Color(red: 0x0C / 255, green: 0x0C / 255, blue: 0x0E / 255).opacity(0.8),
-                    in: RoundedRectangle(cornerRadius: 32 * scale, style: .continuous)
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: 32 * scale, style: .continuous)
-                        .stroke(.white.opacity(0.16), lineWidth: max(1, scale))
+                if let fraction = progressFraction(now: now) {
+                    progressBar(fraction: fraction, scale: scale)
                 }
-                .shadow(color: .black.opacity(0.35), radius: 14 * scale, y: 6 * scale)
+            }
+            .padding(.horizontal, 12 * scale)
+            .padding(.top, 6 * scale)
+            .padding(.bottom, 8 * scale)
+            .background(
+                RoundedRectangle(cornerRadius: 12 * scale, style: .continuous)
+                    .fill(Color(red: 0x0D / 255, green: 0x14 / 255, blue: 0x10 / 255).opacity(0.74))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12 * scale, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.13), lineWidth: max(1, scale))
+            )
+            // 按内容自适应宽度（不撑满），上限 252*scale。
+            .frame(maxWidth: 252 * scale)
+            .fixedSize(horizontal: true, vertical: false)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .padding(.bottom, bottomReserve + 12 * scale)
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// 进度条（对齐安卓 OfficialBreakProgress）：2pt 高，绿色 58%，无时限不显示。
+    private func progressBar(fraction: Double, scale: CGFloat) -> some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(Color.white.opacity(0.13))
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(Color(red: 0x30 / 255, green: 0xD1 / 255, blue: 0x58 / 255).opacity(0.58))
+                    .frame(width: max(0, proxy.size.width * CGFloat(min(max(fraction, 0), 1))))
             }
         }
+        .frame(height: 2)
+    }
+
+    /// 只在“有时限”的休息显示进度条：正计时（羽毛球医疗中断）/ 时长未知返回 nil。
+    private func progressFraction(now: Int64) -> Double? {
+        guard rest.countUp != true, let duration = rest.durationSeconds, duration > 0 else { return nil }
+        let remaining = rest.projectedRemainingSeconds(atWallClockMilliseconds: now)
+        return Double(min(max(0, remaining), duration)) / Double(duration)
     }
 
     private var officialBreakTitle: String {
@@ -3847,5 +3808,93 @@ extension ScoreboardDisplayState {
         guard let version = sportInt("chaseRuleVersion"), (2...3).contains(version) else { return nil }
         let breaker = sportInt("chaseBreakerPlayer") ?? 0
         return breaker >= 0 ? breaker : nil
+    }
+}
+
+
+extension ScoreboardDisplayState {
+    /// 主分文案（对齐安卓 formatTwoSideScoreText：网球系按原始分转换，其他项目透传）。
+    func formattedTwoSideScore(
+        gameType: String,
+        isLeft: Bool,
+        isLogicalTeam0: Bool,
+        rawScoreText: String,
+        rawScore: Int,
+        isLocalProjection: Bool = false
+    ) -> String {
+        let isTennisFamily = displayTennisFamilyTypes.contains(gameType)
+        guard isTennisFamily else {
+            if gameType == "guandan" {
+                let rank = sportString(isLogicalTeam0 ? "guandanRedRank" : "guandanBlueRank")
+                if let rank, !rank.isEmpty { return rank }
+            }
+            if gameType == "shengji" {
+                let rank = sportString(isLogicalTeam0 ? "shengjiRedRank" : "shengjiBlueRank")
+                if let rank, !rank.isEmpty { return rank }
+            }
+            return rawScoreText
+        }
+        // 有显示层覆盖（iOS 分享端已格式化）时直接使用。
+        if sportString(isLeft ? "leftDisplayScore" : "rightDisplayScore") != nil {
+            return rawScoreText
+        }
+        let isTieBreak = sportBoolValue("tennisIsTieBreak") == true
+        let isDeuce = sportBoolValue("tennisIsDeuce") == true
+        if isTieBreak { return "\(rawScore)" }
+        if gameType == "soft_tennis" {
+            let opponent = opponentScore(isLeft: isLeft)
+            return formatSoftTennisPoint(rawScore, opponentScore: opponent)
+        }
+        if isDeuce {
+            if sportString("tennisDeuceMode") == "no_ad" { return "40" }
+            let advantage = sportString("tennisAdvantage")
+            guard let advantage, !advantage.isEmpty, advantage != "none" else { return "40" }
+            let advantageScreenSide = servingScreenSide(forTeam: advantage)
+            let hasAdvantage = isLeft ? advantageScreenSide == "left" : advantageScreenSide == "right"
+            return hasAdvantage ? "Ad" : "40"
+        }
+        if ExternalTennisScoreProjection.hidesTransientCompletedGameOrdinal(
+            rawScore: rawScore,
+            isTieBreak: isTieBreak,
+            isDeuce: isDeuce,
+            isLocalProjection: isLocalProjection
+        ) {
+            // Completed games can briefly publish ordinal 4 before games/sets
+            // catch up. Do not flash a false Ad during that transition.
+            return "0"
+        }
+        return formatTennisPointScore(rawScore)
+    }
+
+    private func formatTennisPointScore(_ score: Int) -> String {
+        switch score {
+        case 0: "0"
+        case 1: "15"
+        case 2: "30"
+        case 3: "40"
+        case 4: "Ad"
+        default: "--"
+        }
+    }
+
+    private func formatSoftTennisPoint(_ score: Int, opponentScore: Int) -> String {
+        if score <= 3 { return "\(score)" }
+        if score - opponentScore == 1 { return "Ad" }
+        return "3"
+    }
+
+    private func opponentScore(isLeft: Bool) -> Int {
+        let isOpponentTeam0 = (sportString("team0ScreenSide") == "right") == isLeft
+        let team = teams.first(where: { $0.id == (isOpponentTeam0 ? "team_0" : "team_1") })
+        return team?.score ?? 0
+    }
+
+    private func servingScreenSide(forTeam teamID: String) -> String? {
+        let team0Side = sportString("team0ScreenSide") == "right" ? "right" : "left"
+        switch teamID.lowercased() {
+        case "team_0": return team0Side
+        case "team_1": return team0Side == "left" ? "right" : "left"
+        default: return nil
+        }
     }
 }

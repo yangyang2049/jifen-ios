@@ -45,6 +45,7 @@ struct ShengjiScoreboardView: View {
     let initialSetup: SportsSetupResult?
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)?
+    var room: NativeRoomProjectBridge?
     var onNavigationBack: (() -> Void)?
     @State private var state: ShengjiTierState
     @State private var history: [ShengjiTierState] = []
@@ -74,12 +75,14 @@ struct ShengjiScoreboardView: View {
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
-        onNavigationBack: (() -> Void)? = nil
+        onNavigationBack: (() -> Void)? = nil,
+        room: NativeRoomProjectBridge? = nil
     ) {
         self.initialSetup = initialSetup
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
         self.onNavigationBack = onNavigationBack
+        self.room = room
 
         let defaults = DefaultParticipantNames.resolve(for: .shengji)
         var left = initialSetup?.team1Name.nonEmpty ?? defaults.left
@@ -125,17 +128,40 @@ struct ShengjiScoreboardView: View {
         .cloudSyncSharingEntryOverlay()
         .overlay(alignment: .bottom) {
             if let matchTimeToast {
-                ToastView(message: matchTimeToast).padding(.bottom, 96)
+                ToastView(message: matchTimeToast)
+                    .padding(.bottom, 96)
+                    .allowsHitTesting(false)
             }
         }
         .fullScreenCover(isPresented: $showFinishedRecordDetail) {
             finishedRecordDetailPage
         }
         .registerParticipantSetupOnAppear(recordID: recordID, selections: registersParticipantOwner ? [:] : nil)
-        .onAppear { onSetupConsumed?(); registerSync(); bindMatchClock() }
+        .onAppear {
+            onSetupConsumed?()
+            if room == nil { registerSync() }
+            bindMatchClock()
+        }
+        .observeSpecialtyRoom(room) { root in
+            let rules = CardRoomRules(game: "shengji")
+            guard let match = rules.shengjiMatch(root), let board = rules.project(root) else { return }
+            state = match
+            leftName = board.names[0]
+            rightName = board.names[1]
+            if let timestamp = root["settings"]?["startedAt"]?.roomInt {
+                let started = Date(timeIntervalSince1970: Double(timestamp) / 1_000)
+                if started != startedAt {
+                    startedAt = started
+                    matchClockSession?.reset(startedAt: started)
+                }
+            }
+        }
         .onChange(of: state) { _, _ in LocalScoreboardSyncCoordinator.shared.publishSnapshot() }
         .onChange(of: matchClockSession?.isVisible) { _, _ in _ = saveRecord() }
-        .onDisappear { LocalScoreboardSyncCoordinator.shared.unregisterHost(); saveRecord() }
+        .onDisappear {
+            if room == nil { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
+            saveRecord()
+        }
         .alert(
             NSLocalizedString("save_failed", value: "保存失败", comment: ""),
             isPresented: $showPersistenceError
@@ -144,6 +170,19 @@ struct ShengjiScoreboardView: View {
         } message: {
             Text(NSLocalizedString("scoreboard_save_failed", value: "保存失败，请稍后重试", comment: ""))
         }
+        .scoreboardRoomInvitation(
+            enabled: !state.finished,
+            capture: {
+                let rules = CardRoomRules(game: "shengji")
+                let roundCount = detailedActions.filter { $0.type == .roundFinished }.count
+                let checkpoint = rules.boardSeed(state, left: leftName, right: rightName,
+                                                 startedAt: Int(CoScoringBoardInvitation.milliseconds(startedAt)),
+                                                 roundCount: roundCount, actions: CoScoringBoardActionRows.encode(detailedActions),
+                                                 showMatchTime: matchClockSession?.isVisible ?? false)
+                return .specialty(rules, root: checkpoint, recordID: recordID)
+            },
+            onLeaveBoard: onNavigationBack
+        )
     }
 
     private var shengjiContent: some View {
@@ -200,7 +239,9 @@ struct ShengjiScoreboardView: View {
     }
 
     private var shengjiScaffold: some View {
-        TwoSideScoreboardScaffold(
+        let undoAction: (() -> Bool)? = room == nil ? { undo() } : nil
+        let exchangeAction: (() -> Void)? = room == nil ? { send(.exchangeSides) } : nil
+        return TwoSideScoreboardScaffold(
             gameType: .shengji,
             leftName: shengjiName(onScreen: .left),
             rightName: shengjiName(onScreen: .right),
@@ -211,11 +252,11 @@ struct ShengjiScoreboardView: View {
             finished: state.finished,
             onLeftTap: {},
             onRightTap: {},
-            onUndo: undo,
+            onUndo: undoAction,
             onReset: resetMatch,
-            onExchange: { send(.exchangeSides) },
+            onExchange: exchangeAction,
             onBack: exit,
-            showEndGame: true,
+            showEndGame: room == nil,
             onEndGame: finishMatch,
             onEditCommit: applyEdit,
             onAvatarChange: { isLeftScreen, ref in
@@ -225,6 +266,8 @@ struct ShengjiScoreboardView: View {
                 if let clean = ref?.normalized() { participantAvatars[seat] = clean }
                 else { participantAvatars.removeValue(forKey: seat) }
             },
+            nameEditingEnabled: room == nil,
+            resetEnabled: room == nil,
             onEditAdjust: { isLeft, delta in
                 let side = shengjiLogicalSide(onScreen: isLeft ? .left : .right)
                 if delta < 0 {
@@ -332,6 +375,18 @@ struct ShengjiScoreboardView: View {
         return levels[min(max(0, index), levels.count - 1)]
     }
     private func send(_ intent: ShengjiTierIntent) {
+        if let room {
+            let action: SpecialtyAction
+            switch intent {
+            case .claimDealer(let side): action = .sport("dealer", side == .left ? 0 : 1, 0)
+            case .resolveRound(let side, let delta): action = .sport("settle", side == .left ? 0 : 1, delta)
+            case .addLevels(let side, let delta): action = .score(seat: side == .left ? 0 : 1, delta: delta)
+            case .subtractLevels(let side, let delta): action = .score(seat: side == .left ? 0 : 1, delta: -delta)
+            default: return
+            }
+            room.submitSpecialty(action)
+            return
+        }
         let timestamp = ReducerScoreboardRecordPersistence.nowMilliseconds()
         let result = reducer.reduce(state: state, intent: intent, at: timestamp)
         guard result.accepted else { return }
@@ -439,6 +494,7 @@ struct ShengjiScoreboardView: View {
         send(.finish)
     }
     private func applyEdit(left: String, right: String, leftScore: String, rightScore: String) {
+        guard room == nil else { return }
         let previousState = state
         let previousLeftName = leftName
         let previousRightName = rightName
@@ -558,6 +614,7 @@ struct ShengjiScoreboardView: View {
     }
     @discardableResult
     private func saveRecord() -> Bool {
+        guard room == nil else { return true }
         let success = ReducerScoreboardRecordPersistence.saveRecord(
             id: recordID, gameType: .shengji, startedAt: startedAt,
             leftName: leftName, rightName: rightName,

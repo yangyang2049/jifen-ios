@@ -85,8 +85,8 @@ final class RemoteDisplaySession: ObservableObject {
 
     private func registerWsHandlers() {
         let ws = MatchWebSocketManager.shared
-        wsHandlerIDs.append((.joinSuccess, ws.on(.joinSuccess) { [weak self] _ in
-            self?.isConnectedOnce = true
+        wsHandlerIDs.append((.joinSuccess, ws.on(.joinSuccess) { [weak self] envelope in
+            self?.handleSnapshot(envelope)
         }))
         wsHandlerIDs.append((.participantUpdate, ws.on(.participantUpdate) { [weak self] envelope in
             self?.handleSnapshot(envelope)

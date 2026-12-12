@@ -113,7 +113,7 @@ enum GameType: String, Codable, CaseIterable, Sendable {
         case .checkers: return NSLocalizedString("game_checkers", comment: "Checkers")
         case .boxing: return NSLocalizedString("game_boxing", comment: "Boxing")
         case .billiards: return NSLocalizedString("game_billiards", comment: "Billiards")
-        case .eightBall: return NSLocalizedString("game_eight_ball", value: "黑八追局", comment: "Eight Ball")
+        case .eightBall: return NSLocalizedString("game_eight_ball", value: "黑八抢局", comment: "Eight Ball")
         case .nineBall: return NSLocalizedString("game_nine_ball", value: "追分", comment: "Chase Points")
         case .snooker: return NSLocalizedString("game_snooker", value: "斯诺克", comment: "Snooker")
         case .pickleball: return NSLocalizedString("game_pickleball", comment: "Pickleball")
@@ -502,6 +502,11 @@ struct TemplateConfig {
     let onEditModeChange: ((Bool) -> Void)?
     let showEndGame: Bool
     let showSettleMatch: Bool
+    /// Shared boards hide edit / undo / exchange / reset / finish / settle
+    /// chrome while Android keeps them unavailable during co-scoring.
+    let showsLocalMutatingChrome: Bool
+    let showsUndo: Bool
+    let showsExchangeSides: Bool
     let onEndGame: (() -> Void)?
     let extraMenuItemsProvider: (() -> [ScoreboardMenuItem])?
     let onMenuAction: ((String) -> Void)?
@@ -530,6 +535,9 @@ struct TemplateConfig {
         onEditModeChange: ((Bool) -> Void)? = nil,
         showEndGame: Bool = false,
         showSettleMatch: Bool = false,
+        showsLocalMutatingChrome: Bool = true,
+        showsUndo: Bool = true,
+        showsExchangeSides: Bool = true,
         onEndGame: (() -> Void)? = nil,
         extraMenuItemsProvider: (() -> [ScoreboardMenuItem])? = nil,
         onMenuAction: ((String) -> Void)? = nil,
@@ -551,6 +559,9 @@ struct TemplateConfig {
         self.onEditModeChange = onEditModeChange
         self.showEndGame = showEndGame
         self.showSettleMatch = showSettleMatch
+        self.showsLocalMutatingChrome = showsLocalMutatingChrome
+        self.showsUndo = showsUndo
+        self.showsExchangeSides = showsExchangeSides
         self.onEndGame = onEndGame
         self.extraMenuItemsProvider = extraMenuItemsProvider
         self.onMenuAction = onMenuAction

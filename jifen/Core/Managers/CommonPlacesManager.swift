@@ -41,14 +41,18 @@ final class CommonPlacesManager {
         return places
     }
 
-    /// Automatically save a newly entered place without tracking usage or reordering existing places.
+    /// Save a place used in a booking or group activity while preserving local list order.
     func savePlaceIfNeeded(_ rawName: String) {
         let name = normalize(rawName)
         guard !name.isEmpty else { return }
         var places = getAllPlaces()
-        guard !places.contains(where: { normalizedKey($0.name) == normalizedKey(name) }) else { return }
-        places.insert(CommonPlace(name: name), at: 0)
-        save(Array(places.prefix(Self.maxPlaces)))
+        if !places.contains(where: { normalizedKey($0.name) == normalizedKey(name) }) {
+            places.insert(CommonPlace(name: name), at: 0)
+            save(Array(places.prefix(Self.maxPlaces)))
+        }
+        if self === Self.shared {
+            CommonDataCloudSyncManager.shared.notePlaceUsed(name)
+        }
     }
 
     @discardableResult

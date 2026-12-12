@@ -42,10 +42,18 @@ struct MultiPlayerItem: Identifiable, Codable, Equatable {
     var avatar: AvatarRef? = nil
 }
 
+struct MultiScoreUndoEntry: Codable, Equatable {
+    let scores: [Int]
+    var names: [String]?
+    var actionIndex: Int?
+    var unoRoundCount: Int?
+}
+
 struct MultiScoreResumeState: Codable, Equatable {
     var schemaVersion = 1
     let players: [MultiPlayerItem]
     let undoHistory: [[Int]]
+    var undoEntries: [MultiScoreUndoEntry]?
     let intentTimeline: [String]
     let unoRoundCount: Int
     let targetScore: Int?
@@ -61,17 +69,23 @@ struct MultiScoreboardView: View {
     var initialSetup: SportsSetupResult? = nil
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)? = nil
-    var onNavigationBack: (() -> Void)? = nil
+    var onNavigationBack: (() -> Void)?
+    var room: NativeRoomProjectBridge?
+
+    @State private var roomEditBase: MultiPlayerItem?
+    @State private var roomDialogFrame: CoScoreProjectState?
+ = nil
 
     @State private var players: [MultiPlayerItem]
     @State private var participantAvatars: [String: AvatarRef] = [:]
     @State private var participantAvatarsCaptured = false
-    @State private var history: [[Int]] = []
+    @State private var history: [MultiScoreUndoEntry] = []
     @State private var actions: [String] = []
     @State private var gameStartTime = Date()
     @State private var recordId: String
     @State private var initialParticipantSelections: [String: ParticipantSelection]?
     @State private var gameFinished = false
+    @State private var finishedAt: Date?
     @State private var showGameOverDialog = false
     @State private var finishedWinnerName = ""
     @State private var showMenu = false
@@ -101,7 +115,6 @@ struct MultiScoreboardView: View {
     @State private var preferences = PreferencesManager.shared
     @State private var showDisplaySettings = false
     @State private var styleEditorEntry = ScoreboardStyleEditorEntry()
-    @State private var previousIdleTimerDisabled: Bool?
     @State private var chromeVisible = true
     @State private var immersiveGeneration = 0
     @State private var resumeSaveGeneration = 0
@@ -111,6 +124,8 @@ struct MultiScoreboardView: View {
     @State private var anchorPlayer = 0
     /// 大屏当前屏锚点：与手机自己的页码完全独立（对齐安卓 castAnchorPlayer）。
     @State private var castAnchorPlayer = 0
+    /// 当前分页数，供菜单决定是否显示“找人”。
+    @State private var currentPageCount = 1
     @State private var showRoster = false
     @State private var rosterQuery = ""
     @ObservedObject private var externalDisplay = ExternalDisplayCoordinator.shared
@@ -127,7 +142,8 @@ struct MultiScoreboardView: View {
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
-        onNavigationBack: (() -> Void)? = nil
+        onNavigationBack: (() -> Void)? = nil,
+        room: NativeRoomProjectBridge? = nil
     ) {
         self.gameType = gameType
         let safeCount = MultiScoreRules.normalizedPlayerCount(defaultPlayerCount, gameType: gameType)
@@ -137,6 +153,7 @@ struct MultiScoreboardView: View {
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
         self.onNavigationBack = onNavigationBack
+        self.room = room
 
         let start = Date()
         _gameStartTime = State(initialValue: start)
@@ -201,6 +218,7 @@ struct MultiScoreboardView: View {
                         }
                     }
                     .ignoresSafeArea()
+                    .onTapGesture { revealImmersiveChrome() }
 
                     scoreboardGrid(geo: geo, safeArea: safeGeometry.safeAreaInsets)
 
@@ -220,7 +238,7 @@ struct MultiScoreboardView: View {
                         bottomControls
                     }
 
-                    if gameType == .multiScoreboard,
+                    if room == nil, gameType == .multiScoreboard,
                        shouldShowChrome,
                        !showUnoRoundPanel,
                        playerEditIndex == nil,
@@ -256,23 +274,12 @@ struct MultiScoreboardView: View {
                         )
                     }
 
-                    if let index = customAdjustIndex, players.indices.contains(index) {
-                        ScoreCustomAdjustPanel(
-                            targetName: players[index].name,
-                            currentScore: players[index].score,
-                            onDismiss: { customAdjustIndex = nil },
-                            onAdjust: { delta in
-                                adjustScore(index: index, delta: delta)
-                            }
-                        )
-                    }
-
                     if let index = playerEditIndex, players.indices.contains(index) {
                         playerEditOverlay(index: index)
                     }
 
                     if showUnoRoundPanel {
-                        unoRoundOverlay
+                        unoRoundOverlay(safeArea: safeGeometry.safeAreaInsets)
                     }
 
                     if let message = toastMessage {
@@ -282,6 +289,7 @@ struct MultiScoreboardView: View {
                                 .padding(.bottom, 24)
                         }
                         .allowsHitTesting(false)
+                        .zIndex(110)
                     }
 
                     if showGameOverDialog {
@@ -315,13 +323,25 @@ struct MultiScoreboardView: View {
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: showMenu)
-                .animation(.easeInOut(duration: 0.2), value: customAdjustIndex)
                 .animation(.easeInOut(duration: 0.2), value: playerEditIndex)
                 .animation(.easeInOut(duration: 0.2), value: showUnoRoundPanel)
                 .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
             }
             .ignoresSafeArea(.container)
         }
+        .overlay {
+            if let index = customAdjustIndex, players.indices.contains(index) {
+                ScoreCustomAdjustPanel(
+                    targetName: players[index].name,
+                    currentScore: players[index].score,
+                    onDismiss: { customAdjustIndex = nil },
+                    onAdjust: { delta in
+                        adjustScore(index: index, delta: delta)
+                    }
+                )
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: customAdjustIndex)
         .cloudSyncSharingEntryOverlay(respectsSafeArea: true)
         .navigationTitle(gameType.displayName)
         .navigationBarTitleDisplayMode(.inline)
@@ -329,12 +349,11 @@ struct MultiScoreboardView: View {
         .navigationBarHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .lockOrientation(useLandscapeLayout ? .landscape : .portrait)
-        .simultaneousGesture(TapGesture().onEnded { revealImmersiveChrome() })
         .simultaneousGesture(
             DragGesture(minimumDistance: 50)
                 .onEnded { value in
                     // 多人分页模式左右滑动改为翻页；UNO 与非分页多人板保留左滑撤销。
-                    guard MultiScorePaging.allowsSwipeUndo(gameType: gameType, playerCount: players.count),
+                    guard room == nil, MultiScorePaging.allowsSwipeUndo(gameType: gameType, playerCount: players.count),
                           playerEditIndex == nil,
                           customAdjustIndex == nil,
                           !showUnoRoundPanel,
@@ -344,20 +363,36 @@ struct MultiScoreboardView: View {
                 }
         )
         .registerParticipantSetupOnAppear(recordID: recordId, selections: initialParticipantSelections)
+        .keepsScreenAwake(appearance.keepScreenOn)
         .onAppear {
             typographySession.reload()
-            applySetupIfNeeded()
-            restoreResumeIfNeeded()
+            if room == nil {
+                applySetupIfNeeded()
+                restoreResumeIfNeeded()
+                registerScoreboardSync()
+            }
             appearance = .current(styleID: typographySession.styleID)
-            previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
-            UIApplication.shared.isIdleTimerDisabled = appearance.keepScreenOn
-            registerScoreboardSync()
             revealImmersiveChrome()
+        }
+        .observeSpecialtyRoom(room) { root in
+            let rules = MultiRoomRules(game: gameType == .uno ? "uno" : "multi_scoreboard")
+            guard let match = rules.project(root) else { return }
+            players = match.names.indices.map { MultiPlayerItem(id: $0, name: match.names[$0], score: match.scores[$0]) }
+            gameFinished = match.finished
+            resolvedTargetScore = root["uno"]?["targetScore"]?.roomInt
+            unoRoundCount = root["uno"]?["roundCount"]?.roomInt ?? 0
+            customAdjustEnabled = root["customAdjustEnabled"]?.boolValue ?? false
+            if let opened = roomDialogFrame, let room,
+               let adapter = room.adapter as? NativeSpecialtyAdapter,
+               let openingRoot = adapter.data(opened), openingRoot["resetAtVersion"] != root["resetAtVersion"] {
+                cancelPlayerEdit()
+                showUnoRoundPanel = false
+                customAdjustIndex = nil
+            }
         }
         .onChange(of: preferences.scoreboardRevision) { _, _ in
             appearance = .current(styleID: typographySession.styleID)
             if !appearance.doubleTapSubtract { pendingTapIndex = nil }
-            UIApplication.shared.isIdleTimerDisabled = appearance.keepScreenOn
             revealImmersiveChrome()
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         }
@@ -378,8 +413,7 @@ struct MultiScoreboardView: View {
         }
         .onDisappear {
             pendingTapIndex = nil
-            LocalScoreboardSyncCoordinator.shared.unregisterHost()
-            if let previousIdleTimerDisabled { UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled }
+            if room == nil { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
             persistRecord(finished: gameFinished)
         }
         .scoreboardDisplaySettingsOverlay(
@@ -405,6 +439,17 @@ struct MultiScoreboardView: View {
                     }
             }
         }
+        .scoreboardRoomInvitation(
+            enabled: !gameFinished,
+            capture: {
+                let rules = MultiRoomRules(game: gameType == .uno ? "uno" : "multi_scoreboard")
+                let checkpoint = rules.boardSeed(names: players.map(\.name), scores: players.map(\.score),
+                                                 startedAt: Int(CoScoringBoardInvitation.milliseconds(gameStartTime)),
+                                                 target: effectiveTargetScore, roundCount: unoRoundCount, customAdjust: customAdjustEnabled)
+                return .specialty(rules, root: checkpoint, recordID: recordId)
+            },
+            onLeaveBoard: onNavigationBack
+        )
     }
 
     // MARK: - Grid
@@ -425,9 +470,12 @@ struct MultiScoreboardView: View {
         let showsSeatNumbers = layout.paginated
         // 姓名与分数分区后，比分区也要避开底部返回/菜单和分页控件。
         // 全部卡片使用相同净空，控件显隐时字号与位置保持稳定。
-        let scoreBottomInset: CGFloat = gameType == .multiScoreboard
+        let baseBottomInset: CGFloat = gameType == .multiScoreboard
             ? ScoreboardConstants.buttonPadding + ScoreboardConstants.buttonSize + 4
             : (layout.pageCount > 1 ? 20 : 0)
+        let scoreBottomInset: CGFloat = layout.pageCount > 1
+            ? max(baseBottomInset, safeArea.bottom + 48)
+            : baseBottomInset
 
         return ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
@@ -461,6 +509,8 @@ struct MultiScoreboardView: View {
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
             .contentShape(Rectangle())
             .simultaneousGesture(pagingGesture(layout: layout))
+            .onAppear { currentPageCount = layout.pageCount }
+            .onChange(of: layout.pageCount) { _, count in currentPageCount = count }
 
             if layout.pageCount > 1,
                shouldShowChrome,
@@ -468,7 +518,7 @@ struct MultiScoreboardView: View {
                customAdjustIndex == nil,
                !showUnoRoundPanel {
                 pagingControls(layout: layout)
-                    .padding(.bottom, 4)
+                    .padding(.bottom, max(4, safeArea.bottom + 4))
             }
         }
     }
@@ -559,6 +609,7 @@ struct MultiScoreboardView: View {
             ? Color(hex: gridStyle.solidColor.hex) : Color.white.opacity(0.05))
             .frame(maxWidth: .infinity)
             .frame(height: height)
+            .onTapGesture { revealImmersiveChrome() }
     }
 
     private var bottomControls: some View {
@@ -713,8 +764,8 @@ struct MultiScoreboardView: View {
                     Text("\(seatNumber)")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundColor(Color(hex: gridStyle.foregroundHex).opacity(0.62))
-                        .padding(.top, 6)
-                        .padding(.trailing, 8)
+                        .padding(.top, 6 + nameInsets.top)
+                        .padding(.trailing, 8 + nameInsets.trailing)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 }
 
@@ -755,19 +806,23 @@ struct MultiScoreboardView: View {
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture {
-            handlePlayerTap(index: index)
-        }
-        .onLongPressGesture(minimumDuration: 0.45) {
-            openPlayerEdit(index: index)
-        }
+        .gesture(
+            LongPressGesture(minimumDuration: 0.45)
+                .exclusively(before: TapGesture())
+                .onEnded { gesture in
+                    switch gesture {
+                    case .first: openPlayerEdit(index: index)
+                    case .second: handlePlayerTap(index: index)
+                    }
+                }
+        )
         .simultaneousGesture(playerGesture(index: index))
     }
 
     private func playerGesture(index: Int) -> some Gesture {
         DragGesture(minimumDistance: 40)
             .onEnded { value in
-                guard !gameFinished, gameType != .uno, !customAdjustEnabled, playerEditIndex == nil else { return }
+                guard !gameFinished, (room == nil || players.count <= 9), gameType != .uno, !customAdjustEnabled, playerEditIndex == nil else { return }
                 if value.translation.height < -40, abs(value.translation.width) < 60 {
                     adjustScore(index: index, delta: 1)
                 } else if value.translation.height > 40, abs(value.translation.width) < 60 {
@@ -789,6 +844,7 @@ struct MultiScoreboardView: View {
         }
 
         if customAdjustEnabled {
+            roomDialogFrame = room?.projected
             customAdjustIndex = index
             return
         }
@@ -930,18 +986,21 @@ struct MultiScoreboardView: View {
             finishConfirming: menuConfirm.finishConfirming,
             settleConfirming: menuConfirm.settleConfirming
         )
-        items.insert(
-            ScoreboardMenuItem(
-                title: NSLocalizedString("multi_score_find_player_action", value: "找人", comment: ""),
-                action: "roster",
-                group: .match,
-                icon: "magnifyingglass",
-                keepDialogOpen: false,
-                enabled: true,
-                sortOrder: 1
-            ),
-            at: 0
-        )
+        // 只有真的分页（>1 页）时才需要“找人”，对齐安卓 c8fb03f3。
+        if currentPageCount > 1 {
+            items.insert(
+                ScoreboardMenuItem(
+                    title: NSLocalizedString("multi_score_find_player_action", value: "找人", comment: ""),
+                    action: "roster",
+                    group: .match,
+                    icon: "magnifyingglass",
+                    keepDialogOpen: false,
+                    enabled: true,
+                    sortOrder: 1
+                ),
+                at: 0
+            )
+        }
         // 旋转方向与结算同属“赛后操作”一类，放在「结束比赛」之后（orderedMatchItems 会把结算置底）。
         // 对齐安卓 ScoreboardMenuDialog：文案显示目标状态（当前横屏 → 竖屏，当前竖屏 → 横屏）。
         items.append(
@@ -954,7 +1013,7 @@ struct MultiScoreboardView: View {
                 icon: "rotate.left"
             )
         )
-        return items
+        return items.filter { room == nil || $0.action != "undo" }
     }
 
     private func handleMultiScoreMenuAction(_ action: String) {
@@ -1001,7 +1060,7 @@ struct MultiScoreboardView: View {
 
     private func handleSettleAttempt() {
         if menuConfirm.armOrConfirm(.settleMatch) {
-            markFinished()
+            markFinished(manual: false)
             showMenu = false
             return
         }
@@ -1027,8 +1086,12 @@ struct MultiScoreboardView: View {
         }
     }
 
-    private func markFinished() {
+    private func markFinished(manual: Bool = true) {
         guard !gameFinished else { return }
+        if let room {
+            room.submitSpecialty(.sport(manual ? "finish" : "settle_match", 0, 0))
+            return
+        }
         gameFinished = true
         if let winnerIndex = MultiScoreRules.uniqueLeaderIndex(scores: players.map(\.score)) {
             finishedWinnerName = players[winnerIndex].name
@@ -1065,6 +1128,8 @@ struct MultiScoreboardView: View {
         customAdjustIndex = nil
         suppressedTapIndex = index
         suppressedTapUntil = Date().addingTimeInterval(0.5)
+        roomEditBase = room == nil ? nil : players[index]
+        roomDialogFrame = room?.projected
         playerEditName = players[index].name
         playerEditScore = players[index].score
         playerEditIndex = index
@@ -1075,6 +1140,8 @@ struct MultiScoreboardView: View {
     private func cancelPlayerEdit() {
         playerEditIndex = nil
         playerEditName = ""
+        roomEditBase = nil
+        roomDialogFrame = nil
     }
 
     private func confirmPlayerEdit(index: Int) {
@@ -1092,17 +1159,28 @@ struct MultiScoreboardView: View {
             return
         }
 
-        let old = players[index]
-        let newScore = MultiScoreRules.scoreRange.clamp(playerEditScore)
+        let old = roomEditBase ?? players[index]
+        let newScore = if room != nil, gameType == .uno {
+            min(max(9_999, effectiveTargetScore), max(-9_999, playerEditScore))
+        } else {
+            MultiScoreRules.scoreRange.clamp(playerEditScore)
+        }
+        if let room {
+            room.submitSpecialty(.playerEdit(seat: index, name: old.name == name ? nil : name,
+                                          score: old.score == newScore ? nil : newScore), from: roomDialogFrame)
+            cancelPlayerEdit()
+            return
+        }
         guard old.name != name || old.score != newScore else {
             cancelPlayerEdit()
             return
         }
 
+        captureUndo(restoresNames: old.name != name)
         if old.score != newScore {
-            history.append(players.map(\.score))
-            if history.count > 50 { history.removeFirst() }
             appendRecordAction("edit:\(index):\(newScore - old.score)")
+        } else {
+            appendRecordAction("rename:\(index)")
         }
         players[index].name = name
         players[index].score = newScore
@@ -1195,7 +1273,7 @@ struct MultiScoreboardView: View {
                             cancelPlayerEdit()
                         } label: {
                             Text(NSLocalizedString("cancel", value: "取消", comment: ""))
-                                .font(.system(size: 16, weight: .medium))
+                                .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(.white.opacity(0.6))
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 44)
@@ -1237,7 +1315,7 @@ struct MultiScoreboardView: View {
         return UnoRoundScore.total(number: number, action20: unoAction20, wild40: unoWild40, wild50: unoWild50)
     }
 
-    private var unoRoundOverlay: some View {
+    private func unoRoundOverlay(safeArea: EdgeInsets) -> some View {
         ZStack {
             Color.black.opacity(0.55)
                 .ignoresSafeArea()
@@ -1354,7 +1432,7 @@ struct MultiScoreboardView: View {
                             showUnoRoundPanel = false
                         } label: {
                             Text(NSLocalizedString("cancel", value: "取消", comment: ""))
-                                .font(.system(size: 16))
+                                .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(Theme.scoreboardDialogTextSecondary)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 44)
@@ -1368,7 +1446,7 @@ struct MultiScoreboardView: View {
                             confirmUnoRound()
                         } label: {
                             Text(NSLocalizedString("uno_confirm_round", value: "确认记分", comment: ""))
-                                .font(.system(size: 16, weight: .medium))
+                                .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(Theme.textOnPrimary)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 44)
@@ -1382,8 +1460,9 @@ struct MultiScoreboardView: View {
                 .frame(maxWidth: 900)
                 .background(Theme.scoreboardDialogSurface)
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .padding(.horizontal, 16)
-                .padding(.bottom, 16)
+                .padding(.leading, max(16, safeArea.leading))
+                .padding(.trailing, max(16, safeArea.trailing))
+                .padding(.bottom, max(16, safeArea.bottom))
             }
         }
         .environment(\.colorScheme, .dark)
@@ -1436,6 +1515,7 @@ struct MultiScoreboardView: View {
 
     private func openUnoRoundPanel(index: Int) {
         guard !gameFinished else { return }
+        roomDialogFrame = room?.projected
         unoRoundPlayerIndex = index
         unoSelectedWinnerIndex = index
         unoNumberTotalText = ""
@@ -1465,8 +1545,14 @@ struct MultiScoreboardView: View {
             )
             return
         }
-        history.append(players.map(\.score))
-        if history.count > 50 { history.removeFirst() }
+        if let room {
+            room.submitSpecialty(.uno(seat: unoSelectedWinnerIndex, numbers: number, actions: unoAction20,
+                                      wild40: unoWild40, wild50: unoWild50), from: roomDialogFrame)
+            showUnoRoundPanel = false
+            roomDialogFrame = nil
+            return
+        }
+        captureUndo()
         players[unoSelectedWinnerIndex].score = MultiScoreRules.adjustedScore(
             players[unoSelectedWinnerIndex].score,
             delta: delta
@@ -1484,8 +1570,11 @@ struct MultiScoreboardView: View {
 
     private func adjustScore(index: Int, delta: Int) {
         guard !gameFinished, players.indices.contains(index), delta != 0 else { return }
-        history.append(players.map(\.score))
-        if history.count > 50 { history.removeFirst() }
+        if let room {
+            room.submitSpecialty(.score(seat: index, delta: delta), from: customAdjustIndex == nil ? nil : roomDialogFrame)
+            return
+        }
+        captureUndo()
         players[index].score = MultiScoreRules.adjustedScore(players[index].score, delta: delta)
         appendRecordAction("adjust:\(index):\(delta > 0 ? "+" : "")\(delta)")
         checkTargetReached(for: index)
@@ -1508,22 +1597,44 @@ struct MultiScoreboardView: View {
         }
     }
 
+    private func captureUndo(restoresNames: Bool = false) {
+        history.append(.init(
+            scores: players.map(\.score),
+            names: restoresNames ? players.map(\.name) : nil,
+            actionIndex: actions.count,
+            unoRoundCount: unoRoundCount
+        ))
+        if history.count > 50 { history.removeFirst() }
+    }
+
     private func undoLast() {
         guard let last = history.popLast() else {
             showTransientToast(NSLocalizedString("no_undo_available", value: "没有可撤销的操作", comment: ""))
             return
         }
-        for i in players.indices where i < last.count {
-            players[i].score = last[i]
+        for i in players.indices where last.scores.indices.contains(i) {
+            players[i].score = last.scores[i]
         }
-        if !actions.isEmpty { actions.removeLast() }
+        if let names = last.names, names.count == players.count {
+            for i in players.indices {
+                players[i].name = names[i]
+            }
+        }
+        if let actionIndex = last.actionIndex {
+            if actions.indices.contains(actionIndex) { actions.remove(at: actionIndex) }
+        } else if !actions.isEmpty {
+            actions.removeLast()
+        }
         if gameType == .uno {
             let target = effectiveTargetScore
             let stillFinished = players.contains { $0.score >= target }
             gameFinished = stillFinished
+            if !stillFinished { finishedAt = nil }
             showGameOverDialog = stillFinished
             finishedWinnerName = players.first(where: { $0.score >= target })?.name ?? ""
-            if stillFinished == false, unoRoundCount > 0 {
+            if let priorRoundCount = last.unoRoundCount {
+                unoRoundCount = max(0, priorRoundCount)
+            } else if stillFinished == false, unoRoundCount > 0 {
                 unoRoundCount -= 1
             }
         }
@@ -1534,8 +1645,12 @@ struct MultiScoreboardView: View {
     }
 
     private func resetScores() {
-        history.append(players.map(\.score))
-        if history.count > 50 { history.removeFirst() }
+        if let room {
+            room.submitSpecialty(.sport("reset", 0, 0))
+            castAnchorPlayer = 0
+            return
+        }
+        captureUndo()
         for i in players.indices {
             players[i].score = 0
         }
@@ -1543,6 +1658,7 @@ struct MultiScoreboardView: View {
         anchorPlayer = 0
         castAnchorPlayer = 0
         gameFinished = false
+        finishedAt = nil
         showGameOverDialog = false
         finishedWinnerName = ""
         unoRoundCount = 0
@@ -1565,6 +1681,7 @@ struct MultiScoreboardView: View {
             players[index].score = 0
         }
         gameFinished = false
+        finishedAt = nil
         showGameOverDialog = false
         finishedWinnerName = ""
         unoRoundCount = 0
@@ -1765,6 +1882,7 @@ struct MultiScoreboardView: View {
         gameStartTime = record.startTime
         actions = record.actions
         gameFinished = false
+        finishedAt = nil
         showGameOverDialog = false
 
         if let data = record.stateSnapshot,
@@ -1778,7 +1896,8 @@ struct MultiScoreboardView: View {
                     score: MultiScoreRules.scoreRange.clamp(player.score)
                 )
             }
-            history = Array(resumeState.undoHistory.suffix(50))
+            let entries = resumeState.undoEntries ?? resumeState.undoHistory.map { MultiScoreUndoEntry(scores: $0) }
+            history = Array(entries.suffix(50))
             actions = resumeState.intentTimeline
             unoRoundCount = max(0, resumeState.unoRoundCount)
             resolvedTargetScore = resumeState.targetScore ?? resolvedTargetScore
@@ -1819,7 +1938,7 @@ struct MultiScoreboardView: View {
     }
 
     private func scheduleResumePersist() {
-        guard !gameFinished else { return }
+        guard room == nil, !gameFinished else { return }
         resumeSaveGeneration += 1
         let generation = resumeSaveGeneration
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
@@ -1834,6 +1953,7 @@ struct MultiScoreboardView: View {
     }
 
     private func persistRecord(finished: Bool) {
+        guard room == nil else { return }
         let hasProgress = !history.isEmpty
             || players.contains { $0.score != 0 }
             || !actions.isEmpty
@@ -1841,8 +1961,9 @@ struct MultiScoreboardView: View {
             || gameFinished
         guard hasProgress else { return }
 
-        let end = Date()
         let isFinished = finished || gameFinished
+        if isFinished, finishedAt == nil { finishedAt = Date() }
+        let end = (isFinished ? finishedAt : nil) ?? Date()
         let playersPayload: [[String: Any]] = players.map { player in
             [
                 "name": player.name,
@@ -1878,7 +1999,8 @@ struct MultiScoreboardView: View {
 
         let resumeState = MultiScoreResumeState(
             players: players,
-            undoHistory: history,
+            undoHistory: history.map(\.scores),
+            undoEntries: history,
             intentTimeline: actions,
             unoRoundCount: unoRoundCount,
             targetScore: gameType == .uno ? effectiveTargetScore : nil,
@@ -1936,6 +2058,10 @@ struct MultiScoreboardView: View {
     }
 
     private func handleExitAttempt(fromMenu: Bool) {
+        if room != nil, let onNavigationBack {
+            onNavigationBack()
+            return
+        }
         if fromMenu {
             if menuConfirm.armOrConfirm(.exit) {
                 toastMessage = nil

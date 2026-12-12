@@ -28,6 +28,8 @@ struct BookingDetailPage: View {
                 Section {
                     Text(NSLocalizedString("schedule_booking_not_found", value: "未找到该预约", comment: ""))
                         .foregroundColor(Theme.textSecondary)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
             }
         }
@@ -140,7 +142,7 @@ struct BookingDetailPage: View {
                 VStack(spacing: 12) {
                     Button { startBooking(currentBooking) } label: {
                         Text(NSLocalizedString("schedule_start_game", value: "一键开赛", comment: ""))
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundColor(Theme.textOnPrimary)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
@@ -175,7 +177,7 @@ struct BookingDetailPage: View {
                 HStack(spacing: 10) {
                     secondaryAction(
                         title: NSLocalizedString("schedule_copy_booking", value: "复制预约", comment: ""),
-                        tint: Theme.primaryDark
+                        tint: Theme.positiveText
                     ) {
                         showCopyPage = true
                     }
@@ -190,6 +192,7 @@ struct BookingDetailPage: View {
                     }
                 }
                 .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
             }
         }
     }
@@ -201,7 +204,7 @@ struct BookingDetailPage: View {
     ) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 15, weight: .medium))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(tint)
                 .frame(maxWidth: .infinity)
                 .frame(height: 46)

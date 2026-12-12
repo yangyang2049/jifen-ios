@@ -94,6 +94,9 @@
                <Test
                   Identifier = "SupplementalScreenshotUITests">
                </Test>
+               <Test
+                  Identifier = "GroupCrossPlatformCaptureUITests">
+               </Test>
             </SkippedTests>
          </TestableReference>
       </Testables>

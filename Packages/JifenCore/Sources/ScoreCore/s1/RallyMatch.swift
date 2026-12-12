@@ -369,6 +369,39 @@ public enum PingPongAdministrativeActionType: String, Codable, Equatable, Sendab
     case forfeit
 }
 
+/// 判罚动作的确定性 id（联动 P0）：手机与手表会对同一判罚意图各自独立 reduce，
+/// 随机 `UUID()` 会进入权威快照，使 LinkStateHash 必然失配并触发整场重同步。
+/// id 改为对 (领域, 类型, 边, 时间戳, 前序条数) 的 FNV-1a 双车道派生；这些输入在
+/// 联动提交、乐观显示与撤销重放路径上都是双端一致的确定值。旧持久化中的随机
+/// UUID 仍按字段原值解码，互不影响。
+enum RallyActionId {
+    static func uuid(
+        domain: String,
+        discriminator: String,
+        side: MatchSide,
+        epochMilliseconds: Int64,
+        priorCount: Int
+    ) -> UUID {
+        let canonical = "\(domain)|\(discriminator)|\(side.rawValue)|\(epochMilliseconds)|\(priorCount)"
+        let bytes = Array(canonical.utf8)
+        func fnv1a(suffix: UInt8) -> UInt64 {
+            var hash: UInt64 = 0xCBF2_9CE4_8422_2325
+            for byte in bytes {
+                hash ^= UInt64(byte)
+                hash = hash &* 0x0000_0100_0000_01B3
+            }
+            hash ^= UInt64(suffix)
+            return hash &* 0x0000_0100_0000_01B3
+        }
+        let high = withUnsafeBytes(of: fnv1a(suffix: 0x01).bigEndian, Array.init)
+        let low = withUnsafeBytes(of: fnv1a(suffix: 0x02).bigEndian, Array.init)
+        return UUID(uuid: (
+            high[0], high[1], high[2], high[3], high[4], high[5], (high[6] & 0x0f) | 0x40, high[7],
+            (low[0] & 0x3f) | 0x80, low[1], low[2], low[3], low[4], low[5], low[6], low[7]
+        ))
+    }
+}
+
 public struct PingPongAdministrativeAction: Codable, Equatable, Sendable, Identifiable {
     public let id: UUID
     public let type: PingPongAdministrativeActionType
@@ -385,6 +418,23 @@ public struct PingPongAdministrativeAction: Codable, Equatable, Sendable, Identi
         self.type = type
         self.side = side
         self.epochMilliseconds = epochMilliseconds
+    }
+
+    /// Reducer 入口：由可复现输入派生跨端一致的 id（见 `RallyActionId`）。
+    /// `priorCount` 是该通道判罚数组在追加本条之前的前序条数。
+    init(
+        type: PingPongAdministrativeActionType,
+        side: MatchSide,
+        epochMilliseconds: Int64,
+        priorCount: Int
+    ) {
+        self.init(
+            id: RallyActionId.uuid(
+                domain: "jifen.rally.pingpong-admin", discriminator: type.rawValue,
+                side: side, epochMilliseconds: epochMilliseconds, priorCount: priorCount
+            ),
+            type: type, side: side, epochMilliseconds: epochMilliseconds
+        )
     }
 }
 
@@ -445,6 +495,22 @@ public struct BadmintonMisconductAction: Codable, Equatable, Sendable, Identifia
         self.kind = kind
         self.side = side
         self.epochMilliseconds = epochMilliseconds
+    }
+
+    /// Reducer 入口：由可复现输入派生跨端一致的 id（见 `RallyActionId`）。
+    init(
+        kind: BadmintonMisconductKind,
+        side: MatchSide,
+        epochMilliseconds: Int64,
+        priorCount: Int
+    ) {
+        self.init(
+            id: RallyActionId.uuid(
+                domain: "jifen.rally.badminton-misconduct", discriminator: kind.rawValue,
+                side: side, epochMilliseconds: epochMilliseconds, priorCount: priorCount
+            ),
+            kind: kind, side: side, epochMilliseconds: epochMilliseconds
+        )
     }
 }
 
@@ -523,6 +589,7 @@ public struct RallyCurrentSetReplay: Codable, Equatable, Sendable {
 public enum RallyMatchIntent: Codable, Equatable, Sendable {
     case pointWon(MatchSide)
     case setNames(left: String, right: String)
+    case setBeachVolleyballPlayers([String])
     case adjustPoints(side: MatchSide, delta: Int)
     case adjustSets(side: MatchSide, delta: Int)
     case setDoublesPlayerName(slot: Int, name: String)
@@ -541,8 +608,8 @@ public enum RallyMatchIntent: Codable, Equatable, Sendable {
 public enum RallyMatchEvent: Codable, Equatable, Sendable {
     case pointScored(side: MatchSide, leftPoints: Int, rightPoints: Int)
     case pointsAdjusted(side: MatchSide, delta: Int, leftPoints: Int, rightPoints: Int)
-    /// Traditional pickleball side-out: serve changes without a point.
     case sideOut(servingSide: MatchSide, leftPoints: Int, rightPoints: Int)
+    case pickleballSecondServer(servingSide: MatchSide, leftPoints: Int, rightPoints: Int)
     case setCompleted(winner: MatchSide, setNumber: Int, leftPoints: Int, rightPoints: Int, leftSets: Int, rightSets: Int)
     case sidesExchangeReminder
     case sidesExchanged
@@ -585,13 +652,17 @@ public enum RallyMatchEngine {
             competitionPlayerNames: competitionPlayerNames,
             officialBreakState: nil
         )
+        if rules.useRallyScoring, case .pickleball(var rotation) = state.doubles?.rotation {
+            rotation.serverNumber = 1
+            state.doubles?.rotation = .pickleball(rotation)
+        }
         state.currentSetReplay = RallyCurrentSetReplay(
             baselineLeftPoints: 0,
             baselineRightPoints: 0,
             baselineServingSide: openingServer,
             baselineFirstServerInSet: openingServer,
             baselineSidesSwapped: false,
-            baselineDoubles: doubles
+            baselineDoubles: state.doubles
         )
         return state
     }
@@ -623,6 +694,17 @@ public struct RallyMatchReducer: DomainReducer {
             return pointWon(side, state: state)
         case .setNames(let left, let right):
             return .init(state: withNames(left: left, right: right, state: state))
+        case .setBeachVolleyballPlayers(let names):
+            guard names.count == 4 else { return .init(state: state) }
+            var next = withNames(
+                left: BeachVolleyballNames.join(names[0], names[1]),
+                right: BeachVolleyballNames.join(names[2], names[3]),
+                state: state
+            )
+            guard !next.leftName.isEmpty, !next.rightName.isEmpty else { return .init(state: state) }
+            next.competitionFormat = .doubles
+            next.competitionPlayerNames = names.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            return .init(state: next)
         case .adjustPoints(let side, let delta):
             return adjustPoints(side: side, delta: delta, state: state)
         case .adjustSets(let side, let delta):
@@ -672,11 +754,14 @@ public struct RallyMatchReducer: DomainReducer {
             let action = PingPongAdministrativeAction(
                 type: type,
                 side: side,
-                epochMilliseconds: epochMilliseconds
+                epochMilliseconds: epochMilliseconds,
+                priorCount: (state.pingPongAdministrativeActions ?? []).count
             )
             var next = state
             next.pingPongAdministrativeActions = (next.pingPongAdministrativeActions ?? []) + [action]
-            let penaltyPoints = state.pingPongPenaltyStage(for: side).opponentPenaltyPoints
+            let penaltyPoints = type == .redCard
+                ? state.pingPongPenaltyStage(for: side).opponentPenaltyPoints
+                : 0
             guard penaltyPoints > 0 else {
                 return .init(state: next, events: [.pingPongAdministrativeAction(action)])
             }
@@ -698,7 +783,8 @@ public struct RallyMatchReducer: DomainReducer {
             let action = PingPongAdministrativeAction(
                 type: .forfeit,
                 side: side,
-                epochMilliseconds: epochMilliseconds
+                epochMilliseconds: epochMilliseconds,
+                priorCount: (state.pingPongAdministrativeActions ?? []).count
             )
             var next = state
             next.pingPongAdministrativeActions = (next.pingPongAdministrativeActions ?? []) + [action]
@@ -716,7 +802,8 @@ public struct RallyMatchReducer: DomainReducer {
             let action = BadmintonMisconductAction(
                 kind: kind,
                 side: side,
-                epochMilliseconds: epochMilliseconds
+                epochMilliseconds: epochMilliseconds,
+                priorCount: (state.badmintonMisconductActions ?? []).count
             )
             var next = state
             next.badmintonMisconductActions = (next.badmintonMisconductActions ?? []) + [action]
@@ -824,16 +911,10 @@ public struct RallyMatchReducer: DomainReducer {
         if side != state.servingSide {
             var next = state
             applyPickleballSideOut(&next)
-            return .init(
-                state: next,
-                events: [
-                    .sideOut(
-                        servingSide: next.servingSide,
-                        leftPoints: next.leftPoints,
-                        rightPoints: next.rightPoints
-                    )
-                ]
-            )
+            let event: RallyMatchEvent = next.servingSide == state.servingSide
+                ? .pickleballSecondServer(servingSide: next.servingSide, leftPoints: next.leftPoints, rightPoints: next.rightPoints)
+                : .sideOut(servingSide: next.servingSide, leftPoints: next.leftPoints, rightPoints: next.rightPoints)
+            return .init(state: next, events: [event])
         }
 
         var next = state
@@ -866,16 +947,15 @@ public struct RallyMatchReducer: DomainReducer {
         }
 
         if case .pickleball(var rotation) = next.doubles?.rotation {
+            togglePickleballPartnerSwap(&rotation, servingTeam0: side == .left)
+            rotation.serverNumber = 1
+            rotation.isFirstServeOfGame = false
             if side == state.servingSide {
-                togglePickleballPartnerSwap(&rotation, servingTeam0: state.servingSide == .left)
-            }
-            if rotation.serverNumber == 1 {
-                rotation.serverNumber = 2
+                refreshPickleballDoublesSlots(&rotation, servingTeam0: side == .left)
             } else {
-                next.servingSide = state.servingSide.opposite
-                rotation.serverNumber = 1
+                next.servingSide = side
+                startPickleballDoublesService(&rotation, servingTeam0: side == .left)
             }
-            refreshPickleballDoublesSlots(&rotation, servingTeam0: next.servingSide == .left)
             next.doubles?.rotation = .pickleball(rotation)
         } else {
             next.servingSide = state.servingSide.opposite
@@ -886,17 +966,15 @@ public struct RallyMatchReducer: DomainReducer {
 
     private func applyPickleballSideOut(_ state: inout RallyMatchState) {
         if case .pickleball(var rotation) = state.doubles?.rotation {
-            if rotation.isFirstServeOfGame {
-                state.servingSide = state.servingSide.opposite
-                rotation.serverNumber = 1
-                rotation.isFirstServeOfGame = false
-            } else if rotation.serverNumber == 1 {
+            if !rotation.isFirstServeOfGame && rotation.serverNumber == 1 {
                 rotation.serverNumber = 2
+                rotation.serverSlotIndex = doublesPartnerSlot(rotation.serverSlotIndex)
+                refreshPickleballDoublesSlots(&rotation, servingTeam0: state.servingSide == .left)
             } else {
                 state.servingSide = state.servingSide.opposite
-                rotation.serverNumber = 1
+                rotation.isFirstServeOfGame = false
+                startPickleballDoublesService(&rotation, servingTeam0: state.servingSide == .left)
             }
-            refreshPickleballDoublesSlots(&rotation, servingTeam0: state.servingSide == .left)
             state.doubles?.rotation = .pickleball(rotation)
         } else {
             state.servingSide = state.servingSide.opposite
@@ -935,13 +1013,20 @@ public struct RallyMatchReducer: DomainReducer {
             next.rightPoints = 0
             next.firstServerInSet = nextFirstServer(for: next)
             next.servingSide = next.firstServerInSet
-            next.doubles = startNextSetDoubles(next.doubles, servingSide: next.firstServerInSet)
+            next.doubles = startNextSetDoubles(
+                next.doubles, servingSide: next.firstServerInSet, useRallyScoring: next.rules.useRallyScoring
+            )
             if next.rules.autoChangeSides {
                 next = exchanged(next, recordsReplay: false)
                 events.append(.sidesExchanged)
             }
             next.currentSetReplay = makeCurrentSetReplayBaseline(from: next)
             return .init(state: next, events: events)
+        }
+
+        if previous.rules.useRallyScoring, case .pickleball = next.doubles?.rotation,
+           previous.servingSide != next.servingSide {
+            events.append(.sideOut(servingSide: next.servingSide, leftPoints: next.leftPoints, rightPoints: next.rightPoints))
         }
 
         if shouldRemindSideChange(previous: previous, next: next) {
@@ -1071,21 +1156,30 @@ public struct RallyMatchReducer: DomainReducer {
 
     private func startNextSetDoubles(
         _ doubles: RallyDoublesState?,
-        servingSide: MatchSide
+        servingSide: MatchSide,
+        useRallyScoring: Bool
     ) -> RallyDoublesState? {
         guard var doubles else { return nil }
         switch doubles.rotation {
         case .pingPong(let rotation):
-            let server = servingSide == .left ? 0 : 1
+            let interactive = rotation.confirmedOpeningOrder == true
+            let server = interactive ? rotation.openingReceiverSlotIndex : (servingSide == .left ? 0 : 1)
             let receiver = pingPongDoublesReceiverForNextGame(
                 chosenServerSlotIndex: server,
                 previousOpeningServerSlotIndex: rotation.openingServerSlotIndex,
                 previousOpeningReceiverSlotIndex: rotation.openingReceiverSlotIndex
             ) ?? (server == 0 ? 1 : 0)
-            doubles.rotation = .pingPong(createPingPongDoublesRotation(
+            var next = createPingPongDoublesRotation(
                 openingServerSlotIndex: server,
-                openingReceiverSlotIndex: receiver
-            ))
+                openingReceiverSlotIndex: receiver,
+                pendingGameOpening: interactive ? .init(
+                    servingTeam0: servingSide == .left,
+                    previousOpeningServerSlotIndex: rotation.openingServerSlotIndex,
+                    previousOpeningReceiverSlotIndex: rotation.openingReceiverSlotIndex
+                ) : nil
+            )
+            next.confirmedOpeningOrder = rotation.confirmedOpeningOrder
+            doubles.rotation = .pingPong(next)
         case .badminton(let rotation):
             let servingTeam0 = servingSide == .left
             let server = badmintonPlayerAtServiceCourt(
@@ -1107,7 +1201,9 @@ public struct RallyMatchReducer: DomainReducer {
                 team1CourtOrderSwapped: rotation.team1CourtOrderSwapped
             ))
         case .pickleball:
-            doubles.rotation = .pickleball(createPickleballDoublesRotation(servingTeam0: servingSide == .left))
+            var rotation = createPickleballDoublesRotation(servingTeam0: servingSide == .left)
+            if useRallyScoring { rotation.serverNumber = 1 }
+            doubles.rotation = .pickleball(rotation)
         case .foosball:
             break
         }
@@ -1169,6 +1265,11 @@ public struct RallyMatchReducer: DomainReducer {
                 }
                 next.currentSetReplay = replay
             }
+            if !delta.isMultiple(of: 2), case .pickleball(var rotation) = next.doubles?.rotation {
+                togglePickleballPartnerSwap(&rotation, servingTeam0: side == .left)
+                refreshPickleballDoublesSlots(&rotation, servingTeam0: next.servingSide == .left)
+                next.doubles?.rotation = .pickleball(rotation)
+            }
             return .init(state: next, events: [.pointsAdjusted(
                 side: side,
                 delta: delta,
@@ -1209,13 +1310,12 @@ public struct RallyMatchReducer: DomainReducer {
         guard state.rules.servingModel == .pingPongTwoServes else { return nil }
         let baselineDoubles: RallyDoublesState?
         if let doubles = state.doubles, case .pingPong(let rotation) = doubles.rotation {
-            baselineDoubles = .init(
-                playerNames: doubles.playerNames,
-                rotation: .pingPong(createPingPongDoublesRotation(
-                    openingServerSlotIndex: rotation.openingServerSlotIndex,
-                    openingReceiverSlotIndex: rotation.openingReceiverSlotIndex
-                ))
+            var opening = createPingPongDoublesRotation(
+                openingServerSlotIndex: rotation.openingServerSlotIndex,
+                openingReceiverSlotIndex: rotation.openingReceiverSlotIndex
             )
+            opening.confirmedOpeningOrder = rotation.confirmedOpeningOrder
+            baselineDoubles = .init(playerNames: doubles.playerNames, rotation: .pingPong(opening))
         } else {
             baselineDoubles = state.doubles
         }
@@ -1326,10 +1426,12 @@ public struct RallyMatchReducer: DomainReducer {
             return .rejected(state: state, reason: "Invalid ping-pong doubles opening receiver")
         }
 
-        doubles.rotation = .pingPong(createPingPongDoublesRotation(
+        var confirmed = createPingPongDoublesRotation(
             openingServerSlotIndex: serverSlot,
             openingReceiverSlotIndex: resolvedReceiver
-        ))
+        )
+        confirmed.confirmedOpeningOrder = rotation.confirmedOpeningOrder
+        doubles.rotation = .pingPong(confirmed)
         var next = state
         next.doubles = doubles
         next.servingSide = pending.servingTeam0 ? .left : .right
@@ -1411,5 +1513,22 @@ public struct RallyMatchReducer: DomainReducer {
             return forfeitingSide.opposite
         }
         return state.leftSets == state.rightSets ? nil : (state.leftSets > state.rightSets ? .left : .right)
+    }
+}
+
+
+/// Beach volleyball names use the same side labels as other rally sports on the wire.
+public enum BeachVolleyballNames {
+    public static func split(_ name: String, first: String? = nil, second: String? = nil) -> [String] {
+        if first != nil || second != nil { return [first ?? "", second ?? ""] }
+        let names = name.components(separatedBy: " / ")
+        return names.count == 2 && names.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+            ? names : [name, ""]
+    }
+
+    public static func join(_ first: String, _ second: String) -> String {
+        [first, second].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " / ")
     }
 }

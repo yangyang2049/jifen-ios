@@ -42,6 +42,11 @@ struct ArcheryScoreboardView: View {
     @State private var confirmedLinkedRecordID: String?
     @State private var toastMessage: String?
 
+    private let room: NativeRoomProjectBridge?
+    private let roomRules = NativeRoomCourtRules(game: "archery_dual")
+    @State private var arrowFrame: CoScoreProjectState?
+    @State private var arrowVersion: Int?
+    @State private var shotOffVersion: Int?
     @State private var showArrowPicker = false
     @State private var showSetEndOverlay = false
     @State private var showClosestToCenter = false
@@ -50,23 +55,26 @@ struct ArcheryScoreboardView: View {
     @State private var pendingSetRightScore = 0
     @State private var pendingContinueUpdate: (() -> Void)? = nil
     @State private var pendingClosestContinue: ((Bool) -> Void)? = nil
+    /// 双方都脱靶：只提示继续加赛，不提供选边。
+    @State private var closestBothMissed = false
     @State private var setEndPresentationID: UUID?
 
     private var scoringLocked: Bool {
-        watchSessionId != nil
-            && !watchLinkService.canEditLinkedMatch
+        room?.readOnly == true || (watchSessionId != nil && !watchLinkService.canEditLinkedMatch)
     }
 
     init(
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
-        onNavigationBack: (() -> Void)? = nil
+        onNavigationBack: (() -> Void)? = nil,
+        room: NativeRoomProjectBridge? = nil
     ) {
         self.initialSetup = initialSetup
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
         self.onNavigationBack = onNavigationBack
+        self.room = room
         _watchSessionId = State(initialValue: initialSetup?.linkedWatchSessionId)
         _recordID = State(initialValue: ScoreboardRecordIdentity.initial(
             prefix: GameType.archery.canonicalScoreboardIdentifier,
@@ -86,11 +94,11 @@ struct ArcheryScoreboardView: View {
                     scoreFontSize: responsiveScoreFontSize,
                     nameType: ScoreboardCommonNamePolicy.nameType(for: .archery),
                     scoreTextProvider: { _, team in "\(team.score)" },
-                    tapToAddEnabled: false,
+                    tapToAddEnabled: room != nil,
                     contentOverlayProvider: { isEditMode, indicatorColor in
                         AnyView(ArcheryMiddleLayer(
                             viewModel: viewModel,
-                            showArrowPicker: $showArrowPicker,
+                            showArrowPicker: Binding(get: { showArrowPicker }, set: setArrowPicker),
                             controller: controller,
                             isEditMode: isEditMode,
                             scoringLocked: scoringLocked,
@@ -105,17 +113,20 @@ struct ArcheryScoreboardView: View {
                         }
                     },
                     showEndGame: true,
+                    showsUndo: room == nil,
                     onEndGame: {
                         guard !scoringLocked else { return }
                         viewModel.endGame()
                     },
                     extraMenuItemsProvider: {
-                        WatchLinkMenuSupport.extraItems(
+                        if room != nil { return [] }
+                        return WatchLinkMenuSupport.extraItems(
                             entryEnabled: AppFeatureFlags.watchLinkEntryEnabled,
                             sessionId: watchSessionId
                         )
                     },
                     onMenuAction: { action in
+                        if room != nil { return }
                         switch action {
                         case "resync":
                             watchLinkService.requestScoreResync()
@@ -134,12 +145,19 @@ struct ArcheryScoreboardView: View {
                             break
                         }
                     },
-                    scoringEnabledProvider: { !viewModel.mutationLocked },
+                    scoringEnabledProvider: { !viewModel.mutationLocked && room?.readOnly != true },
                     syncSportStateProvider: {
                         [
                             "team0ScreenSide": .string(viewModel.match.sidesSwapped ? "right" : "left"),
                             "archeryCurrentShooter": .string(viewModel.currentShooterIsLeft ? "team_0" : "team_1")
                         ]
+                    },
+                    onScorePanelTap: room == nil ? nil : { left in
+                        guard left == viewModel.currentShooterIsLeft else {
+                            showToast(NSLocalizedString("archery_wait_turn", value: "轮到对方射箭", comment: ""))
+                            return
+                        }
+                        setArrowPicker(true)
                     }
                 ),
                 onBack: {
@@ -167,7 +185,7 @@ struct ArcheryScoreboardView: View {
                 closestToCenterOverlay
             }
 
-            if showGameOverDialog {
+            if showGameOverDialog, room == nil {
                 GameOverDialog(
                     participantAvatarMap: controller.participantAvatars,
                     winnerName: viewModel.getWinnerName(),
@@ -235,8 +253,10 @@ struct ArcheryScoreboardView: View {
         .lockOrientation(.landscape)
         .registerParticipantSetupOnAppear(recordID: recordID, selections: initialParticipantSelections)
         .onAppear {
+            if let room { viewModel.roomAction = { room.submitSpecialty($0) } }
             viewModel.controller = controller
             viewModel.mutationLocked = scoringLocked
+            guard room == nil else { return }
             viewModel.setOnSetEndCallback { data in
                 handleSetEnd(data: data)
             }
@@ -265,16 +285,33 @@ struct ArcheryScoreboardView: View {
         } action: { width in
             responsiveScoreFontSize = calculateResponsiveScoreFontSize(containerWidth: width)
         }
+        .observeSpecialtyRoom(room) { root in
+            guard let state = roomRules.archeryMatch(root) else { return }
+            let version = roomRules.archeryVersion(root)
+            if showArrowPicker, arrowVersion != version { showArrowPicker = false }
+            viewModel.installRoomMatch(state)
+            showClosestToCenter = state.needsClosestToCenter
+            if showClosestToCenter, let version {
+                shotOffVersion = version
+                closestBothMissed = roomRules.archeryBothMissed(root)
+                pendingSetLeftScore = state.leftArrowSum
+                pendingSetRightScore = state.rightArrowSum
+                pendingClosestContinue = { left in
+                    room?.submitSpecialty(.sport("closest", left ? 0 : 1, version))
+                }
+            }
+        }
         .onChange(of: viewModel.gameFinished) { _, finished in
-            if finished {
+            if finished, room == nil {
                 showGameOverDialog = true
-                if watchLinkService.canEditLinkedMatch {
+                // 独立模式才在本页实时落盘；联动模式的权威数据在手表端。
+                if watchSessionId == nil {
                     saveGameRecordInRealTime(isGameFinished: true)
                 }
             }
         }
         .onChange(of: viewModel.persistenceRevision) { _, _ in
-            if !viewModel.match.finished, watchLinkService.canEditLinkedMatch {
+            if !viewModel.match.finished, watchSessionId == nil {
                 saveGameRecordInRealTime()
             }
         }
@@ -297,6 +334,20 @@ struct ArcheryScoreboardView: View {
         .onChange(of: watchLinkService.canEditLinkedMatch) { _, _ in
             viewModel.mutationLocked = scoringLocked
         }
+        .onChange(of: watchLinkService.activeSessionId, initial: true) { _, sessionId in
+            // 手表主动结束联动后手机收到 .sessionLeft，service 已 clearSession；
+            // 本页必须同步解除联动，否则永久锁定只读且退出跳过本地保存。
+            guard let watchSessionId, sessionId != watchSessionId else { return }
+            // 仅在会话已整体清空（sessionId == nil）且本场已完赛时才收养终局记录 ID，
+            // 避免误读可能已经开局的下一场会话。
+            if sessionId == nil, viewModel.gameFinished, let linkedRecordId = watchLinkService.finishedRecordId {
+                recordID = linkedRecordId
+                confirmedLinkedRecordID = linkedRecordId
+            }
+            viewModel.detachLink()
+            self.watchSessionId = nil
+            viewModel.mutationLocked = false
+        }
         .onDisappear {
             if let watchSessionId {
                 clearSetEndPresentation()
@@ -304,6 +355,16 @@ struct ArcheryScoreboardView: View {
             }
             saveGameRecordInRealTime(isGameFinished: viewModel.gameFinished)
         }
+        .scoreboardRoomInvitation(
+            enabled: room == nil && watchSessionId == nil && !viewModel.match.finished,
+            capture: {
+                let startedAt = Int(CoScoringBoardInvitation.milliseconds(controller.gameStartTime))
+                let checkpoint = roomRules.boardSeed(viewModel.match, startedAt: startedAt,
+                                                    actions: CoScoringBoardActionRows.encode(viewModel.detailedActions))
+                return .specialty(roomRules, root: checkpoint, recordID: recordID)
+            },
+            onLeaveBoard: onNavigationBack
+        )
     }
 
     private func showToast(_ message: String) {
@@ -350,9 +411,8 @@ struct ArcheryScoreboardView: View {
                         )
                     }
                 }
-                .padding(.top, 8)
-                .padding(.horizontal, 20)
-                .frame(height: 48)
+                .padding(.horizontal, 4)
+                .frame(height: 52)
 
                 VStack(spacing: 10) {
                     ForEach(0..<3, id: \.self) { row in
@@ -365,7 +425,13 @@ struct ArcheryScoreboardView: View {
                                         return
                                     }
                                     VibrationManager.shared.vibrateLight()
-                                    viewModel.recordArrow(value: value == -1 ? nil : value)
+                                    if let room {
+                                        guard let version = arrowVersion else { return }
+                                        room.submitSpecialty(.sport("arrow_\(value ?? 0)", viewModel.currentShooterIsLeft ? 0 : 1, version),
+                                                             from: arrowFrame)
+                                    } else {
+                                        viewModel.recordArrow(value: value == -1 ? nil : value)
+                                    }
                                     showArrowPicker = false
                                 } label: {
                                     Text(value == -1 ? "M" : "\(value ?? 0)")
@@ -448,50 +514,62 @@ struct ArcheryScoreboardView: View {
             Theme.scoreboardDialogScrim
                 .ignoresSafeArea()
             VStack(spacing: 16) {
-                Text(NSLocalizedString("archery_closest_title", value: "一箭决胜 · 近心", comment: ""))
+                Text(closestBothMissed
+                     ? NSLocalizedString("archery_shoot_off_both_missed", value: "Both arrows missed", comment: "")
+                     : NSLocalizedString("archery_closest_title", value: "一箭决胜 · 近心", comment: ""))
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.white)
-                Text(String(
-                    format: NSLocalizedString("archery_closest_message", value: "双方同环 %d，请选择更近心的一方", comment: ""),
-                    pendingSetLeftScore
-                ))
-                .font(.system(size: 14))
-                .foregroundColor(.white.opacity(0.9))
-                .multilineTextAlignment(.center)
-                HStack(spacing: 12) {
-                    Button {
-                        showClosestToCenter = false
-                        pendingClosestContinue?(true)
-                        pendingClosestContinue = nil
-                    } label: {
-                        Text(viewModel.leftTeam.name)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(Color(hex: "DC143C"))
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                if !closestBothMissed {
+                    Text(String(
+                        format: NSLocalizedString("archery_closest_message", value: "双方同环 %d，请选择更近心的一方", comment: ""),
+                        pendingSetLeftScore
+                    ))
+                    .font(.system(size: 14))
+                    .foregroundColor(.white.opacity(0.9))
+                    .multilineTextAlignment(.center)
+                    HStack(spacing: 12) {
+                        Button {
+                            showClosestToCenter = false
+                            pendingClosestContinue?(true)
+                            pendingClosestContinue = nil
+                        } label: {
+                            Text(viewModel.leftTeam.name)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                                .background(Color(hex: "DC143C"))
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                        Button {
+                            showClosestToCenter = false
+                            pendingClosestContinue?(false)
+                            pendingClosestContinue = nil
+                        } label: {
+                            Text(viewModel.rightTeam.name)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                                .background(Color(hex: "1E90FF"))
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
-                    Button {
-                        showClosestToCenter = false
-                        pendingClosestContinue?(false)
-                        pendingClosestContinue = nil
-                    } label: {
-                        Text(viewModel.rightTeam.name)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(Color(hex: "1E90FF"))
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
-                    }
-                    .buttonStyle(.plain)
                 }
                 Button {
                     showClosestToCenter = false
+                    closestBothMissed = false
                     pendingClosestContinue = nil
-                    viewModel.repeatShootOff()
+                    if let room {
+                        guard let version = shotOffVersion else { return }
+                        room.submitSpecialty(.sport("repeat", 0, version))
+                    } else {
+                        viewModel.repeatShootOff()
+                    }
                 } label: {
-                    Text(NSLocalizedString("archery_repeat_shoot_off", value: "距离相同，继续加赛", comment: ""))
+                    Text(closestBothMissed
+                         ? NSLocalizedString("archery_shoot_off_another_arrow", value: "Shoot another arrow", comment: "")
+                         : NSLocalizedString("archery_repeat_shoot_off", value: "距离相同，继续加赛", comment: ""))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -499,6 +577,7 @@ struct ArcheryScoreboardView: View {
                         .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("archery_shoot_off_repeat")
             }
             .padding(24)
             .frame(width: dialogWidth)
@@ -506,6 +585,17 @@ struct ArcheryScoreboardView: View {
             .cornerRadius(16)
         }
         }
+    }
+
+    private func setArrowPicker(_ visible: Bool) {
+        if let room, visible {
+            guard !room.readOnly, let adapter = room.adapter as? NativeSpecialtyAdapter,
+                  let root = adapter.data(room.projected), let version = roomRules.archeryVersion(root),
+                  !viewModel.match.setCompletionPending else { return }
+            arrowFrame = room.projected
+            arrowVersion = version
+        }
+        showArrowPicker = visible
     }
 
     private var currentShooterName: String {
@@ -525,14 +615,13 @@ struct ArcheryScoreboardView: View {
             rightArrowScore: data.finalRightScore
         ) {
             if data.finalLeftScore == 0 && data.finalRightScore == 0 {
-                showSetEndOverlay = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + archerySetEndOverlayDelay) {
-                    guard setEndPresentationID == presentationID else { return }
-                    clearSetEndPresentation()
-                    viewModel.repeatShootOff()
-                }
+                // 双方都脱靶无法判近心：弹窗只保留“继续加赛”，不再自动重赛。
+                pendingClosestContinue = nil
+                closestBothMissed = true
+                showClosestToCenter = true
                 return
             }
+            closestBothMissed = false
             pendingClosestContinue = { leftWins in
                 self.viewModel.applyClosestToCenter(leftWins: leftWins)
             }
@@ -556,6 +645,7 @@ struct ArcheryScoreboardView: View {
         showClosestToCenter = false
         pendingContinueUpdate = nil
         pendingClosestContinue = nil
+        closestBothMissed = false
     }
 
     private func calculateResponsiveScoreFontSize(containerWidth: CGFloat) -> CGFloat {
@@ -639,7 +729,7 @@ struct ArcheryScoreboardView: View {
     }
 
     private func saveGameRecordInRealTime(isGameFinished: Bool = false) {
-        guard watchSessionId == nil, confirmedLinkedRecordID != recordID else { return }
+        guard room == nil, watchSessionId == nil, confirmedLinkedRecordID != recordID else { return }
         let finished = isGameFinished || viewModel.gameFinished
         let hasProgress = !controller.getGameActions().isEmpty
             || viewModel.leftTeam.score != 0
@@ -698,6 +788,7 @@ struct ArcheryScoreboardView: View {
 /// 需为 internal 以便 ScoreboardTemplate 通过 ScoreViewModelProtocol 派发调用 adjustSets（private 时协议走默认空实现，局分 +/- 不生效）
 @Observable
 class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
+    @ObservationIgnored var roomAction: ((SpecialtyAction) -> Bool)?
     private var sessionStore: ArcherySessionStore
     private var onSetEndCallback: ((SetEndCallbackData) -> Void)? = nil
     private var lastEvents: [ArcheryMatchEvent] = []
@@ -752,6 +843,12 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
         let defaults = DefaultParticipantNames.resolve(for: .archery)
         let input = editState.currentInput.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolved = input.isEmpty ? (isLeft ? defaults.left : defaults.right) : input
+        if let roomAction {
+            _ = roomAction(.rename(seat: isLeft ? 0 : 1, name: resolved))
+            editState.editingSide = nil
+            editState.currentInput = ""
+            return
+        }
         let left = isLeft ? resolved : match.leftName
         let right = isLeft ? match.rightName : resolved
         guard apply(.setNames(left: left, right: right)) else { return }
@@ -797,6 +894,11 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
 
     func detachLink() {
         sessionStore.detachLink()
+    }
+
+    func installRoomMatch(_ state: ArcheryMatchState) {
+        sessionStore.replaceDisplayedState(state)
+        syncTeamsFromMatch()
     }
 
     func clearLinkedActionNotice() { sessionStore.clearLinkedActionNotice() }
@@ -865,6 +967,10 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
 
     override func adjustScore(isLeft: Bool, delta: Int) {
         guard !mutationLocked else { return }
+        if let roomAction {
+            _ = roomAction(.sport("adjust_score", isLeft ? 0 : 1, delta))
+            return
+        }
         _ = apply(.adjustArrowSum(side: isLeft ? .left : .right, delta: delta))
     }
 
@@ -878,6 +984,10 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
 
     func adjustSetPoints(isLeft: Bool, delta: Int) {
         guard !mutationLocked else { return }
+        if let roomAction {
+            _ = roomAction(.sport("adjust_sets", isLeft ? 0 : 1, delta))
+            return
+        }
         _ = apply(.adjustSetPoints(side: isLeft ? .left : .right, delta: delta))
     }
 
@@ -920,7 +1030,7 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
     }
 
     override func undo() -> Bool {
-        guard !mutationLocked else { return false }
+        guard roomAction == nil, !mutationLocked else { return false }
         let success = sessionStore.undo()
         if isLinked {
             syncLinkedProjection()
@@ -954,6 +1064,10 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
     }
 
     override func exchangeSides() {
+        if let roomAction {
+            _ = roomAction(.sport("exchange_sides", 0, 0))
+            return
+        }
         guard !mutationLocked, !match.finished else { return }
         guard apply(.exchangeSides) else { return }
         recordLocalScoreAction("snapshot|exchange_sides|\(match.leftArrowSum),\(match.rightArrowSum)|\(match.leftSetPoints),\(match.rightSetPoints)"
@@ -962,6 +1076,10 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
     }
 
     override func reset() {
+        if let roomAction {
+            _ = roomAction(.sport("reset", 0, 0))
+            return
+        }
         guard !mutationLocked else { return }
         if isLinked {
             _ = apply(.reset, recordHistory: false)
@@ -1002,6 +1120,10 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
     }
 
     override func endGame() {
+        if let roomAction {
+            _ = roomAction(.sport("finish", 0, 0))
+            return
+        }
         guard !mutationLocked else { return }
         guard apply(.finish) else { return }
         recordLocalScoreAction("snapshot|finish|\(match.leftArrowSum),\(match.rightArrowSum)|\(match.leftSetPoints),\(match.rightSetPoints)"

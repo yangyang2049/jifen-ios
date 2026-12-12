@@ -111,7 +111,7 @@ struct ParticipantAssociatedNamesSection: View {
         .sheet(isPresented: $showLogin) { AccountLoginSheet() }
     }
 
-    private func perform(_ action: () throws -> Void) { do { try action() } catch { self.error = error.localizedDescription } }
+    private func perform(_ action: () throws -> Void) { do { try action() } catch { self.error = UserFacingError.message(for: error) } }
 }
 
 struct HistoricalParticipantNamesView: View {
@@ -175,12 +175,20 @@ struct HistoricalParticipantNamesView: View {
             }
             if candidates.isEmpty {
                 if !finishedInitialLoad {
-                    ProgressView().frame(maxWidth: .infinity)
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 } else if let loadError {
-                    Text(loadError).foregroundStyle(Theme.textSecondary)
-                    Button(identityText("sync_retry", "重试同步")) { Task { await loadHistory() } }
+                    Section {
+                        Text(loadError).foregroundStyle(Theme.textSecondary)
+                        Button(identityText("sync_retry", "重试同步")) { Task { await loadHistory() } }
+                    }
                 } else {
-                    Text(identityText("no_personal_names", "暂无可关联的个人名称")).foregroundStyle(Theme.textSecondary)
+                    Text(identityText("no_personal_names", "暂无可关联的个人名称"))
+                        .foregroundStyle(Theme.textSecondary)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
             }
         }
@@ -201,6 +209,7 @@ struct HistoricalParticipantNamesView: View {
                 .opacity(selected.isEmpty || proposedCount > 3 ? 0.45 : 1)
                 .disabled(selected.isEmpty || proposedCount > 3)
                 .padding(.horizontal, Theme.md).padding(.vertical, 10)
+                .background(Theme.backgroundColor.ignoresSafeArea(edges: .bottom))
         }
         .task {
             if let initialName { selected = [ParticipantIdentityRules.normalizedName(initialName)] }
@@ -212,7 +221,7 @@ struct HistoricalParticipantNamesView: View {
                 do {
                     for candidate in candidates where selected.contains(candidate.id) { _ = try store.link(name: candidate.name, historicalSeats: candidate.seats) }
                     dismiss()
-                } catch { self.error = error.localizedDescription }
+                } catch { self.error = UserFacingError.message(for: error) }
             }
         } message: {
             let selectedSeats = candidates.filter { selected.contains($0.id) }.flatMap(\.seats)
@@ -236,7 +245,7 @@ struct HistoricalParticipantNamesView: View {
                 _ = try await cloud.query(scope: "all", kind: "score", project: nil, from: nil, to: nil, search: "")
             }
         } catch {
-            if !Task.isCancelled { loadError = error.localizedDescription }
+            if !Task.isCancelled { loadError = UserFacingError.message(for: error) }
         }
     }
 
@@ -351,7 +360,7 @@ struct CloudRecordNotesCard: View {
                 let url = try await cloud.downloadAudio(assetId: asset)
                 guard canRead, !Task.isCancelled else { return }
                 player = AVPlayer(url: url); playing = asset; player?.play()
-            } catch { if canRead { self.error = error.localizedDescription } }
+            } catch { if canRead { self.error = UserFacingError.message(for: error) } }
         }
     }
 }

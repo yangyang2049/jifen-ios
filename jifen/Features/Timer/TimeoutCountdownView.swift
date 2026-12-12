@@ -39,6 +39,8 @@ struct TimeoutCountdownView: View {
 
     @State private var state = TimerToolStateStore.loadCountdown()
     @State private var displayRemainingMilliseconds: Double = 30_000
+    /// 在进程内保留同一个计时基准，离开再打开页面时也能继续按单调钟倒计时。
+    private static var countdownRuntime = CountdownRuntime()
     @State private var timer: Timer?
     @State private var mode: CountdownMode = .quick
     @State private var selectedSportID = "ping_pong"
@@ -49,23 +51,8 @@ struct TimeoutCountdownView: View {
     @State private var showsExitHint = false
     @State private var exitHintTask: Task<Void, Never>?
     @State private var previousSecondBoundary = -1
-    @State private var previousIdleTimerDisabled: Bool?
 
     private let quickPresets = [30, 60, 180, 300, 600]
-
-    // Use the hardware identifier so the same navigation applies on both Duo displays.
-    private static let usesSystemNavigation: Bool = {
-        #if targetEnvironment(simulator)
-        let model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"]
-        #else
-        var deviceInfo = utsname()
-        guard uname(&deviceInfo) == 0 else { return false }
-        let model = withUnsafeBytes(of: &deviceInfo.machine) { bytes in
-            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
-        }
-        #endif
-        return model == "iPhone19,4"
-    }()
 
     private var sports: [CountdownSport] {
         [
@@ -129,7 +116,7 @@ struct TimeoutCountdownView: View {
                 Theme.backgroundColor.ignoresSafeArea()
 
                 VStack(spacing: 0) {
-                    if !Self.usesSystemNavigation {
+                    if !DuoToolLayout.isDuo {
                         topBar
                     }
 
@@ -179,7 +166,7 @@ struct TimeoutCountdownView: View {
                 }
             }
         }
-        .toolbar(Self.usesSystemNavigation ? .visible : .hidden, for: .navigationBar)
+        .toolbar(DuoToolLayout.isDuo ? .visible : .hidden, for: .navigationBar)
         .sheet(isPresented: $showsCustomEditor) {
             customEditor
                 .onAppear(perform: syncCustomFields)
@@ -187,6 +174,7 @@ struct TimeoutCountdownView: View {
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(24)
         }
+        .keepsScreenAwake()
         .onAppear(perform: appear)
         .onDisappear(perform: disappear)
         .onChange(of: scenePhase) { _, phase in
@@ -530,8 +518,6 @@ struct TimeoutCountdownView: View {
     }
 
     private func appear() {
-        previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
-        UIApplication.shared.isIdleTimerDisabled = true
         allowCountdownOrientations()
         state = TimerToolStateStore.loadCountdown()
         syncCustomFields()
@@ -543,9 +529,6 @@ struct TimeoutCountdownView: View {
         stopTicker()
         TimerToolStateStore.saveCountdown(state)
         exitHintTask?.cancel()
-        if let previousIdleTimerDisabled {
-            UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
-        }
         OrientationLock.shared.unlock()
     }
 
@@ -560,6 +543,7 @@ struct TimeoutCountdownView: View {
             remainingMilliseconds: 0
         )
         displayRemainingMilliseconds = Double(clamped) * 1_000
+        Self.countdownRuntime = CountdownRuntime()
         TimerToolStateStore.saveCountdown(state)
         VibrationManager.shared.vibrateLight()
     }
@@ -590,6 +574,7 @@ struct TimeoutCountdownView: View {
         state.phase = .running
         state.endAt = Date().timeIntervalSince1970 + remaining / 1_000
         state.remainingMilliseconds = 0
+        Self.countdownRuntime.start(endAt: state.endAt, remainingMilliseconds: remaining)
         displayRemainingMilliseconds = remaining
         previousSecondBoundary = -1
         TimerToolStateStore.saveCountdown(state)
@@ -610,7 +595,8 @@ struct TimeoutCountdownView: View {
     }
 
     private func pauseCountdown() {
-        state.remainingMilliseconds = state.remainingMilliseconds(at: Date())
+        state.remainingMilliseconds = Self.countdownRuntime.remainingMilliseconds(for: state)
+        Self.countdownRuntime = CountdownRuntime()
         state.endAt = 0
         state.phase = .paused
         displayRemainingMilliseconds = state.remainingMilliseconds
@@ -629,6 +615,7 @@ struct TimeoutCountdownView: View {
         let previousPhase = state.phase
         let elapsedBeforeReset = max(0, Double(state.lastDurationSeconds) * 1_000 - displayRemainingMilliseconds)
         stopTicker()
+        Self.countdownRuntime = CountdownRuntime()
         CountdownNotificationManager.shared.cancel()
         state = CountdownPersistedState(
             phase: .idle,
@@ -668,7 +655,7 @@ struct TimeoutCountdownView: View {
             displayRemainingMilliseconds = state.remainingMilliseconds()
             return
         }
-        let remaining = state.remainingMilliseconds(at: Date())
+        let remaining = Self.countdownRuntime.remainingMilliseconds(for: state)
         displayRemainingMilliseconds = remaining
         guard remaining > 0 else {
             finishCountdown()
@@ -683,6 +670,7 @@ struct TimeoutCountdownView: View {
 
     private func finishCountdown() {
         stopTicker()
+        Self.countdownRuntime = CountdownRuntime()
         CountdownNotificationManager.shared.cancel()
         state = CountdownPersistedState(
             phase: .ended,

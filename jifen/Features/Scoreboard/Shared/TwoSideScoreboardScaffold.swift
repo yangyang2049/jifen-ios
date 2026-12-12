@@ -21,6 +21,7 @@ enum TwoSideScoreboardText {
 /// Two-side 50/50 scaffold aligned with the HOS boards for eight-ball, shengji, and guandan.
 struct TwoSideScoreboardScaffold<Center: View>: View {
     @Environment(\.scoreboardEditAboveMenu) private var editAboveMenu
+    @Environment(\.isCoScoringBoard) private var isCoScoringBoard
     let gameType: GameType
     let leftName: String
     let rightName: String
@@ -36,7 +37,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     let finished: Bool
     let onLeftTap: () -> Void
     let onRightTap: () -> Void
-    let onUndo: () -> Bool
+    let onUndo: (() -> Bool)?
     let onReset: () -> Void
     let onExchange: (() -> Void)?
     let onBack: () -> Void
@@ -48,6 +49,8 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     /// cannot silently read the wrong common-name collection.
     var nameType: NameType? = nil
     var editingEnabled: Bool = true
+    var nameEditingEnabled: Bool = true
+    var resetEnabled: Bool = true
     var scoringEnabled: Bool = true
     /// Optional step-based editor used by rank/score boards that mirror the
     /// badminton singles edit layout instead of accepting raw score text.
@@ -90,9 +93,8 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     @State private var preferences = PreferencesManager.shared
     @State private var showDisplaySettings = false
     @State private var styleEditorEntry = ScoreboardStyleEditorEntry()
-    @State private var showMenu = false
+    @State private var showMenu: Bool
     @State private var menuConfirm = ScoreboardMenuConfirmState()
-    @State private var previousIdleTimerDisabled: Bool?
     @State private var chromeVisible = true
     @State private var immersiveGeneration = 0
     @State private var isEditMode = false
@@ -101,8 +103,99 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     @State private var editLeftScore = ""
     @State private var editRightScore = ""
     @State private var exitConfirmDeadline: Date?
-    @State private var showToast = false
-    @State private var toastMessage = ""
+    @State private var showToast: Bool
+    @State private var toastMessage: String
+
+    init(
+        gameType: GameType,
+        leftName: String,
+        rightName: String,
+        leftAvatar: AvatarRef? = nil,
+        rightAvatar: AvatarRef? = nil,
+        leftScore: String,
+        rightScore: String,
+        leftDetail: String?,
+        rightDetail: String?,
+        inlineSecondaryScore: Bool = false,
+        finished: Bool,
+        onLeftTap: @escaping () -> Void,
+        onRightTap: @escaping () -> Void,
+        onUndo: (() -> Bool)?,
+        onReset: @escaping () -> Void,
+        onExchange: (() -> Void)?,
+        onBack: @escaping () -> Void,
+        showEndGame: Bool = false,
+        onEndGame: (() -> Void)? = nil,
+        onEditCommit: ((String, String, String, String) -> Void)? = nil,
+        onAvatarChange: ((Bool, AvatarRef?) -> Void)? = nil,
+        nameType: NameType? = nil,
+        editingEnabled: Bool = true,
+        nameEditingEnabled: Bool = true,
+        resetEnabled: Bool = true,
+        scoringEnabled: Bool = true,
+        onEditAdjust: ((Bool, Int) -> Void)? = nil,
+        onPanelSwipe: ((Bool, Int) -> Void)? = nil,
+        onDoubleTapSubtract: ((Bool) -> Void)? = nil,
+        extraMenuItems: [ScoreboardMenuItem] = [],
+        onMenuAction: ((String) -> Void)? = nil,
+        seamOverlay: ((Color) -> AnyView)? = nil,
+        panelAccessory: ((Bool) -> AnyView)? = nil,
+        bottomBar: (() -> AnyView)? = nil,
+        panelContentBottomInset: CGFloat = 0,
+        topCenter: ((ScoreboardTypographyPreference, CGSize, ScoreboardAppearanceSnapshot) -> AnyView)? = nil,
+        topCenterEditable: Bool = false,
+        onEditModeChange: ((Bool) -> Void)? = nil,
+        onTypographyChange: ((ScoreboardTypographyPreference) -> Void)? = nil,
+        sidesSwapped: Bool = false,
+        initialShowMenu: Bool = false,
+        initialToastMessage: String? = nil,
+        @ViewBuilder center: @escaping (ScoreboardTypographyPreference, CGSize) -> Center
+    ) {
+        self.gameType = gameType
+        self.leftName = leftName
+        self.rightName = rightName
+        self.leftAvatar = leftAvatar
+        self.rightAvatar = rightAvatar
+        self.leftScore = leftScore
+        self.rightScore = rightScore
+        self.leftDetail = leftDetail
+        self.rightDetail = rightDetail
+        self.inlineSecondaryScore = inlineSecondaryScore
+        self.finished = finished
+        self.onLeftTap = onLeftTap
+        self.onRightTap = onRightTap
+        self.onUndo = onUndo
+        self.onReset = onReset
+        self.onExchange = onExchange
+        self.onBack = onBack
+        self.showEndGame = showEndGame
+        self.onEndGame = onEndGame
+        self.onEditCommit = onEditCommit
+        self.onAvatarChange = onAvatarChange
+        self.nameType = nameType
+        self.editingEnabled = editingEnabled
+        self.nameEditingEnabled = nameEditingEnabled
+        self.resetEnabled = resetEnabled
+        self.scoringEnabled = scoringEnabled
+        self.onEditAdjust = onEditAdjust
+        self.onPanelSwipe = onPanelSwipe
+        self.onDoubleTapSubtract = onDoubleTapSubtract
+        self.extraMenuItems = extraMenuItems
+        self.onMenuAction = onMenuAction
+        self.seamOverlay = seamOverlay
+        self.panelAccessory = panelAccessory
+        self.bottomBar = bottomBar
+        self.panelContentBottomInset = panelContentBottomInset
+        self.topCenter = topCenter
+        self.topCenterEditable = topCenterEditable
+        self.onEditModeChange = onEditModeChange
+        self.onTypographyChange = onTypographyChange
+        self.sidesSwapped = sidesSwapped
+        self.center = center
+        _showMenu = State(initialValue: initialShowMenu)
+        _showToast = State(initialValue: initialToastMessage != nil)
+        _toastMessage = State(initialValue: initialToastMessage ?? "")
+    }
 
     // 双击减分挂起窗口（对齐安卓 ScoreboardDoubleTapSubtractHandler 240ms）。
     @State private var pendingTapIsLeft: Bool?
@@ -269,11 +362,6 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                 if appearance.immersiveMode && !chromeVisible {
                     ImmersiveCornerRevealZones(onReveal: revealImmersiveChrome)
                 }
-
-                if showToast {
-                    ToastView(message: toastMessage)
-                        .allowsHitTesting(false)
-                }
             }
             .contentShape(Rectangle())
             .simultaneousGesture(TapGesture().onEnded { revealImmersiveChrome() })
@@ -283,7 +371,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                 revealImmersiveChrome()
             })
             .simultaneousGesture(DragGesture(minimumDistance: 36).onEnded { value in
-                guard !isStyleEditing, scoringEnabled,
+                guard let onUndo, !isStyleEditing, scoringEnabled,
                       !isEditMode,
                       value.translation.width < -60,
                       abs(value.translation.width) > abs(value.translation.height) else { return }
@@ -299,17 +387,15 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
         .toolbar(.hidden, for: .navigationBar)
         .tint(Theme.primary)
         .lockOrientation(.landscape)
+        .keepsScreenAwake(appearance.keepScreenOn)
         .onAppear {
             typographySession.switchStyleID(ScoreboardStyleID(gameType: gameType))
             onTypographyChange?(typographySession.effectivePreference)
             appearance = .current(styleID: typographySession.styleID)
-            previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
-            UIApplication.shared.isIdleTimerDisabled = appearance.keepScreenOn
             revealImmersiveChrome()
         }
         .onChange(of: preferences.scoreboardRevision) { _, _ in
             appearance = .current(styleID: typographySession.styleID)
-            UIApplication.shared.isIdleTimerDisabled = appearance.keepScreenOn
             // 对齐安卓 LaunchedEffect(doubleTapSubtractEnabled)：开关关掉时立刻丢掉挂起的单击。
             if !doubleTapSubtractEnabled { cancelPendingTap() }
             revealImmersiveChrome()
@@ -342,7 +428,6 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
         }
         .onDisappear {
             cancelPendingTap()
-            if let previousIdleTimerDisabled { UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled }
         }
         .overlay {
             MenuDialog(
@@ -355,6 +440,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                     menuConfirm.prepare(forMenuAction: action)
                     switch action {
                     case "undo":
+                        guard let onUndo else { return }
                         if onUndo() {
                             showToastMessage(NSLocalizedString("undone", value: "已撤销", comment: "Undo done"))
                         } else {
@@ -406,7 +492,9 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                     finishConfirming: menuConfirm.finishConfirming,
                     scoringEnabled: scoringEnabled,
                     extraItems: extraMenuItems
-                ),
+                ).filter {
+                    (onUndo != nil || $0.action != "undo") && (resetEnabled || $0.action != "reset")
+                },
                 analyticsGameType: gameType
             )
         }
@@ -422,6 +510,12 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
             typographySession: typographySession,
             onEditingChange: { _ in updateImmersiveForBlocking() }
         )
+        .overlay {
+            if showToast {
+                ToastView(message: toastMessage)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     private func revealImmersiveChrome() {
@@ -488,6 +582,10 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     }
 
     private func requestBack() {
+        if isCoScoringBoard {
+            onBack()
+            return
+        }
         let now = Date()
         if exitConfirmDeadline.map({ now <= $0 }) != true {
             exitConfirmDeadline = now.addingTimeInterval(2)
@@ -627,7 +725,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                 .offset(y: editOffset)
 
                 VStack {
-                    if let onAvatarChange {
+                    if nameEditingEnabled, let onAvatarChange {
                         ParticipantAvatarSlot(
                             avatar: Binding(
                                 get: { isLeft ? leftAvatar : rightAvatar },
@@ -648,6 +746,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                         scoreboardFont: typographySession.effectivePreference.font,
                         textColor: appearance.palette.control
                     )
+                    .disabled(!nameEditingEnabled)
                     .padding(.horizontal, 16)
                     .padding(.top, topPad)
                     .offset(y: editOffset)

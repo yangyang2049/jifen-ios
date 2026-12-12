@@ -225,7 +225,6 @@
 "watch_common_names_never_synced" = "Not synced with the phone yet";
 "watch_common_names_last_sync" = "Last synced %@";
 
-"watch_phone_link_title" = "Watch Link";
 "watch_phone_link_intro" = "Start on phone, score on watch";
 "watch_phone_link_support" = "Start a sport on your iPhone, then score on your watch.";
 "watch_phone_link_status" = "Connection Status";

@@ -9,6 +9,8 @@ import Foundation
 /// match or delete an unrelated file.
 public enum LinkTemporaryTransferFile {
     public static let directoryName = "jifen-link-transfers"
+    private static let filePrefix = "jifen-link-"
+    private static let fileExtension = "jifenlink"
 
     public static func directory(in base: URL = FileManager.default.temporaryDirectory) -> URL {
         base.appendingPathComponent(directoryName, isDirectory: true)
@@ -17,7 +19,7 @@ public enum LinkTemporaryTransferFile {
     public static func makeURL(in base: URL = FileManager.default.temporaryDirectory) throws -> URL {
         let directory = directory(in: base)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory.appendingPathComponent("jifen-link-\(UUID().uuidString).jifenlink")
+        return directory.appendingPathComponent("\(filePrefix)\(UUID().uuidString).\(fileExtension)")
     }
 
     public static func isManaged(
@@ -46,5 +48,30 @@ public enum LinkTemporaryTransferFile {
     ) {
         guard isManaged(url, in: base) else { return }
         try? FileManager.default.removeItem(at: url)
+    }
+
+    /// Removes abandoned staging files after activation, leaving queued transfers and fresh writes alone.
+    static func removeAbandoned(
+        excluding outstandingURLs: [URL],
+        olderThan cutoff: Date,
+        in base: URL = FileManager.default.temporaryDirectory
+    ) {
+        let directory = directory(in: base)
+        guard (try? directory.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false else { return }
+        let protectedPaths = Set(outstandingURLs.map { $0.resolvingSymlinksInPath().standardizedFileURL.path })
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey]
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: Array(keys)
+        ) else { return }
+        for file in files {
+            let name = file.deletingPathExtension().lastPathComponent
+            guard file.pathExtension == fileExtension, name.hasPrefix(filePrefix),
+                  UUID(uuidString: String(name.dropFirst(filePrefix.count))) != nil,
+                  let values = try? file.resourceValues(forKeys: keys),
+                  values.isRegularFile == true, values.isSymbolicLink == false,
+                  let modifiedAt = values.contentModificationDate, modifiedAt < cutoff,
+                  !protectedPaths.contains(file.resolvingSymlinksInPath().standardizedFileURL.path) else { continue }
+            removeIfManaged(file, in: base)
+        }
     }
 }

@@ -315,6 +315,88 @@ import Testing
                       baseRevision: 0, createdAtEpochMilliseconds: createdAt, intent: intent)
     }
 
+    /// L-P1-3 验收：权威端随 commit/checkpoint 下发可撤销目标，手表引擎入库，
+    /// 且该字段随 JSON 往返保持。旧对端载荷缺该键时由 decodeIfPresent 语义
+    /// 解码为 nil，手表回退本地解析。
+    @Test func authorityPublishesLatestUndoableTargetThroughCommitAndCheckpoint() throws {
+        let target = UUID()
+        var phone = PhoneHostSequencer(
+            checkpoint: PhoneHostCheckpoint(handle: handle, state: Score(), initialEpochMilliseconds: 1_000),
+            snapshot: Score.snapshot, isFinished: \.finished, transition: Score.transition,
+            latestUndoableOperationId: { _ in target }
+        )
+        var watch = makeWatch()
+        let journal = Journal<Score>()
+        let local = try watch.enqueue(.rally(.pointWon(.right)), opId: UUID(), createdAtEpochMilliseconds: 1_100) { _ in }
+        let commit = try journal.submit(local, to: &phone)
+        #expect(commit.latestUndoableOperationId == target)
+        #expect(try watch.receive(commit) { _ in } == .advanced)
+        #expect(watch.checkpoint.latestUndoableOperationId == target)
+
+        let authority = try phone.authoritativeCheckpoint(watchResults: [])
+        #expect(authority.latestUndoableOperationId == target)
+        #expect(try roundTrip(authority).latestUndoableOperationId == target)
+
+        // Same-revision checkpoint also refreshes latestUndoableOperationId if checkpoint lacked it.
+        var phoneWithoutHint = makePhone()
+        let missingHintJournal = Journal<Score>()
+        var watchMissingHint = makeWatch()
+        let localMissing = try watchMissingHint.enqueue(.rally(.pointWon(.right)), opId: local.opId, createdAtEpochMilliseconds: 1_100) { _ in }
+        let missingHintCommit = try missingHintJournal.submit(localMissing, to: &phoneWithoutHint)
+        #expect(try watchMissingHint.receive(missingHintCommit) { _ in } == .advanced)
+        #expect(watchMissingHint.checkpoint.latestUndoableOperationId == nil)
+        #expect(try watchMissingHint.receive(authority) { _ in } == .advanced)
+        #expect(watchMissingHint.checkpoint.latestUndoableOperationId == target)
+
+        // After snapshot-mismatch checkpoint recovery, Watch uses checkpoint.latestUndoableOperationId
+        // to submit an explicit .undo(targetOpId:) that Phone commits cleanly.
+        let adapter = LinkedReducerAdapter()
+        let seedState = try #require(
+            LinkedReducerState(
+                gameType: .pingpong,
+                state: .rally(RallyMatchEngine.initial(leftName: "L", rightName: "R", rules: .pingPong()))
+            )
+        )
+        var phoneHost = PhoneHostSequencer(
+            checkpoint: PhoneHostCheckpoint(handle: handle, state: seedState, initialEpochMilliseconds: 1_000),
+            snapshot: { adapter.snapshot($0) },
+            isFinished: { adapter.isFinished($0) },
+            transition: { adapter.transition($0, $1, $2) },
+            latestUndoableOperationId: { $0.latestWatchUndoTargetId }
+        )
+        let adapterJournal = Journal<LinkedReducerState>()
+        let phoneScore = LinkOperation(
+            opId: UUID(), handle: handle, origin: .phone, clientSeq: 1,
+            baseRevision: 0, createdAtEpochMilliseconds: 1_100, intent: .rally(.pointWon(.left))
+        )
+        _ = try adapterJournal.submit(phoneScore, to: &phoneHost)
+        let recoveryAuthority = try phoneHost.authoritativeCheckpoint(watchResults: [])
+        #expect(recoveryAuthority.latestUndoableOperationId == phoneScore.opId)
+
+        var recoveryWatch = WatchOptimisticReplayEngine(
+            checkpoint: WatchReplayCheckpoint(handle: handle, confirmedState: seedState, initialEpochMilliseconds: 1_000),
+            snapshot: { adapter.snapshot($0) },
+            installSnapshot: { adapter.installSnapshot($0, $1) },
+            isFinished: { adapter.isFinished($0) },
+            transition: { adapter.transition($0, $1, $2) }
+        )
+        #expect(try recoveryWatch.receive(recoveryAuthority) { _ in } == .advanced)
+        #expect(recoveryWatch.checkpoint.latestUndoableOperationId == phoneScore.opId)
+        let remoteUndo = try recoveryWatch.enqueue(
+            .undo(targetOpId: recoveryWatch.checkpoint.latestUndoableOperationId),
+            opId: UUID(),
+            createdAtEpochMilliseconds: 1_200
+        ) { _ in }
+        let undoCommit = try adapterJournal.submit(remoteUndo, to: &phoneHost)
+        #expect(try recoveryWatch.receive(undoCommit) { _ in } == .advanced)
+        if case .rally(let rally) = adapter.snapshot(recoveryWatch.checkpoint.confirmedState) {
+            #expect(rally.leftPoints == 0 && rally.rightPoints == 0)
+        } else {
+            Issue.record("Expected rally snapshot after remote undo")
+        }
+        #expect(recoveryWatch.checkpoint.latestUndoableOperationId == nil)
+    }
+
     private func makePhone(checkpoint: PhoneHostCheckpoint<Score>? = nil) -> PhoneHostSequencer<Score> {
         PhoneHostSequencer(
             checkpoint: checkpoint ?? PhoneHostCheckpoint(handle: handle, state: Score(), initialEpochMilliseconds: 1_000),

@@ -14,13 +14,29 @@ nonisolated enum APIEnvironment: String, Sendable {
         #endif
     }
 
+    /// 仅 Debug 构建：允许用启动环境变量指向本机隔离服务（测试副本），
+    /// 默认值与生产/发布配置不变，不把本地地址写进常量。
+    static var debugOverrideBaseURL: URL? {
+        #if DEBUG
+        if let raw = ProcessInfo.processInfo.environment["JIFEN_API_BASE_URL"],
+           let url = URL(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
+           let scheme = url.scheme?.lowercased(),
+           scheme == "http" || scheme == "https",
+           url.host != nil {
+            return url
+        }
+        #endif
+        return nil
+    }
+
     var restBaseURL: URL {
+        if let override = Self.debugOverrideBaseURL { return override }
         switch self {
         case .production:
-            URL(string: "https://api.jifenqi.com")!
+            return URL(string: "https://api.jifenqi.com")!
         #if STAGING
         case .staging:
-            URL(string: "https://staging-api.jifenqi.com")!
+            return URL(string: "https://staging-api.jifenqi.com")!
         #endif
         }
     }

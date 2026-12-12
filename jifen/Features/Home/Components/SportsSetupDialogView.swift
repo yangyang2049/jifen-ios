@@ -162,16 +162,11 @@ struct SportsSetupDialogView: View {
 
     var body: some View {
         AdaptiveSetupDialogLayout(maxHeight: maxDialogHeight) {
-            HStack(spacing: 6) {
-                AppCatalogIcon(gameType: gameType, size: 20)
-                Text(getProjectTitle())
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundColor(Theme.textPrimary)
-                    .accessibilityIdentifier("sports_setup_title")
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .padding(.horizontal, Theme.md)
+            SetupDialogHeaderTitle(
+                gameType: gameType,
+                title: getProjectTitle(),
+                titleAccessibilityIdentifier: "sports_setup_title"
+            )
         } content: { maxContentHeight in
             ScrollViewReader { scrollProxy in
                 AdaptiveSetupDialogScrollView(maxHeight: maxContentHeight) {
@@ -194,8 +189,10 @@ struct SportsSetupDialogView: View {
                             focusedSetupFieldID = $0
                         }
                     }
+                    .disabled(isSendingSetupToWatch)
                     .padding(.horizontal, 20)
-                    .padding(.vertical, Theme.md)
+                    .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
+                    .padding(.bottom, Theme.md)
                 }
                 .task(id: SetupFieldScrollTarget(fieldID: focusedSetupFieldID, viewportHeight: maxContentHeight)) {
                     guard let fieldID = focusedSetupFieldID else { return }
@@ -226,6 +223,7 @@ struct SportsSetupDialogView: View {
         .onAppear {
             initializeView()
         }
+        .onDisappear(perform: cancelWatchStart)
         .onChange(of: draft.isSingles) { _, newValue in
             guard shouldShowSinglesDoublesAtTop() else { return }
             if newValue {
@@ -355,8 +353,7 @@ struct SportsSetupDialogView: View {
             isPresented: $showExitWhileSendingConfirm
         ) {
             Button(NSLocalizedString("linked_score_setup_exit_confirm", value: "退出", comment: ""), role: .destructive) {
-                watchLinkService.cancelPendingSetupHandshake()
-                isSendingSetupToWatch = false
+                cancelWatchStart()
                 onCancel?()
             }
             Button(NSLocalizedString("cancel", comment: "Cancel button"), role: .cancel) {}
@@ -375,7 +372,7 @@ struct SportsSetupDialogView: View {
             Task { await confirmSetup(startOnWatch: startOnWatch) }
         } label: {
             Text(NSLocalizedString("start_game", comment: "Start Game button"))
-                .font(.system(size: 16, weight: .medium))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(isStartBlockedByGroup ? Theme.textSecondary : Theme.textOnPrimary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 44)
@@ -403,6 +400,12 @@ struct SportsSetupDialogView: View {
         onCancel?()
     }
 
+    private func cancelWatchStart() {
+        guard isSendingSetupToWatch else { return }
+        isSendingSetupToWatch = false
+        watchLinkService.cancelPendingSetupHandshake()
+    }
+
     private func initializeView() {
         draft.initialize(
             gameType: gameType,
@@ -423,7 +426,7 @@ struct SportsSetupDialogView: View {
     }
 
     private func shouldUseDoublesPlayerInputs() -> Bool {
-        if gameType == .padel { return true }
+        if gameType == .padel || gameType == .beachVolleyball { return true }
         if gameType == .shuttlecock {
             return [.doubles, .mixedDoubles].contains(draft.competitionFormat)
         }
@@ -446,6 +449,7 @@ struct SportsSetupDialogView: View {
     }
 
     private func confirmSetup(startOnWatch: Bool = false) async {
+        guard !isSendingSetupToWatch else { return }
         // 对齐安卓：数值类约束（局数/每局分数/封顶分/让局）在 makeResult 里静默夹到合法区间，
         // 个人项目允许不同选手同名，并在表单内提示；同一身份占多个席位仍需拦截。
         if let correction = draft.oddSetsCorrectionApplied(for: gameType) {
@@ -506,8 +510,10 @@ struct SportsSetupDialogView: View {
                     config: finalConfig,
                     using: watchLinkService
                 )
+                guard isSendingSetupToWatch else { return }
                 finalConfig.startOnWatch = true
             } catch {
+                guard isSendingSetupToWatch else { return }
                 isSendingSetupToWatch = false
                 if let startError = error as? PhoneWatchLinkService.InteractiveStartError,
                    case .watchAppNotForeground = startError {
@@ -518,7 +524,6 @@ struct SportsSetupDialogView: View {
                 }
                 return
             }
-            isSendingSetupToWatch = false
         }
 
         if shouldUseDoublesPlayerInputs() || (gameType == .shuttlecock && draft.competitionFormat == .team) {
@@ -553,6 +558,7 @@ struct SportsSetupDialogView: View {
             }
         }
 
+        guard !startOnWatch || isSendingSetupToWatch else { return }
         if ScoreboardMatchTimePolicy.includesSportsSetupValue(
             for: gameType,
             isSingles: draft.isSingles
@@ -568,6 +574,7 @@ struct SportsSetupDialogView: View {
             PreferencesManager.shared.basketballPeriodSeconds = max(1, min(99, draft.basketballPeriodMinutes)) * 60
             PreferencesManager.shared.basketballOvertimeSeconds = max(1, min(99, draft.basketballOvertimeMinutes)) * 60
         }
+        isSendingSetupToWatch = false
         onConfirm?(finalConfig)
     }
 

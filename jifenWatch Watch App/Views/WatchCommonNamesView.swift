@@ -101,7 +101,7 @@ struct WatchCommonNamesView: View {
         .alert(
             NSLocalizedString("watch_common_names_error_title", value: "无法保存", comment: ""),
             isPresented: Binding(
-                get: { errorMessage != nil },
+                get: { errorMessage != nil && editorContext == nil },
                 set: { if !$0 { errorMessage = nil } }
             )
         ) {
@@ -355,6 +355,21 @@ struct WatchCommonNamesView: View {
                     .buttonStyle(.plain)
                 }
                 .padding(.horizontal, WatchLayout.pageHorizontalPadding)
+                // 编辑弹层内的保存失败提示必须挂在 sheet 内容上：只挂父视图时
+                // 会被已呈现的 sheet 吞掉，用户看不到任何报错。
+                .alert(
+                    NSLocalizedString("watch_common_names_error_title", value: "无法保存", comment: ""),
+                    isPresented: Binding(
+                        get: { errorMessage != nil },
+                        set: { if !$0 { errorMessage = nil } }
+                    )
+                ) {
+                    Button(NSLocalizedString("got_it", value: "知道了", comment: ""), role: .cancel) {
+                        errorMessage = nil
+                    }
+                } message: {
+                    Text(errorMessage ?? "")
+                }
             }
             .background(WatchTheme.background)
             .navigationTitle(context.originalName == nil

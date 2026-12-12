@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import ScoreCore
 
 struct LineScoreResumeState: Codable {
@@ -57,6 +58,12 @@ class LineScoreViewModel: BaseScoreViewModel {
             self.recordedActionCount = recordedActionCount
         }
     }
+
+    /// Collaborative project mode: intents go to the room bridge; the local
+    /// reducer, record and resume snapshot are not written twice.
+    @ObservationIgnored var collaborativeMode = false
+    @ObservationIgnored var collaborativeWritable = true
+    @ObservationIgnored var collaborativeObserver: ((LineScoreIntent) -> Void)?
 
     private let reducer = LineScoreReducer()
     private let rules: LineScoreRuleSet
@@ -144,6 +151,7 @@ class LineScoreViewModel: BaseScoreViewModel {
     }
 
     override func undo() -> Bool {
+        guard !collaborativeMode else { return false }
         guard controller?.undoEnabled ?? false,
               let entry = stateHistory.popLast() else { return false }
         let wasFinished = gameFinished
@@ -168,7 +176,18 @@ class LineScoreViewModel: BaseScoreViewModel {
         return true
     }
 
+    /// Applies the room projection without a local record/history write.
+    func applyCollaborativeState(_ next: LineScoreState) {
+        apply(next)
+        persistenceRevision &+= 1
+    }
+
     private func dispatch(_ intent: LineScoreIntent) {
+        if collaborativeMode {
+            guard collaborativeWritable else { return }
+            collaborativeObserver?(intent)
+            return
+        }
         let before = state
         guard let next = stateAfterApplying(intent, to: before) else { return }
         let restoresNames: Bool

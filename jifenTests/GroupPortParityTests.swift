@@ -935,6 +935,84 @@ extension GroupPortParityTests {
         let session = URLSession(configuration: config)
         return (tokens, GroupRepository(client: APIClient(session: session, tokenStore: tokens)), session, token)
     }
+    func testLeavingGroupDuringHistoryRequestDoesNotPublishAnError() async throws {
+        let (tokens, repository, session, token) = wireFixture()
+        let store = GroupStore(observeConnectivity: false)
+        let previous = UserDefaults.standard.object(forKey: "groups.lastAccountID")
+        defer {
+            session.invalidateAndCancel()
+            GroupWireProtocol.remove(token)
+            store.sessionDidChange(userID: nil)
+            UserDefaults.standard.set(previous, forKey: "groups.lastAccountID")
+        }
+        store.sessionDidChange(userID: token)
+        store.repository = repository
+        try await tokens.setAuth(token: token, expiresAt: Date().addingTimeInterval(3600))
+        let started = expectation(description: "History request in flight")
+        GroupWireProtocol.register(token) { _ in started.fulfill() }
+        let task = Task { await store.loadHistory("g", format: nil) }
+        await fulfillment(of: [started], timeout: 5)
+        task.cancel()
+        await task.value
+        XCTAssertNil(store.error)
+        XCTAssertNil(store.historyRows["g:all"])
+        XCTAssertNil(store.historyErrors["g:all"])
+        XCTAssertNil(store.historyLoads["g:all"])
+        GroupWireProtocol.register(token) { $0.reply(#"{"error":"ROLE_FORBIDDEN"}"#, status: 403) }
+        await store.loadHistory("g", format: .singles)
+        XCTAssertEqual(store.historyErrors["g:singles"], NSLocalizedString("group_error_permission", comment: ""))
+        XCTAssertNil(store.error, "A history error should not appear on the activity page")
+        await tokens.clearAuth()
+    }
+
+    func testSwitchingRankFormatDuringLoadAndRetryingATimeout() async throws {
+        let (tokens, repository, session, token) = wireFixture()
+        let previous = UserDefaults.standard.object(forKey: "groups.lastAccountID")
+        let store = GroupStore(observeConnectivity: false, signedInAccountID: { token })
+        defer {
+            session.invalidateAndCancel()
+            GroupWireProtocol.remove(token)
+            store.sessionDidChange(userID: nil)
+            UserDefaults.standard.set(previous, forKey: "groups.lastAccountID")
+        }
+        var cache = GroupAccountCache()
+        cache.details["group"] = GroupDetailCache(group: group(), members: [], activities: [], results: [],
+                                                  rankings: [], stats: nil, nextCursor: nil, syncedAt: Date())
+        try GroupLocalPersistence.shared.saveCache(cache, accountID: token)
+        store.sessionDidChange(userID: token)
+        store.repository = repository
+        try await tokens.setAuth(token: token, expiresAt: Date().addingTimeInterval(3600))
+        let singlesKey = GroupStore.rankKey("group", format: .singles)
+        let doublesKey = GroupStore.rankKey("group", format: .doubles)
+        let started = expectation(description: "Singles leaderboard loading")
+        GroupWireProtocol.register(token) { _ in started.fulfill() }
+        let singles = Task { await store.loadRankings("group", format: .singles, useCached: true) }
+        await fulfillment(of: [started], timeout: 5)
+        XCTAssertTrue(store.loadingRanks.contains(singlesKey))
+        singles.cancel()
+        GroupWireProtocol.register(token) { $0.client?.urlProtocol($0, didFailWithError: URLError(.timedOut)) }
+        await store.loadRankings("group", format: .doubles, useCached: true)
+        await singles.value
+        XCTAssertNil(store.rankErrors[singlesKey])
+        XCTAssertEqual(store.rankErrors[doublesKey], URLError(.timedOut).localizedDescription)
+        XCTAssertTrue(store.loadingRanks.isEmpty)
+        XCTAssertNil(store.error)
+
+        GroupWireProtocol.register(token) { $0.reply(#"{"error":"ROLE_FORBIDDEN"}"#, status: 403) }
+        await store.loadRankings("group", format: .doubles)
+        XCTAssertEqual(store.rankErrors[doublesKey], NSLocalizedString("group_error_permission", comment: ""))
+        GroupWireProtocol.register(token) { $0.reply(#"{"items":[]}"#) }
+        await store.loadRankings("group", format: .doubles)
+        XCTAssertNil(store.rankErrors[doublesKey])
+        XCTAssertNotNil(store.cache.details["group"]?.rankingsByFormat?["doubles"])
+        GroupWireProtocol.register(token) { proto in
+            XCTFail("Switching to a loaded leaderboard should use the existing rows")
+            proto.reply("{}", status: 400)
+        }
+        await store.loadRankings("group", format: .doubles, useCached: true)
+        await tokens.clearAuth()
+    }
+
     func testPaginationReadsAllPagesWithPinnedAuthentication() async throws {
         let (tokens, repository, session, token) = wireFixture()
         defer { session.invalidateAndCancel(); GroupWireProtocol.remove(token) }
@@ -1005,6 +1083,34 @@ extension GroupPortParityTests {
         do { let _: ScoreGroup = try await repository.write("/g/restore", body: input, method: .patch, revision: 7); XCTFail("Expected conflict") }
         catch { guard case APIClientError.server(status: 409, code: _, message: _, nextAvailableAt: _) = error else { return XCTFail("Unexpected error: \(error)") } }
         XCTAssertEqual(input.name, "Preserve this input"); XCTAssertEqual(input.description, "draft"); await tokens.clearAuth()
+    }
+    /// 已生效赛果更正必须带 If-Match 走 PATCH，且 v1 只发 setScore/sets；成功响应里新的 canEditScore 立即生效。
+    func testResultCorrectionPatchesWithIfMatchAndVersionSpecificBody() async throws {
+        let (tokens, repository, session, token) = wireFixture()
+        defer { session.invalidateAndCancel(); GroupWireProtocol.remove(token) }
+        try await tokens.setAuth(token: token, expiresAt: Date().addingTimeInterval(3600))
+        GroupWireProtocol.register(token) { proto in
+            XCTAssertEqual(proto.request.url!.path, "/api/groups/g/results/r")
+            XCTAssertEqual(proto.request.httpMethod, "PATCH")
+            XCTAssertEqual(proto.request.value(forHTTPHeaderField: "If-Match"), "\"4\"")
+            let body = try? JSONSerialization.jsonObject(with: proto.bodyData()) as? [String: Any]
+            XCTAssertEqual(Set((body ?? [:]).keys), ["setScore", "sets"])
+            proto.reply("""
+                {"id":"r","groupId":"g","activityId":"","gameId":"game-1","format":"singles","sport":"badminton","bestOf":3,
+                 "setScore":{"a":2,"b":0},"sets":[{"a":21,"b":19},{"a":21,"b":15}],"winnerSide":"A","outcome":"win",
+                 "rules":{"version":1,"sport":"badminton","maxSets":3,"matchCompletionMode":"best_of","pointsToWinSet":21,"winByTwo":true,"useRallyScoring":true,"gamesPerSet":0,"tieBreakPoints":30,"setScoringMode":"points","usesNoAdScoring":false},
+                 "participants":[{"memberId":"m1","side":"A","seat":0},{"memberId":"m2","side":"B","seat":0}],
+                 "playedAt":1700000000000,"submitterMemberId":"m1","confirmedByMemberId":"m2","status":"confirmed",
+                 "source":"manual","reason":"","createdAt":1700000000000,"revision":5,"canEditScore":true}
+                """)
+        }
+        let updated = try await repository.correctResult(groupID: "g", resultID: "r",
+                                                         body: GroupResultCorrection.body(score: .init(a: 2, b: 0), sets: [.init(a: 21, b: 19)]),
+                                                         revision: 4)
+        XCTAssertEqual(updated.setScore, .init(a: 2, b: 0))
+        XCTAssertEqual(updated.revision, 5)
+        XCTAssertEqual(updated.canEditScore, true)
+        await tokens.clearAuth()
     }
     func testScheduleShiftUsesDurationAndPreservesFrozenIdentityAndTime() {
         let time = Date(timeIntervalSince1970: 10000)
@@ -1608,7 +1714,7 @@ extension GroupPortParityTests {
                 let foreground = UIColor(Theme.actionForeground(on: fill)).resolvedColor(with: traits)
                 // Solid red labels follow the existing cross-platform white
                 // action-label policy, just like light-theme green labels.
-                if fill == Theme.toolWhistleRed || (appearance == .light && (fill == Theme.primary || fill == Theme.primaryDark)) {
+                if fill == Theme.toolWhistleRed || fill == Theme.primary || fill == Theme.primaryDark {
                     assertRGBAEqual(foreground, UIColor.white)
                 } else {
                     let a = luminance(background), b = luminance(foreground)

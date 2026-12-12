@@ -317,7 +317,7 @@ final class WatchSportsSetupTests: XCTestCase {
         )
         XCTAssertEqual(left.topPlayerIndex, 2)
         XCTAssertEqual(left.bottomPlayerIndex, 0)
-        XCTAssertEqual(left.serverIsTop, false)
+        XCTAssertEqual(left.serverIsTop, true)
 
         let right = WatchDoublesDisplayState.resolve(
             doubles: doubles,
@@ -649,6 +649,24 @@ final class WatchSportsSetupTests: XCTestCase {
         )
     }
 
+    func testWatchHomeDefaultOrderStartsWithBadmintonPingpongAndTennis() {
+        let ordered = WatchHomePinning.orderedItems(pinnedItems: [])
+        XCTAssertEqual(
+            Array(ordered.prefix(8)),
+            [
+                .badminton,
+                .pingpong,
+                .tennis,
+                .badmintonDoubles,
+                .pingpongDoubles,
+                .tennisDoubles,
+                .pickleball,
+                .pickleballDoubles
+            ]
+        )
+        XCTAssertEqual(Set(ordered.map(\.rawValue)).count, ordered.count)
+    }
+
     func testWatchHomePinningKeepsPinnedOrderAndDefaultOrderForTheRest() {
         let ordered = WatchHomePinning.orderedItems(
             pinnedItems: [.tennis, .badmintonDoubles]
@@ -844,7 +862,8 @@ final class WatchSportsSetupTests: XCTestCase {
         XCTAssertFalse(pickleball.pickleballUseRallyScoring)
 
         let eightBall = WatchSportsSetupDraft(sport: .eightBall, preferences: preferences)
-        XCTAssertEqual(eightBall.eightBallTargetRacks, 5)
+        XCTAssertEqual(eightBall.eightBallTargetRacks, 3)
+        XCTAssertEqual(WatchSportsSetupDraft.eightBallRackOptions, [1, 3, 5, 7])
         XCTAssertEqual(eightBall.eightBallHandicapBeneficiary, .none)
 
         let snooker = WatchSportsSetupDraft(sport: .snooker, preferences: preferences)
@@ -853,9 +872,9 @@ final class WatchSportsSetupTests: XCTestCase {
 
     func testInvalidStoredValuesFallBackToDefaults() {
         defaults.set(2, forKey: "watchBadmintonSetupMaxSets")
-        defaults.set(99, forKey: "watchPingpongSetupPointsPerSet")
+        defaults.set(1_000, forKey: "watchPingpongSetupPointsPerSet")
         defaults.set("unexpected", forKey: "watchTennisSetupDeuceMode")
-        defaults.set(13, forKey: "watchPickleballSetupTargetScore")
+        defaults.set(100, forKey: "watchPickleballSetupTargetScore")
 
         XCTAssertEqual(
             WatchSportsSetupDraft(sport: .badminton, preferences: preferences).maxSets,
@@ -877,14 +896,14 @@ final class WatchSportsSetupTests: XCTestCase {
 
     func testRulesPersistButNamesDoNot() {
         var draft = WatchSportsSetupDraft(sport: .badminton, preferences: preferences)
-        draft.maxSets = 5
-        draft.pointsPerSet = 15
+        draft.maxSets = 9
+        draft.pointsPerSet = 101
         draft.playerNames[0] = "Alice"
         draft.persistRules(to: preferences)
 
         let restored = WatchSportsSetupDraft(sport: .badminton, preferences: preferences)
-        XCTAssertEqual(restored.maxSets, 5)
-        XCTAssertEqual(restored.pointsPerSet, 15)
+        XCTAssertEqual(restored.maxSets, 9)
+        XCTAssertEqual(restored.pointsPerSet, 101)
         XCTAssertTrue(restored.playerNames.allSatisfy(\.isEmpty))
     }
 
@@ -922,7 +941,9 @@ final class WatchSportsSetupTests: XCTestCase {
         )
     }
 
-    func testPingPongDoublesDefaultsToRedAServingBlueBReceiving() throws {
+    func testPingPongDoublesServingFollowsOpeningSideAndPhoneSlotMapping() throws {
+        // W-P1-6：双打发球槽位对齐手机 linkedDoublesState——左方开局 (0,1)、
+        // 右方开局 (1,0)，不再硬编码 (0,3)。
         var draft = WatchSportsSetupDraft(sport: .pingpongDoubles, preferences: preferences)
         draft.playerNames = ["Red A", "Red B", "Blue A", "Blue B"]
         let state = try XCTUnwrap(WatchSetupPayloadMapper.rallyState(
@@ -930,9 +951,18 @@ final class WatchSportsSetupTests: XCTestCase {
         ))
 
         XCTAssertEqual(state.doubles?.serverSlotIndex, 0)
-        XCTAssertEqual(state.doubles?.receiverSlotIndex, 3)
+        XCTAssertEqual(state.doubles?.receiverSlotIndex, 1)
         XCTAssertEqual(state.doubles?.serverName, "Red A")
-        XCTAssertEqual(state.doubles?.receiverName, "Blue B")
+        XCTAssertEqual(state.doubles?.receiverName, "Blue A")
+
+        draft.servingSide = "right"
+        let rightState = try XCTUnwrap(WatchSetupPayloadMapper.rallyState(
+            for: WatchScoreboardLaunchConfig(draft: draft)
+        ))
+        XCTAssertEqual(rightState.doubles?.serverSlotIndex, 1)
+        XCTAssertEqual(rightState.doubles?.receiverSlotIndex, 0)
+        XCTAssertEqual(rightState.doubles?.serverName, "Blue A")
+        XCTAssertEqual(rightState.doubles?.receiverName, "Red A")
     }
 
     func testSetupPayloadsPreserveEnteredNamesForEveryScoreboard() throws {
@@ -1572,12 +1602,24 @@ final class WatchSportsSetupTests: XCTestCase {
     }
 
     func testFootballHalfLengthPersistsAndFeedsLaunchConfig() {
+        // 11 人制与 5 人制的半场时长分开记忆（修复共用一键互相覆盖）。
         var draft = WatchSportsSetupDraft(sport: .football5v5, preferences: preferences)
         draft.footballHalfLengthMinutes = 30
         draft.persistRules(to: preferences)
         XCTAssertEqual(
-            preferences.int(forKey: WatchSportsSetupDraft.footballHalfLengthMinutesKey, defaultValue: 0),
+            preferences.int(
+                forKey: WatchSportsSetupDraft.footballHalfLengthMinutesKey(for: .football5v5),
+                defaultValue: 0
+            ),
             30
+        )
+        // 11 人制的键不应被 5 人制写入（默认值兜底验证键不存在）。
+        XCTAssertEqual(
+            preferences.int(
+                forKey: WatchSportsSetupDraft.footballHalfLengthMinutesKey(for: .football),
+                defaultValue: 42
+            ),
+            42
         )
 
         let restored = WatchSportsSetupDraft(sport: .football5v5, preferences: preferences)
@@ -1958,6 +2000,63 @@ final class WatchSportsSetupTests: XCTestCase {
         XCTAssertEqual(WatchCatalogIconAssets.game(.foosball), "icon_3d_foosball")
     }
 
+    func testIndoorVolleyballSetupCreatesNamedTeamsAndUsesSportRules() throws {
+        let cases: [(WatchSetupSport, Int, Int)] = [(.volleyball, 5, 25), (.airVolleyball, 3, 21)]
+        for (sport, sets, points) in cases {
+            var draft = WatchSportsSetupDraft(sport: sport, preferences: preferences)
+            XCTAssertEqual(draft.playerCount, 2)
+            draft.playerNames[0] = "One"
+            draft.playerNames[1] = "Two"
+            draft.servingSide = "right"
+            let state = try XCTUnwrap(WatchSetupPayloadMapper.rallyState(for: .init(draft: draft)))
+            XCTAssertEqual(state.leftName, "One")
+            XCTAssertEqual(state.rightName, "Two")
+            XCTAssertEqual(state.rules.maxSets, sets)
+            XCTAssertEqual(state.rules.pointsToWinSet, points)
+            XCTAssertEqual(state.rules.finalSetPointsToWin, 15)
+            XCTAssertEqual(state.servingSide, .right)
+            XCTAssertNil(state.doubles)
+        }
+    }
+
+    func testBeachVolleyballSetupCreatesTwoNamesPerSide() throws {
+        XCTAssertTrue(WatchHomeItem.allCases.contains(.beachVolleyball))
+        var draft = WatchSportsSetupDraft(sport: .beachVolleyball, preferences: preferences)
+        XCTAssertEqual(draft.playerCount, 4)
+        draft.playerNames = ["Ada", "Bea", "Cai", "Dee"]
+        let initial = try XCTUnwrap(WatchSetupPayloadMapper.rallyState(for: .init(draft: draft)))
+        XCTAssertEqual(initial.leftName, "Ada / Bea")
+        XCTAssertEqual(initial.rightName, "Cai / Dee")
+        XCTAssertEqual(initial.rules.finalSetPointsToWin, 15)
+        XCTAssertEqual(initial.rules.sideSwitchEveryTotalPoints, 7)
+        XCTAssertNil(initial.doubles)
+        XCTAssertEqual(initial.competitionPlayerNames, ["Ada", "Bea", "Cai", "Dee"])
+
+        let leftPlayers = BeachVolleyballNames.split(initial.leftName)
+        XCTAssertEqual(leftPlayers, ["Ada", "Bea"])
+        XCTAssertEqual(BeachVolleyballNames.split("Legacy team"), ["Legacy team", ""])
+        XCTAssertEqual(BeachVolleyballNames.join(leftPlayers[0], "Eli"), "Ada / Eli")
+    }
+
+    func testRallyModeChangesKeepPlayersOnTheirOriginalSides() throws {
+        var shuttle = WatchSportsSetupDraft(sport: .shuttlecock, preferences: preferences)
+        shuttle.playerNames = ["A1", "A2", "A3", "B1", "B2", "B3"]
+        shuttle.shuttlecockFormat = .doubles
+        XCTAssertEqual(shuttle.enteredPlayerNames, ["A1", "A2", "B1", "B2"])
+        let doubles = try XCTUnwrap(WatchSetupPayloadMapper.rallyState(for: .init(draft: shuttle)))
+        XCTAssertNotNil(doubles.doubles)
+        shuttle.shuttlecockFormat = .singles
+        XCTAssertEqual(shuttle.enteredPlayerNames, ["A1", "B1"])
+
+        var foosball = WatchSportsSetupDraft(sport: .foosball, preferences: preferences)
+        foosball.playerNames = ["A1", "A2", "B1", "B2"]
+        foosball.foosballDoubles = false
+        XCTAssertEqual(foosball.enteredPlayerNames, ["A1", "B1"])
+        foosball.foosballDoubles = true
+        let state = try XCTUnwrap(WatchSetupPayloadMapper.rallyState(for: .init(draft: foosball)))
+        XCTAssertNotNil(state.doubles)
+    }
+
     func testShuttlecockSquashAndFoosballBuildRallyStates() throws {
         let shuttle = WatchSportsSetupDraft(sport: .shuttlecock, preferences: preferences)
         XCTAssertEqual(shuttle.maxSets, 3)
@@ -2029,6 +2128,9 @@ final class WatchSportsSetupTests: XCTestCase {
     }
 
     func testWatchTenSecondChallengePolicy() {
+        let start = ContinuousClock.now
+        XCTAssertEqual(WatchTenSecondChallengePolicy.elapsed(since: start, now: start.advanced(by: .milliseconds(1_035))), 1.035, accuracy: 0.0001)
+        XCTAssertEqual(WatchTenSecondChallengePolicy.elapsed(since: start, now: start.advanced(by: .seconds(70))), 59.99)
         XCTAssertEqual(WatchTenSecondChallengePolicy.presetSeconds, [1, 3, 5, 10])
         XCTAssertEqual(WatchTenSecondChallengePolicy.defaultTargetSeconds, 10)
         for preset in WatchTenSecondChallengePolicy.presetSeconds {
@@ -2045,10 +2147,47 @@ final class WatchSportsSetupTests: XCTestCase {
         XCTAssertEqual(WatchTenSecondChallengePolicy.difference(elapsed: 10.00, targetSeconds: 10), 0.0, accuracy: 0.0001)
         XCTAssertEqual(WatchTenSecondChallengePolicy.difference(elapsed: -0.5, targetSeconds: 5), 5.0, accuracy: 0.0001)
 
-        XCTAssertEqual(WatchTenSecondChallengePolicy.hapticType(for: 0.0), .strong)
-        XCTAssertEqual(WatchTenSecondChallengePolicy.hapticType(for: 0.005), .strong)
+        // 精准命中用 success 语义（.strong 映射 .failure 三连脉冲，语义出错）。
+        XCTAssertEqual(WatchTenSecondChallengePolicy.hapticType(for: 0.0), .finish)
+        XCTAssertEqual(WatchTenSecondChallengePolicy.hapticType(for: 0.005), .finish)
         XCTAssertEqual(WatchTenSecondChallengePolicy.hapticType(for: 0.05), .medium)
         XCTAssertEqual(WatchTenSecondChallengePolicy.hapticType(for: 0.25), .light)
+    }
+
+    func testWatchNavigationRouteReplacesStackAndPreservesNonScoreboardRoutes() {
+        var path: [WatchNavigationRoute] = [.settings(.phoneLink)]
+        XCTAssertNil(WatchNavigationRoute.activeScoreboardRoute(in: path))
+
+        let setupRoute = WatchScoreboardRoute.setup(sport: .pingpong, playerCount: 2)
+        WatchNavigationRoute.replaceWithScoreboard(setupRoute, in: &path)
+        XCTAssertEqual(path.count, 1)
+        XCTAssertEqual(WatchNavigationRoute.activeScoreboardRoute(in: path), setupRoute)
+
+        let configuredConfig = WatchScoreboardLaunchConfig(
+            draft: WatchSportsSetupDraft(sport: .pingpong, preferences: preferences)
+        )
+        let configuredRoute = WatchScoreboardRoute.configured(configuredConfig)
+        WatchNavigationRoute.replaceWithScoreboard(configuredRoute, in: &path)
+        XCTAssertEqual(path.count, 1)
+        XCTAssertEqual(WatchNavigationRoute.activeScoreboardRoute(in: path), configuredRoute)
+
+        let firstEntry = path[0]
+        WatchNavigationRoute.replaceWithScoreboard(configuredRoute, in: &path)
+        XCTAssertEqual(path.count, 1)
+        XCTAssertNotEqual(path[0], firstEntry)
+
+        WatchNavigationRoute.dismissScoreboardIfPresent(in: &path)
+        XCTAssertTrue(path.isEmpty)
+
+        for preservedRoute in [
+            WatchNavigationRoute.settings(.about),
+            WatchNavigationRoute.tool(.counter),
+            WatchNavigationRoute.recordDetail("rec-1")
+        ] {
+            var nonScoreboardPath = [preservedRoute]
+            WatchNavigationRoute.dismissScoreboardIfPresent(in: &nonScoreboardPath)
+            XCTAssertEqual(nonScoreboardPath, [preservedRoute])
+        }
     }
 
     private func assertDefaultParticipantPair(

@@ -7,9 +7,25 @@ import WatchConnectivity
 #endif
 
 public enum LinkProtocol {
+    /// Wire epoch. Keep this value for additive changes, which are negotiated
+    /// with capabilities. A new epoch requires a codec for every accepted epoch.
     public static let currentVersion = 1
-    /// Oldest peer protocol version this build accepts in a handshake.
-    public static let minimumSupportedVersion = 1
+    /// Bump when linked reducer behavior or the hashed snapshot schema changes.
+    public static let scoreSemanticsVersion = 1
+    private static let scoreSemanticsPrefix = "scoreSemantics:"
+    private static let scoreSemantics = LinkCapability(
+        rawValue: scoreSemanticsPrefix + String(scoreSemanticsVersion)
+    )
+
+    public static func supportsWireVersion(_ version: Int) -> Bool {
+        version == currentVersion
+    }
+
+    public static func supportsScoreSemantics(_ peer: Set<LinkCapability>) -> Bool {
+        let versions = peer.filter { $0.rawValue.hasPrefix(scoreSemanticsPrefix) }
+        // Released peers and saved contexts predating this token use semantics 1.
+        return versions.isEmpty ? scoreSemanticsVersion == 1 : versions == Set([scoreSemantics])
+    }
 
     /// Capabilities every peer must advertise before a linked session starts.
     public static let requiredCapabilities: Set<LinkCapability> = [
@@ -33,8 +49,16 @@ public enum LinkProtocol {
         .compressedFinish,
         .deltaActions,
         .fileTransfer,
-        .sharedIntentSync
+        .sharedIntentSync,
+        .setupCommit,
+        .sessionEndReceipt,
+        .nineBallRackGuards,
+        scoreSemantics
     ]
+
+    public static func supportsLinkedSport(_ gameType: GameType, peer: Set<LinkCapability>) -> Bool {
+        gameType != .nineBall || peer.contains(.nineBallRackGuards)
+    }
 
     /// Open-subset handshake check: required capabilities must all be present,
     /// unknown extra capabilities from a newer peer are tolerated (and simply
@@ -43,7 +67,7 @@ public enum LinkProtocol {
         local: Set<LinkCapability>,
         peer: Set<LinkCapability>
     ) -> Set<LinkCapability>? {
-        guard requiredCapabilities.isSubset(of: peer) else { return nil }
+        guard requiredCapabilities.isSubset(of: peer), supportsScoreSemantics(peer) else { return nil }
         return local.intersection(peer)
     }
 }
@@ -64,6 +88,9 @@ public struct LinkCapability: RawRepresentable, Codable, Hashable, Sendable {
     public static let deltaActions = Self(rawValue: "deltaActions")
     public static let fileTransfer = Self(rawValue: "fileTransfer")
     public static let sharedIntentSync = Self(rawValue: "sharedIntentSync")
+    public static let setupCommit = Self(rawValue: "setupCommit")
+    public static let sessionEndReceipt = Self(rawValue: "sessionEndReceipt")
+    public static let nineBallRackGuards = Self(rawValue: "nineBallRackGuards")
 }
 
 public struct LinkedMatchHandle: Codable, Equatable, Hashable, Sendable {
@@ -107,12 +134,17 @@ public enum LinkMessageKind: String, Codable, Sendable {
     case setupRequest
     case setupAccepted
     case setupRejected
+    case setupCommitted
     case matchStarted
     case stateSnapshot
     case acknowledgement
     case statusQuery
     case statusResponse
     case resyncRequest
+    /// 手机对未知句柄的 resyncRequest 的可识别终止应答（L-P1-4）：手表据此
+    /// 退役该句柄的保留重试，不再 3 秒空转。旧对端解码未知种类时整体丢弃，
+    /// 兼容安全。
+    case resyncUnavailable
     case intentSubmit
     case intentCommit
     case intentCheckpoint
@@ -120,9 +152,19 @@ public enum LinkMessageKind: String, Codable, Sendable {
     case recordAcknowledgement
     case scoreboardExitedToHome
     case sessionLeft
+    case sessionEndReceipt
     case commonNamesSyncRequest
     case connectivityProbe
     case connectivityProbeResponse
+
+    public var carriesLinkedScoreState: Bool {
+        switch self {
+        case .intentSubmit, .intentCommit, .intentCheckpoint, .matchStarted, .resyncRequest:
+            true
+        default:
+            false
+        }
+    }
 }
 
 /// Why a setup request was refused. The phone surfaces the reason so the
@@ -395,6 +437,7 @@ public struct PhoneLinkResumeContext: Codable, Equatable, Sendable {
     /// sessions keep routing to the same channels.
     public var negotiatedPeerCapabilities: Set<LinkCapability>?
     public var actionHistory: LinkSnapshotHistory?
+    public var committedSetupRequestID: UUID?
 
     public init(
         handle: LinkedMatchHandle,
@@ -407,7 +450,8 @@ public struct PhoneLinkResumeContext: Codable, Equatable, Sendable {
         finishedRecordId: String? = nil,
         peerSupportsCompressedFinish: Bool? = nil,
         negotiatedPeerCapabilities: Set<LinkCapability>? = nil,
-        actionHistory: LinkSnapshotHistory? = nil
+        actionHistory: LinkSnapshotHistory? = nil,
+        committedSetupRequestID: UUID? = nil
     ) {
         self.handle = handle
         self.setup = setup
@@ -420,6 +464,7 @@ public struct PhoneLinkResumeContext: Codable, Equatable, Sendable {
         self.finishedRecordId = finishedRecordId
         self.negotiatedPeerCapabilities = negotiatedPeerCapabilities
         self.actionHistory = actionHistory
+        self.committedSetupRequestID = committedSetupRequestID
     }
 }
 
@@ -758,13 +803,16 @@ public struct LinkRetiredRecordSessions: Sendable {
 public struct LinkPendingSessionEnd: Codable, Equatable, Sendable {
     public let handle: LinkedMatchHandle
     public let revision: UInt64
+    public let receiptId: UUID?
 
     public init(
         handle: LinkedMatchHandle,
-        revision: UInt64
+        revision: UInt64,
+        receiptId: UUID? = nil
     ) {
         self.handle = handle
         self.revision = revision
+        self.receiptId = receiptId
     }
 }
 
@@ -870,6 +918,7 @@ public struct LinkEnvelope<Payload: Codable & Sendable>: Codable, Sendable {
 
 public struct LinkEnvelopeHead: Decodable, Sendable {
     public let protocolVersion: Int
+    public let capabilities: Set<LinkCapability>?
     public let messageId: UUID
     public let correlationId: UUID?
     public let sessionId: UUID
@@ -878,6 +927,10 @@ public struct LinkEnvelopeHead: Decodable, Sendable {
     public let kind: LinkMessageKind
     public let sender: LinkPeer
     public let sessionRevision: UInt64
+
+    public var handle: LinkedMatchHandle {
+        LinkedMatchHandle(sessionId: sessionId, matchId: matchId, matchGeneration: matchGeneration)
+    }
 }
 
 /// WCSession raises an Objective-C exception for payloads above 65,536 bytes
@@ -1250,8 +1303,15 @@ public struct LinkSessionStateMachine: Codable, Equatable, Sendable {
 public protocol LinkTransport: Sendable {
     var isReachable: Bool { get }
     func sendRealtime(_ data: Data) async throws
+    func sendRealtime(_ data: Data, onDeliveryFailure: (@Sendable () async -> Void)?) async throws
     func publishLatestSnapshot(_ data: Data) throws
     func enqueueDurable(_ data: Data) throws
+}
+
+public extension LinkTransport {
+    func sendRealtime(_ data: Data, onDeliveryFailure: (@Sendable () async -> Void)?) async throws {
+        try await sendRealtime(data)
+    }
 }
 
 /// Persistence boundary for link resume contexts and durable outboxes.
@@ -1402,6 +1462,17 @@ public final class WatchConnectivityTransport: NSObject, @unchecked Sendable, Wa
             throw WatchConnectivityTransportError.payloadTooLarge(data.count)
         }
     }
+
+    /// `transferUserInfo` 载荷是字典通道：与 applicationContext 同口径按二进制
+    /// plist 测量整个字典（键名、封装、Data 值），超出预算时在入队前拒绝。
+    private static func ensureUserInfoPayloadFits(key: String, data: Data) throws {
+        let dictionary = [key: data]
+        guard LinkApplicationContextCodec.fits(dictionary) else {
+            throw WatchConnectivityTransportError.payloadTooLarge(
+                LinkApplicationContextCodec.encodedSize(dictionary) ?? data.count
+            )
+        }
+    }
     public static let commonNamesContextKey = "jifen.common_names.v1"
     public static let watchRecordUserInfoKey = "jifen.watch_record.v1"
     public static let commonNameMutationsUserInfoKey = "jifen.common_name_mutations.v1"
@@ -1423,25 +1494,138 @@ public final class WatchConnectivityTransport: NSObject, @unchecked Sendable, Wa
     /// `WCSession.applicationContext` afresh (Apple: it holds the most recent
     /// dictionary this process set), so a paired-device change is observed.
     private let contextWriter: LinkApplicationContextWriter
-    public var onReceive: ReceiveHandler?
-    public var onSendError: (@Sendable (Error) -> Void)?
-    public var onStatusChange: (@Sendable (WatchConnectivityStatus) -> Void)?
+
+    /// WCSession 回调运行在系统后台队列，而闭包属性在应用主线程装配。
+    /// 所有读取都经这把锁整组拷出后再调用，避免跨线程无锁读写共享闭包引用。
+    private struct Handlers {
+        var receive: ReceiveHandler?
+        var sendError: (@Sendable (Error) -> Void)?
+        var statusChange: (@Sendable (WatchConnectivityStatus) -> Void)?
+        var applicationContext: DictionaryHandler?
+        var watchRecordData: ReceiveHandler?
+        var receivedFile: (@Sendable (Data, [String: Any]) -> Void)?
+        var commonNameMutationsData: ReceiveHandler?
+        var commonNameMutationAckData: ReceiveHandler?
+        var catchUpRequest: (@Sendable () -> Void)?
+        var clearPendingRequest: (@Sendable ([String]) -> Void)?
+        var pendingRecords: (@Sendable ([Data]) -> Void)?
+    }
+
+    private let handlerLock = NSLock()
+    private var handlers = Handlers()
+
+    private func currentHandlers() -> Handlers {
+        handlerLock.lock()
+        defer { handlerLock.unlock() }
+        return handlers
+    }
+
+    public var onReceive: ReceiveHandler? {
+        get { currentHandlers().receive }
+        set {
+            handlerLock.lock()
+            handlers.receive = newValue
+            handlerLock.unlock()
+        }
+    }
+
+    public var onSendError: (@Sendable (Error) -> Void)? {
+        get { currentHandlers().sendError }
+        set {
+            handlerLock.lock()
+            handlers.sendError = newValue
+            handlerLock.unlock()
+        }
+    }
+
+    public var onStatusChange: (@Sendable (WatchConnectivityStatus) -> Void)? {
+        get { currentHandlers().statusChange }
+        set {
+            handlerLock.lock()
+            handlers.statusChange = newValue
+            handlerLock.unlock()
+        }
+    }
+
     /// Latest application context from the peer (phone→watch common names, etc.).
-    public var onApplicationContext: DictionaryHandler?
+    public var onApplicationContext: DictionaryHandler? {
+        get { currentHandlers().applicationContext }
+        set {
+            handlerLock.lock()
+            handlers.applicationContext = newValue
+            handlerLock.unlock()
+        }
+    }
+
     /// Queued watch→phone finished-record payloads.
-    public var onWatchRecordData: ReceiveHandler?
+    public var onWatchRecordData: ReceiveHandler? {
+        get { currentHandlers().watchRecordData }
+        set {
+            handlerLock.lock()
+            handlers.watchRecordData = newValue
+            handlerLock.unlock()
+        }
+    }
+
     /// Reliable-channel file payloads (records, terminal frames).
-    public var onReceivedFile: (@Sendable (Data, [String: Any]) -> Void)?
+    public var onReceivedFile: (@Sendable (Data, [String: Any]) -> Void)? {
+        get { currentHandlers().receivedFile }
+        set {
+            handlerLock.lock()
+            handlers.receivedFile = newValue
+            handlerLock.unlock()
+        }
+    }
+
     /// Offline-capable watch→phone common-name edit batches.
-    public var onCommonNameMutationsData: ReceiveHandler?
+    public var onCommonNameMutationsData: ReceiveHandler? {
+        get { currentHandlers().commonNameMutationsData }
+        set {
+            handlerLock.lock()
+            handlers.commonNameMutationsData = newValue
+            handlerLock.unlock()
+        }
+    }
+
     /// Offline-capable phone→watch canonical results for edit batches.
-    public var onCommonNameMutationAckData: ReceiveHandler?
+    public var onCommonNameMutationAckData: ReceiveHandler? {
+        get { currentHandlers().commonNameMutationAckData }
+        set {
+            handlerLock.lock()
+            handlers.commonNameMutationAckData = newValue
+            handlerLock.unlock()
+        }
+    }
+
     /// Watch side: phone asked for pending records.
-    public var onCatchUpRequest: (@Sendable () -> Void)?
+    public var onCatchUpRequest: (@Sendable () -> Void)? {
+        get { currentHandlers().catchUpRequest }
+        set {
+            handlerLock.lock()
+            handlers.catchUpRequest = newValue
+            handlerLock.unlock()
+        }
+    }
+
     /// Watch side: phone confirmed ingest of these ids.
-    public var onClearPendingRequest: (@Sendable ([String]) -> Void)?
+    public var onClearPendingRequest: (@Sendable ([String]) -> Void)? {
+        get { currentHandlers().clearPendingRequest }
+        set {
+            handlerLock.lock()
+            handlers.clearPendingRequest = newValue
+            handlerLock.unlock()
+        }
+    }
+
     /// Phone side: watch sent back pending record datas.
-    public var onPendingRecords: (@Sendable ([Data]) -> Void)?
+    public var onPendingRecords: (@Sendable ([Data]) -> Void)? {
+        get { currentHandlers().pendingRecords }
+        set {
+            handlerLock.lock()
+            handlers.pendingRecords = newValue
+            handlerLock.unlock()
+        }
+    }
 
     /// Same-version pairing is a first-release invariant: the link protocol
     /// never shipped to users before this build, so any paired peer that can
@@ -1487,7 +1671,8 @@ public final class WatchConnectivityTransport: NSObject, @unchecked Sendable, Wa
         let isWatchAppInstalled = session.isWatchAppInstalled
         #else
         let isPaired = true
-        let isWatchAppInstalled = true
+        // On watchOS this flag describes the iPhone app at the other end of the link.
+        let isWatchAppInstalled = session.isCompanionAppInstalled
         #endif
         return WatchConnectivityStatus(
             isSupported: isSupported,
@@ -1509,6 +1694,10 @@ public final class WatchConnectivityTransport: NSObject, @unchecked Sendable, Wa
     }
 
     public func sendRealtime(_ data: Data) async throws {
+        try await sendRealtime(data, onDeliveryFailure: nil)
+    }
+
+    public func sendRealtime(_ data: Data, onDeliveryFailure: (@Sendable () async -> Void)?) async throws {
         guard session.activationState == .activated else {
             throw WatchConnectivityTransportError.sessionNotActivated
         }
@@ -1519,7 +1708,10 @@ public final class WatchConnectivityTransport: NSObject, @unchecked Sendable, Wa
         session.sendMessageData(
             data,
             replyHandler: nil,
-            errorHandler: { [weak self] error in self?.onSendError?(error) }
+            errorHandler: { [weak self] error in
+                self?.onSendError?(error)
+                if let onDeliveryFailure { Task { await onDeliveryFailure() } }
+            }
         )
     }
 
@@ -1535,7 +1727,7 @@ public final class WatchConnectivityTransport: NSObject, @unchecked Sendable, Wa
         guard session.activationState == .activated else {
             throw WatchConnectivityTransportError.sessionNotActivated
         }
-        try Self.ensurePayloadFits(data)
+        try Self.ensureUserInfoPayloadFits(key: Self.durableLinkPayloadKey, data: data)
         guard !session.outstandingUserInfoTransfers.contains(where: {
             $0.userInfo[Self.durableLinkPayloadKey] as? Data == data
         }) else { return }
@@ -1551,7 +1743,11 @@ public final class WatchConnectivityTransport: NSObject, @unchecked Sendable, Wa
             throw WatchConnectivityTransportError.peerNotReachable
         }
         try Self.ensurePayloadFits(data)
-        session.sendMessageData(data, replyHandler: nil, errorHandler: nil)
+        // 异步失败至少要落到 onSendError，让诊断界面能看到失败原因；
+        // 传 nil 会把错误吞掉，调用方只能等到超时。
+        session.sendMessageData(data, replyHandler: nil, errorHandler: { [weak self] error in
+            self?.onSendError?(error)
+        })
     }
 
     /// Push a small always-latest dictionary to the peer (used for common-names auto sync).
@@ -1583,7 +1779,7 @@ public final class WatchConnectivityTransport: NSObject, @unchecked Sendable, Wa
         guard session.activationState == .activated else {
             throw WatchConnectivityTransportError.sessionNotActivated
         }
-        try Self.ensurePayloadFits(data)
+        try Self.ensureUserInfoPayloadFits(key: Self.watchRecordUserInfoKey, data: data)
         session.transferUserInfo([Self.watchRecordUserInfoKey: data])
     }
 
@@ -1665,27 +1861,62 @@ public final class WatchConnectivityTransport: NSObject, @unchecked Sendable, Wa
                 #if DEBUG
                 print("[LinkCore] sendPendingWatchRecords dropped oversized record: \(data.count) bytes")
                 #endif
-                onSendError?(WatchConnectivityTransportError.payloadTooLarge(data.count))
+                currentHandlers().sendError?(WatchConnectivityTransportError.payloadTooLarge(data.count))
                 return false
             }
             return true
         }
         for batch in LinkPendingRecordChunking.chunk(deliverable) {
+            sendPendingWatchRecordBatch(batch, via: session)
+        }
+    }
+
+    private func sendPendingWatchRecordBatch(_ batch: [Data], via session: WCSession) {
+        guard !batch.isEmpty else { return }
+        let message = [Self.pendingRecordsMessageKey: batch]
+        if LinkApplicationContextCodec.fits(message) {
             session.sendMessage(
-                [Self.pendingRecordsMessageKey: batch],
+                message,
                 replyHandler: nil
             ) { error in
                 #if DEBUG
                 print("[LinkCore] sendPendingWatchRecords send failed: \(error.localizedDescription)")
                 #endif
             }
+            return
         }
+        if batch.count > 1 {
+            let mid = batch.count / 2
+            sendPendingWatchRecordBatch(Array(batch[..<mid]), via: session)
+            sendPendingWatchRecordBatch(Array(batch[mid...]), via: session)
+            return
+        }
+        currentHandlers().sendError?(WatchConnectivityTransportError.payloadTooLarge(
+            LinkApplicationContextCodec.encodedSize(message) ?? 0
+        ))
     }
+
+    /// 单批 ACK 的 id 条数上限：128 条 UUID 的 plist 体积仍远低于
+    /// 65,536 封顶；传输入口不依赖调用方的数量约束。
+    private static let clearPendingIdsPerBatch = 128
 
     /// Phone side: tell the watch to drop the given pending ids after the phone ingested them.
     public func clearPendingWatchRecords(ids: [String]) {
         guard !ids.isEmpty, session.activationState == .activated else { return }
+        for start in stride(from: 0, to: ids.count, by: Self.clearPendingIdsPerBatch) {
+            let chunk = Array(ids[start..<min(start + Self.clearPendingIdsPerBatch, ids.count)])
+            sendClearPendingAcknowledgement(chunk)
+        }
+    }
+
+    private func sendClearPendingAcknowledgement(_ ids: [String]) {
         let acknowledgement = [Self.clearPendingMessageKey: ids]
+        guard LinkApplicationContextCodec.fits(acknowledgement) else {
+            currentHandlers().sendError?(WatchConnectivityTransportError.payloadTooLarge(
+                LinkApplicationContextCodec.encodedSize(acknowledgement) ?? 0
+            ))
+            return
+        }
         guard session.isReachable else {
             session.transferUserInfo(acknowledgement)
             return
@@ -1700,26 +1931,33 @@ public final class WatchConnectivityTransport: NSObject, @unchecked Sendable, Wa
     }
 
     private func reportStatus() {
-        onStatusChange?(status)
+        currentHandlers().statusChange?(status)
     }
 
     private func deliverApplicationContextIfNeeded() {
         let context = receivedApplicationContext
         guard !context.isEmpty else { return }
+        let handlers = currentHandlers()
         if let data = context[Self.latestLinkSnapshotContextKey] as? Data {
-            onReceive?(data)
+            handlers.receive?(data)
         }
-        onApplicationContext?(context)
+        handlers.applicationContext?(context)
     }
 }
 
 extension WatchConnectivityTransport: WCSessionDelegate {
     public func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        if activationState == .activated {
+            LinkTemporaryTransferFile.removeAbandoned(
+                excluding: session.outstandingFileTransfers.map { $0.file.fileURL },
+                olderThan: Date().addingTimeInterval(-86_400)
+            )
+        }
         let currentStatus = status
         #if DEBUG
         print("[LinkCore] activationDidComplete state=\(activationState.rawValue) paired=\(currentStatus.isPaired) reachable=\(currentStatus.isReachable) installed=\(currentStatus.isWatchAppInstalled) error=\(error?.localizedDescription ?? "nil")")
         #endif
-        onStatusChange?(currentStatus)
+        currentHandlers().statusChange?(currentStatus)
         deliverApplicationContextIfNeeded()
     }
 
@@ -1728,27 +1966,28 @@ extension WatchConnectivityTransport: WCSessionDelegate {
         #if DEBUG
         print("[LinkCore] reachabilityDidChange reachable=\(currentStatus.isReachable)")
         #endif
-        onStatusChange?(currentStatus)
+        currentHandlers().statusChange?(currentStatus)
     }
 
     public func session(_ session: WCSession, didReceiveMessageData messageData: Data) {
-        onReceive?(messageData)
+        currentHandlers().receive?(messageData)
     }
 
     public func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         #if DEBUG
         print("[LinkCore] didReceiveMessage keys=\(message.keys.map { String(describing: $0) })")
         #endif
+        let handlers = currentHandlers()
         if message[Self.catchUpRequestMessageKey] != nil {
-            onCatchUpRequest?()
+            handlers.catchUpRequest?()
             return
         }
         if let ids = message[Self.clearPendingMessageKey] as? [String] {
-            onClearPendingRequest?(ids)
+            handlers.clearPendingRequest?(ids)
             return
         }
         if let datas = message[Self.pendingRecordsMessageKey] as? [Data] {
-            onPendingRecords?(datas)
+            handlers.pendingRecords?(datas)
             return
         }
     }
@@ -1757,27 +1996,28 @@ extension WatchConnectivityTransport: WCSessionDelegate {
         #if DEBUG
         print("[LinkCore] didReceiveUserInfo keys=\(userInfo.keys.map { String(describing: $0) })")
         #endif
+        let handlers = currentHandlers()
         if let ids = userInfo[Self.clearPendingMessageKey] as? [String] {
-            onClearPendingRequest?(ids)
+            handlers.clearPendingRequest?(ids)
             return
         }
         if let mutationsData = userInfo[Self.commonNameMutationsUserInfoKey] as? Data {
-            onCommonNameMutationsData?(mutationsData)
+            handlers.commonNameMutationsData?(mutationsData)
             return
         }
         if let acknowledgementData = userInfo[Self.commonNameMutationAckUserInfoKey] as? Data {
-            onCommonNameMutationAckData?(acknowledgementData)
+            handlers.commonNameMutationAckData?(acknowledgementData)
             return
         }
         if let recordData = userInfo[Self.watchRecordUserInfoKey] as? Data {
             #if DEBUG
             print("[LinkCore] didReceiveUserInfo: watchRecordUserInfoKey, size=\(recordData.count)")
             #endif
-            onWatchRecordData?(recordData)
+            handlers.watchRecordData?(recordData)
             return
         }
         guard let data = userInfo[Self.durableLinkPayloadKey] as? Data else { return }
-        onReceive?(data)
+        handlers.receive?(data)
     }
 
     /// watchOS/iOS delete the incoming temp file as soon as this delegate call
@@ -1790,7 +2030,7 @@ extension WatchConnectivityTransport: WCSessionDelegate {
             #endif
             return
         }
-        onReceivedFile?(data, file.metadata ?? [:])
+        currentHandlers().receivedFile?(data, file.metadata ?? [:])
     }
 
     public func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
@@ -1806,10 +2046,11 @@ extension WatchConnectivityTransport: WCSessionDelegate {
     }
 
     public func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        let handlers = currentHandlers()
         if let data = applicationContext[Self.latestLinkSnapshotContextKey] as? Data {
-            onReceive?(data)
+            handlers.receive?(data)
         }
-        onApplicationContext?(applicationContext)
+        handlers.applicationContext?(applicationContext)
     }
 
 #if os(iOS)

@@ -162,6 +162,13 @@ nonisolated final class GroupLocalPersistence: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         return read([String: GroupMatchContext].self, "contexts.json")?[sessionID]
     }
+    func hasActiveContext(sessionID: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let context = read([String: GroupMatchContext].self, "contexts.json")?[sessionID] else {
+            return false
+        }
+        return !tombstones().contains { $0.id == sessionID && $0.accountID == context.accountID }
+    }
     #if DEBUG
     /// Removes only a synthetic capture association under the same lock as ordinary context writes.
     func removeCaptureContext(sessionID: String, gameID: String) throws {

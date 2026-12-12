@@ -1,5 +1,5 @@
 import SwiftUI
-import PersistenceCore
+import ScoreCore
 
 // MARK: - 入口参数
 
@@ -35,6 +35,7 @@ nonisolated struct BilliardsEntryRequest: Identifiable, Sendable {
     var allowedMemberIDs: [String]? = nil
     /// 编排场景的场次序号（编辑第 N 场时用于按钮文案，0 表示新增）。
     var orderNo: Int = 0
+    var lineupClosesAt: Int64? = nil
     /// 冻结场次只能沿原规则续打或补记：玩法 chip 与席位只读，规则只给摘要，
     /// 不出现展开箭头与「调整」入口（对齐安卓 BilliardsRulesSummary）。
     var frozen: Bool { rules != nil && mode != .arrange }
@@ -240,6 +241,7 @@ struct GroupBilliardsEntryView: View {
                 next.config.goldenNine = setup.nineBallGoldenNine
                 next.config.smallGoldAllPay = setup.nineBallSmallGoldAllPay
                 next.config.goldRetainsBreak = setup.nineBallGoldRetainsBreak
+                next.config.folkBreakRule = setup.nineBallFolkBreakRule.flatMap(NineBallFolkBreakRule.init(rawValue:))
                 next.config.handoffEnabled = setup.nineBallHandoffEnabled
             } else {
                 next.config.thirdFoul = setup.nineBallThirdFoul
@@ -308,6 +310,12 @@ struct GroupBilliardsEntryView: View {
             )
         }
         .task { await prepare() }
+        .task(id: request.lineupClosesAt) {
+            activityNow = GroupActivityPolicy.now
+            if let closes = request.lineupClosesAt, await GroupActivityPolicy.waitForBoundary(closes) {
+                activityNow = GroupActivityPolicy.now
+            }
+        }
         .onChange(of: count) { _, value in
             if let activeSeat, activeSeat >= value { self.activeSeat = nil }
         }
@@ -610,8 +618,11 @@ struct GroupBilliardsEntryView: View {
         backendVariant != .folk || scores.prefix(count).allSatisfy { $0.isEmpty || Int($0) != nil }
     }
 
+    @State private var activityNow = GroupActivityPolicy.now
+
     private var canSubmit: Bool {
         guard ready else { return false }
+        if request.mode == .arrange, let closes = request.lineupClosesAt, activityNow >= closes { return false }
         if request.mode == .manual, backendVariant == .folk { return validFolkScores && netTotal == 0 }
         return true
     }
@@ -785,6 +796,8 @@ struct GroupBilliardsEntryView: View {
         do { try rules.validate() } catch { self.error = groupErrorMessage(error); return }
         let success = await store.perform {
             let lineup: GroupBilliardsLineup = try await store.repository.read("/\(detail.group.id)/activities/\(request.activityID ?? "")/lineup")
+            guard lineup.canManage && lineup.activity.canArrange(at: GroupActivityPolicy.now),
+                  store.matchesIdentity(account, revision: revision) else { throw GroupBilliardsError.result }
             var sessions = lineup.sessions.filter { $0.id != request.activitySessionID }.map(\.submission)
             let edited = lineup.sessions.first { $0.id == request.activitySessionID }
             let order = edited?.orderNo ?? ((sessions.map(\.orderNo).max() ?? 0) + 1)
@@ -860,8 +873,6 @@ struct GroupBilliardsEntryView: View {
                 onStart(variant.gameType, setup, local.key)
                 return
             }
-            let existing = try await ResumeSessionRepository().liveEntries()
-            guard existing.isEmpty else { throw GroupBilliardsError.unfinished }
             nonisolated struct Game: Encodable, Sendable {
                 var clientSessionId: String; var rules: GroupBilliardsRules; var participants: [GroupBilliardsParticipant]
                 var activityId: String?; var activitySessionId: String?
@@ -976,7 +987,7 @@ struct BilliardsRuleDetailFields: View {
             }
         } else {
             Toggle(billiardsText("all_pay"), isOn: flag(\.smallGoldAllPay)).font(GroupTypography.body).tint(Theme.primary)
-            Toggle(billiardsText("retains_break"), isOn: flag(\.goldRetainsBreak)).font(GroupTypography.body).tint(Theme.primary)
+            NineBallFolkBreakPicker(selection: $rules.config.effectiveFolkBreakRule).font(GroupTypography.body).tint(Theme.primary)
             Toggle(billiardsText("handoff"), isOn: flag(\.handoffEnabled)).font(GroupTypography.body).tint(Theme.primary)
         }
         if inlineOpening && rules.playerCount > 1 {
@@ -1064,7 +1075,7 @@ struct GroupBilliardsRulesFields: View {
                 if rules.knownVariant == .folk {
                     Stepper("\(billiardsText("golden")): \(rules.config.goldenNine ?? 4)", value: value(\.goldenNine), in: 1...99)
                     Toggle(billiardsText("all_pay"), isOn: flag(\.smallGoldAllPay))
-                    Toggle(billiardsText("retains_break"), isOn: flag(\.goldRetainsBreak))
+                    NineBallFolkBreakPicker(selection: $rules.config.effectiveFolkBreakRule)
                     Toggle(billiardsText("handoff"), isOn: flag(\.handoffEnabled))
                 } else {
                     Stepper("\(billiardsText("third_foul")): \(rules.config.thirdFoul ?? 10)", value: value(\.thirdFoul), in: 1...99)
@@ -1102,7 +1113,7 @@ extension GroupBilliardsRules {
     @MainActor var summary: String {
         let title = knownVariant?.title ?? billiardsText("unsupported"), c = config
         switch knownVariant {
-        case .folk: return title + " · " + String(format: billiardsText("folk_rules"), playerCount, c.foul ?? 0, c.normalWin ?? 0, c.smallGold ?? 0, c.bigGold ?? 0) + " · " + billiardsText(c.smallGoldAllPay == true ? "all_pay" : "breaker_pays") + " · " + String(format: billiardsText("golden_nine"), c.goldenNine ?? 0) + (c.goldRetainsBreak == true ? " · " + billiardsText("retains_break") : "") + (c.handoffEnabled == true ? " · " + billiardsText("handoff") : "")
+        case .folk: return title + " · " + String(format: billiardsText("folk_rules"), playerCount, c.foul ?? 0, c.normalWin ?? 0, c.smallGold ?? 0, c.bigGold ?? 0) + " · " + billiardsText(c.smallGoldAllPay == true ? "all_pay" : "breaker_pays") + " · " + String(format: billiardsText("golden_nine"), c.goldenNine ?? 0) + " · " + c.effectiveFolkBreakRule.title + (c.handoffEnabled == true ? " · " + billiardsText("handoff") : "")
         case .tournament: return title + " · " + String(format: billiardsText("tournament_rules"), c.totalRacks ?? 0, c.foul ?? 0, c.normalWin ?? 0, c.smallGold ?? 0, c.bigGold ?? 0) + " · \(c.thirdFoul ?? 0) · " + billiardsText(c.breakRule == "alternate" ? "alternate" : "winner_breaks")
         case .eight: return title + " · " + String(format: billiardsText("eight_rules"), c.targetRacks ?? 0, c.handicapRacks ?? 0) + " · " + Self.beneficiaryLabel(c.handicapBeneficiary)
         case .snooker: return title + " · " + String(format: billiardsText("snooker_rules"), c.maxFrames ?? 1)
@@ -1119,9 +1130,10 @@ extension GroupBilliardsRules {
     }
 }
 
-private struct BilliardsScoreSeat: Identifiable { let id: Int }
+/// 民间追分逐人记分面板：补记页与赛果更正页共用，避免两套正负分输入口径。
+struct BilliardsScoreSeat: Identifiable { let id: Int }
 
-private struct BilliardsScorePanel: View {
+struct BilliardsScorePanel: View {
     let name: String
     @Binding var score: String
     @Environment(\.dismiss) private var dismiss

@@ -1321,6 +1321,79 @@ final class ScoreboardDisplayTests: XCTestCase {
         XCTAssertEqual(DisplayStateWireCodec.decode(prepareWire)?.rest?.phase, "preparation")
     }
 
+    /// 休息帧的总时长必须跨帧稳定：安卓/鸿蒙接收端用 endsAt-startedAt 当总时长画进度条，
+    /// iOS 若每帧把 startedAt 重锚成 now，进度条会在每次发布后回满。
+    func testOfficialBreakWireKeepsDurationStableAcrossFrames() throws {
+        func restFrame(duration: Int?, remaining: Int, now: Int64, phase: String = "countdown") throws -> [String: Any] {
+            var state = fixture(gameID: "badminton", score: 8)
+            state.rest = ScoreboardDisplayRest(
+                kind: "game_break",
+                phase: phase,
+                remainingSeconds: remaining,
+                isRunning: true,
+                updatedWallClockMilliseconds: now,
+                sport: "badminton",
+                afterAction: "advance_and_exchange",
+                durationSeconds: duration
+            )
+            let wire = try XCTUnwrap(DisplayStateWireCodec.encode(state, atWallClockMilliseconds: now))
+            return try XCTUnwrap(wire["rest"] as? [String: Any])
+        }
+
+        let t0: Int64 = 1_000_000
+        let first = try restFrame(duration: 60, remaining: 58, now: t0)
+        let firstStarted = try XCTUnwrap(first["startedAt"] as? Int64)
+        let firstEnds = try XCTUnwrap(first["endsAt"] as? Int64)
+        XCTAssertEqual(firstEnds, t0 + 58_000)
+        XCTAssertEqual(firstEnds - firstStarted, 60_000)
+
+        // 5 秒后再发布一帧：结束时刻与总时长都保持不变，不把本帧剩余当成总时长。
+        let later = try restFrame(duration: 60, remaining: 53, now: t0 + 5_000)
+        let laterStarted = try XCTUnwrap(later["startedAt"] as? Int64)
+        let laterEnds = try XCTUnwrap(later["endsAt"] as? Int64)
+        XCTAssertEqual(laterEnds, firstEnds)
+        XCTAssertEqual(laterStarted, firstStarted)
+        XCTAssertEqual(laterEnds - laterStarted, 60_000)
+
+        let legacy = try restFrame(duration: nil, remaining: 58, now: t0)
+        XCTAssertEqual(legacy["startedAt"] as? Int64, t0)
+        let roundedDuration = try restFrame(duration: 57, remaining: 58, now: t0)
+        XCTAssertEqual(roundedDuration["startedAt"] as? Int64, t0)
+        let oversizedDuration = try restFrame(duration: Int.max, remaining: 58, now: t0)
+        XCTAssertEqual(oversizedDuration["startedAt"] as? Int64, 0)
+
+        // 解码回填 durationSeconds 后可再次稳定编码（本地编码 → 解码 → 再编码幂等）。
+        var state = fixture(gameID: "badminton", score: 8)
+        state.rest = ScoreboardDisplayRest(
+            kind: "game_break",
+            phase: "countdown",
+            remainingSeconds: 58,
+            isRunning: true,
+            updatedWallClockMilliseconds: t0,
+            sport: "badminton",
+            durationSeconds: 60
+        )
+        let decoded = try XCTUnwrap(
+            DisplayStateWireCodec.decode(try XCTUnwrap(DisplayStateWireCodec.encode(state, atWallClockMilliseconds: t0)))
+        )
+        XCTAssertEqual(decoded.rest?.durationSeconds, 60)
+        let reencodedWire = try XCTUnwrap(DisplayStateWireCodec.encode(decoded, atWallClockMilliseconds: t0))
+        let reencoded = try XCTUnwrap(reencodedWire["rest"] as? [String: Any])
+        XCTAssertEqual(
+            (try XCTUnwrap(reencoded["endsAt"] as? Int64)) - (try XCTUnwrap(reencoded["startedAt"] as? Int64)),
+            60_000
+        )
+
+        // 准备阶段同样按已知总时长回推起点：进度条按 prepareRemaining/total 递减而非回满。
+        let prepare = try restFrame(duration: 5, remaining: 3, now: t0, phase: "preparation")
+        let prepareStarted = try XCTUnwrap(prepare["startedAt"] as? Int64)
+        let prepareEnds = try XCTUnwrap(prepare["endsAt"] as? Int64)
+        XCTAssertEqual(prepare["phase"] as? String, "prepare")
+        XCTAssertEqual(prepare["remainingMs"] as? Int, 0)
+        XCTAssertEqual(prepare["prepareRemaining"] as? Int, 3)
+        XCTAssertEqual(prepareEnds - prepareStarted, 5_000)
+    }
+
     func testTableTennisAdministrativeFieldsSurviveWhitelistAndSideMapping() throws {
         var state = fixture(gameID: "pingpong", score: 7)
         state.sportState = [
@@ -1805,6 +1878,539 @@ final class ScoreboardDisplayTests: XCTestCase {
             .shotTrainingGrid
         default:
             .twoSide
+        }
+    }
+
+    func testSetupDialogLayoutParityAndBottomClearanceOnCompactSE() throws {
+        final class MeasureBox {
+            var maxDialogHeight: CGFloat = 0
+            var cardFrame: CGRect = .zero
+        }
+        struct ProbeItem: Identifiable { let id = UUID() }
+        final class ItemBox { var value: ProbeItem? = ProbeItem() }
+        let watchLink = PhoneWatchLinkService(
+            transport: FakeWatchLinkTransport(),
+            contextStore: InMemoryLinkDataStore(),
+            outboxStore: InMemoryLinkDataStore()
+        )
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+
+        func measure(
+            @ViewBuilder build: (_ item: Binding<ProbeItem?>, _ box: MeasureBox) -> some View
+        ) -> MeasureBox {
+            let box = MeasureBox()
+            let window: UIWindow
+            if let scene {
+                window = UIWindow(windowScene: scene)
+                window.frame = CGRect(x: 0, y: 0, width: 375, height: 667)
+            } else {
+                window = UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
+            }
+            let itemBox = ItemBox()
+            let binding = Binding<ProbeItem?>(get: { itemBox.value }, set: { itemBox.value = $0 })
+            let root = build(binding, box).environment(watchLink)
+            let controller = UIHostingController(rootView: root)
+            window.rootViewController = controller
+            window.makeKeyAndVisible()
+            controller.view.frame = window.bounds
+            controller.view.layoutIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.35))
+            controller.view.layoutIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            window.rootViewController = nil
+            window.isHidden = true
+            return box
+        }
+
+        func probedPresenter(item: Binding<ProbeItem?>, alignment: Alignment, box: MeasureBox, game: jifen.GameType) -> some View {
+            CenteredSetupDialogPresenter(item: item, alignment: alignment) { _, dismiss, maxH in
+                Group {
+                    if game == .multiScoreboard {
+                        MultiScoreSetupDialogView(gameType: .multiScoreboard, maxDialogHeight: maxH, onConfirm: { _ in }, onCancel: dismiss)
+                    } else {
+                        SportsSetupDialogView(gameType: game, defaultTeam1Name: "A", defaultTeam2Name: "B", maxDialogHeight: maxH, onConfirm: { _ in }, onCancel: dismiss)
+                    }
+                }
+                .background {
+                    GeometryReader { g in
+                        Color.clear.onAppear {
+                            box.maxDialogHeight = maxH
+                            box.cardFrame = g.frame(in: .global)
+                        }
+                        .onChange(of: g.frame(in: .global)) { _, f in
+                            box.maxDialogHeight = maxH
+                            box.cardFrame = f
+                        }
+                    }
+                }
+            }
+        }
+
+        let homePingpong = measure { item, box in
+            TabView {
+                NavigationStack {
+                    Color.clear.navigationBarHidden(true)
+                        .overlay { probedPresenter(item: item, alignment: .center, box: box, game: .pingpong) }
+                }
+                .tabItem { Label("Home", systemImage: "house.fill") }
+            }
+        }
+
+        let insideNavPingpong = measure { item, box in
+            TabView {
+                NavigationStack {
+                    Color.clear
+                        .navigationTitle("计分")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .overlay { probedPresenter(item: item, alignment: .center, box: box, game: .pingpong) }
+                }
+                .tabItem { Label("Score", systemImage: "sportscourt.fill") }
+            }
+        }
+
+        let outsideNavPingpong = measure { item, box in
+            TabView {
+                NavigationStack {
+                    Color.clear
+                        .navigationTitle("计分")
+                        .navigationBarTitleDisplayMode(.inline)
+                }
+                .overlay { probedPresenter(item: item, alignment: .center, box: box, game: .pingpong) }
+                .tabItem { Label("Score", systemImage: "sportscourt.fill") }
+            }
+        }
+
+        XCTAssertEqual(outsideNavPingpong.maxDialogHeight, homePingpong.maxDialogHeight, accuracy: 1.0)
+        XCTAssertGreaterThan(outsideNavPingpong.maxDialogHeight, insideNavPingpong.maxDialogHeight + 20)
+
+        let recordCenterPingpong = measure { item, box in
+            TabView {
+                NavigationStack {
+                    ZStack { Color.clear }
+                        .background(Theme.backgroundColor)
+                        .navigationTitle("乒乓球")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar(.hidden, for: .tabBar)
+                        .overlay { probedPresenter(item: item, alignment: .center, box: box, game: .pingpong) }
+                }
+                .tabItem { Label("Records", systemImage: "list.bullet") }
+            }
+        }
+
+        let recordBottomMultiscore = measure { item, box in
+            TabView {
+                NavigationStack {
+                    ZStack { Color.clear }
+                        .background(Theme.backgroundColor)
+                        .navigationTitle("多人计分")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar(.hidden, for: .tabBar)
+                        .overlay { probedPresenter(item: item, alignment: .bottom, box: box, game: .multiScoreboard) }
+                }
+                .tabItem { Label("Records", systemImage: "list.bullet") }
+            }
+        }
+
+        for (name, measured) in [("center_pingpong", recordCenterPingpong), ("bottom_multiscore", recordBottomMultiscore)] {
+            XCTAssertGreaterThanOrEqual(measured.cardFrame.minY, 16, "\(name) top clipped")
+            XCTAssertGreaterThanOrEqual(667 - measured.cardFrame.maxY, 16, "\(name) touches bottom edge")
+        }
+    }
+
+    func testNewGameDialogUsesIndependentScrollOffsetPerTab() throws {
+        func findView<T: UIView>(_ type: T.Type, in root: UIView) -> T? {
+            if let match = root as? T, match.window != nil, !match.isHidden, match.bounds.height > 0 {
+                return match
+            }
+            for child in root.subviews {
+                if let found = findView(type, in: child) {
+                    return found
+                }
+            }
+            return nil
+        }
+
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let window: UIWindow
+        if let scene {
+            window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 375, height: 667)
+        } else {
+            window = UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
+        }
+        defer { window.isHidden = true }
+
+        let controller = UIHostingController(rootView: NewGameDialogView())
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        controller.view.frame = window.bounds
+        controller.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.35))
+
+        let segmented = try XCTUnwrap(findView(UISegmentedControl.self, in: controller.view))
+        XCTAssertEqual(segmented.numberOfSegments, 2)
+        XCTAssertEqual(segmented.selectedSegmentIndex, 0)
+
+        let scoreScrollView = try XCTUnwrap(findView(UIScrollView.self, in: controller.view))
+        XCTAssertGreaterThan(scoreScrollView.contentSize.height, scoreScrollView.bounds.height)
+        let maxScoreOffsetY = scoreScrollView.contentSize.height - scoreScrollView.bounds.height + scoreScrollView.adjustedContentInset.bottom
+        scoreScrollView.setContentOffset(CGPoint(x: 0, y: maxScoreOffsetY), animated: false)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertGreaterThan(scoreScrollView.contentOffset.y, 100)
+
+        segmented.selectedSegmentIndex = 1
+        segmented.sendActions(for: .valueChanged)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.35))
+        controller.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+
+        let timerScrollView = try XCTUnwrap(findView(UIScrollView.self, in: controller.view))
+        let topOffsetFromTop = timerScrollView.contentOffset.y + timerScrollView.adjustedContentInset.top
+        XCTAssertLessThanOrEqual(abs(topOffsetFromTop), 1.0, "Timer tab should stay scrolled at top, not inherit score offset \(scoreScrollView.contentOffset.y)")
+
+        segmented.selectedSegmentIndex = 0
+        segmented.sendActions(for: .valueChanged)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        let restoredScoreScrollView = try XCTUnwrap(findView(UIScrollView.self, in: controller.view))
+        XCTAssertGreaterThan(restoredScoreScrollView.contentSize.height, restoredScoreScrollView.bounds.height)
+    }
+
+    func testScoreboardTemplateKeepsOverlaysAndPhotoClockStableWhenMenuOpens() throws {
+        final class OverlayFrameBox {
+            var frame: CGRect = .zero
+            var renderCount = 0
+        }
+
+        func measureTemplateOverlay(
+            gameType: jifen.GameType,
+            controller: BaseScoreboardController,
+            viewModel: BaseScoreViewModel,
+            initialShowMenu: Bool
+        ) throws -> OverlayFrameBox {
+            let box = OverlayFrameBox()
+            let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 667, height: 375)
+            let view = ScoreboardTemplate(
+                config: TemplateConfig(
+                    gameType: gameType,
+                    controller: controller,
+                    viewModel: viewModel,
+                    scoreFontSize: 120,
+                    contentOverlayProvider: { _, _ in
+                        AnyView(
+                            Color.clear
+                                .frame(height: 44)
+                                .background {
+                                    GeometryReader { g in
+                                        Color.clear
+                                            .onAppear {
+                                                box.renderCount += 1
+                                                box.frame = g.frame(in: .global)
+                                            }
+                                            .onChange(of: g.frame(in: .global)) { _, f in
+                                                box.frame = f
+                                            }
+                                    }
+                                }
+                        )
+                    }
+                ),
+                initialShowMenu: initialShowMenu
+            )
+            let hosting = UIHostingController(rootView: view)
+            window.rootViewController = hosting
+            window.makeKeyAndVisible()
+            hosting.view.frame = window.bounds
+            hosting.view.layoutIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+            hosting.view.layoutIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            window.rootViewController = nil
+            window.isHidden = true
+            return box
+        }
+
+        let football5v5StyleID = ScoreboardStyleID(gameType: .football5v5)
+        let prefs = PreferencesManager.shared
+        prefs.setScoreboardStyleProfilePreview(.photoTheme(for: football5v5StyleID), for: football5v5StyleID)
+        defer { prefs.setScoreboardStyleProfilePreview(nil, for: football5v5StyleID) }
+
+        let photoClosed = try measureTemplateOverlay(
+            gameType: .football5v5,
+            controller: .football(gameType: .football5v5),
+            viewModel: FootballViewModel(gameType: .football5v5),
+            initialShowMenu: false
+        )
+        let photoOpen = try measureTemplateOverlay(
+            gameType: .football5v5,
+            controller: .football(gameType: .football5v5),
+            viewModel: FootballViewModel(gameType: .football5v5),
+            initialShowMenu: true
+        )
+        XCTAssertGreaterThan(photoClosed.renderCount, 0)
+        XCTAssertGreaterThan(photoOpen.renderCount, 0, "Photo-theme football clockControls should stay mounted when menu opens")
+        XCTAssertGreaterThan(photoOpen.frame.height, 40)
+        XCTAssertEqual(photoOpen.frame.minY, photoClosed.frame.minY, accuracy: 0.5)
+        XCTAssertEqual(photoOpen.frame.height, photoClosed.frame.height, accuracy: 0.5)
+
+        prefs.setScoreboardStyleProfilePreview(.default(for: football5v5StyleID, theme: .defaultTheme), for: football5v5StyleID)
+        let nonPhotoConfigs: [(jifen.GameType, BaseScoreboardController, BaseScoreViewModel)] = [
+            (.football5v5, .football(gameType: .football5v5), FootballViewModel(gameType: .football5v5)),
+            (.boxing, .boxing(), BoxingViewModel(controller: .boxing())),
+            (.archery, .archery(), ArcheryViewModel(controller: .archery()))
+        ]
+        for (gameType, controller, viewModel) in nonPhotoConfigs {
+            let closed = try measureTemplateOverlay(
+                gameType: gameType,
+                controller: controller,
+                viewModel: viewModel,
+                initialShowMenu: false
+            )
+            let open = try measureTemplateOverlay(
+                gameType: gameType,
+                controller: controller,
+                viewModel: viewModel,
+                initialShowMenu: true
+            )
+            XCTAssertGreaterThan(closed.renderCount, 0, "\(gameType) overlay missing when menu closed")
+            XCTAssertGreaterThan(open.renderCount, 0, "\(gameType) overlay unmounted when menu opens")
+            XCTAssertGreaterThan(open.frame.height, 40, "\(gameType) overlay frame collapsed")
+            XCTAssertEqual(open.frame.minY, closed.frame.minY, accuracy: 0.5, "\(gameType) overlay minY shifted on menu open")
+            XCTAssertEqual(open.frame.height, closed.frame.height, accuracy: 0.5, "\(gameType) overlay height changed on menu open")
+        }
+    }
+
+    func testTennisScoreboardMenuLayerOrderAndChromeStability() throws {
+        XCTAssertLessThan(TennisScoreboardLayerZIndex.chrome, TennisScoreboardLayerZIndex.menu)
+        XCTAssertLessThan(TennisScoreboardLayerZIndex.tieBreak, TennisScoreboardLayerZIndex.gameOver)
+        XCTAssertLessThan(TennisScoreboardLayerZIndex.gameOver, TennisScoreboardLayerZIndex.menu)
+        XCTAssertLessThan(TennisScoreboardLayerZIndex.menu, TennisScoreboardLayerZIndex.officialBreak)
+        XCTAssertLessThan(TennisScoreboardLayerZIndex.officialBreak, TennisScoreboardLayerZIndex.toast)
+
+        let watchLink = PhoneWatchLinkService()
+        for horizontalSizeClass: UserInterfaceSizeClass in [.compact, .regular] {
+            for initialShowMenu in [false, true] {
+                let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+                let window = UIWindow(windowScene: scene)
+                window.frame = CGRect(x: 0, y: 0, width: 667, height: 375)
+                let view = TennisScoreboardView(initialShowMenu: initialShowMenu)
+                    .environment(\.horizontalSizeClass, horizontalSizeClass)
+                    .environment(watchLink)
+                let hosting = UIHostingController(rootView: view)
+                window.rootViewController = hosting
+                window.makeKeyAndVisible()
+                hosting.view.frame = window.bounds
+                hosting.view.layoutIfNeeded()
+                RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+                XCTAssertEqual(hosting.view.bounds.size, CGSize(width: 667, height: 375))
+                window.rootViewController = nil
+                window.isHidden = true
+            }
+        }
+    }
+
+    func testBasketballThreeXThreeLayoutRendersCleanlyOnCompactSE() throws {
+        let state = BasketballMatchEngine.initial(leftName: "主队", rightName: "客队", gameMode: .threeXThree)
+        let limit = BasketballMatchEngine.foulDisplayLimit(state)
+        XCTAssertEqual(limit, 10)
+        XCTAssertEqual(
+            BasketballTeamPanelStatsLayout.foulDotRows(limit: limit),
+            [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]
+        )
+
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 667, height: 375)
+        let view = BasketballScoreboardView(
+            initialSetup: SportsSetupResult(
+                team1Name: "主队",
+                team2Name: "客队",
+                basketballMode: "three_x_three"
+            )
+        )
+        let hosting = UIHostingController(rootView: view)
+        window.rootViewController = hosting
+        window.makeKeyAndVisible()
+        hosting.view.frame = window.bounds
+        hosting.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        XCTAssertEqual(hosting.view.bounds.size, CGSize(width: 667, height: 375))
+        window.rootViewController = nil
+        window.isHidden = true
+    }
+
+    func testEightBallLocalizedName() throws {
+        let zhHansPath = try XCTUnwrap(Bundle.main.path(forResource: "zh-Hans", ofType: "lproj"))
+        let zhHantPath = try XCTUnwrap(Bundle.main.path(forResource: "zh-Hant", ofType: "lproj"))
+        let zhHansBundle = try XCTUnwrap(Bundle(path: zhHansPath))
+        let zhHantBundle = try XCTUnwrap(Bundle(path: zhHantPath))
+        XCTAssertEqual(
+            NSLocalizedString("game_eight_ball", bundle: zhHansBundle, comment: ""),
+            "黑八抢局"
+        )
+        XCTAssertEqual(
+            NSLocalizedString("game_eight_ball", bundle: zhHantBundle, comment: ""),
+            "黑八搶局"
+        )
+
+    }
+
+    func testScoreboardHostsRenderToastAboveMenuDialog() throws {
+        XCTAssertLessThan(NineBallScoreboardLayerZIndex.chaseDialog, NineBallScoreboardLayerZIndex.transferDialog)
+        XCTAssertLessThan(NineBallScoreboardLayerZIndex.transferDialog, NineBallScoreboardLayerZIndex.breakerPicker)
+        XCTAssertLessThan(NineBallScoreboardLayerZIndex.breakerPicker, NineBallScoreboardLayerZIndex.breakerIntro)
+        XCTAssertLessThan(NineBallScoreboardLayerZIndex.breakerIntro, NineBallScoreboardLayerZIndex.toast)
+
+        func renderPNGImage(for rootView: AnyView) throws -> CGImage {
+            let size = CGSize(width: 667, height: 375)
+            let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(origin: .zero, size: size)
+            let hosting = UIHostingController(rootView: rootView)
+            window.rootViewController = hosting
+            window.makeKeyAndVisible()
+            hosting.view.frame = window.bounds
+            hosting.view.layoutIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.35))
+            XCTAssertEqual(hosting.view.bounds.size, size)
+            let format = UIGraphicsImageRendererFormat.default()
+            format.scale = 1
+            let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                hosting.view.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            window.rootViewController = nil
+            window.isHidden = true
+            return try XCTUnwrap(image.cgImage)
+        }
+
+        func rgbaBytes(from cgImage: CGImage) throws -> [UInt8] {
+            let width = cgImage.width
+            let height = cgImage.height
+            let bytesPerRow = width * 4
+            var buffer = [UInt8](repeating: 0, count: height * bytesPerRow)
+            let colorSpace = CGColorSpaceCreateDeviceRGB()
+            let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+            let context = try XCTUnwrap(CGContext(
+                data: &buffer,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: bytesPerRow,
+                space: colorSpace,
+                bitmapInfo: bitmapInfo
+            ))
+            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return buffer
+        }
+
+        func countUnoccludedWhiteToastPixels(menuOnly: CGImage, menuAndToast: CGImage) throws -> Int {
+            XCTAssertEqual(menuOnly.width, menuAndToast.width)
+            XCTAssertEqual(menuOnly.height, menuAndToast.height)
+            let width = menuAndToast.width
+            let base = try rgbaBytes(from: menuOnly)
+            let withToast = try rgbaBytes(from: menuAndToast)
+            var count = 0
+            // ToastView sits centered near the bottom edge (56pt from bottom on 667x375).
+            // Any white toast text occluded by MenuDialog (#202124) yields zero diff, and any
+            // white text dimmed behind menuScrim (black 0.54) stays below channel intensity ~118.
+            // Only a ToastView layered above MenuDialog produces newly painted near-white pixels.
+            for y in 240..<min(345, menuAndToast.height) {
+                for x in 180..<min(487, width) {
+                    let i = (y * width + x) * 4
+                    let r1 = Int(withToast[i])
+                    let g1 = Int(withToast[i + 1])
+                    let b1 = Int(withToast[i + 2])
+                    let r0 = Int(base[i])
+                    let g0 = Int(base[i + 1])
+                    let b0 = Int(base[i + 2])
+                    let isNearWhite = r1 >= 210 && g1 >= 210 && b1 >= 210
+                    let delta = max(abs(r1 - r0), max(abs(g1 - g0), abs(b1 - b0)))
+                    if isNearWhite && delta >= 60 {
+                        count += 1
+                    }
+                }
+            }
+            return count
+        }
+
+        let watchLink = PhoneWatchLinkService()
+        let hosts: [(String, (String?) -> AnyView)] = [
+            (
+                "BasketballScoreboardView",
+                { toast in
+                    AnyView(
+                        BasketballScoreboardView(
+                            initialShowMenu: true,
+                            initialToastMessage: toast
+                        )
+                        .environment(watchLink)
+                    )
+                }
+            ),
+            (
+                "TwoSideScoreboardScaffold",
+                { toast in
+                    AnyView(
+                        TwoSideScoreboardScaffold(
+                            gameType: .eightBall,
+                            leftName: "玩家1",
+                            rightName: "玩家2",
+                            leftScore: "0",
+                            rightScore: "0",
+                            leftDetail: nil,
+                            rightDetail: nil,
+                            finished: false,
+                            onLeftTap: {},
+                            onRightTap: {},
+                            onUndo: { false },
+                            onReset: {},
+                            onExchange: {},
+                            onBack: {},
+                            initialShowMenu: true,
+                            initialToastMessage: toast
+                        ) { _, _ in
+                            EmptyView()
+                        }
+                        .environment(watchLink)
+                    )
+                }
+            ),
+            (
+                "ShotTrainingScoreboardView",
+                { toast in
+                    AnyView(
+                        ShotTrainingScoreboardView(
+                            initialShowMenu: true,
+                            initialToastMessage: toast
+                        )
+                        .environment(watchLink)
+                    )
+                }
+            ),
+            (
+                "NineBallChaseScoreboardView",
+                { toast in
+                    AnyView(
+                        NineBallChaseScoreboardView(
+                            initialShowMenu: true,
+                            initialToastMessage: toast
+                        )
+                        .environment(watchLink)
+                    )
+                }
+            )
+        ]
+
+        for (label, makeHost) in hosts {
+            let menuOnly = try renderPNGImage(for: makeHost(nil))
+            let menuAndToast = try renderPNGImage(for: makeHost("再按一次换边"))
+            let whiteToastPixels = try countUnoccludedWhiteToastPixels(menuOnly: menuOnly, menuAndToast: menuAndToast)
+            XCTAssertGreaterThan(
+                whiteToastPixels,
+                40,
+                "\(label) rendered ToastView behind MenuDialog (whiteToastPixels=\(whiteToastPixels))"
+            )
         }
     }
 }

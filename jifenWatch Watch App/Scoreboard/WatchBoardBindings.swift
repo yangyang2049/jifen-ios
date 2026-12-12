@@ -199,6 +199,7 @@ enum WatchBoardBindings {
 
     private static func rallyEmoji(_ gameType: GameType) -> String {
         switch gameType {
+        case .volleyball, .beachVolleyball, .airVolleyball: return "🏐"
         case .badminton, .badmintonDoubles, .shuttlecock: return "🏸"
         case .pingpong, .pingpongDoubles: return "🏓"
         case .pickleball, .pickleballDoubles: return "🏓"

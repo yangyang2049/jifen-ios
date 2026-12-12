@@ -125,7 +125,7 @@ struct MultiScoreboardStylePicker: View {
             } actions: {
                 Button { dismiss() } label: {
                     Text(NSLocalizedString("done", value: "完成", comment: "Done"))
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Theme.textOnPrimary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 44)

@@ -17,7 +17,7 @@ struct WatchPhoneLinkView: View {
             .padding(.bottom, 12)
         }
         .background(WatchTheme.background)
-        .navigationTitle(NSLocalizedString("watch_phone_link_title", value: "手机联动", comment: ""))
+        .navigationTitle(NSLocalizedString("watch_phone_link_title", tableName: "WatchLinkSettings", value: "Phone Link", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             linkService.refreshConnectivity()

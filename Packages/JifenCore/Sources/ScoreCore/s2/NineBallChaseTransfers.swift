@@ -71,7 +71,8 @@ extension NineBallChaseReducer {
         }
         next.playerCounts[player][index] += 1
         if kind.endsRack {
-            let retains = (kind == .bigGold || kind == .goldenNine) && state.config.goldRetainsBreak
+            let rule = state.config.effectiveFolkBreakRule
+            let retains = rule == .winner || (rule == .goldOnly && (kind == .bigGold || kind == .goldenNine))
             next.breakerPlayer = retains ? player : (player + 1) % state.playerCount
             next.roundNumber += 1
             next.currentShooter = next.breakerPlayer

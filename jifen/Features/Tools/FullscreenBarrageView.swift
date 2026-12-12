@@ -3,6 +3,7 @@ import UIKit
 
 struct FullscreenBarrageOverlayPadding: Equatable {
     let top: CGFloat
+    let bottom: CGFloat
     let leading: CGFloat
     let trailing: CGFloat
 }
@@ -18,14 +19,15 @@ enum FullscreenBarrageOverlayLayout {
         rotatesContentClockwise: Bool
     ) -> FullscreenBarrageOverlayPadding {
         // When the display surface is rotated clockwise inside a resizable
-        // iPad window, its logical top/leading/trailing edges map to the
-        // window's right/top/bottom edges respectively.
+        // iPad window, logical top/bottom map to the window's right/left.
         let logicalTop = rotatesContentClockwise ? safeAreaInsets.right : safeAreaInsets.top
+        let logicalBottom = rotatesContentClockwise ? safeAreaInsets.left : safeAreaInsets.bottom
         let logicalLeading = rotatesContentClockwise ? safeAreaInsets.top : safeAreaInsets.left
         let logicalTrailing = rotatesContentClockwise ? safeAreaInsets.bottom : safeAreaInsets.right
 
         return FullscreenBarrageOverlayPadding(
             top: max(0, logicalTop) + extraClearance,
+            bottom: max(0, logicalBottom) + extraClearance,
             leading: max(minimumHorizontalPadding, max(0, logicalLeading) + extraClearance),
             trailing: max(minimumHorizontalPadding, max(0, logicalTrailing) + extraClearance)
         )
@@ -86,6 +88,7 @@ struct FullscreenBarrageView: View {
         }
         .onAppear(perform: prepareOrientation)
         .onDisappear(perform: restoreOrientation)
+        .keepsScreenAwake(isRunning)
         .preferredColorScheme(colorSchemeForBackground)
     }
 
@@ -207,9 +210,11 @@ struct FullscreenBarrageView: View {
                     .foregroundStyle(textColor)
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.2)
-                    .padding(24)
+                    .padding(.leading, max(24, overlayPadding.leading))
+                    .padding(.trailing, max(24, overlayPadding.trailing))
+                    .padding(.top, max(24, overlayPadding.top))
+                    .padding(.bottom, max(24, overlayPadding.bottom))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .ignoresSafeArea()
             } else {
                 scrollingText(width: width)
                     .ignoresSafeArea()

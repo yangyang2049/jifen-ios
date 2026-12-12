@@ -16,6 +16,9 @@ public struct WatchReplayCheckpoint<State> {
     public fileprivate(set) var effectiveEpochMilliseconds: Int64
     public fileprivate(set) var pendingOperations: [WatchPendingOperation]
     public fileprivate(set) var excludedScoringOperationCount: Int
+    /// 权威端最近一次声明的新可撤销目标（L-P1-3）。checkpoint 安装重置本地
+    /// 重放步后据此判断手机端是否仍有可撤销目标；旧对端载荷为 nil。
+    public fileprivate(set) var latestUndoableOperationId: UUID?
 
     public init(handle: LinkedMatchHandle, confirmedState: State, initialEpochMilliseconds: Int64) {
         self.handle = handle
@@ -25,6 +28,7 @@ public struct WatchReplayCheckpoint<State> {
         self.effectiveEpochMilliseconds = initialEpochMilliseconds
         self.pendingOperations = []
         self.excludedScoringOperationCount = 0
+        self.latestUndoableOperationId = nil
     }
 }
 
@@ -210,6 +214,7 @@ public struct WatchOptimisticReplayEngine<State> {
         next.confirmedState = state
         next.committedRevision = commit.committedRevision
         next.effectiveEpochMilliseconds = commit.effectiveEpochMilliseconds
+        next.latestUndoableOperationId = commit.latestUndoableOperationId
         try save(next, persist: persist)
         return .advanced
     }
@@ -227,6 +232,12 @@ public struct WatchOptimisticReplayEngine<State> {
             guard authority.watchClientSeq == checkpoint.watchClientSeq,
                   authority.effectiveEpochMilliseconds == checkpoint.effectiveEpochMilliseconds else { return .needsResync }
             if try LinkStateHash.snapshot(snapshot(checkpoint.confirmedState)) == authority.stateHash {
+                if checkpoint.latestUndoableOperationId != authority.latestUndoableOperationId {
+                    var next = checkpoint
+                    next.latestUndoableOperationId = authority.latestUndoableOperationId
+                    try save(next, persist: persist)
+                    return .advanced
+                }
                 return .alreadyConfirmed
             }
         }
@@ -262,6 +273,7 @@ public struct WatchOptimisticReplayEngine<State> {
         next.watchClientSeq = authority.watchClientSeq
         next.effectiveEpochMilliseconds = authority.effectiveEpochMilliseconds
         next.pendingOperations.removeAll { $0.operation.clientSeq <= authority.watchClientSeq }
+        next.latestUndoableOperationId = authority.latestUndoableOperationId
         try save(next, persist: persist)
         return .advanced
     }

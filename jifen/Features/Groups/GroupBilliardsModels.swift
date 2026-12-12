@@ -1,4 +1,5 @@
 import Foundation
+import ScoreCore
 
 nonisolated enum GroupBilliardsVariant: String, Codable, CaseIterable, Identifiable, Sendable {
     case folk = "nine_ball_folk", tournament = "nine_ball_tournament", eight = "eight_ball", snooker, standard
@@ -15,7 +16,7 @@ nonisolated enum GroupBilliardsVariant: String, Codable, CaseIterable, Identifia
 nonisolated enum GroupBilliardsGroup: String, Codable, CaseIterable, Identifiable, Sendable {
     case nineBall = "nine_ball", eight = "eight_ball", snooker, standard
     var id: String { rawValue }
-    /// chip 文案分别是九球 / 黑八追局 / 斯诺克 / 台球，全部复用已复核键
+    /// chip 文案分别是九球 / 黑八抢局 / 斯诺克 / 台球，全部复用已复核键
     /// （`schedule_billiards_nine_ball` 与 `GameType.displayName`），不新增 47 语种键。
     @MainActor var title: String {
         switch self {
@@ -56,6 +57,14 @@ nonisolated struct GroupBilliardsConfig: Codable, Hashable, Sendable {
     var pointScheme: String? = nil
     var bigGold: Int? = nil; var smallGold: Int? = nil; var goldenNine: Int? = nil; var normalWin: Int? = nil; var foul: Int? = nil
     var smallGoldAllPay: Bool? = nil; var goldRetainsBreak: Bool? = nil; var handoffEnabled: Bool? = nil
+    var folkBreakRule: NineBallFolkBreakRule? = nil
+    var effectiveFolkBreakRule: NineBallFolkBreakRule {
+        get { .resolve(folkBreakRule, goldRetainsBreak: goldRetainsBreak ?? true) }
+        set {
+            folkBreakRule = newValue
+            goldRetainsBreak = newValue != .next
+        }
+    }
     var thirdFoul: Int? = nil; var breakRule: String? = nil; var totalRacks: Int? = nil
     var targetRacks: Int? = nil; var handicapRacks: Int? = nil; var handicapBeneficiary: String? = nil; var maxFrames: Int? = nil
 }
@@ -70,7 +79,7 @@ nonisolated struct GroupBilliardsRules: Codable, Hashable, Sendable {
         let c = config
         let keys: Set<String>
         switch v {
-        case .folk: keys = ["pointScheme", "bigGold", "smallGold", "goldenNine", "normalWin", "foul", "smallGoldAllPay", "goldRetainsBreak", "handoffEnabled"]
+        case .folk: keys = ["pointScheme", "bigGold", "smallGold", "goldenNine", "normalWin", "foul", "smallGoldAllPay", "goldRetainsBreak", "handoffEnabled", "folkBreakRule"]
         case .tournament: keys = ["bigGold", "smallGold", "normalWin", "foul", "thirdFoul", "breakRule", "totalRacks"]
         case .eight: keys = ["targetRacks", "handicapRacks", "handicapBeneficiary"]
         case .snooker: keys = ["maxFrames"]
@@ -96,7 +105,7 @@ nonisolated struct GroupBilliardsRules: Codable, Hashable, Sendable {
     static func defaults(_ v: GroupBilliardsVariant, count: Int = 2) -> Self {
         let c: GroupBilliardsConfig
         switch v {
-        case .folk: c = .init(pointScheme: "14710", bigGold: 10, smallGold: 7, goldenNine: 4, normalWin: 4, foul: 1, smallGoldAllPay: false, goldRetainsBreak: true, handoffEnabled: true)
+        case .folk: c = .init(pointScheme: "14710", bigGold: 10, smallGold: 7, goldenNine: 4, normalWin: 4, foul: 1, smallGoldAllPay: false, goldRetainsBreak: true, handoffEnabled: true, folkBreakRule: .winner)
         case .tournament: c = .init(bigGold: 10, smallGold: 7, normalWin: 4, foul: 1, thirdFoul: 2, breakRule: "winner", totalRacks: 10)
         case .eight: c = .init(targetRacks: 9, handicapRacks: 0)
         case .snooker: c = .init(maxFrames: 1)
@@ -154,6 +163,7 @@ nonisolated struct GroupBilliardsRules: Codable, Hashable, Sendable {
         s.eightBallHandicapBeneficiary = config.handicapBeneficiary == "p0" ? "team1" : config.handicapBeneficiary == "p1" ? "team2" : "none"
         s.nineBallBigGold = config.bigGold; s.nineBallSmallGold = config.smallGold; s.nineBallGoldenNine = config.goldenNine
         s.nineBallNormalWin = config.normalWin; s.nineBallFoul = config.foul; s.nineBallSmallGoldAllPay = config.smallGoldAllPay
+        s.nineBallFolkBreakRule = config.folkBreakRule?.rawValue
         s.nineBallGoldRetainsBreak = config.goldRetainsBreak; s.nineBallHandoffEnabled = config.handoffEnabled; s.nineBallPointScheme = config.pointScheme
         s.nineBallThirdFoul = config.thirdFoul; s.nineBallBreakRule = config.breakRule; s.nineBallTotalRacks = config.totalRacks
         s.nineBallRuleFamily = knownVariant == .tournament ? "tournament" : "folk"
@@ -161,8 +171,8 @@ nonisolated struct GroupBilliardsRules: Codable, Hashable, Sendable {
         return s
     }
 }
-nonisolated enum GroupBilliardsError: Error, LocalizedError { case rules, participants, result, otherDevice, unfinished
-    var errorDescription: String? { let key = switch self { case .rules: "invalid_rules"; case .participants: "choose_members"; case .result: "invalid_score"; case .otherDevice: "other_device"; case .unfinished: "unfinished" }; return billiardsText(key) }
+nonisolated enum GroupBilliardsError: Error, LocalizedError { case rules, participants, result, otherDevice
+    var errorDescription: String? { let key = switch self { case .rules: "invalid_rules"; case .participants: "choose_members"; case .result: "invalid_score"; case .otherDevice: "other_device" }; return billiardsText(key) }
 }
 nonisolated struct GroupBilliardsParticipant: Codable, Hashable, Sendable {
     var participantId: String; var memberId: String; var position: Int
@@ -223,6 +233,13 @@ nonisolated struct GroupBilliardsRow: Codable, Identifiable, Sendable {
     var participants: [GroupBilliardsSeat]; var status: String; var playedAt: Int64; var revision: Int64
     var variant: String? = nil; var outcome: String? = nil; var activityId: String? = nil; var activitySessionId: String? = nil
     var canConfirm: Bool? = nil; var canAuthorityConfirm: Bool? = nil; var canVoid: Bool? = nil; var canCorrect: Bool? = nil
+    /// 已生效（confirmed）台球 v2 赛果的原地更正权；旧服务端缺失按 false 处理。
+    var canEditScore: Bool? = nil
+
+    var voidConfirmationMessage: String {
+        groupText(status == "pending_confirmation" ? "void_pending_message" : "void_confirmed_message",
+                  "This result will no longer count toward match statistics.")
+    }
 }
 nonisolated struct GroupBilliardsSeat: Codable, Sendable {
     var participantId: String? = nil; var memberId: String; var position: Int? = nil; var displayName: String? = nil; var side: String? = nil; var seat: Int? = nil
@@ -287,7 +304,7 @@ nonisolated struct GroupBilliardsRank: Codable, Identifiable, Sendable {
 }
 
 nonisolated extension GroupResult {
-    private enum CodingKeys: String, CodingKey { case id, groupId, activityId, gameId, format, sport, bestOf, setScore, sets, winnerSide, outcome, rules, participants, playedAt, submitterMemberId, confirmedByMemberId, status, source, reason, createdAt, revision, activitySessionId, confirmationMode, canAuthorityConfirm, submitterCanonicalMemberId, confirmedByCanonicalMemberId }
+    private enum CodingKeys: String, CodingKey { case id, groupId, activityId, gameId, format, sport, bestOf, setScore, sets, winnerSide, outcome, rules, participants, playedAt, submitterMemberId, confirmedByMemberId, status, source, reason, createdAt, revision, activitySessionId, confirmationMode, canAuthorityConfirm, canEditScore, submitterCanonicalMemberId, confirmedByCanonicalMemberId }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -310,6 +327,7 @@ nonisolated extension GroupResult {
         activitySessionId = try c.decodeIfPresent(String.self, forKey: .activitySessionId)
         confirmationMode = try c.decodeIfPresent(String.self, forKey: .confirmationMode)
         canAuthorityConfirm = try c.decodeIfPresent(Bool.self, forKey: .canAuthorityConfirm)
+        canEditScore = try c.decodeIfPresent(Bool.self, forKey: .canEditScore)
         submitterCanonicalMemberId = try c.decodeIfPresent(String.self, forKey: .submitterCanonicalMemberId)
         confirmedByCanonicalMemberId = try c.decodeIfPresent(String.self, forKey: .confirmedByCanonicalMemberId)
         if sport == .billiards {
@@ -317,6 +335,8 @@ nonisolated extension GroupResult {
             // `participantId/position`，因此必须在这里分流，不能按 `[GroupSeat]` 解。
             let row = try GroupBilliardsRow(from: decoder)
             billiards = row
+            // 台球 DTO 的 canEditScore 与台球行同层，统一以行内值回填。
+            canEditScore = row.canEditScore ?? canEditScore
             let individual = row.rules.participantMode == "individuals"
             format = try c.decodeIfPresent(GroupFormat.self, forKey: .format) ?? (individual ? .individuals : .singles)
             participants = row.participants.map { $0.groupSeat(individual: individual) }
@@ -355,6 +375,7 @@ nonisolated extension GroupResult {
         try c.encodeIfPresent(activitySessionId, forKey: .activitySessionId)
         try c.encodeIfPresent(confirmationMode, forKey: .confirmationMode)
         try c.encodeIfPresent(canAuthorityConfirm, forKey: .canAuthorityConfirm)
+        try c.encodeIfPresent(canEditScore, forKey: .canEditScore)
         try c.encodeIfPresent(submitterCanonicalMemberId, forKey: .submitterCanonicalMemberId)
         try c.encodeIfPresent(confirmedByCanonicalMemberId, forKey: .confirmedByCanonicalMemberId)
     }

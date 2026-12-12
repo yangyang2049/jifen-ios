@@ -71,21 +71,21 @@ struct WatchCounterView: View {
                 Color.clear
                     .frame(height: barHeight)
 
-                ZStack {
-                    Color.clear
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            session.increment()
-                            WatchHaptics.shared.play(.light)
-                        }
+                Button {
+                    session.increment()
+                    WatchHaptics.shared.play(.light)
+                } label: {
                     Text("\(session.count)")
                         .font(WatchScoreTypography.primaryScore(size: 72))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.45)
                         .foregroundColor(WatchTheme.accent)
                         .contentTransition(.numericText())
-                        .allowsHitTesting(false)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("watch_counter_increment")
 
                 HStack(spacing: 0) {
                     Button {
@@ -124,6 +124,7 @@ struct WatchCounterView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .disabled(session.count == 0)
                     .accessibilityIdentifier("watch_counter_finish")
                 }
                 .frame(height: barHeight)

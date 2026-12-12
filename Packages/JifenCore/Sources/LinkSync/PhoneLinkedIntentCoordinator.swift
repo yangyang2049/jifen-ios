@@ -25,6 +25,7 @@ public final class PhoneLinkedIntentCoordinator {
         case invalidInitialSnapshot
         case unknownMatch
         case inconsistentMatchSeed
+        case incompatibleScoreSemantics
         case inconsistentProjectionCursor
         case localOperationRequiresActiveMatch
         case unexpectedRollover
@@ -290,6 +291,9 @@ public final class PhoneLinkedIntentCoordinator {
         guard let data = try metadata.dataOrThrow(forKey: seedKey(handle)) else { return nil }
         let seed = try JSONDecoder().decode(Checkpoint.self, from: data)
         guard seed.handle == handle, seed.committedRevision == 0 else { throw Failure.inconsistentMatchSeed }
+        guard (seed.scoreSemanticsVersion ?? 1) == LinkProtocol.scoreSemanticsVersion else {
+            throw Failure.incompatibleScoreSemantics
+        }
         return try openMatch(seed: seed)
     }
 
@@ -301,7 +305,8 @@ public final class PhoneLinkedIntentCoordinator {
             checkpoint: checkpoint,
             snapshot: adapter.snapshot,
             isFinished: adapter.isFinished,
-            transition: adapter.transition
+            transition: adapter.transition,
+            latestUndoableOperationId: { $0.latestWatchUndoTargetId }
         )
         return Match(
             seed: seed, journal: journal,

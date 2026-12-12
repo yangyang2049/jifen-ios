@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import LinkCore
+@testable import LinkCore
 
 struct LinkEpochMillisecondsStorageTests {
     private func makeDefaults() -> (UserDefaults, String) {
@@ -65,6 +65,32 @@ struct LinkTemporaryTransferFileTests {
         try Data([1, 2, 3]).write(to: url)
         LinkTemporaryTransferFile.removeIfManaged(url, in: base)
         #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @Test func onlyOldUnqueuedStagingFilesAreRemoved() throws {
+        let base = try baseDirectory()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let abandoned = try LinkTemporaryTransferFile.makeURL(in: base)
+        let queued = try LinkTemporaryTransferFile.makeURL(in: base)
+        let fresh = try LinkTemporaryTransferFile.makeURL(in: base)
+        let foreign = LinkTemporaryTransferFile.directory(in: base).appendingPathComponent("jifen-link-foreign.jifenlink")
+        let symlink = try LinkTemporaryTransferFile.makeURL(in: base)
+        let now = Date()
+        let old = now.addingTimeInterval(-172_800)
+        for url in [abandoned, queued, fresh, foreign] {
+            try Data([1]).write(to: url)
+            try FileManager.default.setAttributes(
+                [.modificationDate: url == fresh ? now : old], ofItemAtPath: url.path
+            )
+        }
+        try FileManager.default.createSymbolicLink(at: symlink, withDestinationURL: foreign)
+
+        LinkTemporaryTransferFile.removeAbandoned(excluding: [queued], olderThan: now.addingTimeInterval(-86_400), in: base)
+
+        #expect(!FileManager.default.fileExists(atPath: abandoned.path))
+        for url in [queued, fresh, foreign, symlink] {
+            #expect(FileManager.default.fileExists(atPath: url.path))
+        }
     }
 
     @Test func foreignFilesAreNeverDeleted() throws {

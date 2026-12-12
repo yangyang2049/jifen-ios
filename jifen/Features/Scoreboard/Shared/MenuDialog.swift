@@ -61,6 +61,7 @@ enum ScoreboardMenuActionPolicy {
 
 enum ScoreboardMenuActionID: String {
     case exchangeSide
+    case coScoreInvite
 }
 
 // MARK: - Default items (aligned with HarmonyOS groups)
@@ -263,6 +264,8 @@ enum ScoreboardMenuItemBuilder {
 // MARK: - Dialog
 
 struct MenuDialog: View {
+    @Environment(\.inviteFromScoreboard) private var inviteFromScoreboard
+
     @Environment(\.scoreboardUsageHintCoordinator) private var usageHintCoordinator
     @Environment(\.scoreboardUsageHintPresenter) private var usageHintPresenter
     let isVisible: Bool
@@ -330,11 +333,20 @@ struct MenuDialog: View {
     private let confirmBackground = Theme.accentColor.opacity(0.55)
 
     private var resolvedItems: [ScoreboardMenuItem] {
-        items ?? ScoreboardMenuItemBuilder.defaultItems(
+        var resolved = items ?? ScoreboardMenuItemBuilder.defaultItems(
             showEndGame: showEndGame,
             showExchangeSide: showExchangeSide,
             resetConfirming: resetConfirming
         )
+        if inviteFromScoreboard != nil, !resolved.contains(where: { $0.action == ScoreboardMenuActionID.coScoreInvite.rawValue }) {
+            resolved.append(ScoreboardMenuItem(
+                title: NSLocalizedString("co_score_entry", value: "邀请一起计分", comment: ""),
+                action: ScoreboardMenuActionID.coScoreInvite.rawValue,
+                group: .sync,
+                icon: "person.badge.plus"
+            ))
+        }
+        return resolved
     }
 
     private var syncItems: [ScoreboardMenuItem] {
@@ -434,8 +446,8 @@ struct MenuDialog: View {
                 // 高度完全 wrap_content：头部/底栏固定，中部网格由
                 // resolvedMatchSectionHeight 按行数撑开（上限 maxMatchSectionHeight
                 // 保证总高不超出屏幕）。不要用 frame(maxHeight:)——flexible frame
-                // 会把钳制后的提议高度当成自身尺寸，把卡片撑到接近全屏。
-                .frame(maxHeight: max(180, containerShortSide - 16))
+                // 会把钳制后的提议高度当成自身尺寸，把卡片撑到接近全屏
+                // （f14d2491 曾把该修饰符带回，菜单项少的板面上下出现大段空白）。
                 .background(dialogBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .shadow(color: .black.opacity(0.12), radius: 32, x: 0, y: 12)
@@ -498,8 +510,7 @@ struct MenuDialog: View {
             Spacer()
             closeButton
         }
-        .padding(.horizontal, topBarPadding)
-        .padding(.top, topBarPadding)
+        .padding(.horizontal, (closeHeaderHeight - 44) / 2)
         .frame(height: closeHeaderHeight)
     }
 
@@ -547,7 +558,7 @@ struct MenuDialog: View {
 
             closeButton
         }
-        .padding(.horizontal, topBarPadding)
+        .padding(.horizontal, (topBarHeight - 44) / 2)
         .padding(.vertical, topBarPadding)
         .overlay(alignment: .bottom) {
             sectionDivider.frame(height: 1).allowsHitTesting(false)
@@ -731,6 +742,11 @@ struct MenuDialog: View {
         Button {
             guard item.enabled else { return }
             trackMenuAction(item)
+            if item.action == ScoreboardMenuActionID.coScoreInvite.rawValue, let inviteFromScoreboard {
+                onClose()
+                DispatchQueue.main.async(execute: inviteFromScoreboard)
+                return
+            }
             if item.action == "usageHint" {
                 onClose()
                 // Let the menu leave the hierarchy before presenting the

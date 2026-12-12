@@ -56,7 +56,7 @@ class GroupLocalizationTests(unittest.TestCase):
         # These labels live inside custom button/section builders or dynamic selectors.
         keys.update('group_' + key for key in [
             'request_join', 'choose_member', 'invite', 'invite_students', 'temp_import_names',
-            'beta_feedback_action', 'keep_draft', 'activity_registration_save',
+            'keep_draft', 'activity_registration_save',
             'ranking_title', 'ranking_rate', 'registered_members', 'result_actions',
             'entry_manual', 'entry_a_wins', 'entry_b_wins', 'report_status',
             'join_message', 'registration_use_start', 'open', 'approval',
@@ -107,11 +107,20 @@ class GroupLocalizationTests(unittest.TestCase):
 
     def test_explicit_audit_review_still_matches_sources_and_translations(self):
         review = json.loads(DATA_PATH.with_name('group-copy-review-20261021.json').read_text())
+        retired = {
+            'group_' + prefix + name
+            for prefix in ('', 'copy_')
+            for name in ('beta_notice', 'beta_badge', 'beta_supported_label',
+                         'beta_feedback_prompt', 'beta_feedback_action')
+        }
         for key, source in review['sources'].items():
-            self.assertEqual(source, self.english[key].value, key)
+            if key not in retired:
+                self.assertEqual(source, self.english[key].value, key)
         for locale, values in review['locales'].items():
+            self.assertFalse(retired & self.tables[locale].keys(), locale)
             for key, value in values.items():
-                self.assertEqual(value, self.tables[locale][key].value, (locale, key))
+                if key not in retired:
+                    self.assertEqual(value, self.tables[locale][key].value, (locale, key))
 
     def test_english_sentences_cannot_be_copied_into_other_languages(self):
         # These are reviewed shared words, native abbreviations and sports terms,

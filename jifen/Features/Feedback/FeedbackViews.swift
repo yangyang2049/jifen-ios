@@ -285,7 +285,7 @@ private struct FeedbackErrorStateView: View {
                 .padding(.top, 8)
             Button(action: retry) {
                 Text(NSLocalizedString("feedback_reload", value: "重新加载", comment: ""))
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(Theme.textOnPrimary)
                     .padding(.horizontal, 20)
                     .frame(height: 40)
@@ -527,7 +527,7 @@ struct FeedbackListView: View {
         } catch where error is CancellationError || (error as? URLError)?.code == .cancelled {
             return
         } catch {
-            if generation == loadGeneration && !Task.isCancelled && items.isEmpty { errorMessage = error.localizedDescription }
+            if generation == loadGeneration && !Task.isCancelled && items.isEmpty { errorMessage = UserFacingError.message(for: error) }
         }
     }
 
@@ -961,7 +961,7 @@ struct FeedbackDetailView: View {
                 Task { await sendComment() }
             } label: {
                 Text(NSLocalizedString("feedback_comment_send", value: "发送", comment: ""))
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(canSendComment ? Theme.textOnPrimary : Theme.textSecondary)
                     .padding(.horizontal, 18)
                     .frame(height: 44)
@@ -986,7 +986,7 @@ struct FeedbackDetailView: View {
         } catch where error is CancellationError || (error as? URLError)?.code == .cancelled {
             return
         } catch {
-            if item == nil { errorMessage = error.localizedDescription }
+            if item == nil { errorMessage = UserFacingError.message(for: error) }
         }
     }
 
@@ -1002,7 +1002,7 @@ struct FeedbackDetailView: View {
             return
         } catch {
             AppAnalytics.trackFeedbackAction(item.isLiked ? "unlike" : "like", result: .failed)
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 
@@ -1021,7 +1021,7 @@ struct FeedbackDetailView: View {
             return
         } catch {
             AppAnalytics.trackFeedbackAction("comment", result: .failed)
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 
@@ -1042,7 +1042,7 @@ struct FeedbackDetailView: View {
         } catch {
             AppAnalytics.trackFeedbackAction("delete", result: .failed)
             showDeleteConfirm = false
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 
@@ -1199,7 +1199,7 @@ private struct FeedbackReportDialog: View {
             return
         } catch {
             AppAnalytics.trackFeedbackAction("report", result: .failed)
-            errorText = error.localizedDescription
+            errorText = UserFacingError.message(for: error)
         }
     }
 }
@@ -1485,7 +1485,7 @@ private struct CreateFeedbackView: View {
             return
         } catch {
             AppAnalytics.trackFeedbackAction("create", contentType: type.rawValue, result: .failed)
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 }

@@ -28,11 +28,12 @@ private struct ParticipantSetupIdentityRegistration: ViewModifier {
     let recordID: String
     let selections: [String: ParticipantSelection]?
     let identity: ParticipantIdentityStore?
+    @Environment(\.isCoScoringBoard) private var isCoScoringBoard
     @State private var didRegisterInitialRecord = false
 
     func body(content: Content) -> some View {
         content.onAppear {
-            guard !didRegisterInitialRecord, let selections else { return }
+            guard !isCoScoringBoard, !didRegisterInitialRecord, let selections else { return }
             didRegisterInitialRecord = true
             do { try (identity ?? .shared).registerRecord(recordID, selections: selections) }
             catch {

@@ -1,5 +1,4 @@
 import SwiftUI
-import PersistenceCore
 import ScoreCore
 
 struct GroupMatchEditor: View {
@@ -62,7 +61,7 @@ struct GroupMatchEditor: View {
     private var editableRules: Bool {
         // 排定活动锁定席位，未开赛的场次仍可选规则。
         boundGameID == nil && frozenRules == nil && !frozenLoading && !frozenLoadFailed &&
-        trainingSession == nil && (activitySession == nil || (!manual && activitySession?.frozen == false)) &&
+        trainingSession == nil && activitySession?.frozen != true &&
         store.capabilities?.sport(detail.group.sport) != nil &&
         store.capabilities?.sport(detail.group.sport)?.supportsCustomRules != false
     }
@@ -71,6 +70,16 @@ struct GroupMatchEditor: View {
     }
     private var canSubmit: Bool {
         ready && validManualResult && !busy && store.enabled && currentDetail.group.isActive && !frozenLoading && !frozenLoadFailed
+    }
+    private var startTitle: String {
+        activitySession == nil ? groupText("start_score", "Start scoring") : groupText("activity_start_scoring", "Start Scoring")
+    }
+    private func activitySideName(_ side: String) -> String? {
+        guard activitySession != nil else { return nil }
+        let names = seats.filter { $0.side == side }.compactMap { seat in
+            seat.displayName ?? currentDetail.members.first { $0.id == seat.memberId }?.displayName
+        }
+        return names.isEmpty ? nil : names.formatted(.list(type: .and))
     }
 
     private var matchContext: String {
@@ -180,7 +189,8 @@ struct GroupMatchEditor: View {
                         if manual {
                             Divider().padding(.vertical, Theme.sm)
                             Text(groupText("match_score", "Match score")).font(.system(size: Theme.fontBody2, weight: .medium))
-                            GroupResultScoreControls(draft: $resultDraft, rules: currentRules)
+                            GroupResultScoreControls(draft: $resultDraft, rules: currentRules,
+                                                     sideA: activitySideName("A"), sideB: activitySideName("B"))
                         }
                     }
                     .padding(Theme.padding).frame(maxWidth: .infinity, alignment: .leading)
@@ -199,14 +209,16 @@ struct GroupMatchEditor: View {
         .background(Theme.backgroundColor)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             GroupAlignedFooter {
-                Button(manual ? groupText("submit_result", "Submit result") : groupText("start_score", "Start scoring")) {
+                Button(manual ? groupText("submit_result", "Submit result") : startTitle) {
                     Task { await submit() }
                 }
                 .buttonStyle(GroupAlignedActionStyle()).disabled(!canSubmit)
                 .accessibilityIdentifier("group_match_submit")
             }
         }
-        .navigationTitle(manual ? groupText("manual_result", "Add match result") : groupText("start_score", "Start scoring"))
+        .navigationTitle(manual
+            ? (activitySession == nil ? groupText("manual_result", "Add match result") : groupText("activity_record_result", "Record Result"))
+            : startTitle)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(busy)
         .tint(Theme.primary).disabled(busy).interactiveDismissDisabled(busy)
@@ -316,9 +328,6 @@ struct GroupMatchEditor: View {
                 try store.queuedResult(body, groupID: detail.group.id, id: uploadKey, key: uploadKey)
                 dismiss(); return
             }
-            let existing = try await ResumeSessionRepository().liveEntries()
-            guard store.matchesIdentity(accountID, revision: revision), SessionStore.shared.user?.id == accountID else { return }
-            guard existing.isEmpty else { throw GroupFormError.unfinishedMatch }
             var gameID: String? = boundGameID
             do {
                 guard boundGameID == nil else { throw GroupFlowError.gameUnavailable }
@@ -338,13 +347,12 @@ struct GroupMatchEditor: View {
     }
 }
 nonisolated enum GroupFormError: LocalizedError {
-    case invalidRules, invalidResult, unfinishedMatch, saveFailed, invalidQR
+    case invalidRules, invalidResult, saveFailed, invalidQR
     var errorDescription: String? {
         switch self {
         case .invalidQR: groupText("invalid_qr", "This is not a valid group QR code.")
         case .invalidRules: groupText("invalid_rules", "Please check the match rules.")
         case .invalidResult: groupText("invalid_result", "The result must match the completed match and its rules.")
-        case .unfinishedMatch: groupText("unfinished_match", "Resume or finish your existing match before starting another.")
         case .saveFailed: groupText("save_failed", "Could not save the match. Please try again.")
         }
     }

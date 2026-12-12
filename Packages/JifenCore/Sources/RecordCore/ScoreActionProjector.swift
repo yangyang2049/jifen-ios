@@ -31,6 +31,17 @@ public enum ScoreActionProjector {
                     scores: (left, right), sets: (state.leftSets, state.rightSets),
                     setNumber: state.currentSet, timestamp: timestamp
                 ))
+            case .pickleballSecondServer(let servingSide, let left, let right):
+                projected.append(DetailedScoreAction(
+                    type: .serveChanged,
+                    epochMilliseconds: Int64((timestamp.timeIntervalSince1970 * 1_000).rounded()),
+                    team: servingSide == .left ? .team1 : .team2,
+                    scores: [left, right],
+                    setScores: [state.leftSets, state.rightSets],
+                    setNumber: state.currentSet,
+                    operationCode: "second_server",
+                    operationPayload: state.doubles?.serverName
+                ))
             case .setCompleted(let winner, let number, let left, let right, let leftSets, let rightSets):
                 projected.append(action(
                     .setFinished, code: "set_completed", side: winner,
@@ -97,7 +108,7 @@ public enum ScoreActionProjector {
                     sets: (state.leftSets, state.rightSets), delta: delta,
                     setNumber: state.currentSet, timestamp: timestamp
                 ))
-            case .setNames, .setDoublesPlayerName:
+            case .setNames, .setDoublesPlayerName, .setBeachVolleyballPlayers:
                 projected.append(action(
                     .stateChanged, code: "edit_name",
                     scores: (state.leftPoints, state.rightPoints),
@@ -119,6 +130,17 @@ public enum ScoreActionProjector {
             }
         }
         return projected
+    }
+
+    /// The reducer emits this snapshot before clearing the completed soft-tennis game.
+    public static func softTennisTerminalPoint(
+        in events: [TennisMatchEvent], state: TennisMatchState
+    ) -> (left: Int, right: Int)? {
+        guard state.rules.familyProfile == .softTennis else { return nil }
+        for event in events.reversed() {
+            if case .pointScored(_, let left, let right) = event { return (left, right) }
+        }
+        return nil
     }
 
     public static func tennis(
@@ -143,9 +165,10 @@ public enum ScoreActionProjector {
                     timestamp: timestamp
                 ))
             case .gameCompleted(let winner, let leftGames, let rightGames, let tieBreak):
+                let terminal = softTennisTerminalPoint(in: events, state: state)
                 projected.append(action(
-                    .roundFinished, code: tieBreak ? "tiebreak_completed" : "game_completed",
-                    side: winner, scores: (leftGames, rightGames),
+                    .roundFinished, code: terminal == nil ? (tieBreak ? "tiebreak_completed" : "game_completed") : "soft_tennis_game_end",
+                    side: winner, scores: terminal ?? (leftGames, rightGames),
                     sets: secondaryScores,
                     gameNumber: hasGamesLayer ? leftGames + rightGames : nil, winner: winner,
                     timestamp: timestamp
@@ -211,7 +234,14 @@ public enum ScoreActionProjector {
         state: ArcheryMatchState,
         timestamp: Date
     ) -> [DetailedScoreAction] {
-        events.compactMap { event in
+        // Ring totals of each completed set, captured before the reducer resets them.
+        let setReadySums: [Int: (Int, Int)] = Dictionary(
+            uniqueKeysWithValues: events.compactMap { event in
+                guard case .setReady(let number, let left, let right, _, _) = event else { return nil }
+                return (number, (left, right))
+            }
+        )
+        return events.compactMap { event in
             switch event {
             case .arrowScored(let side, let points, let left, let right):
                 return action(
@@ -248,9 +278,14 @@ public enum ScoreActionProjector {
                     timestamp: timestamp
                 )
             case .setCompleted(let number, let winner, let leftSets, let rightSets):
+                // The reducer clears the per-set arrow sums right after the event, so
+                // `state` here may already be the next set. The completed set's real
+                // ring totals come from the matching `.setReady` event of this batch;
+                // fall back to the current sums only when it is absent.
+                let sums = setReadySums[number] ?? (state.leftArrowSum, state.rightArrowSum)
                 return action(
                     .setFinished, code: "archery_set_completed", side: winner,
-                    scores: (state.leftArrowSum, state.rightArrowSum), sets: (leftSets, rightSets),
+                    scores: sums, sets: (leftSets, rightSets),
                     setNumber: number, winner: winner, timestamp: timestamp
                 )
             case .matchFinished(let winner):

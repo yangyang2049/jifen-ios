@@ -291,7 +291,7 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
         XCTAssertTrue(NineBallUndoPolicy.isAllowed(finished: false, gameOverPresented: false))
     }
 
-    func testBasketballMenuMovesSwapSidesToToolsRemovesWhistleAndAddsAutoBuzzer() throws {
+    func testBasketballMenuKeepsSwapSidesInMatchGroupRemovesWhistleAndAddsAutoBuzzer() throws {
         let enabledItems = BasketballMenuItemPolicy.items(
             resetConfirming: false,
             exchangeConfirming: false,
@@ -303,14 +303,19 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
         let orderedMatch = ScoreboardMenuItemBuilder.orderedMatchItems(
             enabledItems.filter { $0.group == .match }
         )
-        XCTAssertEqual(orderedMatch.map(\.action), ["undo", "reset", "endGame"])
+        XCTAssertEqual(
+            orderedMatch.map(\.action),
+            ["undo", ScoreboardMenuActionID.exchangeSide.rawValue, "reset", "endGame"]
+        )
 
         let tools = enabledItems.filter { $0.group == .tools }
         XCTAssertFalse(tools.contains { $0.action == "whistle" })
+        XCTAssertFalse(tools.contains { $0.action == ScoreboardMenuActionID.exchangeSide.rawValue })
 
-        let exchange = try XCTUnwrap(tools.first { $0.action == ScoreboardMenuActionID.exchangeSide.rawValue })
+        let exchange = try XCTUnwrap(orderedMatch.first { $0.action == ScoreboardMenuActionID.exchangeSide.rawValue })
         XCTAssertTrue(exchange.enabled)
         XCTAssertFalse(exchange.confirming)
+        XCTAssertTrue(exchange.keepDialogOpen)
 
         let autoBuzzer = try XCTUnwrap(tools.first { $0.action == BasketballMenuItemPolicy.autoBuzzerActionID })
         XCTAssertEqual(autoBuzzer.icon, "bell.fill")
@@ -326,18 +331,41 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
             finished: true,
             sharingActive: false
         )
-        let disabledTools = disabledFinishedItems.filter { $0.group == .tools }
-        let disabledExchange = try XCTUnwrap(disabledTools.first { $0.action == ScoreboardMenuActionID.exchangeSide.rawValue })
+        let disabledMatch = disabledFinishedItems.filter { $0.group == .match }
+        let disabledExchange = try XCTUnwrap(disabledMatch.first { $0.action == ScoreboardMenuActionID.exchangeSide.rawValue })
         XCTAssertFalse(disabledExchange.enabled)
         XCTAssertTrue(disabledExchange.confirming)
 
+        let disabledTools = disabledFinishedItems.filter { $0.group == .tools }
+        XCTAssertFalse(disabledTools.contains { $0.action == ScoreboardMenuActionID.exchangeSide.rawValue })
         let disabledAutoBuzzer = try XCTUnwrap(disabledTools.first { $0.action == BasketballMenuItemPolicy.autoBuzzerActionID })
         XCTAssertEqual(disabledAutoBuzzer.icon, "bell.slash")
         XCTAssertNil(disabledAutoBuzzer.activeColor)
         XCTAssertTrue(disabledAutoBuzzer.enabled)
     }
 
-    func testBasketballMainClockExpirationIncludesTiedFourthQuarterEnteringOvertime() {
+    func testBasketballFoulDotRowsAndBottomStatsLayout() {
+        XCTAssertEqual(BasketballTeamPanelStatsLayout.foulDotRows(limit: 5), [[0, 1, 2, 3, 4]])
+        XCTAssertEqual(
+            BasketballTeamPanelStatsLayout.foulDotRows(limit: 10),
+            [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]
+        )
+        XCTAssertEqual(
+            BasketballTeamPanelStatsLayout.foulDotRows(limit: 12),
+            [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]
+        )
+        XCTAssertEqual(BasketballTeamPanelStatsLayout.timeoutBottomPadding, ScoreboardConstants.buttonPadding)
+        XCTAssertGreaterThan(
+            BasketballTeamPanelStatsLayout.foulBottomPadding(usesPadLayout: false),
+            ScoreboardConstants.buttonPadding + ScoreboardConstants.buttonSize
+        )
+        XCTAssertGreaterThan(
+            BasketballTeamPanelStatsLayout.foulBottomPadding(usesPadLayout: true),
+            ScoreboardConstants.buttonPadding + ScoreboardConstants.buttonSize
+        )
+    }
+
+    func testBasketballMainClockExpirationSoundsBeforeOvertimeConfirmation() {
         var fiveVFive = BasketballMatchEngine.initial(leftName: "A", rightName: "B", gameMode: .fiveVFive)
         fiveVFive.gameRunning = true
         fiveVFive.shotRunning = true
@@ -347,15 +375,20 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
         fiveVFive.currentPeriod = 4
         fiveVFive.leftScore = 10
         fiveVFive.rightScore = 10
-        let enteredOvertime = BasketballMatchEngine.tickClock(fiveVFive)
-        XCTAssertTrue(enteredOvertime.isOvertime)
-        XCTAssertGreaterThan(enteredOvertime.gameTimeSeconds, 0)
+        let tiedFourthQuarter = BasketballMatchEngine.tickClock(fiveVFive)
+        XCTAssertTrue(tiedFourthQuarter.periodEnded)
+        XCTAssertTrue(tiedFourthQuarter.canAdvancePeriod)
+        XCTAssertFalse(tiedFourthQuarter.isOvertime)
+        XCTAssertEqual(tiedFourthQuarter.gameTimeSeconds, 0)
         XCTAssertTrue(BasketballSessionStore.mainClockExpires(from: fiveVFive, with: .tickClock))
-        XCTAssertFalse(BasketballSessionStore.mainClockExpires(from: fiveVFive, with: .enterOvertime))
+        XCTAssertFalse(BasketballSessionStore.mainClockExpires(from: tiedFourthQuarter, with: .advanceToNextPeriod))
+        XCTAssertFalse(BasketballSessionStore.mainClockExpires(from: tiedFourthQuarter, with: .tickClock))
         XCTAssertFalse(BasketballSessionStore.mainClockExpires(from: fiveVFive, with: .finish))
         XCTAssertFalse(BasketballSessionStore.mainClockExpires(from: fiveVFive, with: .reset))
 
-        var overtime = enteredOvertime
+        var overtime = BasketballMatchEngine.advanceToNextPeriod(tiedFourthQuarter)
+        XCTAssertTrue(overtime.isOvertime)
+        XCTAssertFalse(overtime.gameRunning)
         overtime.gameRunning = true
         overtime.gameTimeSeconds = 1
         XCTAssertTrue(BasketballSessionStore.mainClockExpires(from: overtime, with: .tickClock))
@@ -373,7 +406,11 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
         threeXThree.shotRunning = true
         threeXThree.gameTimeSeconds = 1
         XCTAssertTrue(BasketballSessionStore.mainClockExpires(from: threeXThree, with: .tickClock))
-        var overtime = BasketballMatchEngine.tickClock(threeXThree)
+        let ended = BasketballMatchEngine.tickClock(threeXThree)
+        XCTAssertTrue(ended.periodEnded)
+        XCTAssertFalse(ended.isOvertime)
+        XCTAssertFalse(BasketballSessionStore.mainClockExpires(from: ended, with: .advanceToNextPeriod))
+        var overtime = BasketballMatchEngine.advanceToNextPeriod(ended)
         XCTAssertTrue(overtime.isOvertime)
         overtime.gameRunning = true
         overtime.shotRunning = true

@@ -115,12 +115,13 @@ final class ProductionAppleAuthProvider: NSObject, AccountIdentityProviding,
     }
 
     func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
-        if (error as? ASAuthorizationError)?.code == .canceled {
-            continuation?.resume(throwing: AppleAuthError.cancelled)
-        } else {
-            continuation?.resume(throwing: error)
-        }
+        continuation?.resume(throwing: Self.authorizationFailure(error))
         continuation = nil
+    }
+
+    static func authorizationFailure(_ error: Error) -> Error {
+        if (error as? ASAuthorizationError)?.code == .canceled { return AppleAuthError.cancelled }
+        return UserFacingError.genericFailure(for: error)
     }
 
     func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {

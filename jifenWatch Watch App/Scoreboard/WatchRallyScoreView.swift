@@ -20,7 +20,6 @@ struct WatchRallyScoreView: View {
     @State private var store: WatchReducerSessionStore<RallyMatchReducer>
     @State private var showMenu = false
     @State private var matchStartTime = Date()
-    @State private var didTransferFinishedRecord = false
     @State private var scoreboardLayout: String = "horizontal"
     @State private var restState: WatchRestState?
     @State private var showSideExchangeToast = false
@@ -500,7 +499,9 @@ struct WatchRallyScoreView: View {
     }
 
     private var interactionsEnabled: Bool {
-        !scoringLocked
+        // 联动不可用时保持手势可用（菜单/退出仍可达）；计分 tap 自身经
+        // dispatchScore 的 scoringLocked 守卫拦截，不会误触发本地计分。
+        (!scoringLocked || linkedMatchUnavailable)
             && !store.state.finished
             && completedSetPresentation == nil
             && restState == nil
@@ -842,7 +843,10 @@ struct WatchRallyScoreView: View {
         }
         guard store.state.finished, !didFinalizeFinish else { return true }
         finishUndoAvailable = false
-        let saved = transferLocalFinishedRecordIfNeeded(store.state)
+        let saved = store.saveFinishedRecord(
+            into: resumeStore, gameType: gameType,
+            recordID: "w_\(store.machine.currentSession.sessionId.uuidString)"
+        )
         guard saved else {
             showRecordSaveFailure = true
             return false
@@ -897,7 +901,6 @@ struct WatchRallyScoreView: View {
         finishTask?.cancel()
         showFinishedOverlay = false
         finishUndoAvailable = false
-        didTransferFinishedRecord = false
         didFinalizeFinish = false
         restTriggers.reset()
         sideExchangeTask?.cancel()
@@ -933,7 +936,6 @@ struct WatchRallyScoreView: View {
             finishTask?.cancel()
             showFinishedOverlay = false
             restState = nil
-            didTransferFinishedRecord = false
             didFinalizeFinish = false
             restTriggers.reset()
             sideExchangeTask?.cancel()
@@ -1058,10 +1060,13 @@ struct WatchRallyScoreView: View {
         return true
     }
 
+    private var canExitBoard: Bool {
+        linkService.canExitScoreboard(sessionId: linkedSessionId, isPendingFinish: store.isPendingLinkedFinish)
+    }
+
     private func exitBoard() {
-        guard !store.isPendingLinkedFinish else { return }
+        guard canExitBoard else { return }
         if let linkedSessionId {
-            guard !linkedMatchUnavailable else { return }
             linkService.exitScoreboard(sessionId: linkedSessionId)
         }
         dismiss()
@@ -1094,6 +1099,7 @@ struct WatchRallyScoreView: View {
 
     private var resumeEmoji: String {
         switch gameType {
+        case .volleyball, .beachVolleyball, .airVolleyball: return "🏐"
         case .badminton, .badmintonDoubles, .shuttlecock: return "🏸"
         case .pingpong, .pingpongDoubles: return "🏓"
         case .pickleball, .pickleballDoubles: return "🏓"
@@ -1103,18 +1109,6 @@ struct WatchRallyScoreView: View {
         }
     }
 
-    private func transferLocalFinishedRecordIfNeeded(_ state: RallyMatchState) -> Bool {
-        guard !didTransferFinishedRecord else { return true }
-        let end = Date()
-        guard let record = WatchScoreboardRecord(
-            localSnapshot: .rally(state), gameType: gameType,
-            id: "w_\(UUID().uuidString)", startTime: matchStartTime, endTime: end,
-            detailedActions: store.actionLog.detailedActions, totalScoreChanges: store.actionLog.scoreChangeCount
-        ) else { return false }
-        guard resumeStore.saveFinishedRecord(record) else { return false }
-        didTransferFinishedRecord = true
-        return true
-    }
 }
 
 /// Keeps the scoreboard frozen while the phone is still confirming a finish.
@@ -1131,6 +1125,9 @@ struct WatchLinkedFinishWaitingOverlay: View {
                     .accessibilityIdentifier("linked_score_pending_finish")
                 Button(action: onSync) {
                     Text(NSLocalizedString("linked_score_resync", value: "Sync score", comment: ""))
+                        // AGENTS.md：绿色实底动作按钮必须显式白字，自动对比度
+                        // 不得翻转为黑色。
+                        .foregroundStyle(.white)
                 }
                 .buttonStyle(.borderedProminent)
                 if let onUndo {

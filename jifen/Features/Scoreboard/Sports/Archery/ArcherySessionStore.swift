@@ -153,14 +153,11 @@ final class ArcherySessionStore {
             return .init(state: state, events: preview.accepted && preview.state == state ? preview.events : [])
         }
         let now = Int64(Date().timeIntervalSince1970 * 1_000)
+        let result = reducer.reduce(state: state, intent: intent, at: now)
+        guard result.accepted else { return result }
         if recordHistory {
             undoStack.append(state)
             if undoStack.count > 100 { undoStack.removeFirst() }
-        }
-        let result = reducer.reduce(state: state, intent: intent, at: now)
-        guard result.accepted else {
-            if recordHistory { _ = undoStack.popLast() }
-            return result
         }
         state = result.state
         return result

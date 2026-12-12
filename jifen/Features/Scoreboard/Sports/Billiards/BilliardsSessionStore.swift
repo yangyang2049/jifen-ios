@@ -265,6 +265,10 @@ final class BilliardsSessionStore<Reducer: DomainReducer> where Reducer.State: E
         return true
     }
 
+    func installRoomProjection(_ next: State) {
+        state = next
+    }
+
     /// Apply the phone's synchronous authoritative score and history together.
     /// The local machine is used again only after explicitly ending the link.
     @discardableResult
@@ -438,8 +442,14 @@ final class BilliardsSessionStore<Reducer: DomainReducer> where Reducer.State: E
         }
         liveSaveGeneration &+= 1
         let pending = persistenceTask
+        ScoreSessionPersistenceSupport.beginQueuedWrite()
         persistenceTask = Task {
+            defer { ScoreSessionPersistenceSupport.finishQueuedWrite() }
             _ = await pending?.value
+            guard !CoScoringDraftHandoff.blocksLocalWrites(sessionId) else {
+                completion?(true)
+                return
+            }
             do {
                 try await resumeRepository.saveResumeBundle(bundle)
                 completion?(true)

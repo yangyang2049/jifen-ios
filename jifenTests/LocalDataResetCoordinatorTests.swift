@@ -43,6 +43,26 @@ final class LocalDataResetCoordinatorTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: "arbitrary_future_app_key"))
     }
 
+    func testPreferenceResetPreservesMutationLedgerAndAdvancesCommonNamesRevision() {
+        let mutationId = UUID().uuidString
+        defaults.set(NSNumber(value: UInt64(7)), forKey: "commonNamesSyncRevisionV2")
+        defaults.set([mutationId], forKey: "processedWatchCommonNameMutationIDsV1")
+        defaults.set([mutationId: "applied"], forKey: "processedWatchCommonNameMutationResultsV1")
+        defaults.set(["旧队伍"], forKey: "commonTeamNames")
+        defaults.set(["旧选手"], forKey: "commonPlayerNames")
+
+        LocalPreferenceDataResetter.clear(defaults: defaults)
+
+        XCTAssertNil(defaults.object(forKey: "commonTeamNames"))
+        XCTAssertNil(defaults.object(forKey: "commonPlayerNames"))
+        XCTAssertEqual((defaults.object(forKey: "commonNamesSyncRevisionV2") as? NSNumber)?.uint64Value, 8)
+        XCTAssertEqual(defaults.stringArray(forKey: "processedWatchCommonNameMutationIDsV1"), [mutationId])
+        XCTAssertEqual(
+            defaults.dictionary(forKey: "processedWatchCommonNameMutationResultsV1") as? [String: String],
+            [mutationId: "applied"]
+        )
+    }
+
     func testCoordinatorContinuesAfterFailureAndReportsCategoryForSafeRetry() async {
         var completed: [LocalDataResetCategory] = []
         let coordinator = LocalDataResetCoordinator(steps: [

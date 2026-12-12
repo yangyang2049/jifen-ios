@@ -347,6 +347,18 @@
 "random_team_team_count_format" = "%d 팀";
 "random_team_reselect" = "선수 다시 선택";
 
+/* Random Team pairing. */
+"random_team_tab_grouping" = "Grouping";
+"random_team_tab_pairing" = "Pairing";
+"random_team_pair_mode_random" = "Random pairs";
+"random_team_pair_mode_fixed" = "Fixed left column";
+"random_team_pairing_decrease" = "Fewer players";
+"random_team_pairing_increase" = "More players";
+"random_team_pairing_hint_random" = "Hold all numbers at the same time to draw pairs";
+"random_team_pairing_hint_fixed" = "Hold every number on the right. The left side is optional.";
+"random_team_pairing_limit" = "This screen fits %d players";
+"random_team_pairing_complete" = "Pairs drawn";
+
 /* Flip Coin Tool */
 "tap_to_flip" = "화면을 탭하여 동전을 던지세요";
 "heads" = "앞면";
@@ -917,9 +929,8 @@
 "player_b" = "선수 B";
 "snooker_frames" = "프레임";
 "eight_ball_frames" = "프레임";
-"eight_ball_race_to" = "선취";
-"eight_ball_race_help_detail" = "3을 선택하면 먼저 3랙을 이긴 쪽이 경기에서 승리합니다.";
 "eight_ball_handicap" = "핸디캡";
+"eight_ball_handicap_none" = "없음";
 "eight_ball_left_lets_right" = "왼쪽이 핸디 제공";
 "eight_ball_right_lets_left" = "오른쪽이 핸디 제공";
 "uno_target_score" = "목표 점수";
@@ -1067,6 +1078,15 @@
 "record_recap_period_format" = "%d쿼터";
 "record_recap_round_format" = "%d라운드";
 "record_recap_frame_format" = "%d프레임";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "전체 경기";
 "record_recap_adjustments" = "점수 조정";
 "record_recap_overall" = "전체 경기 다시보기";
@@ -1110,6 +1130,8 @@
 "aa_enter_valid_amount" = "유효한 금액을 입력하세요.";
 "add_score" = "점수 추가";
 "archery_repeat_shoot_off" = "중심과의 거리가 같습니다. 슛오프를 계속하세요.";
+"archery_shoot_off_both_missed" = "두 화살 모두 과녁을 빗나갔습니다";
+"archery_shoot_off_another_arrow" = "한 발씩 더 쏘기";
 "boxing_end_round" = "라운드 종료";
 "custom" = "사용자 지정";
 "doudizhu_base_score" = "기본 점수";
@@ -1200,6 +1222,7 @@
 "key_point_match" = "매치 포인트";
 "football_post_regulation_action" = "정규 시간 종료 후";
 "football_second_half" = "후반전";
+"football_second_half_over" = "후반 종료";
 "football_switch_extra_time_half" = "연장전 후반 시작";
 "football_switch_half" = "후반전";
 "football_switch_half_message" = "전반전을 종료하면 다시 시작할 수 없습니다.";
@@ -1280,6 +1303,11 @@
 "cast_match_finished" = "경기 종료";
 "cast_winner_format" = "%@ 승리";
 "cast_result_draw" = "경기 결과 확정";
+"multi_score_cast_settings" = "화면 전송 설정";
+"multi_score_display_previous" = "이전 화면 페이지";
+"multi_score_display_next" = "다음 화면 페이지";
+"multi_score_display_page_number" = "%d/%d";
+"multi_score_display_page_description" = "화면 페이지 %d/%d, 플레이어 %d~%d";
 
 "record_note_action" = "메모";
 "record_note_title" = "메모";
@@ -1558,6 +1586,7 @@
 "membership_unknown_result" = "알 수 없는 구매 결과";
 "network_invalid_response" = "잘못된 서버 응답";
 "network_request_failed" = "요청하지 못했습니다. 나중에 다시 시도해 주세요.";
+"operation_could_not_complete" = "작업을 완료하지 못했습니다.";
 "qr_login_confirm_title" = "웹 로그인 확인";
 "qr_login_expired" = "QR 코드 만료됨";
 "qr_login_invalid" = "유효한 iScoreboard 로그인 QR 코드가 아닙니다.";
@@ -1605,6 +1634,7 @@
 "voice_call_note_volleyball_en" = "국제 경기 콜 · 점수만 (3–2)";
 "voice_call_note_squash_zh" = "중국어 콜 · 3–2 · 10–10 = 10 (동점)";
 "voice_call_note_squash_en" = "WSF · 0 = “love” · 동점 = “all” · 게임 포인트 = “Game ball”";
+
 // Restored group feature resources.
 "group_account" = "계정 회원";
 "group_active_30d" = "최근 30일 활동 회원";
@@ -1800,15 +1830,6 @@
 "group_lineup_conflict" = "시간이 겹치는 경기는 코트와 참가자가 달라야 합니다.";
 "group_multi_match_hint" = "한 활동에서 여러 경기를 진행할 수 있습니다. 멤버가 활동에 참가 신청한 후, 경기 편성 시 각 단식은 신청자 2명, 각 복식은 4명을 선택하세요.";
 "group_single_match_hint" = "각 활동은 한 경기입니다. 참가 신청한 멤버 중 단식은 2명, 복식은 4명을 선택하세요.";
-"group_rate_limited" = "요청이 너무 많습니다. 나중에 다시 시도하세요.";
-"group_create_daily_limit" = "최근 24시간 동안의 그룹 생성 한도에 도달했습니다. 나중에 다시 시도하세요.";
-"group_join_daily_limit" = "최근 24시간 동안의 그룹 가입 한도에 도달했습니다. 나중에 다시 시도하세요.";
-"group_pending_request_limit" = "승인 대기 중인 가입 신청이 너무 많습니다. 처리를 기다리거나 일부 신청을 철회하세요.";
-"group_request_daily_limit" = "이 그룹의 가입 신청이 최근 24시간 한도에 도달했습니다. 나중에 다시 시도하세요.";
-"group_join_cooldown" = "거절된 후 24시간 동안은 다시 신청할 수 없습니다.";
-"group_result_group_daily_limit" = "이 그룹의 경기 결과가 최근 24시간 한도에 도달했습니다. 나중에 다시 시도하세요.";
-"group_result_submitter_daily_limit" = "최근 24시간 동안의 결과 제출 한도에 도달했습니다. 나중에 다시 시도하세요.";
-"group_not_coach" = "코치만 훈련 일정을 편성할 수 있습니다.";
 "group_activity_count" = "%1$d/%2$d명 신청";
 "group_activity_create_admin_hint" = "활동은 그룹 소유자나 관리자만 만들 수 있습니다";
 "group_activity_direct_hint" = "참가 신청 없이 활동 중인 모든 그룹 회원 중에서 선택하세요.";
@@ -1846,6 +1867,16 @@
 "group_ranking_sets" = "점수";
 "group_ranking_title" = "%@ 순위";
 "group_ranking_wins" = "승리 수";
+/* Android parity, 2026-10-14: anti-abuse quotas and coaching schedule */
+"group_rate_limited" = "요청이 너무 많습니다. 나중에 다시 시도하세요.";
+"group_create_daily_limit" = "최근 24시간 동안의 그룹 생성 한도에 도달했습니다. 나중에 다시 시도하세요.";
+"group_join_daily_limit" = "최근 24시간 동안의 그룹 가입 한도에 도달했습니다. 나중에 다시 시도하세요.";
+"group_pending_request_limit" = "승인 대기 중인 가입 신청이 너무 많습니다. 처리를 기다리거나 일부 신청을 철회하세요.";
+"group_request_daily_limit" = "이 그룹의 가입 신청이 최근 24시간 한도에 도달했습니다. 나중에 다시 시도하세요.";
+"group_join_cooldown" = "거절된 후 24시간 동안은 다시 신청할 수 없습니다.";
+"group_result_group_daily_limit" = "이 그룹의 경기 결과가 최근 24시간 한도에 도달했습니다. 나중에 다시 시도하세요.";
+"group_result_submitter_daily_limit" = "최근 24시간 동안의 결과 제출 한도에 도달했습니다. 나중에 다시 시도하세요.";
+"group_not_coach" = "코치만 훈련 일정을 편성할 수 있습니다.";
 "group_training_results_locked" = "결과가 있는 일정의 시간과 참가자는 변경할 수 없습니다. 장소와 메모는 수정할 수 있습니다.";
 "group_temporary_hint" = "임시 멤버는 계정이 필요 없으며 결과 입력 시 추가할 수 있습니다.";
 
@@ -1858,7 +1889,6 @@
 "group_added_members" = "추가됨";
 "group_authority_confirm" = "결과 확인";
 "group_batch_names_hint" = "한 줄에 이름 하나를 입력하세요.";
-"group_beta_notice" = "그룹 기능은 베타 버전입니다. 일부 기능이 변경될 수 있습니다. 미리 체험해 주셔서 감사합니다.";
 "group_cancel_dissolve" = "해산 취소";
 "group_cancel_dissolve_hint" = "그룹을 복원하면 활동과 점수 기록을 다시 할 수 있습니다.";
 "group_cancel_training_hint" = "완료된 경기는 기록에 남고 시작된 경기는 마칠 수 있습니다.";
@@ -1867,6 +1897,7 @@
 "group_clear_seat" = "초기화";
 "group_common_names" = "저장한 이름";
 "group_complete_activity" = "활동 종료";
+"group_complete_confirm" = "이 활동을 종료하기 전에 모든 경기가 처리되었는지 확인하세요.";
 "group_completion_mode" = "경기 종료 방식";
 "group_default_rules" = "종목 기본값";
 "group_discard_upload" = "업로드 포기";
@@ -1935,6 +1966,8 @@
 "group_notice_activity_cancelled" = "활동이 취소되었습니다";
 "group_notice_result_pending" = "결과 확인 대기 중";
 "group_notice_result_confirmed" = "결과가 확인되었습니다";
+"group_result_confirmed_toast" = "결과가 확정되어 순위에 반영되었습니다";
+"group_result_submitted_toast" = "결과를 제출했습니다. 확인 대기 중입니다";
 "group_notice_result_voided" = "결과가 무효 처리되었습니다";
 "group_notice_role_changed" = "내 역할이 변경되었습니다";
 "group_notice_member_removed" = "그룹에서 제외되었습니다";
@@ -2008,15 +2041,17 @@
 "group_empty_activities_hint" = "활동을 만들어 멤버의 참가 신청을 받으세요. 정원이 차면 신청이 마감됩니다.";
 "group_temp_import_names" = "저장된 이름 가져오기";
 "group_temp_import_count" = "가져오기 (%1$d)";
+"group_notice_target_unavailable" = "이 콘텐츠를 사용할 수 없거나 더 이상 접근 권한이 없습니다.";
 "group_result_information" = "경기 정보";
 "group_result_actions" = "경기 결과 관리";
 "group_peer_confirmation" = "상대방 확인";
-"group_notice_target_unavailable" = "이 콘텐츠를 사용할 수 없거나 더 이상 접근 권한이 없습니다.";
+
+/* Group system notifications */
+"group_push_settings" = "알림 설정";
 "group_push_enabled" = "그룹 알림";
 "group_push_group_enabled" = "이 그룹의 알림 받기";
 "group_push_inbox_kept" = "꺼도 앱 내 알림과 기존 활동 미리 알림은 유지됩니다.";
 "group_push_permission" = "시스템 알림 켜기";
-"group_push_settings" = "알림 설정";
 
 // Shared group form controls
 "group_inline_seat_hint" = "자리를 선택한 다음 멤버를 선택하세요";
@@ -2034,34 +2069,45 @@
 "group_activity_my_registration" = "내 참가 신청";
 "group_match_score" = "경기 점수";
 
+"group_best_of_format" = "%1$@전 %2$@선승";
+
+"group_best_of_tennis_format" = "%1$@전 %2$@선승";
+
+"group_temporary_member_count" = "멤버 %d명";
+
 "group_lookup_available" = "가입 가능";
 
-/* Group beta notice card. */
-"group_beta_badge" = "베타";
-"group_beta_supported_label" = "현재 지원";
-"group_beta_feedback_prompt" = "문제나 제안이 있나요?";
-"group_beta_feedback_action" = "의견 보내기";
+"group_lookup_full_short" = "정원 마감";
+
+"group_lookup_closed_short" = "가입 마감";
+
+"group_lookup_archived_short" = "보관됨";
+
+"group_lookup_closing_short" = "해산 진행 중";
+
+"group_lookup_pending_short" = "처리 대기";
+
+"group_lookup_member_short" = "가입됨";
+
+"group_lookup_unavailable_short" = "가입 불가";
+
+"group_join_scan_hint" = "그룹 QR 코드 스캔";
+
+"group_join_number_hint" = "6~8자리 번호입니다. 그룹 소유자에게 문의하세요.";
+
+"group_request_join" = "가입 신청";
+
+"group_member_count_single" = "멤버 %d명";
+
+"group_member_count_short" = "멤버 %d명";
+
+"group_overdue_tasks" = "기한이 지난 작업";
 
 "group_member_results_title" = "멤버 전적";
 
 "group_removed_members_expand" = "펼치기";
 "group_removed_members_collapse" = "접기";
-"group_best_of_format" = "%1$@전 %2$@선승";
-"group_member_count_single" = "멤버 %d명";
-"group_member_count_short" = "멤버 %d명";
-"group_lookup_closed_short" = "가입 마감";
-"group_lookup_closing_short" = "해산 진행 중";
-"group_lookup_member_short" = "가입됨";
-"group_lookup_unavailable_short" = "가입 불가";
-"group_join_scan_hint" = "그룹 QR 코드 스캔";
-"group_join_number_hint" = "6~8자리 번호입니다. 그룹 소유자에게 문의하세요.";
-"group_request_join" = "가입 신청";
-"group_overdue_tasks" = "기한이 지난 작업";
-"group_apply_shift" = "변경 사항 적용";
-"group_transfer_submit" = "양도";
-"group_rename_member" = "이름 변경";
-"group_set_admin" = "관리자로 지정";
-"group_set_member" = "관리자 권한 해제";
+
 "group_confirm_authority_message" = "모든 선수가 임시 멤버이거나 상대편에 확인할 수 있는 계정 보유 선수가 없습니다. 소유자가 선수와 점수를 검토해야 합니다. 확정하면 전적에 반영되며 소유자가 확인자로 기록됩니다.";
 "group_confirm_result_message" = "확정하면 양측 전적에 반영되고 수정할 수 없습니다. 정정하려면 먼저 결과를 무효로 처리하세요.";
 "group_confirm_member_message" = "선수와 점수를 확인해 전적에 반영하세요. 정정이 필요하면 관리자에게 원래 결과의 무효 처리를 요청하세요.";
@@ -2071,14 +2117,22 @@
 "group_void_confirmed_message" = "이 결과는 더 이상 전적 통계에 반영되지 않습니다. 양측 통계와 순위가 다시 계산됩니다. 원래 점수와 사유는 그룹 멤버에게 계속 표시됩니다. 선수와 제출자에게 알림이 전송됩니다.";
 "group_remove_member_message" = "%@ 님을 내보낼까요? 다시 가입 신청을 해야 합니다.";
 "group_reload_version_message" = "저장하지 않은 경기 편성을 버리고 최근 저장된 일정을 불러올까요?";
+"group_apply_shift" = "변경 사항 적용";
+
+"group_transfer_submit" = "양도";
+
 "group_transfer_confirmation" = "%@ 님에게 소유권을 양도할까요? 일반 멤버가 됩니다.";
+
 "group_approve_confirmation" = "%@ 님은 그룹 멤버가 되어 활동과 결과를 볼 수 있습니다.";
+
 "group_reject_confirmation" = "거절 후 %@ 님은 새 신청을 제출해야 합니다.";
-"group_lookup_full_short" = "정원 마감";
-"group_lookup_archived_short" = "보관됨";
-"group_lookup_pending_short" = "처리 대기";
-"group_temporary_member_count" = "멤버 %d명";
-"group_best_of_tennis_format" = "%1$@전 %2$@선승";
+
+"group_rename_member" = "이름 변경";
+
+"group_set_admin" = "관리자로 지정";
+
+"group_set_member" = "관리자 권한 해제";
+
 "group_rename_member_title" = "이름 변경";
 
 "group_copy_transfer_title" = "그룹장 권한 양도";
@@ -2193,7 +2247,6 @@
 
 "group_copy_activity_section_past" = "지난 활동";
 
-"group_copy_beta_feedback_action" = "의견 보내기";
 
 "group_copy_doubles" = "복식";
 
@@ -2229,7 +2282,6 @@
 
 "group_copy_group_qr" = "그룹 QR 코드";
 
-"group_copy_beta_notice" = "그룹 기능은 베타 버전입니다. 일부 기능이 변경될 수 있습니다. 미리 체험해 주셔서 감사합니다.";
 
 "group_copy_created" = "그룹을 만들었습니다";
 
@@ -2373,7 +2425,6 @@
 
 "group_copy_activity_create_admin_hint" = "활동은 그룹 소유자나 관리자만 만들 수 있습니다";
 
-"group_copy_beta_badge" = "베타";
 
 "group_copy_add_set" = "게임 점수 추가";
 
@@ -2385,7 +2436,6 @@
 
 "group_copy_join_message" = "가입 신청 메시지(선택)";
 
-"group_copy_beta_supported_label" = "현재 지원";
 
 "group_copy_open" = "바로 가입";
 
@@ -2437,7 +2487,6 @@
 
 "group_copy_overdue_tasks" = "기한이 지난 작업";
 
-"group_copy_beta_feedback_prompt" = "문제나 제안이 있나요?";
 
 "group_copy_invite" = "팀원 초대";
 
@@ -2481,6 +2530,8 @@
 "group_notice_training_changed" = "훈련이 변경됨";
 "group_notice_training_cancelled" = "훈련이 취소됨";
 "group_notice_leave_changed" = "결석 정보가 변경됨";
+
+/* Group report evidence */
 "group_report_evidence_title" = "증거 이미지(선택)";
 "group_report_evidence_hint" = "JPG 또는 PNG 이미지를 최대 3장, 장당 2 MB까지 첨부할 수 있습니다. 본인과 플랫폼 운영자만 볼 수 있습니다.";
 "group_report_add_image" = "이미지 추가";
@@ -2509,7 +2560,7 @@
 "nine_ball_first_breaker" = "Opening breaker";
 "nine_ball_small_gold_all_pay" = "All opponents pay for small gold";
 "nine_ball_gold_retains_break" = "Big gold / golden 9 winner breaks again";
-"nine_ball_legacy_rules" = "Legacy rules";
+"nine_ball_legacy_rules" = "클래식";
 "nine_ball_current_breaker" = "Rack breaker";
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
@@ -2583,21 +2634,19 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "승자 다음 순서의 선수가 브레이크";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
-// Keys pending reviewed localization: English source is shipped as a temporary value.
-"multi_score_cast_settings" = "화면 전송 설정";
-"multi_score_display_previous" = "이전 화면 페이지";
-"multi_score_display_next" = "다음 화면 페이지";
-"multi_score_display_page_number" = "%d/%d";
-"multi_score_display_page_description" = "화면 페이지 %d/%d, 플레이어 %d~%d";
+// Basketball custom duration
 "basketball_period_minutes" = "쿼터 시간(분)";
 "basketball_overtime_minutes" = "연장전 시간(분)";
 "basketball_edit_timing" = "시간 수정";
 "basketball_reset_current_clock" = "현재 시계를 %@으로 초기화";
 "basketball_record_timing" = "%@ · 쿼터 %d분 · 연장 %d분";
 "basketball_custom_fiba_note" = "커스텀은 FIBA 규칙을 따릅니다.";
+
+// Multi-score capacity, paging and bulk names (align Android 3.4)
 "multi_score_count_placeholder" = "3–50";
 "multi_score_count_invalid" = "3~50 사이의 정수를 입력하세요";
 "multi_score_common_counts" = "자주 쓰는 인원";
@@ -2638,6 +2687,43 @@
 "multi_score_color_rose" = "장미색";
 "multi_score_color_clay" = "테라코타";
 "multi_score_color_olive" = "올리브색";
+
+/* Scoreboard style workbench */
+"style_workbench_title" = "스타일";
+"style_workbench_reset" = "기본 스타일로 복원";
+"style_workbench_reset_short" = "재설정";
+"style_workbench_theme" = "테마";
+"style_workbench_background" = "배경";
+"style_workbench_font" = "글꼴";
+"style_workbench_free" = "자유 편집";
+"style_workbench_server" = "서브 표시";
+"style_workbench_phone" = "이 기기";
+"style_workbench_cast" = "화면 전송";
+"style_workbench_full_preview" = "전체 미리보기";
+"style_workbench_back" = "편집기로 돌아가기";
+"style_workbench_current" = "현재 테마";
+"style_workbench_available" = "사용 가능한 테마";
+"style_workbench_photo" = "사진 배경";
+"style_workbench_settings" = "설정";
+"style_workbench_select_photo" = "사진 선택";
+"style_workbench_restore_photo" = "기본 배경 사용";
+"style_workbench_dim" = "배경 어둡기";
+"style_workbench_opacity" = "패널 불투명도";
+"style_workbench_score_font" = "점수 글꼴";
+"style_workbench_name_font" = "이름 글꼴";
+"style_workbench_name_default" = "기본";
+"style_workbench_name_rounded" = "둥근 글꼴";
+"style_workbench_name_serif" = "명조체";
+"style_workbench_server_visible" = "서브 표시";
+"style_workbench_match_title" = "경기 제목";
+"style_workbench_team_name" = "팀 이름";
+"style_workbench_player_name" = "선수 이름";
+"style_workbench_main_score" = "주 점수";
+"style_workbench_set_score" = "세트";
+"style_workbench_game_score" = "게임";
+"style_workbench_set_game_score" = "세트·게임";
+"style_workbench_photo_failed" = "이 사진을 열 수 없습니다. 다른 이미지를 선택하세요.";
+"style_workbench_image_advice" = "16:9 가로 이미지(예: 1920×1080)를 사용하세요. 이미지는 가운데를 기준으로 잘려 화면을 채웁니다.";
 
 "style_server_arrow" = "기본 삼각형";
 "style_server_sport" = "종목 아이콘";
@@ -2738,48 +2824,12 @@
 "billiards_group_new_member" = "임시 멤버 이름";
 "billiards_group_add_member" = "임시 멤버 추가";
 "billiards_group_points" = "순 득점";
+"billiards_group_average_points" = "평균";
 "billiards_group_wins" = "승수";
 
 /* Billiards group compatibility notice before creation. */
 "group_billiards_create_notice_title" = "당구 그룹 지원 버전 안내";
 "group_billiards_create_notice_message" = "당구 그룹을 이용하려면 iScoreboard %@ 이상이 필요합니다.\n\n새 버전이 각 플랫폼과 앱 스토어에 순차적으로 출시되고 있습니다. 앱을 업데이트하지 않았거나 사용 중인 플랫폼에 새 버전이 아직 출시되지 않은 회원은 현재 당구 그룹에 참여하거나 이용할 수 없습니다.\n\n그룹을 만든 후 초대한 회원에게 앱을 업데이트하도록 안내해 주세요. 사용 중인 플랫폼에 새 버전이 아직 출시되지 않았다면 출시될 때까지 기다려야 합니다.";
-
-/* Scoreboard style workbench */
-"style_workbench_title" = "스타일";
-"style_workbench_reset" = "기본 스타일로 복원";
-"style_workbench_reset_short" = "재설정";
-"style_workbench_theme" = "테마";
-"style_workbench_background" = "배경";
-"style_workbench_font" = "글꼴";
-"style_workbench_free" = "자유 편집";
-"style_workbench_server" = "서브 표시";
-"style_workbench_phone" = "이 기기";
-"style_workbench_cast" = "화면 전송";
-"style_workbench_full_preview" = "전체 미리보기";
-"style_workbench_back" = "편집기로 돌아가기";
-"style_workbench_current" = "현재 테마";
-"style_workbench_available" = "사용 가능한 테마";
-"style_workbench_photo" = "사진 배경";
-"style_workbench_settings" = "설정";
-"style_workbench_select_photo" = "사진 선택";
-"style_workbench_restore_photo" = "기본 배경 사용";
-"style_workbench_dim" = "배경 어둡기";
-"style_workbench_opacity" = "패널 불투명도";
-"style_workbench_score_font" = "점수 글꼴";
-"style_workbench_name_font" = "이름 글꼴";
-"style_workbench_name_default" = "기본";
-"style_workbench_name_rounded" = "둥근 글꼴";
-"style_workbench_name_serif" = "명조체";
-"style_workbench_server_visible" = "서브 표시";
-"style_workbench_match_title" = "경기 제목";
-"style_workbench_team_name" = "팀 이름";
-"style_workbench_player_name" = "선수 이름";
-"style_workbench_main_score" = "주 점수";
-"style_workbench_set_score" = "세트";
-"style_workbench_game_score" = "게임";
-"style_workbench_set_game_score" = "세트·게임";
-"style_workbench_photo_failed" = "이 사진을 열 수 없습니다. 다른 이미지를 선택하세요.";
-"style_workbench_image_advice" = "16:9 가로 이미지(예: 1920×1080)를 사용하세요. 이미지는 가운데를 기준으로 잘려 화면을 채웁니다.";
 
 /* Style workbench: limit-free badge, free-edit hint, photo source and crop hint. */
 "scoreboard_theme_free_badge" = "무료";
@@ -2788,64 +2838,18 @@
 "style_workbench_photo_source_default" = "기본 사진";
 "style_workbench_photo_source_custom" = "사용자 사진";
 "style_workbench_photo_crop_notice" = "화면을 채우도록 이미지가 중앙을 기준으로 잘립니다";
+
 "billiards_group_switch_to_two" = "2인으로 전환했습니다";
-"group_complete_confirm" = "이 활동을 종료하기 전에 모든 경기가 처리되었는지 확인하세요.";
 "billiards_group_score_panel_positive" = "양수";
 "billiards_group_score_panel_negative" = "음수";
 "group_error_applicant_inactive" = "신청자의 계정이 비활성 상태입니다. 요청을 승인할 수 없습니다.";
-"basketball_auto_buzzer" = "자동 부저";
-"basketball_auto_buzzer_on" = "자동 부저 켜짐 (00:00에 울림)";
-"basketball_auto_buzzer_off" = "자동 부저 꺼짐";
-"scoreboard_sound_disabled_hint" = "음향 효과가 꺼져 있습니다. 설정에서 켜세요.";
-"linked_score_accept" = "수락";
-"linked_score_error_title" = "연결 실패";
-"linked_score_control_timeout" = "제어권 가져오기 · 응답 시간 초과 · 재시도";
-"watch_sync_hero_title" = "워치 연결";
-"linked_score_takeover" = "제어권 가져오기";
-"linked_score_persistence_failed" = "폰과 워치 연결 · 저장 실패: %@";
-"linked_score_sync_timeout" = "응답 시간 초과 · 동기화 대기 중";
-"watch_link_title" = "워치 연결";
-"linked_score_phone_started_scoreboard" = "폰과 워치 연결 · 경기 시작";
-"linked_score_reject" = "거절";
 
-"linked_score_simultaneous_edit" = "두 기기에서 모두 변경이 있었습니다. 점수를 확인하세요.";
-
-
-/* Existing translations reused for equivalent wording */
+/* Watch link (restored 2026-11-22) */
 "tab_tools" = "도구";
+"home_all_items" = "모든 프로젝트";
 "watch_team_red" = "빨강";
 "watch_team_blue" = "파랑";
 "badminton_singles_doubles" = "단식/복식";
-"sets_label" = "세트";
-"best_of_3_sets" = "3전 2선승";
-"best_of_5_sets" = "5전 3선승";
-"best_of_7_sets" = "7전 4선승";
-"sets_3_best_of_2" = "3전 2선승";
-"sets_5_best_of_3" = "5전 3선승";
-"tool_points_table" = "순위";
-"time_tool_title" = "플립 시계";
-"legal_consent_toggle" = "서비스 이용약관 및 개인정보 처리방침에 동의합니다";
-"record_start_time" = "시작 시간";
-"schedule_match_format" = "경기 방식";
-"linked_score_confirm_title" = "폰과 워치 연결?";
-"linked_score_setup_rules_sets" = "%d 세트";
-"linked_score_sport_badminton" = "🏸 배드민턴 단식";
-"linked_score_sport_badminton_doubles" = "🏸 배드민턴 복식";
-"linked_score_sport_pingpong" = "🏓 탁구 단식";
-"linked_score_sport_pingpong_doubles" = "🏓 탁구 복식";
-"linked_score_sport_tennis" = "🎾 테니스 단식";
-"linked_score_sport_tennis_doubles" = "🎾 테니스 복식";
-"linked_score_sport_pickleball" = "🏓 피클볼 단식";
-"linked_score_sport_pickleball_doubles" = "🏓 피클볼 복식";
-"linked_score_sport_archery" = "🏹 양궁";
-"linked_score_sport_snooker" = "🎱 스누커";
-"watch_sync_usage_title" = "사용 방법";
-"linked_score_connected" = "연결됨";
-"cast_title" = "화면 전송";
-
-
-/* Additional UI copy */
-"home_all_items" = "모든 프로젝트";
 "cube_hold_to_start" = "0.5초간 길게 눌러 시작";
 "cube_hold" = "길게 눌러 시작";
 "guandan_level" = "랭크";
@@ -2860,12 +2864,18 @@
 "basketball_setup_title" = "농구: 설정";
 "badminton_setup_title" = "배드민턴: 설정";
 "tennis_setup_title" = "테니스: 설정";
+"sets_label" = "세트";
+"best_of_3_sets" = "3전 2선승";
+"best_of_5_sets" = "5전 3선승";
+"best_of_7_sets" = "7전 4선승";
 "tennis_games_per_set_label" = "세트당 게임 수";
 "tennis_set_tiebreak_label" = "타이브레이크";
 "tennis_set_count_label" = "세트";
 "tennis_tiebreak_label" = "타이브레이크";
 "tennis_auto_change_sides" = "자동 진영 교대";
 "sets_1" = "1세트";
+"sets_3_best_of_2" = "3전 2선승";
+"sets_5_best_of_3" = "5전 3선승";
 "badminton_auto_change_sides" = "자동 진영 교대";
 "team_or_player_name" = "팀 또는 선수 이름";
 "tap_to_quick_use" = "탭하여 바로 시작";
@@ -2882,10 +2892,12 @@
 "halftime_break" = "전반전 종료 휴식";
 "rest_title_set_end" = "%d세트 종료";
 "rest_title_mid_game" = "%d세트 · 게임 중간 휴식";
+"tool_points_table" = "순위";
 "random_grouping" = "무작위 팀 편성";
 "no_players" = "플레이어 없음";
 "add_player" = "플레이어 추가";
 "add_player_title" = "플레이어 추가";
+"time_tool_title" = "플립 시계";
 "enter_barrage_content" = "흐르는 메시지를 입력하세요";
 "barrage_content" = "흐르는 메시지";
 "archery_wait_turn" = "다음은 상대편이 쏠 차례입니다";
@@ -2914,6 +2926,7 @@
 "legal_summary_title" = "데이터 사용 방법";
 "legal_summary_body" = "• 점수, 타이머, 경기 기록, 예약은 이 기기에 저장됩니다.\n• 앱 사용을 측정하고 사용 경험을 개선하기 위해 타사 SDK인 Umeng Analytics를 사용합니다. 자세한 내용은 개인정보 처리방침을 확인하세요.";
 "legal_consent_checkbox_markdown" = "읽고 동의합니다: [서비스 이용약관](%@) 및 [개인정보 처리방침](%@)";
+"legal_consent_toggle" = "서비스 이용약관 및 개인정보 처리방침에 동의합니다";
 "legal_decline" = "나중에";
 "legal_decline_title" = "귀하의 동의가 필요합니다";
 "legal_decline_message" = "동의하기 전에는 앱이 Umeng Analytics를 시작하지 않으며 주요 기능을 사용할 수 없습니다. 앱을 닫고 나중에 결정할 수 있습니다.";
@@ -2928,10 +2941,12 @@
 "language_restart_note" = "언어 변경을 적용하려면 앱을 다시 시작하세요";
 "share_match_record" = "경기 기록";
 "deleting_record" = "기록 삭제 중…";
+"record_start_time" = "시작 시간";
 "record_end_time" = "종료 시간";
 "set_end_winner_format" = "%d세트 종료 · %@ 승리";
 "schedule_entry_hint" = "일정을 보고 예약을 추가하세요";
 "schedule_place_and_format" = "장소 및 경기 방식";
+"schedule_match_format" = "경기 방식";
 "schedule_match_format_placeholder" = "경기 방식 (선택 사항)";
 "schedule_empty_state" = "아직 예정된 경기가 없습니다. 아래를 눌러 예약을 추가하세요.";
 "record_action_team_scored" = "%@ 득점";
@@ -2956,20 +2971,39 @@
 "linked_score_watch_start_guide_message" = "오른쪽의 워치 버튼을 탭하여 경기를 보냅니다. 워치에서 점수를 기록하면 휴대폰에 점수가 표시되고 경기 기록이 저장됩니다.";
 "linked_score_watch_rejected" = "워치에서 연동 요청을 거절했습니다.";
 "linked_score_watch_timeout" = "워치 확인 대기 시간이 초과되었습니다.";
+"linked_score_takeover" = "제어권 가져오기";
 "linked_score_resync" = "점수 동기화";
 "linked_score_end" = "연동 채점 종료";
 "linked_watch_backgrounded" = "⚠️ 워치 앱이 백그라운드로 전환되었습니다. 점수 조작을 가져올까요?";
 "linked_score_watch_reclaim_title" = "워치가 점수 조작 권한을 요청합니다";
 "linked_score_watch_reclaim_message" = "워치에 점수 조작을 넘길까요? 5초 안에 응답하세요.";
 "linked_score_phone_follower" = "워치에서 점수 조작 중";
+"linked_score_confirm_title" = "폰과 워치 연결?";
+"linked_score_phone_started_scoreboard" = "폰과 워치 연결 · 경기 시작";
+"linked_score_accept" = "수락";
+"linked_score_reject" = "거절";
 "linked_score_setup_rules" = "%1$d 세트 · %2$d점";
+"linked_score_setup_rules_sets" = "%d 세트";
 "linked_score_setup_rules_3x3" = "3×3";
 "linked_score_setup_rules_5v5" = "5×5";
+"linked_score_sport_badminton" = "🏸 배드민턴 단식";
+"linked_score_sport_badminton_doubles" = "🏸 배드민턴 복식";
+"linked_score_sport_pingpong" = "🏓 탁구 단식";
+"linked_score_sport_pingpong_doubles" = "🏓 탁구 복식";
+"linked_score_sport_tennis" = "🎾 테니스 단식";
+"linked_score_sport_tennis_doubles" = "🎾 테니스 복식";
+"linked_score_sport_pickleball" = "🏓 피클볼 단식";
+"linked_score_sport_pickleball_doubles" = "🏓 피클볼 복식";
+"linked_score_sport_archery" = "🏹 양궁";
 "linked_score_sport_eight_ball" = "🎱 에이트볼";
 "linked_score_sport_nine_ball" = "🎱 9볼 점수전";
+"linked_score_sport_snooker" = "🎱 스누커";
+"watch_link_title" = "워치 연결";
 "watch_link_help" = "지원되는 종목 설정에서 ‘Apple Watch에서 시작’을 선택하세요. 워치에서 점수를 기록하고 휴대폰으로 경기 상황을 확인할 수 있습니다.";
+"watch_sync_hero_title" = "워치 연결";
 "watch_sync_hero_description" = "휴대폰과 워치의 점수와 저장된 이름을 동기화하고, 워치에서 끝낸 경기와 슛 연습 기록을 자동으로 받아 보세요.";
 "watch_sync_action_refresh" = "새로 고침";
+"watch_sync_usage_title" = "사용 방법";
 "watch_sync_usage_prerequisite" = "휴대폰과 워치에 iScoreboard를 설치하고 페어링을 유지하세요.";
 "watch_sync_usage_tab_live_scoring" = "실시간 채점";
 "watch_sync_usage_tab_common_names" = "저장한 이름";
@@ -3026,6 +3060,8 @@
 "setup_break_side" = "첫 프레임 브레이크";
 "foosball_default_red_doubles" = "빨강 A/빨강 B";
 "foosball_default_blue_doubles" = "파랑 A/파랑 B";
+"eight_ball_race_to" = "선취";
+"eight_ball_race_help_detail" = "3을 선택하면 먼저 3랙을 이긴 쪽이 경기에서 승리합니다.";
 "eight_ball_team1_gets" = "빨강 팀에 핸디캡";
 "eight_ball_team2_gets" = "파랑 팀에 핸디캡";
 "eight_ball_handicap_racks_format" = "핸디캡 %d랙";
@@ -3055,6 +3091,7 @@
 "record_date" = "경기 날짜";
 "tennis_point_score" = "포인트";
 "watch_set_end_format" = "%d세트 종료";
+"linked_score_error_title" = "연결 실패";
 "linked_score_force_takeover" = "강제로 제어권 가져오기";
 "linked_score_force_takeover_confirm" = "그래도 가져오기";
 "linked_score_force_takeover_warning" = "워치에서 아직 동기화되지 않은 조작은 사라질 수 있습니다. 휴대폰은 마지막으로 확인된 점수부터 계속합니다.";
@@ -3064,22 +3101,226 @@
 "linked_score_phone_controller" = "휴대폰에서 점수 조작 중";
 "linked_score_watch_controller" = "워치에서 점수 조작 중";
 "linked_score_watch_control_readonly_toast" = "워치에서 점수 조작 중";
+"linked_score_connected" = "연결됨";
 "linked_score_disconnected" = "연결되지 않음";
 "linked_score_interrupted" = "연결 중단됨";
+"linked_score_persistence_failed" = "폰과 워치 연결 · 저장 실패: %@";
+"linked_score_control_timeout" = "제어권 가져오기 · 응답 시간 초과 · 재시도";
+"linked_score_sync_timeout" = "응답 시간 초과 · 동기화 대기 중";
 "soft_tennis_games_per_set" = "세트당 게임 수";
 "official_break_countdown" = "남은 휴식 시간: %d초";
 "official_break_skip" = "휴식 건너뛰기";
 "official_break_start" = "공식 휴식 시작";
 "record_note_empty" = "메모 추가";
+"cast_title" = "화면 전송";
 "cast_disconnected" = "연결되지 않음";
 "cast_official_break" = "공식 휴식";
 "cast_shot_clock_format" = "공격 제한 시간 %d";
 "record_note_more_actions" = "메모 추가 작업";
 "record_note_voice_play_failed" = "음성 메모를 재생하지 못했습니다. 다시 시도해 주세요.";
 "sync_display_waiting_message" = "점수 기록 기기에서 스코어보드를 열어 시작하세요.";
+"basketball_auto_buzzer" = "자동 부저";
+"basketball_auto_buzzer_on" = "자동 부저 켜짐 (00:00에 울림)";
+"basketball_auto_buzzer_off" = "자동 부저 꺼짐";
+"scoreboard_sound_disabled_hint" = "음향 효과가 꺼져 있습니다. 설정에서 켜세요.";
+
 "linked_score_shared_mode" = "두 기기에서 점수 기록";
 "linked_score_shared_start_guide_message" = "시계 버튼을 탭하세요. 요청을 수락하면 어느 기기에서든 점수를 기록할 수 있습니다.";
 "linked_score_rename_unavailable" = "연동을 종료한 후 선수 이름을 변경하세요.";
 "linked_score_reset_unavailable" = "두 기기에서 점수를 기록하는 중에는 현재 경기를 종료한 후 새 경기를 시작하세요.";
 "watch_sync_shared_usage_step_2" = "경기를 시계로 보내세요. 요청을 수락하면 어느 기기에서든 점수를 기록할 수 있습니다.";
 "watch_sync_shared_usage_step_3" = "두 기기에서 점수가 업데이트됩니다. 경기를 종료하면 휴대폰에 기록이 저장됩니다.";
+"linked_score_simultaneous_edit" = "두 기기에서 모두 변경이 있었습니다. 점수를 확인하세요.";
+
+/* Activity match actions */
+"group_activity_edit_lineup" = "경기 편성";
+"group_activity_all_sessions" = "경기 보기";
+"group_activity_session_detail" = "경기 상세";
+"group_activity_edit_session" = "편집";
+"group_activity_start_scoring" = "지금 점수 기록";
+"group_activity_resume_scoring" = "이 기기의 경기 계속";
+"group_activity_record_result" = "경기 결과 추가";
+"group_activity_view_result" = "클라우드 결과 보기";
+"group_activity_remote_scoring" = "원래 기기에서 계속 기록하거나 해당 경기 결과를 추가하세요.";
+"group_activity_finish_editing" = "완료";
+"group_activity_start_session" = "시작 · %1$d번째 경기";
+"group_activity_resume_session" = "재개 · %1$d번째 경기";
+
+/* Scoring rooms and co-scoring */
+"co_score_board_not_allowed" = "The host revoked scoring access. You are read-only.";
+"co_score_board_read_only" = "Read-only · Waiting for host";
+"co_score_board_ready" = "Co-scoring";
+"co_score_board_reconnecting" = "Connection lost. Reconnecting…";
+"co_score_board_resync" = "State changed. Resyncing.";
+"co_score_board_status" = "Room status";
+"co_score_board_synced" = "Synced";
+"co_score_board_syncing" = "Syncing…";
+"co_score_code_placeholder" = "0 0 0 0 0 0";
+"co_score_default_blue" = "Away";
+"co_score_default_red" = "Home";
+"co_score_device_unnamed" = "Display";
+"co_score_end_confirm_message" = "Ending the room disconnects co-scoring phones and displays, and clears the saved room.";
+"co_score_end_confirm_title" = "End room?";
+"co_score_end_failed" = "The server did not confirm the end. Try again.";
+"co_score_end_pending_network" = "Some scores are still unsynced. The room stays open; try ending again when online.";
+"co_score_end_room" = "End room";
+"co_score_ended" = "Room ended";
+"co_score_entry" = "Invite co-scoring";
+"co_score_home_active" = "In room";
+"co_score_home_entry" = "Scoring room";
+"co_score_intro_collapse" = "Collapse";
+"co_score_intro_expand" = "How it works";
+"co_score_join_failed" = "Couldn't join. Check the room code and network, then try again.";
+"co_score_join_not_available" = "This room doesn't allow co-scoring.";
+"co_score_join_slot_full" = "This room's co-scoring slot is taken.";
+"co_score_leave_confirm_message" = "Leaving releases your co-scoring slot. The host can keep the room open.";
+"co_score_leave_confirm_title" = "Leave room?";
+"co_score_leave_failed" = "The server did not confirm you left. Try again.";
+"co_score_leave_pending_seat" = "Waiting for the server to confirm your seat. Try again shortly.";
+"co_score_leave_room" = "Leave";
+"co_score_left" = "Left the room";
+"co_score_offline_local" = "Offline · Scoring on this device";
+"co_score_pending" = "Pending sync: %d";
+"co_score_project_unsupported_join" = "This project can't be co-scored on iPhone yet. Choose Watch only.";
+"co_score_recovery_failed" = "Couldn't restore this room. It may have ended.";
+"co_score_request_failed" = "Something went wrong. Try again.";
+"co_score_role_display" = "Read-only display";
+"co_score_role_guest" = "Co-scoring";
+"co_score_role_host" = "Host";
+"co_score_session_ended" = "Room ended";
+"login_required" = "Sign in first to invite someone to co-score.";
+"scoring_room_closed_title" = "Room ended";
+"scoring_room_code_label" = "Room code";
+"scoring_room_code_refresh_failed" = "Couldn't refresh the room code. Try again.";
+"scoring_room_confirm_leave" = "Confirm leave";
+"scoring_room_connected" = "Connected";
+"scoring_room_continue_scoring" = "Continue scoring";
+"scoring_room_start_new_scoring" = "새 경기 시작";
+"co_score_host_leave_message" = "이 화면을 나갈까요? 방은 열린 상태로 유지되며 나중에 돌아올 수 있습니다.";
+"scoring_room_copied" = "Room code copied";
+"scoring_room_copy" = "Copy room code";
+"scoring_room_create" = "Create room";
+"scoring_room_detail" = "Room details";
+"scoring_room_device_count" = "%d devices";
+"scoring_room_device_role_sheet_title" = "Change device role";
+"scoring_room_devices" = "Room devices";
+"scoring_room_end" = "End room";
+"scoring_room_end_retry_message" = "The room is still open. Try ending it again.";
+"scoring_room_ending" = "Ending room…";
+"scoring_room_forget" = "Forget room";
+"scoring_room_help" = "Enter the room code to watch live scoring.";
+"scoring_room_intro_guest_join" = "On another device, tap Join room and enter the code.";
+"scoring_room_intro_guest_view" = "The score appears when the host starts. Once allowed, you can also score.";
+"scoring_room_intro_host_create" = "Tap Create room and send the 6-digit code to other devices.";
+"scoring_room_intro_host_start" = "Tap Start scoring and pick a project. To let someone help, allow Co-scoring in Room devices.";
+"scoring_room_join" = "Join room";
+"scoring_room_join_code_label" = "6-digit room code";
+"scoring_room_join_watch" = "Watch only";
+"scoring_room_lead_hint" = "Use a 6-digit room code to connect scoring and viewing devices to the same scoreboard.";
+"scoring_room_lead_title" = "How scoring rooms work";
+"scoring_room_leave" = "Leave room";
+"scoring_room_leave_confirm_message" = "Leaving disconnects from this room. You'll need the code to join again.";
+"scoring_room_leave_confirm_title" = "Leave room?";
+"scoring_room_leave_failed" = "Couldn't leave. Try again.";
+"scoring_room_local_device" = "This device";
+"scoring_room_notice_joined" = "Joined · Can watch the score";
+"scoring_room_notice_score" = "Co-score";
+"scoring_room_notice_view" = "Watch only";
+"scoring_room_offline" = "Offline";
+"scoring_room_permission_failed" = "Couldn't change permission. Try again.";
+"scoring_room_permission_granted" = "Co-scoring allowed";
+"scoring_room_permission_revoked" = "Changed to read-only";
+"scoring_room_permission_stale" = "The co-scoring device changed. Refresh room devices, then try again.";
+"scoring_room_readonly_hint" = "Watch the score live";
+"scoring_room_replace_confirm" = "Switch device";
+"scoring_room_replace_message" = "Only one device can co-score at a time. %@ is scoring now. Switching to %@ keeps the current device in the room as a viewer.";
+"scoring_room_replace_title" = "Switch co-scoring device?";
+"scoring_room_resume" = "Resume room";
+"scoring_room_resume_title" = "Unfinished room";
+"scoring_room_role_display" = "Watch only";
+"scoring_room_role_guest" = "Co-score";
+"scoring_room_role_host" = "Host";
+"scoring_room_scoring_hint" = "You can change the score in supported projects";
+"scoring_room_share" = "Share";
+"scoring_room_share_text" = "Open iScoreboard and enter room code %@ on your phone or the web to follow live scoring.";
+"scoring_room_slot_busy" = "A co-scoring device is already active";
+"scoring_room_start_scoring" = "Start scoring";
+"scoring_room_title" = "Scoring room";
+"scoring_room_waiting_hint" = "The score appears automatically after the host starts.";
+"scoring_room_waiting_short" = "Not started";
+"scoring_room_waiting_title" = "Waiting for the host to start";
+"scoring_room_finish_current_first" = "Finish or resume the current room first.";
+"scoring_room_share_unavailable" = "System share is unavailable. Copy the room code instead.";
+
+/* First-run scoreboard guide. */
+"onboarding_skip" = "건너뛰기";
+"onboarding_pick" = "즐겨 하는 종목 선택";
+"onboarding_quick_picks" = "처음 선택한 두 종목이 빠른 시작에 표시됩니다.";
+"onboarding_practice" = "점수 기록 체험";
+"onboarding_ready" = "점수판이 준비되었습니다";
+"onboarding_free" = "무료로 계속";
+"onboarding_intro" = "휴대폰을 가로로 돌리면 점수판이 전체 화면으로 표시됩니다.";
+
+/* Badminton doubles opening court confirmation */
+"court_order_title" = "Confirm service order";
+"court_choose" = "Choose the first server and receiver";
+"court_locked" = "Receiver follows the previous game";
+"court_auto" = "Automatic";
+"court_server" = "Change server";
+"court_receiver" = "Change receiver";
+"court_order" = "Service order";
+"court_score" = "Opening score";
+"court_next" = "Start next game";
+"court_close" = "Close";
+"badminton_opening_title" = "Confirm court positions";
+"badminton_opening_orientation" = "Left and right as you face the net";
+"badminton_opening_swap_ends" = "Swap ends";
+"badminton_opening_swap_players" = "Swap";
+"badminton_opening_left_court" = "Left";
+"badminton_opening_right_court" = "Right";
+"badminton_opening_serve" = "Serve";
+"badminton_opening_receive" = "Receive";
+"badminton_opening_net" = "Net";
+"badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "점수 영역을 탭하여 추가";
+"hint_score_badminton" = "좌우 점수 영역을 탭하면 해당 쪽이 1점 추가. 초록 삼각형이 서브 쪽";
+"hint_score_pingpong" = "왼쪽/오른쪽 점수 영역을 탭하여 득점 · 서브 (2)";
+"hint_goal" = "왼쪽/오른쪽 점수 영역을 탭하여 1골 추가";
+"hint_score_goal" = "왼쪽/오른쪽 점수 영역을 탭하여 1골 추가";
+"hint_score_billiards" = "왼쪽/오른쪽 점수 영역을 탭하여 득점 · 편집 또는 메뉴에서 점수 수정, 스크린샷 저장 또는 경기 종료";
+"hint_rack" = "점수";
+"hint_score_rack" = "왼쪽/오른쪽 점수 영역을 탭하여 프레임 기록";
+"hint_adjust" = "스와이프로 미세 조정";
+"hint_adjust_racks" = "스와이프로 미세 조정";
+"hint_swipe" = "점수 영역에서 위로 스와이프로 추가, 아래로 감소, 왼쪽으로 직전 취소";
+"hint_swipe_racks" = "위로 쓸어 1프레임 추가 · 아래로 쓸어 1프레임 차감 · 왼쪽으로 쓸어 실행 취소";
+"hint_double" = "더블 탭으로 감소";
+"hint_double_rack" = "같은 쪽을 두 번 탭하여 1프레임 차감";
+"hint_guard" = "오탭 방지";
+"hint_deuce" = "10–10 · 서브";
+"hint_deuce_body" = "10–10 · 서브 · 1 + 1";
+"hint_match_point" = "매치 포인트";
+"hint_badminton_win" = "배드민턴 규칙으로 세트 점수·매치 포인트·경기 종료 자동 처리, 수동 세트 조정 불필요";
+"hint_pingpong_win" = "탁구 규칙에 따라 게임 점수, 게임 포인트 및 경기 종료를 자동 처리 · 10–10, 11–10, 12–10";
+"hint_football_clock" = "추가 시간";
+"hint_football_clock_body" = "경기 시간을 탭하여 타이머 일시 정지 또는 재개 · 오른쪽 아래 메뉴에서 ‘추가 시간’을 열고 시간을 선택한 후 취소하거나 확정";
+"hint_race" = "선취 3";
+"hint_race_body" = "목표 프레임 수에 도달하면 경기 종료";
+"hint_basket_clock" = "타이머";
+"hint_basket_clock_body" = "경기 시간을 탭하여 타이머 일시 정지 또는 재개 · 04:00 / 24";
+"hint_basket_score" = "점수";
+"hint_basket_score_body" = "해당 팀의 +1, +2 또는 +3 버튼을 탭하여 득점 · 왼쪽으로 쓸어 실행 취소";
+"hint_basket_foul" = "파울";
+"hint_basket_foul_body" = "파울 영역을 탭하여 파울 추가, 길게 눌러 1개 차감 · 5 = BONUS";
+"hint_basket_timeout" = "타임아웃";
+"hint_basket_timeout_body" = "타임아웃 확인 · 다시 시작하려면 가운데 재생 버튼을 탭하세요.";
+"hint_basket_whistle" = "호루라기";
+"hint_basket_whistle_body" = "호루라기 · 일시 정지 · 04:00 / 24";
+"hint_won" = "승자 · 빨강 %1$d–%2$d";
+"hint_replay" = "다시 시작";
+"scoring_room_entry_hint" = "방 관리 및 연결 상태";
+
+"search_projects" = "종목 검색";
+"scoring_room_project_not_ready" = "아직 경기가 준비되지 않았습니다. 잠시 후 다시 시도해 주세요.";

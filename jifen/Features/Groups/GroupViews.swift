@@ -6,22 +6,19 @@ struct GroupListView: View {
     @State private var store = GroupStore.shared
     @State private var create = false
     @State private var join = false
-    @State private var feedback = false
     @State private var joinNumber = ""
     @State private var login = false
     @State private var pendingCreate = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// 测试版说明卡收起态（沿用原关闭态存储，对齐安卓/鸿蒙口径）：
-    /// 当前版本已收起时保留可展开的小条；升级后自动展开一次。
-    @AppStorage("group_beta_notice_dismissed_version") private var betaNoticeDismissedVersion = ""
-    private var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-    }
     var body: some View {
         List {
             if let error = store.error { Section { GroupNotice(text: error); Button(groupText("retry", "Retry")) { Task { await store.refresh() } } } }
-            if store.cached { GroupNotice(text: groupText("cached", "Showing saved data. Connect to refresh.")) }
+            if store.cached {
+                GroupNotice(text: groupText("cached", "Showing saved data. Connect to refresh."))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
             ForEach(store.pending.filter { ["pending", "rejected"].contains($0.status) }) { request in
                 Section {
                     Label(request.groupName, systemImage: request.status == "pending" ? "hourglass" : "person.crop.circle.badge.xmark")
@@ -35,8 +32,15 @@ struct GroupListView: View {
                     }
                 }
             }
-            if store.loading && store.groups.isEmpty { ProgressView() }
-            else if store.groups.isEmpty && (store.error == nil || store.cached) { emptyState }
+            if store.loading && store.groups.isEmpty {
+                HStack {
+                    Spacer()
+                    ProgressView()
+                    Spacer()
+                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            } else if store.groups.isEmpty && (store.error == nil || store.cached) { emptyState }
             let archivedGroups = store.groups.filter { $0.status == "archived" }
             let currentGroups = store.groups.filter { $0.status != "archived" }
             if !archivedGroups.isEmpty {
@@ -56,11 +60,6 @@ struct GroupListView: View {
             ForEach(currentGroups) { group in
                 Section { GroupListRow(group: group, onStart: onStart) }
             }
-            Section {
-                GroupBetaNoticeCard(dismissedVersion: $betaNoticeDismissedVersion, appVersion: appVersion, onFeedback: { feedback = true })
-                    .listRowInsets(EdgeInsets(top: Theme.md, leading: Theme.md, bottom: Theme.md, trailing: Theme.md))
-                    .listRowSeparator(.hidden)
-            }
         }
         .listSectionSpacing(Theme.spacing)
         .frame(maxWidth: 960).expandedPhonePageContent(existingHorizontalInset: 20).frame(maxWidth: .infinity)
@@ -73,7 +72,7 @@ struct GroupListView: View {
             .background(Theme.backgroundColor.ignoresSafeArea(edges: .bottom))
             .overlay(alignment: .top) { Divider() }
         }
-        .navigationTitle(groupText("my_groups", "My groups")).groupAdaptiveOrientation()
+        .navigationTitle(groupText("my_groups", "My Groups")).groupAdaptiveOrientation()
         .toolbar(.visible, for: .navigationBar)
         .toolbar { NavigationLink { GroupNoticeInbox(onStart: onStart) } label: {
             Image(systemName: "bell").frame(width: 24, height: 24)
@@ -87,9 +86,6 @@ struct GroupListView: View {
                 }
         }.accessibilityLabel(groupText("notices", "Notifications") + (store.unreadCount > 0 ? " (\(store.unreadCount))" : ""))
             .accessibilityIdentifier("group_notices") }
-        .navigationDestination(isPresented: $feedback) {
-            FeedbackListView(initiallyCreate: true, initialCreateTitle: "#\(groupText("groups", "Groups"))# ")
-        }
         .navigationDestination(isPresented: $create) { GroupCreateView(onStart: onStart, usesParentNavigation: true) }
         .navigationDestination(isPresented: $join) { GroupJoinView(initialGroupNo: joinNumber, onStart: onStart, usesParentNavigation: true) }
         .sheet(isPresented: $login, onDismiss: { if SessionStore.shared.isAuthenticated && pendingCreate { pendingCreate = false; create = true }; Task { await store.refresh() } }) { AccountLoginSheet() }
@@ -157,116 +153,16 @@ struct GroupArchivedListView: View {
     var onStart: (GameType, SportsSetupResult, String) -> Void
     var body: some View {
         List {
-            if groups.isEmpty { GroupEmptyCard(text: groupText("archived_empty", "No archived groups")) }
+            if groups.isEmpty {
+                GroupEmptyCard(text: groupText("archived_empty", "No archived groups"), isCard: false)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
             ForEach(groups) { group in
                 Section { GroupListRow(group: group, onStart: onStart) }
             }
         }.listSectionSpacing(Theme.spacing).expandedPhonePageContent(existingHorizontalInset: 20).navigationTitle(groupText("archived_list_title", "Archived groups")).groupAdaptiveOrientation()
             .toolbar(.visible, for: .navigationBar).toolbar(.hidden, for: .tabBar)
-    }
-}
-
-private struct GroupBetaNoticeCard: View {
-    @Binding var dismissedVersion: String
-    let appVersion: String
-    var onFeedback: () -> Void
-
-    var body: some View {
-        if dismissedVersion == appVersion {
-            Button { dismissedVersion = "" } label: {
-                HStack(spacing: Theme.sm) {
-                    Text(groupText("beta_badge", "Beta"))
-                        .font(.caption.weight(.semibold)).foregroundStyle(Theme.primary)
-                        .padding(.horizontal, Theme.sm).padding(.vertical, Theme.xs)
-                        .background(Theme.tintedFill(Theme.primary, lightAlpha: 0.10, darkAlpha: 0.18), in: Capsule())
-                    Spacer(minLength: Theme.sm)
-                    Image(systemName: "chevron.down").font(GroupTypography.body.weight(.semibold))
-                        .foregroundStyle(Theme.textSecondary)
-                }.frame(minHeight: 44).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel(Text("sync_intro_expand"))
-                .accessibilityIdentifier("group_beta_notice_expand")
-        } else {
-            VStack(alignment: .leading, spacing: Theme.spacing) {
-                HStack(alignment: .top, spacing: Theme.sm) {
-                    Text(groupText("beta_notice", "Groups are in beta. Some features may change. Thanks for trying them early."))
-                        .font(GroupTypography.body).foregroundStyle(Theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("group_beta_notice")
-                    Button { dismissedVersion = appVersion } label: {
-                        Image(systemName: "chevron.up").font(GroupTypography.body.weight(.semibold))
-                            .foregroundStyle(Theme.textSecondary)
-                            .frame(width: 44, height: 44).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityLabel(Text("sync_intro_collapse"))
-                        .accessibilityIdentifier("group_beta_notice_collapse")
-                }
-                Text(groupText("beta_supported_label", "Available now"))
-                    .font(.caption).foregroundStyle(Theme.textSecondary)
-                GroupBetaSportTags()
-                if AppFeatureFlags.feedbackEntryEnabled {
-                    Divider()
-                    Button(action: onFeedback) {
-                        HStack(spacing: Theme.sm) {
-                            Text(groupText("beta_feedback_prompt", "Found a problem or have an idea?"))
-                                .font(GroupTypography.body).foregroundStyle(Theme.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(groupText("beta_feedback_action", "Send feedback"))
-                                .font(GroupTypography.body.weight(.semibold)).foregroundStyle(Theme.primary)
-                                .fixedSize(horizontal: true, vertical: false)
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                                .foregroundStyle(Theme.primary).accessibilityHidden(true)
-                        }.frame(minHeight: 44).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityIdentifier("group_beta_feedback")
-                }
-            }
-        }
-    }
-}
-
-private struct GroupBetaSportTags: View {
-    var sports: [GroupSport] = GroupSport.allCases
-    private var uniqueSports: [GroupSport] {
-        var seen = Set<String>()
-        return sports.filter { seen.insert($0.rawValue).inserted }
-    }
-    var body: some View {
-        GroupBetaSportFlowLayout(spacing: Theme.sm) {
-            ForEach(uniqueSports) { sport in
-                HStack(spacing: Theme.xs) {
-                    AppCatalogIcon(gameType: sport.gameType, size: 18)
-                    Text(sport.title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, Theme.sm).padding(.vertical, Theme.xs)
-                .background(Theme.surface, in: Capsule())
-                .overlay { Capsule().stroke(Theme.divider, lineWidth: 1) }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("group_beta_sport_" + sport.rawValue)
-            }
-        }
-    }
-}
-
-private struct GroupBetaSportFlowLayout: Layout {
-    var spacing: CGFloat
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxWidth = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > maxWidth { x = 0; y += rowHeight + spacing; rowHeight = 0 }
-            x += size.width + spacing; rowHeight = max(rowHeight, size.height)
-        }
-        return CGSize(width: maxWidth.isFinite ? maxWidth : max(0, x - spacing), height: y + rowHeight)
-    }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += rowHeight + spacing; rowHeight = 0 }
-            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing; rowHeight = max(rowHeight, size.height)
-        }
     }
 }
 
@@ -426,7 +322,7 @@ private struct GroupCreatedView: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         GroupShareView(group: group).navigationTitle(groupText("created", "Group created"))
-            .safeAreaInset(edge: .bottom) { Text(groupText("created_hint", "Share the group number or QR code, then open your group from My groups.")).font(GroupTypography.body).padding().expandedPhonePageContent(existingHorizontalInset: Theme.padding).frame(maxWidth: .infinity).background(.regularMaterial) }
+            .safeAreaInset(edge: .bottom) { Text(groupText("created_hint", "Share the group number or QR code, then open your group from My Groups.")).font(GroupTypography.body).padding().expandedPhonePageContent(existingHorizontalInset: Theme.padding).frame(maxWidth: .infinity).background(.regularMaterial) }
     }
 }
 
@@ -524,6 +420,7 @@ struct GroupResultDetailView: View {
     @State private var reason = ""
     @State private var confirming = false
     @State private var voiding = false
+    @State private var correcting = false
     @State private var busy = false
     @State private var error: String?
     @State private var loadSequence = 0
@@ -532,6 +429,12 @@ struct GroupResultDetailView: View {
     private var confirmation: (allowed: Bool, authority: Bool) { GroupPermissions.confirmation(current, group: store.cache.details[current.groupId]?.group, me: me) }
     private var canConfirm: Bool { confirmation.allowed && (store.capabilities?.allows("confirm_result") ?? true) }
     private var canVoid: Bool { store.enabled && store.cache.details[current.groupId]?.group.isActive == true && ["owner", "admin"].contains(me?.role ?? "") && current.status != "voided" }
+    /// 已生效赛果的更正入口：只在服务端下发 canEditScore 时出现；训练组权限完全由服务端判定。
+    private var canEditScore: Bool {
+        GroupResultCorrection.isAvailable(current, groupActive: store.cache.details[current.groupId]?.group.isActive == true,
+                                          writable: store.enabled && !store.cached,
+                                          authenticated: SessionStore.shared.isAuthenticated)
+    }
     private var rulesSummary: String {
         guard let rules = current.rules else { return groupText("rules_missing", "Rules were not recorded") }
         let mode = rules.formatTitle
@@ -578,7 +481,7 @@ struct GroupResultDetailView: View {
                         infoRow(groupText("set_details", "Set details"), current.sets.flatMap { $0.isEmpty ? nil : $0.map { "\($0.a):\($0.b)" }.joined(separator: " · ") } ?? groupText("no_set_details", "Only the overall result was recorded."))
                         Divider()
                         infoRow(groupText("submitted_by", "Submitted by"), memberName(current.submitterMemberId))
-                        if !current.confirmedByMemberId.isEmpty {
+                        if current.confirmationMode != "auto_confirm", !current.confirmedByMemberId.isEmpty {
                             Divider()
                             infoRow(groupText("confirmed_by", "Confirmed by"), memberName(current.confirmedByMemberId), supporting: confirmationMode)
                         }
@@ -588,7 +491,7 @@ struct GroupResultDetailView: View {
                         }
                     }
                 }
-                if canConfirm || canVoid || current.status == "pending_confirmation" {
+                if canConfirm || canVoid || canEditScore || current.status == "pending_confirmation" {
                     GroupSurface {
                         VStack(alignment: .leading, spacing: Theme.sm) {
                             Text(current.status == "pending_confirmation" ? groupText("confirm_result", "Confirm result") : groupText("result_actions", "Result actions")).font(GroupTypography.section)
@@ -600,17 +503,18 @@ struct GroupResultDetailView: View {
                                 Button(confirmation.authority ? groupText("authority_confirm", "Confirm as group owner") : groupText("confirm_result", "Confirm result")) { confirming = true }
                                     .buttonStyle(GroupAlignedActionStyle()).frame(maxWidth: .infinity).disabled(busy || store.cached)
                             }
+                            if canEditScore {
+                                Button(groupText("repair_upload", "Correct result")) { correcting = true }
+                                    .buttonStyle(GroupAlignedActionStyle()).frame(maxWidth: .infinity)
+                                    .disabled(busy || store.cached)
+                                    .accessibilityIdentifier("group_result_correct")
+                            }
                             if canVoid {
-                                VStack(alignment: .leading, spacing: Theme.md) {
-                                    Text(groupText(current.status == "pending_confirmation" ? "void_pending_message" : "void_confirmed_message", "This result will no longer count toward match records. The original score and reason will remain visible to group members."))
-                                        .font(GroupTypography.caption).foregroundStyle(Theme.textSecondary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Button(role: .destructive) { reason = ""; voiding = true } label: {
-                                        Text(groupText("void_result", "Void result")).foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 48)
-                                            .contentShape(Capsule())
-                                            .overlay(Capsule().stroke(Color.red, lineWidth: 1))
-                                    }.buttonStyle(.plain).disabled(busy || store.cached)
-                                }
+                                Button(role: .destructive) { reason = ""; voiding = true } label: {
+                                    Text(groupText("void_result", "Void result")).foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 48)
+                                        .contentShape(Capsule())
+                                        .overlay(Capsule().stroke(Color.red, lineWidth: 1))
+                                }.buttonStyle(.plain).disabled(busy || store.cached)
                             }
                         }
                     }
@@ -622,7 +526,18 @@ struct GroupResultDetailView: View {
             }.padding().frame(maxWidth: 680).expandedPhonePageContent(existingHorizontalInset: Theme.padding).frame(maxWidth: .infinity)
         }.accessibilityIdentifier("group_result_detail")
             .background(Theme.backgroundColor).navigationTitle(groupText("match_detail", "Match details"))
-            .groupAccountBoundary().task { await reload() }.refreshable { if !busy { await store.loadDetail(current.groupId); await reload() } }
+            .groupAccountBoundary().task {
+                if store.cache.details[current.groupId] == nil { await store.loadDetail(current.groupId) }
+                await reload()
+            }.refreshable { if !busy { await store.loadDetail(current.groupId); await reload() } }
+        .sheet(isPresented: $correcting) {
+            GroupResultCorrectionSheet(result: current) { updated in
+                guard updated.id == current.id else { return }
+                loadSequence += 1
+                result = updated
+                error = nil
+            }
+        }
         .groupAlert(groupText("confirm_result", "Confirm result"), isPresented: $confirming) {
             Button(NSLocalizedString("cancel", value: "Cancel", comment: ""), role: .cancel) {}
             Button(groupText("confirm_result", "Confirm result")) { action("confirm") }
@@ -635,12 +550,16 @@ struct GroupResultDetailView: View {
                 .disabled(reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         } message: {
             VStack(alignment: .leading, spacing: Theme.md) {
-            Text(groupText(current.status == "pending_confirmation" ? "void_pending_message" : "void_confirmed_message", "This result will no longer count toward match records. The original score and reason will remain visible to group members."))
+                Text(voidMessage)
                 TextField(groupText("void_reason", "Reason for voiding"), text: $reason)
                     .groupAlignedInput()
                     .onChange(of: reason) { _, value in reason = GroupInputValidation.limitedText(value, maximum: 300) }
             }
         }
+    }
+    private var voidMessage: String {
+        groupText(current.status == "pending_confirmation" ? "void_pending_message" : "void_confirmed_message",
+                  "This result will no longer count toward match records. The original score and reason will remain visible to group members.")
     }
     private func memberName(_ id: String) -> String { store.cache.details[current.groupId]?.members.first { $0.id == id }?.displayName ?? current.participants.first { $0.memberId == id }?.displayName ?? groupText("former_member", "Former member") }
     private func reload() async {
@@ -653,7 +572,7 @@ struct GroupResultDetailView: View {
             let loaded: GroupResult = try await store.repository.read("/\(initial.groupId)/results/\(initial.id)", expectedAuthRevision: authRevision)
             guard store.matchesIdentity(accountID, revision: revision), sequence == loadSequence else { return }
             result = loaded; error = nil
-        } catch { if store.matchesIdentity(accountID, revision: revision), sequence == loadSequence { self.error = groupErrorMessage(error) } }
+        } catch { if store.matchesIdentity(accountID, revision: revision), sequence == loadSequence, !groupReadWasCancelled(error) { self.error = groupErrorMessage(error) } }
     }
     private func action(_ name: String) {
         guard !busy, !store.cached, let accountID = store.accountID,
@@ -689,34 +608,65 @@ struct GroupMemberResultsView: View {
     @State private var rows: [GroupResult] = []
     @State private var cursor: String?
     @State private var error: String?
-    @State private var initialized = false
+    @State private var loadedFirstPage = false
     @State private var sequence = 0
     var body: some View {
         List {
-            VStack(alignment: .leading, spacing: Theme.xs) {
-                Text(name + " · " + format.title).font(GroupTypography.body.weight(.semibold))
-                Text(groupText("confirmed_matches", "Confirmed")).font(.caption).foregroundStyle(Theme.textSecondary)
-            }.listRowBackground(Color.clear).listRowSeparator(.hidden)
-            if let error { GroupNotice(text: error); Button(groupText("retry", "Retry")) { Task { await load(refresh: true) } } }
-            if initialized && !loading && rows.isEmpty && error == nil { Text(groupText("no_results", "No matches recorded yet")) }
-            ForEach(rows) { GroupResultLink(result: $0, showDisclosure: false) }
-            if cursor != nil { Button(groupText("load_more", "Load more")) { Task { await load() } }.disabled(loading) }
+            Section {
+                VStack(alignment: .leading, spacing: Theme.xs) {
+                    Text(name + " · " + format.title).font(GroupTypography.body.weight(.semibold))
+                    Text(groupText("confirmed_matches", "Confirmed")).font(.caption).foregroundStyle(Theme.textSecondary)
+                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            }
+            if let error {
+                Section {
+                    GroupNotice(text: error)
+                    Button(groupText("retry", "Retry")) { Task { await load(refresh: true) } }
+                }
+            }
+            if rows.isEmpty && error == nil && (!loadedFirstPage || loading) {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            } else if loadedFirstPage && !loading && rows.isEmpty && error == nil {
+                Section {
+                    Text(groupText("no_results", "No matches recorded yet"))
+                        .foregroundStyle(Theme.textSecondary)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+            }
+            if !rows.isEmpty || cursor != nil {
+                Section {
+                    ForEach(rows) { GroupResultLink(result: $0, showDisclosure: false) }
+                    if cursor != nil { Button(groupText("load_more", "Load more")) { Task { await load() } }.disabled(loading) }
+                }
+            }
         }.expandedPhonePageContent(existingHorizontalInset: Theme.padding).background(Theme.backgroundColor).accessibilityIdentifier("group_member_results")
-            .navigationTitle(groupText("member_results_title", "Member results")).navigationBarTitleDisplayMode(.inline).groupAccountBoundary().task { if !initialized { initialized = true; await load() } }.refreshable { await load(refresh: true) }
+            .navigationTitle(groupText("member_results_title", "Member results")).navigationBarTitleDisplayMode(.inline).groupAccountBoundary()
+            .task { if !loadedFirstPage { await load(refresh: true) } }
+            // 从详情页更正后回到列表：同一 result 的比分不能残留旧值。
+            .onChange(of: store.resultRevisions[groupID]) { _, _ in Task { await load(refresh: true) } }
+            .refreshable { await load(refresh: true) }
     }
     private func load(refresh: Bool = false) async {
         guard !loading || refresh, let accountID = store.accountID else { return }
         let revision = store.identityRevision
         sequence += 1; let stamp = sequence, requestedCursor = refresh ? nil : cursor
-        loading = true; defer { if sequence == stamp { loading = false } }
+        loading = true; error = nil
+        defer { if sequence == stamp { loading = false } }
         do {
             let authRevision = await store.repository.client.authSessionRevision()
             guard store.matchesIdentity(accountID, revision: revision) else { return }
             let page = try await store.repository.results(groupID, cursor: requestedCursor, memberID: memberID, format: format, expectedAuthRevision: authRevision)
-            guard store.matchesIdentity(accountID, revision: revision), sequence == stamp else { return }
+            guard store.matchesIdentity(accountID, revision: revision), sequence == stamp, !Task.isCancelled else { return }
             guard page.nextCursor == nil || page.nextCursor != requestedCursor else { throw GroupFlowError.repeatedCursor }
             if refresh { rows = [] }; let existing = Set(rows.map(\.id))
-            rows += page.items.filter { !existing.contains($0.id) }; cursor = page.nextCursor; error = nil
-        } catch { if store.matchesIdentity(accountID, revision: revision), sequence == stamp { self.error = groupErrorMessage(error) } }
+            rows += page.items.filter { !existing.contains($0.id) }; cursor = page.nextCursor; loadedFirstPage = true
+        } catch { if store.matchesIdentity(accountID, revision: revision), sequence == stamp, !groupReadWasCancelled(error) { self.error = groupErrorMessage(error) } }
     }
 }

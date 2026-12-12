@@ -87,6 +87,17 @@ nonisolated private struct PersistedCommonDataState: Codable {
     var avatarUploadFailureShas: Set<String> = []
 }
 
+nonisolated struct CommonDataRateLimit: LocalizedError {
+    var error: APIClientError
+    var retryAfterSeconds: Double?
+    var errorDescription: String? { error.errorDescription }
+
+    func delay(attempt: Int, backoff: UInt64) -> UInt64 {
+        let wait = retryAfterSeconds.flatMap { $0.isFinite ? UInt64(min(max(ceil($0), 1), 60)) : nil }
+        return attempt == 0 ? (wait ?? 2) : max(wait ?? 0, backoff)
+    }
+}
+
 nonisolated struct CommonDataSyncEpoch: Equatable, Sendable {
     let userId: String
     let sessionRevision: UInt64
@@ -126,6 +137,7 @@ final class CommonDataCloudSyncManager {
     private let storageKey = "jifen-v3.commonDataCloudState"
     private var state: PersistedCommonDataState
     private var activeUserId: String?
+    private var activeAuthRevision: UInt64?
     private var inFlight = false
     private var pendingAfterFlight = false
     private var applyingRemote = false
@@ -159,10 +171,15 @@ final class CommonDataCloudSyncManager {
         sessionRevision &+= 1
         accountLinkPause = nil
         activeUserId = userId
+        activeAuthRevision = nil
         guard let userId else {
             phase = .signedOut
             return
         }
+        let generation = sessionRevision
+        let authRevision = await client.authSessionRevision()
+        guard sessionRevision == generation, activeUserId == userId else { return }
+        activeAuthRevision = authRevision
         if let owner = state.ownerUserId, owner != userId {
             replaceLocalDataForAccount(userId)
             await pullAndReplace(for: userId)
@@ -172,6 +189,8 @@ final class CommonDataCloudSyncManager {
             state.ownerUserId = userId
             persist()
         }
+        try? await Task.sleep(for: .seconds(1))
+        guard !Task.isCancelled, sessionRevision == generation, activeUserId == userId, accountLinkPause == nil else { return }
         await syncNow(reason: "session", force: true)
     }
 
@@ -260,7 +279,11 @@ final class CommonDataCloudSyncManager {
         accountLinkPause = nil
         scheduledTask?.cancel()
         sessionRevision &+= 1
+        let generation = sessionRevision
+        let authRevision = await client.authSessionRevision()
+        guard sessionRevision == generation else { throw CancellationError() }
         activeUserId = userID
+        activeAuthRevision = authRevision
         pendingAfterFlight = false
         replaceLocalDataForAccount(userID)
         await pullAndReplace(for: userID)
@@ -277,11 +300,13 @@ final class CommonDataCloudSyncManager {
     }
 
     func noteNameUsed(_ name: String, type: NameType) {
-        localMutationRevision &+= 1
-        captureLocalChanges()
+        guard activeUserId != nil, !applyingRemote else { return }
         let key = normalized(name)
         if let index = state.names.firstIndex(where: { $0.type == cloudType(type) && normalized($0.name) == key }) {
-            state.names[index].useCount = min(Int.max, state.names[index].useCount + 1)
+            localMutationRevision &+= 1
+            if state.names[index].useCount < Int(Int32.max) {
+                state.names[index].useCount += 1
+            }
             state.names[index].lastUsed = nowMillis
             state.names[index].updatedAt = nowMillis
             persist()
@@ -290,11 +315,13 @@ final class CommonDataCloudSyncManager {
     }
 
     func notePlaceUsed(_ name: String) {
-        localMutationRevision &+= 1
-        captureLocalChanges()
+        guard activeUserId != nil, !applyingRemote else { return }
         let key = normalized(name)
         if let index = state.places.firstIndex(where: { normalized($0.name) == key }) {
-            state.places[index].useCount = min(Int.max, state.places[index].useCount + 1)
+            localMutationRevision &+= 1
+            if state.places[index].useCount < Int(Int32.max) {
+                state.places[index].useCount += 1
+            }
             state.places[index].lastUsed = nowMillis
             state.places[index].updatedAt = nowMillis
             persist()
@@ -320,7 +347,7 @@ final class CommonDataCloudSyncManager {
     }
 
     private func syncNow(reason: String, force: Bool = false) async {
-        guard let userId = activeUserId else { phase = .signedOut; return }
+        guard let userId = activeUserId, let authRevision = activeAuthRevision else { phase = .signedOut; return }
         if inFlight {
             pendingAfterFlight = true
             return
@@ -372,7 +399,7 @@ final class CommonDataCloudSyncManager {
                 "/api/common-data/sync",
                 method: .post,
                 body: request,
-                requiresAuth: true
+                requiresAuth: true, expectedAuthRevision: authRevision
             )
             // An A-account response may arrive after the user has switched to
             // B. Never apply it, and never let it seed B's follow-up request.
@@ -394,8 +421,7 @@ final class CommonDataCloudSyncManager {
             if requestEpoch.belongsTo(userId: activeUserId, sessionRevision: sessionRevision) {
                 lastError = error.localizedDescription
                 phase = .failed
-                let delay = retryDelays[min(retryIndex, retryDelays.count - 1)]
-                retryIndex = min(retryIndex + 1, retryDelays.count - 1)
+                let delay = nextRetryDelay(for: error)
                 schedule(reason: "retry_\(reason)", delaySeconds: delay)
             }
         }
@@ -406,7 +432,14 @@ final class CommonDataCloudSyncManager {
         }
     }
 
+    private func nextRetryDelay(for error: Error) -> UInt64 {
+        let backoff = retryDelays[min(retryIndex, retryDelays.count - 1)]
+        defer { retryIndex = min(retryIndex + 1, retryDelays.count - 1) }
+        return (error as? CommonDataRateLimit)?.delay(attempt: retryIndex, backoff: backoff) ?? backoff
+    }
+
     private func pullAndReplace(for userId: String) async {
+        guard let authRevision = activeAuthRevision, userId == activeUserId else { return }
         guard !inFlight else { pendingAfterFlight = true; return }
         inFlight = true
         phase = .syncing
@@ -418,7 +451,7 @@ final class CommonDataCloudSyncManager {
         do {
             let snapshot: CommonDataSnapshot = try await client.request(
                 "/api/common-data",
-                requiresAuth: true
+                requiresAuth: true, expectedAuthRevision: authRevision
             )
             if requestEpoch.canApply(
                 userId: activeUserId,
@@ -437,8 +470,7 @@ final class CommonDataCloudSyncManager {
             if requestEpoch.belongsTo(userId: activeUserId, sessionRevision: sessionRevision) {
                 phase = .failed
                 lastError = error.localizedDescription
-                let delay = retryDelays[min(retryIndex, retryDelays.count - 1)]
-                retryIndex = min(retryIndex + 1, retryDelays.count - 1)
+                let delay = nextRetryDelay(for: error)
                 schedule(reason: "account_switch_retry", delaySeconds: delay)
             }
         }
@@ -469,31 +501,20 @@ final class CommonDataCloudSyncManager {
     private func apply(_ snapshot: CommonDataSnapshot, ownerUserId: String) {
         applyingRemote = true
         let deferredAvatarShas = state.avatarUploadFailureShas
-        let teamNames = snapshot.names.filter { $0.type == "TEAM" }.map(\.name)
-        let playerNames = snapshot.names.filter { $0.type == "PLAYER" }.map(\.name)
-        let teamAvatars = mergingDeferredAvatars(
-            cloudAvatarRecords(snapshot.names.filter { $0.type == "TEAM" }),
-            names: teamNames,
-            type: .team,
-            deferredShas: deferredAvatarShas
-        )
-        let playerAvatars = mergingDeferredAvatars(
-            cloudAvatarRecords(snapshot.names.filter { $0.type == "PLAYER" }),
-            names: playerNames,
-            type: .player,
-            deferredShas: deferredAvatarShas
-        )
-        CommonNamesManager.shared.replaceNamesFromCloud(
-            teamNames,
-            type: .team,
-            avatarRecords: teamAvatars
-        )
-        CommonNamesManager.shared.replaceNamesFromCloud(
-            playerNames,
-            type: .player,
-            avatarRecords: playerAvatars
-        )
-        CommonPlacesManager.shared.replacePlacesFromCloud(snapshot.places.map(\.name))
+        let names = CommonNamesManager.shared
+        for type in [NameType.team, .player] {
+            let serverNames = snapshot.names.filter { $0.type == cloudType(type) }.map(\.name)
+            let avatars = mergingDeferredAvatars(
+                cloudAvatarRecords(snapshot.names.filter { $0.type == cloudType(type) }),
+                names: serverNames, type: type, deferredShas: deferredAvatarShas
+            )
+            names.replaceNamesFromCloud(
+                retainingLocalOrder(names.getNames(type: type), server: serverNames),
+                type: type, avatarRecords: avatars
+            )
+        }
+        let places = CommonPlacesManager.shared
+        places.replacePlacesFromCloud(retainingLocalOrder(places.getAllPlaces().map(\.name), server: snapshot.places.map(\.name)))
         applyingRemote = false
         let now = snapshot.serverTime ?? nowMillis
         var next = PersistedCommonDataState(
@@ -665,6 +686,12 @@ final class CommonDataCloudSyncManager {
             lastError = error.localizedDescription
             schedule(reason: "avatar_download_retry")
         }
+    }
+
+    private func retainingLocalOrder(_ local: [String], server: [String]) -> [String] {
+        var namesByKey = Dictionary(server.map { (normalized($0), $0) }, uniquingKeysWith: { first, _ in first })
+        let retained = local.compactMap { namesByKey.removeValue(forKey: normalized($0)) }
+        return retained + server.compactMap { namesByKey.removeValue(forKey: normalized($0)) }
     }
 
     private func captureLocalChanges() {

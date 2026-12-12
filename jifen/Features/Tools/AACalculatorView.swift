@@ -254,7 +254,7 @@ struct AACalculatorView: View {
                     HStack(spacing: 12) {
                         Button(action: reset) {
                             Text(NSLocalizedString("reset", comment: "Reset"))
-                                .font(.system(size: 16))
+                                .font(.system(size: 16, weight: .semibold))
                                 .foregroundColor(Theme.destructiveText)
                                 .frame(height: 50)
                                 .frame(maxWidth: .infinity)
@@ -266,7 +266,7 @@ struct AACalculatorView: View {
                         
                         Button(action: calculate) {
                             Text(NSLocalizedString("calculate", comment: "Calculate"))
-                                .font(.system(size: 16))
+                                .font(.system(size: 16, weight: .semibold))
                                 .foregroundColor(Theme.actionForeground(on: Color(hex: "4CAF50")))
                                 .frame(height: 50)
                                 .frame(maxWidth: .infinity)

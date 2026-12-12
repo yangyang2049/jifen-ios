@@ -84,7 +84,7 @@ struct WatchLinkSettingsView: View {
             }
             .frame(height: 132)
 
-            Text(NSLocalizedString("watch_sync_hero_title", value: "手机手表联动", comment: ""))
+            Text(NSLocalizedString("watch_sync_hero_title", value: "手表联动", comment: ""))
                 .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(Theme.textPrimary)
 

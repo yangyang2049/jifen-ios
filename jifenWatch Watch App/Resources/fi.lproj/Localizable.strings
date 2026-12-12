@@ -225,7 +225,6 @@
 "watch_common_names_never_synced" = "Ei vielä synkronoitu";
 "watch_common_names_last_sync" = "Viimeksi synkronoitu %@";
 
-"watch_phone_link_title" = "Kelloyhteys";
 "watch_phone_link_intro" = "Aloita puhelimella, laske pisteet kellolla";
 "watch_phone_link_support" = "Sulkapallo · Jalkapallo · Jousiammunta · Heittoharjoittelu…";
 "watch_phone_link_status" = "Yhteyden tila";

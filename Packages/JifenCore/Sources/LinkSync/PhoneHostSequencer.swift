@@ -12,6 +12,7 @@ public struct PhoneHostCheckpoint<State: Sendable>: Sendable {
     public let watchClientSeq: UInt64
     public let effectiveEpochMilliseconds: Int64
     public let phoneClockReferenceEpochMilliseconds: Int64
+    public let scoreSemanticsVersion: Int?
     /// A recorded rollover can be completed idempotently after restart.
     public let nextMatchHandle: LinkedMatchHandle?
 
@@ -45,6 +46,7 @@ public struct PhoneHostCheckpoint<State: Sendable>: Sendable {
         self.watchClientSeq = watchClientSeq
         self.effectiveEpochMilliseconds = effectiveEpochMilliseconds
         self.phoneClockReferenceEpochMilliseconds = phoneClockReferenceEpochMilliseconds
+        self.scoreSemanticsVersion = LinkProtocol.scoreSemanticsVersion
         self.nextMatchHandle = nextMatchHandle
     }
 }
@@ -68,22 +70,27 @@ public struct PhoneHostSequencer<State: Sendable> {
     private let snapshot: (State) -> LinkedScoreboardSnapshot
     private let isFinished: (State) -> Bool
     private let transition: (State, LinkOperation, Int64) -> LinkIntentTransition<State>
+    private let latestUndoableOperationId: ((State) -> UUID?)?
 
     /// The caller supplies pure transitions over value state and runs one
     /// sequencer at a time per handle. A transition validates the current undo
     /// target and maps shared finish to the appropriate reducer intent.
+    /// 从权威状态读取当前可撤销目标（L-P1-3）：随 commit 与 checkpoint 下发，
+    /// 手表据此启用撤销按钮。缺省 nil 表示状态类型不暴露该信息。
     public init(
         checkpoint: PhoneHostCheckpoint<State>,
         futureToleranceMilliseconds: Int64 = 2_000,
         snapshot: @escaping (State) -> LinkedScoreboardSnapshot,
         isFinished: @escaping (State) -> Bool,
-        transition: @escaping (State, LinkOperation, Int64) -> LinkIntentTransition<State>
+        transition: @escaping (State, LinkOperation, Int64) -> LinkIntentTransition<State>,
+        latestUndoableOperationId: ((State) -> UUID?)? = nil
     ) {
         self.checkpoint = checkpoint
         self.futureToleranceMilliseconds = max(0, futureToleranceMilliseconds)
         self.snapshot = snapshot
         self.isFinished = isFinished
         self.transition = transition
+        self.latestUndoableOperationId = latestUndoableOperationId
     }
 
     /// Returns the exact durable result for retries. `persist` must atomically
@@ -150,7 +157,8 @@ public struct PhoneHostSequencer<State: Sendable> {
             stateHash: try LinkStateHash.snapshot(authority),
             authoritativeSnapshot: reason != nil || op.intent.needsAuthoritativeSnapshot
                 || isFinished(state) || nextRevision.isMultiple(of: 10) ? authority : nil,
-            deltaActions: deltaActions
+            deltaActions: deltaActions,
+            latestUndoableOperationId: latestUndoableOperationId?(state)
         )
         let next = PhoneHostCheckpoint(
             handle: checkpoint.handle,
@@ -186,7 +194,8 @@ public struct PhoneHostSequencer<State: Sendable> {
             effectiveEpochMilliseconds: checkpoint.effectiveEpochMilliseconds,
             snapshot: authority,
             stateHash: try LinkStateHash.snapshot(authority),
-            watchResults: results.sorted { $0.op.clientSeq < $1.op.clientSeq }.map(LinkProcessedOperation.init)
+            watchResults: results.sorted { $0.op.clientSeq < $1.op.clientSeq }.map(LinkProcessedOperation.init),
+            latestUndoableOperationId: latestUndoableOperationId?(checkpoint.state)
         )
     }
 
@@ -214,6 +223,14 @@ public struct PhoneHostSequencer<State: Sendable> {
             return .rejected(.undoTargetUnavailable)
         }
         guard !op.intent.usesSportSpecificSessionControl else { return .rejected(.unsupportedSessionControl) }
+        if op.origin == .watch {
+            switch op.intent {
+            case .nineBall(.chaseTransfer), .nineBall(.tournamentEvent), .nineBall(.setBreaker):
+                return .rejected(.reducerRejected)
+            default:
+                break
+            }
+        }
         return transition(checkpoint.state, op, time)
     }
 }

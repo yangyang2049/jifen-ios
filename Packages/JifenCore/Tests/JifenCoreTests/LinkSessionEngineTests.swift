@@ -227,6 +227,19 @@ struct LinkSessionEngineTests {
         #expect(held.isHeld)
     }
 
+    @Test func queuedRealtimeFrameFallsBackAfterAnAsynchronousFailure() async {
+        let transport = RecordingTransport()
+        let engine = makeEngine(localPeer: .phone, transport: transport)
+        let commit = Data(repeating: 6, count: 200)
+
+        let result = await engine.sendReplayableFrame(commit, kind: .intentFrame, peerSupportsFileTransfer: true)
+        #expect(result.steps == [.realtime])
+        #expect(transport.enqueuedDurable.isEmpty)
+
+        await transport.failLastRealtimeDelivery()
+        #expect(transport.enqueuedDurable == [commit])
+    }
+
     // MARK: - Bounded retry
 
     @Test func interactiveRetryIsBoundedAndExpires() {
@@ -407,6 +420,7 @@ private final class RecordingTransport: LinkTransport, @unchecked Sendable {
     private var durableFrames: [Data] = []
     private var failing: Set<LinkSendChannel> = []
     private var reachable = true
+    private var deliveryFailureHandler: (@Sendable () async -> Void)?
 
     var isReachable: Bool { locked { reachable } }
     var sentRealtime: [Data] { locked { realtimeFrames } }
@@ -423,6 +437,19 @@ private final class RecordingTransport: LinkTransport, @unchecked Sendable {
 
     func sendRealtime(_ data: Data) async throws {
         try record(data, slot: .realtime)
+    }
+
+    func sendRealtime(_ data: Data, onDeliveryFailure: (@Sendable () async -> Void)?) async throws {
+        try await sendRealtime(data)
+        locked { deliveryFailureHandler = onDeliveryFailure }
+    }
+
+    func failLastRealtimeDelivery() async {
+        let handler = locked {
+            defer { deliveryFailureHandler = nil }
+            return deliveryFailureHandler
+        }
+        await handler?()
     }
 
     func publishLatestSnapshot(_ data: Data) throws {

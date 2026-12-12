@@ -120,6 +120,21 @@ nonisolated struct GroupActivity: Codable, Identifiable, Sendable {
     var canCancel: Bool { status == "recruiting" && gameId.isEmpty && (startedGameCount ?? 0) == 0 }
     func canEdit(at now: Int64) -> Bool { status == "recruiting" && startsAt > now && gameId.isEmpty && (completedSessionCount ?? 0) == 0 && (startedGameCount ?? 0) == 0 }
     func registrationOpen(at now: Int64) -> Bool { ["recruiting", "in_progress"].contains(status) && (registrationClosesAt ?? startsAt) > now }
+    var lineupClosesAt: Int64 { isDirect ? startsAt : min(startsAt, registrationClosesAt ?? startsAt) }
+    func canArrange(at now: Int64, lineup: GroupActivityLineup? = nil, sessionID: String? = nil) -> Bool {
+        guard ["recruiting", "in_progress"].contains(status) else { return false }
+        if let sessionID {
+            // The lineup deadline applies to the whole schedule. Individual matches lock when played.
+            return lineup?.activityId == id && lineup?.sessions.first { $0.id == sessionID }?.frozen == false
+        }
+        if isMulti {
+            return now < lineupClosesAt || (lineup?.activityId == id && lineup?.requiresRepair == true)
+        }
+        return now < lineupClosesAt && gameId.isEmpty && (startedGameCount ?? 0) == 0
+    }
+    func isHistorical(at now: Int64) -> Bool {
+        status == "completed" || status == "cancelled" || (status == "recruiting" && startsAt <= now)
+    }
     var registrationOpen: Bool { registrationOpen(at: Int64(Date().timeIntervalSince1970 * 1000)) }
     var date: Date { Date(timeIntervalSince1970: Double(startsAt) / 1000) }
 }
@@ -143,6 +158,8 @@ nonisolated struct GroupResult: Codable, Identifiable, Sendable {
     var activitySessionId: String? = nil
     var confirmationMode: String? = nil
     var canAuthorityConfirm: Bool? = nil
+    /// 服务端下发的已生效赛果更正权。旧服务端缺失，按 false 处理；训练组由服务端判定，客户端不自行推断教练身份。
+    var canEditScore: Bool? = nil
     var submitterCanonicalMemberId: String? = nil
     var confirmedByCanonicalMemberId: String? = nil
     var billiards: GroupBilliardsRow? = nil

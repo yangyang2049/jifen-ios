@@ -375,7 +375,9 @@ enum ScoreboardLifecyclePersistence {
         return normalized
     }
 
-    static func save(_ record: ScoreboardRecord, finished: Bool) throws {
+    static func save(_ record: ScoreboardRecord, finished: Bool, fromCoScoringRoom: Bool = false) throws {
+        if !fromCoScoringRoom, let id = ManualResumeSessionStore.sessionID(for: record.id),
+           CoScoringDraftHandoff.blocksLocalWrites(id) { return }
         let record = normalizedRecord(record, finished: finished)
         if finished {
             try ScoreboardRecordManager.shared.saveScoreboardRecord(record)
@@ -504,6 +506,63 @@ final class ScoreboardRecordFileStore {
     func loadSummaries() -> [ScoreboardRecordSummary] {
         guard (try? ensureDirectory()) != nil else { return [] }
         return currentEntries()?.entries.map(\.summary) ?? []
+    }
+
+    // MARK: - Watch standalone record ingest ledger
+
+    /// 独立手表记录按 id 记账（watch-ingest-ledger.json）：消息批（快）与
+    /// transferUserInfo/文件（可靠）两条通道会重复投递同一条完赛记录，二次
+    /// 导入会洗掉手机端后续的编辑/备注或复活已删除的记录。以首次导入为准，
+    /// 重复投递跳过保存；账本与记录库同目录、同生命周期（清除本地数据时
+    /// 与记录一并消失，重新投递按全新导入处理）。
+    private static let watchIngestLedgerFileName = "watch-ingest-ledger.json"
+    private static let watchIngestLedgerLimit = 1_000
+    private var watchIngestLedgerCache: [String]?
+
+    private var watchIngestLedgerURL: URL {
+        rootURL.appendingPathComponent(Self.watchIngestLedgerFileName, isDirectory: false)
+    }
+
+    private func loadWatchIngestLedgerThrowing() throws -> [String] {
+        if let cache = watchIngestLedgerCache { return cache }
+        guard FileManager.default.fileExists(atPath: watchIngestLedgerURL.path) else {
+            watchIngestLedgerCache = []
+            return []
+        }
+        let data = try Data(contentsOf: watchIngestLedgerURL)
+        let ids = try decoder.decode([String].self, from: data)
+        watchIngestLedgerCache = ids
+        return ids
+    }
+
+    func hasIngestedWatchRecord(id: String) -> Bool {
+        ((try? loadWatchIngestLedgerThrowing()) ?? []).contains(id)
+    }
+
+    func hasIngestedWatchRecordThrowing(id: String) throws -> Bool {
+        try loadWatchIngestLedgerThrowing().contains(id)
+    }
+
+    /// 登记导入。返回 `false` 仅当账本读取或持久化失败——L-P1-5 验收口径：
+    /// 账本必须先于 ACK 持久化，写失败或锁屏读失败让上层按失败处理
+    /// （手表保留待发重投），绝不能擦写旧账本或 ACK 后丢失记账。
+    @discardableResult
+    func markWatchRecordIngested(id: String) -> Bool {
+        do {
+            var ids = try loadWatchIngestLedgerThrowing()
+            guard !ids.contains(id) else { return true }
+            ids.append(id)
+            if ids.count > Self.watchIngestLedgerLimit {
+                ids.removeFirst(ids.count - Self.watchIngestLedgerLimit)
+            }
+            try ensureDirectory()
+            try encoder.encode(ids).write(to: watchIngestLedgerURL, options: .atomic)
+            watchIngestLedgerCache = ids
+            return true
+        } catch {
+            watchIngestLedgerCache = nil
+            return false
+        }
     }
 
     /// Full-record read for the detail page, cloud sync and group repair. The
@@ -656,6 +715,8 @@ final class ScoreboardRecordFileStore {
         if fileManager.fileExists(atPath: rootURL.path) {
             try fileManager.removeItem(at: rootURL)
         }
+        // rootURL 已删除：导入账本（含缓存）随之失效，重新投递按全新导入处理。
+        watchIngestLedgerCache = nil
         try ensureDirectory()
         try Data("v4".utf8).write(to: migrationMarkerURL, options: .atomic)
     }
@@ -831,6 +892,40 @@ final class ScoreboardRecordManager {
         defaults.removeObject(forKey: "scoreboard_unfinished_record_id")
     }
 
+    /// 该独立手表记录是否已经导入过（快速/可靠双通道幂等去重依据）。
+    func hasIngestedWatchRecord(id: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        migrateIfNeeded()
+        return store.hasIngestedWatchRecord(id: id)
+    }
+
+    /// Fail-closed 查账本：账本文件存在但读取/解码失败时抛出错误，避免上层误以为首次导入。
+    func hasIngestedWatchRecordThrowing(id: String) throws -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        migrateIfNeeded()
+        return try store.hasIngestedWatchRecordThrowing(id: id)
+    }
+
+    /// 记录首次导入成功后记账；重复投递据此跳过保存。返回账本是否持久化成功
+    /// （L-P1-5：失败时上层不得 ACK）。
+    @discardableResult
+    func markWatchRecordIngested(id: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        migrateIfNeeded()
+        return store.markWatchRecordIngested(id: id)
+    }
+
+    /// 单条完整记录读取（详情/云同步/修复；列表路径不走这里）。
+    func loadRecord(id: String) -> ScoreboardRecord? {
+        lock.lock()
+        defer { lock.unlock() }
+        migrateIfNeeded()
+        return store.loadRecord(id: id)
+    }
+
     func saveScoreboardRecord(
         _ input: ScoreboardRecord,
         cleanupResumeAfterWrite: Bool = true
@@ -895,6 +990,10 @@ final class ScoreboardRecordManager {
             PersonalRecordsCloudSync.shared.schedule()
         }
         AppAnalytics.scoreboardRecordSaved(record, previous: previousRecord)
+        if !AppSharePrompt.isAutomationProcess, previousRecord?.status != .finished,
+           AppSharePromptPolicy.qualifies(record) {
+            AppSharePrompt.recordScoreCompleted(record.id)
+        }
         if cleanupResumeAfterWrite,
            let sessionId = ManualResumeSessionStore.sessionID(for: record.id) {
             Task {
@@ -1083,6 +1182,10 @@ final class ScoreboardRecordManager {
         migrateIfNeeded()
         let previousPath = store.loadRecord(id: id)?.voiceNote?.relativePath
         guard store.delete(id: id) else { return false }
+        if id.hasPrefix("w_") {
+            // 升级前导入的手表记录删除时同步写入去重账本，防止在途重投复活记录。
+            _ = store.markWatchRecordIngested(id: id)
+        }
         PersonalRecordsCloudSync.shared.markDeleted(recordKey: id)
         Self.deleteVoiceNoteFile(previousPath)
         AppAnalytics.track(.recordAction, parameters: [

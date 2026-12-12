@@ -32,6 +32,7 @@ nonisolated enum MembershipSummarySourcePolicy {
 }
 
 struct MembershipView: View {
+    var onVerifiedPurchase: (() -> Void)? = nil
     @Environment(SessionStore.self) private var session
     @State private var manager = StoreKitPurchaseManager.shared
     @State private var acceptedTerms = false
@@ -40,6 +41,8 @@ struct MembershipView: View {
     @State private var showLoginSheet = false
     @State private var showOfferCodeRedemption = false
     @State private var communityRequest = 0
+    /// 只有刚在本页购买成功后才允许自动弹出会员群邀请，对齐安卓 32b733ce。
+    @State private var communityPromptAfterPurchase = false
     @State private var agreementPage: MembershipAgreementPage?
 
     var body: some View {
@@ -77,7 +80,7 @@ struct MembershipView: View {
             )
         )
         .task {
-            await manager.loadProducts()
+            if onVerifiedPurchase == nil || manager.products.isEmpty { await manager.loadProducts() }
             await session.reloadProfile()
         }
         .navigationDestination(item: $agreementPage) { page in
@@ -87,7 +90,9 @@ struct MembershipView: View {
             AccountLoginSheet()
         }
         .vipCommunityInvitation(active: !isBusy && !showLoginSheet && !showOfferCodeRedemption && agreementPage == nil,
-                                manualRequest: communityRequest)
+                                manualRequest: communityRequest,
+                                autoPrompt: communityPromptAfterPurchase,
+                                onAutoPromptHandled: { communityPromptAfterPurchase = false })
     }
 
     private func membershipScrollContent(showLogo: Bool) -> some View {
@@ -856,7 +861,15 @@ struct MembershipView: View {
             return
         }
         agreementHint = false
+        if onVerifiedPurchase != nil { FirstRunPolicy.startPurchase(product.id) }
         await manager.purchase(product)
+        if onVerifiedPurchase != nil, manager.state != .pending, manager.state != .succeeded {
+            UserDefaults.standard.removeObject(forKey: FirstRunPolicy.pendingPurchaseKey)
+        }
+        if manager.state == .succeeded {
+            if let onVerifiedPurchase { onVerifiedPurchase() }
+            else { communityPromptAfterPurchase = true }
+        }
     }
 
     private var canStartPurchase: Bool {

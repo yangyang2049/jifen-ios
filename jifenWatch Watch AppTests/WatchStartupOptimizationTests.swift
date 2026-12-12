@@ -52,6 +52,33 @@ final class WatchStartupOptimizationTests: XCTestCase {
         XCTAssertEqual(second.session?.scoreLine, "3 : 1")
         XCTAssertEqual(second.session?.startedAt, startedAt)
     }
+
+    func testReloadKeepsPendingResumeDraftWhenDiskWriteFails() throws {
+        let fileManager = FileManager.default
+        let directory = fileManager.temporaryDirectory
+            .appendingPathComponent("WatchResumeRetry.\(UUID().uuidString)")
+        try Data().write(to: directory)
+        defer { try? fileManager.removeItem(at: directory) }
+
+        let now = Date(timeIntervalSince1970: 5_000)
+        let store = WatchResumeSessionStore(directoryURL: directory, now: { now })
+        store.save(.init(
+            startedAt: now,
+            scoreLine: "3 : 1",
+            emoji: "🏀",
+            payload: trainingResumeFixture(mode: .free, startedAt: now)
+        ))
+
+        store.reload()
+        XCTAssertEqual(store.session?.scoreLine, "3 : 1")
+        XCTAssertNotNil(store.lastErrorMessage)
+
+        try fileManager.removeItem(at: directory)
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: false)
+        store.flushPendingWrite()
+        XCTAssertNil(store.lastErrorMessage)
+        XCTAssertEqual(WatchResumeSessionStore(directoryURL: directory, now: { now }).session?.scoreLine, "3 : 1")
+    }
 }
 
 private final class WatchStartupDataStore: @unchecked Sendable, LinkDataStore {

@@ -16,14 +16,14 @@ private struct StopwatchLapRow: Identifiable {
 
 struct StopwatchView: View {
     @State private var state = TimerToolStateStore.loadStopwatch()
-    @State private var previousIdleTimerDisabled: Bool?
+    private static var runtime = StopwatchRuntime()
 
     var body: some View {
         ZStack {
             Theme.backgroundColor.ignoresSafeArea()
 
-            TimelineView(.animation(minimumInterval: 0.01, paused: state.phase != .running)) { context in
-                let elapsed = state.elapsedMilliseconds(at: context.date)
+            TimelineView(.animation(minimumInterval: 0.01, paused: state.phase != .running)) { _ in
+                let elapsed = Self.runtime.elapsedMilliseconds(for: state)
 
                 VStack(spacing: 0) {
                     // 上方内容钉顶，只留一个弹性 Spacer 在控件上方：
@@ -60,19 +60,12 @@ struct StopwatchView: View {
         }
         .navigationTitle(NSLocalizedString("tool_stopwatch", value: "秒表", comment: "Stopwatch"))
         .navigationBarTitleDisplayMode(.inline)
+        .keepsScreenAwake(state.phase == .running)
         .onAppear {
             state = TimerToolStateStore.loadStopwatch()
-            previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
-            updateIdleTimer()
-        }
-        .onChange(of: state.phase) { _, _ in
-            updateIdleTimer()
         }
         .onDisappear {
             TimerToolStateStore.saveStopwatch(state)
-            if let previousIdleTimerDisabled {
-                UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
-            }
         }
     }
 
@@ -221,8 +214,11 @@ struct StopwatchView: View {
 
     private func startOrResume() {
         let wasPaused = state.phase == .paused
-        state.runStartedAt = Date().timeIntervalSince1970 * 1_000
+        let wallNow = Date()
+        state.runStartedAt = wallNow.timeIntervalSince1970 * 1_000
         state.phase = .running
+        Self.runtime = StopwatchRuntime()
+        _ = Self.runtime.elapsedMilliseconds(for: state, wallNow: wallNow)
         TimerToolStateStore.saveStopwatch(state)
         VibrationManager.shared.vibrateMedium()
         if wasPaused {
@@ -233,7 +229,8 @@ struct StopwatchView: View {
     }
 
     private func pause() {
-        state.baseMilliseconds = state.elapsedMilliseconds()
+        state.baseMilliseconds = Self.runtime.elapsedMilliseconds(for: state)
+        Self.runtime = StopwatchRuntime()
         state.runStartedAt = 0
         state.phase = .paused
         TimerToolStateStore.saveStopwatch(state)
@@ -244,7 +241,8 @@ struct StopwatchView: View {
     }
 
     private func reset() {
-        let elapsed = state.elapsedMilliseconds()
+        let elapsed = Self.runtime.elapsedMilliseconds(for: state)
+        Self.runtime = StopwatchRuntime()
         let lapCount = state.lapCumulativeMilliseconds.count
         state = StopwatchPersistedState()
         TimerToolStateStore.saveStopwatch(state)
@@ -261,13 +259,9 @@ struct StopwatchView: View {
     private func recordLap() {
         guard state.phase == .running,
               state.lapCumulativeMilliseconds.count < StopwatchPolicy.maximumLapCount else { return }
-        state.lapCumulativeMilliseconds.append(state.elapsedMilliseconds())
+        state.lapCumulativeMilliseconds.append(Self.runtime.elapsedMilliseconds(for: state))
         TimerToolStateStore.saveStopwatch(state)
         VibrationManager.shared.vibrateLight()
-    }
-
-    private func updateIdleTimer() {
-        UIApplication.shared.isIdleTimerDisabled = state.phase == .running
     }
 
     private func formatStopwatch(_ milliseconds: Double) -> String {

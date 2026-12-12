@@ -37,6 +37,7 @@ enum RandomTeamAssignment {
 
 struct RandomTeamView: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var activeTab: RandomTeamTab = .grouping
     @State private var playerCount = 0
     @State private var teamCount = 2
     @State private var touchedIndices: Set<Int> = []
@@ -67,16 +68,34 @@ struct RandomTeamView: View {
             let isPad = Theme.usesPadLayout
             ZStack {
                 Theme.backgroundColor.ignoresSafeArea()
-                if playerCount == 0 {
-                    playerSelection(isPad: isPad)
-                } else {
-                    groupingContent(size: proxy.size, isPad: isPad)
+                switch activeTab {
+                case .grouping:
+                    if playerCount == 0 {
+                        playerSelection(isPad: isPad)
+                    } else {
+                        groupingContent(size: proxy.size, isPad: isPad)
+                    }
+                case .pairing:
+                    RandomTeamPairingPanel(isPad: isPad)
                 }
             }
         }
-        .navigationTitle(NSLocalizedString("random_team_title", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("", selection: $activeTab) {
+                    ForEach(RandomTeamTab.allCases) { tab in
+                        Text(tab.title).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .controlSize(.small)
+                .frame(maxWidth: 240)
+                .accessibilityIdentifier("random_team_tab_picker")
+            }
+        }
         .onDisappear {
             animationTask?.cancel()
             animationTask = nil
@@ -379,88 +398,6 @@ struct RandomTeamView: View {
             .itemID: .string("random_team"),
             .actionName: .string("reset")
         ])
-    }
-}
-
-private struct RandomTeamMultiTouchLayer: UIViewRepresentable {
-    let playerCount: Int
-    let gap: CGFloat
-    let onActiveIndicesChanged: (Set<Int>) -> Void
-
-    func makeUIView(context: Context) -> MultiTouchCaptureUIView {
-        let view = MultiTouchCaptureUIView()
-        view.isMultipleTouchEnabled = true
-        view.backgroundColor = .clear
-        view.playerCount = playerCount
-        view.gap = gap
-        view.onActiveIndicesChanged = onActiveIndicesChanged
-        return view
-    }
-
-    func updateUIView(_ uiView: MultiTouchCaptureUIView, context: Context) {
-        uiView.playerCount = playerCount
-        uiView.gap = gap
-        uiView.onActiveIndicesChanged = onActiveIndicesChanged
-    }
-}
-
-private final class MultiTouchCaptureUIView: UIView {
-    var playerCount = 0
-    var gap: CGFloat = 16
-    var onActiveIndicesChanged: ((Set<Int>) -> Void)?
-    private var touchIndices: [ObjectIdentifier: Int] = [:]
-
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        update(touches: touches)
-    }
-
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        update(touches: touches)
-    }
-
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        remove(touches: touches)
-    }
-
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        remove(touches: touches)
-    }
-
-    private func update(touches: Set<UITouch>) {
-        for touch in touches {
-            let key = ObjectIdentifier(touch)
-            if let index = index(at: touch.location(in: self)) {
-                touchIndices[key] = index
-            } else {
-                touchIndices.removeValue(forKey: key)
-            }
-        }
-        publish()
-    }
-
-    private func remove(touches: Set<UITouch>) {
-        touches.forEach { touchIndices.removeValue(forKey: ObjectIdentifier($0)) }
-        publish()
-    }
-
-    private func publish() {
-        onActiveIndicesChanged?(Set(touchIndices.values))
-    }
-
-    private func index(at point: CGPoint) -> Int? {
-        guard playerCount > 0, bounds.width > 0, bounds.height > 0 else { return nil }
-        let columns = 2
-        let rows = Int(ceil(Double(playerCount) / Double(columns)))
-        let cellWidth = (bounds.width - gap) / 2
-        let cellHeight = (bounds.height - gap * CGFloat(max(0, rows - 1))) / CGFloat(rows)
-        let column = Int(point.x / (cellWidth + gap))
-        let row = Int(point.y / (cellHeight + gap))
-        guard column >= 0, column < columns, row >= 0, row < rows else { return nil }
-        let localX = point.x - CGFloat(column) * (cellWidth + gap)
-        let localY = point.y - CGFloat(row) * (cellHeight + gap)
-        guard localX >= 0, localX <= cellWidth, localY >= 0, localY <= cellHeight else { return nil }
-        let index = row * columns + column
-        return index < playerCount ? index : nil
     }
 }
 

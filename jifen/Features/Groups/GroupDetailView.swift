@@ -46,6 +46,10 @@ struct GroupDetailView: View {
     @State private var repairUpload: GroupPendingUpload?
     /// 台球页签的数据是独立请求：父级下拉刷新/回到前台时用它单独触发一次。
     @State private var billiardsRefresh = 0
+    @State private var overviewScrollPosition = ScrollPosition(edge: .top)
+    @State private var activitiesScrollPosition = ScrollPosition(edge: .top)
+    @State private var resultsScrollPosition = ScrollPosition(edge: .top)
+    @State private var membersScrollPosition = ScrollPosition(edge: .top)
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var detail: GroupDetailCache? { store.cache.details[groupID] }
@@ -62,28 +66,46 @@ struct GroupDetailView: View {
                     // 因此不再套外层的 ScrollView，避免嵌套滚动与底栏被内容带走。
                     GroupBilliardsTab(detail: detail, tab: tab, refreshKey: billiardsRefresh, onSelectTab: { tab = $0 }, onStart: onStart)
                 } else {
-                ScrollView {
-                    VStack(spacing: Theme.spacing) {
-                        if let error = store.detailErrors[groupID] { GroupNotice(text: error) }
-                        if store.cached { GroupNotice(text: groupText("cached", "Showing saved data. Connect to refresh.")) }
-                        if detail.group.status == "dissolving", let date = detail.group.dissolveAt {
-                            dissolveBanner(date: date)
-                        } else if !detail.group.isActive {
-                            GroupNotice(text: groupText("archive_readonly", "This group is archived. Its history is read-only."))
+                    switch tab {
+                    case 0:
+                        detailTabScrollView(detail: detail, scrollPosition: $overviewScrollPosition) {
+                            if detail.group.sport == .unsupported {
+                                GroupNotice(text: billiardsText("unsupported"))
+                            } else {
+                                overview(detail)
+                            }
                         }
-                        if detail.group.sport == .unsupported {
-                            GroupNotice(text: billiardsText("unsupported"))
-                        } else { switch tab {
-                        case 0: overview(detail)
-                        case 1:
-                            if detail.group.isCoaching { GroupTrainingTab(detail: detail, onStart: onStart, onReload: reload) }
-                            else { activities(detail) }
-                        case 2: results(detail)
-                        default: members(detail)
-                        } }
-                    }.padding(Theme.padding).frame(maxWidth: 960).expandedPhonePageContent(existingHorizontalInset: Theme.padding)
-                        .frame(maxWidth: .infinity)
-                }.scrollDismissesKeyboard(.interactively).refreshable { await reload() }
+                        .id(0)
+                    case 1:
+                        detailTabScrollView(detail: detail, scrollPosition: $activitiesScrollPosition) {
+                            if detail.group.sport == .unsupported {
+                                GroupNotice(text: billiardsText("unsupported"))
+                            } else if detail.group.isCoaching {
+                                GroupTrainingTab(detail: detail, onStart: onStart, onReload: reload)
+                            } else {
+                                activities(detail)
+                            }
+                        }
+                        .id(1)
+                    case 2:
+                        detailTabScrollView(detail: detail, scrollPosition: $resultsScrollPosition) {
+                            if detail.group.sport == .unsupported {
+                                GroupNotice(text: billiardsText("unsupported"))
+                            } else {
+                                results(detail)
+                            }
+                        }
+                        .id(2)
+                    default:
+                        detailTabScrollView(detail: detail, scrollPosition: $membersScrollPosition) {
+                            if detail.group.sport == .unsupported {
+                                GroupNotice(text: billiardsText("unsupported"))
+                            } else {
+                                members(detail)
+                            }
+                        }
+                        .id(3)
+                    }
                 }
             } else if let error = store.detailErrors[groupID] {
                 GroupEmptyCard(text: error, actionTitle: groupText("retry", "Retry"), isCard: false) { Task { await reload() } }
@@ -98,26 +120,21 @@ struct GroupDetailView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if tab == 0, let detail, detail.group.sport != .billiards, detail.group.sport != .unsupported { overviewActionBar(detail) }
             if tab == 1, let detail, detail.group.sport != .billiards, detail.group.sport != .unsupported, !detail.group.isCoaching, detail.group.isActive, manager {
-            VStack(spacing: 0) {
-                let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.sm)) : AnyLayout(HStackLayout(spacing: Theme.spacing))
-                layout {
-                    Button { directSchedule = true } label: {
-                            Text(groupText("activity_direct_title", "Direct match")).font(GroupTypography.body.weight(.semibold))
-                                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 32)
-                        }.buttonStyle(.bordered).tint(Theme.cardBackground).foregroundStyle(Theme.primary)
-                            .frame(maxWidth: .infinity).background(Theme.cardBackground, in: Capsule())
+                GroupAlignedFooter {
+                    let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.sm)) : AnyLayout(HStackLayout(spacing: Theme.spacing))
+                    layout {
+                        Button(groupText("activity_direct_title", "Direct match")) { directSchedule = true }
+                            .buttonStyle(GroupAlignedActionStyle(secondary: true))
                             .accessibilityIdentifier("group_activity_direct")
                         Button { newActivity = true } label: {
-                            Label(groupText("new_activity", "Plan an activity"), systemImage: "plus").font(GroupTypography.body.weight(.semibold))
-                                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 32)
-                        }.buttonStyle(.borderedProminent).tint(Theme.primary).foregroundStyle(Theme.textOnPrimary).frame(maxWidth: .infinity).accessibilityIdentifier("group_activity_create")
-                    }.disabled(!writable || !store.allows("create_activity")).tint(Theme.primary).padding(.horizontal, 20).padding(.vertical, Theme.spacing)
-                        .frame(maxWidth: 960).expandedPhonePageContent(existingHorizontalInset: 20).frame(maxWidth: .infinity)
+                            Label(groupText("new_activity", "Plan an activity"), systemImage: "plus")
+                        }.buttonStyle(GroupAlignedActionStyle()).accessibilityIdentifier("group_activity_create")
+                    }.disabled(!writable || !store.allows("create_activity"))
                 }
-                .background(Theme.backgroundColor.ignoresSafeArea(edges: .bottom))
                 .overlay(alignment: .top) { Divider() }
             }
         }
+        .modifier(GroupResultSubmissionToastHost(groupID: groupID))
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(detail?.group.name ?? groupText("group", "Group"))
         .navigationBarTitleDisplayMode(.inline).groupAccountBoundary()
@@ -182,8 +199,8 @@ struct GroupDetailView: View {
                     : operation.member.displayName)
             }
         }
-        .task(id: recordFormat) { await store.loadHistory(groupID, format: recordFormat) }
-        .task(id: rankFormat) { await store.loadRankings(groupID, format: rankFormat) }
+        .task(id: recordFormat) { await store.loadHistory(groupID, format: recordFormat, useCached: true) }
+        .task(id: rankFormat) { await store.loadRankings(groupID, format: rankFormat, useCached: true) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 billiardsRefresh += 1
@@ -341,9 +358,36 @@ struct GroupDetailView: View {
         .accessibilityIdentifier("group_dissolve_banner")
     }
 
+    private func detailTabScrollView<Content: View>(
+        detail: GroupDetailCache,
+        scrollPosition: Binding<ScrollPosition>,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        ScrollView {
+            VStack(spacing: Theme.spacing) {
+                if let error = store.detailErrors[groupID] { GroupNotice(text: error) }
+                if store.cached { GroupNotice(text: groupText("cached", "Showing saved data. Connect to refresh.")) }
+                if detail.group.status == "dissolving", let date = detail.group.dissolveAt {
+                    dissolveBanner(date: date)
+                } else if !detail.group.isActive {
+                    GroupNotice(text: groupText("archive_readonly", "This group is archived. Its history is read-only."))
+                }
+                content()
+            }
+            .padding(Theme.padding)
+            .frame(maxWidth: 960)
+            .expandedPhonePageContent(existingHorizontalInset: Theme.padding)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollPosition(scrollPosition)
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { await reload() }
+    }
+
     private func reload() async {
         billiardsRefresh += 1
         await store.loadDetail(groupID, format: rankFormat)
+        guard !Task.isCancelled else { return }
         await store.loadHistory(groupID, format: recordFormat)
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-UITestGroupsFixture") {
@@ -359,7 +403,7 @@ struct GroupDetailView: View {
             let loaded: [GroupJoinRequest] = try await store.repository.allPages("/\(groupID)/join-requests")
             guard store.matchesIdentity(account, revision: revision), !Task.isCancelled else { return }
             requests = loaded.filter { $0.status == "pending" }; requestError = nil
-        } catch { if store.matchesIdentity(account, revision: revision), !Task.isCancelled { requestError = groupErrorMessage(error) } }
+        } catch { if store.matchesIdentity(account, revision: revision), !groupReadWasCancelled(error) { requestError = groupErrorMessage(error) } }
     }
 
     @ViewBuilder private func overview(_ d: GroupDetailCache) -> some View {
@@ -445,22 +489,16 @@ struct GroupDetailView: View {
                 .filter { $0.status == "scheduled" && $0.resultId.isEmpty && (GroupPermissions.coach(d.group, member: me) || $0.mySide != nil || $0.seats.contains { $0.belongs(to: me) }) }.sorted { $0.startsAt < $1.startsAt }
             if let current = sessions.first(where: { $0.startsAt <= now && $0.endsAt > now }) { overviewTraining(current, title: groupText("in_progress", "In progress")) }
             if let upcoming = sessions.first(where: { $0.startsAt > now }) { overviewTraining(upcoming, title: groupText("upcoming", "Upcoming")) }
-            if let overdue = sessions.first(where: { $0.endsAt <= now }) { overviewTraining(overdue, title: NSLocalizedString("schedule_time_status_overdue", comment: "")) }
         } else {
-            let upcoming = d.activities.filter { $0.status == "in_progress" || ($0.status == "recruiting" && $0.startsAt >= now) }
+            let upcoming = d.activities.filter { $0.status == "in_progress" || ($0.status == "recruiting" && !$0.isHistorical(at: now)) }
                 .sorted { ($0.status == "in_progress" ? 0 : 1, $0.startsAt) < ($1.status == "in_progress" ? 0 : 1, $1.startsAt) }
             if let item = upcoming.first {
                 VStack(alignment: .leading, spacing: Theme.xs) {
-                    GroupSectionTitle(title: groupText("upcoming", "Upcoming"), navigate: { tab = 1 })
+                    GroupSectionTitle(title: item.status == "in_progress" ? groupText("in_progress", "In progress") : groupText("upcoming", "Upcoming"), navigate: { tab = 1 })
                     activityRow(item, detail: d)
                 }
             }
-            if let item = d.activities.filter({ $0.status == "recruiting" && $0.startsAt < now }).min(by: { $0.startsAt < $1.startsAt }) {
-                VStack(alignment: .leading, spacing: Theme.xs) {
-                    GroupSectionTitle(title: groupText("overdue_tasks", NSLocalizedString("schedule_time_status_overdue", comment: "")), navigate: { tab = 1 })
-                    activityRow(item, detail: d)
-                }
-            }
+
         }
     }
 
@@ -492,23 +530,16 @@ struct GroupDetailView: View {
     @ViewBuilder private func overviewActionBar(_ d: GroupDetailCache) -> some View {
         let policy = overviewActions(d)
         if !policy.actions.isEmpty {
-            VStack(spacing: 0) {
+            GroupAlignedFooter {
                 let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.sm)) : AnyLayout(HStackLayout(spacing: Theme.spacing))
                 layout {
                     ForEach(policy.actions, id: \.rawValue) { action in
-                        if action == .addResult {
-                            overviewButton(action, group: d.group).buttonStyle(.bordered)
-                                .tint(Theme.cardBackground).foregroundStyle(Theme.primary)
-                                .background(Theme.cardBackground, in: Capsule())
-                        } else {
-                            overviewButton(action, group: d.group).buttonStyle(.borderedProminent).tint(Theme.primary).foregroundStyle(Theme.textOnPrimary)
-                                .disabled(action == .invite && !policy.canInvite)
-                        }
+                        overviewButton(action, group: d.group)
+                            .buttonStyle(GroupAlignedActionStyle(secondary: action == .addResult))
+                            .disabled(action == .invite && !policy.canInvite)
                     }
-                }.disabled(!writable).tint(Theme.primary).padding(.horizontal, 20).padding(.vertical, Theme.spacing)
-                    .frame(maxWidth: 960).expandedPhonePageContent(existingHorizontalInset: 20).frame(maxWidth: .infinity)
+                }.disabled(!writable)
             }
-            .background(Theme.backgroundColor.ignoresSafeArea(edges: .bottom))
             .overlay(alignment: .top) { Divider() }
         }
     }
@@ -524,10 +555,8 @@ struct GroupDetailView: View {
             case .addResult: manual = true
             }
         } label: {
-            Label(groupText(key, key), systemImage: icon).font(GroupTypography.body.weight(.semibold))
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 32)
-        }.frame(maxWidth: .infinity)
+            Label(groupText(key, key), systemImage: icon)
+        }
             .disabled(action == .start ? !store.allows("start_game") : action == .addResult ? !store.allows("submit_result") : false)
             .accessibilityIdentifier("group_overview_" + action.rawValue)
     }
@@ -539,11 +568,12 @@ struct GroupDetailView: View {
                 description: archived ? nil : groupText(manager ? "empty_activities_hint" : "activity_create_admin_hint",
                     manager ? "Plan an activity so members can sign up." : "Activities are created by the leader or an admin."))
         } else {
-            let upcoming = d.activities.filter { $0.status != "completed" && $0.status != "cancelled" }
+            let now = GroupActivityPolicy.now
+            let upcoming = d.activities.filter { !$0.isHistorical(at: now) }
                 .sorted { ($0.status == "in_progress" ? 0 : 1, $0.startsAt) < ($1.status == "in_progress" ? 0 : 1, $1.startsAt) }
-            let past = d.activities.filter { $0.status == "completed" || $0.status == "cancelled" }.sorted { $0.startsAt > $1.startsAt }
+            let past = d.activities.filter { $0.isHistorical(at: now) }.sorted { $0.startsAt > $1.startsAt }
             if !upcoming.isEmpty {
-                GroupSectionTitle(title: groupText("activity_section_upcoming", "In progress · Open for sign-ups"), subtitle: activitySectionCount(upcoming.count))
+                GroupSectionTitle(title: GroupActivityPolicy.upcomingTitle, subtitle: activitySectionCount(upcoming.count))
                 ForEach(upcoming) { activityRow($0, detail: d) }
             }
             if !past.isEmpty {
@@ -566,6 +596,9 @@ struct GroupDetailView: View {
     }
     private func activityDisplayStatus(_ item: GroupActivity) -> String {
         if item.isDirect, item.status == "recruiting" { return groupText("activity_status_scheduled", "Scheduled") }
+        if item.status == "recruiting", !item.registrationOpen {
+            return groupText("error_registration_closed", "Registration has closed.")
+        }
         return item.statusLabel
     }
     private func activityRow(_ item: GroupActivity, detail: GroupDetailCache) -> some View {
@@ -641,7 +674,9 @@ struct GroupDetailView: View {
         let historyKey = groupID + ":" + (recordFormat?.rawValue ?? "all")
         let rows = GroupPermissions.resultHistory(store.historyRows[historyKey] ?? d.results,
             pending: allPending, tasks: pending, format: recordFormat)
-        if !rows.isEmpty {
+        let historyLoading = store.historyLoads[historyKey] != nil
+        let historyError = store.historyErrors[historyKey]
+        if !rows.isEmpty || recordFormat != nil || historyError != nil {
             HStack {
                 GroupSectionTitle(title: groupText("match_log", "Match history"))
                 Menu { Button(groupText("all_formats", "All formats")) { recordFormat = nil }; ForEach(GroupFormat.allCases) { option in Button(option.title) { recordFormat = option } } } label: {
@@ -652,7 +687,14 @@ struct GroupDetailView: View {
                 }.buttonStyle(.plain)
                     .accessibilityIdentifier("group_record_filter")
             }
-        } else {
+        }
+        if historyLoading {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 44)
+        } else if let historyError {
+            GroupEmptyCard(text: historyError, actionTitle: groupText("retry", "Retry")) {
+                Task { await store.loadHistory(groupID, format: recordFormat) }
+            }
+        } else if rows.isEmpty {
             let canAddResult = d.group.isActive && me != nil && writable
                 && (!d.group.isCoaching || GroupPermissions.coach(d.group, member: me))
             if recordsEmpty && canAddResult {
@@ -663,7 +705,7 @@ struct GroupDetailView: View {
             }
         }
         ForEach(rows) { resultRow($0) }
-        if store.historyCursors[historyKey] != nil { Button(groupText("load_more", "Load more")) { Task { await store.loadHistory(groupID, format: recordFormat, more: true) } } }
+        if store.historyCursors[historyKey] != nil { Button(groupText("load_more", "Load more")) { Task { await store.loadHistory(groupID, format: recordFormat, more: true) } }.disabled(historyLoading) }
     }
     private func resultRow(_ result: GroupResult) -> some View {
         GroupSurface { GroupResultLink(result: result) }.buttonStyle(.plain)
@@ -677,7 +719,9 @@ struct GroupDetailView: View {
     @ViewBuilder private func rankingSection(_ d: GroupDetailCache) -> some View {
         let rankingError = GroupFormat.allCases.contains { store.rankErrors[GroupStore.rankKey(groupID, format: $0)] != nil }
         let rows = d.rankings(for: rankFormat)
-        if d.hasAnyRanking || rankingError {
+        let key = GroupStore.rankKey(groupID, format: rankFormat)
+        let loading = store.loadingRanks.contains(key)
+        if d.hasAnyRanking || rankingError || loading {
             HStack(spacing: Theme.sm) {
                 ForEach(GroupFormat.allCases) { option in
                     Button { rankFormat = option } label: {
@@ -690,17 +734,18 @@ struct GroupDetailView: View {
                 }
                 Spacer(minLength: 0)
             }
-            if rows.isEmpty {
-                if let failure = store.rankErrors[GroupStore.rankKey(groupID, format: rankFormat)] {
-                    GroupEmptyCard(text: failure, actionTitle: groupText("retry", "Retry")) { Task { await store.loadRankings(groupID, format: rankFormat) } }
-                        .accessibilityIdentifier("group_rank_error")
-                } else {
-                    Text(String(format: groupText("ranking_empty", "No %@ leaderboard yet"), groupText("filter_" + rankFormat.rawValue, rankFormat.title)))
-                        .font(GroupTypography.body).foregroundStyle(Theme.textSecondary)
-                        .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44)
-                        .accessibilityIdentifier("group_rank_empty")
-                }
-            } else {
+            if loading {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 44)
+            } else if let failure = store.rankErrors[key] {
+                GroupEmptyCard(text: failure, actionTitle: groupText("retry", "Retry")) { Task { await store.loadRankings(groupID, format: rankFormat) } }
+                    .accessibilityIdentifier("group_rank_error")
+            } else if rows.isEmpty {
+                Text(String(format: groupText("ranking_empty", "No %@ leaderboard yet"), groupText("filter_" + rankFormat.rawValue, rankFormat.title)))
+                    .font(GroupTypography.body).foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44)
+                    .accessibilityIdentifier("group_rank_empty")
+            }
+            if !rows.isEmpty {
                 GroupRankingTable(rows: rows, members: d.members, myMemberID: me?.id, groupID: groupID, format: rankFormat)
             }
         }
@@ -835,10 +880,28 @@ struct GroupDetailView: View {
 private struct GroupRemovedMembersSection<Content: View>: View {
     let count: Int
     @ViewBuilder var content: Content
+    @State private var expanded = false
+
     var body: some View {
         VStack(spacing: Theme.spacing) {
-            GroupSectionTitle(title: groupText("removed_members", "Former members"), count: count)
-            content
+            let title = groupText("removed_members", "Former members")
+            HStack {
+                GroupSectionTitle(title: title, count: count)
+                Button {
+                    expanded.toggle()
+                } label: {
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(title)
+                .accessibilityValue(expanded
+                    ? groupText("removed_members_collapse", "Collapse")
+                    : groupText("removed_members_expand", "Expand"))
+            }
+            if expanded { content }
         }
     }
 }
@@ -886,14 +949,41 @@ struct GroupToast: View {
     }
 }
 
-/// 活动状态 chip（报名中绿 / 进行中橙 / 已完成灰 / 已取消红）。
+struct GroupResultSubmissionToastHost: ViewModifier {
+    let groupID: String
+    @State private var store = GroupStore.shared
+    @State private var visible = false
+    @State private var shown: GroupResultSubmissionToast?
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .bottom) {
+                GroupToast(message: shown?.message)
+                    .padding(.horizontal, Theme.lg)
+                    .padding(.bottom, Theme.lg)
+                    .allowsHitTesting(false)
+            }
+            .onAppear { visible = true }
+            .onDisappear { visible = false; shown = nil }
+            .onChange(of: visible ? store.submissionToasts[groupID] : nil, initial: true) { _, toast in
+                guard toast != nil, let next = store.takeSubmissionToast(groupID: groupID) else { return }
+                shown = next
+            }
+            .onChange(of: store.identityRevision) { _, _ in shown = nil }
+            .task(id: shown?.uploadID) {
+                guard shown != nil else { return }
+                do { try await Task.sleep(for: .seconds(4)); shown = nil } catch { }
+            }
+    }
+}
+
 struct GroupActivityStatusChip: View {
     var text: String
     var status: String
     private var tone: Color {
         switch status {
         case "in_progress", "pending_confirmation": Theme.warningText
-        case "completed": Theme.textSecondary
+        case "completed": Theme.positiveText
         case "cancelled", "voided": Theme.destructiveText
         case "recruiting": Theme.primary
         default: Theme.textSecondary
@@ -924,9 +1014,20 @@ struct GroupAvatar: View {
     var size: CGFloat = 38
     var isVip = false
 
+    // Dark enough for white initials, including the small avatars beside a score.
+    private static let colors = ["3268A8", "14736D", "7D4D9E", "A54765", "956023", "426F45", "485B99"].map { Color(hex: $0) }
+    private var fallbackColor: Color {
+        let hash = name.utf8.reduce(UInt32(2166136261)) { ($0 ^ UInt32($1)) &* 16777619 }
+        return Self.colors[Int(hash) % Self.colors.count]
+    }
+
     var body: some View {
         RemoteImage(url: APIAssetURLResolver.resolve(url)) { $0.resizable().scaledToFill() } placeholder: {
-            Text(String(name.prefix(1))).font(.system(size: size <= 24 ? Theme.fontCaption : Theme.fontBody1, weight: .regular)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, maxHeight: .infinity).background(GroupEditorColors.avatar).foregroundStyle(Theme.textSecondary)
+            Text(String(name.prefix(1)))
+                .font(.system(size: size <= 24 ? Theme.fontCaption : Theme.fontBody1, weight: .semibold))
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .foregroundStyle(.white).background(fallbackColor)
         }
         .frame(width: size, height: size)
         .clipShape(Circle())

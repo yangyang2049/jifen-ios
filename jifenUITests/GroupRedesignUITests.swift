@@ -377,7 +377,7 @@ final class GroupRedesignUITests: XCTestCase {
         if !add.isHittable { app.swipeUp() }
         add.tap()
         XCTAssertTrue(app.descendants(matching: .any)["group_temporary_names"].firstMatch.waitForExistence(timeout: 5))
-        app.navigationBars["临时成员"].buttons["关闭"].tap()
+        app.buttons["modal_close_button"].tap()
         if !title.isHittable { app.swipeDown() }
         XCTAssertTrue((title.value as? String)?.contains("Keep schedule") == true)
         for _ in 0..<3 where !app.buttons["group_activity_direct_save"].exists { app.swipeUp() }
@@ -459,47 +459,6 @@ final class GroupRedesignUITests: XCTestCase {
         capture(app, "group-review-add-temporary")
         add.tap()
         XCTAssertTrue(app.descendants(matching: .any)["group_temporary_names"].firstMatch.waitForExistence(timeout: 5))
-    }
-
-    func testBetaNoticeCollapsesAndCanExpandInPopulatedAndEmptyLists() {
-        for empty in [false, true] {
-            let app = XCUIApplication()
-            app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN", "-UITestSkipLegalConsent", "-UITestSkipScoreboardUsageHints", "-UITestFakeSession", "-UITestSportsVoiceMissing", "-UITestGroupsFixture"]
-            if empty { app.launchArguments.append("-UITestGroupsListEmpty") }
-            app.launch()
-            XCTAssertTrue(app.buttons["group_create"].waitForExistence(timeout: 15))
-            let expand = app.buttons["group_beta_notice_expand"]
-            let collapse = app.buttons["group_beta_notice_collapse"]
-            revealBetaNotice(app)
-            if expand.exists { expand.tap() }
-            XCTAssertTrue(collapse.waitForExistence(timeout: 5))
-            XCTAssertGreaterThanOrEqual(collapse.frame.width, 44)
-            XCTAssertGreaterThanOrEqual(collapse.frame.height, 44)
-            collapse.tap()
-            XCTAssertTrue(expand.waitForExistence(timeout: 5))
-            XCTAssertGreaterThanOrEqual(expand.frame.height, 44)
-            XCTAssertFalse(collapse.exists)
-            capture(app, empty ? "group-beta-empty-collapsed" : "group-beta-collapsed")
-            app.terminate()
-            app.launch()
-            XCTAssertTrue(app.buttons["group_create"].waitForExistence(timeout: 15))
-            revealBetaNotice(app)
-            XCTAssertTrue(expand.waitForExistence(timeout: 15))
-            expand.tap()
-            XCTAssertTrue(collapse.waitForExistence(timeout: 5))
-            XCTAssertFalse(expand.exists)
-            capture(app, empty ? "group-beta-empty-expanded" : "group-beta-expanded")
-            app.terminate()
-        }
-    }
-
-    private func revealBetaNotice(_ app: XCUIApplication) {
-        for _ in 0..<6 {
-            let expand = app.buttons["group_beta_notice_expand"]
-            let collapse = app.buttons["group_beta_notice_collapse"]
-            if expand.isHittable || collapse.isHittable { return }
-            app.swipeUp()
-        }
     }
 
     func testInvitationColdAndWarmOpenPrefillsJoinPage() throws {
@@ -801,6 +760,49 @@ final class GroupRedesignUITests: XCTestCase {
         XCTAssertTrue(save.isEnabled)
         XCTAssertFalse(app.buttons["group_schedule_confirm"].exists, "Saving no longer needs a second preview page")
         capture(app, "groups-native-lineup-ready-to-save")
+        let back = app.buttons["BackButton"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        XCTAssertTrue(back.isHittable)
+        back.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+        let open = app.buttons["group_activity_lineup_open"]
+        if !open.exists && app.buttons["group_activity_lineup_edit"].exists {
+            back.tap()
+        }
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        back.tap()
+        XCTAssertTrue(app.buttons["group_tab_0"].waitForExistence(timeout: 5))
+    }
+
+    func testExpiredActivityShowsMatchesInDetailAndKeepsItsScheduleReadOnly() {
+        let app = openGroup(["-UITestGroupsMulti", "-UITestGroupsExpiredActivity"])
+        XCTAssertFalse(app.staticTexts["逾期待处理"].exists)
+        app.buttons["group_tab_1"].tap()
+        let card = app.staticTexts["周末羽毛球"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5)); card.tap()
+        let summary = app.buttons["group_activity_session_1"]
+        if !summary.isHittable { app.swipeUp() }
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        let open = app.buttons["group_activity_lineup_open"]
+        XCTAssertTrue(open.isHittable); open.tap()
+        XCTAssertTrue(app.buttons["group_activity_session_1"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["group_activity_lineup_edit"].exists)
+        XCTAssertFalse(app.buttons["group_training_publish"].exists)
+    }
+
+    func testBilliardsOverviewCardOpensTheActivityDetail() {
+        let app = openGroup(["-UITestBilliardsGroup", "-UITestBilliardsOverviewActivity"])
+        let card = app.staticTexts["周末台球"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        for _ in 0..<3 where !card.isHittable { app.swipeUp() }
+        card.tap()
+        let detail = app.navigationBars["活动详情"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["台球活动详情备注"].waitForExistence(timeout: 5))
+        let back = app.buttons["BackButton"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        back.tap()
+        XCTAssertTrue(app.buttons["group_tab_0"].waitForExistence(timeout: 5))
     }
 
     func testActivityFormAllowsAutomaticTitleAndRejectsOversizedTitle() {
@@ -851,10 +853,20 @@ final class GroupRedesignUITests: XCTestCase {
         let app = openGroup(["-UITestGroupsMulti", "-UITestGroupsMissingLineup"])
         app.staticTexts["周末羽毛球"].firstMatch.tap()
         openActivityLineupEditor(app)
-        XCTAssertTrue(app.buttons["group_training_publish"].isEnabled)
+        XCTAssertTrue(app.buttons["group_training_publish"].isEnabled, app.debugDescription)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "选择成员")).firstMatch.exists)
         XCTAssertFalse(app.buttons["group_schedule_confirm"].exists)
         capture(app, "groups-lineup-missing-seat-retained")
+    }
+
+    func testExpiredIncompleteActivityCanOpenLineupEditor() {
+        let app = openGroup(["-UITestGroupsMulti", "-UITestGroupsExpiredActivity", "-UITestGroupsMissingLineup"])
+        app.buttons["group_tab_1"].tap()
+        let card = app.staticTexts["周末羽毛球"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5), app.debugDescription)
+        card.tap()
+        openActivityLineupEditor(app)
+        XCTAssertTrue(app.buttons["group_training_publish"].isEnabled, app.debugDescription)
     }
     func testNativeMembersDisplayWithoutSearch() {
         let app = openGroup()

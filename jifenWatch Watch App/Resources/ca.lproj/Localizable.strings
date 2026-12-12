@@ -225,7 +225,6 @@
 "watch_common_names_never_synced" = "Encara no sincronitzat";
 "watch_common_names_last_sync" = "Darrera sincronització %@";
 
-"watch_phone_link_title" = "Enllaç rellotge";
 "watch_phone_link_intro" = "Comença al mòbil i anota al rellotge";
 "watch_phone_link_support" = "Bàdminton · Futbol · Tir amb arc · Entrenament de tirs…";
 "watch_phone_link_status" = "Estat de la connexió";

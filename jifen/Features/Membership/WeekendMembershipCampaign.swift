@@ -122,6 +122,8 @@ enum WeekendMembershipCampaign {
 struct WeekendMembershipEntry: View {
     let isHomeVisible: Bool
     let hasPlayed: Bool
+    @Binding var isPresenting: Bool
+    @Binding var shareInvitePresented: Bool
 
     private struct PresentedPaywall: Identifiable {
         let offering: Offering
@@ -150,7 +152,7 @@ struct WeekendMembershipEntry: View {
     }
 
     private var canOffer: Bool {
-        guard isHomeVisible, session.state != .restoring else { return false }
+        guard isHomeVisible, !shareInvitePresented, session.state != .restoring else { return false }
         if WeekendMembershipCampaign.isManualPreview { return true }
         return AppStore.canMakePayments && !purchaseIsInProgress
             && WeekendMembershipCampaign.isReturningLaunch && hasPlayed && !hasLifetime
@@ -236,7 +238,7 @@ struct WeekendMembershipEntry: View {
                 #endif
             }
         }
-        .sheet(item: $presentedPaywall) { paywall in
+        .sheet(item: $presentedPaywall, onDismiss: { isPresenting = false }) { paywall in
             VStack(spacing: 0) {
                 if WeekendMembershipCampaign.mode == .testStore {
                     PaywallView(offering: paywall.offering, displayCloseButton: true)
@@ -258,7 +260,7 @@ struct WeekendMembershipEntry: View {
                     isRestoring = true
                     Task {
                         let result = await restorePurchases()
-                        restoreMessage = result.error?.localizedDescription ?? (result.success
+                        restoreMessage = result.error.map(UserFacingError.message(for:)) ?? (result.success
                             ? NSLocalizedString("membership_restore_done", value: "恢复购买完成", comment: "")
                             : NSLocalizedString("weekend_membership_restore_empty", value: "未找到可恢复的终身会员购买", comment: ""))
                         isRestoring = false
@@ -290,6 +292,7 @@ struct WeekendMembershipEntry: View {
     }
 
     private func present(_ offering: Offering) {
+        isPresenting = true
         acceptedTerms = false
         presentedPaywall = PresentedPaywall(offering: offering)
     }

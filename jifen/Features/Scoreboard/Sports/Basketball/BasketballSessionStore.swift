@@ -17,10 +17,16 @@ final class BasketballSessionStore {
     private var recordContext: ScoreSessionRecordContext
     @ObservationIgnored private var persistenceTask: Task<Void, Never>?
     private var hasPersistedFinishedRecord = false
-    private var gameClockAnchorNanoseconds: UInt64?
-    private var timeoutClockAnchorNanoseconds: UInt64?
+    private var gameClockAnchor: ContinuousClock.Instant?
+    private var timeoutClockAnchor: ContinuousClock.Instant?
 
     private(set) var state: BasketballMatchState
+    /// 协同计分模式：由房间快照驱动，不写本地草稿/记录。
+    @ObservationIgnored var collaborativeMode = false
+    /// 协作端当前是否可写（房主授权后为 true）。只读时所有计分入口在此统一拦截。
+    @ObservationIgnored var collaborativeWritable = true
+    /// 本地接受的共享操作（非 tick）回调，由协作桥接提交到服务端。
+    @ObservationIgnored var collaborativeObserver: ((BasketballMatchState, BasketballMatchIntent) -> Void)?
     private(set) var mainClockExpirationCount = 0
     private(set) var basketballClockStarted: Bool
     var actionTimeline: [DetailedScoreAction] { recordContext.detailedActions }
@@ -108,6 +114,7 @@ final class BasketballSessionStore {
             actionCount: restoredActions.count
         )
         initialContext.presentationFlags[Self.clockStartedFlag] = false
+        initialContext.basketballClockTicks = 0
         recordContext = initialContext
         basketballClockStarted = false
     }
@@ -138,6 +145,9 @@ final class BasketballSessionStore {
         let restoredClockStarted = restoredContext.presentationFlags[Self.clockStartedFlag]
             ?? Self.inferLegacyClockStarted(from: session.state)
         restoredContext.presentationFlags[Self.clockStartedFlag] = restoredClockStarted
+        if restoredContext.basketballClockTicks == nil {
+            restoredContext.basketballClockTicks = Self.countClockTicks(in: session.events)
+        }
         recordContext = restoredContext
         basketballClockStarted = restoredClockStarted
     }
@@ -150,6 +160,69 @@ final class BasketballSessionStore {
             return nil
         }
         self.init(resumeBundle: bundle)
+    }
+
+    /// 从协作房间的篮球检查点创建计分板（不写本地草稿）。
+    convenience init?(collaborative incoming: BasketballProjectCheckpoint, gameType: String) {
+        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+        let checkpoint = incoming.advanced(to: now)
+        let remainder = max(0, min(999, now - max(0, checkpoint.anchorEpochMs)))
+        guard gameType == "basketball" || gameType == "three_basketball" else { return nil }
+        let resolved: ScoreCore.GameType = gameType == "three_basketball" ? .threeBasketball : .basketball
+        let descriptor = ScoreboardKernelRegistry.descriptor(for: resolved)
+        let participants: [SessionParticipant] = [
+            .init(id: TeamID.team0.rawValue, name: checkpoint.state.leftName, role: "team"),
+            .init(id: TeamID.team1.rawValue, name: checkpoint.state.rightName, role: "team")
+        ]
+        let session = ScoreSession<BasketballMatchState, BasketballMatchEvent>(
+            gameType: resolved,
+            ruleFamily: .s2,
+            reducerType: descriptor.reducerType,
+            state: checkpoint.state,
+            participants: participants,
+            metadata: .init(extras: [
+                "startedAtEpochMilliseconds": String(Int64(Date().timeIntervalSince1970 * 1_000))
+            ])
+        )
+        self.init(session: session, resumeRepository: nil)
+        collaborativeMode = true
+        basketballClockStarted = checkpoint.clockStarted
+        gameClockAnchor = checkpoint.state.gameRunning ? ContinuousClock.now : nil
+        timeoutClockAnchor = checkpoint.state.timeoutActiveSide != nil ? ContinuousClock.now - Duration.milliseconds(remainder) : nil
+    }
+
+    /// 用服务端权威检查点替换本地状态（不进入撤销栈、不落本地记录）。
+    func applyCollaborativeCheckpoint(_ incoming: BasketballProjectCheckpoint) {
+        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+        let checkpoint = incoming.advanced(to: now)
+        let remainder = max(0, min(999, now - max(0, checkpoint.anchorEpochMs)))
+        let current = machine.currentSession
+        let participants: [SessionParticipant] = [
+            .init(id: TeamID.team0.rawValue, name: checkpoint.state.leftName, role: "team"),
+            .init(id: TeamID.team1.rawValue, name: checkpoint.state.rightName, role: "team")
+        ]
+        let next = ScoreSession<BasketballMatchState, BasketballMatchEvent>(
+            sessionId: current.sessionId,
+            gameType: current.gameType,
+            ruleFamily: current.ruleFamily,
+            reducerType: current.reducerType,
+            version: current.version &+ 1,
+            state: checkpoint.state,
+            events: [],
+            status: current.status,
+            participants: participants,
+            metadata: current.metadata
+        )
+        machine = ScoreSessionMachine(
+            seedSession: next,
+            reducer: BasketballMatchReducer(),
+            shouldFinish: { _, state in state.finished }
+        )
+        state = checkpoint.state
+        basketballClockStarted = checkpoint.clockStarted
+        gameClockAnchor = checkpoint.state.gameRunning ? ContinuousClock.now : nil
+        timeoutClockAnchor = checkpoint.state.timeoutActiveSide != nil ? ContinuousClock.now - Duration.milliseconds(remainder) : nil
+        recordContext.presentationFlags[Self.clockStartedFlag] = checkpoint.clockStarted
     }
 
     func makeFreshMatchStore() -> BasketballSessionStore {
@@ -165,54 +238,79 @@ final class BasketballSessionStore {
     }
 
     func send(_ intent: BasketballMatchIntent, recordsUndo: Bool = true) {
-        if intent != .tickClock, intent != .tickTimeout {
+        if collaborativeMode, !collaborativeWritable { return }
+        if !intent.isBasketballClockTick {
             refreshClockFromAnchor()
         }
         if apply(intent, recordsUndo: recordsUndo) {
             enqueuePersistence()
+            if collaborativeMode, !intent.isBasketballClockTick {
+                collaborativeObserver?(state, intent)
+            }
         }
     }
 
-    private func apply(_ intent: BasketballMatchIntent, recordsUndo: Bool) -> Bool {
-        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+    private func apply(
+        _ intent: BasketballMatchIntent,
+        recordsUndo: Bool,
+        at now: Int64 = Int64(Date().timeIntervalSince1970 * 1_000)
+    ) -> Bool {
         let result = if recordsUndo {
             machine.dispatch(actorId: "phone", intent: intent, at: now)
         } else {
             machine.dispatchNonUndoable(actorId: "phone", intent: intent, at: now)
         }
         guard case .accepted(let session, _) = result else { return false }
-        if Self.mainClockExpires(from: state, with: intent) {
+        let mainClockExpired = Self.mainClockExpires(from: state, with: intent)
+        if mainClockExpired {
             mainClockExpirationCount += 1
         }
         if state.finished, session.status == .live {
             recordContext.reopenedResumeID = UUID()
         }
+        let previousGameSeconds = state.gameTimeSeconds
         state = session.state
         synchronizeClockAnchors()
         if recordsUndo {
             recordContext.pushUndoCheckpoint()
         }
         updateClockStarted(after: intent, acceptedState: session.state)
-        if intent != .tickClock, intent != .tickTimeout {
+        if intent.isBasketballClockTick, intent != .tickTimeout {
+            let ticks = max(0, previousGameSeconds - state.gameTimeSeconds)
+            recordContext.basketballClockTicks = (recordContext.basketballClockTicks ?? 0) + ticks
+        }
+        if !intent.isBasketballClockTick {
             append(intent: intent, at: now, state: session.state)
+        } else if mainClockExpired, let boundary = Self.recordPeriodBoundary(at: now, state: session.state) {
+            recordContext.detailedActions.append(boundary)
+            recordContext.actionCount = recordContext.detailedActions.count
         }
         synchronizeParticipants(for: session.state)
         return true
     }
 
-    // A tied fourth quarter resets the clock to overtime in the same reducer tick.
+    // Detect expiration before the reducer stops the clock or changes the phase.
     static func mainClockExpires(from state: BasketballMatchState, with intent: BasketballMatchIntent) -> Bool {
-        intent == .tickClock && state.gameRunning && state.gameTimeSeconds == 1
+        let elapsed: Int
+        switch intent {
+        case .tickClock: elapsed = 1_000
+        case .advanceClock(let milliseconds): elapsed = milliseconds
+        default: return false
+        }
+        return state.gameRunning && state.gameTimeMs > 0 && elapsed >= state.gameTimeMs
             && !state.periodEnded && !state.finished
             && !(state.gameMode == .threeXThree && state.isOvertime)
     }
 
     func undo(completion: ((Bool) -> Void)? = nil) {
+        if collaborativeMode, !collaborativeWritable { completion?(false); return }
         refreshClockFromAnchor()
         let intent = machine.intentTimeline().last?.intent
         let preservesTiming = intent.map(BasketballMatchEngine.preservesTimingOnUndo) ?? false
+        let clockTicksBeforeUndo = recordContext.basketballClockTicks
         let hadStartedClock = basketballClockStarted
         let wasFinished = state.finished
+        let latestPeriodBoundary = recordContext.detailedActions.last { $0.operationCode == "basketball_period_end" }
         guard machine.undo(actorId: "phone", mergingState: { before, current in
             if preservesTiming {
                 return BasketballMatchEngine.mergeUndoTiming(before, current)
@@ -230,6 +328,18 @@ final class BasketballSessionStore {
             // Older snapshots have the event stream, but no record checkpoint.
             rebuildRecordContext(from: session.events)
         }
+        if preservesTiming {
+            recordContext.basketballClockTicks = clockTicksBeforeUndo
+            if (state.periodEnded || state.finished), let boundaryAt = latestPeriodBoundary?.epochMilliseconds,
+               !recordContext.detailedActions.contains(where: {
+                   $0.operationCode == "basketball_period_end" && $0.epochMilliseconds == boundaryAt
+               }), let boundary = Self.recordPeriodBoundary(at: boundaryAt, state: state) {
+                recordContext.detailedActions.append(boundary)
+                recordContext.actionCount = recordContext.detailedActions.count
+            }
+        } else if recordContext.basketballClockTicks == nil {
+            recordContext.basketballClockTicks = Self.countClockTicks(in: session.events)
+        }
         let restoredClockStarted = recordContext.presentationFlags[Self.clockStartedFlag]
             ?? Self.inferLegacyClockStarted(from: session.state)
         if wasFinished, session.status == .live {
@@ -246,10 +356,10 @@ final class BasketballSessionStore {
         synchronizeClockAnchors()
         clockTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(250))
+                try? await Task.sleep(for: .milliseconds(50))
                 guard !Task.isCancelled else { return }
                 guard let self else { return }
-                self.refreshClockFromAnchor()
+                self.refreshClockFromAnchor(force: false)
             }
         }
     }
@@ -264,6 +374,7 @@ final class BasketballSessionStore {
     /// while the current shot-clock value is preserved. Edit corrections use
     /// the raw intent and therefore do not disturb the live clocks.
     func addFoul(_ side: MatchSide, stopClocks: Bool = true) {
+        if collaborativeMode, !collaborativeWritable { return }
         let shouldStop = stopClocks && (state.gameRunning || state.shotRunning)
         send(.addFoul(side: side))
         if shouldStop {
@@ -285,41 +396,69 @@ final class BasketballSessionStore {
         }
     }
 
-    private func refreshClockFromAnchor() {
-        let now = DispatchTime.now().uptimeNanoseconds
-        let maximumCatchUpSeconds = 100 * 60
-        if state.timeoutActiveSide != nil, state.timeoutRemainingSeconds > 0 {
-            gameClockAnchorNanoseconds = nil
-            guard let anchor = timeoutClockAnchorNanoseconds else {
-                timeoutClockAnchorNanoseconds = now
-                return
-            }
-            let elapsed = min(maximumCatchUpSeconds, Int((now - anchor) / 1_000_000_000))
-            guard elapsed > 0 else { return }
-            timeoutClockAnchorNanoseconds = anchor + UInt64(elapsed) * 1_000_000_000
-            catchUpClock(.tickTimeout, elapsed: elapsed)
-            return
-        }
-
-        timeoutClockAnchorNanoseconds = nil
-        guard state.gameRunning else {
-            gameClockAnchorNanoseconds = nil
-            return
-        }
-        guard let anchor = gameClockAnchorNanoseconds else {
-            gameClockAnchorNanoseconds = now
-            return
-        }
-        let elapsed = min(maximumCatchUpSeconds, Int((now - anchor) / 1_000_000_000))
-        guard elapsed > 0 else { return }
-        gameClockAnchorNanoseconds = anchor + UInt64(elapsed) * 1_000_000_000
-        catchUpClock(.tickClock, elapsed: elapsed)
+    func roomInvitationCheckpoint(at wallTime: Int64) -> BasketballProjectCheckpoint {
+        let now = ContinuousClock.now
+        refreshClockFromAnchor(at: now, wallClockMilliseconds: wallTime)
+        let runningAnchor = state.timeoutActiveSide != nil ? timeoutClockAnchor : gameClockAnchor
+        let remainder: Int64 = runningAnchor.map { anchor in
+            let elapsed = anchor.duration(to: now).components
+            return max(0, elapsed.seconds * 1_000 + elapsed.attoseconds / 1_000_000_000_000_000)
+        } ?? 0
+        return BasketballProjectCheckpoint(state: state, anchorEpochMs: max(0, wallTime - remainder),
+                                           clockStarted: basketballClockStarted)
     }
 
-    private func catchUpClock(_ intent: BasketballMatchIntent, elapsed: Int) {
+    func refreshClockFromAnchor(
+        at now: ContinuousClock.Instant = ContinuousClock.now,
+        wallClockMilliseconds: Int64 = Int64(Date().timeIntervalSince1970 * 1_000),
+        force: Bool = true
+    ) {
+        if state.timeoutActiveSide != nil, state.timeoutRemainingSeconds > 0 {
+            gameClockAnchor = nil
+            let anchor = timeoutClockAnchor ?? now
+            let elapsed = anchor.duration(to: now)
+            let ticks = min(6_000, max(0, Int(elapsed.components.seconds)))
+            timeoutClockAnchor = anchor.advanced(by: .seconds(ticks))
+            catchUpClock(.tickTimeout, ticks: ticks, elapsed: elapsed, at: wallClockMilliseconds)
+            return
+        }
+
+        timeoutClockAnchor = nil
+        guard state.gameRunning else {
+            gameClockAnchor = nil
+            return
+        }
+        let anchor = gameClockAnchor ?? now
+        let elapsed = anchor.duration(to: now).components
+        let milliseconds = Int(elapsed.seconds * 1_000 + elapsed.attoseconds / 1_000_000_000_000_000)
+        guard milliseconds > 0 else { return }
+        if !force {
+            let gameChanged = BasketballClockDisplay.units(state.gameTimeMs, threshold: 60)
+                != BasketballClockDisplay.units(state.gameTimeMs - milliseconds, threshold: 60)
+            let shotChanged = state.shotRunning && BasketballClockDisplay.units(state.shotTimeMs, threshold: 5)
+                != BasketballClockDisplay.units(state.shotTimeMs - milliseconds, threshold: 5)
+            guard gameChanged || shotChanged else { return }
+        }
+        gameClockAnchor = anchor.advanced(by: .milliseconds(milliseconds))
+        let previous = state
+        // When resuming after the buzzer, timestamp the boundary at clock expiry.
+        let expiredBy = state.gameMode == .threeXThree && state.isOvertime
+            ? 0 : max(0, milliseconds - state.gameTimeMs)
+        let eventTime = wallClockMilliseconds - Int64(expiredBy)
+        if apply(.advanceClock(milliseconds: milliseconds), recordsUndo: false, at: eventTime),
+           previous.gameTimeSeconds != state.gameTimeSeconds || previous.shotTimeSeconds != state.shotTimeSeconds {
+            enqueuePersistence()
+        }
+    }
+
+    private func catchUpClock(_ intent: BasketballMatchIntent, ticks: Int, elapsed: Duration, at now: Int64) {
+        guard ticks > 0 else { return }
+        let components = elapsed.components
+        let elapsedMilliseconds = components.seconds * 1_000 + components.attoseconds / 1_000_000_000_000_000
         var changed = false
-        for _ in 0..<elapsed {
-            guard apply(intent, recordsUndo: false) else { break }
+        for second in 1...ticks {
+            let tickTime = now - elapsedMilliseconds + Int64(second) * 1_000
+            guard apply(intent, recordsUndo: false, at: tickTime) else { break }
             changed = true
         }
         // Catch-up is a single recovery update, even if the final tick ends the match.
@@ -327,15 +466,13 @@ final class BasketballSessionStore {
     }
 
     private func synchronizeClockAnchors() {
-        let now = DispatchTime.now().uptimeNanoseconds
+        let now = ContinuousClock.now
         if state.timeoutActiveSide != nil, state.timeoutRemainingSeconds > 0 {
-            timeoutClockAnchorNanoseconds = timeoutClockAnchorNanoseconds ?? now
-            gameClockAnchorNanoseconds = nil
+            timeoutClockAnchor = timeoutClockAnchor ?? now
+            gameClockAnchor = nil
         } else {
-            timeoutClockAnchorNanoseconds = nil
-            gameClockAnchorNanoseconds = state.gameRunning
-                ? (gameClockAnchorNanoseconds ?? now)
-                : nil
+            timeoutClockAnchor = nil
+            gameClockAnchor = state.gameRunning ? (gameClockAnchor ?? now) : nil
         }
     }
 
@@ -382,7 +519,7 @@ final class BasketballSessionStore {
             action = .init(type: .reset, epochMilliseconds: milliseconds, scores: [state.leftScore, state.rightScore], periodNumber: state.currentPeriod, gameTimeSeconds: gameTimeSeconds, operationCode: "reset")
         case .finish:
             action = .init(type: .matchFinished, epochMilliseconds: milliseconds, scores: [state.leftScore, state.rightScore], periodNumber: state.currentPeriod, gameTimeSeconds: gameTimeSeconds, winner: state.leftScore == state.rightScore ? nil : (state.leftScore > state.rightScore ? .team1 : .team2), operationCode: "finish")
-        case .tickClock, .tickTimeout, .setTiming:
+        case .tickClock, .advanceClock, .tickTimeout, .setTiming:
             return nil
         default:
             action = .init(type: .stateChanged, epochMilliseconds: milliseconds, scores: [state.leftScore, state.rightScore], periodNumber: state.currentPeriod, gameTimeSeconds: gameTimeSeconds, operationCode: String(describing: intent))
@@ -390,11 +527,21 @@ final class BasketballSessionStore {
         return action
     }
 
+    private static func recordPeriodBoundary(at milliseconds: Int64, state: BasketballMatchState) -> DetailedScoreAction? {
+        guard state.gameMode == .fiveVFive else { return nil }
+        return .init(type: .stateChanged, epochMilliseconds: milliseconds,
+                     scores: [state.leftScore, state.rightScore], periodNumber: state.isOvertime ? 5 : state.currentPeriod,
+                     operationCode: "basketball_period_end")
+    }
+
     private func rebuildRecordContext(from events: [BasketballMatchEvent]) {
         let presentationFlags = recordContext.presentationFlags
         let actions = events.compactMap { event -> DetailedScoreAction? in
-            guard case .stateChanged(let at, let intent, _, let after) = event else {
+            guard case .stateChanged(let at, let intent, let before, let after) = event else {
                 return nil
+            }
+            if Self.mainClockExpires(from: before, with: intent), let boundary = Self.recordPeriodBoundary(at: at, state: after) {
+                return boundary
             }
             return Self.detailedAction(intent: intent, at: at, state: after)
         }
@@ -404,6 +551,13 @@ final class BasketballSessionStore {
             presentationFlags: presentationFlags,
             reopenedResumeID: recordContext.reopenedResumeID
         )
+    }
+
+    private static func countClockTicks(in events: [BasketballMatchEvent]) -> Int {
+        events.count { event in
+            if case .stateChanged(_, .tickClock, _, _) = event { return true }
+            return false
+        }
     }
 
     private func updateClockStarted(
@@ -452,12 +606,20 @@ final class BasketballSessionStore {
         completion: ((Bool) -> Void)? = nil,
         forceFailurePresentation: Bool = false
     ) {
+        // 协同房间的真相在服务端；本机不生成草稿或重复记录。
+        if collaborativeMode { completion?(true); return }
         let context = recordContext
         machine.setResumeAuxiliaryPayload(context.encoded)
         let bundle = machine.resumeBundle()
         let pending = persistenceTask
+        ScoreSessionPersistenceSupport.beginQueuedWrite()
         persistenceTask = Task {
+            defer { ScoreSessionPersistenceSupport.finishQueuedWrite() }
             _ = await pending?.value
+            guard !CoScoringDraftHandoff.blocksLocalWrites(sessionId) else {
+                completion?(true)
+                return
+            }
             if bundle.currentSession.status == .live {
                 hasPersistedFinishedRecord = false
             }
@@ -514,13 +676,23 @@ final class BasketballSessionStore {
         guard session.status == .finished, state.finished else { return nil }
         let appGameType: GameType = state.gameMode == .threeXThree ? .threeBasketball : .basketball
         let snapshot = try JSONEncoder().encode(session)
+        let finishEvent = session.events.last { event in
+            guard case .stateChanged(_, _, let before, let after) = event else { return false }
+            return !before.finished && after.finished
+        }
+        let endTime: Date
+        if case .stateChanged(let milliseconds, _, _, _)? = finishEvent {
+            endTime = Date(timeIntervalSince1970: Double(milliseconds) / 1_000)
+        } else {
+            endTime = context.detailedActions.matchFinishedAt ?? Date()
+        }
         let winner = state.finished && state.leftScore != state.rightScore ? (state.leftScore > state.rightScore ? "left" : "right") : nil
         let record = ScoreboardRecord(
             id: sessionId.uuidString,
             gameType: appGameType,
             startTime: startedAt,
-            endTime: state.finished ? Date() : nil,
-            duration: Date().timeIntervalSince(startedAt),
+            endTime: endTime,
+            duration: endTime.timeIntervalSince(startedAt),
             team1Name: state.leftName,
             team2Name: state.rightName,
             team1FinalScore: state.leftScore,
@@ -529,7 +701,14 @@ final class BasketballSessionStore {
             detailedActions: context.detailedActions,
             setResults: ScoreboardRecordActionAdapter.setResults(from: context.detailedActions),
             totalScoreChanges: context.actionCount,
-            extraData: ScoreboardRecord.avatarExtraData(participantAvatars, force: participantAvatarsCaptured),
+            extraData: {
+                var data = ScoreboardRecord.avatarExtraData(participantAvatars, force: participantAvatarsCaptured) ?? [:]
+                if state.gameMode == .threeXThree && state.isOvertime {
+                    data["basketballIsOT"] = AnyCodable(true)
+                    data["basketballOTStartScore"] = AnyCodable(state.overtimeStartScore)
+                }
+                return data.isEmpty ? nil : data
+            }(),
             projectConfiguration: [
                 "basketballMode": AnyCodable(state.gameMode == .threeXThree ? "three_x_three" : "five_v_five"),
                 "basketballRuleSet": AnyCodable(state.ruleSet.rawValue),
@@ -540,5 +719,13 @@ final class BasketballSessionStore {
             status: .finished
         )
         return record
+    }
+}
+private extension BasketballMatchIntent {
+    var isBasketballClockTick: Bool {
+        switch self {
+        case .tickClock, .advanceClock, .tickTimeout: true
+        default: false
+        }
     }
 }

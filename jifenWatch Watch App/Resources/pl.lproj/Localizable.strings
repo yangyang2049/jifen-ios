@@ -225,7 +225,6 @@
 "watch_common_names_never_synced" = "Jeszcze nie zsynchronizowano";
 "watch_common_names_last_sync" = "Ostatnia synchronizacja %@";
 
-"watch_phone_link_title" = "Połącz zegarek";
 "watch_phone_link_intro" = "Zacznij na telefonie, licz punkty na zegarku";
 "watch_phone_link_support" = "Badminton · Piłka nożna · Łucznictwo · Trening rzutów…";
 "watch_phone_link_status" = "Stan połączenia";

@@ -140,7 +140,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
             #endif
         } catch {
             didLoadProducts = true
-            fail(error.localizedDescription)
+            fail(error)
         }
     }
 
@@ -185,6 +185,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
                     signedTransactionInfo: verification.jwsRepresentation
                 )
                 await SessionStore.shared.reloadProfile()
+                FirstRunPolicy.confirmPurchase(productID: transaction.productID, date: transaction.purchaseDate)
                 state = .succeeded
                 message = NSLocalizedString("membership_purchase_success", value: "购买成功，会员状态已更新", comment: "")
             case .pending:
@@ -199,7 +200,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
             }
         } catch {
             AppAnalytics.trackPurchaseFlow(.failed, flow: "purchase", itemID: product.id)
-            fail(error.localizedDescription)
+            fail(error)
         }
     }
 
@@ -218,7 +219,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
             await reconcileCurrentEntitlementsAfterOfferCodeSheet()
         case .failure(let error):
             AppAnalytics.trackPurchaseFlow(.failed, flow: "offer_code_redeem")
-            fail(error.localizedDescription)
+            fail(error)
         }
     }
 
@@ -240,11 +241,11 @@ final class StoreKitPurchaseManager: PurchaseProviding {
                 await finishSuccessfulTransaction(transaction)
             } catch {
                 AppAnalytics.trackPurchaseFlow(.failed, flow: "offer_code_redeem")
-                fail(error.localizedDescription)
+                fail(error)
             }
         case .failure(let error):
             AppAnalytics.trackPurchaseFlow(.failed, flow: "offer_code_redeem")
-            fail(error.localizedDescription)
+            fail(error)
         }
     }
 
@@ -268,6 +269,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
                     signedTransactionInfo: verification.jwsRepresentation
                 )
                 await refreshLocalEntitlement()
+                FirstRunPolicy.confirmPurchase(productID: transaction.productID, date: transaction.purchaseDate)
                 state = .succeeded
                 message = NSLocalizedString(
                     "membership_purchase_success_signed_out",
@@ -286,7 +288,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
             }
         } catch {
             AppAnalytics.trackPurchaseFlow(.failed, flow: "purchase", itemID: product.id)
-            fail(error.localizedDescription)
+            fail(error)
         }
     }
 
@@ -433,9 +435,12 @@ final class StoreKitPurchaseManager: PurchaseProviding {
             if hasLocalEntitlement {
                 RevenueCatMembership.syncRestoredPurchases(for: revenueCatIdentity)
             }
+        } catch StoreKitError.userCancelled {
+            state = .cancelled
+            AppAnalytics.trackPurchaseFlow(.cancelled, flow: "restore")
         } catch {
             AppAnalytics.trackPurchaseFlow(.failed, flow: "restore")
-            fail(error.localizedDescription)
+            fail(error)
         }
     }
 
@@ -449,7 +454,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
                 )
                 await finishSuccessfulTransaction(transaction)
             } catch {
-                fail(error.localizedDescription)
+                fail(error)
             }
         }
     }
@@ -458,6 +463,10 @@ final class StoreKitPurchaseManager: PurchaseProviding {
         await refreshLocalEntitlement()
         if SessionStore.shared.isAuthenticated {
             await SessionStore.shared.reloadProfile()
+        }
+        if transaction.revocationDate == nil, !transaction.isUpgraded,
+           transaction.expirationDate.map({ $0 > Date() }) ?? true {
+            FirstRunPolicy.confirmPurchase(productID: transaction.productID, date: transaction.purchaseDate)
         }
         state = .succeeded
         if transaction.offer?.type == .code {
@@ -671,6 +680,19 @@ final class StoreKitPurchaseManager: PurchaseProviding {
 
     private func productOrder(_ id: String) -> Int {
         Self.productIDs.firstIndex(of: id) ?? Int.max
+    }
+
+    private func fail(_ error: Error) {
+        switch error as? StoreKitError {
+        case .systemError(let underlying):
+            fail(UserFacingError.genericFailure(for: underlying).localizedDescription)
+        case .unknown:
+            fail(UserFacingError.genericFailure(for: error).localizedDescription)
+        case .networkError(let underlying):
+            fail(UserFacingError.message(for: underlying))
+        default:
+            fail(UserFacingError.message(for: error))
+        }
     }
 
     private func fail(_ value: String) {

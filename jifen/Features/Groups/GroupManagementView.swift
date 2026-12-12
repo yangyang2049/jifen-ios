@@ -159,7 +159,7 @@ struct GroupManagementView: View {
             case "restore": GroupNotice(text: groupText("restore_hint", "Restore this group to allow activities and scoring."))
             case "dissolve": GroupNotice(text: groupText("dissolve_hint", "The group becomes read-only for seven days. You can cancel dissolution during this period."))
             case "cancel_dissolve": GroupNotice(text: groupText("cancel_dissolve_hint", "Cancel dissolution and restore the group."))
-            default: GroupNotice(text: groupText("leave_hint", "After leaving, you will no longer be a member, and this group will be removed from “My groups”. You will no longer be able to access or participate in it. Existing group match records and personal records on this device will be kept. You must rejoin to access the group again."))
+            default: GroupNotice(text: groupText("leave_hint", "After leaving, you will no longer be a member, and this group will be removed from “My Groups”. You will no longer be able to access or participate in it. Existing group match records and personal records on this device will be kept. You must rejoin to access the group again."))
             }
             if let error = error ?? store.error { GroupNotice(text: error) }
             }.padding(Theme.padding).frame(maxWidth: 720).expandedPhonePageContent(existingHorizontalInset: Theme.padding).frame(maxWidth: .infinity)

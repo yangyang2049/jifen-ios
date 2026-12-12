@@ -25,7 +25,8 @@ final class WatchCounterUITests: XCTestCase {
     }
 
     private func countText(_ app: XCUIApplication, _ value: Int) -> XCUIElement {
-        app.staticTexts[String(value)].firstMatch
+        app.buttons.matching(identifier: "watch_counter_increment")
+            .matching(NSPredicate(format: "label == %@", String(value))).firstMatch
     }
 
     func testFinishSavesAndResetsCountInPlace() throws {
@@ -34,9 +35,10 @@ final class WatchCounterUITests: XCTestCase {
         sleep(3)
         openCounter(app)
 
-        // 点屏幕加 3 次。
-        let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42))
-        for _ in 0..<3 { center.tap(); usleep(300_000) }
+        let increment = app.buttons["watch_counter_increment"]
+        XCTAssertTrue(increment.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["watch_counter_finish"].isEnabled)
+        for _ in 0..<3 { increment.tap() }
         XCTAssertTrue(countText(app, 3).waitForExistence(timeout: 3), "计数未累加到 3")
         capture("counter-3")
 

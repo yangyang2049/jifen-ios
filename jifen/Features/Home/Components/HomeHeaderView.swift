@@ -5,8 +5,9 @@ struct HomeHeaderView: View {
     let windowWidth: CGFloat
     /// 首页水平边距（由 HomeTab 按窗口尺寸传入；iPad 平板档为 64，对齐安卓 responsiveHorizontalPadding）。
     var horizontalInset: CGFloat = Theme.pageHorizontalInset
-    var onCastTapped: () -> Void = {}
     var onScanTapped: () -> Void = {}
+    /// 同步中顶栏的「管理」跳转（标题栏本身只保留扫码）。
+    var onSyncBannerTapped: () -> Void = {}
     @ObservedObject private var externalDisplay = ExternalDisplayCoordinator.shared
     @ObservedObject private var cloudSyncSession = CloudSyncSession.shared
 
@@ -19,7 +20,7 @@ struct HomeHeaderView: View {
                 onRetryShortCode: {
                     Task { await cloudSyncSession.controller?.retryShortCode() }
                 },
-                onNavigateToSync: onCastTapped
+                onNavigateToSync: onSyncBannerTapped
             )
         } else {
             normalHeader
@@ -66,32 +67,7 @@ struct HomeHeaderView: View {
 
             Spacer()
 
-            Button(action: onCastTapped) {
-                if showCastLabel {
-                    HStack(spacing: Theme.xs) {
-                        Image(systemName: "rectangle.on.rectangle")
-                            .font(.system(size: 16, weight: .medium))
-                        Text(NSLocalizedString("home_sync_entry", value: "投屏与同步", comment: ""))
-                            .font(.system(size: Theme.fontBody2, weight: .semibold))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(Theme.textOnPrimary)
-                    .padding(.horizontal, 12)
-                    .frame(height: 44)
-                    .background(Theme.primary, in: Capsule())
-                    .fixedSize(horizontal: true, vertical: false)
-                } else {
-                    Image(systemName: "rectangle.on.rectangle")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(externalDisplay.status == .dedicated ? Theme.primary : Theme.textPrimary)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("home_cast_button")
-            .accessibilityLabel(NSLocalizedString("home_sync_entry", value: "投屏与同步", comment: ""))
-
+            // 顶栏只保留扫码；投屏与计分房间移到底部两个并列卡片。
             // 扫码放最右侧：顶栏最顺手的位置，一部手机从启动到扫码只需一次点击。
             Button(action: onScanTapped) {
                 Image(systemName: "qrcode.viewfinder")

@@ -183,6 +183,11 @@ struct ScoreboardLaunchView: View {
     @State private var iPadOrientationOwnerID = UUID()
     @State private var matchClockSession: ScoreboardMatchClockSession?
     @State private var matchClockOutputOwnerID = "scoreboard-match-clock-\(UUID().uuidString)"
+    /// 双打新开要等站位确认：确认前把首次使用说明推迟，确认后再按原策略判断。
+    @State private var openingCourtSettled = false
+    /// 入口会在 onSetupConsumed 后清空表单。保留这局的单双打选项，避免重绘时退回单打。
+    @State private var rallySetup: SportsSetupResult?
+    @State private var scoreboardSurfaceGeneration = 0
 
     init(
         gameType: GameType,
@@ -196,6 +201,7 @@ struct ScoreboardLaunchView: View {
     ) {
         self.gameType = gameType
         self.setupResult = setupResult
+        _rallySetup = State(initialValue: [.pingpong, .pickleball, .badminton].contains(gameType) ? setupResult : nil)
         self.initialResumeSessionId = initialResumeSessionId
         self.exactScoreCoreGameType = exactScoreCoreGameType
         self.automaticallyShowsUsageHint = automaticallyShowsUsageHint
@@ -238,10 +244,21 @@ struct ScoreboardLaunchView: View {
     var body: some View {
         Group {
             switch gameType {
-            case .pingpong:
-                RallyScoreboardLaunch(sport: .pingPong, onNavigationBack: onBack, initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, usageHintCoordinatorOverride: usageHintCoordinator)
-            case .badminton:
-                RallyScoreboardLaunch(sport: .badminton, onNavigationBack: onBack, initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, usageHintCoordinatorOverride: usageHintCoordinator)
+            case .badminton, .pingpong, .pickleball:
+                RallyScoreboardLaunch(
+                    sport: gameType == .pingpong ? .pingPong : gameType == .pickleball ? .pickleball : .badminton,
+                    onNavigationBack: onBack,
+                    initialSetup: rallySetup ?? setupResult,
+                    initialResumeSessionId: initialResumeSessionId,
+                    onSetupConsumed: onSetupConsumed,
+                    usageHintCoordinatorOverride: usageHintCoordinator,
+                    onOpeningCourtConfirmed: {
+                        openingCourtSettled = true
+                        presentAutomaticUsageHintIfNeeded()
+                    },
+                    onSetupReplaced: replaceScoreboardSetup
+                )
+                .id(scoreboardSurfaceGeneration)
             case .shuttlecock:
                 RallyScoreboardView(
                     leftName: setupResult?.team1Name ?? DefaultParticipantNames.resolve(for: .shuttlecock).left,
@@ -331,8 +348,6 @@ struct ScoreboardLaunchView: View {
                 NineBallChaseScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
             case .snooker:
                 SnookerScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
-            case .pickleball:
-                RallyScoreboardLaunch(sport: .pickleball, onNavigationBack: onBack, initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, usageHintCoordinatorOverride: usageHintCoordinator)
             case .guandan:
                 GuandanScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
             case .doudizhu:
@@ -482,12 +497,31 @@ struct ScoreboardLaunchView: View {
     }
 
     private func presentAutomaticUsageHintIfNeeded() {
+        // 双打新开时站位确认独占屏幕：首次使用说明推迟到确认之后，
+        // 其余判断（是否请求、手表开局、联动）仍由原策略决定。
+        if !openingCourtSettled,
+           ScoreboardUsageHintAutomaticPresentationPolicy.defersToOpeningCourt(
+               gameType: gameType,
+               setup: rallySetup ?? setupResult,
+               resumesSession: initialResumeSessionId != nil
+           ) {
+            return
+        }
         if ScoreboardUsageHintAutomaticPresentationPolicy.allows(
             requested: automaticallyShowsUsageHint,
-            setup: setupResult
+            setup: rallySetup ?? setupResult
         ) {
             usageHintCoordinator?.presentAutomaticallyIfNeeded()
         }
+    }
+
+    /// 站位确认前把双打改成单打：用同一启动入口重开一局，保留刚确认的设置。
+    /// 旧的一局尚未落盘，因此直接换掉页面即可，不产生草稿。
+    private func replaceScoreboardSetup(_ setup: SportsSetupResult) {
+        rallySetup = setup
+        scoreboardSurfaceGeneration += 1
+        // 新的一局没有站位确认弹窗，首次使用说明按原策略立即判断。
+        presentAutomaticUsageHintIfNeeded()
     }
 
     private func registerMatchClockOutput() {

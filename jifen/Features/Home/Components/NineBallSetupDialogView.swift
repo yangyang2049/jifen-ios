@@ -6,8 +6,35 @@ func nineBallText(_ key: String, _ fallback: String) -> String {
     NSLocalizedString(key, value: fallback, comment: "Nine-ball rules")
 }
 
+extension NineBallFolkBreakRule {
+    var title: String {
+        switch self {
+        case .winner: nineBallText("nine_ball_winner_breaks", "Winner breaks")
+        case .next: nineBallText("nine_ball_next_seat_breaks", "Next seat after winner breaks")
+        case .goldOnly: nineBallText("nine_ball_gold_retains_break", "Big gold / golden 9 winner breaks again")
+        }
+    }
+}
+
+struct NineBallFolkBreakPicker: View {
+    @Binding var selection: NineBallFolkBreakRule
+
+    var body: some View {
+        HStack {
+            Text(nineBallText("nine_ball_break_rule", "Break order"))
+            Spacer()
+            Picker("", selection: $selection) {
+                ForEach(NineBallFolkBreakRule.allCases, id: \.self) { rule in
+                    Text(rule.title).tag(rule)
+                }
+            }.pickerStyle(.menu).tint(Theme.primary)
+                .accessibilityIdentifier("nine_ball_folk_break_rule")
+        }
+    }
+}
+
 enum NineBallPointField: String, CaseIterable, Identifiable {
-    case bigGold, smallGold, goldenNine, normalWin, foul, thirdFoul
+    case bigGold, smallGold, goldenNine, normalWin, ballInHand, foul, thirdFoul
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -15,6 +42,7 @@ enum NineBallPointField: String, CaseIterable, Identifiable {
         case .smallGold: nineBallText("nine_ball_small_gold", "Small gold")
         case .goldenNine: nineBallText("nine_ball_golden_nine", "Golden 9")
         case .normalWin: nineBallText("nine_ball_normal_win", "Normal win")
+        case .ballInHand: nineBallText("nine_ball_ball_in_hand", "Ball in hand")
         case .foul: nineBallText("nine_ball_foul", "Foul")
         case .thirdFoul: nineBallText("nine_ball_third_foul", "Third-foul loss")
         }
@@ -25,12 +53,10 @@ enum NineBallPointField: String, CaseIterable, Identifiable {
         case .smallGold: \.smallGold
         case .goldenNine: \.goldenNine
         case .normalWin: \.normalWin
+        case .ballInHand: \.ballInHand
         case .foul: \.foul
         case .thirdFoul: \.thirdFoul
         }
-    }
-    static func summary(for family: NineBallRuleFamily) -> [Self] {
-        [.foul, .normalWin, .smallGold, .bigGold] + (family == .folk ? [.goldenNine] : [])
     }
 }
 private struct NineBallFieldScrollTarget: Equatable {
@@ -45,8 +71,9 @@ struct NineBallSetupDialogView: View {
     var onConfirm: (SportsSetupResult) -> Void
     var onCancel: (() -> Void)?
     var groupSelection: GroupSetupSelection? = nil
-    @State private var family: NineBallRuleFamily = .folk
-    @State private var folk = NineBallChaseConfig()
+    @State private var family: NineBallSetupFamily = .folk
+    @State private var classic = NineBallChaseConfig(goldenNine: 8)
+    @State private var folk = NineBallChaseConfig.preset()
     @State private var tournament = NineBallChaseConfig(ruleFamily: .tournament)
     @State private var playerCount = 2
     @State private var playerNames = (1...4).map {
@@ -69,42 +96,66 @@ struct NineBallSetupDialogView: View {
     @State private var setupSendErrorText = ""
     @State private var showExitWhileSendingConfirm = false
     @State private var showWatchNotForegroundAlert = false
-    @State private var showWatchStartGuide = false
     @FocusState private var focusedInput: String?
 
     private var supportsWatchProject: Bool { true }
 
     private var canStartOnWatch: Bool {
-        AppFeatureFlags.watchLinkEntryEnabled
+        groupSelection == nil
+            // Classic (ruleVersion 1) has no Watch mirror; keep it on the phone.
+            && !family.isClassic
+            && AppFeatureFlags.watchLinkEntryEnabled
             && AppFeatureFlags.isWatchLinkSupportedOnCurrentDevice
             && supportsWatchProject
     }
 
     private var isFolk: Bool { family == .folk }
-    private var count: Int { isFolk ? playerCount : 2 }
-    private var config: NineBallChaseConfig { isFolk ? folk : tournament }
-    private var configBinding: Binding<NineBallChaseConfig> { isFolk ? $folk : $tournament }
-    private var breaker: Binding<Int> { isFolk ? $folkBreaker : $tournamentBreaker }
-    private var fields: [NineBallPointField] { isFolk ? [.bigGold, .smallGold, .goldenNine, .normalWin, .foul] : [.bigGold, .smallGold, .normalWin, .foul, .thirdFoul] }
+    private var count: Int { family.allowsThreeOrFourPlayers ? playerCount : 2 }
+    private var config: NineBallChaseConfig {
+        switch family {
+        case .classic: classic
+        case .folk: folk
+        case .tournament: tournament
+        }
+    }
+    private var configBinding: Binding<NineBallChaseConfig> {
+        switch family {
+        case .classic: $classic
+        case .folk: $folk
+        case .tournament: $tournament
+        }
+    }
+    private var breaker: Binding<Int> {
+        switch family {
+        case .classic: .constant(0)
+        case .folk: $folkBreaker
+        case .tournament: $tournamentBreaker
+        }
+    }
+    private var fields: [NineBallPointField] { family.pointFields }
+    /// Groups keep their two sanctioned families; classic is a personal preset only.
+    private var visibleFamilies: [NineBallSetupFamily] {
+        groupSelection == nil ? NineBallSetupFamily.allCases : [.folk, .tournament]
+    }
     private var modified: Bool {
-        config != .preset(config.pointScheme, family: family) || breaker.wrappedValue != 0 || !inputsValid
+        config != family.preset(scheme: config.pointScheme) || breaker.wrappedValue != 0 || !inputsValid
     }
     private var canStart: Bool { inputsValid && groupSelection?.ready(Array(0..<count)) != false }
     private var inputsValid: Bool {
         fields.allSatisfy { field in
             let value = pointDrafts[draftKey(field)] ?? String(config[keyPath: field.keyPath])
             return Int(value).map { (1...99).contains($0) } ?? false
-        } && (isFolk || !customRacksActive || Int(customRacksText).map { (1...99).contains($0) } ?? false)
+        } && (family != .tournament || !customRacksActive || Int(customRacksText).map { (1...99).contains($0) } ?? false)
     }
     private func draftKey(_ field: NineBallPointField) -> String { family.rawValue + field.rawValue }
     var body: some View {
         AdaptiveSetupDialogLayout(maxHeight: maxDialogHeight) {
             ZStack {
-                HStack(spacing: 6) {
-                    AppCatalogIcon(gameType: .nineBall, size: 17)
-                    Text(nineBallText("nine_ball_rules_title", "Nine-ball chase"))
-                        .font(.system(size: 20, weight: .medium)).foregroundStyle(Theme.textPrimary)
-                }.padding(.horizontal, 44)
+                SetupDialogHeaderTitle(
+                    gameType: .nineBall,
+                    title: nineBallText("nine_ball_rules_title", "Nine-ball chase"),
+                    horizontalPadding: 48
+                )
                 HStack {
                     Spacer()
                     Button { focusedInput = nil; showRules = true } label: {
@@ -113,17 +164,24 @@ struct NineBallSetupDialogView: View {
                     }.buttonStyle(.plain).accessibilityLabel(nineBallText("nine_ball_rules_help", "Format guide"))
                         .accessibilityIdentifier("nine_ball_setup_help")
                 }.padding(.horizontal, 8)
-            }.frame(height: 56)
+            }.frame(height: SetupDialogHeaderMetrics.height)
         } content: { maxContentHeight in
             ScrollViewReader { scrollProxy in
             AdaptiveSetupDialogScrollView(maxHeight: maxContentHeight) {
                 VStack(spacing: 18) {
                     groupSelection?.projectRow
                     Picker("", selection: $family) {
-                        Text(nineBallText("nine_ball_folk", "Casual chase")).tag(NineBallRuleFamily.folk)
-                        Text(nineBallText("nine_ball_tournament", "Tournament points")).tag(NineBallRuleFamily.tournament)
+                        ForEach(visibleFamilies) { option in
+                            Text(option.title).tag(option)
+                        }
                     }.pickerStyle(.segmented).accessibilityIdentifier("nine_ball_family")
-                    if isFolk {
+                    if family.isClassic {
+                        Text(nineBallText("nine_ball_compare_accumulate", "Scorer gains; opponent’s score stays unchanged."))
+                            .font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("nine_ball_classic_note")
+                    }
+                    if family.allowsThreeOrFourPlayers {
                         Picker("", selection: $playerCount) {
                             ForEach(2...4, id: \.self) { n in
                                 Text(String.localizedStringWithFormat(NSLocalizedString("players_count_format", value: "%d players", comment: ""), n)).tag(n)
@@ -149,13 +207,15 @@ struct NineBallSetupDialogView: View {
                         }
                     }
                     if groupSelection == nil { ParticipantDuplicateNamesHint(names: Array(playerNames.prefix(count))) }
-                    Text(NineBallPointField.summary(for: family).map { "\($0.title) \(config[keyPath: $0.keyPath])" }.joined(separator: " · "))
+                    Text(family.summaryFields.map { "\($0.title) \(config[keyPath: $0.keyPath])" }.joined(separator: " · "))
                         .font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("nine_ball_point_summary")
                     VStack(spacing: 0) {
                         Divider()
                         HStack(spacing: 12) {
-                            Text(nineBallText("nine_ball_points_break", "Points & break"))
+                            Text(family.isClassic
+                                 ? nineBallText("nine_ball_chase_points", "Event points")
+                                 : nineBallText("nine_ball_points_break", "Points & break"))
                                 .font(.system(size: 14)).foregroundStyle(Theme.textPrimary)
                             Spacer(minLength: 4)
                             if modified {
@@ -173,7 +233,11 @@ struct NineBallSetupDialogView: View {
                         }
                         if expanded { adjustments }
                     }
-                }.padding(.horizontal, 20).padding(.bottom, 16)
+                }
+                .disabled(isSendingSetupToWatch)
+                .padding(.horizontal, 20)
+                .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
+                .padding(.bottom, 16)
             }
             .task(id: NineBallFieldScrollTarget(fieldID: focusedInput, viewportHeight: maxContentHeight)) {
                 guard let fieldID = focusedInput else { return }
@@ -191,20 +255,85 @@ struct NineBallSetupDialogView: View {
                     Text(NSLocalizedString("score_custom_adjust_invalid_value", comment: "Invalid value hint"))
                         .font(.system(size: 12)).foregroundStyle(Theme.destructiveText)
                 }
-                if let message = groupSelection?.error ?? (error.isEmpty ? nil : error) { Text(message).font(.system(size: 12)).foregroundStyle(Theme.destructiveText) }
+                if let message = groupSelection?.error
+                    ?? (error.isEmpty ? nil : error)
+                    ?? (setupSendErrorText.isEmpty ? nil : setupSendErrorText) {
+                    Text(message).font(.system(size: 12)).foregroundStyle(Theme.destructiveText)
+                }
                 HStack(spacing: 12) {
-                    Button { onCancel?() } label: {
+                    Button { requestCancel() } label: {
                         Text(NSLocalizedString("cancel", comment: "")).foregroundStyle(Theme.textPrimary)
                             .frame(width: 100, height: 44).background(Theme.dialogControlBackground).clipShape(Capsule())
                     }.disabled(groupSelection?.busy == true)
-                    Button { focusedInput = nil; Task { await confirm() } } label: {
-                        Text(NSLocalizedString("start_game", comment: "")).fontWeight(.medium).foregroundStyle(Theme.textOnPrimary)
-                            .frame(maxWidth: .infinity).frame(height: 44).background(Theme.primary).clipShape(Capsule())
-                    }.disabled(!canStart).opacity(canStart ? 1 : 0.4).accessibilityIdentifier("nine_ball_setup_start")
+                    if canStartOnWatch {
+                        // 与 SportsSetupDialogView 一致的 ⌚ 分体按钮：握手等待期间停用并显示进度。
+                        HStack(spacing: 0) {
+                            startButton.clipShape(UnevenRoundedRectangle(
+                                topLeadingRadius: 22, bottomLeadingRadius: 22, bottomTrailingRadius: 0, topTrailingRadius: 0
+                            ))
+                            Button {
+                                focusedInput = nil
+                                Task { await confirm(startOnWatch: true) }
+                            } label: {
+                                Group {
+                                    if isSendingSetupToWatch {
+                                        ProgressView().tint(.white)
+                                    } else {
+                                        Image(systemName: "applewatch").font(.system(size: 20, weight: .semibold))
+                                    }
+                                }
+                                .frame(width: 50, height: 44)
+                                .foregroundStyle(canStart ? Theme.textOnPrimary : Theme.textSecondary)
+                                .background(canStart ? Theme.primary.opacity(0.78) : Theme.dialogControlBackground)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!canStart || isSendingSetupToWatch)
+                            .accessibilityIdentifier("sports_setup_watch_start")
+                            .accessibilityLabel(NSLocalizedString("linked_score_start_on_watch", value: "在手表开始", comment: "Start scoreboard on watch"))
+                            .clipShape(UnevenRoundedRectangle(
+                                topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 22, topTrailingRadius: 22
+                            ))
+                            .linkedScoreWatchStartGuide(isEligible: canStartOnWatch, dismissWhen: isSendingSetupToWatch)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .clipShape(Capsule())
+                    } else {
+                        startButton.clipShape(Capsule())
+                    }
                 }.font(.system(size: 16))
-            }.buttonStyle(.plain).padding(.horizontal, 20).padding(.vertical, 16)
+            }
+            .buttonStyle(.plain).padding(.horizontal, 20).padding(.vertical, 16)
+            .alert(
+                NSLocalizedString("linked_score_watch_not_foreground_title", value: "请打开手表 App", comment: ""),
+                isPresented: $showWatchNotForegroundAlert
+            ) {
+                Button(NSLocalizedString("got_it", value: "知道了", comment: ""), role: .cancel) {}
+            } message: {
+                Text(PhoneWatchLinkService.InteractiveStartError.watchAppNotForeground.localizedDescription)
+            }
+            .alert(
+                NSLocalizedString("linked_score_setup_exit_title", value: "退出同步计分？", comment: ""),
+                isPresented: $showExitWhileSendingConfirm
+            ) {
+                Button(NSLocalizedString("linked_score_setup_exit_confirm", value: "退出", comment: ""), role: .destructive) {
+                    cancelWatchStart()
+                    onCancel?()
+                }
+                Button(NSLocalizedString("cancel", comment: "Cancel button"), role: .cancel) {}
+            } message: {
+                Text(NSLocalizedString(
+                    "linked_score_setup_exit_message",
+                    value: "现在正在等待手表确认。退出后将取消本次同步计分。",
+                    comment: ""
+                ))
+            }
         }
-        .sheet(isPresented: $showRules) { NavigationStack { NineBallRulesView(folk: folk, tournament: tournament) } }
+        .sheet(isPresented: $showRules) {
+            NavigationStack {
+                NineBallRulesView(folk: folk, tournament: tournament,
+                                 classic: groupSelection == nil ? classic : nil)
+            }
+        }
         .sheet(isPresented: Binding(get: { activeNameIndex != nil }, set: { if !$0 { activeNameIndex = nil } })) {
             if let index = activeNameIndex {
                 CommonNameSelectorDialog(nameType: .player,
@@ -218,6 +347,7 @@ struct NineBallSetupDialogView: View {
             }
         }
         .onAppear(perform: applyInitialSetup)
+        .onDisappear(perform: cancelWatchStart)
         .onChange(of: playerCount) { _, count in folkBreaker = min(folkBreaker, count - 1) }
         .onChange(of: count) { _, count in
             if let groupSelection {
@@ -229,6 +359,19 @@ struct NineBallSetupDialogView: View {
             if input == "racks", !customRacksActive {
                 customRacksActive = true; customRacksText = String(tournament.totalRacks)
             }        }
+    }
+
+    private var startButton: some View {
+        Button {
+            focusedInput = nil
+            Task { await confirm() }
+        } label: {
+            Text(NSLocalizedString("start_game", comment: "")).fontWeight(.medium).foregroundStyle(Theme.textOnPrimary)
+                .frame(maxWidth: .infinity).frame(height: 44).background(Theme.primary)
+        }
+        .disabled(!canStart || isSendingSetupToWatch)
+        .opacity(canStart && !isSendingSetupToWatch ? 1 : 0.4)
+        .accessibilityIdentifier("nine_ball_setup_start")
     }
 
     private var adjustments: some View {
@@ -248,19 +391,22 @@ struct NineBallSetupDialogView: View {
                 }
             }
             ForEach(fields) { field in pointRow(field) }
-            Divider().padding(.vertical, 4)
-            HStack {
-                Text(nineBallText("nine_ball_first_breaker", "First break"))
-                Spacer()
-                Picker("", selection: breaker) {
-                    ForEach(0..<count, id: \.self) { Text(resolvedName($0)).tag($0) }
-                }.pickerStyle(.menu).tint(Theme.primary)
+            // Classic has no rack tracking: no first break, handoff, break order or rack count.
+            if !family.isClassic {
+                Divider().padding(.vertical, 4)
+                HStack {
+                    Text(nineBallText("nine_ball_first_breaker", "First break"))
+                    Spacer()
+                    Picker("", selection: breaker) {
+                        ForEach(0..<count, id: \.self) { Text(resolvedName($0)).tag($0) }
+                    }.pickerStyle(.menu).tint(Theme.primary)
+                }
             }
             if isFolk {
                 if count > 2 { Toggle(nineBallText("nine_ball_small_gold_all_pay", "Small gold: all opponents pay"), isOn: $folk.smallGoldAllPay) }
-                Toggle(nineBallText("nine_ball_gold_retains_break", "Big gold / golden 9 winner breaks"), isOn: $folk.goldRetainsBreak)
+                NineBallFolkBreakPicker(selection: $folk.effectiveFolkBreakRule)
                 Toggle(nineBallText("nine_ball_handoff_enabled", "Allow handoff"), isOn: $folk.handoffEnabled)
-            } else {
+            } else if family == .tournament {
                 HStack {
                     Text(nineBallText("nine_ball_break_rule", "Break order")); Spacer()
                     Picker("", selection: $tournament.breakRule) {
@@ -268,7 +414,7 @@ struct NineBallSetupDialogView: View {
                         Text(nineBallText("nine_ball_alternate_breaks", "Alternate breaks")).tag(NineBallBreakRule.alternate)
                     }.pickerStyle(.menu).tint(Theme.primary)
                 }
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text(nineBallText("nine_ball_total_racks", "Total racks"))
                     NineBallWrappingLayout(spacing: 8) {
                         ForEach([1, 5, 10, 20], id: \.self) { n in
@@ -329,9 +475,14 @@ struct NineBallSetupDialogView: View {
     private func restore() {
         numericRevision += 1
         focusedInput = nil
-        configBinding.wrappedValue = .preset(config.pointScheme, family: family)
-        pointDrafts = pointDrafts.filter { !$0.key.hasPrefix(family.rawValue) }; breaker.wrappedValue = 0
-        if !isFolk { customRacksActive = false; customRacksText = "" }; error = ""
+        configBinding.wrappedValue = family.preset(scheme: config.pointScheme)
+        pointDrafts = pointDrafts.filter { !$0.key.hasPrefix(family.rawValue) }
+        breaker.wrappedValue = 0
+        if family == .tournament {
+            customRacksActive = false
+            customRacksText = ""
+        }
+        error = ""
     }
     private func playerLabel(_ index: Int) -> String {
         String.localizedStringWithFormat(NSLocalizedString("multi_score_player_default_format", value: "Player %d", comment: ""), index + 1)
@@ -359,47 +510,22 @@ struct NineBallSetupDialogView: View {
         }
     }
 
-    private func dismissWatchStartGuide() {
-        showWatchStartGuide = false
-        PreferencesManager.shared.linkedScoreWatchStartGuideShown = true
-    }
-
-    @MainActor
-    private func presentWatchStartGuideIfNeeded() async {
-        guard canStartOnWatch else {
-            showWatchStartGuide = false
-            return
-        }
-        guard !PreferencesManager.shared.linkedScoreWatchStartGuideShown else {
-            showWatchStartGuide = false
-            return
-        }
-
-        do {
-            try await Task.sleep(for: LinkedScoreWatchStartGuidePolicy.showDelay)
-        } catch {
-            return
-        }
-        guard !Task.isCancelled,
-              canStartOnWatch,
-              !PreferencesManager.shared.linkedScoreWatchStartGuideShown else { return }
-
-        PreferencesManager.shared.linkedScoreWatchStartGuideShown = true
-        showWatchStartGuide = true
-
-        do {
-            try await Task.sleep(for: LinkedScoreWatchStartGuidePolicy.visibleDuration)
-        } catch {
-            return
-        }
-        showWatchStartGuide = false
+    private func cancelWatchStart() {
+        guard isSendingSetupToWatch else { return }
+        isSendingSetupToWatch = false
+        watchLinkService.cancelPendingSetupHandshake()
     }
 
     private func applyInitialSetup() {
         guard !initialized else { return }; initialized = true
         guard let setup = initialSetup, case let .nineBall(names, config) = setup.billiardsConfiguration(for: .nineBall) else { return }
-        family = config.ruleFamily
-        if family == .folk { folk = config; folkBreaker = setup.nineBallBreakerPlayer ?? 0 } else {
+        family = NineBallSetupFamily.family(forRuleVersion: setup.nineBallRuleVersion, ruleFamily: config.ruleFamily)
+        switch family {
+        case .classic:
+            classic = config
+        case .folk:
+            folk = config; folkBreaker = setup.nineBallBreakerPlayer ?? 0
+        case .tournament:
             tournament = config; tournamentBreaker = min(1, max(0, setup.nineBallBreakerPlayer ?? 0))
             if ![1, 5, 10, 20].contains(config.totalRacks) { customRacksActive = true; customRacksText = String(config.totalRacks) }
         }
@@ -409,19 +535,16 @@ struct NineBallSetupDialogView: View {
         participantAvatars = AvatarRef.sanitizeMap(setup.participantAvatars)
     }
     @MainActor private func confirm(startOnWatch: Bool = false) async {
-        guard canStart else { return }
+        guard canStart, !isSendingSetupToWatch else { return }
         let names = (0..<count).map(resolvedName)
         guard !ParticipantIdentityRules.containsDuplicatePerson(Array(validParticipantSelections.values)) else { error = identityText("already_playing", "你已在其他位置参赛"); return }
-        if groupSelection == nil {
-            for (index, name) in names.enumerated() where name != playerLabel(index) { await CommonNamesManager.shared.saveNameIfNeeded(name, .player) }
-        }
         var result = SportsSetupResult(team1Name: names[0], team2Name: names[1], team3Name: names.count > 2 ? names[2] : nil,
             team4Name: names.count > 3 ? names[3] : nil, nineBallBigGold: config.bigGold, nineBallSmallGold: config.smallGold,
-            nineBallGoldenNine: config.goldenNine, nineBallNormalWin: config.normalWin, nineBallBallInHand: 1, nineBallFoul: config.foul,
-            nineBallBreakerPlayer: breaker.wrappedValue, nineBallSmallGoldAllPay: isFolk && count > 2 && config.smallGoldAllPay,
-            nineBallGoldRetainsBreak: config.goldRetainsBreak, nineBallRuleFamily: family.rawValue, nineBallPointScheme: config.pointScheme.rawValue,
+            nineBallGoldenNine: config.goldenNine, nineBallNormalWin: config.normalWin, nineBallBallInHand: config.ballInHand, nineBallFoul: config.foul,
+            nineBallBreakerPlayer: family.isClassic ? 0 : breaker.wrappedValue, nineBallSmallGoldAllPay: isFolk && count > 2 && config.smallGoldAllPay,
+            nineBallGoldRetainsBreak: config.goldRetainsBreak, nineBallFolkBreakRule: config.folkBreakRule?.rawValue, nineBallRuleFamily: family.ruleFamily.rawValue, nineBallPointScheme: config.pointScheme.rawValue,
             nineBallHandoffEnabled: config.handoffEnabled, nineBallThirdFoul: config.thirdFoul, nineBallBreakRule: config.breakRule.rawValue,
-            nineBallTotalRacks: config.totalRacks, playerCount: count, playerNames: names)
+            nineBallTotalRacks: config.totalRacks, nineBallRuleVersion: family.ruleVersion, playerCount: count, playerNames: names)
         result.participantSelections = validParticipantSelections.isEmpty ? nil : validParticipantSelections
         let avatars = (0..<count).reduce(into: [String: AvatarRef]()) { map, index in
             if let avatar = participantAvatars[AvatarSeatKeys.player(index)]?.normalized() {
@@ -438,22 +561,15 @@ struct NineBallSetupDialogView: View {
             isSendingSetupToWatch = true
             setupSendErrorText = ""
             do {
-                guard case let .some(.nineBall(projectedNames, nineConfig)) = result.billiardsConfiguration(for: .nineBall) else {
-                    return
-                }
-                let nine = NineBallChaseState.initial(
-                    config: nineConfig,
-                    playerCount: projectedNames.count,
-                    playerNames: projectedNames,
-                    ruleVersion: 3,
-                    breakerPlayer: result.nineBallBreakerPlayer ?? 0
+                result.linkedWatchSessionId = try await SportsSetupWatchSessionLauncher.start(
+                    gameType: .nineBall,
+                    config: result,
+                    using: watchLinkService
                 )
-                result.linkedWatchSessionId = try await watchLinkService.startInteractiveOnWatch(
-                    snapshot: .nineBall(nine),
-                    gameType: .nineBall
-                )
+                guard isSendingSetupToWatch else { return }
                 result.startOnWatch = true
             } catch {
+                guard isSendingSetupToWatch else { return }
                 isSendingSetupToWatch = false
                 if let startError = error as? PhoneWatchLinkService.InteractiveStartError,
                    case .watchAppNotForeground = startError {
@@ -464,8 +580,14 @@ struct NineBallSetupDialogView: View {
                 }
                 return
             }
-            isSendingSetupToWatch = false
         }
+        if groupSelection == nil {
+            for (index, name) in names.enumerated() where name != playerLabel(index) {
+                await CommonNamesManager.shared.saveNameIfNeeded(name, .player)
+            }
+        }
+        guard !startOnWatch || isSendingSetupToWatch else { return }
+        isSendingSetupToWatch = false
         onConfirm(result)
     }
 }

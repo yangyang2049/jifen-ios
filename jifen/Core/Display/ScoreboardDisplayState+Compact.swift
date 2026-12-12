@@ -81,7 +81,8 @@ extension ScoreboardDisplayRest {
             subjectName: state.subjectName,
             title: state.title,
             countUp: state.countUp ? true : nil,
-            elapsedSeconds: state.countUp ? state.elapsedSeconds : nil
+            elapsedSeconds: state.countUp ? state.elapsedSeconds : nil,
+            durationSeconds: state.countUp ? nil : state.durationSeconds
         )
     }
 }

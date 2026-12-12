@@ -223,9 +223,10 @@ enum AbandonedResumeRecordBuilder {
             let progress = session.events.reduce(into: BasketballProgress()) { result, event in
                 result.consume(event)
             }
+            let clockTicks = scoreSessionRecordContext(from: envelope)?.basketballClockTicks ?? progress.timerOperations
             let stateHasTimerProgress = state.hasMeaningfulTimerProgress
             let count = max(
-                progress.scoreOperations + progress.timerOperations,
+                progress.scoreOperations + clockTicks,
                 state.leftScore != 0 || state.rightScore != 0 || stateHasTimerProgress ? 1 : 0
             )
             return try makeRecord(
@@ -240,7 +241,7 @@ enum AbandonedResumeRecordBuilder {
                 timerOnly: progress.scoreOperations == 0
                     && state.leftScore == 0
                     && state.rightScore == 0
-                    && (progress.timerOperations > 0 || stateHasTimerProgress),
+                    && (clockTicks > 0 || stateHasTimerProgress),
                 configuration: [
                     ScoreboardRecordConfiguration.Key.scoreCoreGameType: AnyCodable(envelope.gameType.rawValue),
                     "basketballMode": AnyCodable(state.gameMode.rawValue),
@@ -320,6 +321,7 @@ enum AbandonedResumeRecordBuilder {
                     "chasePlayerPoints": AnyCodable(Array(state.playerPoints.prefix(state.playerCount))),
                     "chaseSmallGoldAllPay": AnyCodable(state.config.smallGoldAllPay),
                     "chaseGoldRetainsBreak": AnyCodable(state.config.goldRetainsBreak),
+                    "chaseFolkBreakRule": AnyCodable(state.config.effectiveFolkBreakRule.rawValue),
                     "chaseRuleFamily": AnyCodable(state.config.ruleFamily.rawValue),
                     "chaseRackFouls": AnyCodable(state.rackFouls)
                 ],
@@ -336,6 +338,7 @@ enum AbandonedResumeRecordBuilder {
                     "nineBallBreakerPlayer": AnyCodable(state.breakerPlayer),
                     "nineBallSmallGoldAllPay": AnyCodable(state.config.smallGoldAllPay),
                     "nineBallGoldRetainsBreak": AnyCodable(state.config.goldRetainsBreak),
+                    "nineBallFolkBreakRule": AnyCodable(state.config.effectiveFolkBreakRule.rawValue),
                     "nineBallRuleFamily": AnyCodable(state.config.ruleFamily.rawValue),
                     "nineBallPointScheme": AnyCodable(state.config.pointScheme.rawValue),
                     "nineBallHandoffEnabled": AnyCodable(state.config.handoffEnabled),
@@ -778,7 +781,7 @@ private struct BasketballProgress {
 private extension RallyMatchEvent {
     var isMeaningfulScoreOperation: Bool {
         switch self {
-        case .pointScored, .pointsAdjusted, .sideOut, .setCompleted:
+        case .pointScored, .pointsAdjusted, .sideOut, .pickleballSecondServer, .setCompleted:
             true
         default:
             false

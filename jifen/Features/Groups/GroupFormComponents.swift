@@ -48,7 +48,6 @@ enum GroupFieldSize {
 /// Group fields use white surfaces in light mode and retain their existing dark palette.
 enum GroupEditorColors {
     static let insetInput = Theme.dialogControlBackground
-    static let avatar = Color(uiColor: .systemGray5)
     static let control = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark ? .secondarySystemFill : .white
     })

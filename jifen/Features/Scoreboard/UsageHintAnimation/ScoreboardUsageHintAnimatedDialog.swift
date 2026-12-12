@@ -53,17 +53,16 @@ struct ScoreboardUsageHintAnimatedDialog: View {
 
                     carousel(ratio: stageRatio, maxHeight: stageMaxHeight)
 
-                    Text(captionText(for: pages[pageIdx]))
-                        .font(.system(size: metrics.bodyFontSize * 0.82))
-                        .lineSpacing(metrics.bodyLineSpacing * 0.8)
-                        .foregroundStyle(Theme.scoreboardDialogTextPrimary.opacity(0.86))
-                        .multilineTextAlignment(.center)
-                        // 固定两行高的占位：一行/两行都占同一块，翻页时整卡不再上下跳；
-                        // 万一译文超两行则缩放收进，不撑高。
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.85)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .frame(height: metrics.bodyFontSize * 0.82 * 2.6)
+                    ScrollView {
+                        Text(captionText(for: pages[pageIdx]))
+                            .font(.system(size: metrics.bodyFontSize * 0.82))
+                            .lineSpacing(metrics.bodyLineSpacing * 0.8)
+                            .foregroundStyle(Theme.scoreboardDialogTextPrimary.opacity(0.9))
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .id(pageIdx)
+                    .frame(height: metrics.bodyFontSize * (compactHeight ? 2.2 : 3.5))
 
                     navRow(metrics: metrics)
 
@@ -104,7 +103,8 @@ struct ScoreboardUsageHintAnimatedDialog: View {
             ForEach(pages.indices, id: \.self) { index in
                 HintAnimationPlayerView(
                     animation: pages[index].animation,
-                    startDate: startDates[index] ?? .distantPast
+                    startDate: startDates[index] ?? .distantPast,
+                    startDelay: 0.35, playbackRate: 1
                 )
                 .tag(index)
             }
@@ -117,7 +117,10 @@ struct ScoreboardUsageHintAnimatedDialog: View {
             Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture { replayCurrentPage() }
-                .accessibilityHidden(true)
+                .accessibilityElement()
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel(Text("hint_replay"))
+                .accessibilityAction { replayCurrentPage() }
         )
         .onChange(of: pageIdx) { _, _ in
             replayCurrentPage()

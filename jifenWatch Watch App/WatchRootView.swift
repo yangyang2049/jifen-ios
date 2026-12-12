@@ -8,22 +8,22 @@ struct WatchRootView: View {
     @Environment(WatchLinkService.self) private var linkService
     @Environment(WatchResumeSessionStore.self) private var resumeStore
     @Environment(\.scenePhase) private var scenePhase
-    @State private var scoreboardRoute: WatchScoreboardRoute? = nil
+    // Single typed path for the root NavigationStack so scoreboards, tools, records,
+    // and settings share one coherent value-based stack. Each `.scoreboard` entry
+    // carries a fresh `launchID` so SwiftUI rebuilds the board (and its session store)
+    // instead of reusing a previously mounted board's `@State`.
+    @State private var navigationPath: [WatchNavigationRoute] = []
     @State private var activeResumeSession: WatchResumeSession?
     @State private var linkedSetup: LinkedScoreboardSetup?
     @State private var linkedSessionId: UUID?
     @State private var confirmDeadline: Date?
     @State private var excludedOperationsNotice: Int?
-    // Regenerated on every scoreboard launch. Applied as `.id(...)` to the pushed
-    // destination so SwiftUI rebuilds the board (and its session store) from the
-    // freshly received Setup instead of reusing a previously-mounted board's
-    // @State — which could still carry a historical session's names.
-    @State private var scoreboardLaunchID = UUID()
+    @State private var showsUnavailableLink = false
 
     private static let confirmTimeoutSeconds: TimeInterval = 20
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $navigationPath) {
             ZStack {
                 WatchTheme.background.ignoresSafeArea()
                 WatchTabView(
@@ -31,14 +31,34 @@ struct WatchRootView: View {
                     onResume: resume
                 )
             }
-            .navigationDestination(item: $scoreboardRoute) { route in
-                destinationView(for: route)
-                    .id(scoreboardLaunchID)
+            .navigationDestination(for: WatchNavigationRoute.self) { destination in
+                rootDestinationView(for: destination)
             }
         }
         .accentColor(WatchTheme.accent)
         .overlay(alignment: .bottom) {
-            if let count = excludedOperationsNotice {
+            if let handle = linkService.intentSync.unavailableActiveHandle {
+                let title = NSLocalizedString("linked_score_error_title", value: "Link Failed", comment: "")
+                Button {
+                    showsUnavailableLink = true
+                } label: {
+                    WatchToastView(message: title)
+                }
+                .buttonStyle(.plain)
+                .padding(.bottom, 8)
+                .alert(title, isPresented: $showsUnavailableLink) {
+                    Button(NSLocalizedString("linked_score_resync", value: "Sync Score", comment: "")) {
+                        guard linkService.activeHandle == handle else { return }
+                        linkService.syncLinkedScores()
+                    }
+                    Button(NSLocalizedString("linked_score_end", value: "End link", comment: ""), role: .destructive) {
+                        guard linkService.activeHandle == handle,
+                              linkService.intentSync.unavailableActiveHandle == handle else { return }
+                        linkService.leaveSession()
+                    }
+                    Button(NSLocalizedString("cancel", value: "Cancel", comment: ""), role: .cancel) {}
+                }
+            } else if let count = excludedOperationsNotice {
                 WatchToastView(message: String(
                     format: NSLocalizedString(
                         "linked_score_excluded_operations",
@@ -54,6 +74,9 @@ struct WatchRootView: View {
                     if excludedOperationsNotice == count { excludedOperationsNotice = nil }
                 }
             }
+        }
+        .onChange(of: linkService.intentSync.unavailableActiveHandle, initial: true) { _, handle in
+            showsUnavailableLink = handle != nil
         }
         .alert(
             NSLocalizedString("linked_score_error_title", value: "联动失败", comment: ""),
@@ -120,11 +143,11 @@ struct WatchRootView: View {
                 resumeStore.clear()
                 linkedSetup = nil
                 linkedSessionId = nil
-                scoreboardRoute = nil
+                WatchNavigationRoute.dismissScoreboardIfPresent(in: &navigationPath)
             }
         }
-        .onChange(of: scoreboardRoute) { _, route in
-            if route == nil {
+        .onChange(of: navigationPath) { _, path in
+            if WatchNavigationRoute.activeScoreboardRoute(in: path) == nil {
                 activeResumeSession = nil
             }
         }
@@ -173,13 +196,13 @@ struct WatchRootView: View {
         }
         activeResumeSession = displaySession
         _ = resumeStore.consume()
-        scoreboardLaunchID = UUID()
-        scoreboardRoute = route
+        WatchNavigationRoute.replaceWithScoreboard(route, in: &navigationPath)
         WatchTelemetry.scoreboardOpened(isLinked: false, isResumed: true)
     }
 
     private func restoreLinkedBoardIfNeeded() {
-        guard scoreboardRoute == nil, let update = linkService.intentSync.update,
+        guard WatchNavigationRoute.activeScoreboardRoute(in: navigationPath) == nil,
+              let update = linkService.intentSync.update,
               let setup = linkService.activeSetup, update.handle == linkService.activeHandle else { return }
         let shouldReveal = resumeStore.session == nil || update.isPendingFinish
             || (update.displayedSnapshot.isFinished && !update.confirmedSnapshot.isFinished)
@@ -200,8 +223,7 @@ struct WatchRootView: View {
         activeResumeSession = nil
         linkedSetup = projected
         linkedSessionId = handle.sessionId
-        scoreboardLaunchID = UUID()
-        scoreboardRoute = route
+        WatchNavigationRoute.replaceWithScoreboard(route, in: &navigationPath)
         if let resumedForTelemetry {
             WatchTelemetry.scoreboardOpened(isLinked: true, isResumed: resumedForTelemetry)
         }
@@ -213,6 +235,43 @@ struct WatchRootView: View {
               previous?.handle != update.handle
                   || previous?.excludedScoringOperationCount != update.excludedScoringOperationCount else { return }
         excludedOperationsNotice = update.excludedScoringOperationCount
+    }
+
+    @ViewBuilder
+    private func rootDestinationView(for destination: WatchNavigationRoute) -> some View {
+        switch destination {
+        case .scoreboard(let route, let launchID):
+            destinationView(for: route)
+                .id(launchID)
+        case .tool(let tool):
+            switch tool {
+            case .flipCoin:
+                WatchFlipCoinView()
+            case .randomNumber:
+                WatchRandomNumberView()
+            case .tenSecondChallenge:
+                WatchTenSecondChallengeView()
+            case .counter:
+                WatchCounterView()
+            }
+        case .recordDetail(let recordID):
+            WatchRecordDetailView(recordID: recordID)
+        case .settings(let setting):
+            switch setting {
+            case .commonNames:
+                WatchCommonNamesView()
+            case .phoneLink:
+                WatchPhoneLinkView()
+            case .feedback:
+                WatchFeedbackView()
+            case .contact:
+                WatchContactView()
+            case .wechatGroup:
+                WatchWechatGroupView()
+            case .about:
+                WatchAboutView()
+            }
+        }
     }
 
     @ViewBuilder
@@ -249,6 +308,18 @@ struct WatchRootView: View {
                     resumeBundle: tennisResumeBundle(),
                     resumedStartTime: activeResumeSession?.startedAt,
                     resumedRestState: tennisResumeRestState(),
+                    resumedActionLog: activeResumeSession?.actionLog
+                )
+            case .volleyball(let maxSets), .beachVolleyball(let maxSets), .airVolleyball(let maxSets):
+                let gameType = route.volleyballGameType ?? .beachVolleyball
+                WatchRallyScoreView(
+                    gameType: gameType,
+                    rules: Self.rallyRuleSet(for: gameType, maxSets: maxSets),
+                    initialState: rallyInitialState(for: route),
+                    linkedSessionId: linkedSessionId,
+                    resumeBundle: rallyResumeBundle(),
+                    resumedStartTime: activeResumeSession?.startedAt,
+                    resumedRestState: rallyResumeRestState(),
                     resumedActionLog: activeResumeSession?.actionLog
                 )
             case .shuttlecock(let maxSets):
@@ -415,6 +486,13 @@ struct WatchRootView: View {
             )
         case .pickleball, .pickleballDoubles:
             configuredRallyDestination(config, singles: .pickleball, doubles: .pickleballDoubles)
+        case .volleyball, .beachVolleyball, .airVolleyball:
+            let gameType = config.sport.gameType.scoreCoreGameType ?? .beachVolleyball
+            WatchRallyScoreView(
+                gameType: gameType,
+                rules: Self.rallyRuleSet(for: gameType, maxSets: config.maxSets),
+                initialState: WatchSetupPayloadMapper.rallyState(for: config)
+            )
         case .shuttlecock:
             WatchRallyScoreView(
                 gameType: .shuttlecock,
@@ -429,7 +507,7 @@ struct WatchRootView: View {
             )
         case .foosball:
             WatchRallyScoreView(
-                gameType: .foosball,
+                gameType: config.foosballDoubles ? .foosballDoubles : .foosball,
                 rules: .foosball(maxSets: config.maxSets),
                 initialState: WatchSetupPayloadMapper.rallyState(for: config)
             )
@@ -487,15 +565,14 @@ struct WatchRootView: View {
 
     private var localScoreboardRoute: Binding<WatchScoreboardRoute?> {
         Binding(
-            get: { scoreboardRoute },
+            get: { WatchNavigationRoute.activeScoreboardRoute(in: navigationPath) },
             set: { route in
                 guard let route else {
-                    scoreboardRoute = nil
+                    WatchNavigationRoute.dismissScoreboardIfPresent(in: &navigationPath)
                     return
                 }
                 if case .setup = route {
-                    scoreboardLaunchID = UUID()
-                    scoreboardRoute = route
+                    WatchNavigationRoute.replaceWithScoreboard(route, in: &navigationPath)
                 } else {
                     startLocalScoreboard(route)
                 }
@@ -527,8 +604,7 @@ struct WatchRootView: View {
         activeResumeSession = nil
         linkedSetup = nil
         linkedSessionId = nil
-        scoreboardLaunchID = UUID()
-        scoreboardRoute = route
+        WatchNavigationRoute.replaceWithScoreboard(route, in: &navigationPath)
         WatchTelemetry.scoreboardOpened(isLinked: false, isResumed: false)
     }
 
@@ -631,6 +707,9 @@ struct WatchRootView: View {
                  (.badmintonDoubles(_), .badmintonDoubles),
                  (.pickleball(_), .pickleball), (.pickleball(_), .pickleballDoubles),
                  (.pickleballDoubles(_), .pickleballDoubles),
+                 (.volleyball(_), .volleyball),
+                 (.beachVolleyball(_), .beachVolleyball),
+                 (.airVolleyball(_), .airVolleyball),
                  (.shuttlecock(_), .shuttlecock),
                  (.squash(_), .squash),
                  (.foosball(_), .foosball), (.foosball(_), .foosballDoubles),
@@ -674,7 +753,7 @@ struct WatchRootView: View {
         switch gameType {
         case .pingpong, .pingpongDoubles, .badminton, .badmintonDoubles,
              .pickleball, .pickleballDoubles,
-             .shuttlecock, .squash, .foosball, .foosballDoubles:
+             .shuttlecock, .squash, .foosball, .foosballDoubles, .volleyball, .beachVolleyball, .airVolleyball:
             return true
         default:
             return false
@@ -689,6 +768,12 @@ struct WatchRootView: View {
             return .badminton(maxSets: maxSets)
         case .pickleball, .pickleballDoubles:
             return .pickleball(maxSets: maxSets)
+        case .volleyball:
+            return .volleyball(maxSets: maxSets)
+        case .beachVolleyball:
+            return .beachVolleyball(maxSets: maxSets)
+        case .airVolleyball:
+            return .airVolleyball(maxSets: maxSets)
         case .shuttlecock:
             return .shuttlecock(maxSets: maxSets)
         case .squash:
@@ -819,6 +904,8 @@ enum LinkedSetupConfirmCopy {
             return NSLocalizedString("linked_score_sport_nine_ball", value: "追分", comment: "")
         case .snooker:
             return NSLocalizedString("linked_score_sport_snooker", value: "斯诺克", comment: "")
+        case .volleyball, .beachVolleyball, .airVolleyball:
+            return WatchGameType(scoreCoreGameType: gameType)?.displayName ?? gameType.rawValue
         case .shuttlecock:
             return NSLocalizedString("linked_score_sport_shuttlecock", value: "毽子", comment: "")
         case .squash:

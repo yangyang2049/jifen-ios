@@ -127,7 +127,7 @@ private struct AccountLoginView: View {
                         }
                     } label: {
                         Text(NSLocalizedString("login_wechat", comment: ""))
-                            .font(.system(size: 16))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
@@ -145,7 +145,7 @@ private struct AccountLoginView: View {
                 .accessibilityIdentifier("account_login_apple")
                 .disabled(session.isWorking)
 
-                // 账号密码登录是内部测试通道：中文面板默认隐藏，英文面板保留给测试账号登录。
+                // 所有语言和构建渠道都保留账号密码登录。
                 if PasswordLoginEntryPolicy.isVisible(language: appLanguage, launchArguments: ProcessInfo.processInfo.arguments) {
                     // 登录入口例外：与上方原生 AppleIDButton 的 10pt 圆角一致，不使用胶囊。
                     Button {
@@ -153,7 +153,7 @@ private struct AccountLoginView: View {
                         showPasswordLogin = true
                     } label: {
                         Text(NSLocalizedString("me_password_login_entry", value: "账号密码登录", comment: ""))
-                            .font(.system(size: 16))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundColor(Theme.textPrimary)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
@@ -324,7 +324,7 @@ private struct PasswordLoginView: View {
                             Text(NSLocalizedString("me_password_login_button", value: "登录", comment: ""))
                         }
                     }
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundColor(Theme.textOnPrimary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 50)
@@ -397,13 +397,9 @@ nonisolated enum PasswordLoginInputValidator {
     }
 }
 
-/// 账号密码登录入口可见性：中文面板只保留 Apple / 微信登录（账号密码仅内部测试通道），
-/// 英文等其他语言保留该入口给测试账号登录；`-UITestShowPasswordLogin` 可在中文环境强制显示。
+/// Apple 和微信可用性不影响账号密码入口，兼容旧版 UI 测试启动参数。
 nonisolated enum PasswordLoginEntryPolicy {
-    static func isVisible(language: String, launchArguments: [String] = []) -> Bool {
-        if launchArguments.contains("-UITestShowPasswordLogin") { return true }
-        return !WechatLoginPolicy.supports(language: language)
-    }
+    static func isVisible(language: String, launchArguments: [String] = []) -> Bool { true }
 }
 
 /// 登录协议勾选条（对齐安卓 LoginAgreementBar），登录主页与密码登录页共用。

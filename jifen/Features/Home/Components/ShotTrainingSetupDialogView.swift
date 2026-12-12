@@ -50,14 +50,10 @@ struct ShotTrainingSetupDialogView: View {
 
     var body: some View {
         AdaptiveSetupDialogLayout(maxHeight: maxDialogHeight) {
-            HStack(spacing: 8) {
-                AppCatalogIcon(gameType: .basketballTraining, size: 17)
-                Text(NSLocalizedString("shot_training_setup_title", value: "投篮训练", comment: ""))
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(Theme.textPrimary)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
+            SetupDialogHeaderTitle(
+                gameType: .basketballTraining,
+                title: NSLocalizedString("shot_training_setup_title", value: "投篮训练", comment: "")
+            )
         } content: { _ in
             VStack(alignment: .leading, spacing: Theme.md) {
                 // 鸿蒙端 ShotTrainingLaunchDialog：四个模式一行等宽胶囊。
@@ -67,7 +63,7 @@ struct ShotTrainingSetupDialogView: View {
                             mode = option
                         } label: {
                             Text(option.title)
-                                .font(.system(size: 13, weight: .medium))
+                                .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(mode == option ? Theme.textOnPrimary : Theme.textPrimary)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 40)
@@ -94,7 +90,8 @@ struct ShotTrainingSetupDialogView: View {
             }
             .disabled(watchStartTask != nil)
             .padding(.horizontal, Theme.lg)
-            .padding(.vertical, Theme.md)
+            .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
+            .padding(.bottom, Theme.md)
         } actions: {
             HStack(spacing: Theme.md) {
                 Button(action: cancel) {
@@ -112,7 +109,7 @@ struct ShotTrainingSetupDialogView: View {
                         onConfirm?(setupResult)
                     } label: {
                         Text(NSLocalizedString("start_game", value: "开始", comment: ""))
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .frame(height: 44)

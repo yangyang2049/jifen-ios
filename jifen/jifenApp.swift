@@ -425,6 +425,7 @@ struct jifenApp: App {
         #if DEBUG
         PreferencesManager.shared.resetIPadOrientationPreferencesForUITestsIfRequested()
         #endif
+        FirstRunPolicy.prepare()
         AppReviewPrompt.recordLaunchIfAllowed()
         WeekendMembershipCampaign.recordLaunch()
         // v1 intentionally does NOT present the First Launch Legal Screen (code removed).
@@ -468,6 +469,9 @@ struct jifenApp: App {
                 voiceDownloadMessage = notification.userInfo?["message"] as? String ?? ""
                 showVoiceDownloadGuide = true
             }
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { AppSharePrompt.recordForegroundUsage() }
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { ScoreVoiceAnnouncer.shared.stop(); return }
                 ScoreVoiceAnnouncer.shared.refreshAfterForeground()
@@ -510,15 +514,10 @@ struct jifenApp: App {
             MarketingScreenshotFixtureView(name: fixtureName)
         } else if let index = arguments.firstIndex(of: "-UITestRecordDetail"),
                   arguments.indices.contains(index + 1) {
-            NavigationStack {
-                if arguments.contains("-UITestCloudRecordDetail"),
-                   let record = ScoreboardRecordManager.shared.getRecordById("ui-fixture-\(arguments[index + 1])"),
-                   let envelope = try? PersonalRecordAdapter.envelope(record) {
-                    PersonalCloudRecordDetailView(record: envelope)
-                } else {
-                    ScoreboardRecordDetailPage(recordId: "ui-fixture-\(arguments[index + 1])")
-                }
-            }
+            RecordsTab(fixtureDetail: .init(
+                project: arguments[index + 1],
+                usesCloudRecord: arguments.contains("-UITestCloudRecordDetail")
+            ))
         } else {
             legalGatedContent
         }
@@ -531,8 +530,10 @@ struct jifenApp: App {
     private var legalGatedContent: some View {
         // v1: the First Launch Legal Screen is intentionally not shown (see init).
         // Re-add the consent gate below if App Store review later requires it.
-        ContentView()
-            .requestsReviewOnEligibleLaunch(suppressed: watchLinkIntro.hasLaunchPriority)
+        FirstRunRoot {
+            ContentView()
+                .requestsReviewOnEligibleLaunch(suppressed: watchLinkIntro.hasLaunchPriority)
+        }
     }
 
     private func alertUnlessWatchLinkIntro(_ alert: Binding<Bool>) -> Binding<Bool> {

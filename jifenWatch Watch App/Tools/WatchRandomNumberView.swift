@@ -35,6 +35,8 @@ struct WatchRandomNumberView: View {
                 } else {
                     Text("\(randomNumber)")
                         .font(.system(size: 84, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
                         .foregroundColor(WatchTheme.accent)
                         .scaleEffect(numberScale)
                         .opacity(numberOpacity)

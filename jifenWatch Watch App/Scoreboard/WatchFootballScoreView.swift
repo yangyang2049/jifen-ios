@@ -12,10 +12,15 @@ import SwiftUI
 /// 5-a-side shows a kick-off button before revealing its clock controls.
 /// Scoring is one goal per tap; long-press opens the menu.
 struct WatchFootballScoreView: View {
-    private enum Confirmation {
+    private enum Confirmation: Equatable {
         case finish
         case reset
-        case advanceStage
+        case advanceStage(from: Int)
+
+        var isAdvanceStage: Bool {
+            if case .advanceStage = self { return true }
+            return false
+        }
     }
 
     /// Mirrors Harmony's single dynamic second-row menu action.
@@ -44,7 +49,10 @@ struct WatchFootballScoreView: View {
     @State private var store: WatchReducerSessionStore<FootballMatchReducer>
     /// 1 秒只读刷新锚点，仅驱动显示（不改状态、不入撤销栈、不发联动帧）。
     @State private var clockNowMilliseconds: Int64 = Int64(Date().timeIntervalSince1970 * 1_000)
-    @State private var kickOffPulseScale: CGFloat = 1
+    /// 足球到点触觉计数：只在实时走表时递增。
+    @State private var clockFeedback = FootballClockFeedback()
+    /// 首次显示时对齐到当前计数，之后只对新鲜的新事件震动一次。
+    @State private var clockHapticLatch: FootballClockHapticLatch?
     @State private var scoreboardLayout = "horizontal"
     @State private var showMenu = false
     @State private var showStoppagePanel = false
@@ -216,6 +224,7 @@ struct WatchFootballScoreView: View {
                     ],
                     undoAvailable: linkedSessionId == nil && finishUndoAvailable,
                     canPlayAgain: linkedSessionId == nil ? !scoringLocked : canStartLinkedNextMatch,
+                    canExit: canExitBoard,
                     onUndo: undo,
                     onPlayAgain: restartMatch,
                     onExit: {
@@ -235,7 +244,9 @@ struct WatchFootballScoreView: View {
         .watchFinishSaveFailure(isPresented: $showRecordSaveFailure) { finalizeFinish() }
         .onAppear {
             scoreboardLayout = normalizedLayout(WatchPreferences.shared.scoreboardLayout)
-            applyLinkedIntentUpdate(linkService.intentSync.update)
+            if clockHapticLatch == nil {
+                clockHapticLatch = FootballClockHapticLatch(feedback: clockFeedback)
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .watchScoreboardLayoutDidChange)) { _ in
             scoreboardLayout = normalizedLayout(WatchPreferences.shared.scoreboardLayout)
@@ -243,7 +254,7 @@ struct WatchFootballScoreView: View {
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
             tickClock()
         }
-        .onChange(of: linkService.intentSync.update) { _, update in
+        .onChange(of: linkService.intentSync.update, initial: true) { _, update in
             applyLinkedIntentUpdate(update)
         }
         .onDisappear {
@@ -272,18 +283,19 @@ struct WatchFootballScoreView: View {
 
     @ViewBuilder
     private var board: some View {
+        let layout = TeamScreenLayout(sidesSwapped: state.sidesSwapped)
         if isHorizontal {
             HStack(spacing: 0) {
-                half(.left)
-                half(.right)
+                half(layout.engineSide(onScreen: .left))
+                half(layout.engineSide(onScreen: .right))
             }
         } else {
             GeometryReader { proxy in
                 let halfHeight = proxy.size.height / 2
                 VStack(spacing: 0) {
-                    half(.left)
+                    half(layout.engineSide(onScreen: .left))
                         .frame(height: halfHeight)
-                    half(.right)
+                    half(layout.engineSide(onScreen: .right))
                         .frame(height: halfHeight)
                 }
             }
@@ -339,13 +351,45 @@ struct WatchFootballScoreView: View {
     @ViewBuilder
     private var bottomControl: some View {
         if !isFinished {
-            if isFiveAside, !kickedOff {
+            if periodCompleted {
+                VStack(spacing: 4) {
+                    clockPill
+                    Button(action: handleClockTap) {
+                        Text(periodActionTitle)
+                            .font(.system(size: WatchLayout.isCompactScreen ? 12 : 14, weight: .semibold))
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 40)
+                            .background(WatchTheme.successGreen, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("watch_football_period_action")
+                }
+                .padding(.horizontal, WatchLayout.pageHorizontalPadding)
+                .padding(.bottom, isHorizontal ? 8 : 4)
+            } else if isFiveAside, !kickedOff {
                 kickOffButton
             } else if isFiveAside {
                 fiveV5ClockPanel
             } else {
                 clockPill
             }
+        }
+    }
+
+    private var periodActionTitle: String {
+        switch clockStage {
+        case 1:
+            return NSLocalizedString("football_switch_half", value: "进入下半场", comment: "")
+        case 2 where !isFiveAside && leftScore == rightScore:
+            return NSLocalizedString("football_enter_extra_time", value: "进入加时赛", comment: "")
+        case 3:
+            return NSLocalizedString("football_switch_extra_time_half", value: "进入加时赛下半场", comment: "")
+        default:
+            return NSLocalizedString("watch_end_match", value: "结束", comment: "")
         }
     }
 
@@ -393,14 +437,11 @@ struct WatchFootballScoreView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
         .background(Color.black.opacity(0.55), in: Capsule())
-        .padding(.bottom, isHorizontal ? 18 : 0)
-        .contentShape(Capsule())
-        .onTapGesture(perform: handleClockTap)
+        .padding(.bottom, isHorizontal && !periodCompleted ? 18 : 0)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
             "\(WatchFootballRules.stageTitle(clockStage)) \(clockText)"
         )
-        .accessibilityAddTraits(periodCompleted ? [.isButton] : [])
     }
 
     /// 5-a-side after kick-off: the entire capsule toggles the clock.
@@ -413,7 +454,7 @@ struct WatchFootballScoreView: View {
                     .monospacedDigit()
                     .foregroundStyle(clockTextColor)
                 fiveV5ClockIcon
-                    .frame(width: 24)
+                    .frame(width: 30)
             }
             .padding(.horizontal, 16)
             .frame(height: isHorizontal ? 44 : 32)
@@ -421,57 +462,55 @@ struct WatchFootballScoreView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(
-            clockRunning
-                ? NSLocalizedString("watch_football_pause", value: "暂停", comment: "")
-                : NSLocalizedString("watch_football_resume", value: "继续", comment: "")
-        )
+        .accessibilityLabel(fiveV5ClockActionLabel)
         .accessibilityValue(
             "\(WatchFootballRules.stageTitle(clockStage)) \(clockText)"
         )
         .padding(.bottom, isHorizontal ? 8 : 0)
     }
 
+    private var fiveV5ClockActionLabel: String {
+        return clockRunning
+            ? NSLocalizedString("watch_football_pause", value: "暂停", comment: "")
+            : NSLocalizedString("watch_football_resume", value: "继续", comment: "")
+    }
+
     @ViewBuilder
     private var fiveV5ClockIcon: some View {
-        let isRunning = clockRunning
-        let icon = Image(systemName: isRunning ? "pause.fill" : "play.fill")
-            .font(.system(size: 20, weight: .semibold))
-            .foregroundStyle(isRunning ? .white : WatchTheme.accent)
+        if clockRunning {
+            Image(systemName: "pause.fill")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white)
+        } else {
+            playIcon.font(.system(size: 25, weight: .semibold))
+        }
+    }
 
-        if !isRunning, !periodCompleted, interactionsEnabled, !reduceMotion {
-            icon.phaseAnimator([1.0, 1.12]) { content, scale in
-                content.scaleEffect(scale)
-            } animation: { _ in
-                .easeInOut(duration: 0.9)
-            }
+    @ViewBuilder
+    private var playIcon: some View {
+        let icon = Image(systemName: "play.fill").foregroundStyle(WatchTheme.accent)
+        if interactionsEnabled && !periodCompleted && !reduceMotion {
+            icon.phaseAnimator([1.0, 0.75]) { content, opacity in
+                content.opacity(opacity)
+            } animation: { _ in .easeInOut(duration: 0.9) }
         } else {
             icon
         }
     }
 
-    /// 5-a-side before kick-off: no time at all, just a pulsing start button.
     private var kickOffButton: some View {
         Button(action: kickOff) {
-            Image(systemName: "play.fill")
+            playIcon
                 .font(.system(size: isHorizontal ? 26 : 18, weight: .bold))
-                .foregroundStyle(WatchTheme.accent)
-                .scaleEffect(isHorizontal ? 1 : kickOffPulseScale)
                 .frame(width: isHorizontal ? 64 : 32, height: isHorizontal ? 64 : 32)
                 .background(Color(hex: 0x2C2C2E), in: Circle())
-                .scaleEffect(isHorizontal ? kickOffPulseScale : 1)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .padding(.bottom, isHorizontal ? 10 : 0)
         .accessibilityLabel(NSLocalizedString("watch_football_start", value: "开始", comment: ""))
-        .onAppear(perform: startKickOffPulse)
-    }
-
-    private func startKickOffPulse() {
-        kickOffPulseScale = 1
-        withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
-            kickOffPulseScale = 1.1
-        }
+        .accessibilityIdentifier("watch_football_kickoff")
     }
 
     // MARK: - Panels
@@ -494,13 +533,19 @@ struct WatchFootballScoreView: View {
 
     private var menuExtraActions: [WatchMenuExtraAction] {
         var actions = footballMenuActions
-        if hasCurrentLinkedMatch {
+        if hasCurrentLinkedMatch, let linkedHandle {
             actions.append(WatchMenuExtraAction(
                 id: "football_sync_scores", title: linkedSyncLabel, systemImage: "arrow.clockwise", action: {
                     showMenu = false
                     syncLinkedScores()
                 }
             ))
+            actions.append(WatchLinkedMatchState.endLinkAction(
+                for: linkedHandle, using: linkService, isPendingFinish: { store.isPendingLinkedFinish }
+            ) {
+                showMenu = false
+                flushPendingGoal()
+            })
         }
         return actions
     }
@@ -512,13 +557,14 @@ struct WatchFootballScoreView: View {
             return [
                 WatchMenuExtraAction(
                     id: "football_next_half",
-                    title: NSLocalizedString("football_switch_half", value: "进入下半场", comment: ""),
+                    title: periodActionTitle,
                     systemImage: "forward.end",
                     background: WatchTheme.successGreen,
-                    action: { showMenu = false; advanceStage() }
+                    action: { showMenu = false; handleClockTap() }
                 )
             ]
         case .pauseClock:
+            guard !periodCompleted else { return [] }
             let running = clockRunning
             let title = running
                 ? NSLocalizedString("watch_football_pause", value: "暂停", comment: "")
@@ -713,6 +759,7 @@ struct WatchFootballScoreView: View {
                 confirmation: confirmation == .reset ? .reset : .finish,
                 titleOverride: confirmationTitle(confirmation),
                 messageOverride: confirmationMessage(confirmation),
+                confirmBackground: confirmation.isAdvanceStage ? WatchTheme.successGreen : WatchTheme.dangerRed,
                 onCancel: { self.confirmation = nil },
                 onConfirm: { confirm(confirmation) }
             )
@@ -725,8 +772,10 @@ struct WatchFootballScoreView: View {
             return NSLocalizedString("watch_finish_confirm_title", value: "结束比赛？", comment: "")
         case .reset:
             return NSLocalizedString("watch_reset_confirm_title", value: "重新开始？", comment: "")
-        case .advanceStage:
-            return NSLocalizedString("football_switch_half_title", value: "进入下半场？", comment: "")
+        case .advanceStage(let stage):
+            return stage == 1
+                ? NSLocalizedString("football_switch_half_title", value: "进入下半场？", comment: "")
+                : NSLocalizedString("football_switch_extra_time_half", value: "进入加时赛下半场", comment: "")
         }
     }
 
@@ -736,8 +785,10 @@ struct WatchFootballScoreView: View {
             return NSLocalizedString("watch_finish_confirm_message", value: "将结束并保存本场比赛。", comment: "")
         case .reset:
             return NSLocalizedString("watch_reset_confirm_message", value: "当前比分将被清空。", comment: "")
-        case .advanceStage:
-            return NSLocalizedString("football_switch_half_message", value: "上半场将暂停，且不能切回。", comment: "")
+        case .advanceStage(let stage):
+            return stage == 1
+                ? NSLocalizedString("football_switch_half_message", value: "上半场将暂停，且不能切回。", comment: "")
+                : ""
         }
     }
 
@@ -746,7 +797,8 @@ struct WatchFootballScoreView: View {
         switch value {
         case .finish: finishMatch()
         case .reset: restartMatch()
-        case .advanceStage: advanceStage()
+        case .advanceStage(let stage):
+            if clockStage == stage && periodCompleted { advanceStage() }
         }
     }
 
@@ -864,6 +916,10 @@ struct WatchFootballScoreView: View {
             }
         }
         clockNowMilliseconds = Self.nowMilliseconds()
+        if case let .advanceStage(stage)? = confirmation,
+           stage != clockStage || !periodCompleted {
+            confirmation = nil
+        }
         if store.isPendingLinkedFinish || store.isLinkedFinishConfirmed {
             cancelPendingGoal()
             showMenu = false
@@ -897,25 +953,23 @@ struct WatchFootballScoreView: View {
             kickOff()
             return
         }
-        guard case .accepted(_, _) = store.dispatch(.toggleClock) else { return }
+        guard case .accepted(_, _) = store.dispatch(clockRunning ? .pauseClock : .startClock) else { return }
         clockNowMilliseconds = Self.nowMilliseconds()
         WatchHaptics.shared.play(.light)
         persistResumeSession()
     }
 
     private func handleClockTap() {
-        guard !isFinished, periodCompleted else { return }
+        guard !isFinished, !scoringLocked, periodCompleted else { return }
         switch clockStage {
-        case 1:
-            confirmation = .advanceStage
+        case 1, 3:
+            confirmation = .advanceStage(from: clockStage)
         case 2:
             if !isFiveAside, leftScore == rightScore {
                 showPostRegulationPanel = true
             } else {
                 confirmation = .finish
             }
-        case 3:
-            advanceStage()
         default:
             confirmation = .finish
         }
@@ -944,13 +998,36 @@ struct WatchFootballScoreView: View {
     }
 
     /// 1 秒只读刷新：只推进显示锚点，不写状态、不入撤销栈、不发联动帧。
+    /// 同时记录足球到点的一次性触觉事件（进入补时 / 阶段到点）。
     private func tickClock() {
         guard !isFinished else { return }
         let wasCompleted = periodCompleted
+        let wasRunning = clockRunning && !wasCompleted
         clockNowMilliseconds = Self.nowMilliseconds()
+        clockFeedback.recordLiveAdvance(
+            state: state,
+            elapsedSeconds: elapsedNow,
+            wasRunning: wasRunning,
+            at: clockNowMilliseconds
+        )
+        playClockHapticsIfNeeded()
         if !wasCompleted, periodCompleted {
-            WatchHaptics.shared.play(.finish)
             persistResumeSession()
+        }
+    }
+
+    /// 进入补时（中等）/ 阶段到点（强烈）各响一次；超出新鲜窗口的旧事件只推进闩锁、不补震。
+    private func playClockHapticsIfNeeded() {
+        var latch = clockHapticLatch ?? FootballClockHapticLatch(feedback: clockFeedback)
+        let decision = latch.consume(clockFeedback, nowEpochMilliseconds: clockNowMilliseconds)
+        clockHapticLatch = latch
+        guard decision.any else { return }
+        if decision.injuryTimeEntry {
+            WatchHaptics.shared.play(.medium)
+        }
+        if decision.periodEnd {
+            // 沿用本页阶段到点原有的 finish 触觉（重震动等价），不改变既有手感。
+            WatchHaptics.shared.play(.finish)
         }
     }
 
@@ -982,32 +1059,12 @@ struct WatchFootballScoreView: View {
         guard linkedSessionId == nil else { return true }
         guard isFinished, store.savedRecordID == nil, !didSaveRecord, !scoringLocked else { return true }
         finishUndoAvailable = false
-        guard saveRecordIfNeeded() else {
+        guard store.saveFinishedRecord(into: resumeStore, gameType: gameType, recordID: recordID) else {
             showRecordSaveFailure = true
             return false
         }
         didSaveRecord = true
-        store.markRecordSaved(recordID)
         resumeStore.clear()
-        return true
-    }
-
-    private func saveRecordIfNeeded() -> Bool {
-        guard store.savedRecordID == nil, !didSaveRecord else { return true }
-        guard state.leftScore + state.rightScore > 0
-                || state.timer.elapsedSeconds > 0
-                || state.timer.stage > 1
-                || store.canUndo else {
-            return true
-        }
-        let end = Date()
-        guard let record = WatchScoreboardRecord(
-            localSnapshot: .football(state), gameType: gameType,
-            id: recordID, startTime: matchStartTime, endTime: end,
-            detailedActions: store.actionLog.detailedActions, totalScoreChanges: store.actionLog.scoreChangeCount
-        ) else { return false }
-        guard resumeStore.saveFinishedRecord(record) else { return false }
-        store.markRecordSaved(recordID)
         return true
     }
 
@@ -1053,7 +1110,6 @@ struct WatchFootballScoreView: View {
         store.beginRemoteMatch(at: restartedAt)
         store.clearSavedRecord()
         clockNowMilliseconds = Self.nowMilliseconds()
-        kickOffPulseScale = 1
         matchStartTime = restartedAt
         recordID = "w_\(UUID().uuidString)"
         didSaveRecord = false
@@ -1062,7 +1118,12 @@ struct WatchFootballScoreView: View {
         persistResumeSession()
     }
 
+    private var canExitBoard: Bool {
+        linkService.canExitScoreboard(sessionId: linkedSessionId, isPendingFinish: store.isPendingLinkedFinish)
+    }
+
     private func exitBoard() {
+        guard canExitBoard else { return }
         if hasCurrentLinkedMatch, let linkedHandle {
             if !scoringLocked { flushPendingGoal() }
             persistResumeSession()
@@ -1085,8 +1146,13 @@ struct WatchFootballScoreView: View {
             if store.savedRecordID != nil { resumeStore.clear() }
             return
         }
+        let liveElapsed = FootballMatchReducer.displayElapsedSeconds(
+            state: state,
+            at: Int64((Date().timeIntervalSince1970 * 1_000).rounded())
+        )
         let hasProgress = state.leftScore + state.rightScore > 0
             || state.timer.elapsedSeconds > 0
+            || liveElapsed > 0
             || state.timer.stage > 1
             || store.canUndo
         guard hasProgress else {

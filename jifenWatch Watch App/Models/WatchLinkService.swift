@@ -5,7 +5,7 @@ import Observation
 import RecordCore
 import ScoreCore
 
-struct LinkedSetupRequest: Equatable {
+struct LinkedSetupRequest: Codable, Equatable {
     let handle: LinkedMatchHandle
     let messageId: UUID
     let setup: LinkedScoreboardSetup
@@ -92,12 +92,12 @@ final class WatchLinkService {
     var acceptedSetup: LinkedSetupRequest?
     var latestSnapshot: LinkedSnapshotUpdate?
     /// 联动会话恒为 `.shared`：两端都能计分，不再有主控/跟随角色。
-    internal(set) var connectivityStatus: WatchConnectivityStatus
-    internal(set) var phoneLinkTestState: WatchPhoneLinkTestState = .idle
-    internal(set) var phoneLinkTestFailure: WatchPhoneLinkTestFailure?
-    internal(set) var lastCommunicationAtEpochMilliseconds: Int64
-    internal(set) var commonNamesSyncFailed = false
-    internal(set) var lastLinkErrorMessage: String?
+    var connectivityStatus: WatchConnectivityStatus
+    var phoneLinkTestState: WatchPhoneLinkTestState = .idle
+    var phoneLinkTestFailure: WatchPhoneLinkTestFailure?
+    var lastCommunicationAtEpochMilliseconds: Int64
+    var commonNamesSyncFailed = false
+    var lastLinkErrorMessage: String?
 
     let transport: any WatchLinkTransport
     let contextStore: any LinkDataStore
@@ -143,6 +143,10 @@ final class WatchLinkService {
     let lastCommunicationAtKey = "watch_phone_link_last_communication_at_v1"
     let contextKey = "watch_intent_active_context"
     let pendingSessionEndsKey = "watch_link_pending_session_ends"
+    let stagedSetupKey = "watch_link_staged_setup"
+    let remoteSessionEndsKey = "watch_link_remote_session_ends"
+    var stagedSetup: LinkedSetupRequest?
+    var pendingRemoteSessionEnds: [LinkedMatchHandle: LinkEnvelope<EmptyLinkPayload>] = [:]
     var pendingSessionEnds: [LinkPendingSessionEnd] = []
     var pendingSessionEndInFlight: Set<UUID> = []
 
@@ -168,7 +172,20 @@ final class WatchLinkService {
            let requests = try? JSONDecoder().decode([LinkPendingSessionEnd].self, from: data) {
             pendingSessionEnds = requests
         }
+        if let data = outboxStore.data(forKey: remoteSessionEndsKey),
+           let ends = try? JSONDecoder().decode([LinkEnvelope<EmptyLinkPayload>].self, from: data) {
+            for end in ends { pendingRemoteSessionEnds[end.handle] = end }
+        }
+        retryRemoteSessionEnds()
         restoreContext()
+        if let data = contextStore.data(forKey: stagedSetupKey),
+           let request = try? JSONDecoder().decode(LinkedSetupRequest.self, from: data),
+           LinkProtocol.supportsScoreSemantics(request.peerCapabilities),
+           (try? isRetiredIntentHandle(request.handle)) == false,
+           !pendingSessionEnds.contains(where: { $0.handle == request.handle }),
+           activeHandle != request.handle {
+            stagedSetup = request
+        }
         if let data = outboxStore.data(forKey: pendingWatchRecordsKey),
            let payloads = try? JSONDecoder().decode([WatchRecordTransferPayload].self, from: data) {
             pendingWatchRecords = payloads
@@ -205,11 +222,14 @@ final class WatchLinkService {
                 let becameReachable = !self.connectivityStatus.isReachable && status.isReachable
                 let becameActivated = !self.connectivityStatus.isActivated && status.isActivated
                 self.connectivityStatus = status
+                if !status.isReachable || !status.isActivated { self.intentSync.invalidatePeerCapabilities() }
                 guard status.isActivated else { return }
                 self.flushPendingWatchRecords()
                 self.flushPendingCommonNameMutations(force: false)
                 if becameReachable || becameActivated {
-                    self.intentSync.retryPendingAfterReconnect()
+                    self.retryRemoteSessionEnds()
+                    self.retryStagedSetup()
+                    self.intentSync.retryPendingAfterReconnect(probeUnavailableAuthority: true)
                     self.flushPendingSessionEnds()
                 }
                 self.rescheduleRetryIfNeeded()
@@ -238,9 +258,10 @@ final class WatchLinkService {
         connectivityStatus = transport.status
         scheduleRetryIfNeeded()
         if connectivityStatus.isActivated {
+            retryStagedSetup()
             handleApplicationContext(transport.receivedApplicationContext)
             flushPendingCommonNameMutations(force: false)
-            intentSync.retryPendingAfterReconnect()
+            intentSync.retryPendingAfterReconnect(probeUnavailableAuthority: true)
             flushPendingSessionEnds()
             rescheduleRetryIfNeeded()
         }
@@ -252,6 +273,8 @@ final class WatchLinkService {
     /// 共享会话下两端都可计分；只有会话未建立时才只读。
     var canEditLinkedMatch: Bool {
         guard let handle = activeHandle, intentSync.update?.handle == handle,
+              intentSync.unavailableActiveHandle != handle,
+              !hasPendingRemoteEnd(for: handle),
               !pendingSessionEnds.contains(where: { $0.handle == handle }),
               let machine = sessionMachine else { return false }
         return machine.lifecycle == .active || machine.lifecycle == .matchFinished

@@ -205,7 +205,7 @@ struct QRLoginApprovalView: View {
                     Task { await confirm(approve: false) }
                 } label: {
                     Text(NSLocalizedString("deny", value: "拒绝", comment: ""))
-                        .font(.system(size: 16.5, weight: .bold))
+                        .font(.system(size: 16.5, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
                         .frame(maxWidth: .infinity, minHeight: 54)
                         .background(Theme.divider.opacity(0.45), in: Capsule())
@@ -217,7 +217,7 @@ struct QRLoginApprovalView: View {
                     Task { await confirm(approve: true) }
                 } label: {
                     Text(NSLocalizedString("approve", value: "确认登录", comment: ""))
-                        .font(.system(size: 16.5, weight: .bold))
+                        .font(.system(size: 16.5, weight: .semibold))
                         .foregroundStyle(Theme.textOnPrimary)
                         .frame(maxWidth: .infinity, minHeight: 54)
                         .background(Theme.accentColor, in: Capsule())
@@ -326,7 +326,7 @@ struct QRLoginApprovalView: View {
     }
 
     private func scanErrorMessage(_ error: Error) -> String {
-        isExpiredCode(error) ? QRLoginError.expired.localizedDescription : error.localizedDescription
+        isExpiredCode(error) ? QRLoginError.expired.localizedDescription : UserFacingError.message(for: error)
     }
 
     private func isExpiredCode(_ error: Error) -> Bool {
