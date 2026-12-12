@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d echipe";
 "random_team_reselect" = "Alege din nou jucătorii";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "Perioada %d";
 "record_recap_round_format" = "Runda %d";
 "record_recap_frame_format" = "Joc %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Meci complet";
 "record_recap_adjustments" = "Ajustări scor";
 "record_recap_overall" = "Reluare completă a meciului";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Sparge jucătorul de după câștigător";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Atinge partea de scor pentru a adăuga un punct";
+"hint_score_badminton" = "Atinge zona de scor din stânga sau din dreapta pentru a adăuga 1 punct acelei părți; triunghiul verde marchează pe cel care servește";
+"hint_score_pingpong" = "Atinge zona de scor stânga/dreapta pentru a adăuga un punct · Serviciu (2)";
+"hint_goal" = "Atinge zona de scor stânga/dreapta pentru a adăuga 1 gol";
+"hint_score_goal" = "Atinge zona de scor stânga/dreapta pentru a adăuga 1 gol";
+"hint_score_billiards" = "Atingeți zona de scor stânga/dreapta pentru a adăuga · Utilizați editarea sau meniul pentru a corecta, a face captură de ecran sau a finaliza";
+"hint_rack" = "Scor";
+"hint_score_rack" = "Atinge zona de scor stânga/dreapta pentru a înregistra un joc";
+"hint_adjust" = "Glisează pentru ajustare fină";
+"hint_adjust_racks" = "Glisează pentru ajustare fină";
+"hint_swipe" = "Glisează în sus pentru a adăuga, în jos pentru a scădea și spre stânga pentru a anula ultimul pas";
+"hint_swipe_racks" = "Glisează în sus pentru a adăuga 1 joc · Glisează în jos pentru a scădea 1 joc · Glisează spre stânga pentru a anula";
+"hint_double" = "Atinge de două ori pentru a scădea";
+"hint_double_rack" = "Atinge de două ori aceeași parte pentru a scădea 1 joc";
+"hint_guard" = "Protecție la atingeri greșite";
+"hint_deuce" = "10–10 · Serviciu";
+"hint_deuce_body" = "10–10 · Serviciu · 1 + 1";
+"hint_match_point" = "Minge de set";
+"hint_badminton_win" = "Regulile de badminton decid automat seturile, mingea de set și finalul meciului, fără numărare manuală";
+"hint_pingpong_win" = "Seturile, mingea de set și finalul urmează regulile de tenis de masă · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Timp suplimentar";
+"hint_football_clock_body" = "Atingeți ceasul pentru a întrerupe sau a relua cronometrarea · Deschide Timp suplimentar în meniul din dreapta jos, alege durata și anulează sau confirmă";
+"hint_race" = "Cursă la 3";
+"hint_race_body" = "Meciul se încheie la atingerea numărului țintă de jocuri câștigate";
+"hint_basket_clock" = "Temporizator";
+"hint_basket_clock_body" = "Atingeți ceasul pentru a întrerupe sau a relua cronometrarea · 04:00 / 24";
+"hint_basket_score" = "Scor";
+"hint_basket_score_body" = "Atinge +1, +2 sau +3 pentru echipă · Glisează spre stânga pentru a anula";
+"hint_basket_foul" = "Faulturi";
+"hint_basket_foul_body" = "Atinge zona faulturilor pentru a adăuga un fault; apasă lung pentru a elimina unul · 5 = BONUS";
+"hint_basket_timeout" = "Pauză de echipă";
+"hint_basket_timeout_body" = "Confirmă time-out-ul · Atinge butonul central de pornire pentru a relua";
+"hint_basket_whistle" = "Fluier";
+"hint_basket_whistle_body" = "Fluier · Pauză · 04:00 / 24";
+"hint_won" = "Câștigător · Roșu %1$d–%2$d";
+"hint_replay" = "Repornește";
+"scoring_room_entry_hint" = "Controlul camerei și starea conexiunii";
+
+"search_projects" = "Caută sporturi";
+"scoring_room_project_not_ready" = "Jocul nu este încă pregătit. Încearcă din nou în câteva momente.";

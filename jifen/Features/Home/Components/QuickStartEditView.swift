@@ -237,7 +237,7 @@ struct QuickStartEditView: View {
                 dismiss()
             } label: {
                 Text(NSLocalizedString("cancel", value: "取消", comment: ""))
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 48)
@@ -255,7 +255,7 @@ struct QuickStartEditView: View {
                 dismiss()
             } label: {
                 Text(NSLocalizedString("home_complete_and_save", value: "保存", comment: ""))
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Theme.textOnPrimary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 48)

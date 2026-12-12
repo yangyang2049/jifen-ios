@@ -1,210 +1,126 @@
 import ScoreCore
 import SwiftUI
 
-/// 逐项目手写的动画页清单（唯一口径）。当前仅羽毛球单打；
-/// 返回 nil 的项目继续走原文字弹窗。双击减分/防误触两页仍跟随用户开关，
-/// 关闭了功能就不演示该行为。
+/// Only the miniature board consumes these beats. Replaying never mutates a game.
 enum UsageHintAnimatedPages {
     @MainActor
     static func pages(for descriptor: ScoreboardUsageHintDescriptor) -> [HintPage]? {
-        guard descriptor.gameType == .badminton else { return nil }
         let preferences = PreferencesManager.shared
-
-        var pages: [HintPage] = [tapToScorePage, swipeAdjustPage]
-        if preferences.scoreboardDoubleTapSubtractEnabled {
-            pages.append(doubleTapSubtractPage)
-        }
-        if preferences.scoreboardTouchGuardEnabled {
-            pages.append(touchGuardPage)
-        }
-        pages.append(autoJudgementPage)
-        return pages
+        return pages(game: descriptor.gameType, doubleTap: preferences.scoreboardDoubleTapSubtractEnabled,
+                     guardEnabled: preferences.scoreboardTouchGuardEnabled)
     }
 
-    // MARK: - 页 1：点击比分区加分
+    static func pages(game: ScoreCore.GameType, doubleTap: Bool, guardEnabled: Bool) -> [HintPage]? {
+        if game == .basketball { return basketball }
+        guard [.badminton, .pingpong, .football, .billiards, .eightBall].contains(game) else { return nil }
+        let rack = game == .eightBall
+        let football = game == .football
+        let ping = game == .pingpong
+        let low = rack || football
+        let tapCaption: String = switch game {
+        case .badminton: "hint_score_badminton"
+        case .pingpong: "hint_score_pingpong"
+        case .football: "hint_score_goal"
+        case .eightBall: "hint_score_rack"
+        default: "hint_score_billiards"
+        }
+        func page(_ title: String, _ body: String, _ left: Int, _ right: Int, _ beats: [HintBeat],
+                  sets: Int = 0, point: Bool = false, duration: Double) -> HintPage {
+            HintPage(titleKey: title, captionKey: body, animation: HintAnimation(
+                initialLeft: left, initialRight: right, initialSetsLeft: sets,
+                initialServing: game == .badminton ? .right : .left, initialMatchPoint: point,
+                beats: beats, duration: duration, game: game, scene: title))
+        }
+        let start = ping ? 2 : 0
+        let base = low ? 1 : 5
+        var list = [
+            page(rack ? "hint_rack" : football ? "hint_goal" : "hint_score", tapCaption, start, start, [
+                tap(0.9, 0.25, 0.5, .setScoreLeft(start + 1)), HintBeat(action: .setServeLeft, at: 0.9),
+                tap(2.55, 0.75, 0.5, .setScoreRight(start + 1)), HintBeat(action: .setServeRight, at: 2.55)
+            ], duration: 4.15),
+            page(rack ? "hint_adjust_racks" : "hint_adjust", rack ? "hint_swipe_racks" : "hint_swipe",
+                 base, low ? 1 : 3, [
+                swipe(1.5, 0.25, 0.68, 0.25, 0.28, .setScoreLeft(base + 1)),
+                swipe(3.25, 0.25, 0.28, 0.25, 0.68, .undoScoreLeft(base)),
+                swipe(5, 0.42, 0.5, 0.12, 0.5, .setScoreLeft(base + 1))
+            ], duration: 6.6)
+        ]
+        if doubleTap {
+            list.append(page(rack ? "hint_double_rack" : "hint_double",
+                             ScoreboardUsageHintHelper.doubleTapHintLocalizationKey(game), 2, 1, [
+                HintBeat(at: 1.1, gesture: .doubleTap(at: .init(0.25, 0.5))),
+                HintBeat(action: .undoScoreLeft(1), at: 1.3)
+            ], duration: 2.9))
+        }
+        if guardEnabled {
+            list.append(page("hint_guard", "scoreboard_usage_hint_touch_guard", 1, 1, [
+                tap(1.55, 0.75, 0.5, .setScoreRight(2)), HintBeat(action: .setServeRight, at: 1.55)
+            ], duration: 3.15))
+        }
+        if ping {
+            list.append(page("hint_deuce", "hint_deuce_body", 10, 10, [
+                tap(0.95, 0.25, 0.5, .setScoreLeft(11)), HintBeat(action: .setServeRight, at: 0.95),
+                tap(2.45, 0.75, 0.5, .setScoreRight(11)), HintBeat(action: .setServeLeft, at: 2.45),
+                tap(4, 0.25, 0.5, .setScoreLeft(12)), HintBeat(action: .setServeRight, at: 4)
+            ], duration: 5.6))
+        }
+        if ping || game == .badminton {
+            let finalTime = ping ? 3.2 : 2.5
+            var beats: [HintBeat] = ping ? [
+                tap(1.3, 0.25, 0.5, .setScoreLeft(11)), HintBeat(action: .matchPoint(true), at: 1.3),
+                HintBeat(action: .setServeRight, at: 1.3)
+            ] : [HintBeat(action: .setServeLeft)]
+            beats += [
+                tap(finalTime, 0.25, 0.5, .setScoreLeft(ping ? 12 : 21)),
+                HintBeat(action: .matchPoint(false), at: finalTime),
+                HintBeat(action: .setWonLeft(win(ping ? 3 : 2, 0)), at: finalTime + 0.85),
+                HintBeat(action: .setScoreLeft(0), at: finalTime + 0.85),
+                HintBeat(action: .setScoreRight(0), at: finalTime + 0.85)
+            ]
+            list.append(page("hint_match_point", ping ? "hint_pingpong_win" : "hint_badminton_win",
+                             ping ? 10 : 20, ping ? 10 : 18, beats,
+                             sets: ping ? 2 : 1, point: !ping, duration: finalTime + 2.4))
+        }
+        if football {
+            list.append(page("hint_football_clock", "hint_football_clock_body", 1, 1, [
+                tap(1.2, 0.5, 0.18), tap(2.6, 0.5, 0.18)
+            ], duration: 6.5))
+        }
+        if rack {
+            list.append(page("hint_race", "hint_race_body", 2, 1, [
+                tap(1.75, 0.25, 0.5, .setScoreLeft(3)), HintBeat(action: .setWonLeft(win(3, 1)), at: 2.6)
+            ], duration: 4.15))
+        }
+        return list
+    }
 
-    private static let tapToScorePage = HintPage(
-        titleKey: "scoreboard_usage_hint_anim_tap_title",
-        captionKey: "scoreboard_usage_hint_anim_tap_caption",
-        animation: HintAnimation(
-            initialLeft: 0,
-            initialRight: 0,
-            initialServing: .right,
-            beats: [
-                HintBeat(
-                    at: 0.8,
-                    gesture: .tap(at: HintNormalizedPoint(0.27, 0.52)),
-                    then: [
-                        HintBeat(action: .setScoreLeft(1), at: 0.8),
-                        HintBeat(action: .setServeLeft, at: 0.8),
-                    ]
-                ),
-                HintBeat(
-                    at: 2.6,
-                    gesture: .tap(at: HintNormalizedPoint(0.73, 0.52)),
-                    then: [HintBeat(action: .setScoreRight(1), at: 2.6)]
-                ),
-            ],
-            camera: [
-                HintCameraKeyframe(0, 0.5, 0.5, 1),
-                HintCameraKeyframe(0.7, 0.27, 0.56, 1.42),
-                HintCameraKeyframe(2.0, 0.27, 0.56, 1.42),
-                HintCameraKeyframe(2.5, 0.5, 0.5, 1),
-            ],
-            duration: 4.6
-        )
-    )
+    private static func win(_ left: Int, _ right: Int) -> String {
+        String(format: NSLocalizedString("hint_won", comment: ""), left, right)
+    }
 
-    // MARK: - 页 2：滑动微调比分（上滑加分 / 下滑减分 / 左滑撤销）
+    private static func tap(_ t: Double, _ x: Double, _ y: Double, _ action: HintAction? = nil) -> HintBeat {
+        HintBeat(action: action, at: t, gesture: .tap(at: .init(x, y)))
+    }
 
-    private static let swipeAdjustPage = HintPage(
-        titleKey: "scoreboard_usage_hint_anim_swipe_title",
-        captionKey: "scoreboard_usage_hint_anim_swipe_caption",
-        animation: HintAnimation(
-            initialLeft: 5,
-            initialRight: 3,
-            initialServing: .left,
-            beats: [
-                // 上滑加分：左半区向上滑 5 → 6
-                HintBeat(
-                    at: 0.7,
-                    gesture: .swipe(
-                        from: HintNormalizedPoint(0.27, 0.66),
-                        to: HintNormalizedPoint(0.27, 0.34),
-                        end: 1.5
-                    ),
-                    rippleAt: 1.5,
-                    then: [HintBeat(action: .setScoreLeft(6), at: 1.5)]
-                ),
-                // 下滑减分：右半区向下滑 3 → 2
-                HintBeat(
-                    at: 2.5,
-                    gesture: .swipe(
-                        from: HintNormalizedPoint(0.73, 0.34),
-                        to: HintNormalizedPoint(0.73, 0.66),
-                        end: 3.3
-                    ),
-                    rippleAt: 3.3,
-                    then: [HintBeat(action: .setScoreRight(2), at: 3.3)]
-                ),
-                // 左滑撤销：整屏向左滑，撤销上一步（右 2 → 3）
-                HintBeat(
-                    at: 4.3,
-                    gesture: .swipe(
-                        from: HintNormalizedPoint(0.55, 0.5),
-                        to: HintNormalizedPoint(0.28, 0.5),
-                        end: 5.1
-                    ),
-                    rippleAt: 5.1,
-                    then: [HintBeat(action: .undoScoreRight(3), at: 5.1)]
-                ),
-            ],
-            camera: [
-                HintCameraKeyframe(0, 0.5, 0.5, 1),
-                HintCameraKeyframe(0.6, 0.27, 0.56, 1.42),
-                HintCameraKeyframe(1.9, 0.27, 0.56, 1.42),
-                HintCameraKeyframe(2.4, 0.73, 0.56, 1.42),
-                HintCameraKeyframe(3.7, 0.73, 0.56, 1.42),
-                HintCameraKeyframe(4.2, 0.5, 0.5, 1),
-                HintCameraKeyframe(5.4, 0.5, 0.5, 1),
-            ],
-            duration: 6.0
-        )
-    )
+    private static func swipe(_ end: Double, _ x: Double, _ y: Double, _ toX: Double, _ toY: Double, _ action: HintAction) -> HintBeat {
+        HintBeat(at: end - 0.55, gesture: .swipe(from: .init(x, y), to: .init(toX, toY), end: end),
+                 rippleAt: end, then: [HintBeat(action: action, at: end)])
+    }
 
-    // MARK: - 页 3：双击减分（跟随开关）
-
-    private static let doubleTapSubtractPage = HintPage(
-        titleKey: "scoreboard_usage_hint_anim_double_tap_title",
-        captionKey: "scoreboard_usage_hint_double_tap_point",
-        animation: HintAnimation(
-            initialLeft: 8,
-            initialRight: 6,
-            initialSetsLeft: 1,
-            initialServing: .left,
-            beats: [
-                HintBeat(
-                    at: 0.6,
-                    gesture: .doubleTap(at: HintNormalizedPoint(0.27, 0.52)),
-                    then: [HintBeat(action: .undoScoreLeft(7), at: 0.85)]
-                ),
-            ],
-            camera: [
-                HintCameraKeyframe(0, 0.5, 0.5, 1),
-                HintCameraKeyframe(0.5, 0.27, 0.56, 1.42),
-                HintCameraKeyframe(3.2, 0.27, 0.56, 1.42),
-                HintCameraKeyframe(3.7, 0.5, 0.5, 1),
-            ],
-            duration: 4.2
-        )
-    )
-
-    // MARK: - 页 4：防误触保护（跟随开关）
-
-    private static let touchGuardPage = HintPage(
-        titleKey: "scoreboard_usage_hint_anim_touch_guard_title",
-        captionKey: "scoreboard_usage_hint_touch_guard",
-        animation: HintAnimation(
-            initialLeft: 11,
-            initialRight: 9,
-            initialSetsLeft: 1,
-            initialServing: .right,
-            beats: [
-                HintBeat(
-                    at: 0.6,
-                    gesture: .tap(at: HintNormalizedPoint(0.73, 0.52)),
-                    then: [HintBeat(action: .setScoreRight(10), at: 0.6)]
-                ),
-                HintBeat(
-                    at: 0.95,
-                    gesture: .doubleTap(at: HintNormalizedPoint(0.73, 0.52)),
-                    then: [HintBeat(action: .guardIgnored, at: 1.4)]
-                ),
-            ],
-            camera: [
-                HintCameraKeyframe(0, 0.5, 0.5, 1),
-                HintCameraKeyframe(0.5, 0.73, 0.56, 1.42),
-                HintCameraKeyframe(3.4, 0.73, 0.56, 1.42),
-                HintCameraKeyframe(3.9, 0.5, 0.5, 1),
-            ],
-            duration: 4.4
-        )
-    )
-
-    // MARK: - 收尾页：自动判定局分与赛点
-
-    private static let autoJudgementPage = HintPage(
-        titleKey: "scoreboard_usage_hint_anim_auto_title",
-        captionKey: "scoreboard_usage_hint_anim_auto_caption",
-        animation: HintAnimation(
-            initialLeft: 20,
-            initialRight: 18,
-            initialSetsLeft: 1,
-            initialServing: .left,
-            initialMatchPoint: true,
-            beats: [
-                HintBeat(
-                    at: 2.8,
-                    gesture: .tap(at: HintNormalizedPoint(0.27, 0.5)),
-                    then: [
-                        HintBeat(action: .setScoreLeft(21), at: 2.8),
-                        HintBeat(action: .matchPoint(false), at: 2.8),
-                    ]
-                ),
-                HintBeat(action: .setWonLeft("2:0"), at: 3.3),
-                HintBeat(action: .setScoreLeft(0), at: 3.9),
-                HintBeat(action: .setScoreRight(0), at: 3.9),
-                HintBeat(action: .finalFlash, at: 4.2),
-            ],
-            camera: [
-                HintCameraKeyframe(0, 0.5, 0.5, 1),
-                HintCameraKeyframe(0.5, 0.3, 0.52, 1.35),
-                HintCameraKeyframe(2.1, 0.3, 0.52, 1.35),
-                HintCameraKeyframe(2.7, 0.5, 0.4, 1.12),
-                HintCameraKeyframe(4.2, 0.5, 0.4, 1.12),
-                HintCameraKeyframe(4.7, 0.5, 0.5, 1),
-            ],
-            duration: 5.6
-        )
-    )
+    private static var basketball: [HintPage] {
+        func page(_ key: String, _ beats: [HintBeat]) -> HintPage {
+            let title = "hint_basket_" + key
+            return HintPage(titleKey: title, captionKey: title + "_body", animation: HintAnimation(
+                initialLeft: 40, initialRight: 38, beats: beats, duration: (beats.last?.rippleAt ?? beats.last?.time ?? 0) + 2,
+                game: .basketball, scene: title))
+        }
+        return [
+            page("clock", [tap(0.9, 0.5, 0.54), tap(3.5, 0.5, 0.54)]),
+            page("score", [tap(0.9, 0.08, 0.65, .setScoreLeft(41)), tap(2.35, 0.81, 0.65, .setScoreRight(40)),
+                           tap(3.8, 0.32, 0.65, .setScoreLeft(44)), swipe(5.55, 0.36, 0.35, 0.08, 0.35, .undoScoreLeft(41))]),
+            page("foul", [tap(1.6, 0.19, 0.12), HintBeat(at: 2.85, gesture: .tap(at: .init(0.19, 0.12)), rippleAt: 3.65)]),
+            page("timeout", [tap(0.9, 0.19, 0.87), tap(2.2, 0.5, 0.5), tap(4.65, 0.5, 0.54)]),
+            page("whistle", [tap(2.25, 0.93, 0.88)])
+        ]
+    }
 }

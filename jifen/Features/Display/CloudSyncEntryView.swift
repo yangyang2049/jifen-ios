@@ -366,7 +366,7 @@ struct CloudSyncEntryPanel: View {
                                action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(color)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
@@ -809,7 +809,7 @@ struct RemoteSyncSharingDialog: View {
                                      action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(color)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)

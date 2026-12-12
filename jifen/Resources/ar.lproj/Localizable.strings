@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d فرق";
 "random_team_reselect" = "اختر اللاعبين مرة أخرى";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "الفترة %d";
 "record_recap_round_format" = "الجولة %d";
 "record_recap_frame_format" = "الشوط %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "المباراة الكاملة";
 "record_recap_adjustments" = "تعديلات النتيجة";
 "record_recap_overall" = "إعادة المباراة كاملة";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "يبدأ اللاعب التالي بعد الفائز";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "اضغط على منطقة النقاط للإضافة";
+"hint_score_badminton" = "اضغط على منطقة النقاط يمينًا أو يسارًا لإضافة نقطة؛ المثلث الأخضر يحدد المرسل";
+"hint_score_pingpong" = "اضغط على منطقة النتيجة اليسرى / اليمنى للإضافة · الإرسال (2)";
+"hint_goal" = "اضغط على منطقة النتيجة اليسرى أو اليمنى لإضافة هدف";
+"hint_score_goal" = "اضغط على منطقة النتيجة اليسرى أو اليمنى لإضافة هدف";
+"hint_score_billiards" = "اضغط على منطقة النتيجة اليسرى / اليمنى للإضافة · استخدم التعديل أو القائمة للتصحيح أو لقطة الشاشة أو الإنهاء";
+"hint_rack" = "النتيجة";
+"hint_score_rack" = "اضغط على منطقة النتيجة اليسرى أو اليمنى لتسجيل شوط";
+"hint_adjust" = "اسحب للتعديل الدقيق";
+"hint_adjust_racks" = "اسحب للتعديل الدقيق";
+"hint_swipe" = "على النقاط: اسحب لأعلى للإضافة، ولأسفل للطرح، ولليسار للتراجع عن آخر خطوة";
+"hint_swipe_racks" = "اسحب إلى أعلى لإضافة شوط · اسحب إلى أسفل لطرح شوط · اسحب إلى اليسار للتراجع";
+"hint_double" = "نقر مزدوج للطرح";
+"hint_double_rack" = "انقر مرتين على الجانب نفسه لطرح شوط واحد";
+"hint_guard" = "حماية من اللمسات الخاطئة";
+"hint_deuce" = "10–10 · الإرسال";
+"hint_deuce_body" = "10–10 · الإرسال · 1 + 1";
+"hint_match_point" = "نقطة المباراة";
+"hint_badminton_win" = "قواعد كرة الريشة تُدير الأشواط ونقطة المباراة والنهاية تلقائيًا دون تسجيل يدوي";
+"hint_pingpong_win" = "المجموعات ونقطة اللعب والنهاية تتبع قواعد تنس الطاولة · 10–10, 11–10, 12–10";
+"hint_football_clock" = "الوقت بدل الضائع";
+"hint_football_clock_body" = "اضغط على الساعة لإيقاف التوقيت مؤقتًا أو استئنافه · افتح الوقت بدل الضائع من القائمة السفلية اليمنى، واختر المدة، ثم ألغِ أو أكّد";
+"hint_race" = "السباق إلى 3";
+"hint_race_body" = "تنتهي المباراة عند بلوغ عدد الأشواط المستهدف";
+"hint_basket_clock" = "مؤقت";
+"hint_basket_clock_body" = "اضغط على الساعة لإيقاف التوقيت مؤقتًا أو استئنافه · 04:00 / 24";
+"hint_basket_score" = "النتيجة";
+"hint_basket_score_body" = "اضغط على +1 أو +2 أو +3 للفريق · اسحب إلى اليسار للتراجع";
+"hint_basket_foul" = "الأخطاء";
+"hint_basket_foul_body" = "اضغط على منطقة الأخطاء لإضافة خطأ؛ واضغط مطولًا لإزالة خطأ · 5 = BONUS";
+"hint_basket_timeout" = "وقت مستقطع";
+"hint_basket_timeout_body" = "تأكيد الوقت المستقطع · اضغط على زر التشغيل المركزي للاستئناف";
+"hint_basket_whistle" = "صافرة";
+"hint_basket_whistle_body" = "صافرة · إيقاف مؤقت · 04:00 / 24";
+"hint_won" = "الفائز · أحمر %1$d–%2$d";
+"hint_replay" = "البدء من جديد";
+"scoring_room_entry_hint" = "إدارة الغرفة وحالة الاتصال";
+
+"search_projects" = "البحث عن رياضة";
+"scoring_room_project_not_ready" = "اللعبة غير جاهزة بعد. حاول مرة أخرى بعد قليل.";

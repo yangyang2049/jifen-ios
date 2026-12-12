@@ -56,7 +56,7 @@ struct GroupActivityCreateView: View {
                 if !GroupActivityPolicy.registrationFollowsStart(closes: closes, starts: starts) {
                     Button { closes = starts } label: {
                         Text(groupText("registration_use_start", "Use the activity start time"))
-                            .font(.system(size: Theme.fontBody2))
+                            .font(.system(size: Theme.fontBody2, weight: .semibold))
                             .foregroundStyle(Theme.primary)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())

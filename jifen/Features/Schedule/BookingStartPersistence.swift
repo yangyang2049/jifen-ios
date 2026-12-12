@@ -352,7 +352,7 @@ enum BookingStartPersistence {
             config = points
             projectedNames = names
         } else {
-            config = NineBallChaseConfig()
+            config = NineBallChaseConfig.preset()
             projectedNames = []
         }
         let names = (0..<4).map { index in

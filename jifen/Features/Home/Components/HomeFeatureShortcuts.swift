@@ -22,7 +22,7 @@ struct HomeFeatureShortcuts: View {
         HStack(spacing: 8) {
             card(
                 label: NSLocalizedString("display_connection_tab_cast", value: "投屏", comment: ""),
-                status: casting ? NSLocalizedString("home_casting_entry", value: "投屏中", comment: "") : nil,
+                status: casting ? NSLocalizedString("cast_active", value: "投屏中", comment: "") : nil,
                 icon: "HomeCastIcon",
                 container: casting
                     ? Theme.adaptive(Color(hex: "0055FF"), Color(hex: "0061FF"))

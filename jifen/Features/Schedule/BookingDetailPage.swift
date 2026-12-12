@@ -142,7 +142,7 @@ struct BookingDetailPage: View {
                 VStack(spacing: 12) {
                     Button { startBooking(currentBooking) } label: {
                         Text(NSLocalizedString("schedule_start_game", value: "一键开赛", comment: ""))
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundColor(Theme.textOnPrimary)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
@@ -204,7 +204,7 @@ struct BookingDetailPage: View {
     ) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 15, weight: .medium))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(tint)
                 .frame(maxWidth: .infinity)
                 .frame(height: 46)

@@ -6,6 +6,33 @@ func nineBallText(_ key: String, _ fallback: String) -> String {
     NSLocalizedString(key, value: fallback, comment: "Nine-ball rules")
 }
 
+extension NineBallFolkBreakRule {
+    var title: String {
+        switch self {
+        case .winner: nineBallText("nine_ball_winner_breaks", "Winner breaks")
+        case .next: nineBallText("nine_ball_next_seat_breaks", "Next seat after winner breaks")
+        case .goldOnly: nineBallText("nine_ball_gold_retains_break", "Big gold / golden 9 winner breaks again")
+        }
+    }
+}
+
+struct NineBallFolkBreakPicker: View {
+    @Binding var selection: NineBallFolkBreakRule
+
+    var body: some View {
+        HStack {
+            Text(nineBallText("nine_ball_break_rule", "Break order"))
+            Spacer()
+            Picker("", selection: $selection) {
+                ForEach(NineBallFolkBreakRule.allCases, id: \.self) { rule in
+                    Text(rule.title).tag(rule)
+                }
+            }.pickerStyle(.menu).tint(Theme.primary)
+                .accessibilityIdentifier("nine_ball_folk_break_rule")
+        }
+    }
+}
+
 enum NineBallPointField: String, CaseIterable, Identifiable {
     case bigGold, smallGold, goldenNine, normalWin, ballInHand, foul, thirdFoul
     var id: String { rawValue }
@@ -46,7 +73,7 @@ struct NineBallSetupDialogView: View {
     var groupSelection: GroupSetupSelection? = nil
     @State private var family: NineBallSetupFamily = .folk
     @State private var classic = NineBallChaseConfig(goldenNine: 8)
-    @State private var folk = NineBallChaseConfig()
+    @State private var folk = NineBallChaseConfig.preset()
     @State private var tournament = NineBallChaseConfig(ruleFamily: .tournament)
     @State private var playerCount = 2
     @State private var playerNames = (1...4).map {
@@ -368,7 +395,7 @@ struct NineBallSetupDialogView: View {
             }
             if isFolk {
                 if count > 2 { Toggle(nineBallText("nine_ball_small_gold_all_pay", "Small gold: all opponents pay"), isOn: $folk.smallGoldAllPay) }
-                Toggle(nineBallText("nine_ball_gold_retains_break", "Big gold / golden 9 winner breaks"), isOn: $folk.goldRetainsBreak)
+                NineBallFolkBreakPicker(selection: $folk.effectiveFolkBreakRule)
                 Toggle(nineBallText("nine_ball_handoff_enabled", "Allow handoff"), isOn: $folk.handoffEnabled)
             } else if family == .tournament {
                 HStack {
@@ -505,7 +532,7 @@ struct NineBallSetupDialogView: View {
             team4Name: names.count > 3 ? names[3] : nil, nineBallBigGold: config.bigGold, nineBallSmallGold: config.smallGold,
             nineBallGoldenNine: config.goldenNine, nineBallNormalWin: config.normalWin, nineBallBallInHand: config.ballInHand, nineBallFoul: config.foul,
             nineBallBreakerPlayer: family.isClassic ? 0 : breaker.wrappedValue, nineBallSmallGoldAllPay: isFolk && count > 2 && config.smallGoldAllPay,
-            nineBallGoldRetainsBreak: config.goldRetainsBreak, nineBallRuleFamily: family.ruleFamily.rawValue, nineBallPointScheme: config.pointScheme.rawValue,
+            nineBallGoldRetainsBreak: config.goldRetainsBreak, nineBallFolkBreakRule: config.folkBreakRule?.rawValue, nineBallRuleFamily: family.ruleFamily.rawValue, nineBallPointScheme: config.pointScheme.rawValue,
             nineBallHandoffEnabled: config.handoffEnabled, nineBallThirdFoul: config.thirdFoul, nineBallBreakRule: config.breakRule.rawValue,
             nineBallTotalRacks: config.totalRacks, nineBallRuleVersion: family.ruleVersion, playerCount: count, playerNames: names)
         result.participantSelections = validParticipantSelections.isEmpty ? nil : validParticipantSelections

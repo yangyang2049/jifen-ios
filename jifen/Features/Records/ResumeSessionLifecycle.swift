@@ -321,6 +321,7 @@ enum AbandonedResumeRecordBuilder {
                     "chasePlayerPoints": AnyCodable(Array(state.playerPoints.prefix(state.playerCount))),
                     "chaseSmallGoldAllPay": AnyCodable(state.config.smallGoldAllPay),
                     "chaseGoldRetainsBreak": AnyCodable(state.config.goldRetainsBreak),
+                    "chaseFolkBreakRule": AnyCodable(state.config.effectiveFolkBreakRule.rawValue),
                     "chaseRuleFamily": AnyCodable(state.config.ruleFamily.rawValue),
                     "chaseRackFouls": AnyCodable(state.rackFouls)
                 ],
@@ -337,6 +338,7 @@ enum AbandonedResumeRecordBuilder {
                     "nineBallBreakerPlayer": AnyCodable(state.breakerPlayer),
                     "nineBallSmallGoldAllPay": AnyCodable(state.config.smallGoldAllPay),
                     "nineBallGoldRetainsBreak": AnyCodable(state.config.goldRetainsBreak),
+                    "nineBallFolkBreakRule": AnyCodable(state.config.effectiveFolkBreakRule.rawValue),
                     "nineBallRuleFamily": AnyCodable(state.config.ruleFamily.rawValue),
                     "nineBallPointScheme": AnyCodable(state.config.pointScheme.rawValue),
                     "nineBallHandoffEnabled": AnyCodable(state.config.handoffEnabled),

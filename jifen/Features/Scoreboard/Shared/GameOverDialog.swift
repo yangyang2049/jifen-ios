@@ -510,7 +510,7 @@ struct GameOverDialog: View {
     ) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 16))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(primaryText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)

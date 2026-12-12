@@ -1236,7 +1236,7 @@ struct MultiScoreboardView: View {
                             cancelPlayerEdit()
                         } label: {
                             Text(NSLocalizedString("cancel", value: "取消", comment: ""))
-                                .font(.system(size: 16, weight: .medium))
+                                .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(.white.opacity(0.6))
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 44)
@@ -1395,7 +1395,7 @@ struct MultiScoreboardView: View {
                             showUnoRoundPanel = false
                         } label: {
                             Text(NSLocalizedString("cancel", value: "取消", comment: ""))
-                                .font(.system(size: 16))
+                                .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(Theme.scoreboardDialogTextSecondary)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 44)
@@ -1409,7 +1409,7 @@ struct MultiScoreboardView: View {
                             confirmUnoRound()
                         } label: {
                             Text(NSLocalizedString("uno_confirm_round", value: "确认记分", comment: ""))
-                                .font(.system(size: 16, weight: .medium))
+                                .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(Theme.textOnPrimary)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 44)

@@ -155,6 +155,14 @@ public enum NineBallRuleFamily: String, Codable, CaseIterable, Sendable { case f
 public enum NineBallPointScheme: String, Codable, CaseIterable, Sendable { case standard = "14710", classic = "1357" }
 public enum NineBallBreakRule: String, Codable, CaseIterable, Sendable { case winner, alternate }
 
+public enum NineBallFolkBreakRule: String, Codable, CaseIterable, Sendable {
+    case winner, next, goldOnly = "gold_only"
+
+    public static func resolve(_ rule: Self?, goldRetainsBreak: Bool) -> Self {
+        rule ?? (goldRetainsBreak ? .goldOnly : .next)
+    }
+}
+
 public struct NineBallChaseConfig: Codable, Equatable, Sendable {
     public var bigGold: Int
     public var smallGold: Int
@@ -164,6 +172,15 @@ public struct NineBallChaseConfig: Codable, Equatable, Sendable {
     public var foul: Int
     public var smallGoldAllPay: Bool
     public var goldRetainsBreak: Bool
+    // Older sessions have only the gold toggle, even when breakRule contains "winner".
+    public var folkBreakRule: NineBallFolkBreakRule?
+    public var effectiveFolkBreakRule: NineBallFolkBreakRule {
+        get { .resolve(folkBreakRule, goldRetainsBreak: goldRetainsBreak) }
+        set {
+            folkBreakRule = newValue
+            goldRetainsBreak = newValue != .next
+        }
+    }
     public var ruleFamily: NineBallRuleFamily
     public var pointScheme: NineBallPointScheme
     public var handoffEnabled: Bool
@@ -171,29 +188,30 @@ public struct NineBallChaseConfig: Codable, Equatable, Sendable {
     public var breakRule: NineBallBreakRule
     public var totalRacks: Int
 
-    public init(bigGold: Int = 10, smallGold: Int = 7, goldenNine: Int = 4, normalWin: Int = 4, ballInHand: Int = 1, foul: Int = 1, smallGoldAllPay: Bool = false, goldRetainsBreak: Bool = true, ruleFamily: NineBallRuleFamily = .folk, pointScheme: NineBallPointScheme = .standard, handoffEnabled: Bool = true, thirdFoul: Int = 2, breakRule: NineBallBreakRule = .winner, totalRacks: Int = 10) {
+    public init(bigGold: Int = 10, smallGold: Int = 7, goldenNine: Int = 4, normalWin: Int = 4, ballInHand: Int = 1, foul: Int = 1, smallGoldAllPay: Bool = false, goldRetainsBreak: Bool = true, folkBreakRule: NineBallFolkBreakRule? = nil, ruleFamily: NineBallRuleFamily = .folk, pointScheme: NineBallPointScheme = .standard, handoffEnabled: Bool = true, thirdFoul: Int = 2, breakRule: NineBallBreakRule = .winner, totalRacks: Int = 10) {
         self.bigGold = Self.point(bigGold); self.smallGold = Self.point(smallGold)
         self.goldenNine = Self.point(goldenNine); self.normalWin = Self.point(normalWin)
         self.ballInHand = Self.point(ballInHand); self.foul = Self.point(foul)
         self.smallGoldAllPay = smallGoldAllPay; self.goldRetainsBreak = goldRetainsBreak
+        self.folkBreakRule = folkBreakRule
         self.ruleFamily = ruleFamily; self.pointScheme = pointScheme; self.handoffEnabled = handoffEnabled
         self.thirdFoul = Self.point(thirdFoul); self.breakRule = breakRule; self.totalRacks = Self.point(totalRacks)
     }
     public static func preset(_ scheme: NineBallPointScheme = .standard, family: NineBallRuleFamily = .folk) -> Self {
         scheme == .classic && family == .folk
-            ? .init(bigGold: 7, smallGold: 5, goldenNine: 3, normalWin: 3, pointScheme: scheme)
-            : .init(ruleFamily: family)
+            ? .init(bigGold: 7, smallGold: 5, goldenNine: 3, normalWin: 3, folkBreakRule: .winner, pointScheme: scheme)
+            : .init(folkBreakRule: family == .folk ? .winner : nil, ruleFamily: family)
     }
     public var normalized: Self {
         .init(bigGold: bigGold, smallGold: smallGold, goldenNine: goldenNine, normalWin: normalWin,
               ballInHand: ballInHand, foul: foul, smallGoldAllPay: smallGoldAllPay,
-              goldRetainsBreak: goldRetainsBreak, ruleFamily: ruleFamily, pointScheme: pointScheme,
+              goldRetainsBreak: goldRetainsBreak, folkBreakRule: folkBreakRule, ruleFamily: ruleFamily, pointScheme: pointScheme,
               handoffEnabled: handoffEnabled, thirdFoul: thirdFoul, breakRule: breakRule, totalRacks: totalRacks)
     }
     public var maximumRackSwing: Int { 2 * foul + max(bigGold, smallGold, normalWin, thirdFoul) }
     private static func point(_ value: Int) -> Int { min(99, max(1, value)) }
     private enum CodingKeys: String, CodingKey {
-        case bigGold, smallGold, goldenNine, normalWin, ballInHand, foul, smallGoldAllPay, goldRetainsBreak
+        case bigGold, smallGold, goldenNine, normalWin, ballInHand, foul, smallGoldAllPay, goldRetainsBreak, folkBreakRule
         case ruleFamily, pointScheme, handoffEnabled, thirdFoul, breakRule, totalRacks
     }
     public init(from decoder: Decoder) throws {
@@ -203,6 +221,7 @@ public struct NineBallChaseConfig: Codable, Equatable, Sendable {
                   ballInHand: try v.decode(Int.self, forKey: .ballInHand), foul: try v.decode(Int.self, forKey: .foul),
                   smallGoldAllPay: try v.decodeIfPresent(Bool.self, forKey: .smallGoldAllPay) ?? false,
                   goldRetainsBreak: try v.decodeIfPresent(Bool.self, forKey: .goldRetainsBreak) ?? true,
+                  folkBreakRule: try v.decodeIfPresent(NineBallFolkBreakRule.self, forKey: .folkBreakRule),
                   ruleFamily: try v.decodeIfPresent(NineBallRuleFamily.self, forKey: .ruleFamily) ?? .folk,
                   pointScheme: try v.decodeIfPresent(NineBallPointScheme.self, forKey: .pointScheme) ?? .standard,
                   handoffEnabled: try v.decodeIfPresent(Bool.self, forKey: .handoffEnabled) ?? true,

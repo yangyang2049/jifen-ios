@@ -717,7 +717,7 @@ struct FootballScoreboardView: View {
                 .foregroundColor(titleColor)
             Button(action: action) {
                 Text(buttonTitle)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(Theme.textOnPrimary)
                     .padding(.horizontal, 20)
                     .frame(height: 36)

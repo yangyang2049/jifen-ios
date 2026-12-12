@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d Các đội";
 "random_team_reselect" = "Chọn lại người chơi";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "Hiệp %d";
 "record_recap_round_format" = "Vòng %d";
 "record_recap_frame_format" = "Frame %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Trận đấu đầy đủ";
 "record_recap_adjustments" = "Điều chỉnh điểm";
 "record_recap_overall" = "Phát lại toàn bộ trận đấu";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Người sau người thắng phá bi";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Chạm vào phần điểm của một bên để cộng điểm";
+"hint_score_badminton" = "Chạm vào khu vực điểm bên trái hoặc bên phải để cộng 1 cho bên đó; tam giác màu xanh lá đánh dấu bên giao bóng";
+"hint_score_pingpong" = "Nhấn vào vùng điểm trái/phải để thêm · Giao bóng (2)";
+"hint_goal" = "Nhấn vào khu vực ghi điểm trái/phải để thêm 1 bàn thắng";
+"hint_score_goal" = "Nhấn vào khu vực ghi điểm trái/phải để thêm 1 bàn thắng";
+"hint_score_billiards" = "Nhấn vào vùng điểm trái/phải để thêm · Sử dụng chỉnh sửa hoặc menu để sửa, chụp màn hình hoặc hoàn tất";
+"hint_rack" = "Điểm";
+"hint_score_rack" = "Nhấn vào vùng điểm trái/phải để ghi ván";
+"hint_adjust" = "Vuốt để tinh chỉnh";
+"hint_adjust_racks" = "Vuốt để tinh chỉnh";
+"hint_swipe" = "Vuốt lên để cộng, vuốt xuống để trừ, vuốt sang trái để hoàn tác bước cuối";
+"hint_swipe_racks" = "Vuốt lên để thêm 1 ván · Vuốt xuống để trừ 1 ván · Vuốt sang trái để hoàn tác";
+"hint_double" = "Nhấn đúp để trừ điểm";
+"hint_double_rack" = "Nhấn đúp cùng bên để trừ 1 ván";
+"hint_guard" = "Chống chạm nhầm";
+"hint_deuce" = "10–10 · Giao bóng";
+"hint_deuce_body" = "10–10 · Giao bóng · 1 + 1";
+"hint_match_point" = "Điểm kết thúc set";
+"hint_badminton_win" = "Luật cầu lông tự động quyết định các hiệp, điểm kết thúc set và kết quả trận đấu — không cần tính điểm thủ công";
+"hint_pingpong_win" = "Set, điểm thi đấu và kết thúc tuân theo luật bóng bàn · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Bù giờ";
+"hint_football_clock_body" = "Nhấn vào đồng hồ để tạm dừng hoặc tiếp tục tính thời gian · Mở Bù giờ từ menu dưới cùng bên phải, chọn thời lượng, sau đó hoàn tác hoặc xác nhận";
+"hint_race" = "Đua đến 3";
+"hint_race_body" = "Trận đấu kết thúc bằng ván mục tiêu";
+"hint_basket_clock" = "Hẹn giờ";
+"hint_basket_clock_body" = "Nhấn vào đồng hồ để tạm dừng hoặc tiếp tục tính thời gian · 04:00 / 24";
+"hint_basket_score" = "Điểm";
+"hint_basket_score_body" = "Nhấn +1, +2 hoặc +3 cho đội · Vuốt sang trái để hoàn tác";
+"hint_basket_foul" = "Lỗi";
+"hint_basket_foul_body" = "Chạm vào khu vực phạm lỗi để thêm phạm lỗi; nhấn và giữ để xóa một cái · 5 = BONUS";
+"hint_basket_timeout" = "Hội ý";
+"hint_basket_timeout_body" = "Xác nhận hội ý · Nhấn vào nút phát ở giữa để tiếp tục";
+"hint_basket_whistle" = "Tiếng còi";
+"hint_basket_whistle_body" = "Tiếng còi · Tạm dừng · 04:00 / 24";
+"hint_won" = "Người chiến thắng · Đỏ %1$d–%2$d";
+"hint_replay" = "Khởi động lại";
+"scoring_room_entry_hint" = "Quản lý phòng và trạng thái kết nối";
+
+"search_projects" = "Tìm môn thể thao";
+"scoring_room_project_not_ready" = "Trò chơi chưa sẵn sàng. Vui lòng thử lại sau giây lát.";

@@ -598,7 +598,8 @@ final class RallySessionStoreTests: XCTestCase {
         let endTime = try XCTUnwrap(record.endTime)
         let snapshot = try XCTUnwrap(record.stateSnapshot)
         let session = try JSONDecoder().decode(ScoreSession<BasketballMatchState, BasketballMatchEvent>.self, from: snapshot)
-        guard case .stateChanged(let finishTime, .tickClock, _, let final)? = session.events.last, final.finished else {
+        guard case .stateChanged(let finishTime, .advanceClock(let elapsed), _, let final)? = session.events.last,
+              elapsed >= duration * 1_000, final.finished else {
             return XCTFail("The final tick must record the finish")
         }
         XCTAssertEqual(Double(wallNow - finishTime), 12_000, accuracy: 500)

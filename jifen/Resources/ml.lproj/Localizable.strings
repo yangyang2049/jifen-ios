@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d ടീമുകൾ";
 "random_team_reselect" = "വീണ്ടും കളിക്കാരെ തിരഞ്ഞെടുക്കുക";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "കാലയളവ് %d";
 "record_recap_round_format" = "റൗണ്ട് %d";
 "record_recap_frame_format" = "ഫ്രെയിം %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "പൂർണ മത്സരം";
 "record_recap_adjustments" = "സ്കോർ ക്രമീകരണങ്ങൾ";
 "record_recap_overall" = "ഫുൾ മാച്ച് റീപ്ലേ";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "വിജയിക്ക് ശേഷമുള്ള കളിക്കാരൻ ബ്രേക്ക് ചെയ്യും";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "പോയിന്റ് ചേർക്കാൻ സ്കോർ ഭാഗം ടാപ്പ് ചെയ്യുക";
+"hint_score_badminton" = "ആ ഭാഗത്തേക്ക് 1 ചേർക്കാൻ ഇടതുവശമോ വലതുവശമോ ഉള്ള സ്കോർ ഭാഗം ടാപ്പ് ചെയ്യുക; പച്ച ത്രികോണം സെർവ് ചെയ്യുന്നയാളെ സൂചിപ്പിക്കുന്നു";
+"hint_score_pingpong" = "ചേർക്കാൻ ഇടത്/വലത് സ്കോർ ഏരിയ ടാപ്പ് ചെയ്യുക · സെർവ് (2)";
+"hint_goal" = "1 ഗോൾ ചേർക്കാൻ ഇടത്/വലത് സ്കോർ ഏരിയയിൽ ടാപ്പ് ചെയ്യുക";
+"hint_score_goal" = "1 ഗോൾ ചേർക്കാൻ ഇടത്/വലത് സ്കോർ ഏരിയയിൽ ടാപ്പ് ചെയ്യുക";
+"hint_score_billiards" = "ചേർക്കാൻ ഇടത്/വലത് സ്കോർ ഏരിയ ടാപ്പ് ചെയ്യുക · തിരുത്താനോ സ്‌ക്രീൻഷോട്ട് ചെയ്യാനോ പൂർത്തിയാക്കാനോ എഡിറ്റ് അല്ലെങ്കിൽ മെനു ഉപയോഗിക്കുക";
+"hint_rack" = "സ്കോർ";
+"hint_score_rack" = "ഒരു റാക്ക് റെക്കോർഡ് ചെയ്യാൻ ഇടത്/വലത് സ്കോർ ഏരിയയിൽ ടാപ്പ് ചെയ്യുക";
+"hint_adjust" = "സ്വൈപ്പ് ചെയ്ത് സൂക്ഷ്മമായി ക്രമീകരിക്കുക";
+"hint_adjust_racks" = "സ്വൈപ്പ് ചെയ്ത് സൂക്ഷ്മമായി ക്രമീകരിക്കുക";
+"hint_swipe" = "മുകളിലേക്ക് സ്വൈപ്പ് ചെയ്താൽ പോയിന്റ് ചേരും, താഴേക്ക് ചെയ്താൽ കുറയും, ഇടത്തോട്ട് ചെയ്താൽ അവസാനത്തെ മാറ്റം പിൻവലിക്കും";
+"hint_swipe_racks" = "1 റാക്ക് ചേർക്കാൻ മുകളിലേക്ക് സ്വൈപ്പ് ചെയ്യുക · 1 റാക്ക് കുറയ്ക്കാൻ താഴേക്ക് സ്വൈപ്പ് ചെയ്യുക · പഴയപടിയാക്കാൻ ഇടത്തേക്ക് സ്വൈപ്പ് ചെയ്യുക";
+"hint_double" = "കുറയ്ക്കാൻ ഡബിൾ ടാപ്പ് ചെയ്യുക";
+"hint_double_rack" = "1 റാക്ക് കുറയ്ക്കാൻ അതേ വശത്ത് രണ്ടുതവണ ടാപ്പ് ചെയ്യുക";
+"hint_guard" = "ടച്ച് സംരക്ഷണം";
+"hint_deuce" = "10–10 · സെർവ്";
+"hint_deuce_body" = "10–10 · സെർവ് · 1 + 1";
+"hint_match_point" = "ഗെയിം പോയിന്റ്";
+"hint_badminton_win" = "ബാഡ്മിന്റൺ നിയമങ്ങൾ സെറ്റുകളും ഗെയിം പോയിന്റും മത്സര ഫലവും സ്വയമേവ നിർണയിക്കും — കൈകൊണ്ട് കണക്കുവയ്ക്കേണ്ടതില്ല";
+"hint_pingpong_win" = "സെറ്റുകൾ, ഗെയിം പോയിൻ്റ്, ഫിനിഷ് ടേബിൾ ടെന്നീസ് നിയമങ്ങൾ പാലിക്കുക · 10–10, 11–10, 12–10";
+"hint_football_clock" = "സ്റ്റോപ്പേജ് സമയം";
+"hint_football_clock_body" = "സമയം താൽക്കാലികമായി നിർത്തുന്നതിനോ പുനരാരംഭിക്കുന്നതിനോ ക്ലോക്കിൽ ടാപ്പ് ചെയ്യുക · താഴെ-വലത് മെനുവിൽ നിന്ന് പരിക്കിൻ്റെ സമയം തുറക്കുക, ഒരു ദൈർഘ്യം തിരഞ്ഞെടുക്കുക, തുടർന്ന് പഴയപടിയാക്കുക അല്ലെങ്കിൽ സ്ഥിരീകരിക്കുക";
+"hint_race" = "റേസ് ടു 3";
+"hint_race_body" = "ടാർഗെറ്റ് റാക്കുകൾ വഴി മത്സരം അവസാനിക്കുന്നു";
+"hint_basket_clock" = "ടൈമർ";
+"hint_basket_clock_body" = "സമയം താൽക്കാലികമായി നിർത്തുന്നതിനോ പുനരാരംഭിക്കുന്നതിനോ ക്ലോക്കിൽ ടാപ്പ് ചെയ്യുക · 04:00 / 24";
+"hint_basket_score" = "സ്കോർ";
+"hint_basket_score_body" = "ടീമിനായി +1, +2 അല്ലെങ്കിൽ +3 ടാപ്പുചെയ്യുക · പഴയപടിയാക്കാൻ ഇടത്തേക്ക് സ്വൈപ്പ് ചെയ്യുക";
+"hint_basket_foul" = "ഫൗളുകൾ";
+"hint_basket_foul_body" = "ഒരു ഫൗൾ ചേർക്കാൻ ഫൗൾ ഏരിയയിൽ ടാപ്പ് ചെയ്യുക; ഒരെണ്ണം നീക്കംചെയ്യാൻ ദീർഘനേരം അമർത്തുക · 5 = BONUS";
+"hint_basket_timeout" = "ടൈംഔട്ട്";
+"hint_basket_timeout_body" = "ടൈംഔട്ട് സ്ഥിരീകരിക്കുക · പുനരാരംഭിക്കാൻ സെൻ്റർ പ്ലേ ബട്ടൺ ടാപ്പ് ചെയ്യുക";
+"hint_basket_whistle" = "വിസിൽ";
+"hint_basket_whistle_body" = "വിസിൽ · താൽക്കാലികമായി നിർത്തുക · 04:00 / 24";
+"hint_won" = "വിജയി · ചുവപ്പ് %1$d–%2$d";
+"hint_replay" = "പുനരാരംഭിക്കുക";
+"scoring_room_entry_hint" = "റൂം നിയന്ത്രണവും കണക്ഷൻ നിലയും";
+
+"search_projects" = "കായിക ഇനങ്ങൾ തിരയുക";
+"scoring_room_project_not_ready" = "ഗെയിം ഇതുവരെ തയ്യാറായിട്ടില്ല. അൽപ്പസമയത്തിനു ശേഷം വീണ്ടും ശ്രമിക്കുക.";

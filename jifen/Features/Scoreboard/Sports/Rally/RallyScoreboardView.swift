@@ -296,8 +296,7 @@ private struct TableTennisPauseDialog: View {
                         choice(.medicalTimeout, side: .right, name: rightName, used: false)
                     }
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 16)
+                .padding(16)
                 .frame(width: Theme.dialogWidth(
                     availableWidth: proxy.size.width,
                     phonePreferredWidth: 360,

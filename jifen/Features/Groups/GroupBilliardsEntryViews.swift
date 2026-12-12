@@ -1,4 +1,5 @@
 import SwiftUI
+import ScoreCore
 
 // MARK: - 入口参数
 
@@ -240,6 +241,7 @@ struct GroupBilliardsEntryView: View {
                 next.config.goldenNine = setup.nineBallGoldenNine
                 next.config.smallGoldAllPay = setup.nineBallSmallGoldAllPay
                 next.config.goldRetainsBreak = setup.nineBallGoldRetainsBreak
+                next.config.folkBreakRule = setup.nineBallFolkBreakRule.flatMap(NineBallFolkBreakRule.init(rawValue:))
                 next.config.handoffEnabled = setup.nineBallHandoffEnabled
             } else {
                 next.config.thirdFoul = setup.nineBallThirdFoul
@@ -985,7 +987,7 @@ struct BilliardsRuleDetailFields: View {
             }
         } else {
             Toggle(billiardsText("all_pay"), isOn: flag(\.smallGoldAllPay)).font(GroupTypography.body).tint(Theme.primary)
-            Toggle(billiardsText("retains_break"), isOn: flag(\.goldRetainsBreak)).font(GroupTypography.body).tint(Theme.primary)
+            NineBallFolkBreakPicker(selection: $rules.config.effectiveFolkBreakRule).font(GroupTypography.body).tint(Theme.primary)
             Toggle(billiardsText("handoff"), isOn: flag(\.handoffEnabled)).font(GroupTypography.body).tint(Theme.primary)
         }
         if inlineOpening && rules.playerCount > 1 {
@@ -1073,7 +1075,7 @@ struct GroupBilliardsRulesFields: View {
                 if rules.knownVariant == .folk {
                     Stepper("\(billiardsText("golden")): \(rules.config.goldenNine ?? 4)", value: value(\.goldenNine), in: 1...99)
                     Toggle(billiardsText("all_pay"), isOn: flag(\.smallGoldAllPay))
-                    Toggle(billiardsText("retains_break"), isOn: flag(\.goldRetainsBreak))
+                    NineBallFolkBreakPicker(selection: $rules.config.effectiveFolkBreakRule)
                     Toggle(billiardsText("handoff"), isOn: flag(\.handoffEnabled))
                 } else {
                     Stepper("\(billiardsText("third_foul")): \(rules.config.thirdFoul ?? 10)", value: value(\.thirdFoul), in: 1...99)
@@ -1111,7 +1113,7 @@ extension GroupBilliardsRules {
     @MainActor var summary: String {
         let title = knownVariant?.title ?? billiardsText("unsupported"), c = config
         switch knownVariant {
-        case .folk: return title + " · " + String(format: billiardsText("folk_rules"), playerCount, c.foul ?? 0, c.normalWin ?? 0, c.smallGold ?? 0, c.bigGold ?? 0) + " · " + billiardsText(c.smallGoldAllPay == true ? "all_pay" : "breaker_pays") + " · " + String(format: billiardsText("golden_nine"), c.goldenNine ?? 0) + (c.goldRetainsBreak == true ? " · " + billiardsText("retains_break") : "") + (c.handoffEnabled == true ? " · " + billiardsText("handoff") : "")
+        case .folk: return title + " · " + String(format: billiardsText("folk_rules"), playerCount, c.foul ?? 0, c.normalWin ?? 0, c.smallGold ?? 0, c.bigGold ?? 0) + " · " + billiardsText(c.smallGoldAllPay == true ? "all_pay" : "breaker_pays") + " · " + String(format: billiardsText("golden_nine"), c.goldenNine ?? 0) + " · " + c.effectiveFolkBreakRule.title + (c.handoffEnabled == true ? " · " + billiardsText("handoff") : "")
         case .tournament: return title + " · " + String(format: billiardsText("tournament_rules"), c.totalRacks ?? 0, c.foul ?? 0, c.normalWin ?? 0, c.smallGold ?? 0, c.bigGold ?? 0) + " · \(c.thirdFoul ?? 0) · " + billiardsText(c.breakRule == "alternate" ? "alternate" : "winner_breaks")
         case .eight: return title + " · " + String(format: billiardsText("eight_rules"), c.targetRacks ?? 0, c.handicapRacks ?? 0) + " · " + Self.beneficiaryLabel(c.handicapBeneficiary)
         case .snooker: return title + " · " + String(format: billiardsText("snooker_rules"), c.maxFrames ?? 1)

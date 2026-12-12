@@ -285,7 +285,7 @@ private struct FeedbackErrorStateView: View {
                 .padding(.top, 8)
             Button(action: retry) {
                 Text(NSLocalizedString("feedback_reload", value: "重新加载", comment: ""))
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(Theme.textOnPrimary)
                     .padding(.horizontal, 20)
                     .frame(height: 40)
@@ -961,7 +961,7 @@ struct FeedbackDetailView: View {
                 Task { await sendComment() }
             } label: {
                 Text(NSLocalizedString("feedback_comment_send", value: "发送", comment: ""))
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(canSendComment ? Theme.textOnPrimary : Theme.textSecondary)
                     .padding(.horizontal, 18)
                     .frame(height: 44)

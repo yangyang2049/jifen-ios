@@ -903,8 +903,7 @@ struct SnookerScoreboardView: View {
                         action: dismissFoulPanel,
                         accessibilityIdentifier: "snooker_foul_close"
                     )
-                    .padding(.top, 10)
-                    .padding(.trailing, 12)
+                    .padding([.top, .trailing], 10)
                 }
                 .onTapGesture {}
             }
@@ -926,7 +925,7 @@ struct SnookerScoreboardView: View {
             foulSwitchTurn = switchTurn
         } label: {
             Text(title)
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(selected ? Color.white : Color.white.opacity(0.68))
                 .frame(maxWidth: .infinity)
                 .frame(height: ScoreboardConstants.minimumTouchTarget)

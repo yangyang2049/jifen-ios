@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "Команд: %d";
 "random_team_reselect" = "Снова выберите игроков";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "Период %d";
 "record_recap_round_format" = "Раунд %d";
 "record_recap_frame_format" = "Фрейм %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Весь матч";
 "record_recap_adjustments" = "Корректировки счёта";
 "record_recap_overall" = "Полный повтор матча";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Разбивает следующий за победителем";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Коснитесь счета, чтобы добавить очко";
+"hint_score_badminton" = "Коснитесь левого или правого счета, чтобы добавить 1 очко; зелёный треугольник отмечает подающего";
+"hint_score_pingpong" = "Коснитесь области счёта слева или справа, чтобы добавить очко · Подача (2)";
+"hint_goal" = "Коснитесь области счёта слева или справа, чтобы добавить 1 гол";
+"hint_score_goal" = "Коснитесь области счёта слева или справа, чтобы добавить 1 гол";
+"hint_score_billiards" = "Нажмите левую/правую область счета, чтобы добавить · Используйте редактирование или меню, чтобы исправить, сделать снимок экрана или завершить работу.";
+"hint_rack" = "Счёт";
+"hint_score_rack" = "Коснитесь области счёта слева или справа, чтобы записать партию";
+"hint_adjust" = "Свайп для точной подстройки";
+"hint_adjust_racks" = "Свайп для точной подстройки";
+"hint_swipe" = "На счете: свайп вверх — добавить, вниз — убрать, влево — отменить последний шаг";
+"hint_swipe_racks" = "Проведите вверх, чтобы добавить 1 партию · Проведите вниз, чтобы вычесть 1 партию · Проведите влево, чтобы отменить";
+"hint_double" = "Двойное касание — убрать очко";
+"hint_double_rack" = "Дважды коснитесь той же стороны, чтобы вычесть 1 партию";
+"hint_guard" = "Защита от ложных касаний";
+"hint_deuce" = "10–10 · Подача";
+"hint_deuce_body" = "10–10 · Подача · 1 + 1";
+"hint_match_point" = "Матч-поинт";
+"hint_badminton_win" = "Правила бадминтона сами считают сеты, матч-поинт и окончание матча — без ручного счёта";
+"hint_pingpong_win" = "Партии, геймбол и завершение матча учитываются по правилам настольного тенниса · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Добавленное время";
+"hint_football_clock_body" = "Нажмите на таймер, чтобы приостановить или продолжить отсчёт · Откройте «Добавленное время» в меню справа внизу, выберите длительность, затем отмените или подтвердите";
+"hint_race" = "Гонка до 3";
+"hint_race_body" = "Матч завершается после достижения заданного числа партий";
+"hint_basket_clock" = "Таймер";
+"hint_basket_clock_body" = "Нажмите на таймер, чтобы приостановить или продолжить отсчёт · 04:00 / 24";
+"hint_basket_score" = "Счёт";
+"hint_basket_score_body" = "Нажмите +1, +2 или +3 для нужной команды · Проведите влево, чтобы отменить";
+"hint_basket_foul" = "Фолы";
+"hint_basket_foul_body" = "Коснитесь области фолов, чтобы добавить фол; удерживайте, чтобы удалить один · 5 = BONUS";
+"hint_basket_timeout" = "Тайм-аут";
+"hint_basket_timeout_body" = "Подтвердить тайм-аут · Нажмите центральную кнопку воспроизведения, чтобы продолжить";
+"hint_basket_whistle" = "Свисток";
+"hint_basket_whistle_body" = "Свисток · Пауза · 04:00 / 24";
+"hint_won" = "Победитель · Красный %1$d–%2$d";
+"hint_replay" = "Начать заново";
+"scoring_room_entry_hint" = "Управление комнатой и связь";
+
+"search_projects" = "Поиск видов спорта";
+"scoring_room_project_not_ready" = "Игра ещё не готова. Повторите попытку чуть позже.";

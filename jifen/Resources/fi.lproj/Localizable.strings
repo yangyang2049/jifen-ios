@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d joukkuetta";
 "random_team_reselect" = "Valitse pelaajat uudelleen";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "Jakso %d";
 "record_recap_round_format" = "Kierros %d";
 "record_recap_frame_format" = "Freimi %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Täysi ottelu";
 "record_recap_adjustments" = "Pisteiden säädöt";
 "record_recap_overall" = "Koko ottelun uusinta";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Voittajaa seuraava pelaaja avaa";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Lisää piste koskettamalla pistealuetta";
+"hint_score_badminton" = "Lisää 1 piste koskettamalla vasenta tai oikeaa pistealuetta; vihreä kolmio merkitsee syöttäjää";
+"hint_score_pingpong" = "Lisää napauttamalla vasenta/oikeaa tulosaluetta · Syöttö (2)";
+"hint_goal" = "Napauta vasenta/oikeaa tulosaluetta lisätäksesi 1 maalin";
+"hint_score_goal" = "Napauta vasenta/oikeaa tulosaluetta lisätäksesi 1 maalin";
+"hint_score_billiards" = "Lisää napauttamalla vasenta/oikeaa tulosaluetta · Korjaa, ota kuvakaappaus tai viimeistele muokkaa tai valikkoa";
+"hint_rack" = "Pisteet";
+"hint_score_rack" = "Kirjaa freimi napauttamalla vasenta/oikeaa pistealuetta";
+"hint_adjust" = "Säädä pyyhkäisemällä";
+"hint_adjust_racks" = "Säädä pyyhkäisemällä";
+"hint_swipe" = "Pyyhkäise ylös lisätäksesi, alas vähentääksesi ja vasemmalle kumotaksesi viimeisen toiminnon";
+"hint_swipe_racks" = "Lisää 1 freimi pyyhkäisemällä ylös · Vähennä 1 freimi pyyhkäisemällä alas · Kumoa pyyhkäisemällä vasemmalle";
+"hint_double" = "Vähennä kaksoisnapauttamalla";
+"hint_double_rack" = "Kaksoisnapauta samaa puolta vähentääksesi 1 freimin";
+"hint_guard" = "Kosketussuoja";
+"hint_deuce" = "10–10 · Syöttö";
+"hint_deuce_body" = "10–10 · Syöttö · 1 + 1";
+"hint_match_point" = "Eräpallo";
+"hint_badminton_win" = "Sulkapallon säännöt ratkaisevat erät, eräpallon ja ottelun lopun automaattisesti, ilman manuaalista laskentaa";
+"hint_pingpong_win" = "Erät, eräpallot ja ottelun päättyminen noudattavat pöytätennissääntöjä · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Lisäaika";
+"hint_football_clock_body" = "Napauta kelloa keskeyttääksesi tai jatkaaksesi ajoitusta · Avaa Lisäaika oikeasta alakulmasta, valitse kesto ja kumoa tai vahvista";
+"hint_race" = "Voittoja 3";
+"hint_race_body" = "Ottelu päättyy, kun tavoiteltu freimimäärä saavutetaan";
+"hint_basket_clock" = "Ajastin";
+"hint_basket_clock_body" = "Napauta kelloa keskeyttääksesi tai jatkaaksesi ajoitusta · 04:00 / 24";
+"hint_basket_score" = "Pisteet";
+"hint_basket_score_body" = "Napauta +1, +2 tai +3 joukkueelle · Kumoa pyyhkäisemällä vasemmalle";
+"hint_basket_foul" = "Virheet";
+"hint_basket_foul_body" = "Lisää virhe napauttamalla virhealuetta; poista yksi painamalla pitkään · 5 = BONUS";
+"hint_basket_timeout" = "Aikalisä";
+"hint_basket_timeout_body" = "Vahvista aikalisä · Napauta keskimmäistä toistopainiketta jatkaaksesi";
+"hint_basket_whistle" = "Pilli";
+"hint_basket_whistle_body" = "Pilli · Keskeytä · 04:00 / 24";
+"hint_won" = "Voittaja · Punainen %1$d–%2$d";
+"hint_replay" = "Käynnistä uudelleen";
+"scoring_room_entry_hint" = "Huoneen hallinta ja yhteyden tila";
+
+"search_projects" = "Hae lajeja";
+"scoring_room_project_not_ready" = "Peli ei ole vielä valmis. Yritä hetken kuluttua uudelleen.";

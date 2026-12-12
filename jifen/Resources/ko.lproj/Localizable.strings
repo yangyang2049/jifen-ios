@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d 팀";
 "random_team_reselect" = "선수 다시 선택";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "%d쿼터";
 "record_recap_round_format" = "%d라운드";
 "record_recap_frame_format" = "%d프레임";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "전체 경기";
 "record_recap_adjustments" = "점수 조정";
 "record_recap_overall" = "전체 경기 다시보기";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "승자 다음 순서의 선수가 브레이크";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "점수 영역을 탭하여 추가";
+"hint_score_badminton" = "좌우 점수 영역을 탭하면 해당 쪽이 1점 추가. 초록 삼각형이 서브 쪽";
+"hint_score_pingpong" = "왼쪽/오른쪽 점수 영역을 탭하여 득점 · 서브 (2)";
+"hint_goal" = "왼쪽/오른쪽 점수 영역을 탭하여 1골 추가";
+"hint_score_goal" = "왼쪽/오른쪽 점수 영역을 탭하여 1골 추가";
+"hint_score_billiards" = "왼쪽/오른쪽 점수 영역을 탭하여 득점 · 편집 또는 메뉴에서 점수 수정, 스크린샷 저장 또는 경기 종료";
+"hint_rack" = "점수";
+"hint_score_rack" = "왼쪽/오른쪽 점수 영역을 탭하여 프레임 기록";
+"hint_adjust" = "스와이프로 미세 조정";
+"hint_adjust_racks" = "스와이프로 미세 조정";
+"hint_swipe" = "점수 영역에서 위로 스와이프로 추가, 아래로 감소, 왼쪽으로 직전 취소";
+"hint_swipe_racks" = "위로 쓸어 1프레임 추가 · 아래로 쓸어 1프레임 차감 · 왼쪽으로 쓸어 실행 취소";
+"hint_double" = "더블 탭으로 감소";
+"hint_double_rack" = "같은 쪽을 두 번 탭하여 1프레임 차감";
+"hint_guard" = "오탭 방지";
+"hint_deuce" = "10–10 · 서브";
+"hint_deuce_body" = "10–10 · 서브 · 1 + 1";
+"hint_match_point" = "매치 포인트";
+"hint_badminton_win" = "배드민턴 규칙으로 세트 점수·매치 포인트·경기 종료 자동 처리, 수동 세트 조정 불필요";
+"hint_pingpong_win" = "탁구 규칙에 따라 게임 점수, 게임 포인트 및 경기 종료를 자동 처리 · 10–10, 11–10, 12–10";
+"hint_football_clock" = "추가 시간";
+"hint_football_clock_body" = "경기 시간을 탭하여 타이머 일시 정지 또는 재개 · 오른쪽 아래 메뉴에서 ‘추가 시간’을 열고 시간을 선택한 후 취소하거나 확정";
+"hint_race" = "선취 3";
+"hint_race_body" = "목표 프레임 수에 도달하면 경기 종료";
+"hint_basket_clock" = "타이머";
+"hint_basket_clock_body" = "경기 시간을 탭하여 타이머 일시 정지 또는 재개 · 04:00 / 24";
+"hint_basket_score" = "점수";
+"hint_basket_score_body" = "해당 팀의 +1, +2 또는 +3 버튼을 탭하여 득점 · 왼쪽으로 쓸어 실행 취소";
+"hint_basket_foul" = "파울";
+"hint_basket_foul_body" = "파울 영역을 탭하여 파울 추가, 길게 눌러 1개 차감 · 5 = BONUS";
+"hint_basket_timeout" = "타임아웃";
+"hint_basket_timeout_body" = "타임아웃 확인 · 다시 시작하려면 가운데 재생 버튼을 탭하세요.";
+"hint_basket_whistle" = "호루라기";
+"hint_basket_whistle_body" = "호루라기 · 일시 정지 · 04:00 / 24";
+"hint_won" = "승자 · 빨강 %1$d–%2$d";
+"hint_replay" = "다시 시작";
+"scoring_room_entry_hint" = "방 관리 및 연결 상태";
+
+"search_projects" = "종목 검색";
+"scoring_room_project_not_ready" = "아직 경기가 준비되지 않았습니다. 잠시 후 다시 시도해 주세요.";

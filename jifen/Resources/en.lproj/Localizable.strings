@@ -2634,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Next seat after winner breaks";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3281,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Tap to score";
+"hint_score_badminton" = "Tap a score to add a point. The green triangle points to the winner of the rally, who serves next.";
+"hint_score_pingpong" = "Tap a score to add a point. The green triangle marks the server. Serve changes every two points.";
+"hint_goal" = "Record a goal";
+"hint_score_goal" = "Tap the score of the team that scored to add a goal.";
+"hint_score_billiards" = "Tap a score to add a point. Use edit mode to correct a score.";
+"hint_rack" = "Record a rack";
+"hint_score_rack" = "After each rack, tap the winning side to add a rack.";
+"hint_adjust" = "Adjust the score";
+"hint_adjust_racks" = "Adjust the rack count";
+"hint_swipe" = "Swipe up on a score to add a point or down to subtract one. Swipe left to undo.";
+"hint_swipe_racks" = "Swipe up to add a rack or down to subtract one. Swipe left to undo.";
+"hint_double" = "Double-tap to subtract";
+"hint_double_rack" = "Double-tap to remove a rack";
+"hint_guard" = "Prevent accidental taps";
+"hint_deuce" = "Serving after 10–10";
+"hint_deuce_body" = "After 10–10, the green triangle switches sides after every point.";
+"hint_match_point" = "Match point";
+"hint_badminton_win" = "Red leads by one game in a best of three. At 20–18, one more point wins the match.";
+"hint_pingpong_win" = "Red leads 2–0 in games. From 10–10, one point gives Red match point. A two-point lead wins.";
+"hint_football_clock" = "Clock and injury time";
+"hint_football_clock_body" = "Tap the clock to pause or resume. Set injury time in the bottom-right menu. Yellow shows elapsed injury time.";
+"hint_race" = "Reach the target to win";
+"hint_race_body" = "In a race to 3, the match ends as soon as one side wins 3 racks.";
+"hint_basket_clock" = "Start the game clock";
+"hint_basket_clock_body" = "Tap Play in the center to start the game and shot clocks. Tap again to pause both.";
+"hint_basket_score" = "Score and undo";
+"hint_basket_score_body" = "Tap +1, +2 or +3 to score. The shot clock resets to 24 seconds. Swipe left to undo.";
+"hint_basket_foul" = "Record a foul";
+"hint_basket_foul_body" = "Tap Fouls to add one and stop both clocks. Hold to remove one. Five lit dots show BONUS.";
+"hint_basket_timeout" = "Call a timeout";
+"hint_basket_timeout_body" = "Tap Timeout, then confirm to use one timeout and start the countdown. Tap Play to resume.";
+"hint_basket_whistle" = "Whistle to stop the clocks";
+"hint_basket_whistle_body" = "Tap the bottom-right whistle to stop both clocks. Tap Play to resume.";
+"hint_won" = "Red wins %1$d–%2$d";
+"hint_replay" = "Replay demo";
+"scoring_room_entry_hint" = "Room controls and connection status";
+
+"search_projects" = "Search sports";
+"scoring_room_project_not_ready" = "The game isn’t ready yet. Try again in a moment.";

@@ -65,6 +65,22 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(points.foul, 1)
         XCTAssertFalse(points.smallGoldAllPay)
         XCTAssertTrue(points.goldRetainsBreak)
+        XCTAssertEqual(points.effectiveFolkBreakRule, .winner)
+    }
+
+    func testNineBallFolkBreakRuleThroughGroupSetup() throws {
+        for count in 2...4 {
+            var rules = GroupBilliardsRules.defaults(.folk, count: count)
+            XCTAssertEqual(rules.config.effectiveFolkBreakRule, .winner)
+            for rule in NineBallFolkBreakRule.allCases {
+                rules.config.effectiveFolkBreakRule = rule
+                let setup = try rules.setup(names: Array(["A", "B", "C", "D"].prefix(count)))
+                let decoded = try JSONDecoder().decode(SportsSetupResult.self, from: JSONEncoder().encode(setup))
+                guard case let .nineBall(_, points) = decoded.billiardsConfiguration(for: .nineBall) else { return XCTFail() }
+                XCTAssertEqual(points.effectiveFolkBreakRule, rule)
+                XCTAssertEqual(points.goldRetainsBreak, rule != .next)
+            }
+        }
     }
 
     func testNineBallSetupOptionsRoundTripWithoutChangingLegacyPointValues() throws {
@@ -84,6 +100,7 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(points.goldenNine, 8, "Explicit saved/custom values are not rewritten")
         XCTAssertTrue(points.smallGoldAllPay)
         XCTAssertFalse(points.goldRetainsBreak)
+        XCTAssertEqual(points.effectiveFolkBreakRule, .next)
     }
 
     // MARK: - Match feature matrix (对齐安卓 SportsSetupMatchFeatures)
@@ -833,6 +850,7 @@ final class SportsSetupDraftTests: XCTestCase {
     func testNineBallCasualPresetRespectsSelectedPointScheme() {
         let preset = NineBallSetupFamily.folk.preset(scheme: .classic)
         XCTAssertEqual(preset.pointScheme, .classic)
+        XCTAssertEqual(preset.effectiveFolkBreakRule, .winner)
         XCTAssertEqual(preset.bigGold, 7)
         XCTAssertEqual(preset.goldenNine, 3)
     }

@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d அணிகள்";
 "random_team_reselect" = "பிளேயர்களை மீண்டும் தேர்வு செய்யவும்";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "காலம் %d";
 "record_recap_round_format" = "சுற்று %d";
 "record_recap_frame_format" = "ஃப்ரேம் %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "முழுப் போட்டி";
 "record_recap_adjustments" = "மதிப்பெண் சரிசெய்தல்";
 "record_recap_overall" = "முழு மேட்ச் ரீப்ளே";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "வெற்றியாளருக்கு அடுத்தவர் பிரேக் செய்கிறார்";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "புள்ளி சேர்க்க ஸ்கோர் பக்கத்தைத் தட்டவும்";
+"hint_score_badminton" = "1 புள்ளி சேர்க்க இடது அல்லது வலது ஸ்கோர் பகுதியைத் தட்டவும்; பச்சை முக்கோணம் சர்வ் செய்பவரைக் குறிக்கும்";
+"hint_score_pingpong" = "சேர்க்க இடது/வலது மதிப்பெண் பகுதியைத் தட்டவும் · சர்வ் (2)";
+"hint_goal" = "1 கோலைச் சேர்க்க இடது/வலது ஸ்கோர் பகுதியைத் தட்டவும்";
+"hint_score_goal" = "1 கோலைச் சேர்க்க இடது/வலது ஸ்கோர் பகுதியைத் தட்டவும்";
+"hint_score_billiards" = "சேர்க்க இடது/வலது மதிப்பெண் பகுதியைத் தட்டவும் · திருத்த, ஸ்கிரீன்ஷாட் அல்லது முடிக்க திருத்தம் அல்லது மெனுவைப் பயன்படுத்தவும்";
+"hint_rack" = "ஸ்கோர்";
+"hint_score_rack" = "ரேக்கை பதிவு செய்ய இடது/வலது மதிப்பெண் பகுதியைத் தட்டவும்";
+"hint_adjust" = "ஸ்வைப் செய்து நுட்பமாகச் சரிசெய்யவும்";
+"hint_adjust_racks" = "ஸ்வைப் செய்து நுட்பமாகச் சரிசெய்யவும்";
+"hint_swipe" = "மேல்நோக்கி ஸ்வைப் செய்தால் புள்ளி சேரும், கீழ்நோக்கிச் செய்தால் குறையும், இடதுநோக்கிச் செய்தால் கடைசிச் செயல் திரும்பக் கிடைக்கும்";
+"hint_swipe_racks" = "1 ரேக்கைச் சேர்க்க மேலே ஸ்வைப் செய்யவும் · 1 ரேக்கைக் கழிக்க கீழே ஸ்வைப் செய்யவும் · செயல்தவிர்க்க இடதுபுறமாக ஸ்வைப் செய்யவும்";
+"hint_double" = "குறைய இரட்டைத் தட்டவும்";
+"hint_double_rack" = "1 ரேக்கைக் கழிக்க அதே பக்கத்தை இருமுறை தட்டவும்";
+"hint_guard" = "தொடுதல் பாதுகாப்பு";
+"hint_deuce" = "10–10 · சர்வ்";
+"hint_deuce_body" = "10–10 · சர்வ் · 1 + 1";
+"hint_match_point" = "கேம் பாயிண்ட்";
+"hint_badminton_win" = "பேட்மிண்டன் விதிகளின்படி செட்கள், கேம் பாயிண்ட் மற்றும் போட்டி முடிவு தானாகக் கணக்கிடப்படும் — கைமுறை கணக்கு தேவையில்லை";
+"hint_pingpong_win" = "செட்கள், கேம் பாயிண்ட் மற்றும் ஆட்ட முடிவு டேபிள் டென்னிஸ் விதிகளின்படி அமையும் · 10–10, 11–10, 12–10";
+"hint_football_clock" = "நிறுத்த நேரம்";
+"hint_football_clock_body" = "நேரத்தை இடைநிறுத்த அல்லது மீண்டும் தொடங்க கடிகாரத்தைத் தட்டவும் · கீழ் வலது மெனுவிலிருந்து காயம் நேரத்தைத் திறந்து, கால அளவைத் தேர்வுசெய்து, செயல்தவிர்க்கவும் அல்லது உறுதிப்படுத்தவும்";
+"hint_race" = "ரேஸ் டூ 3";
+"hint_race_body" = "போட்டி இலக்கு ரேக்குகளால் முடிவடைகிறது";
+"hint_basket_clock" = "டைமர்";
+"hint_basket_clock_body" = "நேரத்தை இடைநிறுத்த அல்லது மீண்டும் தொடங்க கடிகாரத்தைத் தட்டவும் · 04:00 / 24";
+"hint_basket_score" = "மதிப்பெண்";
+"hint_basket_score_body" = "அணிக்கு +1, +2 அல்லது +3 என்பதைத் தட்டவும் · செயல்தவிர்க்க இடதுபுறமாக ஸ்வைப் செய்யவும்";
+"hint_basket_foul" = "தவறுகள்";
+"hint_basket_foul_body" = "ஃபவுல் சேர்க்க, ஃபவுல் பகுதியைத் தட்டவும்; ஒன்றை அகற்ற நீண்ட நேரம் அழுத்தவும் · 5 = BONUS";
+"hint_basket_timeout" = "டைம்அவுட்";
+"hint_basket_timeout_body" = "டைம்அவுட்டை உறுதிப்படுத்தவும் · மீண்டும் தொடங்க சென்டர் பிளே பட்டனைத் தட்டவும்";
+"hint_basket_whistle" = "விசில்";
+"hint_basket_whistle_body" = "விசில் · இடைநிறுத்தம் · 04:00 / 24";
+"hint_won" = "வெற்றியாளர் · சிவப்பு %1$d–%2$d";
+"hint_replay" = "மறுதொடக்கம்";
+"scoring_room_entry_hint" = "அறைக் கட்டுப்பாடு மற்றும் இணைப்பு நிலை";
+
+"search_projects" = "விளையாட்டுகளைத் தேடு";
+"scoring_room_project_not_ready" = "விளையாட்டு இன்னும் தயாராகவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயலவும்.";

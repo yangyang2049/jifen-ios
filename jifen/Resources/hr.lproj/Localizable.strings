@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d timova";
 "random_team_reselect" = "Ponovo odaberite igrače";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "Razdoblje %d";
 "record_recap_round_format" = "Runda %d";
 "record_recap_frame_format" = "Partija %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Cijela utakmica";
 "record_recap_adjustments" = "Prilagodbe rezultata";
 "record_recap_overall" = "Ponavljanje cijelog meča";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Razbija igrač nakon pobjednika";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Dodirnite stranu rezultata da dodate bod";
+"hint_score_badminton" = "Dodirnite lijevu ili desnu stranu rezultata za +1 za tog igrača; zeleni trokut označava onoga koji servira";
+"hint_score_pingpong" = "Dodirnite lijevo/desno područje rezultata za dodavanje boda · Servis (2)";
+"hint_goal" = "Dodirnite lijevo/desno područje rezultata za dodavanje 1 gola";
+"hint_score_goal" = "Dodirnite lijevo/desno područje rezultata za dodavanje 1 gola";
+"hint_score_billiards" = "Dodirnite lijevo/desno područje rezultata za dodavanje · Koristite uređivanje ili izbornik za ispravljanje, snimku zaslona ili dovršetak";
+"hint_rack" = "Rezultat";
+"hint_score_rack" = "Dodirnite lijevo/desno područje rezultata za bilježenje partije";
+"hint_adjust" = "Povlačenjem fino namijesti";
+"hint_adjust_racks" = "Povlačenjem fino namijesti";
+"hint_swipe" = "Povuci gore za dodavanje, dolje za oduzimanje, lijevo za poništavanje zadnjeg koraka";
+"hint_swipe_racks" = "Povucite prema gore za dodavanje 1 partije · Povucite prema dolje za oduzimanje 1 partije · Povucite ulijevo za poništavanje";
+"hint_double" = "Dvaput dodirnite za oduzimanje";
+"hint_double_rack" = "Dvaput dodirnite istu stranu za oduzimanje 1 partije";
+"hint_guard" = "Zaštita od krivog dodira";
+"hint_deuce" = "10–10 · Servis";
+"hint_deuce_body" = "10–10 · Servis · 1 + 1";
+"hint_match_point" = "Set-lopta";
+"hint_badminton_win" = "Pravila badmintona automatski određuju setove, set-lopte i kraj utakmice — bez ručnog brojanja";
+"hint_pingpong_win" = "Setovi, set-lopte i završetak slijede pravila stolnog tenisa · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Sudačka nadoknada";
+"hint_football_clock_body" = "Dodirnite sat za pauziranje ili nastavak mjerenja vremena · U donjem desnom izborniku otvorite Sudačka nadoknada, odaberite trajanje pa poništite ili potvrdite";
+"hint_race" = "Utrka do 3";
+"hint_race_body" = "Utakmica završava na ciljanom broju partija";
+"hint_basket_clock" = "Odbrojavanje";
+"hint_basket_clock_body" = "Dodirnite sat za pauziranje ili nastavak mjerenja vremena · 04:00 / 24";
+"hint_basket_score" = "Rezultat";
+"hint_basket_score_body" = "Dodirnite +1, +2 ili +3 za tim · Povucite ulijevo za poništavanje";
+"hint_basket_foul" = "Prekršaji";
+"hint_basket_foul_body" = "Dodirnite područje prekršaja za dodavanje prekršaja; pritisnite i držite za uklanjanje · 5 = BONUS";
+"hint_basket_timeout" = "Minuta odmora";
+"hint_basket_timeout_body" = "Potvrdi minutu odmora · Dodirnite središnji gumb za reprodukciju za nastavak";
+"hint_basket_whistle" = "Zvižduk";
+"hint_basket_whistle_body" = "Zvižduk · Stanka · 04:00 / 24";
+"hint_won" = "Pobjednik · Crveno %1$d–%2$d";
+"hint_replay" = "Ponovno pokreni";
+"scoring_room_entry_hint" = "Upravljanje sobom i stanje veze";
+
+"search_projects" = "Pretraži sportove";
+"scoring_room_project_not_ready" = "Igra još nije spremna. Pokušajte ponovno za nekoliko trenutaka.";

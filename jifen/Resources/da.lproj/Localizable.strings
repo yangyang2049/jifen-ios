@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d Hold";
 "random_team_reselect" = "Vælg spillere igen";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "Periode %d";
 "record_recap_round_format" = "Runde %d";
 "record_recap_frame_format" = "Frame %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Hele kampen";
 "record_recap_adjustments" = "Scorejusteringer";
 "record_recap_overall" = "Gennemgang af hele kampen";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Spilleren efter vinderen lægger ud";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Tryk på siden for at tilføje et point";
+"hint_score_badminton" = "Tryk på venstre eller højre scoreområde for at lægge 1 til på den side; den grønne trekant markerer, hvem der serverer";
+"hint_score_pingpong" = "Tryk på venstre/højre scoreområde for at tilføje · Serve (2)";
+"hint_goal" = "Tryk på venstre/højre scoreområde for at tilføje 1 mål";
+"hint_score_goal" = "Tryk på venstre/højre scoreområde for at tilføje 1 mål";
+"hint_score_billiards" = "Tryk på venstre/højre scoreområde for at tilføje · Brug redigering eller menu til at rette, screenshotte eller afslutte";
+"hint_rack" = "Score";
+"hint_score_rack" = "Tryk på venstre/højre pointområde for at registrere en frame";
+"hint_adjust" = "Stryg for at finjustere";
+"hint_adjust_racks" = "Stryg for at finjustere";
+"hint_swipe" = "Stryg op for at lægge til, ned for at trække fra og til venstre for at fortryde sidste trin";
+"hint_swipe_racks" = "Stryg op for at tilføje 1 frame · Stryg ned for at trække 1 frame fra · Stryg til venstre for at fortryde";
+"hint_double" = "Dobbelttryk for at trække fra";
+"hint_double_rack" = "Tryk to gange på samme side for at trække 1 frame fra";
+"hint_guard" = "Beskyttelse mod forkerte tryk";
+"hint_deuce" = "10–10 · Serve";
+"hint_deuce_body" = "10–10 · Serve · 1 + 1";
+"hint_match_point" = "Sætbold";
+"hint_badminton_win" = "Badmintonreglerne afgør sæt, sætbold og kampafslutning automatisk, uden manuel tælling";
+"hint_pingpong_win" = "Sæt, game point og finish følger bordtennisreglerne · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Tillægstid";
+"hint_football_clock_body" = "Tryk på uret for at pause eller genoptage timing · Åbn tillægstid fra menuen nederst til højre, vælg en varighed, og fortryd eller bekræft";
+"hint_race" = "Løb til 3";
+"hint_race_body" = "Kampen slutter, når det krævede antal frames er nået";
+"hint_basket_clock" = "Timer";
+"hint_basket_clock_body" = "Tryk på uret for at pause eller genoptage timing · 04:00 / 24";
+"hint_basket_score" = "Resultat";
+"hint_basket_score_body" = "Tryk på +1, +2 eller +3 for holdet · Stryg til venstre for at fortryde";
+"hint_basket_foul" = "Forseelser";
+"hint_basket_foul_body" = "Tryk på foulområdet for at tilføje en foul; tryk længe for at fjerne en · 5 = BONUS";
+"hint_basket_timeout" = "Timeout";
+"hint_basket_timeout_body" = "Bekræft timeout · Tryk på den midterste afspilningsknap for at genoptage";
+"hint_basket_whistle" = "Fløjte";
+"hint_basket_whistle_body" = "Fløjte · Pause · 04:00 / 24";
+"hint_won" = "Vinder · Rød %1$d–%2$d";
+"hint_replay" = "Genstart";
+"scoring_room_entry_hint" = "Rumstyring og forbindelsesstatus";
+
+"search_projects" = "Søg efter sportsgrene";
+"scoring_room_project_not_ready" = "Spillet er ikke klar endnu. Prøv igen om lidt.";

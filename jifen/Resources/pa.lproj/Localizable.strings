@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d ਟੀਮਾਂ";
 "random_team_reselect" = "ਖਿਡਾਰੀਆਂ ਨੂੰ ਦੁਬਾਰਾ ਚੁਣੋ";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "ਮਿਆਦ %d";
 "record_recap_round_format" = "ਦੌਰ %d";
 "record_recap_frame_format" = "ਫਰੇਮ %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "ਪੂਰਾ ਮੈਚ";
 "record_recap_adjustments" = "ਸਕੋਰ ਐਡਜਸਟਮੈਂਟ";
 "record_recap_overall" = "ਪੂਰਾ ਮੈਚ ਰੀਪਲੇ";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "ਜੇਤੂ ਤੋਂ ਅਗਲਾ ਖਿਡਾਰੀ ਬ੍ਰੇਕ ਕਰੇ";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "ਅੰਕ ਜੋੜਨ ਲਈ ਸਕੋਰ ਵਾਲੇ ਪਾਸੇ ਟੈਪ ਕਰੋ";
+"hint_score_badminton" = "ਉਸ ਪਾਸੇ 1 ਅੰਕ ਜੋੜਨ ਲਈ ਖੱਬਾ ਜਾਂ ਸੱਜਾ ਸਕੋਰ ਖੇਤਰ ਟੈਪ ਕਰੋ; ਹਰਾ ਤਿਕੋਣ ਸਰਵ ਕਰ ਰਹੇ ਪਾਸੇ ਨੂੰ ਦਰਸਾਉਂਦਾ ਹੈ";
+"hint_score_pingpong" = "ਜੋੜਨ ਲਈ ਖੱਬੇ/ਸੱਜੇ ਸਕੋਰ ਖੇਤਰ 'ਤੇ ਟੈਪ ਕਰੋ · ਸਰਵ (2)";
+"hint_goal" = "1 ਗੋਲ ਜੋੜਨ ਲਈ ਖੱਬੇ/ਸੱਜੇ ਸਕੋਰ ਖੇਤਰ 'ਤੇ ਟੈਪ ਕਰੋ";
+"hint_score_goal" = "1 ਗੋਲ ਜੋੜਨ ਲਈ ਖੱਬੇ/ਸੱਜੇ ਸਕੋਰ ਖੇਤਰ 'ਤੇ ਟੈਪ ਕਰੋ";
+"hint_score_billiards" = "ਜੋੜਨ ਲਈ ਖੱਬੇ/ਸੱਜੇ ਸਕੋਰ ਖੇਤਰ 'ਤੇ ਟੈਪ ਕਰੋ · ਠੀਕ ਕਰਨ, ਸਕਰੀਨਸ਼ਾਟ ਕਰਨ ਜਾਂ ਪੂਰਾ ਕਰਨ ਲਈ ਸੰਪਾਦਨ ਜਾਂ ਮੀਨੂ ਦੀ ਵਰਤੋਂ ਕਰੋ";
+"hint_rack" = "ਸਕੋਰ";
+"hint_score_rack" = "ਰੈਕ ਨੂੰ ਰਿਕਾਰਡ ਕਰਨ ਲਈ ਖੱਬੇ/ਸੱਜੇ ਸਕੋਰ ਖੇਤਰ 'ਤੇ ਟੈਪ ਕਰੋ";
+"hint_adjust" = "ਬਰੀਕ ਬਦਲਾਵ ਲਈ ਸਵਾਈਪ ਕਰੋ";
+"hint_adjust_racks" = "ਬਰੀਕ ਬਦਲਾਵ ਲਈ ਸਵਾਈਪ ਕਰੋ";
+"hint_swipe" = "ਵਧਾਉਣ ਲਈ ਉੱਪਰ, ਘਟਾਉਣ ਲਈ ਹੇਠਾਂ ਅਤੇ ਪਿਛਲਾ ਕਦਮ ਵਾਪਸ ਲੈਣ ਲਈ ਖੱਬੇ ਪਾਸੇ ਸਵਾਈਪ ਕਰੋ";
+"hint_swipe_racks" = "1 ਰੈਕ ਜੋੜਨ ਲਈ ਉੱਪਰ ਵੱਲ ਸਵਾਈਪ ਕਰੋ · 1 ਰੈਕ ਨੂੰ ਘਟਾਉਣ ਲਈ ਹੇਠਾਂ ਵੱਲ ਸਵਾਈਪ ਕਰੋ · ਅਣਕੀਤਾ ਕਰਨ ਲਈ ਖੱਬੇ ਪਾਸੇ ਸਵਾਈਪ ਕਰੋ";
+"hint_double" = "ਘਟਾਉਣ ਲਈ ਡਬਲ-ਟੈਪ ਕਰੋ";
+"hint_double_rack" = "1 ਰੈਕ ਨੂੰ ਘਟਾਉਣ ਲਈ ਉਸੇ ਪਾਸੇ ਡਬਲ-ਟੈਪ ਕਰੋ";
+"hint_guard" = "ਟਚ ਸੁਰੱਖਿਆ";
+"hint_deuce" = "10–10 · ਸਰਵ";
+"hint_deuce_body" = "10–10 · ਸਰਵ · 1 + 1";
+"hint_match_point" = "ਗੇਮ ਪੁਆਇੰਟ";
+"hint_badminton_win" = "ਬੈਡਮਿੰਟਨ ਦੇ ਨਿਯਮ ਸੈੱਟ, ਗੇਮ ਪੁਆਇੰਟ ਅਤੇ ਮੈਚ ਦਾ ਫ਼ੈਸਲਾ ਆਪੇ ਕਰ ਲੈਂਦੇ ਹਨ — ਤੁਹਾਨੂੰ ਕੁਝ ਵੀ ਗਿਣਨਾ ਨਹੀਂ ਪਵੇਗਾ";
+"hint_pingpong_win" = "ਸੈੱਟ, ਗੇਮ ਪੁਆਇੰਟ, ਅਤੇ ਟੇਬਲ ਟੈਨਿਸ ਨਿਯਮਾਂ ਦੀ ਪਾਲਣਾ ਕਰੋ · 10–10, 11–10, 12–10";
+"hint_football_clock" = "ਸਟਾਪੇਜ ਟਾਈਮ";
+"hint_football_clock_body" = "ਸਮਾਂ ਰੋਕਣ ਜਾਂ ਮੁੜ ਸ਼ੁਰੂ ਕਰਨ ਲਈ ਘੜੀ 'ਤੇ ਟੈਪ ਕਰੋ · ਹੇਠਾਂ-ਸੱਜੇ ਮੀਨੂ ਤੋਂ ਸੱਟ ਲੱਗਣ ਦਾ ਸਮਾਂ ਖੋਲ੍ਹੋ, ਇੱਕ ਮਿਆਦ ਚੁਣੋ, ਫਿਰ ਅਣਡੂ ਜਾਂ ਪੁਸ਼ਟੀ ਕਰੋ";
+"hint_race" = "ਰੇਸ ਟੂ 3";
+"hint_race_body" = "ਮੈਚ ਟਾਰਗੇਟ ਰੈਕ ਦੁਆਰਾ ਸਮਾਪਤ ਹੁੰਦਾ ਹੈ";
+"hint_basket_clock" = "ਟਾਈਮਰ";
+"hint_basket_clock_body" = "ਸਮਾਂ ਰੋਕਣ ਜਾਂ ਮੁੜ ਸ਼ੁਰੂ ਕਰਨ ਲਈ ਘੜੀ 'ਤੇ ਟੈਪ ਕਰੋ · 04:00 / 24";
+"hint_basket_score" = "ਸਕੋਰ";
+"hint_basket_score_body" = "ਟੀਮ ਲਈ +1, +2, ਜਾਂ +3 'ਤੇ ਟੈਪ ਕਰੋ · ਅਣਕੀਤਾ ਕਰਨ ਲਈ ਖੱਬੇ ਪਾਸੇ ਸਵਾਈਪ ਕਰੋ";
+"hint_basket_foul" = "ਫਾਊਲ";
+"hint_basket_foul_body" = "ਫਾਊਲ ਜੋੜਨ ਲਈ ਫਾਊਲ ਖੇਤਰ 'ਤੇ ਟੈਪ ਕਰੋ; ਇੱਕ ਨੂੰ ਹਟਾਉਣ ਲਈ ਲੰਬੇ ਸਮੇਂ ਲਈ ਦਬਾਓ · 5 = BONUS";
+"hint_basket_timeout" = "ਟਾਈਮਆਉਟ";
+"hint_basket_timeout_body" = "ਟਾਈਮਆਉਟ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ · ਮੁੜ ਸ਼ੁਰੂ ਕਰਨ ਲਈ ਸੈਂਟਰ ਪਲੇ ਬਟਨ 'ਤੇ ਟੈਪ ਕਰੋ";
+"hint_basket_whistle" = "ਸੀਟੀ";
+"hint_basket_whistle_body" = "ਸੀਟੀ · ਰੋਕੋ · 04:00 / 24";
+"hint_won" = "ਜੇਤੂ · ਲਾਲ %1$d–%2$d";
+"hint_replay" = "ਮੁੜ-ਚਾਲੂ ਕਰੋ";
+"scoring_room_entry_hint" = "ਰੂਮ ਕੰਟਰੋਲ ਅਤੇ ਕਨੈਕਸ਼ਨ ਦੀ ਸਥਿਤੀ";
+
+"search_projects" = "ਖੇਡਾਂ ਖੋਜੋ";
+"scoring_room_project_not_ready" = "ਖੇਡ ਹਾਲੇ ਤਿਆਰ ਨਹੀਂ ਹੈ। ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।";

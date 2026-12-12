@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d ทีม";
 "random_team_reselect" = "เลือกผู้เล่นอีกครั้ง";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "ควอเตอร์ %d";
 "record_recap_round_format" = "รอบ %d";
 "record_recap_frame_format" = "เฟรม %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "แมตช์เต็ม";
 "record_recap_adjustments" = "ปรับคะแนน";
 "record_recap_overall" = "รีเพลย์แบบเต็มแมตช์";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "ผู้เล่นถัดจากผู้ชนะเป็นคนเปิด";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "แตะฝั่งคะแนนเพื่อเพิ่ม 1 คะแนน";
+"hint_score_badminton" = "แตะพื้นที่คะแนนฝั่งซ้ายหรือขวาเพื่อเพิ่ม 1 ให้ฝั่งนั้น สามเหลี่ยมสีเขียวคือฝั่งที่กำลังเสิร์ฟ";
+"hint_score_pingpong" = "แตะพื้นที่คะแนนซ้าย/ขวาเพื่อเพิ่ม · เสิร์ฟ (2)";
+"hint_goal" = "แตะพื้นที่คะแนนซ้าย/ขวาเพื่อเพิ่ม 1 ประตู";
+"hint_score_goal" = "แตะพื้นที่คะแนนซ้าย/ขวาเพื่อเพิ่ม 1 ประตู";
+"hint_score_billiards" = "แตะพื้นที่คะแนนซ้าย/ขวาเพื่อเพิ่ม · ใช้แก้ไขหรือเมนูเพื่อแก้ไข จับภาพหน้าจอ หรือเสร็จสิ้น";
+"hint_rack" = "คะแนน";
+"hint_score_rack" = "แตะพื้นที่คะแนนซ้าย/ขวาเพื่อบันทึกเฟรม";
+"hint_adjust" = "ปัดเพื่อปรับละเอียด";
+"hint_adjust_racks" = "ปัดเพื่อปรับละเอียด";
+"hint_swipe" = "ปัดขึ้นเพื่อเพิ่ม ปัดลงเพื่อลด ปัดซ้ายเพื่อย้อนกลับขั้นล่าสุด";
+"hint_swipe_racks" = "ปัดขึ้นเพื่อเพิ่ม 1 เฟรม · ปัดลงเพื่อลบ 1 เฟรม · ปัดไปทางซ้ายเพื่อเลิกทำ";
+"hint_double" = "แตะสองครั้งเพื่อลดคะแนน";
+"hint_double_rack" = "แตะฝั่งเดิมสองครั้งเพื่อลบ 1 เฟรม";
+"hint_guard" = "ป้องกันการแตะผิด";
+"hint_deuce" = "10–10 · เสิร์ฟ";
+"hint_deuce_body" = "10–10 · เสิร์ฟ · 1 + 1";
+"hint_match_point" = "เกมพอยท์";
+"hint_badminton_win" = "กติกาแบดมินตันจะกำหนดเกม เกมพอยท์ และผลการแข่งขันโดยอัตโนมัติ ไม่ต้องนับเอง";
+"hint_pingpong_win" = "เซต แต้มเกม และจบการแข่งขันตามกฎเทเบิลเทนนิส · 10–10, 11–10, 12–10";
+"hint_football_clock" = "ทดเวลาบาดเจ็บ";
+"hint_football_clock_body" = "แตะนาฬิกาเพื่อหยุดชั่วคราวหรือจับเวลาต่อ · เปิดเวลาทดเวลาบาดเจ็บจากเมนูด้านขวาล่าง เลือกระยะเวลา จากนั้นเลิกทำหรือยืนยัน";
+"hint_race" = "แข่งถึง 3";
+"hint_race_body" = "จบการแข่งขันด้วยเฟรมเป้าหมาย";
+"hint_basket_clock" = "ตัวจับเวลา";
+"hint_basket_clock_body" = "แตะนาฬิกาเพื่อหยุดชั่วคราวหรือจับเวลาต่อ · 04:00 / 24";
+"hint_basket_score" = "คะแนน";
+"hint_basket_score_body" = "แตะ +1, +2 หรือ +3 สำหรับทีม · ปัดไปทางซ้ายเพื่อเลิกทำ";
+"hint_basket_foul" = "ฟาวล์";
+"hint_basket_foul_body" = "แตะพื้นที่ฟาวล์เพื่อเพิ่มฟาวล์; กดแบบยาวเพื่อลบออก · 5 = BONUS";
+"hint_basket_timeout" = "ขอเวลานอก";
+"hint_basket_timeout_body" = "ยืนยันขอเวลานอก · แตะปุ่มเล่นตรงกลางเพื่อเล่นต่อ";
+"hint_basket_whistle" = "นกหวีด";
+"hint_basket_whistle_body" = "นกหวีด · หยุดชั่วคราว · 04:00 / 24";
+"hint_won" = "ผู้ชนะ · สีแดง %1$d–%2$d";
+"hint_replay" = "รีสตาร์ท";
+"scoring_room_entry_hint" = "จัดการห้องและสถานะการเชื่อมต่อ";
+
+"search_projects" = "ค้นหากีฬา";
+"scoring_room_project_not_ready" = "เกมยังไม่พร้อม โปรดลองอีกครั้งในอีกสักครู่";

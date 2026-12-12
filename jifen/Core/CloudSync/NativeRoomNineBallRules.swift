@@ -82,6 +82,7 @@ struct NineBallRoomRules: SpecialtyRules {
             "chaseRoundNumber": .integer(state.roundNumber), "chaseBreakerPlayer": .integer(state.breakerPlayer),
             "chaseCurrentShooter": .integer(state.currentShooter ?? state.breakerPlayer),
             "chaseGoldRetainsBreak": .boolean(state.config.goldRetainsBreak), "chasePointScheme": .string(state.config.pointScheme.rawValue),
+            "chaseFolkBreakRule": .string(state.config.effectiveFolkBreakRule.rawValue),
             "chaseBreakRule": .string(state.config.breakRule.rawValue), "chaseHandoffEnabled": .boolean(state.config.handoffEnabled),
             "chaseTotalRacks": .integer(state.config.totalRacks), "multiGridColumns": .integer(state.playerCount),
             "chasePoints": .integerMap(["big_gold":state.config.bigGold, "small_gold":state.config.smallGold,

@@ -153,6 +153,7 @@ struct CoScoringRoomHomeView: View {
             message: NSLocalizedString("co_score_leave_confirm_message", value: "退出后会释放协作名额；房主仍可继续房间。", comment: ""),
             confirmTitle: NSLocalizedString("co_score_leave_room", value: "退出", comment: ""),
             confirmIdentifier: "co_score_confirm_leave",
+            useBoardAppearance: showBoard,
             onCancel: { showLeaveConfirmation = false },
             onConfirm: {
                 showLeaveConfirmation = false
@@ -371,7 +372,7 @@ struct CoScoringRoomHomeView: View {
                     }
                 } label: {
                     Text(NSLocalizedString("scoring_room_resume", value: "继续房间", comment: ""))
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 46)
@@ -385,7 +386,7 @@ struct CoScoringRoomHomeView: View {
                     session.forgetRecovery()
                 } label: {
                     Text(NSLocalizedString("scoring_room_forget", value: "忘记该房间", comment: ""))
-                        .font(.system(size: 14))
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Theme.textSecondary)
                         .frame(height: 46)
                 }
@@ -505,7 +506,7 @@ struct CoScoringRoomHomeView: View {
                 requireLogin(.joinDisplay) { Task { await joinDisplay() } }
             } label: {
                 Text(NSLocalizedString("scoring_room_join_watch", value: "只看比分", comment: ""))
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(codeInput.count == 6 ? Theme.primary : Theme.textTertiary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 46)
@@ -521,7 +522,7 @@ struct CoScoringRoomHomeView: View {
                 errorText = nil
             } label: {
                 Text(NSLocalizedString("cancel", value: "取消", comment: ""))
-                    .font(.system(size: 14))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.textSecondary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 40)
@@ -537,7 +538,7 @@ struct CoScoringRoomHomeView: View {
     private func joinButtonLabel(_ title: String, filled: Bool) -> some View {
         Text(title)
             .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(filled ? Color.white : Theme.primary)
+            .foregroundStyle(filled ? Theme.primaryDark : Color.white)
             .frame(maxWidth: .infinity)
             .frame(height: 48)
             .contentShape(Capsule())
@@ -1158,7 +1159,7 @@ struct CoScoringRoomContent: View {
                     if session.canRestartProject {
                         Button(action: showStartPicker) {
                             Text("scoring_room_start_new_scoring")
-                                .font(.system(size: 15, weight: .medium))
+                                .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(Theme.primary)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 48)
@@ -1172,7 +1173,7 @@ struct CoScoringRoomContent: View {
 
                 Button(action: onExitRequested) {
                     Text(NSLocalizedString("scoring_room_end", value: "结束房间", comment: ""))
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.destructiveText)
                         .frame(maxWidth: .infinity)
                         .frame(height: 52)
@@ -1191,7 +1192,7 @@ struct CoScoringRoomContent: View {
                 }
                 Button(action: onExitRequested) {
                     Text(NSLocalizedString("scoring_room_leave", value: "退出房间", comment: ""))
-                        .font(.system(size: 15))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.destructiveText)
                         .frame(maxWidth: .infinity)
                         .frame(height: 44)
@@ -1225,10 +1226,11 @@ struct CoScoringRoomContent: View {
 
     private var guestWaiting: some View {
         GeometryReader { geometry in
-            let digitGap: CGFloat = 4
+            let ratio = FlipClockLayoutMetrics.mechanicalGapRatio
             let groupGap: CGFloat = 8
             let sidePadding = Theme.pageHorizontalInset * 2
-            let digitWidth = min(54, max(18, (geometry.size.width - sidePadding - digitGap * 3 - groupGap * 2) / 6))
+            let digitWidth = min(54, max(18, (geometry.size.width - sidePadding - groupGap * 2) / (6 + 3 * ratio)))
+            let digitGap = digitWidth * ratio
             VStack(spacing: 16) {
                 Spacer()
                 Image("AppLogo")
@@ -1243,7 +1245,7 @@ struct CoScoringRoomContent: View {
                         digitGap: digitGap,
                         groupGap: groupGap,
                         showShadow: false,
-                        hideCenterSeam: true
+                        mechanical: true
                     )
                 }
                 .accessibilityHidden(true)
@@ -1251,7 +1253,7 @@ struct CoScoringRoomContent: View {
                     Text(NSLocalizedString("scoring_room_waiting_title", value: "等待房主开始计分", comment: ""))
                         .font(.system(size: 19, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
-                    Text(NSLocalizedString("scoring_room_waiting_hint", value: "开始后会自动显示比分。", comment: ""))
+                    Text(NSLocalizedString("scoring_room_waiting_hint", value: "开始后会自动显示比分", comment: ""))
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.textSecondary)
                 }
@@ -1259,7 +1261,7 @@ struct CoScoringRoomContent: View {
                 Spacer()
                 Button(action: onExitRequested) {
                     Text(NSLocalizedString("scoring_room_leave", value: "退出房间", comment: ""))
-                        .font(.system(size: 15))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.destructiveText)
                         .frame(maxWidth: .infinity)
                         .frame(height: 44)
@@ -1309,20 +1311,20 @@ struct CoScoringRoomContent: View {
             VStack(spacing: 10) {
                 HStack(spacing: 8) {
                     Image(systemName: "person.badge.plus")
-                        .foregroundStyle(Theme.primary)
+                        .foregroundStyle(.white)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(notice.name)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Theme.textPrimary)
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(.white)
                         Text(NSLocalizedString("scoring_room_notice_joined", value: "已加入，可以看比分", comment: ""))
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.textSecondary)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white)
                     }
                     Spacer(minLength: 0)
                     Button { session.dismissJoinBanner() } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Theme.textSecondary)
+                            .foregroundStyle(.white)
                             .frame(width: 28, height: 28)
                     }
                     .buttonStyle(.plain)
@@ -1345,7 +1347,8 @@ struct CoScoringRoomContent: View {
                 }
             }
             .padding(14)
-            .background(Theme.appCardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .foregroundStyle(.white)
+                .background(Theme.primaryDark, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
             .padding(.horizontal, Theme.pageHorizontalInset)
             .padding(.top, 8)
@@ -1421,10 +1424,10 @@ struct CoScoringRoomContent: View {
     private func bannerAction(_ title: String, filled: Bool) -> some View {
         Text(title)
             .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(filled ? Color.white : Theme.primary)
+            .foregroundStyle(filled ? Theme.primaryDark : Color.white)
             .frame(maxWidth: .infinity)
             .frame(height: 40)
-            .background(filled ? Theme.primary : Color.clear, in: Capsule())
+            .background(filled ? Color.white : Color.white.opacity(0.16), in: Capsule())
             .overlay(Capsule().strokeBorder(filled ? Color.clear : Theme.primary, lineWidth: 1))
     }
 
@@ -1553,6 +1556,10 @@ struct CoScoringBoardView: View {
 
     @ObservedObject private var session = CoScoringSession.shared
     @State private var showPanel = false
+    private var canShowEntryHint: Bool { session.joinBanner == nil && !showPanel && roomGuide == nil && !board.isOfflineScoring }
+    @State private var roomGuide: ScoreboardUsageHintDescriptor?
+    @State private var showEntryHint = false
+    @AppStorage("scoring_room_entry_hint_shown") private var didShowEntryHint = false
     /// 打开面板不能让入口坐标漂移：安全区只在首次出现时读取一次。
     @State private var stableInsets: UIEdgeInsets = .zero
 
@@ -1565,10 +1572,42 @@ struct CoScoringBoardView: View {
             }
         }
         .environment(\.isCoScoringBoard, true)
+        .environment(\.scoreboardUsageHintPresenter, {
+            guard let wire = session.snapshot?.gameType ?? session.room?.gameType,
+                  let game = ScoreCore.GameType(rawValue: wire) else { return }
+            roomGuide = ScoreboardUsageHintDescriptor(gameType: game)
+        })
         .overlay(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 4) {
                 if session.isActive {
-                    syncEntry
+                    VStack(alignment: .leading, spacing: 6) {
+                        syncEntry
+                        if showEntryHint && canShowEntryHint {
+                            Button { showEntryHint = false } label: {
+                                Label(NSLocalizedString("scoring_room_entry_hint", comment: ""), systemImage: "arrow.up")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .lineLimit(1).minimumScaleFactor(0.7)
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 15).frame(height: 36)
+                                    .background(Color.black.opacity(0.84), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("scoring_room_entry_hint")
+                        }
+                    }
+                    .padding(.trailing, 12)
+                    .task(id: canShowEntryHint) {
+                        showEntryHint = false
+                        guard !didShowEntryHint, canShowEntryHint else { return }
+                        do {
+                            try await Task.sleep(for: .milliseconds(500))
+                            guard !Task.isCancelled, !didShowEntryHint else { return }
+                            didShowEntryHint = true
+                            showEntryHint = true
+                            try await Task.sleep(for: .seconds(7))
+                            showEntryHint = false
+                        } catch { return }
+                    }
                 } else {
                     Button(action: onExit) {
                         Image(systemName: "chevron.left")
@@ -1598,7 +1637,9 @@ struct CoScoringBoardView: View {
             .padding(.top, 20 + stableInsets.top)
         }
         .overlay {
-            if showPanel, session.isActive {
+            if let roomGuide, session.isActive {
+                ScoreboardUsageHintDialog(descriptor: roomGuide, alreadyShown: true) { self.roomGuide = nil }
+            } else if showPanel, session.isActive {
                 CoScoringBoardPanel(
                     board: board,
                     onClose: { showPanel = false },
@@ -1910,25 +1951,19 @@ private struct CoScoringBoardPanel: View {
                     showEndConfirmation = true
                 } label: {
                     Text(NSLocalizedString("scoring_room_end", value: "结束房间", comment: ""))
-                        .font(.system(size: 14))
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(ending ? Theme.syncDialogStatusSecondary : Color(hex: "FF453A"))
                 }
                 .buttonStyle(.plain)
                 .disabled(ending)
                 .accessibilityIdentifier("co_score_panel_end")
             }
-            Button(action: { if !ending { onClose() } }) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 32, height: 32)
-                    .background(Color.white.opacity(0.12), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("co_score_sync_panel_close")
+            ScoreboardDialogCloseButton(
+                action: { if !ending { onClose() } },
+                accessibilityIdentifier: "co_score_sync_panel_close"
+            )
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(12)
     }
 
     private var isRootPage: Bool {
@@ -2031,7 +2066,7 @@ private struct CoScoringBoardPanel: View {
                     showLeaveConfirmation = true
                 } label: {
                     Text(NSLocalizedString("scoring_room_leave", value: "退出房间", comment: ""))
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Color(hex: "FF453A"))
                         .frame(maxWidth: .infinity)
                         .frame(height: 44)
@@ -2291,7 +2326,7 @@ private struct CoScoringBoardPanel: View {
             showEndConfirmation = true
         } label: {
             Text(NSLocalizedString("scoring_room_end", value: "结束房间", comment: ""))
-                .font(.system(size: 15, weight: .medium))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(ending ? Theme.syncDialogStatusSecondary : Color(hex: "FF453A"))
                 .frame(maxWidth: .infinity)
                 .frame(height: 46)
@@ -2502,21 +2537,21 @@ struct CoScoringJoinNoticeBanner: View {
             if session.isHost, let notice = session.joinBanner {
                 HStack(spacing: 8) {
                     Image(systemName: "person.badge.plus")
-                        .foregroundStyle(Theme.primary)
+                        .foregroundStyle(.white)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(notice.name)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Theme.textPrimary)
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(.white)
                             .lineLimit(1)
                         Text(NSLocalizedString("scoring_room_notice_joined", value: "已加入，可以看比分", comment: ""))
-                            .font(.system(size: 11))
-                            .foregroundStyle(Theme.textSecondary)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white)
                     }
                     Spacer(minLength: 0)
                     Button(NSLocalizedString("scoring_room_notice_view", value: "只看比分", comment: "")) {
                         session.dismissJoinBanner()
                     }
-                    .font(.system(size: 12))
+                    .font(.system(size: 12, weight: .semibold))
                     .buttonStyle(.plain)
                     Button(NSLocalizedString("scoring_room_notice_score", value: "一起计分", comment: "")) {
                         choose(notice)
@@ -2530,14 +2565,15 @@ struct CoScoringJoinNoticeBanner: View {
                     } label: {
                         Image(systemName: "chevron.forward")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Theme.textSecondary)
+                            .foregroundStyle(.white)
                             .frame(width: 28, height: 28)
                     }
                     .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
-                .background(Theme.appCardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .foregroundStyle(.white)
+                .background(Theme.primaryDark, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
                 .padding(.horizontal, 16)
                 .background(GeometryReader { proxy in
@@ -2718,6 +2754,7 @@ struct CoScoringConfirmDialog: View {
     let message: String
     let confirmTitle: String
     let confirmIdentifier: String
+    var useBoardAppearance = true
     let onCancel: () -> Void
     let onConfirm: () -> Void
 
@@ -2730,24 +2767,24 @@ struct CoScoringConfirmDialog: View {
             VStack(spacing: 14) {
                 Text(title)
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(useBoardAppearance ? Color.white : Theme.textPrimary)
                 Text(message)
                     .font(.system(size: 13))
                     .lineSpacing(3)
-                    .foregroundStyle(Theme.syncDialogStatusSecondary)
+                    .foregroundStyle(useBoardAppearance ? Theme.syncDialogStatusSecondary : Theme.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
                     Button(action: onCancel) {
                         Text(NSLocalizedString("cancel", value: "取消", comment: ""))
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.9))
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(useBoardAppearance ? Color.white.opacity(0.9) : Theme.textPrimary)
                             .frame(maxWidth: .infinity)
                             .frame(height: 46)
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
+                    .overlay(Capsule().strokeBorder(useBoardAppearance ? Color.white.opacity(0.35) : Theme.divider, lineWidth: 1))
                     .accessibilityIdentifier("co_score_confirm_cancel")
 
                     Button(action: onConfirm) {
@@ -2764,7 +2801,7 @@ struct CoScoringConfirmDialog: View {
                 }
             }
             .padding(20)
-            .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(useBoardAppearance ? Theme.scoreboardDialogSurface : Theme.appCardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .padding(.horizontal, 32)
             .frame(maxWidth: 360)
         }

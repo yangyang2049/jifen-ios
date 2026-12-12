@@ -154,7 +154,7 @@ struct AvatarCropView: View {
         HStack {
             Button(action: onCancel) {
                 Text(cancelButtonTitle)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundColor(.white)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 10)

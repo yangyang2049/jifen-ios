@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d Takım";
 "random_team_reselect" = "Oyuncuları Yeniden Seçin";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "Periyot %d";
 "record_recap_round_format" = "Raund %d";
 "record_recap_frame_format" = "Frame %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Tam Maç";
 "record_recap_adjustments" = "Puan Ayarlamaları";
 "record_recap_overall" = "Tam Maç Tekrarı";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Kazananın ardından gelen oyuncu açar";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Sayı eklemek için skor tarafına dokunun";
+"hint_score_badminton" = "Bir tarafa 1 eklemek için sol veya sağ skor alanına dokunun; yeşil üçgen servis atan tarafı gösterir";
+"hint_score_pingpong" = "Eklemek için sol/sağ puan alanına dokunun · Servis (2)";
+"hint_goal" = "1 gol eklemek için sol/sağ skor alanına dokunun";
+"hint_score_goal" = "1 gol eklemek için sol/sağ skor alanına dokunun";
+"hint_score_billiards" = "Eklemek için sol/sağ puan alanına dokunun · Düzeltmek, ekran görüntüsünü almak veya bitirmek için düzenlemeyi veya menüyü kullanın";
+"hint_rack" = "Skor";
+"hint_score_rack" = "Bir frameı kaydetmek için sol/sağ skor alanına dokunun";
+"hint_adjust" = "İnce ayar için kaydırın";
+"hint_adjust_racks" = "İnce ayar için kaydırın";
+"hint_swipe" = "Artırmak için yukarı, azaltmak için aşağı, son adımı geri almak için sola kaydırın";
+"hint_swipe_racks" = "1 frame eklemek için yukarı kaydırın · 1 frame çıkarmak için aşağı kaydırın · Geri almak için sola kaydırın";
+"hint_double" = "Azaltmak için iki kez dokunun";
+"hint_double_rack" = "1 frame çıkarmak için aynı tarafa çift dokunun";
+"hint_guard" = "Dokunma koruması";
+"hint_deuce" = "10–10 · Servis";
+"hint_deuce_body" = "10–10 · Servis · 1 + 1";
+"hint_match_point" = "Set Puanı";
+"hint_badminton_win" = "Badminton kuralları setleri, set puanını ve maçın bitişini otomatik belirler — manuel saymanıza gerek yok";
+"hint_pingpong_win" = "Setler, oyun puanı ve bitiş masa tenisi kurallarına göre yapılır · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Kayıp Zaman Uzatması";
+"hint_football_clock_body" = "Zamanlamayı duraklatmak veya devam ettirmek için saate dokunun · Sağ alt menüden Uzatma Süresi'ni açın, bir süre seçin, ardından geri alın veya onaylayın";
+"hint_race" = "Yarış 3";
+"hint_race_body" = "Maç hedef framelara göre biter";
+"hint_basket_clock" = "Zamanlayıcı";
+"hint_basket_clock_body" = "Zamanlamayı duraklatmak veya devam ettirmek için saate dokunun · 04:00 / 24";
+"hint_basket_score" = "Skor";
+"hint_basket_score_body" = "Takım için +1, +2 veya +3'e dokunun · Geri almak için sola kaydırın";
+"hint_basket_foul" = "Fauller";
+"hint_basket_foul_body" = "Faul eklemek için faul alanına dokunun; birini kaldırmak için uzun basın · 5 = BONUS";
+"hint_basket_timeout" = "Mola";
+"hint_basket_timeout_body" = "Molayı Onayla · Devam etmek için ortadaki oynat düğmesine dokunun";
+"hint_basket_whistle" = "Düdük";
+"hint_basket_whistle_body" = "Düdük · Duraklat · 04:00 / 24";
+"hint_won" = "Kazanan · Kırmızı %1$d–%2$d";
+"hint_replay" = "Yeniden Başlat";
+"scoring_room_entry_hint" = "Oda yönetimi ve bağlantı durumu";
+
+"search_projects" = "Spor ara";
+"scoring_room_project_not_ready" = "Oyun henüz hazır değil. Biraz sonra tekrar deneyin.";

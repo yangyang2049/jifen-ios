@@ -178,14 +178,13 @@ struct RemoteDisplayView: View {
         let isLargeDisplay = Theme.usesPadLayout
         return GeometryReader { proxy in
             let baseCardWidth: CGFloat = isLargeDisplay ? 140 : 72
-            let digitPairGap: CGFloat = isLargeDisplay ? 6 : 4
+            let ratio = FlipClockLayoutMetrics.mechanicalGapRatio
             let groupGap: CGFloat = isLargeDisplay ? 28 : 16
             let horizontalPadding: CGFloat = isLargeDisplay ? 64 : 32
-            let minCardWidth: CGFloat = isLargeDisplay ? 96 : 44
             let availableWidth = max(proxy.size.width - horizontalPadding, 1)
-            let fixedGapWidth = digitPairGap * 3 + groupGap * 2
-            let fittedCardWidth = max((availableWidth - fixedGapWidth) / 6, minCardWidth)
+            let fittedCardWidth = max((availableWidth - groupGap * 2) / (6 + 3 * ratio), 1)
             let cardWidth = min(baseCardWidth, fittedCardWidth)
+            let digitPairGap = cardWidth * ratio
             let cardHeight = cardWidth * 1.5
 
             VStack(spacing: isLargeDisplay ? 32 : 24) {
@@ -204,7 +203,7 @@ struct RemoteDisplayView: View {
                         digitGap: digitPairGap,
                         groupGap: groupGap,
                         showShadow: false,
-                        hideCenterSeam: true
+                        mechanical: true
                     )
                 }
                 if session.controllerStatus != .disconnected {
@@ -384,7 +383,7 @@ struct RemoteDisplayView: View {
                     showLeaveConfirmation = true
                 } label: {
                     Text(NSLocalizedString("scoring_room_leave", value: "退出房间", comment: ""))
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Color(hex: "FF453A"))
                         .frame(maxWidth: .infinity)
                         .frame(height: 44)

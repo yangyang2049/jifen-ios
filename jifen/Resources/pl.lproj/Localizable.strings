@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d drużyn";
 "random_team_reselect" = "Wybierz ponownie graczy";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "Kwarta %d";
 "record_recap_round_format" = "Runda %d";
 "record_recap_frame_format" = "Frejm %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Pełny mecz";
 "record_recap_adjustments" = "Korekty wyniku";
 "record_recap_overall" = "Powtórka całego meczu";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Rozbija gracz po zwycięzcy";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Dotknij strony wyniku, aby dodać punkt";
+"hint_score_badminton" = "Dotknij lewego lub prawego obszaru wyniku, aby dodać 1 punkt tej stronie; zielony trójkąt wskazuje serwującego";
+"hint_score_pingpong" = "Dotknij lewego/prawego obszaru wyniku, aby dodać punkt · Serwis (2)";
+"hint_goal" = "Dotknij lewego/prawego obszaru wyniku, aby dodać 1 bramkę";
+"hint_score_goal" = "Dotknij lewego/prawego obszaru wyniku, aby dodać 1 bramkę";
+"hint_score_billiards" = "Dotknij lewego/prawego obszaru wyniku, aby dodać punkt · Użyj edycji lub menu, aby poprawić wynik, zrobić zrzut ekranu lub zakończyć";
+"hint_rack" = "Wynik";
+"hint_score_rack" = "Dotknij lewego/prawego obszaru wyniku, aby zapisać partię";
+"hint_adjust" = "Przesuń, aby dostroić";
+"hint_adjust_racks" = "Przesuń, aby dostroić";
+"hint_swipe" = "Przesuń w górę, aby dodać, w dół, aby odjąć, w lewo, aby cofnąć ostatni krok";
+"hint_swipe_racks" = "Przesuń w górę, aby dodać 1 partię · Przesuń w dół, aby odjąć 1 partię · Przesuń w lewo, aby cofnąć";
+"hint_double" = "Dotknij dwukrotnie, aby odjąć";
+"hint_double_rack" = "Dotknij dwukrotnie tej samej strony, aby odjąć 1 partię";
+"hint_guard" = "Ochrona przed omyłkowymi dotknięciami";
+"hint_deuce" = "10–10 · Serwis";
+"hint_deuce_body" = "10–10 · Serwis · 1 + 1";
+"hint_match_point" = "Piłka setowa";
+"hint_badminton_win" = "Zasady badmintona automatycznie rozstrzygają sety, piłkę setową i koniec meczu — bez ręcznego liczenia";
+"hint_pingpong_win" = "Sety, piłka setowa i zakończenie wynikają z zasad tenisa stołowego · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Doliczony czas";
+"hint_football_clock_body" = "Stuknij zegar, aby wstrzymać lub wznowić odmierzanie czasu · Otwórz Doliczony czas w prawym dolnym menu, wybierz długość i cofnij lub potwierdź";
+"hint_race" = "Wyścig do 3";
+"hint_race_body" = "Mecz kończy się po osiągnięciu docelowej liczby wygranych partii";
+"hint_basket_clock" = "Zegar";
+"hint_basket_clock_body" = "Stuknij zegar, aby wstrzymać lub wznowić odmierzanie czasu · 04:00 / 24";
+"hint_basket_score" = "Wynik";
+"hint_basket_score_body" = "Dotknij +1, +2 lub +3 dla drużyny · Przesuń w lewo, aby cofnąć";
+"hint_basket_foul" = "Faule";
+"hint_basket_foul_body" = "Dotknij obszaru fauli, aby dodać faul; przytrzymaj, aby go usunąć · 5 = BONUS";
+"hint_basket_timeout" = "Przerwa na żądanie";
+"hint_basket_timeout_body" = "Potwierdź przerwę na żądanie · Naciśnij środkowy przycisk odtwarzania, aby wznowić";
+"hint_basket_whistle" = "Gwizdek";
+"hint_basket_whistle_body" = "Gwizdek · Pauza · 04:00 / 24";
+"hint_won" = "Zwycięzca · Czerwony %1$d–%2$d";
+"hint_replay" = "Uruchom ponownie";
+"scoring_room_entry_hint" = "Zarządzanie pokojem i stan połączenia";
+
+"search_projects" = "Szukaj dyscyplin";
+"scoring_room_project_not_ready" = "Gra nie jest jeszcze gotowa. Spróbuj ponownie za chwilę.";

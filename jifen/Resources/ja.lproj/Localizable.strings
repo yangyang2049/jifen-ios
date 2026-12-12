@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d チーム";
 "random_team_reselect" = "プレイヤーを選び直す";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "第%dピリオド";
 "record_recap_round_format" = "第%dラウンド";
 "record_recap_frame_format" = "第%dフレーム";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "フルマッチ";
 "record_recap_adjustments" = "スコア調整";
 "record_recap_overall" = "フルマッチリプレイ";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "勝者の次の人がブレイク";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "スコアエリアをタップして加算";
+"hint_score_badminton" = "左右のスコアエリアをタップするとそれぞれの側が1点加算。緑の三角がサーブ側";
+"hint_score_pingpong" = "左右のスコアエリアをタップして加点 · サーブ表示 (2)";
+"hint_goal" = "左右のスコアエリアをタップすると、対応するチームに1点を追加";
+"hint_score_goal" = "左右のスコアエリアをタップすると、対応するチームに1点を追加";
+"hint_score_billiards" = "左右のスコアエリアをタップして加点 · 修正、スクリーンショット、終了は編集またはメニューから操作します";
+"hint_rack" = "得点";
+"hint_score_rack" = "左右のスコアエリアをタップしてラックを記録";
+"hint_adjust" = "スワイプで微調整";
+"hint_adjust_racks" = "スワイプで微調整";
+"hint_swipe" = "スコアエリアを上スワイプで加算、下で減算、左で一手戻す";
+"hint_swipe_racks" = "上にスワイプして1ラック追加 · 下にスワイプして1ラック減らす · 左にスワイプして元に戻す";
+"hint_double" = "ダブルタップで減算";
+"hint_double_rack" = "同じ側をダブルタップして 1 ラックを減算します";
+"hint_guard" = "误タップ防止";
+"hint_deuce" = "10–10 · サーブ表示";
+"hint_deuce_body" = "10–10 · サーブ表示 · 1 + 1";
+"hint_match_point" = "マッチポイント";
+"hint_badminton_win" = "バドミントン規則でセットスコア・マッチポイント・試合終了を自動処理、手動でセットをずらす必要なし";
+"hint_pingpong_win" = "ゲーム、ゲームポイント、試合終了は卓球のルールに従って自動判定されます · 10–10, 11–10, 12–10";
+"hint_football_clock" = "アディショナルタイム";
+"hint_football_clock_body" = "時計をタップして計時を一時停止または再開 · 右下のメニューからアディショナルタイムを開き、時間を選んでから取り消すか確定します";
+"hint_race" = "先取 3";
+"hint_race_body" = "規定ラック数に達すると試合が終了します";
+"hint_basket_clock" = "タイマー";
+"hint_basket_clock_body" = "時計をタップして計時を一時停止または再開 · 04:00 / 24";
+"hint_basket_score" = "スコア";
+"hint_basket_score_body" = "対応するチームの+1、+2、+3をタップして加点 · 左にスワイプして元に戻す";
+"hint_basket_foul" = "ファウル";
+"hint_basket_foul_body" = "ファウルエリアをタップしてファウルを追加し、長押しで1つ減らす · 5 = BONUS";
+"hint_basket_timeout" = "タイムアウト";
+"hint_basket_timeout_body" = "タイムアウトを開始 · 中央の再生ボタンをタップして再開します";
+"hint_basket_whistle" = "ホイッスル";
+"hint_basket_whistle_body" = "ホイッスル · 一時停止 · 04:00 / 24";
+"hint_won" = "勝者 · 赤 %1$d–%2$d";
+"hint_replay" = "もう一度";
+"scoring_room_entry_hint" = "ルーム管理と接続状況";
+
+"search_projects" = "競技を検索";
+"scoring_room_project_not_ready" = "まだ試合の準備ができていません。しばらくしてからもう一度お試しください。";

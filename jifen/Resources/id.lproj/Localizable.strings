@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d Tim";
 "random_team_reselect" = "Pilih Pemain Lagi";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "Periode %d";
 "record_recap_round_format" = "Putaran %d";
 "record_recap_frame_format" = "Frame %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Semua";
 "record_recap_adjustments" = "Penyesuaian Skor";
 "record_recap_overall" = "Tayangan Ulang Pertandingan Penuh";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Pemain setelah pemenang melakukan break";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Ketuk sisi skor untuk menambah poin";
+"hint_score_badminton" = "Ketuk area skor kiri atau kanan untuk menambah 1 bagi sisi tersebut; segitiga hijau menandai sisi yang melakukan servis";
+"hint_score_pingpong" = "Ketuk area skor kiri/kanan untuk menambahkan · Servis (2)";
+"hint_goal" = "Ketuk area skor kiri/kanan untuk menambahkan 1 gol";
+"hint_score_goal" = "Ketuk area skor kiri/kanan untuk menambahkan 1 gol";
+"hint_score_billiards" = "Ketuk area skor kiri/kanan untuk menambahkan · Gunakan edit atau menu untuk mengoreksi, mengambil tangkapan layar, atau menyelesaikan";
+"hint_rack" = "Skor";
+"hint_score_rack" = "Ketuk area skor kiri/kanan untuk merekam frame";
+"hint_adjust" = "Geser untuk penyesuaian halus";
+"hint_adjust_racks" = "Geser untuk penyesuaian halus";
+"hint_swipe" = "Geser ke atas untuk menambah, ke bawah untuk mengurangi, ke kiri untuk membatalkan langkah terakhir";
+"hint_swipe_racks" = "Geser ke atas untuk menambah 1 frame · Geser ke bawah untuk mengurangi 1 frame · Geser ke kiri untuk membatalkan";
+"hint_double" = "Ketuk ganda untuk mengurangi";
+"hint_double_rack" = "Ketuk dua kali sisi yang sama untuk mengurangi 1 frame";
+"hint_guard" = "Pelindung sentuhan";
+"hint_deuce" = "10–10 · Servis";
+"hint_deuce_body" = "10–10 · Servis · 1 + 1";
+"hint_match_point" = "Game Point";
+"hint_badminton_win" = "Aturan bulu tangkis menentukan set, game point, dan hasil pertandingan secara otomatis — tanpa pencatatan manual";
+"hint_pingpong_win" = "Set, game point, dan finish mengikuti aturan tenis meja · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Waktu Tambahan Cedera";
+"hint_football_clock_body" = "Ketuk jam untuk menjeda atau melanjutkan penghitungan waktu · Buka Waktu Tambahan Cedera dari menu kanan bawah, pilih durasi, lalu batalkan atau konfirmasi";
+"hint_race" = "Balapan ke 3";
+"hint_race_body" = "Pertandingan beframehir berdasarkan frame target";
+"hint_basket_clock" = "Pengatur waktu";
+"hint_basket_clock_body" = "Ketuk jam untuk menjeda atau melanjutkan penghitungan waktu · 04:00 / 24";
+"hint_basket_score" = "Skor";
+"hint_basket_score_body" = "Ketuk +1, +2, atau +3 untuk tim · Geser ke kiri untuk membatalkan";
+"hint_basket_foul" = "Pelanggaran";
+"hint_basket_foul_body" = "Ketuk area pelanggaran untuk menambahkan pelanggaran; tekan lama untuk menghapusnya · 5 = BONUS";
+"hint_basket_timeout" = "Time-out";
+"hint_basket_timeout_body" = "Konfirmasi Time-out · Ketuk tombol putar tengah untuk melanjutkan";
+"hint_basket_whistle" = "Peluit";
+"hint_basket_whistle_body" = "Peluit · Jeda · 04:00 / 24";
+"hint_won" = "Pemenang · Merah %1$d–%2$d";
+"hint_replay" = "Mulai ulang";
+"scoring_room_entry_hint" = "Kontrol ruang dan status koneksi";
+
+"search_projects" = "Cari olahraga";
+"scoring_room_project_not_ready" = "Permainan belum siap. Coba lagi sebentar lagi.";

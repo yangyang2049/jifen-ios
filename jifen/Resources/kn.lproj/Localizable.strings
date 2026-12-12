@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d ತಂಡಗಳು";
 "random_team_reselect" = "ಆಟಗಾರರನ್ನು ಮತ್ತೆ ಆಯ್ಕೆ ಮಾಡಿ";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "ಅವಧಿ %d";
 "record_recap_round_format" = "ರೌಂಡ್ %d";
 "record_recap_frame_format" = "ಫ್ರೇಮ್ %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "ಪೂರ್ಣ ಪಂದ್ಯ";
 "record_recap_adjustments" = "ಸ್ಕೋರ್ ಹೊಂದಾಣಿಕೆಗಳು";
 "record_recap_overall" = "ಪೂರ್ಣ ಪಂದ್ಯದ ರೀಪ್ಲೇ";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "ವಿಜೇತರ ನಂತರದ ಆಟಗಾರ ಬ್ರೇಕ್ ಮಾಡುತ್ತಾರೆ";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "ಅಂಕ ಸೇರಿಸಲು ಸ್ಕೋರ್ ಬದಿಯನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ";
+"hint_score_badminton" = "ಆ ಬದಿಗೆ 1 ಸೇರಿಸಲು ಎಡ ಅಥವಾ ಬಲ ಸ್ಕೋರ್ ಪ್ರದೇಶವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ; ಹಸಿರು ತ್ರಿಕೋನವು ಸರ್ವಿಸ್ ಮಾಡುವವರನ್ನು ಸೂಚಿಸುತ್ತದೆ";
+"hint_score_pingpong" = "ಸೇರಿಸಲು ಎಡ/ಬಲ ಸ್ಕೋರ್ ಪ್ರದೇಶವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ · ಸರ್ವ್ (2)";
+"hint_goal" = "1 ಗೋಲು ಸೇರಿಸಲು ಎಡ/ಬಲ ಸ್ಕೋರ್ ಪ್ರದೇಶವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ";
+"hint_score_goal" = "1 ಗೋಲು ಸೇರಿಸಲು ಎಡ/ಬಲ ಸ್ಕೋರ್ ಪ್ರದೇಶವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ";
+"hint_score_billiards" = "ಸೇರಿಸಲು ಎಡ/ಬಲ ಸ್ಕೋರ್ ಪ್ರದೇಶವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ · ಸರಿಪಡಿಸಲು, ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ಮಾಡಲು ಅಥವಾ ಮುಗಿಸಲು ಸಂಪಾದನೆ ಅಥವಾ ಮೆನು ಬಳಸಿ";
+"hint_rack" = "ಸ್ಕೋರ್";
+"hint_score_rack" = "ರ್ಯಾಕ್ ಅನ್ನು ರೆಕಾರ್ಡ್ ಮಾಡಲು ಎಡ/ಬಲ ಸ್ಕೋರ್ ಪ್ರದೇಶವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ";
+"hint_adjust" = "ಸ್ವೈಪ್ ಮಾಡಿ ಸೂಕ್ಷ್ಮವಾಗಿ ಹೊಂದಿಸಿ";
+"hint_adjust_racks" = "ಸ್ವೈಪ್ ಮಾಡಿ ಸೂಕ್ಷ್ಮವಾಗಿ ಹೊಂದಿಸಿ";
+"hint_swipe" = "ಮೇಲ್ಮುಖವಾಗಿ ಸ್ವೈಪ್ ಮಾಡಿದರೆ ಅಂಕ ಸೇರುತ್ತದೆ, ಕೆಳಮುಖವಾಗಿ ಮಾಡಿದರೆ ಕಡಿಮೆಯಾಗುತ್ತದೆ, ಎಡಮುಖವಾಗಿ ಮಾಡಿದರೆ ಕೊನೆಯ ಹಂತ ಹಿಂದೆ ಸಾಗುತ್ತದೆ";
+"hint_swipe_racks" = "1 ರ್ಯಾಕ್ ಸೇರಿಸಲು ಮೇಲಕ್ಕೆ ಸ್ವೈಪ್ ಮಾಡಿ · 1 ರ್ಯಾಕ್ ಕಳೆಯಲು ಕೆಳಗೆ ಸ್ವೈಪ್ ಮಾಡಿ · ರದ್ದುಗೊಳಿಸಲು ಎಡಕ್ಕೆ ಸ್ವೈಪ್ ಮಾಡಿ";
+"hint_double" = "ಕಡಿಮೆ ಮಾಡಲು ಡಬಲ್ ಟ್ಯಾಪ್ ಮಾಡಿ";
+"hint_double_rack" = "1 ರ್ಯಾಕ್ ಕಳೆಯಲು ಅದೇ ಬದಿಯಲ್ಲಿ ಎರಡು ಬಾರಿ ಟ್ಯಾಪ್ ಮಾಡಿ";
+"hint_guard" = "ಟಚ್ ರಕ್ಷಣೆ";
+"hint_deuce" = "10–10 · ಸರ್ವ್";
+"hint_deuce_body" = "10–10 · ಸರ್ವ್ · 1 + 1";
+"hint_match_point" = "ಗೇಮ್ ಪಾಯಿಂಟ್";
+"hint_badminton_win" = "ಬ್ಯಾಡ್ಮಿಂಟನ್ ನಿಯಮಗಳು ಸೆಟ್‌ಗಳು, ಗೇಮ್ ಪಾಯಿಂಟ್ ಮತ್ತು ಪಂದ್ಯದ ಫಲಿತಾಂಶವನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ನಿರ್ಧರಿಸುತ್ತವೆ — ಕೈಯಾರೆ ಲೆಕ್ಕ ಅಗತ್ಯವಿಲ್ಲ";
+"hint_pingpong_win" = "ಸೆಟ್‌ಗಳು, ಗೇಮ್ ಪಾಯಿಂಟ್ ಮತ್ತು ಪೂರ್ಣಗೊಳಿಸುವಿಕೆ ಟೇಬಲ್ ಟೆನ್ನಿಸ್ ನಿಯಮಗಳನ್ನು ಅನುಸರಿಸಿ · 10–10, 11–10, 12–10";
+"hint_football_clock" = "ನಿಲುಗಡೆ ಸಮಯ";
+"hint_football_clock_body" = "ಸಮಯವನ್ನು ವಿರಾಮಗೊಳಿಸಲು ಅಥವಾ ಪುನರಾರಂಭಿಸಲು ಗಡಿಯಾರವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ · ಕೆಳಗಿನ ಬಲ ಮೆನುವಿನಿಂದ ಗಾಯದ ಸಮಯವನ್ನು ತೆರೆಯಿರಿ, ಅವಧಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ, ನಂತರ ರದ್ದುಗೊಳಿಸಿ ಅಥವಾ ದೃಢೀಕರಿಸಿ";
+"hint_race" = "ರೇಸ್ ಟು 3";
+"hint_race_body" = "ಗುರಿ ರ್ಯಾಕ್‌ಗಳ ಸಂಖ್ಯೆಗೆ ತಲುಪಿದಾಗ ಪಂದ್ಯ ಕೊನೆಗೊಳ್ಳುತ್ತದೆ";
+"hint_basket_clock" = "ಟೈಮರ್";
+"hint_basket_clock_body" = "ಸಮಯವನ್ನು ವಿರಾಮಗೊಳಿಸಲು ಅಥವಾ ಪುನರಾರಂಭಿಸಲು ಗಡಿಯಾರವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ · 04:00 / 24";
+"hint_basket_score" = "ಸ್ಕೋರ್";
+"hint_basket_score_body" = "ತಂಡಕ್ಕಾಗಿ +1, +2, ಅಥವಾ +3 ಟ್ಯಾಪ್ ಮಾಡಿ · ರದ್ದುಗೊಳಿಸಲು ಎಡಕ್ಕೆ ಸ್ವೈಪ್ ಮಾಡಿ";
+"hint_basket_foul" = "ಫೌಲ್‌ಗಳು";
+"hint_basket_foul_body" = "ಫೌಲ್ ಅನ್ನು ಸೇರಿಸಲು ಫೌಲ್ ಪ್ರದೇಶವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ; ಒಂದನ್ನು ತೆಗೆದುಹಾಕಲು ದೀರ್ಘವಾಗಿ ಒತ್ತಿರಿ · 5 = BONUS";
+"hint_basket_timeout" = "ಟೈಮ್‌ಔಟ್";
+"hint_basket_timeout_body" = "ಟೈಮ್‌ಔಟ್ ದೃಢೀಕರಿಸಿ · ಪುನರಾರಂಭಿಸಲು ಸೆಂಟರ್ ಪ್ಲೇ ಬಟನ್ ಟ್ಯಾಪ್ ಮಾಡಿ";
+"hint_basket_whistle" = "ಶಿಳ್ಳೆ";
+"hint_basket_whistle_body" = "ಶಿಳ್ಳೆ · ವಿರಾಮ · 04:00 / 24";
+"hint_won" = "ವಿಜೇತ · ಕೆಂಪು %1$d–%2$d";
+"hint_replay" = "ಮರುಪ್ರಾರಂಭಿಸಿ";
+"scoring_room_entry_hint" = "ಕೊಠಡಿ ನಿಯಂತ್ರಣ ಮತ್ತು ಸಂಪರ್ಕದ ಸ್ಥಿತಿ";
+
+"search_projects" = "ಕ್ರೀಡೆಗಳನ್ನು ಹುಡುಕಿ";
+"scoring_room_project_not_ready" = "ಆಟ ಇನ್ನೂ ಸಿದ್ಧವಾಗಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.";

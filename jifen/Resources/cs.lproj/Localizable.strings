@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d týmů";
 "random_team_reselect" = "Znovu vyberte hráče";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "Část %d";
 "record_recap_round_format" = "Kolo %d";
 "record_recap_frame_format" = "Frame %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Celý zápas";
 "record_recap_adjustments" = "Úpravy skóre";
 "record_recap_overall" = "Přehrání celého zápasu";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Rozstřeluje hráč po vítězi";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Klepnutím na stranu skóre přidáte bod";
+"hint_score_badminton" = "Klepnutím do levé nebo pravé oblasti skóre přidáte dané straně 1 bod; zelený trojúhelník značí podávajícího";
+"hint_score_pingpong" = "Klepnutím vlevo/vpravo na skóre přidáte bod · Podání (2)";
+"hint_goal" = "Klepnutím vlevo/vpravo na skóre přidáte 1 gól";
+"hint_score_goal" = "Klepnutím vlevo/vpravo na skóre přidáte 1 gól";
+"hint_score_billiards" = "Klepnutím do levé/pravé oblasti skóre přidejte · Pro opravu, snímek obrazovky nebo dokončení použijte úpravy nebo nabídku";
+"hint_rack" = "Skóre";
+"hint_score_rack" = "Klepnutím vlevo/vpravo na skóre zaznamenáte frame";
+"hint_adjust" = "Přejetím jemně upravíte";
+"hint_adjust_racks" = "Přejetím jemně upravíte";
+"hint_swipe" = "Přejezd nahoru přidá, dolů ubere, doleva vrátí poslední krok";
+"hint_swipe_racks" = "Přejetím nahoru přidáte 1 frame · Přejetím dolů odečtete 1 frame · Přejetím doleva vrátíte akci zpět";
+"hint_double" = "Dvojím klepnutím ubrat";
+"hint_double_rack" = "Dvojitým klepnutím na stejnou stranu odečtete 1 frame";
+"hint_guard" = "Ochrana proti omylem";
+"hint_deuce" = "10–10 · Podání";
+"hint_deuce_body" = "10–10 · Podání · 1 + 1";
+"hint_match_point" = "Setbol";
+"hint_badminton_win" = "Pravidla badmintonu automaticky určují sety, setboly a konec zápasu — bez ručního počítání";
+"hint_pingpong_win" = "Sety, setboly a konec zápasu se řídí pravidly stolního tenisu · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Nastavený čas";
+"hint_football_clock_body" = "Klepnutím na hodiny pozastavíte nebo obnovíte měření času · V nabídce vpravo dole otevřete Nastavený čas, vyberte délku a poté vraťte zpět nebo potvrďte";
+"hint_race" = "Závod do 3";
+"hint_race_body" = "Zápas končí při cílovém počtu framů";
+"hint_basket_clock" = "Časovač";
+"hint_basket_clock_body" = "Klepnutím na hodiny pozastavíte nebo obnovíte měření času · 04:00 / 24";
+"hint_basket_score" = "Skóre";
+"hint_basket_score_body" = "Klepněte na +1, +2 nebo +3 pro tým · Přejetím doleva vrátíte akci zpět";
+"hint_basket_foul" = "Fauly";
+"hint_basket_foul_body" = "Klepnutím na oblast faulů přidáte faul; dlouhým stisknutím jej odstraníte · 5 = BONUS";
+"hint_basket_timeout" = "Oddechový čas";
+"hint_basket_timeout_body" = "Potvrdit oddechový čas · Klepnutím na středové tlačítko přehrávání obnovíte";
+"hint_basket_whistle" = "Píšťalka";
+"hint_basket_whistle_body" = "Píšťalka · Pozastavit · 04:00 / 24";
+"hint_won" = "Vítěz · Červená %1$d–%2$d";
+"hint_replay" = "Restartujte";
+"scoring_room_entry_hint" = "Správa místnosti a stav připojení";
+
+"search_projects" = "Hledat sporty";
+"scoring_room_project_not_ready" = "Hra ještě není připravená. Zkuste to za chvíli znovu.";

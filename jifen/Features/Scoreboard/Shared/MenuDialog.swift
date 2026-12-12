@@ -510,8 +510,7 @@ struct MenuDialog: View {
             Spacer()
             closeButton
         }
-        .padding(.horizontal, topBarPadding)
-        .padding(.top, topBarPadding)
+        .padding(.horizontal, (closeHeaderHeight - 44) / 2)
         .frame(height: closeHeaderHeight)
     }
 
@@ -559,7 +558,7 @@ struct MenuDialog: View {
 
             closeButton
         }
-        .padding(.horizontal, topBarPadding)
+        .padding(.horizontal, (topBarHeight - 44) / 2)
         .padding(.vertical, topBarPadding)
         .overlay(alignment: .bottom) {
             sectionDivider.frame(height: 1).allowsHitTesting(false)

@@ -901,7 +901,7 @@ struct DoudizhuScoreboardView: View {
                     showScorePanel = false
                 } label: {
                     Text(String(format: NSLocalizedString("doudizhu_confirm_with_score", value: "确认 (底分: %d)", comment: ""), selectedBaseScore * (1 << selectedMultiplierPower)))
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle((doudizhuWinnerSelectionValid ? Theme.textOnPrimary : Color.white))
                         .frame(width: containerWidth * 0.45, height: usesCompactSettleLayout ? 46 : 50)
                         .background(Capsule().fill(doudizhuWinnerSelectionValid ? Theme.primary : Color.white.opacity(0.2)))

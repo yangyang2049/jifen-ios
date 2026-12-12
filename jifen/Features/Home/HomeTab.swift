@@ -1260,7 +1260,7 @@ struct HomeTab: View {
                     path.append(NavigationDestination.groupCreate)
                 } label: {
                     Text(groupText("create", "Create"))
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.textOnPrimary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 40)
@@ -1274,7 +1274,7 @@ struct HomeTab: View {
                     path.append(NavigationDestination.groupJoin)
                 } label: {
                     Text(groupText("join", "Join"))
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 40)
@@ -1455,7 +1455,7 @@ struct HomeTab: View {
                         showCreateBookingSheet = true
                     } label: {
                         Text(NSLocalizedString("schedule_new_booking", value: "预约新球局", comment: ""))
-                            .font(.system(size: 15, weight: .medium))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundColor(Theme.textOnPrimary)
                             .frame(height: 42)
                             .padding(.horizontal, 20)

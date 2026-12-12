@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d equips";
 "random_team_reselect" = "Torna a triar jugadors";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "Període %d";
 "record_recap_round_format" = "Ronda %d";
 "record_recap_frame_format" = "Partida %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Partit complet";
 "record_recap_adjustments" = "Ajustos de puntuació";
 "record_recap_overall" = "Repetició de la partida completa";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Trenca qui segueix el guanyador";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Toca el costat del marcador per afegir-hi un punt";
+"hint_score_badminton" = "Toca l'àrea de marcador esquerra o dreta per afegir 1 al seu costat; el triangle verd marca qui serveix";
+"hint_score_pingpong" = "Toca la zona de puntuació esquerra/dreta per afegir · Servei (2)";
+"hint_goal" = "Toca la zona de puntuació esquerra/dreta per sumar 1 gol";
+"hint_score_goal" = "Toca la zona de puntuació esquerra/dreta per sumar 1 gol";
+"hint_score_billiards" = "Toqueu l'àrea de puntuació esquerra/dreta per afegir · Utilitzeu l'edició o el menú per corregir, capturar la pantalla o acabar";
+"hint_rack" = "Marcador";
+"hint_score_rack" = "Toca la zona esquerra/dreta per registrar una partida";
+"hint_adjust" = "Llisca per ajustar amb precisió";
+"hint_adjust_racks" = "Llisca per ajustar amb precisió";
+"hint_swipe" = "Llisca cap amunt per afegir, cap avall per treure i cap a l'esquerra per desfer l'últim pas";
+"hint_swipe_racks" = "Llisca amunt per sumar 1 partida · Llisca avall per restar 1 partida · Llisca a l’esquerra per desfer";
+"hint_double" = "Doble toc per treure";
+"hint_double_rack" = "Fes doble toc al mateix costat per restar 1 partida";
+"hint_guard" = "Protecció contra tocs erronis";
+"hint_deuce" = "10–10 · Servei";
+"hint_deuce_body" = "10–10 · Servei · 1 + 1";
+"hint_match_point" = "Punt de set";
+"hint_badminton_win" = "Les regles del bàdminton resolen automàticament els sets, el punt de set i el final de partida, sense comptar a mà";
+"hint_pingpong_win" = "Els sets, el punt de set i el final segueixen les regles del tennis de taula · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Temps afegit";
+"hint_football_clock_body" = "Toca el rellotge per aturar o reprendre el temps · Obre Temps afegit al menú de baix a la dreta, tria una durada i desfés o confirma";
+"hint_race" = "Cursa a 3";
+"hint_race_body" = "La partida acaba en arribar al nombre de partides guanyades objectiu";
+"hint_basket_clock" = "Temporitzador";
+"hint_basket_clock_body" = "Toca el rellotge per aturar o reprendre el temps · 04:00 / 24";
+"hint_basket_score" = "Puntuació";
+"hint_basket_score_body" = "Toca +1, +2 o +3 per a l’equip · Llisca a l’esquerra per desfer";
+"hint_basket_foul" = "Faltes";
+"hint_basket_foul_body" = "Toca la zona de faltes per sumar-ne una; mantén-la premuda per eliminar-ne una · 5 = BONUS";
+"hint_basket_timeout" = "Temps mort";
+"hint_basket_timeout_body" = "Confirma el temps mort · Toca el botó d’inici central per reprendre";
+"hint_basket_whistle" = "Xiulet";
+"hint_basket_whistle_body" = "Xiulet · Pausa · 04:00 / 24";
+"hint_won" = "Guanyador · Vermell %1$d–%2$d";
+"hint_replay" = "Reinicia";
+"scoring_room_entry_hint" = "Controls de sala i estat de connexió";
+
+"search_projects" = "Cerca esports";
+"scoring_room_project_not_ready" = "La partida encara no està preparada. Torna-ho a provar d’aquí a una estona.";

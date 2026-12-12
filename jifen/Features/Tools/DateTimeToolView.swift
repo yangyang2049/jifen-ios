@@ -33,6 +33,7 @@ struct DateTimeToolView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .statusBarHidden(true)
         .preferredColorScheme(.dark)
         .onAppear(perform: allowClockOrientations)
         .onDisappear {
@@ -92,7 +93,7 @@ struct DateTimeToolView: View {
     private func rotateScreen() {
         guard let windowScene = activeWindowScene else { return }
 
-        let isPortrait = windowScene.interfaceOrientation.isPortrait
+        let isPortrait = windowScene.effectiveGeometry.interfaceOrientation.isPortrait
         let targetMask: UIInterfaceOrientationMask = isPortrait ? .landscapeRight : .portrait
         AppAnalytics.track(.toolAction, parameters: [
             .itemID: .string("time"),
@@ -131,7 +132,10 @@ struct FlipClockFace: View {
     var showShadow: Bool = true
     var hideCenterSeam: Bool = false
 
+    let mechanical: Bool
+
     init(date: Date, layout: FlipClockLayoutMetrics) {
+        self.mechanical = true
         self.date = date
         self.layout = layout
     }
@@ -144,8 +148,10 @@ struct FlipClockFace: View {
         digitGap: CGFloat,
         groupGap: CGFloat,
         showShadow: Bool = true,
-        hideCenterSeam: Bool = false
+        hideCenterSeam: Bool = false,
+        mechanical: Bool = false
     ) {
+        self.mechanical = mechanical
         self.date = date
         self.layout = FlipClockLayoutMetrics(
             cardWidth: cardWidth,
@@ -187,15 +193,17 @@ struct FlipClockFace: View {
 
     private func digitPair(startingAt index: Int) -> some View {
         HStack(spacing: layout.digitGap) {
+            card(digits[index])
+            card(digits[index + 1])
+        }
+    }
+
+    @ViewBuilder private func card(_ digit: Int) -> some View {
+        if mechanical {
+            MechanicalClockDigit(digit: digit, layout: layout, showShadow: showShadow)
+        } else {
             FlipDigitView(
-                digit: digits[index],
-                cardWidth: layout.cardWidth,
-                cardHeight: layout.cardHeight,
-                showShadow: showShadow,
-                hideCenterSeam: hideCenterSeam
-            )
-            FlipDigitView(
-                digit: digits[index + 1],
+                digit: digit,
                 cardWidth: layout.cardWidth,
                 cardHeight: layout.cardHeight,
                 showShadow: showShadow,
@@ -206,6 +214,103 @@ struct FlipClockFace: View {
 
     private var accessibilityTime: String {
         date.formatted(date: .omitted, time: .standard)
+    }
+}
+
+private struct MechanicalClockDigit: View {
+    let digit: Int
+    let layout: FlipClockLayoutMetrics
+    let showShadow: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var previous: Int
+    @State private var target: Int
+
+    init(digit: Int, layout: FlipClockLayoutMetrics, showShadow: Bool) {
+        self.digit = digit
+        self.layout = layout
+        self.showShadow = showShadow
+        _previous = State(initialValue: digit)
+        _target = State(initialValue: digit)
+    }
+
+    var body: some View {
+        let old = previous
+        let current = target
+        let reduced = reduceMotion
+        return RoundedRectangle(cornerRadius: 8)
+            .fill(Color(hex: "0A0A0A"))
+            .frame(width: layout.cardWidth, height: layout.cardHeight)
+            .shadow(color: .black.opacity(showShadow ? 0.58 : 0), radius: 6, y: 3)
+            .keyframeAnimator(initialValue: 2.0, trigger: target) { backing, turn in
+                backing.overlay {
+                    MechanicalPlates(layout: layout, previous: old, target: current, turn: reduced ? 2 : turn)
+                }
+            } keyframes: { _ in
+                MoveKeyframe(0.0)
+                LinearKeyframe(0.29, duration: 0.150, timingCurve: .easeIn)
+                LinearKeyframe(1.0, duration: 0.190)
+                LinearKeyframe(2.0, duration: 0.265)
+                LinearKeyframe(1.955, duration: 0.035)
+                LinearKeyframe(2.0, duration: 0.040)
+            }
+            .overlay { hinge }
+            .onChange(of: digit) { old, new in
+                previous = old
+                target = new
+            }
+    }
+
+    private var hinge: some View {
+        let width = min(6, max(3, layout.cardWidth * 0.042))
+        let pin = Capsule()
+            .fill(LinearGradient(colors: [Color(hex: "252525"), Color(hex: "979797"),
+                                          Color(hex: "484848"), Color(hex: "181818")],
+                                 startPoint: .top, endPoint: .bottom))
+            .frame(width: width, height: width * 2.55)
+            .overlay { Capsule().stroke(Color(hex: "090909"), lineWidth: 0.9) }
+        return ZStack {
+            Color(hex: "0A0A0A").frame(height: 2)
+            HStack(spacing: 0) {
+                pin
+                Spacer(minLength: 0)
+                pin
+            }.padding(.horizontal, 0.9)
+        }
+    }
+}
+
+private struct MechanicalPlates: View {
+    let layout: FlipClockLayoutMetrics
+    let previous: Int
+    let target: Int
+    let turn: Double
+
+    // One quarter turn per unit. Swap faces only when the moving leaf is edge-on.
+    var body: some View {
+        let upper = turn < 1
+        let fold = upper ? turn : 2 - turn
+        let moving = turn < 2 && previous != target
+        let half = layout.cardHeight / 2
+        return ZStack(alignment: .top) {
+            plate(target, .top)
+            plate(moving ? previous : target, .bottom, shade: moving ? min(0.68, max(0, turn - 0.55)) : 0)
+                .offset(y: half)
+            if moving {
+                plate(upper ? previous : target, upper ? .top : .bottom,
+                      shade: upper ? 0 : 0.42 * fold, light: upper ? 0.16 * fold : 0)
+                    .rotation3DEffect(.degrees((upper ? -90 : 90) * fold),
+                                      axis: (x: 1, y: 0, z: 0), anchor: upper ? .bottom : .top,
+                                      perspective: max(layout.cardWidth, half) / (5.8 * layout.cardHeight))
+                    .offset(y: upper ? 0 : half)
+            }
+        }
+        .frame(width: layout.cardWidth, height: layout.cardHeight, alignment: .top)
+    }
+
+    private func plate(_ value: Int, _ side: FlipDigitHalf.Half, shade: Double = 0, light: Double = 0) -> some View {
+        FlipDigitHalf(digit: value, cardWidth: layout.cardWidth, cardHeight: layout.cardHeight,
+                      panelHeight: layout.cardHeight / 2, half: side,
+                      shadeOpacity: shade, highlightOpacity: light, mechanical: true)
     }
 }
 
@@ -404,10 +509,17 @@ struct FlipDigitHalf: View {
     let half: Half
     var shadeOpacity: Double = 0
     var highlightOpacity: Double = 0
+    var mechanical = false
 
     var body: some View {
         ZStack(alignment: .top) {
-            Color(hex: "181818")
+            if mechanical {
+                LinearGradient(colors: [Color(hex: half == .top ? "292929" : "1B1B1B"),
+                                        Color(hex: half == .top ? "202020" : "242424")],
+                               startPoint: .top, endPoint: .bottom)
+            } else {
+                Color(hex: "181818")
+            }
 
             Canvas { context, size in
                 let glyph = context.resolve(
@@ -449,6 +561,7 @@ struct FlipDigitHalf: View {
 }
 
 struct FlipClockLayoutMetrics {
+    static let mechanicalGapRatio: CGFloat = 0.116
     private static let landscapeCardAspect: CGFloat = 1.55
 
     let isHorizontal: Bool
@@ -470,25 +583,23 @@ struct FlipClockLayoutMetrics {
         isHorizontal = isPad || size.width > size.height
 
         if isHorizontal {
-            digitGap = 4
             groupGap = isPad ? 32 : 12
 
             let totalGroupSpacing = groupGap * 2
-            let totalDigitSpacing = digitGap * 3
-            let widthLimit = max((size.width - 48 - totalGroupSpacing - totalDigitSpacing) / 6, 1)
+            let widthLimit = max((size.width - 48 - totalGroupSpacing) / (6 + 3 * Self.mechanicalGapRatio), 1)
             let heightLimit = max((size.height - 80) * 0.88 / Self.landscapeCardAspect, 1)
             let platformMaximum: CGFloat = isPad ? 160 : .greatestFiniteMagnitude
-            cardWidth = max(min(min(widthLimit, heightLimit), platformMaximum), 44)
+            cardWidth = min(widthLimit, heightLimit, platformMaximum)
             cardHeight = cardWidth * Self.landscapeCardAspect
         } else {
-            digitGap = 6
             groupGap = 20
 
             let availableWidth = max(min(size.width - 64, 340), 1)
             cardWidth = availableWidth * 0.42
             let heightLimit = max((size.height - 120 - groupGap * 2) / 3, 1)
-            cardHeight = max(min(heightLimit, cardWidth * 1.55), 112)
+            cardHeight = min(heightLimit, cardWidth * 1.55)
         }
+        digitGap = cardWidth * Self.mechanicalGapRatio
     }
 }
 

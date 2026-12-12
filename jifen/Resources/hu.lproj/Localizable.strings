@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d csapat";
 "random_team_reselect" = "Válassza ki újra a játékosokat";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "%d időszak";
 "record_recap_round_format" = "%d. kör";
 "record_recap_frame_format" = "%d. frém";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Teljes mérkőzés";
 "record_recap_adjustments" = "Pontkorrekciók";
 "record_recap_overall" = "Teljes mérkőzés visszajátszása";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "A győztes utáni játékos kezd";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Koppints a pontoldalra egy pont hozzáadásához";
+"hint_score_badminton" = "Koppintson a bal vagy jobb pontterületre, hogy az adott oldalhoz 1 pontot adjon; a zöld háromszög jelzi az adogatót";
+"hint_score_pingpong" = "Érintse meg a bal/jobb pontozási területet a hozzáadáshoz · Adogatás (2)";
+"hint_goal" = "Érintse meg a bal/jobb pontterületet 1 gól hozzáadásához";
+"hint_score_goal" = "Érintse meg a bal/jobb pontterületet 1 gól hozzáadásához";
+"hint_score_billiards" = "Érintse meg a bal/jobb pontozási területet a hozzáadáshoz · Használja a szerkesztést vagy a menüt a javításhoz, a képernyőkép készítéséhez vagy a befejezéshez";
+"hint_rack" = "Pontszám";
+"hint_score_rack" = "Egy frém rögzítéséhez koppintson a bal/jobb pontterületre";
+"hint_adjust" = "Húzással finomhangolás";
+"hint_adjust_racks" = "Húzással finomhangolás";
+"hint_swipe" = "Húzd felfelé a hozzáadáshoz, lefelé a kivonáshoz, balra az utolsó lépés visszavonásához";
+"hint_swipe_racks" = "Húzzon felfelé 1 frém hozzáadásához · Húzzon lefelé 1 frém levonásához · Húzzon balra a visszavonáshoz";
+"hint_double" = "Dupla koppintás a levonáshoz";
+"hint_double_rack" = "Egy frém levonásához koppintson duplán ugyanarra az oldalra";
+"hint_guard" = "Védelem a téves érintések ellen";
+"hint_deuce" = "10–10 · Adogatás";
+"hint_deuce_body" = "10–10 · Adogatás · 1 + 1";
+"hint_match_point" = "Játszmalabda";
+"hint_badminton_win" = "A tollaslabda szabályai döntik el automatikusan a játszmákat, a játszmalabdát és a mérkőzés végét, nem kell kézzel számolni";
+"hint_pingpong_win" = "A játszma, a játszmalabda és a mérkőzés befejezése az asztalitenisz szabályok szerint történik · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Ráadás";
+"hint_football_clock_body" = "Érintse meg az órát az időzítés szüneteltetéséhez vagy folytatásához · Nyissa meg a Ráadás lehetőséget a jobb alsó menüből, válasszon időtartamot, majd vonja vissza vagy erősítse meg";
+"hint_race" = "Győzelemig 3";
+"hint_race_body" = "A mérkőzés a célként megadott frémek elérésekor ér véget";
+"hint_basket_clock" = "Időzítő";
+"hint_basket_clock_body" = "Érintse meg az órát az időzítés szüneteltetéséhez vagy folytatásához · 04:00 / 24";
+"hint_basket_score" = "Pontszám";
+"hint_basket_score_body" = "Koppints a +1, +2 vagy +3 gombra a csapatnál · Csúsztassa balra a visszavonáshoz";
+"hint_basket_foul" = "Szabálytalanságok";
+"hint_basket_foul_body" = "Koppintson a szabálytalanság területére a szabálytalanság hozzáadásához; hosszan nyomja meg az egyik eltávolításához · 5 = BONUS";
+"hint_basket_timeout" = "Időkérés";
+"hint_basket_timeout_body" = "Időkérés megerősítése · Koppintson a középső lejátszási gombra a folytatáshoz";
+"hint_basket_whistle" = "Síp";
+"hint_basket_whistle_body" = "Síp · Szünet · 04:00 / 24";
+"hint_won" = "Győztes · Piros %1$d–%2$d";
+"hint_replay" = "Indítsa újra";
+"scoring_room_entry_hint" = "Szobavezérlés és kapcsolat";
+
+"search_projects" = "Sportágak keresése";
+"scoring_room_project_not_ready" = "A játék még nem áll készen. Próbáld újra egy kis idő múlva.";

@@ -28,8 +28,12 @@ final class LocalScoreboardDisplayStateTests: XCTestCase {
         )
 
         var nextServerRotation = pickleballRotation
+        // A new service turn starts on the right. The server number alone is not a player ID.
         nextServerRotation.serverNumber = 1
+        nextServerRotation.isFirstServeOfGame = false
+        nextServerRotation.serverSlotIndex = doublesPartnerSlot(pickleballRotation.serverSlotIndex)
         refreshPickleballDoublesSlots(&nextServerRotation, servingTeam0: true)
+        XCTAssertNotEqual(pickleballAfter.serverSlotIndex, nextServerRotation.serverSlotIndex)
         let nextServer = RallyDoublesState(
             playerNames: pickleballBefore.playerNames,
             rotation: .pickleball(nextServerRotation)

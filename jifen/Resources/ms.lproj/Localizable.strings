@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d Pasukan";
 "random_team_reselect" = "Pilih Pemain Lagi";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "Tempoh %d";
 "record_recap_round_format" = "Pusingan %d";
 "record_recap_frame_format" = "Frame %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Semua";
 "record_recap_adjustments" = "Pelarasan Skor";
 "record_recap_overall" = "Main Semula Perlawanan Penuh";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Pemain selepas pemenang memecah";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Ketuk sisi skor untuk menambah mata";
+"hint_score_badminton" = "Ketuk kawasan skor kiri atau kanan untuk menambah 1 bagi pihak itu; segi tiga hijau menandakan pihak yang membuat servis";
+"hint_score_pingpong" = "Ketik kawasan skor kiri/kanan untuk menambah · Servis (2)";
+"hint_goal" = "Ketik kawasan skor kiri/kanan untuk menambah 1 gol";
+"hint_score_goal" = "Ketik kawasan skor kiri/kanan untuk menambah 1 gol";
+"hint_score_billiards" = "Ketik kawasan skor kiri/kanan untuk menambah · Gunakan edit atau menu untuk membetulkan, tangkapan skrin atau menyelesaikan";
+"hint_rack" = "Skor";
+"hint_score_rack" = "Ketik kawasan skor kiri/kanan untuk meframeam frame";
+"hint_adjust" = "Leret untuk larasan halus";
+"hint_adjust_racks" = "Leret untuk larasan halus";
+"hint_swipe" = "Leret ke atas untuk menambah, ke bawah untuk mengurangkan, ke kiri untuk membatalkan langkah terakhir";
+"hint_swipe_racks" = "Leret ke atas untuk menambah 1 frame · Leret ke bawah untuk menolak 1 frame · Leret ke kiri untuk membuat asal";
+"hint_double" = "Ketuk dua kali untuk menolak mata";
+"hint_double_rack" = "Ketik dua kali sisi yang sama untuk menolak 1 frame";
+"hint_guard" = "Perisai sentuhan";
+"hint_deuce" = "10–10 · Servis";
+"hint_deuce_body" = "10–10 · Servis · 1 + 1";
+"hint_match_point" = "Game Point";
+"hint_badminton_win" = "Peraturan badminton menentukan set, game point, dan pengakhiran perlawanan secara automatik — tiada pengiraan manual";
+"hint_pingpong_win" = "Set, mata permainan dan penamat ikut peraturan pingpong · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Masa Kecederaan";
+"hint_football_clock_body" = "Ketik jam untuk menjeda atau menyambung masa · Buka masa Kecederaan dari menu kanan bawah, pilih tempoh, kemudian buat asal atau sahkan";
+"hint_race" = "Perlumbaan ke 3";
+"hint_race_body" = "Perlawanan tamat mengikut frame sasaran";
+"hint_basket_clock" = "Pemasa";
+"hint_basket_clock_body" = "Ketik jam untuk menjeda atau menyambung masa · 04:00 / 24";
+"hint_basket_score" = "Skor";
+"hint_basket_score_body" = "Ketik +1, +2 atau +3 untuk pasukan · Leret ke kiri untuk membuat asal";
+"hint_basket_foul" = "Kesalahan";
+"hint_basket_foul_body" = "Ketik kawasan foul untuk menambah foul; tekan lama untuk mengeluarkan satu · 5 = BONUS";
+"hint_basket_timeout" = "Masa Rehat";
+"hint_basket_timeout_body" = "Sahkan Masa Rehat · Ketik butang main tengah untuk menyambung semula";
+"hint_basket_whistle" = "Wisel";
+"hint_basket_whistle_body" = "Wisel · Jeda · 04:00 / 24";
+"hint_won" = "Pemenang · Merah %1$d–%2$d";
+"hint_replay" = "Mulakan semula";
+"scoring_room_entry_hint" = "Kawalan bilik dan status sambungan";
+
+"search_projects" = "Cari sukan";
+"scoring_room_project_not_ready" = "Permainan belum sedia. Cuba lagi sebentar nanti.";

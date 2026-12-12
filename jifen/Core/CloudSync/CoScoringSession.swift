@@ -1183,6 +1183,10 @@ final class CoScoringSession: ObservableObject {
             if let version = info.roomVersion { deviceListVersion = version; roomVersion = version }
             if !info.devices.isEmpty || info.roomVersion != nil {
                 devices = info.devices
+                if let seat = joinBanner?.seatId, !seat.isEmpty,
+                   !devices.contains(where: { $0.seatId == seat && $0.connected }) {
+                    dismissJoinBanner()
+                }
             }
         }
         applyPermissionFrame(

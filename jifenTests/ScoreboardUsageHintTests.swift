@@ -318,3 +318,33 @@ final class ScoreboardUsageHintTests: XCTestCase {
         ]
     }
 }
+
+extension ScoreboardUsageHintTests {
+    func testGuideCatalogRespectsGameAndOptionalGestures() throws {
+        let counts: [(ScoreCore.GameType, Int)] = [
+            (.badminton, 3), (.pingpong, 4), (.football, 3), (.billiards, 2), (.eightBall, 3), (.basketball, 5)
+        ]
+        for (game, count) in counts {
+            let pages = try XCTUnwrap(UsageHintAnimatedPages.pages(game: game, doubleTap: false, guardEnabled: false))
+            XCTAssertEqual(pages.count, count)
+            XCTAssertEqual(UsageHintAnimatedPages.pages(game: game, doubleTap: true, guardEnabled: true)?.count,
+                           count + (game == .basketball ? 0 : 2))
+            XCTAssertTrue(pages.allSatisfy { $0.animation.game == game })
+        }
+        XCTAssertNil(UsageHintAnimatedPages.pages(game: .badmintonDoubles, doubleTap: true, guardEnabled: true))
+    }
+
+    func testGuideMatchPointsUndoAndReplay() throws {
+        func frame(_ game: ScoreCore.GameType, _ index: Int, _ time: Double) throws -> HintFrameState {
+            let pages = try XCTUnwrap(UsageHintAnimatedPages.pages(game: game, doubleTap: false, guardEnabled: false))
+            return HintFrameResolver.state(for: pages[index].animation, at: time)
+        }
+        XCTAssertEqual(try frame(.badminton, 2, 4).setsLeft, 2)
+        XCTAssertTrue(try frame(.pingpong, 3, 2).matchPoint)
+        XCTAssertEqual(try frame(.pingpong, 3, 5).setsLeft, 3)
+        XCTAssertEqual(try frame(.eightBall, 2, 4).left, 3)
+        XCTAssertEqual(try frame(.basketball, 1, 4).left, 44)
+        XCTAssertEqual(try frame(.basketball, 1, 6).left, 41)
+        XCTAssertEqual(try frame(.basketball, 1, 0).left, 40)
+    }
+}

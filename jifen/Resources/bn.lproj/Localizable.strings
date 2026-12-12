@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d দল";
 "random_team_reselect" = "আবার খেলোয়াড় বেছে নিন";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "সময়কাল %d";
 "record_recap_round_format" = "রাউন্ড %d";
 "record_recap_frame_format" = "ফ্রেম %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "সম্পূর্ণ ম্যাচ";
 "record_recap_adjustments" = "স্কোর সামঞ্জস্য";
 "record_recap_overall" = "সম্পূর্ণ ম্যাচ রিপ্লে";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "বিজয়ীর পরের খেলোয়াড় ব্রেক করবেন";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "পয়েন্ট যোগ করতে স্কোরের দিকে ট্যাপ করুন";
+"hint_score_badminton" = "ওই দিকে 1 পয়েন্ট যোগ করতে বাঁ বা ডান স্কোর অঞ্চলে ট্যাপ করুন; সবুজ ত্রিভুজটি সার্ভ করা দিককে নির্দেশ করে";
+"hint_score_pingpong" = "যোগ করতে বাম/ডান স্কোর এলাকায় আলতো চাপুন · সার্ভ (2)";
+"hint_goal" = "1 গোল যোগ করতে বাম/ডান স্কোর এলাকায় আলতো চাপুন";
+"hint_score_goal" = "1 গোল যোগ করতে বাম/ডান স্কোর এলাকায় আলতো চাপুন";
+"hint_score_billiards" = "যোগ করতে বাম/ডান স্কোর এলাকায় আলতো চাপুন · সংশোধন, স্ক্রিনশট বা শেষ করতে সম্পাদনা বা মেনু ব্যবহার করুন";
+"hint_rack" = "স্কোর";
+"hint_score_rack" = "একটি র্যাক রেকর্ড করতে বাম/ডান স্কোর এলাকায় আলতো চাপুন";
+"hint_adjust" = "সূক্ষ্ম সমন্বয়ের জন্য সোয়াইপ করুন";
+"hint_adjust_racks" = "সূক্ষ্ম সমন্বয়ের জন্য সোয়াইপ করুন";
+"hint_swipe" = "বাড়াতে উপরে, কমাতে নিচে, শেষ ধাপ ফিরিয়ে আনতে বাঁ দিকে সোয়াইপ করুন";
+"hint_swipe_racks" = "1 র্যাক যোগ করতে উপরে সোয়াইপ করুন · 1 র্যাক বিয়োগ করতে নিচের দিকে সোয়াইপ করুন · পূর্বাবস্থায় ফেরাতে বাম দিকে সোয়াইপ করুন";
+"hint_double" = "কমাতে ডাবল-ট্যাপ করুন";
+"hint_double_rack" = "1 র্যাক বিয়োগ করতে একই পাশে ডবল-ট্যাপ করুন";
+"hint_guard" = "টাচ সুরক্ষা";
+"hint_deuce" = "10–10 · সার্ভ";
+"hint_deuce_body" = "10–10 · সার্ভ · 1 + 1";
+"hint_match_point" = "গেম পয়েন্ট";
+"hint_badminton_win" = "ব্যাডমিন্টনের নিয়মই সেট, গেম পয়েন্ট ও ম্যাচের ফয়সালা নিজে করে দেয় — আপনাকে আর কিছু গুনতে হয় না";
+"hint_pingpong_win" = "সেট, গেম পয়েন্ট এবং ফিনিস টেবিল টেনিস নিয়ম অনুসরণ করুন · 10–10, 11–10, 12–10";
+"hint_football_clock" = "স্টপেজ টাইম";
+"hint_football_clock_body" = "সময় বিরতি বা পুনরায় শুরু করতে ঘড়িতে ট্যাপ করুন · নিচের ডানদিকের মেনু থেকে ইনজুরি টাইম খুলুন, একটি সময়কাল বেছে নিন, তারপর পূর্বাবস্থায় ফেরান বা নিশ্চিত করুন";
+"hint_race" = "রেস টু 3";
+"hint_race_body" = "ম্যাচ টার্গেট র্যাক দ্বারা শেষ হয়";
+"hint_basket_clock" = "টাইমার";
+"hint_basket_clock_body" = "সময় বিরতি বা পুনরায় শুরু করতে ঘড়িতে ট্যাপ করুন · 04:00 / 24";
+"hint_basket_score" = "স্কোর";
+"hint_basket_score_body" = "দলের জন্য +1, +2 বা +3 এ আলতো চাপুন · পূর্বাবস্থায় ফেরাতে বাম দিকে সোয়াইপ করুন";
+"hint_basket_foul" = "ফাউল";
+"hint_basket_foul_body" = "ফাউল যোগ করতে ফাউল এলাকায় ট্যাপ করুন; একটি সরাতে দীর্ঘক্ষণ চাপুন · 5 = BONUS";
+"hint_basket_timeout" = "টাইমআউট";
+"hint_basket_timeout_body" = "টাইমআউট নিশ্চিত করুন · পুনরায় শুরু করতে কেন্দ্র প্লে বোতামে আলতো চাপুন৷";
+"hint_basket_whistle" = "বাঁশি";
+"hint_basket_whistle_body" = "বাঁশি · বিরতি · 04:00 / 24";
+"hint_won" = "বিজয়ী · লাল %1$d–%2$d";
+"hint_replay" = "রিস্টার্ট করুন";
+"scoring_room_entry_hint" = "রুম নিয়ন্ত্রণ ও সংযোগের অবস্থা";
+
+"search_projects" = "খেলা খুঁজুন";
+"scoring_room_project_not_ready" = "খেলা এখনও প্রস্তুত নয়। একটু পরে আবার চেষ্টা করুন।";

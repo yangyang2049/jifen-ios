@@ -255,7 +255,7 @@ struct MultiScoreSetupDialogView: View {
 
                     Button(action: confirmSetup) {
                         Text(NSLocalizedString("start_game", comment: "Start Game button"))
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundColor(canConfirmSetup ? Theme.textOnPrimary : Theme.textSecondary)
                             .frame(maxWidth: .infinity)
                             .frame(height: 44)

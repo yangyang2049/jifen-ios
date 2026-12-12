@@ -1030,6 +1030,7 @@ enum ScoreboardRecordConfiguration {
         setup.nineBallFoul = scoreboardInt(data["nineBallFoul"])
         setup.nineBallBreakerPlayer = scoreboardInt(data["nineBallBreakerPlayer"] ?? data["chaseBreakerPlayer"])
         setup.nineBallSmallGoldAllPay = scoreboardBool(data["nineBallSmallGoldAllPay"] ?? data["chaseSmallGoldAllPay"])
+        setup.nineBallFolkBreakRule = scoreboardString(data["nineBallFolkBreakRule"] ?? data["chaseFolkBreakRule"])
         setup.nineBallGoldRetainsBreak = scoreboardBool(data["nineBallGoldRetainsBreak"] ?? data["chaseGoldRetainsBreak"])
         setup.nineBallRuleFamily = scoreboardString(data["nineBallRuleFamily"] ?? data["chaseRuleFamily"])
         setup.nineBallPointScheme = scoreboardString(data["nineBallPointScheme"])

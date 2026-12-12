@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d ٹیمیں";
 "random_team_reselect" = "دوبارہ کھلاڑیوں کا انتخاب کریں۔";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "مدت %d";
 "record_recap_round_format" = "راؤنڈ %d";
 "record_recap_frame_format" = "فریم %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "مکمل میچ";
 "record_recap_adjustments" = "اسکور ایڈجسٹمنٹ";
 "record_recap_overall" = "مکمل میچ ری پلے";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "فاتح کے بعد والا کھلاڑی بریک کرے";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "شمارہ بڑھانے کے لیے اسکور علاقے پر ٹیپ کریں";
+"hint_score_badminton" = "اس جانب 1 پوائنٹ بڑھانے کے لیے بائیں یا دائیں اسکور علاقے پر ٹیپ کریں؛ سبز تکونی سروں کی نشاندہی کرتی ہے";
+"hint_score_pingpong" = "بڑھانے کے لیے بائیں/دائیں اسکور کے حصے پر ٹیپ کریں · سرو (2)";
+"hint_goal" = "1 گول بڑھانے کے لیے بائیں/دائیں اسکور کے حصے پر ٹیپ کریں";
+"hint_score_goal" = "1 گول بڑھانے کے لیے بائیں/دائیں اسکور کے حصے پر ٹیپ کریں";
+"hint_score_billiards" = "شامل کرنے کے لیے بائیں/دائیں سکور ایریا پر ٹیپ کریں۔ · درست کرنے، اسکرین شاٹ کرنے یا ختم کرنے کے لیے ترمیم یا مینو کا استعمال کریں";
+"hint_rack" = "اسکور";
+"hint_score_rack" = "ریک ریکارڈ کرنے کے لیے بائیں/دائیں اسکور کے حصے پر ٹیپ کریں";
+"hint_adjust" = "باریک ردو بدل کے لیے سوایپ کریں";
+"hint_adjust_racks" = "باریک ردو بدل کے لیے سوایپ کریں";
+"hint_swipe" = "اسکور پر: اوپر سوایپ سے اضافہ، نیچے سے کمی، بائیں سے آخری قدم واپس";
+"hint_swipe_racks" = "1 ریک بڑھانے کے لیے اوپر سوائپ کریں · 1 ریک گھٹانے کے لیے نیچے سوائپ کریں · واپس لینے کے لیے بائیں سوائپ کریں";
+"hint_double" = "کم کرنے کے لیے ڈبل ٹیپ";
+"hint_double_rack" = "1 ریک کو گھٹانے کے لیے ایک ہی طرف دو بار تھپتھپائیں";
+"hint_guard" = "غلط ٹیپ سے تحفظ";
+"hint_deuce" = "10–10 · سرو";
+"hint_deuce_body" = "10–10 · سرو · 1 + 1";
+"hint_match_point" = "میچ پوائنٹ";
+"hint_badminton_win" = "بیڈمنٹن کے قواعد سیٹس، میچ پوائنٹ اور اختتام خودکار طے کرتے ہیں — دستی حساب کی ضرورت نہیں";
+"hint_pingpong_win" = "سیٹس، گیم پوائنٹ اور میچ کا اختتام ٹیبل ٹینس کے قواعد کے مطابق ہوتا ہے · 10–10, 11–10, 12–10";
+"hint_football_clock" = "انجری ٹائم";
+"hint_football_clock_body" = "وقت موقوف یا جاری کرنے کے لیے گھڑی پر ٹیپ کریں · نیچے دائیں مینو سے انجری ٹائم کھولیں، دورانیہ منتخب کریں، پھر واپس لیں یا تصدیق کریں";
+"hint_race" = "ریس ٹو 3";
+"hint_race_body" = "مطلوبہ ریکس مکمل ہونے پر میچ ختم ہو جاتا ہے";
+"hint_basket_clock" = "ٹائمر";
+"hint_basket_clock_body" = "وقت موقوف یا جاری کرنے کے لیے گھڑی پر ٹیپ کریں · 04:00 / 24";
+"hint_basket_score" = "سکور";
+"hint_basket_score_body" = "ٹیم کے لیے +1، +2 یا +3 پر ٹیپ کریں · واپس لینے کے لیے بائیں سوائپ کریں";
+"hint_basket_foul" = "فاؤلز";
+"hint_basket_foul_body" = "فاؤل بڑھانے کے لیے فاؤل کے حصے پر ٹیپ کریں؛ ایک فاؤل ہٹانے کے لیے دیر تک دبائیں · 5 = BONUS";
+"hint_basket_timeout" = "ٹائم آؤٹ";
+"hint_basket_timeout_body" = "ٹائم آؤٹ کی تصدیق کریں۔ · دوبارہ شروع کرنے کے لیے درمیان والا پلے بٹن ٹیپ کریں";
+"hint_basket_whistle" = "سیٹی بجائیں۔";
+"hint_basket_whistle_body" = "سیٹی بجائیں۔ · روکیں · 04:00 / 24";
+"hint_won" = "فاتح · سرخ %1$d–%2$d";
+"hint_replay" = "دوبارہ شروع کریں۔";
+"scoring_room_entry_hint" = "روم کنٹرول اور کنکشن کی حالت";
+
+"search_projects" = "کھیل تلاش کریں";
+"scoring_room_project_not_ready" = "کھیل ابھی تیار نہیں ہے۔ کچھ دیر بعد دوبارہ کوشش کریں۔";

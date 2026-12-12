@@ -1,3 +1,4 @@
+import ScoreCore
 import Foundation
 
 nonisolated struct GroupBilliardsUpload: Codable, Identifiable, Sendable {
@@ -102,7 +103,16 @@ nonisolated final class GroupBilliardsPersistence: @unchecked Sendable {
             guard cfg["nineBallBigGold"]?.value as? Int == c.bigGold, cfg["nineBallSmallGold"]?.value as? Int == c.smallGold,
                   cfg["nineBallNormalWin"]?.value as? Int == c.normalWin, cfg["nineBallFoul"]?.value as? Int == c.foul,
                   cfg["nineBallRuleFamily"]?.value as? String == (rules.knownVariant == .folk ? "folk":"tournament") else { throw GroupBilliardsError.rules }
-            if rules.knownVariant == .folk { guard cfg["nineBallGoldenNine"]?.value as? Int == c.goldenNine,cfg["nineBallSmallGoldAllPay"]?.value as? Bool == c.smallGoldAllPay,cfg["nineBallGoldRetainsBreak"]?.value as? Bool == c.goldRetainsBreak,cfg["nineBallHandoffEnabled"]?.value as? Bool == c.handoffEnabled else {throw GroupBilliardsError.rules} }
+            if rules.knownVariant == .folk {
+                let savedRule = cfg["nineBallFolkBreakRule"]?.value as? String
+                let retained = cfg["nineBallGoldRetainsBreak"]?.value as? Bool
+                guard cfg["nineBallGoldenNine"]?.value as? Int == c.goldenNine,
+                      cfg["nineBallSmallGoldAllPay"]?.value as? Bool == c.smallGoldAllPay,
+                      retained == c.goldRetainsBreak,
+                      (savedRule ?? (retained == false ? "next" : "gold_only")) == c.effectiveFolkBreakRule.rawValue,
+                      cfg["nineBallHandoffEnabled"]?.value as? Bool == c.handoffEnabled
+                else { throw GroupBilliardsError.rules }
+            }
             else { guard cfg["nineBallTotalRacks"]?.value as? Int == c.totalRacks,cfg["nineBallThirdFoul"]?.value as? Int == c.thirdFoul,cfg["nineBallBreakRule"]?.value as? String == c.breakRule else {throw GroupBilliardsError.rules} }
         }
         let points: [Int]

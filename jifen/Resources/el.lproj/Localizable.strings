@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d ομάδες";
 "random_team_reselect" = "Επιλέξτε ξανά παίκτες";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "Περίοδος %d";
 "record_recap_round_format" = "Γύρος %d";
 "record_recap_frame_format" = "Φρέιμ %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Πλήρης αγώνας";
 "record_recap_adjustments" = "Προσαρμογές βαθμολογίας";
 "record_recap_overall" = "Επανάληψη πλήρους αγώνα";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Σπάει ο επόμενος μετά τον νικητή";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Πάτησε την πλευρά του σκορ για προσθήκη πόντου";
+"hint_score_badminton" = "Πάτησε την αριστερή ή δεξιά περιοχή σκορ για +1 σε αυτήν την πλευρά. Το πράσινο τρίγωνο δείχνει τον παίκτη που σερβίρει";
+"hint_score_pingpong" = "Πατήστε αριστερά/δεξιά περιοχή βαθμολογίας για προσθήκη · Σερβίς (2)";
+"hint_goal" = "Πατήστε αριστερή/δεξιά περιοχή σκορ για να προσθέσετε 1 γκολ";
+"hint_score_goal" = "Πατήστε αριστερή/δεξιά περιοχή σκορ για να προσθέσετε 1 γκολ";
+"hint_score_billiards" = "Πατήστε αριστερά/δεξιά περιοχή βαθμολογίας για προσθήκη · Χρησιμοποιήστε την επεξεργασία ή το μενού για διόρθωση, στιγμιότυπο οθόνης ή ολοκλήρωση";
+"hint_rack" = "Σκορ";
+"hint_score_rack" = "Πατήστε αριστερά/δεξιά στο σκορ για καταγραφή φρέιμ";
+"hint_adjust" = "Σύρε για λεπτή ρύθμιση";
+"hint_adjust_racks" = "Σύρε για λεπτή ρύθμιση";
+"hint_swipe" = "Σύρε προς τα πάνω για προσθήκη, κάτω για αφαίρεση, αριστερά για αναίρεση του τελευταίου βήματος";
+"hint_swipe_racks" = "Σύρετε πάνω για προσθήκη 1 φρέιμ · Σύρετε κάτω για αφαίρεση 1 φρέιμ · Σύρετε αριστερά για αναίρεση";
+"hint_double" = "Διπλό πάτημα για αφαίρεση";
+"hint_double_rack" = "Πατήστε δύο φορές στην ίδια πλευρά για αφαίρεση 1 φρέιμ";
+"hint_guard" = "Προστασία από λάθη αφής";
+"hint_deuce" = "10–10 · Σερβίς";
+"hint_deuce_body" = "10–10 · Σερβίς · 1 + 1";
+"hint_match_point" = "Σετ πόιντ";
+"hint_badminton_win" = "Οι κανόνες του μπάντμιντον ορίζουν αυτόματα τα σετ, το σετ πόιντ και τη λήξη του αγώνα, χωρίς χειροκίνητη μέτρηση";
+"hint_pingpong_win" = "Σετ, πόντοι παιχνιδιού και τερματισμός ακολουθήστε τους κανόνες πινγκ πονγκ · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Καθυστερήσεις";
+"hint_football_clock_body" = "Πατήστε το ρολόι για παύση ή συνέχιση του χρονισμού · Ανοίξτε το Καθυστερήσεις από το μενού κάτω δεξιά, επιλέξτε μια διάρκεια και, στη συνέχεια, αναιρέστε ή επιβεβαιώστε";
+"hint_race" = "Αγώνας έως 3";
+"hint_race_body" = "Ο αγώνας λήγει όταν επιτευχθεί ο στόχος φρέιμ";
+"hint_basket_clock" = "Χρονοδιακόπτης";
+"hint_basket_clock_body" = "Πατήστε το ρολόι για παύση ή συνέχιση του χρονισμού · 04:00 / 24";
+"hint_basket_score" = "Βαθμολογία";
+"hint_basket_score_body" = "Πατήστε +1, +2 ή +3 για την ομάδα · Σύρετε προς τα αριστερά για αναίρεση";
+"hint_basket_foul" = "Φάουλ";
+"hint_basket_foul_body" = "Πατήστε την περιοχή φάουλ για να προσθέσετε ένα φάουλ. Πατήστε παρατεταμένα για να αφαιρέσετε ένα · 5 = BONUS";
+"hint_basket_timeout" = "Τάιμ άουτ";
+"hint_basket_timeout_body" = "Επιβεβαίωση τάιμ άουτ · Πατήστε το κεντρικό κουμπί αναπαραγωγής για να συνεχίσετε";
+"hint_basket_whistle" = "Σφυρίχτρα";
+"hint_basket_whistle_body" = "Σφυρίχτρα · Παύση · 04:00 / 24";
+"hint_won" = "Νικητής · Κόκκινο %1$d–%2$d";
+"hint_replay" = "Επανεκκίνηση";
+"scoring_room_entry_hint" = "Ρυθμίσεις δωματίου και σύνδεση";
+
+"search_projects" = "Αναζήτηση αθλημάτων";
+"scoring_room_project_not_ready" = "Το παιχνίδι δεν είναι ακόμα έτοιμο. Δοκιμάστε ξανά σε λίγο.";

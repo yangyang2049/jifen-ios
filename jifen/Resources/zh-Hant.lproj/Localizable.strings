@@ -2557,7 +2557,7 @@
 /* Nine-ball 14710 transfer rules. */
 "nine_ball_first_breaker" = "首局開球";
 "nine_ball_small_gold_all_pay" = "小金全員付分";
-"nine_ball_gold_retains_break" = "大金／黃金9贏家續開";
+"nine_ball_gold_retains_break" = "僅大金、黃金九續開";
 "nine_ball_legacy_rules" = "疊分";
 "nine_ball_current_breaker" = "本局開球人";
 "nine_ball_correct_breaker_hint" = "請更正本局開球人";
@@ -2632,7 +2632,8 @@
 "nine_ball_total_racks" = "比賽局數";
 "nine_ball_tournament" = "賽事積分";
 "nine_ball_unbalanced_edit" = "修改後的積分合計不為0。";
-"nine_ball_winner_breaks" = "贏家續開";
+"nine_ball_next_seat_breaks" = "下家開球";
+"nine_ball_winner_breaks" = "勝方開球";
 "nine_ball_help_preset_values" = "預設範例；此處數值不是目前比賽的設定。";
 
 // Basketball custom duration
@@ -3248,7 +3249,7 @@
 "scoring_room_slot_busy" = "已有一臺協同計分設備";
 "scoring_room_start_scoring" = "開始計分";
 "scoring_room_title" = "計分房間";
-"scoring_room_waiting_hint" = "開始後會自動顯示比分。";
+"scoring_room_waiting_hint" = "開始後會自動顯示比分";
 "scoring_room_waiting_short" = "待開賽";
 "scoring_room_waiting_title" = "等待房主開始計分";
 "scoring_room_finish_current_first" = "請先繼續或結束目前房間";
@@ -3284,3 +3285,45 @@
 "badminton_opening_receive" = "接發";
 "badminton_opening_net" = "球網";
 "badminton_opening_start" = "確認開賽";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "點選比分區加分";
+"hint_score_badminton" = "點選一方的比分加 1 分。得分方發球，綠色三角指向發球方。";
+"hint_score_pingpong" = "點選一方的比分加 1 分。每兩分換發，綠色三角指向發球方。";
+"hint_goal" = "點選比分記進球";
+"hint_score_goal" = "點選進球隊伍的比分，加 1 球。";
+"hint_score_billiards" = "點選一方的比分加 1 分。也可用編輯模式修正比分。";
+"hint_rack" = "點選比分記錄勝局";
+"hint_score_rack" = "每打完一局，點選勝方的比分加 1 局。";
+"hint_adjust" = "滑動微調比分";
+"hint_adjust_racks" = "滑動微調局數";
+"hint_swipe" = "在比分區上滑加分，下滑減分。左滑撤銷上一步。";
+"hint_swipe_racks" = "在比分區上滑加 1 局，下滑減 1 局。左滑撤銷上一步。";
+"hint_double" = "點兩下減分";
+"hint_double_rack" = "點兩下減 1 局";
+"hint_guard" = "防誤觸保護";
+"hint_deuce" = "10 平後，每分換發";
+"hint_deuce_body" = "10 平後，每得 1 分就換發球方。看中間的綠色三角。";
+"hint_match_point" = "賽點與勝負判定";
+"hint_badminton_win" = "三局兩勝，紅方已贏 1 局。20 比 18 是賽點，再得 1 分自動獲勝。";
+"hint_pingpong_win" = "五局三勝，紅方已贏 2 局。10 平後領先 1 分拿到賽點，領先 2 分獲勝。";
+"hint_football_clock" = "比賽計時與補時";
+"hint_football_clock_body" = "點選時鐘暫停或繼續。在右下角選單選擇「補時」設定時長，黃色數字顯示已走的補時。";
+"hint_race" = "先到目標局數獲勝";
+"hint_race_body" = "以搶 3 為例，先贏 3 局的一方獲勝，比賽自動結束。";
+"hint_basket_clock" = "先開啟比賽時鐘";
+"hint_basket_clock_body" = "點選中間的播放鍵，同時啟動比賽鐘和進攻鐘。再點一次暫停計時。";
+"hint_basket_score" = "加分與撤銷";
+"hint_basket_score_body" = "點選球隊旁的 +1、+2 或 +3 加分，進攻鐘回到 24 秒。加錯了就左滑撤銷。";
+"hint_basket_foul" = "記錄犯規";
+"hint_basket_foul_body" = "點選犯規區加 1 次並停錶，長按減 1 次。5 個點全部亮起時顯示 BONUS。";
+"hint_basket_timeout" = "請求球隊暫停";
+"hint_basket_timeout_body" = "點選「暫停」，再點「確認暫停」扣 1 次並開始倒數。點選中間播放鍵繼續比賽。";
+"hint_basket_whistle" = "吹哨自動停錶";
+"hint_basket_whistle_body" = "點選右下角的哨子，比賽鐘和進攻鐘會同時暫停。點選中間播放鍵繼續。";
+"hint_won" = "紅方 %1$d∶%2$d 獲勝";
+"hint_replay" = "重播示範";
+"scoring_room_entry_hint" = "房間管理與連線狀態";
+
+"search_projects" = "搜尋項目";
+"scoring_room_project_not_ready" = "項目尚未就緒，請稍後再試。";

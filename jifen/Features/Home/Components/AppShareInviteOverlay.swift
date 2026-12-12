@@ -40,7 +40,7 @@ struct AppShareInviteOverlay: View {
                 .accessibilityIdentifier("app_share_invite_action")
                 Button(action: onLater) {
                     Text(NSLocalizedString("cancel", comment: ""))
-                        .font(.system(size: 15))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }

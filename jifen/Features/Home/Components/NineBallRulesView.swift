@@ -2,7 +2,7 @@ import ScoreCore
 import SwiftUI
 
 struct NineBallRulesView: View {
-    var folk: NineBallChaseConfig = .init()
+    var folk: NineBallChaseConfig = .preset()
     var tournament = NineBallChaseConfig(ruleFamily: .tournament)
     /// Classic (ruleVersion 1) point values for the legacy guide.
     var classic: NineBallChaseConfig? = NineBallChaseConfig(goldenNine: 8)
@@ -31,7 +31,14 @@ struct NineBallRulesView: View {
                     item("nine_ball_golden_nine", "Golden 9", String.localizedStringWithFormat(nineBallText("nine_ball_help_golden", "A legal 9 on the break or a legal combination into the 9 is a separate golden-9 result in this preset. Each opponent pays %d. Its value is configured separately from the four scheme numbers."), folk.goldenNine))
                     item("nine_ball_help_fouls_handoff", "Fouls & handoff", String.localizedStringWithFormat(nineBallText("nine_ball_help_folk_fouls", "A foul transfers %d from the offender to the next seat, who receives ball in hand. No extra ball-in-hand points. A handoff selects another player to continue without scoring or ending the rack. This casual preset does not track three-foul losses."), folk.foul))
                     paragraph(folk.handoffEnabled ? "nine_ball_help_handoff_on" : "nine_ball_help_handoff_off", folk.handoffEnabled ? "Handoff is enabled." : "Handoff is disabled.")
-                    item("nine_ball_help_next_break", "Next break", nineBallText(folk.goldRetainsBreak ? "nine_ball_help_folk_break_retain" : "nine_ball_help_folk_break_next", folk.goldRetainsBreak ? "After a normal win or small gold, the next seat after the winner breaks. After big gold or golden 9, the winner breaks again." : "After any winning result, the next seat after the winner breaks."))
+                    switch folk.effectiveFolkBreakRule {
+                    case .winner:
+                        item("nine_ball_help_next_break", "Next break", NineBallFolkBreakRule.winner.title)
+                    case .next:
+                        item("nine_ball_help_next_break", "Next break", nineBallText("nine_ball_help_folk_break_next", "After any winning result, the next seat after the winner breaks."))
+                    case .goldOnly:
+                        item("nine_ball_help_next_break", "Next break", nineBallText("nine_ball_help_folk_break_retain", "After a normal win or small gold, the next seat after the winner breaks. After big gold or golden 9, the winner breaks again."))
+                    }
                     paragraph("nine_ball_help_agreement", "These are app presets, not a national standard. Agree on the rules with everyone before starting.")
                 }
                 ruleGroup(nineBallText("nine_ball_tournament", "Tournament points"), id: "tournament") {

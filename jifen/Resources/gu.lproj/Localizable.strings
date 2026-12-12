@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d ટીમો";
 "random_team_reselect" = "ફરીથી ખેલાડીઓ પસંદ કરો";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "અવધિ %d";
 "record_recap_round_format" = "રાઉન્ડ %d";
 "record_recap_frame_format" = "ફ્રેમ %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "પૂર્ણ મેચ";
 "record_recap_adjustments" = "સ્કોર ગોઠવણો";
 "record_recap_overall" = "પૂર્ણ મેચ રિપ્લે";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "વિજેતા પછીનો ખેલાડી બ્રેક કરે";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "ગુણ ઉમેરવા માટે સ્કોરની બાજુ ટેપ કરો";
+"hint_score_badminton" = "1 ગુણ ઉમેરવા માટે ડાબી કે જમણી સ્કોર બાજુ ટેપ કરો; લીલો ત્રિકોણ સર્વ કરતી બાજુ દર્શાવે છે";
+"hint_score_pingpong" = "ઉમેરવા માટે ડાબે/જમણે સ્કોર વિસ્તારને ટેપ કરો · સર્વ કરો (2)";
+"hint_goal" = "1 ગોલ ઉમેરવા માટે ડાબે/જમણે સ્કોર વિસ્તાર પર ટેપ કરો";
+"hint_score_goal" = "1 ગોલ ઉમેરવા માટે ડાબે/જમણે સ્કોર વિસ્તાર પર ટેપ કરો";
+"hint_score_billiards" = "ઉમેરવા માટે ડાબે/જમણે સ્કોર વિસ્તારને ટેપ કરો · સુધારવા, સ્ક્રીનશૉટ અથવા સમાપ્ત કરવા માટે સંપાદન અથવા મેનૂનો ઉપયોગ કરો";
+"hint_rack" = "સ્કોર";
+"hint_score_rack" = "રેક રેકોર્ડ કરવા માટે ડાબે/જમણે સ્કોર વિસ્તારને ટેપ કરો";
+"hint_adjust" = "સૂક્ષ્મ બદલાવ માટે સ્વાઇપ કરો";
+"hint_adjust_racks" = "સૂક્ષ્મ બદલાવ માટે સ્વાઇપ કરો";
+"hint_swipe" = "વધારવા માટે ઉપર, ઘટાડવા માટે નીચે અને છેલ્લું પગલું પાછું કરવા માટે ડાબી બાજુ સ્વાઇપ કરો";
+"hint_swipe_racks" = "1 રેક ઉમેરવા માટે ઉપર સ્વાઇપ કરો · 1 રેક બાદ કરવા માટે નીચે સ્વાઇપ કરો · પૂર્વવત્ કરવા માટે ડાબે સ્વાઇપ કરો";
+"hint_double" = "ઘટાડવા માટે ડબલ-ટેપ કરો";
+"hint_double_rack" = "1 રેકને બાદ કરવા માટે સમાન બાજુ પર બે વાર ટેપ કરો";
+"hint_guard" = "ટચ સુરક્ષા";
+"hint_deuce" = "10–10 · સર્વ કરો";
+"hint_deuce_body" = "10–10 · સર્વ કરો · 1 + 1";
+"hint_match_point" = "ગેમ પોઇન્ટ";
+"hint_badminton_win" = "બેડમિન્ટનના નિયમો સેટ, ગેમ પોઇન્ટ અને મેચનો નિર્ણય સ્વતઃ કરી લે છે — તમારે ગણતરી કરવી પડતી નથી";
+"hint_pingpong_win" = "સેટ, ગેમ પોઈન્ટ અને ફિનિશ ટેબલ ટેનિસના નિયમોનું પાલન કરો · 10–10, 11–10, 12–10";
+"hint_football_clock" = "સ્ટોપેજ સમય";
+"hint_football_clock_body" = "સમય થોભાવવા અથવા ફરી શરૂ કરવા માટે ઘડિયાળને ટેપ કરો · નીચે-જમણા મેનૂમાંથી ઈજાનો સમય ખોલો, સમયગાળો પસંદ કરો, પછી પૂર્વવત્ કરો અથવા પુષ્ટિ કરો";
+"hint_race" = "રેસ ટુ 3";
+"hint_race_body" = "મેચ લક્ષ્ય રેક્સ દ્વારા સમાપ્ત થાય છે";
+"hint_basket_clock" = "ટાઈમર";
+"hint_basket_clock_body" = "સમય થોભાવવા અથવા ફરી શરૂ કરવા માટે ઘડિયાળને ટેપ કરો · 04:00 / 24";
+"hint_basket_score" = "સ્કોર";
+"hint_basket_score_body" = "ટીમ માટે +1, +2 અથવા +3 પર ટૅપ કરો · પૂર્વવત્ કરવા માટે ડાબે સ્વાઇપ કરો";
+"hint_basket_foul" = "ફાઉલ";
+"hint_basket_foul_body" = "ફાઉલ ઉમેરવા માટે ફાઉલ વિસ્તારને ટેપ કરો; એક દૂર કરવા માટે લાંબા સમય સુધી દબાવો · 5 = BONUS";
+"hint_basket_timeout" = "ટાઈમઆઉટ";
+"hint_basket_timeout_body" = "ટાઈમઆઉટની પુષ્ટિ કરો · ફરી શરૂ કરવા માટે મધ્યમાં પ્લે બટનને ટેપ કરો";
+"hint_basket_whistle" = "સીટી";
+"hint_basket_whistle_body" = "સીટી · થોભો · 04:00 / 24";
+"hint_won" = "વિજેતા · લાલ %1$d–%2$d";
+"hint_replay" = "પુનઃપ્રારંભ કરો";
+"scoring_room_entry_hint" = "રૂમ નિયંત્રણ અને કનેક્શનની સ્થિતિ";
+
+"search_projects" = "રમત શોધો";
+"scoring_room_project_not_ready" = "રમત હજી તૈયાર નથી. થોડી વાર પછી ફરી પ્રયાસ કરો.";

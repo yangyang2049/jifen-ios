@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d Teams";
 "random_team_reselect" = "Spieler neu auswählen";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "Periode %d";
 "record_recap_round_format" = "Runde %d";
 "record_recap_frame_format" = "Frame %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Gesamtes Spiel";
 "record_recap_adjustments" = "Punkteanpassungen";
 "record_recap_overall" = "Gesamter Spielverlauf";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Spieler nach dem Sieger stößt an";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Tippen, um zu punkten";
+"hint_score_badminton" = "Links/rechts tippen bringt der Seite 1 Punkt; das grüne Dreieck markiert den Aufschläger";
+"hint_score_pingpong" = "Zum Hinzufügen in den linken oder rechten Punktebereich tippen · Aufschlag (2)";
+"hint_goal" = "Zum Hinzufügen eines Tors in den linken oder rechten Punktebereich tippen";
+"hint_score_goal" = "Zum Hinzufügen eines Tors in den linken oder rechten Punktebereich tippen";
+"hint_score_billiards" = "Zum Hinzufügen in den linken oder rechten Punktebereich tippen · Zum Korrigieren, Erstellen eines Screenshots oder Beenden „Bearbeiten“ oder das Menü verwenden";
+"hint_rack" = "Punkte";
+"hint_score_rack" = "Zum Erfassen eines Racks in den linken oder rechten Punktebereich tippen";
+"hint_adjust" = "Wischen zum Feinjustieren";
+"hint_adjust_racks" = "Wischen zum Feinjustieren";
+"hint_swipe" = "Im Score: wischen Sie hoch zum Erhöhen, runter zum Verringern, links zum Rückgängig";
+"hint_swipe_racks" = "Zum Hinzufügen eines Racks nach oben wischen · Zum Abziehen eines Racks nach unten wischen · Zum Rückgängigmachen nach links wischen";
+"hint_double" = "Doppeltippen zum Verringern";
+"hint_double_rack" = "Tippen Sie zweimal auf dieselbe Seite, um 1 Rack abzuziehen";
+"hint_guard" = "Tipschutz";
+"hint_deuce" = "10–10 · Aufschlag";
+"hint_deuce_body" = "10–10 · Aufschlag · 1 + 1";
+"hint_match_point" = "Matchball";
+"hint_badminton_win" = "Badminton-Regeln entscheiden Sätze, Matchball und Ende automatisch — kein manuelles Buchführen";
+"hint_pingpong_win" = "Sätze, Satzball und Spielende folgen den Tischtennisregeln · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Nachspielzeit";
+"hint_football_clock_body" = "Zum Pausieren oder Fortsetzen der Zeitmessung auf die Uhr tippen · Unten rechts im Menü „Nachspielzeit“ öffnen, Dauer wählen und anschließend rückgängig machen oder bestätigen";
+"hint_race" = "Rennen bis 3";
+"hint_race_body" = "Das Spiel endet bei der festgelegten Anzahl Racks";
+"hint_basket_clock" = "Timer";
+"hint_basket_clock_body" = "Zum Pausieren oder Fortsetzen der Zeitmessung auf die Uhr tippen · 04:00 / 24";
+"hint_basket_score" = "Punktestand";
+"hint_basket_score_body" = "Beim gewünschten Team auf +1, +2 oder +3 tippen · Zum Rückgängigmachen nach links wischen";
+"hint_basket_foul" = "Fouls";
+"hint_basket_foul_body" = "Zum Hinzufügen in den Foulbereich tippen; zum Entfernen lange drücken · 5 = BONUS";
+"hint_basket_timeout" = "Auszeit";
+"hint_basket_timeout_body" = "Auszeit bestätigen · Tippen Sie auf die mittlere Wiedergabetaste, um fortzufahren";
+"hint_basket_whistle" = "Pfeife";
+"hint_basket_whistle_body" = "Pfeife · Pause · 04:00 / 24";
+"hint_won" = "Sieger · Rot %1$d–%2$d";
+"hint_replay" = "Neu starten";
+"scoring_room_entry_hint" = "Raumsteuerung und Verbindung";
+
+"search_projects" = "Sportarten suchen";
+"scoring_room_project_not_ready" = "Das Spiel ist noch nicht bereit. Versuche es gleich noch einmal.";

@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d קבוצות";
 "random_team_reselect" = "בחר שחקנים שוב";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "תקופה %d";
 "record_recap_round_format" = "סיבוב %d";
 "record_recap_frame_format" = "משחקון %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "משחק מלא";
 "record_recap_adjustments" = "התאמות ניקוד";
 "record_recap_overall" = "משחק חוזר מלא";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "השחקן שאחרי המנצח פותח";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "הקישו על אזור הניקוד כדי להוסיף";
+"hint_score_badminton" = "הקישו על אזור הניקוד מימין או משמאל כדי להוסיף נקודה; המשולש הירוק מסמן את המגיש";
+"hint_score_pingpong" = "הקש על אזור הניקוד שמאלה/ימינה כדי להוסיף · הגשה (2)";
+"hint_goal" = "הקישו באזור התוצאה השמאלי או הימני כדי להוסיף שער";
+"hint_score_goal" = "הקישו באזור התוצאה השמאלי או הימני כדי להוסיף שער";
+"hint_score_billiards" = "הקש על אזור הניקוד שמאלה/ימינה כדי להוסיף · השתמש בעריכה או בתפריט כדי לתקן, לצלם מסך או לסיים";
+"hint_rack" = "ניקוד";
+"hint_score_rack" = "הקישו באזור התוצאה השמאלי או הימני כדי לתעד משחקון";
+"hint_adjust" = "החליקו לכוונון עדין";
+"hint_adjust_racks" = "החליקו לכוונון עדין";
+"hint_swipe" = "באזור הניקוד: החליקו למעלה להוספה, למטה להגרעה, שמאלה לביטול הצעד האחרון";
+"hint_swipe_racks" = "החליקו למעלה כדי להוסיף משחקון · החליקו למטה כדי להפחית משחקון · החליקו שמאלה כדי לבטל";
+"hint_double" = "הקשה כפולה להגרעה";
+"hint_double_rack" = "הקישו פעמיים באותו צד כדי להפחית משחקון אחד";
+"hint_guard" = "הגנה מלחיצות שגויה";
+"hint_deuce" = "10–10 · הגשה";
+"hint_deuce_body" = "10–10 · הגשה · 1 + 1";
+"hint_match_point" = "נקודת הכרעה";
+"hint_badminton_win" = "חוקי הבדמינטון מנהלים מערכות, נקודת הכרעה וסיום המשחק אוטומטית — ללא רישום ידני";
+"hint_pingpong_win" = "סטים, נקודת משחק וסיום פועלים בהתאם לכללי טניס שולחן · 10–10, 11–10, 12–10";
+"hint_football_clock" = "זמן עצירה";
+"hint_football_clock_body" = "הקש על השעון כדי להשהות או לחדש את התזמון · פתחו את הזמן הנוסף מהתפריט הימני התחתון, בחרו משך זמן ואז בטלו או אשרו";
+"hint_race" = "מרוץ ל־ 3";
+"hint_race_body" = "המשחק מסתיים בהגעה למספר משחקוני היעד";
+"hint_basket_clock" = "טיימר";
+"hint_basket_clock_body" = "הקש על השעון כדי להשהות או לחדש את התזמון · 04:00 / 24";
+"hint_basket_score" = "תוצאה";
+"hint_basket_score_body" = "הקש על +1, +2 או +3 עבור הצוות · החלק שמאלה כדי לבטל";
+"hint_basket_foul" = "עבירות";
+"hint_basket_foul_body" = "הקש על אזור העבירה כדי להוסיף עבירה; לחץ לחיצה ארוכה כדי להסיר אחד · 5 = BONUS";
+"hint_basket_timeout" = "פסק זמן";
+"hint_basket_timeout_body" = "אשר פסק זמן · הקש על לחצן ההפעלה המרכזי כדי להמשיך";
+"hint_basket_whistle" = "משרוקית";
+"hint_basket_whistle_body" = "משרוקית · השהה · 04:00 / 24";
+"hint_won" = "הזוכה · אדום %1$d–%2$d";
+"hint_replay" = "התחלה מחדש";
+"scoring_room_entry_hint" = "ניהול החדר ומצב החיבור";
+
+"search_projects" = "חיפוש ענפי ספורט";
+"scoring_room_project_not_ready" = "המשחק עדיין לא מוכן. נסו שוב בעוד רגע.";

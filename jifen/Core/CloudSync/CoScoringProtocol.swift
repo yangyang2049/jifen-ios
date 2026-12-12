@@ -194,8 +194,8 @@ nonisolated enum CoScoringProjectSupport {
 
     @MainActor static func displayName(_ gameType: String?) -> String {
         switch gameType {
-        case "basketball": return NSLocalizedString("sport_basketball", value: "篮球", comment: "")
-        case "three_basketball": return NSLocalizedString("sport_three_basketball", value: "三人篮球", comment: "")
+        case "basketball": return NSLocalizedString("game_basketball", value: "篮球", comment: "")
+        case "three_basketball": return NSLocalizedString("game_three_basketball", value: "三人篮球", comment: "")
         case "simple_score": return NSLocalizedString("game_simple_score", value: "简单计分", comment: "")
         case "badminton": return NSLocalizedString("game_badminton", value: "羽毛球", comment: "")
         case "badminton_doubles": return NSLocalizedString("game_badminton_doubles", value: "羽毛球双打", comment: "")

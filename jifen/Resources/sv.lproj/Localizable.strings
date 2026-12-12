@@ -347,7 +347,7 @@
 "random_team_team_count_format" = "%d lag";
 "random_team_reselect" = "Välj spelare igen";
 
-/* Random Team pairing. English source fallback; native wording pending review. */
+/* Random Team pairing. */
 "random_team_tab_grouping" = "Grouping";
 "random_team_tab_pairing" = "Pairing";
 "random_team_pair_mode_random" = "Random pairs";
@@ -1078,6 +1078,15 @@
 "record_recap_period_format" = "Period %d";
 "record_recap_round_format" = "Omgång %d";
 "record_recap_frame_format" = "Frame %d";
+"record_recap_archery_set_format" = "Set %d";
+"record_recap_soft_tennis_game_format" = "Game %d";
+"record_recap_snooker_frame_format" = "Frame %d";
+"record_recap_eight_ball_rack_format" = "Rack %d";
+"record_recap_shoot_off_short" = "SO";
+"record_recap_shoot_off_title" = "Shoot-off";
+"record_recap_eight_ball_rack_won_format" = "Rack %d, %@ won";
+"record_format_archery_set_points" = "Set points";
+"record_format_soft_tennis_games" = "%d games";
 "record_recap_full_match" = "Full match";
 "record_recap_adjustments" = "Poängjusteringar";
 "record_recap_overall" = "Replay av hela matchen";
@@ -2625,6 +2634,7 @@
 "nine_ball_total_racks" = "Total racks";
 "nine_ball_tournament" = "Tournament points";
 "nine_ball_unbalanced_edit" = "The edited scores do not total zero.";
+"nine_ball_next_seat_breaks" = "Spelaren efter vinnaren spränger";
 "nine_ball_winner_breaks" = "Winner breaks";
 "nine_ball_help_preset_values" = "Preset example; values are not from the current match.";
 
@@ -3272,3 +3282,45 @@
 "badminton_opening_receive" = "Receive";
 "badminton_opening_net" = "Net";
 "badminton_opening_start" = "Start match";
+
+/* Scoreboard walkthroughs */
+"hint_score" = "Tryck på poängsidan för att lägga till en poäng";
+"hint_score_badminton" = "Tryck på vänster eller höger poängyta för att lägga till 1 åt det hållet; den gröna triangeln markerar servaren";
+"hint_score_pingpong" = "Tryck på vänster/höger poängyta för att lägga till · Serve (2)";
+"hint_goal" = "Tryck på vänster/höger poängyta för att lägga till 1 mål";
+"hint_score_goal" = "Tryck på vänster/höger poängyta för att lägga till 1 mål";
+"hint_score_billiards" = "Tryck på vänster/höger poängyta för att lägga till · Använd redigera eller menyn för att korrigera, ta skärmdump eller avsluta";
+"hint_rack" = "Poäng";
+"hint_score_rack" = "Tryck på vänster/höger poängyta för att registrera ett rack";
+"hint_adjust" = "Svep för finjustering";
+"hint_adjust_racks" = "Svep för finjustering";
+"hint_swipe" = "Svep uppåt för att öka, nedåt för att minska, åt vänster för att ångra senaste steget";
+"hint_swipe_racks" = "Svep uppåt för att lägga till 1 rack · Svep nedåt för att dra av 1 rack · Svep åt vänster för att ångra";
+"hint_double" = "Dubbeltryck för att minska";
+"hint_double_rack" = "Dubbeltryck på samma sida för att dra av ett rack";
+"hint_guard" = "Skydd mot feltryck";
+"hint_deuce" = "10–10 · Serve";
+"hint_deuce_body" = "10–10 · Serve · 1 + 1";
+"hint_match_point" = "Matchboll";
+"hint_badminton_win" = "Badmintonreglerna avgör set, matchboll och matchslut automatiskt, utan manuell poänghantering";
+"hint_pingpong_win" = "Set, matchboll och matchavgörande följer bordtennisreglerna · 10–10, 11–10, 12–10";
+"hint_football_clock" = "Stopptid";
+"hint_football_clock_body" = "Tryck på klockan för att pausa eller återuppta tidtagningen · Öppna skadetid från menyn längst ned till höger, välj en tid och ångra eller bekräfta sedan";
+"hint_race" = "Kapp till 3";
+"hint_race_body" = "Matchen avslutas när målet om antal rack nås";
+"hint_basket_clock" = "Timer";
+"hint_basket_clock_body" = "Tryck på klockan för att pausa eller återuppta tidtagningen · 04:00 / 24";
+"hint_basket_score" = "Poäng";
+"hint_basket_score_body" = "Tryck på +1, +2 eller +3 för laget · Svep åt vänster för att ångra";
+"hint_basket_foul" = "Fel";
+"hint_basket_foul_body" = "Tryck på feltavlan för att lägga till ett fel; tryck länge för att ta bort ett fel · 5 = BONUS";
+"hint_basket_timeout" = "Time-out";
+"hint_basket_timeout_body" = "Bekräfta time-out · Tryck på play-knappen i mitten för att återuppta";
+"hint_basket_whistle" = "Vissla";
+"hint_basket_whistle_body" = "Vissla · Pausa · 04:00 / 24";
+"hint_won" = "Vinnare · Röd %1$d–%2$d";
+"hint_replay" = "Starta om";
+"scoring_room_entry_hint" = "Rumsstyrning och anslutningsstatus";
+
+"search_projects" = "Sök efter sporter";
+"scoring_room_project_not_ready" = "Spelet är inte klart än. Försök igen om en stund.";

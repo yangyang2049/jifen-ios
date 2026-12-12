@@ -1,4 +1,5 @@
 import Foundation
+import ScoreCore
 
 nonisolated enum GroupBilliardsVariant: String, Codable, CaseIterable, Identifiable, Sendable {
     case folk = "nine_ball_folk", tournament = "nine_ball_tournament", eight = "eight_ball", snooker, standard
@@ -56,6 +57,14 @@ nonisolated struct GroupBilliardsConfig: Codable, Hashable, Sendable {
     var pointScheme: String? = nil
     var bigGold: Int? = nil; var smallGold: Int? = nil; var goldenNine: Int? = nil; var normalWin: Int? = nil; var foul: Int? = nil
     var smallGoldAllPay: Bool? = nil; var goldRetainsBreak: Bool? = nil; var handoffEnabled: Bool? = nil
+    var folkBreakRule: NineBallFolkBreakRule? = nil
+    var effectiveFolkBreakRule: NineBallFolkBreakRule {
+        get { .resolve(folkBreakRule, goldRetainsBreak: goldRetainsBreak ?? true) }
+        set {
+            folkBreakRule = newValue
+            goldRetainsBreak = newValue != .next
+        }
+    }
     var thirdFoul: Int? = nil; var breakRule: String? = nil; var totalRacks: Int? = nil
     var targetRacks: Int? = nil; var handicapRacks: Int? = nil; var handicapBeneficiary: String? = nil; var maxFrames: Int? = nil
 }
@@ -70,7 +79,7 @@ nonisolated struct GroupBilliardsRules: Codable, Hashable, Sendable {
         let c = config
         let keys: Set<String>
         switch v {
-        case .folk: keys = ["pointScheme", "bigGold", "smallGold", "goldenNine", "normalWin", "foul", "smallGoldAllPay", "goldRetainsBreak", "handoffEnabled"]
+        case .folk: keys = ["pointScheme", "bigGold", "smallGold", "goldenNine", "normalWin", "foul", "smallGoldAllPay", "goldRetainsBreak", "handoffEnabled", "folkBreakRule"]
         case .tournament: keys = ["bigGold", "smallGold", "normalWin", "foul", "thirdFoul", "breakRule", "totalRacks"]
         case .eight: keys = ["targetRacks", "handicapRacks", "handicapBeneficiary"]
         case .snooker: keys = ["maxFrames"]
@@ -96,7 +105,7 @@ nonisolated struct GroupBilliardsRules: Codable, Hashable, Sendable {
     static func defaults(_ v: GroupBilliardsVariant, count: Int = 2) -> Self {
         let c: GroupBilliardsConfig
         switch v {
-        case .folk: c = .init(pointScheme: "14710", bigGold: 10, smallGold: 7, goldenNine: 4, normalWin: 4, foul: 1, smallGoldAllPay: false, goldRetainsBreak: true, handoffEnabled: true)
+        case .folk: c = .init(pointScheme: "14710", bigGold: 10, smallGold: 7, goldenNine: 4, normalWin: 4, foul: 1, smallGoldAllPay: false, goldRetainsBreak: true, handoffEnabled: true, folkBreakRule: .winner)
         case .tournament: c = .init(bigGold: 10, smallGold: 7, normalWin: 4, foul: 1, thirdFoul: 2, breakRule: "winner", totalRacks: 10)
         case .eight: c = .init(targetRacks: 9, handicapRacks: 0)
         case .snooker: c = .init(maxFrames: 1)
@@ -154,6 +163,7 @@ nonisolated struct GroupBilliardsRules: Codable, Hashable, Sendable {
         s.eightBallHandicapBeneficiary = config.handicapBeneficiary == "p0" ? "team1" : config.handicapBeneficiary == "p1" ? "team2" : "none"
         s.nineBallBigGold = config.bigGold; s.nineBallSmallGold = config.smallGold; s.nineBallGoldenNine = config.goldenNine
         s.nineBallNormalWin = config.normalWin; s.nineBallFoul = config.foul; s.nineBallSmallGoldAllPay = config.smallGoldAllPay
+        s.nineBallFolkBreakRule = config.folkBreakRule?.rawValue
         s.nineBallGoldRetainsBreak = config.goldRetainsBreak; s.nineBallHandoffEnabled = config.handoffEnabled; s.nineBallPointScheme = config.pointScheme
         s.nineBallThirdFoul = config.thirdFoul; s.nineBallBreakRule = config.breakRule; s.nineBallTotalRacks = config.totalRacks
         s.nineBallRuleFamily = knownVariant == .tournament ? "tournament" : "folk"

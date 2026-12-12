@@ -89,6 +89,32 @@ struct NineBall14710Tests {
         let shooter: Int?
     }
 
+    @Test func folkBreakOrderAndRestoration() throws {
+        for count in 2...4 {
+            for scheme in NineBallPointScheme.allCases {
+                var config = NineBallChaseConfig.preset(scheme)
+                #expect(config.effectiveFolkBreakRule == .winner)
+                for rule in NineBallFolkBreakRule.allCases {
+                    config.effectiveFolkBreakRule = rule
+                    let restored = try JSONDecoder().decode(NineBallChaseConfig.self, from: JSONEncoder().encode(config))
+                    #expect(restored.effectiveFolkBreakRule == rule)
+                    let seat = count - 1
+                    for kind in [NineBallChaseKind.normalWin, .smallGold, .bigGold, .goldenNine] {
+                        let gold = kind == .bigGold || kind == .goldenNine
+                        let state = NineBallChaseState.initial(config: restored, playerCount: count, ruleVersion: 3, breakerPlayer: gold ? seat : 0)
+                        let result = NineBallChaseReducer().reduce(state: state,
+                            intent: .chaseTransfer(player: seat, kind: kind, payer: nil, continuePlayer: nil), at: 1)
+                        #expect(result.accepted)
+                        let expected = rule == .winner || (rule == .goldOnly && gold) ? seat : 0
+                        #expect(result.state.breakerPlayer == expected)
+                        #expect(result.state.currentShooter == expected)
+                        #expect(result.state.roundNumber == 2)
+                    }
+                }
+            }
+        }
+    }
+
     @Test func commonPayoutAndRotationFixtures() throws {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<5 { root.deleteLastPathComponent() }

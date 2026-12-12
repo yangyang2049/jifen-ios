@@ -214,7 +214,7 @@ struct NineBallChaseScoreboardView: View {
             config = points
             projectedNames = names
         } else {
-            config = NineBallChaseConfig()
+            config = NineBallChaseConfig.preset()
             projectedNames = []
         }
         var names = (0..<4).map { index in
@@ -921,7 +921,7 @@ struct NineBallChaseScoreboardView: View {
                             )
                         }
                     }
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 4)
                     .frame(height: 52)
                 } content: { maxContentHeight in
                     AdaptiveSetupDialogScrollView(maxHeight: maxContentHeight, bottomClearance: 0) {
@@ -958,7 +958,7 @@ struct NineBallChaseScoreboardView: View {
                             showRules = true
                         } label: {
                             Text(nineBallText("nine_ball_rules_help", "Format guide"))
-                                .font(.system(size: 15))
+                                .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(.white.opacity(0.85))
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .contentShape(Rectangle())
@@ -1061,7 +1061,7 @@ struct NineBallChaseScoreboardView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 4)
                     .frame(height: 52)
                 } content: { maxContentHeight in
                     AdaptiveSetupDialogScrollView(maxHeight: maxContentHeight, bottomClearance: 0) {
@@ -1931,6 +1931,7 @@ struct NineBallChaseScoreboardView: View {
                 "chasePlayerPoints": .integers(state.playerPoints),
                 "chaseSmallGoldAllPay": .boolean(state.config.smallGoldAllPay),
                 "chaseGoldRetainsBreak": .boolean(state.config.goldRetainsBreak),
+                "chaseFolkBreakRule": .string(state.config.effectiveFolkBreakRule.rawValue),
                 "chaseRuleFamily": .string(state.config.ruleFamily.rawValue),
                 "chasePointScheme": .string(state.config.pointScheme.rawValue),
                 "chaseBreakRule": .string(state.config.breakRule.rawValue),
@@ -2016,6 +2017,7 @@ struct NineBallChaseScoreboardView: View {
                 "chasePlayerPoints": state.playerPoints,
                 "chaseSmallGoldAllPay": state.config.smallGoldAllPay,
                 "chaseGoldRetainsBreak": state.config.goldRetainsBreak,
+                "chaseFolkBreakRule": state.config.effectiveFolkBreakRule.rawValue,
                 "chaseRuleFamily": state.config.ruleFamily.rawValue,
                 "chaseRackFouls": state.rackFouls
             ],
@@ -2032,6 +2034,7 @@ struct NineBallChaseScoreboardView: View {
                 "nineBallBreakerPlayer": state.breakerPlayer,
                 "nineBallSmallGoldAllPay": state.config.smallGoldAllPay,
                 "nineBallGoldRetainsBreak": state.config.goldRetainsBreak,
+                "nineBallFolkBreakRule": state.config.effectiveFolkBreakRule.rawValue,
                 "nineBallRuleFamily": state.config.ruleFamily.rawValue,
                 "nineBallPointScheme": state.config.pointScheme.rawValue,
                 "nineBallHandoffEnabled": state.config.handoffEnabled,

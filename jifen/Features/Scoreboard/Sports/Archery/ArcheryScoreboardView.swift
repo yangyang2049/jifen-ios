@@ -154,7 +154,7 @@ struct ArcheryScoreboardView: View {
                     },
                     onScorePanelTap: room == nil ? nil : { left in
                         guard left == viewModel.currentShooterIsLeft else {
-                            showToast(NSLocalizedString("archery_wrong_side", value: "请点当前射手一侧", comment: ""))
+                            showToast(NSLocalizedString("archery_wait_turn", value: "轮到对方射箭", comment: ""))
                             return
                         }
                         setArrowPicker(true)
@@ -408,9 +408,8 @@ struct ArcheryScoreboardView: View {
                         )
                     }
                 }
-                .padding(.top, 8)
-                .padding(.horizontal, 20)
-                .frame(height: 48)
+                .padding(.horizontal, 4)
+                .frame(height: 52)
 
                 VStack(spacing: 10) {
                     ForEach(0..<3, id: \.self) { row in

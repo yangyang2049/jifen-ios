@@ -63,7 +63,7 @@ struct ShotTrainingSetupDialogView: View {
                             mode = option
                         } label: {
                             Text(option.title)
-                                .font(.system(size: 13, weight: .medium))
+                                .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(mode == option ? Theme.textOnPrimary : Theme.textPrimary)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 40)
@@ -109,7 +109,7 @@ struct ShotTrainingSetupDialogView: View {
                         onConfirm?(setupResult)
                     } label: {
                         Text(NSLocalizedString("start_game", value: "开始", comment: ""))
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .frame(height: 44)

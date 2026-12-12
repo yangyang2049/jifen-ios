@@ -339,6 +339,7 @@ struct UnfinishedGameSummary: Sendable {
             // v3 规则必须完整带回，否则首页续玩联动九球会丢赛制/让杆/开球等配置。
             result.nineBallSmallGoldAllPay = state.config.smallGoldAllPay
             result.nineBallGoldRetainsBreak = state.config.goldRetainsBreak
+            result.nineBallFolkBreakRule = state.config.folkBreakRule?.rawValue
             result.nineBallRuleFamily = state.config.ruleFamily.rawValue
             result.nineBallPointScheme = state.config.pointScheme.rawValue
             result.nineBallHandoffEnabled = state.config.handoffEnabled

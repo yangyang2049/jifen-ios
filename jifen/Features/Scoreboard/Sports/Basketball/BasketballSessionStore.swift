@@ -434,7 +434,11 @@ final class BasketballSessionStore {
         }
         gameClockAnchor = anchor.advanced(by: .milliseconds(milliseconds))
         let previous = state
-        if apply(.advanceClock(milliseconds: milliseconds), recordsUndo: false, at: wallClockMilliseconds),
+        // When resuming after the buzzer, timestamp the boundary at clock expiry.
+        let expiredBy = state.gameMode == .threeXThree && state.isOvertime
+            ? 0 : max(0, milliseconds - state.gameTimeMs)
+        let eventTime = wallClockMilliseconds - Int64(expiredBy)
+        if apply(.advanceClock(milliseconds: milliseconds), recordsUndo: false, at: eventTime),
            previous.gameTimeSeconds != state.gameTimeSeconds || previous.shotTimeSeconds != state.shotTimeSeconds {
             enqueuePersistence()
         }

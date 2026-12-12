@@ -164,7 +164,7 @@ struct RecentRecordsSectionView: View {
                         if let onViewAllTapped = onViewAllTapped {
                             Button(action: onViewAllTapped) {
                                 Text(NSLocalizedString("home_view_all_records", comment: "View all records button"))
-                                    .font(.system(size: Theme.fontBody2, weight: .medium))
+                                    .font(.system(size: Theme.fontBody2, weight: .semibold))
                                     .foregroundColor(Theme.homeNeutralCardTextPrimary)
                                     .frame(maxWidth: .infinity, alignment: .center)
                                     .padding(.vertical, Theme.sm)
