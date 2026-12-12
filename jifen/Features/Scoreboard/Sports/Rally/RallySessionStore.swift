@@ -284,7 +284,7 @@ final class RallySessionStore {
     ) -> RallyDoublesState? {
         guard var doubles,
               case .pingPong(let rotation) = doubles.rotation,
-              rotation.pendingGameOpening == nil else { return doubles }
+              rotation.confirmedOpeningOrder != true, rotation.pendingGameOpening == nil else { return doubles }
 
         let slotMap: [Int]
         let openingReceiver: Int
@@ -350,7 +350,7 @@ final class RallySessionStore {
               state.leftPoints == 0,
               state.rightPoints == 0,
               state.doubles != nil else { return false }
-        let next = BadmintonOpeningCourtLayout.apply(court, to: state)
+        let next = court.applying(to: state)
         state = next
         startedAt = date
         // 认领开始时间后必须同步元数据：恢复草稿与完赛记录都读这里。

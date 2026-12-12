@@ -1162,16 +1162,24 @@ public struct RallyMatchReducer: DomainReducer {
         guard var doubles else { return nil }
         switch doubles.rotation {
         case .pingPong(let rotation):
-            let server = servingSide == .left ? 0 : 1
+            let interactive = rotation.confirmedOpeningOrder == true
+            let server = interactive ? rotation.openingReceiverSlotIndex : (servingSide == .left ? 0 : 1)
             let receiver = pingPongDoublesReceiverForNextGame(
                 chosenServerSlotIndex: server,
                 previousOpeningServerSlotIndex: rotation.openingServerSlotIndex,
                 previousOpeningReceiverSlotIndex: rotation.openingReceiverSlotIndex
             ) ?? (server == 0 ? 1 : 0)
-            doubles.rotation = .pingPong(createPingPongDoublesRotation(
+            var next = createPingPongDoublesRotation(
                 openingServerSlotIndex: server,
-                openingReceiverSlotIndex: receiver
-            ))
+                openingReceiverSlotIndex: receiver,
+                pendingGameOpening: interactive ? .init(
+                    servingTeam0: servingSide == .left,
+                    previousOpeningServerSlotIndex: rotation.openingServerSlotIndex,
+                    previousOpeningReceiverSlotIndex: rotation.openingReceiverSlotIndex
+                ) : nil
+            )
+            next.confirmedOpeningOrder = rotation.confirmedOpeningOrder
+            doubles.rotation = .pingPong(next)
         case .badminton(let rotation):
             let servingTeam0 = servingSide == .left
             let server = badmintonPlayerAtServiceCourt(
@@ -1302,13 +1310,12 @@ public struct RallyMatchReducer: DomainReducer {
         guard state.rules.servingModel == .pingPongTwoServes else { return nil }
         let baselineDoubles: RallyDoublesState?
         if let doubles = state.doubles, case .pingPong(let rotation) = doubles.rotation {
-            baselineDoubles = .init(
-                playerNames: doubles.playerNames,
-                rotation: .pingPong(createPingPongDoublesRotation(
-                    openingServerSlotIndex: rotation.openingServerSlotIndex,
-                    openingReceiverSlotIndex: rotation.openingReceiverSlotIndex
-                ))
+            var opening = createPingPongDoublesRotation(
+                openingServerSlotIndex: rotation.openingServerSlotIndex,
+                openingReceiverSlotIndex: rotation.openingReceiverSlotIndex
             )
+            opening.confirmedOpeningOrder = rotation.confirmedOpeningOrder
+            baselineDoubles = .init(playerNames: doubles.playerNames, rotation: .pingPong(opening))
         } else {
             baselineDoubles = state.doubles
         }
@@ -1419,10 +1426,12 @@ public struct RallyMatchReducer: DomainReducer {
             return .rejected(state: state, reason: "Invalid ping-pong doubles opening receiver")
         }
 
-        doubles.rotation = .pingPong(createPingPongDoublesRotation(
+        var confirmed = createPingPongDoublesRotation(
             openingServerSlotIndex: serverSlot,
             openingReceiverSlotIndex: resolvedReceiver
-        ))
+        )
+        confirmed.confirmedOpeningOrder = rotation.confirmedOpeningOrder
+        doubles.rotation = .pingPong(confirmed)
         var next = state
         next.doubles = doubles
         next.servingSide = pending.servingTeam0 ? .left : .right

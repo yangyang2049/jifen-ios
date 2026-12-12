@@ -8,8 +8,8 @@ public struct PingPongDoublesRotationState: Codable, Equatable, Sendable {
     public let openingServerSlotIndex: DoublesPlayerSlotIndex
     public let openingReceiverSlotIndex: DoublesPlayerSlotIndex
     public var decidingReceiverOrderChanged: Bool
-    /// Legacy persisted state from versions that prompted for an opening order.
-    /// New matches leave this nil, and scoring clears any restored value.
+    /// Only opted-in local matches prompt again. Older snapshots retain automatic rotation.
+    public var confirmedOpeningOrder: Bool? = nil
     public var pendingGameOpening: PingPongDoublesGameOpening?
 
     public init(

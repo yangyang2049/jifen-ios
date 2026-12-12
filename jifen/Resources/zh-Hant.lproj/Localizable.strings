@@ -3264,6 +3264,16 @@
 "onboarding_intro" = "將手機橫放，即可使用全螢幕計分板。";
 
 /* Badminton doubles opening court confirmation */
+"court_order_title" = "確認發接發順序";
+"court_choose" = "雙方分別選擇首發和首接發人";
+"court_locked" = "接發人按上局順序確定";
+"court_auto" = "自動確定";
+"court_server" = "換發球人";
+"court_receiver" = "換接發人";
+"court_order" = "發球順序";
+"court_score" = "開局報分";
+"court_next" = "開始下一局";
+"court_close" = "關閉";
 "badminton_opening_title" = "確認開賽站位";
 "badminton_opening_orientation" = "左右區以各自面向球網時為準";
 "badminton_opening_swap_ends" = "交換場地";

@@ -68,6 +68,41 @@ struct BadmintonOpeningCourt: Equatable {
 /// 确认后的落库：只改左右站位与两队所在半场，完全不动逻辑队号、成员身份、
 /// 队名、分数与赛制。对齐鸿蒙 confirmOpeningCourt 里的
 /// swapTeamSlots + team0ScreenSide + setInitialServingTeam。
+extension BadmintonOpeningCourt {
+    func openingSlot(red: Bool, sport: ScoreCore.GameType) -> Int {
+        let alternate = red ? redSwapped : blueSwapped
+        let bottom: Bool = switch sport {
+        case .pingpongDoubles: alternate
+        case .pickleballDoubles: !alternate
+        default: red != alternate
+        }
+        return (red ? 0 : 1) + (bottom ? 2 : 0)
+    }
+
+    func applying(to state: RallyMatchState) -> RallyMatchState {
+        guard var doubles = state.doubles else { return state }
+        let red = state.servingSide == .left
+        switch doubles.rotation {
+        case .pingPong:
+            var rotation = createPingPongDoublesRotation(
+                openingServerSlotIndex: openingSlot(red: red, sport: .pingpongDoubles),
+                openingReceiverSlotIndex: openingSlot(red: !red, sport: .pingpongDoubles)
+            )
+            rotation.confirmedOpeningOrder = true
+            doubles.rotation = .pingPong(rotation)
+        case .pickleball(var rotation):
+            rotation.team0PartnersSwapped = redSwapped
+            rotation.team1PartnersSwapped = blueSwapped
+            rotation.serverSlotIndex = openingSlot(red: red, sport: .pickleballDoubles)
+            refreshPickleballDoublesSlots(&rotation, servingTeam0: red)
+            doubles.rotation = .pickleball(rotation)
+        default:
+            return BadmintonOpeningCourtLayout.apply(self, to: state)
+        }
+        return BadmintonOpeningCourtLayout.rebase(state, doubles: doubles, endsSwapped: endsSwapped)
+    }
+}
+
 enum BadmintonOpeningCourtLayout {
     /// - Parameters:
     ///   - court: 弹窗里已确认的预览选择。
@@ -98,9 +133,13 @@ enum BadmintonOpeningCourtLayout {
         )
         doubles.rotation = .badminton(rotation)
 
+        return rebase(state, doubles: doubles, endsSwapped: court.endsSwapped)
+    }
+
+    static func rebase(_ state: RallyMatchState, doubles: RallyDoublesState, endsSwapped: Bool) -> RallyMatchState {
         var next = state
         next.doubles = doubles
-        next.sidesSwapped = court.endsSwapped
+        next.sidesSwapped = endsSwapped
         // 本局重放基线同步到确认后的摆放，撤销第一分不能退回确认前的站位。
         if let replay = next.currentSetReplay {
             next.currentSetReplay = RallyCurrentSetReplay(
@@ -108,7 +147,7 @@ enum BadmintonOpeningCourtLayout {
                 baselineRightPoints: replay.baselineRightPoints,
                 baselineServingSide: replay.baselineServingSide,
                 baselineFirstServerInSet: replay.baselineFirstServerInSet,
-                baselineSidesSwapped: court.endsSwapped,
+                baselineSidesSwapped: endsSwapped,
                 baselineDoubles: doubles,
                 actions: replay.actions
             )

@@ -192,7 +192,7 @@ enum ScoreboardUsageHintAutomaticPresentationPolicy {
         setup: SportsSetupResult?,
         resumesSession: Bool
     ) -> Bool {
-        gameType == .badminton
+        [.badminton, .pingpong, .pickleball].contains(gameType)
             && setup?.isSingles == false
             && !resumesSession
             && setup?.linkedWatchSessionId == nil

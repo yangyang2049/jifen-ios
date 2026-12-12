@@ -3674,6 +3674,85 @@ final class FirstRunScoreboardUITests: XCTestCase {
 }
 
 extension MainFlowUITests {
+    func testPingPongAndPickleballDoublesOpeningFromSetup() throws {
+        for sport in ["pingpong", "pickleball"] {
+            try verifyDoublesOpening(sport: sport)
+        }
+    }
+
+    private func verifyDoublesOpening(sport: String) throws {
+        let app = XCUIApplication()
+        app.launchArguments += UITestLocale.launchArguments(UITestLocale.en) + [
+            "-UITestSkipLegalConsent", "-UITestSkipScoreboardUsageHints"
+        ]
+        app.launch()
+        defer {
+            XCUIDevice.shared.orientation = .portrait
+            app.terminate()
+        }
+        XCUIDevice.shared.orientation = .portrait
+
+        let score = app.tabBars.buttons["Score"]
+        XCTAssertTrue(score.waitForExistence(timeout: 8))
+        score.tap()
+        let entry = app.descendants(matching: .any)["scoreboard_catalog_\(sport)"]
+        for _ in 0..<6 where !entry.isHittable { app.swipeUp() }
+        XCTAssertTrue(entry.isHittable)
+        entry.tap()
+
+        let mode = app.segmentedControls["singles_doubles_picker"]
+        XCTAssertTrue(mode.waitForExistence(timeout: 5))
+        let doubles = app.buttons["doubles_option"]
+        if doubles.exists { doubles.tap() }
+        else { mode.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).tap() }
+        XCTAssertEqual(mode.value as? String, "Doubles")
+        let start = app.buttons["sports_setup_start"]
+        let swapEnds = app.buttons["badminton_opening_swap_ends"]
+        let swapTeamA = app.buttons["badminton_opening_swap_team_a"]
+        let swapTeamB = app.buttons["badminton_opening_swap_team_b"]
+        let confirm = app.buttons["badminton_opening_confirm"]
+        let back = app.buttons["badminton_opening_back"]
+
+        func checkSportDetails() {
+            if sport == "pingpong" {
+                XCTAssertEqual(app.staticTexts["badminton_opening_dialog"].firstMatch.label, "Confirm service order")
+                XCTAssertTrue(app.staticTexts["Service order"].firstMatch.waitForExistence(timeout: 3))
+                XCTAssertFalse(app.staticTexts["pickleball_opening_score"].exists)
+            } else {
+                let call = app.staticTexts["pickleball_opening_score"].firstMatch
+                XCTAssertTrue(call.waitForExistence(timeout: 3))
+                XCTAssertTrue(call.label.hasPrefix("Opening score"))
+                XCTAssertTrue(call.label.contains("0–0"))
+                XCTAssertFalse(app.staticTexts["Service order"].exists)
+            }
+        }
+
+        start.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 8))
+        checkSportDetails()
+        let server = app.descendants(matching: .any)["badminton_opening_server"].firstMatch
+        let receiver = app.descendants(matching: .any)["badminton_opening_receiver"].firstMatch
+        let before = [server.value as? String, receiver.value as? String]
+        swapTeamA.tap()
+        swapTeamB.tap()
+        let chosen = [server.value as? String, receiver.value as? String]
+        XCTAssertNotEqual(before[0], chosen[0])
+        XCTAssertNotEqual(before[1], chosen[1])
+        swapEnds.tap()
+        XCTAssertEqual(chosen, [server.value as? String, receiver.value as? String])
+        let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        image.name = sport + " doubles order"
+        image.lifetime = .keepAlways
+        add(image)
+        back.tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 6))
+        start.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 6))
+        checkSportDetails()
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+    }
+
     func testBadmintonOpeningCourtFromMatchSetup() throws {
         let app = XCUIApplication()
         app.launchArguments += UITestLocale.launchArguments(UITestLocale.en) + [
