@@ -1074,36 +1074,6 @@ final class LocalScoreboardDisplayStateTests: XCTestCase {
         XCTAssertEqual(Array(preferences.scoreboardRecentStyleColors.prefix(2)), ["123456", "ABCDEF"])
     }
 
-    func testLocalProjectionAvatarsAreClearedOnReleaseAndExcludedFromCodable() throws {
-        let compact = LocalScoreboardDisplayState(
-            gameID: "basketball",
-            title: "",
-            leftName: "A",
-            rightName: "B",
-            leftScore: "0",
-            rightScore: "0",
-            leftDetail: nil,
-            rightDetail: nil,
-            themeID: "dark",
-            fontID: "system",
-            finished: false,
-            revision: 1,
-            participantAvatars: [
-                LocalProjectionAvatarSeat.left: .asset(String(repeating: "a", count: 64))
-            ]
-        )
-        let state = ScoreboardDisplayState(compactState: compact)
-        let outputs = ScoreboardDisplayOutputs.shared
-        let owner = "avatar-test-\(UUID().uuidString)"
-        let lease = outputs.bind(ownerID: owner, initial: state,
-                                 localParticipantAvatars: compact.participantAvatars ?? [:])
-        XCTAssertEqual(outputs.localParticipantAvatars[LocalProjectionAvatarSeat.left]?.assetSha256,
-                       String(repeating: "a", count: 64))
-        outputs.release(ownerID: owner, leaseID: lease)
-        XCTAssertTrue(outputs.localParticipantAvatars.isEmpty)
-        XCTAssertFalse(String(data: try JSONEncoder().encode(compact), encoding: .utf8)?.contains("participantAvatars") == true)
-    }
-
     func testScoreboardOverlaySafeAreaResolverAvoidsDoublePadding() {
         let windowBounds = CGRect(x: 0, y: 0, width: 874, height: 402)
         let windowInsets = UIEdgeInsets(top: 0, left: 62, bottom: 21, right: 62)

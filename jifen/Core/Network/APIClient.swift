@@ -286,29 +286,6 @@ actor APIClient {
                                  timeout: 60, retries: 0, expectedAuthRevision: expectedAuthRevision)
     }
 
-    /// Authenticated binary asset download (common-data avatars). The path is
-    /// caller-supplied but must stay on this API origin; no bearer is ever
-    /// attached to an external host.
-    func authenticatedAssetBytes(
-        _ path: String,
-        method: HTTPMethod = .get,
-        data: Data? = nil,
-        contentType: String? = nil,
-        expectedAuthRevision: UInt64,
-        timeout: TimeInterval = 30
-    ) async throws -> Data {
-        guard let url = URL(string: path, relativeTo: environment.restBaseURL),
-              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              components.host?.lowercased() == environment.restBaseURL.host?.lowercased(),
-              (components.port ?? 443) == (environment.restBaseURL.port ?? 443) else {
-            throw APIClientError.invalidResponse
-        }
-        return try await execute(components.path, method: method, query: components.queryItems ?? [],
-                                 bodyData: data, contentType: contentType, requiresAuth: true,
-                                 headers: [:], timeout: timeout, retries: 0,
-                                 expectedAuthRevision: expectedAuthRevision)
-    }
-
     /// The binding flow retains the exact bearer used to verify its ticket.
     /// Refresh before taking this snapshot; recovery must not silently exchange
     /// the revoked source session for unrelated credentials.

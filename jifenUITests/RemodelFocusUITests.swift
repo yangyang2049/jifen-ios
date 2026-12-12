@@ -62,11 +62,8 @@ final class RemodelFocusUITests: XCTestCase {
             XCTAssertTrue(watchGuideClose.isHittable, "Watch start guide close is not tappable")
             watchGuideClose.tap()
         }
-        let avatarEntry = app.buttons["setup_participant_avatar"].firstMatch
-        XCTAssertTrue(
-            avatarEntry.waitForExistence(timeout: 3),
-            "Tennis setup missing the participant avatar entry"
-        )
+        XCTAssertTrue(app.buttons["sports_setup_start"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.descendants(matching: .any)["setup_participant_avatar"].exists)
         XCTAssertTrue(startTennisSetup(in: app), "Tennis setup did not dismiss into the scoreboard")
         XCUIDevice.shared.orientation = .landscapeLeft
         let back = app.descendants(matching: .any)["scoreboard_back_button"]

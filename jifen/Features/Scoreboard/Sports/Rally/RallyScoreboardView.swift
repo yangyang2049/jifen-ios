@@ -451,7 +451,6 @@ struct RallyScoreboardView: View {
         competitionFormat: CompetitionFormat? = nil,
         competitionPlayerNames: [String]? = nil,
         participantSelections: [String: ParticipantSelection] = [:],
-        participantAvatars: [String: AvatarRef] = [:],
         openingServer: MatchSide = .left,
         voiceAnnouncementEnabled: Bool = false,
         showMatchTimeEnabled: Bool = false,
@@ -508,7 +507,6 @@ struct RallyScoreboardView: View {
                 participants: participants,
                 competitionFormat: competitionFormat,
                 competitionPlayerNames: competitionPlayerNames,
-                participantAvatars: participantAvatars,
                 openingServer: openingServer,
                 voiceAnnouncementEnabled: voiceAnnouncementEnabled,
                 showMatchTimeEnabled: showMatchTimeEnabled
@@ -770,7 +768,6 @@ struct RallyScoreboardView: View {
                 if showGameOverDialog {
                     let displayScores = RallyFinishedScorePresentation.scores(for: store.state)
                     GameOverDialog(
-                    participantAvatarMap: store.participantAvatars,
                         winnerName: finishedWinnerName,
                         gameType: GameType(scoreCoreGameType: store.gameType) ?? .simpleScore,
                         leftName: store.state.leftName,
@@ -1349,23 +1346,14 @@ struct RallyScoreboardView: View {
         let nameElement: ScoreboardStyleElementKeyV2 = isFoosballDoubles ? .playerName : .teamName
         let secondaryElement: ScoreboardStyleElementKeyV2 = isFoosballDoubles ? .setGameScore : .setScore
 
-        let logical = logicalSide(forScreen: side)
-        let avatar = store.avatar(forLogicalSide: logical == .left, doubles: store.state.doubles != nil)
-        let anyAvatar = !store.participantAvatars.isEmpty
         return VStack(spacing: 0) {
-            ParticipantAvatarNameRow(
-                names: [name],
-                avatars: [avatar],
-                anyAvatar: anyAvatar,
-                isTeam: !isFoosballDoubles,
-                font: appearance.nameFont(size: nameSize, weight: .bold),
-                color: appearance.elementForeground(nameElement, slotKey: slotKey),
-                diameter: min(34, max(20, nameSize * 0.72)),
-                lineLimit: isFoosballDoubles ? 2 : 1,
-                minimumScaleFactor: 0.6
-            )
-            .styleElementSelectable(nameElement, slotKey: slotKey)
-            .padding(.horizontal, 8)
+            Text(name)
+                .font(appearance.nameFont(size: nameSize, weight: .bold))
+                .foregroundStyle(appearance.elementForeground(nameElement, slotKey: slotKey))
+                .styleElementSelectable(nameElement, slotKey: slotKey)
+                .lineLimit(isFoosballDoubles ? 2 : 1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, 8)
             Spacer().frame(height: nameToMain)
             Text("\(score)")
                 .font(typographyPreference.font.swiftUIFont(size: mainSize))
@@ -1411,17 +1399,6 @@ struct RallyScoreboardView: View {
         let mainToSet = ScoreboardLayoutMetrics.mainToSetSpacing(halfViewportHeight: size.height)
 
         return VStack(spacing: 0) {
-            let logical = logicalSide(forScreen: side)
-            ParticipantAvatarSlot(
-                avatar: Binding(
-                    get: { store.avatar(forLogicalSide: logical == .left, doubles: store.state.doubles != nil) },
-                    set: { store.setAvatar($0, forLogicalSide: logical == .left, doubles: store.state.doubles != nil) }
-                ),
-                name: name,
-                isTeam: primaryNameType == .team,
-                size: 30
-            )
-            .padding(.bottom, 4)
             if gameType == .beachVolleyball {
                 beachNamesEditor(isLeft: isLeft)
             } else {
@@ -1868,16 +1845,6 @@ struct RallyScoreboardView: View {
                 flashColor
             }
             if isEditMode {
-                VStack(spacing: 4) {
-                ParticipantAvatarSlot(
-                    avatar: Binding(
-                        get: { store.avatar(forLogicalSide: slot % 2 == 0, doubles: true, index: slot / 2) },
-                        set: { store.setAvatar($0, forLogicalSide: slot % 2 == 0, doubles: true, index: slot / 2) }
-                    ),
-                    name: name,
-                    isTeam: false,
-                    size: 26
-                )
                 ScoreboardNameEditorField(
                     placeholder: NSLocalizedString("multi_score_player_default", value: "玩家", comment: ""),
                     text: Binding(
@@ -1900,26 +1867,13 @@ struct RallyScoreboardView: View {
                     textColor: palette.control,
                     accessibilityIdentifier: "rally_doubles_player_\(slot)_editor"
                 )
-                }
             } else {
-                let doubles = store.state.doubles
-                ParticipantAvatarNameRow(
-                    names: [name],
-                    avatars: [doubles == nil ? nil : store.avatar(
-                        forLogicalSide: slot % 2 == 0,
-                        doubles: true,
-                        index: slot / 2
-                    )],
-                    anyAvatar: !store.participantAvatars.isEmpty,
-                    isTeam: false,
-                    font: appearance.nameFont(size: fontSize, weight: .bold),
-                    color: nameColor,
-                    diameter: min(30, max(18, fontSize * 0.7)),
-                    lineLimit: 1,
-                    minimumScaleFactor: 0.6
-                )
-                .padding(.horizontal, 8)
-                .allowsHitTesting(true)
+                Text(name)
+                    .font(appearance.nameFont(size: fontSize, weight: .bold))
+                    .foregroundStyle(nameColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .padding(.horizontal, 8)
             }
         }
         .frame(maxWidth: .infinity)
@@ -3137,29 +3091,6 @@ struct RallyScoreboardView: View {
                     leftSets: leftSide == .left ? store.state.leftSets : store.state.rightSets,
                     rightSets: rightSide == .left ? store.state.leftSets : store.state.rightSets
                 )
-                var avatars: [String: AvatarRef] = [:]
-                if store.state.doubles != nil {
-                    if let avatar = store.avatar(forLogicalSide: leftSide == .left, doubles: true, index: 0) {
-                        avatars[LocalProjectionAvatarSeat.leftTop] = avatar
-                    }
-                    if let avatar = store.avatar(forLogicalSide: leftSide == .left, doubles: true, index: 1) {
-                        avatars[LocalProjectionAvatarSeat.leftBottom] = avatar
-                    }
-                    if let avatar = store.avatar(forLogicalSide: rightSide == .left, doubles: true, index: 0) {
-                        avatars[LocalProjectionAvatarSeat.rightTop] = avatar
-                    }
-                    if let avatar = store.avatar(forLogicalSide: rightSide == .left, doubles: true, index: 1) {
-                        avatars[LocalProjectionAvatarSeat.rightBottom] = avatar
-                    }
-                } else {
-                    if let avatar = store.avatar(forLogicalSide: leftSide == .left, doubles: false) {
-                        avatars[LocalProjectionAvatarSeat.left] = avatar
-                    }
-                    if let avatar = store.avatar(forLogicalSide: rightSide == .left, doubles: false) {
-                        avatars[LocalProjectionAvatarSeat.right] = avatar
-                    }
-                }
-                compact.participantAvatars = avatars.isEmpty ? nil : avatars
                 let teamCourtNames = RallyDisplayProjectionResolver.teamCourtRoster(
                     gameType: gameType,
                     state: store.state

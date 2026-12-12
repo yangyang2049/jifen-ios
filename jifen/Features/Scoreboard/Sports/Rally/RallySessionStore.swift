@@ -50,8 +50,6 @@ final class RallySessionStore {
     private(set) var startedAt: Date
     var voiceAnnouncementEnabled: Bool
     private(set) var showMatchTimeEnabled: Bool
-    private(set) var participantAvatars: [String: AvatarRef] = [:]
-    private(set) var participantAvatarsCaptured = false
 
     /// HOS-aligned screen placement derived from engine `sidesSwapped`.
     var teamScreenLayout: TeamScreenLayout {
@@ -75,7 +73,6 @@ final class RallySessionStore {
         participants: [SessionParticipant]? = nil,
         competitionFormat: CompetitionFormat? = nil,
         competitionPlayerNames: [String]? = nil,
-        participantAvatars: [String: AvatarRef] = [:],
         openingServer: MatchSide = .left,
         voiceAnnouncementEnabled: Bool = false,
         showMatchTimeEnabled: Bool = false,
@@ -109,8 +106,6 @@ final class RallySessionStore {
             showMatchTimeEnabled: showMatchTimeEnabled,
             resumeRepository: resumeRepository
         )
-        self.participantAvatars = AvatarRef.sanitizeMap(participantAvatars)
-        self.participantAvatarsCaptured = true
     }
 
     convenience init(
@@ -202,9 +197,6 @@ final class RallySessionStore {
         self.showMatchTimeEnabled = Self.metadataBool(
             session.metadata.extras["showMatchTime"]
         ) ?? false
-        let restoredRecord = ScoreboardRecordManager.shared.getRecordById(session.sessionId.uuidString)
-        self.participantAvatars = AvatarRef.sanitizeMap(restoredRecord?.participantAvatarMap)
-        self.participantAvatarsCaptured = restoredRecord?.extraData?["participantAvatars"] != nil
     }
 
     /// The exact game type is the migration authority for local snapshots.
@@ -808,19 +800,6 @@ final class RallySessionStore {
         }
     }
 
-    func avatar(forLogicalSide isLeft: Bool, doubles: Bool, index: Int = 0) -> AvatarRef? {
-        if doubles { return participantAvatars[AvatarSeatKeys.doubles(firstTeam: isLeft, index: index)] }
-        return participantAvatars[AvatarSeatKeys.side(firstTeam: isLeft)]
-    }
-
-    func setAvatar(_ avatar: AvatarRef?, forLogicalSide isLeft: Bool, doubles: Bool, index: Int = 0) {
-        let seat = doubles ? AvatarSeatKeys.doubles(firstTeam: isLeft, index: index)
-            : AvatarSeatKeys.side(firstTeam: isLeft)
-        participantAvatarsCaptured = true
-        if let clean = avatar?.normalized() { participantAvatars[seat] = clean }
-        else { participantAvatars.removeValue(forKey: seat) }
-    }
-
     private func makeFinishedRecord(
         _ session: ScoreSession<RallyMatchState, RallyMatchEvent>,
         actions: [DetailedScoreAction],
@@ -855,7 +834,6 @@ final class RallySessionStore {
             detailedActions: actions,
             setResults: ScoreboardRecordActionAdapter.setResults(from: actions),
             totalScoreChanges: actions.count,
-            extraData: ScoreboardRecord.avatarExtraData(participantAvatars, force: participantAvatarsCaptured),
             projectConfiguration: ScoreboardRecordConfiguration.rally(
                 gameType: gameType,
                 state: state,

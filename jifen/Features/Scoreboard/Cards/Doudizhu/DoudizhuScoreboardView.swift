@@ -79,8 +79,6 @@ struct DoudizhuScoreboardView: View {
     @State private var detailedActions: [DetailedScoreAction]
     @State private var chromeVisible = true
     @State private var immersiveGeneration = 0
-    @State private var participantAvatars: [String: AvatarRef] = [:]
-    @State private var participantAvatarsCaptured = false
 
     private let commonNamesManager = CommonNamesManager.shared
     private let baseScoreOptions = [1, 2, 3]
@@ -117,17 +115,9 @@ struct DoudizhuScoreboardView: View {
         var restoredHistory: [[Int]] = []
         var restoredHistoryTimeline: [DoudizhuUndoTimelineCheckpoint] = []
         var restoredActionCount = 0
-        var initialAvatars = AvatarRef.sanitizeMap(initialSetup?.participantAvatars)
-        var avatarsCaptured = initialSetup?.participantAvatars != nil
 
         if let initialResumeSessionId,
            let record = ManualResumeSessionStore.load(recordID: initialResumeSessionId) {
-            if initialSetup?.participantAvatars == nil {
-                initialAvatars = ScoreboardRecordAvatarCodec.decode(
-                    record.extraData?["participantAvatars"]?.value
-                )
-            }
-            avatarsCaptured = avatarsCaptured || record.extraData?["participantAvatars"] != nil
             start = record.startTime
             id = record.id
             restoredActions = record.actions
@@ -213,8 +203,6 @@ struct DoudizhuScoreboardView: View {
         _selectedWinners = State(initialValue: Array(repeating: false, count: initialPlayers.count))
         _initialParticipantSelections = State(initialValue: initialResumeSessionId == nil
             ? (initialSetup?.participantSelections ?? [:]) : nil)
-        _participantAvatars = State(initialValue: initialAvatars)
-        _participantAvatarsCaptured = State(initialValue: avatarsCaptured)
     }
 
     /// HOS: left/right follow the scoreboard theme; the center stays success
@@ -314,7 +302,6 @@ struct DoudizhuScoreboardView: View {
 
                 if showGameOverDialog {
                     GameOverDialog(
-                        participantAvatarMap: participantAvatars,
                         winnerName: finishedWinnerName,
                         gameType: .doudizhu,
                         multiNames: players.map(\.name),
@@ -491,13 +478,6 @@ struct DoudizhuScoreboardView: View {
             finished: gameFinished,
             revision: UInt64(actionCount)
         )
-        var localAvatars: [String: AvatarRef] = [:]
-        for index in players.indices {
-            if let avatar = participantAvatars[AvatarSeatKeys.player(index)] {
-                localAvatars[LocalProjectionAvatarSeat.player(index)] = avatar
-            }
-        }
-        compact.participantAvatars = localAvatars.isEmpty ? nil : localAvatars
         let displayPlayers = players.enumerated().map { index, player in
             let slot = renderSlotKey(for: index)
             return ScoreboardDisplayPlayer(
@@ -682,11 +662,6 @@ struct DoudizhuScoreboardView: View {
                     .offset(y: editOffset)
 
                     VStack(spacing: 0) {
-                        ParticipantAvatarSlot(
-                            avatar: participantAvatarBinding(index: index),
-                            name: player.name,
-                            size: 30
-                        )
                         ScoreboardNameEditorField(
                             placeholder: NSLocalizedString("multi_score_player_default", value: "玩家", comment: ""),
                             text: playerNameBinding(index),
@@ -718,20 +693,16 @@ struct DoudizhuScoreboardView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 VStack {
-                    ParticipantAvatarNameRow(
-                        names: [player.name],
-                        avatars: [participantAvatars[AvatarSeatKeys.player(index)]],
-                        anyAvatar: !participantAvatars.isEmpty,
-                        font: appearance.nameFont(
+                    Text(player.name)
+                        .font(appearance.nameFont(
                             size: nameSize,
                             weight: .bold
-                        ),
-                        color: textColor,
-                        lineLimit: 1,
-                        minimumScaleFactor: 0.7
-                    )
-                    .styleElementSelectable(.teamName, slotKey: slotKey(for: index))
-                    .padding(.top, ScoreboardLayoutMetrics.nameTopPadding(panelHeight: panelSize.height))
+                        ))
+                        .foregroundColor(textColor)
+                        .styleElementSelectable(.teamName, slotKey: slotKey(for: index))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.top, ScoreboardLayoutMetrics.nameTopPadding(panelHeight: panelSize.height))
                     Spacer()
                 }
             }
@@ -750,26 +721,6 @@ struct DoudizhuScoreboardView: View {
         selectedWinners = Array(repeating: false, count: players.count)
         roomRoundFrame = room?.projected
         showScorePanel = true
-    }
-
-    private func participantAvatarBinding(index: Int) -> Binding<AvatarRef?> {
-        Binding(
-            get: {
-                guard players.indices.contains(index) else { return nil }
-                return participantAvatars[AvatarSeatKeys.player(index)]
-            },
-            set: { avatar in
-                guard players.indices.contains(index) else { return }
-                participantAvatarsCaptured = true
-                let seat = AvatarSeatKeys.player(index)
-                if let clean = avatar?.normalized() { participantAvatars[seat] = clean }
-                else { participantAvatars.removeValue(forKey: seat) }
-                let name = players[index].name
-                Task { @MainActor in
-                    _ = CommonNamesManager.shared.setAvatar(name: name, type: .player, avatar: avatar)
-                }
-            }
-        )
     }
 
     private func playerNameBinding(_ index: Int) -> Binding<String> {
@@ -1414,20 +1365,11 @@ struct DoudizhuScoreboardView: View {
             detailedActions: detailedActions,
             setResults: ScoreboardRecordActionAdapter.setResults(from: detailedActions),
             totalScoreChanges: totalChanges,
-            extraData: {
-                var extra: [String: AnyCodable] = [
-                    "players": AnyCodable(playersEnc),
-                    "playerNames": AnyCodable(players.map(\.name)),
-                    "playerCount": AnyCodable(players.count)
-                ]
-                if let avatarExtra = ScoreboardRecord.avatarExtraData(
-                    participantAvatarsCaptured ? participantAvatars : [:],
-                    force: participantAvatarsCaptured
-                ) {
-                    extra.merge(avatarExtra) { _, new in new }
-                }
-                return extra
-            }(),
+            extraData: [
+                "players": AnyCodable(playersEnc),
+                "playerNames": AnyCodable(players.map(\.name)),
+                "playerCount": AnyCodable(players.count)
+            ],
             stateSnapshot: snapshotData,
             status: isFinished ? .finished : .draft
         )

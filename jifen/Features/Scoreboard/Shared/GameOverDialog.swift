@@ -6,7 +6,6 @@
 //  New game / View records / Share / Exit.
 //
 
-import ScoreCore
 import SwiftUI
 import UIKit
 
@@ -143,9 +142,6 @@ enum GameOverWinnerResolver {
 }
 
 struct GameOverDialog: View {
-    /// Match-scoped logical avatar map. Empty keeps the original text-only
-    /// layout, so old records and no-avatar matches do not reserve space.
-    var participantAvatarMap: [String: AvatarRef] = [:]
     let winnerName: String
     var gameType: GameType = .simpleScore
     var resultText: String? = nil
@@ -167,48 +163,6 @@ struct GameOverDialog: View {
     let onRecords: () -> Void
     let onShare: () -> Void
     let onExit: () -> Void
-
-    init(
-        participantAvatarMap: [String: AvatarRef] = [:],
-        winnerName: String,
-        gameType: GameType = .simpleScore,
-        resultText: String? = nil,
-        leftName: String? = nil,
-        rightName: String? = nil,
-        leftScore: Int? = nil,
-        rightScore: Int? = nil,
-        leftScoreText: String? = nil,
-        rightScoreText: String? = nil,
-        multiNames: [String] = [],
-        multiScores: [Int] = [],
-        winnerIndices: Set<Int>? = nil,
-        newGameLabel: String? = nil,
-        newGameDisabled: Bool = false,
-        onNewGame: @escaping () -> Void,
-        onRecords: @escaping () -> Void,
-        onShare: @escaping () -> Void,
-        onExit: @escaping () -> Void
-    ) {
-        self.participantAvatarMap = participantAvatarMap
-        self.winnerName = winnerName
-        self.gameType = gameType
-        self.resultText = resultText
-        self.leftName = leftName
-        self.rightName = rightName
-        self.leftScore = leftScore
-        self.rightScore = rightScore
-        self.leftScoreText = leftScoreText
-        self.rightScoreText = rightScoreText
-        self.multiNames = multiNames
-        self.multiScores = multiScores
-        self.winnerIndices = winnerIndices
-        self.newGameLabel = newGameLabel
-        self.newGameDisabled = newGameDisabled
-        self.onNewGame = onNewGame
-        self.onRecords = onRecords
-        self.onShare = onShare
-        self.onExit = onExit
-    }
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
@@ -450,18 +404,14 @@ struct GameOverDialog: View {
         HStack(spacing: 6) {
             resultColumn(name: leftName, score: leftScore, isWinner: resolvedWinnerIndices.contains(0),
                          nameFontSize: usesTabletSpacing ? 14 : 12,
-                         scoreFontSize: usesTabletSpacing ? 38 : 30,
-                         avatar: participantAvatarMap[AvatarSeatKeys.left],
-                         allowsAvatar: !participantAvatarMap.isEmpty)
+                         scoreFontSize: usesTabletSpacing ? 38 : 30)
             Text("-")
                 .font(.system(size: 20))
                 .foregroundStyle(secondaryText)
                 .padding(.horizontal, 4)
             resultColumn(name: rightName, score: rightScore, isWinner: resolvedWinnerIndices.contains(1),
                          nameFontSize: usesTabletSpacing ? 14 : 12,
-                         scoreFontSize: usesTabletSpacing ? 38 : 30,
-                         avatar: participantAvatarMap[AvatarSeatKeys.right],
-                         allowsAvatar: !participantAvatarMap.isEmpty)
+                         scoreFontSize: usesTabletSpacing ? 38 : 30)
         }
         .padding(.vertical, usesTabletSpacing ? 12 : 4)
     }
@@ -479,9 +429,7 @@ struct GameOverDialog: View {
                     score: "\(multiScores[index])",
                     isWinner: resolvedWinnerIndices.contains(index),
                     nameFontSize: usesTabletSpacing ? 13 : 12,
-                    scoreFontSize: usesTabletSpacing ? 30 : (isPhoneLandscape ? 28 : 29),
-                    avatar: participantAvatarMap[AvatarSeatKeys.player(index)],
-                    allowsAvatar: !participantAvatarMap.isEmpty
+                    scoreFontSize: usesTabletSpacing ? 30 : (isPhoneLandscape ? 28 : 29)
                 )
             }
         }
@@ -516,9 +464,7 @@ struct GameOverDialog: View {
                     score: "\(multiScores[index])",
                     isWinner: resolvedWinnerIndices.contains(index),
                     nameFontSize: usesTabletSpacing ? 13 : 12,
-                    scoreFontSize: multiParticipantScoreFontSize,
-                    avatar: participantAvatarMap[AvatarSeatKeys.player(index)],
-                    allowsAvatar: !participantAvatarMap.isEmpty
+                    scoreFontSize: multiParticipantScoreFontSize
                 )
                 .frame(height: multiParticipantRowHeight)
             }
@@ -537,33 +483,16 @@ struct GameOverDialog: View {
         score: String,
         isWinner: Bool,
         nameFontSize: CGFloat = 12,
-        scoreFontSize: CGFloat = 30,
-        avatar: AvatarRef? = nil,
-        allowsAvatar: Bool = false
+        scoreFontSize: CGFloat = 30
     ) -> some View {
         VStack(spacing: 2) {
-            if allowsAvatar {
-                ParticipantAvatarNameRow(
-                    names: [name],
-                    avatars: [avatar],
-                    anyAvatar: true,
-                    isTeam: false,
-                    font: .system(size: nameFontSize),
-                    color: primaryText,
-                    diameter: max(18, nameFontSize * 1.5),
-                    lineLimit: gameType == .doudizhu ? 1 : 2,
-                    minimumScaleFactor: 0.7
-                )
+            Text(name)
+                .font(.system(size: nameFontSize))
+                .foregroundStyle(primaryText)
+                .lineLimit(gameType == .doudizhu ? 1 : 2)
+                .minimumScaleFactor(0.7)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
-            } else {
-                Text(name)
-                    .font(.system(size: nameFontSize))
-                    .foregroundStyle(primaryText)
-                    .lineLimit(gameType == .doudizhu ? 1 : 2)
-                    .minimumScaleFactor(0.7)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-            }
             Text(score)
                 .font(.system(size: scoreFontSize, weight: .bold))
                 .foregroundStyle(isWinner ? winnerScoreColor : primaryText)

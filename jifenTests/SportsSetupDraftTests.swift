@@ -103,41 +103,6 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(points.effectiveFolkBreakRule, .next)
     }
 
-
-    func testParticipantAvatarAddChangeClearAndRecordSnapshot() throws {
-        let suite = "participant-avatar-" + UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let manager = CommonNamesManager(userDefaults: defaults)
-        try manager.addName("甲", type: .player)
-        let first = AvatarRef.asset(String(repeating: "a", count: 64))
-        let second = AvatarRef.asset(String(repeating: "b", count: 64))
-        XCTAssertTrue(manager.setAvatar(name: "甲", type: .player, avatar: first))
-        XCTAssertEqual(manager.avatar(name: "甲", type: .player), first)
-        XCTAssertTrue(manager.setAvatar(name: "甲", type: .player, avatar: second))
-        XCTAssertEqual(manager.avatar(name: "甲", type: .player), second)
-        XCTAssertTrue(manager.setAvatar(name: "甲", type: .player, avatar: nil))
-        XCTAssertNil(manager.avatar(name: "甲", type: .player))
-        XCTAssertNotNil(manager.avatarRecord(name: "甲", type: .player)?.updatedAt)
-
-        var draft = SportsSetupDraft()
-        draft.initialize(gameType: .pingpong, initialSetup: nil, initialMaxSets: nil,
-                         initialPointsPerSet: nil, initialTieBreakPoints: nil)
-        draft.team1Name = "甲"
-        draft.team2Name = "乙"
-        draft.setManualAvatar(first, for: AvatarSeatKeys.left)
-        let withAvatar = draft.makeResult(gameType: .pingpong, usesDoublesPlayerInputs: false)
-        XCTAssertEqual(withAvatar.participantAvatars?[AvatarSeatKeys.left], first)
-        draft.setManualAvatar(nil, for: AvatarSeatKeys.left)
-        let cleared = draft.makeResult(gameType: .pingpong, usesDoublesPlayerInputs: false)
-        XCTAssertNil(cleared.participantAvatars)
-
-        let emptySnapshot = ScoreboardRecord.avatarExtraData([:], force: true)
-        XCTAssertNotNil(emptySnapshot?["participantAvatars"])
-        let legacySnapshot = ScoreboardRecord.avatarExtraData([:])
-        XCTAssertNil(legacySnapshot)
-    }
-
     // MARK: - Match feature matrix (对齐安卓 SportsSetupMatchFeatures)
 
     func testMatchFeatureMatrixMirrorsAndroid() {
@@ -842,32 +807,6 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(session.elapsed(at: Date(timeIntervalSince1970: 161)), 61)
         XCTAssertEqual(ScoreboardMatchClockSession.formatElapsed(61), "01:01")
         XCTAssertEqual(ScoreboardMatchClockSession.formatElapsed(3_661), "1:01:01")
-    }
-
-    func testFailedAvatarDigestOnlySuppressesThatOpinion() {
-        let failed = String(repeating: "a", count: 64)
-        let uploaded = String(repeating: "b", count: 64)
-        func record(_ name: String, kind: String? = nil, value: String? = nil, updatedAt: Int64? = nil) -> CloudNameRecord {
-            CloudNameRecord(type: "PLAYER", name: name, useCount: 0, lastUsed: 0, createTime: 0, updatedAt: 0,
-                avatarKind: kind, avatarValue: value, avatarUpdatedAt: updatedAt)
-        }
-        let names = [
-            record("pending", kind: "asset", value: failed, updatedAt: 10),
-            record("clear", updatedAt: 20),
-            record("uploaded", kind: "asset", value: uploaded, updatedAt: 30),
-            record("preset", kind: "preset", value: "fox", updatedAt: 40),
-            record("plain")
-        ]
-        let result = CommonDataCloudSyncManager.uploadableNames(names, failedAvatarShas: [failed])
-        XCTAssertEqual(result.count, names.count)
-        XCTAssertNil(result[0].avatarKind)
-        XCTAssertNil(result[0].avatarValue)
-        XCTAssertNil(result[0].avatarUpdatedAt, "A deferred avatar must become no opinion, not an explicit clear")
-        XCTAssertNil(result[1].avatarKind, "An explicit clear must still be sent")
-        XCTAssertEqual(result[1].avatarUpdatedAt, 20)
-        XCTAssertEqual(result[2].avatarValue, uploaded)
-        XCTAssertEqual(result[3].avatarValue, "fox")
-        XCTAssertNil(result[4].avatarUpdatedAt)
     }
 
     func testNineBallClassicFamilyUsesLegacyCumulativeScoring() throws {

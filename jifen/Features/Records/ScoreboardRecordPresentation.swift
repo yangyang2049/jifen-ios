@@ -14,8 +14,6 @@ struct RecordListPresentation {
     var score: String?
     var participantCount = 2
     var isSyncedFromWatch = false
-    var avatars: [AvatarRef?] = []
-    var hasAvatars: Bool { avatars.contains { $0 != nil } }
 
     init(_ record: ScoreboardRecordSummary) {
         gameType = record.gameType
@@ -30,14 +28,6 @@ struct RecordListPresentation {
         score = record.displayScore()
         participantCount = max(2, record.displayParticipants.count)
         isSyncedFromWatch = record.isSyncedFromWatch
-        let avatarMap = record.participantAvatarMap
-        if !avatarMap.isEmpty {
-            if participantCount > 2 {
-                avatars = (0..<participantCount).map { avatarMap[AvatarSeatKeys.player($0)] }
-            } else {
-                avatars = [avatarMap[AvatarSeatKeys.left], avatarMap[AvatarSeatKeys.right]]
-            }
-        }
     }
 
     init(_ record: GameRecordSummary) {

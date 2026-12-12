@@ -33,21 +33,6 @@ struct SportsSetupParticipantSection: View {
             case .team2Player3: return "side:1:player:2"
             }
         }
-
-        /// Wire-compatible logical seat used by record snapshots and the
-        /// Android private-record participantAvatars map.
-        var avatarSeatKey: String {
-            switch self {
-            case .team1: return AvatarSeatKeys.left
-            case .team2: return AvatarSeatKeys.right
-            case .team1Player1: return AvatarSeatKeys.redTop
-            case .team1Player2: return AvatarSeatKeys.redBottom
-            case .team1Player3: return AvatarSeatKeys.redThird
-            case .team2Player1: return AvatarSeatKeys.blueTop
-            case .team2Player2: return AvatarSeatKeys.blueBottom
-            case .team2Player3: return AvatarSeatKeys.blueThird
-            }
-        }
     }
 
     var body: some View {
@@ -95,9 +80,6 @@ struct SportsSetupParticipantSection: View {
                 onParticipantSelect: (gameType == .shuttlecock && draft.competitionFormat == .team) ? nil : { selection in
                     if selection.personRef != nil { draft.participantSelections[target.seatKey] = selection }
                     else { draft.participantSelections.removeValue(forKey: target.seatKey) }
-                },
-                onAvatarSelect: { avatar in
-                    draft.setInheritedAvatar(avatar, for: target.avatarSeatKey)
                 }) { name in
                 applySelectedName(name, to: target)
                 activeNameInputTarget = nil
@@ -159,21 +141,9 @@ struct SportsSetupParticipantSection: View {
         let defaults = DefaultParticipantNames.shuttlecockTeamMembers
         return HStack(alignment: .top, spacing: Theme.sm) {
             VStack(spacing: Theme.sm) {
-                InlineCommonNameTextField(placeholder: defaults[0], text: $draft.team1Player1Name, onChevronTap: { activeNameInputTarget = .team1Player1 },
-                avatar: avatarArgs(.team1Player1).0,
-                isTeamAvatar: avatarArgs(.team1Player1).1,
-                onAvatarChange: avatarArgs(.team1Player1).2,
-                onNameEdited: avatarArgs(.team1Player1).3)
-                InlineCommonNameTextField(placeholder: defaults[1], text: $draft.team1Player2Name, onChevronTap: { activeNameInputTarget = .team1Player2 },
-                avatar: avatarArgs(.team1Player2).0,
-                isTeamAvatar: avatarArgs(.team1Player2).1,
-                onAvatarChange: avatarArgs(.team1Player2).2,
-                onNameEdited: avatarArgs(.team1Player2).3)
-                InlineCommonNameTextField(placeholder: defaults[2], text: $draft.team1Player3Name, onChevronTap: { activeNameInputTarget = .team1Player3 },
-                avatar: avatarArgs(.team1Player3).0,
-                isTeamAvatar: avatarArgs(.team1Player3).1,
-                onAvatarChange: avatarArgs(.team1Player3).2,
-                onNameEdited: avatarArgs(.team1Player3).3)
+                InlineCommonNameTextField(placeholder: defaults[0], text: $draft.team1Player1Name, onChevronTap: { activeNameInputTarget = .team1Player1 })
+                InlineCommonNameTextField(placeholder: defaults[1], text: $draft.team1Player2Name, onChevronTap: { activeNameInputTarget = .team1Player2 })
+                InlineCommonNameTextField(placeholder: defaults[2], text: $draft.team1Player3Name, onChevronTap: { activeNameInputTarget = .team1Player3 })
             }
             .frame(maxWidth: .infinity)
 
@@ -183,21 +153,9 @@ struct SportsSetupParticipantSection: View {
                 .padding(.top, 12)
 
             VStack(spacing: Theme.sm) {
-                InlineCommonNameTextField(placeholder: defaults[3], text: $draft.team2Player1Name, onChevronTap: { activeNameInputTarget = .team2Player1 },
-                avatar: avatarArgs(.team2Player1).0,
-                isTeamAvatar: avatarArgs(.team2Player1).1,
-                onAvatarChange: avatarArgs(.team2Player1).2,
-                onNameEdited: avatarArgs(.team2Player1).3)
-                InlineCommonNameTextField(placeholder: defaults[4], text: $draft.team2Player2Name, onChevronTap: { activeNameInputTarget = .team2Player2 },
-                avatar: avatarArgs(.team2Player2).0,
-                isTeamAvatar: avatarArgs(.team2Player2).1,
-                onAvatarChange: avatarArgs(.team2Player2).2,
-                onNameEdited: avatarArgs(.team2Player2).3)
-                InlineCommonNameTextField(placeholder: defaults[5], text: $draft.team2Player3Name, onChevronTap: { activeNameInputTarget = .team2Player3 },
-                avatar: avatarArgs(.team2Player3).0,
-                isTeamAvatar: avatarArgs(.team2Player3).1,
-                onAvatarChange: avatarArgs(.team2Player3).2,
-                onNameEdited: avatarArgs(.team2Player3).3)
+                InlineCommonNameTextField(placeholder: defaults[3], text: $draft.team2Player1Name, onChevronTap: { activeNameInputTarget = .team2Player1 })
+                InlineCommonNameTextField(placeholder: defaults[4], text: $draft.team2Player2Name, onChevronTap: { activeNameInputTarget = .team2Player2 })
+                InlineCommonNameTextField(placeholder: defaults[5], text: $draft.team2Player3Name, onChevronTap: { activeNameInputTarget = .team2Player3 })
             }
             .frame(maxWidth: .infinity)
         }
@@ -231,11 +189,7 @@ struct SportsSetupParticipantSection: View {
             InlineCommonNameTextField(
                 placeholder: defaultTeam1Name,
                 text: $draft.team1Name,
-                onChevronTap: { activeNameInputTarget = .team1 },
-                avatar: avatarArgs(.team1).0,
-                isTeamAvatar: avatarArgs(.team1).1,
-                onAvatarChange: avatarArgs(.team1).2,
-                onNameEdited: avatarArgs(.team1).3
+                onChevronTap: { activeNameInputTarget = .team1 }
             )
             .frame(maxWidth: .infinity)
 
@@ -246,11 +200,7 @@ struct SportsSetupParticipantSection: View {
             InlineCommonNameTextField(
                 placeholder: defaultTeam2Name,
                 text: $draft.team2Name,
-                onChevronTap: { activeNameInputTarget = .team2 },
-                avatar: avatarArgs(.team2).0,
-                isTeamAvatar: avatarArgs(.team2).1,
-                onAvatarChange: avatarArgs(.team2).2,
-                onNameEdited: avatarArgs(.team2).3
+                onChevronTap: { activeNameInputTarget = .team2 }
             )
             .frame(maxWidth: .infinity)
         }
@@ -263,20 +213,12 @@ struct SportsSetupParticipantSection: View {
                 InlineCommonNameTextField(
                     placeholder: placeholders[0],
                     text: $draft.team1Player1Name,
-                    onChevronTap: { activeNameInputTarget = .team1Player1 },
-                avatar: avatarArgs(.team1Player1).0,
-                isTeamAvatar: avatarArgs(.team1Player1).1,
-                onAvatarChange: avatarArgs(.team1Player1).2,
-                onNameEdited: avatarArgs(.team1Player1).3
+                    onChevronTap: { activeNameInputTarget = .team1Player1 }
                 )
                 InlineCommonNameTextField(
                     placeholder: placeholders[1],
                     text: $draft.team1Player2Name,
-                    onChevronTap: { activeNameInputTarget = .team1Player2 },
-                avatar: avatarArgs(.team1Player2).0,
-                isTeamAvatar: avatarArgs(.team1Player2).1,
-                onAvatarChange: avatarArgs(.team1Player2).2,
-                onNameEdited: avatarArgs(.team1Player2).3
+                    onChevronTap: { activeNameInputTarget = .team1Player2 }
                 )
             }
             .frame(maxWidth: .infinity)
@@ -289,20 +231,12 @@ struct SportsSetupParticipantSection: View {
                 InlineCommonNameTextField(
                     placeholder: placeholders[2],
                     text: $draft.team2Player1Name,
-                    onChevronTap: { activeNameInputTarget = .team2Player1 },
-                avatar: avatarArgs(.team2Player1).0,
-                isTeamAvatar: avatarArgs(.team2Player1).1,
-                onAvatarChange: avatarArgs(.team2Player1).2,
-                onNameEdited: avatarArgs(.team2Player1).3
+                    onChevronTap: { activeNameInputTarget = .team2Player1 }
                 )
                 InlineCommonNameTextField(
                     placeholder: placeholders[3],
                     text: $draft.team2Player2Name,
-                    onChevronTap: { activeNameInputTarget = .team2Player2 },
-                avatar: avatarArgs(.team2Player2).0,
-                isTeamAvatar: avatarArgs(.team2Player2).1,
-                onAvatarChange: avatarArgs(.team2Player2).2,
-                onNameEdited: avatarArgs(.team2Player2).3
+                    onChevronTap: { activeNameInputTarget = .team2Player2 }
                 )
             }
             .frame(maxWidth: .infinity)
@@ -414,33 +348,6 @@ struct SportsSetupParticipantSection: View {
         case .team1Player1, .team1Player2, .team1Player3, .team2Player1, .team2Player2, .team2Player3:
             return .player
         }
-    }
-
-    private func avatarArgs(_ target: NameInputTarget) -> (AvatarRef?, Bool, ((AvatarRef?) -> Void), ((String) -> Void)) {
-        let seat = target.avatarSeatKey
-        return (
-            draft.avatar(for: seat),
-            nameType(for: target) == .team,
-            { avatar in
-                draft.setManualAvatar(avatar, for: seat)
-                let name: String
-                switch target {
-                case .team1: name = draft.team1Name
-                case .team2: name = draft.team2Name
-                case .team1Player1: name = draft.team1Player1Name
-                case .team1Player2: name = draft.team1Player2Name
-                case .team1Player3: name = draft.team1Player3Name
-                case .team2Player1: name = draft.team2Player1Name
-                case .team2Player2: name = draft.team2Player2Name
-                case .team2Player3: name = draft.team2Player3Name
-                }
-                let type = nameType(for: target)
-                Task { @MainActor in
-                    _ = CommonNamesManager.shared.setAvatar(name: name, type: type, avatar: avatar)
-                }
-            },
-            { value in draft.nameDidChange(value, for: seat) }
-        )
     }
 
     private func applySelectedName(_ value: String, to target: NameInputTarget) {

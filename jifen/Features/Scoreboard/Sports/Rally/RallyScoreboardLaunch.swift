@@ -37,7 +37,6 @@ struct RallyScoreboardLaunch: View {
             competitionFormat: sport == .beachVolleyball ? .doubles : nil,
             competitionPlayerNames: sport == .beachVolleyball ? initialSetup?.beachVolleyballPlayerNames : nil,
             participantSelections: participantSelections,
-            participantAvatars: AvatarRef.sanitizeMap(initialSetup?.participantAvatars),
             openingServer: Self.openingServer(for: initialSetup),
             voiceAnnouncementEnabled: voiceAnnouncementEnabled,
             showMatchTimeEnabled: showMatchTimeEnabled,

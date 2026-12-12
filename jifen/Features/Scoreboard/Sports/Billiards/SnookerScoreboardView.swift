@@ -51,8 +51,6 @@ struct SnookerScoreboardView: View {
     @State private var typographyPreference = PreferencesManager.shared.scoreboardTypography(
         for: ScoreboardStyleID(gameType: .snooker)
     )
-    @State private var participantAvatars: [String: AvatarRef] = [:]
-    @State private var participantAvatarsCaptured = false
     // 对齐安卓 SnookerScoreScreen：点分数面板后底栏上下抖动提示。
     @State private var bottomBarAttentionTrigger = 0
     @State private var bottomBarShakeOffset: CGFloat = 0
@@ -167,8 +165,6 @@ struct SnookerScoreboardView: View {
         _showGameOverDialog = State(initialValue: showFinished)
         _initialParticipantSelections = State(initialValue: initialResumeSessionId == nil ? (initialSetup?.participantSelections ?? [:]) : nil)
         _watchSessionId = State(initialValue: initialSetup?.linkedWatchSessionId)
-        _participantAvatars = State(initialValue: AvatarRef.sanitizeMap(initialSetup?.participantAvatars))
-        _participantAvatarsCaptured = State(initialValue: initialSetup?.participantAvatars != nil || (initialResumeSessionId.flatMap { ScoreboardRecordManager.shared.getRecordById($0)?.extraData?["participantAvatars"] } != nil))
     }
 
     private var state: SnookerState { sessionStore.state }
@@ -325,7 +321,6 @@ struct SnookerScoreboardView: View {
 
             if showGameOverDialog {
                 GameOverDialog(
-                    participantAvatarMap: participantAvatars,
                     winnerName: finishedWinnerName,
                     gameType: .snooker,
                     leftName: leftName,
@@ -446,8 +441,6 @@ struct SnookerScoreboardView: View {
             gameType: .snooker,
             leftName: snookerName(onScreen: .left),
             rightName: snookerName(onScreen: .right),
-            leftAvatar: participantAvatars[AvatarSeatKeys.side(firstTeam: snookerLogicalSide(onScreen: .left) == .left)],
-            rightAvatar: participantAvatars[AvatarSeatKeys.side(firstTeam: snookerLogicalSide(onScreen: .right) == .left)],
             leftScore: "\(snookerValue(onScreen: .left, left: displayedState.leftScore, right: displayedState.rightScore))",
             rightScore: "\(snookerValue(onScreen: .right, left: displayedState.leftScore, right: displayedState.rightScore))",
             leftDetail: "\(snookerValue(onScreen: .left, left: displayedState.leftBreak, right: displayedState.rightBreak))",
@@ -472,13 +465,6 @@ struct SnookerScoreboardView: View {
             onEditCommit: { left, right, leftScore, rightScore in
                 guard !scoringLocked else { return }
                 applyEditNames(left: left, right: right)
-            },
-            onAvatarChange: { isLeftScreen, ref in
-                let isLeft = snookerLogicalSide(onScreen: isLeftScreen ? .left : .right) == .left
-                participantAvatarsCaptured = true
-                let seat = AvatarSeatKeys.side(firstTeam: isLeft)
-                if let clean = ref?.normalized() { participantAvatars[seat] = clean }
-                else { participantAvatars.removeValue(forKey: seat) }
             },
             nameType: ScoreboardCommonNamePolicy.nameType(for: .snooker),
             editingEnabled: !scoringLocked,
@@ -1556,7 +1542,6 @@ struct SnookerScoreboardView: View {
             leftSets: state.leftFrames, rightSets: state.rightFrames,
             actionCount: actionCount, actions: actionLog, detailedActions: detailedActions, undoStates: sessionStore.undoStates, finished: state.finished, snapshot: state,
             sessionSnapshotData: sessionStore.encodedResumeBundle,
-            participantAvatars: participantAvatarsCaptured ? participantAvatars : nil,
             projectConfiguration: projectConfiguration,
             finishedSessionId: sessionStore.sessionId,
             finishedCommitCoordinator: sessionStore.finishedCommitCoordinator,

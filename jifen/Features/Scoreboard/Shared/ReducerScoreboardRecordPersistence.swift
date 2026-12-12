@@ -243,7 +243,6 @@ enum ReducerScoreboardRecordPersistence {
         snapshot: State,
         sessionSnapshotData: Data? = nil,
         extra: [String: Any] = [:],
-        participantAvatars: [String: AvatarRef]? = nil,
         projectConfiguration: [String: Any] = [:],
         finishedSessionId: UUID? = nil,
         finishedCommitCoordinator: FinishedSessionCommitCoordinator? = nil,
@@ -283,11 +282,6 @@ enum ReducerScoreboardRecordPersistence {
         ]
         for (key, value) in extra {
             extraData[key] = AnyCodable(value)
-        }
-        if let participantAvatars {
-            extraData["participantAvatars"] = AnyCodable(Dictionary(uniqueKeysWithValues: AvatarRef.sanitizeMap(participantAvatars).map { seat, ref in
-                (seat, ["kind": ref.kind.rawValue, "value": ref.value] as [String: String])
-            }))
         }
         var configuration: [String: AnyCodable] = [:]
         for (key, value) in projectConfiguration {

@@ -46,17 +46,10 @@ struct RecordListRow: View {
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(record.names == nil ? 1 : 2)
             if let names = record.names {
-                ParticipantAvatarNameRow(
-                    names: [names],
-                    avatars: [record.avatars.first ?? nil],
-                    anyAvatar: record.hasAvatars,
-                    isTeam: false,
-                    font: .system(size: Theme.fontCaption),
-                    color: Theme.textSecondary,
-                    diameter: 18,
-                    lineLimit: 1,
-                    minimumScaleFactor: 0.7
-                )
+                Text(names)
+                    .font(.system(size: Theme.fontCaption))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
             }
             HStack(spacing: 8) {
                 Text(record.time).fixedSize()

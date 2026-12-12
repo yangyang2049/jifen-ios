@@ -22,8 +22,6 @@ struct MultiScoreSetupDialogView: View {
     @State private var playerCountDraftValid = true
     @State private var playerNames: [String]
     @State private var participantSelections: [String: ParticipantSelection] = [:]
-    @State private var participantAvatars: [String: AvatarRef] = [:]
-    @State private var manuallyEditedAvatarSeats: Set<String> = []
     @State private var team1Name: String
     @State private var team2Name: String
     @State private var unoTargetScore: Int
@@ -125,7 +123,6 @@ struct MultiScoreSetupDialogView: View {
 
         _selectedPlayerCount = State(initialValue: safeCount)
         _participantSelections = State(initialValue: initialSetup?.participantSelections ?? [:])
-        _participantAvatars = State(initialValue: AvatarRef.sanitizeMap(initialSetup?.participantAvatars))
         let resolvedNames: [String] = {
             if mode == .doudizhu && initialPlayerNames.isEmpty {
                 return Self.defaultDoudizhuNames()
@@ -287,12 +284,6 @@ struct MultiScoreSetupDialogView: View {
                     onParticipantSelect: { selection in
                         if selection.personRef != nil { participantSelections["player:\(index)"] = selection }
                         else { participantSelections.removeValue(forKey: "player:\(index)") }
-                    },
-                    onAvatarSelect: { avatar in
-                        let seat = AvatarSeatKeys.player(index)
-                        manuallyEditedAvatarSeats.remove(seat)
-                        if let clean = avatar?.normalized() { participantAvatars[seat] = clean }
-                        else { participantAvatars.removeValue(forKey: seat) }
                     }) { name in
                     if playerNames.indices.contains(index) {
                     playerNames[index] = name
@@ -448,26 +439,7 @@ struct MultiScoreSetupDialogView: View {
                     placeholder: playerLabel(index),
                     text: bindingForPlayerName(index),
                     onChevronTap: { activeCommonNameIndex = index },
-                    leadingLabel: (layoutMode == .multiScore || layoutMode == .uno) ? String(index + 1) : nil,
-                    avatar: participantAvatars[AvatarSeatKeys.player(index)],
-                    isTeamAvatar: false,
-                    onAvatarChange: { avatar in
-                        let seat = AvatarSeatKeys.player(index)
-                        manuallyEditedAvatarSeats.insert(seat)
-                        if let clean = avatar?.normalized() { participantAvatars[seat] = clean }
-                        else { participantAvatars.removeValue(forKey: seat) }
-                        let name = playerNames.indices.contains(index) ? playerNames[index] : ""
-                        Task { @MainActor in
-                            _ = CommonNamesManager.shared.setAvatar(name: name, type: .player, avatar: avatar)
-                        }
-                    },
-                    onNameEdited: { value in
-                        let seat = AvatarSeatKeys.player(index)
-                        if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                           !manuallyEditedAvatarSeats.contains(seat) {
-                            participantAvatars.removeValue(forKey: seat)
-                        }
-                    }
+                    leadingLabel: (layoutMode == .multiScore || layoutMode == .uno) ? String(index + 1) : nil
                 )
             }
         }
@@ -798,12 +770,6 @@ struct MultiScoreSetupDialogView: View {
                 playerNames: finalNames
             )
             result.participantSelections = validParticipantSelections.isEmpty ? nil : validParticipantSelections
-            let avatars = (0..<selectedPlayerCount).reduce(into: [String: AvatarRef]()) { map, index in
-                if let avatar = participantAvatars[AvatarSeatKeys.player(index)]?.normalized() {
-                    map[AvatarSeatKeys.player(index)] = avatar
-                }
-            }
-            result.participantAvatars = avatars.isEmpty ? nil : avatars
             if layoutMode == .multiScore {
                 PreferencesManager.shared.multiScoreboardPlayerCount = selectedPlayerCount
                 PreferencesManager.shared.multiScoreboardCustomAdjustEnabled = customAdjustEnabled

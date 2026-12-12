@@ -11,16 +11,12 @@ struct CommonNameSelectorDialog: View {
     var onSelect: (String) -> Void
     var unavailablePeople: Set<ParticipantPersonRef> = []
     var onParticipantSelect: ((ParticipantSelection) -> Void)?
-    var onAvatarSelect: ((AvatarRef?) -> Void)?
 
     init(nameType: NameType, unavailablePeople: Set<ParticipantPersonRef> = [],
          onParticipantSelect: ((ParticipantSelection) -> Void)? = nil,
-         onAvatarSelect: ((AvatarRef?) -> Void)? = nil,
          onSelect: @escaping (String) -> Void) {
         self.nameType = nameType; self.unavailablePeople = unavailablePeople
-        self.onParticipantSelect = onParticipantSelect
-        self.onAvatarSelect = onAvatarSelect
-        self.onSelect = onSelect
+        self.onParticipantSelect = onParticipantSelect; self.onSelect = onSelect
     }
 
     @State private var identity = ParticipantIdentityStore.shared
@@ -71,16 +67,9 @@ struct CommonNameSelectorDialog: View {
                         Button(action: {
                             onSelect(name)
                             onParticipantSelect?(.init(name: name))
-                            onAvatarSelect?(commonNamesManager.avatar(name: name, type: nameType))
                             dismiss()
                         }) {
-                            HStack(spacing: 10) {
-                                ParticipantAvatarCircle(
-                                    avatar: commonNamesManager.avatar(name: name, type: nameType),
-                                    name: name,
-                                    isTeam: nameType == .team,
-                                    size: 32
-                                )
+                            HStack {
                                 Text(name)
                                     .font(.system(size: 16))
                                     .foregroundColor(Theme.textPrimary)
@@ -141,11 +130,6 @@ struct InlineCommonNameTextField: View {
     var height: CGFloat = 44
     var cornerRadius: CGFloat = Theme.sm
     var leadingLabel: String? = nil
-    var avatar: AvatarRef? = nil
-    var isTeamAvatar: Bool = false
-    var isAvatarReadOnly: Bool = false
-    var onAvatarChange: ((AvatarRef?) -> Void)? = nil
-    var onNameEdited: ((String) -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 0) {
@@ -160,28 +144,11 @@ struct InlineCommonNameTextField: View {
                     .background(InlineCommonNameIndexBadgeBackground)
             }
 
-            if onAvatarChange != nil || isAvatarReadOnly {
-                ParticipantAvatarSlot(
-                    avatar: Binding(
-                        get: { avatar },
-                        set: { onAvatarChange?($0) }
-                    ),
-                    name: text,
-                    isTeam: isTeamAvatar,
-                    isReadOnly: isAvatarReadOnly || onAvatarChange == nil,
-                    size: 30,
-                    onChange: onAvatarChange
-                )
-                .padding(.leading, 4)
-                .accessibilityIdentifier("setup_participant_avatar")
-            }
-
             HStack(spacing: Theme.xs) {
                 TextField(placeholder, text: $text)
                     .textFieldStyle(.plain)
                     .font(font)
                     .foregroundColor(textColor)
-                    .onChange(of: text) { _, value in onNameEdited?(value) }
 
                 // 对齐安卓 NameInput：尾部箭头是铺满字段高度的 44pt 热区，而不是只包住 24pt 图标。
                 // 图标向右偏移 8.4pt，补偿原图右侧透明区，让可见右距约为 12pt。

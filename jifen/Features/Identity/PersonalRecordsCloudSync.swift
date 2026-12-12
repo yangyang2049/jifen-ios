@@ -708,19 +708,12 @@ final class PersonalRecordsCloudSync {
             try check(id, epoch)
             try await captureLocalRecordsInBackground(accountId: id, epoch: epoch)
             try await pull(id: id, epoch: epoch, authRevision: revision)
-            var deferredMutationIDs = Set<String>()
-            var deferredAnchors = Set<String>()
-            var failedAvatarShas = Set<String>()
-            var avatarDeferred = false
             while account(id).outbox.contains(where: { account(id).conflicts?[$0.mutationId] == nil && account(id).blockedMutations?[$0.mutationId] == nil }) {
                 try check(id, epoch); try Task.checkCancellation()
                 let queuedState = account(id)
                 let candidates = Array(queuedState.outbox.lazy.filter {
                     queuedState.conflicts?[$0.mutationId] == nil && queuedState.blockedMutations?[$0.mutationId] == nil
-                        && !deferredMutationIDs.contains($0.mutationId)
-                        && !deferredAnchors.contains(self.key($0.libraryId, $0.recordKey))
                 }.prefix(max(1, min(50, queuedState.pushBatchLimit ?? 50))))
-                if candidates.isEmpty { break }
                 let sizes = try await Task.detached(priority: .utility) {
                     try candidates.map { try JSONEncoder().encode($0).count }
                 }.value
@@ -745,34 +738,6 @@ final class PersonalRecordsCloudSync {
                     anchors.insert(anchor); batch.append(mutation); bytes += size + 1
                 }
                 try await persistInBackground(); try check(id, epoch)
-                if batch.isEmpty { continue }
-                // Upload only digests referenced by this batch. A deferred
-                // record keeps its local intent in the outbox; unrelated
-                // records in the same round still upload.
-                let avatarShas = avatarAssetShas(in: batch)
-                let newAvatarShas = avatarShas.subtracting(failedAvatarShas)
-                if !newAvatarShas.isEmpty {
-                    failedAvatarShas.formUnion(
-                        await CommonDataCloudSyncManager.shared.uploadAvatarAssets(newAvatarShas)
-                    )
-                    try check(id, epoch)
-                }
-                let deferredBatch = batch.filter {
-                    !Self.avatarAssetShas(in: $0.envelope).isDisjoint(with: failedAvatarShas)
-                }
-                if !deferredBatch.isEmpty {
-                    avatarDeferred = true
-                    let deferredIDs = Set(deferredBatch.map(\.mutationId))
-                    for mutation in deferredBatch {
-                        deferredMutationIDs.insert(mutation.mutationId)
-                        deferredAnchors.insert(key(mutation.libraryId, mutation.recordKey))
-                    }
-                    batch.removeAll { deferredIDs.contains($0.mutationId) }
-                    lastError = identityText("sync_record_rejected", "部分记录暂时无法上传，已保存在本机。可修改后重试同步。")
-                }
-                try await persistInBackground(); try check(id, epoch)
-                // Deferred records stay in the outbox. Pick the next batch
-                // without them so independent records and deletes continue.
                 if batch.isEmpty { continue }
                 let response: PushResponse
                 do {
@@ -836,16 +801,6 @@ final class PersonalRecordsCloudSync {
                 // Conflicts/rejections are isolated; later records still make progress.
                 try check(id, epoch)
             }
-            if avatarDeferred {
-                var deferred = account(id)
-                let retryAt = Date().addingTimeInterval(15)
-                if deferred.retryNotBefore.map({ $0 < retryAt }) ?? true {
-                    deferred.retryNotBefore = retryAt
-                }
-                persisted.accounts[id] = deferred
-                lastError = identityText("sync_record_rejected", "部分记录暂时无法上传，已保存在本机。可修改后重试同步。")
-                try await persistInBackground()
-            }
             try await syncClaims(snapshot: snapshot, id: id, epoch: epoch, authRevision: revision)
             if snapshot.capabilities.privateRecordAudioV1 { try await syncAudio(id: id, epoch: epoch, authRevision: revision) }
             try await pull(id: id, epoch: epoch, authRevision: revision)
@@ -858,11 +813,7 @@ final class PersonalRecordsCloudSync {
                 lastError = identityText("sync_conflict", "部分记录需要处理同步冲突")
             }
             phase = account(id).outbox.isEmpty && lastError == nil ? "synced" : "partial"
-            if avatarDeferred {
-                schedule()
-            } else if account(id).outbox.contains(where: { account(id).conflicts?[$0.mutationId] == nil && account(id).blockedMutations?[$0.mutationId] == nil }) && lastError == nil {
-                schedule()
-            }
+            if account(id).outbox.contains(where: { account(id).conflicts?[$0.mutationId] == nil && account(id).blockedMutations?[$0.mutationId] == nil }) && lastError == nil { schedule() }
         } catch is CancellationError { }
         catch let error as APIClientPrivateSyncError {
             guard generation == epoch, currentAccountID() == id else { return }
@@ -911,27 +862,6 @@ final class PersonalRecordsCloudSync {
         } while cursor != nil
     }
 
-    private func avatarAssetShas(in mutations: [PersonalRecordMutation]) -> Set<String> {
-        var result = Set<String>()
-        for mutation in mutations {
-            result.formUnion(Self.avatarAssetShas(in: mutation.envelope))
-        }
-        return result
-    }
-
-    nonisolated private static func avatarAssetShas(in envelope: PersonalRecordEnvelope?) -> Set<String> {
-        var result = Set<String>()
-        guard let map = envelope?.nativePayload["extraData"]?.object?["participantAvatars"]?.object else { return result }
-        for value in map.values {
-            guard let entry = value.object,
-                  let kind = entry["kind"]?.string, kind.lowercased() == "asset",
-                  let raw = entry["value"]?.string,
-                  let sha = AvatarRef.fromCloud(kind: kind, value: raw)?.assetSha256 else { continue }
-            result.insert(sha)
-        }
-        return result
-    }
-
     private func pull(id: String, epoch: UInt64, authRevision: UInt64) async throws {
         var hasMore = true
         while hasMore {
@@ -952,19 +882,6 @@ final class PersonalRecordsCloudSync {
                     persisted.accounts[id]?.records[cacheKey] = record
                 }
                 try identity.recordReceived(key: record.recordKey, libraryId: record.libraryId)
-            }
-            let avatarShas = Set(response.records.compactMap { record -> Set<String>? in
-                guard let map = record.nativePayload["extraData"]?.object?["participantAvatars"]?.object else { return nil }
-                return Set(map.values.compactMap { value -> String? in
-                    guard let entry = value.object,
-                          let kind = entry["kind"]?.string,
-                          let raw = entry["value"]?.string else { return nil }
-                    return AvatarRef.fromCloud(kind: kind, value: raw)?.assetSha256
-                })
-            }.flatMap { $0 })
-            if !avatarShas.isEmpty {
-                try await CommonDataCloudSyncManager.shared.ensureAvatarAssetsDownloaded(avatarShas)
-                try check(id, epoch)
             }
             persisted.accounts[id]?.cursor = response.nextCursor; try await persistInBackground(); hasMore = response.hasMore
         }

@@ -1,6 +1,5 @@
 import Foundation
 import LinkCore
-import ScoreCore
 
 extension Notification.Name {
     static let commonNamesDidChange = Notification.Name("jifen.commonNamesDidChange")
@@ -12,38 +11,12 @@ enum CommonNamesError: Error {
     case nameNotFound
 }
 
-/// Optional avatar fields on a common name. `updatedAt` is Unix milliseconds
-/// and is the only LWW clock; a nil kind + non-nil timestamp is an explicit
-/// clear and must not be confused with an old client that omitted the fields.
-nonisolated struct CommonNameAvatarRecord: Codable, Equatable, Sendable {
-    var kind: String?
-    var value: String?
-    var updatedAt: Int64
-
-    init(kind: String? = nil, value: String? = nil, updatedAt: Int64) {
-        self.kind = kind
-        self.value = value
-        self.updatedAt = updatedAt
-    }
-
-    init(ref: AvatarRef, updatedAt: Int64) {
-        self.init(kind: ref.kind.rawValue, value: ref.value, updatedAt: updatedAt)
-    }
-
-    var ref: AvatarRef? { AvatarRef.fromCloud(kind: kind, value: value) }
-    var isExplicitClear: Bool { kind == nil && value == nil && updatedAt > 0 }
-
-    /// A record whose avatar fields were never set is not an explicit clear.
-    var hasAvatarFields: Bool { kind != nil || value != nil || updatedAt > 0 }
-}
-
 class CommonNamesManager {
     static let shared = CommonNamesManager()
 
     private let userDefaults: UserDefaults
     private let teamsKey = "commonTeamNames"
     private let playersKey = "commonPlayerNames"
-    private let avatarRecordsKey = "commonNameAvatarRecordsV1"
     private static let revisionKey = "commonNamesSyncRevisionV2"
     private static let processedWatchMutationIDsKey = "processedWatchCommonNameMutationIDsV1"
     private static let processedWatchMutationResultsKey = "processedWatchCommonNameMutationResultsV1"
@@ -82,96 +55,6 @@ class CommonNamesManager {
             return number.uint64Value
         }
         return 0
-    }
-
-    // MARK: - Avatars
-
-    private func avatarStorageKey(_ name: String, type: NameType) -> String {
-        (type == .team ? "TEAM::" : "PLAYER::") + normalizedKey(name)
-    }
-
-    private func loadAvatarRecords() -> [String: CommonNameAvatarRecord] {
-        guard let data = userDefaults.data(forKey: avatarRecordsKey),
-              let decoded = try? JSONDecoder().decode([String: CommonNameAvatarRecord].self, from: data) else {
-            return [:]
-        }
-        return decoded
-    }
-
-    private func saveAvatarRecords(_ records: [String: CommonNameAvatarRecord]) {
-        if records.isEmpty {
-            userDefaults.removeObject(forKey: avatarRecordsKey)
-        } else if let data = try? JSONEncoder().encode(records) {
-            userDefaults.set(data, forKey: avatarRecordsKey)
-        }
-    }
-
-    func avatarRecord(name: String, type: NameType) -> CommonNameAvatarRecord? {
-        loadAvatarRecords()[avatarStorageKey(name, type: type)]
-    }
-
-    func avatar(name: String, type: NameType) -> AvatarRef? {
-        avatarRecord(name: name, type: type)?.ref
-    }
-
-    /// Records for every local common name, used to upload referenced assets
-    /// before synchronising metadata and to merge cloud snapshots.
-    func allAvatarRecords() -> [String: CommonNameAvatarRecord] {
-        loadAvatarRecords()
-    }
-
-    func avatarRecords(for names: [String], type: NameType) -> [String: CommonNameAvatarRecord] {
-        let records = loadAvatarRecords()
-        var result: [String: CommonNameAvatarRecord] = [:]
-        for name in names {
-            let key = normalizedKey(name)
-            if let record = records[avatarStorageKey(name, type: type)] {
-                result[key] = record
-            }
-        }
-        return result
-    }
-
-    func allAvatarRefs() -> [AvatarRef] {
-        Array(Set(loadAvatarRecords().values.compactMap(\.ref)))
-    }
-
-    /// Explicit user edit. Only an existing common name is updated; the caller
-    /// decides whether the name itself was edited by the user first.
-    @discardableResult
-    func setAvatar(name: String, type: NameType, avatar: AvatarRef?, updatedAt: Int64 = Int64(Date().timeIntervalSince1970 * 1_000)) -> Bool {
-        let normalized = normalizeName(name)
-        let key = normalizedKey(normalized)
-        guard !key.isEmpty, !isPresetName(normalized),
-              getNames(type: type).contains(where: { normalizedKey($0) == key }) else { return false }
-        var records = loadAvatarRecords()
-        let storageKey = avatarStorageKey(normalized, type: type)
-        if let avatar, let clean = avatar.normalized() {
-            records[storageKey] = CommonNameAvatarRecord(ref: clean, updatedAt: updatedAt)
-        } else {
-            records[storageKey] = CommonNameAvatarRecord(kind: nil, value: nil, updatedAt: updatedAt)
-        }
-        saveAvatarRecords(records)
-        incrementRevisionAndNotify()
-        return true
-    }
-
-    func mergeAvatarRecords(_ incoming: [String: CommonNameAvatarRecord], type: NameType) {
-        guard !incoming.isEmpty else { return }
-        var records = loadAvatarRecords()
-        var changed = false
-        for (name, record) in incoming {
-            let key = avatarStorageKey(name, type: type)
-            if let existing = records[key], existing.updatedAt > record.updatedAt { continue }
-            if records[key] != record {
-                records[key] = record
-                changed = true
-            }
-        }
-        if changed {
-            saveAvatarRecords(records)
-            incrementRevisionAndNotify()
-        }
     }
 
     func currentSyncSnapshot() -> CommonNamesSyncSnapshot {
@@ -256,12 +139,6 @@ class CommonNamesManager {
         }
 
         names[index] = normalizedNew
-        var records = loadAvatarRecords()
-        let oldStorageKey = avatarStorageKey(oldName, type: type)
-        if let record = records.removeValue(forKey: oldStorageKey) {
-            records[avatarStorageKey(normalizedNew, type: type)] = record
-            saveAvatarRecords(records)
-        }
         saveNames(names, type: type)
     }
 
@@ -311,36 +188,11 @@ class CommonNamesManager {
         var names = getNames(type: type)
         let key = normalizedKey(name)
         names.removeAll { normalizedKey($0) == key }
-        removeAvatarRecord(name: name, type: type)
         saveNames(names, type: type)
     }
 
     func clearNames(type: NameType) {
-        removeAvatarRecords(type: type)
         saveNames([], type: type)
-    }
-
-    private func removeAvatarRecord(name: String, type: NameType) {
-        var records = loadAvatarRecords()
-        records.removeValue(forKey: avatarStorageKey(name, type: type))
-        saveAvatarRecords(records)
-    }
-
-    private func removeAvatarRecords(type: NameType) {
-        let prefix = type == .team ? "TEAM::" : "PLAYER::"
-        var records = loadAvatarRecords()
-        records = records.filter { !$0.key.hasPrefix(prefix) }
-        saveAvatarRecords(records)
-    }
-
-    private func reconcileAvatarNames(_ names: [String], type: NameType) {
-        let valid = Set(names.map { avatarStorageKey($0, type: type) })
-        let prefix = type == .team ? "TEAM::" : "PLAYER::"
-        var records = loadAvatarRecords()
-        let filtered = records.filter { key, _ in !key.hasPrefix(prefix) || valid.contains(key) }
-        if filtered.count != records.count {
-            saveAvatarRecords(filtered)
-        }
     }
 
     func applyWatchMutations(_ mutations: [CommonNameMutation]) -> CommonNameMutationAcknowledgement {
@@ -386,12 +238,8 @@ class CommonNamesManager {
         userDefaults.set(processedResults, forKey: Self.processedWatchMutationResultsKey)
 
         if didChange {
-            let savedTeams = Array(teams.prefix(maxNames(for: .team)))
-            let savedPlayers = Array(players.prefix(maxNames(for: .player)))
-            userDefaults.set(savedTeams, forKey: teamsKey)
-            userDefaults.set(savedPlayers, forKey: playersKey)
-            reconcileAvatarNames(savedTeams, type: .team)
-            reconcileAvatarNames(savedPlayers, type: .player)
+            userDefaults.set(Array(teams.prefix(maxNames(for: .team))), forKey: teamsKey)
+            userDefaults.set(Array(players.prefix(maxNames(for: .player))), forKey: playersKey)
             incrementRevisionAndNotify()
         }
 
@@ -455,37 +303,13 @@ class CommonNamesManager {
 
     /// Replaces the canonical list returned by the backend. The same write
     /// path increments the Watch revision so phone, cloud and Watch converge.
-    func replaceNamesFromCloud(
-        _ names: [String],
-        type: NameType,
-        avatarRecords incomingAvatars: [String: CommonNameAvatarRecord]? = nil
-    ) {
+    func replaceNamesFromCloud(_ names: [String], type: NameType) {
         let normalized = names
             .map(normalizeName)
             .filter { !$0.isEmpty && !isPresetName($0) }
         var seen = Set<String>()
         let deduplicated = normalized.filter {
             seen.insert(normalizedKey($0)).inserted
-        }
-        if let incomingAvatars {
-            var records = loadAvatarRecords()
-            let prefix = type == .team ? "TEAM::" : "PLAYER::"
-            var byKey: [String: CommonNameAvatarRecord] = [:]
-            for (incomingName, record) in incomingAvatars {
-                byKey[avatarStorageKey(incomingName, type: type)] = record
-            }
-            for name in deduplicated {
-                let key = avatarStorageKey(name, type: type)
-                guard let incoming = byKey[key] else { continue }
-                if let existing = records[key], existing.updatedAt > incoming.updatedAt { continue }
-                records[key] = incoming
-            }
-            records = records.filter { key, _ in
-                !key.hasPrefix(prefix) || deduplicated.contains(where: { avatarStorageKey($0, type: type) == key })
-            }
-            saveAvatarRecords(records)
-        } else {
-            reconcileAvatarNames(deduplicated, type: type)
         }
         saveNames(deduplicated, type: type)
     }

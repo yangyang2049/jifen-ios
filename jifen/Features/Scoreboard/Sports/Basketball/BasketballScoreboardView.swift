@@ -140,8 +140,7 @@ struct BasketballScoreboardView: View {
                 gameMode: gameMode,
                 ruleSet: ruleSet,
                 periodDurationSeconds: initialSetup?.basketballPeriodSeconds,
-                overtimeDurationSeconds: initialSetup?.basketballOvertimeSeconds,
-                participantAvatars: AvatarRef.sanitizeMap(initialSetup?.participantAvatars)
+                overtimeDurationSeconds: initialSetup?.basketballOvertimeSeconds
             ))
             _registersParticipantOwner = State(initialValue: true)
             initialStyleID = ScoreboardStyleID(gameType: gameMode == .threeXThree ? .threeBasketball : .basketball)
@@ -261,7 +260,6 @@ struct BasketballScoreboardView: View {
 
             if showGameOverDialog {
                 GameOverDialog(
-                    participantAvatarMap: store.participantAvatars,
                     winnerName: finishedWinnerName,
                     gameType: appGameType,
                     leftName: store.state.leftName,
@@ -551,12 +549,10 @@ struct BasketballScoreboardView: View {
                 bottomSafeAreaInset: bottomSafeInset
             )
         } else {
-            let resolvedLogicalSide = logicalSide(forScreen: screenSide)
+            let logicalSide = logicalSide(forScreen: screenSide)
             let signalSoundName = isScreenLeft ? "buzzer" : "whistle"
             BasketballTeamPanel(
                 name: displayName(for: screenSide),
-                avatar: store.avatar(forLogicalSide: resolvedLogicalSide == .left),
-                anyAvatar: !store.participantAvatars.isEmpty,
                 score: displayScore(for: screenSide),
                 fouls: displayFouls(for: screenSide),
                 timeouts: displayTimeouts(for: screenSide),
@@ -577,18 +573,18 @@ struct BasketballScoreboardView: View {
                 timeoutActiveSide: store.state.timeoutActiveSide,
                 timeoutRemainingSeconds: store.state.timeoutRemainingSeconds,
                 timeoutDurationSeconds: BasketballMatchEngine.timeoutDurationSeconds(store.state),
-                logicalSide: resolvedLogicalSide,
+                logicalSide: logicalSide,
                 showSignalButton: !styleEditorEntry.isEditing,
                 isSignalPlaying: soundManager.activeSoundName == signalSoundName,
                 showSignalHint: showSignalButtonHints && !styleEditorEntry.isEditing && !showMenu && !store.state.finished,
                 onScore: {
                     VibrationManager.shared.vibrateLight()
-                    store.send(.addPoints(side: resolvedLogicalSide, points: $0))
+                    store.send(.addPoints(side: logicalSide, points: $0))
                 },
-                onFoul: { store.addFoul(resolvedLogicalSide) },
-                onRemoveFoul: { store.send(.removeFoul(side: resolvedLogicalSide)) },
-                onTimeout: { store.send(.useTimeout(side: resolvedLogicalSide)) },
-                onRestoreTimeout: { store.send(.adjustTimeout(side: resolvedLogicalSide, delta: 1)) },
+                onFoul: { store.addFoul(logicalSide) },
+                onRemoveFoul: { store.send(.removeFoul(side: logicalSide)) },
+                onTimeout: { store.send(.useTimeout(side: logicalSide)) },
+                onRestoreTimeout: { store.send(.adjustTimeout(side: logicalSide, delta: 1)) },
                 onTimeoutResumeHint: {
                     timeoutPlayPulseGeneration += 1
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -844,14 +840,6 @@ struct BasketballScoreboardView: View {
                     finished: store.state.finished,
                     revision: 0
                 )
-                var avatars: [String: AvatarRef] = [:]
-                if let avatar = store.avatar(forLogicalSide: logicalSide(forScreen: .left) == .left) {
-                    avatars[LocalProjectionAvatarSeat.left] = avatar
-                }
-                if let avatar = store.avatar(forLogicalSide: logicalSide(forScreen: .right) == .left) {
-                    avatars[LocalProjectionAvatarSeat.right] = avatar
-                }
-                compact.participantAvatars = avatars.isEmpty ? nil : avatars
                 let leftSide = logicalSide(forScreen: .left)
                 let rightSide = logicalSide(forScreen: .right)
                 let screenLeftFouls = leftSide == .left ? store.state.leftFouls : store.state.rightFouls
@@ -1178,8 +1166,6 @@ private struct BasketballTeamPanel: View {
     @ObservedObject private var coScoringSession = CoScoringSession.shared
 
     let name: String
-    var avatar: AvatarRef? = nil
-    var anyAvatar: Bool = false
     let score: Int
     let fouls: Int
     let timeouts: Int
@@ -1281,17 +1267,14 @@ private struct BasketballTeamPanel: View {
             }
 
             VStack {
-                ParticipantAvatarNameRow(
-                    names: [name],
-                    avatars: [avatar],
-                    anyAvatar: anyAvatar,
-                    isTeam: true,
-                    font: appearance.nameFont(size: resolvedTypography.nameFontSize, weight: .bold),
-                    color: appearance.elementForeground(.teamName, slotKey: styleSlot),
-                    diameter: min(36, max(20, resolvedTypography.nameFontSize * 0.72)),
-                    lineLimit: 1,
-                    minimumScaleFactor: 0.6
-                )
+                Text(name)
+                    .font(appearance.nameFont(
+                        size: resolvedTypography.nameFontSize,
+                        weight: .bold
+                    ))
+                    .foregroundStyle(appearance.elementForeground(.teamName, slotKey: styleSlot))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .padding(.top, ScoreboardLayoutMetrics.nameTopPadding(panelHeight: panelSize.height))
                     .frame(maxWidth: .infinity)
                     .padding(isLeftSide ? .leading : .trailing, layout.nameOuterPadding)

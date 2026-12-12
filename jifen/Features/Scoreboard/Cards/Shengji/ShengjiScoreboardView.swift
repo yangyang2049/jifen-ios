@@ -66,8 +66,6 @@ struct ShengjiScoreboardView: View {
     @State private var typographyPreference = PreferencesManager.shared.scoreboardTypography(
         for: ScoreboardStyleID(gameType: .shengji)
     )
-    @State private var participantAvatars: [String: AvatarRef] = [:]
-    @State private var participantAvatarsCaptured = false
     private let reducer = ShengjiTierReducer()
     private let levels = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
 
@@ -119,8 +117,6 @@ struct ShengjiScoreboardView: View {
         _leftName = State(initialValue: left)
         _rightName = State(initialValue: right)
         _registersParticipantOwner = State(initialValue: initialResumeSessionId == nil)
-        _participantAvatars = State(initialValue: AvatarRef.sanitizeMap(initialSetup?.participantAvatars))
-        _participantAvatarsCaptured = State(initialValue: initialSetup?.participantAvatars != nil || (initialResumeSessionId.flatMap { ScoreboardRecordManager.shared.getRecordById($0)?.extraData?["participantAvatars"] } != nil))
     }
 
     var body: some View {
@@ -201,7 +197,6 @@ struct ShengjiScoreboardView: View {
                 case nil: []
                 }
                 GameOverDialog(
-                    participantAvatarMap: participantAvatars,
                     winnerName: winnerName,
                     gameType: .shengji,
                     resultText: "\(level(state.leftIndex)) - \(level(state.rightIndex))",
@@ -259,13 +254,6 @@ struct ShengjiScoreboardView: View {
             showEndGame: room == nil,
             onEndGame: finishMatch,
             onEditCommit: applyEdit,
-            onAvatarChange: { isLeftScreen, ref in
-                let isLeft = shengjiLogicalSide(onScreen: isLeftScreen ? .left : .right) == .left
-                participantAvatarsCaptured = true
-                let seat = AvatarSeatKeys.side(firstTeam: isLeft)
-                if let clean = ref?.normalized() { participantAvatars[seat] = clean }
-                else { participantAvatars.removeValue(forKey: seat) }
-            },
             nameEditingEnabled: room == nil,
             resetEnabled: room == nil,
             onEditAdjust: { isLeft, delta in
@@ -626,7 +614,6 @@ struct ShengjiScoreboardView: View {
             finished: state.finished,
             snapshot: state,
             extra: ["showMatchTime": matchClockSession?.isVisible ?? false],
-            participantAvatars: participantAvatarsCaptured ? participantAvatars : nil,
             projectConfiguration: [
                 ScoreboardRecordConfiguration.Key.scoreCoreGameType: ScoreCore.GameType.shengji.rawValue,
                 "showMatchTime": matchClockSession?.isVisible ?? false

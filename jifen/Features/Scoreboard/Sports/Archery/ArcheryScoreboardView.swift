@@ -187,7 +187,6 @@ struct ArcheryScoreboardView: View {
 
             if showGameOverDialog, room == nil {
                 GameOverDialog(
-                    participantAvatarMap: controller.participantAvatars,
                     winnerName: viewModel.getWinnerName(),
                     gameType: .archery,
                     leftName: viewModel.leftTeam.name,
@@ -266,8 +265,6 @@ struct ArcheryScoreboardView: View {
                 let right = resolvedScoreboardSetupName(setup.team2Name, fallback: defaults.right)
                 let openingIsLeft = setup.servingSide != MatchSide.right.rawValue
                 viewModel.configureOpening(leftName: left, rightName: right, openingIsLeft: openingIsLeft)
-                viewModel.applyParticipantAvatars(from: setup, isDoubles: false)
-                controller.setParticipantAvatars(viewModel.participantAvatarSnapshot(isDoubles: false))
                 onSetupConsumed?()
             }
             if let watchSessionId {
