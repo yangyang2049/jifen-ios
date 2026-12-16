@@ -8,6 +8,7 @@ struct ToolsTab: View {
             ToolsListPageView(onToolTap: { path.append($0) })
             .navigationDestination(for: ToolItem.self) { tool in
                 tool.view
+                    .recordsToolOpen(tool)
                     .appAnalyticsScreen(AnalyticsScreen.tool(id: tool.id) ?? .toolsPage)
                     .navigationTitle(tool.title)
                     .navigationBarTitleDisplayMode(.inline)

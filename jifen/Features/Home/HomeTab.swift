@@ -398,6 +398,7 @@ struct HomeTab: View {
                 switch destination {
                 case .tool(let tool):
                     tool.view
+                        .recordsToolOpen(tool)
                         .appAnalyticsScreen(AnalyticsScreen.tool(id: tool.id) ?? .toolsPage)
                         .navigationTitle(tool.title)
                         .toolbar(.hidden, for: .tabBar)

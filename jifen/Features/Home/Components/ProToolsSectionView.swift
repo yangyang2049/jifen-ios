@@ -77,6 +77,34 @@ struct ToolItemView: View {
     }
 }
 
+/// 只在工具目标页真正出现时记一次打开，跳转失败不计数。
+struct ToolOpenRecorderState {
+    private var recorded = false
+
+    mutating func destinationAppeared(tool: ToolItem, usage: HomeToolUsage) {
+        guard !recorded else { return }
+        recorded = true
+        usage.recordOpen(tool)
+    }
+}
+
+private struct ToolOpenRecorder: ViewModifier {
+    let tool: ToolItem
+    @State private var state = ToolOpenRecorderState()
+
+    func body(content: Content) -> some View {
+        content.onAppear {
+            state.destinationAppeared(tool: tool, usage: .shared)
+        }
+    }
+}
+
+extension View {
+    func recordsToolOpen(_ tool: ToolItem) -> some View {
+        modifier(ToolOpenRecorder(tool: tool))
+    }
+}
+
 // MARK: - ProToolsSectionView
 struct ProToolsSectionView: View {
     var isPad: Bool = false
@@ -102,7 +130,7 @@ struct ProToolsSectionView: View {
     }
 
     private var tools: [ToolItem] {
-        HomeToolsLayoutPolicy.tools(isPad: isPad)
+        HomeToolUsage.shared.ordered(HomeToolsLayoutPolicy.tools(isPad: isPad))
     }
 
     private func iconColor(for tool: ToolItem) -> Color {

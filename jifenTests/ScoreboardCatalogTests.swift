@@ -646,6 +646,46 @@ final class ScoreboardCatalogTests: XCTestCase {
         ])
     }
 
+    func testHomeToolUsageChangesOnlyOnNextLaunch() throws {
+        let suite = "HomeToolUsageTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let phone = HomeToolsLayoutPolicy.tools(isPad: false)
+        let pad = HomeToolsLayoutPolicy.tools(isPad: true)
+        let team = try XCTUnwrap(phone.first { $0.id == "random_team" })
+        let dice = try XCTUnwrap(phone.first { $0.id == "dice" })
+        let aa = try XCTUnwrap(phone.first { $0.id == "aa_calculator" })
+        let first = HomeToolUsage(defaults: defaults)
+        for tool in [team, team, dice, aa] {
+            first.recordOpen(tool)
+            XCTAssertEqual(first.ordered(phone), phone)
+            XCTAssertEqual(first.ordered(pad), pad)
+        }
+        let second = HomeToolUsage(defaults: defaults)
+        for tools in [phone, pad] {
+            let used = [team, aa, dice]
+            XCTAssertEqual(second.ordered(tools), used + tools.filter { !used.contains($0) })
+        }
+        second.recordOpen(dice)
+        XCTAssertEqual(second.ordered(phone).first, team)
+        XCTAssertEqual(HomeToolUsage(defaults: defaults).ordered(phone).first, dice)
+    }
+
+    func testHomeToolOpenIsRecordedOnlyAfterDestinationAppearsOnce() throws {
+        let suite = "HomeToolUsageTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let usage = HomeToolUsage(defaults: defaults)
+        let tool = try XCTUnwrap(HomeToolsLayoutPolicy.tools(isPad: false).first { $0.id == "random_team" })
+        var recorder = ToolOpenRecorderState()
+        XCTAssertEqual(usage.openCount(for: tool.id), 0)
+        recorder.destinationAppeared(tool: tool, usage: usage)
+        recorder.destinationAppeared(tool: tool, usage: usage)
+        XCTAssertEqual(usage.openCount(for: tool.id), 1)
+        XCTAssertEqual(usage.ordered(HomeToolsLayoutPolicy.tools(isPad: false)), HomeToolsLayoutPolicy.tools(isPad: false))
+        XCTAssertEqual(HomeToolUsage(defaults: defaults).ordered(HomeToolsLayoutPolicy.tools(isPad: false)).first?.id, tool.id)
+    }
+
     func testWideHomeToolGridUsesFourToTenColumns() {
         XCTAssertEqual(HomeToolsLayoutPolicy.wideColumnCount(forWidth: 348, toolCount: 10), 4)
         XCTAssertEqual(HomeToolsLayoutPolicy.wideColumnCount(forWidth: 476, toolCount: 10), 4)
