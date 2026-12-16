@@ -1,5 +1,6 @@
 import Foundation
 import RecordCore
+import ScoreCore
 
 enum ScoreboardRecordRecapGroupingQuality: Equatable {
     /// The project intentionally presents one unsegmented event or ranking feed.
@@ -38,6 +39,34 @@ enum ScoreboardRecordRecapBuilder {
         }
 
         let kind = policy.recapKind
+        if kind == .cardRounds {
+            let stored = CardSeriesRecordCodec.decodeExtra(record.extraData?["cardRounds"])
+            if stored.isEmpty == false {
+                let sections = stored.enumerated().map { index, round in
+                    let start = max(0, min(round.from, actions.count))
+                    let end = max(start, min(round.to, actions.count))
+                    let slice = Array(actions[start..<end])
+                    let winner: RecordTeam? = round.winner == .team1 ? .team1
+                        : (round.winner == .team2 ? .team2 : nil)
+                    let result = RecordSetResult(
+                        number: index + 1,
+                        titleCode: "card_series_round",
+                        scores: [round.left, round.right],
+                        winner: winner,
+                        finishedAtEpochMilliseconds: slice.last?.epochMilliseconds
+                    )
+                    return ScoreboardRecordRecapSection(
+                        id: "card-series-\(index)",
+                        title: String(format: NSLocalizedString("card_series_round_format", value: "第 %d 局", comment: ""), index + 1),
+                        number: index + 1,
+                        resetGeneration: 0,
+                        result: result,
+                        actions: slice
+                    )
+                }
+                return .init(sections: sections, quality: .explicit)
+            }
+        }
         if kind == .events || kind == .ranking {
             return .init(
                 sections: [overallSection(kind: kind, actions: actions)],

@@ -109,7 +109,9 @@ func guandanLocalScoreboardAction(
 func guandanLocalDisplayState(
     state: GuandanMatchState,
     typography: ScoreboardTypographyPreference,
-    themeID: String
+    themeID: String,
+    seriesWins: CardSeriesWins? = nil,
+    roundNumber: Int = 1
 ) -> LocalScoreboardDisplayState {
     let leftSide = guandanLogicalSide(onScreen: .left)
     let rightSide = guandanLogicalSide(onScreen: .right)
@@ -120,8 +122,8 @@ func guandanLocalDisplayState(
         rightName: rightSide == .red ? state.redTeam.name : state.blueTeam.name,
         leftScore: state.displayRank(for: leftSide),
         rightScore: state.displayRank(for: rightSide),
-        leftDetail: nil,
-        rightDetail: nil,
+        leftDetail: seriesWins.flatMap { $0.left + $0.right > 0 ? String(format: NSLocalizedString("card_series_wins_format", value: "%d 胜", comment: ""), $0.left) : nil },
+        rightDetail: seriesWins.flatMap { $0.left + $0.right > 0 ? String(format: NSLocalizedString("card_series_wins_format", value: "%d 胜", comment: ""), $0.right) : nil },
         themeID: themeID,
         fontID: typography.font.rawValue,
         scoreMultiplier: typography.scoreMultiplier,
@@ -130,13 +132,16 @@ func guandanLocalDisplayState(
         finished: state.phase == .finished,
         revision: 0
     )
+    compact.leftSets = seriesWins?.left
+    compact.rightSets = seriesWins?.right
     var sportState: [String: ScoreboardDisplayValue] = [
         "team0ScreenSide": .string("left"),
         "guandanRedRank": .string(state.displayRank(for: .red)),
         "guandanBlueRank": .string(state.displayRank(for: .blue)),
         "guandanLeftAFailCount": .integer(state.aFailCount(for: .red)),
         "guandanRightAFailCount": .integer(state.aFailCount(for: .blue)),
-        "guandanTripleAEnabled": .boolean(state.aStageMode == .tripleA)
+        "guandanTripleAEnabled": .boolean(state.aStageMode == .tripleA),
+        "cardRound": .integer(roundNumber)
     ]
     if let banker = state.aStageTeam ?? state.lastRoundWinner {
         sportState["guandanBankerTeam"] = .string(banker == .red ? "team_0" : "team_1")
@@ -157,6 +162,10 @@ struct GuandanResumeState: Codable, Equatable {
     let detailedActions: [DetailedScoreAction]
     let actionCount: Int
     let undoTimeline: [GuandanUndoTimelineCheckpoint]
+    let completedRounds: [CardRound]?
+    let seriesFinalized: Bool?
+    let seriesAwardByRank: Bool?
+    let pendingPassWinner: String?
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion
@@ -166,6 +175,10 @@ struct GuandanResumeState: Codable, Equatable {
         case detailedActions
         case actionCount
         case undoTimeline
+        case completedRounds
+        case seriesFinalized
+        case seriesAwardByRank
+        case pendingPassWinner
     }
 
     init(
@@ -175,7 +188,11 @@ struct GuandanResumeState: Codable, Equatable {
         intentTimeline: [String],
         detailedActions: [DetailedScoreAction] = [],
         actionCount: Int,
-        undoTimeline: [GuandanUndoTimelineCheckpoint] = []
+        undoTimeline: [GuandanUndoTimelineCheckpoint] = [],
+        completedRounds: [CardRound]? = nil,
+        seriesFinalized: Bool? = nil,
+        seriesAwardByRank: Bool? = nil,
+        pendingPassWinner: String? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.state = state
@@ -184,6 +201,10 @@ struct GuandanResumeState: Codable, Equatable {
         self.detailedActions = detailedActions
         self.actionCount = actionCount
         self.undoTimeline = undoTimeline
+        self.completedRounds = completedRounds
+        self.seriesFinalized = seriesFinalized
+        self.seriesAwardByRank = seriesAwardByRank
+        self.pendingPassWinner = pendingPassWinner
     }
 
     init(from decoder: Decoder) throws {
@@ -195,6 +216,10 @@ struct GuandanResumeState: Codable, Equatable {
         detailedActions = try container.decodeIfPresent([DetailedScoreAction].self, forKey: .detailedActions) ?? []
         actionCount = try container.decodeIfPresent(Int.self, forKey: .actionCount) ?? undoHistory.count
         undoTimeline = try container.decodeIfPresent([GuandanUndoTimelineCheckpoint].self, forKey: .undoTimeline) ?? []
+        completedRounds = try container.decodeIfPresent([CardRound].self, forKey: .completedRounds)
+        seriesFinalized = try container.decodeIfPresent(Bool.self, forKey: .seriesFinalized)
+        seriesAwardByRank = try container.decodeIfPresent(Bool.self, forKey: .seriesAwardByRank)
+        pendingPassWinner = try container.decodeIfPresent(String.self, forKey: .pendingPassWinner)
     }
 }
 
@@ -442,6 +467,12 @@ struct GuandanScoreboardView: View {
     @State private var registersParticipantOwner: Bool
     @State private var showGameOverDialog = false
     @State private var showFinishedRecordDetail = false
+    @State private var completedRounds: [CardRound] = []
+    @State private var pendingPassWinner: GuandanSide?
+    @State private var showSeriesRoundDialog = false
+    @State private var seriesDialogPassed = false
+    @State private var seriesFinalized = false
+    @State private var seriesAwardByRank = false
     /// 菜单开关类操作（时间显示）不收起菜单，用一次性 toast 反馈当前状态。
     @State private var matchTimeToast: String?
     @State private var pendingEditWrapSide: GuandanSide?
@@ -486,6 +517,11 @@ struct GuandanScoreboardView: View {
         var id = ScoreboardRecordIdentity.next(prefix: GameType.guandan.canonicalScoreboardIdentifier)
         var actions = 0
         var showFinished = false
+        var restoredRounds: [CardRound] = []
+        var restoredSeriesFinalized = false
+        var restoredAwardByRank = false
+        var restoredPendingPass: GuandanSide?
+        var showSeriesDialog = false
         var restoredActions: [String] = []
         var restoredDetailedActions: [DetailedScoreAction] = []
         var restoredHistory: [GuandanMatchState] = []
@@ -505,7 +541,23 @@ struct GuandanScoreboardView: View {
                 actions = max(max(record.totalScoreChanges, resume.actionCount), restoredHistory.count)
                 start = record.startTime
                 id = record.id
-                showFinished = initial.phase == .finished
+                restoredRounds = resume.completedRounds
+                    ?? CardSeriesRules.completedRounds(
+                        CardSeriesRecordCodec.decodeExtra(record.extraData?["cardRounds"]),
+                        pending: CardSeriesRecordCodec.decodePendingSide(record.extraData?["cardPendingPass"])
+                    )
+                restoredSeriesFinalized = resume.seriesFinalized
+                    ?? (record.extraData?["cardSeriesFinalized"]?.value as? Bool)
+                    ?? (initial.phase == .finished)
+                restoredAwardByRank = resume.seriesAwardByRank ?? false
+                restoredPendingPass = resume.pendingPassWinner.flatMap(GuandanSide.init(rawValue:))
+                    ?? CardSeriesRecordCodec.decodePendingSide(record.extraData?["cardPendingPass"]).map {
+                        $0 == .team1 ? .red : .blue
+                    }
+                showFinished = initial.phase == .finished && restoredSeriesFinalized
+                if initial.phase == .finished, !restoredSeriesFinalized, restoredPendingPass != nil {
+                    showSeriesDialog = true
+                }
             } else if let restored = try? JSONDecoder().decode(GuandanMatchState.self, from: data) {
                 initial = restored
                 restoredActions = record.actions
@@ -513,7 +565,18 @@ struct GuandanScoreboardView: View {
                 actions = max(record.totalScoreChanges, 1)
                 start = record.startTime
                 id = record.id
-                showFinished = initial.phase == .finished
+                restoredRounds = CardSeriesRules.completedRounds(
+                    CardSeriesRecordCodec.decodeExtra(record.extraData?["cardRounds"]),
+                    pending: CardSeriesRecordCodec.decodePendingSide(record.extraData?["cardPendingPass"])
+                )
+                restoredSeriesFinalized = (record.extraData?["cardSeriesFinalized"]?.value as? Bool) ?? (initial.phase == .finished)
+                restoredPendingPass = CardSeriesRecordCodec.decodePendingSide(record.extraData?["cardPendingPass"]).map {
+                    $0 == .team1 ? .red : .blue
+                }
+                showFinished = initial.phase == .finished && restoredSeriesFinalized
+                if initial.phase == .finished, !restoredSeriesFinalized, restoredPendingPass != nil {
+                    showSeriesDialog = true
+                }
             }
         }
 
@@ -536,6 +599,12 @@ struct GuandanScoreboardView: View {
         _recordID = State(initialValue: id)
         _actionCount = State(initialValue: actions)
         _showGameOverDialog = State(initialValue: showFinished)
+        _completedRounds = State(initialValue: restoredRounds)
+        _pendingPassWinner = State(initialValue: restoredPendingPass)
+        _showSeriesRoundDialog = State(initialValue: showSeriesDialog)
+        _seriesDialogPassed = State(initialValue: showSeriesDialog)
+        _seriesFinalized = State(initialValue: restoredSeriesFinalized)
+        _seriesAwardByRank = State(initialValue: restoredAwardByRank)
         _actionLog = State(initialValue: restoredActions)
         _detailedActions = State(initialValue: restoredDetailedActions)
         _pendingEditWrapSide = State(initialValue: nil)
@@ -628,13 +697,22 @@ struct GuandanScoreboardView: View {
         ZStack {
             guandanBoard
 
+            if showSeriesRoundDialog {
+                guandanSeriesRoundDialog
+            }
             if showGameOverDialog {
-                let winnerName: String = switch state.finalWinner {
+                let finalRounds = seriesRounds(award: seriesAwardByRank)
+                let finalWins = CardSeriesRules.wins(finalRounds)
+                let hasSeriesScore = finalRounds.count > 1 && finalWins.left + finalWins.right > 0
+                let finalSide: GuandanSide? = hasSeriesScore
+                    ? (finalWins.winner == .team1 ? .red : finalWins.winner == .team2 ? .blue : state.finalWinner)
+                    : state.finalWinner
+                let winnerName: String = switch finalSide {
                 case .red: state.redTeam.name
                 case .blue: state.blueTeam.name
                 case nil: ""
                 }
-                let winnerIndices: Set<Int> = switch state.finalWinner {
+                let winnerIndices: Set<Int> = switch finalSide {
                 case .red: [0]
                 case .blue: [1]
                 case nil: []
@@ -644,8 +722,8 @@ struct GuandanScoreboardView: View {
                     gameType: .guandan,
                     leftName: state.redTeam.name,
                     rightName: state.blueTeam.name,
-                    leftScoreText: state.displayRank(for: .red),
-                    rightScoreText: state.displayRank(for: .blue),
+                    leftScoreText: hasSeriesScore ? String(finalWins.left) : state.displayRank(for: .red),
+                    rightScoreText: hasSeriesScore ? String(finalWins.right) : state.displayRank(for: .blue),
                     winnerIndices: winnerIndices,
                     onNewGame: {
                         startNewMatch()
@@ -655,8 +733,10 @@ struct GuandanScoreboardView: View {
                         showFinishedRecordDetail = true
                     },
                     onShare: {
+                        let left = hasSeriesScore ? String(finalWins.left) : state.displayRank(for: .red)
+                        let right = hasSeriesScore ? String(finalWins.right) : state.displayRank(for: .blue)
                         ScoreboardShareSupport.present(
-                            text: "\(state.redTeam.name) \(state.displayRank(for: .red)) - \(state.displayRank(for: .blue)) \(state.blueTeam.name)"
+                            text: "\(state.redTeam.name) \(left) - \(right) \(state.blueTeam.name)"
                         )
                     },
                     onExit: {
@@ -824,7 +904,16 @@ struct GuandanScoreboardView: View {
         )
         VibrationManager.shared.vibrateMedium()
         if state.phase == .finished {
-            showGameOverDialog = true
+            if let final = state.finalWinner, final == before.aStageTeam {
+                pendingPassWinner = final
+                seriesDialogPassed = true
+                seriesFinalized = false
+                showSeriesRoundDialog = true
+                showGameOverDialog = false
+            } else {
+                seriesFinalized = true
+                showGameOverDialog = true
+            }
         }
         saveRecord()
     }
@@ -862,6 +951,7 @@ struct GuandanScoreboardView: View {
         appendDetailedAction(for: intent, previousState: previous, epochMilliseconds: timestamp)
         VibrationManager.shared.vibrateMedium()
         if state.phase == .finished {
+            seriesFinalized = true
             showGameOverDialog = true
         }
         saveRecord()
@@ -874,7 +964,12 @@ struct GuandanScoreboardView: View {
         actionLog = Array(actionLog.prefix(timeline?.actionLogCount ?? max(0, actionLog.count - 1)))
         detailedActions = Array(detailedActions.prefix(timeline?.detailedActionsCount ?? max(0, detailedActions.count - 1)))
         actionCount = timeline?.actionCount ?? max(0, actionCount - 1)
-        showGameOverDialog = state.phase == .finished
+        showSeriesRoundDialog = false
+        seriesDialogPassed = false
+        pendingPassWinner = nil
+        seriesFinalized = false
+        seriesAwardByRank = false
+        showGameOverDialog = false
         saveRecord()
         return true
     }
@@ -903,6 +998,12 @@ struct GuandanScoreboardView: View {
         pendingEditWrapSide = nil
         editDraft = nil
         showGameOverDialog = false
+        completedRounds = []
+        pendingPassWinner = nil
+        showSeriesRoundDialog = false
+        seriesDialogPassed = false
+        seriesFinalized = false
+        seriesAwardByRank = false
         matchClockSession?.reset(startedAt: gameStartAt)
         saveRecord()
 
@@ -934,6 +1035,12 @@ struct GuandanScoreboardView: View {
         pendingEditWrapSide = nil
         editDraft = nil
         showGameOverDialog = false
+        completedRounds = []
+        pendingPassWinner = nil
+        showSeriesRoundDialog = false
+        seriesDialogPassed = false
+        seriesFinalized = false
+        seriesAwardByRank = false
         LocalScoreboardSyncCoordinator.shared.publishSnapshot()
     }
 
@@ -988,8 +1095,127 @@ struct GuandanScoreboardView: View {
         }
     }
 
+    private var seriesPassSide: GuandanSide? {
+        if let pendingPassWinner { return pendingPassWinner }
+        guard state.phase == .finished, let final = state.finalWinner,
+              let aStage = state.aStageTeam, final == aStage, state.lastRoundWinner == final else { return nil }
+        return final
+    }
+
+    private var seriesPassCardSide: CardSeriesSide? {
+        seriesPassSide.map { $0 == .red ? .team1 : .team2 }
+    }
+
+    private func seriesRounds(award: Bool) -> [CardRound] {
+        let from = CardSeriesRules.roundStart(completedRounds)
+        let metrics = CardSeriesActionMetricsReader.metrics(actions: detailedActions, from: from)
+        return CardSeriesRules.rounds(
+            completed: completedRounds,
+            from: from,
+            actionCount: metrics.actionCount,
+            lastActionIsGameEnd: metrics.lastActionIsGameEnd,
+            hands: metrics.hands,
+            played: metrics.played,
+            left: GuandanMatchState.rankDisplayScore(state.redTeam.currentRank),
+            right: GuandanMatchState.rankDisplayScore(state.blueTeam.currentRank),
+            passed: seriesPassCardSide,
+            award: award
+        )
+    }
+
+    private var guandanSeriesRoundDialog: some View {
+        let passed = seriesDialogPassed
+        let rounds = seriesRounds(award: false)
+        let awardRounds = seriesRounds(award: true)
+        let wins = CardSeriesRules.wins(rounds)
+        let awardWins = CardSeriesRules.wins(awardRounds)
+        let leaderSide: GuandanSide? = {
+            let red = GuandanMatchState.rankDisplayScore(state.redTeam.currentRank)
+            let blue = GuandanMatchState.rankDisplayScore(state.blueTeam.currentRank)
+            if passed { return seriesPassSide }
+            if red == blue { return nil }
+            return red > blue ? .red : .blue
+        }()
+        let leaderName: String = switch leaderSide {
+        case .red: state.redTeam.name
+        case .blue: state.blueTeam.name
+        case nil: ""
+        }
+        let title = passed
+            ? String(format: NSLocalizedString("card_series_ended_format", value: "第 %d 局结束", comment: ""), completedRounds.count + 1)
+            : NSLocalizedString("card_series_end", value: "结束系列赛", comment: "")
+        return CardSeriesRoundDialog(
+            title: title,
+            passed: passed,
+            empty: rounds.isEmpty,
+            undoable: !history.isEmpty,
+            ranks: "\(state.redTeam.name) \(state.displayRank(for: .red)) · \(state.blueTeam.name) \(state.displayRank(for: .blue))",
+            leader: leaderName,
+            showWins: passed ? rounds.count > 1 : awardRounds.count > 1,
+            winLine: "\(wins.left) - \(wins.right)",
+            agreedLine: "\(awardWins.left) - \(awardWins.right)",
+            onNext: { nextSeriesRound() },
+            onKeep: { showSeriesRoundDialog = false },
+            onUndo: {
+                showSeriesRoundDialog = false
+                seriesDialogPassed = false
+                pendingPassWinner = nil
+                seriesFinalized = false
+                _ = undo()
+            },
+            onFinish: { award in completeGuandanSeriesFinish(award: passed ? false : award) },
+            onCancel: { showSeriesRoundDialog = false }
+        )
+    }
+
+    private func nextSeriesRound() {
+        guard seriesPassSide != nil else { return }
+        completedRounds = seriesRounds(award: false)
+        showSeriesRoundDialog = false
+        seriesDialogPassed = false
+        pendingPassWinner = nil
+        seriesFinalized = false
+        seriesAwardByRank = false
+        let timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
+        let reset = reducer.reduce(state: state, intent: .reset, at: timestamp)
+        guard reset.accepted else { return }
+        state = guandanPresentationStartedState(reset.state, at: timestamp)
+        history.removeAll()
+        historyTimeline.removeAll()
+        pendingEditWrapSide = nil
+        editDraft = nil
+        showGameOverDialog = false
+        matchClockSession?.reset(startedAt: gameStartAt)
+        saveRecord()
+        LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+    }
+
+    private func completeGuandanSeriesFinish(award: Bool) {
+        showSeriesRoundDialog = false
+        if state.phase != .finished {
+            let timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
+            let before = state
+            let result = reducer.reduce(state: state, intent: .finish, at: timestamp)
+            guard result.accepted else { return }
+            pushUndoSnapshot(before)
+            state = result.state
+            actionCount += 1
+            appendSnapshot("finish")
+            appendDetailedAction(for: .finish, previousState: before, epochMilliseconds: timestamp)
+        }
+        seriesFinalized = true
+        seriesAwardByRank = seriesDialogPassed ? false : award
+        seriesDialogPassed = false
+        showGameOverDialog = true
+        saveRecord()
+    }
+
     private func finishMatch() {
-        send(.finish)
+        if room != nil { send(.finish); return }
+        guard state.phase != .finished else { return }
+        pendingPassWinner = nil
+        seriesDialogPassed = false
+        showSeriesRoundDialog = true
     }
 
     private func applyEdit(left: String, right: String, leftScore: String, rightScore: String) {
@@ -1044,19 +1270,29 @@ struct GuandanScoreboardView: View {
     }
 
     private func syncSnapshot() -> LocalScoreboardDisplayState {
-        guandanLocalDisplayState(
+        let rounds = seriesFinalized ? seriesRounds(award: seriesAwardByRank) : completedRounds
+        let wins = CardSeriesRules.wins(rounds)
+        return guandanLocalDisplayState(
             state: state,
             typography: typographyPreference,
-            themeID: ScoreboardAppearanceSnapshot.current().theme.rawValue
+            themeID: ScoreboardAppearanceSnapshot.current().theme.rawValue,
+            seriesWins: rounds.isEmpty ? nil : wins,
+            roundNumber: completedRounds.count + 1
         )
     }
 
     private func saveRecord() {
         guard room == nil else { return }
         guard actionCount > 0 || state.phase != .notStarted else { return }
-        let finished = state.phase == .finished
+        let finished = state.phase == .finished && seriesFinalized
         let end = (finished ? detailedActions.matchFinishedAt : nil) ?? Date()
-        let winnerIdentity: ScoreboardWinnerIdentity? = state.finalWinner.map {
+        let savedRounds = seriesRounds(award: seriesFinalized ? seriesAwardByRank : false)
+        let savedWins = CardSeriesRules.wins(savedRounds)
+        let hasSeriesScore = savedRounds.count > 1 && savedWins.left + savedWins.right > 0
+        let finalSide: GuandanSide? = hasSeriesScore
+            ? (savedWins.winner == .team1 ? .red : savedWins.winner == .team2 ? .blue : state.finalWinner)
+            : state.finalWinner
+        let winnerIdentity: ScoreboardWinnerIdentity? = finalSide.map {
             .team($0 == .red ? .team0 : .team1)
         }
         let snapshotData: Data
@@ -1067,7 +1303,11 @@ struct GuandanScoreboardView: View {
                 intentTimeline: actionLog,
                 detailedActions: detailedActions,
                 actionCount: actionCount,
-                undoTimeline: historyTimeline
+                undoTimeline: historyTimeline,
+                completedRounds: completedRounds,
+                seriesFinalized: seriesFinalized,
+                seriesAwardByRank: seriesAwardByRank,
+                pendingPassWinner: pendingPassWinner?.rawValue
             ))
         } catch {
             ScoreboardPersistenceFailureReporter.report(error, context: "Failed to encode guandan record \(recordID)")
@@ -1081,8 +1321,8 @@ struct GuandanScoreboardView: View {
             duration: end.timeIntervalSince(gameStartAt),
             team1Name: state.redTeam.name,
             team2Name: state.blueTeam.name,
-            team1FinalScore: GuandanMatchState.rankDisplayScore(state.redTeam.currentRank),
-            team2FinalScore: GuandanMatchState.rankDisplayScore(state.blueTeam.currentRank),
+            team1FinalScore: hasSeriesScore ? savedWins.left : GuandanMatchState.rankDisplayScore(state.redTeam.currentRank),
+            team2FinalScore: hasSeriesScore ? savedWins.right : GuandanMatchState.rankDisplayScore(state.blueTeam.currentRank),
             winner: winnerIdentity?.legacyToken,
             winnerIdentity: winnerIdentity,
             actions: actionLog,
@@ -1103,6 +1343,9 @@ struct GuandanScoreboardView: View {
                 "guandanFinalWinner": AnyCodable(state.finalWinner?.rawValue),
                 "guandanRedAFailCount": AnyCodable(state.aFailCount(for: .red)),
                 "guandanBlueAFailCount": AnyCodable(state.aFailCount(for: .blue)),
+                "cardRounds": AnyCodable(CardSeriesRecordCodec.encodeRounds(savedRounds)),
+                "cardPendingPass": AnyCodable(seriesFinalized ? nil : pendingPassWinner.map { $0 == .red ? "RED" : "BLUE" }),
+                "cardSeriesFinalized": AnyCodable(seriesFinalized),
                 "showMatchTime": AnyCodable(matchClockSession?.isVisible ?? false)
             ],
             projectConfiguration: [

@@ -3393,3 +3393,17 @@
 "nine_ball_shot_correct_from" = "Current: %@";
 "ok" = "OK";
 "scoring_room_room_link" = "Open room";
+"card_series_wins_format" = "%d wins";
+"card_series_round_format" = "Round %d";
+"card_series_ended_format" = "Round %d ended";
+"card_series_end" = "End series";
+"card_series_keep" = "Keep playing";
+"card_series_confirm" = "Finish match";
+"card_series_next" = "Next round";
+"card_series_retain" = "%@ gets no win";
+"card_series_award" = "Award %@ one win";
+"card_series_pass_format" = "%@ passed A";
+"card_series_continue_hint" = "Starting another round keeps this series record.";
+"card_series_empty" = "No playable actions in this round yet.";
+"card_series_wins" = "Wins";
+"card_series_undo" = "Undo last action";

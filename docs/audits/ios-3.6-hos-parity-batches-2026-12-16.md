@@ -22,7 +22,7 @@
 | B04 | 九球首局开球人选择 | 全新功能 | — | S | ✅ |
 | B05 | 九球自定义罚分规则（黑九、名称、金额、收款方） | 全新功能 | B01 | M | ✅ |
 | B06 | 九球逐杆记录与复盘（民间 4/6/9 球） | 全新功能 | B05 | L | ✅ |
-| B07 | 掼蛋 / 升级多局系列赛（`cardSeries`） | 全新功能 | — | L | ⬜ |
+| B07 | 掼蛋 / 升级多局系列赛（`cardSeries`） | 全新功能 | — | L | ✅ |
 | B08 | UNO 多局系列赛（`unoSeries`） | 全新功能 | B07 的系列赛模型 | M | ⬜ |
 | B09 | 三人黑八与车轮战（先限个人本机） | 全新功能 | — | L | ⬜ |
 | B10 | 停止首页扫描自动归档其他有效会话 + 多草稿列表/详情 | 续赛缺口 | — | M | ⬜ |
@@ -97,7 +97,9 @@
 - 落点：`jifen/Features/Scoreboard/Cards/Guandan/`、`Cards/Shengji/`、`Records/ScoreboardRecordDetailPage.swift`、`ScoreboardRecordManager.swift`、投屏视图。
 - 完成条件：系列赛模型贯通开局、每局结算、续赛、记录详情、投屏复盘；旧单局记录可读。
 - 验收：单测 + 模拟器多局流程 + 投屏检查。
-- 断点：—
+- 完成（2026-12-16）：在 `ScoreCore/s2` 新增 `CardSeries` 模型与规则（`CardRound` / 达标·约定·未结 / 过A胜局 / 序号范围 / 草稿剔除未结局 / 旧字段容错解码），供 B08 复用；新增 `CardSeriesSupport` 共享复盘对话框（过A：结束系列赛/下一局/撤销上一手；手动结束：保留/不计或计入领先方胜局/确认结束）；掼蛋/升级接入同场多局：过A结算弹系列赛对话框、下一局保留同记录并清空撤销栈与手牌现场、手动结束按当前局选择是否计胜、撤销/重置/新局清理系列赛状态；`GuandanResumeState`、升级 `stateSnapshot` 与记录 `extraData` 持久化 `cardRounds`、`cardPendingPass`、`cardSeriesAward/cardSeriesFinalized`，续赛恢复已完成局并在未决局时重开对话框；系列赛 ≥2 局时结算弹窗与记录使用胜局比分与胜者；投屏快照带 `leftSets/rightSets`、胜局明细与 `cardRound`；记录复盘优先按 `extraData.cardRounds` 分节展示每局与胜负，旧单局记录仍走原动作分组；新增 14 条文案覆盖 47 语言。
+- 验收（2026-12-16）：JifenCore 全量 492 个测试通过（新增 `CardSeriesTests` 4 个：未结/过A/胜局、末动作排除与领先计胜、草稿剔除未结局、旧字段解码）；app 构建通过，`CardSeriesParityTests` 3 个（投屏胜局与局号、按 `cardRounds` 复盘、续赛字段编解码）、`CardResumeAndWinnerIdentityTests` / `LocalScoreboardDisplayStateTests` / `LocalizationIntegrityTests` 合计 107 个通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞。未做真机与模拟器手动多局点按/投屏目视核验。
+- 断点：已完成。
 
 ### B08 UNO 多局系列赛
 - 现状：UNO 有目标分和每手积分，无系列赛（复用 B07 模型）。
@@ -192,4 +194,5 @@
 | B04 | 2026-12-16 | `ed40a66a` | JifenCore 476 通过（新增开球人 reducer/Codable 用例）；app 构建与 `CoScoringS1ProtocolTests` 18 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 新局规则 v2+ 进板 1.2s 弹首局开球人选择（点人/随机/沿用/点球杆再选）；续赛、小组、房间、手表联动不弹；`setOpeningBreaker` 同步更新 initialBreakerPlayer，重置后沿用；3 文案 47 语言 |
 | 修复 | 2026-12-16 | `bed6d5b3` | 4 个混合 Swift 文件语法检查通过 | 修复 B02–B05 分块暂存导致的 `CoScoringSession`、`CoScoringRoomViews`、`NineBallChaseScoreboardView`、`NineBallSetupDialogView` 源码错位，并将未提交改动留在工作区 |
 | B05 | 2026-12-16 | `170e6335` | JifenCore 483 通过（新增罚分规则 7 用例）；`NativeCueRoomTests` 新增罚分房间读写/黑九/记录/投屏用例；受影响 app 测试集合 360 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 罚分规则模型与设置/规则说明/计分板面板、黑九限制、四人收支守恒与撤销改判、房间标签与线格式读写、记录与投屏字段、旧记录兼容；26 文案 47 语言；未做真机/实房与模拟器手动核验 |
-| B06 | 2026-12-16 | 待提交 | JifenCore 488 通过（新增逐杆 5 用例）；app 构建通过；受影响 app 测试集合 306 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 逐杆模型与配置兼容、民间 4/6/9 逐杆面板、纠正/让杆/获胜/犯规衔接、撤销与时间线持久化、每局收支与逐杆详情、记录标题；30 文案 + 2 个遗漏静态键覆盖 47 语言；未做真机与模拟器手动逐杆点按核验 |
+| B06 | 2026-12-16 | `52e8f35c` | JifenCore 488 通过（新增逐杆 5 用例）；app 构建通过；受影响 app 测试集合 306 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 逐杆模型与配置兼容、民间 4/6/9 逐杆面板、纠正/让杆/获胜/犯规衔接、撤销与时间线持久化、每局收支与逐杆详情、记录标题；30 文案 + 2 个遗漏静态键覆盖 47 语言；未做真机与模拟器手动逐杆点按核验 |
+| B07 | 2026-12-16 | 待提交 | JifenCore 492 通过（新增 `CardSeriesTests` 4）；app 构建通过；`CardSeriesParityTests` 3 与相关 app 套件合计 107 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 共享系列赛模型/对话框、掼蛋与升级多局同记录、过A/手动计胜、撤销/续赛/重置、系列赛比分结算、投屏 `leftSets/rightSets` 与 `cardRound`、记录复盘按 `cardRounds` 分节、旧单局兼容；14 文案 47 语言；未做真机与模拟器手动多局/投屏目视核验 |

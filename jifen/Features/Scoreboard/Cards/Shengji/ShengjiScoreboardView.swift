@@ -63,6 +63,12 @@ struct ShengjiScoreboardView: View {
     @State private var scoreboardEditing = false
     @State private var showGameOverDialog = false
     @State private var showPersistenceError = false
+    @State private var completedRounds: [CardRound] = []
+    @State private var pendingPassWinner: MatchSide?
+    @State private var showSeriesRoundDialog = false
+    @State private var seriesDialogPassed = false
+    @State private var seriesFinalized = false
+    @State private var seriesAwardByRank = false
     @State private var typographyPreference = PreferencesManager.shared.scoreboardTypography(
         for: ScoreboardStyleID(gameType: .shengji)
     )
@@ -92,6 +98,11 @@ struct ShengjiScoreboardView: View {
         var restoredHistory: [ShengjiTierState] = []
         var restoredActionLog: [String] = []
         var restoredDetailedActions: [DetailedScoreAction] = []
+        var restoredRounds: [CardRound] = []
+        var restoredPendingPass: MatchSide?
+        var restoredFinalized = false
+        var restoredAward = false
+        var showSeriesDialog = false
 
         if let initialResumeSessionId,
            let resume = ReducerScoreboardRecordPersistence.loadResume(recordId: initialResumeSessionId, as: ShengjiTierState.self) {
@@ -104,13 +115,31 @@ struct ShengjiScoreboardView: View {
             actions = max(max(resume.record.totalScoreChanges, restoredHistory.count), 1)
             left = resume.record.team1Name
             right = resume.record.team2Name
+            restoredRounds = CardSeriesRules.completedRounds(
+                CardSeriesRecordCodec.decodeExtra(resume.record.extraData?["cardRounds"]),
+                pending: CardSeriesRecordCodec.decodePendingSide(resume.record.extraData?["cardPendingPass"])
+            )
+            restoredPendingPass = CardSeriesRecordCodec.decodePendingSide(resume.record.extraData?["cardPendingPass"]).map {
+                $0 == .team1 ? .left : .right
+            }
+            restoredFinalized = (resume.record.extraData?["cardSeriesFinalized"]?.value as? Bool) ?? initial.finished
+            restoredAward = (resume.record.extraData?["cardSeriesAward"]?.value as? Bool) ?? false
+            if initial.finished, !restoredFinalized, restoredPendingPass != nil {
+                showSeriesDialog = true
+            }
         }
 
         _state = State(initialValue: initial)
         _history = State(initialValue: restoredHistory)
         _actionLog = State(initialValue: restoredActionLog)
         _detailedActions = State(initialValue: restoredDetailedActions)
-        _showGameOverDialog = State(initialValue: initial.finished)
+        _showGameOverDialog = State(initialValue: initial.finished && restoredFinalized)
+        _completedRounds = State(initialValue: restoredRounds)
+        _pendingPassWinner = State(initialValue: restoredPendingPass)
+        _showSeriesRoundDialog = State(initialValue: showSeriesDialog)
+        _seriesDialogPassed = State(initialValue: showSeriesDialog)
+        _seriesFinalized = State(initialValue: restoredFinalized)
+        _seriesAwardByRank = State(initialValue: restoredAward)
         _startedAt = State(initialValue: start)
         _recordID = State(initialValue: id)
         _actionCount = State(initialValue: actions)
@@ -185,25 +214,36 @@ struct ShengjiScoreboardView: View {
         ZStack {
             shengjiScaffold
 
+            if showSeriesRoundDialog {
+                shengjiSeriesRoundDialog
+            }
             if showGameOverDialog {
-                let winnerName: String = switch state.winnerSide {
+                let finalRounds = seriesRounds(award: seriesAwardByRank)
+                let finalWins = CardSeriesRules.wins(finalRounds)
+                let hasSeriesScore = finalRounds.count > 1 && finalWins.left + finalWins.right > 0
+                let finalSide: MatchSide? = hasSeriesScore
+                    ? (finalWins.winner == .team1 ? .left : finalWins.winner == .team2 ? .right : state.winnerSide)
+                    : state.winnerSide
+                let winnerName: String = switch finalSide {
                 case .left: leftName
                 case .right: rightName
                 case nil: ""
                 }
-                let winnerIndices: Set<Int> = switch state.winnerSide {
+                let winnerIndices: Set<Int> = switch finalSide {
                 case .left: [0]
                 case .right: [1]
                 case nil: []
                 }
+                let leftScoreText = hasSeriesScore ? String(finalWins.left) : level(state.leftIndex)
+                let rightScoreText = hasSeriesScore ? String(finalWins.right) : level(state.rightIndex)
                 GameOverDialog(
                     winnerName: winnerName,
                     gameType: .shengji,
-                    resultText: "\(level(state.leftIndex)) - \(level(state.rightIndex))",
+                    resultText: "\(leftScoreText) - \(rightScoreText)",
                     leftName: leftName,
                     rightName: rightName,
-                    leftScoreText: level(state.leftIndex),
-                    rightScoreText: level(state.rightIndex),
+                    leftScoreText: leftScoreText,
+                    rightScoreText: rightScoreText,
                     winnerIndices: winnerIndices,
                     onNewGame: {
                         startNewMatch()
@@ -213,7 +253,7 @@ struct ShengjiScoreboardView: View {
                         showFinishedRecordDetail = true
                     },
                     onShare: {
-                        ScoreboardShareSupport.present(text: "\(leftName) \(level(state.leftIndex)) - \(level(state.rightIndex)) \(rightName)")
+                        ScoreboardShareSupport.present(text: "\(leftName) \(leftScoreText) - \(rightScoreText) \(rightName)")
                     },
                     onExit: exit
                 )
@@ -391,7 +431,17 @@ struct ShengjiScoreboardView: View {
             roundNumber: nextDetailedRoundNumber
         ))
         if state.finished, !wasFinished {
-            showGameOverDialog = true
+            if room == nil, let pass = seriesPassMatchSide {
+                pendingPassWinner = pass
+                seriesDialogPassed = true
+                seriesFinalized = false
+                showSeriesRoundDialog = true
+                showGameOverDialog = false
+            } else {
+                seriesFinalized = true
+                showGameOverDialog = true
+            }
+            saveRecord()
         }
     }
     private func undo() -> Bool {
@@ -405,12 +455,25 @@ struct ShengjiScoreboardView: View {
             scores: [state.leftIndex, state.rightIndex],
             operationCode: "shengji_undo"
         ))
-        showGameOverDialog = state.finished
+        showSeriesRoundDialog = false
+        seriesDialogPassed = false
+        pendingPassWinner = nil
+        seriesFinalized = false
+        seriesAwardByRank = false
+        showGameOverDialog = false
+        saveRecord()
         return true
     }
     private func resetMatch() {
         send(.reset)
         showGameOverDialog = false
+        completedRounds = []
+        pendingPassWinner = nil
+        showSeriesRoundDialog = false
+        seriesDialogPassed = false
+        seriesFinalized = false
+        seriesAwardByRank = false
+        saveRecord()
     }
     private func startNewMatch() {
         saveRecord()
@@ -424,6 +487,12 @@ struct ShengjiScoreboardView: View {
         try? ParticipantIdentityStore.shared.registerRecord(recordID)
         matchClockSession?.reset(startedAt: startedAt)
         showGameOverDialog = false
+        completedRounds = []
+        pendingPassWinner = nil
+        showSeriesRoundDialog = false
+        seriesDialogPassed = false
+        seriesFinalized = false
+        seriesAwardByRank = false
         LocalScoreboardSyncCoordinator.shared.publishSnapshot()
     }
 
@@ -478,8 +547,125 @@ struct ShengjiScoreboardView: View {
         }
     }
 
+    private var seriesPassMatchSide: MatchSide? {
+        if let pendingPassWinner { return pendingPassWinner }
+        guard state.finished else { return nil }
+        if state.leftIndex > state.maxTierIndex { return .left }
+        if state.rightIndex > state.maxTierIndex { return .right }
+        return nil
+    }
+
+    private var seriesPassCardSide: CardSeriesSide? {
+        seriesPassMatchSide.map { $0 == .left ? .team1 : .team2 }
+    }
+
+    private func seriesRounds(award: Bool) -> [CardRound] {
+        let from = CardSeriesRules.roundStart(completedRounds)
+        let metrics = CardSeriesActionMetricsReader.metrics(actions: detailedActions, from: from)
+        return CardSeriesRules.rounds(
+            completed: completedRounds,
+            from: from,
+            actionCount: metrics.actionCount,
+            lastActionIsGameEnd: metrics.lastActionIsGameEnd,
+            hands: metrics.hands,
+            played: metrics.played,
+            left: state.leftIndex,
+            right: state.rightIndex,
+            passed: seriesPassCardSide,
+            award: award
+        )
+    }
+
+    private var shengjiSeriesRoundDialog: some View {
+        let passed = seriesDialogPassed
+        let rounds = seriesRounds(award: false)
+        let awardRounds = seriesRounds(award: true)
+        let wins = CardSeriesRules.wins(rounds)
+        let awardWins = CardSeriesRules.wins(awardRounds)
+        let leaderSide: MatchSide? = {
+            if passed { return seriesPassMatchSide }
+            if state.leftIndex == state.rightIndex { return nil }
+            return state.leftIndex > state.rightIndex ? .left : .right
+        }()
+        let leaderName: String = leaderSide == .left ? leftName : leaderSide == .right ? rightName : ""
+        let title = passed
+            ? String(format: NSLocalizedString("card_series_ended_format", value: "第 %d 局结束", comment: ""), completedRounds.count + 1)
+            : NSLocalizedString("card_series_end", value: "结束系列赛", comment: "")
+        return CardSeriesRoundDialog(
+            title: title,
+            passed: passed,
+            empty: rounds.isEmpty,
+            undoable: !history.isEmpty,
+            ranks: "\(leftName) \(level(state.leftIndex)) · \(rightName) \(level(state.rightIndex))",
+            leader: leaderName,
+            showWins: passed ? rounds.count > 1 : awardRounds.count > 1,
+            winLine: "\(wins.left) - \(wins.right)",
+            agreedLine: "\(awardWins.left) - \(awardWins.right)",
+            onNext: { nextSeriesRound() },
+            onKeep: { showSeriesRoundDialog = false },
+            onUndo: {
+                showSeriesRoundDialog = false
+                seriesDialogPassed = false
+                pendingPassWinner = nil
+                seriesFinalized = false
+                _ = undo()
+            },
+            onFinish: { award in completeShengjiSeriesFinish(award: passed ? false : award) },
+            onCancel: { showSeriesRoundDialog = false }
+        )
+    }
+
+    private func nextSeriesRound() {
+        guard seriesPassMatchSide != nil else { return }
+        completedRounds = seriesRounds(award: false)
+        showSeriesRoundDialog = false
+        seriesDialogPassed = false
+        pendingPassWinner = nil
+        seriesFinalized = false
+        seriesAwardByRank = false
+        state = ShengjiTierState(maxTierIndex: state.maxTierIndex)
+        history.removeAll()
+        showGameOverDialog = false
+        matchClockSession?.reset(startedAt: startedAt)
+        saveRecord()
+        LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+    }
+
+    private func completeShengjiSeriesFinish(award: Bool) {
+        showSeriesRoundDialog = false
+        if !state.finished {
+            let timestamp = ReducerScoreboardRecordPersistence.nowMilliseconds()
+            let before = state
+            let result = reducer.reduce(state: state, intent: .finish, at: timestamp)
+            guard result.accepted else { return }
+            history.append(before)
+            if history.count > 80 { history.removeFirst(history.count - 80) }
+            state = result.state
+            actionCount += 1
+            actionLog.append(ReducerScoreboardRecordPersistence.snapshot(
+                code: "finish",
+                scores: [state.leftIndex, state.rightIndex]
+            ))
+            appendDetailedAction(shengjiDetailedAction(
+                for: .finish,
+                resultingState: state,
+                epochMilliseconds: timestamp,
+                roundNumber: nextDetailedRoundNumber
+            ))
+        }
+        seriesFinalized = true
+        seriesAwardByRank = seriesDialogPassed ? false : award
+        seriesDialogPassed = false
+        showGameOverDialog = true
+        saveRecord()
+    }
+
     private func finishMatch() {
-        send(.finish)
+        if room != nil { send(.finish); return }
+        guard !state.finished else { return }
+        pendingPassWinner = nil
+        seriesDialogPassed = false
+        showSeriesRoundDialog = true
     }
     private func applyEdit(left: String, right: String, leftScore: String, rightScore: String) {
         guard room == nil else { return }
@@ -564,6 +750,11 @@ struct ShengjiScoreboardView: View {
         }
     }
     private func syncSnapshot() -> LocalScoreboardDisplayState {
+        let rounds = seriesFinalized ? seriesRounds(award: seriesAwardByRank) : completedRounds
+        let wins = CardSeriesRules.wins(rounds)
+        let leftWins = state.sidesSwapped ? wins.right : wins.left
+        let rightWins = state.sidesSwapped ? wins.left : wins.right
+        let hasWins = rounds.isEmpty == false
         var compact = LocalScoreboardDisplayState(
             gameID: GameType.shengji.canonicalScoreboardIdentifier,
             title: "",
@@ -571,8 +762,8 @@ struct ShengjiScoreboardView: View {
             rightName: shengjiName(onScreen: .right),
             leftScore: level(shengjiValue(onScreen: .left, left: state.leftIndex, right: state.rightIndex)),
             rightScore: level(shengjiValue(onScreen: .right, left: state.leftIndex, right: state.rightIndex)),
-            leftDetail: nil,
-            rightDetail: nil,
+            leftDetail: hasWins ? String(format: NSLocalizedString("card_series_wins_format", value: "%d 胜", comment: ""), leftWins) : nil,
+            rightDetail: hasWins ? String(format: NSLocalizedString("card_series_wins_format", value: "%d 胜", comment: ""), rightWins) : nil,
             themeID: ScoreboardAppearanceSnapshot.current().theme.rawValue,
             fontID: typographyPreference.font.rawValue,
             scoreMultiplier: typographyPreference.scoreMultiplier,
@@ -581,10 +772,13 @@ struct ShengjiScoreboardView: View {
             finished: state.finished,
             revision: 0
         )
+        compact.leftSets = hasWins ? leftWins : nil
+        compact.rightSets = hasWins ? rightWins : nil
         var sportState: [String: ScoreboardDisplayValue] = [
             "team0ScreenSide": .string(state.sidesSwapped ? "right" : "left"),
             "shengjiRedRank": .string(level(state.leftIndex)),
-            "shengjiBlueRank": .string(level(state.rightIndex))
+            "shengjiBlueRank": .string(level(state.rightIndex)),
+            "cardRound": .integer(completedRounds.count + 1)
         ]
         if let dealer = state.dealer {
             sportState["shengjiBankerTeam"] = .string(dealer == .left ? "team_0" : "team_1")
@@ -603,17 +797,30 @@ struct ShengjiScoreboardView: View {
     @discardableResult
     private func saveRecord() -> Bool {
         guard room == nil else { return true }
+        let finished = state.finished && seriesFinalized
+        let savedRounds = seriesRounds(award: seriesFinalized ? seriesAwardByRank : false)
+        let savedWins = CardSeriesRules.wins(savedRounds)
+        let hasSeriesScore = savedRounds.count > 1 && savedWins.left + savedWins.right > 0
+        let pendingSide: String? = seriesFinalized ? nil : seriesPassCardSide.map { $0 == .team1 ? "TEAM1" : "TEAM2" }
+        var extra: [String: Any] = [
+            "showMatchTime": matchClockSession?.isVisible ?? false,
+            "cardRounds": CardSeriesRecordCodec.encodeRounds(savedRounds),
+            "cardSeriesAward": seriesAwardByRank,
+            "cardSeriesFinalized": seriesFinalized
+        ]
+        if let pendingSide { extra["cardPendingPass"] = pendingSide }
         let success = ReducerScoreboardRecordPersistence.saveRecord(
             id: recordID, gameType: .shengji, startedAt: startedAt,
             leftName: leftName, rightName: rightName,
-            left: state.leftIndex, right: state.rightIndex,
+            left: hasSeriesScore ? savedWins.left : state.leftIndex,
+            right: hasSeriesScore ? savedWins.right : state.rightIndex,
             actionCount: actionCount,
             actions: actionLog,
             detailedActions: detailedActions,
             undoStates: Array(history.suffix(80)),
-            finished: state.finished,
+            finished: finished,
             snapshot: state,
-            extra: ["showMatchTime": matchClockSession?.isVisible ?? false],
+            extra: extra,
             projectConfiguration: [
                 ScoreboardRecordConfiguration.Key.scoreCoreGameType: ScoreCore.GameType.shengji.rawValue,
                 "showMatchTime": matchClockSession?.isVisible ?? false

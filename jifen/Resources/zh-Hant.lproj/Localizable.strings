@@ -3396,3 +3396,17 @@
 "nine_ball_shot_correct_from" = "目前：%@";
 "ok" = "確定";
 "scoring_room_room_link" = "開啟房間";
+"card_series_wins_format" = "%d 勝";
+"card_series_round_format" = "第 %d 局";
+"card_series_ended_format" = "第 %d 局結束";
+"card_series_end" = "結束系列賽";
+"card_series_keep" = "保留";
+"card_series_confirm" = "確認結束";
+"card_series_next" = "下一局";
+"card_series_retain" = "%@ 不計勝局";
+"card_series_award" = "%@ 計一勝局";
+"card_series_pass_format" = "%@ 過A";
+"card_series_continue_hint" = "繼續下一局將保留本場系列賽記錄。";
+"card_series_empty" = "本局尚無有效出牌記錄。";
+"card_series_wins" = "勝局";
+"card_series_undo" = "撤銷上一手";

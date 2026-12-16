@@ -3395,3 +3395,17 @@
 "nine_ball_shot_correct_from" = "当前：%@";
 "ok" = "确定";
 "scoring_room_room_link" = "打开房间";
+"card_series_wins_format" = "%d 胜";
+"card_series_round_format" = "第 %d 局";
+"card_series_ended_format" = "第 %d 局结束";
+"card_series_end" = "结束系列赛";
+"card_series_keep" = "保留";
+"card_series_confirm" = "确认结束";
+"card_series_next" = "下一局";
+"card_series_retain" = "%@ 不计胜局";
+"card_series_award" = "%@ 计一胜局";
+"card_series_pass_format" = "%@ 过A";
+"card_series_continue_hint" = "继续下一局将保留本场系列赛记录。";
+"card_series_empty" = "本局尚无有效出牌记录。";
+"card_series_wins" = "胜局";
+"card_series_undo" = "撤销上一手";
