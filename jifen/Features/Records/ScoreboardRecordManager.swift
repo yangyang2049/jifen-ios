@@ -946,6 +946,10 @@ final class ScoreboardRecordManager {
         if record.winner == nil {
             record.winner = record.winnerIdentity?.legacyToken
         }
+        if record.note == nil,
+           let pendingDraftNote = DraftRecordNoteStore.note(for: record.id) {
+            record.note = pendingDraftNote
+        }
         record.note = ScoreboardRecordNote.normalize(record.note)
         if record.detailedActions == nil {
             record.detailedActions = ScoreboardRecordActionAdapter.actions(for: record)
@@ -974,6 +978,7 @@ final class ScoreboardRecordManager {
                 context: "record index will rebuild"
             )
         }
+        DraftRecordNoteStore.consumeNote(for: record.id)
         do {
             try GroupLocalPersistence.shared.enqueue(record)
             try GroupBilliardsPersistence.shared.enqueue(record)
@@ -1011,7 +1016,15 @@ final class ScoreboardRecordManager {
         defer { lock.unlock() }
         migrateIfNeeded()
         guard var record = store.loadRecord(id: id) else {
-            throw CocoaError(.fileNoSuchFile)
+            guard let draft = ResumeDraftRecordLoader.load(recordID: id) else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            guard !draft.readOnly else {
+                throw CocoaError(.fileWriteNoPermission)
+            }
+            try DraftRecordNoteStore.setNote(note, for: id)
+            notifyRecordsChanged()
+            return
         }
         record.note = ScoreboardRecordNote.normalize(note)
         try saveScoreboardRecord(record, cleanupResumeAfterWrite: false)

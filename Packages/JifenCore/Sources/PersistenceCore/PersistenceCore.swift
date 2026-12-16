@@ -561,6 +561,30 @@ public actor ResumeSessionRepository {
         try await index.entries()
     }
 
+    /// Synchronous catalog read for the records list, which builds draft rows
+    /// off the main actor without blocking on the actor-backed repository.
+    /// Only live entries whose snapshot file still exists are returned.
+    public static func liveSummariesSync(
+        rootURL: URL = defaultRootURL()
+    ) -> [ResumeSessionSummary] {
+        let indexURL = rootURL.appendingPathComponent("resume-index.json")
+        guard let data = try? Data(contentsOf: indexURL),
+              let entries = try? JSONDecoder().decode(
+                  [ResumeSessionSummary].self,
+                  from: data
+              ) else {
+            return []
+        }
+        return entries.filter { entry in
+            entry.status == .live
+                && FileManager.default.fileExists(
+                    atPath: rootURL.appendingPathComponent(entry.snapshotPath).path
+                )
+        }.sorted {
+            $0.updatedAtEpochMilliseconds > $1.updatedAtEpochMilliseconds
+        }
+    }
+
     public func liveEntries() async throws -> [ResumeSessionSummary] {
         try await index.liveEntriesWithExistingSnapshots()
     }

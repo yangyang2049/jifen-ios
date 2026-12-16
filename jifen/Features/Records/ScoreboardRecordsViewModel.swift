@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import OSLog
+import PersistenceCore
 import SwiftUI
 
 @Observable
@@ -8,8 +9,12 @@ final class ScoreboardRecordsViewModel {
     static let shared = ScoreboardRecordsViewModel()
 
     typealias SummaryLoader = () -> [ScoreboardRecordSummary]
+    typealias DraftLoader = () -> [ScoreboardRecordSummary]
 
+    /// Finished rows: statistics and Home recent activity use only this list.
     var records: [ScoreboardRecordSummary] = []
+    /// History list rows: finished records plus every live local draft.
+    private(set) var listRecords: [ScoreboardRecordSummary] = []
     private(set) var groupedRecords: [ScoreboardRecordGroup] = []
     private(set) var isLoading: Bool = false
     private(set) var hasLoaded: Bool = false
@@ -19,8 +24,10 @@ final class ScoreboardRecordsViewModel {
         category: "Startup"
     )
     private let summaryLoader: SummaryLoader
+    private let draftLoader: DraftLoader
     private let notificationCenter: NotificationCenter
     private var recordsChangedObserver: NSObjectProtocol?
+    private var resumeChangedObserver: NSObjectProtocol?
     private var lastRefreshTime: TimeInterval = 0
     private let refreshDebounceTime: TimeInterval = 1.0 // 1秒防抖
     private var refreshAfterCurrentLoad = false
@@ -31,12 +38,25 @@ final class ScoreboardRecordsViewModel {
         summaryLoader: @escaping SummaryLoader = {
             ScoreboardRecordManager.shared.getAllRecordSummaries()
         },
+        draftLoader: @escaping DraftLoader = {
+            ResumeDraftRecordLoader.summaries()
+        },
         notificationCenter: NotificationCenter = .default
     ) {
         self.summaryLoader = summaryLoader
+        self.draftLoader = draftLoader
         self.notificationCenter = notificationCenter
         recordsChangedObserver = notificationCenter.addObserver(
             forName: .scoreboardRecordsDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refreshRecordsImmediately()
+            }
+        }
+        resumeChangedObserver = notificationCenter.addObserver(
+            forName: ResumeSessionRepository.didChangeNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
@@ -49,6 +69,9 @@ final class ScoreboardRecordsViewModel {
     deinit {
         if let recordsChangedObserver {
             notificationCenter.removeObserver(recordsChangedObserver)
+        }
+        if let resumeChangedObserver {
+            notificationCenter.removeObserver(resumeChangedObserver)
         }
     }
 
@@ -84,6 +107,7 @@ final class ScoreboardRecordsViewModel {
         }
         isLoading = true
         let loader = summaryLoader
+        let loadDrafts = draftLoader
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
             os_signpost(
@@ -92,6 +116,11 @@ final class ScoreboardRecordsViewModel {
                 name: "ScoreboardRecordSummaryLoad"
             )
             let summaries = loader()
+            let drafts = loadDrafts()
+            let listSummaries = ScoreboardDraftList.merge(
+                finished: summaries,
+                drafts: drafts
+            )
             let grouped = Self.groupRecordsByDate(summaries)
             os_signpost(
                 .end,
@@ -108,6 +137,7 @@ final class ScoreboardRecordsViewModel {
                     return
                 }
                 self.records = summaries
+                self.listRecords = listSummaries
                 self.groupedRecords = grouped
                 self.isLoading = false
                 self.hasLoaded = true

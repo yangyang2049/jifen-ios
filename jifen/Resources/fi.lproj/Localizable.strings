@@ -3494,3 +3494,9 @@
 "three_pool_match_finished" = "Match finished";
 "three_pool_view_records" = "View record";
 "three_pool_play_again" = "Play again";
+"record_list_unfinished_label" = "Unfinished";
+"record_draft_continue" = "Continue Match";
+"record_draft_finish" = "End";
+"record_draft_finish_title" = "End Match";
+"record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
+"record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";

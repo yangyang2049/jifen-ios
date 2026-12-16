@@ -3496,3 +3496,9 @@
 "three_pool_match_finished" = "比赛结束";
 "three_pool_view_records" = "查看记录";
 "three_pool_play_again" = "再来一场";
+"record_list_unfinished_label" = "未完赛";
+"record_draft_continue" = "继续原场";
+"record_draft_finish" = "结束";
+"record_draft_finish_title" = "结束比赛";
+"record_draft_finish_message" = "结束后将保存为历史记录，无法继续本场。";
+"record_draft_readonly_hint" = "该草稿来自旧版本或云端，仅可查看。";

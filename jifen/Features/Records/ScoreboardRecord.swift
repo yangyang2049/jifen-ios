@@ -359,6 +359,97 @@ struct ScoreboardRecordSummary: Codable, Identifiable, Equatable {
     /// Account-independent identity metadata; list filtering never opens full records.
     var personalRecordSeatNames: [String: String]?
     var groupGameID: String?
+    /// Missing in older indexes and cloud payloads, which were all finished.
+    var status: ScoreboardRecordStatus = .finished
+    /// Unfinished rows without a recoverable current-format snapshot stay
+    /// visible but cannot be resumed, finished or edited.
+    var readOnlyDraft: Bool?
+    /// Last durable progress time for a live draft (updatedAt of its snapshot).
+    var lastProgressAt: TimeInterval?
+
+    var isDraft: Bool { status == .draft }
+    var isResumableDraft: Bool { status == .draft && readOnlyDraft != true }
+    var isReadOnlyDraft: Bool { status == .draft && readOnlyDraft == true }
+
+    enum CodingKeys: String, CodingKey {
+        case id, gameType, timestamp, duration, team1Name, team2Name
+        case team1FinalScore, team2FinalScore, team1SetScore, team2SetScore
+        case winner, winnerIdentity, extraData, projectConfiguration
+        case nineBallRuleVersion, scoreCoreGameTypeRawValue
+        case personalRecordSeatNames, groupGameID
+        case status, readOnlyDraft, lastProgressAt
+    }
+
+    init(
+        id: String,
+        gameType: GameType,
+        timestamp: TimeInterval,
+        duration: TimeInterval? = nil,
+        team1Name: String,
+        team2Name: String,
+        team1FinalScore: Int,
+        team2FinalScore: Int,
+        team1SetScore: Int? = nil,
+        team2SetScore: Int? = nil,
+        winner: String? = nil,
+        winnerIdentity: ScoreboardWinnerIdentity? = nil,
+        extraData: [String: AnyCodable]? = nil,
+        projectConfiguration: [String: AnyCodable]? = nil,
+        nineBallRuleVersion: Int? = nil,
+        scoreCoreGameTypeRawValue: String? = nil,
+        personalRecordSeatNames: [String: String]? = nil,
+        groupGameID: String? = nil,
+        status: ScoreboardRecordStatus = .finished,
+        readOnlyDraft: Bool? = nil,
+        lastProgressAt: TimeInterval? = nil
+    ) {
+        self.id = id
+        self.gameType = gameType
+        self.timestamp = timestamp
+        self.duration = duration
+        self.team1Name = team1Name
+        self.team2Name = team2Name
+        self.team1FinalScore = team1FinalScore
+        self.team2FinalScore = team2FinalScore
+        self.team1SetScore = team1SetScore
+        self.team2SetScore = team2SetScore
+        self.winner = winner
+        self.winnerIdentity = winnerIdentity
+        self.extraData = extraData
+        self.projectConfiguration = projectConfiguration
+        self.nineBallRuleVersion = nineBallRuleVersion
+        self.scoreCoreGameTypeRawValue = scoreCoreGameTypeRawValue
+        self.personalRecordSeatNames = personalRecordSeatNames
+        self.groupGameID = groupGameID
+        self.status = status
+        self.readOnlyDraft = readOnlyDraft
+        self.lastProgressAt = lastProgressAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        gameType = try c.decode(GameType.self, forKey: .gameType)
+        timestamp = try c.decode(TimeInterval.self, forKey: .timestamp)
+        duration = try c.decodeIfPresent(TimeInterval.self, forKey: .duration)
+        team1Name = try c.decode(String.self, forKey: .team1Name)
+        team2Name = try c.decode(String.self, forKey: .team2Name)
+        team1FinalScore = try c.decode(Int.self, forKey: .team1FinalScore)
+        team2FinalScore = try c.decode(Int.self, forKey: .team2FinalScore)
+        team1SetScore = try c.decodeIfPresent(Int.self, forKey: .team1SetScore)
+        team2SetScore = try c.decodeIfPresent(Int.self, forKey: .team2SetScore)
+        winner = try c.decodeIfPresent(String.self, forKey: .winner)
+        winnerIdentity = try c.decodeIfPresent(ScoreboardWinnerIdentity.self, forKey: .winnerIdentity)
+        extraData = try c.decodeIfPresent([String: AnyCodable].self, forKey: .extraData)
+        projectConfiguration = try c.decodeIfPresent([String: AnyCodable].self, forKey: .projectConfiguration)
+        nineBallRuleVersion = try c.decodeIfPresent(Int.self, forKey: .nineBallRuleVersion)
+        scoreCoreGameTypeRawValue = try c.decodeIfPresent(String.self, forKey: .scoreCoreGameTypeRawValue)
+        personalRecordSeatNames = try c.decodeIfPresent([String: String].self, forKey: .personalRecordSeatNames)
+        groupGameID = try c.decodeIfPresent(String.self, forKey: .groupGameID)
+        status = try c.decodeIfPresent(ScoreboardRecordStatus.self, forKey: .status) ?? .finished
+        readOnlyDraft = try c.decodeIfPresent(Bool.self, forKey: .readOnlyDraft)
+        lastProgressAt = try c.decodeIfPresent(TimeInterval.self, forKey: .lastProgressAt)
+    }
     
     /// The full local date is used for grouping. Year elision is a display rule.
     var date: String {
@@ -391,6 +482,9 @@ struct ScoreboardRecordSummary: Codable, Identifiable, Equatable {
         self.personalRecordSeatNames = record.groupMatchContext == nil
             ? Dictionary(uniqueKeysWithValues: PersonalRecordAdapter.seatDescriptors(record).map { ($0.id, $0.name) }) : [:]
         self.groupGameID = record.groupMatchContext?.gameID ?? record.billiardsSource?.gameID
+        self.status = record.status
+        self.readOnlyDraft = nil
+        self.lastProgressAt = record.endTime?.timeIntervalSince1970
     }
     
     // Equatable conformance
@@ -419,6 +513,9 @@ struct ScoreboardRecordSummary: Codable, Identifiable, Equatable {
             && lhs.scoreCoreGameTypeRawValue == rhs.scoreCoreGameTypeRawValue
             && lhs.personalRecordSeatNames == rhs.personalRecordSeatNames
             && lhs.groupGameID == rhs.groupGameID
+            && lhs.status == rhs.status
+            && lhs.readOnlyDraft == rhs.readOnlyDraft
+            && lhs.lastProgressAt == rhs.lastProgressAt
     }
 }
 

@@ -62,12 +62,24 @@ struct RecordListRow: View {
     }
 
     private func recordScore(_ score: String) -> some View {
-        Text(score)
-            .font(.system(size: Theme.fontBody1, weight: .bold))
-            .monospacedDigit()
-            .foregroundStyle(Theme.accentColor)
-            .lineLimit(1)
-            .minimumScaleFactor(0.65)
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(score)
+                .font(.system(size: Theme.fontBody1, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(Theme.accentColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+            if record.isDraft {
+                Text(NSLocalizedString(
+                    "record_list_unfinished_label",
+                    value: "未完赛",
+                    comment: "Unfinished draft row label"
+                ))
+                .font(.system(size: Theme.fontCaption))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+            }
+        }
     }
 
     /// Game icon with optional Watch-sync corner badge (aligned with HarmonyOS RecordsTab).

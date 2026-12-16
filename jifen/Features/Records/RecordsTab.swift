@@ -223,7 +223,7 @@ struct RecordsTab: View {
         }
         // Compare by value, not by id: a corrected score or renamed participant
         // keeps the same id and must still reconcile the visible rows.
-        .onChange(of: scoreboardVM.records) { _, _ in
+        .onChange(of: scoreboardVM.listRecords) { _, _ in
             reconcileSelectionWithVisibleRecords()
         }
         .onChange(of: timerVM.records.map(\.id)) { _, _ in
@@ -307,7 +307,7 @@ struct RecordsTab: View {
     private func clearFilters() { currentTab = 0; selectedTimeFilter = .all; selectedProjectFilter = nil; recordSelection.clear() }
 
     private var personalSummary: some View {
-        let personal = filteredRecords()
+        let personal = filteredRecords().filter { !isDraftEntry($0) }
         let projectCount = Set(personal.map { item -> String in
             switch item {
             case .scoreboard(let record): return record.gameType.rawValue
@@ -523,9 +523,18 @@ struct RecordsTab: View {
             || (personalOnly && groupRecords.isLoading))
     }
 
+    /// Finished statistics never count local or legacy cloud drafts.
+    private func isDraftEntry(_ item: RecordsTabRecordItem) -> Bool {
+        switch item {
+        case .scoreboard(let record): return record.isDraft
+        case .cloud(let record): return record.isDraftNativePayload
+        case .timer: return false
+        }
+    }
+
     private func filteredRecords() -> [RecordsTabRecordItem] {
         var items = RecordListSource.visibleRecords(
-            scoreboard: personalOnly || currentTab != 2 ? scoreboardVM.records : [],
+            scoreboard: personalOnly || currentTab != 2 ? scoreboardVM.listRecords : [],
             timers: !personalOnly && currentTab != 1 ? timerVM.records : [],
             cloudRecords: privateCloud.remoteRecords.filter {
                 personalOnly || currentTab == 1 ? $0.kind == "score" : currentTab == 2 ? $0.kind == "timer" : true
@@ -1083,8 +1092,14 @@ enum RecordsTabRecordItem: Identifiable {
     }
 
     var isEditable: Bool {
-        if case .cloud(let record) = self { return !record.libraryId.hasPrefix("group:") }
-        return true
+        switch self {
+        case .cloud(let record):
+            return !record.libraryId.hasPrefix("group:") && !record.isDraftNativePayload
+        case .scoreboard(let record):
+            return !record.isDraft
+        case .timer:
+            return true
+        }
     }
 
     var id: String {

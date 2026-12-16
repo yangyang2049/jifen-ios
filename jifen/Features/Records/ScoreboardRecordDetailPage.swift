@@ -38,6 +38,8 @@ struct ScoreboardRecordDetailPage: View {
         let id = UUID()
         let gameType: GameType
         let setup: SportsSetupResult?
+        var resumeSessionId: String? = nil
+        var exactScoreCoreGameType: ScoreCore.GameType? = nil
     }
 
     /// 「再来一场」Setup 请求：与首页/计分 Tab 一致，用居中 Setup Dialog 呈现。
@@ -47,7 +49,10 @@ struct ScoreboardRecordDetailPage: View {
     }
 
     @State private var record: ScoreboardRecord?
+    @State private var draftSessionId: UUID?
+    @State private var isReadOnlyDraft = false
     @State private var mode: DetailMode = .recap
+    @State private var showingFinishDraftConfirm = false
     @State private var showingDeleteConfirm = false
     @State private var replaySetupRequest: ReplaySetupRequest?
     @State private var launchRequest: LaunchRequest?
@@ -90,7 +95,7 @@ struct ScoreboardRecordDetailPage: View {
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if record != nil && canAccessRecord {
+                if let record, canAccessRecord, record.status != .draft {
                     Menu {
                         Button(role: .destructive) { showingDeleteConfirm = true } label: {
                             // Menu 只染文字不染图标，图标会跟 App 绿色 tint；预先烘焙红色保证与文字一致。
@@ -116,6 +121,21 @@ struct ScoreboardRecordDetailPage: View {
             Button(NSLocalizedString("cancel", comment: ""), role: .cancel) {}
             Button(NSLocalizedString("delete", comment: ""), role: .destructive, action: deleteRecord)
         } message: { Text(NSLocalizedString("confirm_delete_record_message", comment: "")) }
+        .alert(
+            NSLocalizedString("record_draft_finish_title", value: "结束比赛", comment: ""),
+            isPresented: $showingFinishDraftConfirm
+        ) {
+            Button(NSLocalizedString("cancel", value: "取消", comment: ""), role: .cancel) {}
+            Button(NSLocalizedString("record_draft_finish", value: "结束", comment: "")) {
+                finishDraft()
+            }
+        } message: {
+            Text(NSLocalizedString(
+                "record_draft_finish_message",
+                value: "结束后将保存为历史记录，无法继续本场。",
+                comment: ""
+            ))
+        }
         .alert(NSLocalizedString("record_unavailable", value: "无法继续", comment: ""), isPresented: Binding(get: { explanation != nil }, set: { if !$0 { explanation = nil } })) {
             Button(NSLocalizedString("confirm", value: "确定", comment: ""), role: .cancel) {}
         } message: { Text(explanation ?? "") }
@@ -142,7 +162,9 @@ struct ScoreboardRecordDetailPage: View {
             ScoreboardLaunchView(
                 gameType: request.gameType,
                 setupResult: request.setup,
-                automaticallyShowsUsageHint: false,
+                initialResumeSessionId: request.resumeSessionId,
+                exactScoreCoreGameType: request.exactScoreCoreGameType,
+                automaticallyShowsUsageHint: request.resumeSessionId == nil,
                 analyticsEntryPoint: .recordReplay,
                 onBack: { launchRequest = nil }
             )
@@ -157,6 +179,10 @@ struct ScoreboardRecordDetailPage: View {
                 overviewCard(record)
                 if let cloudRecord {
                     CloudRecordNotesCard(record: cloudRecord)
+                } else if isReadOnlyDraft {
+                    if let note = record.note, !note.isEmpty {
+                        readOnlyNoteCard(note)
+                    }
                 } else { RecordNotesSectionView(
                     recordId: record.id,
                     note: record.note,
@@ -248,6 +274,25 @@ struct ScoreboardRecordDetailPage: View {
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
+    private func readOnlyNoteCard(_ note: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(Theme.primary)
+                    .frame(width: 3, height: 16)
+                Text(NSLocalizedString("record_note_title", value: "笔记", comment: ""))
+                    .font(.subheadline.weight(.medium))
+                Spacer()
+            }
+            Text(note)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
+        }
+        .padding(16)
+        .background(Theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
     /// 概览卡内容（与安卓 GameInfoCard 对齐），详情页与分享卡共用。
     private func overviewContent(_ record: ScoreboardRecord, forShare: Bool = false) -> some View {
         let segmentUnit = RecordSegmentUnit(record.gameType)
@@ -261,6 +306,19 @@ struct ScoreboardRecordDetailPage: View {
                 Text(record.competitionDisplayName)
                     .font(.headline)
                     .multilineTextAlignment(.center)
+                if record.status == .draft {
+                    Text(NSLocalizedString(
+                        "record_list_unfinished_label",
+                        value: "未完赛",
+                        comment: "Unfinished draft row label"
+                    ))
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Theme.textSecondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Theme.textSecondary.opacity(0.10))
+                    .clipShape(Capsule())
+                }
                 if record.isLegacyNineBallRecord {
                     Text(NineBallRecordRuleVersionPolicy.legacyLabel)
                         .font(.caption.weight(.medium))
@@ -378,42 +436,132 @@ struct ScoreboardRecordDetailPage: View {
         .frame(maxWidth: .infinity)
     }
 
+    @ViewBuilder
     private func primaryActions(_ record: ScoreboardRecord, presentation: ScoreboardRecordPresentation) -> some View {
-        HStack(spacing: 12) {
-            if cloudRecord == nil {
-                Button { noteSheetMode = .menu } label: {
-                    Image(systemName: "square.and.pencil")
+        if record.status == .draft {
+            if cloudRecord == nil, !isReadOnlyDraft {
+                HStack(spacing: 12) {
+                    Button { noteSheetMode = .menu } label: {
+                        Image(systemName: "square.and.pencil")
+                            .font(.system(size: 22, weight: .medium))
+                            .foregroundStyle(Theme.primary)
+                            .frame(width: 48, height: 48)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(NSLocalizedString("record_note_action", value: "笔记", comment: ""))
+                    Button(action: prepareShare) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 22, weight: .medium))
+                            .foregroundStyle(Theme.primary)
+                            .frame(width: 48, height: 48)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(NSLocalizedString("share", comment: ""))
+                    Button(action: { launchDraft(record) }) {
+                        Label(
+                            NSLocalizedString("record_draft_continue", value: "继续原场", comment: ""),
+                            systemImage: "play.fill"
+                        )
+                        .font(.system(size: 17, weight: .semibold))
+                        .imageScale(.medium)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 48)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.primary)
+                    .foregroundStyle(Theme.textOnPrimary)
+                    Button(action: { showingFinishDraftConfirm = true }) {
+                        Text(NSLocalizedString("record_draft_finish", value: "结束", comment: ""))
+                            .font(.system(size: 17, weight: .semibold))
+                            .frame(minHeight: 48)
+                            .padding(.horizontal, 6)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(Theme.primary)
+                }
+            } else {
+                Text(NSLocalizedString(
+                    "record_draft_readonly_hint",
+                    value: "该草稿来自旧版本或云端，仅可查看。",
+                    comment: ""
+                ))
+                .font(.footnote)
+                .foregroundStyle(Theme.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: 48)
+            }
+        } else {
+            HStack(spacing: 12) {
+                if cloudRecord == nil {
+                    Button { noteSheetMode = .menu } label: {
+                        Image(systemName: "square.and.pencil")
+                            .font(.system(size: 22, weight: .medium))
+                            .foregroundStyle(Theme.primary)
+                            .frame(width: 48, height: 48)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(NSLocalizedString("record_note_action", value: "笔记", comment: ""))
+                }
+                Button(action: prepareShare) {
+                    Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 22, weight: .medium))
                         .foregroundStyle(Theme.primary)
                         .frame(width: 48, height: 48)
                         .contentShape(Rectangle())
                 }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(NSLocalizedString("record_note_action", value: "笔记", comment: ""))
-            }
-            Button(action: prepareShare) {
-                Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(Theme.primary)
-                    .frame(width: 48, height: 48)
-                    .contentShape(Rectangle())
-            }
                 .buttonStyle(.plain)
                 .accessibilityLabel(NSLocalizedString("share", comment: ""))
-            if cloudRecord == nil || (cloudRecord?.origin.platform == "ios" && record.groupMatchContext == nil) {
-                Button { handleReplay(record, presentation: presentation) } label: {
-                    Label(
-                        NSLocalizedString("play_again", value: "再来一场", comment: ""),
-                        systemImage: "arrow.clockwise"
-                    )
-                    .font(.system(size: 17, weight: .semibold))
-                    .imageScale(.medium)
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: 48)
-                    .contentShape(Rectangle())
+                if cloudRecord == nil || (cloudRecord?.origin.platform == "ios" && record.groupMatchContext == nil) {
+                    Button { handleReplay(record, presentation: presentation) } label: {
+                        Label(
+                            NSLocalizedString("play_again", value: "再来一场", comment: ""),
+                            systemImage: "arrow.clockwise"
+                        )
+                        .font(.system(size: 17, weight: .semibold))
+                        .imageScale(.medium)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 48)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderedProminent).tint(Theme.primary).foregroundStyle(Theme.textOnPrimary)
+                } else { Spacer() }
+            }
+        }
+    }
+
+    private func launchDraft(_ record: ScoreboardRecord) {
+        guard canAccessRecord, !isReadOnlyDraft, let draftSessionId else { return }
+        launchRequest = LaunchRequest(
+            gameType: record.gameType,
+            setup: nil,
+            resumeSessionId: draftSessionId.uuidString,
+            exactScoreCoreGameType: record.resolvedScoreCoreGameType
+        )
+    }
+
+    private func finishDraft() {
+        guard canAccessRecord, !isReadOnlyDraft, let draftSessionId,
+              record?.status == .draft else {
+            loadRecord()
+            return
+        }
+        Task { @MainActor in
+            do {
+                let disposition = try await AbandonedResumeSessionCoordinator().abandon(
+                    sessionID: draftSessionId
+                )
+                if disposition.containsHistoricalRecord {
+                    ScoreboardRecordsViewModel.shared.refreshRecordsImmediately()
                 }
-                .buttonStyle(.borderedProminent).tint(Theme.primary).foregroundStyle(Theme.textOnPrimary)
-            } else { Spacer() }
+                loadRecord()
+            } catch {
+                explanation = UserFacingError.message(for: error)
+                loadRecord()
+            }
         }
     }
 
@@ -1200,13 +1348,26 @@ struct ScoreboardRecordDetailPage: View {
     private func loadRecord() {
         selectedTrendTabID = nil
         selectedDetailSectionID = nil
+        draftSessionId = nil
+        isReadOnlyDraft = false
+        showingFinishDraftConfirm = false
         guard canAccessRecord else {
             record = nil; replaySetupRequest = nil; launchRequest = nil
             showingShareSheet = false; showingScoreCorrection = false; showingDeleteConfirm = false
             noteSheetMode = .none; isPreparingShare = false; cleanupShareFile()
             return
         }
-        record = cloudRecord == nil ? ScoreboardRecordManager.shared.getRecordById(recordId) : decodedCloudRecord
+        if let cloudRecord {
+            record = decodedCloudRecord
+        } else if let historical = ScoreboardRecordManager.shared.getRecordById(recordId) {
+            record = historical
+        } else if let draft = ResumeDraftRecordLoader.load(recordID: recordId) {
+            record = draft.record
+            draftSessionId = draft.sessionId
+            isReadOnlyDraft = draft.readOnly
+        } else {
+            record = nil
+        }
         guard let record, !didTrackRecordView else { return }
         didTrackRecordView = true
         AppAnalytics.track(.recordAction, parameters: [

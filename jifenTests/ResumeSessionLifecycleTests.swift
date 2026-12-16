@@ -460,7 +460,8 @@ final class ResumeSessionLifecycleTests: XCTestCase {
             },
             abandon: { _ in .discardedWithoutProgress },
             loadCandidate: { $0.sessionId.uuidString },
-            onFailure: { _, entry in failures.append(entry.sessionId) }
+            onFailure: { _, entry in failures.append(entry.sessionId) },
+            preservesOlderEntry: { _ in true }
         )
 
         let outcome = await scanner.scan([missingEnvelope, validFallback])
@@ -478,30 +479,31 @@ final class ResumeSessionLifecycleTests: XCTestCase {
 
         let scanner = HomeResumeSessionScanner<String>(
             reconcileCommittedRecord: { _ in false },
-            archiveIfExpired: { _ in nil },
-            abandon: { sessionID in
+            archiveIfExpired: { sessionID in
                 if sessionID == brokenOlder.sessionId {
-                    events.append("abandon-broken")
+                    events.append("archive-broken")
                     throw ResumeSessionLifecycleError.missingEnvelope(sessionID)
                 }
-                events.append("abandon-oldest")
-                return .discardedWithoutProgress
+                events.append("archive-oldest")
+                return nil
             },
+            abandon: { _ in .discardedWithoutProgress },
             loadCandidate: { entry in
                 events.append("validate-newest")
                 return entry.sessionId.uuidString
             },
-            onFailure: { _, _ in }
+            onFailure: { _, _ in },
+            preservesOlderEntry: { $0.sessionId != newest.sessionId }
         )
 
         let outcome = await scanner.scan([newest, brokenOlder, oldest])
 
         XCTAssertEqual(outcome.candidate, newest.sessionId.uuidString)
-        XCTAssertEqual(events, ["validate-newest", "abandon-broken", "abandon-oldest"])
+        XCTAssertEqual(events, ["validate-newest", "archive-broken", "archive-oldest"])
         XCTAssertTrue(outcome.shouldReload)
     }
 
-    func testHomeScannerArchivesPreviousSnapshotAndKeepsNewestRealProgress() async throws {
+    func testHomeScannerKeepsOlderPersonalDraftAndNewestRealProgress() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let resumeRoot = root.appendingPathComponent("resume")
@@ -537,14 +539,11 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         let outcome = await scanner.scan(try await repository.liveEntries())
 
         XCTAssertEqual(outcome.candidate, newest.sessionId)
-        XCTAssertTrue(outcome.recordsNeedRefresh)
+        XCTAssertFalse(outcome.recordsNeedRefresh)
         XCTAssertTrue(failures.isEmpty)
         let remaining = try await repository.liveEntries()
-        XCTAssertEqual(remaining.map(\.sessionId), [newest.sessionId])
-        let archived = try XCTUnwrap(history.loadRecords().first)
-        XCTAssertEqual(history.loadRecords().count, 1)
-        XCTAssertEqual(archived.team1FinalScore, 7)
-        XCTAssertEqual(archived.status, .abandoned)
+        XCTAssertEqual(remaining.map(\.sessionId), [newest.sessionId, previous.sessionId])
+        XCTAssertTrue(history.loadRecords().isEmpty)
         let saved = try XCTUnwrap(ResumeSessionRepository.loadEnvelope(sessionId: newest.sessionId, rootURL: resumeRoot))
         XCTAssertEqual(saved.payload, newest.payload)
     }
@@ -597,11 +596,246 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         XCTAssertTrue(failures.isEmpty)
 
         let remainingIDs = try await repository.liveEntries().map(\.sessionId)
-        XCTAssertEqual(remainingIDs, [newestPersonal.sessionId, activeGroup.sessionId])
+        XCTAssertEqual(remainingIDs, [newestPersonal.sessionId, activeGroup.sessionId, olderPersonal.sessionId])
 
         let archivedIDs = Set(history.loadRecords().map(\.id))
-        XCTAssertEqual(archivedIDs, [olderPersonal.sessionId.uuidString, expiredGroup.sessionId.uuidString])
+        XCTAssertEqual(archivedIDs, [expiredGroup.sessionId.uuidString])
         XCTAssertTrue(history.loadRecords().allSatisfy { $0.status == .abandoned })
+    }
+
+    func testHomeScannerKeepsBothAlternatingPersonalDraftsAndFollowsLatestProgress() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let resumeRoot = root.appendingPathComponent("resume")
+        let history = ScoreboardRecordFileStore(rootURL: root.appendingPathComponent("history"))
+        let first = try manualEnvelope(score: 3, totalScoreChanges: 1, startedAtMilliseconds: 100_000)
+        let second = try manualEnvelope(score: 5, totalScoreChanges: 1, startedAtMilliseconds: 150_000)
+        func save(_ envelope: ResumeSessionEnvelope, updatedAt: Int64) throws {
+            try ResumeSessionRepository.saveManualPayload(
+                sessionId: envelope.sessionId, gameType: envelope.gameType,
+                startedAtEpochMilliseconds: envelope.startedAtEpochMilliseconds,
+                participants: envelope.participants, scoreSummary: envelope.scoreSummary,
+                payload: envelope.payload, rootURL: resumeRoot,
+                updatedAtEpochMilliseconds: updatedAt
+            )
+        }
+        try save(first, updatedAt: 110_000)
+        try save(second, updatedAt: 160_000)
+        let coordinator = AbandonedResumeSessionCoordinator(
+            rootURL: resumeRoot,
+            recordLookup: { id in history.loadRecords().first { $0.id == id } },
+            recordWriter: { try history.save($0) }
+        )
+        let scanner = HomeResumeSessionScanner<UUID>(
+            reconcileCommittedRecord: { _ in false },
+            archiveIfExpired: { try await coordinator.archiveIfExpired(sessionID: $0, now: Date(timeIntervalSince1970: 500_000)) },
+            abandon: { try await coordinator.abandon(sessionID: $0, now: Date(timeIntervalSince1970: 500_000)) },
+            loadCandidate: { entry in
+                try? ResumeSessionRepository.loadEnvelope(sessionId: entry.sessionId, rootURL: resumeRoot)?.sessionId
+            },
+            onFailure: { _, _ in }
+        )
+        let repository = ResumeSessionRepository(rootURL: resumeRoot)
+
+        let firstOutcome = await scanner.scan(try await repository.liveEntries())
+        XCTAssertEqual(firstOutcome.candidate, second.sessionId)
+        let afterFirstScan = try await repository.liveEntries()
+        XCTAssertEqual(afterFirstScan.count, 2)
+
+        // Resume A and save progress: A becomes the newest candidate while B stays live.
+        try save(first, updatedAt: 300_000)
+        let secondOutcome = await scanner.scan(try await repository.liveEntries())
+        XCTAssertEqual(secondOutcome.candidate, first.sessionId)
+        let afterSecondScan = try await repository.liveEntries()
+        XCTAssertEqual(Set(afterSecondScan.map(\.sessionId)), [first.sessionId, second.sessionId])
+        XCTAssertTrue(history.loadRecords().isEmpty)
+
+        let drafts = ResumeDraftRecordLoader.summaries(rootURL: resumeRoot)
+        XCTAssertEqual(drafts.map(\.id), [first.sessionId.uuidString, second.sessionId.uuidString])
+        XCTAssertTrue(drafts.allSatisfy { $0.isDraft && $0.isResumableDraft && !$0.isReadOnlyDraft })
+    }
+
+    func testHomeScannerKeepsPersonalDraftBeyondFortyEightHours() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let resumeRoot = root.appendingPathComponent("resume")
+        let history = ScoreboardRecordFileStore(rootURL: root.appendingPathComponent("history"))
+        let now = Date(timeIntervalSince1970: 500_000)
+        let startedAt = Int64((now.timeIntervalSince1970 - 49 * 60 * 60) * 1_000)
+        let old = try manualEnvelope(score: 11, totalScoreChanges: 1, startedAtMilliseconds: startedAt)
+        try ResumeSessionRepository.saveManualPayload(
+            sessionId: old.sessionId, gameType: old.gameType,
+            startedAtEpochMilliseconds: old.startedAtEpochMilliseconds,
+            participants: old.participants, scoreSummary: old.scoreSummary,
+            payload: old.payload, rootURL: resumeRoot,
+            updatedAtEpochMilliseconds: startedAt + 1_000
+        )
+        let coordinator = AbandonedResumeSessionCoordinator(
+            rootURL: resumeRoot,
+            recordLookup: { id in history.loadRecords().first { $0.id == id } },
+            recordWriter: { try history.save($0) }
+        )
+        let scanner = HomeResumeSessionScanner<UUID>(
+            reconcileCommittedRecord: { _ in false },
+            archiveIfExpired: { try await coordinator.archiveIfExpired(sessionID: $0, now: now) },
+            abandon: { try await coordinator.abandon(sessionID: $0, now: now) },
+            loadCandidate: { entry in
+                try? ResumeSessionRepository.loadEnvelope(sessionId: entry.sessionId, rootURL: resumeRoot)?.sessionId
+            },
+            onFailure: { _, _ in }
+        )
+        let repository = ResumeSessionRepository(rootURL: resumeRoot)
+
+        let outcome = await scanner.scan(try await repository.liveEntries())
+
+        XCTAssertEqual(outcome.candidate, old.sessionId)
+        XCTAssertTrue(history.loadRecords().isEmpty)
+        let remaining = try await repository.liveEntries()
+        XCTAssertEqual(remaining.map(\.sessionId), [old.sessionId])
+        let summaries = ResumeDraftRecordLoader.summaries(rootURL: resumeRoot)
+        XCTAssertEqual(summaries.count, 1)
+        XCTAssertEqual(summaries.first?.isDraft, true)
+    }
+
+    func testDraftNoteOverlayRoundTripAndUnknownDraftIsReadOnly() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let resumeRoot = root.appendingPathComponent("resume")
+        let noteURL = root.appendingPathComponent("draft-notes.json")
+        let envelope = try manualEnvelope(score: 4, totalScoreChanges: 1)
+        try ResumeSessionRepository.saveManualPayload(
+            sessionId: envelope.sessionId, gameType: envelope.gameType,
+            startedAtEpochMilliseconds: envelope.startedAtEpochMilliseconds,
+            participants: envelope.participants, scoreSummary: envelope.scoreSummary,
+            payload: envelope.payload, rootURL: resumeRoot,
+            updatedAtEpochMilliseconds: envelope.updatedAtEpochMilliseconds
+        )
+        let recordID = try XCTUnwrap(ResumeDraftRecordLoader.loadAll(
+            rootURL: resumeRoot, noteFileURL: noteURL
+        ).first?.record.id)
+        try DraftRecordNoteStore.setNote("  key point  ", for: recordID, fileURL: noteURL)
+        XCTAssertEqual(
+            DraftRecordNoteStore.note(for: recordID, fileURL: noteURL),
+            "key point"
+        )
+        let draft = try XCTUnwrap(ResumeDraftRecordLoader.load(
+            recordID: recordID, rootURL: resumeRoot, noteFileURL: noteURL
+        ))
+        XCTAssertEqual(draft.record.note, "key point")
+        XCTAssertFalse(draft.readOnly)
+
+        // Corrupt snapshot payload: the row stays visible, marked read-only.
+        let brokenEnvelope = ResumeSessionEnvelope(
+            sessionId: UUID(),
+            gameType: .simpleScore,
+            startedAtEpochMilliseconds: 100_000,
+            updatedAtEpochMilliseconds: 101_000,
+            participants: participants,
+            scoreSummary: "6 : 1",
+            payloadKind: .manualState,
+            payload: Data("not-json".utf8)
+        )
+        try ResumeSessionRepository.saveManualPayload(
+            sessionId: brokenEnvelope.sessionId, gameType: brokenEnvelope.gameType,
+            startedAtEpochMilliseconds: brokenEnvelope.startedAtEpochMilliseconds,
+            participants: brokenEnvelope.participants,
+            scoreSummary: brokenEnvelope.scoreSummary,
+            payload: brokenEnvelope.payload, rootURL: resumeRoot,
+            updatedAtEpochMilliseconds: brokenEnvelope.updatedAtEpochMilliseconds
+        )
+        let summaries = ResumeDraftRecordLoader.summaries(rootURL: resumeRoot, noteFileURL: noteURL)
+        XCTAssertEqual(summaries.count, 2)
+        let readOnly = try XCTUnwrap(summaries.first { $0.id == brokenEnvelope.sessionId.uuidString })
+        XCTAssertTrue(readOnly.isDraft)
+        XCTAssertTrue(readOnly.isReadOnlyDraft)
+        XCTAssertEqual(readOnly.displayScore(), "6 : 1")
+
+        let finished = ScoreboardRecordSummary(
+            id: recordID,
+            gameType: .simpleScore,
+            timestamp: 100,
+            team1Name: "A",
+            team2Name: "B",
+            team1FinalScore: 4,
+            team2FinalScore: 0
+        )
+        let merged = ScoreboardDraftList.merge(finished: [finished], drafts: summaries)
+        XCTAssertEqual(merged.count, 2, "a finished record wins over a same-ID draft")
+        XCTAssertTrue(merged.contains { $0.id == brokenEnvelope.sessionId.uuidString })
+    }
+
+    func testDraftNoteCanBeUpdatedThroughRecordManagerWithoutHistoryRecord() async throws {
+        let sessionID = UUID()
+        let record = ScoreboardRecord(
+            id: sessionID.uuidString,
+            gameType: .simpleScore,
+            startTime: Date(timeIntervalSince1970: 100),
+            team1Name: "A",
+            team2Name: "B",
+            team1FinalScore: 3,
+            team2FinalScore: 0,
+            totalScoreChanges: 1,
+            projectConfiguration: [
+                ScoreboardRecordConfiguration.Key.scoreCoreGameType: AnyCodable(
+                    ScoreCore.GameType.simpleScore.rawValue
+                )
+            ],
+            status: .draft
+        )
+        let state = ManualScoreboardResumeState(record: record, scoreCoreGameType: .simpleScore)
+        try ResumeSessionRepository.saveManualPayload(
+            sessionId: sessionID,
+            gameType: .simpleScore,
+            startedAtEpochMilliseconds: 100_000,
+            participants: participants,
+            scoreSummary: "3 : 0",
+            payload: try JSONEncoder().encode(state)
+        )
+        addTeardownBlock {
+            try? await ResumeSessionRepository().remove(sessionId: sessionID)
+            try? DraftRecordNoteStore.setNote(nil, for: sessionID.uuidString)
+        }
+
+        try ScoreboardRecordManager.shared.updateRecordNote(
+            id: sessionID.uuidString,
+            note: "clutch finish"
+        )
+        var draft = try XCTUnwrap(ResumeDraftRecordLoader.load(recordID: sessionID.uuidString))
+        XCTAssertEqual(draft.record.note, "clutch finish")
+        XCTAssertEqual(
+            ResumeDraftRecordLoader.summaries().first { $0.id == sessionID.uuidString }?.status,
+            .draft
+        )
+
+        try ScoreboardRecordManager.shared.updateRecordNote(
+            id: sessionID.uuidString,
+            note: nil
+        )
+        draft = try XCTUnwrap(ResumeDraftRecordLoader.load(recordID: sessionID.uuidString))
+        XCTAssertNil(draft.record.note)
+    }
+
+    func testLegacyRecordSummaryJSONWithoutStatusDecodesAsFinished() throws {
+        let legacy = """
+        {"id":"legacy","gameType":"simpleScore","timestamp":100,"team1Name":"A","team2Name":"B","team1FinalScore":3,"team2FinalScore":2}
+        """
+        let summary = try JSONDecoder().decode(
+            ScoreboardRecordSummary.self,
+            from: Data(legacy.utf8)
+        )
+        XCTAssertEqual(summary.status, .finished)
+        XCTAssertFalse(summary.isDraft)
+        XCTAssertNil(summary.readOnlyDraft)
+
+        var draft = summary
+        draft.status = .draft
+        draft.readOnlyDraft = true
+        let roundTrip = try JSONDecoder().decode(
+            ScoreboardRecordSummary.self,
+            from: JSONEncoder().encode(draft)
+        )
+        XCTAssertEqual(roundTrip.status, .draft)
+        XCTAssertTrue(roundTrip.isReadOnlyDraft)
     }
 
     private var participants: [SessionParticipant] {

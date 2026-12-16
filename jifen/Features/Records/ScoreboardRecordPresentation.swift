@@ -14,6 +14,7 @@ struct RecordListPresentation {
     var score: String?
     var participantCount = 2
     var isSyncedFromWatch = false
+    var isDraft = false
 
     init(_ record: ScoreboardRecordSummary) {
         gameType = record.gameType
@@ -28,6 +29,7 @@ struct RecordListPresentation {
         score = record.displayScore()
         participantCount = max(2, record.displayParticipants.count)
         isSyncedFromWatch = record.isSyncedFromWatch
+        isDraft = record.isDraft
     }
 
     init(_ record: GameRecordSummary) {
@@ -57,6 +59,7 @@ struct RecordListPresentation {
         time = formatter.string(from: Date(timeIntervalSince1970: Double(record.playedAt) / 1_000))
         duration = record.summary["durationMs"]?.integer.map { Double($0) / 1_000 }
         isSyncedFromWatch = record.origin.sourceSystem == "watch"
+        isDraft = record.isDraftNativePayload
 
         var playerNames: [String] = []
         var playerScores: [String] = []

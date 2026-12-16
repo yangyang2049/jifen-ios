@@ -25,7 +25,7 @@
 | B07 | 掼蛋 / 升级多局系列赛（`cardSeries`） | 全新功能 | — | L | ✅ |
 | B08 | UNO 多局系列赛（`unoSeries`） | 全新功能 | B07 的系列赛模型 | M | ✅ |
 | B09 | 三人黑八与车轮战（先限个人本机） | 全新功能 | — | L | ✅ |
-| B10 | 停止首页扫描自动归档其他有效会话 + 多草稿列表/详情 | 续赛缺口 | — | M | ⬜ |
+| B10 | 停止首页扫描自动归档其他有效会话 + 多草稿列表/详情 | 续赛缺口 | — | M | ✅ |
 | B11 | 首页 10 天可见规则 + 隐藏/放弃分离与二次放弃校验 | 续赛缺口 | B10 | M | ⬜ |
 | B12 | 分段计时（排除离场时长） | 续赛缺口 | B10 | M | ⬜ |
 | B13 | 斯诺克手机/手表收尾（末黑 7 分、房间撤销版本） | 补齐 | B01 | S | ⬜ |
@@ -118,11 +118,13 @@
 - 完成（2026-12-16）：`ScoreCore/s2/ThreePool.swift` 新增 `BilliardsRotationRules`、`ThreeEightRules`（字段缺失回退、随机分组强制按顺序、首位积分限 2/3、奖励 0…99）、`ThreeShot`/`ThreeAction`、`RotationMatch`（固定 0…2 座、留台/开球规则、局末待确认、撤销、结束、统计、流水与恢复）及 `ThreeEightMatch`/`ThreeRack`（分组五球随机抽球与正负号球、每席 5 球、名次积分与第二名、犯规退球/扣分、花色计分、换手换色、自由球指定花色、旧 SOLIDS/STRIPES 定色、首进者/下一席清台奖励、先手/轮换黑八、撤销/下一局/指定开球/结束、流水重放与非法恢复拒绝）。本机黑八设置新增玩法（抢局/车轮战/三人黑八）、第三位玩家输入与两组规则面板；房间/小组/协同保持仅抢局，旧双人黑八视图与设置路径不变。新增 `ThreePoolScoreboardView`：三席比分/身份、车轮战选胜者与下一局轮休开球预告、三人黑八抽球/分组/花色/犯规/黑八/清台操作、撤销、局末指定下局开球与结束、再来一场、记录详情入口、分享、投屏快照（三席 + 终局胜者）与本地草稿保存/续赛恢复；记录写 `billiardsMode`、`playerCount:3`、`players` 三席、规则 JSON、`threePoolActions`、`stateSnapshot`，终局写 `winnerPlayerIds` 与参与者索引胜者；`ScoreboardRecordConfiguration` 可还原设置，记录解析与 `PersonalRecordAdapter` 支持三席身份/统计；`SportsSetupDraft` 支持三席与规则往返。新增 73 条文案补齐 en/zh-Hans/zh-Hant 与 44 个生成语言目录。未做真机与模拟器手动点按/投屏目视核验。
 - 验收（2026-12-16）：JifenCore `ThreePoolTests` 6 个通过（规则回退、车轮战局末/轮休/开球/撤销/结束/恢复、随机五球整局与推进/撤销/结束/恢复、第二名胜出与犯规退球、花色换手换色/自由球/清台奖励、非法流水拒绝）；app 构建通过；`SportsSetupDraftTests` 全部通过（含新增三席设置往返与记录三席/规则还原）；`localize.py validate --all --require-reviewed --check-resources` 无阻塞。
 
-### B10 停止自动归档 + 多草稿列表/详情
+### B10 停止自动归档 + 多草稿列表/详情 ✅
 - 现状：`HomeTab.swift` 选好一场后仍处理更早普通会话；`ScoreboardRecordManager` 过滤历史状态，详情“再来一场”是新比赛，缺多草稿入口。
 - 落点：`jifen/Features/Home/HomeTab.swift`、`jifen/Features/Records/ResumeSessionLifecycle.swift`、`ScoreboardRecordManager.swift`、`ScoreboardRecordDetailPage.swift`、`PersistenceCore.swift`。
 - 完成条件：首页不再自动归档其他有效个人会话；记录列表可见完整草稿，详情可继续原场或结束；已完赛统计排除草稿；旧云草稿与未知格式只读；小组与 Watch 保护不变。
 - 验收：A/B 两场交替续赛、49 小时、改备注等夹具单测 + 模拟器。
+- 完成（2026-12-16）：`PersistenceCore` 新增同步摘要读取 `ResumeSessionRepository.liveSummariesSync`；`AbandonedResumeRecordBuilder.buildDraft` 把当前格式的本地快照投影为草稿（不写入历史文件库）；新增 `DraftRecordSupport.swift`：草稿备注覆盖层 `DraftRecordNoteStore`（结束/完赛保存时并入正式记录并清理）、`ResumeDraftRecordLoader`（未知/损坏版本保留只读行，旧云草稿按 `nativePayload.status == draft` 识别为只读）、`ScoreboardDraftList` 合并已完赛与本地草稿（已完赛同 ID 优先）；`ScoreboardRecordSummary` 新增向后兼容的 `status/readOnlyDraft/lastProgressAt` 字段与解码；`ScoreboardRecordsViewModel` 分离已完赛 `records` 与列表 `listRecords`，监听 resume 仓储变更；记录列表行与详情显示「未完赛」，个人统计条数与项目数排除本地/旧云草稿；草稿详情提供「继续原场」（跳转原续赛会话）与「结束」（确认后归档为历史记录并移除续赛），旧云草稿、损坏或未知格式草稿只读并隐藏编辑/结束/继续；`HomeResumeSessionScanner` 不再归档或放弃任何普通个人草稿，仅保留小组活跃会话与 Watch 本地会话的过期清理路径。新增 6 条文案（`record_list_unfinished_label`、`record_draft_continue/finish/finish_title/finish_message/readonly_hint`）补齐 en、zh-Hans、zh-Hant 与 44 个生成语言目录。未做真机与模拟器手动点按核验。
+- 验收（2026-12-16）：`ResumeSessionLifecycleTests` 21 个通过（含 A/B 两场交替续赛且都保持可续、49 小时个人草稿不归档、草稿备注覆盖层与经 `ScoreboardRecordManager.updateRecordNote` 改写且不生成历史记录、损坏快照只读展示与旧云草稿识别、旧摘要 JSON 解码为已完赛、小组/过期小组与个人保留语义）；`ScoreboardRecordV4Tests` 108 个与 `LocalDataResetCoordinatorTests` 全部通过；`PersonalRecordsTransportTests`、`PersonalRecordAccessPolicyTests` 40 个通过；app 构建通过；JifenCore 496 个通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞。
 - 断点：—
 
 ### B11 10 天可见 + 隐藏/放弃分离
@@ -200,4 +202,5 @@
 | B06 | 2026-12-16 | `52e8f35c` | JifenCore 488 通过（新增逐杆 5 用例）；app 构建通过；受影响 app 测试集合 306 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 逐杆模型与配置兼容、民间 4/6/9 逐杆面板、纠正/让杆/获胜/犯规衔接、撤销与时间线持久化、每局收支与逐杆详情、记录标题；30 文案 + 2 个遗漏静态键覆盖 47 语言；未做真机与模拟器手动逐杆点按核验 |
 | B07 | 2026-12-16 | `a150d14a` | JifenCore 492 通过（新增 `CardSeriesTests` 4）；app 构建通过；`CardSeriesParityTests` 3 与相关 app 套件合计 107 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 共享系列赛模型/对话框、掼蛋与升级多局同记录、过A/手动计胜、撤销/续赛/重置、系列赛比分结算、投屏 `leftSets/rightSets` 与 `cardRound`、记录复盘按 `cardRounds` 分节、旧单局兼容；14 文案 47 语言；未做真机与模拟器手动多局/投屏目视核验 |
 | B08 | 2026-12-16 | `90f71e4f` | JifenCore 496 通过（新增 `UnoSeriesTests` 4）；app 构建通过；`UnoSeriesParityTests` 3 与相关 app 套件合计 347 通过（含 `LocalizationIntegrityTests` 38）；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | UNO 多局系列赛：达标/手动结束面板、下一局清零保留目标分与胜局、按积分结算、撤销本局/撤销重置、续赛与旧快照兼容、`unoSeries`/`winnerPlayerIds` 记录、多局复盘分节、投屏终局与局号徽标、GameOver 系列赛标题；14 文案 47 语言；未做真机与模拟器手动多局/投屏目视核验 |
-| B09 | 2026-12-16 | 待提交 | `ThreePoolTests` 6 通过；app 构建通过；`SportsSetupDraftTests` 全部通过（含三席设置往返、记录三席/规则还原）；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 三人黑八与车轮战核心规则/流水恢复、个人本机入口与三席设置、车轮战/三人黑八计分板与操作面板、抽球与清台奖励、撤销/下一局/结束、草稿续赛、三席记录与统计适配、投屏三席快照、73 文案 47 语言；房间/小组/协同未开放，旧双人黑八不变；未做真机与模拟器手动点按/投屏目视核验 |
+| B09 | 2026-12-16 | `9bd2c7be` | `ThreePoolTests` 6 通过；app 构建通过；`SportsSetupDraftTests` 全部通过（含三席设置往返、记录三席/规则还原）；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 三人黑八与车轮战核心规则/流水恢复、个人本机入口与三席设置、车轮战/三人黑八计分板与操作面板、抽球与清台奖励、撤销/下一局/结束、草稿续赛、三席记录与统计适配、投屏三席快照、73 文案 47 语言；房间/小组/协同未开放，旧双人黑八不变；未做真机与模拟器手动点按/投屏目视核验 |
+| B10 | 2026-12-16 | 待提交 | `ResumeSessionLifecycleTests` 21 通过（A/B 交替续赛、49 小时不归档、改备注、损坏只读、旧摘要兼容）；`ScoreboardRecordV4Tests` 108 与 `LocalDataResetCoordinatorTests` 通过；`PersonalRecordsTransportTests`、`PersonalRecordAccessPolicyTests` 40 通过；app 构建通过；JifenCore 496 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 首页停止自动归档普通个人草稿（保留小组/Watch 过期清理）；本地草稿投影与多草稿列表、详情继续原场/结束、草稿备注覆盖层、已完赛统计排除草稿、旧云草稿与未知格式只读、向后兼容摘要字段；6 文案 47 语言；未做真机与模拟器手动点按核验 |

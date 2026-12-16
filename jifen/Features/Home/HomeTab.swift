@@ -8,6 +8,7 @@
 import SwiftUI
 import Combine
 import PersistenceCore
+import RecordCore
 import ScoreCore
 import UIKit
 
@@ -61,9 +62,10 @@ struct HomeResumeSessionScanner<Candidate> {
         var candidateIndex: Int?
         var hasUnresolvedNewerEntry = false
 
-        // Entries are newest-first. Reconcile terminal/expired entries while
-        // searching, but do not prune anything older than the candidate until
-        // that candidate's snapshot and payload have both decoded.
+        // Entries are newest-first. Reconcile committed terminal records while
+        // searching. Only protected entries (active group / watch sessions)
+        // keep their expiry sweep here; ordinary personal drafts stay live so
+        // two matches can be resumed alternately without Home finishing one.
         for (index, entry) in entries.enumerated() {
             guard !Task.isCancelled else {
                 outcome.isCancelled = true
@@ -74,18 +76,20 @@ struct HomeResumeSessionScanner<Candidate> {
                 continue
             }
 
-            do {
-                if let disposition = try await archiveIfExpired(entry.sessionId) {
-                    outcome.recordsNeedRefresh = outcome.recordsNeedRefresh
-                        || disposition.containsHistoricalRecord
+            if preservesOlderEntry(entry) {
+                do {
+                    if let disposition = try await archiveIfExpired(entry.sessionId) {
+                        outcome.recordsNeedRefresh = outcome.recordsNeedRefresh
+                            || disposition.containsHistoricalRecord
+                        continue
+                    }
+                } catch {
+                    onFailure(error, entry)
+                    outcome.shouldReload = true
+                    outcome.hasUnreadableEntry = true
+                    hasUnresolvedNewerEntry = true
                     continue
                 }
-            } catch {
-                onFailure(error, entry)
-                outcome.shouldReload = true
-                outcome.hasUnreadableEntry = true
-                hasUnresolvedNewerEntry = true
-                continue
             }
 
             guard let candidate = await loadCandidate(entry) else {
@@ -134,18 +138,9 @@ struct HomeResumeSessionScanner<Candidate> {
                 continue
             }
 
-            do {
-                let disposition = try await abandon(entry.sessionId)
-                outcome.recordsNeedRefresh = outcome.recordsNeedRefresh
-                    || disposition.containsHistoricalRecord
-            } catch {
-                // One damaged/missing entry must not prevent later entries from
-                // being reconciled. Every successful cleanup remains
-                // record-first and the failed item is safe to retry.
-                onFailure(error, entry)
-                outcome.shouldReload = true
-                outcome.hasUnreadableEntry = true
-            }
+            // Ordinary personal sessions remain live drafts; Home only picks
+            // the most recent one to show and never archives its siblings.
+            continue
         }
 
         return outcome
@@ -854,7 +849,9 @@ struct HomeTab: View {
                         )
                         #endif
                     },
-                    preservesOlderEntry: { Self.isActiveGroupSession($0.sessionId) }
+                    preservesOlderEntry: {
+                        $0.source == .watchLocal || Self.isActiveGroupSession($0.sessionId)
+                    }
                 )
 
                 let entries = try await repository.liveEntries()

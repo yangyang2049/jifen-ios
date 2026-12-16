@@ -3497,3 +3497,9 @@
 "three_pool_match_finished" = "比賽結束";
 "three_pool_view_records" = "查看記錄";
 "three_pool_play_again" = "再來一場";
+"record_list_unfinished_label" = "未完賽";
+"record_draft_continue" = "繼續原場";
+"record_draft_finish" = "結束";
+"record_draft_finish_title" = "結束比賽";
+"record_draft_finish_message" = "結束後將儲存為歷史記錄，無法繼續本場。";
+"record_draft_readonly_hint" = "該草稿來自舊版本或雲端，僅可檢視。";

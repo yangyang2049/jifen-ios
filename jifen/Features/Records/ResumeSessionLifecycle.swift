@@ -509,6 +509,26 @@ enum AbandonedResumeRecordBuilder {
         }
     }
 
+    /// Projects the same recoverable snapshot as a live draft row. The record
+    /// is never written to the historical file store; the resume repository
+    /// remains its single source of truth.
+    static func buildDraft(
+        envelope: ResumeSessionEnvelope
+    ) throws -> ScoreboardRecord? {
+        let updatedAt = Date(
+            timeIntervalSince1970: TimeInterval(envelope.updatedAtEpochMilliseconds) / 1_000
+        )
+        guard var record = try build(envelope: envelope, abandonedAt: updatedAt) else {
+            return nil
+        }
+        record.status = .draft
+        record.endTime = nil
+        record.duration = nil
+        record.winner = nil
+        record.winnerIdentity = nil
+        return record
+    }
+
     private static func buildManual(
         envelope: ResumeSessionEnvelope,
         abandonedAt: Date
