@@ -232,6 +232,36 @@ struct NineBallSetupDialogView: View {
                                 focusedInput = nil
                                 showPenaltySettings = true
                             }
+                            if family == .folk, groupSelection == nil {
+                                Divider()
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack(spacing: 8) {
+                                        Text(nineBallText("nine_ball_shot_mode", "Shot tracking"))
+                                            .font(.system(size: 14)).foregroundStyle(Theme.textPrimary)
+                                        Spacer(minLength: 4)
+                                        Toggle("", isOn: Binding(get: { folk.shotBallCount != nil }, set: { enabled in
+                                            folk.shotBallCount = enabled ? 9 : nil
+                                        })).labelsHidden().tint(Theme.primary)
+                                            .accessibilityIdentifier("nine_ball_shot_enabled")
+                                    }.frame(minHeight: 40)
+                                    if let size = folk.shotBallCount {
+                                        HStack(spacing: 8) {
+                                            ForEach([4, 6, 9], id: \.self) { option in
+                                                Button {
+                                                    folk.shotBallCount = option
+                                                } label: {
+                                                    Text(shotSizeTitle(option))
+                                                        .font(.system(size: 13, weight: .medium))
+                                                        .foregroundStyle(size == option ? .white : Theme.textPrimary)
+                                                        .frame(maxWidth: .infinity, minHeight: 34)
+                                                        .background(size == option ? Theme.primary : Theme.dialogControlBackground, in: Capsule())
+                                                }.buttonStyle(.plain)
+                                                    .accessibilityIdentifier("nine_ball_shot_size_\(option)")
+                                            }
+                                        }
+                                    }
+                                }.padding(.vertical, 4)
+                            }
                         }
                     }
                 }
@@ -531,6 +561,9 @@ struct NineBallSetupDialogView: View {
         watchLinkService.cancelPendingSetupHandshake()
     }
 
+    private func shotSizeTitle(_ size: Int) -> String {
+        nineBallText("nine_ball_shot_size_\(size)", "\(size)-ball")
+    }
     private func applyInitialSetup() {
         guard !initialized else { return }; initialized = true
         guard let setup = initialSetup, case let .nineBall(names, setupConfig) = setup.billiardsConfiguration(for: .nineBall) else { return }
@@ -538,6 +571,7 @@ struct NineBallSetupDialogView: View {
         family = NineBallSetupFamily.family(forRuleVersion: setup.nineBallRuleVersion, ruleFamily: config.ruleFamily)
         if family == .tournament { config.penaltyRules = nil }
         else if config.penaltyRules == nil { config.penaltyRules = .default }
+        if family != .folk { config.shotBallCount = nil }
         switch family {
         case .classic:
             classic = config
@@ -563,6 +597,7 @@ struct NineBallSetupDialogView: View {
             nineBallHandoffEnabled: config.handoffEnabled, nineBallThirdFoul: config.thirdFoul, nineBallBreakRule: config.breakRule.rawValue,
             nineBallTotalRacks: config.totalRacks,
             nineBallPenaltyRules: family == .tournament ? nil : (config.penaltyRules ?? .default),
+            nineBallShotBallCount: family == .folk && groupSelection == nil ? config.shotBallCount : nil,
             nineBallRuleVersion: family.ruleVersion, playerCount: count, playerNames: names)
         result.participantSelections = validParticipantSelections.isEmpty ? nil : validParticipantSelections
 

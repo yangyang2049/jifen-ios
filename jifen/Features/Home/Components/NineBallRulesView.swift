@@ -37,6 +37,11 @@ struct NineBallRulesView: View {
                     if let rules = folk.penaltyRules {
                         item("nine_ball_penalty_title", "Penalty", penaltyDescription(rules, goldenNine: folk.goldenNine, normalWin: folk.normalWin, classic: false))
                     }
+                    if let size = folk.shotBallCount {
+                        paragraph("nine_ball_shot_mode_hint", String.localizedStringWithFormat(
+                            nineBallText("nine_ball_shot_mode_hint", "Shot tracking uses a %d-ball rack and records every pot, miss and foul."), size
+                        ))
+                    }
                     switch folk.effectiveFolkBreakRule {
                     case .winner:
                         item("nine_ball_help_next_break", "Next break", NineBallFolkBreakRule.winner.title)

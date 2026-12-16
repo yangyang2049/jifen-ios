@@ -190,8 +190,10 @@ public struct NineBallChaseConfig: Codable, Equatable, Sendable {
     /// Optional so sessions recorded before custom penalties decode as legacy
     /// (no explicit rules stored); setup always writes the selected rules.
     public var penaltyRules: NineBallPenaltyRules?
+    /// Folk shot tracking rack size: 4, 6 or 9; nil/absent disables shot mode.
+    public var shotBallCount: Int?
 
-    public init(bigGold: Int = 10, smallGold: Int = 7, goldenNine: Int = 4, normalWin: Int = 4, ballInHand: Int = 1, foul: Int = 1, smallGoldAllPay: Bool = false, goldRetainsBreak: Bool = true, folkBreakRule: NineBallFolkBreakRule? = nil, ruleFamily: NineBallRuleFamily = .folk, pointScheme: NineBallPointScheme = .standard, handoffEnabled: Bool = true, thirdFoul: Int = 2, breakRule: NineBallBreakRule = .winner, totalRacks: Int = 10, penaltyRules: NineBallPenaltyRules? = nil) {
+    public init(bigGold: Int = 10, smallGold: Int = 7, goldenNine: Int = 4, normalWin: Int = 4, ballInHand: Int = 1, foul: Int = 1, smallGoldAllPay: Bool = false, goldRetainsBreak: Bool = true, folkBreakRule: NineBallFolkBreakRule? = nil, ruleFamily: NineBallRuleFamily = .folk, pointScheme: NineBallPointScheme = .standard, handoffEnabled: Bool = true, thirdFoul: Int = 2, breakRule: NineBallBreakRule = .winner, totalRacks: Int = 10, penaltyRules: NineBallPenaltyRules? = nil, shotBallCount: Int? = nil) {
         self.bigGold = Self.point(bigGold); self.smallGold = Self.point(smallGold)
         self.goldenNine = Self.point(goldenNine); self.normalWin = Self.point(normalWin)
         self.ballInHand = Self.point(ballInHand); self.foul = Self.point(foul)
@@ -200,6 +202,7 @@ public struct NineBallChaseConfig: Codable, Equatable, Sendable {
         self.ruleFamily = ruleFamily; self.pointScheme = pointScheme; self.handoffEnabled = handoffEnabled
         self.thirdFoul = Self.point(thirdFoul); self.breakRule = breakRule; self.totalRacks = Self.point(totalRacks)
         self.penaltyRules = penaltyRules?.normalized
+        self.shotBallCount = NineBallShotRules.normalizedSize(shotBallCount)
     }
     public static func preset(_ scheme: NineBallPointScheme = .standard, family: NineBallRuleFamily = .folk) -> Self {
         scheme == .classic && family == .folk
@@ -211,13 +214,13 @@ public struct NineBallChaseConfig: Codable, Equatable, Sendable {
               ballInHand: ballInHand, foul: foul, smallGoldAllPay: smallGoldAllPay,
               goldRetainsBreak: goldRetainsBreak, folkBreakRule: folkBreakRule, ruleFamily: ruleFamily, pointScheme: pointScheme,
               handoffEnabled: handoffEnabled, thirdFoul: thirdFoul, breakRule: breakRule, totalRacks: totalRacks,
-              penaltyRules: penaltyRules)
+              penaltyRules: penaltyRules, shotBallCount: shotBallCount)
     }
     public var maximumRackSwing: Int { 2 * foul + max(bigGold, smallGold, normalWin, thirdFoul) }
     private static func point(_ value: Int) -> Int { min(99, max(1, value)) }
     private enum CodingKeys: String, CodingKey {
         case bigGold, smallGold, goldenNine, normalWin, ballInHand, foul, smallGoldAllPay, goldRetainsBreak, folkBreakRule
-        case ruleFamily, pointScheme, handoffEnabled, thirdFoul, breakRule, totalRacks, penaltyRules
+        case ruleFamily, pointScheme, handoffEnabled, thirdFoul, breakRule, totalRacks, penaltyRules, shotBallCount
     }
     public init(from decoder: Decoder) throws {
         let v = try decoder.container(keyedBy: CodingKeys.self)
@@ -233,7 +236,8 @@ public struct NineBallChaseConfig: Codable, Equatable, Sendable {
                   thirdFoul: try v.decodeIfPresent(Int.self, forKey: .thirdFoul) ?? 2,
                   breakRule: try v.decodeIfPresent(NineBallBreakRule.self, forKey: .breakRule) ?? .winner,
                   totalRacks: try v.decodeIfPresent(Int.self, forKey: .totalRacks) ?? 10,
-                  penaltyRules: try v.decodeIfPresent(NineBallPenaltyRules.self, forKey: .penaltyRules))
+                  penaltyRules: try v.decodeIfPresent(NineBallPenaltyRules.self, forKey: .penaltyRules),
+                  shotBallCount: try v.decodeIfPresent(Int.self, forKey: .shotBallCount))
     }
 }
 

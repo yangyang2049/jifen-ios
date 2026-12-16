@@ -280,6 +280,7 @@ struct SportsSetupResult: Codable, Hashable {
     var nineBallBreakRule: String? = nil
     var nineBallTotalRacks: Int? = nil
     var nineBallPenaltyRules: NineBallPenaltyRules? = nil
+    var nineBallShotBallCount: Int? = nil
     /// 1 = classic cumulative scoring ("叠分"), absent = modern chase. Round-trips
     /// through records so "再来一场" keeps the family the match started with.
     var nineBallRuleVersion: Int? = nil
@@ -379,7 +380,8 @@ extension SportsSetupResult {
                     thirdFoul: nineBallThirdFoul ?? 2,
                     breakRule: NineBallBreakRule(rawValue: nineBallBreakRule ?? "") ?? .winner,
                     totalRacks: nineBallTotalRacks ?? 10,
-                    penaltyRules: nineBallRuleFamily == "tournament" ? nil : nineBallPenaltyRules
+                    penaltyRules: nineBallRuleFamily == "tournament" ? nil : nineBallPenaltyRules,
+                    shotBallCount: nineBallRuleFamily == "tournament" ? nil : nineBallShotBallCount
                 )
             )
         case .snooker:

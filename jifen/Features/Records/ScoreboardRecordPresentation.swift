@@ -151,7 +151,9 @@ enum ScoreboardRecordActionTitlePolicy {
             return penalty
         }
         guard operationCode?.hasPrefix("nine_ball_transfer_") == true || operationCode?.hasPrefix("nine_ball_tournament_") == true
-                || operationCode?.hasPrefix("nine_ball_penalty_") == true || operationCode == "nine_ball_breaker_changed",
+                || operationCode?.hasPrefix("nine_ball_penalty_") == true
+                || operationCode?.hasPrefix("nine_ball_shot_") == true
+                || operationCode == "nine_ball_breaker_changed",
               let summary = summary?.trimmingCharacters(in: .whitespacesAndNewlines),
               !summary.isEmpty else { return nil }
         return summary

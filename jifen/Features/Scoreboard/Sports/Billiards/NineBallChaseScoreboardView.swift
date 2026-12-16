@@ -91,6 +91,7 @@ struct NineBallPendingTransfer: Equatable {
 enum NineBallScoreboardLayerZIndex {
     static let chaseDialog: Double = 30
     static let penaltyDialog: Double = 35
+    static let shotBoard: Double = 38
     static let transferDialog: Double = 40
     static let breakerPicker: Double = 45
     static let openingBreaker: Double = 47
@@ -130,6 +131,8 @@ struct NineBallChaseScoreboardView: View {
     @State private var editPlayerScores: [String] = []
     @State private var activeChasePlayer: Int?
     @State private var penaltyPlayer: Int?
+    @State private var showShotBoard = false
+    @State private var pendingFoulShot: NineBallShot?
     @State private var roomPenaltyRules: NineBallPenaltyRules?
     @State private var pendingTransfer: NineBallPendingTransfer?
     @State private var correctingSmallGoldPayer = false
@@ -158,8 +161,51 @@ struct NineBallChaseScoreboardView: View {
     }
 
     private var hasChaseDialog: Bool {
-        activeChasePlayer != nil || penaltyPlayer != nil || pendingTransfer != nil || showBreakerPicker
-            || showOpeningBreakerDialog || showBreakerIntro
+        activeChasePlayer != nil || penaltyPlayer != nil || showShotBoard || pendingTransfer != nil
+            || showBreakerPicker || showOpeningBreakerDialog || showBreakerIntro
+    }
+
+    private var shotTrackingSize: Int? {
+        guard room == nil, watchSessionId == nil, state.usesRackRules, !state.isTournament,
+              let size = state.config.shotBallCount else { return nil }
+        return NineBallShotRules.normalizedSize(size)
+    }
+
+    private var shotTrackingAvailable: Bool { shotTrackingSize != nil }
+
+    private var nineBallShots: [NineBallShot] {
+        guard shotTrackingAvailable else { return [] }
+        return detailedActions.compactMap { NineBallShot.decode(fromPayload: $0.operationPayload) }
+    }
+
+    private var shotTable: NineBallTable? {
+        guard let size = shotTrackingSize else { return nil }
+        return NineBallShotRules.table(
+            shots: nineBallShots, size: size, rack: state.roundNumber, breaker: state.breakerPlayer
+        )
+    }
+
+    private var shotRackDeltas: [Int: [Int]] {
+        var result: [Int: [Int]] = [:]
+        for action in detailedActions {
+            guard let shot = NineBallShot.decode(fromPayload: action.operationPayload) else { continue }
+            var deltas = result[shot.rack] ?? Array(repeating: 0, count: 4)
+            if let data = action.operationPayload?.data(using: .utf8),
+               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                let raw = (object["deltas"] as? [NSNumber])?.map(\.intValue)
+                    ?? (object["deltas"] as? [Int]) ?? []
+                if raw.isEmpty == false {
+                    for index in 0..<min(4, raw.count) { deltas[index] += raw[index] }
+                    result[shot.rack] = deltas
+                    continue
+                }
+            }
+            if let team = action.team, let index = RecordTeam.allCases.firstIndex(of: team) {
+                deltas[index] += action.scoreChange ?? 0
+            }
+            result[shot.rack] = deltas
+        }
+        return result
     }
 
     /// Rooms carry penalty rules in labels; local sessions carry them in config.
@@ -184,6 +230,9 @@ struct NineBallChaseScoreboardView: View {
             return NineBallRoomRules().canBlackNine(root, player: player)
         }
         guard player == state.breakerPlayer else { return false }
+        if let table = shotTable {
+            return table.opening && table.shots == 0 && player == table.breaker && player == table.turn
+        }
         // No scoring action has been recorded in the current rack yet.
         return !detailedActions.contains { action in
             action.roundNumber == state.roundNumber
@@ -568,11 +617,30 @@ struct NineBallChaseScoreboardView: View {
                     foul: state.config.foul,
                     onApply: { amount, receiver, blackNine, name in
                         applyPenalty(player: player, amount: amount, receiver: receiver,
-                                     blackNine: blackNine, name: name)
+                                     blackNine: blackNine, name: name, shot: pendingFoulShot)
                     },
-                    onClose: { penaltyPlayer = nil }
+                    onClose: { penaltyPlayer = nil; pendingFoulShot = nil }
                 )
                 .zIndex(NineBallScoreboardLayerZIndex.penaltyDialog)
+            }
+            if showShotBoard, let size = shotTrackingSize {
+                NineBallShotBoardView(
+                    state: state,
+                    size: size,
+                    shots: nineBallShots,
+                    names: (0..<state.playerCount).map(playerName),
+                    handoffEnabled: state.scoringKinds.contains(.handoff),
+                    rackDeltas: shotRackDeltas,
+                    onPot: { applyShotPot($0) },
+                    onMiss: { applyShotMiss() },
+                    onWin: { kind, balls, payer in applyShotWin(kind, balls: balls, payer: payer) },
+                    onFoul: { beginShotFoul(balls: $0) },
+                    onCorrect: { applyShotCorrect(to: $0) },
+                    onHandoff: { applyShotHandoff(to: $0) },
+                    onUndo: { undo() },
+                    onClose: { showShotBoard = false }
+                )
+                .zIndex(NineBallScoreboardLayerZIndex.shotBoard)
             }
             if let pending = pendingTransfer {
                 nineBallTransferDialog(pending)
@@ -674,6 +742,7 @@ struct NineBallChaseScoreboardView: View {
         .onChange(of: showDisplaySettings) { _, _ in updateImmersiveForBlocking() }
         .onChange(of: activeChasePlayer) { _, _ in updateImmersiveForBlocking() }
         .onChange(of: penaltyPlayer) { _, _ in updateImmersiveForBlocking() }
+        .onChange(of: showShotBoard) { _, _ in updateImmersiveForBlocking() }
         .onChange(of: pendingTransfer) { _, _ in updateImmersiveForBlocking() }
         .onChange(of: showBreakerPicker) { _, _ in updateImmersiveForBlocking() }
         .onChange(of: showOpeningBreakerDialog) { _, _ in updateImmersiveForBlocking() }
@@ -691,6 +760,7 @@ struct NineBallChaseScoreboardView: View {
         .onChange(of: state.finished) { _, finished in
             guard room == nil else { return }
             if finished {
+                showShotBoard = false
                 showGameOverDialog = true
             }
         }
@@ -726,6 +796,8 @@ struct NineBallChaseScoreboardView: View {
                 editPlayerScores.removeAll()
                 activeChasePlayer = nil
                 penaltyPlayer = nil
+                showShotBoard = false
+                pendingFoulShot = nil
                 pendingTransfer = nil
                 correctingSmallGoldPayer = false
                 showBreakerPicker = false
@@ -930,7 +1002,11 @@ struct NineBallChaseScoreboardView: View {
                 scoringLocked: scoringLocked
             ) else { return }
             VibrationManager.shared.vibrateLight()
-            activeChasePlayer = player
+            if shotTrackingAvailable {
+                showShotBoard = true
+            } else {
+                activeChasePlayer = player
+            }
         }
         .accessibilityIdentifier("nine_ball_player_\(player)_tile")
         .accessibilityValue(state.usesRackRules && player == state.breakerPlayer
@@ -1074,6 +1150,22 @@ struct NineBallChaseScoreboardView: View {
                                 .buttonStyle(.plain)
                                 .disabled(scoringLocked || state.finished)
                                 .accessibilityIdentifier("nine_ball_action_penalty")
+                            }
+                            if shotTrackingAvailable {
+                                Button {
+                                    VibrationManager.shared.vibrateLight()
+                                    activeChasePlayer = nil
+                                    showShotBoard = true
+                                } label: {
+                                    Label(nineBallText("nine_ball_shot_board_title", "Shot tracking"), systemImage: "list.number")
+                                        .font(.system(size: 15, weight: .medium))
+                                        .frame(maxWidth: .infinity, minHeight: 48)
+                                        .foregroundStyle(.white)
+                                        .background(Color.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 11))
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(scoringLocked || state.finished)
+                                .accessibilityIdentifier("nine_ball_action_shot_board")
                             }
                         }
                         .padding(.horizontal, 16)
@@ -1615,19 +1707,22 @@ struct NineBallChaseScoreboardView: View {
         return editPlayerScores[safe: player] ?? "\(state.playerPoints[player])"
     }
     private func applyPenalty(player: Int, amount: Int, receiver: NineBallPenaltyReceiver,
-                              blackNine: Bool, name: String) -> Bool {
+                              blackNine: Bool, name: String, shot: NineBallShot? = nil) -> Bool {
         guard !scoringLocked, !state.finished else { return false }
         let intent = NineBallChaseIntent.penaltyFoul(player: player, amount: amount, receiver: receiver, blackNine: blackNine)
         guard NineBallChaseReducer().reduce(state: state, intent: intent, at: 0).accepted else {
             showNineBallToast(NineBallPenaltyStrings.invalid)
             return false
         }
-        send(intent, penalty: NineBallPenaltyRecord(name: name, amount: amount, receiver: receiver, blackNine: blackNine))
+        var recordedShot = shot
+        recordedShot?.penaltyName = name
+        send(intent, penalty: NineBallPenaltyRecord(name: name, amount: amount, receiver: receiver, blackNine: blackNine),
+             shot: recordedShot)
         return true
     }
 
     private func send(_ intent: NineBallChaseIntent, expectedContext: NineBallTransferContext? = nil,
-                      penalty: NineBallPenaltyRecord? = nil) {
+                      penalty: NineBallPenaltyRecord? = nil, shot: NineBallShot? = nil) {
         guard !scoringLocked else { return }
         let transferContext: NineBallTransferContext?
         switch intent {
@@ -1683,13 +1778,23 @@ struct NineBallChaseScoreboardView: View {
                 for event in events {
                     switch event {
                     case .chaseApplied(let player, let scorePlayer, let kind, let delta):
-                        let payload: String? = penalty.flatMap { item -> String? in
-                            let fields: [String: Any] = [
-                                "penaltyAmount": item.amount, "penaltyReceiver": item.receiver.rawValue,
-                                "blackNine": item.blackNine, "penaltyName": item.name
-                            ]
-                            return (try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]))
+                        var payload: String?
+                        if penalty != nil || shot != nil {
+                            var fields: [String: Any] = [:]
+                            if let item = penalty {
+                                fields["penaltyAmount"] = item.amount
+                                fields["penaltyReceiver"] = item.receiver.rawValue
+                                fields["blackNine"] = item.blackNine
+                                fields["penaltyName"] = item.name
+                            }
+                            if let shot, let object = nineBallShotObject(shot) {
+                                fields["chaseShot"] = object
+                            }
+                            payload = (try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]))
                                 .flatMap { String(data: $0, encoding: .utf8) }
+                        }
+                        let baseSummary = penalty.map {
+                            "\(playerName(player)) · \($0.name)：\(playerName(scorePlayer)) \(signedChaseDelta(delta))"
                         }
                         recordLocalAction(nineBallDetailedAction(
                             type: kind == .foul ? .foul : .scoreChanged,
@@ -1701,7 +1806,8 @@ struct NineBallChaseScoreboardView: View {
                                 ? "nine_ball_\(kind.rawValue)_actor_\(player + 1)_score_\(scorePlayer + 1)"
                                 : "nine_ball_penalty_foul",
                             payload: payload,
-                            summary: penalty.map { "\(playerName(player)) · \($0.name)：\(playerName(scorePlayer)) \(signedChaseDelta(delta))" }
+                            summary: (penalty != nil || shot != nil)
+                                ? appendShotSummary(baseSummary ?? "", shot: shot) : nil
                         ))
                     case .chaseTransferred(let player, let kind, let deltas, let payer, let continuePlayer, let roundBefore, let breakerBefore, let nextBreaker):
                         var payload: [String: Any] = [
@@ -1716,6 +1822,9 @@ struct NineBallChaseScoreboardView: View {
                             payload["penaltyReceiver"] = penalty.receiver.rawValue
                             payload["blackNine"] = penalty.blackNine
                             payload["penaltyName"] = penalty.name
+                        }
+                        if let shot, let object = nineBallShotObject(shot) {
+                            payload["chaseShot"] = object
                         }
                         let payloadString = (try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]))
                             .flatMap { String(data: $0, encoding: .utf8) }
@@ -1732,21 +1841,22 @@ struct NineBallChaseScoreboardView: View {
                             let label = penalty?.name ?? (third ? nineBallText("nine_ball_third_foul", "Third-foul loss") : chaseTitle(kind))
                             summary = "\(playerName(player)) · \(label)：\(changes)"
                         }
+                        let finalSummary = appendShotSummary(summary, shot: shot)
                         recordLocalAction(nineBallDetailedAction(
                             type: kind == .foul ? .foul : (kind == .handoff ? .stateChanged : .scoreChanged),
                             team: RecordTeam.allCases.indices.contains(player) ? RecordTeam.allCases[player] : nil,
                             delta: deltas[player],
                             code: penalty != nil ? "nine_ball_penalty_foul" : "nine_ball_\(next.isTournament ? "tournament" : "transfer")_\(kind.rawValue)",
-                            roundNumber: roundBefore, payload: payloadString, summary: summary
+                            roundNumber: roundBefore, payload: payloadString, summary: finalSummary
                         ))
-                        showNineBallToast(summary)
+                        showNineBallToast(finalSummary)
                     case .breakerChanged(let player):
                         let summary = String.localizedStringWithFormat(
                             NSLocalizedString("nine_ball_breaker_changed_format", value: "本局改为%@开球", comment: ""), playerName(player)
                         )
                         recordLocalAction(nineBallDetailedAction(
                             type: .stateChanged, code: "nine_ball_breaker_changed",
-                            roundNumber: next.roundNumber, summary: summary
+                            roundNumber: next.roundNumber, payload: nineBallShotPayloadString(shot), summary: summary
                         ))
                         showNineBallToast(summary)
                     case .sidesExchanged:
@@ -1819,7 +1929,16 @@ struct NineBallChaseScoreboardView: View {
             finished: state.finished,
             gameOverPresented: showGameOverDialog
         ) {
-            sessionStore.undo(linked: linkedMatch) { success, restored in
+            if let last = detailedActions.last,
+               last.operationCode?.hasPrefix("nine_ball_shot_") == true {
+                detailedActions.removeLast()
+                if !actionLog.isEmpty { actionLog.removeLast() }
+                actionCount = max(0, actionCount - 1)
+                pendingFoulShot = nil
+                persistRecordContext()
+                return true
+            }
+            return sessionStore.undo(linked: linkedMatch) { success, restored in
                 guard success else { return }
                 if linkedMatch != nil {
                     readLinkedRecordContext()
@@ -1830,6 +1949,102 @@ struct NineBallChaseScoreboardView: View {
                 }
                 showGameOverDialog = restored.finished
             }
+        }
+    }
+
+    private func nineBallShotObject(_ shot: NineBallShot) -> Any? {
+        guard let data = try? JSONEncoder().encode(shot) else { return nil }
+        return try? JSONSerialization.jsonObject(with: data)
+    }
+
+    private func nineBallShotPayloadString(_ shot: NineBallShot?) -> String? {
+        guard let shot, let object = nineBallShotObject(shot) else { return nil }
+        return (try? JSONSerialization.data(withJSONObject: ["chaseShot": object], options: [.sortedKeys]))
+            .flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    private func appendShotSummary(_ summary: String, shot: NineBallShot?) -> String {
+        guard let shot else { return summary }
+        let detail = NineBallShotStrings.summary(shot, name: playerName)
+        return summary.isEmpty ? detail : "\(summary) · \(detail)"
+    }
+
+    private func recordPureShot(_ shot: NineBallShot, code: String) {
+        actionCount += 1
+        actionLog.append(ReducerScoreboardRecordPersistence.snapshot(code: code, scores: state.playerPoints))
+        detailedActions.append(nineBallDetailedAction(
+            type: .stateChanged,
+            team: RecordTeam.allCases.indices.contains(shot.player) ? RecordTeam.allCases[shot.player] : nil,
+            delta: 0,
+            code: code,
+            roundNumber: shot.rack,
+            payload: nineBallShotPayloadString(shot),
+            summary: NineBallShotStrings.summary(shot, name: playerName)
+        ))
+        persistRecordContext()
+    }
+
+    private func applyShotPot(_ balls: [Int]) -> Bool {
+        guard let table = shotTable, let shot = NineBallShotRules.shot(table, kind: .pot, balls: balls) else { return false }
+        recordPureShot(shot, code: "nine_ball_shot_pot")
+        return true
+    }
+
+    private func applyShotMiss() -> Bool {
+        guard let table = shotTable else { return false }
+        let next = (table.turn + 1) % max(1, state.playerCount)
+        guard let shot = NineBallShotRules.shot(table, kind: .miss, balls: [], to: next) else { return false }
+        recordPureShot(shot, code: "nine_ball_shot_miss")
+        return true
+    }
+
+    private func applyShotWin(_ kind: NineBallShotKind, balls: [Int], payer: Int?) -> Bool {
+        guard let table = shotTable, let chaseKind = shotChaseKind(kind),
+              let shot = NineBallShotRules.shot(table, kind: kind, balls: balls) else { return false }
+        let intent = NineBallChaseIntent.chaseTransfer(player: table.turn, kind: chaseKind, payer: payer, continuePlayer: nil)
+        guard NineBallChaseReducer().reduce(state: state, intent: intent, at: 0).accepted else { return false }
+        send(intent, shot: shot)
+        return true
+    }
+
+    private func applyShotCorrect(to target: Int) -> Bool {
+        guard let table = shotTable, target != table.turn,
+              (0..<state.playerCount).contains(target),
+              let shot = NineBallShotRules.shot(table, kind: .correct, balls: [], to: target) else { return false }
+        if table.shots == 0 {
+            let intent = NineBallChaseIntent.setBreaker(player: target)
+            guard NineBallChaseReducer().reduce(state: state, intent: intent, at: 0).accepted else { return false }
+            send(intent, shot: shot)
+        } else {
+            recordPureShot(shot, code: "nine_ball_shot_correct")
+        }
+        return true
+    }
+
+    private func applyShotHandoff(to target: Int) -> Bool {
+        guard let table = shotTable, let shot = NineBallShotRules.shot(table, kind: .handoff, balls: [], to: target) else {
+            return false
+        }
+        let intent = NineBallChaseIntent.chaseTransfer(player: table.turn, kind: .handoff, payer: nil, continuePlayer: target)
+        guard NineBallChaseReducer().reduce(state: state, intent: intent, at: 0).accepted else { return false }
+        send(intent, shot: shot)
+        return true
+    }
+
+    private func beginShotFoul(balls: [Int]) {
+        guard let table = shotTable, let shot = NineBallShotRules.shot(table, kind: .foul, balls: balls) else { return }
+        pendingFoulShot = shot
+        showShotBoard = false
+        penaltyPlayer = table.turn
+    }
+
+    private func shotChaseKind(_ kind: NineBallShotKind) -> NineBallChaseKind? {
+        switch kind {
+        case .bigGold: return .bigGold
+        case .goldenNine: return .goldenNine
+        case .smallGold: return .smallGold
+        case .normalWin: return .normalWin
+        default: return nil
         }
     }
 
@@ -2079,6 +2294,8 @@ struct NineBallChaseScoreboardView: View {
                 editPlayerScores.removeAll()
                 activeChasePlayer = nil
                 penaltyPlayer = nil
+                showShotBoard = false
+                pendingFoulShot = nil
                 pendingTransfer = nil
                 correctingSmallGoldPayer = false
                 showBreakerPicker = false
@@ -2226,7 +2443,8 @@ struct NineBallChaseScoreboardView: View {
                 "chaseFolkBreakRule": state.config.effectiveFolkBreakRule.rawValue,
                 "chaseRuleFamily": state.config.ruleFamily.rawValue,
                 "chaseRackFouls": state.rackFouls,
-                "chasePenaltyRules": state.config.penaltyRules?.jsonString as Any
+                "chasePenaltyRules": state.config.penaltyRules?.jsonString as Any,
+                "chaseShotBallCount": state.config.shotBallCount as Any
             ],
             projectConfiguration: [
                 "playerCount": state.playerCount,
@@ -2248,7 +2466,8 @@ struct NineBallChaseScoreboardView: View {
                 "nineBallThirdFoul": state.config.thirdFoul,
                 "nineBallBreakRule": state.config.breakRule.rawValue,
                 "nineBallTotalRacks": state.config.totalRacks,
-                "nineBallPenaltyRules": state.config.penaltyRules?.jsonString as Any
+                "nineBallPenaltyRules": state.config.penaltyRules?.jsonString as Any,
+                "nineBallShotBallCount": state.config.shotBallCount as Any
             ],
             finishedSessionId: sessionStore.sessionId,
             finishedCommitCoordinator: sessionStore.finishedCommitCoordinator,

@@ -1039,6 +1039,7 @@ enum ScoreboardRecordConfiguration {
         setup.nineBallBreakRule = scoreboardString(data["nineBallBreakRule"])
         setup.nineBallTotalRacks = scoreboardInt(data["nineBallTotalRacks"])
         setup.nineBallPenaltyRules = NineBallPenaltyRules.decode(jsonString: scoreboardString(data["nineBallPenaltyRules"]))
+        setup.nineBallShotBallCount = scoreboardInt(data["nineBallShotBallCount"])
         if record.gameType == .nineBall {
             let version = record.nineBallRuleVersion
             setup.nineBallRuleVersion = version == 1 && setup.nineBallRuleFamily == NineBallRuleFamily.tournament.rawValue

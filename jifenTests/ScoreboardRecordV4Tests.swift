@@ -249,6 +249,15 @@ final class ScoreboardRecordV4Tests: XCTestCase {
         XCTAssertEqual(ScoreboardRecordActionTitlePolicy.nineBallOperationTitle(
             operationCode: "nine_ball_breaker_changed", summary: "本局改为乙开球"
         ), "本局改为乙开球")
+        XCTAssertEqual(ScoreboardRecordActionTitlePolicy.nineBallOperationTitle(
+            operationCode: "nine_ball_shot_pot", summary: " 进 1, 3 号球  "
+        ), "进 1, 3 号球")
+        XCTAssertEqual(ScoreboardRecordActionTitlePolicy.nineBallOperationTitle(
+            operationCode: "nine_ball_shot_miss", summary: "未进"
+        ), "未进")
+        XCTAssertNil(ScoreboardRecordActionTitlePolicy.nineBallOperationTitle(
+            operationCode: "nine_ball_shot_unknown", summary: "  "
+        ))
     }
 
     func testNineBallLegacyBadgeOnlyReadsVersionAndNeverChangesStoredScores() throws {

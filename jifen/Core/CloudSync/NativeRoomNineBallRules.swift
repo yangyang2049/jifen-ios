@@ -44,7 +44,10 @@ struct NineBallRoomRules: SpecialtyRules {
     }
 
     func seed(_ setup: SportsSetupResult, at: Int) -> RoomFields? {
-        guard case .nineBall(let active, let config)? = setup.billiardsConfiguration(for: .nineBall) else { return nil }
+        guard case .nineBall(let active, let rawConfig)? = setup.billiardsConfiguration(for: .nineBall) else { return nil }
+        // Co-scoring transports scoring events only; shot tracking stays local.
+        var config = rawConfig
+        config.shotBallCount = nil
         let names = (0..<4).map { index in active.indices.contains(index) ? String(active[index].prefix(128)) : "P\(index + 1)" }
         let initial = NineBallChaseState.initial(config: config, playerCount: active.count, playerNames: names,
                                                   ruleVersion: min(3, max(1, setup.nineBallRuleVersion ?? 3)),
@@ -65,6 +68,8 @@ struct NineBallRoomRules: SpecialtyRules {
 
     func boardSeed(_ value: NineBallChaseState, playerNames: [String], startedAt: Int,
                    actions: [CoScoreJSON]) -> RoomFields? {
+        var value = value
+        value.config.shotBallCount = nil
         guard let state = Self.encode(value) else { return nil }
         let names = (0..<4).map { index in
             let name = playerNames.indices.contains(index) ? String(playerNames[index].prefix(128)) : ""
