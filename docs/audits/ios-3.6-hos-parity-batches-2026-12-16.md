@@ -1,0 +1,186 @@
+# iOS 3.6 鸿蒙同步 · 分批执行总览
+
+2026-12-16 · 配套审计：[ios-3.6-hos-parity-2026-12-16.md](ios-3.6-hos-parity-2026-12-16.md)。本文件只做排期与进度跟踪，开始时未改产品代码。
+
+## 使用与断点续做规则
+
+- **每批只做一个编号（Bxx）**，做完即在本文件改状态、补执行日志并单独提交；不要跨批混提交，也不要回滚工作区里已有的 237 个未提交改动。
+- 新会话接手：先读本文件总览表 → 找第一个 `⬜` → 执行 `git status --short` 和 `git log --oneline -3` 确认现场 → 若上一批是 `🚧`，按该批的“断点”行继续，不重做已完成部分。
+- 做到一半 Token 不够时：把该批改为 `🚧 进行中`，在“断点”里写清已改文件、未完成项、下一步命令，再结束。
+- 每批固定收尾：相关单测通过 + 对应 UI/模拟器用例（涉及界面时）+ 如改动用户可见文案则走 `scripts/localization/localize.py` 目录生成并校验 + 更新本文件状态和日志。发布候选前另跑 `python3 scripts/verify_multi_score_release.py --simulator <UDID>`。
+- 测试产物放仓库外：`python3 scripts/test_artifacts.py new-run <label> --active`，结束后 `finish`。不要直接改 `*.lproj` 的非手写语种。
+
+## 总览表
+
+状态：`⬜ 待开始` · `🚧 进行中` · `✅ 已完成` · `⏸ 暂缓`
+
+| 批次 | 内容 | 类型 | 依赖 | 规模 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| B01 | 跨端房间回放兼容：斯诺克特殊进球、九球自定义罚分字段 | 修复/地基 | — | S | ✅ |
+| B02 | 协同计分待确认操作持久化与幂等恢复 | 修复/地基 | — | M | ✅ |
+| B03 | 普通台球计分房间（补齐 `billiards`，34/34） | 全新功能 | B01 | M | ⬜ |
+| B04 | 九球首局开球人选择 | 全新功能 | — | S | ⬜ |
+| B05 | 九球自定义罚分规则（黑九、名称、金额、收款方） | 全新功能 | B01 | M | ⬜ |
+| B06 | 九球逐杆记录与复盘（民间 4/6/9 球） | 全新功能 | B05 | L | ⬜ |
+| B07 | 掼蛋 / 升级多局系列赛（`cardSeries`） | 全新功能 | — | L | ⬜ |
+| B08 | UNO 多局系列赛（`unoSeries`） | 全新功能 | B07 的系列赛模型 | M | ⬜ |
+| B09 | 三人黑八与车轮战（先限个人本机） | 全新功能 | — | L | ⬜ |
+| B10 | 停止首页扫描自动归档其他有效会话 + 多草稿列表/详情 | 续赛缺口 | — | M | ⬜ |
+| B11 | 首页 10 天可见规则 + 隐藏/放弃分离与二次放弃校验 | 续赛缺口 | B10 | M | ⬜ |
+| B12 | 分段计时（排除离场时长） | 续赛缺口 | B10 | M | ⬜ |
+| B13 | 斯诺克手机/手表收尾（末黑 7 分、房间撤销版本） | 补齐 | B01 | S | ⬜ |
+| B14 | 双打发往手表前确认站位 | 补齐 | — | M | ⬜ |
+| B15 | 131 个文案键补译（44 个生成语言） | 补齐 | — | S | ⬜ |
+| B16 | 本地已实现未提交改动验收与提交（工具排序、开局记忆、斯诺克本地、跨年活动部分） | 验收/提交 | — | M | ⬜ |
+| B17 | 羽双 / 乒双专门引导动画 | 可选 | — | S | ⬜ |
+
+## 分组说明
+
+- **第 0 组（B01–B02）**：体量小、直接影响比分正确性，且是 B03/B05/B06/B13 的协议前提。不想先做修复时可把 B01 并入 B03 一起做，但不要跳过。
+- **第 1 组（B03–B09）**：完全没做的新功能，按“改动小、独立可验收”排前，棋牌与三人台球排后。每项都要覆盖规则、撤销、草稿/续赛、旧记录、复盘、投屏六条线中适用的部分。
+- **第 2 组（B10–B12）**：未完赛生命周期，缺口大且涉及用户数据，单独成组，不与新玩法混做。
+- **第 3 组（B13–B17）**：已有部分实现的收尾与验收，可穿插在第 1 组之间做。
+
+## 分批详情
+
+### B01 跨端房间回放兼容
+- 现状：iOS `PotBall` 解码只读 `points`，不读 `special`；九球回放未取 `penaltyAmount/penaltyReceiver/blackNine/penaltyName`，犯规固定付给下一位。
+- 落点：`jifen/Core/CloudSync/NativeRoomCueRules.swift`、`NativeRoomNineBallRules.swift`、`Packages/JifenCore/Sources/ScoreCore/s2/NineBallChaseTransfers.swift`、`SnookerScoreboard.swift`、`jifen/Core/CloudSync/CoScoringSession.swift`。
+- 完成条件：同时兼容鸿蒙与 iOS 两种写法；普通进球/自由球/同杆多红后紧接彩球可回放；九球四人局 A 犯规每人收 4 回放为 −12/+4/+4/+4 且下一杆轮转正确；无法解释的事件提示并限制写入，不静默算错。
+- 验收：JifenCore 单测新增跨端夹具；比对实时快照、完赛明细与第 257 次操作；`swift test --package-path Packages/JifenCore`。
+- 完成（2026-12-16）：`PotBall` 兼容 `special`（extraRed / free），`PotBallAsSide` 保持；九球新增 `NineBallPenaltyReceiver` 与 `penaltyFoul` 意图，按鸿蒙规则结算 next/prev/all/opposite、黑九仅限开球人、旧规则走 actor 计分；房间 `ChaseEvent/ChaseTransfer` 读取 `penaltyAmount/penaltyReceiver/blackNine`，`penaltyName` 写入记录 `operationPayload`；时间线无法回放时 `timelineUnreadable` 拦截写入并在原生板显示只读提示；新增文案 `co_score_replay_blocked` 并补齐 47 个语言资源。未做实房联调。
+- 断点：已完成。
+
+### B02 协同计分待确认操作持久化
+- 现状：iOS `CoScoringSession` 恢复数据有已确认比分，篮球/S1/专项待确认项在内存，杀进程后丢失。
+- 落点：`jifen/Core/CloudSync/CoScoringSession.swift`、`NativeRoomProjectBridge.swift`、各计分桥接层。
+- 完成条件：统一三种桥接层恢复约定；模拟“服务端未收到”和“已收到但确认丢失”，杀进程重进只计一次；切号、换项目、撤权、换席、终局不重发旧操作；无法判断时保留核对入口。
+- 验收：模拟器杀进程用例 + 单测；相关房间 UI 回归。
+- 完成（2026-12-16）：新增 `CoScorePendingJournal.swift`（每账号一份 JSON，按 account/room/role/seat/protocol/projectStartRevision 绑定，原子写入，最多 2 条：原始 head + 累计 tail，非法/重复 opId 直接拒绝）；`CoScoringSession` 统一 pending 身份、保存、发送、清理与确认结算；篮球、S1、专项（NativeRoomProjectBridge）三种桥接都在首次发送前落盘，重启后以原 opId/expectedRevision/payload 重发，确认丢失时由服务端 opId 幂等结清，且不重放 reducer；恢复的冻结提交遇到他端改动时进入 `recoveryConflict`，暂停编辑并保留「待确认的计分」核对入口（放弃本地待确认 / 已核对）；切号、换项目、撤权、换席、终局清除日志，不重发旧操作。新增 `co_score_pending_review_title/message/discard/done` 四个文案，en、zh-Hans、zh-Hant + 44 个生成语言。
+- 验收（2026-12-16）：新增 `CoScoringPendingJournalTests` 10 个通过（日志身份/校验、篮球「服务端未收到」重启同 opId 重发、「已收到但确认丢失」重启只计一次、冲突核对后放弃、切号/换项目/撤权/换席/终局清理、S1 与专项桥接恢复）。回归：`CoScoringProtocolTests`、`CoScoringS1ProtocolTests`、`LocalizationIntegrityTests`、`NativeCueRoomTests`。未跑真机/实房，模拟器杀进程用例需后端联调（本地无 E2E 服务）。
+- 断点：已完成。
+
+### B03 普通台球计分房间
+- 现状：iOS 本地自由计分已有，房间项目清单缺 `billiards`；鸿蒙新局不设目标，只对旧数据有效 `winningScore` 恢复抢局。
+- 落点：`CoScoringProtocol.swift`、`CoScoreS1Protocol.swift`、`NativeSpecialtyRoomCatalog.swift`、`NativeRoomCueRules.swift`、`CoScoringRoomViews.swift`、`BilliardsScoreboardView.swift`、`BilliardsSessionStore.swift`。
+- 完成条件：选择项目、板内邀请、只读、恢复、投屏、记录全链路；新局自由计数，旧局有明确目标才抢局，黑八独立不变。
+- 验收：模拟器建房/加入/恢复/投屏；与鸿蒙实房联调（或按协议夹具）核对回放。
+- 断点：—
+
+### B04 九球首局开球人选择
+- 现状：iOS 已有 `nineBallBreakerPlayer` 字段和手动菜单，缺新局规则版本 ≥2 时的进板选人流程（点人、随机、沿用、点球杆再选）。
+- 落点：`NineBallSetupDialogView.swift`、`NineBallChaseScoreboardView.swift`、`SportsSetupDraft.swift`、`ResumeSessionLifecycle.swift`。
+- 完成条件：仅新局触发一次；续赛、小组、房间、手表联动不重复弹；记录正确保存与回放。
+- 验收：设置/记录单测 + 模拟器新局/续赛路径。
+- 断点：—
+
+### B05 九球自定义罚分规则
+- 现状：iOS 只有一般犯规分，没有黑九、罚分名称、金额、收款方（上一家/下一家/所有人/对家）。
+- 落点：`Packages/JifenCore/Sources/ScoreCore/s2/NineBallChaseTransfers.swift`、`NineBallChaseScoreboardView.swift`、`NativeRoomNineBallRules.swift`、`NineBallRulesView.swift`、记录详情。
+- 完成条件：本地规则、结算守恒、改判/撤销重算、下一局开球推导、房间读写与投屏一致；旧记录兼容。
+- 验收：JifenCore 单测覆盖四种收款方与多人收支守恒；房间夹具回放；模拟器核验。
+- 断点：—
+
+### B06 九球逐杆记录与复盘
+- 现状：无逐杆模型；iOS 详情只能解释部分转分。
+- 落点：`ScoreCore/s2` 新逐杆模型、`NineBallChaseScoreboardView.swift`、`ScoreboardRecordDetailPage.swift`、`ScoreActionProjector.swift`、草稿/续赛序列化。
+- 完成条件：民间 4/6/9 球逐杆记录（球号、每杆动作）、纠正与撤销、每局收支、逐杆详情、草稿与旧记录兼容。
+- 验收：JifenCore 单测 + 记录详情 UI 回归；含撤销后链路重算。
+- 断点：—
+
+### B07 掼蛋 / 升级多局系列赛
+- 现状：已有每手结算与升降级，无同场续开下一大局、胜局统计、达标/约定/未结区分、系列赛续赛与复盘。
+- 落点：`jifen/Features/Scoreboard/Cards/Guandan/`、`Cards/Shengji/`、`Records/ScoreboardRecordDetailPage.swift`、`ScoreboardRecordManager.swift`、投屏视图。
+- 完成条件：系列赛模型贯通开局、每局结算、续赛、记录详情、投屏复盘；旧单局记录可读。
+- 验收：单测 + 模拟器多局流程 + 投屏检查。
+- 断点：—
+
+### B08 UNO 多局系列赛
+- 现状：UNO 有目标分和每手积分，无系列赛（复用 B07 模型）。
+- 落点：`jifen/Features/Scoreboard/MultiScore/MultiScoreboardView.swift`、`MultiScoreSetupDialogView.swift`、记录与投屏。
+- 完成条件：同 B07，并保留 UNO 现有目标分玩法。
+- 验收：单测 + 模拟器多局流程。
+- 断点：—
+
+### B09 三人黑八与车轮战
+- 现状：完全未做（抽签、花色/号码分配、犯规与奖分、开球音效、专用台面、投屏、草稿、个人战绩与两两交手）。
+- 落点：`Features/Scoreboard/Sports/Billiards/`、`Features/Home/Components/SportsSetupDialogView.swift`、`SportsSetupDraft.swift`、记录/战绩统计、投屏。
+- 完成条件：先限个人本机（从本机黑八进入），三席身份与统计完整；房间、小组、协同暂不开放；旧黑八不受影响。
+- 验收：单测 + 模拟器完整一局 + 记录/投屏检查。
+- 断点：—
+
+### B10 停止自动归档 + 多草稿列表/详情
+- 现状：`HomeTab.swift` 选好一场后仍处理更早普通会话；`ScoreboardRecordManager` 过滤历史状态，详情“再来一场”是新比赛，缺多草稿入口。
+- 落点：`jifen/Features/Home/HomeTab.swift`、`jifen/Features/Records/ResumeSessionLifecycle.swift`、`ScoreboardRecordManager.swift`、`ScoreboardRecordDetailPage.swift`、`PersistenceCore.swift`。
+- 完成条件：首页不再自动归档其他有效个人会话；记录列表可见完整草稿，详情可继续原场或结束；已完赛统计排除草稿；旧云草稿与未知格式只读；小组与 Watch 保护不变。
+- 验收：A/B 两场交替续赛、49 小时、改备注等夹具单测 + 模拟器。
+- 断点：—
+
+### B11 10 天可见 + 隐藏/放弃分离
+- 现状：iOS 从开赛起算 48 小时归档；无独立隐藏；二次放弃未完整校验进度。
+- 落点：`HomeTab.swift`、`ResumeSessionLifecycle.swift`、`PersistenceCore.swift`、相关文案。
+- 完成条件：从最近一次有效进度起 10 天内首页显示最近一场，满期仅隐藏仍可从记录继续；隐藏与放弃分开，3 秒内复核同场/同进度/同操作，新增进度可重新显示。
+- 验收：第 10 天边界、隐藏后再记分、同场进度变化后二次放弃、跨夜两段各 15 分钟共 30 分钟。
+- 断点：—
+
+### B12 分段计时
+- 现状：局分概览只展示比分，时长仍按首尾相减。
+- 落点：`jifen/Features/Records/RecordSegmentOverview.swift`、`RallySessionStore.swift`、`MultiScoreboardView.swift`、`ResumeSessionLifecycle.swift`。
+- 完成条件：按实际打球时间分段累计，续赛排除离场时长；旧记录回退首尾相减。
+- 验收：单测 + 记录详情显示检查。
+- 断点：—
+
+### B13 斯诺克手机/手表收尾
+- 现状：本地核心与手机已加合法进球、自由球、同杆多红、末黑罚 7；手表 `WatchSnookerScoreView.swift` 仍列 4–7；房间撤销在 iOS 关闭。
+- 落点：`Packages/JifenCore/Sources/ScoreCore/s2/SnookerScoreboard.swift`、`SnookerScoreboardView.swift`、`jifenWatch Watch App/Scoreboard/WatchSnookerScoreView.swift`、房间桥接。
+- 完成条件：手表末黑只展示 7 分，实罚、平分重摆、单杆清零、下一局、撤销、旧存档与手机互控通过；房间撤销以服务端版本为准，不撤掉他人新提交。
+- 验收：JifenCore 单测 + 手表模拟器 + 手机互控用例。
+- 断点：—
+
+### B14 双打发往手表前确认站位
+- 现状：iOS 进入本机计分板后才确认，传表前可选站位未对齐。
+- 落点：`jifen/Features/Scoreboard/Sports/Rally/RallyScoreboardView.swift`、`DoublesRotation.swift`、手表联动发送逻辑。
+- 完成条件：开赛或发往手表前确认；手机、手表、外显使用同一原始阵容与换位参数；排除已联动、恢复、协同板；覆盖右队先发、两侧换人、换场、只确认未得分。
+- 验收：单测 + 手机/手表模拟器联动。
+- 断点：—
+
+### B15 131 个文案键补译
+- 现状：`scoring_room_` 60、`co_score_` 41、`random_team_` 10、`court_` 10、`badminton_opening_` 10 个键在 44 个生成语言中全部等于英文。
+- 落点：`scripts/localization/catalogs/*.jsonl`、`jifen/Resources/en.lproj`。
+- 完成条件：逐键判断专名与需翻译项，只改目录并运行 `localize.py` 生成；`validate --locale <id> --require-reviewed` 通过；Swift 单测键集合与占位符一致。
+- 验收：`python3 scripts/localization/localize.py validate ...` + 本地化单测。
+- 断点：—
+
+### B16 本地未提交改动验收与提交
+- 现状：工作区已有工具排序、开局设置记忆、斯诺克本地、跨年活动部分等本地实现，尚未提交、未验收。
+- 落点：当前 `git status` 中相关源码与 `scripts/localization/catalogs/`。
+- 完成条件：逐项核对行为与审计描述一致，补齐单测（工具跳转失败不计数、预设/预约/房间不被记忆覆盖），按主题拆成独立提交。
+- 验收：`swift test --package-path Packages/JifenCore`、`jifen` scheme 构建与相关单测/UI 用例。
+- 断点：—
+
+### B17 羽双 / 乒双专门引导动画（可选）
+- 现状：iOS 有常规提示，无专门动画。
+- 落点：`jifen/Features/Scoreboard/UsageHintAnimation/UsageHintAnimatedPages.swift`。
+- 完成条件：补两套动画并接入现有首次提示节奏，不改变已有动画触发条件。
+- 验收：模拟器首次进入对应玩法可见。
+- 断点：—
+
+## 暂缓 / 不做清单（不占批次）
+
+| 项 | 处理 |
+| --- | --- |
+| 斯诺克抬头限免三场 | 暂缓，避免收紧现有免费权益 |
+| 九球逐杆限免三场 | 可随 B06 另定试用策略，不阻塞 B06 |
+| 跨年活动自动弹窗 / 首次引导 | 保留优惠入口，慎加自动强弹；随 B16 只验收已有部分 |
+| 房间取消项目搜索 | iOS 保留搜索 |
+| 黑八默认抢 3、快捷档位调整 | 保留用户习惯和历史设置 |
+| 应用评价邀请策略 | 保留 StoreKit 机制，不照搬触发逻辑 |
+| 鸿蒙折叠屏、轻量手表适配 | 不移植 |
+| 麻将相关修改 | 独立评估，不并入 3.6 |
+
+## 执行日志
+
+| 批次 | 日期 | 提交 | 验证结果 | 备注 |
+| --- | --- | --- | --- | --- |
+| B01 | 2026-12-16 | `b4cdc50c` | JifenCore 474 单测通过；NativeCueRoomTests 11 通过；ScoreboardCatalog/BookingStartPersistence/ResumeSessionLifecycle 124 通过；`localize.py validate --all --require-reviewed` 通过 | 已按批次规则单独提交；斯诺克特殊进球、九球罚分回放、不可回放时间线只读拦截、新增文案 47 语言 |
+| B02 | 2026-12-16 | 工作区未提交 | `CoScoringPendingJournalTests` 10 通过；`CoScoringProtocolTests`、`CoScoringS1ProtocolTests`、`LocalizationIntegrityTests`、`NativeCueRoomTests` 回归通过；`localize.py validate --all --require-reviewed` 无阻塞 | 待确认操作日志 + 三桥接幂等恢复 + 核对入口 + 4 文案 47 语言 |

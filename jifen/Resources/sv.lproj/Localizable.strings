@@ -3328,3 +3328,7 @@
 "search_projects" = "Sök efter sporter";
 "scoring_room_project_not_ready" = "Spelet är inte klart än. Försök igen om en stund.";
 "co_score_replay_blocked" = "Det här rummet innehåller poängregistreringar som den här versionen inte kan spela upp. Poängräkningen är skrivskyddad.";
+"co_score_pending_review_title" = "Poäng väntar på granskning";
+"co_score_pending_review_message" = "Den här enheten har obekräftade poäng. Kontrollera rummets ställning innan du bestämmer om de ska kastas.";
+"co_score_pending_review_discard" = "Kasta lokala poäng";
+"co_score_pending_review_done" = "Granskad";

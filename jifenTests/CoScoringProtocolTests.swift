@@ -350,3 +350,384 @@ final class CoScoringProtocolTests: XCTestCase {
         XCTAssertFalse(CoScoringErrorMapper.shouldClearRecovery(URLError(.timedOut)))
     }
 }
+
+// MARK: - B02 待确认操作持久化与幂等恢复
+
+@MainActor
+final class CoScoringPendingJournalTests: XCTestCase {
+    private var directories: [URL] = []
+    private var suites: [String] = []
+
+    override func tearDown() {
+        for directory in directories { try? FileManager.default.removeItem(at: directory) }
+        for suite in suites { UserDefaults().removePersistentDomain(forName: suite) }
+        MatchWebSocketManager.shared.debugClearOfflineQueue()
+        super.tearDown()
+    }
+
+    private func newStore() throws -> (CoScorePendingJournal, UserDefaults) {
+        let suite = "b02-journal-" + UUID().uuidString
+        suites.append(suite)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("b02-journal-" + UUID().uuidString, isDirectory: true)
+        directories.append(directory)
+        return (CoScorePendingJournal(directory: directory), defaults)
+    }
+
+    private func makeSession(defaults: UserDefaults, journal: CoScorePendingJournal,
+                             account: @escaping () -> String?) -> CoScoringSession {
+        CoScoringSession(defaults: defaults, currentAccount: account,
+                         requestTicket: { _, _ in throw CancellationError() },
+                         pendingJournal: journal)
+    }
+
+    private func basketballState(score: Int = 0)
+        -> (checkpoint: BasketballProjectCheckpoint, project: CoScoreProjectState) {
+        var state = BasketballMatchEngine.initial(leftName: "Red", rightName: "Blue", gameMode: .fiveVFive)
+        state.leftScore = score
+        let checkpoint = BasketballProjectCheckpoint(state: state, anchorEpochMs: 1_000, clockStarted: false)
+        return (checkpoint, CoScoreBasketballCodec.encode(gameType: "basketball", state: state,
+            anchorEpochMs: 1_000, clockStarted: false))
+    }
+
+    private func room(gameType: String = "basketball", role: CoScoreRole = .host,
+                      writeAllowed: Bool = false, seat: String? = nil) -> CoScoringSession.RoomState {
+        .init(matchId: "m1", shortCode: "123456", shortCodeExpiry: 0, role: role, gameType: gameType,
+              started: true, guestWriteAllowed: writeAllowed, guestSeatId: seat, protocolVersion: 2,
+              redName: "Red", blueName: "Blue")
+    }
+
+    private func snapshot(revision: Int, project: CoScoreProjectState, ack: String? = nil,
+                          startRevision: Int = 0, writeAllowed: Bool = false, seat: String? = nil,
+                          gameType: String = "basketball") -> CoScoreSnapshot {
+        CoScoreSnapshot(matchId: "m1", revision: revision, red: 0, blue: 0, started: true,
+                        gameType: gameType, guestWriteAllowed: writeAllowed, guestSeatId: seat,
+                        roomVersion: nil, projectState: project, ackOpId: ack, opId: nil,
+                        participants: [], projectStartRevision: startRevision)
+    }
+
+    private func snapshotPayload(_ value: CoScoreSnapshot) throws -> [String: Any] {
+        let data = try JSONEncoder().encode(value.projectState!)
+        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+        var payload: [String: Any] = [
+            "matchId": value.matchId, "revision": value.revision,
+            "scores": ["red": value.red, "blue": value.blue],
+            "started": value.started, "guestWriteAllowed": value.guestWriteAllowed,
+            "projectState": object, "projectStartRevision": value.projectStartRevision ?? 0
+        ]
+        if let gameType = value.gameType { payload["gameType"] = gameType }
+        if let seat = value.guestSeatId { payload["guestSeatId"] = seat }
+        if let ack = value.ackOpId { payload["ackOpId"] = ack }
+        if let version = value.roomVersion { payload["roomVersion"] = version }
+        return payload
+    }
+
+    private func stateEnvelope(_ value: CoScoreSnapshot) throws -> WsEnvelope {
+        WsEnvelope(type: WsMessageType.coScoreState.rawValue,
+                   payload: try snapshotPayload(value), timestamp: 0)
+    }
+
+    func testJournalScopesByIdentityAndRejectsMalformedRecords() throws {
+        let (journal, _) = try newStore()
+        let identity = CoScorePendingIdentity(accountId: "acct", matchId: "m1", role: .guest,
+                                              guestSeatId: "seat-a", protocolVersion: 2)
+        let project = CoScoreProjectState(codec: "test.v1", payload: .object(["points": .number(1)]))
+        let participants: [CoScoreJSON] = [.object(["id": .string("team_0")])]
+        let command = CoScorePendingCommit(opId: "op-1", expectedRevision: 3, project: project,
+                                           participants: participants)
+        let record = CoScorePendingRoomRecord(identity: identity, projectStartRevision: 0,
+                                              commands: [command])
+        XCTAssertTrue(journal.save(record))
+        XCTAssertEqual(journal.load(for: identity), record)
+        XCTAssertNil(journal.load(for: CoScorePendingIdentity(accountId: "acct", matchId: "m1",
+            role: .guest, guestSeatId: "seat-b", protocolVersion: 2)))
+        XCTAssertNil(journal.load(for: CoScorePendingIdentity(accountId: "other", matchId: "m1",
+            role: .guest, guestSeatId: "seat-a", protocolVersion: 2)))
+        XCTAssertNil(journal.load(for: CoScorePendingIdentity(accountId: "acct", matchId: "m1",
+            role: .guest, guestSeatId: "seat-a", protocolVersion: 1)))
+        let review = CoScorePendingRoomRecord(identity: identity, projectStartRevision: 0,
+                                              commands: [], review: "12 : 9")
+        XCTAssertTrue(journal.save(review))
+        XCTAssertEqual(journal.load(for: identity)?.review, "12 : 9")
+        XCTAssertFalse(journal.clear(for: identity, matchId: "other"))
+        XCTAssertNotNil(journal.load(for: identity))
+        XCTAssertTrue(journal.clear(for: identity, matchId: "m1"))
+        XCTAssertNil(journal.load(for: identity))
+        XCTAssertNil(CoScorePendingRoomRecord(identity: identity, projectStartRevision: 0,
+            commands: [command, command]).validated())
+        let later = CoScorePendingCommit(opId: "op-2", expectedRevision: 7, project: project,
+                                         participants: participants)
+        XCTAssertNil(CoScorePendingRoomRecord(identity: identity, projectStartRevision: 0,
+            commands: [command, later]).validated())
+        let blank = CoScorePendingCommit(opId: " ", expectedRevision: 3, project: project,
+                                         participants: participants)
+        XCTAssertNil(CoScorePendingRoomRecord(identity: identity, projectStartRevision: 0,
+            commands: [blank]).validated())
+    }
+
+    func testBasketballRestartResendsTheSameCommitAfterServerMiss() throws {
+        let (journal, defaults) = try newStore()
+        var account: String? = "acct"
+        let first = makeSession(defaults: defaults, journal: journal, account: { account })
+        let initial = basketballState()
+        first.debugBindRoom(room(), snapshot: snapshot(revision: 5, project: initial.project))
+        let bridge = try XCTUnwrap(CoScoringBasketballBridge(gameType: "basketball",
+            checkpoint: initial.checkpoint, revision: 5, session: first))
+        bridge.store.send(.addPoints(side: .left, points: 2))
+        XCTAssertEqual(bridge.pendingCount, 1)
+        let sent = try XCTUnwrap(first.debugSentCommits.first)
+        XCTAssertEqual(sent.expectedRevision, 5)
+        let identity = try XCTUnwrap(first.currentPendingIdentity())
+        let stored = try XCTUnwrap(journal.load(for: identity))
+        XCTAssertEqual(stored.commands.map(\.opId), [sent.opId])
+        XCTAssertEqual(stored.commands.first?.project, sent.projectState)
+        bridge.detach()
+        // 杀进程：全新会话读取同一份日志。
+        let second = makeSession(defaults: defaults, journal: journal, account: { account })
+        second.debugBindRoom(room(), snapshot: snapshot(revision: 5, project: initial.project))
+        let restored = try XCTUnwrap(CoScoringBasketballBridge(gameType: "basketball",
+            checkpoint: initial.checkpoint, revision: 5, session: second))
+        XCTAssertEqual(restored.pendingCount, 1)
+        XCTAssertEqual(second.debugSentCommits.count, 1)
+        XCTAssertEqual(second.debugSentCommits.first?.opId, sent.opId)
+        XCTAssertEqual(second.debugSentCommits.first?.expectedRevision, 5)
+        XCTAssertEqual(second.debugSentCommits.first?.projectState, sent.projectState)
+        second.debugReceive(try stateEnvelope(snapshot(revision: 6, project: sent.projectState, ack: sent.opId)))
+        XCTAssertEqual(restored.pendingCount, 0)
+        XCTAssertNil(journal.load(for: identity))
+        XCTAssertEqual(restored.store.state.leftScore, 2)
+        restored.detach()
+    }
+
+    func testBasketballRestartAfterLostAckDoesNotCountTwice() throws {
+        let (journal, defaults) = try newStore()
+        var account: String? = "acct"
+        let first = makeSession(defaults: defaults, journal: journal, account: { account })
+        let initial = basketballState()
+        first.debugBindRoom(room(), snapshot: snapshot(revision: 5, project: initial.project))
+        let bridge = try XCTUnwrap(CoScoringBasketballBridge(gameType: "basketball",
+            checkpoint: initial.checkpoint, revision: 5, session: first))
+        bridge.store.send(.addPoints(side: .left, points: 2))
+        let sent = try XCTUnwrap(first.debugSentCommits.first)
+        let identity = try XCTUnwrap(first.currentPendingIdentity())
+        bridge.detach()
+        // 服务端已应用，但确认帧丢失；重启后快照已包含这次得分。
+        let applied = snapshot(revision: 6, project: sent.projectState)
+        let second = makeSession(defaults: defaults, journal: journal, account: { account })
+        second.debugBindRoom(room(), snapshot: applied)
+        let restored = try XCTUnwrap(CoScoringBasketballBridge(gameType: "basketball",
+            checkpoint: initial.checkpoint, revision: 6, session: second))
+        XCTAssertEqual(restored.pendingCount, 1)
+        XCTAssertEqual(second.debugSentCommits.last?.opId, sent.opId)
+        XCTAssertEqual(second.debugSentCommits.last?.expectedRevision, 5)
+        XCTAssertEqual(second.debugSentCommits.last?.projectState, sent.projectState)
+        second.debugReceive(try stateEnvelope(snapshot(revision: 6, project: sent.projectState, ack: sent.opId)))
+        XCTAssertEqual(restored.pendingCount, 0)
+        XCTAssertNil(journal.load(for: identity))
+        XCTAssertEqual(restored.store.state.leftScore, 2)
+        restored.detach()
+    }
+
+    func testRestoredConflictBlocksEditingUntilUserDecides() throws {
+        let (journal, defaults) = try newStore()
+        var account: String? = "acct"
+        let first = makeSession(defaults: defaults, journal: journal, account: { account })
+        let initial = basketballState()
+        first.debugBindRoom(room(), snapshot: snapshot(revision: 5, project: initial.project))
+        let bridge = try XCTUnwrap(CoScoringBasketballBridge(gameType: "basketball",
+            checkpoint: initial.checkpoint, revision: 5, session: first))
+        bridge.store.send(.addPoints(side: .left, points: 2))
+        let sent = try XCTUnwrap(first.debugSentCommits.first)
+        let identity = try XCTUnwrap(first.currentPendingIdentity())
+        bridge.detach()
+        let second = makeSession(defaults: defaults, journal: journal, account: { account })
+        second.debugBindRoom(room(), snapshot: snapshot(revision: 6, project: sent.projectState))
+        let restored = try XCTUnwrap(CoScoringBasketballBridge(gameType: "basketball",
+            checkpoint: initial.checkpoint, revision: 6, session: second))
+        XCTAssertEqual(restored.pendingCount, 1)
+        let other = basketballState(score: 1).project
+        let conflict = try snapshotPayload(snapshot(revision: 7, project: other))
+        second.debugReceive(WsEnvelope(type: WsMessageType.coScoreProjectConflict.rawValue,
+            payload: ["opId": sent.opId, "snapshot": conflict], timestamp: 0))
+        XCTAssertTrue(restored.recoveryConflict)
+        XCTAssertEqual(restored.pendingCount, 1)
+        let before = second.debugSentCommits.count
+        restored.store.send(.addPoints(side: .left, points: 3))
+        XCTAssertEqual(restored.pendingCount, 1)
+        XCTAssertEqual(second.debugSentCommits.count, before)
+        restored.resolvePending(discard: true)
+        XCTAssertFalse(restored.recoveryConflict)
+        XCTAssertEqual(restored.pendingCount, 0)
+        XCTAssertNil(journal.load(for: identity))
+        restored.detach()
+    }
+
+    func testAccountSwitchDropsThePendingJournal() throws {
+        let (journal, defaults) = try newStore()
+        var account: String? = "acct"
+        let session = makeSession(defaults: defaults, journal: journal, account: { account })
+        let initial = basketballState()
+        session.debugBindRoom(room(), snapshot: snapshot(revision: 5, project: initial.project))
+        let bridge = try XCTUnwrap(CoScoringBasketballBridge(gameType: "basketball",
+            checkpoint: initial.checkpoint, revision: 5, session: session))
+        bridge.store.send(.addPoints(side: .left, points: 2))
+        let identity = try XCTUnwrap(session.currentPendingIdentity())
+        XCTAssertNotNil(journal.load(for: identity))
+        account = "other"
+        session.accountDidChange()
+        XCTAssertNil(journal.load(for: identity))
+        XCTAssertEqual(session.debugSentCommits.count, 1)
+        bridge.detach()
+    }
+
+    func testNewProjectDropsThePendingJournal() throws {
+        let (journal, defaults) = try newStore()
+        var account: String? = "acct"
+        let session = makeSession(defaults: defaults, journal: journal, account: { account })
+        let initial = basketballState()
+        session.debugBindRoom(room(), snapshot: snapshot(revision: 5, project: initial.project))
+        let bridge = try XCTUnwrap(CoScoringBasketballBridge(gameType: "basketball",
+            checkpoint: initial.checkpoint, revision: 5, session: session))
+        bridge.store.send(.addPoints(side: .left, points: 2))
+        let identity = try XCTUnwrap(session.currentPendingIdentity())
+        session.debugReceive(try stateEnvelope(snapshot(revision: 6, project: initial.project, startRevision: 1)))
+        XCTAssertNil(journal.load(for: identity))
+        bridge.detach()
+    }
+
+    func testPermissionRevokeAndSeatReplacementDropThePendingJournal() throws {
+        let (journal, defaults) = try newStore()
+        var account: String? = "acct"
+        let session = makeSession(defaults: defaults, journal: journal, account: { account })
+        let initial = basketballState()
+        session.debugBindRoom(room(role: .guest, writeAllowed: true, seat: "seat-a"),
+            snapshot: snapshot(revision: 5, project: initial.project, writeAllowed: true, seat: "seat-a"))
+        let bridge = try XCTUnwrap(CoScoringBasketballBridge(gameType: "basketball",
+            checkpoint: initial.checkpoint, revision: 5, session: session))
+        bridge.store.send(.addPoints(side: .left, points: 2))
+        let identity = try XCTUnwrap(session.currentPendingIdentity())
+        XCTAssertEqual(identity.guestSeatId, "seat-a")
+        XCTAssertNotNil(journal.load(for: identity))
+        // 换席：旧席位日志立即作废。
+        session.debugReceive(try stateEnvelope(snapshot(revision: 5, project: initial.project,
+            writeAllowed: true, seat: "seat-b")))
+        XCTAssertNil(journal.load(for: identity))
+        bridge.detach()
+
+        let second = makeSession(defaults: defaults, journal: journal, account: { account })
+        second.debugBindRoom(room(role: .guest, writeAllowed: true, seat: "seat-b"),
+            snapshot: snapshot(revision: 5, project: initial.project, writeAllowed: true, seat: "seat-b"))
+        let secondBridge = try XCTUnwrap(CoScoringBasketballBridge(gameType: "basketball",
+            checkpoint: initial.checkpoint, revision: 5, session: second))
+        secondBridge.store.send(.addPoints(side: .left, points: 2))
+        let secondIdentity = try XCTUnwrap(second.currentPendingIdentity())
+        XCTAssertNotNil(journal.load(for: secondIdentity))
+        second.debugReceive(try stateEnvelope(snapshot(revision: 5, project: initial.project,
+            writeAllowed: false, seat: "seat-b")))
+        XCTAssertNil(journal.load(for: secondIdentity))
+        XCTAssertNotNil(secondBridge.pendingReview)
+        secondBridge.detach()
+    }
+
+    func testEndingTheRoomDropsThePendingJournal() throws {
+        let (journal, defaults) = try newStore()
+        var account: String? = "acct"
+        let session = makeSession(defaults: defaults, journal: journal, account: { account })
+        let initial = basketballState()
+        session.debugBindRoom(room(), snapshot: snapshot(revision: 5, project: initial.project))
+        let bridge = try XCTUnwrap(CoScoringBasketballBridge(gameType: "basketball",
+            checkpoint: initial.checkpoint, revision: 5, session: session))
+        bridge.store.send(.addPoints(side: .left, points: 2))
+        let identity = try XCTUnwrap(session.currentPendingIdentity())
+        session.endFromServer(confirmedEnded: false)
+        XCTAssertNil(journal.load(for: identity))
+        bridge.detach()
+    }
+
+    func testS1RestartRestoresTheFrozenCommit() throws {
+        let (journal, defaults) = try newStore()
+        var account: String? = "acct"
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/android-s1-rally-v1.json")
+        let decoded = try JSONDecoder().decode(CoScoreJSON.self, from: Data(contentsOf: url))
+        let raw = try XCTUnwrap(decoded.objectValue)
+        let project = CoScoreProjectState(codec: try XCTUnwrap(raw["codec"]?.stringValue),
+                                          payload: raw["payload"] ?? .object([:]))
+        let checkpoint = try XCTUnwrap(CoScoreS1WireCodec.decode(project, gameType: .badminton))
+        let session = makeSession(defaults: defaults, journal: journal, account: { account })
+        session.debugBindRoom(room(gameType: "badminton"),
+            snapshot: snapshot(revision: 5, project: project, gameType: "badminton"))
+        let bridge = try XCTUnwrap(CoScoringS1Bridge(gameType: .badminton, checkpoint: checkpoint,
+            revision: 5, session: session))
+        bridge.rallyStore?.send(.pointWon(.left))
+        XCTAssertEqual(bridge.pendingCount, 1)
+        let sent = try XCTUnwrap(session.debugSentCommits.first)
+        let identity = try XCTUnwrap(session.currentPendingIdentity())
+        XCTAssertNotNil(journal.load(for: identity))
+        bridge.detach()
+        let second = makeSession(defaults: defaults, journal: journal, account: { account })
+        second.debugBindRoom(room(gameType: "badminton"),
+            snapshot: snapshot(revision: 5, project: project, gameType: "badminton"))
+        let restored = try XCTUnwrap(CoScoringS1Bridge(gameType: .badminton, checkpoint: checkpoint,
+            revision: 5, session: second))
+        XCTAssertEqual(restored.pendingCount, 1)
+        XCTAssertEqual(second.debugSentCommits.count, 1)
+        XCTAssertEqual(second.debugSentCommits.first?.opId, sent.opId)
+        XCTAssertEqual(second.debugSentCommits.first?.expectedRevision, 5)
+        XCTAssertEqual(second.debugSentCommits.first?.projectState, sent.projectState)
+        second.debugReceive(try stateEnvelope(snapshot(revision: 6, project: sent.projectState,
+            ack: sent.opId, gameType: "badminton")))
+        XCTAssertEqual(restored.pendingCount, 0)
+        XCTAssertNil(journal.load(for: identity))
+        restored.detach()
+    }
+
+    func testNativeBridgeRestartRestoresTheSameCommit() throws {
+        let (journal, defaults) = try newStore()
+        var account: String? = "acct"
+        let session = makeSession(defaults: defaults, journal: journal, account: { account })
+        let adapter = PendingJournalFakeAdapter()
+        let state = CoScoreProjectState(codec: "journal.test.v1",
+                                        payload: .object(["points": .number(1)]))
+        let initial = snapshot(revision: 5, project: state, gameType: "journal_test")
+        session.debugBindRoom(room(gameType: "journal_test"), snapshot: initial)
+        let bridge = try XCTUnwrap(NativeRoomProjectBridge(adapter: adapter, snapshot: initial,
+            session: session))
+        XCTAssertTrue(bridge.enqueue { project in
+            guard let points = project.payload["points"]?.intValue else { return nil }
+            return CoScoreProjectState(codec: project.codec,
+                payload: .object(["points": .number(Double(points + 1))]))
+        })
+        XCTAssertEqual(bridge.pendingCount, 1)
+        let sent = try XCTUnwrap(session.debugSentCommits.first)
+        let identity = try XCTUnwrap(session.currentPendingIdentity())
+        XCTAssertNotNil(journal.load(for: identity))
+        bridge.detach()
+        let second = makeSession(defaults: defaults, journal: journal, account: { account })
+        second.debugBindRoom(room(gameType: "journal_test"), snapshot: initial)
+        let restored = try XCTUnwrap(NativeRoomProjectBridge(adapter: adapter, snapshot: initial,
+            session: second))
+        XCTAssertEqual(restored.pendingCount, 1)
+        XCTAssertEqual(second.debugSentCommits.count, 1)
+        XCTAssertEqual(second.debugSentCommits.first?.opId, sent.opId)
+        XCTAssertEqual(second.debugSentCommits.first?.expectedRevision, 5)
+        XCTAssertEqual(second.debugSentCommits.first?.projectState, sent.projectState)
+        second.debugReceive(try stateEnvelope(snapshot(revision: 6, project: sent.projectState,
+            ack: sent.opId, gameType: "journal_test")))
+        XCTAssertEqual(restored.pendingCount, 0)
+        XCTAssertNil(journal.load(for: identity))
+        restored.detach()
+    }
+}
+
+@MainActor
+private final class PendingJournalFakeAdapter: NativeRoomProjectAdapter {
+    let gameType = "journal_test"
+    func accepts(_ project: CoScoreProjectState) -> Bool { project.codec == "journal.test.v1" }
+    func display(_ project: CoScoreProjectState) -> ScoreboardDisplayState? { nil }
+    func participants(_ project: CoScoreProjectState) -> [CoScoreJSON] {
+        [.object(["id": .string("team_0"), "name": .string("Red"),
+                  "score": .n(project.payload["points"]?.intValue ?? 0)])]
+    }
+}

@@ -3328,3 +3328,7 @@
 "search_projects" = "खेळ शोधा";
 "scoring_room_project_not_ready" = "खेळ अजून तयार नाही. थोड्या वेळाने पुन्हा प्रयत्न करा.";
 "co_score_replay_blocked" = "या रूममध्ये असे स्कोअरिंग रेकॉर्ड आहेत जे ही आवृत्ती पुन्हा चालवू शकत नाही. स्कोअरिंग आता फक्त वाचनासाठी आहे.";
+"co_score_pending_review_title" = "पुनरावलोकनाच्या प्रतीक्षेत असलेले गुण";
+"co_score_pending_review_message" = "या डिव्हाइसवर अप्रमाणित गुण आहेत. ते टाकून द्यायचे का ते ठरवण्यापूर्वी खोलीचे गुण तपासा.";
+"co_score_pending_review_discard" = "स्थानिक गुण टाकून द्या";
+"co_score_pending_review_done" = "पुनरावलोकन केले";

@@ -3328,3 +3328,7 @@
 "search_projects" = "खेल खोजें";
 "scoring_room_project_not_ready" = "खेल अभी तैयार नहीं है। थोड़ी देर बाद फिर कोशिश करें।";
 "co_score_replay_blocked" = "इस रूम में ऐसे स्कोरिंग रिकॉर्ड हैं जिन्हें यह वर्शन दोबारा नहीं चला सकता। स्कोरिंग अब केवल पढ़ने के लिए है।";
+"co_score_pending_review_title" = "समीक्षा की प्रतीक्षा में स्कोर";
+"co_score_pending_review_message" = "इस डिवाइस में असत्यापित स्कोर हैं। उन्हें हटाने का निर्णय लेने से पहले रूम स्कोर की जाँच करें।";
+"co_score_pending_review_discard" = "स्थानीय स्कोर हटाएँ";
+"co_score_pending_review_done" = "समीक्षा की गई";

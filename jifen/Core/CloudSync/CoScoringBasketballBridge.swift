@@ -39,6 +39,16 @@ final class CoScoringBasketballBridge: ObservableObject {
     @Published private(set) var retryTick = 0
     /// 未确认操作数（与 Android pendingOpCount 对齐，用于同步面板）。 */
     @Published private(set) var pendingCount = 0
+    /// 恢复的冻结提交遇到他人改动：无法判断是否已提交，暂停编辑待用户核对。
+    @Published private(set) var recoveryConflict = false
+    /// 撤销权限/换项目时丢弃的本地计分预览，保留到用户点「已核对」。
+    @Published private(set) var pendingReview: String?
+    private let bridgeID = UUID()
+    private var identity: CoScorePendingIdentity?
+    private var projectStartRevision = 0
+    /// 从日志恢复的队头提交：载荷是累计检查点，不能再基于新快照重放。
+    private var restoredHead: CoScorePendingCommit?
+    private var sentCommit: CoScorePendingCommit?
 
     /// 房主断线时仍在本机继续计分，面板显示 Android 同款离线提示。
     var isOfflineScoring: Bool {
@@ -83,13 +93,15 @@ final class CoScoringBasketballBridge: ObservableObject {
         }
     }
 
-    init?(gameType: String, checkpoint: BasketballProjectCheckpoint, revision: Int) {
+    init?(gameType: String, checkpoint: BasketballProjectCheckpoint, revision: Int,
+          session: CoScoringSession? = nil) {
         guard let store = BasketballSessionStore(collaborative: checkpoint, gameType: gameType) else {
             return nil
         }
+        let session = session ?? .shared
         self.store = store
         self.gameType = gameType
-        self.session = CoScoringSession.shared
+        self.session = session
         self.base = checkpoint
         self.baseRevision = revision
         store.collaborativeObserver = { [weak self] _, intent in
@@ -144,16 +156,21 @@ final class CoScoringBasketballBridge: ObservableObject {
             self.baseRevision = session.snapshot?.revision ?? revision
             store.applyCollaborativeCheckpoint(checkpoint)
         }
+        projectStartRevision = session.snapshot?.projectStartRevision ?? session.recovery?.projectStartRevision ?? 0
+        identity = session.room.flatMap { session.pendingIdentity(for: $0) }
+        if let identity { session.registerProjectBridge(bridgeID, identity: identity) }
+        restorePending()
         phase = readOnly ? .readOnly : .synced
     }
 
     private func refreshPendingCount() {
-        pendingCount = pending.count
+        pendingCount = pending.count + (restoredHead == nil ? 0 : 1)
     }
 
     func detach() {
         retryTask?.cancel()
         retryTask = nil
+        session.unregisterProjectBridge(bridgeID)
         store.collaborativeObserver = nil
         session.onSnapshotUpdated = nil
         session.onSnapshotConflict = nil
@@ -172,11 +189,15 @@ final class CoScoringBasketballBridge: ObservableObject {
         store.collaborativeWritable = writable
         if !writable {
             // 降权/离开：立即清空待发写入，不能继续重发旧权限下的操作。
+            if !pending.isEmpty || restoredHead != nil { pendingReview = pendingPreview() }
             pending.removeAll()
+            restoredHead = nil
+            sentCommit = nil
             inFlight = nil
             retryTask?.cancel()
             retryTask = nil
             refreshPendingCount()
+            clearJournal()
         }
         if writable, phase == .readOnly {
             phase = .synced
@@ -193,8 +214,11 @@ final class CoScoringBasketballBridge: ObservableObject {
             if pendingCount == 0 { return true }
             if !session.canWrite {
                 pending.removeAll()
+                restoredHead = nil
+                sentCommit = nil
                 inFlight = nil
                 refreshPendingCount()
+                clearJournal()
                 return pendingCount == 0
             }
             try? await Task.sleep(nanoseconds: 100_000_000)
@@ -205,7 +229,11 @@ final class CoScoringBasketballBridge: ObservableObject {
     // MARK: - 本地操作 -> 提交
 
     private func enqueue(_ intent: BasketballMatchIntent) {
-        guard !readOnly, !session.isEnding else { return }
+        guard !readOnly, !recoveryConflict, restoredHead == nil, !session.isEnding else {
+            // 本地 store 可能已应用该意图；被拒绝时退回权威投影。
+            if recoveryConflict { store.applyCollaborativeCheckpoint(base) }
+            return
+        }
         pending.append(PendingOp(id: UUID().uuidString, intent: intent))
         refreshPendingCount()
         // 以「最新服务端快照 + 全部未确认操作」作为本地显示，避免本地与服务端分叉。
@@ -216,42 +244,62 @@ final class CoScoringBasketballBridge: ObservableObject {
     }
 
     private func sendNextIfPossible() {
-        guard inFlight == nil, !pending.isEmpty else {
+        guard inFlight == nil, restoredHead != nil || !pending.isEmpty else {
             if pending.isEmpty, phase == .syncing { phase = readOnly ? .readOnly : .synced }
             return
         }
         guard session.canWrite else {
             // 权限被撤销：放弃未确认操作，保持只读展示。
+            if !pending.isEmpty || restoredHead != nil { pendingReview = pendingPreview() }
             pending.removeAll()
+            restoredHead = nil
+            sentCommit = nil
             inFlight = nil
             phase = .readOnly
+            refreshPendingCount()
+            clearJournal()
             return
         }
         guard session.connectionState == .connected else {
             phase = .reconnecting
             return
         }
+        if let restored = restoredHead {
+            guard let identity,
+                  session.pendingWritesAllowed(identity, projectStartRevision: projectStartRevision) else { return }
+            inFlight = restored.opId
+            sentCommit = restored
+            phase = .syncing
+            session.sendPending(restored, identity: identity,
+                                 projectStartRevision: projectStartRevision, bridge: bridgeID)
+            scheduleInFlightRetry(opId: restored.opId)
+            return
+        }
         // 只把队头意图叠加到权威快照上；后续排队操作只用于本地 UI 投影。
         guard let head = Self.apply(pending[0].intent, to: base) else { return }
         let op = pending[0]
+        let command = CoScorePendingCommit(
+            opId: op.id, expectedRevision: baseRevision,
+            project: CoScoreBasketballCodec.encode(
+                gameType: gameType, state: head.state,
+                anchorEpochMs: head.anchorEpochMs, clockStarted: head.clockStarted),
+            participants: CoScoreBasketballDisplay.participants(
+                gameType: gameType, state: head.state,
+                updatedAt: Int64(Date().timeIntervalSince1970 * 1_000),
+                clockStarted: head.clockStarted))
+        if let identity {
+            guard session.savePending(CoScorePendingRoomRecord(identity: identity,
+                    projectStartRevision: projectStartRevision, commands: [command],
+                    review: pendingReview)) else { return }
+            guard session.sendPending(command, identity: identity,
+                    projectStartRevision: projectStartRevision, bridge: bridgeID) else { return }
+        } else {
+            session.sendProjectCommit(opId: command.opId, expectedRevision: command.expectedRevision,
+                projectState: command.project, participants: command.participants)
+        }
+        sentCommit = command
         inFlight = op.id
         phase = .syncing
-        session.sendProjectCommit(
-            opId: op.id,
-            expectedRevision: baseRevision,
-            projectState: CoScoreBasketballCodec.encode(
-                gameType: gameType,
-                state: head.state,
-                anchorEpochMs: head.anchorEpochMs,
-                clockStarted: head.clockStarted
-            ),
-            participants: CoScoreBasketballDisplay.participants(
-                gameType: gameType,
-                state: head.state,
-                updatedAt: Int64(Date().timeIntervalSince1970 * 1_000),
-                clockStarted: head.clockStarted
-            )
-        )
         scheduleInFlightRetry(opId: op.id)
     }
 
@@ -267,9 +315,23 @@ final class CoScoringBasketballBridge: ObservableObject {
 
     private func resendInFlight() {
         guard let id = inFlight,
-              pending.first(where: { $0.id == id }) != nil,
               session.connectionState == .connected,
-              session.canWrite,
+              session.canWrite else { return }
+        if let restored = restoredHead, restored.opId == id, let identity {
+            phase = .syncing
+            session.sendPending(restored, identity: identity,
+                                 projectStartRevision: projectStartRevision, bridge: bridgeID)
+            scheduleInFlightRetry(opId: id)
+            return
+        }
+        if let sentCommit, sentCommit.opId == id, let identity {
+            phase = .syncing
+            session.sendPending(sentCommit, identity: identity,
+                                 projectStartRevision: projectStartRevision, bridge: bridgeID)
+            scheduleInFlightRetry(opId: id)
+            return
+        }
+        guard pending.first(where: { $0.id == id }) != nil,
               let head = pending.first(where: { $0.id == id }).flatMap({ Self.apply($0.intent, to: base) })
         else { return }
         phase = .syncing
@@ -303,10 +365,13 @@ final class CoScoringBasketballBridge: ObservableObject {
         if let ack = snapshot.ackOpId, ack == inFlight {
             // 旧 ACK 只结清该操作；不把更低 revision 的快照回退到 UI。
             pending.removeAll { $0.id == ack }
+            if restoredHead?.opId == ack { restoredHead = nil }
+            sentCommit = nil
             inFlight = nil
             refreshPendingCount()
             retryTask?.cancel()
             retryTask = nil
+            if pending.isEmpty { clearJournal() }
             if snapshot.revision >= baseRevision {
                 base = checkpoint
                 baseRevision = snapshot.revision
@@ -343,6 +408,15 @@ final class CoScoringBasketballBridge: ObservableObject {
               let checkpoint = CoScoreBasketballCodec.decode(remote, gameType: gameType) else { return }
         base = checkpoint
         baseRevision = snapshot.revision
+        if restoredHead != nil {
+            // 恢复的累计检查点无法在新快照上重算：暂停发送，留待用户核对。
+            recoveryConflict = true
+            retryTask?.cancel()
+            retryTask = nil
+            inFlight = nil
+            store.applyCollaborativeCheckpoint(base)
+            return
+        }
         if let working = Self.projected(base: base, pending: pending) {
             store.applyCollaborativeCheckpoint(working)
         }
@@ -358,7 +432,10 @@ final class CoScoringBasketballBridge: ObservableObject {
         retryTask = nil
         switch code {
         case "NOT_ALLOWED":
+            retainReview()
             pending.removeAll()
+            restoredHead = nil
+            sentCommit = nil
             inFlight = nil
             refreshPendingCount()
             updateWritability()
@@ -369,12 +446,18 @@ final class CoScoringBasketballBridge: ObservableObject {
                 comment: ""
             ))
         case "SESSION_ENDED":
+            retainReview()
             pending.removeAll()
+            restoredHead = nil
+            sentCommit = nil
             inFlight = nil
             refreshPendingCount()
             phase = .failed(NSLocalizedString("co_score_session_ended", value: "房间已结束", comment: ""))
         case "INVALID_PROJECT_STATE", "STALE_GUEST_SEAT":
+            retainReview()
             pending.removeAll()
+            restoredHead = nil
+            sentCommit = nil
             inFlight = nil
             refreshPendingCount()
             phase = .failed(NSLocalizedString("co_score_board_resync", value: "状态已变化，正在重新同步", comment: ""))
@@ -393,6 +476,72 @@ final class CoScoringBasketballBridge: ObservableObject {
     /// 断线重连后由房间恢复流程调用。
     func retryPending() {
         sendNextIfPossible()
+    }
+
+    // MARK: - 待确认操作日志（与 S1 / 专项桥接同一约定）
+
+    /// 从同一账号/房间/角色/席位/协议/项目代次的日志恢复队头。只恢复冻结
+    /// 提交本身，不重放 reducer，也不再基于新快照重算这份累计检查点。
+    private func restorePending() {
+        guard let identity,
+              session.pendingWritesAllowed(identity, projectStartRevision: projectStartRevision),
+              let record = session.loadPending(identity, projectStartRevision: projectStartRevision) else { return }
+        pendingReview = record.review
+        guard let command = record.head,
+              let checkpoint = CoScoreBasketballCodec.decode(command.project, gameType: gameType) else { return }
+        restoredHead = command
+        pendingCount = 1
+        base = checkpoint
+        baseRevision = command.expectedRevision
+        store.applyCollaborativeCheckpoint(checkpoint)
+        if session.connectionState == .connected { sendNextIfPossible() }
+    }
+
+    private func pendingPreview() -> String? {
+        let state = store.state
+        return "\(state.leftScore) : \(state.rightScore)"
+    }
+
+    private func retainReview() {
+        if !pending.isEmpty || restoredHead != nil { pendingReview = pendingPreview() }
+    }
+
+    private func clearJournal() {
+        guard let identity else { return }
+        session.clearPendingForRoom(identity: identity, matchId: session.room?.matchId ?? "")
+    }
+
+    /// 用户在核对提示里选择：放弃本地待确认计分，或保留待确认并重试。
+    func resolvePending(discard: Bool) {
+        if recoveryConflict, !discard { return }
+        if discard {
+            pending.removeAll()
+            restoredHead = nil
+            sentCommit = nil
+            inFlight = nil
+            recoveryConflict = false
+            retryTask?.cancel()
+            retryTask = nil
+            clearJournal()
+            refreshPendingCount()
+            projectedAfterDrop()
+        } else {
+            recoveryConflict = false
+            sendNextIfPossible()
+        }
+    }
+
+    private func projectedAfterDrop() {
+        if let working = Self.projected(base: base, pending: pending) {
+            store.applyCollaborativeCheckpoint(working)
+        } else {
+            store.applyCollaborativeCheckpoint(base)
+        }
+        phase = readOnly ? .readOnly : .synced
+    }
+
+    func acknowledgeReview() {
+        pendingReview = nil
     }
 
     // MARK: - 纯投影

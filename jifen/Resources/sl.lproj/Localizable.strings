@@ -3328,3 +3328,7 @@
 "search_projects" = "Iskanje športov";
 "scoring_room_project_not_ready" = "Igra še ni pripravljena. Poskusite znova čez trenutek.";
 "co_score_replay_blocked" = "Ta soba vsebuje zapise rezultata, ki jih ta različica ne more predvajati. Točkovanje je samo za branje.";
+"co_score_pending_review_title" = "Točke čakajo na pregled";
+"co_score_pending_review_message" = "Ta naprava ima nepotrjene točke. Preden se odločite, ali jih boste zavrgli, preverite rezultat sobe.";
+"co_score_pending_review_discard" = "Zavrzi lokalne točke";
+"co_score_pending_review_done" = "Pregledano";

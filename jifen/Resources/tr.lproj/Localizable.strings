@@ -3328,3 +3328,7 @@
 "search_projects" = "Spor ara";
 "scoring_room_project_not_ready" = "Oyun henüz hazır değil. Biraz sonra tekrar deneyin.";
 "co_score_replay_blocked" = "Bu odada bu sürümün yeniden oynatamadığı puanlama kayıtları var. Puanlama salt okunur.";
+"co_score_pending_review_title" = "İncelenmeyi bekleyen puanlar";
+"co_score_pending_review_message" = "Bu cihazda onaylanmamış puanlar var. Bunları atıp atmayacağınıza karar vermeden önce odanın skorunu kontrol edin.";
+"co_score_pending_review_discard" = "Yerel puanları at";
+"co_score_pending_review_done" = "İncelendi";

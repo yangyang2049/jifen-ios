@@ -3328,3 +3328,7 @@
 "search_projects" = "Pretraži sportove";
 "scoring_room_project_not_ready" = "Igra još nije spremna. Pokušajte ponovno za nekoliko trenutaka.";
 "co_score_replay_blocked" = "Ova soba sadrži zapise rezultata koje ova verzija ne može ponovno reproducirati. Bodovanje je samo za čitanje.";
+"co_score_pending_review_title" = "Bodovi čekaju provjeru";
+"co_score_pending_review_message" = "Ovaj uređaj ima nepotvrđene bodove. Provjerite rezultat sobe prije nego odlučite hoćete li ih odbaciti.";
+"co_score_pending_review_discard" = "Odbaci lokalne bodove";
+"co_score_pending_review_done" = "Provjereno";

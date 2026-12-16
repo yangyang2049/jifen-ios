@@ -3328,3 +3328,7 @@
 "search_projects" = "રમત શોધો";
 "scoring_room_project_not_ready" = "રમત હજી તૈયાર નથી. થોડી વાર પછી ફરી પ્રયાસ કરો.";
 "co_score_replay_blocked" = "આ રૂમમાં એવા સ્કોરિંગ રેકોર્ડ છે જે આ સંસ્કરણ ફરી ચલાવી શકતું નથી. સ્કોરિંગ ફક્ત વાંચન માટે છે.";
+"co_score_pending_review_title" = "સમીક્ષા બાકી હોય તેવા સ્કોર";
+"co_score_pending_review_message" = "આ ઉપકરણમાં અપ્રમાણિત સ્કોર છે. તેમને કાઢી નાખવાનું નક્કી કરતાં પહેલાં રૂમનો સ્કોર તપાસો.";
+"co_score_pending_review_discard" = "સ્થાનિક સ્કોર કાઢી નાખો";
+"co_score_pending_review_done" = "સમીક્ષા કરી";

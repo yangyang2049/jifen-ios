@@ -3328,3 +3328,7 @@
 "search_projects" = "Szukaj dyscyplin";
 "scoring_room_project_not_ready" = "Gra nie jest jeszcze gotowa. Spróbuj ponownie za chwilę.";
 "co_score_replay_blocked" = "Ten pokój zawiera zapisy punktacji, których ta wersja nie może odtworzyć. Punktacja jest tylko do odczytu.";
+"co_score_pending_review_title" = "Punkty do sprawdzenia";
+"co_score_pending_review_message" = "To urządzenie ma niepotwierdzone punkty. Sprawdź wynik pokoju, zanim zdecydujesz, czy je odrzucić.";
+"co_score_pending_review_discard" = "Odrzuć lokalne punkty";
+"co_score_pending_review_done" = "Sprawdzono";

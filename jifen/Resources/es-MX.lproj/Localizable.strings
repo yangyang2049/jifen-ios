@@ -3328,3 +3328,7 @@
 "search_projects" = "Buscar deportes";
 "scoring_room_project_not_ready" = "La partida aún no está lista. Vuelve a intentarlo en un momento.";
 "co_score_replay_blocked" = "Esta sala contiene puntuaciones que esta versión no puede reproducir. La puntuación es de solo lectura.";
+"co_score_pending_review_title" = "Puntos pendientes de revisión";
+"co_score_pending_review_message" = "Este dispositivo tiene puntos sin confirmar. Revisa el marcador de la sala antes de decidir si los descartas.";
+"co_score_pending_review_discard" = "Descartar puntos locales";
+"co_score_pending_review_done" = "Revisado";

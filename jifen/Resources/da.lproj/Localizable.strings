@@ -3328,3 +3328,7 @@
 "search_projects" = "Søg efter sportsgrene";
 "scoring_room_project_not_ready" = "Spillet er ikke klar endnu. Prøv igen om lidt.";
 "co_score_replay_blocked" = "Dette rum indeholder scoringsregistreringer, som denne version ikke kan afspille. Scoringsfunktionen er skrivebeskyttet.";
+"co_score_pending_review_title" = "Point venter på gennemgang";
+"co_score_pending_review_message" = "Denne enhed har ubekræftede point. Tjek rummets stilling, før du beslutter, om de skal kasseres.";
+"co_score_pending_review_discard" = "Kassér lokale point";
+"co_score_pending_review_done" = "Gennemgået";

@@ -3331,3 +3331,7 @@
 "search_projects" = "搜尋項目";
 "scoring_room_project_not_ready" = "項目尚未就緒，請稍後再試。";
 "co_score_replay_blocked" = "房間包含目前版本無法回放的計分記錄，已切換為唯讀。";
+"co_score_pending_review_title" = "待確認的計分";
+"co_score_pending_review_message" = "本機有未確認的計分。請先核對目前比分，再選擇是否放棄本地待確認。";
+"co_score_pending_review_discard" = "放棄本地待確認";
+"co_score_pending_review_done" = "已核對";

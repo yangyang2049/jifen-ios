@@ -3328,3 +3328,7 @@
 "search_projects" = "ค้นหากีฬา";
 "scoring_room_project_not_ready" = "เกมยังไม่พร้อม โปรดลองอีกครั้งในอีกสักครู่";
 "co_score_replay_blocked" = "ห้องนี้มีบันทึกการให้คะแนนที่เวอร์ชันนี้เล่นซ้ำไม่ได้ การให้คะแนนเป็นแบบอ่านอย่างเดียว";
+"co_score_pending_review_title" = "คะแนนที่รอการตรวจสอบ";
+"co_score_pending_review_message" = "อุปกรณ์นี้มีคะแนนที่ยังไม่ยืนยัน ตรวจสอบคะแนนของห้องก่อนตัดสินใจว่าจะทิ้งหรือไม่";
+"co_score_pending_review_discard" = "ทิ้งคะแนนในเครื่อง";
+"co_score_pending_review_done" = "ตรวจสอบแล้ว";

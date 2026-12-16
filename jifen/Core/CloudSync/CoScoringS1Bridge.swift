@@ -55,6 +55,14 @@ final class CoScoringS1Bridge: ObservableObject {
     /// Bumped after every authoritative/projected state application. SwiftUI
     /// line boards observe this to refresh without owning the checkpoint.
     @Published private(set) var revisionTick = 0
+    /// 恢复的冻结提交遇到他人改动：无法判断是否已提交，暂停编辑待用户核对。
+    @Published private(set) var recoveryConflict = false
+    @Published private(set) var pendingReview: String?
+    private let bridgeID = UUID()
+    private var identity: CoScorePendingIdentity?
+    private var projectStartRevision = 0
+    private var restoredHead: CoScorePendingCommit?
+    private var sentCommit: CoScorePendingCommit?
 
     var statusText: String {
         switch phase {
@@ -88,12 +96,14 @@ final class CoScoringS1Bridge: ObservableObject {
         )
     }
 
-    init?(gameType: ScoreCore.GameType, checkpoint: CoScoreS1Checkpoint, revision: Int) {
+    init?(gameType: ScoreCore.GameType, checkpoint: CoScoreS1Checkpoint, revision: Int,
+          session: CoScoringSession? = nil) {
         guard CoScoreS1ProjectCatalog.supports(gameType),
               checkpoint.gameType == gameType else { return nil }
+        let session = session ?? .shared
         self.gameType = gameType
         self.kind = checkpoint.kind
-        self.session = CoScoringSession.shared
+        self.session = session
         self.base = checkpoint
         self.baseRevision = revision
         switch checkpoint.payload {
@@ -151,12 +161,17 @@ final class CoScoringS1Bridge: ObservableObject {
             applyProjectionToBoard()
         }
         updateWritability()
+        projectStartRevision = session.snapshot?.projectStartRevision ?? session.recovery?.projectStartRevision ?? 0
+        identity = session.room.flatMap { session.pendingIdentity(for: $0) }
+        if let identity { session.registerProjectBridge(bridgeID, identity: identity) }
+        restorePending()
         phase = readOnly ? .readOnly : .synced
     }
 
     func detach() {
         retryTask?.cancel()
         retryTask = nil
+        session.unregisterProjectBridge(bridgeID)
         if rallyStore?.collaborativeObserver != nil {
             rallyStore?.collaborativeObserver = nil
         }
@@ -208,7 +223,11 @@ final class CoScoringS1Bridge: ObservableObject {
     @discardableResult
     private func enqueue(_ intent: PendingOp.Intent) -> Bool {
         let createdAt = Int64(Date().timeIntervalSince1970 * 1_000)
-        guard !readOnly, !session.isEnding, let current = projectedCheckpoint(), Self.apply(intent, to: current, at: createdAt) != nil else { return false }
+        guard !readOnly, !recoveryConflict, restoredHead == nil, !session.isEnding,
+              let current = projectedCheckpoint(), Self.apply(intent, to: current, at: createdAt) != nil else {
+            if recoveryConflict { applyProjectionToBoard() }
+            return false
+        }
         pending.append(PendingOp(id: UUID().uuidString, intent: intent, createdAt: createdAt))
         refreshPendingCount()
         applyProjectionToBoard()
@@ -217,7 +236,7 @@ final class CoScoringS1Bridge: ObservableObject {
     }
 
     private func refreshPendingCount() {
-        pendingCount = pending.count
+        pendingCount = pending.count + (restoredHead == nil ? 0 : 1)
     }
 
     private func updateWritability() {
@@ -230,25 +249,52 @@ final class CoScoringS1Bridge: ObservableObject {
         } else if !writable, phase != .reconnecting {
             phase = .readOnly
         }
+        if !writable, !pending.isEmpty || restoredHead != nil {
+            pendingReview = pendingPreview()
+            pending.removeAll()
+            restoredHead = nil
+            sentCommit = nil
+            inFlight = nil
+            retryTask?.cancel()
+            retryTask = nil
+            refreshPendingCount()
+            clearJournal()
+            applyProjectionToBoard()
+        }
     }
 
     // MARK: - Send
 
     private func sendNextIfPossible() {
-        guard inFlight == nil, !pending.isEmpty else {
+        guard inFlight == nil, restoredHead != nil || !pending.isEmpty else {
             if pending.isEmpty, phase == .syncing { phase = readOnly ? .readOnly : .synced }
             return
         }
         guard session.canWrite else {
+            if !pending.isEmpty || restoredHead != nil { pendingReview = pendingPreview() }
             pending.removeAll()
+            restoredHead = nil
+            sentCommit = nil
             inFlight = nil
             refreshPendingCount()
             applyProjectionToBoard()
             phase = .readOnly
+            clearJournal()
             return
         }
         guard session.connectionState == .connected else {
             phase = .reconnecting
+            return
+        }
+        if let restored = restoredHead {
+            guard let identity,
+                  session.pendingWritesAllowed(identity, projectStartRevision: projectStartRevision) else { return }
+            inFlight = restored.opId
+            sentCommit = restored
+            phase = .syncing
+            session.sendPending(restored, identity: identity,
+                                 projectStartRevision: projectStartRevision, bridge: bridgeID)
+            scheduleInFlightRetry(opId: restored.opId)
             return
         }
         let head = pending[0]
@@ -261,15 +307,40 @@ final class CoScoringS1Bridge: ObservableObject {
         }
         inFlight = head.id
         phase = .syncing
-        commit(opId: head.id, checkpoint: projected)
+        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+        let command = CoScorePendingCommit(opId: head.id, expectedRevision: baseRevision,
+            project: CoScoreS1WireCodec.encode(projected),
+            participants: CoScoreS1Display.participants(checkpoint: projected, updatedAt: now))
+        if let identity {
+            guard session.savePending(CoScorePendingRoomRecord(identity: identity,
+                    projectStartRevision: projectStartRevision, commands: [command],
+                    review: pendingReview)) else { inFlight = nil; return }
+            guard session.sendPending(command, identity: identity,
+                    projectStartRevision: projectStartRevision, bridge: bridgeID) else { inFlight = nil; return }
+        } else {
+            commit(opId: head.id, checkpoint: projected)
+        }
+        sentCommit = command
         scheduleInFlightRetry(opId: head.id)
     }
 
     private func resendInFlight() {
-        guard let id = inFlight,
-              let head = pending.first(where: { $0.id == id }),
-              session.connectionState == .connected,
-              session.canWrite,
+        guard let id = inFlight, session.connectionState == .connected, session.canWrite else { return }
+        if let restored = restoredHead, restored.opId == id, let identity {
+            phase = .syncing
+            session.sendPending(restored, identity: identity,
+                                 projectStartRevision: projectStartRevision, bridge: bridgeID)
+            scheduleInFlightRetry(opId: id)
+            return
+        }
+        if let sentCommit, sentCommit.opId == id, let identity {
+            phase = .syncing
+            session.sendPending(sentCommit, identity: identity,
+                                 projectStartRevision: projectStartRevision, bridge: bridgeID)
+            scheduleInFlightRetry(opId: id)
+            return
+        }
+        guard let head = pending.first(where: { $0.id == id }),
               let projected = Self.apply(head.intent, to: base, at: head.createdAt) else { return }
         phase = .syncing
         commit(opId: id, checkpoint: projected)
@@ -302,10 +373,13 @@ final class CoScoringS1Bridge: ObservableObject {
               let checkpoint = CoScoreS1WireCodec.decode(remote, gameType: gameType) else { return }
         if let ack = snapshot.ackOpId, ack == inFlight {
             pending.removeAll { $0.id == ack }
+            if restoredHead?.opId == ack { restoredHead = nil }
+            sentCommit = nil
             inFlight = nil
             refreshPendingCount()
             retryTask?.cancel()
             retryTask = nil
+            if pending.isEmpty { clearJournal() }
             if snapshot.revision >= baseRevision {
                 base = checkpoint
                 baseRevision = snapshot.revision
@@ -336,6 +410,14 @@ final class CoScoringS1Bridge: ObservableObject {
         base = checkpoint
         baseRevision = snapshot.revision
         applyProjectionToBoard()
+        if restoredHead != nil {
+            recoveryConflict = true
+            retryTask?.cancel()
+            retryTask = nil
+            inFlight = nil
+            applyProjectionToBoard()
+            return
+        }
         if inFlight != nil {
             retryTask?.cancel()
             retryTask = nil
@@ -349,7 +431,10 @@ final class CoScoringS1Bridge: ObservableObject {
         retryTask = nil
         switch code {
         case "NOT_ALLOWED":
+            retainReview()
             pending.removeAll()
+            restoredHead = nil
+            sentCommit = nil
             inFlight = nil
             refreshPendingCount()
             updateWritability()
@@ -361,12 +446,18 @@ final class CoScoringS1Bridge: ObservableObject {
                 comment: ""
             ))
         case "SESSION_ENDED":
+            retainReview()
             pending.removeAll()
+            restoredHead = nil
+            sentCommit = nil
             inFlight = nil
             refreshPendingCount()
             phase = .failed(NSLocalizedString("co_score_session_ended", value: "房间已结束", comment: ""))
         case "INVALID_PROJECT_STATE", "STALE_GUEST_SEAT", "PROJECT_STATE_MISMATCH":
+            retainReview()
             pending.removeAll()
+            restoredHead = nil
+            sentCommit = nil
             inFlight = nil
             refreshPendingCount()
             phase = .failed(NSLocalizedString("co_score_board_resync", value: "状态已变化，正在重新同步", comment: ""))
@@ -382,6 +473,64 @@ final class CoScoringS1Bridge: ObservableObject {
     }
 
     // MARK: - Projection
+
+    // MARK: - 待确认操作日志（与篮球 / 专项桥接同一约定）
+
+    private func restorePending() {
+        guard let identity,
+              session.pendingWritesAllowed(identity, projectStartRevision: projectStartRevision),
+              let record = session.loadPending(identity, projectStartRevision: projectStartRevision) else { return }
+        pendingReview = record.review
+        guard let command = record.head,
+              let checkpoint = CoScoreS1WireCodec.decode(command.project, gameType: gameType) else { return }
+        restoredHead = command
+        pendingCount = 1
+        base = checkpoint
+        baseRevision = command.expectedRevision
+        applyProjectionToBoard()
+        if session.connectionState == .connected { sendNextIfPossible() }
+    }
+
+    private func pendingPreview() -> String? {
+        switch projectedCheckpoint()?.payload {
+        case .rally(let state): return "\(state.leftPoints) : \(state.rightPoints)"
+        case .line(let state): return "\(state.leftScore) : \(state.rightScore)"
+        default: return nil
+        }
+    }
+
+    private func retainReview() {
+        if !pending.isEmpty || restoredHead != nil { pendingReview = pendingPreview() }
+    }
+
+    private func clearJournal() {
+        guard let identity else { return }
+        session.clearPendingForRoom(identity: identity, matchId: session.room?.matchId ?? "")
+    }
+
+    func resolvePending(discard: Bool) {
+        if recoveryConflict, !discard { return }
+        if discard {
+            pending.removeAll()
+            restoredHead = nil
+            sentCommit = nil
+            inFlight = nil
+            recoveryConflict = false
+            retryTask?.cancel()
+            retryTask = nil
+            clearJournal()
+            refreshPendingCount()
+            applyProjectionToBoard()
+            phase = readOnly ? .readOnly : .synced
+        } else {
+            recoveryConflict = false
+            sendNextIfPossible()
+        }
+    }
+
+    func acknowledgeReview() {
+        pendingReview = nil
+    }
 
     private func projectedCheckpoint() -> CoScoreS1Checkpoint? {
         var checkpoint = base

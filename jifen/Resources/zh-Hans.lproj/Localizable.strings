@@ -3330,3 +3330,7 @@
 "search_projects" = "搜索项目";
 "scoring_room_project_not_ready" = "项目尚未就绪，请稍后重试。";
 "co_score_replay_blocked" = "房间包含当前版本无法回放的计分记录，已切换为只读。";
+"co_score_pending_review_title" = "待确认的计分";
+"co_score_pending_review_message" = "本机有未确认的计分。请先核对当前比分，再选择是否放弃本地待确认。";
+"co_score_pending_review_discard" = "放弃本地待确认";
+"co_score_pending_review_done" = "已核对";

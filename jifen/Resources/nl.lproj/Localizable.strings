@@ -3328,3 +3328,7 @@
 "search_projects" = "Sporten zoeken";
 "scoring_room_project_not_ready" = "Het spel is nog niet klaar. Probeer het zo nog eens.";
 "co_score_replay_blocked" = "Deze kamer bevat scoregegevens die deze versie niet kan afspelen. Score bijhouden is alleen-lezen.";
+"co_score_pending_review_title" = "Punten wachten op controle";
+"co_score_pending_review_message" = "Dit apparaat heeft onbevestigde punten. Controleer de score van de kamer voordat je beslist of je ze weggooit.";
+"co_score_pending_review_discard" = "Lokale punten weggooien";
+"co_score_pending_review_done" = "Gecontroleerd";

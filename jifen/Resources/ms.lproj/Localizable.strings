@@ -3328,3 +3328,7 @@
 "search_projects" = "Cari sukan";
 "scoring_room_project_not_ready" = "Permainan belum sedia. Cuba lagi sebentar nanti.";
 "co_score_replay_blocked" = "Bilik ini mengandungi rekod pemarkahan yang tidak dapat dimainkan semula oleh versi ini. Pemarkahan adalah baca sahaja.";
+"co_score_pending_review_title" = "Skor menunggu semakan";
+"co_score_pending_review_message" = "Peranti ini mempunyai skor yang belum disahkan. Semak skor bilik sebelum memutuskan sama ada untuk membuangnya.";
+"co_score_pending_review_discard" = "Buang skor setempat";
+"co_score_pending_review_done" = "Disemak";

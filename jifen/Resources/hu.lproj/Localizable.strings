@@ -3328,3 +3328,7 @@
 "search_projects" = "Sportágak keresése";
 "scoring_room_project_not_ready" = "A játék még nem áll készen. Próbáld újra egy kis idő múlva.";
 "co_score_replay_blocked" = "Ebben a szobában olyan pontozási rekordok vannak, amelyeket ez a verzió nem tud visszajátszani. A pontozás csak olvasható.";
+"co_score_pending_review_title" = "Ellenőrzésre váró pontok";
+"co_score_pending_review_message" = "Ez az eszköz megerősítetlen pontokat tartalmaz. A pontok elvetése előtt ellenőrizze a szoba állását.";
+"co_score_pending_review_discard" = "Helyi pontok elvetése";
+"co_score_pending_review_done" = "Ellenőrizve";

@@ -3328,3 +3328,7 @@
 "search_projects" = "খেলা খুঁজুন";
 "scoring_room_project_not_ready" = "খেলা এখনও প্রস্তুত নয়। একটু পরে আবার চেষ্টা করুন।";
 "co_score_replay_blocked" = "এই রুমে এমন স্কোরিং রেকর্ড আছে যা এই সংস্করণে রিপ্লে করা যায় না। স্কোরিং এখন শুধু পড়ার জন্য।";
+"co_score_pending_review_title" = "পর্যালোচনার অপেক্ষায় স্কোর";
+"co_score_pending_review_message" = "এই ডিভাইসে অসংপুষ্ট স্কোর রয়েছে। সেগুলি বাতিল করার সিদ্ধান্ত নেওয়ার আগে রুমের স্কোর যাচাই করুন।";
+"co_score_pending_review_discard" = "স্থানীয় স্কোর বাতিল করুন";
+"co_score_pending_review_done" = "পর্যালোচনা করা হয়েছে";

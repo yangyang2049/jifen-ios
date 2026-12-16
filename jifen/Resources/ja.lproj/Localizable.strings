@@ -3328,3 +3328,7 @@
 "search_projects" = "競技を検索";
 "scoring_room_project_not_ready" = "まだ試合の準備ができていません。しばらくしてからもう一度お試しください。";
 "co_score_replay_blocked" = "このルームには、このバージョンでは再生できない採点記録が含まれています。採点は読み取り専用です。";
+"co_score_pending_review_title" = "確認待ちのスコア";
+"co_score_pending_review_message" = "この端末には未確認のスコアがあります。破棄する前に、ルームのスコアを確認してください。";
+"co_score_pending_review_discard" = "ローカルのスコアを破棄";
+"co_score_pending_review_done" = "確認済み";

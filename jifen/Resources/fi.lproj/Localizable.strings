@@ -3328,3 +3328,7 @@
 "search_projects" = "Hae lajeja";
 "scoring_room_project_not_ready" = "Peli ei ole vielä valmis. Yritä hetken kuluttua uudelleen.";
 "co_score_replay_blocked" = "Tässä huoneessa on pistetietoja, joita tämä versio ei voi toistaa. Pisteenlasku on vain luku -tilassa.";
+"co_score_pending_review_title" = "Pisteet odottavat tarkistusta";
+"co_score_pending_review_message" = "Tällä laitteella on vahvistamattomia pisteitä. Tarkista huoneen tilanne ennen kuin päätät hylätä ne.";
+"co_score_pending_review_discard" = "Hylkää paikalliset pisteet";
+"co_score_pending_review_done" = "Tarkistettu";

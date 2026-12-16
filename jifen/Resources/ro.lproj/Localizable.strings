@@ -3328,3 +3328,7 @@
 "search_projects" = "Caută sporturi";
 "scoring_room_project_not_ready" = "Jocul nu este încă pregătit. Încearcă din nou în câteva momente.";
 "co_score_replay_blocked" = "Această cameră conține înregistrări de scor pe care această versiune nu le poate reda. Scorul este doar pentru citire.";
+"co_score_pending_review_title" = "Puncte în așteptare pentru verificare";
+"co_score_pending_review_message" = "Acest dispozitiv are puncte neconfirmate. Verificați scorul camerei înainte de a decide dacă le eliminați.";
+"co_score_pending_review_discard" = "Elimină punctele locale";
+"co_score_pending_review_done" = "Verificat";

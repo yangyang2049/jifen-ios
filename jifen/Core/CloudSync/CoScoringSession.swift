@@ -86,12 +86,30 @@ final class CoScoringSession: ObservableObject {
     private let currentAccount: () -> String?
     private let requestTicket: (String, String?) async throws -> CloudRtTokenResponse
 
+    let pendingJournal: CoScorePendingJournal
+
+    /// A project snapshot is shared with the active bridge only after the room
+    /// identity, write permission and project generation have been checked.
+    struct AcceptedProjectFrame {
+        let snapshot: CoScoreSnapshot
+        let identity: CoScorePendingIdentity
+        let projectStartRevision: Int
+    }
+
+    /// Bridges share one restoration contract: the journal belongs to the exact
+    /// account, room, role, seat, protocol and game generation of this session.
+    private var projectBridges: [UUID: CoScorePendingIdentity] = [:]
+    private var lastProjectFrame: AcceptedProjectFrame?
     init(defaults: UserDefaults, currentAccount: @escaping () -> String?,
-         requestTicket: @escaping (String, String?) async throws -> CloudRtTokenResponse) {
+         requestTicket: @escaping (String, String?) async throws -> CloudRtTokenResponse,
+         pendingJournal: CoScorePendingJournal? = nil) {
         self.defaults = defaults
         self.currentAccount = currentAccount
         self.requestTicket = requestTicket
     }
+        self.pendingJournal = pendingJournal ?? CoScorePendingJournal(directory:
+            FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("jifen-v3/co-scoring-pending", isDirectory: true))
 
     var isActive: Bool { room != nil }
     var isHost: Bool { room?.role == .host }
@@ -811,6 +829,9 @@ final class CoScoringSession: ObservableObject {
     private func setRoom(_ value: RoomState?, hostRecordID: UUID? = nil, hostBoardRecordID: String? = nil) {
         boundAccountId = value == nil ? nil : recoveryAccountId
         room = value
+        // A changed room, role, seat or protocol is a fresh write authorization.
+        projectBridges.removeAll()
+        lastProjectFrame = nil
         if value != nil { endFailed = false }
         if value == nil {
             snapshot = nil
@@ -828,7 +849,14 @@ final class CoScoringSession: ObservableObject {
         permissionGeneration += 1
         inviteRefreshTask?.cancel()
         inviteRefreshTask = nil
-        if let matchId = room?.matchId ?? recovery?.matchId { clearRecovery(matchId: matchId) }
+        if let matchId = room?.matchId ?? recovery?.matchId {
+            if let journal = room.flatMap({ pendingIdentity(for: $0) }) {
+                pendingJournal.clear(for: journal, matchId: matchId)
+            } else if let owner = recoveryAccountId ?? recovery?.accountId {
+                pendingJournal.reset(accountId: owner)
+            }
+            clearRecovery(matchId: matchId)
+        }
         detach()
         MatchWebSocketManager.shared.disableAutoReconnect()
         MatchWebSocketManager.shared.disconnect(sendLeave: false)
@@ -842,6 +870,7 @@ final class CoScoringSession: ObservableObject {
     func clearLocalData(defaults: UserDefaults = .standard) {
         if room != nil { teardown() }
         for key in defaults.dictionaryRepresentation().keys
+        if let account = recoveryAccountId ?? recovery?.accountId { pendingJournal.reset(accountId: account) }
         where key.hasPrefix("coScoring.recovery.") || key.hasPrefix("coScoring.lastStartedProject.") {
             defaults.removeObject(forKey: key)
         }
@@ -860,6 +889,79 @@ final class CoScoringSession: ObservableObject {
     func sendProjectCommit(
         opId: String,
         expectedRevision: Int,
+    /// The bridge's durable scope. A guest never inherits a host's or an old
+    /// seat's pending writes, and an unconfirmed guest seat has no scope yet.
+    func pendingIdentity(for roomState: RoomState, accountId: String? = nil) -> CoScorePendingIdentity? {
+        let owner = accountId ?? recoveryAccountId
+        guard let owner, !owner.isEmpty else { return nil }
+        if let boundAccountId, boundAccountId != owner { return nil }
+        let identity = CoScorePendingIdentity(accountId: owner, matchId: roomState.matchId,
+            role: roomState.role, guestSeatId: roomState.guestSeatId, protocolVersion: roomState.protocolVersion)
+        return identity.isValid ? identity : nil
+    }
+
+    func currentPendingIdentity() -> CoScorePendingIdentity? {
+        room.flatMap { pendingIdentity(for: $0) }
+    }
+
+    /// Registers the sole live receiver for project frames. The previous bridge
+    /// is invalidated: its queued tasks and late callbacks cannot write anymore.
+    func registerProjectBridge(_ bridge: UUID, identity: CoScorePendingIdentity) {
+        projectBridges = projectBridges.filter { $0.key == bridge || $0.value.accountId != identity.accountId }
+        projectBridges = [bridge: identity]
+    }
+
+    func unregisterProjectBridge(_ bridge: UUID) {
+        projectBridges.removeValue(forKey: bridge)
+    }
+
+    /// True only while the live, same-account room still allows this identity
+    /// to write this exact game generation. Revoked seats and ended rooms fail.
+    func pendingWritesAllowed(_ identity: CoScorePendingIdentity, projectStartRevision: Int) -> Bool {
+        guard let room, canWrite, let current = pendingIdentity(for: room), current == identity,
+              let snapshot, snapshot.matchId == room.matchId, snapshot.started,
+              snapshot.projectState != nil else { return false }
+        let generation = snapshot.projectStartRevision ?? recovery?.projectStartRevision ?? 0
+        return generation == projectStartRevision
+    }
+
+    /// Loads only the matching record for an authorized room. A different role,
+    /// seat, protocol, room or project generation can never project its values.
+    func loadPending(_ identity: CoScorePendingIdentity, projectStartRevision: Int) -> CoScorePendingRoomRecord? {
+        guard pendingWritesAllowed(identity, projectStartRevision: projectStartRevision),
+              let record = pendingJournal.load(for: identity),
+              record.projectStartRevision == projectStartRevision else { return nil }
+        return record
+    }
+
+    /// Writes before sending. The session checks the identity again so a task
+    /// resuming after a switch/revoke cannot commit stale points.
+    @discardableResult
+    func savePending(_ record: CoScorePendingRoomRecord) -> Bool {
+        guard pendingWritesAllowed(record.identity, projectStartRevision: record.projectStartRevision) else { return false }
+        return pendingJournal.save(record)
+    }
+
+    /// Only a still-live bridge bound to this identity and game can send a
+    /// persisted command. The original opId, expectedRevision and payload stay
+    /// byte-for-byte unchanged across retries and process restarts.
+    @discardableResult
+    func sendPending(_ command: CoScorePendingCommit, identity: CoScorePendingIdentity,
+                     projectStartRevision: Int, bridge: UUID) -> Bool {
+        guard projectBridges[bridge] == identity,
+              pendingWritesAllowed(identity, projectStartRevision: projectStartRevision) else { return false }
+        if let snapshot, snapshot.revision < command.expectedRevision { return false }
+        sendProjectCommit(opId: command.opId, expectedRevision: command.expectedRevision,
+                          projectState: command.project, participants: command.participants)
+        return true
+    }
+
+    /// Clears pending data for an explicitly ended/left room or a switched
+    /// account. It must never be called for a merely outdated frame.
+    func clearPendingForRoom(identity: CoScorePendingIdentity?, matchId: String) {
+        if let identity { pendingJournal.clear(for: identity, matchId: matchId) }
+    }
+
         projectState: CoScoreProjectState,
         participants: [CoScoreJSON]
     ) {
@@ -867,6 +969,10 @@ final class CoScoringSession: ObservableObject {
         MatchWebSocketManager.shared.sendCoScoring(type: WsMessageType.coScoreProjectCommit.rawValue, payload: [
             "matchId": room.matchId,
             "opId": opId,
+        #if DEBUG
+        debugSentCommits.append(DebugCommitFrame(opId: opId, expectedRevision: expectedRevision,
+            projectState: projectState, participants: participants))
+        #endif
             "expectedRevision": expectedRevision,
             "projectState": [
                 "codec": projectState.codec,
@@ -921,6 +1027,7 @@ final class CoScoringSession: ObservableObject {
         }
         if room == nil, ProcessInfo.processInfo.arguments.contains("-UITestClearCoScoringLastProject") {
             defaults.removeObject(forKey: Self.lastProjectKey(accountId: accountId))
+            pendingJournal.reset(accountId: accountId)
         }
         #endif
         guard let data = defaults.data(forKey: key),
@@ -995,7 +1102,7 @@ final class CoScoringSession: ObservableObject {
               CoScoringProjectSupport.supportsCollaborativeWrite(raw) else {
             return nil
         }
-        return CoScoreS1AppGameTypeBridge.appGameType(forWire: raw)
+        return CoScoreS1AppGameTypeBridge.appGameType(forWire: wire)
     }
 
     private func saveLastStartedProject(_ gameType: String) {
@@ -1090,6 +1197,12 @@ final class CoScoringSession: ObservableObject {
         ws.connect(matchId: matchId, token: token, wsUrl: wsUrl, displayMode: false)
         attach()
         connectionState = ws.connectionState
+        // A read-only bridge holds no journal of its own; revoke frame routing
+        // immediately if the account changed without an active room.
+        if let frame = lastProjectFrame, let account = recoveryAccountId, frame.identity.accountId != account {
+            lastProjectFrame = nil
+            projectBridges.removeAll()
+        }
         connectionCancellable = ws.$connectionState
             .receive(on: DispatchQueue.main)
             .sink { [weak self] state in
@@ -1097,10 +1210,15 @@ final class CoScoringSession: ObservableObject {
                 self.connectionState = state
                 if state != .connected { self.joined = false }
             }
+        let priorOwner = boundAccountId ?? recovery?.accountId
+        projectBridges.removeAll()
+        lastProjectFrame = nil
     }
 
     private func attach() {
         guard !attached else { return }
+        // The previous account forfeits its unsent local edits after switching.
+        if let priorOwner { pendingJournal.reset(accountId: priorOwner) }
         attached = true
         let ws = MatchWebSocketManager.shared
         wsHandlerIDs.append((.joinSuccess, ws.on(.joinSuccess) { [weak self] _ in
@@ -1175,7 +1293,53 @@ final class CoScoringSession: ObservableObject {
     private func handleState(_ envelope: WsEnvelope) {
         guard let incoming = CoScoreSnapshot.parse(envelope.payload),
               incoming.matchId == room?.matchId else { return }
-        if apply(snapshot: incoming) { onSnapshotUpdated?(incoming) }
+        guard apply(snapshot: incoming) else { return }
+        // The active bridge settles confirmations first, then sees the same
+        // authoritative snapshot through this single guarded callback.
+        rememberProjectFrame()
+        if let frame = lastProjectFrame { onSnapshotUpdated?(frame.snapshot) }
+    }
+
+    #if DEBUG
+    struct DebugCommitFrame {
+        let opId: String
+        let expectedRevision: Int
+        let projectState: CoScoreProjectState
+        let participants: [CoScoreJSON]
+    }
+    private(set) var debugSentCommits: [DebugCommitFrame] = []
+
+    /// Deterministic unit-test transport: drives the same state/conflict/reject
+    /// handlers as the websocket without touching the network singleton.
+    func debugReceive(_ envelope: WsEnvelope) {
+        switch WsMessageType(rawValue: envelope.type) {
+        case .coScoreState: handleState(envelope)
+        case .coScoreRoom:
+            if let info = CoScoreSnapshot.parseRoom(envelope.payload) { handleRoom(info) }
+        case .coScoreProjectConflict:
+            if let raw = envelope.payload?["snapshot"] as? [String: Any],
+               let incoming = CoScoreSnapshot.parse(raw), incoming.matchId == room?.matchId,
+               apply(snapshot: incoming) { onSnapshotConflict?(incoming) }
+        case .coScoreRejected:
+            let code = envelope.payload?["code"] as? String
+            if code == "SESSION_ENDED" { endFromServer(confirmedEnded: true); return }
+            onWriteRejected?(code)
+        default: break
+        }
+    }
+
+    func debugBindRoom(_ roomState: RoomState, snapshot incoming: CoScoreSnapshot, subscribed: Bool = true) {
+        room = roomState
+        boundAccountId = recoveryAccountId
+        snapshot = incoming
+        room?.started = incoming.started
+        room?.gameType = incoming.gameType ?? room?.gameType
+        roomRevision = incoming.revision
+        joined = subscribed
+        connectionState = subscribed ? .connected : .disconnected
+        permissionVersion = incoming.roomVersion
+        saveRecovery()
+        rememberProjectFrame()
     }
 
     private func handleRoom(_ info: CoScoreRoomInfo) {
@@ -1205,6 +1369,14 @@ final class CoScoringSession: ObservableObject {
 
     /// A project replacement must not rebase a prior game's queued operations.
     @discardableResult
+    func debugSetSnapshot(_ incoming: CoScoreSnapshot) {
+        room?.started = incoming.started
+        if let gameType = incoming.gameType, !gameType.isEmpty { room?.gameType = gameType }
+        snapshot = incoming
+        rememberProjectFrame()
+    }
+    #endif
+
     private func apply(snapshot incoming: CoScoreSnapshot) -> Bool {
         applyPermissionFrame(allowed: incoming.guestWriteAllowed, seatId: incoming.guestSeatId,
                              version: incoming.roomVersion, fromRoom: false)
@@ -1227,6 +1399,7 @@ final class CoScoringSession: ObservableObject {
         var confirmed = incoming
         confirmed.projectStartRevision = incoming.projectStartRevision ?? current?.projectStartRevision
         snapshot = confirmed
+        if !canWrite { lastProjectFrame = nil }
         if let gameType = incoming.gameType, !gameType.isEmpty { room?.gameType = gameType }
         room?.started = incoming.started
         if incoming.ackOpId != nil || incoming.projectState != nil { saveRecovery() }
@@ -1244,22 +1417,66 @@ final class CoScoringSession: ObservableObject {
         if let version { permissionVersion = version }
         let wasWritable = canWrite
         if let allowed { room?.guestWriteAllowed = allowed }
+            if let identity = currentPendingIdentity() {
+                pendingJournal.clear(for: identity, matchId: incoming.matchId)
+            }
         if seatId != nil || fromRoom || version != nil {
             room?.guestSeatId = seatId
         }
         if wasWritable != canWrite {
             onPermissionChanged?(canWrite)
         }
+            projectBridges.removeAll()
+            lastProjectFrame = nil
     }
 
     private func handleGuestJoined(_ notice: CoScoreGuestJoined) {
         guard isHost else { return }
         if let seat = notice.seatId, !seat.isEmpty {
             room?.guestSeatId = seat
+        // An acknowledgement for another seat/account must not clear our pending
+        // command. The permission frame above has already updated the live room.
+        if incoming.ackOpId != nil { reconcilePendingWithAcknowledgement(incoming) }
             if !devices.contains(where: { $0.role == .guest && $0.seatId == seat }) {
                 devices.append(CoScoreDevice(
                     role: .guest,
                     name: notice.name,
+    /// Only an acknowledgement naming our durable head settles it. A newer
+    /// snapshot proves the server moved on, not that our own edit was applied.
+    private func reconcilePendingWithAcknowledgement(_ incoming: CoScoreSnapshot) {
+        guard let room, let identity = pendingIdentity(for: room),
+              let record = pendingJournal.load(for: identity), let ack = incoming.ackOpId,
+              let head = record.head else { return }
+        guard ack == head.opId else { return }
+        if record.commands.count == 2, let tail = record.tail, incoming.revision >= head.expectedRevision,
+           incoming.revision <= tail.expectedRevision {
+            // The persisted cumulative tail was never sent behind the head. It
+            // becomes sendable only against the exact revision it was built on.
+            if incoming.revision == tail.expectedRevision,
+               let waiting = CoScorePendingRoomRecord(identity: identity,
+                    projectStartRevision: record.projectStartRevision, commands: [tail]).validated() {
+                pendingJournal.save(waiting)
+            }
+        } else if incoming.revision >= head.expectedRevision {
+            pendingJournal.clear(for: identity, matchId: identity.matchId)
+        }
+    }
+
+    /// Captures the live room's accepted snapshot together with its full scope.
+    @discardableResult
+    func rememberProjectFrame() -> AcceptedProjectFrame? {
+        guard let room, let snapshot, snapshot.matchId == room.matchId,
+              snapshot.started, snapshot.projectState != nil,
+              let identity = pendingIdentity(for: room) else {
+            lastProjectFrame = nil
+            return nil
+        }
+        let generation = snapshot.projectStartRevision ?? recovery?.projectStartRevision ?? 0
+        let frame = AcceptedProjectFrame(snapshot: snapshot, identity: identity, projectStartRevision: generation)
+        lastProjectFrame = frame
+        return frame
+    }
+
                     connected: true,
                     writeAllowed: notice.writeAllowed,
                     seatId: seat,
@@ -1270,6 +1487,14 @@ final class CoScoringSession: ObservableObject {
         showJoinBanner(notice)
     }
 
+        let previousSeat = room?.guestSeatId
+        if let seatId, let previousSeat, seatId != previousSeat, room?.role == .guest,
+           let account = recoveryAccountId, let room {
+            // A new guest seat cannot claim the previous seat's pending edits.
+            let old = CoScorePendingIdentity(accountId: account, matchId: room.matchId,
+                role: .guest, guestSeatId: previousSeat, protocolVersion: room.protocolVersion)
+            pendingJournal.clear(for: old, matchId: room.matchId)
+        }
     // MARK: - 加入横幅 / Toast
 
     private func showJoinBanner(_ notice: CoScoreGuestJoined) {
@@ -1277,6 +1502,11 @@ final class CoScoringSession: ObservableObject {
         clearBanner()
         bannerTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(Self.bannerDurationSeconds * 1_000_000_000))
+        if !canWrite {
+            // Revocation or seat replacement invalidates the accepted frame so
+            // a later regrant cannot revive old writes via a stale callback.
+            lastProjectFrame = nil
+        }
             guard !Task.isCancelled else { return }
             self?.joinBanner = nil
         }

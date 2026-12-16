@@ -3328,3 +3328,7 @@
 "search_projects" = "کھیل تلاش کریں";
 "scoring_room_project_not_ready" = "کھیل ابھی تیار نہیں ہے۔ کچھ دیر بعد دوبارہ کوشش کریں۔";
 "co_score_replay_blocked" = "اس کمرے میں ایسے اسکورنگ ریکارڈز ہیں جنہیں یہ ورژن دوبارہ نہیں چلا سکتا۔ اسکورنگ اب صرف پڑھنے کے لیے ہے۔";
+"co_score_pending_review_title" = "جائزے کے منتظر اسکور";
+"co_score_pending_review_message" = "اس ڈیوائس پر غیر تصدیق شدہ اسکور موجود ہیں۔ انہیں ضائع کرنے کا فیصلہ کرنے سے پہلے روم کا اسکور چیک کریں۔";
+"co_score_pending_review_discard" = "مقامی اسکور ضائع کریں";
+"co_score_pending_review_done" = "جائزہ لیا گیا";

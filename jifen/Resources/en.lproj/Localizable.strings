@@ -3328,3 +3328,7 @@
 "search_projects" = "Search sports";
 "scoring_room_project_not_ready" = "The game isn’t ready yet. Try again in a moment.";
 "co_score_replay_blocked" = "This room contains scoring records this version can't replay. Scoring is read-only.";
+"co_score_pending_review_title" = "Scores awaiting review";
+"co_score_pending_review_message" = "This device has unconfirmed scores. Check the room score before deciding whether to discard them.";
+"co_score_pending_review_discard" = "Discard local scores";
+"co_score_pending_review_done" = "Reviewed";

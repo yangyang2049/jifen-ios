@@ -3328,3 +3328,7 @@
 "search_projects" = "Tìm môn thể thao";
 "scoring_room_project_not_ready" = "Trò chơi chưa sẵn sàng. Vui lòng thử lại sau giây lát.";
 "co_score_replay_blocked" = "Phòng này có bản ghi tính điểm mà phiên bản này không thể phát lại. Tính điểm hiện chỉ đọc.";
+"co_score_pending_review_title" = "Điểm đang chờ xem lại";
+"co_score_pending_review_message" = "Thiết bị này có điểm chưa được xác nhận. Hãy kiểm tra điểm của phòng trước khi quyết định bỏ chúng.";
+"co_score_pending_review_discard" = "Bỏ điểm cục bộ";
+"co_score_pending_review_done" = "Đã xem lại";

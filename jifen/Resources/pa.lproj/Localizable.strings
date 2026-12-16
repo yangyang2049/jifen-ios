@@ -3328,3 +3328,7 @@
 "search_projects" = "ਖੇਡਾਂ ਖੋਜੋ";
 "scoring_room_project_not_ready" = "ਖੇਡ ਹਾਲੇ ਤਿਆਰ ਨਹੀਂ ਹੈ। ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।";
 "co_score_replay_blocked" = "ਇਸ ਰੂਮ ਵਿੱਚ ਅਜਿਹੇ ਸਕੋਰਿੰਗ ਰਿਕਾਰਡ ਹਨ ਜੋ ਇਹ ਵਰਜ਼ਨ ਦੁਬਾਰਾ ਨਹੀਂ ਚਲਾ ਸਕਦਾ। ਸਕੋਰਿੰਗ ਸਿਰਫ਼ ਪੜ੍ਹਨ ਲਈ ਹੈ।";
+"co_score_pending_review_title" = "ਸਮੀਖਿਆ ਦੀ ਉਡੀਕ ਵਿੱਚ ਸਕੋਰ";
+"co_score_pending_review_message" = "ਇਸ ਡਿਵਾਈਸ ਵਿੱਚ ਅਪੁਸ਼ਟ ਸਕੋਰ ਹਨ। ਉਹਨਾਂ ਨੂੰ ਰੱਦ ਕਰਨ ਦਾ ਫੈਸਲਾ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਰੂਮ ਦਾ ਸਕੋਰ ਜਾਂਚੋ।";
+"co_score_pending_review_discard" = "ਸਥਾਨਕ ਸਕੋਰ ਰੱਦ ਕਰੋ";
+"co_score_pending_review_done" = "ਸਮੀਖਿਆ ਕੀਤੀ";

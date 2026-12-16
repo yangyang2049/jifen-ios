@@ -12,9 +12,13 @@ protocol NativeRoomProjectAdapter: AnyObject {
 @MainActor
 final class NativeRoomProjectBridge: ObservableObject {
     typealias Transform = (CoScoreProjectState) -> CoScoreProjectState?
+
     private struct Edit {
-        let id = UUID().uuidString
-        let apply: Transform
+        let id: String
+        let apply: Transform?
+        /// Present when this command came back from the pending journal. Its
+        /// payload is a cumulative checkpoint and must not be reduced again.
+        let restored: CoScorePendingCommit?
     }
 
     let adapter: any NativeRoomProjectAdapter
@@ -24,12 +28,22 @@ final class NativeRoomProjectBridge: ObservableObject {
     @Published private(set) var projected: CoScoreProjectState
     @Published private(set) var readOnly: Bool
     @Published private(set) var pendingCount = 0
+    /// A restored command collided with another device's revision. We cannot
+    /// know whether it was applied, so editing stays blocked for review.
+    @Published private(set) var recoveryConflict = false
+    /// Non-replayable local score preview retained after permission/project
+    /// invalidation; the user acknowledges it explicitly.
+    @Published private(set) var pendingReview: String?
     private var revision: Int
     private var edits: [Edit] = []
     private var retry: Task<Void, Never>?
+    private var retryCount = 0
     private var subscriptions = Set<AnyCancellable>()
     private let session: CoScoringSession
     private var attached = true
+    private let bridgeID = UUID()
+    private var identity: CoScorePendingIdentity?
+    private var projectStartRevision = 0
 
     init?(adapter: any NativeRoomProjectAdapter, snapshot: CoScoreSnapshot, session: CoScoringSession? = nil) {
         let session = session ?? .shared
@@ -43,28 +57,33 @@ final class NativeRoomProjectBridge: ObservableObject {
         confirmed = project
         projected = project
         readOnly = !session.canWrite
+        projectStartRevision = snapshot.projectStartRevision ?? session.recovery?.projectStartRevision ?? 0
+        identity = session.pendingIdentity(for: room)
+        if let identity { session.registerProjectBridge(bridgeID, identity: identity) }
         session.onSnapshotUpdated = { [weak self] in self?.receive($0, conflict: false) }
         session.onSnapshotConflict = { [weak self] in self?.receive($0, conflict: true) }
         session.onWriteRejected = { [weak self] in self?.rejected($0) }
         session.drainPending = { [weak self] timeout in
             let deadline = ContinuousClock.now + .milliseconds(Int(timeout * 1000))
-            while let self, !self.edits.isEmpty {
-                guard self.attached, ContinuousClock.now < deadline else { return false }
+            while let self, self.attached, self.pendingCount > 0, ContinuousClock.now < deadline {
                 do { try await Task.sleep(for: .milliseconds(75)) } catch { return false }
             }
-            return true
+            return self?.pendingCount == 0
         }
         session.$room.receive(on: DispatchQueue.main).sink { [weak self] _ in
             guard let self else { return }
             self.readOnly = self.session.room?.matchId != self.matchID || !self.session.canWrite
-            if self.readOnly { self.dropEdits() }
+            if self.readOnly { self.dropEdits(review: true) }
         }.store(in: &subscriptions)
         session.$connectionState.receive(on: DispatchQueue.main).sink { [weak self] connection in
-            if connection == .connected { self?.sendHead() }
+            guard let self, self.attached, connection == .connected else { return }
+            self.sendHead()
         }.store(in: &subscriptions)
+        restorePending()
     }
 
     var statusText: String {
+        if recoveryConflict { return NSLocalizedString("co_score_pending_review_title", comment: "") }
         if readOnly { return NSLocalizedString("co_score_board_read_only", comment: "") }
         if pendingCount > 0 { return NSLocalizedString("co_score_board_syncing", comment: "") }
         return NSLocalizedString("co_score_board_synced", comment: "")
@@ -72,9 +91,14 @@ final class NativeRoomProjectBridge: ObservableObject {
 
     @discardableResult
     func enqueue(_ transform: @escaping Transform) -> Bool {
-        guard attached, session.room?.matchId == matchID, session.canWrite, !session.isEnding,
+        guard attached, !readOnly, !recoveryConflict, session.room?.matchId == matchID,
+              session.canWrite, !session.isEnding, edits.first?.restored == nil,
               let next = transform(projected), next != projected, adapter.accepts(next) else { return false }
-        edits.append(Edit(apply: transform))
+        if let identity, !session.pendingWritesAllowed(identity, projectStartRevision: projectStartRevision) {
+            return false
+        }
+        let edit = Edit(id: UUID().uuidString, apply: transform, restored: nil)
+        edits.append(edit)
         pendingCount = edits.count
         projected = next
         if edits.count == 1 { sendHead() }
@@ -83,15 +107,60 @@ final class NativeRoomProjectBridge: ObservableObject {
 
     private func receive(_ snapshot: CoScoreSnapshot, conflict: Bool) {
         guard attached, snapshot.matchId == matchID, let project = snapshot.projectState, adapter.accepts(project) else { return }
-        let ack = snapshot.ackOpId ?? snapshot.opId
-        let acknowledged = !conflict && edits.first.map { $0.id == ack } == true
-        if acknowledged { edits.removeFirst() }
-        let advanced = snapshot.revision > revision
-        if snapshot.revision >= revision {
-            revision = snapshot.revision
-            confirmed = project
+        let generation = snapshot.projectStartRevision ?? projectStartRevision
+        if generation != projectStartRevision {
+            // Another game is authoritative. Never resend this game's queue to it.
+            dropEdits(review: true)
+            return
         }
-        guard acknowledged || advanced || conflict else { return }
+        if conflict { handleConflict(snapshot, project: project); return }
+        let ack = snapshot.ackOpId ?? snapshot.opId
+        let acknowledged = edits.first.map { $0.id == ack } == true
+        if snapshot.revision < revision {
+            if acknowledged { settleHead() }
+            return
+        }
+        let advanced = snapshot.revision > revision
+        revision = snapshot.revision
+        confirmed = project
+        if acknowledged {
+            settleHead()
+            return
+        }
+        if edits.first?.restored != nil {
+            // A snapshot without our opId does not prove the restored head was
+            // accepted. Resend it unchanged; never rebase a frozen checkpoint.
+            if advanced { resendRestoredHead() }
+            return
+        }
+        guard advanced else { return }
+        if edits.isEmpty { sendHead(); return }
+        rebase()
+        sendHead()
+    }
+
+    private func settleHead() {
+        retry?.cancel()
+        retry = nil
+        retryCount = 0
+        edits.removeFirst()
+        pendingCount = edits.count
+        if edits.isEmpty { clearJournal() }
+        if !edits.isEmpty { rebase(); sendHead() }
+    }
+
+    private func handleConflict(_ snapshot: CoScoreSnapshot, project: CoScoreProjectState) {
+        guard snapshot.revision >= revision else { return }
+        let advanced = snapshot.revision > revision
+        revision = snapshot.revision
+        confirmed = project
+        guard let head = edits.first else { sendHead(); return }
+        if head.restored != nil {
+            recoveryConflict = true
+            retry?.cancel()
+            return
+        }
+        guard advanced else { return }
         rebase()
         sendHead()
     }
@@ -99,46 +168,136 @@ final class NativeRoomProjectBridge: ObservableObject {
     private func rebase() {
         var state = confirmed
         edits = edits.filter { edit in
-            guard let next = edit.apply(state), next != state, adapter.accepts(next) else { return false }
+            if edit.restored != nil { return false }
+            guard let apply = edit.apply, let next = apply(state), next != state, adapter.accepts(next) else { return false }
             state = next
             return true
         }
         pendingCount = edits.count
         projected = state
+        if edits.isEmpty { clearJournal() }
     }
 
     private func sendHead() {
         retry?.cancel()
-        guard attached, session.room?.matchId == matchID, session.canWrite, session.connectionState == .connected,
-              let head = edits.first, let next = head.apply(confirmed) else { return }
-        session.sendProjectCommit(opId: head.id, expectedRevision: revision, projectState: next,
-                                  participants: adapter.participants(next))
+        guard attached, !recoveryConflict, session.room?.matchId == matchID, session.canWrite,
+              session.connectionState == .connected, let head = edits.first else { return }
+        if let identity, !session.pendingWritesAllowed(identity, projectStartRevision: projectStartRevision) {
+            return
+        }
+        let next: CoScoreProjectState
+        if let restored = head.restored {
+            next = restored.project
+        } else if let apply = head.apply, let value = apply(confirmed) {
+            next = value
+        } else { return }
+        let command = head.restored ?? CoScorePendingCommit(
+            opId: head.id, expectedRevision: revision, project: next,
+            participants: adapter.participants(next), restored: false)
+        if let identity {
+            guard session.savePending(CoScorePendingRoomRecord(identity: identity,
+                projectStartRevision: projectStartRevision, commands: [command],
+                review: pendingReview)),
+                session.sendPending(command, identity: identity,
+                    projectStartRevision: projectStartRevision, bridge: bridgeID) else { return }
+        } else {
+            session.sendProjectCommit(opId: command.opId, expectedRevision: command.expectedRevision,
+                projectState: command.project, participants: command.participants)
+        }
+        retryCount += 1
+        guard retryCount < 4 else { return }
         retry = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
-            guard self?.edits.first?.id == head.id else { return }
-            self?.sendHead()
+            guard let self, self.attached, self.edits.first?.id == command.opId else { return }
+            self.sendHead()
+        }
+    }
+
+    private func resendRestoredHead() {
+        guard let head = edits.first, let restored = head.restored,
+              session.connectionState == .connected, session.canWrite else { return }
+        retryCount += 1
+        guard retryCount < 4 else { return }
+        _ = session.sendPending(restored, identity: identity!,
+            projectStartRevision: projectStartRevision, bridge: bridgeID)
+        retry?.cancel()
+        retry = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+            guard let self, self.attached, self.edits.first?.id == restored.opId else { return }
+            self.sendHead()
         }
     }
 
     private func rejected(_ code: String?) {
-        if ["NOT_ALLOWED", "SESSION_ENDED", "STALE_GUEST_SEAT", "INVALID_PROJECT_STATE", "PROJECT_STATE_MISMATCH"].contains(code ?? "") {
-            dropEdits()
-            if code == "NOT_ALLOWED" { readOnly = true }
+        switch code {
+        case "NOT_ALLOWED":
+            dropEdits(review: true)
+            readOnly = true
+        case "SESSION_ENDED":
+            dropEdits(review: true)
+        case "STALE_GUEST_SEAT", "INVALID_PROJECT_STATE", "PROJECT_STATE_MISMATCH":
+            dropEdits(review: true)
+            Task { await session.reconnectIfNeeded() }
+        case "PROJECT_CHANGED":
+            dropEdits(review: true)
+        default:
+            Task { await session.reconnectIfNeeded() }
         }
-        Task { await session.reconnectIfNeeded() }
     }
 
-    private func dropEdits() {
+    private func dropEdits(review: Bool = false) {
+        if review, !edits.isEmpty { pendingReview = localPreview() }
         retry?.cancel()
+        retry = nil
+        retryCount = 0
+        recoveryConflict = false
         edits.removeAll()
         pendingCount = 0
         projected = confirmed
+        clearJournal()
+    }
+
+    private func localPreview() -> String? {
+        guard let state = adapter.display(projected) else { return nil }
+        return state.teams.prefix(2).map { String($0.score) }.joined(separator: " : ")
+    }
+
+    private func clearJournal() {
+        guard let identity else { return }
+        session.clearPendingForRoom(identity: identity, matchId: matchID)
+    }
+
+    private func restorePending() {
+        guard let identity, session.pendingWritesAllowed(identity, projectStartRevision: projectStartRevision),
+              let record = session.loadPending(identity, projectStartRevision: projectStartRevision) else { return }
+        pendingReview = record.review
+        guard let command = record.head else { return }
+        edits = [Edit(id: command.opId, apply: nil, restored: command)]
+        pendingCount = 1
+        projected = command.project
+        if session.connectionState == .connected { sendHead() }
+    }
+
+    /// User decided what to do with a restored conflict or review preview.
+    func resolvePending(discard: Bool) {
+        if recoveryConflict, !discard { return }
+        if discard {
+            dropEdits()
+        } else {
+            recoveryConflict = false
+            sendHead()
+        }
+    }
+
+    func acknowledgeReview() {
+        pendingReview = nil
     }
 
     func detach() {
         attached = false
         retry?.cancel()
         subscriptions.removeAll()
+        session.unregisterProjectBridge(bridgeID)
         session.onSnapshotUpdated = nil
         session.onSnapshotConflict = nil
         session.onWriteRejected = nil

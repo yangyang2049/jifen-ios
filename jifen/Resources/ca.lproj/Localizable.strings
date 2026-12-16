@@ -3328,3 +3328,7 @@
 "search_projects" = "Cerca esports";
 "scoring_room_project_not_ready" = "La partida encara no està preparada. Torna-ho a provar d’aquí a una estona.";
 "co_score_replay_blocked" = "Aquesta sala conté puntuacions que aquesta versió no pot reproduir. La puntuació és de només lectura.";
+"co_score_pending_review_title" = "Punts pendents de revisió";
+"co_score_pending_review_message" = "Aquest dispositiu té punts no confirmats. Comprova la puntuació de la sala abans de decidir si els descartes.";
+"co_score_pending_review_discard" = "Descarta els punts locals";
+"co_score_pending_review_done" = "Revisat";

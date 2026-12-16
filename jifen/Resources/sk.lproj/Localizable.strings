@@ -3328,3 +3328,7 @@
 "search_projects" = "Hľadať športy";
 "scoring_room_project_not_ready" = "Hra ešte nie je pripravená. Skúste to znova o chvíľu.";
 "co_score_replay_blocked" = "Táto miestnosť obsahuje záznamy skóre, ktoré táto verzia nedokáže prehrať. Skórovanie je iba na čítanie.";
+"co_score_pending_review_title" = "Skóre čaká na kontrolu";
+"co_score_pending_review_message" = "Toto zariadenie má nepotvrdené body. Pred rozhodnutím o ich odstránení skontrolujte skóre miestnosti.";
+"co_score_pending_review_discard" = "Zahodiť miestne skóre";
+"co_score_pending_review_done" = "Skontrolované";

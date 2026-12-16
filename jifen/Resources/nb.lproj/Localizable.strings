@@ -3328,3 +3328,7 @@
 "search_projects" = "Søk etter idretter";
 "scoring_room_project_not_ready" = "Spillet er ikke klart ennå. Prøv igjen om litt.";
 "co_score_replay_blocked" = "Dette rommet inneholder scoringsregistreringer som denne versjonen ikke kan spille av på nytt. Poengføringen er skrivebeskyttet.";
+"co_score_pending_review_title" = "Poeng venter på kontroll";
+"co_score_pending_review_message" = "Denne enheten har ubekreftede poeng. Sjekk rommets stilling før du bestemmer om de skal forkastes.";
+"co_score_pending_review_discard" = "Forkast lokale poeng";
+"co_score_pending_review_done" = "Kontrollert";

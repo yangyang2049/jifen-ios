@@ -1548,6 +1548,42 @@ final class CoScoringActiveBoard: ObservableObject {
         case .native(let bridge): bridge.detach()
         }
     }
+    /// 待确认的本地计分预览（权限/项目变化后保留，等用户核对）。
+    var pendingReview: String? {
+        switch content {
+        case .basketball(let bridge): return bridge.pendingReview
+        case .s1(let bridge): return bridge.pendingReview
+        case .native(let bridge): return bridge.pendingReview
+        }
+    }
+
+    /// 恢复的待确认提交遇到他人改动：无法判断是否已生效，必须先核对。
+    var recoveryConflict: Bool {
+        switch content {
+        case .basketball(let bridge): return bridge.recoveryConflict
+        case .s1(let bridge): return bridge.recoveryConflict
+        case .native(let bridge): return bridge.recoveryConflict
+        }
+    }
+
+    var hasPendingReview: Bool { recoveryConflict || pendingReview != nil }
+
+    func resolvePending(discard: Bool) {
+        switch content {
+        case .basketball(let bridge): bridge.resolvePending(discard: discard)
+        case .s1(let bridge): bridge.resolvePending(discard: discard)
+        case .native(let bridge): bridge.resolvePending(discard: discard)
+        }
+    }
+
+    func acknowledgeReview() {
+        switch content {
+        case .basketball(let bridge): bridge.acknowledgeReview()
+        case .s1(let bridge): bridge.acknowledgeReview()
+        case .native(let bridge): bridge.acknowledgeReview()
+        }
+    }
+
 }
 
 struct CoScoringBoardView: View {
@@ -1597,6 +1633,7 @@ struct CoScoringBoardView: View {
                     }
                     .padding(.trailing, 12)
                     .task(id: canShowEntryHint) {
+    @State private var showPendingReview = false
                         showEntryHint = false
                         guard !didShowEntryHint, canShowEntryHint else { return }
                         do {
@@ -1620,6 +1657,20 @@ struct CoScoringBoardView: View {
                     .accessibilityIdentifier("co_score_board_back")
                 }
                 if board.isOfflineScoring {
+                        if board.hasPendingReview {
+                            Button { showPendingReview = true } label: {
+                                Label(NSLocalizedString("co_score_pending_review_title",
+                                                         value: "待确认的计分", comment: ""),
+                                      systemImage: "exclamationmark.triangle.fill")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .lineLimit(1).minimumScaleFactor(0.7)
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 15).frame(height: 36)
+                                    .background(Color(hex: "B45309"), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("co_score_pending_review_entry")
+                        }
                     Text(NSLocalizedString(
                         "co_score_offline_local",
                         value: "已断线 · 本机继续计分",
@@ -1696,6 +1747,26 @@ struct CoScoringBoardView: View {
         case .s1(let bridge) where bridge.gameType == .football || bridge.gameType == .football5v5:
             FootballScoreboardView(onNavigationBack: onExit, isFiveAside: bridge.gameType == .football5v5, collaborative: bridge)
         case .s1(let bridge) where bridge.gameType == .simpleScore:
+        .alert(NSLocalizedString("co_score_pending_review_title", value: "待确认的计分", comment: ""),
+               isPresented: $showPendingReview) {
+            if board.recoveryConflict {
+                Button(NSLocalizedString("co_score_pending_review_discard",
+                                          value: "放弃本地待确认", comment: ""), role: .destructive) {
+                    board.resolvePending(discard: true)
+                }
+                Button(NSLocalizedString("cancel", value: "取消", comment: ""), role: .cancel) {}
+            } else {
+                Button(NSLocalizedString("co_score_pending_review_done",
+                                          value: "已核对", comment: "")) {
+                    board.acknowledgeReview()
+                }
+            }
+        } message: {
+            Text([NSLocalizedString("co_score_pending_review_message",
+                                      value: "本机有未确认的计分。请先核对当前比分，再选择是否放弃本地待确认。",
+                                      comment: ""),
+                       board.pendingReview].compactMap { $0 }.joined(separator: "\n"))
+        }
             SimpleScoreboardView(
                 onNavigationBack: onExit,
                 collaborative: bridge

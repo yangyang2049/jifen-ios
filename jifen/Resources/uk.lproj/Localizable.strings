@@ -3328,3 +3328,7 @@
 "search_projects" = "Пошук видів спорту";
 "scoring_room_project_not_ready" = "Гра ще не готова. Спробуйте ще раз трохи пізніше.";
 "co_score_replay_blocked" = "У цій кімнаті є записи рахунку, які ця версія не може відтворити. Ведення рахунку доступне лише для читання.";
+"co_score_pending_review_title" = "Бали очікують перевірки";
+"co_score_pending_review_message" = "На цьому пристрої є непідтверджені бали. Перевірте рахунок кімнати, перш ніж вирішити, чи видаляти їх.";
+"co_score_pending_review_discard" = "Видалити локальні бали";
+"co_score_pending_review_done" = "Перевірено";

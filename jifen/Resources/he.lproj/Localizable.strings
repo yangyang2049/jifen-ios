@@ -3328,3 +3328,7 @@
 "search_projects" = "חיפוש ענפי ספורט";
 "scoring_room_project_not_ready" = "המשחק עדיין לא מוכן. נסו שוב בעוד רגע.";
 "co_score_replay_blocked" = "בחדר הזה יש רישומי ניקוד שהגרסה הזו לא יכולה להפעיל מחדש. הניקוד במצב קריאה בלבד.";
+"co_score_pending_review_title" = "ניקוד ממתין לבדיקה";
+"co_score_pending_review_message" = "במכשיר זה יש נקודות לא מאומתות. בדקו את ניקוד החדר לפני שתחליטו להשליך אותן.";
+"co_score_pending_review_discard" = "השלך ניקוד מקומי";
+"co_score_pending_review_done" = "נבדק";

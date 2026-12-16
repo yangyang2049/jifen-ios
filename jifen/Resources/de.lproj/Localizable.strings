@@ -3328,3 +3328,7 @@
 "search_projects" = "Sportarten suchen";
 "scoring_room_project_not_ready" = "Das Spiel ist noch nicht bereit. Versuche es gleich noch einmal.";
 "co_score_replay_blocked" = "Dieser Raum enthält Spielstandseinträge, die diese Version nicht wiedergeben kann. Die Wertung ist schreibgeschützt.";
+"co_score_pending_review_title" = "Punkte zur Überprüfung";
+"co_score_pending_review_message" = "Dieses Gerät hat unbestätigte Punkte. Prüfe den Spielstand des Raums, bevor du entscheidest, ob du sie verwirfst.";
+"co_score_pending_review_discard" = "Lokale Punkte verwerfen";
+"co_score_pending_review_done" = "Geprüft";
