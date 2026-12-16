@@ -1809,6 +1809,11 @@ struct CoScoringBoardView: View {
                 .accessibilityIdentifier(ScoreboardConstants.backButtonAccessibilityID)
                 .modifier(ScoreboardBackButtonAccessibility(isBack: true))
                 .padding(.leading, max(16, stableInsets.left))
+        case .s1(let bridge) where bridge.gameType == .billiards:
+            BilliardsScoreboardView(
+                onNavigationBack: onExit,
+                collaborative: bridge
+            )
                 .padding(.bottom, max(16, stableInsets.bottom))
             }
         }

@@ -18,6 +18,27 @@ import SessionCore
     #expect(simple.rightScore == -3)
 }
 
+@Test func lineScoreLegacyWinningScoreFinishesRaceTo() {
+    let reducer = LineScoreReducer()
+    let rules = LineScoreRuleSet(minimum: 0, maximum: 7, winningScore: 7)
+    let state = LineScoreState(
+        leftName: "红方", rightName: "蓝方", rules: rules, leftScore: 6, rightScore: 6
+    )
+    let step = reducer.reduce(state: state, intent: .pointWon(.left), at: 1)
+    #expect(step.accepted)
+    #expect(step.state.finished)
+    #expect(step.events.contains(.matchFinished))
+    #expect(!reducer.reduce(state: step.state, intent: .pointWon(.right), at: 2).accepted)
+
+    let free = LineScoreState(leftName: "红方", rightName: "蓝方", leftScore: 6, rightScore: 6)
+    let freeStep = reducer.reduce(state: free, intent: .pointWon(.left), at: 3)
+    #expect(freeStep.accepted && !freeStep.state.finished)
+
+    let legacy = #"{"minimum":0,"maximum":9999}"#
+    let decoded = try? JSONDecoder().decode(LineScoreRuleSet.self, from: Data(legacy.utf8))
+    #expect(decoded?.winningScore == nil)
+}
+
 @Test func lineScoreSideExchangeKeepsStableTeamIdentityAndResetsPlacement() {
     let reducer = LineScoreReducer()
     let state = LineScoreState(

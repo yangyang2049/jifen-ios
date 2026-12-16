@@ -66,7 +66,7 @@ class LineScoreViewModel: BaseScoreViewModel {
     @ObservationIgnored var collaborativeObserver: ((LineScoreIntent) -> Void)?
 
     private let reducer = LineScoreReducer()
-    private let rules: LineScoreRuleSet
+    private var rules: LineScoreRuleSet
     private let defaultNames: ParticipantNamePair
     private var stateHistory: [HistoryEntry] = []
     var sessionState: LineScoreState { state }
@@ -264,6 +264,7 @@ class LineScoreViewModel: BaseScoreViewModel {
     }
 
     private func apply(_ state: LineScoreState) {
+        rules = state.rules
         leftTeam.name = state.leftName
         rightTeam.name = state.rightName
         leftTeam.score = state.leftScore

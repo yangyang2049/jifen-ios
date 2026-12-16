@@ -215,7 +215,61 @@ final class CoScoringS1ProtocolTests: XCTestCase {
         XCTAssertTrue(CoScoringProjectSupport.supportsCollaborativeWrite("volleyball"))
         XCTAssertTrue(CoScoringProjectSupport.supportsCollaborativeWrite("football"))
         XCTAssertTrue(CoScoringProjectSupport.supportsCollaborativeWrite("tennis"))
-        XCTAssertFalse(CoScoringProjectSupport.supportsCollaborativeWrite("billiards"))
+        XCTAssertTrue(CoScoringProjectSupport.supportsCollaborativeWrite("billiards"))
+    }
+
+    func testBilliardsRoomProjectUsesS1LineAndLegacyWinningScore() throws {
+        let setup = SportsSetupResult(team1Name: "红方", team2Name: "蓝方")
+        let checkpoint = try XCTUnwrap(
+            CoScoreS1CheckpointFactory.checkpoint(gameType: .billiards, setup: setup)
+        )
+        guard case .line(let initial) = checkpoint.payload else { return XCTFail() }
+        XCTAssertEqual(initial.rules, .nonNegative)
+        XCTAssertNil(initial.rules.winningScore)
+        let encoded = CoScoreS1WireCodec.encode(checkpoint)
+        XCTAssertEqual(encoded.codec, "s1-line-v1")
+        XCTAssertEqual(encoded.payload["session"]?["gameType"]?.stringValue, "billiards")
+        XCTAssertNil(encoded.payload["session"]?["spec"]?["winningScore"])
+        XCTAssertEqual(
+            CoScoreS1AppGameTypeBridge.coreGameType(for: .billiards, isSingles: true),
+            .billiards
+        )
+        XCTAssertEqual(CoScoringProjectSupport.displayName("billiards"), GameType.billiards.displayName)
+
+        // HarmonyOS legacy billiards room: race-to target in lineSpec.winningScore.
+        var payload = try XCTUnwrap(encoded.payload.objectValue)
+        var session = try XCTUnwrap(payload["session"]?.objectValue)
+        var spec = try XCTUnwrap(session["spec"]?.objectValue)
+        spec["maxScore"] = .n(7)
+        spec["winningScore"] = .string("7")
+        var state = try XCTUnwrap(session["state"]?.objectValue)
+        state["leftScore"] = .n(6)
+        state["rightScore"] = .n(5)
+        session["spec"] = .object(spec)
+        session["state"] = .object(state)
+        payload["session"] = .object(session)
+
+        let legacy = CoScoreProjectState(codec: "s1-line-v1", payload: .object(payload))
+        let restored = try XCTUnwrap(CoScoreS1WireCodec.decode(legacy, gameType: .billiards))
+        guard case .line(let legacyState) = restored.payload else { return XCTFail() }
+        XCTAssertEqual(legacyState.rules.maximum, 7)
+        XCTAssertEqual(legacyState.rules.winningScore, 7)
+        XCTAssertFalse(legacyState.finished)
+
+        let finished = try XCTUnwrap(CoScoringS1Bridge.apply(.line(.pointWon(.left)), to: restored))
+        guard case .line(let finishedState) = finished.payload else { return XCTFail() }
+        XCTAssertEqual(finishedState.leftScore, 7)
+        XCTAssertTrue(finishedState.finished)
+        XCTAssertEqual(finished.actions.last?["actionType"]?.stringValue, "GAME_END")
+        XCTAssertEqual(
+            CoScoreS1WireCodec.encode(finished).payload["session"]?["spec"]?["winningScore"]?.intValue,
+            7
+        )
+        XCTAssertNil(CoScoringS1Bridge.apply(.line(.setNames(left: "A", right: "B")), to: restored))
+        XCTAssertNil(CoScoringS1Bridge.apply(.line(.exchangeSides), to: restored))
+        XCTAssertNil(CoScoringS1Bridge.apply(.line(.finish), to: restored))
+        XCTAssertNil(CoScoringS1Bridge.apply(.line(.reset), to: restored))
+        XCTAssertNotNil(CoScoringS1Bridge.apply(.line(.adjust(side: .right, delta: -1)), to: restored))
     }
 
     // Captured from the Android 3.6 project reducers after each accepted operation.

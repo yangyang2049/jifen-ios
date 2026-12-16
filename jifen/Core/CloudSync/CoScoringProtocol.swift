@@ -136,6 +136,7 @@ nonisolated enum CoScoreS1AppGameTypeBridge {
         case .simpleScore: return .simpleScore
         case .football: return .football
         case .football5v5: return .football5v5
+        case .billiards: return .billiards
         case .volleyball: return .volleyball
         case .airVolleyball: return .airVolleyball
         case .beachVolleyball: return .beachVolleyball
@@ -155,6 +156,7 @@ nonisolated enum CoScoreS1AppGameTypeBridge {
         case .simpleScore: return .simpleScore
         case .football: return .football
         case .football5v5: return .football5v5
+        case .billiards: return .billiards
         case .volleyball: return .volleyball
         case .airVolleyball: return .airVolleyball
         case .beachVolleyball: return .beachVolleyball
@@ -184,7 +186,7 @@ nonisolated enum CoScoringProjectSupport {
         Set(CoScoreS1ProjectCatalog.rallyGameTypes.map(\.rawValue))
             .union(TennisRoomProject.types.map(\.rawValue))
             .union(NativeSpecialtyRoomCatalog.gameTypes)
-            .union(["basketball", "three_basketball", "simple_score", "football", "football_5v5"])
+            .union(["basketball", "three_basketball", "simple_score", "football", "football_5v5", "billiards"])
     }
 
     static func supportsCollaborativeWrite(_ gameType: String?) -> Bool {
@@ -197,6 +199,7 @@ nonisolated enum CoScoringProjectSupport {
         case "basketball": return NSLocalizedString("game_basketball", value: "篮球", comment: "")
         case "three_basketball": return NSLocalizedString("game_three_basketball", value: "三人篮球", comment: "")
         case "simple_score": return NSLocalizedString("game_simple_score", value: "简单计分", comment: "")
+        case "billiards": return NSLocalizedString("game_billiards", value: "台球", comment: "")
         case "badminton": return NSLocalizedString("game_badminton", value: "羽毛球", comment: "")
         case "badminton_doubles": return NSLocalizedString("game_badminton_doubles", value: "羽毛球双打", comment: "")
         case "pingpong": return NSLocalizedString("game_pingpong", value: "乒乓球", comment: "")

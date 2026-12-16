@@ -7,10 +7,9 @@ import zlib
 // Android `ScoreboardKernelRegistry` routes two S1 families through the
 // collaborative project protocol:
 //   * rally: badminton / table tennis / volleyball / shuttlecock / squash
-//   * line:  simple score / football
+//   * line:  simple score / football / billiards
 // Tennis has its own checkpoint family and basketball keeps
-// `basketball.clock.v1`. Billiards is intentionally excluded from the iOS
-// collaborative project picker even though Android's registry can route it.
+// `basketball.clock.v1`.
 nonisolated enum CoScoreS1ProjectKind: String, Sendable {
     case rally
     case line
@@ -37,7 +36,7 @@ nonisolated enum CoScoreS1ProjectCatalog {
     /// synchronized as a display checkpoint only; the full football clock
     /// (stoppage, extra time) is still owned by the local football screen.
     static let lineGameTypes: Set<ScoreCore.GameType> = [
-        .simpleScore, .football, .football5v5
+        .simpleScore, .football, .football5v5, .billiards
     ]
 
     static let allGameTypes: Set<ScoreCore.GameType> = rallyGameTypes.union(lineGameTypes)
@@ -347,11 +346,15 @@ nonisolated enum CoScoreS1WireCodec {
             }
             return object
         case .line(let state):
-            return [
+            var object: [String: CoScoreJSON] = [
                 "line": .bool(true),
                 "minScore": .number(Double(state.rules.minimum)),
                 "maxScore": .number(Double(state.rules.maximum))
             ]
+            if let target = state.rules.winningScore {
+                object["winningScore"] = .number(Double(target))
+            }
+            return object
         }
     }
 
@@ -435,8 +438,8 @@ nonisolated enum CoScoreS1WireCodec {
                 seed: .rally(state: seed), intentTimeline: timeline
             )
         case .line:
-            guard let state = decodeLineState(logicalState, spec: spec),
-                  let seed = decodeLineState(seedObject, spec: spec) else { return nil }
+            guard let state = decodeLineState(logicalState, spec: spec, gameType: gameType),
+                  let seed = decodeLineState(seedObject, spec: spec, gameType: gameType) else { return nil }
             return CoScoreS1Checkpoint(
                 gameType: gameType, kind: .line, payload: .line(state: state),
                 settings: settings, actions: actions, version: version,
@@ -625,12 +628,27 @@ nonisolated enum CoScoreS1WireCodec {
 
     private static func decodeLineState(
         _ object: [String: CoScoreJSON],
-        spec: [String: CoScoreJSON]
+        spec: [String: CoScoreJSON],
+        gameType: ScoreCore.GameType
     ) -> LineScoreState? {
-        let rules = LineScoreRuleSet(
-            minimum: spec["minScore"]?.intValue ?? 0,
-            maximum: spec["maxScore"]?.intValue ?? 9_999
-        )
+        let rules: LineScoreRuleSet
+        if gameType == .billiards {
+            // HarmonyOS legacy billiards rooms store race-to target in
+            // `winningScore` (number or decimal string). A new game omits it
+            // and only clamps free counting.
+            let rawTarget = spec["winningScore"]?.intValue
+                ?? spec["winningScore"]?.stringValue.flatMap { Int($0) }
+            if let target = rawTarget, (1...99).contains(target) {
+                rules = LineScoreRuleSet(minimum: 0, maximum: target, winningScore: target)
+            } else {
+                rules = LineScoreRuleSet(minimum: 0, maximum: spec["maxScore"]?.intValue ?? 9_999)
+            }
+        } else {
+            rules = LineScoreRuleSet(
+                minimum: spec["minScore"]?.intValue ?? 0,
+                maximum: spec["maxScore"]?.intValue ?? 9_999
+            )
+        }
         return LineScoreState(
             leftName: object["leftName"]?.stringValue ?? "Red",
             rightName: object["rightName"]?.stringValue ?? "Blue",

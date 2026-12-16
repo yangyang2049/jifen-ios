@@ -687,7 +687,7 @@ final class CoScoringS1Bridge: ObservableObject {
         if case .football(let action) = intent {
             return FootballRoomClock.apply(action, to: checkpoint, at: now)
         }
-        if checkpoint.gameType == .simpleScore {
+        if checkpoint.gameType == .simpleScore || checkpoint.gameType == .billiards {
             guard case .line(let lineIntent) = intent else { return nil }
             switch lineIntent {
             case .pointWon, .adjust:
@@ -717,6 +717,13 @@ final class CoScoringS1Bridge: ObservableObject {
             next.payload = .line(state: result.state)
             if let action = scoreAction(intent: lineIntent, state: result.state, at: now) {
                 next.actions.append(action)
+            }
+            if result.state.finished, !state.finished {
+                next.actions.append(.object([
+                    "timestamp": .n(Int(now)), "actionType": .string("GAME_END"),
+                    "team1Score": .n(result.state.leftScore), "team2Score": .n(result.state.rightScore),
+                    "description": .string("finish")
+                ]))
             }
         default:
             return nil

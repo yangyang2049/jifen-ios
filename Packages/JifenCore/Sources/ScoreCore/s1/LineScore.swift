@@ -3,10 +3,14 @@ import Foundation
 public struct LineScoreRuleSet: Codable, Equatable, Sendable {
     public var minimum: Int
     public var maximum: Int
+    /// Legacy race-to target (HarmonyOS billiards rooms). Modern billiards
+    /// games leave this nil and only clamp, matching free counting.
+    public var winningScore: Int?
 
-    public init(minimum: Int = 0, maximum: Int = 9_999) {
+    public init(minimum: Int = 0, maximum: Int = 9_999, winningScore: Int? = nil) {
         self.minimum = min(minimum, maximum)
         self.maximum = max(minimum, maximum)
+        self.winningScore = winningScore
     }
 
     public static let nonNegative = Self()
@@ -110,6 +114,14 @@ public struct LineScoreReducer: DomainReducer {
         let value = state.rules.clamp(current + delta)
         guard value != current else { return .rejected(state: state, reason: "Out of range") }
         if side == .left { next.leftScore = value } else { next.rightScore = value }
-        return .init(state: next, events: [.scoreChanged(side: side, delta: value - current, left: next.leftScore, right: next.rightScore)])
+        var events: [LineScoreEvent] = [
+            .scoreChanged(side: side, delta: value - current, left: next.leftScore, right: next.rightScore)
+        ]
+        if let target = state.rules.winningScore,
+           next.leftScore >= target || next.rightScore >= target {
+            next.finished = true
+            events.append(.matchFinished)
+        }
+        return .init(state: next, events: events)
     }
 }

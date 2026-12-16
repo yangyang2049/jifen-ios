@@ -541,7 +541,7 @@ enum DisplayStateWireCodec {
     private static let s1GameTypes: Set<String> = [
         "simple_score", "badminton", "badminton_doubles", "pingpong", "pingpong_doubles",
         "volleyball", "beach_volleyball", "air_volleyball", "football", "football_5v5",
-        "shuttlecock", "squash"
+        "shuttlecock", "squash", "billiards"
     ]
 
     private static let sportKeysByGameType: [String: Set<String>] = [

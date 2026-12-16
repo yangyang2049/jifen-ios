@@ -26,6 +26,7 @@ struct BilliardsScoreboardView: View {
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)? = nil
     var onNavigationBack: (() -> Void)? = nil
+    var collaborative: CoScoringS1Bridge? = nil
 
     @State private var controller: BaseScoreboardController
     @State private var viewModel: LineScoreViewModel
@@ -39,12 +40,14 @@ struct BilliardsScoreboardView: View {
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
-        onNavigationBack: (() -> Void)? = nil
+        onNavigationBack: (() -> Void)? = nil,
+        collaborative: CoScoringS1Bridge? = nil
     ) {
         self.initialSetup = initialSetup
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
         self.onNavigationBack = onNavigationBack
+        self.collaborative = collaborative
         let c = BaseScoreboardController.billiards()
         _controller = State(initialValue: c)
         _viewModel = State(initialValue: LineScoreViewModel(
@@ -66,8 +69,9 @@ struct BilliardsScoreboardView: View {
                     scoreFontSize: responsiveScoreFontSize,
                     nameType: ScoreboardCommonNamePolicy.nameType(for: .billiards),
                     scoreTextProvider: { _, team in "\(team.score)" },
-                    showEndGame: true,
-                    showSettleMatch: true
+                    showEndGame: collaborative == nil,
+                    showSettleMatch: collaborative == nil,
+                    showsLocalMutatingChrome: collaborative == nil
                 ),
                 onBack: {
                     saveGameRecordInRealTime(isGameFinished: viewModel.gameFinished)
@@ -134,6 +138,9 @@ struct BilliardsScoreboardView: View {
                 onSetupConsumed?()
             }
             restoreResumeIfNeeded()
+            if let collaborative {
+                collaborative.attach(lineViewModel: viewModel)
+            }
         }
         .onGeometryChange(for: CGFloat.self) { proxy in
             min(proxy.size.width, proxy.size.height)
@@ -157,6 +164,13 @@ struct BilliardsScoreboardView: View {
         .onDisappear {
             saveGameRecordInRealTime(isGameFinished: viewModel.gameFinished)
         }
+        .scoreboardRoomInvitation(
+            enabled: collaborative == nil && !viewModel.gameFinished,
+            capture: {
+                .line(game: .billiards, state: viewModel.sessionState, controller: controller, recordID: recordID)
+            },
+            onLeaveBoard: onNavigationBack
+        )
     }
 
     private var winnerName: String {
@@ -171,6 +185,7 @@ struct BilliardsScoreboardView: View {
     }
 
     private func startNewMatch() {
+        guard collaborative == nil else { return }
         let previousIdentityRecord = recordID
         // Preserve the completed match before switching identity. A new match
         // must not reuse the resumed/timestamp-derived record or its undo log.
@@ -213,6 +228,7 @@ struct BilliardsScoreboardView: View {
     }
 
     private func saveGameRecordInRealTime(isGameFinished: Bool = false) {
+        guard collaborative == nil else { return }
         let finished = isGameFinished || viewModel.gameFinished
         let hasProgress = !controller.getGameActions().isEmpty
             || viewModel.leftTeam.score != 0
