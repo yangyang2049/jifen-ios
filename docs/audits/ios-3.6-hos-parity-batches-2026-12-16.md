@@ -26,7 +26,7 @@
 | B08 | UNO 多局系列赛（`unoSeries`） | 全新功能 | B07 的系列赛模型 | M | ✅ |
 | B09 | 三人黑八与车轮战（先限个人本机） | 全新功能 | — | L | ✅ |
 | B10 | 停止首页扫描自动归档其他有效会话 + 多草稿列表/详情 | 续赛缺口 | — | M | ✅ |
-| B11 | 首页 10 天可见规则 + 隐藏/放弃分离与二次放弃校验 | 续赛缺口 | B10 | M | ⬜ |
+| B11 | 首页 10 天可见规则 + 隐藏/放弃分离与二次放弃校验 | 续赛缺口 | B10 | M | ✅ |
 | B12 | 分段计时（排除离场时长） | 续赛缺口 | B10 | M | ⬜ |
 | B13 | 斯诺克手机/手表收尾（末黑 7 分、房间撤销版本） | 补齐 | B01 | S | ⬜ |
 | B14 | 双打发往手表前确认站位 | 补齐 | — | M | ⬜ |
@@ -127,11 +127,13 @@
 - 验收（2026-12-16）：`ResumeSessionLifecycleTests` 21 个通过（含 A/B 两场交替续赛且都保持可续、49 小时个人草稿不归档、草稿备注覆盖层与经 `ScoreboardRecordManager.updateRecordNote` 改写且不生成历史记录、损坏快照只读展示与旧云草稿识别、旧摘要 JSON 解码为已完赛、小组/过期小组与个人保留语义）；`ScoreboardRecordV4Tests` 108 个与 `LocalDataResetCoordinatorTests` 全部通过；`PersonalRecordsTransportTests`、`PersonalRecordAccessPolicyTests` 40 个通过；app 构建通过；JifenCore 496 个通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞。
 - 断点：—
 
-### B11 10 天可见 + 隐藏/放弃分离
+### B11 10 天可见 + 隐藏/放弃分离 ✅
 - 现状：iOS 从开赛起算 48 小时归档；无独立隐藏；二次放弃未完整校验进度。
 - 落点：`HomeTab.swift`、`ResumeSessionLifecycle.swift`、`PersistenceCore.swift`、相关文案。
 - 完成条件：从最近一次有效进度起 10 天内首页显示最近一场，满期仅隐藏仍可从记录继续；隐藏与放弃分开，3 秒内复核同场/同进度/同操作，新增进度可重新显示。
 - 验收：第 10 天边界、隐藏后再记分、同场进度变化后二次放弃、跨夜两段各 15 分钟共 30 分钟。
+- 完成（2026-12-16）：新增 `HomeUnfinishedRules.swift`：`HomeUnfinishedRules`（10 天窗口按最近一次有效进度计算，正好满 10 天仅隐藏；持久化 `home_hidden_unfinished_record` 的稳定场次 ID 与进度，仅同场更新进度后重新显示）、`DraftProgressClock`（`lastProgressAt` 优先，其次最后有效进度动作；跳过 `abandoned_snapshot` 检查点，查看/改备注不续期）、`PendingUnfinishedClose` 二次关闭 3 秒内校验同场/同进度/同操作、`PlaySegmentClock` 分段累计（离场不计时、跨夜连续仍为一段，为 B12 记录展示提供基础）。`UnfinishedGameSummary` 记录候选最近有效进度；`HomeTab` 加载候选时应用 10 天与隐藏状态（过期/隐藏只隐藏入口，不删除快照，仍可从记录继续），关闭前先区分「隐藏」（有进度、有备注或未知/损坏数据安全保留）与「放弃」（仅空白无笔记会话走归档清理），首次点击记录待确认状态，3 秒内二次点击不匹配时改为新的待确认而不是执行。`ResumeDraftRecordLoader.closeAction` 与草稿摘要 `lastProgressAt` 改用有效进度时钟。沿用现有文案，无新增本地化键。
+- 验收（2026-12-16）：`ResumeSessionLifecycleTests` 27 个通过（含第 10 天边界前后、查看/改备注不续期、隐藏后新进度重新显示、不同场次互不影响、3 秒内同场/同进度/同操作二次关闭、空白丢弃与有进度/备注/损坏数据隐藏、跨夜两段各 15 分钟共 30 分钟与跨午夜连续一段）；app 构建通过；未做真机与模拟器手动点按核验；B12 还需把分段时长接入记录详情与各计分板保存。
 - 断点：—
 
 ### B12 分段计时
@@ -203,4 +205,5 @@
 | B07 | 2026-12-16 | `a150d14a` | JifenCore 492 通过（新增 `CardSeriesTests` 4）；app 构建通过；`CardSeriesParityTests` 3 与相关 app 套件合计 107 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 共享系列赛模型/对话框、掼蛋与升级多局同记录、过A/手动计胜、撤销/续赛/重置、系列赛比分结算、投屏 `leftSets/rightSets` 与 `cardRound`、记录复盘按 `cardRounds` 分节、旧单局兼容；14 文案 47 语言；未做真机与模拟器手动多局/投屏目视核验 |
 | B08 | 2026-12-16 | `90f71e4f` | JifenCore 496 通过（新增 `UnoSeriesTests` 4）；app 构建通过；`UnoSeriesParityTests` 3 与相关 app 套件合计 347 通过（含 `LocalizationIntegrityTests` 38）；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | UNO 多局系列赛：达标/手动结束面板、下一局清零保留目标分与胜局、按积分结算、撤销本局/撤销重置、续赛与旧快照兼容、`unoSeries`/`winnerPlayerIds` 记录、多局复盘分节、投屏终局与局号徽标、GameOver 系列赛标题；14 文案 47 语言；未做真机与模拟器手动多局/投屏目视核验 |
 | B09 | 2026-12-16 | `9bd2c7be` | `ThreePoolTests` 6 通过；app 构建通过；`SportsSetupDraftTests` 全部通过（含三席设置往返、记录三席/规则还原）；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 三人黑八与车轮战核心规则/流水恢复、个人本机入口与三席设置、车轮战/三人黑八计分板与操作面板、抽球与清台奖励、撤销/下一局/结束、草稿续赛、三席记录与统计适配、投屏三席快照、73 文案 47 语言；房间/小组/协同未开放，旧双人黑八不变；未做真机与模拟器手动点按/投屏目视核验 |
-| B10 | 2026-12-16 | 待提交 | `ResumeSessionLifecycleTests` 21 通过（A/B 交替续赛、49 小时不归档、改备注、损坏只读、旧摘要兼容）；`ScoreboardRecordV4Tests` 108 与 `LocalDataResetCoordinatorTests` 通过；`PersonalRecordsTransportTests`、`PersonalRecordAccessPolicyTests` 40 通过；app 构建通过；JifenCore 496 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 首页停止自动归档普通个人草稿（保留小组/Watch 过期清理）；本地草稿投影与多草稿列表、详情继续原场/结束、草稿备注覆盖层、已完赛统计排除草稿、旧云草稿与未知格式只读、向后兼容摘要字段；6 文案 47 语言；未做真机与模拟器手动点按核验 |
+| B10 | 2026-12-16 | `86af5788` | `ResumeSessionLifecycleTests` 21 通过（A/B 交替续赛、49 小时不归档、改备注、损坏只读、旧摘要兼容）；`ScoreboardRecordV4Tests` 108 与 `LocalDataResetCoordinatorTests` 通过；`PersonalRecordsTransportTests`、`PersonalRecordAccessPolicyTests` 40 通过；app 构建通过；JifenCore 496 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 首页停止自动归档普通个人草稿（保留小组/Watch 过期清理）；本地草稿投影与多草稿列表、详情继续原场/结束、草稿备注覆盖层、已完赛统计排除草稿、旧云草稿与未知格式只读、向后兼容摘要字段；6 文案 47 语言；未做真机与模拟器手动点按核验 |
+| B11 | 2026-12-16 | 待提交 | `ResumeSessionLifecycleTests` 27 通过（第 10 天边界、查看/改备注不续期、隐藏后新进度重现、3 秒二次关闭同场/同进度/同操作、空白丢弃与备注/进度/损坏隐藏、跨夜两段 15+15=30 分钟）；app 构建通过 | 首页 10 天可见窗口与持久隐藏状态、隐藏/放弃分离、二次关闭校验、有效进度时钟、分段累计基础；沿用现有文案；未做真机与模拟器手动点按核验，B12 接入分段展示 |

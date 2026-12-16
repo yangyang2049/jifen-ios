@@ -707,7 +707,7 @@ private struct ResumeBundleAuxiliaryProjection: Decodable {
     let auxiliaryPayload: Data?
 }
 
-private extension ManualScoreboardResumeState {
+extension ManualScoreboardResumeState {
     var hasMeaningfulScoreOrTimerProgress: Bool {
         if totalScoreChanges > 0
             || team1FinalScore != 0

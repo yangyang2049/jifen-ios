@@ -186,9 +186,10 @@ struct HomeTab: View {
     @State private var unfinishedRecord: UnfinishedGameSummary?
     @State private var showNewGameDialog = false
     @State private var showQuickStartEditSheet = false
-    @State private var isDiscardConfirmationPending = false
+    @State private var pendingUnfinishedClose: PendingUnfinishedClose?
     @State private var showDiscardConfirmationToast = false
     @State private var discardConfirmationToken = UUID()
+    @AppStorage(HomeUnfinishedRules.hiddenDefaultsKey) private var hiddenUnfinishedRaw = ""
     @State private var resumeLoadErrorMessage: String?
     @State private var resumeLoadTask: Task<Void, Never>?
     @State private var resumeLoadGeneration = UUID()
@@ -659,6 +660,9 @@ struct HomeTab: View {
         .onChange(of: unfinishedRecord?.recordIdentifier) { _, _ in
             resetDiscardConfirmation()
         }
+        .onChange(of: unfinishedRecord?.lastProgressAt) { _, _ in
+            resetDiscardConfirmation()
+        }
         .alert(
             NSLocalizedString("resume_load_failed_title", value: "Unable to Resume Match", comment: ""),
             isPresented: resumeLoadErrorBinding
@@ -895,8 +899,12 @@ struct HomeTab: View {
                     return
                 }
 
-                unfinishedRecord = outcome.candidate
-                resumeLoadErrorMessage = outcome.candidate == nil && outcome.hasUnreadableEntry
+                let candidate = outcome.candidate
+                let shownCandidate = candidate.flatMap {
+                    isUnfinishedShownOnHome($0) ? $0 : nil
+                }
+                unfinishedRecord = shownCandidate
+                resumeLoadErrorMessage = candidate == nil && outcome.hasUnreadableEntry
                     ? NSLocalizedString(
                         "resume_load_invalid",
                         value: "The saved match is damaged and cannot be resumed.",
@@ -930,6 +938,32 @@ struct HomeTab: View {
         }
         let recordID = ManualResumeSessionStore.recordID(for: sessionID) ?? sessionKey
         return (try? GroupBilliardsPersistence.shared.source(recordID: recordID)) != nil
+    }
+
+    private var isDiscardConfirmationPending: Bool {
+        pendingUnfinishedClose != nil
+    }
+
+    private func isUnfinishedShownOnHome(
+        _ summary: UnfinishedGameSummary,
+        now: Date = Date()
+    ) -> Bool {
+        guard case .resume = summary.source else { return true }
+        return HomeUnfinishedRules.isShownOnHome(
+            recordID: summary.recordIdentifier,
+            progressAt: summary.lastProgressAt,
+            hidden: HomeUnfinishedRules.decodeHidden(hiddenUnfinishedRaw),
+            now: now.timeIntervalSince1970
+        )
+    }
+
+    private func closeAction(for summary: UnfinishedGameSummary) -> UnfinishedCloseAction {
+        switch summary.source {
+        case .linked:
+            return .discard
+        case .resume(let sessionID):
+            return ResumeDraftRecordLoader.closeAction(sessionID: sessionID)
+        }
     }
 
     private func canAccessUnfinishedRecord(_ summary: UnfinishedGameSummary) -> Bool {
@@ -973,18 +1007,31 @@ struct HomeTab: View {
     }
 
     private func handleDiscardUnfinishedGameTap() {
-        guard unfinishedRecord != nil else {
+        guard let unfinishedRecord, canAccessUnfinishedRecord(unfinishedRecord) else {
             resetDiscardConfirmation()
             return
         }
-
-        if isDiscardConfirmationPending {
+        let action = closeAction(for: unfinishedRecord)
+        let now = Date().timeIntervalSince1970
+        if HomeUnfinishedRules.canConfirm(
+            pendingUnfinishedClose,
+            recordID: unfinishedRecord.recordIdentifier,
+            progressAt: unfinishedRecord.lastProgressAt,
+            action: action,
+            now: now
+        ) {
             resetDiscardConfirmation()
-            discardUnfinishedGame()
+            performUnfinishedClose(unfinishedRecord, action: action)
             return
         }
 
-        isDiscardConfirmationPending = true
+        let pending = PendingUnfinishedClose(
+            id: unfinishedRecord.recordIdentifier,
+            progressAt: unfinishedRecord.lastProgressAt,
+            action: action,
+            expiresAt: now + HomeUnfinishedRules.closeTimeout
+        )
+        pendingUnfinishedClose = pending
         let clampedShownCount = max(
             0,
             min(Self.discardConfirmationToastMaximumShownCount, discardConfirmationToastShownCount)
@@ -1007,21 +1054,45 @@ struct HomeTab: View {
 
     private func resetDiscardConfirmation() {
         discardConfirmationToken = UUID()
-        isDiscardConfirmationPending = false
+        pendingUnfinishedClose = nil
         showDiscardConfirmationToast = false
     }
 
-    private func discardUnfinishedGame() {
-        guard let unfinishedRecord, canAccessUnfinishedRecord(unfinishedRecord) else { return }
-        switch unfinishedRecord.source {
+    private func rememberHiddenUnfinished(_ record: UnfinishedGameSummary) {
+        let state = HiddenUnfinishedState(
+            id: record.recordIdentifier,
+            progressAt: record.lastProgressAt
+        )
+        if let raw = HomeUnfinishedRules.encodeHidden(state) {
+            hiddenUnfinishedRaw = raw
+        }
+        if unfinishedRecord?.recordIdentifier == record.recordIdentifier {
+            unfinishedRecord = nil
+        }
+    }
+
+    private func performUnfinishedClose(
+        _ record: UnfinishedGameSummary,
+        action: UnfinishedCloseAction
+    ) {
+        switch record.source {
         case .resume(let sessionId):
+            if action == .hide {
+                rememberHiddenUnfinished(record)
+                AppAnalytics.track(.scoreboardAction, parameters: [
+                    .gameType: .string(record.gameType.analyticsIdentifier),
+                    .actionName: .string("hide_unfinished"),
+                    .result: .string(AnalyticsResult.success.rawValue)
+                ])
+                return
+            }
             Task {
                 do {
                     let disposition = try await AbandonedResumeSessionCoordinator().abandon(
                         sessionID: sessionId
                     )
                     AppAnalytics.track(.scoreboardAction, parameters: [
-                        .gameType: .string(unfinishedRecord.gameType.analyticsIdentifier),
+                        .gameType: .string(record.gameType.analyticsIdentifier),
                         .actionName: .string("discard_unfinished"),
                         .result: .string(AnalyticsResult.success.rawValue)
                     ])
@@ -1034,12 +1105,13 @@ struct HomeTab: View {
                         name: .scoreboardPersistenceFailed,
                         object: nil
                     )
+                    loadUnfinishedRecord()
                 }
             }
         case .linked(let sessionId):
             watchLinkService.leaveSession(sessionId)
             AppAnalytics.track(.scoreboardMenuAction, parameters: [
-                .gameType: .string(unfinishedRecord.gameType.analyticsIdentifier),
+                .gameType: .string(record.gameType.analyticsIdentifier),
                 .actionName: .string("discard_unfinished"),
                 .result: .string(AnalyticsResult.success.rawValue)
             ])

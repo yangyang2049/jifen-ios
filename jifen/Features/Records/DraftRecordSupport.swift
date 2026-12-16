@@ -119,6 +119,66 @@ enum ResumeDraftRecordLoader {
             .first { $0.record.id == recordID }
     }
 
+    static func load(
+        sessionID: UUID,
+        rootURL: URL = ResumeSessionRepository.defaultRootURL(),
+        noteFileURL: URL? = nil
+    ) -> ResumeDraftRecord? {
+        loadAll(rootURL: rootURL, noteFileURL: noteFileURL)
+            .first { $0.sessionId == sessionID }
+    }
+
+    /// Closing a session with real progress (or a note) hides it from Home;
+    /// only a blank session without notes is discarded.
+    static func closeAction(
+        sessionID: UUID,
+        rootURL: URL = ResumeSessionRepository.defaultRootURL(),
+        noteFileURL: URL? = nil
+    ) -> UnfinishedCloseAction {
+        guard let envelope = try? ResumeSessionRepository.loadEnvelope(
+            sessionId: sessionID,
+            rootURL: rootURL
+        ) else {
+            return .hide
+        }
+        if envelope.payloadKind == .manualState {
+            guard let state = try? JSONDecoder().decode(
+                ManualScoreboardResumeState.self,
+                from: envelope.payload
+            ), state.schemaVersion == ManualScoreboardResumeState.currentSchemaVersion else {
+                return .hide
+            }
+            if state.hasMeaningfulScoreOrTimerProgress {
+                return .hide
+            }
+            if DraftRecordNoteStore.note(
+                for: state.recordId,
+                fileURL: noteFileURL
+            ) != nil {
+                return .hide
+            }
+            if DraftRecordNoteStore.note(
+                for: envelope.sessionId.uuidString,
+                fileURL: noteFileURL
+            ) != nil {
+                return .hide
+            }
+            return .discard
+        }
+        do {
+            if try AbandonedResumeRecordBuilder.buildDraft(envelope: envelope) != nil {
+                return .hide
+            }
+            return DraftRecordNoteStore.note(
+                for: envelope.sessionId.uuidString,
+                fileURL: noteFileURL
+            ) != nil ? .hide : .discard
+        } catch {
+            // Unknown or damaged payloads are never destructively discarded.
+            return .hide
+        }
+    }
+
     private static func descriptor(
         for entry: ResumeSessionSummary,
         rootURL: URL,
@@ -134,7 +194,6 @@ enum ResumeDraftRecordLoader {
                 noteFileURL: noteFileURL
             )
         }
-        let lastProgressAt = TimeInterval(entry.updatedAtEpochMilliseconds) / 1_000
         do {
             guard var record = try AbandonedResumeRecordBuilder.buildDraft(
                 envelope: envelope
@@ -151,7 +210,7 @@ enum ResumeDraftRecordLoader {
                 sessionId: entry.sessionId,
                 record: record,
                 readOnly: false,
-                lastProgressAt: lastProgressAt
+                lastProgressAt: DraftProgressClock.lastPlayedAt(for: record)
             )
         } catch {
             // Unsupported payload kinds or unknown snapshot versions keep a

@@ -838,6 +838,308 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         XCTAssertTrue(roundTrip.isReadOnlyDraft)
     }
 
+    func testHomeTenDayWindowUsesOnlyLastRealProgressAndHidesAtBoundary() {
+        let day: TimeInterval = 86_400
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let playedAt = start.timeIntervalSince1970 + 5 * day
+        var record = ScoreboardRecord(
+            id: "a",
+            gameType: .simpleScore,
+            startTime: start,
+            team1Name: "A",
+            team2Name: "B",
+            team1FinalScore: 1,
+            team2FinalScore: 0,
+            totalScoreChanges: 1,
+            status: .draft
+        )
+        record.detailedActions = [
+            DetailedScoreAction(
+                type: .matchStarted,
+                epochMilliseconds: Int64(start.timeIntervalSince1970 * 1_000),
+                scores: [0, 0]
+            ),
+            DetailedScoreAction(
+                type: .scoreChanged,
+                epochMilliseconds: Int64(playedAt * 1_000),
+                scores: [1, 0]
+            ),
+            // Archive checkpoint written later must not renew the clock.
+            DetailedScoreAction(
+                type: .scoreChanged,
+                epochMilliseconds: Int64((playedAt + 3 * day) * 1_000),
+                scores: [1, 0],
+                operationCode: "abandoned_snapshot"
+            )
+        ]
+
+        XCTAssertEqual(DraftProgressClock.lastPlayedAt(for: record), playedAt, accuracy: 0.001)
+        let shownBefore = HomeUnfinishedRules.isShownOnHome(
+            recordID: record.id,
+            progressAt: playedAt,
+            hidden: nil,
+            now: playedAt + 10 * day - 0.001
+        )
+        let shownAtBoundary = HomeUnfinishedRules.isShownOnHome(
+            recordID: record.id,
+            progressAt: playedAt,
+            hidden: nil,
+            now: playedAt + 10 * day
+        )
+        XCTAssertTrue(shownBefore)
+        XCTAssertFalse(shownAtBoundary)
+        XCTAssertEqual(HomeUnfinishedRules.homeWindow, 10 * day)
+    }
+
+    func testHomeHiddenStateHidesUntilNewProgressOrAnotherRecord() {
+        let playedAt = 1_700_000_000.0
+        let hidden = HiddenUnfinishedState(id: "a", progressAt: playedAt)
+        XCTAssertFalse(HomeUnfinishedRules.isShownOnHome(
+            recordID: "a", progressAt: playedAt, hidden: hidden, now: playedAt + 60
+        ))
+        XCTAssertFalse(HomeUnfinishedRules.isShownOnHome(
+            recordID: "a", progressAt: playedAt - 1, hidden: hidden, now: playedAt + 60
+        ))
+        XCTAssertTrue(HomeUnfinishedRules.isShownOnHome(
+            recordID: "a", progressAt: playedAt + 1, hidden: hidden, now: playedAt + 60
+        ))
+        XCTAssertTrue(HomeUnfinishedRules.isShownOnHome(
+            recordID: "b", progressAt: playedAt, hidden: hidden, now: playedAt + 60
+        ))
+        let decoded = HomeUnfinishedRules.decodeHidden(
+            HomeUnfinishedRules.encodeHidden(hidden) ?? ""
+        )
+        XCTAssertEqual(decoded, hidden)
+    }
+
+    func testHomeCloseConfirmationRequiresSameRecordProgressActionWithinThreeSeconds() {
+        let now = 1_700_000_000.0
+        let pending = PendingUnfinishedClose(
+            id: "a",
+            progressAt: now,
+            action: .hide,
+            expiresAt: now + HomeUnfinishedRules.closeTimeout
+        )
+        XCTAssertEqual(HomeUnfinishedRules.closeTimeout, 3)
+        XCTAssertFalse(HomeUnfinishedRules.canConfirm(
+            nil, recordID: "a", progressAt: now, action: .hide, now: now
+        ))
+        XCTAssertTrue(HomeUnfinishedRules.canConfirm(
+            pending, recordID: "a", progressAt: now, action: .hide, now: now + 2.999
+        ))
+        XCTAssertFalse(HomeUnfinishedRules.canConfirm(
+            pending, recordID: "a", progressAt: now, action: .hide, now: now + 3
+        ))
+        XCTAssertFalse(HomeUnfinishedRules.canConfirm(
+            pending, recordID: "b", progressAt: now, action: .hide, now: now + 1
+        ))
+        XCTAssertFalse(HomeUnfinishedRules.canConfirm(
+            pending, recordID: "a", progressAt: now + 1, action: .hide, now: now + 1
+        ))
+        XCTAssertFalse(HomeUnfinishedRules.canConfirm(
+            pending, recordID: "a", progressAt: now, action: .discard, now: now + 1
+        ))
+        let discardPending = PendingUnfinishedClose(
+            id: "a",
+            progressAt: now,
+            action: .discard,
+            expiresAt: now + HomeUnfinishedRules.closeTimeout
+        )
+        XCTAssertTrue(HomeUnfinishedRules.canConfirm(
+            discardPending, recordID: "a", progressAt: now, action: .discard, now: now + 1
+        ))
+        XCTAssertFalse(HomeUnfinishedRules.canConfirm(
+            discardPending, recordID: "a", progressAt: now, action: .hide, now: now + 1
+        ))
+    }
+
+    func testHomeCloseActionHidesProgressAndNotesButDiscardsBlankOnly() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let resumeRoot = root.appendingPathComponent("resume")
+        let noteURL = root.appendingPathComponent("draft-notes.json")
+        let blank = try manualEnvelope(score: 0, totalScoreChanges: 0)
+        let scored = try manualEnvelope(score: 2, totalScoreChanges: 1)
+        for envelope in [blank, scored] {
+            try ResumeSessionRepository.saveManualPayload(
+                sessionId: envelope.sessionId, gameType: envelope.gameType,
+                startedAtEpochMilliseconds: envelope.startedAtEpochMilliseconds,
+                participants: envelope.participants, scoreSummary: envelope.scoreSummary,
+                payload: envelope.payload, rootURL: resumeRoot,
+                updatedAtEpochMilliseconds: envelope.updatedAtEpochMilliseconds
+            )
+        }
+        XCTAssertEqual(
+            ResumeDraftRecordLoader.closeAction(
+                sessionID: blank.sessionId, rootURL: resumeRoot, noteFileURL: noteURL
+            ),
+            .discard
+        )
+        XCTAssertEqual(
+            ResumeDraftRecordLoader.closeAction(
+                sessionID: scored.sessionId, rootURL: resumeRoot, noteFileURL: noteURL
+            ),
+            .hide
+        )
+
+        // A note turns an otherwise blank session into user content to keep.
+        try DraftRecordNoteStore.setNote(
+            "keep me",
+            for: blank.sessionId.uuidString,
+            fileURL: noteURL
+        )
+        XCTAssertEqual(
+            ResumeDraftRecordLoader.closeAction(
+                sessionID: blank.sessionId, rootURL: resumeRoot, noteFileURL: noteURL
+            ),
+            .hide
+        )
+
+        // Damaged/unknown payloads are hidden, never destructively discarded.
+        let brokenSession = UUID()
+        try ResumeSessionRepository.saveManualPayload(
+            sessionId: brokenSession, gameType: .simpleScore,
+            startedAtEpochMilliseconds: 100_000,
+            participants: participants, scoreSummary: "",
+            payload: Data("broken".utf8), rootURL: resumeRoot,
+            updatedAtEpochMilliseconds: 101_000
+        )
+        XCTAssertEqual(
+            ResumeDraftRecordLoader.closeAction(
+                sessionID: brokenSession, rootURL: resumeRoot, noteFileURL: noteURL
+            ),
+            .hide
+        )
+    }
+
+    func testDraftProgressDoesNotRenewOnViewOrNoteButReappearsWithNewScore() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let resumeRoot = root.appendingPathComponent("resume")
+        let noteURL = root.appendingPathComponent("draft-notes.json")
+        let day: Int64 = 86_400_000
+        let startMs: Int64 = 1_700_000_000_000
+        let firstProgressMs = startMs + 15 * 60 * 1_000
+        let sessionID = UUID()
+
+        let source = ScoreboardRecord(
+            id: sessionID.uuidString,
+            gameType: .simpleScore,
+            startTime: Date(timeIntervalSince1970: Double(startMs) / 1_000),
+            team1Name: "A",
+            team2Name: "B",
+            team1FinalScore: 1,
+            team2FinalScore: 0,
+            detailedActions: [
+                DetailedScoreAction(
+                    type: .matchStarted,
+                    epochMilliseconds: startMs,
+                    scores: [0, 0]
+                ),
+                DetailedScoreAction(
+                    type: .scoreChanged,
+                    epochMilliseconds: firstProgressMs,
+                    scores: [1, 0]
+                )
+            ],
+            totalScoreChanges: 1,
+            projectConfiguration: [
+                ScoreboardRecordConfiguration.Key.scoreCoreGameType: AnyCodable(
+                    ScoreCore.GameType.simpleScore.rawValue
+                )
+            ],
+            status: .draft
+        )
+        var state = ManualScoreboardResumeState(record: source, scoreCoreGameType: .simpleScore)
+        func save(updatedAtMs: Int64) throws {
+            try ResumeSessionRepository.saveManualPayload(
+                sessionId: sessionID, gameType: .simpleScore,
+                startedAtEpochMilliseconds: startMs,
+                participants: participants, scoreSummary: "\(state.team1FinalScore) : 0",
+                payload: try JSONEncoder().encode(state), rootURL: resumeRoot,
+                updatedAtEpochMilliseconds: updatedAtMs
+            )
+        }
+        try save(updatedAtMs: firstProgressMs)
+
+        var summary = try XCTUnwrap(
+            ResumeDraftRecordLoader.summaries(rootURL: resumeRoot, noteFileURL: noteURL).first
+        )
+        XCTAssertEqual(summary.lastProgressAt ?? 0, Double(firstProgressMs) / 1_000, accuracy: 0.001)
+        let hidden = HiddenUnfinishedState(
+            id: summary.id,
+            progressAt: summary.lastProgressAt ?? 0
+        )
+        let laterViewMs = firstProgressMs + day
+        try DraftRecordNoteStore.setNote("note only", for: summary.id, fileURL: noteURL)
+        try save(updatedAtMs: laterViewMs)
+
+        summary = try XCTUnwrap(
+            ResumeDraftRecordLoader.summaries(rootURL: resumeRoot, noteFileURL: noteURL).first
+        )
+        XCTAssertEqual(summary.lastProgressAt ?? 0, Double(firstProgressMs) / 1_000, accuracy: 0.001)
+        XCTAssertFalse(HomeUnfinishedRules.isShownOnHome(
+            recordID: summary.id,
+            progressAt: summary.lastProgressAt ?? 0,
+            hidden: hidden,
+            now: Double(laterViewMs) / 1_000 + 60
+        ))
+
+        // New real progress shows the match again even though it was hidden.
+        let secondProgressMs = laterViewMs + day
+        state.team1FinalScore = 2
+        state.totalScoreChanges = 2
+        state.detailedActions?.append(DetailedScoreAction(
+            type: .scoreChanged,
+            epochMilliseconds: secondProgressMs,
+            scores: [2, 0]
+        ))
+        try save(updatedAtMs: secondProgressMs)
+        summary = try XCTUnwrap(
+            ResumeDraftRecordLoader.summaries(rootURL: resumeRoot, noteFileURL: noteURL).first
+        )
+        XCTAssertEqual(summary.lastProgressAt ?? 0, Double(secondProgressMs) / 1_000, accuracy: 0.001)
+        XCTAssertTrue(HomeUnfinishedRules.isShownOnHome(
+            recordID: summary.id,
+            progressAt: summary.lastProgressAt ?? 0,
+            hidden: hidden,
+            now: Double(secondProgressMs) / 1_000 + 60
+        ))
+    }
+
+    func testPlaySegmentsExcludeOvernightGapAndSumFifteenPlusFifteen() {
+        let minute: Int64 = 60_000
+        let start = Int64(1_766_000_000_000)
+        var clock = PlaySegmentClock(startAtMs: start)
+        clock.resume(atMilliseconds: start)
+        clock.recordProgress(atMilliseconds: start + 15 * minute, from: 1, to: 2)
+        XCTAssertEqual(clock.segments.count, 1)
+        XCTAssertEqual(clock.totalActiveDuration, 15 * 60, accuracy: 0.001)
+
+        // Viewing/editing later without progress adds no time.
+        clock.resume(atMilliseconds: start + 12 * 60 * minute)
+        clock.clearPendingResume()
+        XCTAssertEqual(clock.totalActiveMs, 15 * minute)
+
+        // Next morning: a new 15-minute segment, not the overnight gap.
+        let nextMorning = start + 12 * 60 * minute + 30 * minute
+        clock.resume(atMilliseconds: nextMorning)
+        clock.recordProgress(atMilliseconds: nextMorning + 15 * minute, from: 2, to: 3)
+        XCTAssertEqual(clock.segments.count, 2)
+        XCTAssertEqual(clock.segments[0].activeMs, 15 * minute)
+        XCTAssertEqual(clock.segments[1].activeMs, 15 * minute)
+        XCTAssertEqual(clock.totalActiveMs, 30 * minute)
+        XCTAssertEqual(clock.totalActiveDuration, 30 * 60, accuracy: 0.001)
+
+        // Continuous play across midnight stays one segment.
+        var midnight = PlaySegmentClock(startAtMs: start)
+        midnight.resume(atMilliseconds: start)
+        midnight.recordProgress(atMilliseconds: start + 10 * minute, from: 0, to: 1)
+        midnight.recordProgress(atMilliseconds: start + 20 * minute, from: 0, to: 2)
+        XCTAssertEqual(midnight.segments.count, 1)
+        XCTAssertEqual(midnight.totalActiveMs, 20 * minute)
+    }
+
     private var participants: [SessionParticipant] {
         [
             .init(id: TeamID.team0.rawValue, name: "A", role: "team"),

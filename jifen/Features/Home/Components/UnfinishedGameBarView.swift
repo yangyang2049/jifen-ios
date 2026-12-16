@@ -17,6 +17,8 @@ struct UnfinishedGameSummary: Sendable {
     let matchTitle: String
     let linkStatusText: String?
     let linkedSetupResult: SportsSetupResult?
+    /// Last real progress time used by the ten-day Home visibility window.
+    let lastProgressAt: TimeInterval
 
     var recordIdentifier: String {
         switch source {
@@ -46,6 +48,7 @@ struct UnfinishedGameSummary: Sendable {
                 ResumeSessionEnvelope.self,
                 from: envelopeData
               ) else { return nil }
+        lastProgressAt = Self.effectiveProgressAt(envelope: envelope)
         if envelope.payloadKind == .manualState {
             scoreText = envelope.scoreSummary
             return
@@ -129,6 +132,7 @@ struct UnfinishedGameSummary: Sendable {
         source = .linked(descriptor.handle.sessionId)
         gameType = appGameType
         exactScoreCoreGameType = descriptor.gameType
+        lastProgressAt = Date().timeIntervalSince1970
         let names = descriptor.setup.participantNames
 
         switch descriptor.snapshot {
@@ -188,6 +192,15 @@ struct UnfinishedGameSummary: Sendable {
         }
         linkStatusText = "\(linkMode) · \(connection)"
         linkedSetupResult = Self.linkedSetupResult(descriptor)
+    }
+
+    nonisolated static func effectiveProgressAt(
+        envelope: ResumeSessionEnvelope
+    ) -> TimeInterval {
+        if let draft = try? AbandonedResumeRecordBuilder.buildDraft(envelope: envelope) {
+            return DraftProgressClock.lastPlayedAt(for: draft)
+        }
+        return TimeInterval(envelope.startedAtEpochMilliseconds) / 1_000
     }
 
     nonisolated static func matchTitle(
