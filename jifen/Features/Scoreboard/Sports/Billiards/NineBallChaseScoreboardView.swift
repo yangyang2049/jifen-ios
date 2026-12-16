@@ -129,18 +129,18 @@ struct NineBallChaseScoreboardView: View {
     @State private var editPlayerNames: [String] = []
     @State private var editPlayerScores: [String] = []
     @State private var activeChasePlayer: Int?
-    @State private var pendingTransfer: NineBallPendingTransfer?
-    @State private var correctingSmallGoldPayer = false
     @State private var penaltyPlayer: Int?
     @State private var roomPenaltyRules: NineBallPenaltyRules?
+    @State private var pendingTransfer: NineBallPendingTransfer?
+    @State private var correctingSmallGoldPayer = false
     @State private var showRules = false
     @State private var showBreakerPicker = false
     @State private var showBreakerIntro = false
-    @State private var exitConfirmDeadline: Date?
-    @State private var showToast: Bool
     @State private var showOpeningBreakerDialog = false
     @State private var openingBreakerEligible = false
     @State private var openingBreakerTask: Task<Void, Never>?
+    @State private var exitConfirmDeadline: Date?
+    @State private var showToast: Bool
     @State private var toastMessage: String
     @State private var chromeVisible = true
     @State private var immersiveGeneration = 0
@@ -162,8 +162,6 @@ struct NineBallChaseScoreboardView: View {
             || showOpeningBreakerDialog || showBreakerIntro
     }
 
-    private var canShowOpeningBreakerCue: Bool {
-        openingBreakerEligible && !showEditPanel && !scoringLocked && state.canChooseOpeningBreaker
     /// Rooms carry penalty rules in labels; local sessions carry them in config.
     private var storedPenaltyRules: NineBallPenaltyRules? {
         room != nil ? (roomPenaltyRules ?? state.config.penaltyRules) : state.config.penaltyRules
@@ -193,6 +191,8 @@ struct NineBallChaseScoreboardView: View {
         }
     }
 
+    private var canShowOpeningBreakerCue: Bool {
+        openingBreakerEligible && !showEditPanel && !scoringLocked && state.canChooseOpeningBreaker
     }
 
     private var shouldShowChrome: Bool {
@@ -329,6 +329,11 @@ struct NineBallChaseScoreboardView: View {
         _showGameOverDialog = State(initialValue: showFinished)
         _initialParticipantSelections = State(initialValue: initialResumeSessionId == nil ? (initialSetup?.participantSelections ?? [:]) : nil)
         _watchSessionId = State(initialValue: initialSetup?.linkedWatchSessionId)
+        _openingBreakerEligible = State(initialValue: room == nil
+            && initialResumeSessionId == nil
+            && initialSetup?.linkedWatchSessionId == nil
+            && initialSetup?.startOnWatch != true
+            && initial.ruleVersion >= 2)
     }
 
     private var state: NineBallChaseState { sessionStore.state }
@@ -342,11 +347,6 @@ struct NineBallChaseScoreboardView: View {
             ?? scene?.windows.first?.safeAreaInsets
             ?? .zero
     }
-        _openingBreakerEligible = State(initialValue: room == nil
-            && initialResumeSessionId == nil
-            && initialSetup?.linkedWatchSessionId == nil
-            && initialSetup?.startOnWatch != true
-            && initial.ruleVersion >= 2)
 
     private func nineBallGridRows(containerSize: CGSize) -> [[Int]] {
         ScoreboardPlayerGridLayout.nineBallRows(
@@ -555,29 +555,6 @@ struct NineBallChaseScoreboardView: View {
                 nineBallActionDialog(player: player)
                     .zIndex(NineBallScoreboardLayerZIndex.chaseDialog)
             }
-            if let pending = pendingTransfer {
-                nineBallTransferDialog(pending)
-                    .zIndex(NineBallScoreboardLayerZIndex.transferDialog)
-            }
-            if showBreakerPicker {
-                nineBallBreakerDialog
-                    .zIndex(NineBallScoreboardLayerZIndex.breakerPicker)
-            }
-            if showBreakerIntro {
-                nineBallBreakerIntro
-                    .zIndex(NineBallScoreboardLayerZIndex.breakerIntro)
-            }
-            if showToast {
-                ToastView(message: toastMessage)
-                    .allowsHitTesting(false)
-                    .zIndex(NineBallScoreboardLayerZIndex.toast)
-            }
-        }
-        .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
-        .animation(.easeInOut(duration: 0.2), value: activeChasePlayer)
-        .ignoresSafeArea(.all)
-        .simultaneousGesture(TapGesture().onEnded { revealImmersiveChrome() })
-        .simultaneousGesture(LongPressGesture(minimumDuration: 0.55).onEnded { _ in
             if let player = penaltyPlayer {
                 NineBallPenaltyPanelView(
                     player: player,
@@ -597,14 +574,14 @@ struct NineBallChaseScoreboardView: View {
                 )
                 .zIndex(NineBallScoreboardLayerZIndex.penaltyDialog)
             }
-            guard !showEditPanel, !hasChaseDialog else { return }
-            showMenu = true
-            revealImmersiveChrome()
-        })
-        .simultaneousGesture(DragGesture(minimumDistance: 36).onEnded { value in
-            guard room == nil, !scoringLocked,
-                  NineBallUndoPolicy.isAllowed(
-                    finished: state.finished,
+            if let pending = pendingTransfer {
+                nineBallTransferDialog(pending)
+                    .zIndex(NineBallScoreboardLayerZIndex.transferDialog)
+            }
+            if showBreakerPicker {
+                nineBallBreakerDialog
+                    .zIndex(NineBallScoreboardLayerZIndex.breakerPicker)
+            }
             if showOpeningBreakerDialog {
                 NineBallOpeningBreakerDialog(
                     names: (0..<state.playerCount).map(playerName),
@@ -614,6 +591,29 @@ struct NineBallChaseScoreboardView: View {
                 }
                 .zIndex(NineBallScoreboardLayerZIndex.openingBreaker)
             }
+            if showBreakerIntro {
+                nineBallBreakerIntro
+                    .zIndex(NineBallScoreboardLayerZIndex.breakerIntro)
+            }
+            if showToast {
+                ToastView(message: toastMessage)
+                    .allowsHitTesting(false)
+                    .zIndex(NineBallScoreboardLayerZIndex.toast)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
+        .animation(.easeInOut(duration: 0.2), value: activeChasePlayer)
+        .ignoresSafeArea(.all)
+        .simultaneousGesture(TapGesture().onEnded { revealImmersiveChrome() })
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.55).onEnded { _ in
+            guard !showEditPanel, !hasChaseDialog else { return }
+            showMenu = true
+            revealImmersiveChrome()
+        })
+        .simultaneousGesture(DragGesture(minimumDistance: 36).onEnded { value in
+            guard room == nil, !scoringLocked,
+                  NineBallUndoPolicy.isAllowed(
+                    finished: state.finished,
                     gameOverPresented: showGameOverDialog
                   ),
                   !showEditPanel,
@@ -657,6 +657,13 @@ struct NineBallChaseScoreboardView: View {
                !UserDefaults.standard.bool(forKey: "nineBall14710BreakerIntroSeen") {
                 showBreakerIntro = true
             }
+            if openingBreakerEligible, !showBreakerIntro {
+                scheduleOpeningBreakerPicker()
+            }
+        }
+        .onDisappear {
+            openingBreakerTask?.cancel()
+            openingBreakerTask = nil
         }
         .onChange(of: preferences.scoreboardRevision) { _, _ in
             appearance = .current(styleID: typographySession.styleID)
@@ -666,8 +673,10 @@ struct NineBallChaseScoreboardView: View {
         .onChange(of: showMenu) { _, _ in updateImmersiveForBlocking() }
         .onChange(of: showDisplaySettings) { _, _ in updateImmersiveForBlocking() }
         .onChange(of: activeChasePlayer) { _, _ in updateImmersiveForBlocking() }
+        .onChange(of: penaltyPlayer) { _, _ in updateImmersiveForBlocking() }
         .onChange(of: pendingTransfer) { _, _ in updateImmersiveForBlocking() }
         .onChange(of: showBreakerPicker) { _, _ in updateImmersiveForBlocking() }
+        .onChange(of: showOpeningBreakerDialog) { _, _ in updateImmersiveForBlocking() }
         .onChange(of: showBreakerIntro) { _, _ in updateImmersiveForBlocking() }
         .onChange(of: typographySession.effectivePreference) { _, _ in
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
@@ -677,17 +686,11 @@ struct NineBallChaseScoreboardView: View {
             guard let match = NineBallRoomRules().match(root) else { return }
             sessionStore.installRoomProjection(match)
             playerNames = match.playerNames
+            roomPenaltyRules = NineBallRoomRules().penaltyRules(root)
         }
         .onChange(of: state.finished) { _, finished in
             guard room == nil else { return }
             if finished {
-            if openingBreakerEligible, !showBreakerIntro {
-                scheduleOpeningBreakerPicker()
-            }
-        }
-        .onDisappear {
-            openingBreakerTask?.cancel()
-            openingBreakerTask = nil
                 showGameOverDialog = true
             }
         }
@@ -696,11 +699,14 @@ struct NineBallChaseScoreboardView: View {
                 self.pendingTransfer = nil
                 showNineBallRetryToast()
             }
+            if !newState.canChooseOpeningBreaker {
+                openingBreakerTask?.cancel()
+                openingBreakerTask = nil
+                showOpeningBreakerDialog = false
+            }
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
-        .onChange(of: penaltyPlayer) { _, _ in updateImmersiveForBlocking() }
         }
         .onChange(of: sessionStore.persistenceFailureSignal) { _, signal in
-        .onChange(of: showOpeningBreakerDialog) { _, _ in updateImmersiveForBlocking() }
             if signal > 0 {
                 showNineBallToast(NSLocalizedString("scoreboard_save_failed", value: "保存失败，请稍后重试", comment: ""))
             }
@@ -710,7 +716,6 @@ struct NineBallChaseScoreboardView: View {
                   let remote = update.snapshot.nineBallState else { return }
             if update.beginsMatch(after: previous) {
                 let previousRecordID = recordID
-            roomPenaltyRules = NineBallRoomRules().penaltyRules(root)
                 startedAt = Date()
                 recordID = ScoreboardRecordIdentity.next(prefix: GameType.nineBall.canonicalScoreboardIdentifier)
                 sessionStore = sessionStore.makeLinkedMatchStore(state: remote, startedAt: startedAt, recordID: recordID)
@@ -720,14 +725,10 @@ struct NineBallChaseScoreboardView: View {
                 editPlayerNames.removeAll()
                 editPlayerScores.removeAll()
                 activeChasePlayer = nil
+                penaltyPlayer = nil
                 pendingTransfer = nil
                 correctingSmallGoldPayer = false
                 showBreakerPicker = false
-            if !newState.canChooseOpeningBreaker {
-                openingBreakerTask?.cancel()
-                openingBreakerTask = nil
-                showOpeningBreakerDialog = false
-            }
                 showBreakerIntro = remote.usesRackRules && !UserDefaults.standard.bool(forKey: "nineBall14710BreakerIntroSeen")
                 showEditPanel = false
             }
@@ -749,7 +750,6 @@ struct NineBallChaseScoreboardView: View {
         .onDisappear {
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
             let skipSave = watchSessionId != nil
-                penaltyPlayer = nil
             if let watchSessionId { watchLinkService.detachPage(sessionId: watchSessionId) }
             if !skipSave {
                 sessionStore.flush {
@@ -1059,6 +1059,22 @@ struct NineBallChaseScoreboardView: View {
                                 .disabled(scoringLocked || state.finished)
                                 .accessibilityIdentifier("nine_ball_action_handoff")
                             }
+                            if penaltyPanelEnabled {
+                                Button {
+                                    VibrationManager.shared.vibrateLight()
+                                    activeChasePlayer = nil
+                                    penaltyPlayer = player
+                                } label: {
+                                    Label(NineBallPenaltyStrings.title, systemImage: "exclamationmark.triangle")
+                                        .font(.system(size: 15, weight: .medium))
+                                        .frame(maxWidth: .infinity, minHeight: 48)
+                                        .foregroundStyle(.white)
+                                        .background(Color(hex: "D64F4F").opacity(0.35), in: RoundedRectangle(cornerRadius: 11))
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(scoringLocked || state.finished)
+                                .accessibilityIdentifier("nine_ball_action_penalty")
+                            }
                         }
                         .padding(.horizontal, 16)
                         .padding(.bottom, 12)
@@ -1098,22 +1114,6 @@ struct NineBallChaseScoreboardView: View {
         }
     }
 
-                            if penaltyPanelEnabled {
-                                Button {
-                                    VibrationManager.shared.vibrateLight()
-                                    activeChasePlayer = nil
-                                    penaltyPlayer = player
-                                } label: {
-                                    Label(NineBallPenaltyStrings.title, systemImage: "exclamationmark.triangle")
-                                        .font(.system(size: 15, weight: .medium))
-                                        .frame(maxWidth: .infinity, minHeight: 48)
-                                        .foregroundStyle(.white)
-                                        .background(Color(hex: "D64F4F").opacity(0.35), in: RoundedRectangle(cornerRadius: 11))
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(scoringLocked || state.finished)
-                                .accessibilityIdentifier("nine_ball_action_penalty")
-                            }
     private func nineBallActionButton(_ kind: NineBallChaseKind, player: Int) -> some View {
         Button {
             VibrationManager.shared.vibrateLight()
@@ -1240,6 +1240,9 @@ struct NineBallChaseScoreboardView: View {
             nineBallPrimaryButton(NSLocalizedString("got_it", value: "知道了", comment: "")) {
                 UserDefaults.standard.set(true, forKey: "nineBall14710BreakerIntroSeen")
                 showBreakerIntro = false
+                if openingBreakerEligible {
+                    scheduleOpeningBreakerPicker()
+                }
             }
             .accessibilityIdentifier("nine_ball_breaker_intro_ack")
             .padding(.horizontal, 18)
@@ -1285,9 +1288,6 @@ struct NineBallChaseScoreboardView: View {
         }
     }
 
-                if openingBreakerEligible {
-                    scheduleOpeningBreakerPicker()
-                }
     private func nineBallTransferDialog(_ pending: NineBallPendingTransfer) -> some View {
         let preview = NineBallChaseReducer().reduce(state: state, intent: pending.intent, at: 0)
         let deltas = (0..<state.playerCount).map { preview.state.playerPoints[$0] - state.playerPoints[$0] }
@@ -1683,6 +1683,14 @@ struct NineBallChaseScoreboardView: View {
                 for event in events {
                     switch event {
                     case .chaseApplied(let player, let scorePlayer, let kind, let delta):
+                        let payload: String? = penalty.flatMap { item -> String? in
+                            let fields: [String: Any] = [
+                                "penaltyAmount": item.amount, "penaltyReceiver": item.receiver.rawValue,
+                                "blackNine": item.blackNine, "penaltyName": item.name
+                            ]
+                            return (try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]))
+                                .flatMap { String(data: $0, encoding: .utf8) }
+                        }
                         recordLocalAction(nineBallDetailedAction(
                             type: kind == .foul ? .foul : .scoreChanged,
                             team: RecordTeam.allCases.indices.contains(scorePlayer)
@@ -1703,6 +1711,12 @@ struct NineBallChaseScoreboardView: View {
                         ]
                         if let payer { payload["payer"] = payer }
                         if let continuePlayer { payload["continuePlayer"] = continuePlayer }
+                        if let penalty {
+                            payload["penaltyAmount"] = penalty.amount
+                            payload["penaltyReceiver"] = penalty.receiver.rawValue
+                            payload["blackNine"] = penalty.blackNine
+                            payload["penaltyName"] = penalty.name
+                        }
                         let payloadString = (try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]))
                             .flatMap { String(data: $0, encoding: .utf8) }
                         let summary: String
@@ -1727,14 +1741,6 @@ struct NineBallChaseScoreboardView: View {
                         ))
                         showNineBallToast(summary)
                     case .breakerChanged(let player):
-                        let payload: String? = penalty.flatMap { item -> String? in
-                            let fields: [String: Any] = [
-                                "penaltyAmount": item.amount, "penaltyReceiver": item.receiver.rawValue,
-                                "blackNine": item.blackNine, "penaltyName": item.name
-                            ]
-                            return (try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]))
-                                .flatMap { String(data: $0, encoding: .utf8) }
-                        }
                         let summary = String.localizedStringWithFormat(
                             NSLocalizedString("nine_ball_breaker_changed_format", value: "本局改为%@开球", comment: ""), playerName(player)
                         )
@@ -1751,12 +1757,6 @@ struct NineBallChaseScoreboardView: View {
                         recordLocalAction(nineBallDetailedAction(type: type, code: type == .reset ? "reset" : "nine_ball_edit"))
                         if writesLocalHistory, case .adminCorrect = intent {
                             playerNames = (0..<4).map { next.resolvedName(at: $0, fallback: playerNames[safe: $0]) }
-                        if let penalty {
-                            payload["penaltyAmount"] = penalty.amount
-                            payload["penaltyReceiver"] = penalty.receiver.rawValue
-                            payload["blackNine"] = penalty.blackNine
-                            payload["penaltyName"] = penalty.name
-                        }
                             sessionStore.updateParticipants((0..<next.playerCount).map {
                                 .init(id: "player_\($0 + 1)", name: playerNames[$0], role: "player")
                             })
@@ -1990,6 +1990,35 @@ struct NineBallChaseScoreboardView: View {
         playerNames = (0..<4).map { state.resolvedName(at: $0, fallback: playerNames[safe: $0]) }
     }
 
+    private func scheduleOpeningBreakerPicker() {
+        openingBreakerTask?.cancel()
+        openingBreakerTask = nil
+        guard openingBreakerEligible, room == nil, state.canChooseOpeningBreaker else { return }
+        openingBreakerTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            guard !Task.isCancelled, openingBreakerEligible, state.canChooseOpeningBreaker,
+                  !showBreakerIntro, !showOpeningBreakerDialog, !showMenu, !showEditPanel,
+                  !showRules, !showGameOverDialog, !showDisplaySettings else { return }
+            openOpeningBreakerPicker()
+        }
+    }
+
+    private func openOpeningBreakerPicker() {
+        guard openingBreakerEligible, room == nil, state.canChooseOpeningBreaker,
+              !showOpeningBreakerDialog else { return }
+        openingBreakerTask?.cancel()
+        openingBreakerTask = nil
+        showOpeningBreakerDialog = true
+    }
+
+    private func chooseOpeningBreaker(_ player: Int) {
+        guard showOpeningBreakerDialog else { return }
+        if openingBreakerEligible, state.canChooseOpeningBreaker, player != state.breakerPlayer {
+            send(.setOpeningBreaker(player: player))
+        }
+        showOpeningBreakerDialog = false
+    }
+
     private func startNewMatch() {
         let previousIdentityRecord = recordID
         guard !scoringLocked, !isStartingNewMatch else { return }
@@ -2029,35 +2058,6 @@ struct NineBallChaseScoreboardView: View {
                 reducer: NineBallChaseReducer(),
                 participants: activeNames.indices.map {
                     .init(id: "player_\($0 + 1)", name: activeNames[$0], role: "player")
-    private func scheduleOpeningBreakerPicker() {
-        openingBreakerTask?.cancel()
-        openingBreakerTask = nil
-        guard openingBreakerEligible, room == nil, state.canChooseOpeningBreaker else { return }
-        openingBreakerTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_200_000_000)
-            guard !Task.isCancelled, openingBreakerEligible, state.canChooseOpeningBreaker,
-                  !showBreakerIntro, !showOpeningBreakerDialog, !showMenu, !showEditPanel,
-                  !showRules, !showGameOverDialog, !showDisplaySettings else { return }
-            openOpeningBreakerPicker()
-        }
-    }
-
-    private func openOpeningBreakerPicker() {
-        guard openingBreakerEligible, room == nil, state.canChooseOpeningBreaker,
-              !showOpeningBreakerDialog else { return }
-        openingBreakerTask?.cancel()
-        openingBreakerTask = nil
-        showOpeningBreakerDialog = true
-    }
-
-    private func chooseOpeningBreaker(_ player: Int) {
-        guard showOpeningBreakerDialog else { return }
-        if openingBreakerEligible, state.canChooseOpeningBreaker, player != state.breakerPlayer {
-            send(.setOpeningBreaker(player: player))
-        }
-        showOpeningBreakerDialog = false
-    }
-
                 },
                 startedAt: newStartedAt,
                 recordID: newRecordID
@@ -2078,6 +2078,7 @@ struct NineBallChaseScoreboardView: View {
                 editPlayerNames.removeAll()
                 editPlayerScores.removeAll()
                 activeChasePlayer = nil
+                penaltyPlayer = nil
                 pendingTransfer = nil
                 correctingSmallGoldPayer = false
                 showBreakerPicker = false
@@ -2117,7 +2118,6 @@ struct NineBallChaseScoreboardView: View {
         )
         let displayPlayers = (0..<state.playerCount).map { index in
             ScoreboardDisplayPlayer(
-                penaltyPlayer = nil
                 id: "player_\(index)",
                 name: playerName(index),
                 score: state.playerPoints[index],
@@ -2143,6 +2143,7 @@ struct NineBallChaseScoreboardView: View {
                 "chaseHandoffEnabled": .boolean(state.config.handoffEnabled),
                 "chaseTotalRacks": .integer(state.config.totalRacks),
                 "chaseRackFouls": .integers(state.rackFouls),
+                "chasePenaltyRules": .string((roomPenaltyRules ?? state.config.penaltyRules)?.jsonString ?? ""),
                 "chasePlayerCount": .integer(state.playerCount),
                 "chasePlayerNames": .strings((0..<state.playerCount).map(playerName)),
                 "chasePoints": .integerMap([
@@ -2182,7 +2183,6 @@ struct NineBallChaseScoreboardView: View {
             fontCode: typographySession.effectivePreference.font.rawValue
         )
         compact.externalState?.appearance.fontSizeMultipliers = multipliers
-                "chasePenaltyRules": .string((roomPenaltyRules ?? state.config.penaltyRules)?.jsonString ?? ""),
         return compact
     }
     @discardableResult
@@ -2264,13 +2264,6 @@ struct NineBallChaseScoreboardView: View {
     }
 }
 
-private extension String {
-    var nonEmpty: String? { isEmpty ? nil : self }
-}
-
-private extension Array {
-    subscript(safe index: Index) -> Element? { indices.contains(index) ? self[index] : nil }
-}
 private struct NineBallOpeningBreakerDialog: View {
     let names: [String]
     let breaker: Int
@@ -2442,3 +2435,10 @@ private struct NineBallOpeningBreakerDialog: View {
     }
 }
 
+private extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
+}
+
+private extension Array {
+    subscript(safe index: Index) -> Element? { indices.contains(index) ? self[index] : nil }
+}

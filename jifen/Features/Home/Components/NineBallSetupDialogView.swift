@@ -75,9 +75,9 @@ struct NineBallSetupDialogView: View {
     @State private var classic = NineBallSetupFamily.classic.preset()
     @State private var folk = NineBallSetupFamily.folk.preset()
     @State private var tournament = NineBallChaseConfig(ruleFamily: .tournament)
+    @State private var showPenaltySettings = false
     @State private var playerCount = 2
     @State private var playerNames = (1...4).map {
-    @State private var showPenaltySettings = false
         String.localizedStringWithFormat(NSLocalizedString("multi_score_player_default_format", value: "Player %d", comment: ""), $0)
     }
     @State private var folkBreaker = 0
@@ -225,12 +225,6 @@ struct NineBallSetupDialogView: View {
                         }
                         if expanded { adjustments }
                     }
-                }
-                .disabled(isSendingSetupToWatch)
-                .padding(.horizontal, 20)
-                .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
-                .padding(.bottom, 16)
-            }
                     if family != .tournament {
                         VStack(spacing: 0) {
                             Divider()
@@ -240,6 +234,12 @@ struct NineBallSetupDialogView: View {
                             }
                         }
                     }
+                }
+                .disabled(isSendingSetupToWatch)
+                .padding(.horizontal, 20)
+                .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
+                .padding(.bottom, 16)
+            }
             .task(id: NineBallFieldScrollTarget(fieldID: focusedInput, viewportHeight: maxContentHeight)) {
                 guard let fieldID = focusedInput else { return }
                 // Re-run after keyboard resizing as well as initial focus.
@@ -335,12 +335,6 @@ struct NineBallSetupDialogView: View {
                                  classic: groupSelection == nil ? classic : nil)
             }
         }
-        .sheet(isPresented: Binding(get: { activeNameIndex != nil }, set: { if !$0 { activeNameIndex = nil } })) {
-            if let index = activeNameIndex {
-                CommonNameSelectorDialog(nameType: .player,
-                    unavailablePeople: Set(validParticipantSelections.filter { $0.key != "player:\(index)" }.values.compactMap(\.personRef)),
-                    onParticipantSelect: { selection in
-                        if selection.personRef != nil { participantSelections["player:\(index)"] = selection }
         .sheet(isPresented: $showPenaltySettings) {
             NineBallPenaltySettingsDialog(
                 classic: family.isClassic,
@@ -355,6 +349,12 @@ struct NineBallSetupDialogView: View {
                 onCancel: { showPenaltySettings = false }
             )
         }
+        .sheet(isPresented: Binding(get: { activeNameIndex != nil }, set: { if !$0 { activeNameIndex = nil } })) {
+            if let index = activeNameIndex {
+                CommonNameSelectorDialog(nameType: .player,
+                    unavailablePeople: Set(validParticipantSelections.filter { $0.key != "player:\(index)" }.values.compactMap(\.personRef)),
+                    onParticipantSelect: { selection in
+                        if selection.personRef != nil { participantSelections["player:\(index)"] = selection }
                         else { participantSelections.removeValue(forKey: "player:\(index)") }
                     }) { value in
                     playerNames[index] = value; activeNameIndex = nil

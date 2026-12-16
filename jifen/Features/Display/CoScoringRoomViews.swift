@@ -230,8 +230,6 @@ struct CoScoringRoomHomeView: View {
                     recoveryCard(recovery)
                 }
 
-                createButton
-
                 if joinFormVisible {
                     joinFormCard
                 } else {
@@ -305,9 +303,6 @@ struct CoScoringRoomHomeView: View {
                 )
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.appCardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func introSection(heading: String, steps: [String]) -> some View {
@@ -694,7 +689,6 @@ struct CoScoringRoomContent: View {
             NewGameDialogView(
                 onSelect: { _, _, gameType in
                     showProjectPicker = false
-                    if let gameType { setupItem = ScoreboardSetupItem(gameType: gameType) }
                 },
                 sourcePage: .home,
                 scoreGameTypesOverride: GameCatalog.newGameDialogGameTypes.filter { CoScoringProjectSupport.collaborativeGameTypes.contains($0.canonicalScoreboardIdentifier) },
@@ -1421,16 +1415,6 @@ struct CoScoringRoomContent: View {
         ) { _ in }
     }
 
-    private func bannerAction(_ title: String, filled: Bool) -> some View {
-        Text(title)
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(filled ? Theme.primaryDark : Color.white)
-            .frame(maxWidth: .infinity)
-            .frame(height: 40)
-            .background(filled ? Color.white : Color.white.opacity(0.16), in: Capsule())
-            .overlay(Capsule().strokeBorder(filled ? Color.clear : Theme.primary, lineWidth: 1))
-    }
-
     // MARK: 分享 / Toast
 
     private func shareCode() {
@@ -1510,6 +1494,42 @@ final class CoScoringActiveBoard: ObservableObject {
         }
     }
 
+    /// 待确认的本地计分预览（权限/项目变化后保留，等用户核对）。
+    var pendingReview: String? {
+        switch content {
+        case .basketball(let bridge): return bridge.pendingReview
+        case .s1(let bridge): return bridge.pendingReview
+        case .native(let bridge): return bridge.pendingReview
+        }
+    }
+
+    /// 恢复的待确认提交遇到他人改动：无法判断是否已生效，必须先核对。
+    var recoveryConflict: Bool {
+        switch content {
+        case .basketball(let bridge): return bridge.recoveryConflict
+        case .s1(let bridge): return bridge.recoveryConflict
+        case .native(let bridge): return bridge.recoveryConflict
+        }
+    }
+
+    var hasPendingReview: Bool { recoveryConflict || pendingReview != nil }
+
+    func resolvePending(discard: Bool) {
+        switch content {
+        case .basketball(let bridge): bridge.resolvePending(discard: discard)
+        case .s1(let bridge): bridge.resolvePending(discard: discard)
+        case .native(let bridge): bridge.resolvePending(discard: discard)
+        }
+    }
+
+    func acknowledgeReview() {
+        switch content {
+        case .basketball(let bridge): bridge.acknowledgeReview()
+        case .s1(let bridge): bridge.acknowledgeReview()
+        case .native(let bridge): bridge.acknowledgeReview()
+        }
+    }
+
     var readOnlyDisplayState: ScoreboardDisplayState? {
         switch content {
         case .basketball(let bridge): return bridge.readOnlyDisplayState
@@ -1548,42 +1568,6 @@ final class CoScoringActiveBoard: ObservableObject {
         case .native(let bridge): bridge.detach()
         }
     }
-    /// 待确认的本地计分预览（权限/项目变化后保留，等用户核对）。
-    var pendingReview: String? {
-        switch content {
-        case .basketball(let bridge): return bridge.pendingReview
-        case .s1(let bridge): return bridge.pendingReview
-        case .native(let bridge): return bridge.pendingReview
-        }
-    }
-
-    /// 恢复的待确认提交遇到他人改动：无法判断是否已生效，必须先核对。
-    var recoveryConflict: Bool {
-        switch content {
-        case .basketball(let bridge): return bridge.recoveryConflict
-        case .s1(let bridge): return bridge.recoveryConflict
-        case .native(let bridge): return bridge.recoveryConflict
-        }
-    }
-
-    var hasPendingReview: Bool { recoveryConflict || pendingReview != nil }
-
-    func resolvePending(discard: Bool) {
-        switch content {
-        case .basketball(let bridge): bridge.resolvePending(discard: discard)
-        case .s1(let bridge): bridge.resolvePending(discard: discard)
-        case .native(let bridge): bridge.resolvePending(discard: discard)
-        }
-    }
-
-    func acknowledgeReview() {
-        switch content {
-        case .basketball(let bridge): bridge.acknowledgeReview()
-        case .s1(let bridge): bridge.acknowledgeReview()
-        case .native(let bridge): bridge.acknowledgeReview()
-        }
-    }
-
 }
 
 struct CoScoringBoardView: View {
@@ -1595,6 +1579,7 @@ struct CoScoringBoardView: View {
     private var canShowEntryHint: Bool { session.joinBanner == nil && !showPanel && roomGuide == nil && !board.isOfflineScoring }
     @State private var roomGuide: ScoreboardUsageHintDescriptor?
     @State private var showEntryHint = false
+    @State private var showPendingReview = false
     @AppStorage("scoring_room_entry_hint_shown") private var didShowEntryHint = false
     /// 打开面板不能让入口坐标漂移：安全区只在首次出现时读取一次。
     @State private var stableInsets: UIEdgeInsets = .zero
@@ -1618,6 +1603,20 @@ struct CoScoringBoardView: View {
                 if session.isActive {
                     VStack(alignment: .leading, spacing: 6) {
                         syncEntry
+                        if board.hasPendingReview {
+                            Button { showPendingReview = true } label: {
+                                Label(NSLocalizedString("co_score_pending_review_title",
+                                                         value: "待确认的计分", comment: ""),
+                                      systemImage: "exclamationmark.triangle.fill")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .lineLimit(1).minimumScaleFactor(0.7)
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 15).frame(height: 36)
+                                    .background(Color(hex: "B45309"), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("co_score_pending_review_entry")
+                        }
                         if showEntryHint && canShowEntryHint {
                             Button { showEntryHint = false } label: {
                                 Label(NSLocalizedString("scoring_room_entry_hint", comment: ""), systemImage: "arrow.up")
@@ -1633,7 +1632,6 @@ struct CoScoringBoardView: View {
                     }
                     .padding(.trailing, 12)
                     .task(id: canShowEntryHint) {
-    @State private var showPendingReview = false
                         showEntryHint = false
                         guard !didShowEntryHint, canShowEntryHint else { return }
                         do {
@@ -1657,20 +1655,6 @@ struct CoScoringBoardView: View {
                     .accessibilityIdentifier("co_score_board_back")
                 }
                 if board.isOfflineScoring {
-                        if board.hasPendingReview {
-                            Button { showPendingReview = true } label: {
-                                Label(NSLocalizedString("co_score_pending_review_title",
-                                                         value: "待确认的计分", comment: ""),
-                                      systemImage: "exclamationmark.triangle.fill")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .lineLimit(1).minimumScaleFactor(0.7)
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 15).frame(height: 36)
-                                    .background(Color(hex: "B45309"), in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("co_score_pending_review_entry")
-                        }
                     Text(NSLocalizedString(
                         "co_score_offline_local",
                         value: "已断线 · 本机继续计分",
@@ -1708,6 +1692,26 @@ struct CoScoringBoardView: View {
         .onDisappear { board.stopClock() }
         .onChange(of: session.isActive) { _, active in
             if !active { showPanel = false }
+        }
+        .alert(NSLocalizedString("co_score_pending_review_title", value: "待确认的计分", comment: ""),
+               isPresented: $showPendingReview) {
+            if board.recoveryConflict {
+                Button(NSLocalizedString("co_score_pending_review_discard",
+                                          value: "放弃本地待确认", comment: ""), role: .destructive) {
+                    board.resolvePending(discard: true)
+                }
+                Button(NSLocalizedString("cancel", value: "取消", comment: ""), role: .cancel) {}
+            } else {
+                Button(NSLocalizedString("co_score_pending_review_done",
+                                          value: "已核对", comment: "")) {
+                    board.acknowledgeReview()
+                }
+            }
+        } message: {
+            Text([NSLocalizedString("co_score_pending_review_message",
+                                      value: "本机有未确认的计分。请先核对当前比分，再选择是否放弃本地待确认。",
+                                      comment: ""),
+                       board.pendingReview].compactMap { $0 }.joined(separator: "\n"))
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("co_score_board_surface")
@@ -1747,27 +1751,12 @@ struct CoScoringBoardView: View {
         case .s1(let bridge) where bridge.gameType == .football || bridge.gameType == .football5v5:
             FootballScoreboardView(onNavigationBack: onExit, isFiveAside: bridge.gameType == .football5v5, collaborative: bridge)
         case .s1(let bridge) where bridge.gameType == .simpleScore:
-        .alert(NSLocalizedString("co_score_pending_review_title", value: "待确认的计分", comment: ""),
-               isPresented: $showPendingReview) {
-            if board.recoveryConflict {
-                Button(NSLocalizedString("co_score_pending_review_discard",
-                                          value: "放弃本地待确认", comment: ""), role: .destructive) {
-                    board.resolvePending(discard: true)
-                }
-                Button(NSLocalizedString("cancel", value: "取消", comment: ""), role: .cancel) {}
-            } else {
-                Button(NSLocalizedString("co_score_pending_review_done",
-                                          value: "已核对", comment: "")) {
-                    board.acknowledgeReview()
-                }
-            }
-        } message: {
-            Text([NSLocalizedString("co_score_pending_review_message",
-                                      value: "本机有未确认的计分。请先核对当前比分，再选择是否放弃本地待确认。",
-                                      comment: ""),
-                       board.pendingReview].compactMap { $0 }.joined(separator: "\n"))
-        }
             SimpleScoreboardView(
+                onNavigationBack: onExit,
+                collaborative: bridge
+            )
+        case .s1(let bridge) where bridge.gameType == .billiards:
+            BilliardsScoreboardView(
                 onNavigationBack: onExit,
                 collaborative: bridge
             )
@@ -1809,11 +1798,6 @@ struct CoScoringBoardView: View {
                 .accessibilityIdentifier(ScoreboardConstants.backButtonAccessibilityID)
                 .modifier(ScoreboardBackButtonAccessibility(isBack: true))
                 .padding(.leading, max(16, stableInsets.left))
-        case .s1(let bridge) where bridge.gameType == .billiards:
-            BilliardsScoreboardView(
-                onNavigationBack: onExit,
-                collaborative: bridge
-            )
                 .padding(.bottom, max(16, stableInsets.bottom))
             }
         }
@@ -2799,7 +2783,6 @@ private struct CoScoringJoinNoticeWindowRoot: View {
                 onOpenRoom: onOpenRoom,
                 onFrameChange: onFrameChange
             )
-            .padding(.top, proxy.safeAreaInsets.top)
         }
         .background(Color.clear)
     }
