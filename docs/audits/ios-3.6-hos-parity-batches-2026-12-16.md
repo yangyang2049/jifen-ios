@@ -31,7 +31,7 @@
 | B13 | 斯诺克手机/手表收尾（末黑 7 分、房间撤销版本） | 补齐 | B01 | S | ⬜ |
 | B14 | 双打发往手表前确认站位 | 补齐 | — | M | ✅ |
 | B15 | 131 个文案键补译（44 个生成语言） | 补齐 | — | S | ✅ |
-| B16 | 本地已实现未提交改动验收与提交（工具排序、开局记忆、斯诺克本地、跨年活动部分） | 验收/提交 | — | M | ⬜ |
+| B16 | 本地已实现未提交改动验收与提交（工具排序、开局记忆、斯诺克本地、跨年活动部分） | 验收/提交 | — | M | ✅ |
 | B17 | 羽双 / 乒双专门引导动画 | 可选 | — | S | ✅ |
 
 ## 分组说明
@@ -172,11 +172,18 @@
 - 验收（2026-12-16）：`python3 scripts/localization/localize.py validate --all --require-reviewed --check-resources` 通过（44 个生成语言 blockers=0）；`LocalizationIntegrityTests` 38 通过。
 - 断点：—
 
-### B16 本地未提交改动验收与提交
+### B16 本地未提交改动验收与提交 ✅
 - 现状：工作区已有工具排序、开局设置记忆、斯诺克本地、跨年活动部分等本地实现，尚未提交、未验收。
 - 落点：当前 `git status` 中相关源码与 `scripts/localization/catalogs/`。
 - 完成条件：逐项核对行为与审计描述一致，补齐单测（工具跳转失败不计数、预设/预约/房间不被记忆覆盖），按主题拆成独立提交。
 - 验收：`swift test --package-path Packages/JifenCore`、`jifen` scheme 构建与相关单测/UI 用例。
+- 完成（2026-12-16）：
+  - 开局记忆：补齐 `SetupChoices.swift` 与 `SetupChoicesTests.swift` 及工程引用；显式 setup（预设、预约、房间、小组默认规则）优先于本机记忆，`SportsSetupDialogView` 与 `NineBallSetupDialogView` 仅在无 `initialSetup` 时读取记忆；记忆不再保存站位、联动与名单；小组台球规则按项目记忆。
+  - 工具排序：`HomeToolUsage` 仅在工具目标页实际出现时记录一次打开，跳转失败不计数；首页与工具页共用记录器。
+  - 斯诺克本地：对齐 `ScoreboardCatalogTests` 初始红球合法进球与记录 operationCode 断言。
+  - 跨年活动：`NewYearLifetimeOffer` 提供窗口/价格资格判断与周末活动互斥，首页在跨年窗口内不再展示周末活动；补充窗口边界、价格边界、周末占位与显式 setup 优先级单测。
+  - 其余非 B16 的工作区本地改动（主题对比度、房间/投屏 UX、九球横竖屏、随机配对、VIP 社区等）未混入本批提交，保留在工作区。
+- 验收（2026-12-16）：`SetupChoicesTests` 3、`WeekendMembershipTests` 6、`ScoreboardCatalogTests` 108、`NativeCueRoomTests` 10、`GroupBilliardsTests` 15、`BookingStartPersistenceTests` 13、`SportsSetupDraftTests` 36 通过；`swift test --package-path Packages/JifenCore` 496 通过；app 测试构建通过；未做 StoreKit 沙盒与真机 UI 验收。
 - 断点：—
 
 ### B17 羽双 / 乒双专门引导动画（可选）✅
@@ -221,4 +228,5 @@
 | B13 | 2026-12-16 | `f258e817` | JifenCore 全量 496 通过；`NativeCueRoomTests` 13 通过；watch app 构建通过，手表模拟器 `testWatchSnookerFinalBlackOnlyOffersSevenPointFoul` 通过 | 手表末黑仅 7 分罚球、手机合法球/自由球/同杆多红/末黑罚 7 与房间版本化撤销；过期撤销拒绝并保留他端新提交；未做真机与双机实房联调 |
 | B14 | 2026-12-16 | `2a19a6d6` | `BadmintonOpeningCourtTests` 17 通过；`PhoneWatchLinkServiceTests` 39 与 `SportsSetupDraftTests` 36 通过；app 构建通过 | 双打发往手表前确认站位，发往手表、手机本机与外显使用同一原始阵容与换位参数；本地确认/排除已联动、恢复、协同板、单打；未做真机与双机手动联动 |
 | B15 | 2026-12-16 | `3a46f350` | `localize.py validate --all --require-reviewed --check-resources` 通过（44 个生成语言 blockers=0）；`LocalizationIntegrityTests` 38 通过 | 132 个全英文回退键在 44 个生成语言完成翻译并 promote；占位符、产品名与既有术语保持；少量语言保留 Host/Offline/Net/Serve 等既有借词同形 |
-| B17 | 2026-12-16 | 待提交 | `ScoreboardUsageHintTests` 20 通过；app 构建通过；`localize.py validate --all --require-reviewed --check-resources` 通过 | 羽双/乒双引导动画与新增 5 个文案键补齐 47 个语言；接入现有首次提示节奏且未改触发条件；未做模拟器人工逐页视觉检查 |
+| B17 | 2026-12-16 | `571f6200` | `ScoreboardUsageHintTests` 20 通过；app 构建通过；`localize.py validate --all --require-reviewed --check-resources` 通过 | 羽双/乒双引导动画与新增 5 个文案键补齐 47 个语言；接入现有首次提示节奏且未改触发条件；未做模拟器人工逐页视觉检查 |
+| B16 | 2026-12-16 | `2a05e76d`、`b7b0c729`、`c49741e1`、`55a06d5a` | `SetupChoicesTests` 3、`WeekendMembershipTests` 6、`ScoreboardCatalogTests` 108、`NativeCueRoomTests` 10、`GroupBilliardsTests` 15、`BookingStartPersistenceTests` 13、`SportsSetupDraftTests` 36；JifenCore 496；app 测试构建通过 | 工具仅在目标页出现后记数、显式 setup 覆盖记忆、斯诺克用例对齐、跨年活动与周末互斥；非 B16 本地改动未混入；未做 StoreKit 沙盒/真机 UI |
