@@ -165,6 +165,7 @@ private struct IPadForcedLandscapeSurface: ViewModifier {
 
 struct ScoreboardLaunchView: View {
     @Environment(PhoneWatchLinkService.self) private var watchLinkService: PhoneWatchLinkService?
+    @Environment(\.scenePhase) private var scenePhase
     let gameType: GameType
     var setupResult: SportsSetupResult?
     var initialResumeSessionId: String? = nil
@@ -434,7 +435,20 @@ struct ScoreboardLaunchView: View {
                 )
             }
             analyticsContext.trackLaunch(isResume: initialResumeSessionId != nil)
+            if let initialResumeSessionId {
+                PlaySessionTracker.shared.bindResumedBoard(recordID: initialResumeSessionId, at: Date())
+            }
             registerMatchClockOutput()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background, .inactive:
+                PlaySessionTracker.shared.pauseBoardClock()
+            case .active:
+                PlaySessionTracker.shared.resumeBoardClock()
+            @unknown default:
+                break
+            }
         }
         .onDisappear {
             // Central fallback for scoreboards with custom chrome or game-over exits.

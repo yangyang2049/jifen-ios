@@ -1140,6 +1140,219 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         XCTAssertEqual(midnight.totalActiveMs, 20 * minute)
     }
 
+    func testPlaySessionRecordPreparerAccumulatesSegmentsAcrossWeekLongGap() {
+        PlaySessionTracker.shared.resetAll()
+        defer { PlaySessionTracker.shared.resetAll() }
+        let minute: Int64 = 60_000
+        let day: Int64 = 86_400_000
+        let start: Int64 = 1_766_000_000_000
+        let again = start + 6 * day + 16 * 60 * minute
+        func move(_ timestamp: Int64) -> DetailedScoreAction {
+            DetailedScoreAction(
+                type: .scoreChanged,
+                epochMilliseconds: timestamp,
+                scores: [2, 3],
+                operationCode: "point"
+            )
+        }
+        func game(_ id: String, _ endMs: Int64, actions: [DetailedScoreAction]) -> ScoreboardRecord {
+            ScoreboardRecord(
+                id: id,
+                gameType: .simpleScore,
+                startTime: Date(timeIntervalSince1970: Double(start) / 1_000),
+                endTime: Date(timeIntervalSince1970: Double(endMs) / 1_000),
+                duration: TimeInterval(endMs - start) / 1_000,
+                team1Name: "A",
+                team2Name: "B",
+                team1FinalScore: 0,
+                team2FinalScore: 0,
+                detailedActions: actions,
+                totalScoreChanges: actions.count,
+                status: .draft
+            )
+        }
+        let started = DetailedScoreAction(
+            type: .matchStarted,
+            epochMilliseconds: start,
+            scores: [0, 0]
+        )
+        let firstEnd = start + 106 * minute
+        let first = PlaySessionRecordPreparer.prepare(
+            game("a", firstEnd, actions: [started, move(firstEnd)]),
+            previous: nil,
+            now: Date(timeIntervalSince1970: Double(firstEnd) / 1_000)
+        )
+        XCTAssertEqual(first.duration ?? 0, 106 * 60, accuracy: 0.001)
+        XCTAssertEqual(PlaySessionTimeline.validSegments(in: first).map { [$0.from, $0.to] }, [[1, 2]])
+
+        PlaySessionTracker.shared.bindResumedBoard(recordID: "a", atMs: again)
+        let reopened = PlaySessionRecordPreparer.prepare(
+            game("a", again, actions: [started, move(firstEnd)]),
+            previous: first,
+            now: Date(timeIntervalSince1970: Double(again) / 1_000)
+        )
+        XCTAssertEqual(reopened.duration ?? 0, 106 * 60, accuracy: 0.001)
+        XCTAssertEqual(
+            DraftProgressClock.lastPlayedAt(for: reopened),
+            Double(firstEnd) / 1_000,
+            accuracy: 0.001
+        )
+
+        let secondEnd = again + 30 * minute
+        let second = PlaySessionRecordPreparer.prepare(
+            game("a", secondEnd, actions: [started, move(firstEnd), move(secondEnd)]),
+            previous: reopened,
+            now: Date(timeIntervalSince1970: Double(secondEnd) / 1_000)
+        )
+        XCTAssertEqual(second.duration ?? 0, 8_160, accuracy: 0.001)
+        let segments = PlaySessionTimeline.validSegments(in: second)
+        XCTAssertEqual(segments.count, 2)
+        XCTAssertEqual(segments.map { [$0.from, $0.to] }, [[1, 2], [2, 3]])
+        XCTAssertEqual(segments[1].startedAt, again)
+        XCTAssertEqual(segments[1].activeMs, 30 * minute)
+        XCTAssertEqual(
+            PlaySessionRecordPreparer.prepare(
+                game("a", secondEnd + day, actions: second.detailedActions ?? []),
+                previous: second,
+                now: Date(timeIntervalSince1970: Double(secondEnd + day) / 1_000)
+            ).duration ?? 0,
+            8_160,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(PlaySessionTimeline.validSegments(in: first)[0].to, 2)
+    }
+
+    func testPlaySessionRecordPreparerFinishedSessionExcludesResumeGap() {
+        PlaySessionTracker.shared.resetAll()
+        defer { PlaySessionTracker.shared.resetAll() }
+        let minute: Int64 = 60_000
+        let start: Int64 = 1_766_000_000_000
+        let resume = start + 24 * 60 * minute
+        let end = resume + 15 * minute
+        let sessionID = UUID().uuidString
+        PlaySessionTracker.shared.bindResumedBoard(recordID: sessionID, atMs: resume)
+        let actions = [
+            DetailedScoreAction(type: .matchStarted, epochMilliseconds: start, scores: [0, 0]),
+            DetailedScoreAction(
+                type: .scoreChanged,
+                epochMilliseconds: start + 10 * minute,
+                scores: [1, 0],
+                operationCode: "point"
+            ),
+            DetailedScoreAction(
+                type: .scoreChanged,
+                epochMilliseconds: end,
+                scores: [2, 0],
+                operationCode: "point"
+            ),
+            DetailedScoreAction(type: .matchFinished, epochMilliseconds: end, scores: [2, 0])
+        ]
+        let record = ScoreboardRecord(
+            id: sessionID,
+            gameType: .simpleScore,
+            startTime: Date(timeIntervalSince1970: Double(start) / 1_000),
+            endTime: Date(timeIntervalSince1970: Double(end) / 1_000),
+            duration: TimeInterval(end - start) / 1_000,
+            team1Name: "A",
+            team2Name: "B",
+            team1FinalScore: 2,
+            team2FinalScore: 0,
+            detailedActions: actions,
+            totalScoreChanges: 2,
+            status: .finished
+        )
+        let prepared = PlaySessionRecordPreparer.prepareFinishedRecord(record)
+        let segments = PlaySessionTimeline.validSegments(in: prepared)
+        XCTAssertEqual(segments.count, 2)
+        XCTAssertEqual(segments[0].startedAt, start)
+        XCTAssertEqual(segments[0].activeMs, 10 * minute)
+        XCTAssertEqual(segments[1].startedAt, resume)
+        XCTAssertEqual(segments[1].activeMs, 15 * minute)
+        XCTAssertEqual(prepared.duration ?? 0, 25 * 60, accuracy: 0.001)
+        XCTAssertEqual(PlaySessionTimeline.effectiveDuration(for: prepared) ?? 0, 25 * 60, accuracy: 0.001)
+    }
+
+    func testPlaySessionTimelineFallsBackToStartEndForLegacyRecords() {
+        let minute: Int64 = 60_000
+        let start: Int64 = 1_766_000_000_000
+        let withDuration = ScoreboardRecord(
+            id: "legacy-duration",
+            gameType: .simpleScore,
+            startTime: Date(timeIntervalSince1970: Double(start) / 1_000),
+            endTime: Date(timeIntervalSince1970: Double(start + 60 * minute) / 1_000),
+            duration: 3_600,
+            team1Name: "A",
+            team2Name: "B",
+            team1FinalScore: 1,
+            team2FinalScore: 0,
+            totalScoreChanges: 1,
+            status: .finished
+        )
+        XCTAssertEqual(PlaySessionTimeline.effectiveDuration(for: withDuration) ?? 0, 3_600, accuracy: 0.001)
+
+        let withoutDuration = ScoreboardRecord(
+            id: "legacy-end",
+            gameType: .simpleScore,
+            startTime: Date(timeIntervalSince1970: Double(start) / 1_000),
+            endTime: Date(timeIntervalSince1970: Double(start + 90 * minute) / 1_000),
+            duration: nil,
+            team1Name: "A",
+            team2Name: "B",
+            team1FinalScore: 1,
+            team2FinalScore: 0,
+            totalScoreChanges: 1,
+            status: .finished
+        )
+        XCTAssertEqual(PlaySessionTimeline.effectiveDuration(for: withoutDuration) ?? 0, 5_400, accuracy: 0.001)
+
+        let validSegments = [
+            PlaySegment(startedAt: start, endedAt: start + 10 * minute, activeMs: 10 * minute, from: 0, to: 1),
+            PlaySegment(
+                startedAt: start + 20 * minute,
+                endedAt: start + 35 * minute,
+                activeMs: 15 * minute,
+                from: 1,
+                to: 2
+            )
+        ]
+        let segmented = ScoreboardRecord(
+            id: "segmented",
+            gameType: .simpleScore,
+            startTime: Date(timeIntervalSince1970: Double(start) / 1_000),
+            endTime: Date(timeIntervalSince1970: Double(start + 90 * minute) / 1_000),
+            duration: 9_999,
+            team1Name: "A",
+            team2Name: "B",
+            team1FinalScore: 1,
+            team2FinalScore: 0,
+            totalScoreChanges: 2,
+            extraData: ["playSegments": PlaySessionTimeline.encoded(validSegments)],
+            status: .finished
+        )
+        XCTAssertEqual(PlaySessionTimeline.effectiveDuration(for: segmented) ?? 0, 25 * 60, accuracy: 0.001)
+        XCTAssertEqual(PlaySessionTimeline.totalActiveMs(PlaySessionTimeline.validSegments(in: segmented)), 25 * minute)
+
+        let invalidSegments = [
+            PlaySegment(startedAt: start + 10 * minute, endedAt: start, activeMs: 10 * minute, from: 0, to: 1)
+        ]
+        let invalid = ScoreboardRecord(
+            id: "invalid",
+            gameType: .simpleScore,
+            startTime: Date(timeIntervalSince1970: Double(start) / 1_000),
+            endTime: Date(timeIntervalSince1970: Double(start + 60 * minute) / 1_000),
+            duration: 3_600,
+            team1Name: "A",
+            team2Name: "B",
+            team1FinalScore: 1,
+            team2FinalScore: 0,
+            totalScoreChanges: 1,
+            extraData: ["playSegments": PlaySessionTimeline.encoded(invalidSegments)],
+            status: .finished
+        )
+        XCTAssertTrue(PlaySessionTimeline.validSegments(in: invalid).isEmpty)
+        XCTAssertEqual(PlaySessionTimeline.effectiveDuration(for: invalid) ?? 0, 3_600, accuracy: 0.001)
+    }
+
     private var participants: [SessionParticipant] {
         [
             .init(id: TeamID.team0.rawValue, name: "A", role: "team"),

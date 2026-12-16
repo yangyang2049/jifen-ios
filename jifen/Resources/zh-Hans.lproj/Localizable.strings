@@ -3502,3 +3502,4 @@
 "record_draft_finish_title" = "结束比赛";
 "record_draft_finish_message" = "结束后将保存为历史记录，无法继续本场。";
 "record_draft_readonly_hint" = "该草稿来自旧版本或云端，仅可查看。";
+"match_session_time" = "累计实打时间";

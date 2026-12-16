@@ -650,7 +650,7 @@ enum AbandonedResumeRecordBuilder {
         resolvedConfiguration[ScoreboardRecordConfiguration.Key.scoreCoreGameType] = AnyCodable(
             envelope.gameType.rawValue
         )
-        return ScoreboardRecord(
+        let record = ScoreboardRecord(
             id: envelope.sessionId.uuidString,
             gameType: appGameType,
             startTime: startTime,
@@ -673,6 +673,7 @@ enum AbandonedResumeRecordBuilder {
             stateSnapshot: snapshot,
             status: .abandoned
         )
+        return PlaySessionRecordPreparer.prepare(record, previous: nil, now: abandonedAt)
     }
 
     /// A generic projection is enough to recover app-layer context without

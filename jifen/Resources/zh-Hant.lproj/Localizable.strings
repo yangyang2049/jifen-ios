@@ -3503,3 +3503,4 @@
 "record_draft_finish_title" = "結束比賽";
 "record_draft_finish_message" = "結束後將儲存為歷史記錄，無法繼續本場。";
 "record_draft_readonly_hint" = "該草稿來自舊版本或雲端，僅可檢視。";
+"match_session_time" = "累計實打時間";

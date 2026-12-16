@@ -2069,6 +2069,7 @@ struct MultiScoreboardView: View {
 
         recordId = record.id
         gameStartTime = record.startTime
+        PlaySessionTracker.shared.bindResumedBoard(recordID: record.id, at: Date())
         actions = record.actions
         gameFinished = false
         finishedAt = nil
@@ -2253,7 +2254,7 @@ struct MultiScoreboardView: View {
         }
         let scoreCoreGameType: ScoreCore.GameType = gameType == .uno ? .uno : .multiScoreboard
 
-        let record = ScoreboardRecord(
+        let baseRecord = ScoreboardRecord(
             id: recordId,
             gameType: gameType,
             startTime: gameStartTime,
@@ -2275,6 +2276,12 @@ struct MultiScoreboardView: View {
             ],
             stateSnapshot: snapshotData,
             status: isFinished ? .finished : .draft
+        )
+        let previous = ManualResumeSessionStore.load(recordID: recordId)?.draftRecord
+        let record = PlaySessionRecordPreparer.prepare(
+            baseRecord,
+            previous: previous,
+            now: isFinished ? end : Date()
         )
         do {
             try ScoreboardLifecyclePersistence.save(record, finished: isFinished)

@@ -66,6 +66,7 @@ struct ScoreboardRecordDetailPage: View {
     @State private var noteSheetMode: RecordNoteSheetMode = .none
     @State private var recordNoteToast: String?
     @State private var showingScoreCorrection = false
+    @State private var showingPlaySegments = false
     @State private var correctionTeam1Text = ""
     @State private var correctionTeam2Text = ""
     @State private var correctionSet1Text = ""
@@ -145,6 +146,9 @@ struct ScoreboardRecordDetailPage: View {
         .sheet(isPresented: $showingScoreCorrection) {
             if let record, canAccessRecord { scoreCorrectionSheet(record) }
         }
+        .sheet(isPresented: $showingPlaySegments) {
+            if let record, canAccessRecord { playSegmentsSheet(record) }
+        }
         .overlay {
             // 与首页同款：多人计分贴底，其他项目保留原有居中布局。
             if canAccessRecord { CenteredSetupDialogPresenter(
@@ -177,6 +181,7 @@ struct ScoreboardRecordDetailPage: View {
         return ScrollView {
             VStack(spacing: 16) {
                 overviewCard(record)
+                playSessionTimeButton(record)
                 if let cloudRecord {
                     CloudRecordNotesCard(record: cloudRecord)
                 } else if isReadOnlyDraft {
@@ -299,6 +304,91 @@ struct ScoreboardRecordDetailPage: View {
         return overviewBody(record, segmentUnit: segmentUnit, forShare: forShare)
     }
 
+    @ViewBuilder
+    private func playSessionTimeButton(_ record: ScoreboardRecord) -> some View {
+        let segments = PlaySessionTimeline.validSegments(in: record)
+        if segments.count > 1 || PlaySessionTimeline.spansMultipleDays(segments) {
+            Button {
+                showingPlaySegments = true
+            } label: {
+                HStack(spacing: 6) {
+                    Text(playSessionTimeLabel(segments))
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.accentColor)
+                .padding(.horizontal, 12)
+                .frame(minHeight: ScoreboardConstants.minimumTouchTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("record_play_session_time")
+        }
+    }
+
+    private func playSessionTimeLabel(_ segments: [PlaySegment]) -> String {
+        guard let first = segments.first, let last = segments.last else { return "" }
+        let firstDay = sessionDayText(first.startedAt)
+        let lastDay = sessionDayText(last.endedAt)
+        let dayRange = firstDay == lastDay ? firstDay : "\(firstDay) – \(lastDay)"
+        let total = formatScoreboardDuration(
+            TimeInterval(PlaySessionTimeline.totalActiveMs(segments)) / 1_000
+        )
+        return "\(dayRange) · \(NSLocalizedString("match_session_time", value: "累计实打时间", comment: "")) \(total)"
+    }
+
+    private func playSegmentsSheet(_ record: ScoreboardRecord) -> some View {
+        let segments = PlaySessionTimeline.validSegments(in: record)
+        let total = formatScoreboardDuration(
+            TimeInterval(PlaySessionTimeline.totalActiveMs(segments)) / 1_000
+        )
+        return NavigationStack {
+            List {
+                Section {
+                    ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(sessionDateTimeText(segment.startedAt)) – \(sessionDateTimeText(segment.endedAt))")
+                                .font(.subheadline)
+                            Text(formatScoreboardDuration(TimeInterval(segment.activeMs) / 1_000))
+                                .font(.caption)
+                                .foregroundStyle(Theme.textSecondary)
+                        }
+                    }
+                }
+                Section {
+                    HStack {
+                        Text(NSLocalizedString("match_session_time", value: "累计实打时间", comment: ""))
+                        Spacer()
+                        Text(total).font(.headline.monospacedDigit())
+                    }
+                }
+            }
+            .navigationTitle(NSLocalizedString("match_session_time", value: "累计实打时间", comment: ""))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(NSLocalizedString("close", comment: "")) { showingPlaySegments = false }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func sessionDayText(_ milliseconds: Int64) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return formatter.string(from: Date(timeIntervalSince1970: Double(milliseconds) / 1_000))
+    }
+
+    private func sessionDateTimeText(_ milliseconds: Int64) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter.string(from: Date(timeIntervalSince1970: Double(milliseconds) / 1_000))
+    }
+
     private func overviewBody(_ record: ScoreboardRecord, segmentUnit: RecordSegmentUnit?, forShare: Bool) -> some View {
         VStack(spacing: 16) {
             HStack(spacing: 8) {
@@ -418,7 +508,7 @@ struct ScoreboardRecordDetailPage: View {
             HStack {
                 Label(formattedDate(record.startTime, compact: segmentUnit != nil), systemImage: "calendar")
                 Spacer()
-                if let duration = record.duration {
+                if let duration = PlaySessionTimeline.effectiveDuration(for: record) {
                     Label(formatScoreboardDuration(duration), systemImage: "clock")
                         .fixedSize(horizontal: true, vertical: false)
                         .accessibilityLabel("\(NSLocalizedString("record_duration", comment: "")) \(formatScoreboardDuration(duration))")

@@ -189,7 +189,11 @@ struct FinishedSessionCommitCoordinator {
         } ?? false
         let writeRecord = !alreadyCommitted || (replaceExisting && !sameReopenedResume)
         if writeRecord {
-            var record = record
+            var record = PlaySessionRecordPreparer.preparedForSave(
+                record,
+                finished: true,
+                finishedAt: record.endTime ?? Date()
+            )
             if let reopenedResumeID {
                 record.syncMetadata = (record.syncMetadata ?? [:]).merging(
                     [Self.reopenedResumeIDKey: reopenedResumeID.uuidString], uniquingKeysWith: { _, new in new }
@@ -378,7 +382,14 @@ enum ScoreboardLifecyclePersistence {
     static func save(_ record: ScoreboardRecord, finished: Bool, fromCoScoringRoom: Bool = false) throws {
         if !fromCoScoringRoom, let id = ManualResumeSessionStore.sessionID(for: record.id),
            CoScoringDraftHandoff.blocksLocalWrites(id) { return }
-        let record = normalizedRecord(record, finished: finished)
+        let finishedAt = record.endTime ?? Date()
+        let prepared = PlaySessionRecordPreparer.preparedForSave(
+            record,
+            finished: finished,
+            finishedAt: finishedAt,
+            fromCoScoringRoom: fromCoScoringRoom
+        )
+        let record = normalizedRecord(prepared, finished: finished, finishedAt: finishedAt)
         if finished {
             try ScoreboardRecordManager.shared.saveScoreboardRecord(record)
         } else {

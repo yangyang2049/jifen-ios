@@ -197,6 +197,7 @@ final class RallySessionStore {
         self.showMatchTimeEnabled = Self.metadataBool(
             session.metadata.extras["showMatchTime"]
         ) ?? false
+        PlaySessionTracker.shared.bindResumedBoard(recordID: sessionId.uuidString, at: Date())
     }
 
     /// The exact game type is the migration authority for local snapshots.
@@ -847,7 +848,7 @@ final class RallySessionStore {
             stateSnapshot: snapshot,
             status: .finished
         )
-        return record
+        return PlaySessionRecordPreparer.prepareFinishedRecord(record)
     }
 
     private func reportPersistenceFailure(_ error: Error, forcePresentation: Bool = false) {

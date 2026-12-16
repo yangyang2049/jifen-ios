@@ -136,11 +136,13 @@
 - 验收（2026-12-16）：`ResumeSessionLifecycleTests` 27 个通过（含第 10 天边界前后、查看/改备注不续期、隐藏后新进度重新显示、不同场次互不影响、3 秒内同场/同进度/同操作二次关闭、空白丢弃与有进度/备注/损坏数据隐藏、跨夜两段各 15 分钟共 30 分钟与跨午夜连续一段）；app 构建通过；未做真机与模拟器手动点按核验；B12 还需把分段时长接入记录详情与各计分板保存。
 - 断点：—
 
-### B12 分段计时
+### B12 分段计时 ✅
 - 现状：局分概览只展示比分，时长仍按首尾相减。
 - 落点：`jifen/Features/Records/RecordSegmentOverview.swift`、`RallySessionStore.swift`、`MultiScoreboardView.swift`、`ResumeSessionLifecycle.swift`。
 - 完成条件：按实际打球时间分段累计，续赛排除离场时长；旧记录回退首尾相减。
 - 验收：单测 + 记录详情显示检查。
+- 完成（2026-12-16）：新增 `PlaySegmentSupport.swift`：`PlaySessionTimeline` 校验分段并按 `activeMs` 累计、跨天判断与续赛分隔线、旧记录无分段回退 `duration` 或首尾相减；`PlaySessionTracker` 记录续赛与前后台时钟；`PlaySessionRecordPreparer` 对齐鸿蒙分段规则（续赛新段排除离场、无进度保存不延长、未变化保存不重复计时，小组/Watch/协同记录不重算）。`ScoreboardLifecyclePersistence` 与 `FinishedSessionCommitCoordinator` 保存前统一准备 `extraData.sessionVersion/lastProgressAt/playSegments` 与时长；`MultiScoreboardView` 续赛恢复绑定时钟并在保存前计算；`RallySessionStore` 恢复绑定时钟并完赛记录写入分段；`ResumeSessionLifecycle` 归档记录写入分段；`ScoreboardRecordDetailPage` 概览显示有效实打时长，多段或跨天时显示累计实打时间入口与分段明细弹窗；`ScoreboardLaunchView` 恢复时绑定续赛时钟并响应前后台切换。新增文案 `match_session_time`，补齐 en、zh-Hans、zh-Hant 与 44 个生成语言目录及资源。未做真机与模拟器手动点按核验。
+- 验收（2026-12-16）：`ResumeSessionLifecycleTests` 30 通过（跨周 106+30 分钟分段累计与无进度保存不延长、续赛完赛排除 1 天离场只计 10+15 分钟、旧记录无分段回退首尾相减、非法分段拒收）；`ScoreboardRecordV4Tests` 108 与 `LocalizationIntegrityTests` 38 通过；app 构建通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞。
 - 断点：—
 
 ### B13 斯诺克手机/手表收尾
@@ -206,4 +208,5 @@
 | B08 | 2026-12-16 | `90f71e4f` | JifenCore 496 通过（新增 `UnoSeriesTests` 4）；app 构建通过；`UnoSeriesParityTests` 3 与相关 app 套件合计 347 通过（含 `LocalizationIntegrityTests` 38）；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | UNO 多局系列赛：达标/手动结束面板、下一局清零保留目标分与胜局、按积分结算、撤销本局/撤销重置、续赛与旧快照兼容、`unoSeries`/`winnerPlayerIds` 记录、多局复盘分节、投屏终局与局号徽标、GameOver 系列赛标题；14 文案 47 语言；未做真机与模拟器手动多局/投屏目视核验 |
 | B09 | 2026-12-16 | `9bd2c7be` | `ThreePoolTests` 6 通过；app 构建通过；`SportsSetupDraftTests` 全部通过（含三席设置往返、记录三席/规则还原）；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 三人黑八与车轮战核心规则/流水恢复、个人本机入口与三席设置、车轮战/三人黑八计分板与操作面板、抽球与清台奖励、撤销/下一局/结束、草稿续赛、三席记录与统计适配、投屏三席快照、73 文案 47 语言；房间/小组/协同未开放，旧双人黑八不变；未做真机与模拟器手动点按/投屏目视核验 |
 | B10 | 2026-12-16 | `86af5788` | `ResumeSessionLifecycleTests` 21 通过（A/B 交替续赛、49 小时不归档、改备注、损坏只读、旧摘要兼容）；`ScoreboardRecordV4Tests` 108 与 `LocalDataResetCoordinatorTests` 通过；`PersonalRecordsTransportTests`、`PersonalRecordAccessPolicyTests` 40 通过；app 构建通过；JifenCore 496 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 首页停止自动归档普通个人草稿（保留小组/Watch 过期清理）；本地草稿投影与多草稿列表、详情继续原场/结束、草稿备注覆盖层、已完赛统计排除草稿、旧云草稿与未知格式只读、向后兼容摘要字段；6 文案 47 语言；未做真机与模拟器手动点按核验 |
-| B11 | 2026-12-16 | 待提交 | `ResumeSessionLifecycleTests` 27 通过（第 10 天边界、查看/改备注不续期、隐藏后新进度重现、3 秒二次关闭同场/同进度/同操作、空白丢弃与备注/进度/损坏隐藏、跨夜两段 15+15=30 分钟）；app 构建通过 | 首页 10 天可见窗口与持久隐藏状态、隐藏/放弃分离、二次关闭校验、有效进度时钟、分段累计基础；沿用现有文案；未做真机与模拟器手动点按核验，B12 接入分段展示 |
+| B11 | 2026-12-16 | `636370f3` | `ResumeSessionLifecycleTests` 27 通过（第 10 天边界、查看/改备注不续期、隐藏后新进度重现、3 秒二次关闭同场/同进度/同操作、空白丢弃与备注/进度/损坏隐藏、跨夜两段 15+15=30 分钟）；app 构建通过 | 首页 10 天可见窗口与持久隐藏状态、隐藏/放弃分离、二次关闭校验、有效进度时钟、分段累计基础；沿用现有文案；未做真机与模拟器手动点按核验，B12 接入分段展示 |
+| B12 | 2026-12-16 | 待提交 | `ResumeSessionLifecycleTests` 30 通过（跨周 106+30 分钟分段、续赛排除 1 天离场、无进度保存不延长、旧记录回退首尾相减、非法分段拒收）；`ScoreboardRecordV4Tests` 108 与 `LocalizationIntegrityTests` 38 通过；app 构建通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 分段计时与续赛排除离场、保存边界统一准备时长、详情页累计实打时间与分段明细、旧记录回退；`match_session_time` 47 语言；未做真机与模拟器手动点按核验 |
