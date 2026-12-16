@@ -284,6 +284,7 @@ struct HomeTab: View {
                             }
                         }
                     )
+                    NewYearMembershipEntry(home: true) { EmptyView() }
                     HomeFeatureShortcuts(
                         onCast: {
                             // 宽窗口使用 form sheet，合拢后的窄窗口使用页面。
@@ -1254,7 +1255,8 @@ struct HomeTab: View {
     }
 
     private var canPresentWeekendMembership: Bool {
-        allowsWeekendMembershipPresentation && path.isEmpty && scenePhase == .active
+        allowsWeekendMembershipPresentation && !NewYearLifetimeOffer.isWithinWindow(at: Date())
+            && path.isEmpty && scenePhase == .active
             && homeSheet == nil && groupInvitation == nil && groupPush.destination == nil
             && groupReminders.destination == nil && !showNewGameDialog && !showQuickStartEditSheet
             && !showCreateBookingSheet && !showGroupNoticeLogin && !showHomeQRScan

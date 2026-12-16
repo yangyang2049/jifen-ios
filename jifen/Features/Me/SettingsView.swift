@@ -193,14 +193,16 @@ struct SettingsView: View {
                 accountEntry
                 settingsRowDivider
                 NavigationLink { MembershipView() } label: {
-                    SettingsNavigationRow(
-                        title: session.isVIP
-                            ? NSLocalizedString("membership_entry_title_active", value: "VIP 会员", comment: "")
-                            : NSLocalizedString("membership_title", value: "会员", comment: ""),
-                        subtitle: session.isVIP
-                            ? NSLocalizedString("membership_entry_summary_active", value: "VIP 已开通", comment: "")
-                            : NSLocalizedString("membership_entry_summary", value: "月卡、年卡或终身 VIP", comment: "")
-                    )
+                    NewYearMembershipEntry(home: false) {
+                        SettingsNavigationRow(
+                            title: session.isVIP
+                                ? NSLocalizedString("membership_entry_title_active", value: "VIP 会员", comment: "")
+                                : NSLocalizedString("membership_title", value: "会员", comment: ""),
+                            subtitle: session.isVIP
+                                ? NSLocalizedString("membership_entry_summary_active", value: "VIP 已开通", comment: "")
+                                : NSLocalizedString("membership_entry_summary", value: "月卡、年卡或终身 VIP", comment: "")
+                        )
+                    }
                 }
                 .accessibilityIdentifier("settings_membership_entry")
             }

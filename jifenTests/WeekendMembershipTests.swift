@@ -23,6 +23,45 @@ final class WeekendMembershipTests: XCTestCase {
         XCTAssertTrue(WeekendMembershipSchedule.canPresent(at: nextFriday, lastShownAt: sunday))
     }
 
+    @MainActor
+    func testNewYearOfferWindowPriceAndWeekendExclusion() throws {
+        let before = try date("2026-12-24T15:59:59Z")
+        let start = try date("2026-12-24T16:00:00Z")
+        let lastDay = try date("2027-01-03T15:59:59Z")
+        let end = try date("2027-01-03T16:00:00Z")
+        XCTAssertFalse(NewYearLifetimeOffer.isWithinWindow(at: before))
+        XCTAssertTrue(NewYearLifetimeOffer.isWithinWindow(at: start))
+        XCTAssertTrue(NewYearLifetimeOffer.isWithinWindow(at: lastDay))
+        XCTAssertFalse(NewYearLifetimeOffer.isWithinWindow(at: end))
+        XCTAssertEqual(NewYearLifetimeOffer.remainingDays(at: start), 10)
+        XCTAssertEqual(NewYearLifetimeOffer.remainingDays(at: lastDay), 1)
+        XCTAssertTrue(NewYearLifetimeOffer.priceEligible(
+            productID: StoreKitPurchaseManager.lifetimeProductID, currencyCode: "CNY", price: Decimal(47.99)
+        ))
+        XCTAssertFalse(NewYearLifetimeOffer.priceEligible(
+            productID: StoreKitPurchaseManager.lifetimeProductID, currencyCode: "CNY", price: Decimal(48)
+        ))
+        XCTAssertFalse(NewYearLifetimeOffer.priceEligible(
+            productID: StoreKitPurchaseManager.lifetimeProductID, currencyCode: "CNY", price: Decimal(0)
+        ))
+        XCTAssertFalse(NewYearLifetimeOffer.priceEligible(
+            productID: StoreKitPurchaseManager.lifetimeProductID, currencyCode: "USD", price: Decimal(30)
+        ))
+        XCTAssertFalse(NewYearLifetimeOffer.priceEligible(
+            productID: "monthly", currencyCode: "CNY", price: Decimal(30)
+        ))
+        // 跨年窗口覆盖的周末由跨年活动占用，周末活动不展示；活动结束后恢复。
+        let fridayInWindow = try date("2026-12-25T02:00:00Z")
+        let sundayInWindow = try date("2027-01-03T02:00:00Z")
+        let nextFriday = try date("2027-01-08T02:00:00Z")
+        XCTAssertTrue(NewYearLifetimeOffer.isWithinWindow(at: fridayInWindow))
+        XCTAssertTrue(WeekendMembershipSchedule.isActive(at: fridayInWindow))
+        XCTAssertTrue(NewYearLifetimeOffer.isWithinWindow(at: sundayInWindow))
+        XCTAssertTrue(WeekendMembershipSchedule.isActive(at: sundayInWindow))
+        XCTAssertFalse(NewYearLifetimeOffer.isWithinWindow(at: nextFriday))
+        XCTAssertTrue(WeekendMembershipSchedule.isActive(at: nextFriday))
+    }
+
     func testOfferingWindowAcceptsJSONIntegersAndFoundationNumbers() throws {
         let start = try date("2026-11-27T09:00:00+08:00")
         let end = start.addingTimeInterval(3600)
