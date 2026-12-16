@@ -6,7 +6,7 @@ import ScoreCore
 /// 只描述弹窗里的三处预览选择，不进入比赛状态：确认之前球员换位与交换场地
 /// 既不写入 RallyMatchState，也不落盘为草稿。对齐鸿蒙 BadmintonOpeningCourtDialog
 /// 的 @Local redSwapped/blueSwapped/endsSwapped。
-nonisolated struct BadmintonOpeningCourt: Equatable, Sendable {
+nonisolated struct BadmintonOpeningCourt: Codable, Hashable, Sendable {
     var redSwapped: Bool = false
     var blueSwapped: Bool = false
     var endsSwapped: Bool = false

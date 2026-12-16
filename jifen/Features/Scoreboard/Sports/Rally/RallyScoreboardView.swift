@@ -509,7 +509,8 @@ struct RallyScoreboardView: View {
                 competitionPlayerNames: competitionPlayerNames,
                 openingServer: openingServer,
                 voiceAnnouncementEnabled: voiceAnnouncementEnabled,
-                showMatchTimeEnabled: showMatchTimeEnabled
+                showMatchTimeEnabled: showMatchTimeEnabled,
+                openingCourt: initialWatchSessionId == nil ? nil : initialSetup?.doublesOpeningCourt
             )
             _store = State(initialValue: newStore)
             _initialParticipantSelections = State(initialValue: participantSelections)

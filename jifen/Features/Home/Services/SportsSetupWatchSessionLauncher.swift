@@ -178,6 +178,28 @@ enum SportsSetupWatchSessionLauncher {
         }
 
         let openingServer: MatchSide = config.servingSide == MatchSide.right.rawValue ? .right : .left
+        let state = rallyInitialState(
+            config: config,
+            coreGameType: coreGameType,
+            rules: rules,
+            openingServer: openingServer
+        )
+        return try await service.startInteractiveOnWatch(
+            gameType: coreGameType,
+            state: state,
+            participantNames: Self.rallyParticipantNames(for: config, coreGameType: coreGameType)
+        )
+    }
+
+    /// Builds the exact initial rally state shared with the Watch snapshot.
+    /// A confirmed doubles court is applied before the handshake so the
+    /// roster, serve order, swaps and sides are identical on every surface.
+    static func rallyInitialState(
+        config: SportsSetupResult,
+        coreGameType: ScoreCore.GameType,
+        rules: RallyRuleSet,
+        openingServer: MatchSide
+    ) -> RallyMatchState {
         let competitionPlayerNames: [String]? = {
             if coreGameType == .beachVolleyball { return config.beachVolleyballPlayerNames }
             guard coreGameType == .shuttlecock, config.competitionFormat == .team else { return nil }
@@ -199,11 +221,9 @@ enum SportsSetupWatchSessionLauncher {
             competitionFormat: coreGameType == .beachVolleyball ? .doubles : config.competitionFormat,
             competitionPlayerNames: competitionPlayerNames
         )
-        return try await service.startInteractiveOnWatch(
-            gameType: coreGameType,
-            state: state,
-            participantNames: Self.rallyParticipantNames(for: config, coreGameType: coreGameType)
-        )
+        guard [.badmintonDoubles, .pingpongDoubles, .pickleballDoubles].contains(coreGameType),
+              let court = config.doublesOpeningCourt else { return state }
+        return court.applying(to: state)
     }
 
     private static func rallyParticipantNames(

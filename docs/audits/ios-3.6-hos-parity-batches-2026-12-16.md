@@ -29,7 +29,7 @@
 | B11 | 首页 10 天可见规则 + 隐藏/放弃分离与二次放弃校验 | 续赛缺口 | B10 | M | ✅ |
 | B12 | 分段计时（排除离场时长） | 续赛缺口 | B10 | M | ⬜ |
 | B13 | 斯诺克手机/手表收尾（末黑 7 分、房间撤销版本） | 补齐 | B01 | S | ⬜ |
-| B14 | 双打发往手表前确认站位 | 补齐 | — | M | ⬜ |
+| B14 | 双打发往手表前确认站位 | 补齐 | — | M | ✅ |
 | B15 | 131 个文案键补译（44 个生成语言） | 补齐 | — | S | ⬜ |
 | B16 | 本地已实现未提交改动验收与提交（工具排序、开局记忆、斯诺克本地、跨年活动部分） | 验收/提交 | — | M | ⬜ |
 | B17 | 羽双 / 乒双专门引导动画 | 可选 | — | S | ⬜ |
@@ -154,11 +154,13 @@
 - 验收（2026-12-16）：JifenCore 全量 496 测试通过；`NativeCueRoomTests` 13 通过（含房间撤销版本校验、重放状态恢复、过期撤销拒绝且保留他端新提交）；手表模拟器 `WatchSportsSetupTests.testWatchSnookerFinalBlackOnlyOffersSevenPointFoul` 通过，watch app 构建通过；未做真机与双机实房联调。
 - 断点：—
 
-### B14 双打发往手表前确认站位
+### B14 双打发往手表前确认站位 ✅
 - 现状：iOS 进入本机计分板后才确认，传表前可选站位未对齐。
 - 落点：`jifen/Features/Scoreboard/Sports/Rally/RallyScoreboardView.swift`、`DoublesRotation.swift`、手表联动发送逻辑。
 - 完成条件：开赛或发往手表前确认；手机、手表、外显使用同一原始阵容与换位参数；排除已联动、恢复、协同板；覆盖右队先发、两侧换人、换场、只确认未得分。
 - 验收：单测 + 手机/手表模拟器联动。
+- 完成（2026-12-16）：`SportsSetupDialogView` 在羽毛球、乒乓球、匹克球双打点击「在手表开始」时先弹出 `BadmintonOpeningCourtDialog` 确认站位，确认结果写入 `SportsSetupResult.doublesOpeningCourt`；`SportsSetupWatchSessionLauncher.rallyInitialState` 在下发前应用同一站位（发球/接发槽位、两侧换人、换场与重放基线）；`RallySessionStore` 接收确认站位，手表联动开局时手机本机与外显共享同一初始阵容和换位参数；本地开赛仍由计分板内站位确认，已有联动、恢复草稿、协同板和单打不弹；`BadmintonOpeningCourt` 支持 Codable 往返。
+- 验收（2026-12-16）：`BadmintonOpeningCourtTests` 17 通过（羽/乒/匹双打全部发球方、两侧换人、换场、右队先发、只确认未得分、原始阵容不变、无确认回退、单打/其他项目不应用、设置结果往返）；`PhoneWatchLinkServiceTests` 39 与 `SportsSetupDraftTests` 36 通过；app 构建通过；未做真机与双机手动联动。
 - 断点：—
 
 ### B15 131 个文案键补译
@@ -212,4 +214,5 @@
 | B10 | 2026-12-16 | `86af5788` | `ResumeSessionLifecycleTests` 21 通过（A/B 交替续赛、49 小时不归档、改备注、损坏只读、旧摘要兼容）；`ScoreboardRecordV4Tests` 108 与 `LocalDataResetCoordinatorTests` 通过；`PersonalRecordsTransportTests`、`PersonalRecordAccessPolicyTests` 40 通过；app 构建通过；JifenCore 496 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 首页停止自动归档普通个人草稿（保留小组/Watch 过期清理）；本地草稿投影与多草稿列表、详情继续原场/结束、草稿备注覆盖层、已完赛统计排除草稿、旧云草稿与未知格式只读、向后兼容摘要字段；6 文案 47 语言；未做真机与模拟器手动点按核验 |
 | B11 | 2026-12-16 | `636370f3` | `ResumeSessionLifecycleTests` 27 通过（第 10 天边界、查看/改备注不续期、隐藏后新进度重现、3 秒二次关闭同场/同进度/同操作、空白丢弃与备注/进度/损坏隐藏、跨夜两段 15+15=30 分钟）；app 构建通过 | 首页 10 天可见窗口与持久隐藏状态、隐藏/放弃分离、二次关闭校验、有效进度时钟、分段累计基础；沿用现有文案；未做真机与模拟器手动点按核验，B12 接入分段展示 |
 | B12 | 2026-12-16 | `38919584` | `ResumeSessionLifecycleTests` 30 通过（跨周 106+30 分钟分段、续赛排除 1 天离场、无进度保存不延长、旧记录回退首尾相减、非法分段拒收）；`ScoreboardRecordV4Tests` 108 与 `LocalizationIntegrityTests` 38 通过；app 构建通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 分段计时与续赛排除离场、保存边界统一准备时长、详情页累计实打时间与分段明细、旧记录回退；`match_session_time` 47 语言；未做真机与模拟器手动点按核验 |
-| B13 | 2026-12-16 | 待提交 | JifenCore 全量 496 通过；`NativeCueRoomTests` 13 通过；watch app 构建通过，手表模拟器 `testWatchSnookerFinalBlackOnlyOffersSevenPointFoul` 通过 | 手表末黑仅 7 分罚球、手机合法球/自由球/同杆多红/末黑罚 7 与房间版本化撤销；过期撤销拒绝并保留他端新提交；未做真机与双机实房联调 |
+| B13 | 2026-12-16 | `f258e817` | JifenCore 全量 496 通过；`NativeCueRoomTests` 13 通过；watch app 构建通过，手表模拟器 `testWatchSnookerFinalBlackOnlyOffersSevenPointFoul` 通过 | 手表末黑仅 7 分罚球、手机合法球/自由球/同杆多红/末黑罚 7 与房间版本化撤销；过期撤销拒绝并保留他端新提交；未做真机与双机实房联调 |
+| B14 | 2026-12-16 | 待提交 | `BadmintonOpeningCourtTests` 17 通过；`PhoneWatchLinkServiceTests` 39 与 `SportsSetupDraftTests` 36 通过；app 构建通过 | 双打发往手表前确认站位，发往手表、手机本机与外显使用同一原始阵容与换位参数；本地确认/排除已联动、恢复、协同板、单打；未做真机与双机手动联动 |

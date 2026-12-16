@@ -76,6 +76,7 @@ final class RallySessionStore {
         openingServer: MatchSide = .left,
         voiceAnnouncementEnabled: Bool = false,
         showMatchTimeEnabled: Bool = false,
+        openingCourt: BadmintonOpeningCourt? = nil,
         resumeRepository: ResumeSessionRepository? = nil
     ) {
         let providedParticipants = participants?.filter { !$0.name.isEmpty }
@@ -92,6 +93,10 @@ final class RallySessionStore {
             competitionFormat: competitionFormat,
             competitionPlayerNames: competitionPlayerNames
         )
+        if let openingCourt,
+           [.badmintonDoubles, .pingpongDoubles, .pickleballDoubles].contains(gameType) {
+            initial = openingCourt.applying(to: initial)
+        }
         #if DEBUG
         if MarketingScreenshotFixture.isRequested("rally") {
             initial.leftPoints = 23

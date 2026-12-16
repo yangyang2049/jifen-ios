@@ -304,6 +304,8 @@ struct SportsSetupResult: Codable, Hashable {
     var ruleProfileVersion: Int? = nil
     var footballHalfLengthSeconds: Int? = nil
     var showMatchTime: Bool? = nil
+    /// Confirmed doubles court placement before a match is sent to Watch.
+    var doublesOpeningCourt: BadmintonOpeningCourt? = nil
 }
 
 enum ScoreboardMatchTitlePolicy {

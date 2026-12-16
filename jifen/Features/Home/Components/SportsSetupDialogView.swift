@@ -158,6 +158,7 @@ struct SportsSetupDialogView: View {
     @State private var setupToastDismissTask: Task<Void, Never>?
     @State private var showExitWhileSendingConfirm = false
     @State private var showWatchNotForegroundAlert = false
+    @State private var watchOpeningCourt: BadmintonOpeningCourt?
 
     // Managers
     private let commonNamesManager = CommonNamesManager.shared
@@ -230,6 +231,32 @@ struct SportsSetupDialogView: View {
             initializeView()
         }
         .onDisappear(perform: cancelWatchStart)
+        .fullScreenCover(isPresented: Binding(
+            get: { watchOpeningCourt != nil },
+            set: { if !$0 { watchOpeningCourt = nil } }
+        )) {
+            if let court = watchOpeningCourt, let sport = watchOpeningCourtSport {
+                ZStack {
+                    Color.black.ignoresSafeArea()
+                    BadmintonOpeningCourtDialog(
+                        sport: sport,
+                        rallyScoring: gameType == .pickleball ? draft.pickleballUseRallyScoring : false,
+                        nextGame: false,
+                        playerNames: watchOpeningCourtNames,
+                        servingTeam0: draft.servingSide == .left,
+                        redTeamName: draft.team1Name.isEmpty ? defaultTeam1Name : draft.team1Name,
+                        blueTeamName: draft.team2Name.isEmpty ? defaultTeam2Name : draft.team2Name,
+                        court: Binding(
+                            get: { watchOpeningCourt ?? court },
+                            set: { watchOpeningCourt = $0 }
+                        ),
+                        onBack: { watchOpeningCourt = nil },
+                        onConfirm: { finishWatchOpeningCourt() }
+                    )
+                }
+                .presentationBackground(.clear)
+            }
+        }
         .onChange(of: draft.isSingles) { _, newValue in
             guard shouldShowSinglesDoublesAtTop() else { return }
             if gameType != .shuttlecock { restoreMode(newValue ? "singles" : "doubles") }
@@ -299,7 +326,7 @@ struct SportsSetupDialogView: View {
                             ))
 
                         Button {
-                            Task { await confirmSetup(startOnWatch: true) }
+                            requestWatchStart()
                         } label: {
                             Group {
                                 if isSendingSetupToWatch {
@@ -374,6 +401,49 @@ struct SportsSetupDialogView: View {
         }
     }
 
+
+    private var watchOpeningCourtSport: ScoreCore.GameType? {
+        switch gameType {
+        case .badminton: return .badmintonDoubles
+        case .pingpong: return .pingpongDoubles
+        case .pickleball: return .pickleballDoubles
+        default: return nil
+        }
+    }
+
+    private var requiresWatchOpeningCourt: Bool {
+        watchOpeningCourtSport != nil && !draft.isSingles
+    }
+
+    private var watchOpeningCourtNames: [String] {
+        let defaults = DefaultParticipantNames.doublesMembers
+        func resolved(_ raw: String, _ index: Int) -> String {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? defaults[index] : trimmed
+        }
+        return [
+            resolved(draft.team1Player1Name, 0),
+            resolved(draft.team2Player1Name, 2),
+            resolved(draft.team1Player2Name, 1),
+            resolved(draft.team2Player2Name, 3)
+        ]
+    }
+
+    private func requestWatchStart() {
+        guard !isStartBlockedByGroup, !isSendingSetupToWatch else { return }
+        if requiresWatchOpeningCourt {
+            watchOpeningCourt = .initial
+        } else {
+            watchOpeningCourt = nil
+            Task { await confirmSetup(startOnWatch: true) }
+        }
+    }
+
+    private func finishWatchOpeningCourt() {
+        guard let court = watchOpeningCourt else { return }
+        watchOpeningCourt = nil
+        Task { await confirmSetup(startOnWatch: true, openingCourt: court) }
+    }
 
     private func startButton(startOnWatch: Bool) -> some View {
         Button {
@@ -470,7 +540,10 @@ struct SportsSetupDialogView: View {
             && supportsWatchProject
     }
 
-    private func confirmSetup(startOnWatch: Bool = false) async {
+    private func confirmSetup(
+        startOnWatch: Bool = false,
+        openingCourt: BadmintonOpeningCourt? = nil
+    ) async {
         guard !isSendingSetupToWatch else { return }
         // 对齐安卓：数值类约束（局数/每局分数/封顶分/让局）在 makeResult 里静默夹到合法区间，
         // 个人项目允许不同选手同名，并在表单内提示；同一身份占多个席位仍需拦截。
@@ -487,6 +560,9 @@ struct SportsSetupDialogView: View {
             gameType: gameType,
             usesDoublesPlayerInputs: shouldUseDoublesPlayerInputs()
         )
+        if startOnWatch {
+            finalConfig.doublesOpeningCourt = openingCourt
+        }
 
         if let groupSelection {
             guard groupSelection.ready(groupSeatIndices) else { return }

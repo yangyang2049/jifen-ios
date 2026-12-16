@@ -213,6 +213,216 @@ final class BadmintonOpeningCourtTests: XCTestCase {
     }
 
     @MainActor
+    private func watchConfig(
+        sport: ScoreCore.GameType,
+        servingSide: String,
+        court: BadmintonOpeningCourt?
+    ) -> SportsSetupResult {
+        SportsSetupResult(
+            team1Name: "Red",
+            team2Name: "Blue",
+            isSingles: sport == .badminton || sport == .pingpong || sport == .pickleball,
+            team1Player1Name: names[0],
+            team1Player2Name: names[2],
+            team2Player1Name: names[1],
+            team2Player2Name: names[3],
+            servingSide: servingSide,
+            doublesOpeningCourt: court
+        )
+    }
+
+    @MainActor
+    func testWatchStartStateMatchesConfirmedCourtForAllDoublesSportsAndServingSides() {
+        let cases: [(ScoreCore.GameType, RallyRuleSet)] = [
+            (.badmintonDoubles, .badminton(maxSets: 3)),
+            (.pingpongDoubles, .pingPong(maxSets: 5)),
+            (.pickleballDoubles, .pickleball(maxSets: 3))
+        ]
+        for (sport, rules) in cases {
+            for servingTeam0 in [true, false] {
+                for redSwapped in [false, true] {
+                    for blueSwapped in [false, true] {
+                        for endsSwapped in [false, true] {
+                            let court = BadmintonOpeningCourt(
+                                redSwapped: redSwapped,
+                                blueSwapped: blueSwapped,
+                                endsSwapped: endsSwapped
+                            )
+                            let config = watchConfig(
+                                sport: sport,
+                                servingSide: servingTeam0 ? "left" : "right",
+                                court: court
+                            )
+                            let state = SportsSetupWatchSessionLauncher.rallyInitialState(
+                                config: config,
+                                coreGameType: sport,
+                                rules: rules,
+                                openingServer: servingTeam0 ? .left : .right
+                            )
+                            let label = "\(sport.rawValue)/\(servingTeam0)/\(redSwapped)/\(blueSwapped)/\(endsSwapped)"
+                            XCTAssertEqual(state.doubles?.playerNames, names, label)
+                            XCTAssertEqual(state.leftName, "Red", label)
+                            XCTAssertEqual(state.rightName, "Blue", label)
+                            XCTAssertEqual(state.servingSide, servingTeam0 ? .left : .right, label)
+                            XCTAssertEqual(state.sidesSwapped, endsSwapped, label)
+                            XCTAssertEqual(state.leftPoints, 0, label)
+                            XCTAssertEqual(state.rightPoints, 0, label)
+                            XCTAssertEqual(state.leftSets, 0, label)
+                            XCTAssertEqual(state.rightSets, 0, label)
+                            XCTAssertFalse(state.finished, label)
+                            XCTAssertEqual(state.currentSetReplay?.actions.count ?? 0, 0, label)
+                            XCTAssertEqual(
+                                state.doubles?.serverSlotIndex,
+                                court.openingSlot(red: servingTeam0, sport: sport),
+                                label
+                            )
+                            XCTAssertEqual(
+                                state.doubles?.receiverSlotIndex,
+                                court.openingSlot(red: !servingTeam0, sport: sport),
+                                label
+                            )
+                            switch state.doubles?.rotation {
+                            case .pingPong(let rotation):
+                                XCTAssertEqual(rotation.confirmedOpeningOrder, true, label)
+                            case .pickleball(let rotation):
+                                XCTAssertEqual(rotation.team0PartnersSwapped, redSwapped, label)
+                                XCTAssertEqual(rotation.team1PartnersSwapped, blueSwapped, label)
+                            case .badminton(let rotation):
+                                XCTAssertEqual(rotation.team0CourtOrderSwapped, redSwapped, label)
+                                XCTAssertEqual(rotation.team1CourtOrderSwapped, blueSwapped, label)
+                            default:
+                                XCTFail("Missing doubles rotation for \(label)")
+                            }
+                            XCTAssertEqual(
+                                state.currentSetReplay?.baselineSidesSwapped,
+                                endsSwapped,
+                                label
+                            )
+                            XCTAssertEqual(
+                                state.currentSetReplay?.baselineDoubles,
+                                state.doubles,
+                                label
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testWatchStartRightTeamFirstWithSwapsAndEndSwapKeepsOriginalRoster() {
+        let court = BadmintonOpeningCourt(redSwapped: true, blueSwapped: false, endsSwapped: true)
+        let config = watchConfig(sport: .badmintonDoubles, servingSide: "right", court: court)
+        let state = SportsSetupWatchSessionLauncher.rallyInitialState(
+            config: config,
+            coreGameType: .badmintonDoubles,
+            rules: .badminton(maxSets: 3),
+            openingServer: .right
+        )
+        XCTAssertEqual(state.doubles?.playerNames, names)
+        XCTAssertEqual(state.servingSide, .right)
+        XCTAssertTrue(state.sidesSwapped)
+        XCTAssertEqual(state.doubles?.serverSlotIndex, 1)
+        XCTAssertEqual(state.doubles?.receiverSlotIndex, 0)
+        XCTAssertEqual(state.currentSetReplay?.actions.count ?? 0, 0)
+        XCTAssertEqual(state.currentSetReplay?.baselineDoubles, state.doubles)
+        XCTAssertEqual(state.currentSetReplay?.baselineSidesSwapped, true)
+        XCTAssertEqual(state.leftPoints, 0)
+        XCTAssertEqual(state.rightPoints, 0)
+    }
+
+    @MainActor
+    func testWatchStartWithoutConfirmedCourtKeepsDefaultInitialState() {
+        for (sport, rules) in [
+            (ScoreCore.GameType.badmintonDoubles, RallyRuleSet.badminton(maxSets: 3)),
+            (.pingpongDoubles, .pingPong(maxSets: 5)),
+            (.pickleballDoubles, .pickleball(maxSets: 3))
+        ] {
+            let config = watchConfig(sport: sport, servingSide: "left", court: nil)
+            let state = SportsSetupWatchSessionLauncher.rallyInitialState(
+                config: config,
+                coreGameType: sport,
+                rules: rules,
+                openingServer: .left
+            )
+            XCTAssertEqual(state.sidesSwapped, false, sport.rawValue)
+            XCTAssertEqual(state.doubles?.playerNames, names, sport.rawValue)
+            if case .pingPong(let rotation) = state.doubles?.rotation {
+                XCTAssertNotEqual(rotation.confirmedOpeningOrder, true, sport.rawValue)
+            }
+        }
+    }
+
+    @MainActor
+    func testWatchStartIgnoresConfirmedCourtForSinglesAndOtherSports() {
+        let court = BadmintonOpeningCourt(redSwapped: true, blueSwapped: true, endsSwapped: true)
+        let singlesConfig = SportsSetupResult(
+            team1Name: "Red",
+            team2Name: "Blue",
+            isSingles: true,
+            servingSide: "left",
+            doublesOpeningCourt: court
+        )
+        let singles = SportsSetupWatchSessionLauncher.rallyInitialState(
+            config: singlesConfig,
+            coreGameType: .badminton,
+            rules: .badminton(maxSets: 3),
+            openingServer: .left
+        )
+        XCTAssertNil(singles.doubles)
+        XCTAssertFalse(singles.sidesSwapped)
+
+        let foosballConfig = watchConfig(sport: .foosballDoubles, servingSide: "left", court: court)
+        let foosball = SportsSetupWatchSessionLauncher.rallyInitialState(
+            config: foosballConfig,
+            coreGameType: .foosballDoubles,
+            rules: .foosball(maxSets: 3),
+            openingServer: .left
+        )
+        XCTAssertEqual(foosball.doubles?.playerNames, names)
+        XCTAssertFalse(foosball.sidesSwapped)
+        XCTAssertEqual(foosball.doubles?.serverSlotIndex, 0)
+        XCTAssertEqual(foosball.doubles?.receiverSlotIndex, 1)
+    }
+
+    @MainActor
+    func testDoublesOpeningCourtRoundTripsThroughSetupResult() throws {
+        let court = BadmintonOpeningCourt(redSwapped: true, blueSwapped: false, endsSwapped: true)
+        let config = watchConfig(sport: .pingpongDoubles, servingSide: "right", court: court)
+        let data = try JSONEncoder().encode(config)
+        let decoded = try JSONDecoder().decode(SportsSetupResult.self, from: data)
+        XCTAssertEqual(decoded.doublesOpeningCourt, court)
+    }
+
+    @MainActor
+    func testWatchLinkedStoreStartsWithTheConfirmedCourtState() {
+        let court = BadmintonOpeningCourt(redSwapped: true, blueSwapped: false, endsSwapped: true)
+        let store = RallySessionStore(
+            leftName: "Red",
+            rightName: "Blue",
+            gameType: .badmintonDoubles,
+            rules: .badminton(maxSets: 3),
+            participants: [
+                .init(id: "left-top", name: names[0], role: "player"),
+                .init(id: "left-bottom", name: names[2], role: "player"),
+                .init(id: "right-top", name: names[1], role: "player"),
+                .init(id: "right-bottom", name: names[3], role: "player")
+            ],
+            openingServer: .right,
+            openingCourt: court,
+            resumeRepository: temporaryRepository()
+        )
+        XCTAssertEqual(store.state.doubles?.playerNames, names)
+        XCTAssertEqual(store.state.servingSide, .right)
+        XCTAssertTrue(store.state.sidesSwapped)
+        XCTAssertEqual(store.state.doubles?.serverSlotIndex, 1)
+        XCTAssertEqual(store.state.doubles?.receiverSlotIndex, 0)
+        XCTAssertEqual(store.state.leftPoints, 0)
+        XCTAssertEqual(store.state.rightPoints, 0)
+    }
+
+    @MainActor
     func testConfirmingTheOpeningCourtStartsTheDraftOnce() {
         let store = RallySessionStore(
             leftName: "Red",
