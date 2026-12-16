@@ -208,6 +208,40 @@ final class NativeCueRoomTests: XCTestCase {
         XCTAssertFalse(rules.timelineUnreadable(free))
     }
 
+    func testSnookerRoomUndoUsesVersionAndNeverDropsOthersNewCommit() throws {
+        let rules = CueRoomRules(game: "snooker")
+        let at = 1_796_500_000_000
+        var root = try XCTUnwrap(fixture("snooker")["seed"]?.objectValue)
+        root = try XCTUnwrap(rules.apply(.sport("pot", 0, 1), to: root, at: at))
+        root = try XCTUnwrap(rules.apply(.sport("pot", 0, 7), to: root, at: at + 1))
+        let beforeUndo = try XCTUnwrap(rules.project(root))
+        XCTAssertEqual(beforeUndo.scores, [8, 0])
+        let version = try XCTUnwrap(root["session"]?["version"]?.roomInt)
+        let undoAction = SpecialtyAction.snookerUndo(expectedVersion: version)
+        XCTAssertEqual(rules.revisionKey(root, action: undoAction), .n(version))
+        let undone = try XCTUnwrap(rules.apply(undoAction, to: root, at: at + 2))
+        let afterUndo = try XCTUnwrap(rules.project(undone))
+        XCTAssertEqual(afterUndo.scores, [1, 0])
+        XCTAssertEqual(undone["session"]?["version"]?.roomInt, version + 1)
+        XCTAssertEqual(undone["session"]?["intentTimeline"]?.arrayValue?.count, 1)
+        let undoneState = try XCTUnwrap(rules.snookerMatch(undone))
+        XCTAssertEqual(undoneState.leftScore, 1)
+        XCTAssertEqual(undoneState.nextBallStage, .color)
+        XCTAssertEqual(undoneState.redBallsRemaining, 14)
+        XCTAssertFalse(rules.timelineUnreadable(undone))
+
+        // A stale undo (another device already submitted at a newer version)
+        // must be rejected instead of removing that newer commit.
+        let newer = try XCTUnwrap(rules.apply(.sport("pot", 0, 1), to: root, at: at + 3))
+        XCTAssertNil(rules.apply(undoAction, to: newer, at: at + 4))
+        XCTAssertNotEqual(rules.revisionKey(newer, action: undoAction), rules.revisionKey(root, action: undoAction))
+        XCTAssertEqual(rules.project(newer)?.scores, [9, 0])
+
+        // Reloading the undone room still matches its replayed timeline.
+        let restored = try XCTUnwrap(rules.apply(.sport("handover", 0, 0), to: undone, at: at + 5))
+        XCTAssertFalse(rules.timelineUnreadable(restored))
+    }
+
     func testNineBallRoomReplaysHarmonyOSPenaltyTransfer() throws {
         let rules = NineBallRoomRules()
         let root = try nineBallRoot(intent: nineBallPenaltyIntent(), state: try nineBallPenaltyState())

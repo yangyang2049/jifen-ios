@@ -657,6 +657,24 @@ final class WatchSportsSetupTests: XCTestCase {
         )
     }
 
+    func testWatchSnookerFinalBlackOnlyOffersSevenPointFoul() {
+        var state = SnookerState.initial(striker: .left, maxFrames: 3)
+        XCTAssertEqual(WatchSnookerFoulOptions.points(for: state), [4, 5, 6, 7])
+        state.redBallsRemaining = 0
+        state.nextBallStage = .black
+        XCTAssertEqual(WatchSnookerFoulOptions.points(for: state), [7])
+        let result = SnookerReducer().reduce(
+            state: state,
+            intent: .foulFromSide(side: .left, pointsToOpponent: 4, switchTurn: true),
+            at: 1
+        )
+        XCTAssertTrue(result.accepted)
+        XCTAssertEqual(result.state.rightScore, 7)
+        XCTAssertEqual(result.state.nextBallStage, .complete)
+        XCTAssertTrue(result.state.frameCompletePending)
+        XCTAssertEqual(result.state.pendingFrameWinner, .right)
+    }
+
     func testWatchHomeDefaultOrderStartsWithBadmintonPingpongAndTennis() {
         let ordered = WatchHomePinning.orderedItems(pinnedItems: [])
         XCTAssertEqual(

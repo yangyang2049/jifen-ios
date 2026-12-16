@@ -436,7 +436,7 @@ struct SnookerScoreboardView: View {
     }
 
     private var snookerScaffold: some View {
-        let undoAction: (() -> Bool)? = room == nil ? { undo() } : nil
+        let undoAction: (() -> Bool)? = { undo() }
         return TwoSideScoreboardScaffold(
             gameType: .snooker,
             leftName: snookerName(onScreen: .left),
@@ -732,9 +732,9 @@ struct SnookerScoreboardView: View {
     ) -> some View {
         HStack(spacing: spacing) {
             ForEach(balls, id: \.points) { ball in
-                let legal = isLegalSnookerBall(ball.points)
+                let legal = displayedState.canPot(ball.points)
                 Button {
-                    guard !scoringLocked else { return }
+                    guard legal, !scoringLocked else { return }
                     send(.potBall(points: ball.points))
                 } label: {
                     Group {
@@ -767,7 +767,7 @@ struct SnookerScoreboardView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("snooker_ball_\(ball.points)")
-                .disabled(scoringLocked || displayedState.finished)
+                .disabled(scoringLocked || !legal)
             }
             Button {
                 guard !scoringLocked else { return }
@@ -820,24 +820,6 @@ struct SnookerScoreboardView: View {
         ).secondaryFontSize
     }
 
-    /// Android 3.1 uses this only to highlight the expected ball. Referee
-    /// exceptions remain manually recordable, so a dimmed ball is not disabled.
-    private func isLegalSnookerBall(_ points: Int) -> Bool {
-        switch displayedState.nextBallStage {
-        case .red:
-            return points == 1 && displayedState.redBallsRemaining > 0
-        case .color:
-            return points >= 2 && points <= 7
-        case .yellow: return points == 2
-        case .green: return points == 3
-        case .brown: return points == 4
-        case .blue: return points == 5
-        case .pink: return points == 6
-        case .black: return points == 7
-        case .complete: return false
-        }
-    }
-
     private var snookerFoulOverlay: some View {
         GeometryReader { proxy in
             let panelWidth = Theme.dialogWidth(
@@ -847,6 +829,9 @@ struct SnookerScoreboardView: View {
             )
             // 正方形口径：边长 = (面板宽 - 左右 padding 32 - 行内 gap 24) / 4，同 HarmonyOS 端
             let foulCell = (panelWidth - 56) / 4
+            let extra = displayedState.nextBallStage == .color
+            let special = extra ? "extraRed" : "free"
+            let specialPoints = (1...6).first { displayedState.canPot($0, special: special) }
 
             ZStack {
                 Theme.scoreboardDialogScrim
@@ -882,17 +867,37 @@ struct SnookerScoreboardView: View {
                     }
 
                     HStack(spacing: 8) {
-                        ForEach([4, 5, 6, 7], id: \.self) { points in
+                        ForEach(displayedState.nextBallStage == .black ? [7] : [4, 5, 6, 7], id: \.self) { points in
                             snookerFoulPointButton(points)
                         }
                         .frame(height: foulCell)
                     }
                     .frame(height: foulCell)
+                    if let points = specialPoints {
+                        Button {
+                            guard !scoringLocked else { return }
+                            dismissFoulPanel()
+                            send(.potBallAsSide(side: displayedState.striker, points: points, special: special))
+                        } label: {
+                            let title = extra
+                                ? NSLocalizedString("snooker_extra_red", comment: "")
+                                : NSLocalizedString("snooker_free_ball", comment: "")
+                            Text("\(title) +\(points)")
+                                .font(.system(size: 14, weight: .medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .frame(maxWidth: .infinity, minHeight: 36)
+                                .foregroundStyle(.white)
+                                .background(Capsule().fill(Color.white.opacity(0.14)))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("snooker_special_pot")
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 14)
                 .padding(.bottom, 18)
-                .frame(width: panelWidth, height: 182 + foulCell)
+                .frame(width: panelWidth, height: 182 + foulCell + (specialPoints == nil ? 0 : 48))
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(Theme.scoreboardDialogSurface)
@@ -1188,7 +1193,16 @@ struct SnookerScoreboardView: View {
     }
 
     private func undo() -> Bool {
-        guard room == nil else { return false }
+        if let room {
+            guard let adapter = room.adapter as? NativeSpecialtyAdapter,
+                  let root = adapter.data(room.projected),
+                  let match = CueRoomRules(game: "snooker").snookerMatch(root),
+                  !match.finished,
+                  let version = root["session"]?["version"]?.roomInt,
+                  let timeline = root["session"]?["intentTimeline"]?.arrayValue,
+                  !timeline.isEmpty else { return false }
+            return room.submitSpecialty(.snookerUndo(expectedVersion: version))
+        }
         guard !linkScoringLocked,
               !state.frameCompletePending,
               (!state.finished || (linkedMatch == nil && terminalFrameHold.value != nil)) else { return false }
@@ -1366,15 +1380,17 @@ struct SnookerScoreboardView: View {
             team = previousState.striker == .left ? .team1 : .team2
             delta = points
             code = "snooker_pot_\(points)"
-        case .potBallAsSide(let side, let points):
+        case .potBallAsSide(let side, let points, _):
             type = .scoreChanged
             team = side == .left ? .team1 : .team2
             delta = points
             code = "snooker_pot_\(points)"
-        case .foul(let points, let switchTurn):
+        case .foul(let rawPoints, let switchTurn):
+            let points = previousState.foulPoints(rawPoints)
             type = .foul; team = snookerFoulRecordTeam(fouler: previousState.striker); delta = points
             code = "snooker_foul_\(points)_\(switchTurn ? "switch" : "continue")"
-        case .foulFromSide(let side, let points, let switchTurn):
+        case .foulFromSide(let side, let rawPoints, let switchTurn):
+            let points = previousState.foulPoints(rawPoints)
             type = .foul; team = snookerFoulRecordTeam(fouler: side); delta = points
             code = "snooker_foul_\(points)_\(switchTurn ? "switch" : "continue")"
         case .miss:

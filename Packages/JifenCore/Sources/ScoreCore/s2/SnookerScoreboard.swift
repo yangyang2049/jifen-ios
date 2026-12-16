@@ -259,6 +259,9 @@ public struct SnookerReducer: DomainReducer {
             next.leftScore = max(0, left)
             next.rightScore = max(0, right)
             next.striker = striker
+            next.leftFrames = max(0, next.leftFrames)
+            next.rightFrames = max(0, next.rightFrames)
+            next.currentFrame = max(1, next.currentFrame)
             next.redBallsRemaining = min(15, max(0, next.redBallsRemaining))
             next.maxFrames = SnookerState.normalizedMaxFrames(next.maxFrames)
             if next.redBallsRemaining > 0, next.nextBallStage != .red, next.nextBallStage != .color {

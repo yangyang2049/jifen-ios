@@ -146,6 +146,8 @@ struct CueRoomRules: SpecialtyRules {
     func revisionKey(_ root: RoomFields, action: SpecialtyAction) -> CoScoreJSON? {
         guard !isEightBall, let env = envelope(root) else { return nil }
         switch action {
+        case .snookerUndo:
+            return env.body["version"]
         case .snooker, .sport("pot", _, _), .sport("foul", _, _), .sport("foul_continue", _, _), .sport("handover", _, _):
             return .array([env.state["currentFrame"] ?? .null, env.state["strikerIsLeft"] ?? .null, env.state["frameCompletePending"] ?? .null])
         default:
@@ -241,6 +243,26 @@ struct CueRoomRules: SpecialtyRules {
                   env.advanceCue(wire, state: next, at: at, finished: next["finished"]?.boolValue == true, replay: Self.replayEight) else { return nil }
         } else {
             guard let before = Self.decodeSnooker(env.state), !before.finished else { return nil }
+            if case .snookerUndo(let expectedVersion) = action {
+                guard env.body["version"]?.roomInt == expectedVersion,
+                      let timeline = env.body["intentTimeline"]?.arrayValue,
+                      !timeline.isEmpty,
+                      let seed = env.body["replaySeedState"]?.objectValue else { return nil }
+                var remaining = timeline
+                remaining.removeLast()
+                var replayed = seed
+                for entry in remaining {
+                    guard let intent = entry["intent"]?.objectValue, let at = entry["at"]?.roomInt,
+                          let next = Self.replaySnooker(replayed, intent, at) else { return nil }
+                    replayed = next
+                }
+                env.body["version"] = .n(expectedVersion + 1)
+                env.body["status"] = .string("LIVE")
+                env.body["intentTimeline"] = .array(remaining)
+                env.state = replayed
+                env.body["state"] = .object(replayed)
+                return env.payload
+            }
             if case .sport("reset", _, _) = action {
                 env.resetCue(Self.encodeSnooker(.initial(striker: before.firstBreaker, maxFrames: before.maxFrames)), at: at)
                 return env.payload

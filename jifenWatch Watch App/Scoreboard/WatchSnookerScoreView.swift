@@ -5,6 +5,13 @@ import ScoreCore
 import SessionCore
 import SwiftUI
 
+enum WatchSnookerFoulOptions {
+    /// Final black: any foul is worth exactly 7, so only one option is shown.
+    static func points(for state: SnookerState) -> [Int] {
+        state.nextBallStage == .black ? [7] : [4, 5, 6, 7]
+    }
+}
+
 enum WatchSnookerBallAvailability {
     static func isAvailable(_ ball: SnookerBall, in state: SnookerState) -> Bool {
         switch state.nextBallStage {
@@ -392,7 +399,7 @@ struct WatchSnookerScoreView: View {
                             }
                         }
                         HStack(spacing: 4) {
-                            ForEach(4...7, id: \.self) { points in
+                            ForEach(WatchSnookerFoulOptions.points(for: state), id: \.self) { points in
                                 Button {
                                     pendingFoul = PendingSnookerFoul(side: side, points: points)
                                 } label: {

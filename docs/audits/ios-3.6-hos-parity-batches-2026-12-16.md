@@ -145,11 +145,13 @@
 - 验收（2026-12-16）：`ResumeSessionLifecycleTests` 30 通过（跨周 106+30 分钟分段累计与无进度保存不延长、续赛完赛排除 1 天离场只计 10+15 分钟、旧记录无分段回退首尾相减、非法分段拒收）；`ScoreboardRecordV4Tests` 108 与 `LocalizationIntegrityTests` 38 通过；app 构建通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞。
 - 断点：—
 
-### B13 斯诺克手机/手表收尾
+### B13 斯诺克手机/手表收尾 ✅
 - 现状：本地核心与手机已加合法进球、自由球、同杆多红、末黑罚 7；手表 `WatchSnookerScoreView.swift` 仍列 4–7；房间撤销在 iOS 关闭。
 - 落点：`Packages/JifenCore/Sources/ScoreCore/s2/SnookerScoreboard.swift`、`SnookerScoreboardView.swift`、`jifenWatch Watch App/Scoreboard/WatchSnookerScoreView.swift`、房间桥接。
 - 完成条件：手表末黑只展示 7 分，实罚、平分重摆、单杆清零、下一局、撤销、旧存档与手机互控通过；房间撤销以服务端版本为准，不撤掉他人新提交。
 - 验收：JifenCore 单测 + 手表模拟器 + 手机互控用例。
+- 完成（2026-12-16）：手表 `WatchSnookerFoulOptions` 在末黑阶段只展示 7 分罚球选项；`SnookerReducer.adminCorrect` 补齐当前局号与双方局分归一下限；手机 `SnookerScoreboardView` 接入 `canPot` 合法球限制、自由球/同杆多红入口、末黑只展示 7 分、房间撤销改走 `.snookerUndo(expectedVersion:)`；`CueRoomRules` 记录撤销要求服务端版本匹配，撤销时移除时间线末条并从 `replaySeedState` 重放，旧版本撤销直接拒绝不会撤掉他人新提交；`SpecialtyAction` 新增版本化撤销动作。
+- 验收（2026-12-16）：JifenCore 全量 496 测试通过；`NativeCueRoomTests` 13 通过（含房间撤销版本校验、重放状态恢复、过期撤销拒绝且保留他端新提交）；手表模拟器 `WatchSportsSetupTests.testWatchSnookerFinalBlackOnlyOffersSevenPointFoul` 通过，watch app 构建通过；未做真机与双机实房联调。
 - 断点：—
 
 ### B14 双打发往手表前确认站位
@@ -209,4 +211,5 @@
 | B09 | 2026-12-16 | `9bd2c7be` | `ThreePoolTests` 6 通过；app 构建通过；`SportsSetupDraftTests` 全部通过（含三席设置往返、记录三席/规则还原）；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 三人黑八与车轮战核心规则/流水恢复、个人本机入口与三席设置、车轮战/三人黑八计分板与操作面板、抽球与清台奖励、撤销/下一局/结束、草稿续赛、三席记录与统计适配、投屏三席快照、73 文案 47 语言；房间/小组/协同未开放，旧双人黑八不变；未做真机与模拟器手动点按/投屏目视核验 |
 | B10 | 2026-12-16 | `86af5788` | `ResumeSessionLifecycleTests` 21 通过（A/B 交替续赛、49 小时不归档、改备注、损坏只读、旧摘要兼容）；`ScoreboardRecordV4Tests` 108 与 `LocalDataResetCoordinatorTests` 通过；`PersonalRecordsTransportTests`、`PersonalRecordAccessPolicyTests` 40 通过；app 构建通过；JifenCore 496 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 首页停止自动归档普通个人草稿（保留小组/Watch 过期清理）；本地草稿投影与多草稿列表、详情继续原场/结束、草稿备注覆盖层、已完赛统计排除草稿、旧云草稿与未知格式只读、向后兼容摘要字段；6 文案 47 语言；未做真机与模拟器手动点按核验 |
 | B11 | 2026-12-16 | `636370f3` | `ResumeSessionLifecycleTests` 27 通过（第 10 天边界、查看/改备注不续期、隐藏后新进度重现、3 秒二次关闭同场/同进度/同操作、空白丢弃与备注/进度/损坏隐藏、跨夜两段 15+15=30 分钟）；app 构建通过 | 首页 10 天可见窗口与持久隐藏状态、隐藏/放弃分离、二次关闭校验、有效进度时钟、分段累计基础；沿用现有文案；未做真机与模拟器手动点按核验，B12 接入分段展示 |
-| B12 | 2026-12-16 | 待提交 | `ResumeSessionLifecycleTests` 30 通过（跨周 106+30 分钟分段、续赛排除 1 天离场、无进度保存不延长、旧记录回退首尾相减、非法分段拒收）；`ScoreboardRecordV4Tests` 108 与 `LocalizationIntegrityTests` 38 通过；app 构建通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 分段计时与续赛排除离场、保存边界统一准备时长、详情页累计实打时间与分段明细、旧记录回退；`match_session_time` 47 语言；未做真机与模拟器手动点按核验 |
+| B12 | 2026-12-16 | `38919584` | `ResumeSessionLifecycleTests` 30 通过（跨周 106+30 分钟分段、续赛排除 1 天离场、无进度保存不延长、旧记录回退首尾相减、非法分段拒收）；`ScoreboardRecordV4Tests` 108 与 `LocalizationIntegrityTests` 38 通过；app 构建通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 分段计时与续赛排除离场、保存边界统一准备时长、详情页累计实打时间与分段明细、旧记录回退；`match_session_time` 47 语言；未做真机与模拟器手动点按核验 |
+| B13 | 2026-12-16 | 待提交 | JifenCore 全量 496 通过；`NativeCueRoomTests` 13 通过；watch app 构建通过，手表模拟器 `testWatchSnookerFinalBlackOnlyOffersSevenPointFoul` 通过 | 手表末黑仅 7 分罚球、手机合法球/自由球/同杆多红/末黑罚 7 与房间版本化撤销；过期撤销拒绝并保留他端新提交；未做真机与双机实房联调 |

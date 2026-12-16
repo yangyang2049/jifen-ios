@@ -9,6 +9,7 @@ enum SpecialtyAction: Hashable {
     case playerEdit(seat: Int, name: String?, score: Int?)
     case roomTitle(String?)
     case snooker(CoScoreJSON)
+    case snookerUndo(expectedVersion: Int)
     case shot(points: Int, made: Bool)
     case uno(seat: Int, numbers: Int, actions: Int, wild40: Int, wild50: Int)
     case landlord(seat: Int, otherWinners: Bool, base: Int, multiplier: Int)
