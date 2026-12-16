@@ -77,11 +77,11 @@ struct NineBallRulesView: View {
         .background(Theme.backgroundColor)
         .navigationTitle(nineBallText("nine_ball_rules_help", "Format guide"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(NSLocalizedString("done", comment: "")) { dismiss() }.tint(Theme.primary) } }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(NSLocalizedString("done", comment: "")) { dismiss() }.tint(Theme.accentForeground) } }
         .navigationDestination(isPresented: $feedback) {
             // 标签随语言切换，避免英文环境下反馈标题仍是中文（沿用 GroupViews 的做法）。
             FeedbackListView(initiallyCreate: true,
-                             initialCreateTitle: "#\(nineBallText("nine_ball_rules_title", "Nine-ball chase"))# ")
+                             initialCreateTitle: "#\(nineBallText("nine_ball_rules_title", "Chase"))# ")
         }
         .presentationDetents([.large])
     }
@@ -95,8 +95,8 @@ struct NineBallRulesView: View {
                     HStack {
                         Text(nineBallText("nine_ball_feedback_prompt", "Found a problem or have an idea?")).foregroundStyle(Theme.textSecondary)
                         Spacer(minLength: 8)
-                        Text(nineBallText("nine_ball_feedback_action", "Send feedback")).foregroundStyle(Theme.primary)
-                        Image(systemName: "chevron.right").foregroundStyle(Theme.primary)
+                        Text(nineBallText("nine_ball_feedback_action", "Send feedback")).foregroundStyle(Theme.accentForeground)
+                        Image(systemName: "chevron.right").foregroundStyle(Theme.accentForeground)
                     }.font(.system(size: 15)).frame(minHeight: 44)
                 }.buttonStyle(.plain).accessibilityIdentifier("nine_ball_feedback_\(id)")
             }

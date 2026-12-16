@@ -1155,6 +1155,7 @@ func performScoreboardExit(
 
 private struct ScoreboardOrientationLockModifier: ViewModifier {
     let requestedOrientation: UIInterfaceOrientationMask
+    let overridesIPadPreference: Bool
     @State private var ownerID = UUID()
 
     func body(content: Content) -> some View {
@@ -1165,7 +1166,7 @@ private struct ScoreboardOrientationLockModifier: ViewModifier {
                     orientation: resolvedOrientation
                 )
             }
-            .onChange(of: requestedOrientation.rawValue) { _, _ in
+            .onChange(of: resolvedOrientation?.rawValue) { _, _ in
                 OrientationLock.shared.updateScoreboardOrientation(
                     ownerID: ownerID,
                     orientation: resolvedOrientation
@@ -1177,7 +1178,8 @@ private struct ScoreboardOrientationLockModifier: ViewModifier {
     }
 
     private var resolvedOrientation: UIInterfaceOrientationMask? {
-        ScoreboardOrientationPolicy.requestedOrientation(
+        if overridesIPadPreference { return requestedOrientation }
+        return ScoreboardOrientationPolicy.requestedOrientation(
             requestedOrientation,
             usesPadLayout: Theme.usesPadLayout,
             forceIPadLandscape: PreferencesManager.shared.forceIPadLandscape
@@ -1186,8 +1188,14 @@ private struct ScoreboardOrientationLockModifier: ViewModifier {
 }
 
 extension View {
-    func lockOrientation(_ orientation: UIInterfaceOrientationMask) -> some View {
-        modifier(ScoreboardOrientationLockModifier(requestedOrientation: orientation))
+    func lockOrientation(
+        _ orientation: UIInterfaceOrientationMask,
+        overridesIPadPreference: Bool = false
+    ) -> some View {
+        modifier(ScoreboardOrientationLockModifier(
+            requestedOrientation: orientation,
+            overridesIPadPreference: overridesIPadPreference
+        ))
     }
 }
 

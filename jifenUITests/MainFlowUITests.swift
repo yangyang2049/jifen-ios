@@ -909,6 +909,73 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(help.waitForNonExistence(timeout: 5))
     }
 
+    func testNineBallThreeAndFourPlayersCanSwitchToPortraitAndScore() {
+        for playerCount in 3...4 {
+            let app = launchChineseApp()
+            openSetupCatalogCardByScrolling("nine_ball", in: app)
+            let countLabel = NSPredicate(format: "label MATCHES %@", "\(playerCount) *人")
+            let count = app.buttons.matching(countLabel).firstMatch
+            XCTAssertTrue(count.waitForExistence(timeout: 5))
+            count.tap()
+            app.buttons["nine_ball_setup_start"].tap()
+
+            let player = app.descendants(matching: .any)["nine_ball_player_0_tile"].firstMatch
+            XCTAssertTrue(player.waitForExistence(timeout: 10))
+            let acknowledge = app.buttons["nine_ball_breaker_intro_ack"]
+            if acknowledge.waitForExistence(timeout: 3) { acknowledge.tap() }
+            let window = app.windows.firstMatch
+            let landscape = NSPredicate { _, _ in
+                let frame = app.windows.firstMatch.frame
+                return frame.width > frame.height
+            }
+            let portrait = NSPredicate { _, _ in
+                let frame = app.windows.firstMatch.frame
+                return frame.height > frame.width
+            }
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landscape, object: nil)], timeout: 20), .completed)
+
+            let menu = app.buttons["scoreboard_menu_button"]
+            let rotate = app.buttons["scoreboard_menu_action_layout"]
+            menu.tap()
+            XCTAssertTrue(rotate.waitForExistence(timeout: 3))
+            XCTAssertEqual(rotate.label, "竖屏")
+            rotate.tap()
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: portrait, object: nil)], timeout: 20), .completed)
+
+            let tiles = (0..<playerCount).map { index in
+                app.descendants(matching: .any)["nine_ball_player_\(index)_tile"].firstMatch
+            }
+            for tile in tiles {
+                XCTAssertTrue(tile.isHittable)
+                XCTAssertTrue(window.frame.insetBy(dx: -1, dy: -1).contains(tile.frame))
+            }
+            if playerCount == 3 {
+                XCTAssertLessThan(tiles[0].frame.midY, tiles[1].frame.midY)
+                XCTAssertLessThan(tiles[1].frame.midY, tiles[2].frame.midY)
+            } else {
+                XCTAssertEqual(tiles[0].frame.midY, tiles[1].frame.midY, accuracy: 2)
+                XCTAssertLessThan(tiles[0].frame.midY, tiles[2].frame.midY)
+            }
+            attach(XCUIScreen.main.screenshot(), name: "ios-nine-ball-\(playerCount)-portrait")
+
+            player.tap()
+            let help = app.buttons["nine_ball_board_help"]
+            XCTAssertTrue(help.waitForExistence(timeout: 5))
+            XCTAssertTrue(help.isHittable)
+            XCTAssertTrue(window.frame.contains(help.frame))
+            attach(XCUIScreen.main.screenshot(), name: "ios-nine-ball-\(playerCount)-portrait-actions")
+            app.buttons["nine_ball_action_close"].tap()
+
+            XCTAssertTrue(menu.waitForExistence(timeout: 3))
+            menu.tap()
+            XCTAssertTrue(rotate.waitForExistence(timeout: 3))
+            XCTAssertEqual(rotate.label, "横屏")
+            rotate.tap()
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landscape, object: nil)], timeout: 20), .completed)
+            app.terminate()
+        }
+    }
+
     func testHomeCastEntryOpensConnectionGuide() {
         let app = launchChineseApp()
         let castButton = app.buttons["home_cast_button"]
@@ -2329,24 +2396,38 @@ final class MainFlowUITests: XCTestCase {
         let fourth = app.descendants(matching: .any)["random_team_pair_cell_3"]
         let fifth = app.descendants(matching: .any)["random_team_pair_cell_4"]
 
+        func assertColumns(_ rows: Int) {
+            for row in 0..<rows {
+                let left = app.descendants(matching: .any)["random_team_pair_cell_\(row * 2)"]
+                let right = app.descendants(matching: .any)["random_team_pair_cell_\(row * 2 + 1)"]
+                XCTAssertEqual(left.label, String(row + 1))
+                XCTAssertEqual(right.label, String(rows + row + 1))
+                XCTAssertLessThan(left.frame.midX, right.frame.midX)
+            }
+        }
+
         for mode in ["随机配对", "固定左列"] {
             let segment = app.buttons[mode]
             XCTAssertTrue(segment.waitForExistence(timeout: 5))
             segment.tap()
             XCTAssertTrue(count.waitForExistence(timeout: 5))
             XCTAssertEqual(count.label, "8人", mode)
+            assertColumns(4)
             XCTAssertTrue(fewer.isEnabled, mode)
             fewer.tap()
             XCTAssertEqual(count.label, "6人", mode)
+            assertColumns(3)
             XCTAssertTrue(fewer.isEnabled, mode)
             fewer.tap()
             XCTAssertEqual(count.label, "4人", mode)
+            assertColumns(2)
             XCTAssertFalse(fewer.isEnabled, mode)
             XCTAssertTrue(fourth.exists, mode)
             XCTAssertFalse(fifth.exists, mode)
             XCTAssertTrue(more.isEnabled, mode)
             more.tap()
             XCTAssertEqual(count.label, "6人", mode)
+            assertColumns(3)
             more.tap()
         }
     }

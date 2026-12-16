@@ -27,7 +27,7 @@ struct NineBallFolkBreakPicker: View {
                 ForEach(NineBallFolkBreakRule.allCases, id: \.self) { rule in
                     Text(rule.title).tag(rule)
                 }
-            }.pickerStyle(.menu).tint(Theme.primary)
+            }.pickerStyle(.menu).tint(Theme.accentForeground)
                 .accessibilityIdentifier("nine_ball_folk_break_rule")
         }
     }
@@ -155,7 +155,7 @@ struct NineBallSetupDialogView: View {
             ZStack {
                 SetupDialogHeaderTitle(
                     gameType: .nineBall,
-                    title: nineBallText("nine_ball_rules_title", "Nine-ball chase"),
+                    title: nineBallText("nine_ball_rules_title", "Chase"),
                     horizontalPadding: 48
                 )
                 HStack {
@@ -218,7 +218,7 @@ struct NineBallSetupDialogView: View {
                             Spacer(minLength: 4)
                             if modified {
                                 Button(nineBallText("nine_ball_restore_preset", "Restore preset"), action: restore)
-                                    .font(.system(size: 11)).foregroundStyle(Theme.primary)
+                                    .font(.system(size: 11)).foregroundStyle(Theme.accentForeground)
                                     .accessibilityIdentifier("nine_ball_restore_preset")
                             }
                             Button { focusedInput = nil; expanded.toggle() } label: {
@@ -450,7 +450,7 @@ struct NineBallSetupDialogView: View {
                     Spacer()
                     Picker("", selection: breaker) {
                         ForEach(0..<count, id: \.self) { Text(resolvedName($0)).tag($0) }
-                    }.pickerStyle(.menu).tint(Theme.primary)
+                    }.pickerStyle(.menu).tint(Theme.accentForeground)
                 }
             }
             if isFolk {
@@ -463,7 +463,7 @@ struct NineBallSetupDialogView: View {
                     Picker("", selection: $tournament.breakRule) {
                         Text(nineBallText("nine_ball_winner_breaks", "Winner breaks")).tag(NineBallBreakRule.winner)
                         Text(nineBallText("nine_ball_alternate_breaks", "Alternate breaks")).tag(NineBallBreakRule.alternate)
-                    }.pickerStyle(.menu).tint(Theme.primary)
+                    }.pickerStyle(.menu).tint(Theme.accentForeground)
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Text(nineBallText("nine_ball_total_racks", "Total racks"))
@@ -472,7 +472,7 @@ struct NineBallSetupDialogView: View {
                             Button { focusedInput = nil; customRacksActive = false; customRacksText = ""; tournament.totalRacks = n } label: {
                                 Text(String(n)).frame(width: 44, height: 44)
                                     .background(!customRacksActive && tournament.totalRacks == n ? Theme.primary.opacity(0.15) : Theme.dialogControlBackground)
-                                    .foregroundStyle(!customRacksActive && tournament.totalRacks == n ? Theme.primary : Theme.textPrimary)
+                                    .foregroundStyle(!customRacksActive && tournament.totalRacks == n ? Theme.accentForeground : Theme.textPrimary)
                                     .clipShape(RoundedRectangle(cornerRadius: 12))
                             }.accessibilityIdentifier("nine_ball_racks_\(n)")
                         }

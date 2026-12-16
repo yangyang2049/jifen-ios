@@ -103,7 +103,7 @@ final class WatchNineBallUITests: XCTestCase {
                 if app.buttons["开始"].waitForExistence(timeout: 3) { return }
             }
             if attempt < 2 {
-                tapSportTile("九球追分", in: app)
+                tapSportTile("追分", in: app)
             }
         }
         XCTFail("未能进入九球设置页（选择人数）")
@@ -114,7 +114,7 @@ final class WatchNineBallUITests: XCTestCase {
         in app: XCUIApplication,
         setupShotPrefix: String? = nil
     ) {
-        tapSportTile("九球追分", in: app)
+        tapSportTile("追分", in: app)
         selectPlayerCount(players, in: app)
         if let prefix = setupShotPrefix {
             capture(
@@ -179,10 +179,10 @@ final class WatchNineBallUITests: XCTestCase {
         capture(
             app, "3p_01_home",
             page: "第 1 页 · 首页（计分 Tab）",
-            state: "默认项目列表；点「九球追分」进入九球"
+            state: "默认项目列表；点「追分」进入计分"
         )
 
-        tapSportTile("九球追分", in: app)
+        tapSportTile("追分", in: app)
         capture(
             app, "3p_02_players",
             page: "第 2 页 · 选择人数",

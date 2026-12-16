@@ -162,7 +162,7 @@ struct RandomTeamPairingPanel: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(enabled ? Theme.primary : Theme.textTertiary)
+                .foregroundStyle(enabled ? Theme.accentForeground : Theme.textTertiary)
                 .frame(width: 44, height: 44)
                 .background(Theme.controlBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -192,6 +192,8 @@ struct RandomTeamPairingPanel: View {
             ZStack(alignment: .top) {
                 if layout.rows > 0 {
                     gridContent(layout: layout)
+                        // Match the physical left/right columns used by the touch layer in every locale.
+                        .environment(\.layoutDirection, .leftToRight)
                         .overlay {
                             if !round.isDrawing, !round.isComplete {
                                 RandomTeamMultiTouchLayer(
@@ -268,22 +270,24 @@ struct RandomTeamPairingPanel: View {
         cellHeight: CGFloat,
         numberFontSize: CGFloat
     ) -> some View {
-        let number = round.numbers.indices.contains(index) ? round.numbers[index] : index + 1
+        let number = round.numbers.indices.contains(index) ? round.numbers[index]
+            : RandomTeamPairing.initialNumber(at: index, rows: round.rowCount)
         let background = cellBackground(index: index, rowIndex: rowIndex)
-        let isColored = round.isComplete || round.isDrawing || round.pickedCells.contains(index)
+        let isColored = round.isComplete || (round.isDrawing && flashColors.indices.contains(index)) || round.pickedCells.contains(index)
+        let ink = isColored ? Theme.contrastingText(on: background) : Theme.helperText
         let cornerRadius: CGFloat = isPad ? 20 : 14
 
         return ZStack(alignment: .bottomTrailing) {
             Text("\(number)")
                 .font(.system(size: numberFontSize, weight: .bold))
-                .foregroundStyle(isColored ? Theme.textOnPrimary : Theme.textSecondary.opacity(0.55))
+                .foregroundStyle(ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             if round.isComplete {
                 Text(randomTeamGroupLabel(rowIndex))
                     .font(.system(size: isPad ? 20 : 14, weight: .bold))
-                    .foregroundStyle(Theme.textOnPrimary.opacity(0.92))
+                    .foregroundStyle(ink)
                     .padding(.trailing, 8)
                     .padding(.bottom, 4)
             }

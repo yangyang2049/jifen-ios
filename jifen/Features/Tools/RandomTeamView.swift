@@ -277,15 +277,17 @@ struct RandomTeamView: View {
             return Theme.appCardBackground
         }()
 
+        let isColored = team != nil || (isAnimating && flashColors.indices.contains(index)) || touchedIndices.contains(index)
+        let ink = isColored ? Theme.contrastingText(on: background) : Theme.helperText
         return ZStack(alignment: .bottomTrailing) {
             Text("\(index + 1)")
                 .font(.system(size: isPad ? 72 : 48, weight: .bold))
-                .foregroundStyle(team == nil ? Theme.textSecondary.opacity(0.5) : Color.white)
+                .foregroundStyle(ink)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             if let team {
                 Text(teamLetter(team))
                     .font(.system(size: isPad ? 20 : 14, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(ink)
                     .padding(10)
             }
         }

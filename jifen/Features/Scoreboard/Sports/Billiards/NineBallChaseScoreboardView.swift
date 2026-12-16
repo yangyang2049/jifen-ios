@@ -126,6 +126,8 @@ struct NineBallChaseScoreboardView: View {
     @State private var showGameOverDialog = false
     @State private var showFinishedRecordDetail = false
     @State private var menuConfirm = ScoreboardMenuConfirmState()
+    @State private var manualOrientation: UIInterfaceOrientationMask?
+    @State private var windowIsLandscape = true
     @State private var showEditPanel = false
     @State private var editPlayerNames: [String] = []
     @State private var editPlayerScores: [String] = []
@@ -254,7 +256,7 @@ struct NineBallChaseScoreboardView: View {
     }
 
     private var nineBallMenuItems: [ScoreboardMenuItem] {
-        ScoreboardMenuItemBuilder.defaultItems(
+        var items = ScoreboardMenuItemBuilder.defaultItems(
             showEndGame: true,
             showExchangeSide: false,
             showWhistle: true,
@@ -277,7 +279,18 @@ struct NineBallChaseScoreboardView: View {
                 entryEnabled: room == nil && AppFeatureFlags.watchLinkEntryEnabled,
                 sessionId: watchSessionId
             )
-        ).filter { room == nil || $0.action != "undo" }
+        )
+        if state.playerCount > 2 {
+            items.append(ScoreboardMenuItem(
+                title: windowIsLandscape
+                    ? NSLocalizedString("multi_score_portrait", value: "竖屏", comment: "")
+                    : NSLocalizedString("multi_score_landscape", value: "横屏", comment: ""),
+                action: "layout",
+                group: .match,
+                icon: "rotate.left"
+            ))
+        }
+        return items.filter { room == nil || $0.action != "undo" }
     }
 
     private var nineBallActionRows: [[NineBallChaseKind]] {
@@ -416,6 +429,8 @@ struct NineBallChaseScoreboardView: View {
                     max(proxy.safeAreaInsets.trailing, windowInsets.right)
                 )
                 let bottomSafeInset = max(proxy.safeAreaInsets.bottom, windowInsets.bottom)
+                let portraitLayout = proxy.size.width < proxy.size.height
+                let topSafeInset = portraitLayout ? max(proxy.safeAreaInsets.top, windowInsets.top) : 0
                 VStack(spacing: spacing) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
                         let cellWidth = (
@@ -433,7 +448,9 @@ struct NineBallChaseScoreboardView: View {
                                     height: cellHeight,
                                     leadingSafeInset: columnIndex == 0 ? horizontalSafeInset : 0,
                                     trailingSafeInset: columnIndex == row.count - 1 ? horizontalSafeInset : 0,
-                                    bottomSafeInset: rowIndex == rows.count - 1 ? bottomSafeInset : 0
+                                    topSafeInset: rowIndex == 0 ? topSafeInset : 0,
+                                    bottomSafeInset: rowIndex == rows.count - 1 ? bottomSafeInset : 0,
+                                    portraitLayout: portraitLayout
                                 )
                             }
                         }
@@ -441,6 +458,9 @@ struct NineBallChaseScoreboardView: View {
                 }
             }
             .background(appearance.theme.palette.background).ignoresSafeArea()
+            .onGeometryChange(for: Bool.self) { $0.size.width >= $0.size.height } action: {
+                windowIsLandscape = $0
+            }
 
             if shouldShowChrome {
                 // Edit / done above the fixed bottom-right Menu slot
@@ -551,7 +571,7 @@ struct NineBallChaseScoreboardView: View {
                     showMenu = false
                 },
                 onMenuItemClick: { action in
-                    if scoringLocked,
+                    if scoringLocked, action != "layout",
                        !ScoreboardMenuActionPolicy.isAllowedWhileScoringLocked(action) {
                         showMenu = false
                         return
@@ -573,6 +593,9 @@ struct NineBallChaseScoreboardView: View {
                         } else {
                             showNineBallToast(ScoreboardMenuConfirmAction.exchangeSide.localizedToast)
                         }
+                    case "layout":
+                        showMenu = false
+                        manualOrientation = windowIsLandscape ? .portrait : .landscape
                     case "displaySettings": showDisplaySettings = true; showMenu = false
                     case "resync":
                         watchLinkService.requestScoreResync()
@@ -695,7 +718,8 @@ struct NineBallChaseScoreboardView: View {
             }
         })
         .navigationBarBackButtonHidden(true).toolbar(.hidden, for: .navigationBar)
-        .lockOrientation(.landscape)
+        .statusBarHidden(!windowIsLandscape)
+        .lockOrientation(manualOrientation ?? .landscape, overridesIPadPreference: manualOrientation != nil)
         .sheet(isPresented: $showRules) {
             let isClassic = state.ruleVersion == 1
             NavigationStack {
@@ -889,7 +913,9 @@ struct NineBallChaseScoreboardView: View {
         height: CGFloat,
         leadingSafeInset: CGFloat,
         trailingSafeInset: CGFloat,
-        bottomSafeInset: CGFloat
+        topSafeInset: CGFloat,
+        bottomSafeInset: CGFloat,
+        portraitLayout: Bool
     ) -> some View {
         let compact = height < 300 || width < 230
         let editOffset = showEditPanel
@@ -969,27 +995,40 @@ struct NineBallChaseScoreboardView: View {
                 ))
                 .lineLimit(1)
                 .padding(.horizontal, 12)
-                .padding(.top, compact ? 12 : 20)
+                .padding(.top, topSafeInset + (compact ? 12 : 20))
                 .offset(y: editOffset)
 
-                Spacer(minLength: 0)
+                if portraitLayout {
+                    GeometryReader { scoreArea in
+                        nineBallScoreContent(
+                            player: player,
+                            scoreText: scoreText,
+                            displayedScoreSize: max(1, min(displayedScoreSize, scoreArea.size.height * 0.85))
+                        )
+                        .padding(.horizontal, 4)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                } else {
+                    Spacer(minLength: 0)
+                }
 
                 if !showEditPanel {
                     // 安卓 NineBallScoreScreen ChaseStatGrid（edgeToEdge 横排 3-4 人）：
                     // 3 列 × 2 行、1pt 缝隙、白 11% 直角格、标签 13pt/白 78%、数值 16pt Bold。
-                    VStack(spacing: 1) {
-                        chaseStatRow(player: player, kinds: Array(state.scoringKinds.prefix((state.scoringKinds.count + 1) / 2)))
-                        chaseStatRow(player: player, kinds: Array(state.scoringKinds.dropFirst((state.scoringKinds.count + 1) / 2)))
+                    VStack(spacing: portraitLayout ? 0 : 1) {
+                        chaseStatRow(player: player, kinds: Array(state.scoringKinds.prefix((state.scoringKinds.count + 1) / 2)), compact: portraitLayout && compact)
+                        chaseStatRow(player: player, kinds: Array(state.scoringKinds.dropFirst((state.scoringKinds.count + 1) / 2)), compact: portraitLayout && compact)
                     }
-                    // Statistics extend to the panel bottom; reserve landscape bottom safe area above the Home Indicator.
-                    .padding(.bottom, max(4, bottomSafeInset))
+                    .padding(.bottom, portraitLayout ? 0 : max(4, bottomSafeInset))
                 }
             }
 
-            nineBallScoreContent(player: player, scoreText: scoreText, displayedScoreSize: displayedScoreSize)
-                .padding(.leading, showEditPanel ? leadingSafeInset : 0)
-                .padding(.trailing, showEditPanel ? trailingSafeInset : 0)
-                .offset(y: (compact ? -4 : -8) + editOffset)
+            if !portraitLayout {
+                nineBallScoreContent(player: player, scoreText: scoreText, displayedScoreSize: displayedScoreSize)
+                    .padding(.leading, showEditPanel ? leadingSafeInset : 0)
+                    .padding(.trailing, showEditPanel ? trailingSafeInset : 0)
+                    .offset(y: (compact ? -4 : -8) + editOffset)
+            }
         }
         .foregroundStyle(appearance.theme.palette.foreground)
         .frame(width: width, height: height)
@@ -1013,7 +1052,7 @@ struct NineBallChaseScoreboardView: View {
             ? NSLocalizedString("nine_ball_current_breaker", value: "本局开球人", comment: "") : "")
     }
 
-    private func chaseStatRow(player: Int, kinds: [NineBallChaseKind]) -> some View {
+    private func chaseStatRow(player: Int, kinds: [NineBallChaseKind], compact: Bool) -> some View {
         HStack(spacing: 1) {
             ForEach(kinds, id: \.self) { kind in
                 let index = NineBallChaseKind.allCases.firstIndex(of: kind) ?? 0
@@ -1029,9 +1068,9 @@ struct NineBallChaseScoreboardView: View {
                         .foregroundStyle(.white)
                         .lineLimit(1)
                 }
-                .frame(maxWidth: .infinity, minHeight: 40)
+                .frame(maxWidth: .infinity, minHeight: compact ? 33 : 40)
                 .padding(.horizontal, 4)
-                .padding(.vertical, 5)
+                .padding(.vertical, compact ? 3 : 5)
                 .background(.white.opacity(0.11))
                 .accessibilityIdentifier("nine_ball_player_\(player)_count_\(kind.rawValue)")
             }

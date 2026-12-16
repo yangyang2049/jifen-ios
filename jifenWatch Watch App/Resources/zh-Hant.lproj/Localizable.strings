@@ -84,7 +84,7 @@
 "game_three_basketball" = "三人籃球";
 "linked_score_sport_archery" = "射箭";
 "linked_score_sport_eight_ball" = "八球";
-"linked_score_sport_nine_ball" = "九球追分";
+"linked_score_sport_nine_ball" = "追分";
 "linked_score_sport_snooker" = "斯諾克";
 "linked_score_sport_shuttlecock" = "毽球";
 "linked_score_sport_squash" = "壁球";
@@ -280,7 +280,7 @@
 "edit" = "編輯";
 "game_badminton_doubles" = "羽毛球雙打";
 "game_eight_ball" = "八球";
-"game_nine_ball" = "九球追分";
+"game_nine_ball" = "追分";
 "game_pickleball_doubles" = "匹克球雙打";
 "game_pingpong_doubles" = "乒乓球雙打";
 "game_snooker" = "斯諾克";

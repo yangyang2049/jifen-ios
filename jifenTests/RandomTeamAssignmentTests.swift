@@ -29,9 +29,9 @@ final class RandomTeamPairingTests: XCTestCase {
     private let gap = RandomTeamPairing.rowGap
     private let minRow = RandomTeamPairing.minRowHeight
 
-    func testInitialNumbersAreSequentialAndRowsArePairs() {
-        XCTAssertEqual(RandomTeamPairing.initialNumbers(8), [1, 2, 3, 4, 5, 6, 7, 8])
-        XCTAssertEqual(RandomTeamPairRound.new(playerCount: 4).numbers, [1, 2, 3, 4])
+    func testInitialNumbersFillLeftColumnThenRight() {
+        XCTAssertEqual(RandomTeamPairing.initialNumbers(8), [1, 5, 2, 6, 3, 7, 4, 8])
+        XCTAssertEqual(RandomTeamPairRound.new(playerCount: 4).numbers, [1, 3, 2, 4])
         XCTAssertEqual(RandomTeamPairRound.new(playerCount: 8).rowCount, 4)
     }
 
@@ -148,7 +148,7 @@ final class RandomTeamPairingTests: XCTestCase {
         let drawing = round.pressCell(5, mode: mode)
         XCTAssertTrue(drawing.isDrawing)
         XCTAssertFalse(drawing.isComplete)
-        XCTAssertEqual(drawing.numbers, [1, 2, 3, 4, 5, 6])
+        XCTAssertEqual(drawing.numbers, [1, 4, 2, 5, 3, 6])
         // Once drawing starts, releases neither cancel nor retrigger.
         XCTAssertEqual(drawing.releaseCell(5, mode: mode), drawing)
 
@@ -182,8 +182,8 @@ final class RandomTeamPairingTests: XCTestCase {
         XCTAssertTrue(round.isDrawing)
         round = round.finishDraw(mode)
         XCTAssertTrue(round.isComplete)
-        XCTAssertEqual([round.numbers[0], round.numbers[2], round.numbers[4]], [1, 3, 5])
-        XCTAssertEqual(Set([round.numbers[1], round.numbers[3], round.numbers[5]]), Set([2, 4, 6]))
+        XCTAssertEqual([round.numbers[0], round.numbers[2], round.numbers[4]], [1, 2, 3])
+        XCTAssertEqual(Set([round.numbers[1], round.numbers[3], round.numbers[5]]), Set([4, 5, 6]))
     }
 
     func testDrawingAndCompletedRoundsIgnoreFurtherTouches() {
@@ -217,7 +217,7 @@ final class RandomTeamPairingTests: XCTestCase {
             XCTAssertEqual(shuffled[2], numbers[2])
             XCTAssertEqual(shuffled[4], numbers[4])
             XCTAssertEqual(shuffled[6], numbers[6])
-            XCTAssertEqual(Set([shuffled[1], shuffled[3], shuffled[5], shuffled[7]]), Set([2, 4, 6, 8]))
+            XCTAssertEqual(Set([shuffled[1], shuffled[3], shuffled[5], shuffled[7]]), Set([5, 6, 7, 8]))
             numbers = shuffled
         }
     }

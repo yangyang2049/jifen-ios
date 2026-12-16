@@ -141,9 +141,15 @@ nonisolated enum RandomTeamPairing {
         return min(max(target / 2 * 2, minPlayers), cap)
     }
 
-    /// Starting numbers: 1..playerCount, top to bottom and left before right.
+    /// Cells are stored by row, but numbers run down the left column first.
+    static func initialNumber(at index: Int, rows: Int) -> Int {
+        index / 2 + 1 + (index.isMultiple(of: 2) ? 0 : rows)
+    }
+
     static func initialNumbers(_ playerCount: Int) -> [Int] {
-        Array(1...max(1, playerCount)).prefix(max(0, playerCount)).map { $0 }
+        let count = max(0, playerCount)
+        let rows = (count + 1) / 2
+        return (0..<count).map { initialNumber(at: $0, rows: rows) }
     }
 
     /// Random pairs: shuffle every number, preferring a different arrangement than last round.
