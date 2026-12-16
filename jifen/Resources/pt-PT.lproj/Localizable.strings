@@ -3407,3 +3407,17 @@
 "card_series_empty" = "No playable actions in this round yet.";
 "card_series_wins" = "Wins";
 "card_series_undo" = "Undo last action";
+"card_series_partial" = "Unfinished";
+"card_series_current" = "In progress";
+"card_series_pending" = "No winner yet";
+"card_series_no_hands" = "No games played yet. Go back to exit.";
+"uno_series_round_format" = "Game %d";
+"uno_series_ended_format" = "Game %d complete";
+"uno_series_hands_format" = "%d hands";
+"uno_series_win_format" = "%@ wins";
+"uno_series_award_format" = "Award the game to %@ by points";
+"uno_series_next" = "Scores reset to 0. The target and games won carry over.";
+"uno_series_points" = "Points";
+"uno_series_award_menu" = "Settle by points";
+"uno_series_result" = "UNO · Games won";
+"uno_series_undo" = "Undo game";

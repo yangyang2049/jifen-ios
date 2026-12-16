@@ -1,0 +1,157 @@
+import XCTest
+import ScoreCore
+import RecordCore
+@testable import jifen
+
+final class UnoSeriesParityTests: XCTestCase {
+    func testUnoSeriesRecordCodecRoundTripsExtraData() throws {
+        let series = UnoSeriesState(
+            games: [
+                UnoSeriesGame(
+                    from: 1, to: 4, hands: 2,
+                    scores: [
+                        UnoSeriesScore(playerId: 0, name: "A", finalScore: 520),
+                        UnoSeriesScore(playerId: 1, name: "B", finalScore: 300)
+                    ],
+                    outcome: .target,
+                    winnerId: 0
+                )
+            ],
+            current: [
+                UnoSeriesPlayer(id: 0, name: "A", score: 0),
+                UnoSeriesPlayer(id: 1, name: "B", score: 0)
+            ],
+            completedCount: 1
+        )
+        let encoded = try XCTUnwrap(UnoSeriesRecordCodec.encode(series))
+        let decoded = try XCTUnwrap(UnoSeriesRecordCodec.decode(encoded))
+        XCTAssertEqual(decoded, series)
+        let extra = try XCTUnwrap(UnoSeriesRecordCodec.decodeExtra(AnyCodable(encoded)))
+        XCTAssertEqual(extra.games.first?.winnerId, 0)
+        XCTAssertEqual(extra.completedCount, 1)
+    }
+
+    func testRecordRecapUsesPersistedUnoGames() {
+        let actions: [DetailedScoreAction] = [
+            .init(type: .matchStarted, epochMilliseconds: 1_000, scores: [0, 0], operationCode: "multi_score_started"),
+            .init(type: .scoreChanged, epochMilliseconds: 2_000, team: .team1, scores: [520, 300], scoreChange: 520, operationCode: "uno_round"),
+            .init(type: .roundFinished, epochMilliseconds: 3_000, team: .team1, scores: [520, 300], operationCode: "uno_round"),
+            .init(type: .scoreChanged, epochMilliseconds: 4_000, team: .team2, scores: [80, 160], scoreChange: 160, operationCode: "uno_round"),
+            .init(type: .roundFinished, epochMilliseconds: 5_000, team: .team2, scores: [80, 160], operationCode: "uno_round")
+        ]
+        let series = UnoSeriesState(
+            games: [
+                UnoSeriesGame(
+                    from: 1, to: 3, hands: 2,
+                    scores: [
+                        UnoSeriesScore(playerId: 0, name: "A", finalScore: 520),
+                        UnoSeriesScore(playerId: 1, name: "B", finalScore: 300)
+                    ],
+                    outcome: .target,
+                    winnerId: 0
+                ),
+                UnoSeriesGame(
+                    from: 3, to: 5, hands: 2,
+                    scores: [
+                        UnoSeriesScore(playerId: 0, name: "A", finalScore: 80),
+                        UnoSeriesScore(playerId: 1, name: "B", finalScore: 160)
+                    ],
+                    outcome: .agreed,
+                    winnerId: 1
+                )
+            ],
+            current: [
+                UnoSeriesPlayer(id: 0, name: "A", score: 80),
+                UnoSeriesPlayer(id: 1, name: "B", score: 160)
+            ],
+            completedCount: 1
+        )
+        let record = ScoreboardRecord(
+            id: "uno-series-recap",
+            gameType: .uno,
+            startTime: Date(timeIntervalSince1970: 1),
+            endTime: Date(timeIntervalSince1970: 5),
+            team1Name: "A",
+            team2Name: "B",
+            team1FinalScore: 1,
+            team2FinalScore: 1,
+            detailedActions: actions,
+            totalScoreChanges: 4,
+            extraData: [
+                "unoSeries": AnyCodable(UnoSeriesRecordCodec.encode(series) as Any),
+                "winnerPlayerIds": AnyCodable([Int]())
+            ],
+            status: .finished
+        )
+        let presentation = ScoreboardRecordPresentation(record: record)
+        XCTAssertEqual(presentation.recap.count, 2)
+        XCTAssertEqual(presentation.recap[0].number, 1)
+        XCTAssertEqual(presentation.recap[0].result?.scores, [520, 300])
+        XCTAssertEqual(presentation.recap[0].result?.winner, .team1)
+        XCTAssertEqual(presentation.recap[0].actions.count, 2)
+        XCTAssertEqual(presentation.recap[1].result?.scores, [80, 160])
+        XCTAssertEqual(presentation.recap[1].result?.winner, .team2)
+        XCTAssertEqual(presentation.recap[1].actions.count, 2)
+        XCTAssertEqual(presentation.recapGroupingQuality, .explicit)
+    }
+
+    func testMultiScoreResumeAndUndoRoundTripUnoSeriesFields() throws {
+        let games = [
+            UnoSeriesGame(
+                from: 1, to: 4, hands: 2,
+                scores: [
+                    UnoSeriesScore(playerId: 0, name: "A", finalScore: 520),
+                    UnoSeriesScore(playerId: 1, name: "B", finalScore: 300)
+                ],
+                outcome: .target,
+                winnerId: 0
+            )
+        ]
+        let undo = MultiScoreUndoEntry(
+            scores: [10, 20],
+            names: ["A", "B"],
+            actionIndex: 3,
+            unoRoundCount: 2,
+            completedUnoGames: games,
+            unoSeriesActionBase: 1,
+            unoSeriesFinalized: false,
+            unoSeriesAwardByPoints: true
+        )
+        let state = MultiScoreResumeState(
+            players: [
+                MultiPlayerItem(id: 0, name: "A", score: 10),
+                MultiPlayerItem(id: 1, name: "B", score: 20)
+            ],
+            undoHistory: [[0, 0]],
+            undoEntries: [undo],
+            intentTimeline: ["1000|uno_round"],
+            unoRoundCount: 2,
+            targetScore: 500,
+            customAdjustEnabled: false,
+            useLandscapeLayout: true,
+            completedUnoGames: games,
+            unoSeriesActionBase: 1,
+            unoSeriesFinalized: false,
+            unoSeriesAwardByPoints: true
+        )
+        let decoded = try JSONDecoder().decode(
+            MultiScoreResumeState.self,
+            from: JSONEncoder().encode(state)
+        )
+        XCTAssertEqual(decoded, state)
+        XCTAssertEqual(decoded.completedUnoGames, games)
+        XCTAssertEqual(decoded.undoEntries?.first?.completedUnoGames, games)
+        XCTAssertEqual(decoded.undoEntries?.first?.unoSeriesAwardByPoints, true)
+
+        let legacy = """
+        {"schemaVersion":1,"players":[{"id":0,"name":"A","score":10},{"id":1,"name":"B","score":20}],
+         "undoHistory":[],"intentTimeline":[],"unoRoundCount":1,"targetScore":500,
+         "customAdjustEnabled":false,"useLandscapeLayout":true}
+        """
+        let old = try JSONDecoder().decode(MultiScoreResumeState.self, from: Data(legacy.utf8))
+        XCTAssertNil(old.completedUnoGames)
+        XCTAssertNil(old.unoSeriesActionBase)
+        XCTAssertNil(old.unoSeriesFinalized)
+        XCTAssertNil(old.unoSeriesAwardByPoints)
+    }
+}

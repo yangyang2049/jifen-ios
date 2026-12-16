@@ -80,6 +80,7 @@
 		F30000000000000000000002 /* RandomTeamAssignmentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000001 /* RandomTeamAssignmentTests.swift */; };
 		F30000000000000000000004 /* ScoreboardRecordV4Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000003 /* ScoreboardRecordV4Tests.swift */; };
 		F30000000000000000000006 /* CardSeriesParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000005 /* CardSeriesParityTests.swift */; };
+		F30000000000000000000008 /* UnoSeriesParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000007 /* UnoSeriesParityTests.swift */; };
 		A18BCD510000000000000002 /* RecordSegmentPhase2Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A18BCD510000000000000001 /* RecordSegmentPhase2Tests.swift */; };
 		F40000000000000000000002 /* LocalScoreboardDisplayStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000001 /* LocalScoreboardDisplayStateTests.swift */; };
 		F50000000000000000000002 /* ScoreboardMenuConfirmStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50000000000000000000001 /* ScoreboardMenuConfirmStateTests.swift */; };
@@ -223,6 +224,7 @@
 		F30000000000000000000001 /* RandomTeamAssignmentTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RandomTeamAssignmentTests.swift; sourceTree = "<group>"; };
 		F30000000000000000000003 /* ScoreboardRecordV4Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoreboardRecordV4Tests.swift; sourceTree = "<group>"; };
 		F30000000000000000000005 /* CardSeriesParityTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CardSeriesParityTests.swift; sourceTree = "<group>"; };
+		F30000000000000000000007 /* UnoSeriesParityTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UnoSeriesParityTests.swift; sourceTree = "<group>"; };
 		A18BCD510000000000000001 /* RecordSegmentPhase2Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordSegmentPhase2Tests.swift; sourceTree = "<group>"; };
 		F40000000000000000000001 /* LocalScoreboardDisplayStateTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocalScoreboardDisplayStateTests.swift; sourceTree = "<group>"; };
 		F50000000000000000000001 /* ScoreboardMenuConfirmStateTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoreboardMenuConfirmStateTests.swift; sourceTree = "<group>"; };
@@ -414,6 +416,7 @@
 				F30000000000000000000001 /* RandomTeamAssignmentTests.swift */,
 				F30000000000000000000003 /* ScoreboardRecordV4Tests.swift */,
 				F30000000000000000000005 /* CardSeriesParityTests.swift */,
+				F30000000000000000000007 /* UnoSeriesParityTests.swift */,
 				A18BCD510000000000000001 /* RecordSegmentPhase2Tests.swift */,
 				FA0000000000000000000001 /* ScoreboardStyleV2ModelTests.swift */,
 				FA2000000000000000000001 /* ScoreboardStyleEditorControllerTests.swift */,
@@ -888,6 +891,7 @@
 				F30000000000000000000002 /* RandomTeamAssignmentTests.swift in Sources */,
 				F30000000000000000000004 /* ScoreboardRecordV4Tests.swift in Sources */,
 				F30000000000000000000006 /* CardSeriesParityTests.swift in Sources */,
+				F30000000000000000000008 /* UnoSeriesParityTests.swift in Sources */,
 				A18BCD510000000000000002 /* RecordSegmentPhase2Tests.swift in Sources */,
 				FA0000000000000000000002 /* ScoreboardStyleV2ModelTests.swift in Sources */,
 				FA2000000000000000000002 /* ScoreboardStyleEditorControllerTests.swift in Sources */,

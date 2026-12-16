@@ -40,6 +40,49 @@ enum ScoreboardRecordRecapBuilder {
 
         let kind = policy.recapKind
         if kind == .cardRounds {
+            if record.gameType == .uno,
+               let series = UnoSeriesRecordCodec.decodeExtra(record.extraData?["unoSeries"]),
+               series.games.count > 1 {
+                let sections = series.games.enumerated().map { index, game in
+                    let start = max(0, min(game.from, actions.count))
+                    let end = max(start, min(game.to, actions.count))
+                    let slice = Array(actions[start..<end])
+                    let winnerIndex = game.winnerId.flatMap { id in
+                        game.scores.firstIndex { $0.playerId == id }
+                    }
+                    let winner: RecordTeam? = switch winnerIndex {
+                    case 0: .team1
+                    case 1: .team2
+                    case 2: .team3
+                    case 3: .team4
+                    default: nil
+                    }
+                    let result = RecordSetResult(
+                        number: index + 1,
+                        titleCode: "uno_series_game",
+                        scores: game.scores.map(\.finalScore),
+                        winner: winner,
+                        finishedAtEpochMilliseconds: slice.last?.epochMilliseconds
+                    )
+                    let roundText = String(
+                        format: NSLocalizedString("uno_series_round_format", value: "第 %d 局", comment: ""),
+                        index + 1
+                    )
+                    let handsText = String(
+                        format: NSLocalizedString("uno_series_hands_format", value: "%d 局", comment: ""),
+                        game.hands
+                    )
+                    return ScoreboardRecordRecapSection(
+                        id: "uno-series-\(index)",
+                        title: "\(roundText) · \(handsText)",
+                        number: index + 1,
+                        resetGeneration: 0,
+                        result: result,
+                        actions: slice
+                    )
+                }
+                return .init(sections: sections, quality: .explicit)
+            }
             let stored = CardSeriesRecordCodec.decodeExtra(record.extraData?["cardRounds"])
             if stored.isEmpty == false {
                 let sections = stored.enumerated().map { index, round in

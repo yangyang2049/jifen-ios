@@ -5,6 +5,7 @@
 //  多人计分 / UNO：对齐鸿蒙/安卓 MultiScore（手势、自定义加减、草稿、结束比赛、UNO 回合面板）。
 //
 
+import RecordCore
 import ScoreCore
 import SwiftUI
 import UIKit
@@ -46,6 +47,10 @@ struct MultiScoreUndoEntry: Codable, Equatable {
     var names: [String]?
     var actionIndex: Int?
     var unoRoundCount: Int?
+    var completedUnoGames: [UnoSeriesGame]?
+    var unoSeriesActionBase: Int?
+    var unoSeriesFinalized: Bool?
+    var unoSeriesAwardByPoints: Bool?
 }
 
 struct MultiScoreResumeState: Codable, Equatable {
@@ -58,6 +63,21 @@ struct MultiScoreResumeState: Codable, Equatable {
     let targetScore: Int?
     let customAdjustEnabled: Bool
     let useLandscapeLayout: Bool
+    var completedUnoGames: [UnoSeriesGame]?
+    var unoSeriesActionBase: Int?
+    var unoSeriesFinalized: Bool?
+    var unoSeriesAwardByPoints: Bool?
+}
+
+private struct UnoSeriesDialogPresentation: Equatable {
+    let completed: [UnoSeriesGame]
+    let players: [UnoSeriesPlayer]
+    let leader: UnoSeriesPlayer?
+    let target: Int
+    let reached: Bool
+    let empty: Bool
+    let undoable: Bool
+    let initialAward: Bool
 }
 
 struct MultiScoreboardView: View {
@@ -103,6 +123,11 @@ struct MultiScoreboardView: View {
     @State private var unoWild40 = 0
     @State private var unoWild50 = 0
     @State private var unoRoundCount = 0
+    @State private var completedUnoGames: [UnoSeriesGame] = []
+    @State private var unoSeriesActionBase = 1
+    @State private var unoSeriesFinalized = false
+    @State private var unoSeriesAwardByPoints = false
+    @State private var unoSeriesDialog: UnoSeriesDialogPresentation? = nil
     @State private var customAdjustEnabled = false
     @State private var customAdjustIndex: Int? = nil
     @State private var resolvedTargetScore: Int?
@@ -215,6 +240,7 @@ struct MultiScoreboardView: View {
                     if gameType == .uno,
                        !showDisplaySettings,
                        !showUnoRoundPanel,
+                       unoSeriesDialog == nil,
                        playerEditIndex == nil,
                        customAdjustIndex == nil,
                        shouldShowChrome {
@@ -223,6 +249,7 @@ struct MultiScoreboardView: View {
 
                     if shouldShowChrome,
                        !showUnoRoundPanel,
+                       unoSeriesDialog == nil,
                        playerEditIndex == nil,
                        customAdjustIndex == nil {
                         bottomControls
@@ -272,6 +299,27 @@ struct MultiScoreboardView: View {
                         unoRoundOverlay(safeArea: safeGeometry.safeAreaInsets)
                     }
 
+                    if let dialog = unoSeriesDialog {
+                        UnoSeriesDialog(
+                            completed: dialog.completed,
+                            players: dialog.players,
+                            leader: dialog.leader,
+                            target: dialog.target,
+                            reached: dialog.reached,
+                            empty: dialog.empty,
+                            undoable: dialog.undoable,
+                            initialAward: dialog.initialAward,
+                            onNext: { startNextUnoSeriesGame() },
+                            onKeep: { unoSeriesDialog = nil },
+                            onUndo: {
+                                unoSeriesDialog = nil
+                                undoLast()
+                            },
+                            onFinish: { award in completeUnoSeriesFinish(award: award) }
+                        )
+                        .zIndex(40)
+                    }
+
                     if let message = toastMessage {
                         VStack {
                             Spacer()
@@ -283,37 +331,13 @@ struct MultiScoreboardView: View {
                     }
 
                     if showGameOverDialog {
-                        GameOverDialog(
-                            winnerName: finishedWinnerName,
-                            gameType: gameType,
-                            multiNames: players.map(\.name),
-                            multiScores: players.map(\.score),
-                            onNewGame: {
-                                startNewMatch()
-                            },
-                            onRecords: {
-                                persistRecord(finished: gameFinished)
-                                showFinishedRecordDetail = true
-                            },
-                            onShare: {
-                                let text = zip(players.map(\.name), players.map(\.score))
-                                    .map { "\($0) \($1)" }
-                                    .joined(separator: " · ")
-                                ScoreboardShareSupport.present(text: text)
-                            },
-                            onExit: {
-                                persistRecord(finished: gameFinished)
-                                performScoreboardExit(
-                                    onNavigationBack: onNavigationBack,
-                                    dismiss: dismiss
-                                )
-                            }
-                        )
+                        multiScoreGameOverDialog
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: showMenu)
                 .animation(.easeInOut(duration: 0.2), value: playerEditIndex)
                 .animation(.easeInOut(duration: 0.2), value: showUnoRoundPanel)
+                .animation(.easeInOut(duration: 0.2), value: unoSeriesDialog != nil)
                 .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
             }
             .ignoresSafeArea(.container)
@@ -346,6 +370,7 @@ struct MultiScoreboardView: View {
                           playerEditIndex == nil,
                           customAdjustIndex == nil,
                           !showUnoRoundPanel,
+                          unoSeriesDialog == nil,
                           value.translation.width < -50,
                           abs(value.translation.width) > abs(value.translation.height) else { return }
                     undoLast()
@@ -359,6 +384,7 @@ struct MultiScoreboardView: View {
                 applySetupIfNeeded()
                 restoreResumeIfNeeded()
                 registerScoreboardSync()
+                restoreUnoSeriesDialogIfNeeded()
             }
             appearance = .current(styleID: typographySession.styleID)
             revealImmersiveChrome()
@@ -642,13 +668,17 @@ struct MultiScoreboardView: View {
                 format: NSLocalizedString("uno_target_badge", value: "目标 %d", comment: ""),
                 effectiveTargetScore
             )
+            let badgeText = String(
+                format: NSLocalizedString("uno_series_round_format", value: "第 %d 局", comment: ""),
+                completedUnoGames.count + 1
+            ) + " · " + targetText
             let secondarySize = ScoreboardTypographyResolver.resolve(
                 ScoreboardTypographyLayoutContext(
                     profile: .uno,
                     containerSize: CGSize(width: min(proxy.size.width * 0.5, 320), height: max(80, proxy.size.height * 0.22)),
                     nameText: "",
                     scoreText: "",
-                    secondaryText: targetText,
+                    secondaryText: badgeText,
                     preference: typographySession.effectivePreference,
                     horizontalPadding: 20,
                     isLargeScreen: Theme.usesPadLayout
@@ -661,7 +691,7 @@ struct MultiScoreboardView: View {
                     HStack(spacing: 6) {
                         Text("🎴")
                             .font(.system(size: max(13, secondarySize * 0.45)))
-                        Text(targetText)
+                        Text(badgeText)
                             .font(typographySession.effectivePreference.font.swiftUIFont(
                                 size: max(13, secondarySize * 0.45),
                                 weight: .medium
@@ -943,7 +973,81 @@ struct MultiScoreboardView: View {
 
     // MARK: - Menu
 
+    @ViewBuilder
+    private var multiScoreGameOverDialog: some View {
+        if gameType == .uno, room == nil, gameFinished {
+            let series = currentUnoSeries(award: unoSeriesAwardByPoints)
+            let standings = UnoSeriesRules.standings(series)
+            let winnerIds = UnoSeriesRules.winnerIds(series)
+            let winnerIndices = Set(standings.indices.filter { winnerIds.contains(standings[$0].id) })
+            let hasWins = UnoSeriesRules.hasWins(series)
+            let names = standings.map(\.name)
+            let scores = standings.map(\.score)
+            GameOverDialog(
+                winnerName: standings.first?.name ?? finishedWinnerName,
+                gameType: gameType,
+                multiNames: names,
+                multiScores: scores,
+                winnerIndices: hasWins ? winnerIndices : [],
+                statusTitle: hasWins
+                    ? nil
+                    : NSLocalizedString("card_series_pending", value: "未分胜负", comment: ""),
+                gameLabel: series.games.count > 1 && hasWins
+                    ? NSLocalizedString("uno_series_result", value: "UNO · 胜局", comment: "")
+                    : nil,
+                onNewGame: {
+                    startNewMatch()
+                },
+                onRecords: {
+                    persistRecord(finished: gameFinished)
+                    showFinishedRecordDetail = true
+                },
+                onShare: {
+                    let text = zip(names, scores)
+                        .map { "\($0) \($1)" }
+                        .joined(separator: " · ")
+                    ScoreboardShareSupport.present(text: text)
+                },
+                onExit: {
+                    persistRecord(finished: gameFinished)
+                    performScoreboardExit(
+                        onNavigationBack: onNavigationBack,
+                        dismiss: dismiss
+                    )
+                }
+            )
+        } else {
+            GameOverDialog(
+                winnerName: finishedWinnerName,
+                gameType: gameType,
+                multiNames: players.map(\.name),
+                multiScores: players.map(\.score),
+                onNewGame: {
+                    startNewMatch()
+                },
+                onRecords: {
+                    persistRecord(finished: gameFinished)
+                    showFinishedRecordDetail = true
+                },
+                onShare: {
+                    let text = zip(players.map(\.name), players.map(\.score))
+                        .map { "\($0) \($1)" }
+                        .joined(separator: " · ")
+                    ScoreboardShareSupport.present(text: text)
+                },
+                onExit: {
+                    persistRecord(finished: gameFinished)
+                    performScoreboardExit(
+                        onNavigationBack: onNavigationBack,
+                        dismiss: dismiss
+                    )
+                }
+            )
+        }
+    }
+
     private var multiScoreMenuItems: [ScoreboardMenuItem] {
+        let localUno = gameType == .uno && room == nil
         var items = ScoreboardMenuItemBuilder.defaultItems(
             showEndGame: true,
             showExchangeSide: false,
@@ -951,18 +1055,22 @@ struct MultiScoreboardView: View {
             showWhistle: false,
             showScreenshot: true,
             showDisplaySettings: true,
-            // 对齐安卓 showSettleMatchOption = !isUno：UNO 无结算项。
-            showSettleMatch: gameType != .uno,
+            // UNO 本地多局系列赛提供“按积分结算”；普通多人板保持结算项。
+            showSettleMatch: gameType != .uno || localUno,
             // 多人板沿用安卓 3.4 文案：比分清零 / 结算记分 / 结束记分（UNO 保持原共用文案）。
             resetTitle: gameType == .uno
                 ? nil
                 : NSLocalizedString("multi_score_reset_scores", value: "比分清零", comment: ""),
-            settleTitle: gameType == .uno
-                ? nil
-                : NSLocalizedString("multi_score_settle_match", value: "结算记分", comment: ""),
-            endGameTitle: gameType == .uno
-                ? nil
-                : NSLocalizedString("multi_score_end_scoring", value: "结束记分", comment: ""),
+            settleTitle: localUno
+                ? NSLocalizedString("uno_series_award_menu", value: "按积分结算", comment: "")
+                : (gameType == .uno
+                    ? nil
+                    : NSLocalizedString("multi_score_settle_match", value: "结算记分", comment: "")),
+            endGameTitle: localUno
+                ? NSLocalizedString("card_series_end", value: "结束系列赛", comment: "")
+                : (gameType == .uno
+                    ? nil
+                    : NSLocalizedString("multi_score_end_scoring", value: "结束记分", comment: "")),
             resetConfirming: menuConfirm.resetConfirming,
             finishConfirming: menuConfirm.finishConfirming,
             settleConfirming: menuConfirm.settleConfirming
@@ -1032,8 +1140,12 @@ struct MultiScoreboardView: View {
 
     private func handleEndGameAttempt() {
         if menuConfirm.armOrConfirm(.finish) {
-            markFinished()
             showMenu = false
+            if gameType == .uno, room == nil {
+                openUnoSeriesDialog(initialAward: false)
+            } else {
+                markFinished()
+            }
             return
         }
         showTransientToast(ScoreboardMenuConfirmAction.finish.localizedToast)
@@ -1041,8 +1153,12 @@ struct MultiScoreboardView: View {
 
     private func handleSettleAttempt() {
         if menuConfirm.armOrConfirm(.settleMatch) {
-            markFinished(manual: false)
             showMenu = false
+            if gameType == .uno, room == nil {
+                openUnoSeriesDialog(initialAward: true)
+            } else {
+                markFinished(manual: false)
+            }
             return
         }
         showTransientToast(ScoreboardMenuConfirmAction.settleMatch.localizedToast)
@@ -1546,25 +1662,131 @@ struct MultiScoreboardView: View {
     }
 
     private func checkTargetReached(for index: Int) {
-        guard gameType == .uno else { return }
-        if let winnerIndex = MultiScoreRules.targetWinnerIndex(
-            scores: players.map(\.score),
-            target: effectiveTargetScore
-        ) {
-            gameFinished = true
-            finishedWinnerName = players[winnerIndex].name
+        guard gameType == .uno, room == nil, !gameFinished else { return }
+        if let leader = UnoSeriesRules.leader(unoSeriesPlayers()), leader.score >= effectiveTargetScore {
             VibrationManager.shared.vibrateHeavy()
-            persistRecord(finished: true)
-            showGameOverDialog = true
+            openUnoSeriesDialog(initialAward: false)
         }
     }
 
+    // MARK: - UNO series
+
+    private func recordActionBody(_ raw: String) -> String {
+        let parts = raw.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+        return parts.count >= 2 ? parts.dropFirst().joined(separator: "|") : raw
+    }
+
+    /// Mirrors the detailed action timeline (synthetic start at index 0). Layout
+    /// toggles stay in the raw record but never enter the recap timeline.
+    private func unoSeriesTimelineCount() -> Int {
+        1 + actions.filter { !recordActionBody($0).hasPrefix("layout:") }.count
+    }
+
+    private func unoSeriesPlayers() -> [UnoSeriesPlayer] {
+        players.map { UnoSeriesPlayer(id: $0.id, name: $0.name, score: $0.score) }
+    }
+
+    private func currentUnoSeries(award: Bool = false) -> UnoSeriesState {
+        UnoSeriesRules.snapshot(
+            completed: completedUnoGames,
+            players: unoSeriesPlayers(),
+            nextAction: unoSeriesTimelineCount(),
+            totalHands: unoRoundCount,
+            target: effectiveTargetScore,
+            award: award,
+            initialFrom: unoSeriesActionBase
+        )
+    }
+
+    private func openUnoSeriesDialog(initialAward: Bool = false) {
+        guard gameType == .uno, room == nil, !gameFinished, !showGameOverDialog else { return }
+        let series = currentUnoSeries(award: false)
+        guard !series.games.isEmpty else {
+            showTransientToast(NSLocalizedString(
+                "card_series_no_hands",
+                value: "还没记录任何一局，可返回退出。",
+                comment: ""
+            ))
+            return
+        }
+        let empty = completedUnoGames.count == series.games.count
+        let leader = empty ? nil : UnoSeriesRules.leader(unoSeriesPlayers())
+        let reached = leader.map { $0.score >= effectiveTargetScore } ?? false
+        let sorted = unoSeriesPlayers().sorted {
+            $0.score != $1.score ? $0.score > $1.score : $0.id < $1.id
+        }
+        unoSeriesDialog = UnoSeriesDialogPresentation(
+            completed: completedUnoGames,
+            players: sorted,
+            leader: leader,
+            target: effectiveTargetScore,
+            reached: reached,
+            empty: empty,
+            undoable: !history.isEmpty,
+            initialAward: initialAward && leader != nil
+        )
+    }
+
+    private func restoreUnoSeriesDialogIfNeeded() {
+        guard gameType == .uno, room == nil, !gameFinished, unoSeriesDialog == nil else { return }
+        guard let leader = UnoSeriesRules.leader(unoSeriesPlayers()),
+              leader.score >= effectiveTargetScore else { return }
+        DispatchQueue.main.async {
+            guard self.gameType == .uno, self.room == nil, !self.gameFinished, self.unoSeriesDialog == nil,
+                  let currentLeader = UnoSeriesRules.leader(self.unoSeriesPlayers()),
+                  currentLeader.score >= self.effectiveTargetScore else { return }
+            self.openUnoSeriesDialog(initialAward: false)
+        }
+    }
+
+    private func startNextUnoSeriesGame() {
+        guard gameType == .uno, room == nil else { return }
+        let series = currentUnoSeries(award: false)
+        guard !series.games.isEmpty else {
+            unoSeriesDialog = nil
+            return
+        }
+        completedUnoGames = series.games
+        for index in players.indices {
+            players[index].score = 0
+        }
+        history.removeAll()
+        unoSeriesFinalized = false
+        unoSeriesAwardByPoints = false
+        unoSeriesDialog = nil
+        showGameOverDialog = false
+        VibrationManager.shared.vibrateMedium()
+        LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+        scheduleResumePersist()
+    }
+
+    private func completeUnoSeriesFinish(award: Bool) {
+        guard gameType == .uno, room == nil, !gameFinished else { return }
+        unoSeriesDialog = nil
+        let reached = UnoSeriesRules.leader(unoSeriesPlayers())
+            .map { $0.score >= effectiveTargetScore } ?? false
+        unoSeriesAwardByPoints = reached ? false : award
+        unoSeriesFinalized = true
+        gameFinished = true
+        let series = currentUnoSeries(award: unoSeriesAwardByPoints)
+        finishedWinnerName = UnoSeriesRules.standings(series).first?.name ?? ""
+        VibrationManager.shared.vibrateHeavy()
+        persistRecord(finished: true)
+        LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+        showGameOverDialog = true
+    }
+
     private func captureUndo(restoresNames: Bool = false) {
+        let isUno = gameType == .uno
         history.append(.init(
             scores: players.map(\.score),
             names: restoresNames ? players.map(\.name) : nil,
             actionIndex: actions.count,
-            unoRoundCount: unoRoundCount
+            unoRoundCount: unoRoundCount,
+            completedUnoGames: isUno ? completedUnoGames : nil,
+            unoSeriesActionBase: isUno ? unoSeriesActionBase : nil,
+            unoSeriesFinalized: isUno ? unoSeriesFinalized : nil,
+            unoSeriesAwardByPoints: isUno ? unoSeriesAwardByPoints : nil
         ))
         if history.count > 50 { history.removeFirst() }
     }
@@ -1588,15 +1810,14 @@ struct MultiScoreboardView: View {
             actions.removeLast()
         }
         if gameType == .uno {
-            let target = effectiveTargetScore
-            let stillFinished = players.contains { $0.score >= target }
-            gameFinished = stillFinished
-            if !stillFinished { finishedAt = nil }
-            showGameOverDialog = stillFinished
-            finishedWinnerName = players.first(where: { $0.score >= target })?.name ?? ""
+            if let games = last.completedUnoGames { completedUnoGames = games }
+            if let base = last.unoSeriesActionBase { unoSeriesActionBase = max(1, base) }
+            if let finalized = last.unoSeriesFinalized { unoSeriesFinalized = finalized }
+            if let award = last.unoSeriesAwardByPoints { unoSeriesAwardByPoints = award }
+            unoSeriesDialog = nil
             if let priorRoundCount = last.unoRoundCount {
                 unoRoundCount = max(0, priorRoundCount)
-            } else if stillFinished == false, unoRoundCount > 0 {
+            } else if unoRoundCount > 0 {
                 unoRoundCount -= 1
             }
         }
@@ -1624,6 +1845,13 @@ struct MultiScoreboardView: View {
         showGameOverDialog = false
         finishedWinnerName = ""
         unoRoundCount = 0
+        if gameType == .uno {
+            completedUnoGames.removeAll()
+            unoSeriesFinalized = false
+            unoSeriesAwardByPoints = false
+            unoSeriesDialog = nil
+            unoSeriesActionBase = unoSeriesTimelineCount()
+        }
         VibrationManager.shared.vibrateMedium()
         LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         scheduleResumePersist()
@@ -1647,6 +1875,11 @@ struct MultiScoreboardView: View {
         showGameOverDialog = false
         finishedWinnerName = ""
         unoRoundCount = 0
+        completedUnoGames.removeAll()
+        unoSeriesActionBase = 1
+        unoSeriesFinalized = false
+        unoSeriesAwardByPoints = false
+        unoSeriesDialog = nil
         pendingTapIndex = nil
         playerEditIndex = nil
         customAdjustIndex = nil
@@ -1691,13 +1924,22 @@ struct MultiScoreboardView: View {
             snapshot: {
                 let left = players.first ?? MultiPlayerItem(id: 0, name: "", score: 0)
                 let right = players.dropFirst().first ?? MultiPlayerItem(id: 1, name: "", score: 0)
+                var finalScoresById: [Int: Int] = [:]
+                if gameType == .uno, gameFinished, room == nil {
+                    let series = currentUnoSeries(award: unoSeriesAwardByPoints)
+                    finalScoresById = Dictionary(
+                        uniqueKeysWithValues: UnoSeriesRules.standings(series).map { ($0.id, $0.score) }
+                    )
+                }
+                let leftScore = finalScoresById[left.id] ?? left.score
+                let rightScore = finalScoresById[right.id] ?? right.score
                 var compact = LocalScoreboardDisplayState(
                     gameID: gameType.canonicalScoreboardIdentifier,
                     title: "",
                     leftName: left.name,
                     rightName: right.name,
-                    leftScore: "\(left.score)",
-                    rightScore: "\(right.score)",
+                    leftScore: "\(leftScore)",
+                    rightScore: "\(rightScore)",
                     leftDetail: String.localizedStringWithFormat(NSLocalizedString("sync_players_format", value: "共 %d 人", comment: ""), players.count),
                     rightDetail: gameType == .uno
                         ? String(format: NSLocalizedString("uno_target_badge", value: "目标 %d", comment: ""), effectiveTargetScore)
@@ -1714,7 +1956,7 @@ struct MultiScoreboardView: View {
                     ScoreboardDisplayPlayer(
                         id: "player_\(player.id)",
                         name: player.name,
-                        score: player.score,
+                        score: finalScoresById[player.id] ?? player.score,
                         order: index
                     )
                 }
@@ -1850,6 +2092,12 @@ struct MultiScoreboardView: View {
             resolvedTargetScore = resumeState.targetScore ?? resolvedTargetScore
             customAdjustEnabled = resumeState.customAdjustEnabled
             useLandscapeLayout = resumeState.useLandscapeLayout
+            if gameType == .uno {
+                completedUnoGames = resumeState.completedUnoGames ?? []
+                unoSeriesActionBase = max(1, resumeState.unoSeriesActionBase ?? 1)
+                unoSeriesFinalized = resumeState.unoSeriesFinalized ?? false
+                unoSeriesAwardByPoints = resumeState.unoSeriesAwardByPoints ?? false
+            }
             return
         }
 
@@ -1877,6 +2125,23 @@ struct MultiScoreboardView: View {
             }
             if let rounds = record.extraData?["unoRoundCount"]?.value as? Int {
                 unoRoundCount = rounds
+            }
+            if let series = UnoSeriesRecordCodec.decodeExtra(record.extraData?["unoSeries"]) {
+                let completed = max(0, min(series.completedCount, series.games.count))
+                completedUnoGames = Array(series.games.prefix(completed))
+                if series.current.count >= 2 {
+                    players = series.current.enumerated().map { index, player in
+                        let trimmed = player.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        return MultiPlayerItem(
+                            id: index,
+                            name: trimmed.isEmpty ? playerPlaceholder(index) : trimmed,
+                            score: MultiScoreRules.scoreRange.clamp(player.score)
+                        )
+                    }
+                }
+                unoSeriesActionBase = 1
+                unoSeriesFinalized = false
+                unoSeriesAwardByPoints = false
             }
         }
         if let flag = record.extraData?["multiScoreCustomAdjustEnabled"]?.value as? Bool {
@@ -1911,12 +2176,22 @@ struct MultiScoreboardView: View {
         let isFinished = finished || gameFinished
         if isFinished, finishedAt == nil { finishedAt = Date() }
         let end = (isFinished ? finishedAt : nil) ?? Date()
-        let playersPayload: [[String: Any]] = players.map { player in
-            [
+        let isUno = gameType == .uno
+        let unoAward = isFinished && unoSeriesFinalized ? unoSeriesAwardByPoints : false
+        let unoSeriesState = isUno ? currentUnoSeries(award: unoAward) : nil
+        let unoStandings = unoSeriesState.map { UnoSeriesRules.standings($0) } ?? []
+        let useSeriesStandings = isUno && isFinished && !unoStandings.isEmpty
+        let recordPlayers: [UnoSeriesPlayer] = useSeriesStandings
+            ? unoStandings
+            : players.map { UnoSeriesPlayer(id: $0.id, name: $0.name, score: $0.score) }
+        let playersPayload: [[String: Any]] = recordPlayers.map { player in
+            var payload: [String: Any] = [
                 "name": player.name,
                 "finalScore": player.score,
                 "score": player.score,
             ]
+            if isUno { payload["playerId"] = player.id }
+            return payload
         }
         var extraData: [String: AnyCodable] = [
             "players": AnyCodable(playersPayload),
@@ -1925,14 +2200,29 @@ struct MultiScoreboardView: View {
         if gameType == .multiScoreboard {
             extraData["multiScoreCustomAdjustEnabled"] = AnyCodable(customAdjustEnabled)
         }
-        if gameType == .uno {
+        if let unoSeriesState {
             extraData["unoTargetScore"] = AnyCodable(effectiveTargetScore)
             extraData["unoRoundCount"] = AnyCodable(unoRoundCount)
+            if let encoded = UnoSeriesRecordCodec.encode(unoSeriesState) {
+                extraData["unoSeries"] = AnyCodable(encoded)
+            }
+            let winnerIds = isFinished ? UnoSeriesRules.winnerIds(unoSeriesState) : []
+            extraData["winnerPlayerIds"] = AnyCodable(winnerIds)
         }
 
         var winner: String?
+        var winnerIdentity: ScoreboardWinnerIdentity?
         if isFinished {
-            if let index = MultiScoreRules.uniqueLeaderIndex(scores: players.map(\.score)) {
+            if isUno {
+                if let unoSeriesState {
+                    let ids = UnoSeriesRules.winnerIds(unoSeriesState)
+                    if ids.count == 1,
+                       let index = recordPlayers.firstIndex(where: { $0.id == ids[0] }) {
+                        winnerIdentity = .participant(index: index)
+                        winner = winnerIdentity?.legacyToken
+                    }
+                }
+            } else if let index = MultiScoreRules.uniqueLeaderIndex(scores: players.map(\.score)) {
                 winner = "\(index)"
             }
         }
@@ -1943,9 +2233,13 @@ struct MultiScoreboardView: View {
             undoEntries: history,
             intentTimeline: actions,
             unoRoundCount: unoRoundCount,
-            targetScore: gameType == .uno ? effectiveTargetScore : nil,
+            targetScore: isUno ? effectiveTargetScore : nil,
             customAdjustEnabled: customAdjustEnabled,
-            useLandscapeLayout: useLandscapeLayout
+            useLandscapeLayout: useLandscapeLayout,
+            completedUnoGames: isUno ? completedUnoGames : nil,
+            unoSeriesActionBase: isUno ? unoSeriesActionBase : nil,
+            unoSeriesFinalized: isUno ? unoSeriesFinalized : nil,
+            unoSeriesAwardByPoints: isUno ? unoSeriesAwardByPoints : nil
         )
         let snapshotData: Data
         do {
@@ -1965,13 +2259,14 @@ struct MultiScoreboardView: View {
             startTime: gameStartTime,
             endTime: isFinished ? end : nil,
             duration: end.timeIntervalSince(gameStartTime),
-            team1Name: players.first?.name ?? gameType.displayName,
-            team2Name: players.count > 1 ? players[1].name : "",
-            team1FinalScore: players.first?.score ?? 0,
-            team2FinalScore: players.count > 1 ? players[1].score : 0,
+            team1Name: recordPlayers.first?.name ?? gameType.displayName,
+            team2Name: recordPlayers.dropFirst().first?.name ?? "",
+            team1FinalScore: recordPlayers.first?.score ?? 0,
+            team2FinalScore: recordPlayers.dropFirst().first?.score ?? 0,
             team1SetScore: nil,
             team2SetScore: nil,
             winner: winner,
+            winnerIdentity: winnerIdentity,
             actions: actions,
             totalScoreChanges: max(actions.count, history.count),
             extraData: extraData,

@@ -158,6 +158,8 @@ struct GameOverDialog: View {
     var winnerIndices: Set<Int>? = nil
     var newGameLabel: String? = nil
     var newGameDisabled: Bool = false
+    var statusTitle: String? = nil
+    var gameLabel: String? = nil
 
     let onNewGame: () -> Void
     let onRecords: () -> Void
@@ -244,9 +246,9 @@ struct GameOverDialog: View {
 
             ZStack(alignment: .topTrailing) {
                 VStack(spacing: 0) {
-                    Text(isDraw
+                    Text(statusTitle ?? (isDraw
                          ? NSLocalizedString("game_over_draw", value: "比赛平局", comment: "")
-                         : NSLocalizedString("game_over_title", value: "比赛结束", comment: ""))
+                         : NSLocalizedString("game_over_title", value: "比赛结束", comment: "")))
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(primaryText)
                         .padding(.top, usesTabletSpacing ? 28 : 16)
@@ -254,7 +256,7 @@ struct GameOverDialog: View {
 
                     HStack(spacing: 8) {
                         AppCatalogIcon(gameType: gameType, size: 18)
-                        Text(gameType.displayName)
+                        Text(gameLabel ?? gameType.displayName)
                             .font(.system(size: 14, weight: .medium))
                             .foregroundStyle(secondaryText)
                     }

@@ -23,7 +23,7 @@
 | B05 | 九球自定义罚分规则（黑九、名称、金额、收款方） | 全新功能 | B01 | M | ✅ |
 | B06 | 九球逐杆记录与复盘（民间 4/6/9 球） | 全新功能 | B05 | L | ✅ |
 | B07 | 掼蛋 / 升级多局系列赛（`cardSeries`） | 全新功能 | — | L | ✅ |
-| B08 | UNO 多局系列赛（`unoSeries`） | 全新功能 | B07 的系列赛模型 | M | ⬜ |
+| B08 | UNO 多局系列赛（`unoSeries`） | 全新功能 | B07 的系列赛模型 | M | ✅ |
 | B09 | 三人黑八与车轮战（先限个人本机） | 全新功能 | — | L | ⬜ |
 | B10 | 停止首页扫描自动归档其他有效会话 + 多草稿列表/详情 | 续赛缺口 | — | M | ⬜ |
 | B11 | 首页 10 天可见规则 + 隐藏/放弃分离与二次放弃校验 | 续赛缺口 | B10 | M | ⬜ |
@@ -101,12 +101,13 @@
 - 验收（2026-12-16）：JifenCore 全量 492 个测试通过（新增 `CardSeriesTests` 4 个：未结/过A/胜局、末动作排除与领先计胜、草稿剔除未结局、旧字段解码）；app 构建通过，`CardSeriesParityTests` 3 个（投屏胜局与局号、按 `cardRounds` 复盘、续赛字段编解码）、`CardResumeAndWinnerIdentityTests` / `LocalScoreboardDisplayStateTests` / `LocalizationIntegrityTests` 合计 107 个通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞。未做真机与模拟器手动多局点按/投屏目视核验。
 - 断点：已完成。
 
-### B08 UNO 多局系列赛
+### B08 UNO 多局系列赛 ✅
 - 现状：UNO 有目标分和每手积分，无系列赛（复用 B07 模型）。
 - 落点：`jifen/Features/Scoreboard/MultiScore/MultiScoreboardView.swift`、`MultiScoreSetupDialogView.swift`、记录与投屏。
 - 完成条件：同 B07，并保留 UNO 现有目标分玩法。
 - 验收：单测 + 模拟器多局流程。
 - 断点：—
+- 完成：Core 新增 `UnoSeriesState`/`UnoSeriesRules`（对齐鸿蒙 `unoSeries.ts`，单局看积分、多局有胜者后看胜局、无胜者保留累计积分）；本地 UNO 达标弹出系列赛面板（下一局清零保留目标分/累计手数与胜局、结束并结算、撤销本局），手动结束/按积分结算可选择保留或按积分计胜局；状态快照、撤销条目、`extraData.unoSeries`/`winnerPlayerIds`/玩家 `playerId`、续赛与旧快照兼容、投屏终局胜局/积分与局号+目标徽标、记录复盘多局分节、GameOver 面板系列赛标题与 “UNO · 胜局” 标签；保留原目标分与手牌结算玩法。未改动设置页（目标分入口已存在）。
 
 ### B09 三人黑八与车轮战
 - 现状：完全未做（抽签、花色/号码分配、犯规与奖分、开球音效、专用台面、投屏、草稿、个人战绩与两两交手）。
@@ -195,4 +196,5 @@
 | 修复 | 2026-12-16 | `bed6d5b3` | 4 个混合 Swift 文件语法检查通过 | 修复 B02–B05 分块暂存导致的 `CoScoringSession`、`CoScoringRoomViews`、`NineBallChaseScoreboardView`、`NineBallSetupDialogView` 源码错位，并将未提交改动留在工作区 |
 | B05 | 2026-12-16 | `170e6335` | JifenCore 483 通过（新增罚分规则 7 用例）；`NativeCueRoomTests` 新增罚分房间读写/黑九/记录/投屏用例；受影响 app 测试集合 360 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 罚分规则模型与设置/规则说明/计分板面板、黑九限制、四人收支守恒与撤销改判、房间标签与线格式读写、记录与投屏字段、旧记录兼容；26 文案 47 语言；未做真机/实房与模拟器手动核验 |
 | B06 | 2026-12-16 | `52e8f35c` | JifenCore 488 通过（新增逐杆 5 用例）；app 构建通过；受影响 app 测试集合 306 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 逐杆模型与配置兼容、民间 4/6/9 逐杆面板、纠正/让杆/获胜/犯规衔接、撤销与时间线持久化、每局收支与逐杆详情、记录标题；30 文案 + 2 个遗漏静态键覆盖 47 语言；未做真机与模拟器手动逐杆点按核验 |
-| B07 | 2026-12-16 | 待提交 | JifenCore 492 通过（新增 `CardSeriesTests` 4）；app 构建通过；`CardSeriesParityTests` 3 与相关 app 套件合计 107 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 共享系列赛模型/对话框、掼蛋与升级多局同记录、过A/手动计胜、撤销/续赛/重置、系列赛比分结算、投屏 `leftSets/rightSets` 与 `cardRound`、记录复盘按 `cardRounds` 分节、旧单局兼容；14 文案 47 语言；未做真机与模拟器手动多局/投屏目视核验 |
+| B07 | 2026-12-16 | `a150d14a` | JifenCore 492 通过（新增 `CardSeriesTests` 4）；app 构建通过；`CardSeriesParityTests` 3 与相关 app 套件合计 107 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 共享系列赛模型/对话框、掼蛋与升级多局同记录、过A/手动计胜、撤销/续赛/重置、系列赛比分结算、投屏 `leftSets/rightSets` 与 `cardRound`、记录复盘按 `cardRounds` 分节、旧单局兼容；14 文案 47 语言；未做真机与模拟器手动多局/投屏目视核验 |
+| B08 | 2026-12-16 | 待提交 | JifenCore 496 通过（新增 `UnoSeriesTests` 4）；app 构建通过；`UnoSeriesParityTests` 3 与相关 app 套件合计 347 通过（含 `LocalizationIntegrityTests` 38）；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | UNO 多局系列赛：达标/手动结束面板、下一局清零保留目标分与胜局、按积分结算、撤销本局/撤销重置、续赛与旧快照兼容、`unoSeries`/`winnerPlayerIds` 记录、多局复盘分节、投屏终局与局号徽标、GameOver 系列赛标题；14 文案 47 语言；未做真机与模拟器手动多局/投屏目视核验 |
