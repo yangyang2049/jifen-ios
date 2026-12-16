@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "מצב ביליארד";
 "schedule_billiards_standard" = "רגיל";
 "schedule_billiards_eight_ball" = "כדור 8";
-"schedule_billiards_nine_ball" = "כדור 9";
+"schedule_billiards_nine_ball" = "מרדף נקודות";
 "schedule_billiards_snooker" = "סנוקר";
 "schedule_participants" = "משתתפים";
 "schedule_participant_placeholder" = "משתתף %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "כדורעף חופים";
 "game_air_volleyball" = "כדורעף אוויר";
 "game_eight_ball" = "כדור 8 בנקודות";
-"game_nine_ball" = "כדור 9 בנקודות";
+"game_nine_ball" = "מרדף נקודות";
 "game_snooker" = "סנוקר";
 "game_shengji" = "שנג'י";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "משחקונים";
 "eight_ball_frames" = "משחקונים";
 "eight_ball_handicap" = "יתרון";
+"eight_ball_handicap_help" = "ללא יתרון שני הצדדים מתחילים באפס. אפשר לתת לצד אחד יתרון התחלתי במספר המשחקונים. היתרון חייב להיות קטן ממספר המשחקונים הדרוש לניצחון.\n\nלדוגמה, אם צריך לנצח ב־3 משחקונים וצד שמאל נותן לצד ימין משחקון אחד, צד ימין מתחיל ביתרון של משחקון. לשמאל דרושים 3 ניצחונות ולימין עוד 2 בלבד.";
 "eight_ball_handicap_none" = "אין";
 "eight_ball_left_lets_right" = "שמאל מעניק יתרון";
 "eight_ball_right_lets_left" = "ימין מעניק יתרון";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ מתחיל בקרוב ב-%@";
 "schedule_notification_title" = "תזכורת להתאמה";
 "snooker_current_frame_short" = "משחקון %d/%d";
+"snooker_free_ball" = "כדור חופשי";
+"snooker_extra_red" = "אדום נוסף באותה מכה";
 "snooker_foul_button" = "עבירה";
 "snooker_record_pot" = "הכנסת כדור";
 "tab_timer_record" = "תיעוד טיימר";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "מרדף נקודות";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "יציאה מהתצוגה המקדימה";
 
 "group_sport_billiards" = "ביליארד";
-"billiards_group_folk" = "מרדף חופשי בכדור 9";
-"billiards_group_tournament" = "ניקוד טורניר כדור 9";
+"billiards_group_folk" = "מרדף ידידותי";
+"billiards_group_tournament" = "נקודות טורניר";
 "billiards_group_unsupported" = "הגרסה הזאת אינה תומכת בגרסה זו של המשחק";
 "billiards_group_intro" = "בחרו גרסה לכל משחק. החברים והפעילויות נשארים בקבוצה הזאת.";
 "billiards_group_start" = "התחלת משחק";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 זוגות פיקלבול";
 "linked_score_sport_archery" = "🏹 חץ וקשת";
 "linked_score_sport_eight_ball" = "🎱 כדור 8";
-"linked_score_sport_nine_ball" = "🎱 כדור 9 בנקודות";
+"linked_score_sport_nine_ball" = "🎱 מרדף נקודות";
 "linked_score_sport_snooker" = "🎱 סנוקר";
 "watch_link_title" = "חיבור לשעון";
 "watch_link_help" = "בהגדרות של ענף נתמך, יש לבחור ״התחלה ב-Apple Watch״. רשמו את התוצאה בשעון ועקבו אחריה בטלפון.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "חיפוש ענפי ספורט";
 "scoring_room_project_not_ready" = "המשחק עדיין לא מוכן. נסו שוב בעוד רגע.";
+"co_score_replay_blocked" = "בחדר הזה יש רישומי ניקוד שהגרסה הזו לא יכולה להפעיל מחדש. הניקוד במצב קריאה בלבד.";

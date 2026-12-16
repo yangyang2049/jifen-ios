@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "Modul Biliard";
 "schedule_billiards_standard" = "Standard";
 "schedule_billiards_eight_ball" = "Bila 8";
-"schedule_billiards_nine_ball" = "Bila 9";
+"schedule_billiards_nine_ball" = "Biliard pe puncte";
 "schedule_billiards_snooker" = "Snooker";
 "schedule_participants" = "Participanți";
 "schedule_participant_placeholder" = "Participant %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "Volei pe plajă";
 "game_air_volleyball" = "Volei aerian";
 "game_eight_ball" = "Bila 8 — puncte";
-"game_nine_ball" = "Bila 9 — puncte";
+"game_nine_ball" = "Biliard pe puncte";
 "game_snooker" = "Snooker";
 "game_shengji" = "Shengji";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "Jocuri";
 "eight_ball_frames" = "Jocuri";
 "eight_ball_handicap" = "Handicap";
+"eight_ball_handicap_help" = "Fără avantaj, scorul inițial este 0–0. O parte poate începe cu câteva jocuri câștigate, dar mai puține decât sunt necesare pentru a câștiga meciul.\n\nDe exemplu, dacă se joacă până la 3 victorii și partea stângă îi acordă celei din dreapta 1 joc avans, scorul inițial este 0–1. Stânga trebuie să câștige 3 jocuri, iar dreapta încă 2.";
 "eight_ball_handicap_none" = "Fără handicap";
 "eight_ball_left_lets_right" = "Avantaj oferit de stânga";
 "eight_ball_right_lets_left" = "Avantaj oferit de dreapta";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ începe în curând la %@";
 "schedule_notification_title" = "Memento de meci";
 "snooker_current_frame_short" = "Joc %d/%d";
+"snooker_free_ball" = "Bilă liberă";
+"snooker_extra_red" = "Încă o roșie din aceeași lovitură";
 "snooker_foul_button" = "Fault";
 "snooker_record_pot" = "Bilă introdusă";
 "tab_timer_record" = "Înregistrare de cronometru";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "Biliard pe puncte";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "Ieși din previzualizare";
 
 "group_sport_billiards" = "Biliard";
-"billiards_group_folk" = "Urmărire lejeră la bila 9";
-"billiards_group_tournament" = "Puncte de turneu la bila 9";
+"billiards_group_folk" = "Joc amical pe puncte";
+"billiards_group_tournament" = "Puncte de turneu";
 "billiards_group_unsupported" = "Această versiune nu acceptă această variantă";
 "billiards_group_intro" = "Alegeți o variantă pentru fiecare meci. Membrii și activitățile rămân în acest grup.";
 "billiards_group_start" = "Începe meciul";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 Pickleball Dublu";
 "linked_score_sport_archery" = "🏹 Tir cu arcul";
 "linked_score_sport_eight_ball" = "🎱 Bila 8";
-"linked_score_sport_nine_ball" = "🎱 Bila 9 — puncte";
+"linked_score_sport_nine_ball" = "🎱 Biliard pe puncte";
 "linked_score_sport_snooker" = "🎱 Snooker";
 "watch_link_title" = "Conexiune cu ceasul";
 "watch_link_help" = "În configurarea unui sport compatibil, alege „Începe pe Apple Watch”. Înregistrează punctele pe ceas și urmărește scorul pe telefon.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "Caută sporturi";
 "scoring_room_project_not_ready" = "Jocul nu este încă pregătit. Încearcă din nou în câteva momente.";
+"co_score_replay_blocked" = "Această cameră conține înregistrări de scor pe care această versiune nu le poate reda. Scorul este doar pentru citire.";

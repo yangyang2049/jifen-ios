@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "బిలియర్డ్స్ మోడ్";
 "schedule_billiards_standard" = "ప్రామాణికం";
 "schedule_billiards_eight_ball" = "ఎనిమిది-బంతులు";
-"schedule_billiards_nine_ball" = "తొమ్మిది-బంతులు";
+"schedule_billiards_nine_ball" = "పాయింట్ ఛేజ్";
 "schedule_billiards_snooker" = "స్నూకర్";
 "schedule_participants" = "పాల్గొనేవారు";
 "schedule_participant_placeholder" = "పాల్గొనేవారు %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "బీచ్ వాలీబాల్";
 "game_air_volleyball" = "ఎయిర్ వాలీబాల్";
 "game_eight_ball" = "8-బాల్ చేజ్";
-"game_nine_ball" = "9-బాల్ చేజ్";
+"game_nine_ball" = "పాయింట్ ఛేజ్";
 "game_snooker" = "స్నూకర్";
 "game_shengji" = "షెంగ్జీ";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "ఫ్రేమ్‌లు";
 "eight_ball_frames" = "ఫ్రేమ్‌లు";
 "eight_ball_handicap" = "హ్యాండిక్యాప్";
+"eight_ball_handicap_help" = "ఆధిక్యం లేకపోతే రెండు వైపులా 0 నుంచి మొదలవుతుంది. ఒక వైపుకు కొన్ని గేమ్‌ల ఆధిక్యం ఇవ్వవచ్చు. ఈ సంఖ్య మ్యాచ్ గెలవడానికి అవసరమైన గేమ్‌ల సంఖ్య కంటే తక్కువగా ఉండాలి.\n\nఉదాహరణకు, 3 గేమ్‌లు గెలవాల్సిన మ్యాచ్‌లో ఎడమ వైపు వారు కుడి వైపు వారికి 1 గేమ్ ఆధిక్యం ఇస్తే ప్రారంభ స్కోరు 0–1. ఎడమ వైపు వారు 3 గేమ్‌లు, కుడి వైపు వారు మరో 2 గేమ్‌లు గెలవాలి.";
 "eight_ball_handicap_none" = "ఏదీ లేదు";
 "eight_ball_left_lets_right" = "లెఫ్ట్ గివ్స్";
 "eight_ball_right_lets_left" = "రైట్ గివ్స్";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ త్వరలో %@కి ప్రారంభమవుతుంది";
 "schedule_notification_title" = "మ్యాచ్ రిమైండర్";
 "snooker_current_frame_short" = "ఫ్రేమ్ %d/%d";
+"snooker_free_ball" = "ఫ్రీ బాల్";
+"snooker_extra_red" = "అదే షాట్‌లో అదనపు ఎర్ర బంతి";
 "snooker_foul_button" = "ఫౌల్";
 "snooker_record_pot" = "పాట్";
 "tab_timer_record" = "టైమర్ రికార్డ్";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "పాయింట్ ఛేజ్";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "ప్రివ్యూ నుండి నిష్క్రమించండి";
 
 "group_sport_billiards" = "బిలియర్డ్స్";
-"billiards_group_folk" = "నైన్-బాల్ క్యాజువల్ ఛేజ్";
-"billiards_group_tournament" = "నైన్-బాల్ టోర్నమెంట్ పాయింట్లు";
+"billiards_group_folk" = "స్నేహపూర్వక పాయింట్ ఛేజ్";
+"billiards_group_tournament" = "టోర్నమెంట్ పాయింట్లు";
 "billiards_group_unsupported" = "ఈ వెర్షన్ ఈ రకానికి మద్దతు ఇవ్వదు";
 "billiards_group_intro" = "ప్రతి మ్యాచ్‌కు ఒక రకాన్ని ఎంచుకోండి. సభ్యులు మరియు కార్యకలాపాలు ఈ గ్రూప్‌లోనే ఉంటాయి.";
 "billiards_group_start" = "మ్యాచ్ ప్రారంభించండి";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 పికిల్‌బాల్ డబుల్స్";
 "linked_score_sport_archery" = "🏹 విలువిద్య";
 "linked_score_sport_eight_ball" = "🎱 ఎనిమిది-బంతులు";
-"linked_score_sport_nine_ball" = "🎱 9-బాల్ చేజ్";
+"linked_score_sport_nine_ball" = "🎱 పాయింట్ ఛేజ్";
 "linked_score_sport_snooker" = "🎱 స్నూకర్";
 "watch_link_title" = "వాచ్‌తో కనెక్షన్";
 "watch_link_help" = "మద్దతు ఉన్న క్రీడ సెట్టింగ్‌లో «Apple Watch‌లో ప్రారంభించండి» ఎంచుకోండి. వాచ్‌లో పాయింట్లు నమోదు చేసి, ఫోన్‌లో స్కోర్ చూడండి.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "క్రీడలను వెతకండి";
 "scoring_room_project_not_ready" = "ఆట ఇంకా సిద్ధంగా లేదు. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.";
+"co_score_replay_blocked" = "ఈ గదిలో ఈ వెర్షన్ తిరిగి ప్లే చేయలేని స్కోరింగ్ రికార్డులు ఉన్నాయి. స్కోరింగ్ ఇప్పుడు చదవడానికి మాత్రమే.";

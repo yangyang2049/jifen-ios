@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "وضع البلياردو";
 "schedule_billiards_standard" = "قياسي";
 "schedule_billiards_eight_ball" = "ثماني كرات";
-"schedule_billiards_nine_ball" = "تسع كرات";
+"schedule_billiards_nine_ball" = "مطاردة النقاط";
 "schedule_billiards_snooker" = "سنوكر";
 "schedule_participants" = "المشاركون";
 "schedule_participant_placeholder" = "مشارك %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "الكرة الطائرة الشاطئية";
 "game_air_volleyball" = "الكرة الطائرة الهوائية";
 "game_eight_ball" = "8 كرات بالنقاط";
-"game_nine_ball" = "9 كرات بالنقاط";
+"game_nine_ball" = "مطاردة النقاط";
 "game_snooker" = "سنوكر";
 "game_shengji" = "شينغجي";
 "game_uno" = "أونو";
@@ -930,6 +930,7 @@
 "snooker_frames" = "الأشواط";
 "eight_ball_frames" = "الأشواط";
 "eight_ball_handicap" = "الأفضلية";
+"eight_ball_handicap_help" = "من دون أفضلية يبدأ الطرفان من الصفر. يمكن لأحدهما أن يبدأ بعدد من الأشواط المحسوبة له، على أن يكون أقل من العدد المطلوب للفوز.\n\nمثلًا، إذا كان الفوز يتطلب 3 أشواط ومنح الطرف الأيسر الطرف الأيمن شوطًا، يبدأ الأيمن متقدمًا بشوط. يحتاج الأيسر إلى الفوز بثلاثة أشواط والأيمن إلى شوطين آخرين.";
 "eight_ball_handicap_none" = "لا شيء";
 "eight_ball_left_lets_right" = "اليسار يمنح أفضلية";
 "eight_ball_right_lets_left" = "اليمين يمنح أفضلية";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ يبدأ قريبًا عند %@";
 "schedule_notification_title" = "تذكير المباراة";
 "snooker_current_frame_short" = "الشوط %d/%d";
+"snooker_free_ball" = "كرة حرة";
+"snooker_extra_red" = "حمراء إضافية في نفس الضربة";
 "snooker_foul_button" = "خطأ";
 "snooker_record_pot" = "إسقاط كرة";
 "tab_timer_record" = "سجل المؤقّت";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "مطاردة النقاط";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "إغلاق المعاينة";
 
 "group_sport_billiards" = "البلياردو";
-"billiards_group_folk" = "مطاردة كرة التسعة الشعبية";
-"billiards_group_tournament" = "نقاط بطولة كرة التسعة";
+"billiards_group_folk" = "مطاردة ودية";
+"billiards_group_tournament" = "نقاط البطولة";
 "billiards_group_unsupported" = "هذا الإصدار لا يدعم هذه الطريقة";
 "billiards_group_intro" = "اختر نوعًا لكل مباراة، ويبقى الأعضاء والأنشطة في هذه المجموعة.";
 "billiards_group_start" = "بدء المباراة";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 زوجي البيكل بول";
 "linked_score_sport_archery" = "🏹 الرماية";
 "linked_score_sport_eight_ball" = "🎱 ثماني كرات";
-"linked_score_sport_nine_ball" = "🎱 9 كرات بالنقاط";
+"linked_score_sport_nine_ball" = "🎱 مطاردة النقاط";
 "linked_score_sport_snooker" = "🎱 سنوكر";
 "watch_link_title" = "الاتصال بالساعة";
 "watch_link_help" = "في شاشة إعداد رياضة مدعومة، اختر «بدء على Apple Watch» لتسجيل النقاط على الساعة ومتابعة النتيجة على الهاتف.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "البحث عن رياضة";
 "scoring_room_project_not_ready" = "اللعبة غير جاهزة بعد. حاول مرة أخرى بعد قليل.";
+"co_score_replay_blocked" = "تحتوي هذه الغرفة على تسجيلات نقاط لا يمكن لهذا الإصدار إعادة تشغيلها. التهديف للقراءة فقط.";

@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "Biljardläge";
 "schedule_billiards_standard" = "Standard";
 "schedule_billiards_eight_ball" = "Åttaboll";
-"schedule_billiards_nine_ball" = "Nioboll";
+"schedule_billiards_nine_ball" = "Poängjakt";
 "schedule_billiards_snooker" = "Snooker";
 "schedule_participants" = "Deltagare";
 "schedule_participant_placeholder" = "Deltagare %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "Beachvolleyboll";
 "game_air_volleyball" = "Luftvolleyboll";
 "game_eight_ball" = "8-Ball-poängjakt";
-"game_nine_ball" = "9-Ball-poängjakt";
+"game_nine_ball" = "Poängjakt";
 "game_snooker" = "Snooker";
 "game_shengji" = "Shengji";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "Frames";
 "eight_ball_frames" = "Frames";
 "eight_ball_handicap" = "Handikapp";
+"eight_ball_handicap_help" = "Utan handikapp börjar båda på 0. Ena sidan kan få ett försprång i antal partier. Försprånget måste vara mindre än antalet partier som krävs för att vinna.\n\nOm ni till exempel spelar till 3 och vänster ger höger 1 parti i försprång är startställningen 0–1. Vänster behöver vinna 3 partier och höger bara 2 till.";
 "eight_ball_handicap_none" = "Inget";
 "eight_ball_left_lets_right" = "Vänster ger";
 "eight_ball_right_lets_left" = "Höger ger";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ börjar snart på %@";
 "schedule_notification_title" = "Matchpåminnelse";
 "snooker_current_frame_short" = "Frame %d/%d";
+"snooker_free_ball" = "Fri boll";
+"snooker_extra_red" = "Extra röd i samma stöt";
 "snooker_foul_button" = "Fel";
 "snooker_record_pot" = "Potta";
 "tab_timer_record" = "Timerpost";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "Poängjakt";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "Stäng förhandsvisning";
 
 "group_sport_billiards" = "Biljard";
-"billiards_group_folk" = "Avslappnad jakt på nian";
-"billiards_group_tournament" = "Turneringspoäng i nian";
+"billiards_group_folk" = "Informell poängjakt";
+"billiards_group_tournament" = "Turneringspoäng";
 "billiards_group_unsupported" = "Den här versionen stöder inte den här varianten";
 "billiards_group_intro" = "Välj en variant för varje match. Medlemmar och aktiviteter stannar i den här gruppen.";
 "billiards_group_start" = "Starta matchen";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 Pickleballdubbel";
 "linked_score_sport_archery" = "🏹 Bågskytte";
 "linked_score_sport_eight_ball" = "🎱 Åttaboll";
-"linked_score_sport_nine_ball" = "🎱 9-Ball-poängjakt";
+"linked_score_sport_nine_ball" = "🎱 Poängjakt";
 "linked_score_sport_snooker" = "🎱 Snooker";
 "watch_link_title" = "Anslutning till klockan";
 "watch_link_help" = "Välj ”Starta på Apple Watch” i inställningarna för en sport som stöds. Registrera poäng på klockan och följ ställningen på telefonen.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "Sök efter sporter";
 "scoring_room_project_not_ready" = "Spelet är inte klart än. Försök igen om en stund.";
+"co_score_replay_blocked" = "Det här rummet innehåller poängregistreringar som den här versionen inte kan spela upp. Poängräkningen är skrivskyddad.";

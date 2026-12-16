@@ -85,4 +85,63 @@ extension NineBallChaseReducer {
                               breakerBefore: breakerBefore, nextBreaker: next.breakerPlayer)
         ])
     }
+
+    /// Replays a foul with a room-supplied penalty. Mirrors HarmonyOS
+    /// `reduceNineBallChase`: `all` charges every opponent once, `opposite`
+    /// needs four players, and the next seat still shoots regardless of who
+    /// receives the points. Legacy rule version 1 keeps its actor-scored form.
+    func penaltyFoul(
+        state: NineBallChaseState,
+        player: Int,
+        amount: Int,
+        receiver: NineBallPenaltyReceiver,
+        blackNine: Bool
+    ) -> ReduceResult<NineBallChaseState, NineBallChaseEvent> {
+        let players = 0..<state.playerCount
+        guard (1...99).contains(amount), players.contains(player), !state.isTournament,
+              receiver != .opposite || state.playerCount == 4,
+              !(blackNine && state.ruleVersion >= 2 && player != state.breakerPlayer),
+              let foulIndex = NineBallChaseKind.allCases.firstIndex(of: .foul) else {
+            return .rejected(state: state, reason: "Invalid penalty")
+        }
+        var next = state
+        if state.ruleVersion == 1 {
+            let scorePlayer = state.playerCount == 2 ? (player == 0 ? 1 : 0) : player
+            let scoreDelta = state.playerCount > 2 ? -amount : amount
+            next.playerPoints[scorePlayer] += scoreDelta
+            next.playerCounts[player][foulIndex] += 1
+            return .init(state: next, events: [
+                .chaseApplied(player: player, scorePlayer: scorePlayer, kind: .foul, delta: scoreDelta)
+            ])
+        }
+        guard state.usesRackRules else {
+            return .rejected(state: state, reason: "Rule v2 requires a transfer event")
+        }
+        var deltas = Array(repeating: 0, count: 4)
+        let nextShooter = (player + 1) % state.playerCount
+        switch receiver {
+        case .next:
+            deltas[player] -= amount
+            deltas[nextShooter] += amount
+        case .prev:
+            deltas[player] -= amount
+            deltas[(player + state.playerCount - 1) % state.playerCount] += amount
+        case .opposite:
+            deltas[player] -= amount
+            deltas[(player + 2) % state.playerCount] += amount
+        case .all:
+            for opponent in players where opponent != player {
+                deltas[player] -= amount
+                deltas[opponent] += amount
+            }
+        }
+        for index in players { next.playerPoints[index] += deltas[index] }
+        next.playerCounts[player][foulIndex] += 1
+        next.currentShooter = nextShooter
+        return .init(state: next, events: [
+            .chaseTransferred(player: player, kind: .foul, deltas: deltas, payer: player,
+                              continuePlayer: nextShooter, roundBefore: state.roundNumber,
+                              breakerBefore: state.breakerPlayer, nextBreaker: next.breakerPlayer)
+        ])
+    }
 }

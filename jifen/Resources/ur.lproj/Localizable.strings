@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "بلیئرڈ موڈ";
 "schedule_billiards_standard" = "معیاری";
 "schedule_billiards_eight_ball" = "آٹھ گیند";
-"schedule_billiards_nine_ball" = "نائن بال";
+"schedule_billiards_nine_ball" = "پوائنٹس چیس";
 "schedule_billiards_snooker" = "سنوکر";
 "schedule_participants" = "شرکاء";
 "schedule_participant_placeholder" = "شریک %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "بیچ والی بال";
 "game_air_volleyball" = "ایئر والی بال";
 "game_eight_ball" = "8 بال پوائنٹس";
-"game_nine_ball" = "9 بال پوائنٹس";
+"game_nine_ball" = "پوائنٹس چیس";
 "game_snooker" = "سنوکر";
 "game_shengji" = "شینگجی";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "فریم";
 "eight_ball_frames" = "فریم";
 "eight_ball_handicap" = "رعایتی پوائنٹس";
+"eight_ball_handicap_help" = "بغیر برتری کے دونوں طرف اسکور صفر سے شروع ہوتا ہے۔ ایک طرف کو شروع میں چند گیمز کی برتری دی جا سکتی ہے۔ یہ تعداد میچ جیتنے کے لیے درکار گیمز سے کم ہونی چاہیے۔\n\nمثلاً اگر میچ جیتنے کے لیے 3 گیمز درکار ہوں اور بائیں طرف کا کھلاڑی دائیں طرف کے کھلاڑی کو 1 گیم کی برتری دے تو دائیں طرف کا اسکور 1 اور بائیں طرف کا 0 ہوگا۔ بائیں طرف کو 3 اور دائیں طرف کو مزید 2 گیمز جیتنی ہوں گی۔";
 "eight_ball_handicap_none" = "کوئی نہیں۔";
 "eight_ball_left_lets_right" = "بائیں جانب سے رعایت";
 "eight_ball_right_lets_left" = "دائیں جانب سے رعایت";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ جلد %@ پر شروع ہو گا";
 "schedule_notification_title" = "میچ کی یاد دہانی";
 "snooker_current_frame_short" = "فریم %d/%d";
+"snooker_free_ball" = "فری بال";
+"snooker_extra_red" = "اسی شاٹ میں اضافی سرخ گیند";
 "snooker_foul_button" = "فاؤل";
 "snooker_record_pot" = "پوٹ";
 "tab_timer_record" = "ٹائمر ریکارڈ";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "پوائنٹس چیس";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "پریویو سے باہر نکلیں";
 
 "group_sport_billiards" = "بلیئرڈز";
-"billiards_group_folk" = "نائن بال کیژول چیس";
-"billiards_group_tournament" = "نائن بال ٹورنامنٹ پوائنٹس";
+"billiards_group_folk" = "دوستانہ پوائنٹس چیس";
+"billiards_group_tournament" = "ٹورنامنٹ پوائنٹس";
 "billiards_group_unsupported" = "یہ ورژن اس قسم کی سپورٹ نہیں کرتا";
 "billiards_group_intro" = "ہر میچ کے لیے قسم منتخب کریں۔ ممبرز اور سرگرمیاں اسی گروپ میں رہیں گی۔";
 "billiards_group_start" = "میچ شروع کریں";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 پکل بال ڈبلز";
 "linked_score_sport_archery" = "🏹 تیر اندازی";
 "linked_score_sport_eight_ball" = "🎱 آٹھ گیند";
-"linked_score_sport_nine_ball" = "🎱 9 بال پوائنٹس";
+"linked_score_sport_nine_ball" = "🎱 پوائنٹس چیس";
 "linked_score_sport_snooker" = "🎱 سنوکر";
 "watch_link_title" = "گھڑی سے کنکشن";
 "watch_link_help" = "معاونت یافتہ کھیل کی ترتیبات میں «Apple Watch پر شروع کریں» منتخب کریں۔ گھڑی پر پوائنٹس درج کریں اور فون پر اسکور دیکھیں۔";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "کھیل تلاش کریں";
 "scoring_room_project_not_ready" = "کھیل ابھی تیار نہیں ہے۔ کچھ دیر بعد دوبارہ کوشش کریں۔";
+"co_score_replay_blocked" = "اس کمرے میں ایسے اسکورنگ ریکارڈز ہیں جنہیں یہ ورژن دوبارہ نہیں چلا سکتا۔ اسکورنگ اب صرف پڑھنے کے لیے ہے۔";

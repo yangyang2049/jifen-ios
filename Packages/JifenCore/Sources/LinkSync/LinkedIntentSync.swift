@@ -34,7 +34,7 @@ public enum LinkedScoreboardIntent: Codable, Equatable, Sendable {
              .tennis(.pointWon), .tennis(.adjustPoints), .tennis(.adjustGames), .tennis(.adjustSets),
              .archery(.recordArrow), .archery(.completeSet), .archery(.adjustArrowSum), .archery(.adjustSetPoints),
              .eightBall(.addRack), .eightBall(.applyPot), .eightBall(.adminAdjust),
-             .nineBall(.chaseEvent), .nineBall(.chaseTransfer), .nineBall(.tournamentEvent),
+             .nineBall(.chaseEvent), .nineBall(.chaseTransfer), .nineBall(.penaltyFoul), .nineBall(.tournamentEvent),
              .nineBall(.checkedChaseTransfer), .nineBall(.checkedTournamentEvent),
              .nineBall(.deltaTotal), .nineBall(.adminSetTotals), .nineBall(.adminCorrect),
              .snooker(.potBallAsSide), .snooker(.foulFromSide), .snooker(.potBall),

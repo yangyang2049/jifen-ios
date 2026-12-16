@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "Режим бильярда";
 "schedule_billiards_standard" = "Стандартный";
 "schedule_billiards_eight_ball" = "Пул-8";
-"schedule_billiards_nine_ball" = "Пул-9";
+"schedule_billiards_nine_ball" = "Пул на очки";
 "schedule_billiards_snooker" = "Снукер";
 "schedule_participants" = "Участники";
 "schedule_participant_placeholder" = "Участник %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "Пляжный волейбол";
 "game_air_volleyball" = "Аэробол";
 "game_eight_ball" = "Пул-8 на очки";
-"game_nine_ball" = "Пул-9 на очки";
+"game_nine_ball" = "Пул на очки";
 "game_snooker" = "Снукер";
 "game_shengji" = "Шэнцзи";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "Фреймы";
 "eight_ball_frames" = "Партии";
 "eight_ball_handicap" = "Гандикап";
+"eight_ball_handicap_help" = "Без форы счёт в начале матча 0–0. Одна из сторон может начать с преимуществом в партиях. Фора должна быть меньше числа партий, необходимых для победы.\n\nНапример, в матче до 3 побед игрок слева даёт игроку справа фору в 1 партию. При начальном счёте 0–1 игроку слева нужно выиграть 3 партии, а игроку справа ещё 2.";
 "eight_ball_handicap_none" = "Нет";
 "eight_ball_left_lets_right" = "Левая сторона даёт фору";
 "eight_ball_right_lets_left" = "Правая сторона даёт фору";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ скоро начнется в %@";
 "schedule_notification_title" = "Напоминание о матче";
 "snooker_current_frame_short" = "Фрейм %d/%d";
+"snooker_free_ball" = "Свободный шар";
+"snooker_extra_red" = "Ещё один красный тем же ударом";
 "snooker_foul_button" = "Фол";
 "snooker_record_pot" = "Забитый шар";
 "tab_timer_record" = "Записи таймера";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "Пул на очки";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "Закрыть предпросмотр";
 
 "group_sport_billiards" = "Бильярд";
-"billiards_group_folk" = "Любительская догонялка в девятку";
-"billiards_group_tournament" = "Турнирные очки в девятке";
+"billiards_group_folk" = "Товарищеская игра на очки";
+"billiards_group_tournament" = "Турнирные очки";
 "billiards_group_unsupported" = "Эта версия не поддерживает этот вариант";
 "billiards_group_intro" = "Выберите вариант для каждого матча. Участники и мероприятия остаются в этой группе.";
 "billiards_group_start" = "Начать матч";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 Пиклбол в парном разряде";
 "linked_score_sport_archery" = "🏹 Стрельба из лука";
 "linked_score_sport_eight_ball" = "🎱 Пул-8";
-"linked_score_sport_nine_ball" = "🎱 Пул-9 на очки";
+"linked_score_sport_nine_ball" = "🎱 Пул на очки";
 "linked_score_sport_snooker" = "🎱 Снукер";
 "watch_link_title" = "Связь с часами";
 "watch_link_help" = "В настройках поддерживаемого вида спорта выберите «Начать на Apple Watch». Ведите счёт на часах и следите за матчем на телефоне.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "Поиск видов спорта";
 "scoring_room_project_not_ready" = "Игра ещё не готова. Повторите попытку чуть позже.";
+"co_score_replay_blocked" = "В этой комнате есть записи счёта, которые эта версия не может воспроизвести. Ведение счёта доступно только для чтения.";

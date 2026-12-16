@@ -365,7 +365,8 @@ public enum ScoreActionProjector {
     public static func nineBall(
         events: [NineBallChaseEvent],
         state: NineBallChaseState,
-        timestamp: Date
+        timestamp: Date,
+        penaltyName: String? = nil
     ) -> [DetailedScoreAction] {
         let participants = (0..<state.playerCount).map { index in
             ParticipantScoreSnapshot(
@@ -387,7 +388,8 @@ public enum ScoreActionProjector {
                         state.playerPoints.indices.contains(1) ? state.playerPoints[1] : 0
                     ),
                     delta: delta, roundNumber: player + 1,
-                    participants: participants, timestamp: timestamp
+                    participants: participants, timestamp: timestamp,
+                    operationPayload: kind == .foul ? penaltyName : nil
                 )
             case .chaseTransferred(let player, let kind, let deltas, _, let continuePlayer, _, _, _):
                 // transfer 语义下 deltas 对每个玩家是“零和转账”，取行动者自己的
@@ -413,7 +415,8 @@ public enum ScoreActionProjector {
                         state.playerPoints.indices.contains(1) ? state.playerPoints[1] : 0
                     ),
                     delta: kind == .handoff ? nil : effectiveDelta, roundNumber: player + 1,
-                    participants: participants, timestamp: timestamp
+                    participants: participants, timestamp: timestamp,
+                    operationPayload: kind == .foul ? penaltyName : nil
                 )
             case .breakerChanged:
                 return action(
@@ -462,7 +465,7 @@ public enum ScoreActionProjector {
         timestamp: Date
     ) -> [DetailedScoreAction] {
         let actor: MatchSide? = switch intent {
-        case .confirmStriker(let side), .potBallAsSide(let side, _),
+        case .confirmStriker(let side), .potBallAsSide(let side, _, _),
              .foulFromSide(let side, _, _), .missFromPanel(let side),
              .handoverFromPanel(let side): side
         case .potBall, .foul, .miss, .handover: state.striker
@@ -674,7 +677,8 @@ public enum ScoreActionProjector {
         participants: [ParticipantScoreSnapshot]? = nil,
         footballPeriod: Int? = nil,
         footballElapsedSeconds: Int? = nil,
-        timestamp: Date = Date()
+        timestamp: Date = Date(),
+        operationPayload: String? = nil
     ) -> DetailedScoreAction {
         DetailedScoreAction(
             type: type,
@@ -690,6 +694,7 @@ public enum ScoreActionProjector {
             winner: winner.map { $0 == .left ? .team1 : .team2 },
             participants: participants ?? [],
             operationCode: code,
+            operationPayload: operationPayload,
             summary: code,
             footballPeriod: footballPeriod,
             footballElapsedSeconds: footballElapsedSeconds

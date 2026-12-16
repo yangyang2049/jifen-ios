@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "Mode de billar";
 "schedule_billiards_standard" = "Estàndard";
 "schedule_billiards_eight_ball" = "Bola 8";
-"schedule_billiards_nine_ball" = "Bola 9";
+"schedule_billiards_nine_ball" = "Billar per punts";
 "schedule_billiards_snooker" = "Snooker";
 "schedule_participants" = "Participants";
 "schedule_participant_placeholder" = "Participant %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "Volei platja";
 "game_air_volleyball" = "Voleibol aeri";
 "game_eight_ball" = "Bola 8 — punts";
-"game_nine_ball" = "Bola 9 — punts";
+"game_nine_ball" = "Billar per punts";
 "game_snooker" = "Snooker";
 "game_shengji" = "Shengji";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "Partides";
 "eight_ball_frames" = "Partides";
 "eight_ball_handicap" = "Handicap";
+"eight_ball_handicap_help" = "Sense avantatge, el marcador comença 0–0. Un jugador pot començar amb partides a favor, sempre menys de les necessàries per guanyar.\n\nPer exemple, si es juga a 3 i l’esquerra dona 1 partida a la dreta, es comença 0–1. L’esquerra n’ha de guanyar 3 i la dreta només 2 més.";
 "eight_ball_handicap_none" = "Cap";
 "eight_ball_left_lets_right" = "Avantatge concedit per l’esquerra";
 "eight_ball_right_lets_left" = "Avantatge concedit per la dreta";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ comença aviat a %@";
 "schedule_notification_title" = "Recordatori de partida";
 "snooker_current_frame_short" = "Partida %d/%d";
+"snooker_free_ball" = "Bola lliure";
+"snooker_extra_red" = "Vermella extra al mateix cop";
 "snooker_foul_button" = "Falta";
 "snooker_record_pot" = "Bola embocada";
 "tab_timer_record" = "Registre del temporitzador";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "Billar per punts";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "Surt de la vista prèvia";
 
 "group_sport_billiards" = "Billar";
-"billiards_group_folk" = "Persecució informal a la bola 9";
-"billiards_group_tournament" = "Puntuació de torneig a la bola 9";
+"billiards_group_folk" = "Partida informal per punts";
+"billiards_group_tournament" = "Punts de torneig";
 "billiards_group_unsupported" = "Aquesta versió no admet aquesta variant";
 "billiards_group_intro" = "Tria una variant per a cada partida. Els membres i les activitats es queden en aquest grup.";
 "billiards_group_start" = "Comença la partida";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 Pickleball Dobles";
 "linked_score_sport_archery" = "🏹 Tir amb arc";
 "linked_score_sport_eight_ball" = "🎱 Bola 8";
-"linked_score_sport_nine_ball" = "🎱 Bola 9 — punts";
+"linked_score_sport_nine_ball" = "🎱 Billar per punts";
 "linked_score_sport_snooker" = "🎱 Snooker";
 "watch_link_title" = "Connexió amb el rellotge";
 "watch_link_help" = "A la configuració d’un esport compatible, tria «Comença a l’Apple Watch». Anota els punts al rellotge i segueix el marcador al telèfon.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "Cerca esports";
 "scoring_room_project_not_ready" = "La partida encara no està preparada. Torna-ho a provar d’aquí a una estona.";
+"co_score_replay_blocked" = "Aquesta sala conté puntuacions que aquesta versió no pot reproduir. La puntuació és de només lectura.";

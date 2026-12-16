@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "檯球玩法";
 "schedule_billiards_standard" = "普通";
 "schedule_billiards_eight_ball" = "八球";
-"schedule_billiards_nine_ball" = "九球";
+"schedule_billiards_nine_ball" = "追分";
 "schedule_billiards_snooker" = "斯諾克";
 "schedule_participants" = "參與者";
 "schedule_participant_placeholder" = "參與者 %d";
@@ -749,7 +749,7 @@
 "game_pingpong_doubles" = "乒乓球雙打";
 "game_pickleball_doubles" = "匹克球雙打";
 "game_eight_ball" = "黑八搶局";
-"game_nine_ball" = "九球追分";
+"game_nine_ball" = "追分";
 "game_snooker" = "斯諾克";
 "setup_serving_side" = "發球方";
 "setup_serving_left" = "左側發球";
@@ -932,6 +932,7 @@
 "eight_ball_race_to" = "搶局";
 "eight_ball_race_help_detail" = "選 3 就是撞球常說的「搶3」：先贏 3 局獲勝（5局3勝）。";
 "eight_ball_handicap" = "讓局";
+"eight_ball_handicap_help" = "不讓時，雙方從 0 比 0 開始。選擇讓局後，受讓的一方會先取得相應的勝局數。讓局數必須小於搶局數。\n\n例如，搶 3 時選「左讓右」並讓 1 局，開局比數為 0 比 1。左方要贏 3 局，右方再贏 2 局就能獲勝。";
 "eight_ball_handicap_none" = "不讓";
 "eight_ball_left_lets_right" = "左讓右";
 "eight_ball_right_lets_left" = "右讓左";
@@ -1039,7 +1040,7 @@
 "scoreboard_usage_hint_boxing" = "🥊 點選回合操作，輸入雙方本回合得分\n📊 完成回合後系統會累計總分和勝回合數\n↩️ 誤操作可從選單撤銷\n✏️ 需要修正時可使用編輯或結束比賽入口";
 "scoreboard_usage_hint_billiards" = "👆 點選左/右比分區加分\n⬆️ 上滑加分\n⬇️ 下滑減分\n↩️ 左滑撤銷上一步\n✏️ 可用編輯或選單修正比分、截圖或結束";
 "scoreboard_usage_hint_eight_ball" = "👆 點選左/右比分區記勝局\n⬆️ 上滑加 1 局\n⬇️ 下滑減 1 局\n↩️ 左滑撤銷上一步\n🏁 依目標局數判斷比賽結束";
-"scoreboard_usage_hint_nine_ball" = "👆 點選玩家、球號或事件按鈕記錄追分\n🎱 這是追分訓練模式，請按頁面顯示的球號和事件操作\n↩️ 誤操作優先左滑或從選單撤銷\n✏️ 需要修正時使用編輯入口";
+"scoreboard_usage_hint_nine_ball" = "👆 點選玩家、球號或事件按鈕記錄追分\n🎱 按追分計分板顯示的球號和事件操作\n↩️ 誤操作優先左滑或從選單撤銷\n✏️ 需要修正時使用編輯入口";
 "scoreboard_usage_hint_snooker" = "🔴 點選紅球、綵球或得分按鈕記分\n⚠️ 犯規時使用「犯規」入口記錄罰分\n🔁 需要切換擊球方時點選「換手」\n↩️ 誤操作優先撤銷，也可使用編輯入口\n☑️ 需要結算時從右下角選單進入「結算」";
 "scoreboard_usage_hint_guandan" = "👆 使用左右兩側按鈕記錄本局結果和升級進度\n↕️ 編輯等級時可在對應一側上下滑動快速升降級\n🅰️ 過 A、重置、撤銷和手動結束在頁面或選單中完成\n↩️ 誤操作先撤銷，再按當前等級繼續";
 "scoreboard_usage_hint_shengji" = "👆 開局先點選一方的「搶莊」確定莊家\n🏆 每局使用「上臺」或 +1、+2、+3 按鈕記錄結果\n↩️ 可從選單撤銷上一局\n✏️ 點選右上角鉛筆可修改隊名和當前等級\n🔄 可重置或手動結束比賽";
@@ -1165,6 +1166,8 @@
 "schedule_notification_body_with_location" = "%@ %@ 即將開始，地點：%@";
 "schedule_notification_title" = "約球提醒";
 "snooker_current_frame_short" = "第 %d/%d 局";
+"snooker_free_ball" = "自由球";
+"snooker_extra_red" = "同桿多進紅球";
 "snooker_foul_button" = "犯規";
 "snooker_record_pot" = "進球";
 "tab_timer_record" = "計時記錄";
@@ -2626,7 +2629,7 @@
 "nine_ball_racks_hint" = "按總局數累計積分，非搶局制；平分則加賽。";
 "nine_ball_restore_preset" = "恢復預設";
 "nine_ball_rules_help" = "賽制說明";
-"nine_ball_rules_title" = "九球追分";
+"nine_ball_rules_title" = "追分";
 "nine_ball_third_foul" = "三犯判負";
 "nine_ball_third_hint" = "本局結束，不另加犯規或普勝分。";
 "nine_ball_total_racks" = "比賽局數";
@@ -2729,8 +2732,8 @@
 "style_preview_exit" = "退出預覽";
 
 "group_sport_billiards" = "撞球";
-"billiards_group_folk" = "九球民間追分";
-"billiards_group_tournament" = "九球錦標賽積分";
+"billiards_group_folk" = "民間追分";
+"billiards_group_tournament" = "錦標賽積分";
 "billiards_group_unsupported" = "此版本暫不支援此玩法";
 "billiards_group_intro" = "每場選擇玩法，同組球友可以一起打追分、黑八和司諾克。";
 "billiards_group_start" = "開賽";
@@ -3327,3 +3330,4 @@
 
 "search_projects" = "搜尋項目";
 "scoring_room_project_not_ready" = "項目尚未就緒，請稍後再試。";
+"co_score_replay_blocked" = "房間包含目前版本無法回放的計分記錄，已切換為唯讀。";

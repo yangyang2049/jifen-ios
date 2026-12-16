@@ -109,6 +109,167 @@ final class NativeCueRoomTests: XCTestCase {
         }
     }
 
+    private func nineBallRoot(intent: RoomFields, state: RoomFields) throws -> RoomFields {
+        let seed = try XCTUnwrap(fixture("nineBallTransfer")["seed"]?.objectValue)
+        var native = try XCTUnwrap(seed["native"]?.objectValue)
+        var session = try XCTUnwrap(native["session"]?.objectValue)
+        session["state"] = .object(state)
+        session["version"] = .n(1)
+        session["intentTimeline"] = .array([.object([
+            "actorId": .string("co-scoring:1"),
+            "at": .n(1_796_500_000_000),
+            "intent": .object(intent)
+        ])])
+        native["session"] = .object(session)
+        var root = seed
+        root["native"] = .object(native)
+        return root
+    }
+
+    private func nineBallPenaltyState(receiver: String = "all") throws -> RoomFields {
+        let seed = try XCTUnwrap(fixture("nineBallTransfer")["seed"]?.objectValue)
+        var state = try XCTUnwrap(seed["native"]?["session"]?["state"]?.objectValue)
+        switch receiver {
+        case "prev":
+            state["playerPoints"] = .array([.n(-4), .n(0), .n(0), .n(4)])
+            state["leftPoints"] = .n(-4)
+            state["rightPoints"] = .n(0)
+        case "opposite":
+            state["playerPoints"] = .array([.n(-4), .n(0), .n(4), .n(0)])
+            state["leftPoints"] = .n(-4)
+            state["rightPoints"] = .n(0)
+        default:
+            state["playerPoints"] = .array([.n(-12), .n(4), .n(4), .n(4)])
+            state["leftPoints"] = .n(-12)
+            state["rightPoints"] = .n(4)
+        }
+        state["currentShooter"] = .n(1)
+        var counts = try XCTUnwrap(state["playerCounts"]?.arrayValue)
+        var seat0 = try XCTUnwrap(counts[0].arrayValue)
+        seat0[5] = .n(1)
+        counts[0] = .array(seat0)
+        state["playerCounts"] = .array(counts)
+        state["leftCounts"] = .array(seat0)
+        return state
+    }
+
+    private func nineBallPenaltyIntent(receiver: String = "all", blackNine: Bool = false) -> RoomFields {
+        [
+            "type": .string("chase_transfer"),
+            "kind": .string("ChaseTransfer"),
+            "eventKind": .string("foul"),
+            "side": .string("left"),
+            "playerIndex": .n(0),
+            "expectedRoundNumber": .n(1),
+            "expectedBreakerPlayer": .n(2),
+            "penaltyAmount": .n(4),
+            "penaltyReceiver": .string(receiver),
+            "blackNine": .bool(blackNine),
+            "penaltyName": .string("four-foul")
+        ]
+    }
+
+    func testSnookerRoomReplaysHarmonyOSSpecialPotWires() throws {
+        let rules = CueRoomRules(game: "snooker")
+        let at = 1_796_500_000_000
+        var extraRed = try XCTUnwrap(fixture("snooker")["seed"]?.objectValue)
+        extraRed = try XCTUnwrap(rules.apply(.snooker(.object([
+            "type": .string("pot_ball"), "kind": .string("PotBall"), "points": .n(1)
+        ])), to: extraRed, at: at))
+        extraRed = try XCTUnwrap(rules.apply(.snooker(.object([
+            "type": .string("pot_ball"), "kind": .string("PotBall"), "points": .n(1), "special": .string("extraRed")
+        ])), to: extraRed, at: at + 1))
+        var projection = try XCTUnwrap(rules.project(extraRed))
+        XCTAssertEqual(projection.scores, [2, 0])
+        XCTAssertEqual(projection.sport["redBallsRemaining"]?.intValue, 13)
+        XCTAssertEqual(projection.sport["nextBallStage"]?.intValue, 1)
+        extraRed = try XCTUnwrap(rules.apply(.sport("pot", 0, 7), to: extraRed, at: at + 2))
+        projection = try XCTUnwrap(rules.project(extraRed))
+        XCTAssertEqual(projection.scores, [9, 0])
+        XCTAssertEqual(projection.sport["redBallsRemaining"]?.intValue, 13)
+        XCTAssertEqual(projection.sport["nextBallStage"]?.intValue, 0)
+        XCTAssertFalse(rules.timelineUnreadable(extraRed))
+        let actions = rules.recordActions(extraRed)
+        XCTAssertEqual(actions.map(\.operationCode), ["snooker_pot", "snooker_pot", "snooker_pot"])
+
+        var free = try XCTUnwrap(fixture("snooker")["seed"]?.objectValue)
+        free = try XCTUnwrap(rules.apply(.snooker(.object([
+            "type": .string("pot_ball"), "kind": .string("PotBall"), "points": .n(1), "special": .string("free")
+        ])), to: free, at: at))
+        projection = try XCTUnwrap(rules.project(free))
+        XCTAssertEqual(projection.scores, [1, 0])
+        XCTAssertEqual(projection.sport["redBallsRemaining"]?.intValue, 15)
+        XCTAssertEqual(projection.sport["nextBallStage"]?.intValue, 1)
+        free = try XCTUnwrap(rules.apply(.sport("pot", 0, 7), to: free, at: at + 1))
+        projection = try XCTUnwrap(rules.project(free))
+        XCTAssertEqual(projection.scores, [8, 0])
+        XCTAssertEqual(projection.sport["redBallsRemaining"]?.intValue, 15)
+        XCTAssertEqual(projection.sport["nextBallStage"]?.intValue, 0)
+        XCTAssertFalse(rules.timelineUnreadable(free))
+    }
+
+    func testNineBallRoomReplaysHarmonyOSPenaltyTransfer() throws {
+        let rules = NineBallRoomRules()
+        let root = try nineBallRoot(intent: nineBallPenaltyIntent(), state: try nineBallPenaltyState())
+        let projection = try XCTUnwrap(rules.project(root))
+        XCTAssertEqual(projection.scores, [-12, 4, 4, 4])
+        XCTAssertEqual(projection.sport["chaseCurrentShooter"]?.intValue, 1)
+        XCTAssertFalse(rules.timelineUnreadable(root))
+        let actions = rules.recordActions(root)
+        XCTAssertEqual(actions.count, 1)
+        XCTAssertEqual(actions.first?.type, .foul)
+        XCTAssertEqual(actions.first?.scoreChange, -12)
+        XCTAssertEqual(actions.first?.scores, [-12, 4])
+        XCTAssertEqual(actions.first?.operationPayload, "four-foul")
+        XCTAssertEqual(actions.first?.participants.map(\.score), [-12, 4, 4, 4])
+    }
+
+    func testNineBallRoomPenaltyReceiversAndRackCompaction() throws {
+        let rules = NineBallRoomRules()
+        for (receiver, expected) in [("prev", [-4, 0, 0, 4]), ("opposite", [-4, 0, 4, 0])] {
+            let root = try nineBallRoot(intent: nineBallPenaltyIntent(receiver: receiver), state: try nineBallPenaltyState(receiver: receiver))
+            XCTAssertFalse(rules.timelineUnreadable(root))
+            XCTAssertEqual(rules.project(root)?.scores, expected)
+            XCTAssertEqual(rules.recordActions(root).first?.participants.map(\.score), expected)
+        }
+
+        var root = try nineBallRoot(intent: nineBallPenaltyIntent(), state: try nineBallPenaltyState())
+        let start = 1_796_500_000_000
+        for index in 0..<256 {
+            root = try XCTUnwrap(rules.apply(.score(seat: 0, delta: 1), to: root, at: start + index + 1))
+        }
+        let session = try XCTUnwrap(root["native"]?["session"])
+        XCTAssertEqual(session["version"]?.roomInt, 257)
+        let timeline = try XCTUnwrap(session["intentTimeline"]?.arrayValue)
+        XCTAssertEqual(timeline.count, 256)
+        XCTAssertEqual(timeline.first?["intent"]?["kind"]?.stringValue, "DeltaTotal")
+        XCTAssertEqual(session["replaySeedState"]?["playerPoints"], .array([.n(-12), .n(4), .n(4), .n(4)]))
+        XCTAssertFalse(rules.timelineUnreadable(root))
+        let replayActions = rules.recordActions(root)
+        XCTAssertEqual(replayActions.count, 256)
+        XCTAssertEqual(replayActions.last?.scores, [244, 4])
+        XCTAssertEqual(rules.project(root)?.scores, [244, 4, 4, 4])
+    }
+
+    func testUnreadableRoomTimelineBlocksWritesAndKeepsSnapshotReadable() throws {
+        let rules = NineBallRoomRules()
+        var badIntent = nineBallPenaltyIntent()
+        badIntent["penaltyReceiver"] = .string("bogus")
+        let root = try nineBallRoot(intent: badIntent, state: try nineBallPenaltyState())
+        XCTAssertTrue(rules.timelineUnreadable(root))
+        XCTAssertNotNil(rules.project(root))
+        XCTAssertTrue(rules.recordActions(root).isEmpty)
+        let adapter = try XCTUnwrap(NativeSpecialtyRoomCatalog.adapter(for: "nine_ball"))
+        let project = CoScoreProjectState(codec: rules.codec, payload: .object(root))
+        XCTAssertTrue(adapter.accepts(project))
+        XCTAssertNil(adapter.reduce(.score(seat: 0, delta: 1), project: project, at: 1_796_500_000_000))
+
+        let validRoot = try nineBallRoot(intent: nineBallPenaltyIntent(), state: try nineBallPenaltyState())
+        let validProject = CoScoreProjectState(codec: rules.codec, payload: .object(validRoot))
+        let next = try XCTUnwrap(adapter.reduce(.score(seat: 0, delta: 1), project: validProject, at: 1_796_500_000_000))
+        XCTAssertEqual(rules.project(try XCTUnwrap(adapter.data(next)))?.scores, [-11, 4, 4, 4])
+    }
+
     func testCardRoomMatchesAndroidStateAndRecordRows() throws {
         let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("Fixtures/android-card-room-transitions.json")

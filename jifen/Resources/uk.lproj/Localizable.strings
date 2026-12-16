@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "Режим більярду";
 "schedule_billiards_standard" = "Стандарт";
 "schedule_billiards_eight_ball" = "Вісімка";
-"schedule_billiards_nine_ball" = "Дев'ятка";
+"schedule_billiards_nine_ball" = "Пул на очки";
 "schedule_billiards_snooker" = "Снукер";
 "schedule_participants" = "Учасники";
 "schedule_participant_placeholder" = "Учасник %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "Пляжний волейбол";
 "game_air_volleyball" = "Повітряний волейбол";
 "game_eight_ball" = "Пул-8 на очки";
-"game_nine_ball" = "Пул-9 на очки";
+"game_nine_ball" = "Пул на очки";
 "game_snooker" = "Снукер";
 "game_shengji" = "Шенцзі";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "Фрейми";
 "eight_ball_frames" = "Фрейми";
 "eight_ball_handicap" = "Гандикап";
+"eight_ball_handicap_help" = "Без фори початковий рахунок 0–0. Одна сторона може почати з перевагою в партіях. Фора має бути меншою за кількість партій, потрібних для перемоги.\n\nНаприклад, у матчі до 3 перемог гравець ліворуч дає гравцеві праворуч фору в 1 партію. За початкового рахунку 0–1 гравцю ліворуч потрібно виграти 3 партії, а гравцю праворуч ще 2.";
 "eight_ball_handicap_none" = "Жодного";
 "eight_ball_left_lets_right" = "Ліва сторона дає фору";
 "eight_ball_right_lets_left" = "Права сторона дає фору";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ незабаром почнеться в %@";
 "schedule_notification_title" = "Нагадування про матч";
 "snooker_current_frame_short" = "Фрейм %d/%d";
+"snooker_free_ball" = "Вільна куля";
+"snooker_extra_red" = "Ще одна червона тим самим ударом";
 "snooker_foul_button" = "Фол";
 "snooker_record_pot" = "Забита куля";
 "tab_timer_record" = "Запис таймера";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "Пул на очки";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "Закрити перегляд";
 
 "group_sport_billiards" = "Більярд";
-"billiards_group_folk" = "Дев'ятка: невимушена погоня";
-"billiards_group_tournament" = "Турнірні очки у дев'ятку";
+"billiards_group_folk" = "Товариська гра на очки";
+"billiards_group_tournament" = "Турнірні очки";
 "billiards_group_unsupported" = "Ця версія не підтримує цей варіант";
 "billiards_group_intro" = "Виберіть варіант для кожного матчу. Учасники та заходи залишаються в цій групі.";
 "billiards_group_start" = "Почати матч";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 Парний піклбол";
 "linked_score_sport_archery" = "🏹 Стрільба з лука";
 "linked_score_sport_eight_ball" = "🎱 Вісімка";
-"linked_score_sport_nine_ball" = "🎱 Пул-9 на очки";
+"linked_score_sport_nine_ball" = "🎱 Пул на очки";
 "linked_score_sport_snooker" = "🎱 Снукер";
 "watch_link_title" = "Зв’язок із годинником";
 "watch_link_help" = "У налаштуваннях підтримуваного виду спорту виберіть «Почати на Apple Watch». Ведіть рахунок на годиннику та стежте за матчем на телефоні.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "Пошук видів спорту";
 "scoring_room_project_not_ready" = "Гра ще не готова. Спробуйте ще раз трохи пізніше.";
+"co_score_replay_blocked" = "У цій кімнаті є записи рахунку, які ця версія не може відтворити. Ведення рахунку доступне лише для читання.";

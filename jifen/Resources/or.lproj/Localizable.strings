@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "ବିଲିୟର୍ଡ ମୋଡ୍";
 "schedule_billiards_standard" = "ମାନକ";
 "schedule_billiards_eight_ball" = "ଆଠ-ବଲ୍";
-"schedule_billiards_nine_ball" = "ନଅ-ବଲ୍";
+"schedule_billiards_nine_ball" = "ପଏଣ୍ଟ ଚେଜ୍";
 "schedule_billiards_snooker" = "ସ୍ନୁକର";
 "schedule_participants" = "ଅଂଶଗ୍ରହଣକାରୀ";
 "schedule_participant_placeholder" = "ଅଂଶଗ୍ରହଣକାରୀ %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "ବିଚ୍ ଭଲିବଲ୍";
 "game_air_volleyball" = "ଏୟାର ଭଲିବଲ୍";
 "game_eight_ball" = "8-ବଲ୍ ଚେସ୍";
-"game_nine_ball" = "9-ବଲ୍ ଚେସ୍";
+"game_nine_ball" = "ପଏଣ୍ଟ ଚେଜ୍";
 "game_snooker" = "ସ୍ନୁକର";
 "game_shengji" = "ଶେଙ୍ଗଜୀ";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "ଫ୍ରେମ୍";
 "eight_ball_frames" = "ଫ୍ରେମ୍";
 "eight_ball_handicap" = "ହ୍ୟାଣ୍ଡିକ୍ୟାପ୍";
+"eight_ball_handicap_help" = "କୌଣସି ସୁବିଧା ନଥିଲେ ଉଭୟ ପକ୍ଷ 0 ରୁ ଆରମ୍ଭ କରନ୍ତି। ଗୋଟିଏ ପକ୍ଷକୁ ଆରମ୍ଭରେ କିଛି ଗେମ୍‌ର ଅଗ୍ରଣୀ ସୁବିଧା ଦେଇପାରିବେ। ଏହି ସଂଖ୍ୟା ମ୍ୟାଚ୍ ଜିତିବା ପାଇଁ ଆବଶ୍ୟକ ଗେମ୍ ସଂଖ୍ୟାଠାରୁ କମ୍ ହେବା ଦରକାର।\n\nଉଦାହରଣ ସ୍ୱରୂପ, 3 ଗେମ୍ ଜିତିବାକୁ ଥିଲେ ବାମ ପକ୍ଷ ଡାହାଣ ପକ୍ଷକୁ 1 ଗେମ୍ ଦେଲେ ସ୍କୋର୍ 0–1 ରୁ ଆରମ୍ଭ ହୁଏ। ବାମ ପକ୍ଷକୁ 3 ଗେମ୍ ଓ ଡାହାଣ ପକ୍ଷକୁ ଆଉ 2 ଗେମ୍ ଜିତିବାକୁ ପଡ଼ିବ।";
 "eight_ball_handicap_none" = "କିଛି ନୁହେଁ";
 "eight_ball_left_lets_right" = "ବାମ ଦିଏ";
 "eight_ball_right_lets_left" = "ଡାହାଣ ପାର୍ଶ୍ୱ ଛାଡ଼ ଦିଏ";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ ଶୀଘ୍ର ଆରମ୍ଭ ହେବ %@";
 "schedule_notification_title" = "ମ୍ୟାଚ୍ ରିମାଇଣ୍ଡର";
 "snooker_current_frame_short" = "ଫ୍ରେମ୍ %d / %d";
+"snooker_free_ball" = "ଫ୍ରି ବଲ୍";
+"snooker_extra_red" = "ସେହି ସଟ୍‌ରେ ଅତିରିକ୍ତ ଲାଲ ବଲ୍";
 "snooker_foul_button" = "ଫାଉଲ୍";
 "snooker_record_pot" = "ପଟ୍";
 "tab_timer_record" = "ଟାଇମର୍ ରେକର୍ଡ";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "ପଏଣ୍ଟ ଚେଜ୍";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "ପ୍ରିଭ୍ୟୁ ବାହାରିବେ";
 
 "group_sport_billiards" = "ବିଲିଆର୍ଡସ୍";
-"billiards_group_folk" = "ନାଇନ୍-ବଲ୍ କାଜୁଆଲ୍ ଚେଜ୍";
-"billiards_group_tournament" = "ନାଇନ୍-ବଲ୍ ଟୁର୍ନାମେଣ୍ଟ ପଏଣ୍ଟ";
+"billiards_group_folk" = "ବନ୍ଧୁତ୍ୱପୂର୍ଣ୍ଣ ପଏଣ୍ଟ ଚେଜ୍";
+"billiards_group_tournament" = "ଟୁର୍ଣ୍ଣାମେଣ୍ଟ ପଏଣ୍ଟ";
 "billiards_group_unsupported" = "ଏହି ସଂସ୍କରଣ ଏହି ପ୍ରକାରକୁ ସମର୍ଥନ କରୁନାହିଁ";
 "billiards_group_intro" = "ପ୍ରତ୍ୟେକ ମ୍ୟାଚ୍ ପାଇଁ ପ୍ରକାର ବାଛନ୍ତୁ। ସଦସ୍ୟ ଓ କାର୍ଯ୍ୟାକଳାପ ଏହି ଗୋଷ୍ଠୀରେ ରହିବେ।";
 "billiards_group_start" = "ମ୍ୟାଚ୍ ଆରମ୍ଭ କରନ୍ତୁ";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 ପିକଲେବଲ୍ ଡବଲ୍ସ";
 "linked_score_sport_archery" = "🏹 ତୀରନ୍ଦାଜ";
 "linked_score_sport_eight_ball" = "🎱 ଆଠ-ବଲ୍";
-"linked_score_sport_nine_ball" = "🎱 9-ବଲ୍ ଚେସ୍";
+"linked_score_sport_nine_ball" = "🎱 ପଏଣ୍ଟ ଚେଜ୍";
 "linked_score_sport_snooker" = "🎱 ସ୍ନୁକର";
 "watch_link_title" = "ଘଣ୍ଟା ସହ ସଂଯୋଗ";
 "watch_link_help" = "ସମର୍ଥିତ ଖେଳର ସେଟଅପ୍‌ରେ «Apple Watch‌ରେ ଆରମ୍ଭ କରନ୍ତୁ» ବାଛନ୍ତୁ। ଘଣ୍ଟାରେ ସ୍କୋର ଲେଖନ୍ତୁ ଏବଂ ଫୋନ୍‌ରେ ସ୍କୋର ଦେଖନ୍ତୁ।";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "ଖେଳ ଖୋଜନ୍ତୁ";
 "scoring_room_project_not_ready" = "ଖେଳ ଏପର୍ଯ୍ୟନ୍ତ ପ୍ରସ୍ତୁତ ନୁହେଁ। କିଛି ସମୟ ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।";
+"co_score_replay_blocked" = "ଏହି ରୁମରେ ଏପରି ସ୍କୋରିଂ ରେକର୍ଡ ଅଛି ଯାହାକୁ ଏହି ସଂସ୍କରଣ ପୁନଃଚାଳନା କରିପାରିବ ନାହିଁ। ସ୍କୋରିଂ କେବଳ ପଢିବା ପାଇଁ।";

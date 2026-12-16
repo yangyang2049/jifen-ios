@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "Bilardo Modu";
 "schedule_billiards_standard" = "Standart";
 "schedule_billiards_eight_ball" = "Sekiz top";
-"schedule_billiards_nine_ball" = "Dokuz top";
+"schedule_billiards_nine_ball" = "Puan takibi";
 "schedule_billiards_snooker" = "Snooker";
 "schedule_participants" = "Katılımcılar";
 "schedule_participant_placeholder" = "Katılımcı %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "Plaj Voleybolu";
 "game_air_volleyball" = "Hava Voleybolu";
 "game_eight_ball" = "8 Top Takibi";
-"game_nine_ball" = "9 Top Takibi";
+"game_nine_ball" = "Puan takibi";
 "game_snooker" = "Snooker";
 "game_shengji" = "Shengji";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "Frame’ler";
 "eight_ball_frames" = "Frame’ler";
 "eight_ball_handicap" = "Handikap";
+"eight_ball_handicap_help" = "Handikap yoksa skor 0–0 başlar. Bir tarafa başlangıçta oyun avantajı verilebilir. Bu sayı, maçı kazanmak için gereken oyun sayısından az olmalıdır.\n\nÖrneğin 3 oyun kazananın galip geldiği bir maçta sol taraf sağa 1 oyun verirse skor 0–1 başlar. Sol tarafın 3, sağ tarafın ise 2 oyun daha kazanması gerekir.";
 "eight_ball_handicap_none" = "Hiçbiri";
 "eight_ball_left_lets_right" = "Sol Verir";
 "eight_ball_right_lets_left" = "Sağ Verir";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ yakında %@'de başlıyor";
 "schedule_notification_title" = "Maç Hatırlatma";
 "snooker_current_frame_short" = "Frame %d/%d";
+"snooker_free_ball" = "Serbest top";
+"snooker_extra_red" = "Aynı vuruşta ek kırmızı";
 "snooker_foul_button" = "Faul";
 "snooker_record_pot" = "Top Sokma";
 "tab_timer_record" = "Zamanlayıcı Kaydı";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "Puan takibi";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "Önizlemeyi kapat";
 
 "group_sport_billiards" = "Bilardo";
-"billiards_group_folk" = "Dokuz top gündelik kovalamaca";
-"billiards_group_tournament" = "Dokuz top turnuva puanı";
+"billiards_group_folk" = "Dostluk maçı puanları";
+"billiards_group_tournament" = "Turnuva puanları";
 "billiards_group_unsupported" = "Bu sürüm bu varyantı desteklemiyor";
 "billiards_group_intro" = "Her maç için bir varyant seçin. Üyeler ve etkinlikler bu grupta kalır.";
 "billiards_group_start" = "Maçı başlat";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 Pickleball Çiftler";
 "linked_score_sport_archery" = "🏹 Okçuluk";
 "linked_score_sport_eight_ball" = "🎱 Sekiz top";
-"linked_score_sport_nine_ball" = "🎱 9 Top Takibi";
+"linked_score_sport_nine_ball" = "🎱 Puan takibi";
 "linked_score_sport_snooker" = "🎱 Snooker";
 "watch_link_title" = "Saat bağlantısı";
 "watch_link_help" = "Desteklenen bir sporun ayarlarında “Apple Watch’ta başlat” seçeneğini seçin. Skoru saatte kaydedin ve telefondan takip edin.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "Spor ara";
 "scoring_room_project_not_ready" = "Oyun henüz hazır değil. Biraz sonra tekrar deneyin.";
+"co_score_replay_blocked" = "Bu odada bu sürümün yeniden oynatamadığı puanlama kayıtları var. Puanlama salt okunur.";

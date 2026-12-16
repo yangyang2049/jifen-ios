@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "ബില്യാർഡ്സ് മോഡ്";
 "schedule_billiards_standard" = "സ്റ്റാൻഡേർഡ്";
 "schedule_billiards_eight_ball" = "എട്ട്-ബോൾ";
-"schedule_billiards_nine_ball" = "ഒമ്പത് പന്ത്";
+"schedule_billiards_nine_ball" = "പോയിന്റ് ചേസ്";
 "schedule_billiards_snooker" = "സ്നൂക്കർ";
 "schedule_participants" = "പങ്കെടുക്കുന്നവർ";
 "schedule_participant_placeholder" = "പങ്കാളി %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "ബീച്ച് വോളിബോൾ";
 "game_air_volleyball" = "എയർ വോളിബോൾ";
 "game_eight_ball" = "8-ബോൾ ചേസ്";
-"game_nine_ball" = "9-ബോൾ ചേസ്";
+"game_nine_ball" = "പോയിന്റ് ചേസ്";
 "game_snooker" = "സ്നൂക്കർ";
 "game_shengji" = "ഷെങ്ജി";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "ഫ്രെയിമുകൾ";
 "eight_ball_frames" = "ഫ്രെയിമുകൾ";
 "eight_ball_handicap" = "ഹാൻഡിക്യാപ്";
+"eight_ball_handicap_help" = "മുൻതൂക്കം ഇല്ലെങ്കിൽ ഇരുപക്ഷവും 0 മുതൽ തുടങ്ങും. ഒരു പക്ഷത്തിന് തുടക്കത്തിൽ ചില ഗെയിമുകളുടെ മുൻതൂക്കം നൽകാം. ഇത് മത്സരം ജയിക്കാൻ വേണ്ട ഗെയിമുകളുടെ എണ്ണത്തിൽ കുറവായിരിക്കണം.\n\nഉദാഹരണത്തിന്, 3 ഗെയിം ജയിക്കേണ്ട മത്സരത്തിൽ ഇടതുപക്ഷം വലതുപക്ഷത്തിന് 1 ഗെയിം മുൻതൂക്കം നൽകിയാൽ ആദ്യ സ്കോർ 0–1 ആയിരിക്കും. ഇടതുവശത്തുള്ളവർ 3 ഗെയിമും വലതുവശത്തുള്ളവർ ഇനി 2 ഗെയിമും ജയിക്കണം.";
 "eight_ball_handicap_none" = "ഒന്നുമില്ല";
 "eight_ball_left_lets_right" = "ഇടത് നൽകുന്നു";
 "eight_ball_right_lets_left" = "വലത് നൽകുന്നു";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ ഉടൻ %@-ന് ആരംഭിക്കുന്നു";
 "schedule_notification_title" = "മാച്ച് റിമൈൻഡർ";
 "snooker_current_frame_short" = "ഫ്രെയിം %d/%d";
+"snooker_free_ball" = "ഫ്രീ ബോൾ";
+"snooker_extra_red" = "അതേ ഷോട്ടിൽ അധിക ചുവപ്പ് പന്ത്";
 "snooker_foul_button" = "ഫൗൾ";
 "snooker_record_pot" = "പോട്ട്";
 "tab_timer_record" = "ടൈമർ റെക്കോർഡ്";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "പോയിന്റ് ചേസ്";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "പ്രിവ്യൂവിൽ നിന്ന് പുറത്തുപോകുക";
 
 "group_sport_billiards" = "ബില്യാർഡ്സ്";
-"billiards_group_folk" = "നയൻ-ബോൾ കാഷ്വൽ ചേസ്";
-"billiards_group_tournament" = "നയൻ-ബോൾ ടൂർണമെന്റ് പോയിന്റ്";
+"billiards_group_folk" = "സൗഹൃദ പോയിന്റ് ചേസ്";
+"billiards_group_tournament" = "ടൂർണമെന്റ് പോയിന്റുകൾ";
 "billiards_group_unsupported" = "ഈ വേർഷൻ ഈ വേരിയന്റിനെ പിന്തുണയ്ക്കുന്നില്ല";
 "billiards_group_intro" = "ഓരോ മത്സരത്തിനും ഒരു വേരിയന്റ് തിരഞ്ഞെടുക്കുക. അംഗങ്ങളും പരിപാടികളും ഈ ഗ്രൂപ്പിൽ തുടരും.";
 "billiards_group_start" = "മത്സരം ആരംഭിക്കുക";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 പിക്കിൾബോൾ ഡബിൾസ്";
 "linked_score_sport_archery" = "🏹 അമ്പെയ്ത്ത്";
 "linked_score_sport_eight_ball" = "🎱 എട്ട്-ബോൾ";
-"linked_score_sport_nine_ball" = "🎱 9-ബോൾ ചേസ്";
+"linked_score_sport_nine_ball" = "🎱 പോയിന്റ് ചേസ്";
 "linked_score_sport_snooker" = "🎱 സ്നൂക്കർ";
 "watch_link_title" = "വാച്ചുമായുള്ള കണക്ഷൻ";
 "watch_link_help" = "പിന്തുണയ്ക്കുന്ന കായിക ഇനത്തിന്റെ ക്രമീകരണത്തിൽ «Apple Watch-ൽ ആരംഭിക്കുക» തിരഞ്ഞെടുക്കുക. വാച്ചിൽ സ്കോർ രേഖപ്പെടുത്തി ഫോണിൽ അത് കാണുക.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "കായിക ഇനങ്ങൾ തിരയുക";
 "scoring_room_project_not_ready" = "ഗെയിം ഇതുവരെ തയ്യാറായിട്ടില്ല. അൽപ്പസമയത്തിനു ശേഷം വീണ്ടും ശ്രമിക്കുക.";
+"co_score_replay_blocked" = "ഈ മുറിയിൽ ഈ പതിപ്പിന് പുനരാവിഷ്കരിക്കാൻ കഴിയാത്ത സ്കോറിംഗ് റെക്കോർഡുകളുണ്ട്. സ്കോറിംഗ് വായനയ്ക്ക് മാത്രമാണ്.";

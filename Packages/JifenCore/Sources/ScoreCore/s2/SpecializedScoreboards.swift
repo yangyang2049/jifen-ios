@@ -373,10 +373,18 @@ public struct NineBallChaseState: Codable, Equatable, Sendable {
     }
 }
 
+public enum NineBallPenaltyReceiver: String, Codable, CaseIterable, Equatable, Sendable {
+    case next, prev, all, opposite
+}
+
 public enum NineBallChaseIntent: Codable, Equatable, Sendable {
     /// Only valid for legacy sessions. New sessions require the transfer intent.
     case chaseEvent(player: Int, kind: NineBallChaseKind)
     case chaseTransfer(player: Int, kind: NineBallChaseKind, payer: Int?, continuePlayer: Int?)
+    /// A foul carrying an explicit room penalty amount and recipient. HarmonyOS
+    /// rooms encode these on `chase_transfer` / `chase_event`; older iOS peers
+    /// only ever paid the configured foul to the next seat.
+    case penaltyFoul(player: Int, amount: Int, receiver: NineBallPenaltyReceiver, blackNine: Bool)
     case tournamentEvent(player: Int, kind: NineBallChaseKind)
     // A distinct wire case prevents older reducers from silently dropping the rack check.
     case checkedChaseTransfer(
@@ -442,6 +450,8 @@ public struct NineBallChaseReducer: DomainReducer {
             next.currentShooter = nil
             next.rackFouls = Array(repeating: 0, count: 4)
             return .init(state: next, events: [.totalsAdjusted])
+        case .penaltyFoul(let player, let amount, let receiver, let blackNine):
+            return penaltyFoul(state: next, player: player, amount: amount, receiver: receiver, blackNine: blackNine)
         case .chaseEvent(let player, let kind):
             guard next.ruleVersion == 1 else { return .rejected(state: state, reason: "Rule v2 requires a transfer event") }
             guard (0 ..< next.playerCount).contains(player) else { return .rejected(state: state, reason: "Invalid player") }

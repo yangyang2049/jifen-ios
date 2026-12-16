@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "बिलियर्ड्स मोड";
 "schedule_billiards_standard" = "मानक";
 "schedule_billiards_eight_ball" = "एट-बॉल";
-"schedule_billiards_nine_ball" = "नाइन-बॉल";
+"schedule_billiards_nine_ball" = "पॉइंट चेज़";
 "schedule_billiards_snooker" = "स्नूकर";
 "schedule_participants" = "प्रतिभागी";
 "schedule_participant_placeholder" = "प्रतिभागी %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "बीच वॉलीबॉल";
 "game_air_volleyball" = "एयर वॉलीबॉल";
 "game_eight_ball" = "8-बॉल चेज़";
-"game_nine_ball" = "9-बॉल चेज़";
+"game_nine_ball" = "पॉइंट चेज़";
 "game_snooker" = "स्नूकर";
 "game_shengji" = "शेंगजी";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "फ्रेम्स";
 "eight_ball_frames" = "फ्रेम्स";
 "eight_ball_handicap" = "हैंडिकैप";
+"eight_ball_handicap_help" = "बिना बढ़त के दोनों पक्ष 0 से शुरू करते हैं। एक पक्ष को शुरुआत में कुछ गेम की बढ़त दी जा सकती है। यह संख्या मैच जीतने के लिए ज़रूरी गेम से कम होनी चाहिए।\n\nमान लें कि 3 गेम जीतने हैं और बायाँ पक्ष दाएँ पक्ष को 1 गेम की बढ़त देता है। शुरुआती स्कोर 0–1 होगा। बाएँ पक्ष को 3 और दाएँ पक्ष को 2 गेम और जीतने होंगे।";
 "eight_ball_handicap_none" = "कोई नहीं";
 "eight_ball_left_lets_right" = "बायां देता है";
 "eight_ball_right_lets_left" = "दायाँ पक्ष देता है";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ जल्द ही %@ पर शुरू होगा";
 "schedule_notification_title" = "मैच अनुस्मारक";
 "snooker_current_frame_short" = "फ़्रेम %d/%d";
+"snooker_free_ball" = "फ्री बॉल";
+"snooker_extra_red" = "उसी शॉट में अतिरिक्त लाल गेंद";
 "snooker_foul_button" = "फाउल";
 "snooker_record_pot" = "पॉट";
 "tab_timer_record" = "टाइमर रिकॉर्ड";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "पॉइंट चेज़";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "प्रीव्यू से बाहर निकलें";
 
 "group_sport_billiards" = "बिलियर्ड्स";
-"billiards_group_folk" = "नाइन-बॉल कैज़ुअल चेज़";
-"billiards_group_tournament" = "नाइन-बॉल टूर्नामेंट पॉइंट";
+"billiards_group_folk" = "मैत्रीपूर्ण पॉइंट चेज़";
+"billiards_group_tournament" = "टूर्नामेंट पॉइंट";
 "billiards_group_unsupported" = "यह वर्शन इस वेरिएंट को सपोर्ट नहीं करता";
 "billiards_group_intro" = "हर मैच के लिए वेरिएंट चुनें। सदस्य और गतिविधियाँ इसी समूह में रहेंगी।";
 "billiards_group_start" = "मैच शुरू करें";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 पिकलबॉल डबल्स";
 "linked_score_sport_archery" = "🏹 तीरंदाजी";
 "linked_score_sport_eight_ball" = "🎱 एट-बॉल";
-"linked_score_sport_nine_ball" = "🎱 9-बॉल चेज़";
+"linked_score_sport_nine_ball" = "🎱 पॉइंट चेज़";
 "linked_score_sport_snooker" = "🎱 स्नूकर";
 "watch_link_title" = "घड़ी से कनेक्शन";
 "watch_link_help" = "समर्थित खेल की सेटिंग में «Apple Watch पर शुरू करें» चुनें। घड़ी पर अंक दर्ज करें और फ़ोन पर स्कोर देखें।";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "खेल खोजें";
 "scoring_room_project_not_ready" = "खेल अभी तैयार नहीं है। थोड़ी देर बाद फिर कोशिश करें।";
+"co_score_replay_blocked" = "इस रूम में ऐसे स्कोरिंग रिकॉर्ड हैं जिन्हें यह वर्शन दोबारा नहीं चला सकता। स्कोरिंग अब केवल पढ़ने के लिए है।";

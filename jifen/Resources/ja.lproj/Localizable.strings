@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "ビリヤードモード";
 "schedule_billiards_standard" = "スタンダード";
 "schedule_billiards_eight_ball" = "エイトボール";
-"schedule_billiards_nine_ball" = "ナインボール";
+"schedule_billiards_nine_ball" = "追いかけ";
 "schedule_billiards_snooker" = "スヌーカー";
 "schedule_participants" = "参加者";
 "schedule_participant_placeholder" = "参加者 %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "ビーチバレーボール";
 "game_air_volleyball" = "エアバレーボール";
 "game_eight_ball" = "8ボール・ポイント戦";
-"game_nine_ball" = "9ボール・ポイント戦";
+"game_nine_ball" = "追いかけ";
 "game_snooker" = "スヌーカー";
 "game_shengji" = "シェンジ";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "フレーム";
 "eight_ball_frames" = "フレーム";
 "eight_ball_handicap" = "ハンディキャップ";
+"eight_ball_handicap_help" = "ハンデなしの場合は双方とも 0 から始めます。ハンデを受ける側には、開始時に指定した勝ち数が加算されます。先取数以上のハンデは設定できません。\n\n例えば 3 先で左が右に 1 ゲーム譲ると、0 対 1 で始まります。左は 3 ゲーム、右はあと 2 ゲーム取ると勝ちです。";
 "eight_ball_handicap_none" = "なし";
 "eight_ball_left_lets_right" = "左から右へのハンデ";
 "eight_ball_right_lets_left" = "右から左へのハンデ";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@がまもなく%@で始まります";
 "schedule_notification_title" = "試合開始リマインダー";
 "snooker_current_frame_short" = "フレーム %d/%d";
+"snooker_free_ball" = "フリーボール";
+"snooker_extra_red" = "同じショットで赤を追加";
 "snooker_foul_button" = "ファウル";
 "snooker_record_pot" = "ポット";
 "tab_timer_record" = "タイマー記録";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "追いかけ";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "プレビューを終了";
 
 "group_sport_billiards" = "ビリヤード";
-"billiards_group_folk" = "ナインボール気軽な追分";
-"billiards_group_tournament" = "ナインボール・トーナメントポイント";
+"billiards_group_folk" = "カジュアル追いかけ";
+"billiards_group_tournament" = "大会ポイント";
 "billiards_group_unsupported" = "このバージョンではこの玩法は未対応です";
 "billiards_group_intro" = "試合ごとに玩法を選べます。メンバーと活動はこのグループ内で完結します。";
 "billiards_group_start" = "試合を開始";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 ピックルボールダブルス";
 "linked_score_sport_archery" = "🏹 アーチェリー";
 "linked_score_sport_eight_ball" = "🎱 エイトボール";
-"linked_score_sport_nine_ball" = "🎱 9ボール・ポイント戦";
+"linked_score_sport_nine_ball" = "🎱 追いかけ";
 "linked_score_sport_snooker" = "🎱 スヌーカー";
 "watch_link_title" = "腕時計と連携";
 "watch_link_help" = "対応種目の設定画面で「Apple Watchで開始」を選ぶと、ウォッチで得点を記録しながらiPhoneでスコアを確認できます。";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "競技を検索";
 "scoring_room_project_not_ready" = "まだ試合の準備ができていません。しばらくしてからもう一度お試しください。";
+"co_score_replay_blocked" = "このルームには、このバージョンでは再生できない採点記録が含まれています。採点は読み取り専用です。";

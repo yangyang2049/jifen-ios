@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "Biljartmodus";
 "schedule_billiards_standard" = "Standaard";
 "schedule_billiards_eight_ball" = "8-ball";
-"schedule_billiards_nine_ball" = "9-ball";
+"schedule_billiards_nine_ball" = "Puntenjacht";
 "schedule_billiards_snooker" = "Snooker";
 "schedule_participants" = "Deelnemers";
 "schedule_participant_placeholder" = "Deelnemer %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "Beachvolleybal";
 "game_air_volleyball" = "Luchtvolleybal";
 "game_eight_ball" = "8-ball puntenjacht";
-"game_nine_ball" = "9-ball puntenjacht";
+"game_nine_ball" = "Puntenjacht";
 "game_snooker" = "Snooker";
 "game_shengji" = "Shengji";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "Frames";
 "eight_ball_frames" = "Frames";
 "eight_ball_handicap" = "Handicap";
+"eight_ball_handicap_help" = "Zonder handicap begint de stand op 0–0. Eén kant kan een voorsprong in racks krijgen. Die moet kleiner zijn dan het aantal racks dat nodig is om te winnen.\n\nSpeel je bijvoorbeeld tot 3 en geeft links rechts 1 rack voorsprong, dan begin je op 0–1. Links moet 3 racks winnen en rechts nog maar 2.";
 "eight_ball_handicap_none" = "Geen";
 "eight_ball_left_lets_right" = "Linkerkant geeft";
 "eight_ball_right_lets_left" = "Rechterkant geeft";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ begint binnenkort op %@";
 "schedule_notification_title" = "Wedstrijdherinnering";
 "snooker_current_frame_short" = "Frame %d/%d";
+"snooker_free_ball" = "Vrije bal";
+"snooker_extra_red" = "Extra rode in dezelfde stoot";
 "snooker_foul_button" = "Fout";
 "snooker_record_pot" = "Pot";
 "tab_timer_record" = "Timerrecord";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "Puntenjacht";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "Voorbeeld sluiten";
 
 "group_sport_billiards" = "Biljart";
-"billiards_group_folk" = "Nijnbal vrije achtervolging";
-"billiards_group_tournament" = "Nijnbal toernooipunten";
+"billiards_group_folk" = "Informele puntenjacht";
+"billiards_group_tournament" = "Toernooipunten";
 "billiards_group_unsupported" = "Deze versie ondersteunt deze variant niet";
 "billiards_group_intro" = "Kies een variant per wedstrijd. Leden en activiteiten blijven in deze groep.";
 "billiards_group_start" = "Wedstrijd starten";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 Pickleball-dubbelspel";
 "linked_score_sport_archery" = "🏹 Boogschieten";
 "linked_score_sport_eight_ball" = "🎱 8-ball";
-"linked_score_sport_nine_ball" = "🎱 9-ball puntenjacht";
+"linked_score_sport_nine_ball" = "🎱 Puntenjacht";
 "linked_score_sport_snooker" = "🎱 Snooker";
 "watch_link_title" = "Verbinding met horloge";
 "watch_link_help" = "Kies ‘Start op Apple Watch’ in de instellingen van een ondersteunde sport. Houd de score bij op het horloge en volg de stand op je telefoon.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "Sporten zoeken";
 "scoring_room_project_not_ready" = "Het spel is nog niet klaar. Probeer het zo nog eens.";
+"co_score_replay_blocked" = "Deze kamer bevat scoregegevens die deze versie niet kan afspelen. Score bijhouden is alleen-lezen.";

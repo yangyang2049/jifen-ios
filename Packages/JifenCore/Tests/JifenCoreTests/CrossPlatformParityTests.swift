@@ -1168,8 +1168,9 @@ import SessionCore
 @Test func snookerPotAndFoulMatchAndroidSemantics() {
     let reducer = SnookerReducer()
     var state = SnookerState.initial()
-    state = reducer.reduce(state: state, intent: .potBall(points: 5), at: 1).state
-    state = reducer.reduce(state: state, intent: .potBall(points: 3), at: 2).state
+    #expect(!reducer.reduce(state: state, intent: .potBall(points: 5), at: 0).accepted)
+    state = reducer.reduce(state: state, intent: .potBall(points: 1), at: 1).state
+    state = reducer.reduce(state: state, intent: .potBall(points: 7), at: 2).state
     #expect(state.leftScore == 8)
     #expect(state.leftBreak == 8)
     #expect(state.striker == .left)
@@ -1178,6 +1179,57 @@ import SessionCore
     #expect(state.rightScore == 4)
     #expect(state.striker == .right)
     #expect(state.leftBreak == 0)
+}
+
+@Test func snookerOutOfOrderPotsAndLastRedHandover() {
+    let reducer = SnookerReducer()
+    var state = SnookerState.initial()
+    func pot(_ points: Int) -> SnookerState {
+        reducer.reduce(state: state, intent: .potBall(points: points), at: 1).state
+    }
+    for _ in 0..<14 {
+        state = pot(1)
+        state = pot(7)
+    }
+    state = pot(1)
+    let lastRed = state
+    state = pot(7)
+    #expect(state.leftScore == 120)
+    for points in [7, 7, 7, 5, 3, 1] {
+        let result = reducer.reduce(state: state, intent: .potBallAsSide(side: .left, points: points), at: 2)
+        #expect(!result.accepted)
+        #expect(result.events.isEmpty)
+        #expect(result.state == state)
+    }
+    state = reducer.reduce(state: lastRed, intent: .handover, at: 3).state
+    #expect(state.nextBallStage == .yellow)
+    for points in 2...7 { state = pot(points) }
+    #expect(state.finished)
+    #expect(state.rightScore == 27)
+}
+
+@Test func snookerSpecialPotAndLastBlackFoul() throws {
+    let reducer = SnookerReducer()
+    let free = SnookerIntent.potBallAsSide(side: .left, points: 1, special: "free")
+    let data = try JSONEncoder().encode(free)
+    #expect(try JSONDecoder().decode(SnookerIntent.self, from: data) == free)
+    var state = reducer.reduce(state: .initial(), intent: free, at: 1).state
+    #expect(state.redBallsRemaining == 15)
+    #expect(state.nextBallStage == .color)
+    state = reducer.reduce(state: state, intent: .potBallAsSide(side: .left, points: 1, special: "extraRed"), at: 2).state
+    #expect(state.redBallsRemaining == 14)
+    #expect(state.leftBreak == 2)
+    state = .initial(maxFrames: 3)
+    state.nextBallStage = .black
+    state.redBallsRemaining = 0
+    state.leftScore = 7
+    let foul = SnookerIntent.foul(pointsToOpponent: 7, switchTurn: true)
+    let tie = reducer.reduce(state: state, intent: foul, at: 3).state
+    #expect(tie.nextBallStage == .black)
+    #expect(!tie.frameCompletePending)
+    let win = reducer.reduce(state: tie, intent: foul, at: 4).state
+    #expect(win.frameCompletePending)
+    #expect(win.leftFrames == 1)
 }
 
 @Test func snookerClearanceAutoSettlesAndWaitsForNextFrameLikeAndroid30() {
@@ -1298,7 +1350,7 @@ import SessionCore
 
     let snookerReducer = SnookerReducer()
     var snooker = SnookerState.initial(striker: .right, maxFrames: 5)
-    snooker = snookerReducer.reduce(state: snooker, intent: .potBall(points: 7), at: 4).state
+    snooker = snookerReducer.reduce(state: snooker, intent: .potBall(points: 1), at: 4).state
     let reset = snookerReducer.reduce(state: snooker, intent: .reset, at: 5)
     #expect(reset.accepted)
     #expect(reset.state == .initial(striker: .right, maxFrames: 5))

@@ -45,10 +45,13 @@ protocol SpecialtyRules {
     func seed(_ setup: SportsSetupResult, at: Int) -> RoomFields?
     func project(_ root: RoomFields) -> SpecialtyProjection?
     func apply(_ action: SpecialtyAction, to root: RoomFields, at: Int) -> RoomFields?
+    /// True when a retained timeline entry cannot be replayed by this build.
+    func timelineUnreadable(_ root: RoomFields) -> Bool
 }
 
 extension SpecialtyRules {
     func revisionKey(_ root: RoomFields, action: SpecialtyAction) -> CoScoreJSON? { nil }
+    func timelineUnreadable(_ root: RoomFields) -> Bool { false }
 }
 
 @MainActor
@@ -89,7 +92,7 @@ final class NativeSpecialtyAdapter: NativeRoomProjectAdapter {
     }
     func accepts(_ state: CoScoreProjectState) -> Bool { data(state).flatMap(rules.project) != nil }
     func reduce(_ action: SpecialtyAction, project: CoScoreProjectState, at: Int) -> CoScoreProjectState? {
-        guard let base = data(project), rules.project(base) != nil,
+        guard let base = data(project), rules.project(base) != nil, !rules.timelineUnreadable(base),
               let next = rules.apply(action, to: base, at: at), next != base else { return nil }
         // The Android multiplayer and cue codecs decode their room object directly.
         let rawCodecs = ["s3.multi.v1", "s2.eight-ball.v1", "s2.nine-ball.v1", "s2.snooker.v1"]
@@ -182,6 +185,7 @@ struct NativeSpecialtyRoomBoard: View {
     var body: some View {
         if let adapter = bridge.adapter as? NativeSpecialtyAdapter, let root = adapter.data(bridge.projected),
            let projection = adapter.rules.project(root) {
+            let replayBlocked = adapter.rules.timelineUnreadable(root)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
@@ -190,9 +194,18 @@ struct NativeSpecialtyRoomBoard: View {
                         Text((GameType.allCases.first(where: { $0.canonicalScoreboardIdentifier == adapter.gameType }) ?? .simpleScore).displayName).font(.title2.bold())
                         Spacer()
                         if bridge.pendingCount > 0 { ProgressView() }
-                        if !projection.finished && !bridge.readOnly && ["boxing", "eight_ball", "nine_ball", "snooker"].contains(adapter.gameType) {
+                        if !projection.finished && !bridge.readOnly && !replayBlocked && ["boxing", "eight_ball", "nine_ball", "snooker"].contains(adapter.gameType) {
                             specialtyMenu(adapter, projection: projection)
                         }
+                    }
+                    if replayBlocked {
+                        Text("co_score_replay_blocked")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.yellow.opacity(0.16), in: RoundedRectangle(cornerRadius: 10))
+                            .accessibilityIdentifier("specialty_replay_blocked")
                     }
                     if let title = projection.sport["matchTitle"]?.stringValue { Text(title).font(.headline) }
                     if let round = projection.sport["boxingCurrentRound"]?.intValue {
@@ -211,7 +224,7 @@ struct NativeSpecialtyRoomBoard: View {
                                     projection.sport["servingTeam"]?.stringValue == "team_\(i)" ||
                                     projection.sport["chaseBreakerPlayer"]?.intValue == i {
                                     Label(projection.sport["serverNumber"]?.intValue.map(String.init) ?? "", systemImage: "circle.fill")
-                                        .font(.caption.bold()).foregroundStyle(Theme.accentColor)
+                                        .font(.caption.bold()).foregroundStyle(Theme.accentForeground)
                                 }
                                 if let sets = projection.sets {
                                     if let breakScore = projection.sport[i == 0 ? "snookerLeftBreak" : "snookerRightBreak"]?.intValue {
@@ -220,7 +233,7 @@ struct NativeSpecialtyRoomBoard: View {
                                         Text("\(sets[i])").font(.title3)
                                     }
                                 }
-                                if !bridge.readOnly && adapter.gameType == "shengji" {
+                                if !bridge.readOnly && !replayBlocked && adapter.gameType == "shengji" {
                                     HStack {
                                         Button("−1") { send(.score(seat: i, delta: -1), adapter) }
                                         if !projection.finished {
@@ -228,7 +241,7 @@ struct NativeSpecialtyRoomBoard: View {
                                         }
                                     }.buttonStyle(.bordered)
                                 }
-                                if !projection.finished && !bridge.readOnly {
+                                if !projection.finished && !bridge.readOnly && !replayBlocked {
                                     if adapter.gameType == "uno" {
                                         Button("settle_match") { selectedUnoSeat = i; numbers = 0; actions = 0; wild40 = 0; wild50 = 0 }
                                     } else if ["multi_scoreboard", "nine_ball", "doudizhu"].contains(adapter.gameType) {
@@ -240,7 +253,7 @@ struct NativeSpecialtyRoomBoard: View {
                                 .background((i.isMultiple(of: 2) ? Color.red : .blue).opacity(0.13), in: RoundedRectangle(cornerRadius: 16))
                         }
                     }
-                    if !projection.finished && !bridge.readOnly {
+                    if !projection.finished && !bridge.readOnly && !replayBlocked {
                         if adapter.gameType == "doudizhu" {
                             Picker("doudizhu_role_landlord", selection: $selectedSeat) {
                                 ForEach(projection.names.indices, id: \.self) { Text(projection.names[$0]).tag($0) }
@@ -305,7 +318,7 @@ struct NativeSpecialtyRoomBoard: View {
                             if let boxingVersion { send(action, adapter, expectedRevision: boxingVersion) }
                             boxingVersion = nil
                         }.buttonStyle(.borderedProminent).foregroundStyle(.white)
-                            .disabled(bridge.readOnly || leftRoundPoints + rightRoundPoints == 0)
+                            .disabled(bridge.readOnly || replayBlocked || leftRoundPoints + rightRoundPoints == 0)
                     }.padding().presentationDetents([.medium])
                 }
             }
@@ -319,7 +332,7 @@ struct NativeSpecialtyRoomBoard: View {
                         if let i = selectedUnoSeat { send(.uno(seat:i,numbers:numbers,actions:actions,wild40:wild40,wild50:wild50), adapter) }
                         selectedUnoSeat = nil
                     }.buttonStyle(.borderedProminent).foregroundStyle(.white)
-                        .disabled(bridge.readOnly || numbers + actions + wild40 + wild50 == 0)
+                        .disabled(bridge.readOnly || replayBlocked || numbers + actions + wild40 + wild50 == 0)
                 }.padding().presentationDetents([.medium])
             }
         }
@@ -383,7 +396,7 @@ struct NativeSpecialtyRoomBoard: View {
 
     private func send(_ action: SpecialtyAction, _ adapter: NativeSpecialtyAdapter, expectedRevision: CoScoreJSON? = nil) {
         let now = Int(Date().timeIntervalSince1970 * 1000)
-        guard let shown = adapter.data(bridge.projected) else { return }
+        guard let shown = adapter.data(bridge.projected), !adapter.rules.timelineUnreadable(shown) else { return }
         let shownRevision = adapter.rules.revisionKey(shown, action: action)
         guard expectedRevision == nil || expectedRevision == shownRevision else { return }
         let expected = expectedRevision ?? shownRevision

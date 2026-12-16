@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "ਬਿਲੀਅਰਡਸ ਮੋਡ";
 "schedule_billiards_standard" = "ਸਟੈਂਡਰਡ";
 "schedule_billiards_eight_ball" = "ਅੱਠ-ਬਾਲ";
-"schedule_billiards_nine_ball" = "ਨੌ-ਬਾਲ";
+"schedule_billiards_nine_ball" = "ਪੁਆਇੰਟ ਚੇਜ਼";
 "schedule_billiards_snooker" = "ਸਨੂਕਰ";
 "schedule_participants" = "ਭਾਗੀਦਾਰ";
 "schedule_participant_placeholder" = "ਭਾਗੀਦਾਰ %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "ਬੀਚ ਵਾਲੀਬਾਲ";
 "game_air_volleyball" = "ਏਅਰ ਵਾਲੀਬਾਲ";
 "game_eight_ball" = "8-ਬਾਲ ਚੇਜ਼";
-"game_nine_ball" = "9-ਬਾਲ ਚੇਜ਼";
+"game_nine_ball" = "ਪੁਆਇੰਟ ਚੇਜ਼";
 "game_snooker" = "ਸਨੂਕਰ";
 "game_shengji" = "ਸ਼ੇਂਗਜੀ";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "ਫਰੇਮ";
 "eight_ball_frames" = "ਫਰੇਮ";
 "eight_ball_handicap" = "ਹੈਂਡੀਕੈਪ";
+"eight_ball_handicap_help" = "ਬਿਨਾਂ ਬੜ੍ਹਤ ਦੇ ਦੋਵੇਂ ਪਾਸੇ 0 ਤੋਂ ਸ਼ੁਰੂ ਕਰਦੇ ਹਨ। ਇੱਕ ਪਾਸੇ ਨੂੰ ਸ਼ੁਰੂ ਵਿੱਚ ਕੁਝ ਗੇਮਾਂ ਦੀ ਬੜ੍ਹਤ ਦਿੱਤੀ ਜਾ ਸਕਦੀ ਹੈ। ਇਹ ਗਿਣਤੀ ਮੈਚ ਜਿੱਤਣ ਲਈ ਲੋੜੀਂਦੀਆਂ ਗੇਮਾਂ ਤੋਂ ਘੱਟ ਹੋਣੀ ਚਾਹੀਦੀ ਹੈ।\n\nਮਿਸਾਲ ਵਜੋਂ, ਜੇ 3 ਗੇਮਾਂ ਜਿੱਤਣੀਆਂ ਹਨ ਅਤੇ ਖੱਬਾ ਪਾਸਾ ਸੱਜੇ ਪਾਸੇ ਨੂੰ 1 ਗੇਮ ਦੀ ਬੜ੍ਹਤ ਦਿੰਦਾ ਹੈ ਤਾਂ ਸ਼ੁਰੂਆਤੀ ਸਕੋਰ 0–1 ਹੋਵੇਗਾ। ਖੱਬੇ ਪਾਸੇ ਨੂੰ 3 ਤੇ ਸੱਜੇ ਪਾਸੇ ਨੂੰ 2 ਹੋਰ ਗੇਮਾਂ ਜਿੱਤਣੀਆਂ ਪੈਣਗੀਆਂ।";
 "eight_ball_handicap_none" = "ਕੋਈ ਨਹੀਂ";
 "eight_ball_left_lets_right" = "ਖੱਬਾ ਦਿੰਦਾ ਹੈ";
 "eight_ball_right_lets_left" = "ਸੱਜਾ ਪਾਸਾ ਦੇਵੇ";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ ਜਲਦੀ ਹੀ %@ 'ਤੇ ਸ਼ੁਰੂ ਹੋਵੇਗਾ";
 "schedule_notification_title" = "ਮੈਚ ਰੀਮਾਈਂਡਰ";
 "snooker_current_frame_short" = "ਫਰੇਮ %d/%d";
+"snooker_free_ball" = "ਫ੍ਰੀ ਬਾਲ";
+"snooker_extra_red" = "ਉਸੇ ਸ਼ਾਟ ਵਿੱਚ ਵਾਧੂ ਲਾਲ ਗੇਂਦ";
 "snooker_foul_button" = "ਫਾਊਲ";
 "snooker_record_pot" = "ਪੋਟ";
 "tab_timer_record" = "ਟਾਈਮਰ ਰਿਕਾਰਡ";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "ਪੁਆਇੰਟ ਚੇਜ਼";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "ਝਲਕ ਤੋਂ ਬਾਹਰ ਨਿਕਲੋ";
 
 "group_sport_billiards" = "ਬਿਲੀਅਰਡਜ਼";
-"billiards_group_folk" = "ਨਾਈਨ-ਬਾਲ ਕੈਜ਼ੁਅਲ ਚੇਜ਼";
-"billiards_group_tournament" = "ਨਾਈਨ-ਬਾਲ ਟੂਰਨਾਮੈਂਟ ਪੁਆਇੰਟ";
+"billiards_group_folk" = "ਦੋਸਤਾਨਾ ਪੁਆਇੰਟ ਚੇਜ਼";
+"billiards_group_tournament" = "ਟੂਰਨਾਮੈਂਟ ਪੁਆਇੰਟ";
 "billiards_group_unsupported" = "ਇਹ ਵਰਜਨ ਇਸ ਕਿਸਮ ਦਾ ਸਮਰਥਨ ਨਹੀਂ ਕਰਦਾ";
 "billiards_group_intro" = "ਹਰ ਮੈਚ ਲਈ ਕਿਸਮ ਚੁਣੋ। ਮੈਂਬਰ ਅਤੇ ਗਤੀਵਿਧੀਆਂ ਇਸੇ ਗਰੁੱਪ ਵਿੱਚ ਰਹਿੰਦੇ ਹਨ।";
 "billiards_group_start" = "ਮੈਚ ਸ਼ੁਰੂ ਕਰੋ";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 ਪਿਕਲਬਾਲ ਡਬਲਜ਼";
 "linked_score_sport_archery" = "🏹 ਤੀਰਅੰਦਾਜ਼ੀ";
 "linked_score_sport_eight_ball" = "🎱 ਅੱਠ-ਬਾਲ";
-"linked_score_sport_nine_ball" = "🎱 9-ਬਾਲ ਚੇਜ਼";
+"linked_score_sport_nine_ball" = "🎱 ਪੁਆਇੰਟ ਚੇਜ਼";
 "linked_score_sport_snooker" = "🎱 ਸਨੂਕਰ";
 "watch_link_title" = "ਘੜੀ ਨਾਲ ਕਨੈਕਸ਼ਨ";
 "watch_link_help" = "ਸਮਰਥਿਤ ਖੇਡ ਦੇ ਸੈੱਟਅੱਪ ਵਿੱਚ «Apple Watch ’ਤੇ ਸ਼ੁਰੂ ਕਰੋ» ਚੁਣੋ। ਘੜੀ ’ਤੇ ਅੰਕ ਦਰਜ ਕਰੋ ਅਤੇ ਫ਼ੋਨ ’ਤੇ ਸਕੋਰ ਵੇਖੋ।";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "ਖੇਡਾਂ ਖੋਜੋ";
 "scoring_room_project_not_ready" = "ਖੇਡ ਹਾਲੇ ਤਿਆਰ ਨਹੀਂ ਹੈ। ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।";
+"co_score_replay_blocked" = "ਇਸ ਰੂਮ ਵਿੱਚ ਅਜਿਹੇ ਸਕੋਰਿੰਗ ਰਿਕਾਰਡ ਹਨ ਜੋ ਇਹ ਵਰਜ਼ਨ ਦੁਬਾਰਾ ਨਹੀਂ ਚਲਾ ਸਕਦਾ। ਸਕੋਰਿੰਗ ਸਿਰਫ਼ ਪੜ੍ਹਨ ਲਈ ਹੈ।";

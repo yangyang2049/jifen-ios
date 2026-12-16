@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "Mode Biliar";
 "schedule_billiards_standard" = "Standar";
 "schedule_billiards_eight_ball" = "Bola delapan";
-"schedule_billiards_nine_ball" = "Sembilan bola";
+"schedule_billiards_nine_ball" = "Kejar poin";
 "schedule_billiards_snooker" = "Snooker";
 "schedule_participants" = "Peserta";
 "schedule_participant_placeholder" = "Peserta %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "Bola Voli Pantai";
 "game_air_volleyball" = "Bola Voli Udara";
 "game_eight_ball" = "Kejar 8 Bola";
-"game_nine_ball" = "Kejar 9 Bola";
+"game_nine_ball" = "Kejar poin";
 "game_snooker" = "Snooker";
 "game_shengji" = "Shengji";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "Frame";
 "eight_ball_frames" = "Frame";
 "eight_ball_handicap" = "Handicap";
+"eight_ball_handicap_help" = "Tanpa keunggulan awal, skor dimulai dari 0–0. Salah satu pihak bisa mendapat sejumlah kemenangan awal, tetapi jumlahnya harus kurang dari target kemenangan.\n\nMisalnya, jika targetnya 3 dan pihak kiri memberi pihak kanan 1 gim, skor awalnya 0–1. Pihak kiri harus menang 3 gim dan pihak kanan hanya perlu menang 2 gim lagi.";
 "eight_ball_handicap_none" = "Tidak ada";
 "eight_ball_left_lets_right" = "Kiri Memberi";
 "eight_ball_right_lets_left" = "Kanan Memberi";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ segera dimulai pada %@";
 "schedule_notification_title" = "Pengingat Pertandingan";
 "snooker_current_frame_short" = "Frame %d/%d";
+"snooker_free_ball" = "Bola bebas";
+"snooker_extra_red" = "Merah tambahan dalam satu pukulan";
 "snooker_foul_button" = "Pelanggaran";
 "snooker_record_pot" = "Bola Masuk";
 "tab_timer_record" = "Catatan Pengatur Waktu";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "Kejar poin";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "Keluar pratinjau";
 
 "group_sport_billiards" = "Biliar";
-"billiards_group_folk" = "Kejar-kejaran santai nine-ball";
-"billiards_group_tournament" = "Poin turnamen nine-ball";
+"billiards_group_folk" = "Kejar poin santai";
+"billiards_group_tournament" = "Poin turnamen";
 "billiards_group_unsupported" = "Versi ini tidak mendukung varian ini";
 "billiards_group_intro" = "Pilih varian untuk setiap pertandingan. Anggota dan aktivitas tetap di grup ini.";
 "billiards_group_start" = "Mulai pertandingan";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 Pickleball Ganda";
 "linked_score_sport_archery" = "🏹 Panahan";
 "linked_score_sport_eight_ball" = "🎱 Bola delapan";
-"linked_score_sport_nine_ball" = "🎱 Kejar 9 Bola";
+"linked_score_sport_nine_ball" = "🎱 Kejar poin";
 "linked_score_sport_snooker" = "🎱 Snooker";
 "watch_link_title" = "Koneksi ke jam tangan";
 "watch_link_help" = "Di pengaturan olahraga yang didukung, pilih “Mulai di Apple Watch”. Catat skor di jam dan ikuti skornya di ponsel.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "Cari olahraga";
 "scoring_room_project_not_ready" = "Permainan belum siap. Coba lagi sebentar lagi.";
+"co_score_replay_blocked" = "Ruang ini berisi catatan skor yang tidak dapat diputar ulang oleh versi ini. Penilaian hanya-baca.";

@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "બિલિયર્ડ મોડ";
 "schedule_billiards_standard" = "ધોરણ";
 "schedule_billiards_eight_ball" = "આઠ-બોલ";
-"schedule_billiards_nine_ball" = "નવ-બોલ";
+"schedule_billiards_nine_ball" = "પોઈન્ટ ચેઝ";
 "schedule_billiards_snooker" = "સ્નૂકર";
 "schedule_participants" = "સહભાગીઓ";
 "schedule_participant_placeholder" = "સહભાગી %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "બીચ વોલીબોલ";
 "game_air_volleyball" = "એર વોલીબોલ";
 "game_eight_ball" = "8-બોલ ચેઝ";
-"game_nine_ball" = "9-બોલ ચેઝ";
+"game_nine_ball" = "પોઈન્ટ ચેઝ";
 "game_snooker" = "સ્નૂકર";
 "game_shengji" = "શેંગજી";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "ફ્રેમ્સ";
 "eight_ball_frames" = "ફ્રેમ્સ";
 "eight_ball_handicap" = "હેન્ડિકેપ";
+"eight_ball_handicap_help" = "છૂટ ન હોય તો બંને પક્ષ ૦ થી શરૂ કરે છે. એક પક્ષને શરૂઆતમાં અમુક ગેમની સરસાઈ આપી શકાય છે. આ સંખ્યા મૅચ જીતવા જરૂરી ગેમ કરતાં ઓછી હોવી જોઈએ.\n\nઉદાહરણ તરીકે, ૩ ગેમ જીતવાની હોય અને ડાબો પક્ષ જમણા પક્ષને ૧ ગેમની છૂટ આપે તો શરૂઆતનો સ્કોર ૦–૧ થાય છે. ડાબા પક્ષે ૩ અને જમણા પક્ષે વધુ ૨ ગેમ જીતવી પડે છે.";
 "eight_ball_handicap_none" = "કોઈ નહીં";
 "eight_ball_left_lets_right" = "ડાબે આપે છે";
 "eight_ball_right_lets_left" = "જમણી બાજુ આપે";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ ટૂંક સમયમાં %@ થી શરૂ થાય છે";
 "schedule_notification_title" = "મેચ રીમાઇન્ડર";
 "snooker_current_frame_short" = "ફ્રેમ %d/%d";
+"snooker_free_ball" = "ફ્રી બોલ";
+"snooker_extra_red" = "એક જ શૉટમાં વધારાનો લાલ બોલ";
 "snooker_foul_button" = "ફાઉલ";
 "snooker_record_pot" = "પોટ";
 "tab_timer_record" = "ટાઈમર રેકોર્ડ";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "પોઈન્ટ ચેઝ";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "પ્રીવ્યૂમાંથી બહાર નીકળો";
 
 "group_sport_billiards" = "બિલિયર્ડ્સ";
-"billiards_group_folk" = "નાઇન-બોલ કેઝ્યુઅલ ચેઝ";
-"billiards_group_tournament" = "નાઇન-બોલ ટૂર્નામેન્ટ પોઈન્ટ";
+"billiards_group_folk" = "મૈત્રીપૂર્ણ પોઈન્ટ ચેઝ";
+"billiards_group_tournament" = "ટુર્નામેન્ટ પોઈન્ટ";
 "billiards_group_unsupported" = "આ વર્ઝન આ વેરિયન્ટને સપોર્ટ કરતું નથી";
 "billiards_group_intro" = "દરેક મેચ માટે વેરિયન્ટ પસંદ કરો. સભ્યો અને પ્રવૃત્તિઓ આ જૂથમાં જ રહેશે.";
 "billiards_group_start" = "મેચ શરૂ કરો";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 પિકલબોલ ડબલ્સ";
 "linked_score_sport_archery" = "🏹 તીરંદાજી";
 "linked_score_sport_eight_ball" = "🎱 આઠ-બોલ";
-"linked_score_sport_nine_ball" = "🎱 9-બોલ ચેઝ";
+"linked_score_sport_nine_ball" = "🎱 પોઈન્ટ ચેઝ";
 "linked_score_sport_snooker" = "🎱 સ્નૂકર";
 "watch_link_title" = "ઘડિયાળ સાથે જોડાણ";
 "watch_link_help" = "સમર્થિત રમતની ગોઠવણીમાં «Apple Watch પર શરૂ કરો» પસંદ કરો. ઘડિયાળ પર સ્કોર નોંધો અને ફોન પર સ્કોર જુઓ.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "રમત શોધો";
 "scoring_room_project_not_ready" = "રમત હજી તૈયાર નથી. થોડી વાર પછી ફરી પ્રયાસ કરો.";
+"co_score_replay_blocked" = "આ રૂમમાં એવા સ્કોરિંગ રેકોર્ડ છે જે આ સંસ્કરણ ફરી ચલાવી શકતું નથી. સ્કોરિંગ ફક્ત વાંચન માટે છે.";

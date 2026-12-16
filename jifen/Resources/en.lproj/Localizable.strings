@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "Billiards Mode";
 "schedule_billiards_standard" = "Standard";
 "schedule_billiards_eight_ball" = "Eight-ball";
-"schedule_billiards_nine_ball" = "Nine-ball";
+"schedule_billiards_nine_ball" = "Chase";
 "schedule_billiards_snooker" = "Snooker";
 "schedule_participants" = "Participants";
 "schedule_participant_placeholder" = "Participant %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "Beach Volleyball";
 "game_air_volleyball" = "Air Volleyball";
 "game_eight_ball" = "8-Ball Chase";
-"game_nine_ball" = "9-Ball Chase";
+"game_nine_ball" = "Chase";
 "game_snooker" = "Snooker";
 "game_shengji" = "Shengji";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "Frames";
 "eight_ball_frames" = "Frames";
 "eight_ball_handicap" = "Handicap";
+"eight_ball_handicap_help" = "Without a handicap, both sides start at 0. A handicap gives one side a head start in racks. It must be less than the number of racks needed to win.\n\nFor example, in a race to 3, if the left side gives the right side 1 rack, the score starts at 0–1. The left side needs 3 wins and the right side needs 2 more.";
 "eight_ball_handicap_none" = "None";
 "eight_ball_left_lets_right" = "Left Gives";
 "eight_ball_right_lets_left" = "Right Gives";
@@ -1037,7 +1038,7 @@
 "scoreboard_usage_hint_boxing" = "🥊 Use the round action to enter both boxers' scores for the round\n📊 Completing a round updates total points and rounds won\n↩️ Undo mistakes from the menu\n✏️ Use edit or finish when a correction is needed";
 "scoreboard_usage_hint_billiards" = "👆 Tap left/right score area to add\n⬆️ Swipe up to add\n⬇️ Swipe down to subtract\n↩️ Swipe left to undo\n✏️ Use edit or menu to correct, screenshot, or finish";
 "scoreboard_usage_hint_eight_ball" = "👆 Tap left/right score area to record a rack\n⬆️ Swipe up to add 1 rack\n⬇️ Swipe down to subtract 1 rack\n↩️ Swipe left to undo\n🏁 Match ends by target racks";
-"scoreboard_usage_hint_nine_ball" = "👆 Tap a player, ball, or event button to record chase points\n🎱 This is chase-points practice; use the balls and events shown on screen\n↩️ Swipe left or use Undo first when a mistake is made\n✏️ Use edit when detailed correction is needed";
+"scoreboard_usage_hint_nine_ball" = "👆 Tap a player, ball, or event button to record chase points\n🎱 Use the balls and events shown on the Chase scoreboard\n↩️ Swipe left or use Undo first when a mistake is made\n✏️ Use edit when detailed correction is needed";
 "scoreboard_usage_hint_snooker" = "🔴 Tap red, color, or score buttons to score\n⚠️ Use Foul to record penalty points\n🔁 Tap Switch turn to change the striker\n↩️ Undo mistakes first, or use edit\n☑️ Open Settle from the bottom-right menu when needed";
 "scoreboard_usage_hint_guandan" = "👆 Use the left and right controls to record each result and level progress\n↕️ In edit mode, swipe vertically on either side to change its level quickly\n🅰️ Passing A, reset, undo, and manual finish are available on the board or menu\n↩️ Undo a mistake before continuing from the current level";
 "scoreboard_usage_hint_shengji" = "👆 Start by tapping Bid Dealer for either team\n🏆 Record each round with Take Dealer or the +1, +2, and +3 buttons\n↩️ Undo the previous round from the menu\n✏️ Tap the pencil at the top right to edit team names and levels\n🔄 Reset or finish the match manually";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ starts soon at %@";
 "schedule_notification_title" = "Match Reminder";
 "snooker_current_frame_short" = "Frame %d/%d";
+"snooker_free_ball" = "Free ball";
+"snooker_extra_red" = "Extra red in same shot";
 "snooker_foul_button" = "Foul";
 "snooker_record_pot" = "Pot";
 "tab_timer_record" = "Timer Record";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format Guide";
-"nine_ball_rules_title" = "Nine-Ball Chase";
+"nine_ball_rules_title" = "Chase";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "Exit preview";
 
 "group_sport_billiards" = "Billiards";
-"billiards_group_folk" = "Nine-ball casual chase";
-"billiards_group_tournament" = "Nine-ball tournament points";
+"billiards_group_folk" = "Casual chase";
+"billiards_group_tournament" = "Tournament points";
 "billiards_group_unsupported" = "Unsupported variant";
 "billiards_group_intro" = "Choose a billiards variant for each match. Members and activities stay in this group.";
 "billiards_group_start" = "Start match";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 Pickleball Doubles";
 "linked_score_sport_archery" = "🏹 Archery";
 "linked_score_sport_eight_ball" = "🎱 Eight-ball";
-"linked_score_sport_nine_ball" = "🎱 Nine-Ball Chase";
+"linked_score_sport_nine_ball" = "🎱 Chase";
 "linked_score_sport_snooker" = "🎱 Snooker";
 "watch_link_title" = "Watch Link";
 "watch_link_help" = "In supported setup dialogs, choose “Start on Apple Watch” to score on the watch while the phone follows the match.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "Search sports";
 "scoring_room_project_not_ready" = "The game isn’t ready yet. Try again in a moment.";
+"co_score_replay_blocked" = "This room contains scoring records this version can't replay. Scoring is read-only.";

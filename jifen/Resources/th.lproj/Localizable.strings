@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "โหมดบิลเลียด";
 "schedule_billiards_standard" = "มาตรฐาน";
 "schedule_billiards_eight_ball" = "แปดลูก";
-"schedule_billiards_nine_ball" = "เก้าบอล";
+"schedule_billiards_nine_ball" = "ไล่แต้ม";
 "schedule_billiards_snooker" = "สนุกเกอร์";
 "schedule_participants" = "ผู้เข้าร่วม";
 "schedule_participant_placeholder" = "ผู้เข้าร่วม %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "วอลเลย์บอลชายหาด";
 "game_air_volleyball" = "วอลเลย์บอลอากาศ";
 "game_eight_ball" = "ไล่แต้ม 8 บอล";
-"game_nine_ball" = "ไล่แต้ม 9 บอล";
+"game_nine_ball" = "ไล่แต้ม";
 "game_snooker" = "สนุกเกอร์";
 "game_shengji" = "เซิ่งจี้";
 "game_uno" = "อูโน่";
@@ -930,6 +930,7 @@
 "snooker_frames" = "เฟรม";
 "eight_ball_frames" = "เฟรม";
 "eight_ball_handicap" = "แฮนดิแคป";
+"eight_ball_handicap_help" = "ถ้าไม่ต่อแต้ม ทั้งสองฝ่ายจะเริ่มที่ 0 เท่ากัน เมื่อต่อเกม ฝ่ายที่ได้รับแต้มต่อจะเริ่มนำตามจำนวนเกมที่กำหนด ซึ่งต้องน้อยกว่าจำนวนเกมที่ต้องชนะ\n\nตัวอย่างเช่น ในแมตช์ที่ต้องชนะ 3 เกม ถ้าฝั่งซ้ายต่อให้ฝั่งขวา 1 เกม จะเริ่มที่ 0–1 ฝั่งซ้ายต้องชนะ 3 เกม ส่วนฝั่งขวาชนะอีก 2 เกมก็ชนะการแข่งขัน";
 "eight_ball_handicap_none" = "ไม่มี";
 "eight_ball_left_lets_right" = "ซ้ายให้";
 "eight_ball_right_lets_left" = "ฝ่ายขวาให้";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ เริ่มเร็วๆ นี้ที่ %@";
 "schedule_notification_title" = "การแจ้งเตือนการแข่งขัน";
 "snooker_current_frame_short" = "เฟรม %d/%d";
+"snooker_free_ball" = "ฟรีบอล";
+"snooker_extra_red" = "แดงเพิ่มในช็อตเดียวกัน";
 "snooker_foul_button" = "ฟาวล์";
 "snooker_record_pot" = "แทงลงหลุม";
 "tab_timer_record" = "บันทึกตัวจับเวลา";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "ไล่แต้ม";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "ออกจากตัวอย่าง";
 
 "group_sport_billiards" = "บิลเลียด";
-"billiards_group_folk" = "ไล่ล่าเก้าเล่นสบาย";
-"billiards_group_tournament" = "คะแนนทัวร์นาเมนต์เก้าบอล";
+"billiards_group_folk" = "ไล่แต้มแบบกันเอง";
+"billiards_group_tournament" = "แต้มการแข่งขัน";
 "billiards_group_unsupported" = "เวอร์ชันนี้ยังไม่รองรับรูปแบบนี้";
 "billiards_group_intro" = "เลือกรูปแบบของแต่ละรอบ สมาชิกและกิจกรรมยังอยู่ในกลุ่มนี้";
 "billiards_group_start" = "เริ่มการแข่งขัน";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 พิกเคิลบอลคู่";
 "linked_score_sport_archery" = "🏹 ยิงธนู";
 "linked_score_sport_eight_ball" = "🎱 แปดลูก";
-"linked_score_sport_nine_ball" = "🎱 ไล่แต้ม 9 บอล";
+"linked_score_sport_nine_ball" = "🎱 ไล่แต้ม";
 "linked_score_sport_snooker" = "🎱 สนุกเกอร์";
 "watch_link_title" = "เชื่อมต่อกับนาฬิกา";
 "watch_link_help" = "ในการตั้งค่ากีฬาที่รองรับ ให้เลือก “เริ่มบน Apple Watch” บันทึกคะแนนบนนาฬิกาและติดตามคะแนนบนโทรศัพท์";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "ค้นหากีฬา";
 "scoring_room_project_not_ready" = "เกมยังไม่พร้อม โปรดลองอีกครั้งในอีกสักครู่";
+"co_score_replay_blocked" = "ห้องนี้มีบันทึกการให้คะแนนที่เวอร์ชันนี้เล่นซ้ำไม่ได้ การให้คะแนนเป็นแบบอ่านอย่างเดียว";

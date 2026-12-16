@@ -25,6 +25,20 @@ extension RoomSessionEnvelope {
         return true
     }
 
+    /// True when every retained operation replays from the seed. A room written
+    /// by a newer peer can still expose a readable snapshot while its timeline
+    /// contains an operation this build cannot explain.
+    func cueTimelineReadable(_ replay: (RoomFields, RoomFields, Int) -> RoomFields?) -> Bool {
+        guard let seed = body["replaySeedState"]?.objectValue, let timeline = body["intentTimeline"]?.arrayValue else { return false }
+        var state = seed
+        for entry in timeline {
+            guard let intent = entry["intent"]?.objectValue, let at = entry["at"]?.roomInt,
+                  let next = replay(state, intent, at) else { return false }
+            state = next
+        }
+        return true
+    }
+
     func cueRecordActions(
         replay: (RoomFields, RoomFields, Int) -> (state: RoomFields, actions: [DetailedScoreAction])?
     ) -> [DetailedScoreAction] {
@@ -84,6 +98,14 @@ struct CueRoomRules: SpecialtyRules {
               let left = settings["leftName"]?.stringValue,
               let right = settings["rightName"]?.stringValue else { return nil }
         return (left, right, settings["title"]?.stringValue)
+    }
+
+    func timelineUnreadable(_ root: RoomFields) -> Bool {
+        guard let env = envelope(root) else { return true }
+        if isEightBall {
+            return !env.cueTimelineReadable { before, command, at in Self.replayEight(before, command, at) }
+        }
+        return !env.cueTimelineReadable { before, command, at in Self.replaySnooker(before, command, at) }
     }
 
     func seed(_ setup: SportsSetupResult, at: Int) -> RoomFields? {
@@ -352,8 +374,10 @@ struct CueRoomRules: SpecialtyRules {
         }
         switch intent {
         case .confirmStriker(let side): return shot("ConfirmStriker", ["strikerIsLeft": .bool(side == .left)])
-        case .potBallAsSide(let side, let points):
-            return shot("PotBallAsSide", ["scoringIsLeft": .bool(side == .left), "points": .n(points)])
+        case .potBallAsSide(let side, let points, let special):
+            var fields: RoomFields = ["scoringIsLeft": .bool(side == .left), "points": .n(points)]
+            if let special { fields["special"] = .string(special) }
+            return shot("PotBallAsSide", fields)
         case .foulFromSide(let side, let points, let switchTurn):
             return shot("FoulFromSide", ["foulerIsLeft": .bool(side == .left), "pointsToOpponent": .n(points), "switchTurn": .bool(switchTurn)])
         case .missFromPanel(let side): return shot("MissFromPanel", ["panelLeft": .bool(side == .left)])
@@ -385,8 +409,17 @@ struct CueRoomRules: SpecialtyRules {
         let striker: MatchSide = wire["strikerIsLeft"]?.boolValue == false ? .right : .left
         switch wire["kind"]?.stringValue {
         case "ConfirmStriker": intent = .confirmStriker(striker)
-        case "PotBall": intent = .potBall(points: points)
-        case "PotBallAsSide": intent = .potBallAsSide(side: wire["scoringIsLeft"]?.boolValue == false ? .right : .left, points: points)
+        case "PotBall":
+            // HarmonyOS room mode sends extra red / free ball as PotBall with
+            // `special`; iOS writes PotBallAsSide. Accept both encodings.
+            if let special = wire["special"]?.stringValue {
+                intent = .potBallAsSide(side: state.striker, points: points, special: special)
+            } else {
+                intent = .potBall(points: points)
+            }
+        case "PotBallAsSide":
+            intent = .potBallAsSide(side: wire["scoringIsLeft"]?.boolValue == false ? .right : .left,
+                                    points: points, special: wire["special"]?.stringValue)
         case "Foul": intent = .foul(pointsToOpponent: penalty, switchTurn: switchTurn)
         case "FoulFromSide": intent = .foulFromSide(side: wire["foulerIsLeft"]?.boolValue == false ? .right : .left, pointsToOpponent: penalty, switchTurn: switchTurn)
         case "Miss": intent = .miss

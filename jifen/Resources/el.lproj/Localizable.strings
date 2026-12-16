@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "Λειτουργία μπιλιάρδου";
 "schedule_billiards_standard" = "Τυπικό";
 "schedule_billiards_eight_ball" = "8-ball";
-"schedule_billiards_nine_ball" = "9-ball";
+"schedule_billiards_nine_ball" = "Μπιλιάρδο με πόντους";
 "schedule_billiards_snooker" = "Σνούκερ";
 "schedule_participants" = "Συμμετέχοντες";
 "schedule_participant_placeholder" = "Συμμετέχων %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "Μπιτς βόλεϊ";
 "game_air_volleyball" = "Αεροβόλεϊ";
 "game_eight_ball" = "8-ball chase";
-"game_nine_ball" = "9-ball chase";
+"game_nine_ball" = "Μπιλιάρδο με πόντους";
 "game_snooker" = "Σνούκερ";
 "game_shengji" = "Shengji";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "Φρέιμ";
 "eight_ball_frames" = "Φρέιμ";
 "eight_ball_handicap" = "Χάντικαπ";
+"eight_ball_handicap_help" = "Χωρίς πλεονέκτημα το σκορ ξεκινά από 0–0. Η μία πλευρά μπορεί να ξεκινήσει με κερδισμένες παρτίδες, λιγότερες από όσες χρειάζονται για τη νίκη.\n\nΓια παράδειγμα, σε αγώνα στις 3 νίκες, αν η αριστερή πλευρά δώσει 1 παρτίδα στη δεξιά, το σκορ ξεκινά από 0–1. Η αριστερή χρειάζεται 3 νίκες και η δεξιά άλλες 2.";
 "eight_ball_handicap_none" = "Κανένα";
 "eight_ball_left_lets_right" = "Αριστερά δίνει";
 "eight_ball_right_lets_left" = "Δεξιά δίνει";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ ξεκινά σύντομα στις %@";
 "schedule_notification_title" = "Υπενθύμιση αγώνα";
 "snooker_current_frame_short" = "Φρέιμ %d/%d";
+"snooker_free_ball" = "Ελεύθερη μπάλα";
+"snooker_extra_red" = "Επιπλέον κόκκινη στην ίδια στεκιά";
 "snooker_foul_button" = "Φάουλ";
 "snooker_record_pot" = "Μπάλα στην τρύπα";
 "tab_timer_record" = "Καταγραφή χρονοδιακόπτη";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "Μπιλιάρδο με πόντους";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "Έξοδος από την προεπισκόπηση";
 
 "group_sport_billiards" = "Μπιλιάρδο";
-"billiards_group_folk" = "Χαλαρό κυνήγι στην μπάλα 9";
-"billiards_group_tournament" = "Πόντοι τουρνουά μπάλα 9";
+"billiards_group_folk" = "Φιλικό παιχνίδι με πόντους";
+"billiards_group_tournament" = "Πόντοι τουρνουά";
 "billiards_group_unsupported" = "Αυτή η έκδοση δεν υποστηρίζει την παραλλαγή";
 "billiards_group_intro" = "Επιλέξτε παραλλαγή για κάθε αγώνα. Τα μέλη και οι δραστηριότητες παραμένουν σε αυτή την ομάδα.";
 "billiards_group_start" = "Έναρξη αγώνα";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 Διπλό Pickleball";
 "linked_score_sport_archery" = "🏹 Τοξοβολία";
 "linked_score_sport_eight_ball" = "🎱 8-ball";
-"linked_score_sport_nine_ball" = "🎱 9-ball chase";
+"linked_score_sport_nine_ball" = "🎱 Μπιλιάρδο με πόντους";
 "linked_score_sport_snooker" = "🎱 Σνούκερ";
 "watch_link_title" = "Σύνδεση με το ρολόι";
 "watch_link_help" = "Στη ρύθμιση ενός υποστηριζόμενου αθλήματος, επιλέξτε «Έναρξη στο Apple Watch». Καταγράψτε πόντους στο ρολόι και παρακολουθήστε το σκορ στο τηλέφωνο.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "Αναζήτηση αθλημάτων";
 "scoring_room_project_not_ready" = "Το παιχνίδι δεν είναι ακόμα έτοιμο. Δοκιμάστε ξανά σε λίγο.";
+"co_score_replay_blocked" = "Αυτό το δωμάτιο περιέχει καταγραφές σκορ που αυτή η έκδοση δεν μπορεί να αναπαράγει. Η βαθμολογία είναι μόνο για ανάγνωση.";

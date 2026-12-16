@@ -93,6 +93,26 @@ public struct SnookerState: Codable, Equatable, Sendable {
         self.sidesSwapped = sidesSwapped
     }
 
+    public func canPot(_ points: Int, special: String? = nil) -> Bool {
+        guard !finished, !frameCompletePending, let ball = SnookerBall(rawValue: points) else { return false }
+        if special == "extraRed" {
+            return nextBallStage == .color && ball == .red && redBallsRemaining > 0 && (leftBreak > 0 || rightBreak > 0)
+        }
+        if let special {
+            guard special == "free", leftBreak == 0, rightBreak == 0,
+                  nextBallStage != .black, nextBallStage != .color else { return false }
+        }
+        switch nextBallStage {
+        case .red: return ball == .red && redBallsRemaining > 0
+        case .color: return ball != .red
+        default: return redBallsRemaining == 0 && nextBallStage.expectedBall == ball
+        }
+    }
+
+    public func foulPoints(_ points: Int) -> Int {
+        nextBallStage == .black ? 7 : min(7, max(4, points))
+    }
+
     public static func normalizedMaxFrames(_ value: Int) -> Int {
         let bounded = min(99, max(1, value))
         return bounded.isMultiple(of: 2) ? min(99, bounded + 1) : bounded
@@ -138,7 +158,7 @@ public struct SnookerState: Codable, Equatable, Sendable {
 
 public enum SnookerIntent: Codable, Equatable, Sendable {
     case confirmStriker(MatchSide)
-    case potBallAsSide(side: MatchSide, points: Int)
+    case potBallAsSide(side: MatchSide, points: Int, special: String? = nil)
     case foulFromSide(side: MatchSide, pointsToOpponent: Int, switchTurn: Bool)
     case missFromPanel(MatchSide)
     case handoverFromPanel(MatchSide)
@@ -196,8 +216,8 @@ public struct SnookerReducer: DomainReducer {
             next.leftBreak = 0
             next.rightBreak = 0
             return .init(state: next, events: [.turnChanged(side)])
-        case .potBallAsSide(let side, let points):
-            return pot(state: state, side: side, points: points)
+        case .potBallAsSide(let side, let points, let special):
+            return pot(state: state, side: side, points: points, special: special)
         case .potBall(let points):
             return pot(state: state, side: state.striker, points: points)
         case .foulFromSide(let side, let points, let switchTurn):
@@ -250,8 +270,11 @@ public struct SnookerReducer: DomainReducer {
         }
     }
 
-    private func pot(state: SnookerState, side: MatchSide, points: Int) -> ReduceResult<SnookerState, SnookerEvent> {
-        guard let ball = SnookerBall(rawValue: points) else { return .rejected(state: state, reason: "Invalid point value") }
+    private func pot(state: SnookerState, side: MatchSide, points: Int, special: String? = nil) -> ReduceResult<SnookerState, SnookerEvent> {
+        guard state.canPot(points, special: special), special == nil || side == state.striker,
+              let ball = SnookerBall(rawValue: points) else {
+            return .rejected(state: state, reason: "Unexpected snooker ball")
+        }
         var next = state
         next.striker = side
         if side == .left {
@@ -263,13 +286,18 @@ public struct SnookerReducer: DomainReducer {
             next.rightBreak += points
             next.leftBreak = 0
         }
-        advanceBallFlow(&next, ball: ball)
+        if special == "free" {
+            // A substituted colour is re-spotted, the actual ball on remains.
+            if ball == .red { next.nextBallStage = .color }
+        } else {
+            advanceBallFlow(&next, ball: ball)
+        }
         let autoSettled = autoSettleFrameIfComplete(next)
         return .init(state: autoSettled.state, events: [.potted(points)] + autoSettled.events)
     }
 
     private func foul(state: SnookerState, fouler: MatchSide, points: Int, switchTurn: Bool) -> ReduceResult<SnookerState, SnookerEvent> {
-        let gift = min(7, max(4, points))
+        let gift = state.foulPoints(points)
         var next = state
         let opponent = fouler.opposite
         if opponent == .left { next.leftScore += gift } else { next.rightScore += gift }
@@ -279,6 +307,11 @@ public struct SnookerReducer: DomainReducer {
         normalizeStageAfterMiss(&next)
         var events: [SnookerEvent] = [.foul(gift)]
         if next.striker != state.striker { events.append(.turnChanged(next.striker)) }
+        if state.nextBallStage == .black {
+            next.nextBallStage = .complete
+            let settled = autoSettleFrameIfComplete(next)
+            return .init(state: settled.state, events: events + settled.events)
+        }
         return .init(state: next, events: events)
     }
 
@@ -316,6 +349,8 @@ public struct SnookerReducer: DomainReducer {
         if state.leftScore == state.rightScore {
             var next = state
             next.nextBallStage = .black
+            next.leftBreak = 0
+            next.rightBreak = 0
             return .init(state: next)
         }
 
@@ -372,8 +407,8 @@ public struct SnookerReducer: DomainReducer {
     private func normalizeStageAfterMiss(_ state: inout SnookerState) {
         if state.redBallsRemaining > 0 {
             state.nextBallStage = .red
-        } else if state.nextBallStage == .red {
-            state.nextBallStage = .color
+        } else if state.nextBallStage == .red || state.nextBallStage == .color {
+            state.nextBallStage = .yellow
         }
     }
 }

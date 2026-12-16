@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "Režim biliardu";
 "schedule_billiards_standard" = "Štandardná";
 "schedule_billiards_eight_ball" = "Osmička";
-"schedule_billiards_nine_ball" = "Deviatka";
+"schedule_billiards_nine_ball" = "Bodová naháňačka";
 "schedule_billiards_snooker" = "Snooker";
 "schedule_participants" = "Účastníci";
 "schedule_participant_placeholder" = "Účastník %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "Plážový volejbal";
 "game_air_volleyball" = "Vzdušný volejbal";
 "game_eight_ball" = "Osmička – bodová naháňačka";
-"game_nine_ball" = "Deviatka – naháňačka";
+"game_nine_ball" = "Bodová naháňačka";
 "game_snooker" = "Snooker";
 "game_shengji" = "Shengji";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "Framy";
 "eight_ball_frames" = "Framy";
 "eight_ball_handicap" = "Hendikep";
+"eight_ball_handicap_help" = "Bez náskoku sa začína za stavu 0–0. Jedna strana môže dostať náskok v počte hier. Musí byť menší ako počet hier potrebných na víťazstvo.\n\nAk sa napríklad hrá na 3 víťazné hry a ľavá strana dá pravej náskok 1 hry, začína sa za stavu 0–1. Ľavá strana musí vyhrať 3 hry, pravá ešte 2.";
 "eight_ball_handicap_none" = "Bez hendikepu";
 "eight_ball_left_lets_right" = "Vľavo dáva";
 "eight_ball_right_lets_left" = "Pravá strana dáva";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ začína čoskoro na %@";
 "schedule_notification_title" = "Pripomienka zápasu";
 "snooker_current_frame_short" = "Frame %d/%d";
+"snooker_free_ball" = "Voľná guľa";
+"snooker_extra_red" = "Ďalšia červená v tom istom údere";
 "snooker_foul_button" = "Faul";
 "snooker_record_pot" = "Potopenie gule";
 "tab_timer_record" = "Záznam časovača";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "Bodová naháňačka";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "Ukončiť ukážku";
 
 "group_sport_billiards" = "Biliard";
-"billiards_group_folk" = "Voľná naháňačka deviatky";
-"billiards_group_tournament" = "Turnajové body deviatky";
+"billiards_group_folk" = "Neformálna bodová naháňačka";
+"billiards_group_tournament" = "Turnajové body";
 "billiards_group_unsupported" = "Táto verzia nepodporuje túto variantu";
 "billiards_group_intro" = "Pre každý zápas vyberte variantu. Členovia a akcie zostávajú v tejto skupine.";
 "billiards_group_start" = "Začať zápas";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 Pickleballová štvorhra";
 "linked_score_sport_archery" = "🏹 Lukostreľba";
 "linked_score_sport_eight_ball" = "🎱 Osmička";
-"linked_score_sport_nine_ball" = "🎱 Deviatka – naháňačka";
+"linked_score_sport_nine_ball" = "🎱 Bodová naháňačka";
 "linked_score_sport_snooker" = "🎱 Snooker";
 "watch_link_title" = "Prepojenie s hodinkami";
 "watch_link_help" = "V nastaveniach podporovaného športu vyberte „Začať na Apple Watch“. Body zapisujte na hodinkách a skóre sledujte v telefóne.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "Hľadať športy";
 "scoring_room_project_not_ready" = "Hra ešte nie je pripravená. Skúste to znova o chvíľu.";
+"co_score_replay_blocked" = "Táto miestnosť obsahuje záznamy skóre, ktoré táto verzia nedokáže prehrať. Skórovanie je iba na čítanie.";

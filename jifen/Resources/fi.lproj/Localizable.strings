@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "Biljarditila";
 "schedule_billiards_standard" = "Vakio";
 "schedule_billiards_eight_ball" = "8-pallo";
-"schedule_billiards_nine_ball" = "9-pallo";
+"schedule_billiards_nine_ball" = "Pistejahti";
 "schedule_billiards_snooker" = "Snooker";
 "schedule_participants" = "Osallistujat";
 "schedule_participant_placeholder" = "Osallistuja %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "Rantalentopallo";
 "game_air_volleyball" = "Ilmalentopallo";
 "game_eight_ball" = "8-pallo chase";
-"game_nine_ball" = "9-pallo chase";
+"game_nine_ball" = "Pistejahti";
 "game_snooker" = "Snooker";
 "game_shengji" = "Shengji";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "Freimit";
 "eight_ball_frames" = "Freimit";
 "eight_ball_handicap" = "Tasoitus";
+"eight_ball_handicap_help" = "Ilman tasoitusta peli alkaa tilanteesta 0–0. Toinen puoli voi saada alussa eriä hyväkseen. Niitä on oltava vähemmän kuin voittoon tarvitaan.\n\nJos voittoon tarvitaan 3 erää ja vasen antaa oikealle 1 erän tasoitusta, alkutilanne on 0–1. Vasemman on voitettava 3 erää ja oikean vielä 2.";
 "eight_ball_handicap_none" = "Ei mitään";
 "eight_ball_left_lets_right" = "Vasen antaa";
 "eight_ball_right_lets_left" = "Oikea antaa";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ alkaa pian paikassa %@";
 "schedule_notification_title" = "Ottelumuistutus";
 "snooker_current_frame_short" = "Freimi %d/%d";
+"snooker_free_ball" = "Vapaapallo";
+"snooker_extra_red" = "Lisäpunainen samalla lyönnillä";
 "snooker_foul_button" = "Virhe";
 "snooker_record_pot" = "Pussitus";
 "tab_timer_record" = "Ajastintallenne";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "Pistejahti";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "Sulje esikatselu";
 
 "group_sport_billiards" = "Biljardi";
-"billiards_group_folk" = "Vapaa 9-pallojahtipeli";
-"billiards_group_tournament" = "9-pallon turnauspisteet";
+"billiards_group_folk" = "Vapaa pistejahti";
+"billiards_group_tournament" = "Turnauspisteet";
 "billiards_group_unsupported" = "Tämä versio ei tue pelimuotoa";
 "billiards_group_intro" = "Valitse jokaiselle ottelulle pelimuoto. Jäsenet ja tapahtumat pysyvät tässä ryhmässä.";
 "billiards_group_start" = "Aloita ottelu";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 Pickleball-nelinpelit";
 "linked_score_sport_archery" = "🏹 Jousiammunta";
 "linked_score_sport_eight_ball" = "🎱 8-pallo";
-"linked_score_sport_nine_ball" = "🎱 9-pallo chase";
+"linked_score_sport_nine_ball" = "🎱 Pistejahti";
 "linked_score_sport_snooker" = "🎱 Snooker";
 "watch_link_title" = "Kelloyhteys";
 "watch_link_help" = "Valitse tuetun lajin asetuksissa ”Aloita Apple Watchissa”. Kirjaa pisteet kellolla ja seuraa pistetilannetta puhelimessa.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "Hae lajeja";
 "scoring_room_project_not_ready" = "Peli ei ole vielä valmis. Yritä hetken kuluttua uudelleen.";
+"co_score_replay_blocked" = "Tässä huoneessa on pistetietoja, joita tämä versio ei voi toistaa. Pisteenlasku on vain luku -tilassa.";

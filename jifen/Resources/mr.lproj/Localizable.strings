@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "बिलियर्ड्स मोड";
 "schedule_billiards_standard" = "मानक";
 "schedule_billiards_eight_ball" = "आठ-बॉल";
-"schedule_billiards_nine_ball" = "नऊ-बॉल";
+"schedule_billiards_nine_ball" = "पॉइंट चेज";
 "schedule_billiards_snooker" = "स्नूकर";
 "schedule_participants" = "सहभागी";
 "schedule_participant_placeholder" = "सहभागी %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "बीच व्हॉलीबॉल";
 "game_air_volleyball" = "एअर व्हॉलीबॉल";
 "game_eight_ball" = "8-बॉल चेस";
-"game_nine_ball" = "9-बॉल चेस";
+"game_nine_ball" = "पॉइंट चेज";
 "game_snooker" = "स्नूकर";
 "game_shengji" = "शेंगजी";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "फ्रेम्स";
 "eight_ball_frames" = "फ्रेम्स";
 "eight_ball_handicap" = "हँडिकॅप";
+"eight_ball_handicap_help" = "आघाडी न दिल्यास दोन्ही बाजू 0 पासून सुरुवात करतात. एका बाजूला सुरुवातीलाच काही गेमची आघाडी देता येते. ही संख्या सामना जिंकण्यासाठी लागणाऱ्या गेमपेक्षा कमी असावी.\n\nउदाहरणार्थ, 3 गेम जिंकायचे असतील आणि डाव्या बाजूने उजव्या बाजूला 1 गेमची आघाडी दिली तर सुरुवातीची धावसंख्या 0–1 असेल. डाव्या बाजूला 3 तर उजव्या बाजूला आणखी 2 गेम जिंकावे लागतील.";
 "eight_ball_handicap_none" = "काहीही नाही";
 "eight_ball_left_lets_right" = "डावीकडे देते";
 "eight_ball_right_lets_left" = "उजवी बाजू देते";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ लवकरच %@ येथे सुरू होईल";
 "schedule_notification_title" = "मॅच रिमाइंडर";
 "snooker_current_frame_short" = "फ्रेम %d/%d";
+"snooker_free_ball" = "फ्री बॉल";
+"snooker_extra_red" = "एकाच शॉटमध्ये अतिरिक्त लाल चेंडू";
 "snooker_foul_button" = "फाऊल";
 "snooker_record_pot" = "पॉट";
 "tab_timer_record" = "टायमर रेकॉर्ड";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "पॉइंट चेज";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "प्रीव्ह्यूमधून बाहेर पडा";
 
 "group_sport_billiards" = "बिलियर्ड्स";
-"billiards_group_folk" = "नाइन-बॉल कॅज्युअल चेझ";
-"billiards_group_tournament" = "नाइन-बॉल स्पर्धा गुण";
+"billiards_group_folk" = "मैत्रीपूर्ण पॉइंट चेज";
+"billiards_group_tournament" = "स्पर्धेचे गुण";
 "billiards_group_unsupported" = "या आवृत्तीत हा प्रकार समर्थित नाही";
 "billiards_group_intro" = "प्रत्येक सामन्यासाठी प्रकार निवडा. सदस्य आणि उपक्रम याच गटात राहतील.";
 "billiards_group_start" = "सामना सुरू करा";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 पिकलबॉल दुहेरी";
 "linked_score_sport_archery" = "🏹 धनुर्विद्या";
 "linked_score_sport_eight_ball" = "🎱 आठ-बॉल";
-"linked_score_sport_nine_ball" = "🎱 9-बॉल चेस";
+"linked_score_sport_nine_ball" = "🎱 पॉइंट चेज";
 "linked_score_sport_snooker" = "🎱 स्नूकर";
 "watch_link_title" = "घड्याळाशी कनेक्शन";
 "watch_link_help" = "समर्थित खेळाच्या सेटअपमध्ये «Apple Watch वर सुरू करा» निवडा. घड्याळावर स्कोअर नोंदवा आणि फोनवर तो पाहा.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "खेळ शोधा";
 "scoring_room_project_not_ready" = "खेळ अजून तयार नाही. थोड्या वेळाने पुन्हा प्रयत्न करा.";
+"co_score_replay_blocked" = "या रूममध्ये असे स्कोअरिंग रेकॉर्ड आहेत जे ही आवृत्ती पुन्हा चालवू शकत नाही. स्कोअरिंग आता फक्त वाचनासाठी आहे.";

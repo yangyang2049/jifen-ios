@@ -689,7 +689,7 @@
 "schedule_billiards_mode" = "Tryb bilardowy";
 "schedule_billiards_standard" = "Standardowy";
 "schedule_billiards_eight_ball" = "Ósemka";
-"schedule_billiards_nine_ball" = "Dziewiątka";
+"schedule_billiards_nine_ball" = "Bilard na punkty";
 "schedule_billiards_snooker" = "Snooker";
 "schedule_participants" = "Uczestnicy";
 "schedule_participant_placeholder" = "Uczestnik %d";
@@ -904,7 +904,7 @@
 "game_beach_volleyball" = "Siatkówka plażowa";
 "game_air_volleyball" = "Siatkówka powietrzna";
 "game_eight_ball" = "Ósemka — punkty";
-"game_nine_ball" = "Dziewiątka — punkty";
+"game_nine_ball" = "Bilard na punkty";
 "game_snooker" = "Snooker";
 "game_shengji" = "Shengji";
 "game_uno" = "UNO";
@@ -930,6 +930,7 @@
 "snooker_frames" = "Frejmy";
 "eight_ball_frames" = "Partie";
 "eight_ball_handicap" = "Handicap";
+"eight_ball_handicap_help" = "Bez handicapu wynik początkowy to 0–0. Jedna strona może dostać na starcie kilka wygranych partii, ale mniej niż potrzeba do zwycięstwa w meczu.\n\nNa przykład w grze do 3 zwycięstw, jeśli lewa strona daje prawej 1 partię przewagi, wynik początkowy to 0–1. Lewa musi wygrać 3 partie, a prawa jeszcze 2.";
 "eight_ball_handicap_none" = "Brak";
 "eight_ball_left_lets_right" = "Handicap przyznany przez lewą stronę";
 "eight_ball_right_lets_left" = "Handicap przyznany przez prawą stronę";
@@ -1163,6 +1164,8 @@
 "schedule_notification_body_with_location" = "%@ %@ rozpoczyna się wkrótce w %@";
 "schedule_notification_title" = "Przypomnienie o meczu";
 "snooker_current_frame_short" = "Frejm %d/%d";
+"snooker_free_ball" = "Wolna bila";
+"snooker_extra_red" = "Kolejna czerwona w tym samym uderzeniu";
 "snooker_foul_button" = "Faul";
 "snooker_record_pot" = "Wbita bila";
 "tab_timer_record" = "Zapis timera";
@@ -2628,7 +2631,7 @@
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
-"nine_ball_rules_title" = "Nine-ball chase";
+"nine_ball_rules_title" = "Bilard na punkty";
 "nine_ball_third_foul" = "Third-foul loss";
 "nine_ball_third_hint" = "Ends the rack; no additional foul or win points.";
 "nine_ball_total_racks" = "Total racks";
@@ -2731,8 +2734,8 @@
 "style_preview_exit" = "Zamknij podgląd";
 
 "group_sport_billiards" = "Bilard";
-"billiards_group_folk" = "Swobodny pościg w dziewiątkę";
-"billiards_group_tournament" = "Punkty turnieju dziewiątki";
+"billiards_group_folk" = "Towarzyska gra na punkty";
+"billiards_group_tournament" = "Punkty turniejowe";
 "billiards_group_unsupported" = "Ta wersja nie obsługuje tego wariantu";
 "billiards_group_intro" = "Wybierz wariant dla każdego meczu. Członkowie i wydarzenia pozostają w tej grupie.";
 "billiards_group_start" = "Rozpocznij mecz";
@@ -2996,7 +2999,7 @@
 "linked_score_sport_pickleball_doubles" = "🏓 Pickleball — gra podwójna";
 "linked_score_sport_archery" = "🏹 Łucznictwo";
 "linked_score_sport_eight_ball" = "🎱 Ósemka";
-"linked_score_sport_nine_ball" = "🎱 Dziewiątka — punkty";
+"linked_score_sport_nine_ball" = "🎱 Bilard na punkty";
 "linked_score_sport_snooker" = "🎱 Snooker";
 "watch_link_title" = "Połączenie z zegarkiem";
 "watch_link_help" = "W ustawieniach obsługiwanej dyscypliny wybierz „Rozpocznij na Apple Watch”. Zapisuj punkty na zegarku i śledź wynik na telefonie.";
@@ -3324,3 +3327,4 @@
 
 "search_projects" = "Szukaj dyscyplin";
 "scoring_room_project_not_ready" = "Gra nie jest jeszcze gotowa. Spróbuj ponownie za chwilę.";
+"co_score_replay_blocked" = "Ten pokój zawiera zapisy punktacji, których ta wersja nie może odtworzyć. Punktacja jest tylko do odczytu.";

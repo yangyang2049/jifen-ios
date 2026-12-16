@@ -57,6 +57,11 @@ struct NineBallRoomRules: SpecialtyRules {
         }
     }
 
+    func timelineUnreadable(_ root: RoomFields) -> Bool {
+        guard let env = envelope(root) else { return true }
+        return !env.cueTimelineReadable { before, command, at in Self.replay(before, command, at) }
+    }
+
     func project(_ root: RoomFields) -> SpecialtyProjection? {
         guard let env = envelope(root), let state = Self.decode(env.state), let namesRaw = root["names"]?.arrayValue else { return nil }
         let names = namesRaw.prefix(state.playerCount).compactMap(\.stringValue)
@@ -184,7 +189,8 @@ struct NineBallRoomRules: SpecialtyRules {
             var snapshot = step.state
             snapshot.playerNames = names
             let timestamp = Date(timeIntervalSince1970: Double(at) / 1_000)
-            return (state, ScoreActionProjector.nineBall(events: step.events, state: snapshot, timestamp: timestamp))
+            return (state, ScoreActionProjector.nineBall(events: step.events, state: snapshot, timestamp: timestamp,
+                penaltyName: command["penaltyName"]?.stringValue))
         }
     }
 
@@ -204,13 +210,34 @@ struct NineBallRoomRules: SpecialtyRules {
         let expectedBreaker = wire["expectedBreakerPlayer"]?.roomInt
         guard expectedRound == nil || expectedRound == state.roundNumber,
               expectedBreaker == nil || expectedBreaker == state.breakerPlayer else { return nil }
+        let penaltyAmount = wire["penaltyAmount"]?.roomInt
+        let penaltyReceiver = wire["penaltyReceiver"]?.stringValue.flatMap(NineBallPenaltyReceiver.init(rawValue:))
+        let blackNine = wire["blackNine"]?.boolValue ?? false
+        func penaltyCommand(_ kind: NineBallChaseKind?) -> NineBallChaseIntent? {
+            guard let penaltyAmount, kind == .foul, let penaltyReceiver else { return nil }
+            return .penaltyFoul(player: player, amount: penaltyAmount, receiver: penaltyReceiver, blackNine: blackNine)
+        }
+        if penaltyAmount != nil {
+            let wireKind = wire["kind"]?.stringValue
+            guard wireKind == "ChaseEvent" || wireKind == "ChaseTransfer" else { return nil }
+        }
         switch wire["kind"]?.stringValue {
         case "ChaseEvent":
             guard let kind else { return nil }
-            command = .chaseEvent(player: player, kind: kind)
+            if penaltyAmount != nil {
+                guard let value = penaltyCommand(kind) else { return nil }
+                command = value
+            } else {
+                command = .chaseEvent(player: player, kind: kind)
+            }
         case "ChaseTransfer":
             guard let kind else { return nil }
-            command = .chaseTransfer(player: player, kind: kind, payer: wire["payerPlayer"]?.roomInt, continuePlayer: wire["continuePlayer"]?.roomInt)
+            if penaltyAmount != nil {
+                guard let value = penaltyCommand(kind) else { return nil }
+                command = value
+            } else {
+                command = .chaseTransfer(player: player, kind: kind, payer: wire["payerPlayer"]?.roomInt, continuePlayer: wire["continuePlayer"]?.roomInt)
+            }
         case "TournamentEvent":
             guard let kind else { return nil }
             command = .tournamentEvent(player: player, kind: kind)
