@@ -30,6 +30,8 @@ struct ThreePoolScoreboardView: View {
     @State private var pendingTransfer = false
     @State private var appearance = ScoreboardAppearanceSnapshot.current(styleID: ScoreboardStyleID(gameType: .eightBall))
     @State private var typographySession = ScoreboardTypographySession(styleID: ScoreboardStyleID(gameType: .eightBall))
+    @State private var restoredFromResume = false
+    @State private var didPlayOpeningDrawSound = false
 
     init(
         initialSetup: SportsSetupResult? = nil,
@@ -56,8 +58,10 @@ struct ThreePoolScoreboardView: View {
         var restoredRotation: RotationMatch?
         var restoredThree: ThreeEightMatch?
         var restoredFinishedAt: Date?
+        var resumedSession = false
 
         if let resumeId = initialResumeSessionId, let state = ManualResumeSessionStore.load(recordID: resumeId) {
+            resumedSession = true
             resolvedRecordID = state.recordId
             resolvedStart = state.startTime
             if let data = state.stateSnapshot,
@@ -107,6 +111,7 @@ struct ThreePoolScoreboardView: View {
         _startedAt = State(initialValue: resolvedStart)
         _finishedAt = State(initialValue: restoredFinishedAt)
         _showGameOver = State(initialValue: restoredFinishedAt != nil)
+        _restoredFromResume = State(initialValue: resumedSession)
     }
 
     var body: some View {
@@ -158,9 +163,11 @@ struct ThreePoolScoreboardView: View {
             onSetupConsumed?()
             registerScoreboardSync()
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+            playOpeningDrawSoundIfNeeded()
         }
         .onDisappear {
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
+            stopDrawSound()
         }
         .alert(
             NSLocalizedString("common_places_save_failed", value: "保存失败", comment: ""),
@@ -443,6 +450,7 @@ struct ThreePoolScoreboardView: View {
             Button {
                 if let next = try? match.advance() {
                     three = next
+                    playDrawSoundIfNeeded(next)
                     clearSelection()
                     persistRecord(finished: false)
                     publishSnapshot()
@@ -1006,8 +1014,32 @@ struct ThreePoolScoreboardView: View {
         } else {
             let rules = three?.rules ?? .standard
             three = ThreeEightMatch(id: recordID, start: startMs, names: names, rules: rules)
+            if let match = three { playDrawSoundIfNeeded(match) }
         }
         publishSnapshot()
+    }
+
+    // MARK: - Draw sound
+
+    /// 抽球开球音效，与鸿蒙 `SoundType.POOL_BREAK` 同一份资源。
+    /// 素材：Pool_Table_Break.WAV by AmberdeMeillon (CC0)，混合了合成的抽球与落位声。
+    /// https://freesound.org/people/AmberdeMeillon/sounds/443052/
+    private static let drawSoundName = "pool_break"
+
+    /// 只有随机分组五球会抽球；续赛恢复、撤销和按顺序分组都不播。
+    private func playDrawSoundIfNeeded(_ match: ThreeEightMatch) {
+        guard match.draws != nil else { return }
+        SoundManager.shared.playSound(Self.drawSoundName)
+    }
+
+    private func playOpeningDrawSoundIfNeeded() {
+        guard !restoredFromResume, !didPlayOpeningDrawSound, mode == .three, let match = three else { return }
+        didPlayOpeningDrawSound = true
+        playDrawSoundIfNeeded(match)
+    }
+
+    private func stopDrawSound() {
+        SoundManager.shared.stopIfPlaying([Self.drawSoundName])
     }
 
     private func exit() {
