@@ -271,6 +271,14 @@ public struct NineBallChaseState: Codable, Equatable, Sendable {
     public var rackFouls: [Int]
     public var isTournament: Bool { ruleVersion == 3 && config.ruleFamily == .tournament }
     public var usesRackRules: Bool { ruleVersion == 2 || ruleVersion == 3 }
+    /// Opening breaker selection is only offered before the first scoring
+    /// event or shot assignment in rack 1 of a rack-rule session.
+    public var canChooseOpeningBreaker: Bool {
+        usesRackRules && roundNumber == 1 && !finished && currentShooter == nil
+            && playerPoints.allSatisfy { $0 == 0 }
+            && playerCounts.allSatisfy { $0.allSatisfy { $0 == 0 } }
+            && rackFouls.allSatisfy { $0 == 0 }
+    }
     public var scoringKinds: [NineBallChaseKind] {
         if ruleVersion == 1 { return NineBallChaseKind.legacyKinds }
         if isTournament { return [.bigGold, .smallGold, .normalWin, .foul] }
@@ -408,6 +416,9 @@ public enum NineBallChaseIntent: Codable, Equatable, Sendable {
         }
     }
     case setBreaker(player: Int)
+    /// Local opening selection: updates both the current and configured
+    /// opening breaker. Room / linked peers continue using `setBreaker`.
+    case setOpeningBreaker(player: Int)
     case deltaTotal(player: Int, delta: Int)
     case adminSetTotals(left: Int, right: Int)
     case adminCorrect(playerNames: [String], playerPoints: [Int])
@@ -490,6 +501,13 @@ public struct NineBallChaseReducer: DomainReducer {
                 return .rejected(state: state, reason: "Invalid breaker")
             }
             next.breakerPlayer = player
+            return .init(state: next, events: [.breakerChanged(player: player)])
+        case .setOpeningBreaker(let player):
+            guard next.canChooseOpeningBreaker, (0..<next.playerCount).contains(player) else {
+                return .rejected(state: state, reason: "Opening breaker is no longer selectable")
+            }
+            next.breakerPlayer = player
+            next.initialBreakerPlayer = player
             return .init(state: next, events: [.breakerChanged(player: player)])
         case .deltaTotal(let player, let delta):
             guard (0 ..< next.playerCount).contains(player) else { return .rejected(state: state, reason: "Invalid player") }

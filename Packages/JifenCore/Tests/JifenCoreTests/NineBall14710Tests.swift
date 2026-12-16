@@ -180,6 +180,28 @@ struct NineBall14710Tests {
         #expect(!reducer.reduce(state: future, intent: .finishMatch, at: 1).accepted)
     }
 
+    @Test func openingBreakerIntentUpdatesConfiguredBreakerUntilFirstScore() throws {
+        let reducer = NineBallChaseReducer()
+        let initial = NineBallChaseState.initial(playerCount: 3, ruleVersion: 3, breakerPlayer: 0)
+        #expect(initial.canChooseOpeningBreaker)
+        let selected = reducer.reduce(state: initial, intent: .setOpeningBreaker(player: 2), at: 1)
+        #expect(selected.accepted)
+        #expect(selected.state.breakerPlayer == 2 && selected.state.initialBreakerPlayer == 2)
+        #expect(selected.state.canChooseOpeningBreaker)
+
+        let scored = reducer.reduce(state: selected.state, intent: .deltaTotal(player: 0, delta: 1), at: 2).state
+        #expect(!scored.canChooseOpeningBreaker)
+        #expect(!reducer.reduce(state: scored, intent: .setOpeningBreaker(player: 1), at: 3).accepted)
+        let reset = reducer.reduce(state: scored, intent: .resetScores, at: 4).state
+        #expect(reset.breakerPlayer == 2 && reset.initialBreakerPlayer == 2)
+        #expect(reset.canChooseOpeningBreaker)
+
+        #expect(!reducer.reduce(state: initial, intent: .setOpeningBreaker(player: 3), at: 5).accepted)
+        #expect(!reducer.reduce(state: NineBallChaseState.initial(ruleVersion: 1), intent: .setOpeningBreaker(player: 1), at: 6).accepted)
+        let encoded = try JSONEncoder().encode(NineBallChaseIntent.setOpeningBreaker(player: 1))
+        #expect(try JSONDecoder().decode(NineBallChaseIntent.self, from: encoded) == .setOpeningBreaker(player: 1))
+    }
+
     @Test func invalidTransfersLeaveStateUnchanged() {
         let state = NineBallChaseState.initial(playerCount: 3)
         let intents: [NineBallChaseIntent] = [

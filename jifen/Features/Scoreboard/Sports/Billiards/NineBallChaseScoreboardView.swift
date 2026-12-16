@@ -85,6 +85,7 @@ enum NineBallScoreboardLayerZIndex {
     static let chaseDialog: Double = 30
     static let transferDialog: Double = 40
     static let breakerPicker: Double = 45
+    static let openingBreaker: Double = 47
     static let breakerIntro: Double = 50
     static let toast: Double = 100
 }
@@ -127,6 +128,9 @@ struct NineBallChaseScoreboardView: View {
     @State private var showBreakerIntro = false
     @State private var exitConfirmDeadline: Date?
     @State private var showToast: Bool
+    @State private var showOpeningBreakerDialog = false
+    @State private var openingBreakerEligible = false
+    @State private var openingBreakerTask: Task<Void, Never>?
     @State private var toastMessage: String
     @State private var chromeVisible = true
     @State private var immersiveGeneration = 0
@@ -144,7 +148,12 @@ struct NineBallChaseScoreboardView: View {
     }
 
     private var hasChaseDialog: Bool {
-        activeChasePlayer != nil || pendingTransfer != nil || showBreakerPicker || showBreakerIntro
+        activeChasePlayer != nil || pendingTransfer != nil || showBreakerPicker
+            || showOpeningBreakerDialog || showBreakerIntro
+    }
+
+    private var canShowOpeningBreakerCue: Bool {
+        openingBreakerEligible && !showEditPanel && !scoringLocked && state.canChooseOpeningBreaker
     }
 
     private var shouldShowChrome: Bool {
@@ -294,6 +303,11 @@ struct NineBallChaseScoreboardView: View {
             ?? scene?.windows.first?.safeAreaInsets
             ?? .zero
     }
+        _openingBreakerEligible = State(initialValue: room == nil
+            && initialResumeSessionId == nil
+            && initialSetup?.linkedWatchSessionId == nil
+            && initialSetup?.startOnWatch != true
+            && initial.ruleVersion >= 2)
 
     private func nineBallGridRows(containerSize: CGSize) -> [[Int]] {
         ScoreboardPlayerGridLayout.nineBallRows(
@@ -533,6 +547,15 @@ struct NineBallChaseScoreboardView: View {
             guard room == nil, !scoringLocked,
                   NineBallUndoPolicy.isAllowed(
                     finished: state.finished,
+            if showOpeningBreakerDialog {
+                NineBallOpeningBreakerDialog(
+                    names: (0..<state.playerCount).map(playerName),
+                    breaker: state.breakerPlayer
+                ) { player in
+                    chooseOpeningBreaker(player)
+                }
+                .zIndex(NineBallScoreboardLayerZIndex.openingBreaker)
+            }
                     gameOverPresented: showGameOverDialog
                   ),
                   !showEditPanel,
@@ -600,6 +623,13 @@ struct NineBallChaseScoreboardView: View {
         .onChange(of: state.finished) { _, finished in
             guard room == nil else { return }
             if finished {
+            if openingBreakerEligible, !showBreakerIntro {
+                scheduleOpeningBreakerPicker()
+            }
+        }
+        .onDisappear {
+            openingBreakerTask?.cancel()
+            openingBreakerTask = nil
                 showGameOverDialog = true
             }
         }
@@ -611,6 +641,7 @@ struct NineBallChaseScoreboardView: View {
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         }
         .onChange(of: sessionStore.persistenceFailureSignal) { _, signal in
+        .onChange(of: showOpeningBreakerDialog) { _, _ in updateImmersiveForBlocking() }
             if signal > 0 {
                 showNineBallToast(NSLocalizedString("scoreboard_save_failed", value: "保存失败，请稍后重试", comment: ""))
             }
@@ -632,6 +663,11 @@ struct NineBallChaseScoreboardView: View {
                 pendingTransfer = nil
                 correctingSmallGoldPayer = false
                 showBreakerPicker = false
+            if !newState.canChooseOpeningBreaker {
+                openingBreakerTask?.cancel()
+                openingBreakerTask = nil
+                showOpeningBreakerDialog = false
+            }
                 showBreakerIntro = remote.usesRackRules && !UserDefaults.standard.bool(forKey: "nineBall14710BreakerIntroSeen")
                 showEditPanel = false
             }
@@ -766,13 +802,28 @@ struct NineBallChaseScoreboardView: View {
                     } else {
                         HStack(spacing: compact ? 6 : 8) {
                             if state.usesRackRules {
-                                Image("ic_snooker_cue")
-                                    .renderingMode(.template)
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: compact ? 18 : 24, height: compact ? 18 : 24)
-                                    .opacity(player == state.breakerPlayer ? 1 : 0)
-                                    .accessibilityHidden(true)
+                                if player == state.breakerPlayer, canShowOpeningBreakerCue {
+                                    Button {
+                                        openOpeningBreakerPicker()
+                                    } label: {
+                                        Image("ic_snooker_cue")
+                                            .renderingMode(.template)
+                                            .resizable()
+                                            .scaledToFit()
+                                            .frame(width: compact ? 18 : 24, height: compact ? 18 : 24)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(NSLocalizedString("nine_ball_opening_breaker_title", value: "首局谁开球？", comment: ""))
+                                    .accessibilityIdentifier("nine_opening_breaker_cue_\(player)")
+                                } else {
+                                    Image("ic_snooker_cue")
+                                        .renderingMode(.template)
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(width: compact ? 18 : 24, height: compact ? 18 : 24)
+                                        .opacity(player == state.breakerPlayer ? 1 : 0)
+                                        .accessibilityHidden(true)
+                                }
                             }
                             Text(playerName(player))
                                 .minimumScaleFactor(0.6)
@@ -1129,8 +1180,14 @@ struct NineBallChaseScoreboardView: View {
             VStack(spacing: 8) {
                 ForEach(0..<state.playerCount, id: \.self) { player in
                     Button {
-                        send(NineBallChaseIntent.setBreaker(player: player)
-                            .checkingRack(roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer))
+                        if openingBreakerEligible, state.canChooseOpeningBreaker {
+                            if player != state.breakerPlayer {
+                                send(.setOpeningBreaker(player: player))
+                            }
+                        } else {
+                            send(NineBallChaseIntent.setBreaker(player: player)
+                                .checkingRack(roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer))
+                        }
                         showBreakerPicker = false
                     } label: {
                         HStack {
@@ -1151,6 +1208,9 @@ struct NineBallChaseScoreboardView: View {
         }
     }
 
+                if openingBreakerEligible {
+                    scheduleOpeningBreakerPicker()
+                }
     private func nineBallTransferDialog(_ pending: NineBallPendingTransfer) -> some View {
         let preview = NineBallChaseReducer().reduce(state: state, intent: pending.intent, at: 0)
         let deltas = (0..<state.playerCount).map { preview.state.playerPoints[$0] - state.playerPoints[$0] }
@@ -1860,6 +1920,35 @@ struct NineBallChaseScoreboardView: View {
                 reducer: NineBallChaseReducer(),
                 participants: activeNames.indices.map {
                     .init(id: "player_\($0 + 1)", name: activeNames[$0], role: "player")
+    private func scheduleOpeningBreakerPicker() {
+        openingBreakerTask?.cancel()
+        openingBreakerTask = nil
+        guard openingBreakerEligible, room == nil, state.canChooseOpeningBreaker else { return }
+        openingBreakerTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            guard !Task.isCancelled, openingBreakerEligible, state.canChooseOpeningBreaker,
+                  !showBreakerIntro, !showOpeningBreakerDialog, !showMenu, !showEditPanel,
+                  !showRules, !showGameOverDialog, !showDisplaySettings else { return }
+            openOpeningBreakerPicker()
+        }
+    }
+
+    private func openOpeningBreakerPicker() {
+        guard openingBreakerEligible, room == nil, state.canChooseOpeningBreaker,
+              !showOpeningBreakerDialog else { return }
+        openingBreakerTask?.cancel()
+        openingBreakerTask = nil
+        showOpeningBreakerDialog = true
+    }
+
+    private func chooseOpeningBreaker(_ player: Int) {
+        guard showOpeningBreakerDialog else { return }
+        if openingBreakerEligible, state.canChooseOpeningBreaker, player != state.breakerPlayer {
+            send(.setOpeningBreaker(player: player))
+        }
+        showOpeningBreakerDialog = false
+    }
+
                 },
                 startedAt: newStartedAt,
                 recordID: newRecordID
@@ -1883,7 +1972,13 @@ struct NineBallChaseScoreboardView: View {
                 pendingTransfer = nil
                 correctingSmallGoldPayer = false
                 showBreakerPicker = false
-                showBreakerIntro = freshState.usesRackRules && !UserDefaults.standard.bool(forKey: "nineBall14710BreakerIntroSeen")
+                showOpeningBreakerDialog = false
+                let introWillShow = freshState.usesRackRules && !UserDefaults.standard.bool(forKey: "nineBall14710BreakerIntroSeen")
+                showBreakerIntro = introWillShow
+                openingBreakerEligible = room == nil && freshState.ruleVersion >= 2
+                if openingBreakerEligible, !introWillShow {
+                    scheduleOpeningBreakerPicker()
+                }
                 showEditPanel = false
                 manualFinishRequested = false
                 showGameOverDialog = false
@@ -2063,3 +2158,174 @@ private extension String {
 private extension Array {
     subscript(safe index: Index) -> Element? { indices.contains(index) ? self[index] : nil }
 }
+private struct NineBallOpeningBreakerDialog: View {
+    let names: [String]
+    let breaker: Int
+    let choose: (Int) -> Void
+    @State private var selected: Int
+    @State private var result: Int?
+    @State private var highlighted: Int?
+    @State private var task: Task<Void, Never>?
+
+    private let breakerGreen = Color(hex: "2F8542")
+
+    init(names: [String], breaker: Int, choose: @escaping (Int) -> Void) {
+        self.names = names
+        self.breaker = breaker
+        self.choose = choose
+        _selected = State(initialValue: min(max(0, breaker), max(0, names.count - 1)))
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.55)
+                .ignoresSafeArea()
+            ScrollView {
+                Group {
+                    if let result {
+                        resultContent(result)
+                    } else {
+                        choicesContent
+                    }
+                }
+                .padding(names.count == 3 ? 16 : 20)
+                .frame(maxWidth: 340)
+                .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("nine_opening_breaker_dialog")
+            }
+            .scrollIndicators(.hidden)
+        }
+        .onDisappear {
+            task?.cancel()
+            task = nil
+        }
+    }
+
+    private var choicesContent: some View {
+        VStack(spacing: 14) {
+            Text(NSLocalizedString("nine_ball_opening_breaker_title", value: "首局谁开球？", comment: ""))
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: names.count == 3 ? 1 : 2),
+                spacing: 8
+            ) {
+                ForEach(Array(names.enumerated()), id: \.offset) { index, name in
+                    Button {
+                        guard highlighted == nil else { return }
+                        selected = index
+                    } label: {
+                        Text(name)
+                            .font(.system(size: 15))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .padding(.horizontal, 10)
+                            .background(
+                                highlighted == index ? breakerGreen : Color.white.opacity(0.1),
+                                in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            )
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .stroke(
+                                        highlighted == nil && index == selected
+                                            ? Color(hex: "83DA98") : Color.clear,
+                                        lineWidth: 1
+                                    )
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(name)
+                    .accessibilityAddTraits(index == (highlighted ?? selected) ? .isSelected : [])
+                    .accessibilityIdentifier("nine_opening_breaker_\(index)")
+                }
+            }
+            HStack(spacing: 8) {
+                Button(NSLocalizedString("nine_ball_opening_breaker_random", value: "随机选一人", comment: "")) {
+                    drawBreaker()
+                }
+                .font(.system(size: 15))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(Color.white.opacity(0.1), in: Capsule())
+                .buttonStyle(.plain)
+                .disabled(highlighted != nil)
+                .accessibilityIdentifier("nine_opening_breaker_random")
+
+                Button(NSLocalizedString("ok", value: "确定", comment: "")) {
+                    confirm()
+                }
+                .font(.system(size: 15))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(breakerGreen, in: Capsule())
+                .buttonStyle(.plain)
+                .disabled(highlighted != nil)
+                .accessibilityIdentifier("nine_opening_breaker_confirm")
+            }
+        }
+    }
+
+    private func resultContent(_ player: Int) -> some View {
+        VStack(spacing: 14) {
+            Text(names[safe: player] ?? "")
+                .font(.system(size: 32, weight: .bold))
+                .foregroundStyle(.white)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 8) {
+                Image("ic_snooker_cue")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 26, height: 26)
+                Text(NSLocalizedString("nine_ball_opening_breaker_break", value: "开球", comment: ""))
+                    .font(.system(size: 20, weight: .medium))
+            }
+            .foregroundStyle(Color(hex: "83DA98"))
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("nine_opening_breaker_result")
+    }
+
+    private func drawBreaker() {
+        guard result == nil, highlighted == nil, names.count >= 2 else { return }
+        let order = names.count == 4 ? [0, 1, 3, 2] : Array(names.indices)
+        let winner = Int.random(in: 0..<order.count)
+        task?.cancel()
+        task = Task { @MainActor in
+            for step in 0...10 {
+                guard !Task.isCancelled else { return }
+                let remaining = 10 - step
+                highlighted = order[(winner + order.count - remaining % order.count) % order.count]
+                if remaining == 0 {
+                    try? await Task.sleep(nanoseconds: 160_000_000)
+                    break
+                }
+                try? await Task.sleep(nanoseconds: UInt64(65 + step * 10) * 1_000_000)
+            }
+            guard !Task.isCancelled else { return }
+            result = winner
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard !Task.isCancelled else { return }
+            choose(winner)
+        }
+    }
+
+    private func confirm() {
+        guard result == nil, highlighted == nil else { return }
+        let player = selected
+        result = player
+        task?.cancel()
+        task = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard !Task.isCancelled else { return }
+            choose(player)
+        }
+    }
+}
+

@@ -2580,6 +2580,9 @@
 "nine_ball_breaker_intro_message" = "The cue marks the rack breaker, not the current shooter.";
 "nine_ball_handoff_summary_format" = "%1$@ hands over; %2$@ continues";
 "nine_ball_breaker_changed_format" = "%@ is now the rack breaker";
+"nine_ball_opening_breaker_title" = "Who breaks first?";
+"nine_ball_opening_breaker_random" = "Pick at random";
+"nine_ball_opening_breaker_break" = "Break";
 "nine_ball_state_changed_retry" = "The match has changed. Select the result again.";
 
 /* Nine-ball rule presets v3. New non-Chinese guide text uses English. */

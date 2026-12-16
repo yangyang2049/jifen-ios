@@ -2579,6 +2579,9 @@
 "nine_ball_breaker_intro_message" = "球杆标记表示本局开球人，不代表当前击球人。";
 "nine_ball_handoff_summary_format" = "%1$@让杆，%2$@继续击球";
 "nine_ball_breaker_changed_format" = "本局改为%@开球";
+"nine_ball_opening_breaker_title" = "首局谁开球？";
+"nine_ball_opening_breaker_random" = "随机选一人";
+"nine_ball_opening_breaker_break" = "开球";
 "nine_ball_state_changed_retry" = "对局已更新，请重新选择";
 
 /* Nine-ball rule presets v3. New non-Chinese guide text uses English. */

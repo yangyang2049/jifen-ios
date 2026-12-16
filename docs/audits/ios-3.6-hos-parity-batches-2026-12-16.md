@@ -19,7 +19,7 @@
 | B01 | 跨端房间回放兼容：斯诺克特殊进球、九球自定义罚分字段 | 修复/地基 | — | S | ✅ |
 | B02 | 协同计分待确认操作持久化与幂等恢复 | 修复/地基 | — | M | ✅ |
 | B03 | 普通台球计分房间（补齐 `billiards`，34/34） | 全新功能 | B01 | M | ✅ |
-| B04 | 九球首局开球人选择 | 全新功能 | — | S | ⬜ |
+| B04 | 九球首局开球人选择 | 全新功能 | — | S | ✅ |
 | B05 | 九球自定义罚分规则（黑九、名称、金额、收款方） | 全新功能 | B01 | M | ⬜ |
 | B06 | 九球逐杆记录与复盘（民间 4/6/9 球） | 全新功能 | B05 | L | ⬜ |
 | B07 | 掼蛋 / 升级多局系列赛（`cardSeries`） | 全新功能 | — | L | ⬜ |
@@ -184,4 +184,5 @@
 | --- | --- | --- | --- | --- |
 | B01 | 2026-12-16 | `b4cdc50c` | JifenCore 474 单测通过；NativeCueRoomTests 11 通过；ScoreboardCatalog/BookingStartPersistence/ResumeSessionLifecycle 124 通过；`localize.py validate --all --require-reviewed` 通过 | 已按批次规则单独提交；斯诺克特殊进球、九球罚分回放、不可回放时间线只读拦截、新增文案 47 语言 |
 | B02 | 2026-12-16 | `4c36976e` | `CoScoringPendingJournalTests` 10 通过；`CoScoringProtocolTests`、`CoScoringS1ProtocolTests`、`LocalizationIntegrityTests`、`NativeCueRoomTests` 回归通过；`localize.py validate --all --require-reviewed` 无阻塞 | 待确认操作日志 + 三桥接幂等恢复 + 核对入口 + 4 文案 47 语言；已按批次规则单独提交 |
-| B03 | 2026-12-16 | 待提交 | JifenCore 475 通过；`CoScoringS1ProtocolTests` 18 通过（含台球新局/旧局 `winningScore` 夹具）；`CoScoringProtocolTests` 18、`GroupBilliardsTests` 15、`SportsSetupDraftTests` 34 通过 | 台球接入 S1 线项目协议（34/34）；新局自由计数，旧局仅有效 `winningScore`（1…99）恢复抢局并自动结束；板内邀请/房间读写/投屏/记录链路；未做真机联调 |
+| B03 | 2026-12-16 | `1a2fa791` | JifenCore 475 通过；`CoScoringS1ProtocolTests` 18 通过（含台球新局/旧局 `winningScore` 夹具）；`CoScoringProtocolTests` 18、`GroupBilliardsTests` 15、`SportsSetupDraftTests` 34 通过 | 台球接入 S1 线项目协议（34/34）；新局自由计数，旧局仅有效 `winningScore`（1…99）恢复抢局并自动结束；板内邀请/房间读写/投屏/记录链路；未做真机联调 |
+| B04 | 2026-12-16 | 待提交 | JifenCore 476 通过（新增开球人 reducer/Codable 用例）；app 构建与 `CoScoringS1ProtocolTests` 18 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 新局规则 v2+ 进板 1.2s 弹首局开球人选择（点人/随机/沿用/点球杆再选）；续赛、小组、房间、手表联动不弹；`setOpeningBreaker` 同步更新 initialBreakerPlayer，重置后沿用；3 文案 47 语言 |
