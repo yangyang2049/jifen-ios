@@ -20,7 +20,12 @@ struct CoScoringRoomHomeView: View {
     @State private var pendingAction: PendingAction?
     @State private var displaySession: RemoteDisplaySession?
     @State private var showDisplay = false
-    @State private var endedNotice: String?
+    private enum LandingNotice {
+        case ended
+        case left
+    }
+
+    @State private var endedNotice: LandingNotice?
     @State private var showEndConfirmation = false
     @State private var showLeaveConfirmation = false
     @State private var showReturnToRoom = false
@@ -88,7 +93,7 @@ struct CoScoringRoomHomeView: View {
             Button(NSLocalizedString("co_score_end_room", value: "结束房间", comment: ""), role: .destructive) {
                 Task {
                     if await session.endRoom() {
-                        endedNotice = NSLocalizedString("co_score_ended", value: "房间已结束", comment: "")
+                        endedNotice = .ended
                     }
                 }
             }
@@ -121,10 +126,18 @@ struct CoScoringRoomHomeView: View {
         }
         .interactiveDismissDisabled(session.isGuest || showEndConfirmation || showLeaveConfirmation)
         .onChange(of: session.isActive) { _, active in
-            if !active {
+            if active {
+                endedNotice = nil
+            } else {
                 showEndConfirmation = false
                 showLeaveConfirmation = false
             }
+        }
+        .onChange(of: session.lastServerEndedRoomID) { _, roomID in
+            guard roomID != nil, !session.isActive else { return }
+            closePresentedBoard()
+            joinFormVisible = false
+            endedNotice = .ended
         }
         .sheet(isPresented: $showLoginSheet, onDismiss: consumePendingAction) {
             AccountLoginSheet()
@@ -160,7 +173,7 @@ struct CoScoringRoomHomeView: View {
                 Task {
                     if await session.leaveRoom() {
                         closePresentedBoard()
-                        endedNotice = NSLocalizedString("co_score_left", value: "已退出房间", comment: "")
+                        endedNotice = .left
                     }
                 }
             }
@@ -216,14 +229,21 @@ struct CoScoringRoomHomeView: View {
     private var landing: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 12) {
-                if let endedNotice {
-                    Text(endedNotice)
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(Theme.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("co_score_ended_notice")
+                if !joinFormVisible {
+                    if endedNotice == .ended {
+                        roomEndedBanner
+                    } else if endedNotice == .left {
+                        Text(NSLocalizedString("co_score_left", value: "已退出房间", comment: ""))
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(Theme.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("co_score_ended_notice")
+                    }
                 }
 
+                if !joinFormVisible {
+                    ScoreSyncIllustration(scene: .room)
+                }
                 introCard
 
                 if let recovery = session.recovery {
@@ -232,11 +252,13 @@ struct CoScoringRoomHomeView: View {
 
                 if joinFormVisible {
                     joinFormCard
+                        .task { codeFocused = true }
                 } else {
+                    createButton
                     joinToggleButton
                 }
 
-                if let errorText {
+                if !joinFormVisible, let errorText {
                     Text(errorText)
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.destructiveText)
@@ -250,41 +272,41 @@ struct CoScoringRoomHomeView: View {
             .frame(maxWidth: Theme.secondaryPageContentMaxWidth)
             .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var roomEndedBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "info.circle")
+                .font(.system(size: 19))
+                .accessibilityHidden(true)
+            Text(NSLocalizedString("co_score_ended", value: "房间已结束", comment: ""))
+                .font(.system(size: 16, weight: .semibold))
+                .accessibilityIdentifier("co_score_ended_notice")
+        }
+        .foregroundStyle(Theme.accentForeground)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        .background(Theme.tintedFill(Theme.accentColor, lightAlpha: 0.10, darkAlpha: 0.18),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var introCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: "macbook.and.iphone")
-                    .font(.system(size: 19, weight: .regular))
-                    .foregroundStyle(Theme.primary)
-                Text(NSLocalizedString("scoring_room_lead_title", value: "如何使用计分房间", comment: ""))
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                Spacer(minLength: 0)
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { introExpanded.toggle() }
-                } label: {
-                    Text(introExpanded
-                        ? NSLocalizedString("co_score_intro_collapse", value: "收起", comment: "")
-                        : NSLocalizedString("co_score_intro_expand", value: "展开说明", comment: ""))
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.primary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("co_score_intro_toggle")
-            }
-            Text(NSLocalizedString(
+        DisplayConnectionIntroCard(
+            title: NSLocalizedString("scoring_room_lead_title", value: "如何使用计分房间", comment: ""),
+            overview: NSLocalizedString(
                 "scoring_room_lead_hint",
                 value: "用 6 位房间码，让计分和看比分的设备连到同一块记分板。",
                 comment: ""
-            ))
-            .font(.system(size: 13))
-            .lineSpacing(4)
-            .foregroundStyle(Theme.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-
-            if introExpanded {
+            ),
+            expandTitle: NSLocalizedString("co_score_intro_expand", value: "展开说明", comment: ""),
+            collapseTitle: NSLocalizedString("co_score_intro_collapse", value: "收起", comment: ""),
+            expanded: $introExpanded,
+            icon: "HomeRoomIcon",
+            toggleIdentifier: "co_score_intro_toggle"
+        ) {
+            VStack(alignment: .leading, spacing: 8) {
                 Divider().foregroundStyle(Theme.divider)
                 introSection(
                     heading: NSLocalizedString("scoring_room_role_host", value: "房主", comment: ""),
@@ -319,7 +341,7 @@ struct CoScoringRoomHomeView: View {
                 HStack(alignment: .top, spacing: 8) {
                     Text("•")
                         .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Theme.primary)
+                        .foregroundStyle(Theme.accentForeground)
                     Text(step)
                         .font(.system(size: 13))
                         .lineSpacing(4)
@@ -338,7 +360,7 @@ struct CoScoringRoomHomeView: View {
             Text(recovery.shortCode)
                 .font(.system(size: 22, weight: .bold))
                 .kerning(2)
-                .foregroundStyle(Theme.primary)
+                .foregroundStyle(Theme.accentForeground)
             if let gameType = recovery.gameType {
                 HStack(spacing: 8) {
                     Text(CoScoringProjectSupport.displayName(gameType))
@@ -423,8 +445,7 @@ struct CoScoringRoomHomeView: View {
         }
         .buttonStyle(.plain)
         .background(Theme.primary, in: Capsule())
-        .disabled(busy || joinFormVisible)
-        .opacity(joinFormVisible ? 0.55 : 1)
+        .disabled(busy)
         .accessibilityIdentifier("co_score_create_button")
     }
 
@@ -502,7 +523,7 @@ struct CoScoringRoomHomeView: View {
             } label: {
                 Text(NSLocalizedString("scoring_room_join_watch", value: "只看比分", comment: ""))
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(codeInput.count == 6 ? Theme.primary : Theme.textTertiary)
+                    .foregroundStyle(codeInput.count == 6 ? Theme.accentForeground : Theme.textTertiary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 46)
                     .overlay(Capsule().strokeBorder(codeInput.count == 6 ? Theme.primary : Theme.divider, lineWidth: 1))
@@ -512,6 +533,7 @@ struct CoScoringRoomHomeView: View {
             .accessibilityIdentifier("co_score_join_display")
 
             Button {
+                codeFocused = false
                 joinFormVisible = false
                 codeInput = ""
                 errorText = nil
@@ -657,6 +679,7 @@ struct CoScoringRoomContent: View {
 
     @State private var showProjectPicker = false
     @State private var projectPickerMatchID: String?
+    @State private var projectPickedFromSheet: GameType?
     @State private var pickerProjectRevision: Int?
     @State private var setupItem: ScoreboardSetupItem?
     @State private var boardRequested = false
@@ -677,6 +700,16 @@ struct CoScoringRoomContent: View {
     private var isHost: Bool { room?.role == .host }
     private var waitingGuest: Bool { room?.role == .guest && room?.started != true }
 
+    private var roomProjectTypes: [GameType] {
+        GameCatalog.newGameDialogGameTypes.filter {
+            CoScoringProjectSupport.collaborativeGameTypes.contains($0.canonicalScoreboardIdentifier)
+        }
+    }
+
+    private var recentRoomProjects: [GameType] {
+        session.recentStartedProjectGameTypes(available: roomProjectTypes)
+    }
+
     var body: some View {
         Group {
             if waitingGuest {
@@ -685,21 +718,16 @@ struct CoScoringRoomContent: View {
                 roomScroll
             }
         }
-        .sheet(isPresented: $showProjectPicker) {
+        .sheet(isPresented: $showProjectPicker, onDismiss: openProjectPickedFromSheet) {
             NewGameDialogView(
                 onSelect: { _, _, gameType in
+                    projectPickedFromSheet = gameType
                     showProjectPicker = false
                 },
                 sourcePage: .home,
-                scoreGameTypesOverride: GameCatalog.newGameDialogGameTypes.filter { CoScoringProjectSupport.collaborativeGameTypes.contains($0.canonicalScoreboardIdentifier) },
+                scoreGameTypesOverride: roomProjectTypes,
                 showsTimerTab: false,
-                recentGameType: session.lastStartedProjectGameType(),
-                onRecentSelected: { gameType in
-                    // sheet 正在 dismiss：延后一帧到父级再挂 Setup，避免呈现顺序丢失。
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                        setupItem = ScoreboardSetupItem(gameType: gameType)
-                    }
-                }
+                recentGameTypes: recentRoomProjects
             )
             .presentationDetents([.medium, .large])
         }
@@ -798,7 +826,7 @@ struct CoScoringRoomContent: View {
                 if let toast = copiedToast {
                     Text(toast)
                         .font(.system(size: 13))
-                        .foregroundStyle(Theme.primary)
+                        .foregroundStyle(Theme.accentForeground)
                         .frame(maxWidth: .infinity)
                 }
                 if let error = session.errorMessage {
@@ -831,7 +859,7 @@ struct CoScoringRoomContent: View {
                 Text(CoScoreRoomCode.sixDigits(room?.shortCode))
                     .font(.system(size: 30, weight: .bold))
                     .kerning(2)
-                    .foregroundStyle(Theme.primary)
+                    .foregroundStyle(Theme.accentForeground)
                     .lineLimit(1)
                     .accessibilityIdentifier("co_score_room_code")
                 if isHost {
@@ -847,7 +875,7 @@ struct CoScoringRoomContent: View {
                     } label: {
                         Image(systemName: "doc.on.doc")
                             .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(Theme.primary)
+                            .foregroundStyle(Theme.accentForeground)
                             .frame(width: 40, height: 40)
                     }
                     .buttonStyle(.plain)
@@ -873,7 +901,7 @@ struct CoScoringRoomContent: View {
                 } else {
                     Text(NSLocalizedString("scoring_room_role_display", value: "只看比分", comment: ""))
                         .font(.system(size: 13))
-                        .foregroundStyle(Theme.primary)
+                        .foregroundStyle(Theme.accentForeground)
                 }
             }
             Text(copiedToast ?? NSLocalizedString("scoring_room_help", value: "输入房间码看实时比分。", comment: ""))
@@ -1134,15 +1162,7 @@ struct CoScoringRoomContent: View {
     private var actions: some View {
         VStack(spacing: 10) {
             if isHost {
-                if room?.started != true {
-                    primaryAction(
-                        NSLocalizedString("scoring_room_start_scoring", value: "开始计分", comment: ""),
-                        identifier: "co_score_start_project"
-                    ) {
-                        showStartPicker()
-                    }
-                    .disabled(session.isBusy)
-                } else {
+                if room?.started == true {
                     primaryAction(
                         NSLocalizedString("scoring_room_continue_scoring", value: "继续计分", comment: ""),
                         identifier: "co_score_open_board"
@@ -1150,19 +1170,9 @@ struct CoScoringRoomContent: View {
                         openBoard()
                     }
                     .disabled(session.snapshot?.projectState == nil || session.isBusy)
-                    if session.canRestartProject {
-                        Button(action: showStartPicker) {
-                            Text("scoring_room_start_new_scoring")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(Theme.primary)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 48)
-                                .overlay(Capsule().strokeBorder(Theme.primary.opacity(0.65), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(session.isBusy)
-                        .accessibilityIdentifier("co_score_restart_project")
-                    }
+                }
+                if room?.started != true || session.canRestartProject {
+                    startProjectAction(restarting: room?.started == true)
                 }
 
                 Button(action: onExitRequested) {
@@ -1280,11 +1290,87 @@ struct CoScoringRoomContent: View {
         }
     }
 
-    private func showStartPicker() {
+    @ViewBuilder
+    private func startProjectAction(restarting: Bool) -> some View {
+        let title = restarting ? NSLocalizedString("scoring_room_start_new_scoring", comment: "")
+            : NSLocalizedString("scoring_room_start_scoring", comment: "")
+        let identifier = restarting ? "co_score_restart_project" : "co_score_start_project"
+        if let last = recentRoomProjects.first {
+            let foreground = restarting ? Theme.accentForeground : Color.white
+            let pickerWidth: CGFloat = 52
+            let separatorWidth: CGFloat = 1
+            HStack(spacing: 0) {
+                Button {
+                    openStartProject(last)
+                } label: {
+                    VStack(spacing: 2) {
+                        Text(title).font(.footnote)
+                        Text(getGameName(type: last)).font(.subheadline.weight(.semibold))
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 10)
+                    .padding(.leading, pickerWidth + separatorWidth)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier(identifier)
+                Rectangle()
+                    .fill(foreground.opacity(0.4))
+                    .frame(width: separatorWidth, height: 24)
+                    .accessibilityHidden(true)
+                Button {
+                    openStartProject()
+                } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(width: pickerWidth, height: 52)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text("dialog_new_game_title"))
+                .accessibilityIdentifier("co_score_choose_project")
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(foreground)
+            .background(restarting ? Color.clear : Theme.primary, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.primary.opacity(0.65), lineWidth: restarting ? 1 : 0))
+            .clipShape(Capsule())
+            .disabled(session.isBusy)
+        } else if restarting {
+            Button { openStartProject() } label: {
+                Text(title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.accentForeground)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .contentShape(Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.primary.opacity(0.65), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .disabled(session.isBusy)
+            .accessibilityIdentifier(identifier)
+        } else {
+            primaryAction(title, identifier: identifier) { openStartProject() }
+                .disabled(session.isBusy)
+        }
+    }
+
+    private func openStartProject(_ gameType: GameType? = nil) {
         guard let room, isHost, !session.isBusy, !room.started || session.canRestartProject else { return }
         projectPickerMatchID = room.matchId
         pickerProjectRevision = room.started ? session.snapshot?.projectStartRevision : nil
-        showProjectPicker = true
+        if let gameType {
+            setupItem = ScoreboardSetupItem(gameType: gameType)
+        } else {
+            projectPickedFromSheet = nil
+            showProjectPicker = true
+        }
+    }
+
+    private func openProjectPickedFromSheet() {
+        defer { projectPickedFromSheet = nil }
+        guard let gameType = projectPickedFromSheet, let room, projectPickerMatchID == room.matchId,
+              !session.isBusy, room.role == .host else { return }
+        setupItem = ScoreboardSetupItem(gameType: gameType)
     }
 
     @discardableResult
@@ -1302,48 +1388,16 @@ struct CoScoringRoomContent: View {
     @ViewBuilder
     private var joinBanner: some View {
         if let notice = session.joinBanner {
-            VStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    Image(systemName: "person.badge.plus")
-                        .foregroundStyle(.white)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(notice.name)
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(.white)
-                        Text(NSLocalizedString("scoring_room_notice_joined", value: "已加入，可以看比分", comment: ""))
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white)
-                    }
-                    Spacer(minLength: 0)
-                    Button { session.dismissJoinBanner() } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 28, height: 28)
-                    }
-                    .buttonStyle(.plain)
+            CoScoringJoinNoticeCard(
+                notice: notice,
+                landscape: false,
+                onDismiss: { session.dismissJoinBanner() },
+                onGrant: {
+                    session.dismissJoinBanner()
+                    grantFromNotice(notice, confirmed: false)
                 }
-                HStack(spacing: 8) {
-                    Button {
-                        session.dismissJoinBanner()
-                    } label: {
-                        bannerAction(NSLocalizedString("scoring_room_notice_view", value: "只看比分", comment: ""), filled: false)
-                    }
-                    .buttonStyle(.plain)
-                    Button {
-                        session.dismissJoinBanner()
-                        grantFromNotice(notice, confirmed: false)
-                    } label: {
-                        bannerAction(NSLocalizedString("scoring_room_notice_score", value: "一起计分", comment: ""), filled: true)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(notice.writeAllowed)
-                }
-            }
-            .padding(14)
-            .foregroundStyle(.white)
-                .background(Theme.primaryDark, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+            )
+            .frame(maxWidth: 368)
             .padding(.horizontal, Theme.pageHorizontalInset)
             .padding(.top, 8)
             .transition(.move(edge: .top).combined(with: .opacity))
@@ -2578,8 +2632,115 @@ private struct CoScoringNoticeFrameKey: PreferenceKey {
     }
 }
 
+private struct CoScoringJoinNoticeCard: View {
+    let notice: CoScoreGuestJoined
+    let landscape: Bool
+    var openRoom: (() -> Void)? = nil
+    let onDismiss: () -> Void
+    let onGrant: () -> Void
+
+    private let actionGreen = Color(hex: "176646")
+
+    private var headingColor: Color { landscape ? .white : Theme.textPrimary }
+    private var detailColor: Color { landscape ? .white.opacity(0.72) : Theme.textSecondary }
+    private var circleBackground: Color { landscape ? .white.opacity(0.12) : Theme.controlBackground }
+
+    private var status: String {
+        NSLocalizedString("scoring_room_notice_joined", value: "已加入，可以看比分", comment: "")
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 4) {
+                Image(systemName: "bell")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(landscape ? Color(hex: "34C759") : Theme.accentForeground)
+                    .frame(width: ScoreboardDialogCloseButton.touchSize, height: ScoreboardDialogCloseButton.touchSize)
+                    .accessibilityHidden(true)
+                if let openRoom {
+                    Button(action: openRoom) {
+                        message.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(NSLocalizedString("scoring_room_room_link", value: "打开房间", comment: ""))
+                } else {
+                    message
+                }
+                ScoreboardDialogCloseButton(
+                    action: onDismiss,
+                    accessibilityIdentifier: "co_score_join_notice_close",
+                    tint: headingColor,
+                    circleBackground: circleBackground
+                )
+            }
+            HStack(alignment: .center, spacing: 8) {
+                permissionAction(
+                    NSLocalizedString("scoring_room_notice_view", value: "只看比分", comment: ""),
+                    primary: false,
+                    action: onDismiss
+                )
+                permissionAction(
+                    NSLocalizedString("scoring_room_notice_score", value: "一起计分", comment: ""),
+                    primary: true,
+                    action: onGrant
+                )
+                .disabled(notice.writeAllowed)
+                .opacity(notice.writeAllowed ? 0.5 : 1)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
+        .background(landscape ? Theme.scoreboardDialogSurface : Theme.appCardBackground,
+                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+    }
+
+    private var message: some View {
+        ViewThatFits(in: .horizontal) {
+            nameText("\(notice.name) · \(status)")
+                .fixedSize(horizontal: true, vertical: false)
+
+            VStack(alignment: .leading, spacing: 2) {
+                nameText(notice.name)
+                Text(verbatim: status)
+                    .font(.footnote)
+                    .foregroundStyle(detailColor)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: ScoreboardDialogCloseButton.touchSize, alignment: .leading)
+    }
+
+    private func nameText(_ name: String) -> some View {
+        Text(verbatim: name)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(headingColor)
+            .lineLimit(1)
+            .truncationMode(.tail)
+    }
+
+    private func permissionAction(_ title: String, primary: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(verbatim: title)
+                .font(.subheadline.weight(.medium))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(primary ? Color.white : headingColor)
+                .padding(8)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(
+                    primary ? actionGreen : (landscape ? circleBackground : actionGreen.opacity(0.10)),
+                    in: RoundedRectangle(cornerRadius: 8)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct CoScoringJoinNoticeBanner: View {
     @ObservedObject var session = CoScoringSession.shared
+    let landscape: Bool
     var onOpenRoom: () -> Void
     var onFrameChange: (CGRect?) -> Void = { _ in }
 
@@ -2595,47 +2756,17 @@ struct CoScoringJoinNoticeBanner: View {
     var body: some View {
         VStack {
             if session.isHost, let notice = session.joinBanner {
-                HStack(spacing: 8) {
-                    Image(systemName: "person.badge.plus")
-                        .foregroundStyle(.white)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(notice.name)
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        Text(NSLocalizedString("scoring_room_notice_joined", value: "已加入，可以看比分", comment: ""))
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.white)
-                    }
-                    Spacer(minLength: 0)
-                    Button(NSLocalizedString("scoring_room_notice_view", value: "只看比分", comment: "")) {
-                        session.dismissJoinBanner()
-                    }
-                    .font(.system(size: 12, weight: .semibold))
-                    .buttonStyle(.plain)
-                    Button(NSLocalizedString("scoring_room_notice_score", value: "一起计分", comment: "")) {
-                        choose(notice)
-                    }
-                    .font(.system(size: 12, weight: .semibold))
-                    .buttonStyle(.plain)
-                    .disabled(notice.writeAllowed)
-                    Button {
+                CoScoringJoinNoticeCard(
+                    notice: notice,
+                    landscape: landscape,
+                    openRoom: {
                         session.dismissJoinBanner()
                         onOpenRoom()
-                    } label: {
-                        Image(systemName: "chevron.forward")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 28, height: 28)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .foregroundStyle(.white)
-                .background(Theme.primaryDark, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
-                .padding(.horizontal, 16)
+                    },
+                    onDismiss: { session.dismissJoinBanner() },
+                    onGrant: { choose(notice) }
+                )
+                .frame(maxWidth: 368)
                 .background(GeometryReader { proxy in
                     Color.clear.preference(
                         key: CoScoringNoticeFrameKey.self,
@@ -2646,7 +2777,9 @@ struct CoScoringJoinNoticeBanner: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.top, 8)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 16)
+        .padding(.top, landscape ? 12 : 8)
         .allowsHitTesting(session.isHost && session.joinBanner != nil)
         .animation(.easeInOut(duration: 0.2), value: session.joinBanner)
         .onPreferenceChange(CoScoringNoticeFrameKey.self) { rect in
@@ -2780,6 +2913,7 @@ private struct CoScoringJoinNoticeWindowRoot: View {
     var body: some View {
         GeometryReader { proxy in
             CoScoringJoinNoticeBanner(
+                landscape: proxy.size.width > proxy.size.height,
                 onOpenRoom: onOpenRoom,
                 onFrameChange: onFrameChange
             )

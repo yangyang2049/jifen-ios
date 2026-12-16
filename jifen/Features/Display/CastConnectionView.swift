@@ -60,6 +60,7 @@ struct CastConnectionView: View {
     private var castContent: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 16) {
+                ScoreSyncIllustration(scene: .cast)
                 usageCard
                 statusCard
             }
@@ -84,7 +85,8 @@ struct CastConnectionView: View {
             ),
             expandTitle: NSLocalizedString("cast_intro_expand", value: "展开说明", comment: ""),
             collapseTitle: NSLocalizedString("cast_intro_collapse", value: "收起", comment: ""),
-            expanded: $usageExpanded
+            expanded: $usageExpanded,
+            icon: "HomeCastIcon"
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
@@ -129,7 +131,7 @@ struct CastConnectionView: View {
         HStack(alignment: .top, spacing: 8) {
             Text("•")
                 .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(Theme.primary)
+                .foregroundStyle(Theme.accentForeground)
             Text(text)
                 .font(.system(size: 13))
                 .lineSpacing(4)
@@ -179,7 +181,7 @@ struct CastConnectionView: View {
                     .frame(width: 7, height: 7)
                 Text(statusText)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.primary)
+                    .foregroundStyle(Theme.accentForeground)
             }
 
             if connected {
@@ -195,7 +197,7 @@ struct CastConnectionView: View {
                             .frame(width: 34, height: 34)
                         Image(systemName: "wifi")
                             .font(.system(size: 16))
-                            .foregroundStyle(Theme.primary)
+                            .foregroundStyle(Theme.accentForeground)
                     }
                     Text(NSLocalizedString(
                         "cast_display_phone_control_hint",
@@ -241,7 +243,7 @@ struct CastConnectionView: View {
                     .frame(width: 56, height: 56)
                 Image(systemName: "airplayvideo")
                     .font(.system(size: 26))
-                    .foregroundStyle(Theme.primary)
+                    .foregroundStyle(Theme.accentForeground)
             }
             .frame(width: 72, height: 72)
         } else {
@@ -251,7 +253,7 @@ struct CastConnectionView: View {
                 }
                 Image(systemName: "airplayvideo")
                     .font(.system(size: 27))
-                    .foregroundStyle(Theme.primary)
+                    .foregroundStyle(Theme.accentForeground)
             }
             .frame(width: 112, height: 112)
         }

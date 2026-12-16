@@ -6,6 +6,8 @@ struct DisplayConnectionIntroCard<Details: View>: View {
     let expandTitle: String
     let collapseTitle: String
     @Binding var expanded: Bool
+    var icon: String? = nil
+    var toggleIdentifier = "display_connection_intro_toggle"
     @ViewBuilder let details: () -> Details
 
     var body: some View {
@@ -16,21 +18,31 @@ struct DisplayConnectionIntroCard<Details: View>: View {
                 }
             } label: {
                 HStack(spacing: 8) {
+                    if let icon {
+                        Image(icon)
+                            .renderingMode(.template)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 22, height: 22)
+                            .foregroundStyle(Theme.accentForeground)
+                            .accessibilityHidden(true)
+                    }
                     Text(title)
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
                     Spacer(minLength: 0)
                     Text(expanded ? collapseTitle : expandTitle)
                         .font(.system(size: 13))
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(Theme.accentForeground)
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Theme.textSecondary)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.accentForeground)
+                        .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier("display_connection_intro_toggle")
+            .accessibilityIdentifier(toggleIdentifier)
 
             Text(overview)
                 .font(.system(size: 13))

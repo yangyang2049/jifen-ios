@@ -261,6 +261,26 @@ final class CoScoringProtocolTests: XCTestCase {
         defaults.set(try JSONEncoder().encode(saved), forKey: "coScoring.recovery." + owner)
     }
 
+    func testRecentRoomProjectsMigrateAndFilterInMostRecentOrder() throws {
+        let suite = "room-recent-projects-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var owner: String? = "A"
+        let session = CoScoringSession(defaults: defaults, currentAccount: { owner }) { _, _ in
+            throw CancellationError()
+        }
+        let catalog: [jifen.GameType] = [.basketball, .badminton, .pingpong, .simpleScore]
+        defaults.set("basketball", forKey: "coScoring.lastStartedProject.A")
+        XCTAssertEqual(session.recentStartedProjectGameTypes(available: catalog), [.basketball])
+
+        defaults.set(["simple_score", "removed_project", "badminton_doubles", "badminton", "pingpong", "basketball"],
+                     forKey: "coScoring.recentStartedProjects.A")
+        XCTAssertEqual(session.recentStartedProjectGameTypes(available: catalog), [.badminton, .pingpong])
+        XCTAssertEqual(session.recentStartedProjectGameTypes(available: [.basketball, .pingpong]), [.pingpong, .basketball])
+        owner = "B"
+        XCTAssertTrue(session.recentStartedProjectGameTypes(available: catalog).isEmpty)
+    }
+
     func testLateRoomErrorCannotForgetTheNextAccountsRecovery() async throws {
         let suite = "room-accounts-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

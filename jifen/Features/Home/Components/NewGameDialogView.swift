@@ -26,9 +26,8 @@ struct NewGameDialogView: View {
     var scoreGameTypesOverride: [GameType]? = nil
     /// 计分房间不提供计时项目，隐藏计时 Tab。
     var showsTimerTab: Bool = true
-    /// 计分房间宫格顶部的「上次成功开赛项目」全宽横条；nil 表示不显示。
-    var recentGameType: GameType? = nil
-    var onRecentSelected: ((GameType) -> Void)? = nil
+    /// 计分房间在目录顶部展示最近成功开赛的项目。
+    var recentGameTypes: [GameType] = []
 
     @State private var selectedTab: NewGameDialogTab = .score
     @State private var searchText = ""
@@ -39,8 +38,7 @@ struct NewGameDialogView: View {
     private var scoreGameTypes: [GameType] { scoreGameTypesOverride ?? GameCatalog.selectableScoreboardGameTypes }
     /// 顶栏已展示最近项目时，宫格中不再重复出现。
     private var gridScoreGameTypes: [GameType] {
-        guard let recentGameType else { return scoreGameTypes }
-        return scoreGameTypes.filter { $0 != recentGameType }
+        scoreGameTypes.filter { !recentGameTypes.contains($0) }
     }
     private var timerGameTypes: [GameType] {
         showsTimerTab ? Self.allTimerGameTypes : []
@@ -70,38 +68,13 @@ struct NewGameDialogView: View {
                     .padding(.bottom, Theme.md)
                 }
 
-                if let recentGameType, let onRecentSelected {
-                    Button {
-                        dismiss()
-                        onRecentSelected(recentGameType)
-                    } label: {
-                        HStack(spacing: 12) {
-                            AppCatalogIcon(gameType: recentGameType, size: 32)
-                            Text(getGameName(type: recentGameType))
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(Theme.textPrimary)
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.forward")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(Theme.textSecondary)
-                        }
-                        .padding(.horizontal, 14)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 56)
-                        .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, Theme.lg)
-                    .padding(.bottom, Theme.sm)
-                    .accessibilityIdentifier("recent_project_bar")
-                }
-
                 GeometryReader { geo in
                     let columns = GameTypeGridLayout.columns(containerWidth: geo.size.width)
                     switch selectedTab {
                     case .score:
                         gameGridScrollView(
                             gameTypes: filtered(gridScoreGameTypes),
+                            recent: filtered(recentGameTypes),
                             columns: columns,
                             scrollPosition: $scoreScrollPosition
                         )
@@ -137,13 +110,35 @@ struct NewGameDialogView: View {
 
     private func gameGridScrollView(
         gameTypes: [GameType],
+        recent: [GameType] = [],
         columns: [GridItem],
         scrollPosition: Binding<ScrollPosition>
     ) -> some View {
         ScrollView {
-            LazyVGrid(columns: columns, spacing: GameTypeGridLayout.spacing) {
-                ForEach(gameTypes, id: \.self) { gameType in
-                    gameItem(gameType: gameType)
+            VStack(spacing: Theme.sm) {
+                ForEach(recent, id: \.self) { game in
+                    Button { handleGameItemClick(gameType: game) } label: {
+                        HStack(spacing: 12) {
+                            AppCatalogIcon(gameType: game, size: 32)
+                            Text(getGameName(type: game))
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(Theme.textPrimary)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.forward")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Theme.textSecondary)
+                        }
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 56)
+                        .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier(game == recentGameTypes.first ? "recent_project_bar" : "recent_project_" + game.rawValue)
+                }
+                LazyVGrid(columns: columns, spacing: GameTypeGridLayout.spacing) {
+                    ForEach(gameTypes, id: \.self) { gameType in
+                        gameItem(gameType: gameType)
+                    }
                 }
             }
             .padding(.horizontal, Theme.lg)

@@ -12,7 +12,7 @@ final class CoScoringHostFlowTests: XCTestCase {
         app.launchEnvironment["JIFEN_API_BASE_URL"] = env["E2E_BASE_URL"] ?? "http://127.0.0.1:13067"
         app.launchEnvironment["JIFEN_TEST_EMAIL"] = env["HOST_EMAIL"] ?? ""
         app.launchEnvironment["JIFEN_TEST_PASSWORD"] = env["HOST_PASSWORD"] ?? ""
-        app.launchArguments += ["-UITestCoScoringLogin", "-UITestClearSession", "-UITestClearCoScoringRecovery"]
+        app.launchArguments += ["-UITestCoScoringLogin", "-UITestClearSession", "-UITestClearCoScoringRecovery", "-UITestClearCoScoringLastProject"]
         if name.contains("testBoardInvitationAndRestartKeepTheRoomCode") {
             app.launchArguments += ["-UITestSkipLegalConsent", "-UITestSkipScoreboardUsageHints"]
         }
@@ -68,10 +68,7 @@ final class CoScoringHostFlowTests: XCTestCase {
         let restart = app.buttons["co_score_restart_project"]
         XCTAssertTrue(restart.waitForExistence(timeout: 15))
         restart.tap()
-        let recentBasketball = app.buttons["recent_project_bar"]
-        XCTAssertTrue(recentBasketball.waitForExistence(timeout: 15))
-        recentBasketball.tap()
-        XCTAssertTrue(setupStart.waitForExistence(timeout: 15))
+        XCTAssertTrue(setupStart.waitForExistence(timeout: 15), "Start a new game opens the recent setup directly")
         setupStart.tap()
         XCTAssertTrue(roomAddTwo.waitForExistence(timeout: 30))
         XCTAssertEqual(roomScore.label, "0", "Starting a new game resets the score")
@@ -175,9 +172,7 @@ final class CoScoringHostFlowTests: XCTestCase {
         let code2 = codeLabel.label.filter(\.isNumber)
         print("ROOMCODE2=" + code2)
         app.buttons["co_score_start_project"].tap()
-        XCTAssertTrue(basketball.waitForExistence(timeout: 15), "第二轮项目选择")
-        basketball.tap()
-        XCTAssertTrue(setupStart.waitForExistence(timeout: 15), "第二轮 Setup")
+        XCTAssertTrue(setupStart.waitForExistence(timeout: 15), "第二轮直达上次项目的 Setup")
         setupStart.tap()
         XCTAssertTrue(app.buttons["basketball_add_left_2"].waitForExistence(timeout: 30))
         app.buttons["basketball_add_left_2"].tap()
@@ -243,7 +238,7 @@ final class CoScoringParityCaptureTests: XCTestCase {
         app.launchEnvironment["JIFEN_API_BASE_URL"] = env["E2E_BASE_URL"] ?? "http://127.0.0.1:13120"
         app.launchEnvironment["JIFEN_TEST_EMAIL"] = env["HOST_EMAIL"] ?? ""
         app.launchEnvironment["JIFEN_TEST_PASSWORD"] = env["HOST_PASSWORD"] ?? ""
-        app.launchArguments += ["-UITestCoScoringLogin", "-UITestClearSession", "-UITestClearCoScoringRecovery"]
+        app.launchArguments += ["-UITestCoScoringLogin", "-UITestClearSession", "-UITestClearCoScoringRecovery", "-UITestClearCoScoringLastProject"]
         app.launch()
     }
 
@@ -493,10 +488,16 @@ final class CoScoringRecentProjectTests: XCTestCase {
         endRoomFromBoard()
         XCTAssertTrue(app.buttons["co_score_create_button"].waitForExistence(timeout: 20), "结束回房间入口")
 
-        // 第二次开赛：宫格顶部出现上次成功开赛的项目横条。
+        // 第二个房间保留上次项目。主按钮直达设置，取消后仍可用箭头切换。
         app.buttons["co_score_create_button"].tap()
-        XCTAssertTrue(app.staticTexts["co_score_room_code"].waitForExistence(timeout: 30))
+        let code = app.staticTexts["co_score_room_code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 30))
+        let originalCode = code.label
         app.buttons["co_score_start_project"].tap()
+        XCTAssertTrue(app.buttons["sports_setup_start"].waitForExistence(timeout: 15))
+        app.buttons["取消"].tap()
+        XCTAssertEqual(code.label, originalCode)
+        app.buttons["co_score_choose_project"].tap()
         let recent = app.buttons["recent_project_bar"]
         XCTAssertTrue(recent.waitForExistence(timeout: 15), "上次开赛项目横条")
         XCTAssertFalse(app.staticTexts["上次使用"].exists, "不显示上次使用小标题")

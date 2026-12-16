@@ -46,7 +46,7 @@ final class CoScoringSession: ObservableObject {
         currentAccount: { SessionStore.shared.user?.id },
         requestTicket: { try await CoScoringAPI.shared.rtToken(matchId: $0, guestSeatId: $1) }
     )
-    static let bannerDurationSeconds: TimeInterval = 20
+    static let bannerDurationSeconds: TimeInterval = 6
 
     @Published private(set) var room: RoomState?
     @Published private(set) var snapshot: CoScoreSnapshot?
@@ -59,6 +59,7 @@ final class CoScoringSession: ObservableObject {
     @Published private(set) var endFailed = false
     @Published private(set) var recovery: Recovery?
     @Published private(set) var toast: String?
+    @Published private(set) var lastServerEndedRoomID: String?
     @Published private(set) var roomVersion: Int?
     @Published private(set) var joined = false
 
@@ -879,8 +880,10 @@ final class CoScoringSession: ObservableObject {
 
     /// 服务端通知房间结束/连接被替换：不发送 LEAVE，仅清理。
     func endFromServer(confirmedEnded: Bool = false) {
+        let endedRoomID = confirmedEnded ? room?.matchId : nil
         if confirmedEnded { saveEndedHostRecord() }
         teardown()
+        if let endedRoomID { lastServerEndedRoomID = endedRoomID }
         showToast(NSLocalizedString("co_score_session_ended", value: "房间已结束", comment: ""))
     }
 
@@ -1028,6 +1031,7 @@ final class CoScoringSession: ObservableObject {
         }
         if room == nil, ProcessInfo.processInfo.arguments.contains("-UITestClearCoScoringLastProject") {
             defaults.removeObject(forKey: Self.lastProjectKey(accountId: accountId))
+            defaults.removeObject(forKey: Self.recentProjectsKey(accountId: accountId))
         }
         #endif
         guard let data = defaults.data(forKey: key),
@@ -1095,20 +1099,43 @@ final class CoScoringSession: ObservableObject {
     private static func recoveryKey(accountId: String) -> String { "coScoring.recovery." + accountId }
     private static func lastProjectKey(accountId: String) -> String { "coScoring.lastStartedProject." + accountId }
 
-    /// 最近一次由本账号在协作房间「服务端确认成功开赛」的项目；取消 Setup、加入他人房间不写入。
-    func lastStartedProjectGameType() -> GameType? {
-        guard let accountId = recoveryAccountId,
-              let raw = defaults.string(forKey: Self.lastProjectKey(accountId: accountId)),
-              CoScoringProjectSupport.supportsCollaborativeWrite(raw) else {
-            return nil
+    private static func recentProjectsKey(accountId: String) -> String { "coScoring.recentStartedProjects." + accountId }
+
+    /// 用目录项目去重。单双打共用开局设置，只显示当前目录能开的项目。
+    func recentStartedProjectGameTypes(available: [GameType]) -> [GameType] {
+        guard let accountId = recoveryAccountId else { return [] }
+        let supported = Set(available)
+        var recent: [GameType] = []
+        for wire in recentStartedProjectWires(accountId: accountId) {
+            if let game = Self.roomPickerGameType(wire), supported.contains(game), !recent.contains(game) {
+                recent.append(game)
+            }
         }
-        return CoScoreS1AppGameTypeBridge.appGameType(forWire: raw)
+        return Array(recent.prefix(2))
+    }
+
+    private func recentStartedProjectWires(accountId: String) -> [String] {
+        if let recent = defaults.stringArray(forKey: Self.recentProjectsKey(accountId: accountId)) {
+            return recent
+        }
+        return defaults.string(forKey: Self.lastProjectKey(accountId: accountId)).map { [$0] } ?? []
+    }
+
+    private static func roomPickerGameType(_ wire: String) -> GameType? {
+        guard wire != "simple_score", CoScoringProjectSupport.supportsCollaborativeWrite(wire) else { return nil }
+        if let core = CoScoreS1ProjectCatalog.gameType(forWire: wire),
+           let game = CoScoreS1AppGameTypeBridge.appGameType(for: core) {
+            return game
+        }
+        return CoScoreS1AppGameTypeBridge.appGameType(forWire: wire)
     }
 
     private func saveLastStartedProject(_ gameType: String) {
-        guard CoScoringProjectSupport.supportsCollaborativeWrite(gameType),
-              let accountId = recoveryAccountId else { return }
-        defaults.set(gameType, forKey: Self.lastProjectKey(accountId: accountId))
+        guard let project = Self.roomPickerGameType(gameType), let accountId = recoveryAccountId else { return }
+        let others = recentStartedProjectWires(accountId: accountId).filter {
+            Self.roomPickerGameType($0).map { $0 != project } ?? false
+        }
+        defaults.set(Array(([gameType] + others).prefix(8)), forKey: Self.recentProjectsKey(accountId: accountId))
     }
 
     private func saveRecovery(hostRecordID: UUID? = nil, hostBoardRecordID: String? = nil) {
