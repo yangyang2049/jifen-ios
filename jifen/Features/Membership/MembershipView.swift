@@ -241,9 +241,9 @@ struct MembershipView: View {
                     .multilineTextAlignment(.center)
                     .padding(.top, 16)
                 #endif
-                if isVIP && VipCommunityAvailability.shared.enabled {
-                    VipCommunityEntryBanner(enabled: !isBusy && !showLoginSheet && !showOfferCodeRedemption && agreementPage == nil) {
-                        communityRequest += 1
+                if VipCommunityAvailability.shared.enabled {
+                    VipCommunityEntryBanner(enabled: !isBusy && !showLoginSheet && !showOfferCodeRedemption && agreementPage == nil, locked: !isVIP) {
+                        if isVIP { communityRequest += 1 }
                     }
                     .padding(.top, 20)
                     .accessibilityIdentifier("vip_community_entry")
@@ -377,7 +377,7 @@ struct MembershipView: View {
             Text(NSLocalizedString("membership_status_active", value: "已开通", comment: ""))
                 .font(.system(size: 11, weight: .semibold))
         }
-        .foregroundColor(Theme.accentColor)
+        .foregroundColor(Theme.accentForeground)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(Capsule().fill(Theme.accentColor.opacity(0.12)))
@@ -500,7 +500,7 @@ struct MembershipView: View {
                     HStack(spacing: 10) {
                         Image(systemName: symbol)
                             .font(.system(size: 16, weight: .medium))
-                            .foregroundColor(Theme.accentColor)
+                            .foregroundColor(Theme.accentForeground)
                             .frame(width: 20, height: 20)
                             .accessibilityHidden(true)
                         Text(NSLocalizedString(key, value: fallback, comment: ""))
@@ -535,7 +535,7 @@ struct MembershipView: View {
                     HStack(spacing: 12) {
                         Image(systemName: benefit.2)
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(Theme.accentColor)
+                            .foregroundColor(Theme.accentForeground)
                             .frame(width: 28, height: 28)
                             .background(
                                 RoundedRectangle(cornerRadius: 8)
@@ -634,14 +634,14 @@ struct MembershipView: View {
                     }
                     Text(plan.subtitle)
                         .font(.system(size: 11))
-                        .foregroundColor(isSelected && !promo ? Theme.accentColor : Theme.textSecondary)
+                        .foregroundColor(isSelected && !promo ? Theme.accentForeground : Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 10)
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(product.displayPrice)
                         .font(.system(size: 20, weight: .bold))
-                        .foregroundColor(promo ? accent : (isSelected ? Theme.accentColor : Theme.textPrimary))
+                        .foregroundColor(promo ? accent : (isSelected ? Theme.accentForeground : Theme.textPrimary))
                         .fixedSize()
                     if promo {
                         Text(verbatim: NewYearLifetimeOffer.originalPrice).strikethrough()
@@ -649,7 +649,7 @@ struct MembershipView: View {
                     } else if planKind(for: product.id) == .lifetime {
                         Text(plan.badge)
                             .font(.system(size: 10))
-                            .foregroundColor(Theme.accentColor)
+                            .foregroundColor(Theme.accentForeground)
                     }
                 }
             }
@@ -683,12 +683,12 @@ struct MembershipView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(plan.subtitle)
                         .font(.system(size: 12))
-                        .foregroundColor(isSelected ? Theme.accentColor : Theme.textSecondary)
+                        .foregroundColor(isSelected ? Theme.accentForeground : Theme.textSecondary)
                         .padding(.top, 6)
                     Spacer(minLength: 0)
                     Text(product.displayPrice)
                         .font(.system(size: 22, weight: .bold))
-                        .foregroundColor(isSelected ? Theme.accentColor : Theme.textPrimary)
+                        .foregroundColor(isSelected ? Theme.accentForeground : Theme.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(14)
@@ -780,7 +780,7 @@ struct MembershipView: View {
                         showLoginSheet = true
                     }
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Theme.accentColor)
+                    .foregroundColor(Theme.accentForeground)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
@@ -866,7 +866,7 @@ struct MembershipView: View {
                 NSLocalizedString("vip_user_agreement_link", value: "《用户协议》", comment: "")
             )
             userLink.link = LegalDocuments.termsURL
-            userLink.foregroundColor = Theme.accentColor
+            userLink.foregroundColor = Theme.accentForeground
             userLink.font = linkFont
             links.append(userLink)
         }
@@ -876,7 +876,7 @@ struct MembershipView: View {
                 NSLocalizedString("vip_auto_renew_terms_link", value: "《自动续费服务条款》", comment: "")
             )
             renewLink.link = autoRenewURL
-            renewLink.foregroundColor = Theme.accentColor
+            renewLink.foregroundColor = Theme.accentForeground
             renewLink.font = linkFont
             links.append(renewLink)
         }
@@ -885,7 +885,7 @@ struct MembershipView: View {
             NSLocalizedString("vip_membership_agreement_link", value: "《会员协议》", comment: "")
         )
         membershipLink.link = membershipURL
-        membershipLink.foregroundColor = Theme.accentColor
+        membershipLink.foregroundColor = Theme.accentForeground
         membershipLink.font = linkFont
         links.append(membershipLink)
 
@@ -914,7 +914,7 @@ struct MembershipView: View {
             } label: {
                 Image(systemName: acceptedTerms ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(acceptedTerms ? Theme.accentColor : Theme.textSecondary)
+                    .foregroundStyle(acceptedTerms ? Theme.accentForeground : Theme.textSecondary)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -945,7 +945,7 @@ struct MembershipView: View {
             if agreementHint {
                 Text(agreementHintText)
                     .font(.system(size: 12))
-                    .foregroundColor(.red)
+                    .foregroundColor(Theme.destructiveText)
                     .multilineTextAlignment(.trailing)
                     .padding(.leading, 8)
             }

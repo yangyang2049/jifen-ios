@@ -162,27 +162,28 @@ struct VipCommunityInvitationModifier: ViewModifier {
 }
 struct VipCommunityEntryBanner: View {
     var enabled: Bool
+    var locked = false
     var onTap: () -> Void
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 12) {
                 Image("ic_vip_community").renderingMode(.template).resizable().scaledToFit()
-                    .frame(width: 30, height: 30).foregroundStyle(Theme.accentColor)
+                    .frame(width: 30, height: 30).foregroundStyle(Theme.accentForeground)
                     .frame(width: 46, height: 46)
                     .background(Theme.tintedFill(Theme.accentColor, lightAlpha: 0.12, darkAlpha: 0.12), in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 5) {
                     Text(vipCommunityText("entry", "VIP community"))
                         .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.textPrimary)
-                    Text(vipCommunityText("entry_summary", "Share tips · Send feedback"))
+                    Text(locked ? vipCommunityText("locked", "Unlock with VIP membership") : vipCommunityText("entry_summary", "Share tips · Send feedback"))
                         .font(.system(size: 13)).foregroundStyle(Theme.textSecondary)
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.textSecondary)
+                Image(systemName: locked ? "lock" : "chevron.right").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.textSecondary)
             }
             .padding(16).frame(maxWidth: .infinity)
             .background(Theme.tintedFill(Theme.accentColor, lightAlpha: 0.08, darkAlpha: 0.12), in: RoundedRectangle(cornerRadius: 16))
             .contentShape(RoundedRectangle(cornerRadius: 16))
         }
-        .buttonStyle(.plain).disabled(!enabled).opacity(enabled ? 1 : 0.55)
+        .buttonStyle(.plain).disabled(locked || !enabled).opacity(enabled ? 1 : 0.55)
     }
 }
 
@@ -247,7 +248,7 @@ private struct VipCommunitySheet: View {
                             if !opened { status = vipCommunityText("unavailable", "The VIP group is temporarily unavailable. Please try again later.") }
                         }
                     }
-                    .font(.subheadline).foregroundStyle(Theme.accentColor).disabled(saving)
+                    .font(.subheadline).foregroundStyle(Theme.accentForeground).disabled(saving)
                 }
             }.padding(24).padding(.top, 16).frame(maxWidth: 440).frame(maxWidth: .infinity)
         }

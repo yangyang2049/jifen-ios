@@ -19,3 +19,4 @@
 "saving" = "正在保存…";
 "saved_wechat_unavailable" = "二维码已保存，暂时无法打开微信，可改用入群网页";
 "entry_summary" = "交流心得 · 反馈建议";
+"locked" = "开通会员后解锁";
