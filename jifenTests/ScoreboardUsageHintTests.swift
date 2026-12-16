@@ -322,7 +322,9 @@ final class ScoreboardUsageHintTests: XCTestCase {
 extension ScoreboardUsageHintTests {
     func testGuideCatalogRespectsGameAndOptionalGestures() throws {
         let counts: [(ScoreCore.GameType, Int)] = [
-            (.badminton, 3), (.pingpong, 4), (.football, 3), (.billiards, 2), (.eightBall, 3), (.basketball, 5)
+            (.badminton, 3), (.badmintonDoubles, 4),
+            (.pingpong, 4), (.pingpongDoubles, 5),
+            (.football, 3), (.billiards, 2), (.eightBall, 3), (.basketball, 5)
         ]
         for (game, count) in counts {
             let pages = try XCTUnwrap(UsageHintAnimatedPages.pages(game: game, doubleTap: false, guardEnabled: false))
@@ -331,7 +333,102 @@ extension ScoreboardUsageHintTests {
                            count + (game == .basketball ? 0 : 2))
             XCTAssertTrue(pages.allSatisfy { $0.animation.game == game })
         }
-        XCTAssertNil(UsageHintAnimatedPages.pages(game: .badmintonDoubles, doubleTap: true, guardEnabled: true))
+    }
+
+    func testDoublesGuidePagesUseDedicatedCopyAndExistingOptionalPages() throws {
+        let badminton = try XCTUnwrap(UsageHintAnimatedPages.pages(game: .badmintonDoubles, doubleTap: false, guardEnabled: false))
+        XCTAssertEqual(badminton.map(\.titleKey), [
+            "hint_score", "hint_adjust", "hint_badminton_flash", "hint_match_point"
+        ])
+        XCTAssertEqual(badminton.map(\.captionKey), [
+            "hint_score_doubles", "hint_swipe", "hint_badminton_flash_body", "hint_badminton_win"
+        ])
+
+        let pingpong = try XCTUnwrap(UsageHintAnimatedPages.pages(game: .pingpongDoubles, doubleTap: false, guardEnabled: false))
+        XCTAssertEqual(pingpong.map(\.titleKey), [
+            "hint_score", "hint_adjust", "hint_doubles_serve", "hint_deuce", "hint_match_point"
+        ])
+        XCTAssertEqual(pingpong.map(\.captionKey), [
+            "hint_score_doubles", "hint_swipe", "hint_doubles_serve_body", "hint_deuce_body", "hint_pingpong_win"
+        ])
+
+        let withExtras = try XCTUnwrap(UsageHintAnimatedPages.pages(game: .badmintonDoubles, doubleTap: true, guardEnabled: true))
+        XCTAssertEqual(withExtras.map(\.titleKey), [
+            "hint_score", "hint_adjust", "hint_double", "hint_guard", "hint_badminton_flash", "hint_match_point"
+        ])
+    }
+
+    func testDoublesGuideFramesAnimateBadmintonFlashAndSeatSwap() throws {
+        let pages = try XCTUnwrap(UsageHintAnimatedPages.pages(game: .badmintonDoubles, doubleTap: false, guardEnabled: false))
+        let score = pages[0].animation
+        let start = HintFrameResolver.state(for: score, at: 0)
+        XCTAssertEqual(start.serving, .left)
+        XCTAssertFalse(start.servingTop)
+        XCTAssertFalse(start.leftSeatsSwapped)
+        XCTAssertFalse(start.flashLeftTop)
+
+        let flashing = HintFrameResolver.state(for: score, at: 1.3)
+        XCTAssertEqual(flashing.left, 1)
+        XCTAssertTrue(flashing.flashLeftTop)
+        XCTAssertTrue(flashing.flashLeftBottom)
+        XCTAssertFalse(flashing.leftSeatsSwapped)
+
+        let swapped = HintFrameResolver.state(for: score, at: 2.0)
+        XCTAssertTrue(swapped.leftSeatsSwapped)
+        XCTAssertTrue(swapped.servingTop)
+        XCTAssertEqual(swapped.serving, .left)
+        XCTAssertFalse(swapped.flashLeftTop)
+
+        let receiverScores = HintFrameResolver.state(for: score, at: 3.0)
+        XCTAssertEqual(receiverScores.right, 1)
+        XCTAssertEqual(receiverScores.serving, .right)
+        XCTAssertFalse(receiverScores.servingTop)
+        XCTAssertFalse(receiverScores.flashRightTop)
+        XCTAssertTrue(receiverScores.flashRightBottom)
+
+        let flashPage = HintFrameResolver.state(for: pages[2].animation, at: 2.7)
+        XCTAssertTrue(flashPage.leftSeatsSwapped)
+        XCTAssertTrue(flashPage.servingTop)
+        let flashNewServer = HintFrameResolver.state(for: pages[2].animation, at: 5.2)
+        XCTAssertEqual(flashNewServer.serving, .right)
+        XCTAssertTrue(flashNewServer.flashRightBottom)
+        XCTAssertFalse(flashNewServer.flashRightTop)
+    }
+
+    func testDoublesGuideFramesAnimatePingpongServeRotation() throws {
+        let pages = try XCTUnwrap(UsageHintAnimatedPages.pages(game: .pingpongDoubles, doubleTap: false, guardEnabled: false))
+        let score = pages[0].animation
+        let start = HintFrameResolver.state(for: score, at: 0)
+        XCTAssertEqual(start.left, 2)
+        XCTAssertEqual(start.serving, .left)
+        XCTAssertFalse(start.servingTop)
+
+        let leftPoint = HintFrameResolver.state(for: score, at: 1.0)
+        XCTAssertEqual(leftPoint.left, 3)
+        XCTAssertEqual(leftPoint.serving, .left)
+        let rightPoint = HintFrameResolver.state(for: score, at: 3.0)
+        XCTAssertEqual(rightPoint.right, 3)
+        XCTAssertEqual(rightPoint.serving, .right)
+        XCTAssertFalse(rightPoint.servingTop)
+
+        let servePage = pages[2].animation
+        XCTAssertEqual(HintFrameResolver.state(for: servePage, at: 0).serving, .left)
+        XCTAssertTrue(HintFrameResolver.state(for: servePage, at: 0).servingTop)
+        XCTAssertEqual(HintFrameResolver.state(for: servePage, at: 2.0).serving, .left)
+        let serveChanged = HintFrameResolver.state(for: servePage, at: 5.0)
+        XCTAssertEqual(serveChanged.left, 1)
+        XCTAssertEqual(serveChanged.right, 1)
+        XCTAssertEqual(serveChanged.serving, .right)
+        XCTAssertTrue(serveChanged.servingTop)
+
+        let deucePage = pages[3].animation
+        XCTAssertEqual(HintFrameResolver.state(for: deucePage, at: 0).serving, .left)
+        XCTAssertFalse(HintFrameResolver.state(for: deucePage, at: 0).servingTop)
+        XCTAssertEqual(HintFrameResolver.state(for: deucePage, at: 2.0).serving, .right)
+        XCTAssertEqual(HintFrameResolver.state(for: deucePage, at: 3.0).serving, .left)
+        XCTAssertTrue(HintFrameResolver.state(for: deucePage, at: 3.0).servingTop)
+        XCTAssertEqual(HintFrameResolver.state(for: deucePage, at: 5.0).serving, .right)
+        XCTAssertTrue(HintFrameResolver.state(for: deucePage, at: 5.0).servingTop)
     }
 
     func testGuideMatchPointsUndoAndReplay() throws {

@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "Tryck på ett lags poäng för att lägga till en poäng.";
+
+"hint_doubles_serve" = "Serveordning";
+
+"hint_doubles_serve_body" = "Serven växlar varannan poäng.\nDen tidigare mottagaren servar nästa gång.";
+
+"hint_badminton_flash" = "Gult blinkar och visar serve";
+
+"hint_badminton_flash_body" = "Det servande paret vinner. Båda platserna blinkar.\nParet byter plats. Samma spelare servar.\nOm mottagarna vinner blinkar bara den nya servaren.";

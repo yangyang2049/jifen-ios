@@ -32,7 +32,7 @@
 | B14 | 双打发往手表前确认站位 | 补齐 | — | M | ✅ |
 | B15 | 131 个文案键补译（44 个生成语言） | 补齐 | — | S | ✅ |
 | B16 | 本地已实现未提交改动验收与提交（工具排序、开局记忆、斯诺克本地、跨年活动部分） | 验收/提交 | — | M | ⬜ |
-| B17 | 羽双 / 乒双专门引导动画 | 可选 | — | S | ⬜ |
+| B17 | 羽双 / 乒双专门引导动画 | 可选 | — | S | ✅ |
 
 ## 分组说明
 
@@ -179,11 +179,13 @@
 - 验收：`swift test --package-path Packages/JifenCore`、`jifen` scheme 构建与相关单测/UI 用例。
 - 断点：—
 
-### B17 羽双 / 乒双专门引导动画（可选）
+### B17 羽双 / 乒双专门引导动画（可选）✅
 - 现状：iOS 有常规提示，无专门动画。
 - 落点：`jifen/Features/Scoreboard/UsageHintAnimation/UsageHintAnimatedPages.swift`。
 - 完成条件：补两套动画并接入现有首次提示节奏，不改变已有动画触发条件。
 - 验收：模拟器首次进入对应玩法可见。
+- 完成（2026-12-16）：`UsageHintAnimatedPages` 新增 `.badmintonDoubles` 与 `.pingpongDoubles` 页面并接入现有首次提示节奏；`HintAnimationModel` 增加双打换位/发球轮转/金色闪烁帧状态，`HintAnimationPlayerView` 增加 `DoublesMiniScoreboard` 渲染左右各两名队员、局分、换位姓名、金色闪光与发球行指示；新增 `hint_score_doubles`、`hint_doubles_serve`、`hint_doubles_serve_body`、`hint_badminton_flash`、`hint_badminton_flash_body` 文案并补齐 en、zh-Hans、zh-Hant 与 44 个生成语言。
+- 验收（2026-12-16）：`ScoreboardUsageHintTests` 20 通过；app 构建通过；`localize.py validate --all --require-reviewed --check-resources` 通过（44 个生成语言 blockers=0）；未做模拟器人工逐页视觉检查。
 - 断点：—
 
 ## 暂缓 / 不做清单（不占批次）
@@ -218,4 +220,5 @@
 | B12 | 2026-12-16 | `38919584` | `ResumeSessionLifecycleTests` 30 通过（跨周 106+30 分钟分段、续赛排除 1 天离场、无进度保存不延长、旧记录回退首尾相减、非法分段拒收）；`ScoreboardRecordV4Tests` 108 与 `LocalizationIntegrityTests` 38 通过；app 构建通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 分段计时与续赛排除离场、保存边界统一准备时长、详情页累计实打时间与分段明细、旧记录回退；`match_session_time` 47 语言；未做真机与模拟器手动点按核验 |
 | B13 | 2026-12-16 | `f258e817` | JifenCore 全量 496 通过；`NativeCueRoomTests` 13 通过；watch app 构建通过，手表模拟器 `testWatchSnookerFinalBlackOnlyOffersSevenPointFoul` 通过 | 手表末黑仅 7 分罚球、手机合法球/自由球/同杆多红/末黑罚 7 与房间版本化撤销；过期撤销拒绝并保留他端新提交；未做真机与双机实房联调 |
 | B14 | 2026-12-16 | `2a19a6d6` | `BadmintonOpeningCourtTests` 17 通过；`PhoneWatchLinkServiceTests` 39 与 `SportsSetupDraftTests` 36 通过；app 构建通过 | 双打发往手表前确认站位，发往手表、手机本机与外显使用同一原始阵容与换位参数；本地确认/排除已联动、恢复、协同板、单打；未做真机与双机手动联动 |
-| B15 | 2026-12-16 | 待提交 | `localize.py validate --all --require-reviewed --check-resources` 通过（44 个生成语言 blockers=0）；`LocalizationIntegrityTests` 38 通过 | 132 个全英文回退键在 44 个生成语言完成翻译并 promote；占位符、产品名与既有术语保持；少量语言保留 Host/Offline/Net/Serve 等既有借词同形 |
+| B15 | 2026-12-16 | `3a46f350` | `localize.py validate --all --require-reviewed --check-resources` 通过（44 个生成语言 blockers=0）；`LocalizationIntegrityTests` 38 通过 | 132 个全英文回退键在 44 个生成语言完成翻译并 promote；占位符、产品名与既有术语保持；少量语言保留 Host/Offline/Net/Serve 等既有借词同形 |
+| B17 | 2026-12-16 | 待提交 | `ScoreboardUsageHintTests` 20 通过；app 构建通过；`localize.py validate --all --require-reviewed --check-resources` 通过 | 羽双/乒双引导动画与新增 5 个文案键补齐 47 个语言；接入现有首次提示节奏且未改触发条件；未做模拟器人工逐页视觉检查 |

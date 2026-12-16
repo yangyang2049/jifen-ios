@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "Toque no marcador da equipa para adicionar um ponto.";
+
+"hint_doubles_serve" = "Ordem de serviço";
+
+"hint_doubles_serve_body" = "O serviço muda a cada dois pontos.\nDe seguida, serve quem recebia.";
+
+"hint_badminton_flash" = "Brilho dourado e serviço";
+
+"hint_badminton_flash_body" = "A dupla que serve vence. As duas posições piscam em dourado.\nOs parceiros trocam de lugar. O mesmo jogador serve.\nSe quem recebe vencer, apenas o novo servidor pisca.";

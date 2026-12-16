@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "1 پوائنٹ بڑھانے کے لیے کسی ٹیم کے اسکور پر ٹیپ کریں۔";
+
+"hint_doubles_serve" = "سرو کی ترتیب";
+
+"hint_doubles_serve_body" = "سرو ہر دو پوائنٹس کے بعد بدلتا ہے۔\nپچھلا ریسیو کرنے والا اگلی بار سرو کرے گا۔";
+
+"hint_badminton_flash" = "سنہری رنگ چمک کر سرو کی نشاندہی کرتا ہے";
+
+"hint_badminton_flash_body" = "سرو کرنے والی جوڑی جیتتی ہے تو دونوں جگہیں چمکتی ہیں۔\nساتھی جگہیں بدلتے ہیں۔ وہی کھلاڑی سرو کرتا ہے۔\nاگر ریسیو کرنے والے جیت جائیں تو صرف نیا سرو کرنے والا چمکتا ہے۔";

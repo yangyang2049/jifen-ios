@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "ಒಂದು ಪಾಯಿಂಟ್ ಸೇರಿಸಲು ತಂಡದ ಸ್ಕೋರ್ ಟ್ಯಾಪ್ ಮಾಡಿ.";
+
+"hint_doubles_serve" = "ಸರ್ವಿಸ್ ಕ್ರಮ";
+
+"hint_doubles_serve_body" = "ಪ್ರತಿ ಎರಡು ಪಾಯಿಂಟ್‌ಗಳಿಗೆ ಸರ್ವ್ ಬದಲಾಗುತ್ತದೆ.\nಹಿಂದಿನ ರಿಸೀವರ್ ಮುಂದೆ ಸರ್ವ್ ಮಾಡುತ್ತಾರೆ.";
+
+"hint_badminton_flash" = "ಚಿನ್ನದ ಮಿನುಗು ಮತ್ತು ಸರ್ವ್";
+
+"hint_badminton_flash_body" = "ಸರ್ವ್ ಮಾಡುವ ಜೋಡಿ ಗೆದರೆ, ಎರಡೂ ಸ್ಥಳಗಳು ಮಿನುಗುತ್ತವೆ.\nಜೊತೆಗಾರರು ಸ್ಥಾನ ಬದಲಿಸುತ್ತಾರೆ; ಅದೇ ಆಟಗಾರರೇ ಮತ್ತೆ ಸರ್ವ್ ಮಾಡುತ್ತಾರೆ.\nರಿಸೀವರ್‌ಗಳು ಗೆದರೆ, ಹೊಸ ಸರ್ವರ್ ಮಾತ್ರ ಮಿನುಗುತ್ತಾರೆ.";

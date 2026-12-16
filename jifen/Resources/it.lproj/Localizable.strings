@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "Tocca il punteggio di una squadra per aggiungere un punto.";
+
+"hint_doubles_serve" = "Ordine di servizio";
+
+"hint_doubles_serve_body" = "Il servizio cambia ogni due punti.\nChi ha ricevuto prima serve dopo.";
+
+"hint_badminton_flash" = "Lampeggi dorati e servizio";
+
+"hint_badminton_flash_body" = "La coppia al servizio vince. Entrambe le caselle lampeggiano.\nI compagni si scambiano. Lo stesso giocatore serve ancora.\nSe vincono i riceventi, lampeggia solo il nuovo giocatore al servizio.";

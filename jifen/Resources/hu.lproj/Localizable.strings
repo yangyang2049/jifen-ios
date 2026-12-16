@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "Koppints egy csapat pontszámára egy pont hozzáadásához.";
+
+"hint_doubles_serve" = "Adogatási sorrend";
+
+"hint_doubles_serve_body" = "Az adogatás két pontonként vált.\nA korábbi fogadó adogat legközelebb.";
+
+"hint_badminton_flash" = "Arany felvillanások és adogatás";
+
+"hint_badminton_flash_body" = "Az adogató páros nyer. Mindkét hely felvillan.\nA társak helyet cserélnek. Ugyanaz a játékos adogat.\nHa a fogadók nyernek, csak az új adogató villan fel.";

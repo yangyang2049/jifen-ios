@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "הקישו על הניקוד של קבוצה כדי להוסיף נקודה.";
+
+"hint_doubles_serve" = "סדר ההגשה";
+
+"hint_doubles_serve_body" = "ההגשה מתחלפת כל שתי נקודות.\nמקבל ההגשה הקודם מגיש לאחר מכן.";
+
+"hint_badminton_flash" = "הבזקים זהובים והגשה";
+
+"hint_badminton_flash_body" = "הזוג המגיש מנצח. שני המקומות מהבהבים.\nבני הזוג מחליפים מקומות. אותו שחקן מגיש.\nאם המקבלים מנצחים, רק המגיש החדש מהבהב.";

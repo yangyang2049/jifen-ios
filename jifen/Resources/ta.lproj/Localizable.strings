@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "ஒரு அணியின் ஸ்கோரைத் தட்டி ஒரு புள்ளியைச் சேர்க்கவும்.";
+
+"hint_doubles_serve" = "சர்வ் வரிசை";
+
+"hint_doubles_serve_body" = "இரண்டு புள்ளிகளுக்கு ஒருமுறை சர்வ் மாறும்.\nமுந்தைய ரிசீவர் அடுத்து சர்வ் செய்வார்.";
+
+"hint_badminton_flash" = "தங்க நிறம் மின்னி சர்வைக் குறிக்கும்";
+
+"hint_badminton_flash_body" = "சர்வ் செய்யும் இணை வென்றால் இரண்டு இடங்களும் மின்னும்.\nஇணையாளர்கள் இடம் மாறுவார்கள். அதே வீரரே சர்வ் செய்வார்.\nரிசீவர்கள் வென்றால் புதிய சர்வர் மட்டும் மின்னுவார்.";

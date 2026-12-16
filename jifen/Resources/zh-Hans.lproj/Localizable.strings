@@ -3503,3 +3503,12 @@
 "record_draft_finish_message" = "结束后将保存为历史记录，无法继续本场。";
 "record_draft_readonly_hint" = "该草稿来自旧版本或云端，仅可查看。";
 "match_session_time" = "累计实打时间";
+"hint_score_doubles" = "点哪一队的比分，就给哪队加 1 分。";
+
+"hint_doubles_serve" = "双打发球顺序";
+
+"hint_doubles_serve_body" = "每两分换发，箭头指向发球员。\n上一位接发员改发球。";
+
+"hint_badminton_flash" = "金色闪光与发球";
+
+"hint_badminton_flash_body" = "发球方赢球，同队两格闪金色。\n两人换位，原发球员继续发球。\n接发方赢球，只闪新的发球员。";

@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "ఒక జట్టు స్కోరుపై నొక్కి ఒక పాయింట్‌ను జోడించండి.";
+
+"hint_doubles_serve" = "సర్వ్ క్రమం";
+
+"hint_doubles_serve_body" = "ప్రతి రెండు పాయింట్లకు సర్వ్ మారుతుంది.\nమునుపటి రిసీవర్ తర్వాత సర్వ్ చేస్తారు.";
+
+"hint_badminton_flash" = "బంగారు రంగు మెరిసి సర్వ్‌ను సూచిస్తుంది";
+
+"hint_badminton_flash_body" = "సర్వ్ చేస్తున్న జంట గెలిస్తే రెండు స్థానాలూ మెరుస్తాయి.\nజంటలోని వారు స్థానాలు మార్చుకుంటారు. అదే ప్లేయర్ సర్వ్ చేస్తారు.\nరిసీవర్లు గెలిస్తే కొత్త సర్వర్ మాత్రమే మెరుస్తారు.";

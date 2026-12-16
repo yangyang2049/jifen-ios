@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "1 गुण जोडण्यासाठी टीमच्या स्कोअरवर टॅप करा.";
+
+"hint_doubles_serve" = "सर्व्हिस क्रम";
+
+"hint_doubles_serve_body" = "दर दोन गुणांनी सर्व्ह बदलतो.\nआधी रिसीव्ह केलेला खेळाडू पुढे सर्व्ह करतो.";
+
+"hint_badminton_flash" = "सोनेरी चमक आणि सर्व्ह";
+
+"hint_badminton_flash_body" = "सर्व्ह करणारी जोडी जिंकली तर दोन्ही जागा चमकतात.\nजोडीदार जागा बदलतात; तोच खेळाडू पुढेही सर्व्ह करतो.\nरिसीव्ह करणारे जिंकले तर फक्त नवीन सर्व्ह करणारा चमकतो.";

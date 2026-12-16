@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "ഒരു പോയിന്റ് ചേർക്കാൻ ടീമിന്റെ സ്കോറിൽ ടാപ്പ് ചെയ്യുക.";
+
+"hint_doubles_serve" = "സെർവ് ക്രമം";
+
+"hint_doubles_serve_body" = "ഓരോ രണ്ട് പോയിന്റിലും സെർവ് മാറുന്നു.\nമുൻ റിസീവർ അടുത്തതായി സെർവ് ചെയ്യും.";
+
+"hint_badminton_flash" = "സ്വർണ്ണ മിന്നലും സെർവും";
+
+"hint_badminton_flash_body" = "സെർവ് ചെയ്യുന്ന ജോഡി ജയിക്കുമ്പോൾ രണ്ട് ഇടങ്ങളും മിന്നും.\nപങ്കാളികൾ സ്ഥാനം മാറും; അതേ കളിക്കാരൻ തന്നെ സെർവ് ചെയ്യും.\nറിസീവർമാർ ജയിക്കുമ്പോൾ പുതിയ സെർവർ മാത്രം മിന്നും.";

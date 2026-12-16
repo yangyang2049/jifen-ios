@@ -130,6 +130,16 @@ struct HintAnimationPlayerView: View {
             // 示例名字跟随应用语言：与记分板缺省名同源（选手A/选手B…），见 DefaultParticipantNames。
             if animation.game == .basketball {
                 BasketballHintBoard(state: state, scene: animation.scene, time: time)
+            } else if animation.game == .badmintonDoubles || animation.game == .pingpongDoubles {
+                let members = DefaultParticipantNames.doublesMembers
+                DoublesMiniScoreboard(
+                    state: state, time: time,
+                    leftTopName: state.leftSeatsSwapped ? members[1] : members[0],
+                    leftBottomName: state.leftSeatsSwapped ? members[0] : members[1],
+                    rightTopName: state.rightSeatsSwapped ? members[3] : members[2],
+                    rightBottomName: state.rightSeatsSwapped ? members[2] : members[3],
+                    guardEnabled: animation.scene == "hint_guard"
+                )
             } else {
                 let names = DefaultParticipantNames.resolve(for: GameType(scoreCoreGameType: animation.game) ?? .badminton)
                 RallyMiniScoreboard(state: state, time: time, leftName: names.left, rightName: names.right,
@@ -253,6 +263,119 @@ struct HintAnimationPlayerView: View {
             return beat.time
         }
         return .infinity
+    }
+}
+
+private struct DoublesMiniScoreboard: View {
+    let state: HintFrameState
+    let time: Double
+    let leftTopName: String
+    let leftBottomName: String
+    let rightTopName: String
+    let rightBottomName: String
+    let guardEnabled: Bool
+
+    private var palette: ScoreboardPalette { ScoreboardTheme.defaultTheme.palette }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let unit = proxy.size.height
+            HStack(spacing: 0) {
+                half(side: .left, topName: leftTopName, bottomName: leftBottomName,
+                     flashTop: state.flashLeftTop, flashBottom: state.flashLeftBottom, unit: unit)
+                half(side: .right, topName: rightTopName, bottomName: rightBottomName,
+                     flashTop: state.flashRightTop, flashBottom: state.flashRightBottom, unit: unit)
+            }
+            .overlay {
+                if state.setFlashText == nil { serveIndicator(size: proxy.size) }
+            }
+        }
+    }
+
+    private func half(
+        side: MatchSide,
+        topName: String,
+        bottomName: String,
+        flashTop: Bool,
+        flashBottom: Bool,
+        unit: CGFloat
+    ) -> some View {
+        let isLeft = side == .left
+        let score = isLeft ? state.left : state.right
+        let sets = isLeft ? state.setsLeft : state.setsRight
+        let undoTime = isLeft ? state.undoLeftTime : state.undoRightTime
+        let bumpTime = isLeft ? state.bumpLeftTime : state.bumpRightTime
+        let undoElapsed = time - undoTime
+        return VStack(spacing: 0) {
+            seat(name: topName, flash: flashTop, unit: unit)
+                .frame(height: unit / 3)
+            ZStack {
+                Text("\(score)")
+                    .font(.system(size: unit * 0.32, weight: .bold))
+                    .foregroundStyle(
+                        undoElapsed >= 0 && undoElapsed < 0.45
+                            ? Color(hex: "FFD23E")
+                            : palette.foreground
+                    )
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+                    .scaleEffect(bumpScale(bumpTime: bumpTime))
+                    .overlay {
+                        if guardEnabled { RoundedRectangle(cornerRadius: 8).stroke(.yellow, lineWidth: 2) }
+                    }
+                HStack {
+                    if isLeft {
+                        Spacer()
+                    }
+                    Text("\(sets)")
+                        .font(.system(size: unit * 0.11, weight: .bold))
+                        .foregroundStyle(palette.foreground.opacity(0.7))
+                        .monospacedDigit()
+                    if !isLeft {
+                        Spacer()
+                    }
+                }
+                .padding(.horizontal, unit * 0.05)
+            }
+            .frame(height: unit / 3)
+            seat(name: bottomName, flash: flashBottom, unit: unit)
+                .frame(height: unit / 3)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(isLeft ? palette.left : palette.right)
+    }
+
+    private func seat(name: String, flash: Bool, unit: CGFloat) -> some View {
+        Text(name)
+            .font(.system(size: unit * 0.11, weight: .bold))
+            .foregroundStyle(palette.foreground)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(
+                flash
+                    ? Color(red: 1, green: 215 / 255, blue: 0).opacity(0.45)
+                    : Color.clear
+            )
+    }
+
+    private func bumpScale(bumpTime: Double) -> CGFloat {
+        let elapsed = time - bumpTime
+        guard elapsed >= 0, elapsed < 0.32 else { return 1 }
+        return 1 + 0.22 * CGFloat(sin(.pi * elapsed / 0.32))
+    }
+
+    private func serveIndicator(size: CGSize) -> some View {
+        CenterLineServeIndicator(
+            isLeftServing: state.serving == .left,
+            triangleSize: size.height * 0.075
+        )
+        .position(
+            x: size.width / 2,
+            y: ScoreboardServeGeometry.doublesAnchorY(height: size.height, topRow: state.servingTop)
+        )
     }
 }
 

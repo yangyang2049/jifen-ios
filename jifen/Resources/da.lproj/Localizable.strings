@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "Tryk på et holds score for at lægge et point til.";
+
+"hint_doubles_serve" = "Serveringsrækkefølge";
+
+"hint_doubles_serve_body" = "Serveren skifter efter hvert andet point.\nDen forrige modtager server næste gang.";
+
+"hint_badminton_flash" = "Guldblink og servering";
+
+"hint_badminton_flash_body" = "Det servende par vinder. Begge pladser blinker.\nMakkerne bytter plads. Den samme spiller server videre.\nVinder modtagerne, blinker kun den nye server.";

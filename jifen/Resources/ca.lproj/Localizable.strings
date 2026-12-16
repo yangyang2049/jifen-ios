@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "Toca la puntuació d’un equip per sumar un punt.";
+
+"hint_doubles_serve" = "Ordre del servei";
+
+"hint_doubles_serve_body" = "El servei canvia cada dos punts.\nEl restador anterior passa a servir.";
+
+"hint_badminton_flash" = "Destell daurat i servei";
+
+"hint_badminton_flash_body" = "Guanya la parella que serveix. Parpellegen les dues posicions.\nEls companys intercanvien les posicions. El mateix jugador continua servint.\nSi guanyen els restadors, només parpelleja el nou sacador.";

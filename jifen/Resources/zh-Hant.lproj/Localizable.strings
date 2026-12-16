@@ -3504,3 +3504,12 @@
 "record_draft_finish_message" = "結束後將儲存為歷史記錄，無法繼續本場。";
 "record_draft_readonly_hint" = "該草稿來自舊版本或雲端，僅可檢視。";
 "match_session_time" = "累計實打時間";
+"hint_score_doubles" = "點哪一隊的比分，就給哪隊加 1 分。";
+
+"hint_doubles_serve" = "雙打發球順序";
+
+"hint_doubles_serve_body" = "每兩分換發，箭頭指向發球員。\n上一位接發員改發球。";
+
+"hint_badminton_flash" = "金色閃光與發球";
+
+"hint_badminton_flash_body" = "發球方贏球，同隊兩格閃金色。\n兩人換位，原發球員繼續發球。\n接發方贏球，只閃新的發球員。";

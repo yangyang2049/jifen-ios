@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "Lisää 1 piste koskettamalla joukkueen tulosaluetta.";
+
+"hint_doubles_serve" = "Syöttöjärjestys";
+
+"hint_doubles_serve_body" = "Syöttö vaihtuu kahden pisteen välein.\nEdellinen vastaanottaja syöttää seuraavaksi.";
+
+"hint_badminton_flash" = "Kultaiset välähdykset ja syöttö";
+
+"hint_badminton_flash_body" = "Syöttävä pari voittaa. Molemmat paikat vilkkuvat.\nParin pelaajat vaihtavat paikkoja. Sama pelaaja syöttää.\nJos vastaanottajat voittavat, vain uusi syöttäjä vilkkuu.";

@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "Tapnite rezultat ekipe, da dodate eno točko.";
+
+"hint_doubles_serve" = "Vrstni red serviranja";
+
+"hint_doubles_serve_body" = "Servis se spremeni vsaki dve točki.\nNato servira prejšnji sprejemnik.";
+
+"hint_badminton_flash" = "Zlatni utrip in serviranje";
+
+"hint_badminton_flash_body" = "Dvojica, ki servira, zmaga. Obe mesti utripneta.\nPartnerja zamenjata mesti. Isti igralec servira.\nČe zmagata igralca, ki sprejemata, utripne samo novi server.";

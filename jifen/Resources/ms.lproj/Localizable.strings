@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "Ketik skor pasukan untuk menambah satu mata.";
+
+"hint_doubles_serve" = "Susunan servis";
+
+"hint_doubles_serve_body" = "Servis bertukar setiap dua mata.\nPenerima sebelumnya akan membuat servis seterusnya.";
+
+"hint_badminton_flash" = "Kilauan emas dan servis";
+
+"hint_badminton_flash_body" = "Pasangan yang membuat servis menang. Kedua-dua petak berkelip.\nRakan sepasukan bertukar kedudukan; pemain yang sama terus membuat servis.\nJika penerima menang, hanya pemain servis baharu yang berkelip.";

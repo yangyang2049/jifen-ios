@@ -3501,3 +3501,12 @@
 "record_draft_finish_message" = "Saving as a history record ends this match. You will not be able to resume it.";
 "record_draft_readonly_hint" = "This draft comes from an older version or the cloud and is read-only.";
 "match_session_time" = "Playing time";
+"hint_score_doubles" = "Toca la puntuación de un equipo para sumar un punto.";
+
+"hint_doubles_serve" = "Orden de saque";
+
+"hint_doubles_serve_body" = "El saque cambia cada dos puntos.\nEl restador anterior pasa a sacar.";
+
+"hint_badminton_flash" = "Destello dorado y saque";
+
+"hint_badminton_flash_body" = "Gana la pareja que saca. Destellan las dos posiciones.\nLos compañeros intercambian posiciones. El mismo jugador sigue sacando.\nSi ganan los restadores, solo destella el nuevo sacador.";

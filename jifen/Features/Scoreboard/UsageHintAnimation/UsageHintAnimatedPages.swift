@@ -12,14 +12,17 @@ enum UsageHintAnimatedPages {
 
     static func pages(game: ScoreCore.GameType, doubleTap: Bool, guardEnabled: Bool) -> [HintPage]? {
         if game == .basketball { return basketball }
-        guard [.badminton, .pingpong, .football, .billiards, .eightBall].contains(game) else { return nil }
+        guard [.badminton, .badmintonDoubles, .pingpong, .pingpongDoubles,
+               .football, .billiards, .eightBall].contains(game) else { return nil }
         let rack = game == .eightBall
         let football = game == .football
-        let ping = game == .pingpong
+        let ping = game == .pingpong || game == .pingpongDoubles
+        let badminton = game == .badminton || game == .badmintonDoubles
         let low = rack || football
         let tapCaption: String = switch game {
         case .badminton: "hint_score_badminton"
         case .pingpong: "hint_score_pingpong"
+        case .badmintonDoubles, .pingpongDoubles: "hint_score_doubles"
         case .football: "hint_score_goal"
         case .eightBall: "hint_score_rack"
         default: "hint_score_billiards"
@@ -57,6 +60,18 @@ enum UsageHintAnimatedPages {
                 tap(1.55, 0.75, 0.5, .setScoreRight(2)), HintBeat(action: .setServeRight, at: 1.55)
             ], duration: 3.15))
         }
+        if game == .pingpongDoubles {
+            list.append(page("hint_doubles_serve", "hint_doubles_serve_body", 0, 0, [
+                tap(1.55, 0.25, 0.5, .setScoreLeft(1)),
+                tap(4.45, 0.75, 0.5, .setScoreRight(1))
+            ], duration: 6.9))
+        }
+        if game == .badmintonDoubles {
+            list.append(page("hint_badminton_flash", "hint_badminton_flash_body", 0, 0, [
+                tap(1.55, 0.25, 0.5, .setScoreLeft(1)),
+                tap(4.45, 0.75, 0.5, .setScoreRight(1))
+            ], duration: 7.5))
+        }
         if ping {
             list.append(page("hint_deuce", "hint_deuce_body", 10, 10, [
                 tap(0.95, 0.25, 0.5, .setScoreLeft(11)), HintBeat(action: .setServeRight, at: 0.95),
@@ -64,7 +79,7 @@ enum UsageHintAnimatedPages {
                 tap(4, 0.25, 0.5, .setScoreLeft(12)), HintBeat(action: .setServeRight, at: 4)
             ], duration: 5.6))
         }
-        if ping || game == .badminton {
+        if ping || badminton {
             let finalTime = ping ? 3.2 : 2.5
             var beats: [HintBeat] = ping ? [
                 tap(1.3, 0.25, 0.5, .setScoreLeft(11)), HintBeat(action: .matchPoint(true), at: 1.3),

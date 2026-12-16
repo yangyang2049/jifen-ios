@@ -114,6 +114,13 @@ nonisolated struct HintFrameState: Equatable {
     var bumpRightTime: Double = -.infinity
     var undoLeftTime: Double = -.infinity
     var undoRightTime: Double = -.infinity
+    var servingTop = true
+    var leftSeatsSwapped = false
+    var rightSeatsSwapped = false
+    var flashLeftTop = false
+    var flashLeftBottom = false
+    var flashRightTop = false
+    var flashRightBottom = false
 }
 
 nonisolated struct HintGestureState: Equatable {
@@ -144,7 +151,9 @@ enum HintFrameResolver {
             )
         )
         apply(beats: animation.beats, through: time, to: &acc)
-        return acc.state
+        var state = acc.state
+        applyDoublesGuideIfNeeded(to: &state, animation: animation, time: time)
+        return state
     }
 
     static func gesture(for animation: HintAnimation, at time: Double) -> HintGestureState? {
@@ -239,6 +248,123 @@ enum HintFrameResolver {
         case .finalFlash:
             acc.state.finalFlash = true
         }
+    }
+
+    private static func applyDoublesGuideIfNeeded(
+        to state: inout HintFrameState,
+        animation: HintAnimation,
+        time: Double
+    ) {
+        switch animation.game {
+        case .badmintonDoubles:
+            applyBadmintonDoublesGuide(to: &state, scene: animation.scene, time: time)
+        case .pingpongDoubles:
+            applyPingPongDoublesGuide(to: &state)
+        default:
+            break
+        }
+    }
+
+    private static func applyBadmintonDoublesGuide(
+        to state: inout HintFrameState,
+        scene: String,
+        time: Double
+    ) {
+        if scene == "hint_score" || scene == "hint_badminton_flash" {
+            let firstPoint = scene == "hint_score" ? 0.9 : 1.55
+            let secondPoint = scene == "hint_score" ? 2.55 : 4.45
+            var rotation = createBadmintonDoublesRotation(servingTeam0: true)
+            let sinceFirst = time - firstPoint
+            let sinceSecond = time - secondPoint
+            if sinceFirst >= badmintonFlashTotal {
+                rotation = advanceBadmintonDoublesRotation(
+                    current: rotation,
+                    scoringTeam0: true,
+                    nextTeam0Score: 1,
+                    nextTeam1Score: 0
+                )
+            }
+            if sinceSecond >= 0 {
+                rotation = advanceBadmintonDoublesRotation(
+                    current: rotation,
+                    scoringTeam0: false,
+                    nextTeam0Score: 1,
+                    nextTeam1Score: 1
+                )
+            }
+            applyBadmintonRotation(rotation, to: &state)
+            let flashServingTeam = isBadmintonDoublesFlashOn(sinceFirst)
+            state.flashLeftTop = flashServingTeam
+            state.flashLeftBottom = flashServingTeam
+            let flashNewServer = isBadmintonDoublesFlashOn(sinceSecond)
+            state.flashRightTop = flashNewServer && state.servingTop
+            state.flashRightBottom = flashNewServer && !state.servingTop
+            return
+        }
+
+        if scene == "hint_adjust" || scene == "hint_double" {
+            state.serving = .left
+        }
+        state.leftSeatsSwapped = state.left % 2 == 1
+        state.rightSeatsSwapped = false
+        if state.serving == .left {
+            state.servingTop = state.left % 2 == 1
+        } else {
+            state.servingTop = state.right % 2 == 0
+        }
+    }
+
+    private static func applyBadmintonRotation(
+        _ rotation: BadmintonDoublesRotationState,
+        to state: inout HintFrameState
+    ) {
+        let servingTeam0 = isTeam0DoublesSlot(rotation.serverSlotIndex)
+        state.serving = servingTeam0 ? .left : .right
+        state.leftSeatsSwapped = rotation.team0CourtOrderSwapped
+        state.rightSeatsSwapped = rotation.team1CourtOrderSwapped
+        if servingTeam0 {
+            state.servingTop = rotation.serverSlotIndex == (rotation.team0CourtOrderSwapped ? 2 : 0)
+        } else {
+            state.servingTop = rotation.serverSlotIndex == (rotation.team1CourtOrderSwapped ? 3 : 1)
+        }
+    }
+
+    private static func applyPingPongDoublesGuide(to state: inout HintFrameState) {
+        var rotation = createPingPongDoublesRotation(
+            openingServerSlotIndex: 0,
+            openingReceiverSlotIndex: 1
+        )
+        var left = 0
+        var right = 0
+        while left < state.left || right < state.right {
+            let scoreLeft = left < state.left && (left <= right || right >= state.right)
+            let nextLeft = left + (scoreLeft ? 1 : 0)
+            let nextRight = right + (scoreLeft ? 0 : 1)
+            rotation = advancePingPongDoublesRotation(
+                current: rotation,
+                previousTeam0Score: left,
+                previousTeam1Score: right,
+                nextTeam0Score: nextLeft,
+                nextTeam1Score: nextRight,
+                pointsToWin: 11,
+                isDecidingSet: false
+            ).state
+            left = nextLeft
+            right = nextRight
+        }
+        state.serving = isTeam0DoublesSlot(rotation.serverSlotIndex) ? .left : .right
+        state.servingTop = rotation.serverSlotIndex < 2
+        state.leftSeatsSwapped = false
+        state.rightSeatsSwapped = false
+    }
+
+    private static var badmintonFlashTotal: Double {
+        0.4 + 0.15 * 4 + 0.08
+    }
+
+    private static func isBadmintonDoublesFlashOn(_ elapsed: Double) -> Bool {
+        let step = Int(floor((elapsed - 0.4) / 0.15))
+        return step >= 0 && step < 4 && step.isMultiple(of: 2)
     }
 
     private static func gesture(of beat: HintBeat, at time: Double) -> HintGestureState? {
