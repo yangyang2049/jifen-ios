@@ -485,9 +485,10 @@ struct SportsSetupDialogView: View {
     }
 
     private func restoreMode(_ mode: String) {
-        guard let memory, mode != loadedMode else { return }
+        guard mode != loadedMode,
+              let saved = SetupChoices.memoryChoice(initialSetup: initialSetup, memory: memory, mode: mode) else { return }
         loadedMode = mode
-        draft.applyRules(gameType: gameType, setup: memory.read(mode) ?? initialSetup)
+        draft.applyRules(gameType: gameType, setup: saved)
     }
 
     private func initializeView() {
@@ -499,7 +500,7 @@ struct SportsSetupDialogView: View {
             initialPointsPerSet: initialPointsPerSet,
             initialTieBreakPoints: initialTieBreakPoints
         )
-        if let saved = memory?.read() {
+        if let saved = SetupChoices.memoryChoice(initialSetup: initialSetup, memory: memory) {
             draft.isSingles = saved.isSingles ?? draft.isSingles
             draft.competitionFormat = saved.competitionFormat ?? (draft.isSingles ? .singles : .doubles)
             if !draft.isSingles && gameType != .shuttlecock { draft.applyDefaultDoublesMembers() }

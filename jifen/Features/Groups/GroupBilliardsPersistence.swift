@@ -84,10 +84,19 @@ nonisolated final class GroupBilliardsPersistence: @unchecked Sendable {
         guard var source=try source(recordID:oldID) else {return};source.clientSessionID=newID;source.gameID=nil;source.activityID=nil;source.activitySessionID=nil;try saveSource(source,recordID:newID)
     }
     func rememberRules(_ rules:GroupBilliardsRules,accountID:String,groupID:String) throws {
-        lock.lock();defer{lock.unlock()};var all=read("rules.json",fallback:[String:GroupBilliardsRules]());all[accountID+":"+groupID]=rules;try write(all,"rules.json")
+        lock.lock(); defer { lock.unlock() }
+        var all = read("rules.json", fallback: [String: GroupBilliardsRules]())
+        let key = accountID + ":" + groupID
+        all[key] = rules
+        all[key + ":" + rules.group.rawValue] = rules
+        try write(all, "rules.json")
     }
-    func rememberedRules(accountID:String,groupID:String) throws -> GroupBilliardsRules? {
-        lock.lock();defer{lock.unlock()};return read("rules.json",fallback:[String:GroupBilliardsRules]())[accountID+":"+groupID]
+    func rememberedRules(accountID: String, groupID: String, project: GroupBilliardsGroup? = nil) throws -> GroupBilliardsRules? {
+        lock.lock(); defer { lock.unlock() }
+        let all = read("rules.json", fallback: [String: GroupBilliardsRules]())
+        let key = accountID + ":" + groupID
+        guard let project else { return all[key] }
+        return all[key + ":" + project.rawValue] ?? all[key].flatMap { $0.group == project ? $0 : nil }
     }
     func abandon(recordID: String, source: GroupBilliardsSource) throws {
         lock.lock(); defer { lock.unlock() }

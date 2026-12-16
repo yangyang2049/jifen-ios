@@ -31,25 +31,31 @@ private enum ScoreboardSetupCatalog {
 func scoreboardSetupDialog(
     for gameType: GameType,
     initialSetup: SportsSetupResult? = nil,
+    rememberChoices: Bool = false,
     maxDialogHeight: CGFloat,
     onConfirm: @escaping (SportsSetupResult) -> Void,
     onCancel: @escaping () -> Void
 ) -> some View {
+    let memory = rememberChoices && initialSetup == nil ? SetupChoices(gameType) : nil
+    let confirmed: (SportsSetupResult) -> Void = { result in
+        memory?.save(result)
+        onConfirm(result)
+    }
     switch gameType {
     case .basketballTraining:
         ShotTrainingSetupDialogView(
             maxDialogHeight: maxDialogHeight,
-            initialMode: ShotTrainingMode(rawValue: initialSetup?.basketballTrainingScoringMode ?? "") ?? .fixed1,
+            initialMode: ShotTrainingMode(rawValue: initialSetup?.basketballTrainingScoringMode ?? memory?.read()?.basketballTrainingScoringMode ?? "") ?? .fixed1,
             allowsStartOnWatch: true,
-            onConfirm: onConfirm,
+            onConfirm: confirmed,
             onCancel: onCancel
         )
     case .nineBall:
         NineBallSetupDialogView(
             initialSetup: initialSetup,
             maxDialogHeight: maxDialogHeight,
-            onConfirm: onConfirm,
-            onCancel: onCancel
+            onConfirm: confirmed,
+            onCancel: onCancel, memory: memory
         )
     default:
         let defaults = DefaultParticipantNames.resolve(for: gameType)
@@ -57,6 +63,7 @@ func scoreboardSetupDialog(
             MultiScoreSetupDialogView(
                 gameType: gameType,
                 defaultPlayerCount: initialSetup?.playerCount
+                    ?? (gameType == .doudizhu ? memory?.read()?.playerCount : nil)
                     ?? ScoreboardSetupCatalog.defaultPlayerCount(for: gameType),
                 initialPlayerNames: initialSetup?.playerNames ?? [],
                 defaultTeam1Name: initialSetup?.team1Name ?? defaults.left,
@@ -67,7 +74,7 @@ func scoreboardSetupDialog(
                 titleKey: ScoreboardSetupCatalog.titleKey(for: gameType),
                 titleFallback: gameType.displayName,
                 maxDialogHeight: maxDialogHeight,
-                onConfirm: onConfirm,
+                onConfirm: confirmed,
                 onCancel: onCancel
             )
         } else {
@@ -80,8 +87,8 @@ func scoreboardSetupDialog(
                 initialTieBreakPoints: initialSetup?.tieBreakPoints,
                 initialSetup: initialSetup,
                 maxDialogHeight: maxDialogHeight,
-                onConfirm: onConfirm,
-                onCancel: onCancel
+                onConfirm: confirmed,
+                onCancel: onCancel, memory: memory
             )
         }
     }

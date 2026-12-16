@@ -71,6 +71,8 @@ struct NineBallSetupDialogView: View {
     var onConfirm: (SportsSetupResult) -> Void
     var onCancel: (() -> Void)?
     var groupSelection: GroupSetupSelection? = nil
+    var memory: SetupChoices? = nil
+    @State private var counts: [NineBallSetupFamily: Int] = [:]
     @State private var family: NineBallSetupFamily = .folk
     @State private var classic = NineBallSetupFamily.classic.preset()
     @State private var folk = NineBallSetupFamily.folk.preset()
@@ -170,7 +172,11 @@ struct NineBallSetupDialogView: View {
             AdaptiveSetupDialogScrollView(maxHeight: maxContentHeight) {
                 VStack(spacing: 18) {
                     groupSelection?.projectRow
-                    Picker("", selection: $family) {
+                    Picker("", selection: Binding(get: { family }, set: { next in
+                        counts[family] = playerCount
+                        family = next
+                        playerCount = counts[next] ?? playerCount
+                    })) {
                         ForEach(visibleFamilies) { option in
                             Text(option.title).tag(option)
                         }
@@ -393,7 +399,7 @@ struct NineBallSetupDialogView: View {
         }
         .onAppear(perform: applyInitialSetup)
         .onDisappear(perform: cancelWatchStart)
-        .onChange(of: playerCount) { _, count in folkBreaker = min(folkBreaker, count - 1) }
+        .onChange(of: playerCount) { _, count in if isFolk { folkBreaker = min(folkBreaker, count - 1) } }
         .onChange(of: count) { _, count in
             if let groupSelection {
                 for index in count..<4 { groupSelection.ids.wrappedValue[index] = "" }
@@ -566,7 +572,19 @@ struct NineBallSetupDialogView: View {
     }
     private func applyInitialSetup() {
         guard !initialized else { return }; initialized = true
-        guard let setup = initialSetup, case let .nineBall(names, setupConfig) = setup.billiardsConfiguration(for: .nineBall) else { return }
+        if initialSetup == nil, let memory {
+            for option in visibleFamilies {
+                guard let saved = memory.read(option.rawValue) else { continue }
+                restore(saved, includeNames: false)
+            }
+        }
+        if let setup = initialSetup ?? memory?.read() {
+            restore(setup, includeNames: initialSetup != nil)
+        }
+    }
+
+    private func restore(_ setup: SportsSetupResult, includeNames: Bool) {
+        guard case let .nineBall(names, setupConfig) = setup.billiardsConfiguration(for: .nineBall) else { return }
         var config = setupConfig
         family = NineBallSetupFamily.family(forRuleVersion: setup.nineBallRuleVersion, ruleFamily: config.ruleFamily)
         if family == .tournament { config.penaltyRules = nil }
@@ -581,7 +599,10 @@ struct NineBallSetupDialogView: View {
             tournament = config; tournamentBreaker = min(1, max(0, setup.nineBallBreakerPlayer ?? 0))
             if ![1, 5, 10, 20].contains(config.totalRacks) { customRacksActive = true; customRacksText = String(config.totalRacks) }
         }
-        playerCount = min(4, max(2, names.count)); folkBreaker = min(playerCount - 1, max(0, folkBreaker))
+        playerCount = min(4, max(2, names.count))
+        counts[family] = playerCount
+        if isFolk { folkBreaker = min(playerCount - 1, max(0, folkBreaker)) }
+        guard includeNames else { return }
         for (index, name) in names.prefix(4).enumerated() { playerNames[index] = name }
         participantSelections = setup.participantSelections ?? [:]
     }

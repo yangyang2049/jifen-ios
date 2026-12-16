@@ -206,6 +206,11 @@ struct GroupBilliardsEntryView: View {
         }.groupAccountBoundary()
     }
 
+    private var nineBallMemory: SetupChoices? {
+        guard !request.frozen, request.rules == nil, let account = store.accountID else { return nil }
+        return SetupChoices(.nineBall, scope: "group:\(account):\(detail.group.id)")
+    }
+
     @ViewBuilder private var scoreboardSetup: some View {
         if initialized {
             let setup = try? rules.setup(names: [])
@@ -213,7 +218,7 @@ struct GroupBilliardsEntryView: View {
                                                 projectRow: AnyView(projectRow))
             if group == .nineBall {
                 NineBallSetupDialogView(initialSetup: setup, onConfirm: submitSharedSetup,
-                    onCancel: { if !busy { dismiss() } }, groupSelection: selection)
+                    onCancel: { if !busy { dismiss() } }, groupSelection: selection, memory: nineBallMemory)
             } else {
                 let game = group.backend(family: rules.family.rawValue).gameType
                 SportsSetupDialogView(gameType: game, defaultTeam1Name: "", defaultTeam2Name: "",
@@ -644,7 +649,7 @@ struct GroupBilliardsEntryView: View {
         if hostsScoreboardSetup { selected = ["", "", "", ""] }
         reducedToTwo = false
         // 切玩法：本机有同玩法的上次记录就按它预填，否则按目标玩法的默认值。
-        let remembered = try? GroupBilliardsPersistence.shared.rememberedRules(accountID: store.accountID ?? "", groupID: detail.group.id)
+        let remembered = try? GroupBilliardsPersistence.shared.rememberedRules(accountID: store.accountID ?? "", groupID: detail.group.id, project: value)
         if let remembered, remembered.knownVariant != nil, remembered.group == value {
             rules = remembered
         } else {
@@ -853,7 +858,6 @@ struct GroupBilliardsEntryView: View {
         let revision = store.identityRevision
         do {
             try rules.validate()
-            try GroupBilliardsPersistence.shared.rememberRules(rules, accountID: account, groupID: detail.group.id)
             let names = (0..<count).map { seatName($0) }
             let setup = try rules.setup(names: names)
             let variant = try rules.knownVariant.unwrapOrThrow()
@@ -896,6 +900,10 @@ struct GroupBilliardsEntryView: View {
                                               activitySessionID: request.activitySessionID, rules: rules, participants: participants, names: names)
             try GroupBilliardsPersistence.shared.saveSource(source, recordID: recordID)
             guard store.matchesIdentity(account, revision: revision) else { return }
+            if !request.frozen && request.rules == nil {
+                try? GroupBilliardsPersistence.shared.rememberRules(rules, accountID: account, groupID: detail.group.id)
+                if group == .nineBall { nineBallMemory?.save(setup) }
+            }
             // 先关闭配置页，再进入计分板（与安卓 popBackStack → navigate 同序）。
             finish()
             onStart(variant.gameType, setup, recordID)

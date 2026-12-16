@@ -98,6 +98,12 @@ struct GroupMatchEditor: View {
         }.groupAccountBoundary()
     }
 
+    private var setupMemory: SetupChoices? {
+        guard hostsScoreboardSetup, !rosterFrozen, let account = store.accountID,
+              store.capabilities?.sport(detail.group.sport)?.supportsCustomRules != false else { return nil }
+        return SetupChoices(detail.group.sport.gameType, scope: "group:\(account):\(detail.group.id)")
+    }
+
     @ViewBuilder private var scoreboardSetup: some View {
         if initialized, let defaults = store.capabilities?.sport(detail.group.sport)?.defaultRules {
             SportsSetupDialogView(
@@ -115,7 +121,7 @@ struct GroupMatchEditor: View {
                 onCancel: { if !busy { dismiss() } },
                 groupSelection: GroupSetupSelection(
                     groupID: detail.group.id, members: choices, ids: $ids, busy: busy, error: error
-                )
+                ), memory: setupMemory
             )
             .interactiveDismissDisabled(busy)
             .onChange(of: store.identityRevision) { _, _ in dismiss() }
@@ -342,6 +348,7 @@ struct GroupMatchEditor: View {
                 if let gameID { try? await store.repository.action("/\(detail.group.id)/games/\(gameID)/abandon", expectedAuthRevision: authRevision) }; throw GroupFormError.saveFailed
             }
             guard store.matchesIdentity(accountID, revision: revision) else { return }
+            if sharedSetup != nil { setupMemory?.save(config) }
             dismiss(); onStart(detail.group.sport.gameType, config, resumeID)
         } catch { if store.matchesIdentity(accountID, revision: revision) { self.error = groupErrorMessage(error) } }
     }

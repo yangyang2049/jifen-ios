@@ -74,7 +74,7 @@ struct ScoreboardTab: View {
                 alignment: pendingSetupSport?.gameType == .multiScoreboard ? .bottom : .center
             ) { sport, dismiss, maxDialogHeight in
                 scoreboardSetupDialog(
-                    for: sport.gameType,
+                    for: sport.gameType, rememberChoices: true,
                     maxDialogHeight: maxDialogHeight,
                     onConfirm: { result in
                         AppAnalytics.scoreSetupConfirmed(
