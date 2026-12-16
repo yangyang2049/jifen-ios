@@ -20,42 +20,6 @@
 			<string>%d utakmica</string>
 		</dict>
 	</dict>
-	<key>activity_direct_match_count</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d meč · svi članovi grupe</string>
-			<key>few</key>
-			<string>%d meča · svi članovi grupe</string>
-			<key>other</key>
-			<string>%d mečeva · svi članovi grupe</string>
-		</dict>
-	</dict>
-	<key>archived_count</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d grupa</string>
-			<key>few</key>
-			<string>%d grupe</string>
-			<key>other</key>
-			<string>%d grupa</string>
-		</dict>
-	</dict>
 	<key>timer_byoyomi_periods_format</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -540,6 +504,42 @@
 			<string>Prekršaji %d</string>
 			<key>other</key>
 			<string>Prekršaji %d</string>
+		</dict>
+	</dict>
+	<key>activity_direct_match_count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d meč · svi članovi grupe</string>
+			<key>few</key>
+			<string>%d meča · svi članovi grupe</string>
+			<key>other</key>
+			<string>%d mečeva · svi članovi grupe</string>
+		</dict>
+	</dict>
+	<key>archived_count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d grupa</string>
+			<key>few</key>
+			<string>%d grupe</string>
+			<key>other</key>
+			<string>%d grupa</string>
 		</dict>
 	</dict>
 </dict>

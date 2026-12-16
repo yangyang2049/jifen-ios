@@ -20,42 +20,6 @@
 			<string>%d משחקים</string>
 		</dict>
 	</dict>
-	<key>activity_direct_match_count</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>משחקים: %d · כל חברי הקבוצה</string>
-			<key>two</key>
-			<string>משחקים: %d · כל חברי הקבוצה</string>
-			<key>other</key>
-			<string>משחקים: %d · כל חברי הקבוצה</string>
-		</dict>
-	</dict>
-	<key>archived_count</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>קבוצות: %d</string>
-			<key>two</key>
-			<string>קבוצות: %d</string>
-			<key>other</key>
-			<string>קבוצות: %d</string>
-		</dict>
-	</dict>
 	<key>timer_byoyomi_periods_format</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -540,6 +504,42 @@
 			<string>עבירה על %d</string>
 			<key>other</key>
 			<string>עבירה על %d</string>
+		</dict>
+	</dict>
+	<key>activity_direct_match_count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>משחקים: %d · כל חברי הקבוצה</string>
+			<key>two</key>
+			<string>משחקים: %d · כל חברי הקבוצה</string>
+			<key>other</key>
+			<string>משחקים: %d · כל חברי הקבוצה</string>
+		</dict>
+	</dict>
+	<key>archived_count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>קבוצות: %d</string>
+			<key>two</key>
+			<string>קבוצות: %d</string>
+			<key>other</key>
+			<string>קבוצות: %d</string>
 		</dict>
 	</dict>
 </dict>

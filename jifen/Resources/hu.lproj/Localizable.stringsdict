@@ -18,38 +18,6 @@
 			<string>%d mérkőzés</string>
 		</dict>
 	</dict>
-	<key>activity_direct_match_count</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d mérkőzés · a csoport összes tagja</string>
-			<key>other</key>
-			<string>%d mérkőzés · a csoport összes tagja</string>
-		</dict>
-	</dict>
-	<key>archived_count</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d csoport</string>
-			<key>other</key>
-			<string>%d csoport</string>
-		</dict>
-	</dict>
 	<key>timer_byoyomi_periods_format</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -480,6 +448,38 @@
 			<string>Szabálytalanság %d</string>
 			<key>other</key>
 			<string>Szabálytalanságok %d</string>
+		</dict>
+	</dict>
+	<key>activity_direct_match_count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d mérkőzés · a csoport összes tagja</string>
+			<key>other</key>
+			<string>%d mérkőzés · a csoport összes tagja</string>
+		</dict>
+	</dict>
+	<key>archived_count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d csoport</string>
+			<key>other</key>
+			<string>%d csoport</string>
 		</dict>
 	</dict>
 </dict>

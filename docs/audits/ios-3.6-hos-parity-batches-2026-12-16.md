@@ -30,7 +30,7 @@
 | B12 | 分段计时（排除离场时长） | 续赛缺口 | B10 | M | ⬜ |
 | B13 | 斯诺克手机/手表收尾（末黑 7 分、房间撤销版本） | 补齐 | B01 | S | ⬜ |
 | B14 | 双打发往手表前确认站位 | 补齐 | — | M | ✅ |
-| B15 | 131 个文案键补译（44 个生成语言） | 补齐 | — | S | ⬜ |
+| B15 | 131 个文案键补译（44 个生成语言） | 补齐 | — | S | ✅ |
 | B16 | 本地已实现未提交改动验收与提交（工具排序、开局记忆、斯诺克本地、跨年活动部分） | 验收/提交 | — | M | ⬜ |
 | B17 | 羽双 / 乒双专门引导动画 | 可选 | — | S | ⬜ |
 
@@ -163,11 +163,13 @@
 - 验收（2026-12-16）：`BadmintonOpeningCourtTests` 17 通过（羽/乒/匹双打全部发球方、两侧换人、换场、右队先发、只确认未得分、原始阵容不变、无确认回退、单打/其他项目不应用、设置结果往返）；`PhoneWatchLinkServiceTests` 39 与 `SportsSetupDraftTests` 36 通过；app 构建通过；未做真机与双机手动联动。
 - 断点：—
 
-### B15 131 个文案键补译
+### B15 131 个文案键补译 ✅
 - 现状：`scoring_room_` 60、`co_score_` 41、`random_team_` 10、`court_` 10、`badminton_opening_` 10 个键在 44 个生成语言中全部等于英文。
 - 落点：`scripts/localization/catalogs/*.jsonl`、`jifen/Resources/en.lproj`。
 - 完成条件：逐键判断专名与需翻译项，只改目录并运行 `localize.py` 生成；`validate --locale <id> --require-reviewed` 通过；Swift 单测键集合与占位符一致。
 - 验收：`python3 scripts/localization/localize.py validate ...` + 本地化单测。
+- 完成（2026-12-16）：实际核对 `scoring_room_` / `co_score_` / `random_team_` / `court_` / `badminton_opening_` 前缀下共 132 个全英文回退键；44 个生成语言的 `scripts/localization/catalogs/*.jsonl` 全部按语言完成母语化翻译（保留 `%d`、`%@` 占位符与 `iScoreboard` 产品名），状态置为 `reviewed` 并记录 B15 备注；运行 `localize.py promote` 重新生成对应 `jifen/Resources/*.lproj/Localizable.strings` 与附带资源。仅少量语言对 Host、Offline、Net、Serve 等既有借词保留英文同形。
+- 验收（2026-12-16）：`python3 scripts/localization/localize.py validate --all --require-reviewed --check-resources` 通过（44 个生成语言 blockers=0）；`LocalizationIntegrityTests` 38 通过。
 - 断点：—
 
 ### B16 本地未提交改动验收与提交
@@ -216,3 +218,4 @@
 | B12 | 2026-12-16 | `38919584` | `ResumeSessionLifecycleTests` 30 通过（跨周 106+30 分钟分段、续赛排除 1 天离场、无进度保存不延长、旧记录回退首尾相减、非法分段拒收）；`ScoreboardRecordV4Tests` 108 与 `LocalizationIntegrityTests` 38 通过；app 构建通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 分段计时与续赛排除离场、保存边界统一准备时长、详情页累计实打时间与分段明细、旧记录回退；`match_session_time` 47 语言；未做真机与模拟器手动点按核验 |
 | B13 | 2026-12-16 | `f258e817` | JifenCore 全量 496 通过；`NativeCueRoomTests` 13 通过；watch app 构建通过，手表模拟器 `testWatchSnookerFinalBlackOnlyOffersSevenPointFoul` 通过 | 手表末黑仅 7 分罚球、手机合法球/自由球/同杆多红/末黑罚 7 与房间版本化撤销；过期撤销拒绝并保留他端新提交；未做真机与双机实房联调 |
 | B14 | 2026-12-16 | `2a19a6d6` | `BadmintonOpeningCourtTests` 17 通过；`PhoneWatchLinkServiceTests` 39 与 `SportsSetupDraftTests` 36 通过；app 构建通过 | 双打发往手表前确认站位，发往手表、手机本机与外显使用同一原始阵容与换位参数；本地确认/排除已联动、恢复、协同板、单打；未做真机与双机手动联动 |
+| B15 | 2026-12-16 | 待提交 | `localize.py validate --all --require-reviewed --check-resources` 通过（44 个生成语言 blockers=0）；`LocalizationIntegrityTests` 38 通过 | 132 个全英文回退键在 44 个生成语言完成翻译并 promote；占位符、产品名与既有术语保持；少量语言保留 Host/Offline/Net/Serve 等既有借词同形 |

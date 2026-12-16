@@ -16,34 +16,6 @@
 			<string>%d trận đấu</string>
 		</dict>
 	</dict>
-	<key>activity_direct_match_count</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>other</key>
-			<string>%d trận · tất cả thành viên nhóm</string>
-		</dict>
-	</dict>
-	<key>archived_count</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>other</key>
-			<string>%d nhóm</string>
-		</dict>
-	</dict>
 	<key>timer_byoyomi_periods_format</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -420,6 +392,34 @@
 			<string>d</string>
 			<key>other</key>
 			<string>Phạm lỗi %d</string>
+		</dict>
+	</dict>
+	<key>activity_direct_match_count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>%d trận · tất cả thành viên nhóm</string>
+		</dict>
+	</dict>
+	<key>archived_count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>%d nhóm</string>
 		</dict>
 	</dict>
 </dict>

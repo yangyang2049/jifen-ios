@@ -18,38 +18,6 @@
 			<string>%d മത്സരങ്ങൾ</string>
 		</dict>
 	</dict>
-	<key>activity_direct_match_count</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d മത്സരം · ഗ്രൂപ്പിലെ എല്ലാ അംഗങ്ങളും</string>
-			<key>other</key>
-			<string>%d മത്സരങ്ങൾ · ഗ്രൂപ്പിലെ എല്ലാ അംഗങ്ങളും</string>
-		</dict>
-	</dict>
-	<key>archived_count</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d ഗ്രൂപ്പ്</string>
-			<key>other</key>
-			<string>%d ഗ്രൂപ്പുകൾ</string>
-		</dict>
-	</dict>
 	<key>timer_byoyomi_periods_format</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -480,6 +448,38 @@
 			<string>ഫൗൾ %d</string>
 			<key>other</key>
 			<string>ഫൗളുകൾ %d</string>
+		</dict>
+	</dict>
+	<key>activity_direct_match_count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d മത്സരം · ഗ്രൂപ്പിലെ എല്ലാ അംഗങ്ങളും</string>
+			<key>other</key>
+			<string>%d മത്സരങ്ങൾ · ഗ്രൂപ്പിലെ എല്ലാ അംഗങ്ങളും</string>
+		</dict>
+	</dict>
+	<key>archived_count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d ഗ്രൂപ്പ്</string>
+			<key>other</key>
+			<string>%d ഗ്രൂപ്പുകൾ</string>
 		</dict>
 	</dict>
 </dict>
