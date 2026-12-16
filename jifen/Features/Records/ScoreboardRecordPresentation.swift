@@ -145,8 +145,13 @@ enum ScoreboardRecordDetailLayout: Equatable {
 }
 
 enum ScoreboardRecordActionTitlePolicy {
-    static func nineBallOperationTitle(operationCode: String?, summary: String?) -> String? {
-        guard operationCode?.hasPrefix("nine_ball_transfer_") == true || operationCode?.hasPrefix("nine_ball_tournament_") == true || operationCode == "nine_ball_breaker_changed",
+    static func nineBallOperationTitle(operationCode: String?, summary: String?, payload: String? = nil) -> String? {
+        if operationCode == "nine_ball_foul",
+           let penalty = payload?.trimmingCharacters(in: .whitespacesAndNewlines), !penalty.isEmpty {
+            return penalty
+        }
+        guard operationCode?.hasPrefix("nine_ball_transfer_") == true || operationCode?.hasPrefix("nine_ball_tournament_") == true
+                || operationCode?.hasPrefix("nine_ball_penalty_") == true || operationCode == "nine_ball_breaker_changed",
               let summary = summary?.trimmingCharacters(in: .whitespacesAndNewlines),
               !summary.isEmpty else { return nil }
         return summary

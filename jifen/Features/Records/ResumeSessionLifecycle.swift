@@ -323,7 +323,8 @@ enum AbandonedResumeRecordBuilder {
                     "chaseGoldRetainsBreak": AnyCodable(state.config.goldRetainsBreak),
                     "chaseFolkBreakRule": AnyCodable(state.config.effectiveFolkBreakRule.rawValue),
                     "chaseRuleFamily": AnyCodable(state.config.ruleFamily.rawValue),
-                    "chaseRackFouls": AnyCodable(state.rackFouls)
+                    "chaseRackFouls": AnyCodable(state.rackFouls),
+                    "chasePenaltyRules": AnyCodable(state.config.penaltyRules?.jsonString as Any)
                 ],
                 configuration: [
                     ScoreboardRecordConfiguration.Key.scoreCoreGameType: AnyCodable(envelope.gameType.rawValue),
@@ -344,7 +345,8 @@ enum AbandonedResumeRecordBuilder {
                     "nineBallHandoffEnabled": AnyCodable(state.config.handoffEnabled),
                     "nineBallThirdFoul": AnyCodable(state.config.thirdFoul),
                     "nineBallBreakRule": AnyCodable(state.config.breakRule.rawValue),
-                    "nineBallTotalRacks": AnyCodable(state.config.totalRacks)
+                    "nineBallTotalRacks": AnyCodable(state.config.totalRacks),
+                    "nineBallPenaltyRules": AnyCodable(state.config.penaltyRules?.jsonString as Any)
                 ]
             )
 

@@ -251,6 +251,46 @@ final class NativeCueRoomTests: XCTestCase {
         XCTAssertEqual(rules.project(root)?.scores, [244, 4, 4, 4])
     }
 
+    func testNineBallRoomPenaltyRulesSeedReadWriteAndRecord() throws {
+        let rules = NineBallRoomRules()
+        let penaltyRules = NineBallPenaltyRules(enabled: true, black: true, link: .win, value: 4, receiver: .all)
+        let setup = SportsSetupResult(
+            team1Name: "A", team2Name: "B",
+            nineBallBigGold: 10, nineBallSmallGold: 7, nineBallGoldenNine: 4, nineBallNormalWin: 5,
+            nineBallBallInHand: 1, nineBallFoul: 1, nineBallBreakerPlayer: 0,
+            nineBallSmallGoldAllPay: false, nineBallGoldRetainsBreak: true,
+            nineBallFolkBreakRule: "winner", nineBallRuleFamily: "folk", nineBallPointScheme: "14710",
+            nineBallHandoffEnabled: true, nineBallThirdFoul: 2, nineBallBreakRule: "winner", nineBallTotalRacks: 10,
+            nineBallPenaltyRules: penaltyRules,
+            nineBallRuleVersion: 3, playerCount: 4, playerNames: ["A", "B", "C", "D"]
+        )
+        var root = try XCTUnwrap(rules.seed(setup, at: 1_796_500_000_000))
+        XCTAssertEqual(rules.penaltyRules(root), penaltyRules)
+        XCTAssertTrue(rules.canBlackNine(root, player: 0))
+        XCTAssertFalse(rules.canBlackNine(root, player: 1))
+        XCTAssertFalse(rules.timelineUnreadable(root))
+
+        XCTAssertNil(rules.apply(.nineBallPenalty(seat: 1, amount: 5, receiver: "all", blackNine: true, name: "黑金九"),
+                                 to: root, at: 1_796_500_000_100))
+        root = try XCTUnwrap(rules.apply(.nineBallPenalty(seat: 0, amount: 5, receiver: "all", blackNine: true, name: "黑金九"),
+                                         to: root, at: 1_796_500_000_101))
+        XCTAssertFalse(rules.timelineUnreadable(root))
+        XCTAssertEqual(rules.project(root)?.scores, [-15, 5, 5, 5])
+        XCTAssertEqual(rules.recordActions(root).last?.type, .foul)
+        XCTAssertEqual(rules.recordActions(root).last?.operationPayload, "黑金九")
+        XCTAssertFalse(rules.canBlackNine(root, player: 0))
+
+        root = try XCTUnwrap(rules.apply(.nineBallPenalty(seat: 0, amount: 2, receiver: "next", blackNine: false, name: "延迟"),
+                                         to: root, at: 1_796_500_000_102))
+        XCTAssertEqual(rules.project(root)?.scores, [-17, 7, 5, 5])
+        XCTAssertEqual(rules.recordActions(root).last?.operationPayload, "延迟")
+        XCTAssertEqual(rules.penaltyRules(root), penaltyRules)
+        let projectedRules = NineBallPenaltyRules.decode(
+            jsonString: rules.project(root)?.sport["chasePenaltyRules"]?.stringValue
+        )
+        XCTAssertEqual(projectedRules, penaltyRules)
+    }
+
     func testUnreadableRoomTimelineBlocksWritesAndKeepsSnapshotReadable() throws {
         let rules = NineBallRoomRules()
         var badIntent = nineBallPenaltyIntent()

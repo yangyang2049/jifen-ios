@@ -42,9 +42,14 @@ enum NineBallSetupFamily: String, CaseIterable, Identifiable {
 
     func preset(scheme: NineBallPointScheme = .standard) -> NineBallChaseConfig {
         switch self {
-        case .classic: NineBallChaseConfig(goldenNine: 8)
-        case .folk: .preset(scheme, family: .folk)
-        case .tournament: .preset(.standard, family: .tournament)
+        case .classic:
+            return NineBallChaseConfig(goldenNine: 8, penaltyRules: .default)
+        case .folk:
+            var config = NineBallChaseConfig.preset(scheme, family: .folk)
+            config.penaltyRules = .default
+            return config
+        case .tournament:
+            return .preset(.standard, family: .tournament)
         }
     }
 

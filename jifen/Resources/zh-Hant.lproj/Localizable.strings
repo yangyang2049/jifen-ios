@@ -2582,6 +2582,32 @@
 "nine_ball_opening_breaker_random" = "隨機選一人";
 "nine_ball_opening_breaker_break" = "開球";
 "nine_ball_state_changed_retry" = "對局已更新，請重新選擇";
+"nine_ball_penalty_title" = "罰分";
+"nine_ball_penalty_enable" = "啟用罰分";
+"nine_ball_penalty_enabled" = "已開啟";
+"nine_ball_penalty_disabled" = "已關閉";
+"nine_ball_penalty_black" = "黑金九";
+"nine_ball_penalty_normal" = "普通犯規";
+"nine_ball_penalty_custom" = "自訂";
+"nine_ball_penalty_confirm" = "確認罰分";
+"nine_ball_penalty_custom_empty" = "暫無自訂罰分";
+"nine_ball_penalty_name_placeholder" = "罰分名稱（選填，確認後自動儲存）";
+"nine_ball_penalty_update" = "將更新同名項";
+"nine_ball_penalty_invalid" = "請更換名稱或檢查分值（1–99）";
+"nine_ball_penalty_failed" = "未能儲存常用罰分";
+"nine_ball_penalty_fixed" = "單獨設定";
+"nine_ball_penalty_each" = "其餘各";
+"nine_ball_penalty_score" = "本次罰分";
+"nine_ball_penalty_break" = "開球進 9 同時犯規，只記一次罰分。";
+"nine_ball_penalty_remove" = "移除常用項";
+"nine_ball_penalty_manage" = "管理";
+"nine_ball_penalty_spot" = "9 號重擺";
+"nine_ball_penalty_keep" = "%1$@ 繼續";
+"nine_ball_penalty_follow" = "分值同%@";
+"nine_ball_penalty_next" = "下家";
+"nine_ball_penalty_prev" = "上家";
+"nine_ball_penalty_opposite" = "對家";
+"nine_ball_penalty_all" = "其他人各得";
 
 /* Nine-ball rule presets v3. New non-Chinese guide text uses English. */
 "nine_ball_adjust" = "調整";

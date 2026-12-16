@@ -891,7 +891,8 @@ struct ScoreboardRecordDetailPage: View {
         if record.gameType == .nineBall,
            let transferTitle = ScoreboardRecordActionTitlePolicy.nineBallOperationTitle(
                operationCode: action.operationCode,
-               summary: action.summary
+               summary: action.summary,
+               payload: action.operationPayload
            ) {
             return transferTitle
         }

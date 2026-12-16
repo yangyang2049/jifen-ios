@@ -72,11 +72,12 @@ struct NineBallSetupDialogView: View {
     var onCancel: (() -> Void)?
     var groupSelection: GroupSetupSelection? = nil
     @State private var family: NineBallSetupFamily = .folk
-    @State private var classic = NineBallChaseConfig(goldenNine: 8)
-    @State private var folk = NineBallChaseConfig.preset()
+    @State private var classic = NineBallSetupFamily.classic.preset()
+    @State private var folk = NineBallSetupFamily.folk.preset()
     @State private var tournament = NineBallChaseConfig(ruleFamily: .tournament)
     @State private var playerCount = 2
     @State private var playerNames = (1...4).map {
+    @State private var showPenaltySettings = false
         String.localizedStringWithFormat(NSLocalizedString("multi_score_player_default_format", value: "Player %d", comment: ""), $0)
     }
     @State private var folkBreaker = 0
@@ -230,6 +231,15 @@ struct NineBallSetupDialogView: View {
                 .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
                 .padding(.bottom, 16)
             }
+                    if family != .tournament {
+                        VStack(spacing: 0) {
+                            Divider()
+                            NineBallPenaltySettingRow(rules: config.penaltyRules ?? .default) {
+                                focusedInput = nil
+                                showPenaltySettings = true
+                            }
+                        }
+                    }
             .task(id: NineBallFieldScrollTarget(fieldID: focusedInput, viewportHeight: maxContentHeight)) {
                 guard let fieldID = focusedInput else { return }
                 // Re-run after keyboard resizing as well as initial focus.
@@ -331,6 +341,20 @@ struct NineBallSetupDialogView: View {
                     unavailablePeople: Set(validParticipantSelections.filter { $0.key != "player:\(index)" }.values.compactMap(\.personRef)),
                     onParticipantSelect: { selection in
                         if selection.personRef != nil { participantSelections["player:\(index)"] = selection }
+        .sheet(isPresented: $showPenaltySettings) {
+            NineBallPenaltySettingsDialog(
+                classic: family.isClassic,
+                playerCount: count,
+                goldenNine: config.goldenNine,
+                normalWin: config.normalWin,
+                rules: config.penaltyRules ?? .default,
+                onSave: { rules in
+                    configBinding.wrappedValue.penaltyRules = rules
+                    showPenaltySettings = false
+                },
+                onCancel: { showPenaltySettings = false }
+            )
+        }
                         else { participantSelections.removeValue(forKey: "player:\(index)") }
                     }) { value in
                     playerNames[index] = value; activeNameIndex = nil
@@ -509,8 +533,11 @@ struct NineBallSetupDialogView: View {
 
     private func applyInitialSetup() {
         guard !initialized else { return }; initialized = true
-        guard let setup = initialSetup, case let .nineBall(names, config) = setup.billiardsConfiguration(for: .nineBall) else { return }
+        guard let setup = initialSetup, case let .nineBall(names, setupConfig) = setup.billiardsConfiguration(for: .nineBall) else { return }
+        var config = setupConfig
         family = NineBallSetupFamily.family(forRuleVersion: setup.nineBallRuleVersion, ruleFamily: config.ruleFamily)
+        if family == .tournament { config.penaltyRules = nil }
+        else if config.penaltyRules == nil { config.penaltyRules = .default }
         switch family {
         case .classic:
             classic = config
@@ -534,7 +561,9 @@ struct NineBallSetupDialogView: View {
             nineBallBreakerPlayer: family.isClassic ? 0 : breaker.wrappedValue, nineBallSmallGoldAllPay: isFolk && count > 2 && config.smallGoldAllPay,
             nineBallGoldRetainsBreak: config.goldRetainsBreak, nineBallFolkBreakRule: config.folkBreakRule?.rawValue, nineBallRuleFamily: family.ruleFamily.rawValue, nineBallPointScheme: config.pointScheme.rawValue,
             nineBallHandoffEnabled: config.handoffEnabled, nineBallThirdFoul: config.thirdFoul, nineBallBreakRule: config.breakRule.rawValue,
-            nineBallTotalRacks: config.totalRacks, nineBallRuleVersion: family.ruleVersion, playerCount: count, playerNames: names)
+            nineBallTotalRacks: config.totalRacks,
+            nineBallPenaltyRules: family == .tournament ? nil : (config.penaltyRules ?? .default),
+            nineBallRuleVersion: family.ruleVersion, playerCount: count, playerNames: names)
         result.participantSelections = validParticipantSelections.isEmpty ? nil : validParticipantSelections
 
         if startOnWatch {

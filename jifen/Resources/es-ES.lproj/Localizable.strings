@@ -2584,6 +2584,32 @@
 "nine_ball_opening_breaker_random" = "Pick at random";
 "nine_ball_opening_breaker_break" = "Break";
 "nine_ball_state_changed_retry" = "The match has changed. Select the result again.";
+"nine_ball_penalty_title" = "Penalty";
+"nine_ball_penalty_enable" = "Enable penalties";
+"nine_ball_penalty_enabled" = "On";
+"nine_ball_penalty_disabled" = "Off";
+"nine_ball_penalty_black" = "Black Gold 9";
+"nine_ball_penalty_normal" = "Regular foul";
+"nine_ball_penalty_custom" = "Custom";
+"nine_ball_penalty_confirm" = "Confirm penalty";
+"nine_ball_penalty_custom_empty" = "No custom penalties";
+"nine_ball_penalty_name_placeholder" = "Name (optional, saved on confirmation)";
+"nine_ball_penalty_update" = "Updates existing preset";
+"nine_ball_penalty_invalid" = "Check the name and points (1–99)";
+"nine_ball_penalty_failed" = "Could not save preset";
+"nine_ball_penalty_fixed" = "Custom points";
+"nine_ball_penalty_each" = "Others each";
+"nine_ball_penalty_score" = "Points";
+"nine_ball_penalty_break" = "Apply one penalty for a foul when pocketing 9 on the break.";
+"nine_ball_penalty_remove" = "Remove preset";
+"nine_ball_penalty_manage" = "Manage";
+"nine_ball_penalty_spot" = "Respot 9";
+"nine_ball_penalty_keep" = "%1$@ continues";
+"nine_ball_penalty_follow" = "Same as %@";
+"nine_ball_penalty_next" = "Next";
+"nine_ball_penalty_prev" = "Previous";
+"nine_ball_penalty_opposite" = "Opposite";
+"nine_ball_penalty_all" = "Each opponent";
 
 /* Nine-ball rule presets v3. New non-Chinese guide text uses English. */
 "nine_ball_adjust" = "Adjust";

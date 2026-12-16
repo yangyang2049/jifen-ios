@@ -19,6 +19,9 @@ struct NineBallRulesView: View {
                         paragraph("nine_ball_compare_accumulate", "Scorer gains; opponent’s score stays unchanged.")
                         presetNotice(for: .classic)
                         scores(classic, fields: NineBallSetupFamily.classic.summaryFields)
+                        if let rules = classic.penaltyRules {
+                            item("nine_ball_penalty_title", "Penalty", penaltyDescription(rules, goldenNine: classic.goldenNine, normalWin: classic.normalWin, classic: true))
+                        }
                         paragraph("nine_ball_help_agreement", "These are app presets, not a national standard. Agree on the rules with everyone before starting.")
                     }
                 }
@@ -31,6 +34,9 @@ struct NineBallRulesView: View {
                     item("nine_ball_golden_nine", "Golden 9", String.localizedStringWithFormat(nineBallText("nine_ball_help_golden", "A legal 9 on the break or a legal combination into the 9 is a separate golden-9 result in this preset. Each opponent pays %d. Its value is configured separately from the four scheme numbers."), folk.goldenNine))
                     item("nine_ball_help_fouls_handoff", "Fouls & handoff", String.localizedStringWithFormat(nineBallText("nine_ball_help_folk_fouls", "A foul transfers %d from the offender to the next seat, who receives ball in hand. No extra ball-in-hand points. A handoff selects another player to continue without scoring or ending the rack. This casual preset does not track three-foul losses."), folk.foul))
                     paragraph(folk.handoffEnabled ? "nine_ball_help_handoff_on" : "nine_ball_help_handoff_off", folk.handoffEnabled ? "Handoff is enabled." : "Handoff is disabled.")
+                    if let rules = folk.penaltyRules {
+                        item("nine_ball_penalty_title", "Penalty", penaltyDescription(rules, goldenNine: folk.goldenNine, normalWin: folk.normalWin, classic: false))
+                    }
                     switch folk.effectiveFolkBreakRule {
                     case .winner:
                         item("nine_ball_help_next_break", "Next break", NineBallFolkBreakRule.winner.title)
@@ -118,6 +124,20 @@ struct NineBallRulesView: View {
             }
         }.padding(.horizontal, 6).padding(.vertical, 12)
             .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 9))
+    }
+    private func penaltyDescription(_ rules: NineBallPenaltyRules, goldenNine: Int, normalWin: Int, classic: Bool) -> String {
+        guard rules.enabled else { return NineBallPenaltyStrings.disabled }
+        var parts = [NineBallPenaltyStrings.enabled]
+        if rules.black {
+            let amount = rules.blackAmount(goldenNine: goldenNine, normalWin: normalWin)
+            parts.append("\(NineBallPenaltyStrings.black) \(amount)")
+            parts.append(NineBallPenaltyStrings.receiverTitle(rules.receiver))
+        } else {
+            parts.append("\(NineBallPenaltyStrings.black) \(NineBallPenaltyStrings.disabled)")
+        }
+        let presets = NineBallPenaltyPresetStore.shared.load(classic: classic).map(\.name)
+        if !presets.isEmpty { parts.append(presets.joined(separator: " / ")) }
+        return parts.joined(separator: " · ")
     }
     private func comparisonRow(_ left: String, _ right: String, heading: Bool = false) -> some View {
         HStack(alignment: .top, spacing: 12) {

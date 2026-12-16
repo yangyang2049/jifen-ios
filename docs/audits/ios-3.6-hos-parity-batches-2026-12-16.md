@@ -20,7 +20,7 @@
 | B02 | 协同计分待确认操作持久化与幂等恢复 | 修复/地基 | — | M | ✅ |
 | B03 | 普通台球计分房间（补齐 `billiards`，34/34） | 全新功能 | B01 | M | ✅ |
 | B04 | 九球首局开球人选择 | 全新功能 | — | S | ✅ |
-| B05 | 九球自定义罚分规则（黑九、名称、金额、收款方） | 全新功能 | B01 | M | ⬜ |
+| B05 | 九球自定义罚分规则（黑九、名称、金额、收款方） | 全新功能 | B01 | M | ✅ |
 | B06 | 九球逐杆记录与复盘（民间 4/6/9 球） | 全新功能 | B05 | L | ⬜ |
 | B07 | 掼蛋 / 升级多局系列赛（`cardSeries`） | 全新功能 | — | L | ⬜ |
 | B08 | UNO 多局系列赛（`unoSeries`） | 全新功能 | B07 的系列赛模型 | M | ⬜ |
@@ -79,7 +79,9 @@
 - 落点：`Packages/JifenCore/Sources/ScoreCore/s2/NineBallChaseTransfers.swift`、`NineBallChaseScoreboardView.swift`、`NativeRoomNineBallRules.swift`、`NineBallRulesView.swift`、记录详情。
 - 完成条件：本地规则、结算守恒、改判/撤销重算、下一局开球推导、房间读写与投屏一致；旧记录兼容。
 - 验收：JifenCore 单测覆盖四种收款方与多人收支守恒；房间夹具回放；模拟器核验。
-- 断点：—
+- 完成（2026-12-16）：新增 `NineBallPenaltyRules`（enabled/black/link/value/receiver，兼容鸿蒙 JSON）与 `NineBallPenaltyItem`（名称≤10、金额 1…99、收款方校验与 upsert）；`NineBallChaseConfig.penaltyRules` 可选字段，旧记录解码为 nil；设置页新增罚分规则面板（黑九开关、来源/固定分、收款方、常用自定义罚分本机持久化），规则说明展示当前罚分设置；计分板玩家操作面板新增「罚分」入口，面板支持黑金九/自定义/常用项、按规则计算黑九分值、四种收款方与多人预览，提交走 `.penaltyFoul` 并写入 `penaltyName`，黑九按规则版本与开球人/本局进度限制；本地记录动作 `nine_ball_penalty_foul` 与详情标题展示罚分名称与每人变化；房间标签读写 `labels.penaltyRules`，新增 `.nineBallPenalty` 动作与 `penaltyAmount/penaltyReceiver/blackNine/penaltyName/expectedRoundNumber/expectedBreakerPlayer` 线格式，回放校验规则禁用与黑九限制；本地与房间投屏快照均带 `chasePenaltyRules`；记录配置/续赛快照保存 `nineBallPenaltyRules/chasePenaltyRules`；新增 26 条文案，en、zh-Hans、zh-Hant + 44 个生成语言。
+- 验收（2026-12-16）：JifenCore 全量 483 个测试通过（新增 `NineBallPenaltyRulesTests` 7 个，覆盖配置兼容、黑九分值来源、自定义罚分校验/合并、2/3/4 人四种收款方收支守恒、罚分后局号/开球人与下一局开球推导、黑九限制、撤销后改判）；`NativeCueRoomTests` 新增房间标签读写/黑九限制/记录 payload/投屏字段用例并通过；受影响 app 测试集合 360 个全部通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞。未做真机/实房联调与模拟器手动点按核验。
+- 断点：已完成。
 
 ### B06 九球逐杆记录与复盘
 - 现状：无逐杆模型；iOS 详情只能解释部分转分。
@@ -185,4 +187,5 @@
 | B01 | 2026-12-16 | `b4cdc50c` | JifenCore 474 单测通过；NativeCueRoomTests 11 通过；ScoreboardCatalog/BookingStartPersistence/ResumeSessionLifecycle 124 通过；`localize.py validate --all --require-reviewed` 通过 | 已按批次规则单独提交；斯诺克特殊进球、九球罚分回放、不可回放时间线只读拦截、新增文案 47 语言 |
 | B02 | 2026-12-16 | `4c36976e` | `CoScoringPendingJournalTests` 10 通过；`CoScoringProtocolTests`、`CoScoringS1ProtocolTests`、`LocalizationIntegrityTests`、`NativeCueRoomTests` 回归通过；`localize.py validate --all --require-reviewed` 无阻塞 | 待确认操作日志 + 三桥接幂等恢复 + 核对入口 + 4 文案 47 语言；已按批次规则单独提交 |
 | B03 | 2026-12-16 | `1a2fa791` | JifenCore 475 通过；`CoScoringS1ProtocolTests` 18 通过（含台球新局/旧局 `winningScore` 夹具）；`CoScoringProtocolTests` 18、`GroupBilliardsTests` 15、`SportsSetupDraftTests` 34 通过 | 台球接入 S1 线项目协议（34/34）；新局自由计数，旧局仅有效 `winningScore`（1…99）恢复抢局并自动结束；板内邀请/房间读写/投屏/记录链路；未做真机联调 |
-| B04 | 2026-12-16 | 待提交 | JifenCore 476 通过（新增开球人 reducer/Codable 用例）；app 构建与 `CoScoringS1ProtocolTests` 18 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 新局规则 v2+ 进板 1.2s 弹首局开球人选择（点人/随机/沿用/点球杆再选）；续赛、小组、房间、手表联动不弹；`setOpeningBreaker` 同步更新 initialBreakerPlayer，重置后沿用；3 文案 47 语言 |
+| B04 | 2026-12-16 | `ed40a66a` | JifenCore 476 通过（新增开球人 reducer/Codable 用例）；app 构建与 `CoScoringS1ProtocolTests` 18 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 新局规则 v2+ 进板 1.2s 弹首局开球人选择（点人/随机/沿用/点球杆再选）；续赛、小组、房间、手表联动不弹；`setOpeningBreaker` 同步更新 initialBreakerPlayer，重置后沿用；3 文案 47 语言 |
+| B05 | 2026-12-16 | 待提交 | JifenCore 483 通过（新增罚分规则 7 用例）；`NativeCueRoomTests` 新增罚分房间读写/黑九/记录/投屏用例；受影响 app 测试集合 360 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 罚分规则模型与设置/规则说明/计分板面板、黑九限制、四人收支守恒与撤销改判、房间标签与线格式读写、记录与投屏字段、旧记录兼容；26 文案 47 语言；未做真机/实房与模拟器手动核验 |

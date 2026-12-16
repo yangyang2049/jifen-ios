@@ -572,7 +572,7 @@ enum DisplayStateWireCodec {
         "eight_ball": ["eightBallTargetRacks", "eightBallHandicapRacks", "eightBallHandicapBeneficiary"],
         "nine_ball": ["chasePlayerCount", "chasePlayerNames", "chasePlayerCounts", "chaseLeftCounts", "chaseRightCounts", "chasePoints",
                       "chaseRuleVersion", "chaseRoundNumber", "chaseBreakerPlayer", "chaseCurrentShooter", "chasePlayerPoints",
-                      "chaseSmallGoldAllPay", "chaseGoldRetainsBreak", "chaseFolkBreakRule", "chaseRuleFamily", "chasePointScheme", "chaseBreakRule", "chaseHandoffEnabled", "chaseTotalRacks", "chaseRackFouls"],
+                      "chaseSmallGoldAllPay", "chaseGoldRetainsBreak", "chaseFolkBreakRule", "chaseRuleFamily", "chasePointScheme", "chaseBreakRule", "chaseHandoffEnabled", "chaseTotalRacks", "chaseRackFouls", "chasePenaltyRules"],
         "archery_dual": ["archeryCurrentShooter"],
         "basketball": ["basketballRuleSet", "basketballPeriodSeconds", "basketballOvertimeSeconds", "basketballCurrentPeriod", "basketballIsOT", "basketballLeftFouls", "basketballRightFouls",
                        "basketballGameTime", "basketballShotTime", "basketballGameTimeMs", "basketballShotTimeMs", "basketballGameRunning", "basketballShotRunning",
