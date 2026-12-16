@@ -848,15 +848,15 @@ final class ScoreboardCatalogTests: XCTestCase {
         )
 
         let scored = expectation(description: "score accepted")
-        store.send(.potBall(points: 7), completion: { _, next, _ in
+        store.send(.potBall(points: 1), completion: { _, next, _ in
             store.updateRecordContext(
-                actionLog: ["1|snapshot|potball_points_7|7,0|0,0"],
+                actionLog: ["1|snapshot|potball_points_1|0,1|0,0"],
                 detailedActions: [
-                    .init(type: .scoreChanged, team: .team2, scores: [7, 0], operationCode: "snooker_pot_7")
+                    .init(type: .scoreChanged, team: .team2, scores: [0, 1], operationCode: "snooker_pot_1")
                 ],
                 actionCount: 1
             )
-            XCTAssertEqual(next.rightScore, 7)
+            XCTAssertEqual(next.rightScore, 1)
             scored.fulfill()
         })
         await fulfillment(of: [scored], timeout: 2)
@@ -868,12 +868,12 @@ final class ScoreboardCatalogTests: XCTestCase {
             sessionId: store.sessionId,
             as: BilliardsSessionStore<SnookerReducer>.ResumeBundle.self
         )
-        XCTAssertEqual(restoredAfterScore?.currentSession.state.rightScore, 7)
+        XCTAssertEqual(restoredAfterScore?.currentSession.state.rightScore, 1)
         let restoredRecordContext = restoredAfterScore.flatMap {
             ScoreSessionRecordContext.decode($0.auxiliaryPayload)
         }
         XCTAssertEqual(restoredRecordContext?.actionCount, 1)
-        XCTAssertEqual(restoredRecordContext?.detailedActions.first?.operationCode, "snooker_pot_7")
+        XCTAssertEqual(restoredRecordContext?.detailedActions.first?.operationCode, "snooker_pot_1")
 
         let reset = expectation(description: "runtime reset")
         store.resetRuntime(to: .initial(striker: .right, maxFrames: 5)) { next in
@@ -906,11 +906,11 @@ final class ScoreboardCatalogTests: XCTestCase {
             resumeRepository: resumeRepository
         )
 
-        store.send(.potBall(points: 7), completion: { _, next, _ in
+        store.send(.potBall(points: 1), completion: { _, next, _ in
             store.updateRecordContext(
                 actionLog: ["point"],
                 detailedActions: [
-                    .init(type: .scoreChanged, team: .team1, scores: [next.leftScore, next.rightScore], operationCode: "snooker_pot_7")
+                    .init(type: .scoreChanged, team: .team1, scores: [next.leftScore, next.rightScore], operationCode: "snooker_pot_1")
                 ],
                 actionCount: 1
             )
@@ -1288,11 +1288,11 @@ final class ScoreboardCatalogTests: XCTestCase {
         var terminalPresentationState: SnookerState?
         var finalizedBundle: BilliardsSessionStore<SnookerReducer>.ResumeBundle?
 
-        store.send(.potBallAsSide(side: .left, points: 7), completion: { _, next, _ in
+        store.send(.potBallAsSide(side: .left, points: 1), completion: { _, next, _ in
             store.updateRecordContext(
                 actionLog: ["point"],
                 detailedActions: [
-                    .init(type: .scoreChanged, team: .team1, scores: [next.leftScore, next.rightScore], operationCode: "snooker_pot_7")
+                    .init(type: .scoreChanged, team: .team1, scores: [next.leftScore, next.rightScore], operationCode: "snooker_pot_1")
                 ],
                 actionCount: 1
             )
@@ -1330,9 +1330,9 @@ final class ScoreboardCatalogTests: XCTestCase {
         )
         await fulfillment(of: [finalized], timeout: 2)
 
-        XCTAssertEqual(terminalPresentationState?.leftScore, 7)
+        XCTAssertEqual(terminalPresentationState?.leftScore, 1)
         XCTAssertEqual(terminalPresentationState?.leftFrames, 0)
-        XCTAssertEqual(finalizedBundle?.currentSession.state.leftScore, 7)
+        XCTAssertEqual(finalizedBundle?.currentSession.state.leftScore, 1)
         XCTAssertEqual(finalizedBundle?.currentSession.state.leftFrames, 1)
         XCTAssertTrue(finalizedBundle?.currentSession.state.finished == true)
         let context = finalizedBundle.flatMap {
@@ -1428,11 +1428,11 @@ final class ScoreboardCatalogTests: XCTestCase {
             resumeRepository: resumeRepository
         )
 
-        store.send(.potBallAsSide(side: .left, points: 7), completion: { _, next, _ in
+        store.send(.potBallAsSide(side: .left, points: 1), completion: { _, next, _ in
             store.updateRecordContext(
                 actionLog: ["point"],
                 detailedActions: [
-                    .init(type: .scoreChanged, team: .team1, scores: [next.leftScore, next.rightScore], operationCode: "snooker_pot_7")
+                    .init(type: .scoreChanged, team: .team1, scores: [next.leftScore, next.rightScore], operationCode: "snooker_pot_1")
                 ],
                 actionCount: 1
             )
@@ -1486,7 +1486,7 @@ final class ScoreboardCatalogTests: XCTestCase {
             as: BilliardsSessionStore<SnookerReducer>.ResumeBundle.self
         )
         XCTAssertEqual(restored?.currentSession.status, .live)
-        XCTAssertEqual(restored?.currentSession.state.leftScore, 7)
+        XCTAssertEqual(restored?.currentSession.state.leftScore, 1)
         XCTAssertFalse(restored?.currentSession.state.finished ?? true)
         XCTAssertEqual(
             ScoreSessionRecordContext.decode(restored?.auxiliaryPayload)?.actionLog,
