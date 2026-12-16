@@ -1317,7 +1317,7 @@ struct HomeTab: View {
     private func homeGroupEmptyCard() -> some View {
         VStack(spacing: 10) {
             HStack(spacing: 12) {
-                Image(systemName: "person.3").foregroundStyle(Theme.primary)
+                Image(systemName: "person.3").foregroundStyle(Theme.accentForeground)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(groupText("list_add_title", "Create or join a group"))
                         .font(.subheadline.weight(.medium))
@@ -1375,7 +1375,7 @@ struct HomeTab: View {
                 if let group {
                     AppCatalogIcon(gameType: group.sport.gameType, size: 40)
                 } else {
-                    Image(systemName: "person.3").foregroundStyle(Theme.primary)
+                    Image(systemName: "person.3").foregroundStyle(Theme.accentForeground)
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(group?.name ?? groupText("list_add_title", "Create or join a group"))

@@ -57,7 +57,7 @@ struct GroupActivityCreateView: View {
                     Button { closes = starts } label: {
                         Text(groupText("registration_use_start", "Use the activity start time"))
                             .font(.system(size: Theme.fontBody2, weight: .semibold))
-                            .foregroundStyle(Theme.primary)
+                            .foregroundStyle(Theme.accentForeground)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                     }.buttonStyle(.plain)
@@ -446,7 +446,7 @@ struct GroupActivityView: View {
                 Spacer(minLength: 0)
                 if registrationVisible, GroupPermissions.manager(me), latest.members.contains(where: { $0.kind == "temporary" && $0.status == "active" }) {
                     Button(groupText("activity_registration_manage", "Temporary member registration")) { registrationEditing = true }
-                        .font(.system(size: Theme.fontCaption)).foregroundStyle(Theme.primary).buttonStyle(.plain)
+                        .font(.system(size: Theme.fontCaption)).foregroundStyle(Theme.accentForeground).buttonStyle(.plain)
                         .disabled(busy || !writable || !current.registrationOpen(at: now) || !store.allows("register_activity"))
                         .accessibilityIdentifier("group_activity_registration_manage")
                 }
@@ -825,7 +825,7 @@ private struct ActivityHeaderActionStyle: ViewModifier {
             .font(.subheadline.weight(.semibold))
             .frame(minHeight: 44)
             .buttonStyle(.plain)
-            .foregroundStyle(Theme.primary)
+            .foregroundStyle(Theme.accentForeground)
             .fixedSize(horizontal: true, vertical: false)
     }
 }

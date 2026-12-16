@@ -78,7 +78,7 @@ private struct GroupAlignedInput: ViewModifier {
     var alignment: Alignment
     var font: Font
     func body(content: Content) -> some View {
-        content.font(font).tint(Theme.primary)
+        content.font(font).tint(Theme.accentForeground)
             .padding(.horizontal, Theme.padding).padding(.vertical, Theme.spacing)
             .frame(maxWidth: .infinity, minHeight: minHeight, alignment: alignment)
             .background(GroupEditorColors.input, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
@@ -101,7 +101,7 @@ struct GroupAlignedActionStyle: ButtonStyle {
         configuration.label.font(.system(size: Theme.fontBody2, weight: .semibold))
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .foregroundStyle(destructive ? Theme.destructiveText : secondary ? (secondaryForeground ?? Theme.primary) : Theme.textOnPrimary)
+            .foregroundStyle(destructive ? Theme.destructiveText : secondary ? (secondaryForeground ?? Theme.accentForeground) : Theme.textOnPrimary)
             .background(secondary || destructive ? GroupEditorColors.control : Theme.primary, in: RoundedRectangle(cornerRadius: 24))
             .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.75 : 1)
     }

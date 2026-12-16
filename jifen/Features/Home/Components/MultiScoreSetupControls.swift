@@ -314,7 +314,7 @@ struct MultiScoreBulkNamesDialog: View {
                     if raw.isEmpty {
                         Text(NSLocalizedString("multi_score_bulk_placeholder", value: "每行一个姓名，可直接粘贴名单", comment: ""))
                             .font(.system(size: 15))
-                            .foregroundColor(Theme.textSecondary)
+                            .foregroundColor(Theme.helperText)
                             .padding(.horizontal, 13)
                             .padding(.vertical, 16)
                             .allowsHitTesting(false)

@@ -128,7 +128,7 @@ struct RecordsTab: View {
                     Button(NSLocalizedString("done", comment: "Done")) {
                         exitEditMode()
                     }
-                    .foregroundColor(Theme.accentColor)
+                    .foregroundColor(Theme.accentForeground)
                 } else {
                     Menu {
                         Button {
@@ -301,7 +301,7 @@ struct RecordsTab: View {
                     .contentShape(Rectangle())
             }.buttonStyle(.plain)
                 .accessibilityIdentifier("records_clear_filters")
-        }.foregroundStyle(Theme.accentColor).padding(.horizontal, Theme.pageHorizontalInset)
+        }.foregroundStyle(Theme.accentForeground).padding(.horizontal, Theme.pageHorizontalInset)
     }
 
     private func clearFilters() { currentTab = 0; selectedTimeFilter = .all; selectedProjectFilter = nil; recordSelection.clear() }
@@ -392,7 +392,7 @@ struct RecordsTab: View {
                                 Spacer()
                                 if draftTimeFilter == filter {
                                     Image(systemName: "checkmark")
-                                        .foregroundStyle(Theme.accentColor)
+                                        .foregroundStyle(Theme.accentForeground)
                                 }
                             }
                         }
@@ -408,7 +408,7 @@ struct RecordsTab: View {
                             Spacer()
                             if draftProjectFilter == nil {
                                 Image(systemName: "checkmark")
-                                    .foregroundStyle(Theme.accentColor)
+                                    .foregroundStyle(Theme.accentForeground)
                             }
                         }
                     }
@@ -423,7 +423,7 @@ struct RecordsTab: View {
                                 Spacer()
                                 if draftProjectFilter == filter {
                                     Image(systemName: "checkmark")
-                                        .foregroundStyle(Theme.accentColor)
+                                        .foregroundStyle(Theme.accentForeground)
                                 }
                             }
                         }
@@ -682,7 +682,7 @@ struct RecordsTab: View {
                 HStack(spacing: Theme.sm) {
                     Image(systemName: recordSelection.contains(selectionID) ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 22, weight: .medium))
-                        .foregroundStyle(recordSelection.contains(selectionID) ? Theme.accentColor : Theme.textSecondary)
+                        .foregroundStyle(recordSelection.contains(selectionID) ? Theme.accentForeground : Theme.textSecondary)
                         .frame(width: 28, height: 44)
                     switch item {
                     case .scoreboard(let record):
@@ -869,7 +869,7 @@ struct RecordsTab: View {
     private var loadingView: some View {
         VStack(spacing: Theme.md) {
             ProgressView()
-                .progressViewStyle(CircularProgressViewStyle(tint: Theme.accentColor))
+                .progressViewStyle(CircularProgressViewStyle(tint: Theme.accentForeground))
                 .scaleEffect(1.2)
             Text(NSLocalizedString("loading", comment: "Loading"))
                 .font(.system(size: Theme.fontBody2))
@@ -885,7 +885,7 @@ struct RecordsTab: View {
                 .font(.system(size: Theme.fontBody1, weight: .medium))
                 .foregroundColor(Theme.textSecondary)
                 .multilineTextAlignment(.center)
-            if hasActiveFilters { Button(identityText("clear_filters", "清除筛选"), action: clearFilters).foregroundStyle(Theme.accentColor) }
+            if hasActiveFilters { Button(identityText("clear_filters", "清除筛选"), action: clearFilters).foregroundStyle(Theme.accentForeground) }
             if personalOnly && !hasActiveFilters {
                 NavigationLink(identityText("link_history", "关联用过的名称")) { HistoricalParticipantNamesView() }
             }

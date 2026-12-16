@@ -50,7 +50,7 @@ struct ParticipantAssociatedNamesSection: View {
             HStack(spacing: 10) {
                 IdentitySelfAvatar(size: 36)
                 Text(store.currentName).foregroundStyle(Theme.textPrimary)
-                Text(identityText("self", "我")).font(.caption).foregroundStyle(Theme.accentColor)
+                Text(identityText("self", "我")).font(.caption).foregroundStyle(Theme.accentForeground)
                 Spacer()
                 if store.isGuest { Text(identityText("local", "本机")).font(.caption).foregroundStyle(Theme.textSecondary) }
             }
@@ -67,7 +67,7 @@ struct ParticipantAssociatedNamesSection: View {
                     HStack {
                         Text(alias.name)
                         Text(identityText(alias.state == .pending ? "pending_alias" : "self", alias.state == .pending ? "待整理" : "我"))
-                            .font(.caption).foregroundStyle(Theme.accentColor)
+                            .font(.caption).foregroundStyle(Theme.accentForeground)
                         Spacer()
                         if !alias.visibleInPicker { Text(identityText("hidden", "已隐藏")).font(.caption).foregroundStyle(Theme.textSecondary) }
                         Menu {
@@ -93,11 +93,11 @@ struct ParticipantAssociatedNamesSection: View {
                 } label: {
                     Label(identityText("link_history", "关联用过的名称"), systemImage: "link")
                         .frame(maxWidth: .infinity, alignment: .leading).padding(16)
-                }.foregroundStyle(Theme.accentColor)
+                }.foregroundStyle(Theme.accentForeground)
             }.commonDataListCardStyle()
             if store.isGuest && !store.aliases.isEmpty {
                 Button(identityText("login_sync", "登录并同步")) { showLogin = true }
-                    .font(.subheadline).foregroundStyle(Theme.accentColor).frame(maxWidth: .infinity, minHeight: 44)
+                    .font(.subheadline).foregroundStyle(Theme.accentForeground).frame(maxWidth: .infinity, minHeight: 44)
             }
         }
         .confirmationDialog(identityText("unlink_alias", "解除关联"), isPresented: Binding(get: { unlinking != nil }, set: { if !$0 { unlinking = nil } }), titleVisibility: .visible) {
@@ -146,7 +146,7 @@ struct HistoricalParticipantNamesView: View {
                         } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: selected.contains(candidate.id) ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(Theme.accentColor)
+                                    .foregroundStyle(Theme.accentForeground)
                                 Text(candidate.name).foregroundStyle(Theme.textPrimary)
                                 Spacer()
                                 Text(String(format: identityText("matches_count", "%d 场"), candidate.recordCount))
@@ -336,7 +336,7 @@ struct CloudRecordNotesCard: View {
                                 Text(identityText("play_voice", "播放语音备注"))
                                 Spacer()
                             }.frame(minHeight: 44).contentShape(Rectangle())
-                        }.buttonStyle(.plain).foregroundStyle(Theme.primary).disabled(downloading != nil)
+                        }.buttonStyle(.plain).foregroundStyle(Theme.accentForeground).disabled(downloading != nil)
                     }
                     if let error { Text(error).font(.caption).foregroundStyle(Theme.textSecondary) }
                 }.padding(16).frame(maxWidth: .infinity, alignment: .leading)

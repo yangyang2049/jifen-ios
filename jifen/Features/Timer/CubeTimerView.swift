@@ -237,9 +237,8 @@ struct CubeTimerView: View {
     ) -> some View {
         VStack {
             CubeTimerHandShape()
-                .fill(isDown
-                    ? Color(red: 0, green: 167.0 / 255, blue: 4.0 / 255)
-                    : Color(red: 70.0 / 255, green: 70.0 / 255, blue: 70.0 / 255))
+                // 魔方计时区始终为黑底，跟随系统变成深灰会让待按手掌消失。
+                .fill(isDown ? Color(hex: "30D158") : Color(hex: "98989D"))
                 .aspectRatio(1184.0 / 1310, contentMode: .fit)
                 .scaleEffect(x: isLeft ? 1 : -1, y: 1)
                 .frame(width: handIconSize, height: handIconSize)

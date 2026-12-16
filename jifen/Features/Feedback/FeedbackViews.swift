@@ -6,7 +6,7 @@ import UIKit
 
 /// 与鸿蒙/安卓一致：印章与点赞激活色。
 private let feedbackStampColor = Color(hex: "22C55E")
-private let feedbackLikeActiveColor = Color(hex: "EF4444")
+private let feedbackLikeActiveColor = Theme.destructiveText
 
 nonisolated enum FeedbackStatus: String, Sendable {
     case pending = "PENDING"
@@ -141,8 +141,7 @@ private struct FeedbackAuthorAvatarView: View {
             Circle().fill(Theme.tintedFill(Theme.textSecondary, lightAlpha: 0.12, darkAlpha: 0.16))
             Image(systemName: "person.crop.circle")
                 .font(.system(size: size <= 20 ? size * 0.7 : size * 0.52))
-                .foregroundColor(Theme.textSecondary)
-                .opacity(size <= 20 ? 0.75 : 1)
+                .foregroundColor(Theme.helperText)
         }
     }
 }
@@ -256,10 +255,10 @@ private struct FeedbackStatusStampView: View {
     var body: some View {
         Text(feedbackStampLabel(status))
             .font(.system(size: 12, weight: .bold))
-            .foregroundColor(feedbackStampColor)
+            .foregroundColor(Theme.positiveText)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(feedbackStampColor, lineWidth: 2))
+            .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(Theme.positiveText, lineWidth: 2))
             .rotationEffect(.degrees(12))
     }
 }
@@ -760,7 +759,7 @@ struct FeedbackDetailView: View {
                 if let errorMessage {
                     Text(errorMessage)
                         .font(.system(size: 13))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.destructiveText)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
@@ -1353,7 +1352,7 @@ private struct CreateFeedbackView: View {
             if let errorMessage {
                 Text(errorMessage)
                     .font(.system(size: 13))
-                    .foregroundColor(.red)
+                    .foregroundColor(Theme.destructiveText)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }

@@ -33,7 +33,7 @@ struct RecentActivityPage: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(action: { withAnimation { isEditMode.toggle() } }) {
                     Image(systemName: isEditMode ? "checkmark" : "pencil")
-                        .foregroundColor(Theme.accentColor)
+                        .foregroundColor(Theme.accentForeground)
                 }
                 .accessibilityLabel(NSLocalizedString(isEditMode ? "done" : "edit", comment: ""))
             }
@@ -119,7 +119,7 @@ struct RecentActivityPage: View {
                 Button(action: { deleteRecord(item) }) {
                     Image(systemName: "minus.circle.fill")
                         .font(.title2)
-                        .foregroundColor(.red)
+                        .foregroundColor(Theme.destructiveText)
                         .frame(width: 44, height: 44)
                 }
             }
@@ -178,11 +178,11 @@ struct RecentActivityPage: View {
                     Text(record.displayScore(separator: " - "))
                         .font(.title3)
                         .fontWeight(.semibold)
-                        .foregroundColor(Theme.accentColor)
+                        .foregroundColor(Theme.accentForeground)
                     if let winnerName = record.resolvedWinnerName {
                         Text(String(format: NSLocalizedString("game_winner_format", comment: ""), winnerName))
                             .font(.caption)
-                            .foregroundColor(.green)
+                            .foregroundColor(Theme.accentForeground)
                     }
                 }
             }
@@ -203,7 +203,7 @@ struct RecentActivityPage: View {
                 if let winner = record.winner {
                     Text(String(format: NSLocalizedString("game_winner_format", comment: ""), winner))
                         .font(.subheadline)
-                        .foregroundColor(.green)
+                        .foregroundColor(Theme.accentForeground)
                 }
             }
             .padding()

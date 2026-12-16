@@ -97,7 +97,7 @@ struct GroupResultScoreControls: View {
                 Button { draft.selectTotal(score, rules: rules) } label: {
                     Text("\(score.a) : \(score.b)").font(.system(size: Theme.fontH5, weight: .medium)).monospacedDigit()
                         .padding(Theme.sm).frame(maxWidth: .infinity, minHeight: 44)
-                        .foregroundStyle(chosen ? Theme.primary : Theme.textPrimary)
+                        .foregroundStyle(chosen ? Theme.accentForeground : Theme.textPrimary)
                         .background(chosen ? Theme.primary.opacity(0.12) : Theme.cardBackground, in: RoundedRectangle(cornerRadius: 8))
                         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(chosen ? Theme.primary : Color(uiColor: .separator), lineWidth: chosen ? 1.5 : 1))
                 }.buttonStyle(.plain)
@@ -152,7 +152,7 @@ struct GroupRuleChoices<Value: Hashable>: View {
                     Button { selection = value } label: {
                         Text(label(value)).font(.system(size: Theme.fontBody2)).multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true).padding(Theme.sm).frame(maxWidth: .infinity, minHeight: 44)
-                            .foregroundStyle(selection == value ? Theme.primary : Theme.textPrimary)
+                            .foregroundStyle(selection == value ? Theme.accentForeground : Theme.textPrimary)
                             .background(selection == value ? Theme.primary.opacity(0.12) : Theme.cardBackground, in: RoundedRectangle(cornerRadius: 8))
                             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(selection == value ? Theme.primary : Color(uiColor: .separator), lineWidth: 1))
                     }.buttonStyle(.plain)

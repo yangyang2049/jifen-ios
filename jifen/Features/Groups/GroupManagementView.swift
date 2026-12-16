@@ -131,7 +131,7 @@ struct GroupManagementView: View {
                             Text(groupText("temp_import_names", "Import saved names"))
                             Image(systemName: "chevron.right").font(.system(size: Theme.fontCaption))
                         }.font(.system(size: Theme.fontBody2)).frame(minHeight: 48)
-                    }.foregroundStyle(Theme.primary).accessibilityIdentifier("group_temporary_common_names")
+                    }.foregroundStyle(Theme.accentForeground).accessibilityIdentifier("group_temporary_common_names")
                 }
                 if !imported.isEmpty { Text(groupText("added_members", "Already added") + ": " + imported.sorted().joined(separator: ", ")) }
             case "member":
@@ -150,7 +150,7 @@ struct GroupManagementView: View {
                             GroupAvatar(name: member.displayName, url: member.avatarUrl)
                             Text(member.displayName).font(.system(size: Theme.fontBody2)).foregroundStyle(Theme.textPrimary)
                             Spacer()
-                            Image(systemName: target == member.id ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.primary)
+                            Image(systemName: target == member.id ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.accentForeground)
                         }.padding(Theme.spacing).frame(minHeight: 48).background(Theme.cardBackground, in: RoundedRectangle(cornerRadius: 12))
                     }.buttonStyle(.plain).accessibilityAddTraits(target == member.id ? .isSelected : []).accessibilityIdentifier("group_transfer_member_" + member.id)
                 }
@@ -188,7 +188,7 @@ struct GroupManagementView: View {
                         ToolbarItem(placement: .confirmationAction) {
                             Button(topActionTitle) { requestSubmit() }
                                 .font(.system(size: Theme.fontBody2, weight: .semibold))
-                                .foregroundStyle(valid && !busy ? Theme.primary : Theme.textSecondary)
+                                .foregroundStyle(valid && !busy ? Theme.accentForeground : Theme.textSecondary)
                                 .disabled(!valid || busy).accessibilityIdentifier("group_management_submit")
                         }
                     }
@@ -252,7 +252,7 @@ private struct GroupCommonNameImportView: View {
         List {
             ForEach(names.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }, id: \.self) { name in
                 Button { if selected.contains(name) { selected.remove(name) } else { selected.insert(name) } } label: {
-                    HStack { Text(name).foregroundStyle(.primary); Spacer(); Image(systemName: selected.contains(name) ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.primary) }
+                    HStack { Text(name).foregroundStyle(.primary); Spacer(); Image(systemName: selected.contains(name) ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.accentForeground) }
                 }.accessibilityAddTraits(selected.contains(name) ? .isSelected : [])
             }
         }.expandedPhonePageContent(existingHorizontalInset: Theme.padding).searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always)).navigationTitle(groupText("common_names", "Common names")).groupAccountBoundary()

@@ -98,7 +98,7 @@ struct CommonDataBatchEditBar: View {
                       ? NSLocalizedString("records_batch_deselect_all", value: "取消全选", comment: "")
                       : NSLocalizedString("records_batch_select_all", value: "全选", comment: ""))
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundColor(Theme.accentColor)
+                    .foregroundColor(Theme.accentForeground)
             }
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity, alignment: .leading)

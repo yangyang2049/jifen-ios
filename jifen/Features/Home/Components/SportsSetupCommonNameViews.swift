@@ -52,7 +52,7 @@ struct CommonNameSelectorDialog: View {
                                     } label: {
                                         HStack(spacing: 10) {
                                             IdentitySelfAvatar(size: 32)
-                                            Text(selection.name); Text(identityText("self", "我")).font(.caption).foregroundStyle(Theme.accentColor)
+                                            Text(selection.name); Text(identityText("self", "我")).font(.caption).foregroundStyle(Theme.accentForeground)
                                             Spacer()
                                         }.frame(minHeight: 44)
                                     }.disabled(selection.personRef.map { unavailablePeople.contains($0) } ?? false)

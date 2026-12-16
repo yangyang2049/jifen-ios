@@ -96,7 +96,7 @@ struct GroupJoinView: View {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button(NSLocalizedString("done", value: "完成", comment: "")) { focusedInput = nil }
-                        .tint(Theme.primary).accessibilityIdentifier("group_keyboard_done")
+                        .tint(Theme.accentForeground).accessibilityIdentifier("group_keyboard_done")
                 }
             }
             .sheet(item: $sheet) { destination in
@@ -152,7 +152,7 @@ struct GroupJoinView: View {
                             .font(.system(size: Theme.fontCaption)).foregroundStyle(Theme.textSecondary).lineLimit(2)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     Text(GroupStatusText.joinAvailability(waiting ? "pending_approval" : preview.effectiveAvailability))
-                        .font(.system(size: Theme.fontCaption, weight: .medium)).foregroundStyle(!waiting && preview.effectiveAvailability == "available" ? Theme.primary : Theme.textSecondary)
+                        .font(.system(size: Theme.fontCaption, weight: .medium)).foregroundStyle(!waiting && preview.effectiveAvailability == "available" ? Theme.accentForeground : Theme.textSecondary)
                         .multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, Theme.sm).padding(.vertical, Theme.xs)
                         .background(Theme.tintedFill(!waiting && preview.effectiveAvailability == "available" ? Theme.primary : Theme.textSecondary, lightAlpha: 0.10, darkAlpha: 0.16), in: Capsule())
@@ -178,7 +178,7 @@ struct GroupJoinView: View {
                         Task { await store.refresh(); joinedID = preview.groupId ?? store.groups.first(where: { $0.groupNo == preview.groupNo })?.id }
                     }
                 } else if preview.effectiveAvailability == "available" {
-                    if preview.joinPolicy == "approval" { TextField(groupText("join_message", "Message to the group (optional)"), text: $message).font(.system(size: Theme.fontBody2)).tint(Theme.primary)
+                    if preview.joinPolicy == "approval" { TextField(groupText("join_message", "Message to the group (optional)"), text: $message).font(.system(size: Theme.fontBody2)).tint(Theme.accentForeground)
                         .padding(.horizontal, 14).padding(.vertical, Theme.spacing).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                         .background(GroupEditorColors.insetInput, in: RoundedRectangle(cornerRadius: 12)).focused($focusedInput, equals: .message).accessibilityIdentifier("group_join_message") }
                     Button(groupText(preview.joinPolicy == "approval" ? "request_join" : "confirm_join", preview.joinPolicy == "approval" ? "Request to join" : "Join")) {

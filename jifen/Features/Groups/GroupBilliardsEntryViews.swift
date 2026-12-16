@@ -473,7 +473,7 @@ struct GroupBilliardsEntryView: View {
                 .billiardsControl(radius: 10)
                 .accessibilityIdentifier("billiards_temporary_name")
             Button(billiardsText("add_member")) { Task { await addTemporary() } }
-                .font(GroupTypography.caption.weight(.semibold)).foregroundStyle(Theme.primary)
+                .font(GroupTypography.caption.weight(.semibold)).foregroundStyle(Theme.accentForeground)
                 .padding(.horizontal, Theme.spacing).frame(minHeight: 40)
                 .billiardsControl(radius: 10)
                 .buttonStyle(.plain)

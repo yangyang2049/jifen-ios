@@ -123,7 +123,7 @@ struct FirstRunMemberWelcome: View {
                     Color.clear.frame(height: 0).task { if self.welcome == welcome { data = nil } }
                 } else if ownerMatches {
                     HStack(spacing: 12) {
-                        Image(systemName: "crown.fill").foregroundStyle(Theme.accentColor)
+                        Image(systemName: "crown.fill").foregroundStyle(Theme.accentForeground)
                         Text("membership_thanks").font(.headline)
                         Spacer()
                         Button { data = nil } label: { Image(systemName: "xmark").frame(width: 36, height: 44) }

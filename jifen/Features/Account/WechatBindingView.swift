@@ -93,7 +93,7 @@ nonisolated enum AccountLoginMethodText {
         let current = joined([normalized(sessionProvider)])
         let rest = joined(bindings.providers.filter { normalized($0) != normalized(sessionProvider) })
         let marker = NSLocalizedString("wechat_binding_login_current", tableName: "WechatBinding", comment: "")
-        let head = Text(current).foregroundColor(Theme.accentColor) + Text(marker)
+        let head = Text(current).foregroundColor(Theme.accentForeground) + Text(marker)
         return rest.isEmpty ? head : head + Text(" · " + rest)
     }
 }
@@ -487,7 +487,7 @@ struct WechatBindingSheet: View {
             }
         case .success:
             VStack(spacing: 14) {
-                Image(systemName: "checkmark.circle.fill").font(.system(size: 48)).foregroundStyle(Theme.accentColor)
+                Image(systemName: "checkmark.circle.fill").font(.system(size: 48)).foregroundStyle(Theme.accentForeground)
                 Text(bindingText("success_title")).font(.title2.bold())
                 Text(bindingText("success_body")).font(.subheadline).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.vertical, 16)
@@ -552,7 +552,7 @@ struct WechatBindingSheet: View {
     private func accountCard(_ account: AccountLinkAccount, selected: Bool) -> some View {
         HStack(spacing: 12) {
             if model.stage == .options {
-                Image(systemName: selected ? "largecircle.fill.circle" : "circle").foregroundStyle(selected ? Theme.accentColor : Theme.textSecondary)
+                Image(systemName: selected ? "largecircle.fill.circle" : "circle").foregroundStyle(selected ? Theme.accentForeground : Theme.textSecondary)
             }
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline) {
@@ -562,7 +562,7 @@ struct WechatBindingSheet: View {
                 }
                 Text("ID " + account.uid).font(.footnote).foregroundStyle(.secondary)
                 if let membership = account.membership, membership.isActive {
-                    Text(membership.localizedTitle()).font(.caption).foregroundStyle(Theme.accentColor)
+                    Text(membership.localizedTitle()).font(.caption).foregroundStyle(Theme.accentForeground)
                 }
                 if let counts = account.counts {
                     Text("\(bindingText("groups")) \(counts.groups) · \(bindingText("names")) \(counts.commonNames) · \(bindingText("records")) \(counts.records)")
@@ -604,7 +604,7 @@ struct WechatBindingSheet: View {
         Button { model.mode = mode } label: {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: model.mode == mode ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(model.mode == mode ? Theme.accentColor : Theme.textSecondary)
+                    .foregroundStyle(model.mode == mode ? Theme.accentForeground : Theme.textSecondary)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(bindingText(title)).font(.headline).foregroundStyle(Theme.textPrimary)
                     Text(bindingText(detail)).font(.footnote).foregroundStyle(.secondary)

@@ -184,7 +184,7 @@ private struct AccountLoginView: View {
                 #endif
 
                 if let error = agreementError ?? session.lastError {
-                    Text(error).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+                    Text(error).font(.footnote).foregroundStyle(Theme.destructiveText).multilineTextAlignment(.center)
                 }
             }
             .padding(24)
@@ -340,7 +340,7 @@ private struct PasswordLoginView: View {
                 }
 
                 if let error = localError ?? session.lastError {
-                    Text(error).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+                    Text(error).font(.footnote).foregroundStyle(Theme.destructiveText).multilineTextAlignment(.center)
                 }
             }
             .padding(24)
@@ -414,7 +414,7 @@ private struct LoginAgreementBar: View {
             } label: {
                 Image(systemName: agreementAccepted ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 21, weight: .semibold))
-                    .foregroundStyle(agreementAccepted ? Color.green : Theme.textSecondary)
+                    .foregroundStyle(agreementAccepted ? Theme.accentForeground : Theme.textSecondary)
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
@@ -459,7 +459,7 @@ private struct LoginAgreementBar: View {
             onOpen(document)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Theme.accentColor)
+        .foregroundStyle(Theme.accentForeground)
         .accessibilityIdentifier("account_login_\(document.rawValue)_link")
     }
 }
@@ -546,7 +546,7 @@ private struct AccountProfileView: View {
                         ProfileInfoRow(
                             label: NSLocalizedString("me_profile_vip_status_label", value: "会员状态", comment: ""),
                             value: profileMembershipLabel(session.user, isVIP: true),
-                            valueColor: Theme.accentColor,
+                            valueColor: Theme.accentForeground,
                             showChevron: true
                         ) { showMembership = true }
                     } else {
@@ -596,7 +596,7 @@ private struct AccountProfileView: View {
                         // 已绑定后仅拦截点击，不整行 disabled：整行禁用会把左侧标签一起压灰。
                         ProfileInfoRow(label: bindingText("bind"),
                             value: bindingText(session.wechatBindingStatus?.wechat.bound == true ? "bound" : "unbound"),
-                            valueColor: session.wechatBindingStatus?.wechat.bound == true ? Theme.accentColor : Theme.textSecondary,
+                            valueColor: session.wechatBindingStatus?.wechat.bound == true ? Theme.accentForeground : Theme.textSecondary,
                             showChevron: session.wechatBindingStatus?.wechat.bound != true) {
                                 if session.wechatBindingStatus?.wechat.bound != true { showWechatBinding = true }
                             }
@@ -809,7 +809,7 @@ struct AccountDeletionView: View {
 
             if loading {
                 ProgressView()
-                    .tint(Theme.accentColor)
+                    .tint(Theme.accentForeground)
             } else {
                 ScrollView {
                     VStack(spacing: 14) {
@@ -1072,7 +1072,7 @@ private struct ProfileHeaderCard: View {
                 .padding(.top, 12)
             Text(badgeText)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundColor(isVIP ? Theme.accentColor : Theme.textSecondary)
+                .foregroundColor(isVIP ? Theme.accentForeground : Theme.textSecondary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(
@@ -1457,7 +1457,7 @@ private struct NicknameEditDialog: View {
                 if let errorMessage {
                     Text(errorMessage)
                         .font(.system(size: 13))
-                        .foregroundColor(.red)
+                        .foregroundColor(Theme.destructiveText)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 8)
                 }

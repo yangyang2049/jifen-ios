@@ -142,7 +142,7 @@ struct TenSecondChallengeView: View {
             // Main timer display
             Text(formatTime(currentTime))
                 .font(.system(size: 100, weight: .bold, design: .monospaced))
-                .foregroundColor(Theme.primary)
+                .foregroundColor(Theme.accentForeground)
                 .minimumScaleFactor(0.7)
                 .lineLimit(1)
             

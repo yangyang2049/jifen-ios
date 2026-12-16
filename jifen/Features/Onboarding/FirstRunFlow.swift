@@ -121,7 +121,7 @@ struct FirstRunFlow: View {
                         .background(index == nil ? Color.secondary.opacity(0.08) : Theme.accentColor.opacity(0.15),
                                     in: RoundedRectangle(cornerRadius: 12))
                         .overlay(alignment: .topTrailing) {
-                            if let index { Text("\(index + 1)").font(.caption.bold()).padding(5).foregroundStyle(Theme.accentColor) }
+                            if let index { Text("\(index + 1)").font(.caption.bold()).padding(5).foregroundStyle(Theme.accentForeground) }
                         }
                     }.buttonStyle(.plain).accessibilityAddTraits(index == nil ? [] : .isSelected)
                         .accessibilityIdentifier("onboarding_sport_" + game.rawValue)

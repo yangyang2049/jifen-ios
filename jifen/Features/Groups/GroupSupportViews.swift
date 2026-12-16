@@ -113,7 +113,7 @@ struct GroupMemberSelector: View {
                 }
                 if !matchPicker || !selectedID.isEmpty {
                     Button(groupText("clear_seat", "Clear this seat")) { selectedID = ""; dismiss() }
-                        .buttonStyle(.plain).foregroundStyle(Theme.primary).frame(minHeight: 44)
+                        .buttonStyle(.plain).foregroundStyle(Theme.accentForeground).frame(minHeight: 44)
                 }
                 if !matchPicker, let rosterGroupID { GroupRosterAddButton(groupID: rosterGroupID) }
                 ForEach(filtered) { member in
@@ -127,7 +127,7 @@ struct GroupMemberSelector: View {
                                 }
                             }
                             Spacer(minLength: 8)
-                            if member.id == selectedID { Image(systemName: "checkmark").foregroundStyle(Theme.primary) }
+                            if member.id == selectedID { Image(systemName: "checkmark").foregroundStyle(Theme.accentForeground) }
                         }
                         .padding(Theme.sm).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                         .background(member.id == selectedID ? Theme.primary.opacity(0.12) : Theme.cardBackground, in: RoundedRectangle(cornerRadius: 8))
@@ -202,7 +202,7 @@ struct GroupRosterAddButton: View {
                     .background(chip ? GroupEditorColors.control : .clear, in: Capsule())
                     .overlay(Capsule().strokeBorder(chip ? Color(uiColor: .separator) : .clear))
             }
-            .buttonStyle(.plain).foregroundStyle(Theme.primary)
+            .buttonStyle(.plain).foregroundStyle(Theme.accentForeground)
             .accessibilityIdentifier("group_roster_add_temporary")
             .sheet(isPresented: $presented, onDismiss: {
                 if let firstCreated { onFirstCreated?(firstCreated) }
@@ -311,7 +311,7 @@ struct GroupRulesFields: View {
                 if !rules.isValid { GroupNotice(text: groupText("invalid_rules", "Please check the match rules.")) }
                 if let defaults = capability.defaultRules {
                     Button(groupText("default_rules", "Restore default rules")) { rules = defaults }
-                        .buttonStyle(.plain).foregroundStyle(Theme.primary).frame(minHeight: 44)
+                        .buttonStyle(.plain).foregroundStyle(Theme.accentForeground).frame(minHeight: 44)
                 }
             } else { GroupNotice(text: groupText("capabilities_missing", "Match rules are unavailable. Connect and retry.")) }
         }.disabled(capability?.supportsCustomRules == false)
@@ -461,7 +461,7 @@ struct GroupNoticeInbox: View {
                         Task { await store.markAllNoticesSeen() }
                     } label: {
                         Image(systemName: "checkmark.circle")
-                            .foregroundStyle(Theme.primary)
+                            .foregroundStyle(Theme.accentForeground)
                             .frame(width: 32, height: 32)
                     }
                         .buttonBorderShape(.circle)
@@ -528,7 +528,7 @@ struct GroupNoticeInbox: View {
                 } label: {
                     Image(systemName: "checkmark")
                         .font(.system(size: Theme.fontBody2, weight: .semibold))
-                        .foregroundStyle(Theme.primary)
+                        .foregroundStyle(Theme.accentForeground)
                         .frame(width: 30, height: 30)
                         .background(Circle().fill(GroupEditorColors.control))
                 }

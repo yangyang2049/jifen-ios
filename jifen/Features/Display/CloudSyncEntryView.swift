@@ -439,7 +439,7 @@ private struct ConnectedDisplayCard: View {
             if linkUp {
                 Text(NSLocalizedString("sync_connected_display_status", value: "Connected", comment: ""))
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(dark ? Theme.syncDialogStatusConnected : Theme.primary)
+                    .foregroundStyle(dark ? Theme.syncDialogStatusConnected : Theme.accentForeground)
                     .lineLimit(1)
             }
         }
@@ -520,7 +520,7 @@ private struct CloudSyncIntroSection: View {
                 HStack(alignment: .top, spacing: 8) {
                     Text("•")
                         .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Theme.primary)
+                        .foregroundStyle(Theme.accentForeground)
                     Text(step)
                         .font(.system(size: 13))
                         .lineSpacing(4)

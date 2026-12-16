@@ -64,7 +64,7 @@ struct GroupEvidenceReportSheet: View {
                 imageView(item).scaledToFit().padding()
                     .navigationTitle(groupText("report_preview", "Evidence image"))
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button(groupText("report_close", "Close")) { preview = nil } } }
-            }.tint(Theme.primary)
+            }.tint(Theme.accentForeground)
         }
     }
 

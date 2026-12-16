@@ -284,7 +284,7 @@ struct SportsSetupParticipantSection: View {
                         .scaledToFit()
                 }
             }
-            .foregroundStyle(isSelected ? Theme.primary : Theme.textSecondary.opacity(0.72))
+            .foregroundStyle(isSelected ? Theme.accentForeground : Theme.textSecondary)
             .frame(width: 26, height: 26)
             .frame(width: 34, height: 34)
             .contentShape(Rectangle())

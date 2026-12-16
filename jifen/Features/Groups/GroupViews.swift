@@ -115,7 +115,7 @@ struct GroupListView: View {
             Button { joinNumber = ""; join = true } label: {
                 Text(groupText("join", "Join group")).font(GroupTypography.body.weight(.semibold))
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 32)
-            }.buttonStyle(.bordered).tint(Theme.cardBackground).foregroundStyle(Theme.primary)
+            }.buttonStyle(.bordered).tint(Theme.cardBackground).foregroundStyle(Theme.accentForeground)
                 .frame(maxWidth: .infinity).background(Theme.cardBackground, in: Capsule())
                 .accessibilityIdentifier("group_join")
         }.disabled(!store.enabled).tint(Theme.primary)
@@ -250,7 +250,7 @@ struct GroupCreateView: View {
                                         AppCatalogIcon(gameType: value.gameType, size: 34)
                                         Text(value.title).font(.system(size: Theme.fontBody2))
                                     }.frame(maxWidth: .infinity, minHeight: 88)
-                                        .foregroundStyle(sport == value ? Theme.primary : Theme.textSecondary)
+                                        .foregroundStyle(sport == value ? Theme.accentForeground : Theme.textSecondary)
                                         .background(sport == value ? Theme.primary.opacity(0.1) : Theme.cardBackground, in: RoundedRectangle(cornerRadius: 12))
                                         .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(sport == value ? Theme.primary : .clear, lineWidth: 1) }
                                 }.buttonStyle(.plain).accessibilityAddTraits(sport == value ? .isSelected : []).accessibilityIdentifier("group_create_sport_"+value.rawValue)
@@ -401,9 +401,9 @@ private struct GroupResultSummary: View {
             HStack(alignment: .center, spacing: Theme.sm) { players("A"); Color.clear.frame(width: 24, height: 1); players("B") }
                 .padding(.top, Theme.xs)
             HStack(alignment: .firstTextBaseline, spacing: Theme.sm) {
-                Text("\(result.setScore.a)").foregroundStyle(.red).frame(maxWidth: .infinity)
+                Text("\(result.setScore.a)").foregroundStyle(Theme.destructiveText).frame(maxWidth: .infinity)
                 Text("–").font(.title2).foregroundStyle(.secondary).frame(width: 24)
-                Text("\(result.setScore.b)").foregroundStyle(.blue).frame(maxWidth: .infinity)
+                Text("\(result.setScore.b)").foregroundStyle(Theme.infoText).frame(maxWidth: .infinity)
             }.font(.system(size: 48, weight: .bold)).monospacedDigit()
                 .accessibilityElement(children: .ignore).accessibilityLabel("\(result.setScore.a) : \(result.setScore.b)")
             Text([result.format.title, result.source == "manual" ? groupText("manual", "Manual entry") : nil,
@@ -511,7 +511,7 @@ struct GroupResultDetailView: View {
                             }
                             if canVoid {
                                 Button(role: .destructive) { reason = ""; voiding = true } label: {
-                                    Text(groupText("void_result", "Void result")).foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 48)
+                                    Text(groupText("void_result", "Void result")).foregroundStyle(Theme.destructiveText).frame(maxWidth: .infinity, minHeight: 48)
                                         .contentShape(Capsule())
                                         .overlay(Capsule().stroke(Color.red, lineWidth: 1))
                                 }.buttonStyle(.plain).disabled(busy || store.cached)

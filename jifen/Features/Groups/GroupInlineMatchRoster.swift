@@ -153,7 +153,7 @@ struct GroupInlineMatchRoster: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if let identity = identity(member) { Text(identity).font(.system(size: badgeSize)).foregroundStyle(Theme.textSecondary) }
                 }.frame(maxWidth: 130, alignment: .leading)
-                if showSeatLabels, let assigned { Text(badge(assigned)).font(.system(size: badgeSize)).foregroundStyle(Theme.primary) }
+                if showSeatLabels, let assigned { Text(badge(assigned)).font(.system(size: badgeSize)).foregroundStyle(Theme.accentForeground) }
             }
             .padding(Theme.sm).frame(minWidth: 96, minHeight: 44, alignment: .leading)
             .foregroundStyle(Theme.textPrimary)

@@ -94,7 +94,7 @@ private struct BilliardsPromptDialog: View {
                 }
                 if prompt.requiresReason {
                     TextField(billiardsText("correction_reason"), text: $reason)
-                        .font(GroupTypography.body).tint(Theme.primary)
+                        .font(GroupTypography.body).tint(Theme.accentForeground)
                         .padding(.horizontal, Theme.sm).frame(minHeight: 44)
                         .billiardsControl(radius: 10)
                         .accessibilityIdentifier("billiards_prompt_reason")
@@ -375,7 +375,7 @@ private struct GroupBilliardsTabContent: View {
             HStack(spacing: Theme.xs) {
                 Text(GroupQRPayload.formatted(group.groupNo)).monospacedDigit()
                 Image(systemName: "doc.on.doc")
-            }.font(.caption).foregroundStyle(Theme.primary)
+            }.font(.caption).foregroundStyle(Theme.accentForeground)
                 .padding(.horizontal, Theme.sm).padding(.vertical, Theme.xs)
                 .background(Theme.tintedFill(Theme.primary, lightAlpha: 0.12, darkAlpha: 0.16), in: Capsule())
         }.buttonStyle(.plain).accessibilityLabel(groupText("group_qr", "Group QR code"))
@@ -390,7 +390,7 @@ private struct GroupBilliardsTabContent: View {
         if canInvite {
             Button { sharing = true } label: {
                 Label(groupText("invite", "Invite"), systemImage: "person.badge.plus").font(.caption.weight(.semibold))
-            }.buttonStyle(.plain).foregroundStyle(Theme.primary).disabled(!writable)
+            }.buttonStyle(.plain).foregroundStyle(Theme.accentForeground).disabled(!writable)
                 .accessibilityIdentifier("billiards_invite")
         }
     }
@@ -1449,7 +1449,7 @@ struct BilliardsRankingTable: View {
                             HStack(spacing: 0) {
                                 HStack(spacing: 6) {
                                     Text(String(rank)).font(GroupTypography.caption.bold())
-                                        .foregroundStyle(rank <= 3 ? Theme.primary : Theme.textSecondary)
+                                        .foregroundStyle(rank <= 3 ? Theme.accentForeground : Theme.textSecondary)
                                         .frame(width: badgeSize, height: badgeSize)
                                         .background((rank <= 3 ? Theme.primary : Theme.textSecondary).opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
                                     GroupAvatar(name: row.name, url: members.first { $0.id == row.memberId }?.avatarUrl, size: 24)
@@ -1460,7 +1460,7 @@ struct BilliardsRankingTable: View {
                                 ForEach(headers.indices, id: \.self) { column in
                                     let highlighted = (folk ? column == 1 : column == headers.count - 1) && rank <= 3
                                     Text(cells(row)[column]).font(GroupTypography.body.weight(highlighted ? .bold : .regular))
-                                        .foregroundStyle(highlighted ? Theme.primary : Theme.textPrimary)
+                                        .foregroundStyle(highlighted ? Theme.accentForeground : Theme.textPrimary)
                                         .lineLimit(1).monospacedDigit()
                                         .frame(width: columnWidths[column], alignment: .trailing)
                                 }

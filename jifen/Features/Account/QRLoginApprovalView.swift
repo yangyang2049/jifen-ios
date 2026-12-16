@@ -165,7 +165,7 @@ struct QRLoginApprovalView: View {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "exclamationmark.circle.fill")
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.destructiveText)
                         .accessibilityHidden(true)
                     Text(errorMessage)
                         .font(.system(size: 15, weight: .medium))
@@ -255,7 +255,7 @@ struct QRLoginApprovalView: View {
         HStack(spacing: 14) {
             Image(systemName: "laptopcomputer.and.iphone")
                 .font(.system(size: 24, weight: .medium))
-                .foregroundStyle(Theme.accentColor)
+                .foregroundStyle(Theme.accentForeground)
                 .frame(width: 52, height: 52)
                 .background(Theme.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {

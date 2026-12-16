@@ -1,9 +1,49 @@
 import XCTest
+import SwiftUI
 @testable import jifen
 
 /// 实心操作按钮前景色：红底白字、绿底白字、其余走对比度。
 /// 对齐安卓 `actionForeground` + `AppActionColors`、鸿蒙 `actionTextColor` 的口径。
 final class ActionForegroundTests: XCTestCase {
+
+    func testAccentForegroundOnCardsAndSelectedControls() {
+        func channels(_ color: Color, _ traits: UITraitCollection) -> [CGFloat] {
+            let resolved = UIColor(color).resolvedColor(with: traits)
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            XCTAssertTrue(resolved.getRed(&r, green: &g, blue: &b, alpha: &a))
+            XCTAssertEqual(a, 1, accuracy: 0.001)
+            return [r, g, b]
+        }
+        func luminance(_ rgb: [CGFloat]) -> CGFloat {
+            let linear = rgb.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+        }
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            let ink = luminance(channels(Theme.accentForeground, traits))
+            for tile in [Theme.primary, Color(hex: "F59E0B"), Color(hex: "C62828"), Color(hex: "007AFF")] {
+                let tone = luminance(channels(Theme.contrastingText(on: tile), traits))
+                let base = luminance(channels(tile, traits))
+                XCTAssertGreaterThanOrEqual((max(tone, base) + 0.05) / (min(tone, base) + 0.05), 4.5)
+            }
+            let fill = channels(Theme.primary, traits)
+            for surface in [Theme.backgroundColor, Theme.appCardBackground, Theme.dialogSurfaceBackground] {
+                let base = channels(surface, traits)
+                let surfaceLuminance = luminance(base)
+                for color in [Theme.helperText, Theme.infoText, Theme.destructiveText, Theme.warningText, Theme.goldText, Theme.positiveText] {
+                    let value = luminance(channels(color, traits))
+                    XCTAssertGreaterThanOrEqual(
+                        (max(value, surfaceLuminance) + 0.05) / (min(value, surfaceLuminance) + 0.05),
+                        4.5, "Insufficient contrast for \(color) on \(surface) in \(style)"
+                    )
+                }
+                for opacity: CGFloat in [0, 0.12, 0.16] {
+                    let bg = luminance(zip(base, fill).map { $0 * (1 - opacity) + $1 * opacity })
+                    XCTAssertGreaterThanOrEqual((max(ink, bg) + 0.05) / (min(ink, bg) + 0.05), 4.5)
+                }
+            }
+        }
+    }
 
     private func rgb(_ hex: String) -> (CGFloat, CGFloat, CGFloat) {
         let value = Int(hex, radix: 16)!

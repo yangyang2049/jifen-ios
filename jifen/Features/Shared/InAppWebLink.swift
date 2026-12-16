@@ -173,7 +173,7 @@ struct AppWebView: View {
                 VStack {
                     ProgressView(value: progress)
                         .progressViewStyle(.linear)
-                        .tint(Theme.accentColor)
+                        .tint(Theme.accentForeground)
                     Spacer()
                 }
                 .padding(.horizontal, 2)
@@ -204,7 +204,7 @@ struct AppWebView: View {
         VStack(spacing: 14) {
             Image(systemName: "wifi.exclamationmark")
                 .font(.system(size: 42, weight: .light))
-                .foregroundStyle(Color(uiColor: .tertiaryLabel))
+                .foregroundStyle(Theme.textSecondary)
             Text(NSLocalizedString("web_load_failed", value: "网页加载失败，请检查网络后重试", comment: ""))
                 .font(.subheadline)
                 .foregroundStyle(Theme.textSecondary)

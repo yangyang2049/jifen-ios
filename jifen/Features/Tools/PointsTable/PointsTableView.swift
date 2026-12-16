@@ -204,7 +204,7 @@ struct PointsTableDetailView: View {
                         finishEditing()
                     }
                     .fontWeight(.semibold)
-                    .foregroundStyle(Theme.primary)
+                    .foregroundStyle(Theme.accentForeground)
                 } else {
                     Menu {
                         Button {
@@ -366,7 +366,7 @@ struct PointsTableDetailView: View {
                 text: teamNameBinding(id: team.id)
             )
             .font(.subheadline)
-            .foregroundStyle(Theme.primary)
+            .foregroundStyle(Theme.accentForeground)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
 
@@ -398,7 +398,7 @@ struct PointsTableDetailView: View {
         )
         .keyboardType(.numberPad)
         .font(.subheadline.weight(.medium))
-        .foregroundStyle(Theme.primary)
+        .foregroundStyle(Theme.accentForeground)
         .multilineTextAlignment(.center)
         .frame(width: PointsTableColumns.stat)
         .padding(.vertical, 6)

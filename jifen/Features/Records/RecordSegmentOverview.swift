@@ -321,7 +321,7 @@ struct RecordSegmentOverview: View {
                 ForEach(scores) { score in
                     Text(unit.columnLabel(score.id))
                         .font(.system(size: 10, weight: .medium).monospacedDigit())
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(Theme.helperText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                         .frame(maxWidth: .infinity)
@@ -330,7 +330,7 @@ struct RecordSegmentOverview: View {
                 if withShootOff, shootOff != nil {
                     Text(unit.shootOffShortTitle)
                         .font(.system(size: 10, weight: .medium).monospacedDigit())
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(Theme.helperText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                         .frame(maxWidth: .infinity)

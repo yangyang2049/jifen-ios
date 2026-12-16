@@ -245,7 +245,7 @@ struct GroupDetailView: View {
         let titles = [groupText("overview", "Overview"), detail?.group.isCoaching == true ? groupText("training", "Training") : groupText("activities", "Activities"), groupText("results", "Matches"), groupText("members", "Members")]
         if dynamicTypeSize.isAccessibilitySize {
             Picker(groupText("group", "Group"), selection: $tab) { ForEach(0..<4, id: \.self) { index in Text(titles[index]).tag(index) } }
-                .pickerStyle(.menu).font(GroupTypography.section).tint(Theme.primary).frame(maxWidth: 960).expandedPhonePageContent(existingHorizontalInset: 20)
+                .pickerStyle(.menu).font(GroupTypography.section).tint(Theme.accentForeground).frame(maxWidth: 960).expandedPhonePageContent(existingHorizontalInset: 20)
                 .padding(.horizontal, 20).padding(.vertical, 10).accessibilityIdentifier("group_tab_\(tab)")
         } else { HStack(spacing: 3) {
             ForEach(0..<4, id: \.self) { index in
@@ -349,7 +349,7 @@ struct GroupDetailView: View {
             if owner {
                 Button { menuAction(.cancelDissolve) } label: {
                     Text(groupText("cancel_dissolve", "Cancel dissolution")).font(GroupTypography.body.weight(.semibold))
-                        .foregroundStyle(Theme.primary).padding(.horizontal, Theme.sm).frame(minHeight: 44)
+                        .foregroundStyle(Theme.accentForeground).padding(.horizontal, Theme.sm).frame(minHeight: 44)
                 }.buttonStyle(.plain).disabled(store.cached).accessibilityIdentifier("group_dissolve_cancel")
             }
         }
@@ -421,7 +421,7 @@ struct GroupDetailView: View {
                 HStack { AppCatalogIcon(gameType: d.group.sport.gameType, size: 52); Text(d.group.name).font(GroupTypography.groupTitle).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
                 Button { UIPasteboard.general.string = d.group.groupNo } label: { Label(GroupQRPayload.formatted(d.group.groupNo), systemImage: "doc.on.doc").monospacedDigit()
                     .padding(.horizontal, Theme.sm).padding(.vertical, Theme.xs)
-                    .background(Theme.tintedFill(Theme.primary, lightAlpha: 0.12, darkAlpha: 0.16), in: Capsule()) }.font(.caption).buttonStyle(.plain).foregroundStyle(Theme.primary)
+                    .background(Theme.tintedFill(Theme.primary, lightAlpha: 0.12, darkAlpha: 0.16), in: Capsule()) }.font(.caption).buttonStyle(.plain).foregroundStyle(Theme.accentForeground)
                 HStack {
                     if overviewActions(d).showSecondaryInvite { Button(groupText(d.group.isCoaching ? "invite_students" : "invite", "Invite")) { sharing = true }.font(.caption).disabled(!writable).accessibilityIdentifier("group_secondary_invite") }
                     Spacer(); Button { sharing = true } label: { GroupQRCode(number: d.group.groupNo, size: 72) }.buttonStyle(.plain).accessibilityLabel(groupText("group_qr", "Group QR code"))
@@ -437,15 +437,15 @@ struct GroupDetailView: View {
                             HStack(spacing: Theme.xs) { Text(GroupQRPayload.formatted(d.group.groupNo)).monospacedDigit(); Image(systemName: "doc.on.doc") }
                                 .padding(.horizontal, Theme.sm).padding(.vertical, Theme.xs)
                                 .background(Theme.tintedFill(Theme.primary, lightAlpha: 0.12, darkAlpha: 0.16), in: Capsule())
-                        }.buttonStyle(.plain).foregroundStyle(Theme.primary)
+                        }.buttonStyle(.plain).foregroundStyle(Theme.accentForeground)
                     }.font(.caption)
-                    if d.group.isCoaching { Text(groupText("coaching", "Coaching group")).font(.caption).foregroundStyle(Theme.primary) }
+                    if d.group.isCoaching { Text(groupText("coaching", "Coaching group")).font(.caption).foregroundStyle(Theme.accentForeground) }
                     if !d.group.isActive { Text(d.group.statusLabel).font(.caption).foregroundStyle(.secondary) }
                     if overviewActions(d).showSecondaryInvite {
                         Button { sharing = true } label: {
                             Label(groupText(d.group.isCoaching ? "invite_students" : "invite", "Invite"), systemImage: "person.badge.plus")
                                 .font(.caption.weight(.semibold))
-                        }.buttonStyle(.plain).foregroundStyle(Theme.primary).disabled(!writable)
+                        }.buttonStyle(.plain).foregroundStyle(Theme.accentForeground).disabled(!writable)
                             .accessibilityIdentifier("group_secondary_invite")
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -727,7 +727,7 @@ struct GroupDetailView: View {
                     Button { rankFormat = option } label: {
                         Text(groupText("filter_" + option.rawValue, option.title)).font(GroupTypography.body.weight(.semibold))
                             .padding(.horizontal, Theme.padding).padding(.vertical, 10)
-                            .foregroundStyle(rankFormat == option ? Theme.primary : Theme.textSecondary)
+                            .foregroundStyle(rankFormat == option ? Theme.accentForeground : Theme.textSecondary)
                             .background((rankFormat == option ? Theme.primary : Theme.textSecondary).opacity(0.12), in: Capsule())
                     }.buttonStyle(.plain).accessibilityAddTraits(rankFormat == option ? .isSelected : [])
                         .accessibilityIdentifier("group_rank_format_" + option.rawValue)
@@ -793,7 +793,7 @@ struct GroupDetailView: View {
         let temporary = d.members.filter { $0.kind == "temporary" && $0.status == "active" }
         // The 44pt action already provides the title's visual breathing room.
         VStack(alignment: .leading, spacing: manager ? 0 : Theme.spacing) {
-            HStack { GroupSectionTitle(title: groupText("temporary_members", "Temporary members"), count: temporary.count); if manager { Button { management = .init(kind: "temporary") } label: { Label(groupText("add_temporary", "Add temporary member"), systemImage: "plus").font(.caption.weight(.semibold)) }.buttonStyle(.plain).tint(Theme.primary).foregroundStyle(Theme.primary).frame(minHeight: 44).disabled(!writable).accessibilityIdentifier("group_add_temporary") } }
+            HStack { GroupSectionTitle(title: groupText("temporary_members", "Temporary members"), count: temporary.count); if manager { Button { management = .init(kind: "temporary") } label: { Label(groupText("add_temporary", "Add temporary member"), systemImage: "plus").font(.caption.weight(.semibold)) }.buttonStyle(.plain).tint(Theme.primary).foregroundStyle(Theme.accentForeground).frame(minHeight: 44).disabled(!writable).accessibilityIdentifier("group_add_temporary") } }
             if !temporary.isEmpty { memberGroup(temporary) }
         }
         let removed = (d.removedMembers ?? []).filter { $0.status == "removed" }
@@ -847,8 +847,8 @@ struct GroupDetailView: View {
                 }
                 if member.status == "active", let pending = member.pendingDisplayName, !pending.isEmpty { Text(groupText("moderation_pending", "Awaiting review") + " · " + pending).font(.caption).foregroundStyle(Theme.textSecondary) }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            if member.status == "active", member.role == "owner" { Text(groupText("leader", "Leader")).font(.caption).foregroundStyle(Theme.primary) }
-            if member.status == "active", member.role == "admin" { Text(groupText("admin", "Administrator")).font(.caption).foregroundStyle(Theme.primary) }
+            if member.status == "active", member.role == "owner" { Text(groupText("leader", "Leader")).font(.caption).foregroundStyle(Theme.accentForeground) }
+            if member.status == "active", member.role == "admin" { Text(groupText("admin", "Administrator")).font(.caption).foregroundStyle(Theme.accentForeground) }
             if let group = detail?.group, GroupPermissions.canManageMember(group, me: me, target: member) {
                 Menu {
                     if member.kind == "temporary" {

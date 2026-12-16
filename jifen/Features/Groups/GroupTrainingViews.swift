@@ -37,7 +37,7 @@ struct GroupTrainingTab: View {
                 if coach {
                     Button { editor = .init(plan: nil) } label: {
                         Label(groupText("add_session", "Add a session"), systemImage: "plus").font(.caption)
-                    }.buttonStyle(.bordered).tint(Theme.cardBackground).foregroundStyle(Theme.primary)
+                    }.buttonStyle(.bordered).tint(Theme.cardBackground).foregroundStyle(Theme.accentForeground)
                         .background(Theme.cardBackground, in: Capsule())
                         .disabled(!writable).accessibilityIdentifier("group_training_add")
                 }
@@ -105,7 +105,7 @@ struct GroupTrainingTab: View {
 
     private func sessionRow(_ session: GroupTrainingSession, plan: GroupTrainingPlan) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack { Text("\(session.orderNo)").font(GroupTypography.section).foregroundStyle(Theme.primary); Text(session.date, format: .dateTime.hour().minute()); Text(session.court); Spacer(); Text(session.format.title).font(.caption).foregroundStyle(.secondary) }
+            HStack { Text("\(session.orderNo)").font(GroupTypography.section).foregroundStyle(Theme.accentForeground); Text(session.date, format: .dateTime.hour().minute()); Text(session.court); Spacer(); Text(session.format.title).font(.caption).foregroundStyle(.secondary) }
             Text(session.seats.sorted { ($0.side, $0.seat) < ($1.side, $1.seat) }.map { seat in seat.displayName ?? detail.members.first(where: { $0.id == seat.memberId })?.displayName ?? "" }.joined(separator: " / ")).font(GroupTypography.body)
             if !session.resultId.isEmpty {
                 if let result = detail.results.first(where: { $0.id == session.resultId }) { GroupResultLink(result: result) }
@@ -114,9 +114,9 @@ struct GroupTrainingTab: View {
                 HStack {
                     if coach {
                         Button(groupText((session.startedGameId ?? "").isEmpty ? "start_score" : "resume_score", "Start scoring")) { Task { await start(session) } }.buttonStyle(.borderedProminent).tint(Theme.primary).foregroundStyle(Theme.textOnPrimary)
-                        if (session.startedGameId ?? "").isEmpty { Button(groupText("manual_result_action", "Add Result")) { action = .init(kind: "manual", session: session) }.buttonStyle(.bordered).tint(Theme.textSecondary).foregroundStyle(Theme.primary) }
+                        if (session.startedGameId ?? "").isEmpty { Button(groupText("manual_result_action", "Add Result")) { action = .init(kind: "manual", session: session) }.buttonStyle(.bordered).tint(Theme.textSecondary).foregroundStyle(Theme.accentForeground) }
                     } else if session.seats.contains(where: { $0.belongs(to: me) }) {
-                        Button(groupText("leave_training", "Notify absence")) { action = .init(kind: "leave", session: session) }.buttonStyle(.bordered).tint(Theme.textSecondary).foregroundStyle(Theme.primary)
+                        Button(groupText("leave_training", "Notify absence")) { action = .init(kind: "leave", session: session) }.buttonStyle(.bordered).tint(Theme.textSecondary).foregroundStyle(Theme.accentForeground)
                         if let leave = detail.leaveNotices?.first(where: { $0.sessionId == session.id && me?.ownsHistoricalMember($0.memberId) == true && $0.invalidated != true }) { Text(leave.reason); Text(GroupStatusText.leaveNotice(leave.status)).font(.caption).foregroundStyle(.secondary) }
                     }
                 }.controlSize(.small).disabled(!writable)

@@ -120,7 +120,12 @@ struct Theme {
         }
         return UIColor(red: 76 / 255, green: 175 / 255, blue: 80 / 255, alpha: 1)
     })
+    /// 用在页面、卡片与浅着色选项上的文字和图标。实心按钮仍用 accentColor 填充。
+    static let accentForeground = adaptive(Color(hex: "256B2A"), accentColor)
     static let goldText = Color("GoldText")
+    /// 小字号列标题和输入提示，避免半透明系统标签叠加在灰色输入框上。
+    static let helperText = adaptive(Color(hex: "505967"), Color(hex: "C7C7CC"))
+    static let infoText = adaptive(Color(hex: "0056AC"), Color(hex: "80BFFF"))
     static let positiveText = Color("PositiveText")
     static let warningText = Color("WarningText")
     static let destructiveText = Color("DestructiveText")
@@ -166,6 +171,20 @@ struct Theme {
         if isSolidRedAction(red: red, green: green, blue: blue) { return .white }
         // 实心绿底（品牌绿 / 成功绿）深浅模式都用白字：安卓 actionTextColor 与鸿蒙 actionTextColor 同口径。
         if isSolidGreenAction(red: red, green: green, blue: blue) { return .white }
+        return contrastingText(red: red, green: green, blue: blue)
+    }
+
+    /// 编号和组名直接按卡片底色选黑白，不应用实心按钮的白字规则。
+    static func contrastingText(on background: Color) -> Color {
+        Color(uiColor: UIColor { traits in
+            let resolved = UIColor(background).resolvedColor(with: traits)
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            guard resolved.getRed(&r, green: &g, blue: &b, alpha: &a) else { return .label }
+            return contrastingText(red: r, green: g, blue: b)
+        })
+    }
+
+    private static func contrastingText(red: CGFloat, green: CGFloat, blue: CGFloat) -> UIColor {
         func linear(_ value: CGFloat) -> CGFloat {
             value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
         }
@@ -221,7 +240,7 @@ struct Theme {
     static let homeNeutralCardBackground = appCardBackground
     static let homeNeutralCardTextPrimary = Color(uiColor: .label)
     static let homeNeutralCardTextSecondary = Color(uiColor: .secondaryLabel)
-    static let homeNeutralCardTextTertiary = Color(uiColor: .tertiaryLabel)
+    static let homeNeutralCardTextTertiary = textSecondary
     static let homeNeutralCardDivider = Color(uiColor: .separator)
     static let homeBackgroundLight = backgroundColor
     /// Setup dialogs and modal panels share the same white/dark system surface.

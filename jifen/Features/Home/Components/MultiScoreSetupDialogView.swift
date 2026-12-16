@@ -330,7 +330,7 @@ struct MultiScoreSetupDialogView: View {
                     Text(NSLocalizedString("multi_score_bulk_names", value: "批量填写", comment: ""))
                         .font(.system(size: 14, weight: .medium))
                 }
-                .foregroundColor(Theme.primary)
+                .foregroundColor(Theme.accentForeground)
                 .frame(minWidth: 88, minHeight: 44, alignment: .trailing)
                 .contentShape(Rectangle())
             }

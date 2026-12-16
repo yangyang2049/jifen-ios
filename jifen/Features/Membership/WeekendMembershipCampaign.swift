@@ -178,7 +178,7 @@ struct WeekendMembershipEntry: View {
                     HStack(spacing: Theme.md) {
                         Image(systemName: "star.circle.fill")
                             .font(.title2)
-                            .foregroundStyle(Theme.primary)
+                            .foregroundStyle(Theme.accentForeground)
                             .accessibilityHidden(true)
                         Text(NSLocalizedString("weekend_membership_preview_title", value: "周末会员弹窗测试", comment: ""))
                             .font(.system(size: Theme.fontBody1, weight: .semibold))
@@ -271,7 +271,7 @@ struct WeekendMembershipEntry: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Theme.accentColor)
+                .foregroundStyle(Theme.accentForeground)
                 .background(Theme.cardBackground)
                 .disabled(isRestoring || purchaseIsInProgress)
                 .accessibilityIdentifier("weekend_membership_restore")
@@ -320,7 +320,7 @@ struct WeekendMembershipEntry: View {
             } label: {
                 Image(systemName: acceptedTerms ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(acceptedTerms ? Theme.accentColor : Theme.textSecondary)
+                    .foregroundStyle(acceptedTerms ? Theme.accentForeground : Theme.textSecondary)
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)
             }
@@ -331,7 +331,7 @@ struct WeekendMembershipEntry: View {
 
             Text(terms)
                 .font(.footnote)
-                .tint(Theme.accentColor)
+                .tint(Theme.accentForeground)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

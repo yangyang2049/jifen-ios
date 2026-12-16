@@ -207,7 +207,7 @@ struct SportsSetupMatchFeaturesSection: View {
                 if selectedLanguageCode == code {
                     Image(systemName: "checkmark")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Theme.primary)
+                        .foregroundStyle(Theme.accentForeground)
                 }
             }
             .padding(.horizontal, 16)
@@ -363,7 +363,7 @@ struct SportsSetupFeatureCard: View {
     }
 
     private var contentColor: Color {
-        isOn ? Theme.primary : Theme.textSecondary
+        isOn ? Theme.accentForeground : Theme.textSecondary
     }
 
     private var containerColor: Color {

@@ -134,7 +134,7 @@ struct ReportSheet: View {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(submitTitle, action: onSubmit)
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(submitEnabled ? Theme.primary : Theme.textSecondary)
+                            .foregroundStyle(submitEnabled ? Theme.accentForeground : Theme.textSecondary)
                             .disabled(!submitEnabled).accessibilityIdentifier(accessibilityPrefix + "_submit")
                     }
                 }
@@ -155,7 +155,7 @@ struct ReportSheet: View {
         return Button { selectedReasonID = reason.id } label: {
             HStack(spacing: 8) {
                 Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                    .font(.system(size: 20)).foregroundStyle(selected ? Theme.primary : Theme.textSecondary)
+                    .font(.system(size: 20)).foregroundStyle(selected ? Theme.accentForeground : Theme.textSecondary)
                 Text(reason.title).font(.system(size: 14)).foregroundStyle(Theme.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

@@ -84,7 +84,7 @@ struct TimerRecordDetailPage: View {
                 if let winner = record.winner {
                     Text(String(format: NSLocalizedString("game_winner_format", value: "%@ 获胜", comment: ""), winner))
                         .font(.system(size: Theme.fontCaption, weight: .medium))
-                        .foregroundColor(Theme.accentColor)
+                        .foregroundColor(Theme.accentForeground)
                 }
             }
             Spacer()

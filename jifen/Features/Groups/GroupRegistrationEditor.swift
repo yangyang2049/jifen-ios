@@ -127,14 +127,14 @@ struct GroupRegistrationEditor: View {
         } label: {
             HStack(spacing: Theme.sm) {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22)).foregroundStyle(selected ? Theme.primary : Theme.textSecondary)
+                    .font(.system(size: 22)).foregroundStyle(selected ? Theme.accentForeground : Theme.textSecondary)
                 GroupAvatar(name: member.displayName, url: member.avatarUrl, size: 38)
                 VStack(alignment: .leading, spacing: Theme.xs) {
                     Text(member.displayName).font(.system(size: Theme.fontBody2)).foregroundStyle(Theme.textPrimary)
                     Text(groupText(changed ? (selected ? "activity_registration_pending_add" : "activity_registration_pending_remove")
                                    : (selected ? "activity_registration_registered" : "activity_registration_not_registered"),
                                    changed ? (selected ? "Pending registration" : "Pending removal") : (selected ? "Registered" : "Not registered")))
-                        .font(.system(size: Theme.fontCaption)).foregroundStyle(changed ? Theme.primary : Theme.textSecondary)
+                        .font(.system(size: Theme.fontCaption)).foregroundStyle(changed ? Theme.accentForeground : Theme.textSecondary)
                 }
                 Spacer(minLength: 0)
             }

@@ -33,17 +33,21 @@ struct ModalCloseButton: View {
 /// Close affordance for dark, app-drawn scoreboard dialogs. The visible
 /// circle stays 32pt while the hit target remains 44pt.
 struct ScoreboardDialogCloseButton: View {
+    static let circleSize: CGFloat = 32
+    static let touchSize: CGFloat = 44
     let action: () -> Void
     var accessibilityIdentifier: String = "scoreboard_dialog_close_button"
+    var tint: Color = .white
+    var circleBackground: Color = Color.white.opacity(0.12)
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "xmark")
                 .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(Color.white.opacity(0.12)))
-                .frame(width: 44, height: 44)
+                .foregroundStyle(tint)
+                .frame(width: Self.circleSize, height: Self.circleSize)
+                .background(Circle().fill(circleBackground))
+                .frame(width: Self.touchSize, height: Self.touchSize)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

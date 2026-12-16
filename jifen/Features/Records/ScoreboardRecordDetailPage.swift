@@ -52,8 +52,8 @@ struct ScoreboardRecordDetailPage: View {
     @State private var draftSessionId: UUID?
     @State private var isReadOnlyDraft = false
     @State private var mode: DetailMode = .recap
-    @State private var showingFinishDraftConfirm = false
     @State private var showingDeleteConfirm = false
+    @State private var showingFinishDraftConfirm = false
     @State private var replaySetupRequest: ReplaySetupRequest?
     @State private var launchRequest: LaunchRequest?
     @State private var explanation: String?
@@ -431,7 +431,7 @@ struct ScoreboardRecordDetailPage: View {
                         systemImage: "applewatch"
                     )
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.accentColor)
+                    .foregroundStyle(Theme.accentForeground)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .background(Theme.accentColor.opacity(0.12))
@@ -514,7 +514,7 @@ struct ScoreboardRecordDetailPage: View {
                         .accessibilityLabel("\(NSLocalizedString("record_duration", comment: "")) \(formatScoreboardDuration(duration))")
                 }
             }
-            .font(.caption).foregroundStyle(Theme.textSecondary)
+            .font(.caption).foregroundStyle(Theme.textPrimary.opacity(0.7))
         }
     }
 
@@ -534,7 +534,7 @@ struct ScoreboardRecordDetailPage: View {
                     Button { noteSheetMode = .menu } label: {
                         Image(systemName: "square.and.pencil")
                             .font(.system(size: 22, weight: .medium))
-                            .foregroundStyle(Theme.primary)
+                            .foregroundStyle(Theme.accentForeground)
                             .frame(width: 48, height: 48)
                             .contentShape(Rectangle())
                     }
@@ -543,7 +543,7 @@ struct ScoreboardRecordDetailPage: View {
                     Button(action: prepareShare) {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 22, weight: .medium))
-                            .foregroundStyle(Theme.primary)
+                            .foregroundStyle(Theme.accentForeground)
                             .frame(width: 48, height: 48)
                             .contentShape(Rectangle())
                     }
@@ -571,7 +571,7 @@ struct ScoreboardRecordDetailPage: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.bordered)
-                    .tint(Theme.primary)
+                    .tint(Theme.accentForeground)
                 }
             } else {
                 Text(NSLocalizedString(
@@ -589,7 +589,7 @@ struct ScoreboardRecordDetailPage: View {
                     Button { noteSheetMode = .menu } label: {
                         Image(systemName: "square.and.pencil")
                             .font(.system(size: 22, weight: .medium))
-                            .foregroundStyle(Theme.primary)
+                            .foregroundStyle(Theme.accentForeground)
                             .frame(width: 48, height: 48)
                             .contentShape(Rectangle())
                     }
@@ -599,7 +599,7 @@ struct ScoreboardRecordDetailPage: View {
                 Button(action: prepareShare) {
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 22, weight: .medium))
-                        .foregroundStyle(Theme.primary)
+                        .foregroundStyle(Theme.accentForeground)
                         .frame(width: 48, height: 48)
                         .contentShape(Rectangle())
                 }
@@ -695,7 +695,7 @@ struct ScoreboardRecordDetailPage: View {
                             comment: ""
                         ))
                         if let correctionError {
-                            Text(correctionError).foregroundStyle(.red)
+                            Text(correctionError).foregroundStyle(Theme.destructiveText)
                         }
                     }
                     .font(.footnote)
@@ -803,6 +803,7 @@ struct ScoreboardRecordDetailPage: View {
                         }
                     }
                     .pickerStyle(.menu)
+                    .tint(Theme.accentForeground)
                     .accessibilityIdentifier("score_trend_tab_picker")
                 }
             }
@@ -936,7 +937,7 @@ struct ScoreboardRecordDetailPage: View {
                     : result.scores.map(String.init).joined(separator: " : ")
             )
                 .font(.subheadline.bold().monospacedDigit())
-                .foregroundStyle(Theme.primary)
+                .foregroundStyle(Theme.accentForeground)
         }
         .padding(.vertical, 2)
     }
@@ -1075,7 +1076,7 @@ struct ScoreboardRecordDetailPage: View {
                 Text(actionTitle(action, record: record)).font(.subheadline)
                 Spacer()
                 if let scoreText = actionScoreText(action, record: record) {
-                    Text(scoreText).font(.subheadline.bold().monospacedDigit()).foregroundStyle(Theme.primary)
+                    Text(scoreText).font(.subheadline.bold().monospacedDigit()).foregroundStyle(Theme.accentForeground)
                 }
             }
             if !doudizhuDetails.isEmpty {
@@ -1541,9 +1542,11 @@ private struct ScoreTrendChart: View {
                 draw(team: \.right, color: trendBlue, maxScore: maxScore, context: &context, size: size)
             }
             HStack(spacing: 18) {
-                Label(leftName, systemImage: "circle.fill").foregroundStyle(trendRed)
-                Label(rightName, systemImage: "circle.fill").foregroundStyle(trendBlue)
-            }.font(.caption)
+                Label { Text(leftName) } icon: { Image(systemName: "circle.fill").foregroundStyle(trendRed) }
+                Label { Text(rightName) } icon: { Image(systemName: "circle.fill").foregroundStyle(trendBlue) }
+            }
+            .font(.caption)
+            .foregroundStyle(Theme.textPrimary)
         }
     }
 
@@ -1730,7 +1733,7 @@ struct MarketingTrendScreenshotFixtureView: View {
                                     .font(.subheadline.weight(.medium))
                             }
                             Spacer()
-                            Text(tab.title).font(.subheadline).foregroundStyle(Theme.primary)
+                            Text(tab.title).font(.subheadline).foregroundStyle(Theme.accentForeground)
                         }
                         ScoreTrendChart(tab: tab, leftName: record.team1Name, rightName: record.team2Name)
                             .frame(height: 190)

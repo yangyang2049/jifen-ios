@@ -264,9 +264,11 @@ struct CreateBookingPage: View {
     private var locationSection: some View {
         Section(NSLocalizedString("schedule_location", value: "地点", comment: "")) {
             HStack {
+                let placeholder = NSLocalizedString("schedule_location_placeholder", value: "输入地点", comment: "")
                 TextField(
-                    NSLocalizedString("schedule_location_placeholder", value: "输入地点", comment: ""),
-                    text: Binding(get: { location }, set: { location = String($0.prefix(48)) })
+                    placeholder,
+                    text: Binding(get: { location }, set: { location = String($0.prefix(48)) }),
+                    prompt: Text(placeholder).foregroundColor(Theme.helperText)
                 )
                 Button { showCommonPlaces = true } label: {
                     Image(systemName: "location.circle")
@@ -282,12 +284,14 @@ struct CreateBookingPage: View {
         Section {
             ForEach(participantRows.indices, id: \.self) { index in
                 HStack(spacing: 8) {
+                    let placeholder = String(format: NSLocalizedString("schedule_participant_placeholder", value: "参与者 %d", comment: ""), index + 1)
                     TextField(
-                        String(format: NSLocalizedString("schedule_participant_placeholder", value: "参与者 %d", comment: ""), index + 1),
+                        placeholder,
                         text: Binding(
                             get: { participantRows[index] },
                             set: { participantRows[index] = String($0.prefix(24)) }
-                        )
+                        ),
+                        prompt: Text(placeholder).foregroundColor(Theme.helperText)
                     )
                     Button { namePickerTarget = .participant(index) } label: {
                         Image(systemName: "person.crop.circle.badge.checkmark")
@@ -432,7 +436,7 @@ struct CreateBookingPage: View {
             Text(NSLocalizedString(key, comment: ""))
             TextField("1–99", text: Binding(get: { text.wrappedValue }, set: {
                 text.wrappedValue = normalizedDecimalDigits($0, limit: 2)
-            }))
+            }), prompt: Text("1–99").foregroundColor(Theme.helperText))
             .keyboardType(.numberPad)
             .multilineTextAlignment(.trailing)
             .accessibilityIdentifier("booking_\(key)")
@@ -545,7 +549,8 @@ struct CreateBookingPage: View {
         HStack {
             TextField(
                 placeholder,
-                text: Binding(get: { text.wrappedValue }, set: { text.wrappedValue = String($0.prefix(24)) })
+                text: Binding(get: { text.wrappedValue }, set: { text.wrappedValue = String($0.prefix(24)) }),
+                prompt: Text(placeholder).foregroundColor(Theme.helperText)
             )
             Button { namePickerTarget = target } label: {
                 Image(systemName: "chevron.right")

@@ -290,7 +290,7 @@ struct GroupMatchEditor: View {
         }
         return Button { servingSide = side } label: {
             Image(icon).renderingMode(.template).resizable().scaledToFit()
-                .foregroundStyle(servingSide == side ? Theme.primary : Theme.textSecondary)
+                .foregroundStyle(servingSide == side ? Theme.accentForeground : Theme.textSecondary)
                 .frame(width: 26, height: 26).frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

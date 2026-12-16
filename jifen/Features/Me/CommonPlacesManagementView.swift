@@ -156,7 +156,7 @@ struct CommonPlacesManagementView: View {
                 Button(NSLocalizedString("done", comment: "")) {
                     isEditMode = false
                 }
-                .foregroundColor(Theme.accentColor)
+                .foregroundColor(Theme.accentForeground)
             } else if !places.isEmpty {
                 Menu {
                     Button {
@@ -195,7 +195,7 @@ struct CommonPlacesManagementView: View {
             Spacer()
             Image(systemName: "mappin.and.ellipse")
                 .font(.system(size: 44))
-                .foregroundColor(Theme.accentColor)
+                .foregroundColor(Theme.accentForeground)
             Text(places.isEmpty
                  ? NSLocalizedString("common_places_no_records", value: "暂无常用地点", comment: "")
                  : NSLocalizedString("common_places_no_search_results", value: "无搜索结果", comment: ""))
@@ -240,7 +240,7 @@ struct CommonPlacesManagementView: View {
                 } label: {
                     Image(systemName: selectedIds.contains(place.id) ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 22))
-                        .foregroundColor(selectedIds.contains(place.id) ? Theme.accentColor : Theme.textSecondary)
+                        .foregroundColor(selectedIds.contains(place.id) ? Theme.accentForeground : Theme.textSecondary)
                         .frame(width: 44, height: 48)
                 }
                 .buttonStyle(.plain)
@@ -271,7 +271,7 @@ struct CommonPlacesManagementView: View {
                 } label: {
                     Image(systemName: "pencil")
                         .font(.system(size: 16, weight: .medium))
-                        .foregroundColor(Theme.accentColor)
+                        .foregroundColor(Theme.accentForeground)
                         .frame(width: 40, height: 40)
                 }
                 .buttonStyle(.plain)
@@ -304,7 +304,7 @@ struct CommonPlacesManagementView: View {
                                 comment: ""
                             ))
                             .font(.system(size: 14))
-                            .foregroundColor(Theme.textSecondary)
+                            .foregroundColor(Theme.helperText)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 16)
                             .allowsHitTesting(false)

@@ -52,7 +52,7 @@ struct GroupRankingTable: View {
                             HStack(spacing: 0) {
                                 HStack(spacing: 6) {
                                     Text(String(rank)).font(GroupTypography.caption.bold())
-                                        .foregroundStyle(rank <= 3 ? Theme.primary : Theme.textSecondary)
+                                        .foregroundStyle(rank <= 3 ? Theme.accentForeground : Theme.textSecondary)
                                         .frame(width: badgeSize, height: badgeSize)
                                         .background((rank <= 3 ? Theme.primary : Theme.textSecondary).opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
                                     GroupAvatar(name: row.name, url: members.first { $0.id == row.memberId }?.avatarUrl, size: 24)
@@ -63,7 +63,7 @@ struct GroupRankingTable: View {
                                 ForEach(headers.indices, id: \.self) { column in
                                     let highlighted = column == 5 && rank <= 3 && row.qualifiedWinRate != nil
                                     Text(cells(row)[column]).font(GroupTypography.body.weight(highlighted ? .bold : .regular))
-                                        .foregroundStyle(highlighted ? Theme.primary : Theme.textPrimary).lineLimit(1)
+                                        .foregroundStyle(highlighted ? Theme.accentForeground : Theme.textPrimary).lineLimit(1)
                                         .frame(width: columnWidths[column], alignment: .trailing)
                                 }
                             }.padding(.vertical, Theme.sm).contentShape(Rectangle())

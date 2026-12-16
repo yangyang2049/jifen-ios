@@ -218,7 +218,7 @@ struct WatchLinkSettingsView: View {
         HStack(alignment: .top, spacing: 10) {
             Text("\(index)")
                 .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(Theme.primary)
+                .foregroundStyle(Theme.accentForeground)
                 .frame(width: 22, height: 22)
                 .background(Theme.controlBackground)
                 .clipShape(Circle())

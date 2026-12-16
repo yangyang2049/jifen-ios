@@ -1223,7 +1223,7 @@ struct ToggleRow: View {
     var body: some View {
         HStack {
             Image(systemName: icon)
-                .foregroundColor(Theme.accentColor)
+                .foregroundColor(Theme.accentForeground)
                 .frame(width: 24, height: 24)
 
             Text(title)
@@ -1247,7 +1247,7 @@ struct InfoRow: View {
     var body: some View {
         HStack {
             Image(systemName: icon)
-                .foregroundColor(Theme.accentColor)
+                .foregroundColor(Theme.accentForeground)
                 .frame(width: 24, height: 24)
 
             Text(title)

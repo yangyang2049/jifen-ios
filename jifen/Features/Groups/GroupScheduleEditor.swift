@@ -312,7 +312,7 @@ struct GroupScheduleEditor: View {
                             Button(groupText("shift_following", "Shift this and following matches")) {
                                 shiftPreview = GroupTrainingValidation.shifted(sessions, from: row.id, minutes: minutes)
                             }
-                            .font(.subheadline).foregroundStyle(Theme.primary)
+                            .font(.subheadline).foregroundStyle(Theme.accentForeground)
                             .accessibilityIdentifier("group_schedule_shift_" + (row.serverID ?? row.id.uuidString))
                         }
                         if invalidSessionID == row.id, let validationMessage {
@@ -392,7 +392,7 @@ struct GroupScheduleEditor: View {
                 if !frozen && !sequenced {
                     Button(groupText("shift_following", "Shift this and following matches")) {
                         shiftPreview = GroupTrainingValidation.shifted(sessions, from: row.id, minutes: minutes)
-                    }.font(.system(size: Theme.fontBody2)).foregroundStyle(Theme.primary)
+                    }.font(.system(size: Theme.fontBody2)).foregroundStyle(Theme.accentForeground)
                         .accessibilityIdentifier("group_schedule_shift_" + (row.serverID ?? row.id.uuidString))
                 }
             } else {

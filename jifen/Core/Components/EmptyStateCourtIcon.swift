@@ -2,7 +2,7 @@ import SwiftUI
 
 struct EmptyStateCourtIcon: View {
     var size: CGFloat = 56
-    var color: Color = Theme.textSecondary.opacity(0.7)
+    var color: Color = Theme.textSecondary
 
     var body: some View {
         Image("EmptyStateCourt")

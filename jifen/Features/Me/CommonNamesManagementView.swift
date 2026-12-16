@@ -184,7 +184,7 @@ struct CommonNamesManagementView: View {
                 Button(NSLocalizedString("done", comment: "")) {
                     isEditMode = false
                 }
-                .foregroundColor(Theme.accentColor)
+                .foregroundColor(Theme.accentForeground)
             } else if !currentNames.isEmpty {
                 Menu {
                     Button {
@@ -278,7 +278,7 @@ struct CommonNamesManagementView: View {
                 } label: {
                     Image(systemName: selectedNames.contains(name) ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 22))
-                        .foregroundColor(selectedNames.contains(name) ? Theme.accentColor : Theme.textSecondary)
+                        .foregroundColor(selectedNames.contains(name) ? Theme.accentForeground : Theme.textSecondary)
                         .frame(width: 44, height: 48)
                 }
                 .buttonStyle(.plain)
@@ -315,7 +315,7 @@ struct CommonNamesManagementView: View {
                 } label: {
                     Image(systemName: "pencil")
                         .font(.system(size: 16, weight: .medium))
-                        .foregroundColor(Theme.accentColor)
+                        .foregroundColor(Theme.accentForeground)
                         .frame(width: 40, height: 40)
                 }
                 .buttonStyle(.plain)
@@ -365,7 +365,7 @@ struct CommonNamesManagementView: View {
                                 comment: ""
                             ))
                             .font(.system(size: 14))
-                            .foregroundColor(Theme.textSecondary)
+                            .foregroundColor(Theme.helperText)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 16)
                             .allowsHitTesting(false)
@@ -402,7 +402,7 @@ struct CommonNamesManagementView: View {
                         submitAddAndContinue()
                     }
                     .disabled(!canAdd)
-                    .foregroundStyle(canAdd ? Theme.primary : Theme.textSecondary)
+                    .foregroundStyle(canAdd ? Theme.accentForeground : Theme.textSecondary)
                 }
             }
             .onAppear {

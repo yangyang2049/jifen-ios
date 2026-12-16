@@ -68,7 +68,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         isDuoWalkthrough ? app.windows.firstMatch : app
     }
 
-    private var duoCatalog: [(id: String, label: String)] {
+    private var fullScoreboardCatalog: [(id: String, label: String)] {
         scoreboards + [
             ("shuttlecock", "毽球"), ("squash", "壁球"),
             ("soft_tennis", "软式网球"), ("padel", "板式网球"),
@@ -195,7 +195,7 @@ final class FullAppScreenshotUITests: XCTestCase {
                    "three_basketball", "doudizhu", "nine_ball", "uno", "multiScoreboard"]
         let filter = ProcessInfo.processInfo.environment["DUO_ITEMS"]?.split(separator: ",").map(String.init)
         for id in ids where filter == nil || filter!.contains(id) {
-            guard let item = duoCatalog.first(where: { $0.id == id }) else { XCTFail(id); return }
+            guard let item = fullScoreboardCatalog.first(where: { $0.id == id }) else { XCTFail(id); return }
             guard openPriorityScoreboardSetup(id: id, label: item.label), tapStart() else {
                 XCTFail("Cannot open " + id); return
             }
@@ -268,7 +268,7 @@ final class FullAppScreenshotUITests: XCTestCase {
 
     private func captureDuoScoreboards() {
         let filter = ProcessInfo.processInfo.environment["DUO_ITEMS"]?.split(separator: ",").map(String.init)
-        for item in duoCatalog where filter == nil || filter!.contains(item.id) {
+        for item in fullScoreboardCatalog where filter == nil || filter!.contains(item.id) {
             XCTContext.runActivity(named: "Duo \(item.id)") { _ in
                 guard openPriorityScoreboardSetup(id: item.id, label: item.label) else {
                     XCTFail("Missing catalog setup \(item.id)"); return
@@ -315,7 +315,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(selectTab("记录"))
         snap("records_01_populated_list")
         let filter = ProcessInfo.processInfo.environment["DUO_ITEMS"]?.split(separator: ",").map(String.init)
-        for item in duoCatalog where filter == nil || filter!.contains(item.id) {
+        for item in fullScoreboardCatalog where filter == nil || filter!.contains(item.id) {
             let recordID = ["archery": "archery_dual", "simpleScore": "simple_score", "multiScoreboard": "multi_scoreboard"][item.id] ?? item.id
             let identifier = "record_row_\(recordID)"
             scrollUntilExists(identifier: identifier)
@@ -862,7 +862,7 @@ final class FullAppScreenshotUITests: XCTestCase {
             "40_me_root", "41_me_scoreboard_settings", "42_me_appearance", "43_me_faq", "44_me_about",
             "50_schedule_list", "51_schedule_create", "60_records_root"
         ]
-        for (index, item) in scoreboards.enumerated() {
+        for (index, item) in fullScoreboardCatalog.enumerated() {
             required += [String(format: "10_%02d_setup_%@", index + 1, item.id), String(format: "11_%02d_board_%@", index + 1, item.id)]
         }
         for (index, item) in timers.enumerated() {
@@ -874,6 +874,38 @@ final class FullAppScreenshotUITests: XCTestCase {
             let file = UITestScreenshotStore.outputDirectory.appendingPathComponent("\(UITestScreenshotStore.devicePrefix)_\(name).png")
             XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "Required UI page not captured: \(name)")
         }
+    }
+
+    /// 复核小字号、透明图层和自绘控件。使用应用内外观设置，避免修改模拟器的系统主题。
+    func testCaptureAppearanceControls() {
+        continueAfterFailure = false
+        for mode in ["light", "dark"] {
+            let args = ["-jifen-v2.appAppearanceMode", mode, "-UITestSportsVoiceMissing"]
+            relaunch(extraArguments: args + ["-UITestOpenTimer"], waitForTabBar: false)
+            let cube = app.descendants(matching: .any)["timer_dest_cube"].firstMatch
+            XCTAssertTrue(cube.waitForExistence(timeout: 8))
+            cube.tap()
+            let confirm = app.buttons["确认"].firstMatch
+            if confirm.waitForExistence(timeout: 3) { confirm.tap() }
+            snap("appearance_\(mode)_cube")
+
+            relaunch(extraArguments: args + ["-UITestOpenTools"], waitForTabBar: false)
+            let random = app.descendants(matching: .any)["tool_card_random_team"].firstMatch
+            XCTAssertTrue(random.waitForExistence(timeout: 8))
+            random.tap()
+            let pairing = app.buttons["配对"].firstMatch
+            XCTAssertTrue(pairing.waitForExistence(timeout: 5))
+            pairing.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["random_team_pair_cell_3"].waitForExistence(timeout: 5))
+            snap("appearance_\(mode)_pairing")
+
+            relaunch(extraArguments: args + ["-UITestOpenTools"], waitForTabBar: false)
+            let coin = app.descendants(matching: .any)["tool_card_flip_coin"].firstMatch
+            XCTAssertTrue(coin.waitForExistence(timeout: 8))
+            coin.tap()
+            snap("appearance_\(mode)_coin", settle: 5)
+        }
+        captureScheduleFlow()
     }
 
     func testCaptureMeSecondaryScreenshots() {
@@ -2786,8 +2818,12 @@ final class FullAppScreenshotUITests: XCTestCase {
 
     // MARK: - Scoreboards
 
-    private func captureAllScoreboards() {
-        for (index, item) in scoreboards.enumerated() {
+    func testCaptureAdditionalScoreboards() {
+        captureAllScoreboards(startingAt: scoreboards.count)
+    }
+
+    private func captureAllScoreboards(startingAt startIndex: Int = 0) {
+        for (index, item) in fullScoreboardCatalog.enumerated().dropFirst(startIndex) {
             XCTContext.runActivity(named: "Scoreboard \(item.id)") { _ in
                 relaunch()
                 guard selectTab("计分") else {
@@ -2957,7 +2993,13 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertNotNil(undo, "Menu undo is missing for \(id)")
         if let undo, undo.exists, undo.isHittable {
             undo.tap()
-            XCTAssertTrue(dialog.exists, "Undo unexpectedly dismissed menu for \(id)")
+            if id == "basketball_training" {
+                // 投篮训练使用独立菜单，撤销后收起。重新打开以继续验证关闭按钮。
+                XCTAssertTrue(dialog.waitForNonExistence(timeout: 2), "Training menu did not dismiss after undo")
+                XCTAssertTrue(openPriorityScoreboardMenu(), "Training menu did not reopen")
+            } else {
+                XCTAssertTrue(dialog.exists, "Undo unexpectedly dismissed menu for \(id)")
+            }
         }
 
         var closedViaMenuAction = false
@@ -3106,7 +3148,7 @@ final class FullAppScreenshotUITests: XCTestCase {
                 }
 
                 RunLoop.current.run(until: Date().addingTimeInterval(0.8))
-                snap(String(format: "31_%02d_tool_%@", index + 1, item.id))
+                snap(String(format: "31_%02d_tool_%@", index + 1, item.id), settle: item.id == "flip_coin" ? 5 : 0.8)
                 navigateBack()
             }
         }
@@ -3236,15 +3278,19 @@ final class FullAppScreenshotUITests: XCTestCase {
         closeMeDestination("settings_scoreboard_sheet_close")
 
         selectTab("我的")
-        if app.staticTexts["手表联动"].exists || app.buttons["手表联动"].exists
-            || app.staticTexts["Watch Link"].exists || app.buttons["Watch Link"].exists {
-            tapRow("手表联动")
-            if !(app.navigationBars["手表联动"].waitForExistence(timeout: 2)
-                || app.navigationBars["Watch Link"].waitForExistence(timeout: 1)) {
-                tapRow("Watch Link")
+        let watchEntry = app.descendants(matching: .any)["settings_watch_link_entry"].firstMatch
+        if watchEntry.exists {
+            if watchEntry.frame.midY > app.frame.maxY - 100 {
+                swipePage(up: true)
             }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-            snap("41b_me_watch_link")
+            watchEntry.tap()
+            if app.navigationBars["手表联动"].waitForExistence(timeout: 5)
+                || app.navigationBars["Watch Link"].exists
+                || app.descendants(matching: .any)["watch_sync_troubleshooting"].exists {
+                snap("41b_me_watch_link")
+            } else {
+                XCTFail("Watch Link did not open")
+            }
             navigateBack()
         }
 

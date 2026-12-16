@@ -66,7 +66,7 @@ struct RecordListRow: View {
             Text(score)
                 .font(.system(size: Theme.fontBody1, weight: .bold))
                 .monospacedDigit()
-                .foregroundStyle(Theme.accentColor)
+                .foregroundStyle(Theme.accentForeground)
                 .lineLimit(1)
                 .minimumScaleFactor(0.65)
             if record.isDraft {
