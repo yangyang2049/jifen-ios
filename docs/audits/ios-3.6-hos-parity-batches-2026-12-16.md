@@ -24,7 +24,7 @@
 | B06 | 九球逐杆记录与复盘（民间 4/6/9 球） | 全新功能 | B05 | L | ✅ |
 | B07 | 掼蛋 / 升级多局系列赛（`cardSeries`） | 全新功能 | — | L | ✅ |
 | B08 | UNO 多局系列赛（`unoSeries`） | 全新功能 | B07 的系列赛模型 | M | ✅ |
-| B09 | 三人黑八与车轮战（先限个人本机） | 全新功能 | — | L | ⬜ |
+| B09 | 三人黑八与车轮战（先限个人本机） | 全新功能 | — | L | ✅ |
 | B10 | 停止首页扫描自动归档其他有效会话 + 多草稿列表/详情 | 续赛缺口 | — | M | ⬜ |
 | B11 | 首页 10 天可见规则 + 隐藏/放弃分离与二次放弃校验 | 续赛缺口 | B10 | M | ⬜ |
 | B12 | 分段计时（排除离场时长） | 续赛缺口 | B10 | M | ⬜ |
@@ -109,12 +109,14 @@
 - 断点：—
 - 完成：Core 新增 `UnoSeriesState`/`UnoSeriesRules`（对齐鸿蒙 `unoSeries.ts`，单局看积分、多局有胜者后看胜局、无胜者保留累计积分）；本地 UNO 达标弹出系列赛面板（下一局清零保留目标分/累计手数与胜局、结束并结算、撤销本局），手动结束/按积分结算可选择保留或按积分计胜局；状态快照、撤销条目、`extraData.unoSeries`/`winnerPlayerIds`/玩家 `playerId`、续赛与旧快照兼容、投屏终局胜局/积分与局号+目标徽标、记录复盘多局分节、GameOver 面板系列赛标题与 “UNO · 胜局” 标签；保留原目标分与手牌结算玩法。未改动设置页（目标分入口已存在）。
 
-### B09 三人黑八与车轮战
+### B09 三人黑八与车轮战 ✅
 - 现状：完全未做（抽签、花色/号码分配、犯规与奖分、开球音效、专用台面、投屏、草稿、个人战绩与两两交手）。
 - 落点：`Features/Scoreboard/Sports/Billiards/`、`Features/Home/Components/SportsSetupDialogView.swift`、`SportsSetupDraft.swift`、记录/战绩统计、投屏。
 - 完成条件：先限个人本机（从本机黑八进入），三席身份与统计完整；房间、小组、协同暂不开放；旧黑八不受影响。
 - 验收：单测 + 模拟器完整一局 + 记录/投屏检查。
 - 断点：—
+- 完成（2026-12-16）：`ScoreCore/s2/ThreePool.swift` 新增 `BilliardsRotationRules`、`ThreeEightRules`（字段缺失回退、随机分组强制按顺序、首位积分限 2/3、奖励 0…99）、`ThreeShot`/`ThreeAction`、`RotationMatch`（固定 0…2 座、留台/开球规则、局末待确认、撤销、结束、统计、流水与恢复）及 `ThreeEightMatch`/`ThreeRack`（分组五球随机抽球与正负号球、每席 5 球、名次积分与第二名、犯规退球/扣分、花色计分、换手换色、自由球指定花色、旧 SOLIDS/STRIPES 定色、首进者/下一席清台奖励、先手/轮换黑八、撤销/下一局/指定开球/结束、流水重放与非法恢复拒绝）。本机黑八设置新增玩法（抢局/车轮战/三人黑八）、第三位玩家输入与两组规则面板；房间/小组/协同保持仅抢局，旧双人黑八视图与设置路径不变。新增 `ThreePoolScoreboardView`：三席比分/身份、车轮战选胜者与下一局轮休开球预告、三人黑八抽球/分组/花色/犯规/黑八/清台操作、撤销、局末指定下局开球与结束、再来一场、记录详情入口、分享、投屏快照（三席 + 终局胜者）与本地草稿保存/续赛恢复；记录写 `billiardsMode`、`playerCount:3`、`players` 三席、规则 JSON、`threePoolActions`、`stateSnapshot`，终局写 `winnerPlayerIds` 与参与者索引胜者；`ScoreboardRecordConfiguration` 可还原设置，记录解析与 `PersonalRecordAdapter` 支持三席身份/统计；`SportsSetupDraft` 支持三席与规则往返。新增 73 条文案补齐 en/zh-Hans/zh-Hant 与 44 个生成语言目录。未做真机与模拟器手动点按/投屏目视核验。
+- 验收（2026-12-16）：JifenCore `ThreePoolTests` 6 个通过（规则回退、车轮战局末/轮休/开球/撤销/结束/恢复、随机五球整局与推进/撤销/结束/恢复、第二名胜出与犯规退球、花色换手换色/自由球/清台奖励、非法流水拒绝）；app 构建通过；`SportsSetupDraftTests` 全部通过（含新增三席设置往返与记录三席/规则还原）；`localize.py validate --all --require-reviewed --check-resources` 无阻塞。
 
 ### B10 停止自动归档 + 多草稿列表/详情
 - 现状：`HomeTab.swift` 选好一场后仍处理更早普通会话；`ScoreboardRecordManager` 过滤历史状态，详情“再来一场”是新比赛，缺多草稿入口。
@@ -197,4 +199,5 @@
 | B05 | 2026-12-16 | `170e6335` | JifenCore 483 通过（新增罚分规则 7 用例）；`NativeCueRoomTests` 新增罚分房间读写/黑九/记录/投屏用例；受影响 app 测试集合 360 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 罚分规则模型与设置/规则说明/计分板面板、黑九限制、四人收支守恒与撤销改判、房间标签与线格式读写、记录与投屏字段、旧记录兼容；26 文案 47 语言；未做真机/实房与模拟器手动核验 |
 | B06 | 2026-12-16 | `52e8f35c` | JifenCore 488 通过（新增逐杆 5 用例）；app 构建通过；受影响 app 测试集合 306 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 逐杆模型与配置兼容、民间 4/6/9 逐杆面板、纠正/让杆/获胜/犯规衔接、撤销与时间线持久化、每局收支与逐杆详情、记录标题；30 文案 + 2 个遗漏静态键覆盖 47 语言；未做真机与模拟器手动逐杆点按核验 |
 | B07 | 2026-12-16 | `a150d14a` | JifenCore 492 通过（新增 `CardSeriesTests` 4）；app 构建通过；`CardSeriesParityTests` 3 与相关 app 套件合计 107 通过；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 共享系列赛模型/对话框、掼蛋与升级多局同记录、过A/手动计胜、撤销/续赛/重置、系列赛比分结算、投屏 `leftSets/rightSets` 与 `cardRound`、记录复盘按 `cardRounds` 分节、旧单局兼容；14 文案 47 语言；未做真机与模拟器手动多局/投屏目视核验 |
-| B08 | 2026-12-16 | 待提交 | JifenCore 496 通过（新增 `UnoSeriesTests` 4）；app 构建通过；`UnoSeriesParityTests` 3 与相关 app 套件合计 347 通过（含 `LocalizationIntegrityTests` 38）；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | UNO 多局系列赛：达标/手动结束面板、下一局清零保留目标分与胜局、按积分结算、撤销本局/撤销重置、续赛与旧快照兼容、`unoSeries`/`winnerPlayerIds` 记录、多局复盘分节、投屏终局与局号徽标、GameOver 系列赛标题；14 文案 47 语言；未做真机与模拟器手动多局/投屏目视核验 |
+| B08 | 2026-12-16 | `90f71e4f` | JifenCore 496 通过（新增 `UnoSeriesTests` 4）；app 构建通过；`UnoSeriesParityTests` 3 与相关 app 套件合计 347 通过（含 `LocalizationIntegrityTests` 38）；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | UNO 多局系列赛：达标/手动结束面板、下一局清零保留目标分与胜局、按积分结算、撤销本局/撤销重置、续赛与旧快照兼容、`unoSeries`/`winnerPlayerIds` 记录、多局复盘分节、投屏终局与局号徽标、GameOver 系列赛标题；14 文案 47 语言；未做真机与模拟器手动多局/投屏目视核验 |
+| B09 | 2026-12-16 | 待提交 | `ThreePoolTests` 6 通过；app 构建通过；`SportsSetupDraftTests` 全部通过（含三席设置往返、记录三席/规则还原）；`localize.py validate --all --require-reviewed --check-resources` 无阻塞 | 三人黑八与车轮战核心规则/流水恢复、个人本机入口与三席设置、车轮战/三人黑八计分板与操作面板、抽球与清台奖励、撤销/下一局/结束、草稿续赛、三席记录与统计适配、投屏三席快照、73 文案 47 语言；房间/小组/协同未开放，旧双人黑八不变；未做真机与模拟器手动点按/投屏目视核验 |

@@ -1,0 +1,141 @@
+import Foundation
+import RecordCore
+import ScoreCore
+
+enum ThreePoolMode: String, Codable {
+    case race
+    case rotation
+    case three
+
+    init(raw: String?) {
+        switch raw {
+        case "rotation": self = .rotation
+        case "three": self = .three
+        default: self = .race
+        }
+    }
+}
+
+enum ThreePoolRulesCodec {
+    static func encode<T: Encodable>(_ value: T) -> String? {
+        guard let data = try? JSONEncoder().encode(value) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func decode<T: Decodable>(_ type: T.Type, from json: String?) -> T? {
+        guard let json, let data = json.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
+    }
+
+    static func jsonValue<T: Encodable>(_ value: T) -> Any? {
+        guard let data = try? JSONEncoder().encode(value) else { return nil }
+        return try? JSONSerialization.jsonObject(with: data)
+    }
+
+    static func anyCodable<T: Encodable>(_ value: T) -> AnyCodable? {
+        jsonValue(value).map { AnyCodable($0) }
+    }
+
+    static func fromExtraData<T: Decodable>(_ type: T.Type, extra: [String: AnyCodable]?, key: String) -> T? {
+        guard let raw = extra?[key]?.value else { return nil }
+        if let json = raw as? String {
+            return decode(type, from: json)
+        }
+        let dictionary: [String: Any]
+        if let dict = raw as? [String: Any] {
+            dictionary = dict
+        } else if let wrapped = raw as? [String: AnyCodable] {
+            dictionary = wrapped.mapValues(\.value)
+        } else {
+            return nil
+        }
+        guard JSONSerialization.isValidJSONObject(dictionary),
+              let data = try? JSONSerialization.data(withJSONObject: dictionary) else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
+    }
+}
+
+struct ThreePoolResumeState: Codable {
+    var mode: String
+    var names: [String]
+    var rotation: RotationMatch?
+    var three: ThreeEightMatch?
+}
+
+extension SportsSetupResult {
+    var threePoolMode: ThreePoolMode {
+        ThreePoolMode(raw: billiardsMode)
+    }
+
+    /// 三个座位名称：空名回退到默认玩家名，保证统计/记录始终有三席身份。
+    var threePoolNames: [String] {
+        let defaults = DefaultParticipantNames.resolve(for: .eightBall)
+        let raw = [team1Name, team2Name, team3Name ?? ""]
+        let fallbacks = [defaults.left, defaults.right, DefaultParticipantNames.numberedPlayer(3)]
+        return raw.enumerated().map { index, value in
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? fallbacks[index] : trimmed
+        }
+    }
+
+    var threePoolRotationRules: BilliardsRotationRules {
+        ThreePoolRulesCodec.decode(BilliardsRotationRules.self, from: billiardsRotationRulesJSON) ?? .standard
+    }
+
+    var threePoolThreeEightRules: ThreeEightRules {
+        ThreePoolRulesCodec.decode(ThreeEightRules.self, from: threeEightRulesJSON) ?? .standard
+    }
+}
+
+enum ThreePoolRouting {
+    static func isThreePool(setupResult: SportsSetupResult?, resumeSessionId: String?) -> Bool {
+        if let setupResult {
+            return setupResult.threePoolMode != .race
+        }
+        guard let resumeSessionId, let state = ManualResumeSessionStore.load(recordID: resumeSessionId) else {
+            return false
+        }
+        if ThreePoolRecordDecoder.mode(extraData: state.extraData) != nil { return true }
+        if let snapshot = state.stateSnapshot,
+           (try? JSONDecoder().decode(ThreePoolResumeState.self, from: snapshot)) != nil {
+            return true
+        }
+        return false
+    }
+}
+
+/// 从已存记录恢复三人台球设置（供“续赛/再来一场/记录复盘”使用）。
+enum ThreePoolRecordDecoder {
+    static func mode(extraData: [String: AnyCodable]?) -> ThreePoolMode? {
+        guard let extraData else { return nil }
+        if extraData["threeEight"] != nil { return .three }
+        if extraData["billiardsRotation"] != nil { return .rotation }
+        if let raw = extraData["billiardsMode"]?.value as? String, raw != "race" {
+            return ThreePoolMode(raw: raw)
+        }
+        return nil
+    }
+
+    static func names(extraData: [String: AnyCodable]?) -> [String] {
+        guard let raw = extraData?["players"]?.value else { return [] }
+        let values = (raw as? [Any]) ?? ((raw as? [AnyCodable])?.map(\.value) ?? [])
+        return values.compactMap { value in
+            let payload = (value as? AnyCodable)?.value ?? value
+            if let dict = payload as? [String: Any] {
+                return dict["name"] as? String
+            }
+            if let dict = payload as? [String: AnyCodable] {
+                return dict["name"]?.value as? String
+            }
+            return nil
+        }
+    }
+
+    static func rotationRules(extraData: [String: AnyCodable]?) -> BilliardsRotationRules? {
+        ThreePoolRulesCodec.fromExtraData(BilliardsRotationRules.self, extra: extraData, key: "billiardsRotation")
+    }
+
+    static func threeEightRules(extraData: [String: AnyCodable]?) -> ThreeEightRules? {
+        ThreePoolRulesCodec.fromExtraData(ThreeEightRules.self, extra: extraData, key: "threeEight")
+    }
+}

@@ -854,4 +854,92 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(preset.bigGold, 7)
         XCTAssertEqual(preset.goldenNine, 3)
     }
+
+    func testThreePoolSetupRoundTripKeepsModeNamesAndRules() throws {
+        var draft = SportsSetupDraft()
+        draft.initialize(
+            gameType: .eightBall,
+            initialSetup: nil,
+            initialMaxSets: nil,
+            initialPointsPerSet: nil,
+            initialTieBreakPoints: nil
+        )
+        draft.team1Name = "甲"
+        draft.team2Name = "乙"
+        draft.team3Name = "丙"
+        draft.billiardsMode = "rotation"
+        draft.billiardsRotationWinnerStays = false
+        draft.billiardsRotationEntrantBreaks = true
+        let rotationSetup = draft.makeResult(gameType: .eightBall, usesDoublesPlayerInputs: false)
+        XCTAssertEqual(rotationSetup.billiardsMode, "rotation")
+        XCTAssertEqual(rotationSetup.team3Name, "丙")
+        XCTAssertEqual(rotationSetup.threePoolNames, ["甲", "乙", "丙"])
+        XCTAssertEqual(rotationSetup.threePoolRotationRules, BilliardsRotationRules(winnerStays: false, entrantBreaks: true))
+
+        var restored = SportsSetupDraft()
+        restored.initialize(
+            gameType: .eightBall,
+            initialSetup: rotationSetup,
+            initialMaxSets: nil,
+            initialPointsPerSet: nil,
+            initialTieBreakPoints: nil
+        )
+        XCTAssertEqual(restored.billiardsMode, "rotation")
+        XCTAssertEqual(restored.team3Name, "丙")
+        XCTAssertFalse(restored.billiardsRotationWinnerStays)
+        XCTAssertTrue(restored.billiardsRotationEntrantBreaks)
+
+        draft.billiardsMode = "three"
+        draft.threeEightFive = false
+        draft.threeEightPlayForSecond = true
+        draft.threeEightFirstPoints = 3
+        draft.threeEightRunOutPoints = 7
+        let threeSetup = draft.makeResult(gameType: .eightBall, usesDoublesPlayerInputs: false)
+        XCTAssertEqual(threeSetup.billiardsMode, "three")
+        let rules = threeSetup.threePoolThreeEightRules
+        XCTAssertFalse(rules.five)
+        XCTAssertTrue(rules.playForSecond)
+        XCTAssertEqual(rules.firstPoints, 3)
+        XCTAssertEqual(rules.runOutPoints, 7)
+        XCTAssertEqual(rules.nextRunOutPoints, 3)
+    }
+
+    func testThreePoolRecordRestoresThreeParticipantsAndRules() throws {
+        let rules = ThreeEightRules(five: true, randomGroups: true, playForSecond: true, firstPoints: 3)
+        let players: [[String: Any]] = [
+            ["name": "甲", "finalScore": 3],
+            ["name": "乙", "finalScore": 0],
+            ["name": "丙", "finalScore": 1]
+        ]
+        let record = ScoreboardRecord(
+            id: UUID().uuidString,
+            gameType: .eightBall,
+            startTime: Date(),
+            team1Name: "甲",
+            team2Name: "乙",
+            team1FinalScore: 3,
+            team2FinalScore: 0,
+            totalScoreChanges: 3,
+            extraData: [
+                "billiardsMode": AnyCodable("three"),
+                "playerCount": AnyCodable(3),
+                "players": AnyCodable(players),
+                "threeEight": ThreePoolRulesCodec.anyCodable(rules)!,
+                "threePoolActions": AnyCodable([])
+            ]
+        )
+        let roundTrip = try JSONDecoder().decode(ScoreboardRecord.self, from: JSONEncoder().encode(record))
+        XCTAssertEqual(roundTrip.displayParticipants.map(\.name), ["甲", "乙", "丙"])
+        XCTAssertEqual(roundTrip.displayParticipants.map(\.score), [3, 0, 1])
+        XCTAssertEqual(roundTrip.finalScoreLine(), "3 : 0 : 1")
+
+        let setup = ScoreboardRecordConfiguration.setup(from: roundTrip)
+        XCTAssertEqual(setup.billiardsMode, "three")
+        XCTAssertEqual(setup.team3Name, "丙")
+        XCTAssertEqual(setup.threePoolThreeEightRules, rules)
+
+        let seats = PersonalRecordAdapter.seatDescriptors(roundTrip)
+        XCTAssertEqual(seats.map(\.name), ["甲", "乙", "丙"])
+        XCTAssertEqual(seats.map(\.id), ["player:0", "player:1", "player:2"])
+    }
 }

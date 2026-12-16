@@ -263,6 +263,10 @@ struct SportsSetupResult: Codable, Hashable {
     var maxRounds: Int? = nil
     var eightBallHandicapRacks: Int? = nil
     var eightBallHandicapBeneficiary: String? = nil // "team1", "team2", or "none"
+    /// 黑八玩法：nil/"race" 为双人抢局，rotation 为三人车轮战，three 为三人黑八。
+    var billiardsMode: String? = nil
+    var billiardsRotationRulesJSON: String? = nil
+    var threeEightRulesJSON: String? = nil
     var nineBallBigGold: Int? = nil
     var nineBallSmallGold: Int? = nil
     var nineBallGoldenNine: Int? = nil

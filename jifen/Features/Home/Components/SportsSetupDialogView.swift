@@ -148,6 +148,8 @@ struct SportsSetupDialogView: View {
     var onCancel: (() -> Void)?
     var groupSelection: GroupSetupSelection? = nil
 
+    var memory: SetupChoices? = nil
+    @State private var loadedMode: String?
     @State private var draft = SportsSetupDraft()
     @State private var isSendingSetupToWatch = false
     @State private var setupSendErrorText = ""
@@ -173,13 +175,17 @@ struct SportsSetupDialogView: View {
                     VStack(spacing: 20) {
                         groupSelection?.projectRow
                         if showParticipants {
-                        SportsSetupParticipantSection(
-                            gameType: gameType,
-                            defaultTeam1Name: defaultTeam1Name,
-                            defaultTeam2Name: defaultTeam2Name,
-                            draft: $draft,
-                            groupSelection: groupSelection
-                        )
+                        if gameType == .eightBall, groupSelection == nil {
+                            ThreePoolSetupSection(draft: $draft)
+                        } else {
+                            SportsSetupParticipantSection(
+                                gameType: gameType,
+                                defaultTeam1Name: defaultTeam1Name,
+                                defaultTeam2Name: defaultTeam2Name,
+                                draft: $draft,
+                                groupSelection: groupSelection
+                            )
+                        }
                         }
 
                         SportsSetupSettingsSection(
@@ -226,6 +232,7 @@ struct SportsSetupDialogView: View {
         .onDisappear(perform: cancelWatchStart)
         .onChange(of: draft.isSingles) { _, newValue in
             guard shouldShowSinglesDoublesAtTop() else { return }
+            if gameType != .shuttlecock { restoreMode(newValue ? "singles" : "doubles") }
             if newValue {
                 draft.applyDefaultsWhenSwitchingToSingles(gameType: gameType)
             } else {
@@ -236,6 +243,9 @@ struct SportsSetupDialogView: View {
                 )
             }
         }
+        .onChange(of: draft.competitionFormat) { _, format in
+            if gameType == .shuttlecock { restoreMode(format.rawValue) }
+        }
         .onChange(of: draft.matchCompletionMode) { _, newMode in
             if newMode == .bestOf, draft.selectedMaxSets.isMultiple(of: 2) {
                 draft.selectedMaxSets = min(99, draft.selectedMaxSets + 1)
@@ -243,10 +253,8 @@ struct SportsSetupDialogView: View {
             draft.customMaxSetsText = draft.frameCountPresets(for: gameType).contains(draft.selectedMaxSets) ? "" : (
                 draft.selectedMaxSets > 0 ? String(draft.selectedMaxSets) : ""
             )
-            draft.syncPickleballTargetForSets(gameType: gameType)
         }
         .onChange(of: draft.selectedMaxSets) { _, newValue in
-            draft.syncPickleballTargetForSets(gameType: gameType)
             if gameType == .eightBall {
                 if newValue <= 1 {
                     draft.eightBallHandicapMode = "none"
@@ -406,7 +414,14 @@ struct SportsSetupDialogView: View {
         watchLinkService.cancelPendingSetupHandshake()
     }
 
+    private func restoreMode(_ mode: String) {
+        guard let memory, mode != loadedMode else { return }
+        loadedMode = mode
+        draft.applyRules(gameType: gameType, setup: memory.read(mode) ?? initialSetup)
+    }
+
     private func initializeView() {
+        guard loadedMode == nil else { return }
         draft.initialize(
             gameType: gameType,
             initialSetup: initialSetup,
@@ -414,6 +429,13 @@ struct SportsSetupDialogView: View {
             initialPointsPerSet: initialPointsPerSet,
             initialTieBreakPoints: initialTieBreakPoints
         )
+        if let saved = memory?.read() {
+            draft.isSingles = saved.isSingles ?? draft.isSingles
+            draft.competitionFormat = saved.competitionFormat ?? (draft.isSingles ? .singles : .doubles)
+            if !draft.isSingles && gameType != .shuttlecock { draft.applyDefaultDoublesMembers() }
+            draft.applyRules(gameType: gameType, setup: saved)
+        }
+        loadedMode = gameType == .shuttlecock ? draft.competitionFormat.rawValue : (draft.isSingles ? "singles" : "doubles")
         setupSendErrorText = ""
     }
 
@@ -555,6 +577,10 @@ struct SportsSetupDialogView: View {
             }
             if !finalConfig.team2Name.isEmpty && finalConfig.team2Name != defaultTeam2Name {
                 await commonNamesManager.saveNameIfNeeded(finalConfig.team2Name, nameKind)
+            }
+            if gameType == .eightBall, draft.billiardsMode != "race",
+               let third = finalConfig.team3Name?.trimmingCharacters(in: .whitespacesAndNewlines), !third.isEmpty {
+                await commonNamesManager.saveNameIfNeeded(third, nameKind)
             }
         }
 

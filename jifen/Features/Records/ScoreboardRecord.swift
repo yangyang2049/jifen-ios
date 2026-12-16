@@ -1016,6 +1016,19 @@ enum ScoreboardRecordConfiguration {
         setup.maxRounds = scoreboardInt(data["maxRounds"])
         setup.eightBallHandicapRacks = scoreboardInt(data["eightBallHandicapRacks"])
         setup.eightBallHandicapBeneficiary = scoreboardString(data["eightBallHandicapBeneficiary"])
+        if record.gameType == .eightBall, let mode = ThreePoolRecordDecoder.mode(extraData: record.extraData) {
+            setup.billiardsMode = mode.rawValue
+            let threeNames = ThreePoolRecordDecoder.names(extraData: record.extraData)
+            if threeNames.count >= 3 {
+                setup.team3Name = threeNames[2]
+            }
+            if let rules = ThreePoolRecordDecoder.rotationRules(extraData: record.extraData) {
+                setup.billiardsRotationRulesJSON = ThreePoolRulesCodec.encode(rules)
+            }
+            if let rules = ThreePoolRecordDecoder.threeEightRules(extraData: record.extraData) {
+                setup.threeEightRulesJSON = ThreePoolRulesCodec.encode(rules)
+            }
+        }
         setup.multiScoreCustomAdjustEnabled = scoreboardBool(data["multiScoreCustomAdjustEnabled"])
         setup.guandanTripleA = scoreboardBool(data["guandanTripleAEnabled"]) ?? scoreboardBool(data["guandanTripleA"])
         setup.guandanPassACondition = scoreboardString(data["guandanPassACondition"])
@@ -1169,7 +1182,8 @@ private func scoreboardAppGameType(for type: ScoreCore.GameType) -> GameType? {
 }
 
 private func scoreboardRecordParticipants(gameType: GameType, from extraData: [String: AnyCodable]?) -> [ScoreboardRecordParticipant] {
-    guard gameType == .multiScoreboard || gameType == .uno || gameType == .doudizhu || gameType == .nineBall else {
+    guard gameType == .multiScoreboard || gameType == .uno || gameType == .doudizhu
+        || gameType == .nineBall || gameType == .eightBall else {
         return []
     }
     guard let rawPlayers = extraData?["players"]?.value else { return [] }

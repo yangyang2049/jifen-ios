@@ -54,6 +54,20 @@ struct SportsSetupDraft: Equatable {
     var foosballScoreCap: Int?
     var eightBallHandicapMode = "none"
     var eightBallHandicapRacks = 0
+    var team3Name = ""
+    var billiardsMode = "race"
+    var billiardsRotationWinnerStays = true
+    var billiardsRotationEntrantBreaks = true
+    var threeEightFive = true
+    var threeEightRandomGroups = true
+    var threeEightAssignBySeat = false
+    var threeEightPlayForSecond = false
+    var threeEightFirstPoints = 2
+    var threeEightReturnBall = false
+    var threeEightDeductMiss = false
+    var threeEightRunOutPoints = 5
+    var threeEightNextRunOutPoints = 3
+    var threeEightWinnerBreaks = true
 
     var team1Player1Name = ""
     var team1Player2Name = ""
@@ -95,6 +109,7 @@ extension SportsSetupDraft {
         let modeDefaults = DefaultParticipantNames.resolve(for: gameType, isSingles: isSingles)
         team1Name = setup?.team1Name ?? modeDefaults.left
         team2Name = setup?.team2Name ?? modeDefaults.right
+        team3Name = setup?.team3Name ?? ""
         if gameType == .beachVolleyball {
             if let setup {
                 let players = setup.beachVolleyballPlayerNames
@@ -126,6 +141,15 @@ extension SportsSetupDraft {
             team2Player3Name = setup?.team2Player3Name ?? defaults[5]
         }
 
+        applyRules(gameType: gameType, setup: setup, initialMaxSets: initialMaxSets,
+                   initialPointsPerSet: initialPointsPerSet, initialTieBreakPoints: initialTieBreakPoints,
+                   preferences: preferences)
+    }
+
+    mutating func applyRules(gameType: GameType, setup: SportsSetupResult?, initialMaxSets: Int? = nil,
+                             initialPointsPerSet: Int? = nil, initialTieBreakPoints: Int? = nil,
+                             preferences: PreferencesManager = .shared) {
+        matchCompletionMode = setup?.matchCompletionMode ?? .bestOf
         selectedMaxSets = (gameType == .boxing ? setup?.maxRounds : setup?.maxSets)
             ?? initialMaxSets
             ?? Self.defaultMaxSets(for: gameType)
@@ -153,7 +177,6 @@ extension SportsSetupDraft {
             regularTieBreakPoints = restoredTieBreakPoints == 10 ? 10 : 7
             matchTieBreakPoints = 7
         }
-        matchCompletionMode = setup?.matchCompletionMode ?? .bestOf
         autoChangeSides = setup?.autoChangeSides ?? true
         basketballRuleSet = setup?.basketballRuleSet ?? preferences.basketballRuleSet
         let customPreset = setup?.basketballRuleSet == "custom"
@@ -184,9 +207,29 @@ extension SportsSetupDraft {
         pickleballUseRallyScoring = setup?.useRallyScoring ?? false
         foosballWinByTwo = setup?.winByTwo ?? false
         foosballScoreCap = setup?.scoreCap
-        customFoosballScoreCapText = ""
+        customFoosballScoreCapText = foosballScoreCap.map { [8, 10].contains($0) ? "" : String($0) } ?? ""
         eightBallHandicapMode = setup?.eightBallHandicapBeneficiary ?? "none"
         eightBallHandicapRacks = setup?.eightBallHandicapRacks ?? 0
+        if gameType == .eightBall {
+            let mode = setup?.billiardsMode ?? "race"
+            billiardsMode = ["race", "rotation", "three"].contains(mode) ? mode : "race"
+            if let rules = ThreePoolRulesCodec.decode(BilliardsRotationRules.self, from: setup?.billiardsRotationRulesJSON) {
+                billiardsRotationWinnerStays = rules.winnerStays
+                billiardsRotationEntrantBreaks = rules.entrantBreaks
+            }
+            if let rules = ThreePoolRulesCodec.decode(ThreeEightRules.self, from: setup?.threeEightRulesJSON) {
+                threeEightFive = rules.five
+                threeEightRandomGroups = rules.randomGroups
+                threeEightAssignBySeat = rules.assignBySeat
+                threeEightPlayForSecond = rules.playForSecond
+                threeEightFirstPoints = rules.firstPoints
+                threeEightReturnBall = rules.returnBall
+                threeEightDeductMiss = rules.deductMiss
+                threeEightRunOutPoints = rules.runOutPoints
+                threeEightNextRunOutPoints = rules.nextRunOutPoints
+                threeEightWinnerBreaks = rules.winnerBreaks
+            }
+        }
         if gameType == .eightBall, selectedMaxSets > 1, eightBallHandicapMode != "none" {
             eightBallHandicapRacks = min(max(1, eightBallHandicapRacks), selectedMaxSets - 1)
         }
@@ -563,18 +606,49 @@ extension SportsSetupDraft {
             result.servingSide = servingSide.rawValue
             result.matchTitle = matchTitleEnabled ? ScoreboardMatchTitlePolicy.sanitize(matchTitle) : nil
         case .eightBall:
-            // 目标局与让局都静默纠正（对齐安卓 normalizeEightBallHandicapRacks）。
-            let target = SetupInputCorrection.billiardsTarget(
-                selectedMaxSets > 0 ? String(selectedMaxSets) : nil,
-                fallback: Self.defaultMaxSets(for: .eightBall) ?? 5
-            )
-            result.maxSets = target
-            let beneficiaryValid = eightBallHandicapMode == "team1" || eightBallHandicapMode == "team2"
-            let handicap = (!beneficiaryValid || target <= 1)
-                ? 0
-                : min(max(eightBallHandicapRacks, 1), target - 1)
-            result.eightBallHandicapRacks = handicap
-            result.eightBallHandicapBeneficiary = handicap > 0 ? eightBallHandicapMode : "none"
+            if billiardsMode == "rotation" || billiardsMode == "three" {
+                result.billiardsMode = billiardsMode
+                let trimmedThird = team3Name.trimmingCharacters(in: .whitespacesAndNewlines)
+                result.team3Name = trimmedThird.isEmpty
+                    ? DefaultParticipantNames.numberedPlayer(3)
+                    : trimmedThird
+                if billiardsMode == "rotation" {
+                    result.billiardsRotationRulesJSON = ThreePoolRulesCodec.encode(
+                        BilliardsRotationRules(
+                            winnerStays: billiardsRotationWinnerStays,
+                            entrantBreaks: billiardsRotationEntrantBreaks
+                        )
+                    )
+                } else {
+                    result.threeEightRulesJSON = ThreePoolRulesCodec.encode(
+                        ThreeEightRules(
+                            five: threeEightFive,
+                            randomGroups: threeEightRandomGroups,
+                            assignBySeat: threeEightAssignBySeat,
+                            playForSecond: threeEightPlayForSecond,
+                            firstPoints: (threeEightFirstPoints == 3 ? 3 : 2),
+                            returnBall: threeEightReturnBall,
+                            deductMiss: threeEightDeductMiss,
+                            runOutPoints: min(99, max(0, threeEightRunOutPoints)),
+                            nextRunOutPoints: min(99, max(0, threeEightNextRunOutPoints)),
+                            winnerBreaks: threeEightWinnerBreaks
+                        )
+                    )
+                }
+            } else {
+                // 目标局与让局都静默纠正（对齐安卓 normalizeEightBallHandicapRacks）。
+                let target = SetupInputCorrection.billiardsTarget(
+                    selectedMaxSets > 0 ? String(selectedMaxSets) : nil,
+                    fallback: Self.defaultMaxSets(for: .eightBall) ?? 5
+                )
+                result.maxSets = target
+                let beneficiaryValid = eightBallHandicapMode == "team1" || eightBallHandicapMode == "team2"
+                let handicap = (!beneficiaryValid || target <= 1)
+                    ? 0
+                    : min(max(eightBallHandicapRacks, 1), target - 1)
+                result.eightBallHandicapRacks = handicap
+                result.eightBallHandicapBeneficiary = handicap > 0 ? eightBallHandicapMode : "none"
+            }
         case .archery:
             result.servingSide = servingSide.rawValue
         default:

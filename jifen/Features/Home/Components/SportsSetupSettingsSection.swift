@@ -564,6 +564,9 @@ struct SportsSetupSettingsSection: View {
 
     @ViewBuilder
     private func buildEightBallSettings() -> some View {
+        if draft.billiardsMode != "race" {
+            EmptyView()
+        } else {
         // 反馈 cmwwtql5d0dlxv5idphmd6zqg：档位按台球口语叫「抢局」，数字即 race-to 目标
         // （引擎 finished = points >= targetPoints，本来就是先赢 N 局获胜）。
         // 档位只显示纯数字，几局几胜/让局上限等解释收进问号说明，外文界面无需翻译「抢」字。
@@ -594,8 +597,19 @@ struct SportsSetupSettingsSection: View {
         }
         if draft.selectedMaxSets > 1 {
             VStack(alignment: .leading, spacing: 8) {
-                Text(NSLocalizedString("eight_ball_handicap", value: "让局", comment: ""))
-                    .settingsLabelStyle()
+                let handicapTitle = NSLocalizedString("eight_ball_handicap", value: "让局", comment: "")
+                HStack(spacing: 6) {
+                    Text(handicapTitle)
+                        .font(.system(size: 14))
+                        .foregroundStyle(Theme.textSecondary)
+                    SystemHelpButton(
+                        title: handicapTitle,
+                        message: NSLocalizedString("eight_ball_handicap_help", comment: "How a rack handicap affects the opening score"),
+                        iconFontSize: 14,
+                        accessibilityIdentifier: "eight_ball_handicap_help"
+                    )
+                }
+                .frame(maxWidth: .infinity)
                 chipRow(options: ["team2", "none", "team1"], selection: $draft.eightBallHandicapMode) { value in
                     switch value {
                     case "team2":
@@ -620,6 +634,7 @@ struct SportsSetupSettingsSection: View {
                     }
                 }
             }
+        }
         }
     }
 
@@ -907,6 +922,7 @@ struct SportsSetupSettingsSection: View {
                     ForEach(MatchCompletionMode.allCases, id: \.self) { mode in
                         Button(action: {
                             draft.matchCompletionMode = mode
+                            draft.syncPickleballTargetForSets(gameType: gameType)
                             completionModeExpanded = false
                         }) {
                             VStack(spacing: 4) {
@@ -963,6 +979,7 @@ struct SportsSetupSettingsSection: View {
                             let sanitized = normalizedDecimalDigits(rawValue, limit: 2)
                             draft.customMaxSetsText = sanitized
                             draft.selectedMaxSets = Int(sanitized) ?? 0
+                            draft.syncPickleballTargetForSets(gameType: gameType)
                         }
                     ), selection: customTextSelection(.sets))
                     .keyboardType(.numberPad)

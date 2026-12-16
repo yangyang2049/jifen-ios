@@ -359,7 +359,7 @@ enum PersonalRecordAdapter {
                     }
                 }
             }
-        } else if [.doudizhu, .uno, .multiScoreboard, .nineBall].contains(record.gameType), !record.displayParticipants.isEmpty {
+        } else if [.doudizhu, .uno, .multiScoreboard, .nineBall, .eightBall].contains(record.gameType), !record.displayParticipants.isEmpty {
             result = record.displayParticipants.enumerated().map { .init(id: "player:\($0.offset)", name: $0.element.name) }
         } else {
             result = [.init(id: "side:0", name: record.team1Name, side: "side:0"),
