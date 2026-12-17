@@ -85,6 +85,7 @@ final class CoScoringSession: ObservableObject {
     private var boundAccountId: String?
     private let defaults: UserDefaults
     private let currentAccount: () -> String?
+    private let createWaitingRoom: (String) async throws -> CloudMatch
     private let requestTicket: (String, String?) async throws -> CloudRtTokenResponse
     let pendingJournal: CoScorePendingJournal
 
@@ -102,11 +103,15 @@ final class CoScoringSession: ObservableObject {
     private var lastProjectFrame: AcceptedProjectFrame?
 
     init(defaults: UserDefaults, currentAccount: @escaping () -> String?,
+         createWaitingRoom: @escaping (String) async throws -> CloudMatch = {
+             try await CoScoringAPI.shared.createWaitingRoom(name: $0)
+         },
          requestTicket: @escaping (String, String?) async throws -> CloudRtTokenResponse,
          pendingJournal: CoScorePendingJournal? = nil) {
         self.defaults = defaults
         self.currentAccount = currentAccount
         self.requestTicket = requestTicket
+        self.createWaitingRoom = createWaitingRoom
         self.pendingJournal = pendingJournal ?? CoScorePendingJournal(directory:
             FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("jifen-v3/co-scoring-pending", isDirectory: true))
@@ -171,31 +176,23 @@ final class CoScoringSession: ObservableObject {
         isBusy = true
         defer { isBusy = false }
         do {
-            let match = try await CoScoringAPI.shared.createWaitingRoom(
-                name: "scoring_room_" + String(Int(Date().timeIntervalSince1970 * 1_000))
+            let match = try await createWaitingRoom(
+                "scoring_room_" + String(Int(Date().timeIntervalSince1970 * 1_000))
             )
             guard account == recoveryAccountId else { return false }
-            let token = try await requestTicket(match.id, nil)
-            guard account == recoveryAccountId, token.matchId == match.id else { return false }
-            let code = try await createShortCode(matchId: match.id, account: account)
-            guard account == recoveryAccountId else { return false }
-            connect(matchId: match.id, token: token.rtToken, wsUrl: token.resolvedWsUrl)
-            setRoom(RoomState(
-                matchId: match.id,
-                shortCode: code.code,
-                shortCodeExpiry: code.expiresAt,
-                role: .host,
-                gameType: token.gameType,
-                started: token.started ?? false,
-                guestWriteAllowed: token.guestWriteAllowed ?? false,
-                guestSeatId: token.guestSeatId,
-                protocolVersion: 2,
+            // The server has already created this room. Recover the same room if
+            // the ticket or invite code request fails or the app is closed here.
+            let saved = Recovery(
+                matchId: match.id, shortCode: "", role: CoScoreRole.host.rawValue, started: false,
                 redName: NSLocalizedString("co_score_default_red", value: "主队", comment: ""),
-                blueName: NSLocalizedString("co_score_default_blue", value: "客队", comment: "")
-            ))
-            return true
+                blueName: NSLocalizedString("co_score_default_blue", value: "客队", comment: ""),
+                protocolVersion: 2,
+                localRecordID: UUID(), accountId: account
+            )
+            persistRecovery(saved, accountId: account)
+            return await connectSavedRoom(saved, owner: account)
         } catch {
-            errorMessage = CoScoringErrorMapper.genericMessage(error)
+            if account == recoveryAccountId { errorMessage = CoScoringErrorMapper.genericMessage(error) }
             return false
         }
     }
@@ -313,22 +310,50 @@ final class CoScoringSession: ObservableObject {
     /// 用六位码加入协作计分（joinMode=co_scoring），默认只读，等待房主授权。
     @discardableResult
     func joinCoScoring(code: String) async -> Bool {
-        guard !isBusy, let account = recoveryAccountId else { return false }
+        await joinRoom(code: code, viewing: false) == .joined
+    }
+
+    enum ViewingJoinResult {
+        case joined
+        case displayOnly
+        case failed
+    }
+
+    /// Prefer the room's device roster so the host can see and grant access to
+    /// an app viewer. Legacy rooms and full rosters still support casting.
+    func joinRoomForViewing(code: String) async -> ViewingJoinResult {
+        await joinRoom(code: code, viewing: true)
+    }
+
+    private func joinRoom(code: String, viewing: Bool) async -> ViewingJoinResult {
+        guard !isBusy, let account = recoveryAccountId else { return .failed }
+        refreshRecovery()
+        guard recovery == nil, room == nil else {
+            errorMessage = NSLocalizedString("scoring_room_finish_current_first", value: "请先继续或结束当前房间", comment: "")
+            return .failed
+        }
         let normalized = code.trimmingCharacters(in: .whitespacesAndNewlines)
         guard normalized.count == 6, normalized.allSatisfy(\.isNumber) else {
             errorMessage = NSLocalizedString("sync_code_invalid", value: "短码无效", comment: "")
-            return false
+            return .failed
         }
         errorMessage = nil
         isBusy = true
         defer { isBusy = false }
         do {
             // 老服务端可能把请求当观看端并消耗短码：先查 join options 再决定用哪种模式。
-            let options = try await CoScoringAPI.shared.joinOptions(code: normalized)
-            guard account == recoveryAccountId else { return false }
+            let options: CoScoringJoinOptionsResponse
+            do {
+                options = try await CoScoringAPI.shared.joinOptions(code: normalized)
+            } catch {
+                if viewing, account == recoveryAccountId { return .displayOnly }
+                throw error
+            }
+            guard account == recoveryAccountId else { return .failed }
+            if viewing, !options.supportsRosterViewing { return .displayOnly }
             guard options.supportsCoScoring else {
                 errorMessage = NSLocalizedString("co_score_join_not_available", value: "该房间未开放协同计分", comment: "")
-                return false
+                return .failed
             }
             let registration = options.supportsScoringDeviceRoster == true
                 ? CoScoringDeviceRegistration(
@@ -342,11 +367,12 @@ final class CoScoringSession: ObservableObject {
                 mode: "co_scoring",
                 scoringDevice: registration
             )
-            guard account == recoveryAccountId else { return false }
+            guard account == recoveryAccountId else { return .failed }
+            if viewing, response.role == CoScoreRole.host.rawValue { return .displayOnly }
             guard response.joinMode == nil || response.joinMode == "co_scoring",
                   response.role != CoScoreRole.host.rawValue else {
                 errorMessage = NSLocalizedString("co_score_join_not_available", value: "该房间未开放协同计分", comment: "")
-                return false
+                return .failed
             }
             let version = response.protocolVersion ?? options.protocolVersion ?? 2
             if let gameType = response.gameType ?? options.gameType, response.started == true,
@@ -356,12 +382,14 @@ final class CoScoringSession: ObservableObject {
                     matchId: response.matchId,
                     guestSeatId: response.guestSeatId
                 )
+                guard account == recoveryAccountId else { return .failed }
+                if viewing { return .displayOnly }
                 errorMessage = NSLocalizedString(
                     "co_score_project_unsupported_join",
                     value: "该项目的房间暂不支持在 iPhone 上一起计分，可选择「仅观看」。",
                     comment: ""
                 )
-                return false
+                return .failed
             }
             connect(matchId: response.matchId, token: response.wsToken, wsUrl: response.resolvedWsUrl)
             setRoom(RoomState(
@@ -377,10 +405,12 @@ final class CoScoringSession: ObservableObject {
                 redName: NSLocalizedString("co_score_default_red", value: "主队", comment: ""),
                 blueName: NSLocalizedString("co_score_default_blue", value: "客队", comment: "")
             ))
-            return true
+            return .joined
         } catch {
+            guard account == recoveryAccountId else { return .failed }
+            if viewing, CoScoringErrorMapper.shouldFallbackToDisplay(error) { return .displayOnly }
             errorMessage = CoScoringErrorMapper.joinMessage(error)
-            return false
+            return .failed
         }
     }
 
@@ -1036,10 +1066,9 @@ final class CoScoringSession: ObservableObject {
             recovery = nil
             return
         }
-        let key = Self.recoveryKey(accountId: accountId)
         #if DEBUG
         if room == nil, ProcessInfo.processInfo.arguments.contains("-UITestClearCoScoringRecovery") {
-            defaults.removeObject(forKey: key)
+            defaults.removeObject(forKey: Self.recoveryKey(accountId: accountId))
             pendingJournal.reset(accountId: accountId)
         }
         if room == nil, ProcessInfo.processInfo.arguments.contains("-UITestClearCoScoringLastProject") {
@@ -1047,25 +1076,36 @@ final class CoScoringSession: ObservableObject {
             defaults.removeObject(forKey: Self.recentProjectsKey(accountId: accountId))
         }
         #endif
-        guard let data = defaults.data(forKey: key),
+        recovery = storedRecovery(accountId: accountId)
+    }
+
+    private func storedRecovery(accountId: String) -> Recovery? {
+        guard let data = defaults.data(forKey: Self.recoveryKey(accountId: accountId)),
               let decoded = try? JSONDecoder().decode(Recovery.self, from: data),
               decoded.accountId == nil || decoded.accountId == accountId else {
-            recovery = nil
-            return
+            return nil
         }
-        recovery = decoded
+        return decoded
     }
 
     /// 从恢复记录重连房间（首页/房间页进入时调用）。
     func resumeFromRecovery() async -> Bool {
+        guard !isBusy else { return false }
         refreshRecovery()
         guard let owner = recoveryAccountId, let saved = recovery, room == nil else { return room != nil }
+        errorMessage = nil
+        isBusy = true
+        defer { isBusy = false }
+        return await connectSavedRoom(saved, owner: owner)
+    }
+
+    private func connectSavedRoom(_ saved: Recovery, owner: String) async -> Bool {
         // A ticket can return after switching accounts, forgetting a room, or starting another one.
         // Old recovery records do not contain accountId, so bind to the owner of the defaults key.
         func stillPending() -> Bool {
             guard recoveryAccountId == owner, room == nil, recovery == saved, !Task.isCancelled else { return false }
             // Local reset or a different scene may have replaced the persisted room during the request.
-            refreshRecovery()
+            recovery = storedRecovery(accountId: owner)
             return recovery == saved
         }
         do {
@@ -1078,11 +1118,19 @@ final class CoScoringSession: ObservableObject {
                 recovery = nil
                 return false
             }
+            var shortCode = saved.shortCode
+            var shortCodeExpiry = saved.shortCodeExpiry ?? 0
+            if saved.role == CoScoreRole.host.rawValue, shortCode.isEmpty {
+                let code = try await createShortCode(matchId: saved.matchId, account: owner)
+                guard stillPending() else { return false }
+                shortCode = code.code
+                shortCodeExpiry = code.expiresAt
+            }
             connect(matchId: saved.matchId, token: token.rtToken, wsUrl: token.resolvedWsUrl)
             setRoom(RoomState(
                 matchId: saved.matchId,
-                shortCode: saved.shortCode,
-                shortCodeExpiry: saved.shortCodeExpiry ?? 0,
+                shortCode: shortCode,
+                shortCodeExpiry: shortCodeExpiry,
                 role: CoScoreRole(rawValue: saved.role) ?? .guest,
                 gameType: token.gameType ?? saved.gameType,
                 started: token.started ?? saved.started,
@@ -1094,9 +1142,9 @@ final class CoScoringSession: ObservableObject {
             ))
             return true
         } catch {
-            if stillPending(), CoScoringErrorMapper.shouldClearRecovery(error) {
-                clearRecovery(matchId: saved.matchId)
-            }
+            guard stillPending() else { return false }
+            if CoScoringErrorMapper.shouldClearRecovery(error) { clearRecovery(matchId: saved.matchId) }
+            errorMessage = CoScoringErrorMapper.genericMessage(error)
             return false
         }
     }
@@ -1178,6 +1226,10 @@ final class CoScoringSession: ObservableObject {
             accountId: accountId,
             projectStartRevision: generation ?? previous?.projectStartRevision
         )
+        persistRecovery(value, accountId: accountId)
+    }
+
+    private func persistRecovery(_ value: Recovery, accountId: String) {
         if let data = try? JSONEncoder().encode(value) {
             defaults.set(data, forKey: Self.recoveryKey(accountId: accountId))
             recovery = value

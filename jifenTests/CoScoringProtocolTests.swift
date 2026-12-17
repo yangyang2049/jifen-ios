@@ -338,6 +338,60 @@ final class CoScoringProtocolTests: XCTestCase {
         XCTAssertTrue(session.recentStartedProjectGameTypes(available: catalog).isEmpty)
     }
 
+    func testWaitingRoomIsSavedBeforeTicketAndCanBeRetriedAfterRestart() async throws {
+        let suite = "room-partial-create-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var creations = 0
+        var ticketRoomIDs: [String] = []
+        let create: (String) async throws -> CloudMatch = { _ in
+            creations += 1
+            return CloudMatch(id: "waiting-room")
+        }
+        let ticket: (String, String?) async throws -> CloudRtTokenResponse = { matchID, _ in
+            ticketRoomIDs.append(matchID)
+            throw URLError(.timedOut)
+        }
+        let session = CoScoringSession(defaults: defaults, currentAccount: { "A" },
+                                       createWaitingRoom: create, requestTicket: ticket)
+        let created = await session.createRoom()
+        XCTAssertFalse(created)
+        XCTAssertNil(session.room)
+        XCTAssertEqual(session.recovery?.matchId, "waiting-room")
+        XCTAssertEqual(session.recovery?.shortCode, "")
+
+        let relaunched = CoScoringSession(defaults: defaults, currentAccount: { "A" },
+                                          createWaitingRoom: create, requestTicket: ticket)
+        let duplicate = await relaunched.createRoom()
+        XCTAssertFalse(duplicate)
+        let resumed = await relaunched.resumeFromRecovery()
+        XCTAssertFalse(resumed)
+        XCTAssertEqual(creations, 1)
+        XCTAssertEqual(ticketRoomIDs, ["waiting-room", "waiting-room"])
+        XCTAssertEqual(relaunched.recovery?.matchId, "waiting-room")
+    }
+
+    func testViewingPrefersTheRosterWhenTheRoomSupportsIt() {
+        var room = CoScoringJoinOptionsResponse(joinModes: ["co_scoring", "display"], gameType: "billiards",
+                                               protocolVersion: 2, supportsScoringDeviceRoster: true)
+        XCTAssertTrue(room.supportsRosterViewing)
+        room.supportsScoringDeviceRoster = nil
+        XCTAssertFalse(room.supportsRosterViewing)
+        room.supportsScoringDeviceRoster = true
+        room.gameType = "unrecognized-project"
+        XCTAssertFalse(room.supportsRosterViewing)
+        room.protocolVersion = 1
+        XCTAssertTrue(room.supportsRosterViewing)
+        room.joinModes = ["display"]
+        XCTAssertFalse(room.supportsRosterViewing)
+        for code in ["CO_SCORING_HOST_ACCOUNT", "CO_SCORING_SLOT_FULL"] {
+            XCTAssertTrue(CoScoringErrorMapper.shouldFallbackToDisplay(
+                APIClientError.server(status: 409, code: code, message: nil, nextAvailableAt: nil)
+            ))
+        }
+        XCTAssertFalse(CoScoringErrorMapper.shouldFallbackToDisplay(URLError(.timedOut)))
+    }
+
     func testLateRoomErrorCannotForgetTheNextAccountsRecovery() async throws {
         let suite = "room-accounts-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

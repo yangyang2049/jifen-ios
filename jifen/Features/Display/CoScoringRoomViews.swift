@@ -357,10 +357,12 @@ struct CoScoringRoomHomeView: View {
             Text(NSLocalizedString("scoring_room_resume_title", value: "未结束的房间", comment: ""))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
-            Text(recovery.shortCode)
-                .font(.system(size: 22, weight: .bold))
-                .kerning(2)
-                .foregroundStyle(Theme.accentForeground)
+            if !recovery.shortCode.isEmpty {
+                Text(recovery.shortCode)
+                    .font(.system(size: 22, weight: .bold))
+                    .kerning(2)
+                    .foregroundStyle(Theme.accentForeground)
+            }
             if let gameType = recovery.gameType {
                 HStack(spacing: 8) {
                     Text(CoScoringProjectSupport.displayName(gameType))
@@ -383,9 +385,9 @@ struct CoScoringRoomHomeView: View {
                         busy = true
                         let restored = await session.resumeFromRecovery()
                         busy = false
-                        if !restored {
-                            errorText = NSLocalizedString("co_score_recovery_failed", value: "无法恢复该房间，可能已结束", comment: "")
-                        }
+                        errorText = restored ? nil : session.errorMessage ?? NSLocalizedString(
+                            "co_score_recovery_failed", value: "无法恢复该房间，可能已结束", comment: ""
+                        )
                     }
                 } label: {
                     Text(NSLocalizedString("scoring_room_resume", value: "继续房间", comment: ""))
@@ -408,6 +410,7 @@ struct CoScoringRoomHomeView: View {
                         .frame(height: 46)
                 }
                 .buttonStyle(.plain)
+                .disabled(busy)
             }
         }
         .padding(16)
@@ -445,7 +448,7 @@ struct CoScoringRoomHomeView: View {
         }
         .buttonStyle(.plain)
         .background(Theme.primary, in: Capsule())
-        .disabled(busy)
+        .disabled(busy || session.recovery != nil)
         .accessibilityIdentifier("co_score_create_button")
     }
 
@@ -462,6 +465,7 @@ struct CoScoringRoomHomeView: View {
                 .background(Theme.dialogControlBackground, in: Capsule())
         }
         .buttonStyle(.plain)
+        .disabled(busy || session.recovery != nil)
         .accessibilityIdentifier("co_score_join_toggle")
     }
 
@@ -603,7 +607,18 @@ struct CoScoringRoomHomeView: View {
     private func joinDisplay() async {
         guard !busy else { return }
         busy = true
+        defer { busy = false }
         errorText = nil
+        switch await session.joinRoomForViewing(code: codeInput) {
+        case .joined:
+            joinFormVisible = false
+            return
+        case .failed:
+            errorText = session.errorMessage
+            return
+        case .displayOnly:
+            break
+        }
         let display = session.makeDisplaySession(code: codeInput)
         do {
             try await display.connect()
@@ -613,7 +628,6 @@ struct CoScoringRoomHomeView: View {
             display.stop()
             errorText = CoScoringErrorMapper.joinMessage(error)
         }
-        busy = false
     }
 }
 

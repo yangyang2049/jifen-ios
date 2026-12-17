@@ -30,6 +30,13 @@ nonisolated struct CoScoringJoinOptionsResponse: Decodable, Sendable {
     var supportsScoringDeviceRoster: Bool?
 
     var supportsCoScoring: Bool { joinModes.contains("co_scoring") }
+
+    var supportsRosterViewing: Bool {
+        guard supportsCoScoring, supportsScoringDeviceRoster == true else { return false }
+        if protocolVersion == 1 { return true }
+        guard protocolVersion == 2, let gameType else { return false }
+        return CoScoringProjectSupport.supportsCollaborativeWrite(gameType)
+    }
 }
 
 /// 协作设备注册：同一账号可有多台设备，每台设备一个稳定 deviceId。
@@ -235,6 +242,11 @@ struct CoScoringAPI: Sendable {
 // MARK: - 文案与恢复策略
 
 enum CoScoringErrorMapper {
+    static func shouldFallbackToDisplay(_ error: Error) -> Bool {
+        let code = serverCode(error)
+        return code == "CO_SCORING_HOST_ACCOUNT" || code == "CO_SCORING_SLOT_FULL"
+    }
+
     static func serverCode(_ error: Error) -> String? {
         if let apiError = error as? APIClientError, case .server(_, let code, _, _) = apiError {
             return code
