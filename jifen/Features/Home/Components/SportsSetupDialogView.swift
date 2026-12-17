@@ -159,6 +159,7 @@ struct SportsSetupDialogView: View {
     @State private var showExitWhileSendingConfirm = false
     @State private var showWatchNotForegroundAlert = false
     @State private var watchOpeningCourt: BadmintonOpeningCourt?
+    @State private var groupOpeningCourt: BadmintonOpeningCourt?
 
     // Managers
     private let commonNamesManager = CommonNamesManager.shared
@@ -252,6 +253,32 @@ struct SportsSetupDialogView: View {
                         ),
                         onBack: { watchOpeningCourt = nil },
                         onConfirm: { finishWatchOpeningCourt() }
+                    )
+                }
+                .presentationBackground(.clear)
+            }
+        }
+        .fullScreenCover(isPresented: Binding(
+            get: { groupOpeningCourt != nil },
+            set: { if !$0 { groupOpeningCourt = nil } }
+        )) {
+            if let court = groupOpeningCourt, let sport = groupOpeningCourtSport {
+                ZStack {
+                    Color.black.ignoresSafeArea()
+                    BadmintonOpeningCourtDialog(
+                        sport: sport,
+                        rallyScoring: gameType == .pickleball ? draft.pickleballUseRallyScoring : false,
+                        nextGame: false,
+                        playerNames: groupOpeningCourtNames,
+                        servingTeam0: draft.servingSide != .right,
+                        redTeamName: groupOpeningCourtTeams.red,
+                        blueTeamName: groupOpeningCourtTeams.blue,
+                        court: Binding(
+                            get: { groupOpeningCourt ?? court },
+                            set: { groupOpeningCourt = $0 }
+                        ),
+                        onBack: { groupOpeningCourt = nil },
+                        onConfirm: { finishGroupOpeningCourt() }
                     )
                 }
                 .presentationBackground(.clear)
@@ -415,6 +442,39 @@ struct SportsSetupDialogView: View {
         watchOpeningCourtSport != nil && !draft.isSingles
     }
 
+    /// 小组双打的羽毛球 / 乒乓球 / 匹克球与安卓一致：开赛前先确认站位。
+    private var groupOpeningCourtSport: ScoreCore.GameType? {
+        GroupDoublesOpening.sport(for: gameType, isSingles: draft.isSingles, inGroup: groupSelection != nil)
+    }
+
+    private var requiresGroupOpeningCourt: Bool { groupOpeningCourtSport != nil }
+
+    private var groupOpeningCourtNames: [String] {
+        GroupDoublesOpening.slotNames(
+            seats: (0..<4).map { groupSelection?.name(at: $0) ?? "" },
+            defaults: DefaultParticipantNames.doublesMembers
+        )
+    }
+
+    private var groupOpeningCourtTeams: (red: String, blue: String) {
+        let names = groupOpeningCourtNames
+        return ([names[0], names[2]].joined(separator: " / "), [names[1], names[3]].joined(separator: " / "))
+    }
+
+    private func requestStart(startOnWatch: Bool) {
+        if !startOnWatch, requiresGroupOpeningCourt, groupSelection?.ready(groupSeatIndices) == true {
+            groupOpeningCourt = .initial
+        } else {
+            Task { await confirmSetup(startOnWatch: startOnWatch) }
+        }
+    }
+
+    private func finishGroupOpeningCourt() {
+        guard let court = groupOpeningCourt else { return }
+        groupOpeningCourt = nil
+        Task { await confirmSetup(openingCourt: court) }
+    }
+
     private var watchOpeningCourtNames: [String] {
         let defaults = DefaultParticipantNames.doublesMembers
         func resolved(_ raw: String, _ index: Int) -> String {
@@ -447,7 +507,7 @@ struct SportsSetupDialogView: View {
 
     private func startButton(startOnWatch: Bool) -> some View {
         Button {
-            Task { await confirmSetup(startOnWatch: startOnWatch) }
+            requestStart(startOnWatch: startOnWatch)
         } label: {
             Text(NSLocalizedString("start_game", comment: "Start Game button"))
                 .font(.system(size: 16, weight: .semibold))
@@ -561,7 +621,7 @@ struct SportsSetupDialogView: View {
             gameType: gameType,
             usesDoublesPlayerInputs: shouldUseDoublesPlayerInputs()
         )
-        if startOnWatch {
+        if let openingCourt {
             finalConfig.doublesOpeningCourt = openingCourt
         }
 

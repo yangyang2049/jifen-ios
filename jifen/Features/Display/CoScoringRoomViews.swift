@@ -673,6 +673,10 @@ struct CoScoringRoomScorePreview {
 }
 
 struct CoScoringRoomContent: View {
+    static func canEditRoomDeviceRole(isHost: Bool, device: CoScoreDevice, connected: Bool, ending: Bool) -> Bool {
+        isHost && device.role == .guest && device.seatId?.isEmpty == false && connected && !ending
+    }
+
     @ObservedObject private var session = CoScoringSession.shared
     let onOpenBoard: (CoScoringActiveBoard) -> Void
     let onExitRequested: () -> Void
@@ -1045,7 +1049,8 @@ struct CoScoringRoomContent: View {
 
     private func deviceRow(_ device: CoScoreDevice) -> some View {
         let isLocal = device.role == room?.role
-        let canEdit = isHost && device.role == .guest && room?.started == true
+        let canEdit = Self.canEditRoomDeviceRole(isHost: isHost, device: device,
+            connected: session.connectionState == .connected && session.joined, ending: session.isEnding)
         return HStack(spacing: 9) {
             Image(systemName: device.role == .display ? "rectangle.on.rectangle" : "person.crop.circle")
                 .font(.system(size: 18, weight: .regular))
@@ -1137,7 +1142,7 @@ struct CoScoringRoomContent: View {
                 label: NSLocalizedString("scoring_room_role_display", value: "只看比分", comment: ""),
                 description: NSLocalizedString("scoring_room_readonly_hint", value: "可以实时看比分", comment: ""),
                 identifier: "co_score_role_display",
-                enabled: device.writeAllowed
+                enabled: device.writeAllowed && session.connectionState == .connected && !session.isEnding
             ) {
                 roleTarget = nil
                 requestPermission(device, writeAllowed: false)
@@ -1149,7 +1154,7 @@ struct CoScoringRoomContent: View {
                     ? NSLocalizedString("scoring_room_slot_busy", value: "已有一台协同计分设备", comment: "")
                     : NSLocalizedString("scoring_room_scoring_hint", value: "在支持协同的项目中可以改分", comment: ""),
                 identifier: "co_score_role_guest",
-                enabled: !device.writeAllowed
+                enabled: !device.writeAllowed && session.connectionState == .connected && !session.isEnding
             ) {
                 roleTarget = nil
                 requestPermission(device, writeAllowed: true)
@@ -1466,6 +1471,8 @@ struct CoScoringRoomContent: View {
     }
 
     private func requestPermission(_ device: CoScoreDevice, writeAllowed: Bool) {
+        guard Self.canEditRoomDeviceRole(isHost: isHost, device: device,
+            connected: session.connectionState == .connected && session.joined, ending: session.isEnding) else { return }
         let decision = CoScorePermissionDecision.decide(
             devices: session.devices,
             targetSeatId: device.seatId,
@@ -1492,6 +1499,7 @@ struct CoScoringRoomContent: View {
         writeAllowed: Bool,
         currentWriterSeatId: String?
     ) {
+        guard isHost, session.connectionState == .connected, !session.isEnding else { return }
         session.setDeviceWriteAllowed(
             targetSeatId: targetSeatId,
             writeAllowed: writeAllowed,
@@ -2393,7 +2401,9 @@ private struct CoScoringBoardPanel: View {
                 }
             }
             Spacer(minLength: 0)
-            if device.isGuest, device.seatId != nil, isHost, session.room?.started == true {
+            if CoScoringRoomContent.canEditRoomDeviceRole(isHost: isHost, device: device,
+                connected: session.connectionState == .connected && session.joined,
+                ending: session.isEnding || ended) {
                 Button {
                     page = .role(device)
                 } label: {
@@ -2521,7 +2531,7 @@ private struct CoScoringBoardPanel: View {
         writeAllowed: Bool,
         currentWriterSeatId: String?
     ) {
-        guard !permissionBusy else { return }
+        guard !permissionBusy, isHost, session.connectionState == .connected, session.joined, !session.isEnding else { return }
         permissionBusy = true
         session.setDeviceWriteAllowed(
             targetSeatId: targetSeatId,

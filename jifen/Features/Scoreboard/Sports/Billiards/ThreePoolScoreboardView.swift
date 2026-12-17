@@ -1,4 +1,5 @@
 import RecordCore
+import PersistenceCore
 import ScoreCore
 import SwiftUI
 
@@ -1044,6 +1045,11 @@ struct ThreePoolScoreboardView: View {
 
     private func exit() {
         persistRecord(finished: finishedAt != nil)
+        if finishedAt == nil,
+           !ThreePoolDraftPolicy.hasProgress(mode: mode, rotation: rotation, three: three),
+           let sessionID = ManualResumeSessionStore.sessionID(for: recordID) {
+            Task { try? await ResumeSessionRepository().remove(sessionId: sessionID) }
+        }
         performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
     }
 
@@ -1161,12 +1167,7 @@ struct ThreePoolScoreboardView: View {
     }
 
     private func saveRecord(finished: Bool) {
-        let hasProgress: Bool
-        if mode == .rotation {
-            hasProgress = !(rotation?.racks.isEmpty ?? true)
-        } else {
-            hasProgress = !(three?.shots.isEmpty ?? true)
-        }
+        let hasProgress = ThreePoolDraftPolicy.hasProgress(mode: mode, rotation: rotation, three: three)
         let isFinished = finished || finishedAt != nil
         guard hasProgress || isFinished else { return }
         guard let record = makeRecord(finished: isFinished) else { return }

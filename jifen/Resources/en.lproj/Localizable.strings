@@ -277,7 +277,7 @@
 /* Messages */
 "duplicate_names_warning" = "Duplicate Names";
 "undone" = "Undone";
-"change_sides" = "Change Ends";
+"change_sides" = "Change Sides";
 "please_change_sides_manually" = "Please change sides manually";
 "press_again_to_exit" = "Tap again to exit";
 "click_again_to_reset" = "Tap again to reset";

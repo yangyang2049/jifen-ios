@@ -71,6 +71,19 @@ enum ThreePoolRulesCodec {
     }
 }
 
+enum ThreePoolDraftPolicy {
+    /// A suit choice or handoff has no played rack. Do not count it as progress.
+    static func hasProgress(mode: ThreePoolMode, rotation: RotationMatch?, three: ThreeEightMatch?) -> Bool {
+        switch mode {
+        case .rotation: return !(rotation?.racks.isEmpty ?? true)
+        case .three:
+            guard let three else { return false }
+            return (try? three.racks().isEmpty) == false
+        case .race: return false
+        }
+    }
+}
+
 struct ThreePoolResumeState: Codable {
     var mode: String
     var names: [String]

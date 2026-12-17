@@ -40,7 +40,7 @@
 
 ## 二、小修复逐项对照总表
 
-状态：`✅ 已对齐（已提交）` · `🟡 工作区已改（未提交、未验证）` · `❌ 未修 / 缺口` · `⚠️ 待核对 / 需确认` · `➖ 不适用 / 暂缓`
+状态：`✅ 已对齐（已提交）` · `🟡 工作区已改（未提交、单测已验证）` · `❌ 未修 / 缺口` · `⚠️ 待核对 / 需确认` · `➖ 不适用 / 暂缓`
 
 | # | 来源 | 小修复 | iOS 状态 | iOS 证据 / 说明 |
 | --- | --- | --- | --- | --- |
@@ -74,12 +74,12 @@
 | 28 | 安卓 `09de0cb2` | 付费墙按渠道展示应用商店评分 | ❌ | iOS 无评分徽章/评价墙组件（全仓 `StoreReview` 0 命中） |
 | 29 | 安卓 `c8fe09e2` / `6b98fdec` | 引导评价墙位置/行数适配 + 引导页点击震动 | ❌ | iOS 无 `StoreReviewWall`/OnboardingStep5Paywall；`FirstRunFlow` 无点击震动 |
 | 30 | 鸿蒙 `5aa32d5d`、安卓 `14fa72df` | 追分逐杆面板内「结束本场」并正确结算（二次确认） | ✅ | iOS 新增 `NineBallShotRules.completedRack`：结算后保留已完成一局（与安卓 `completedNineRack` / 鸿蒙 `isAwaitingNextShotRack` 一致），底部显示「撤销 / 结束本场 / 继续下一局」；点「结束本场」弹出确认弹窗（标题「结束本场」，展示各选手当前总分，取消 / 结算比赛），确认后才调用 `finishFromCompletedRack()` 结算（本机按自然完赛 `manualEnd = false`，对齐安卓 `settleMatch`）；新增 `nine_shot_log_finish` / `nine_shot_log_next` / `nine_shot_log_end` 三键；`NineBallShotTests` 6 项（含 `completedRackWaitsForAdvanceAfterNineSettlement`）通过；鸿蒙 `NineBallShotBoard.ets` 已有 finish sheet + `settleMatch` 确认，与安卓一致；提交 `2bea5d0d` |
-| 31 | 安卓 `76d5b5d6` | 预开赛角色管理不一致 | ⚠️ | iOS `canEdit = isHost && guest && room?.started == true`（`CoScoringRoomViews.swift:1018`），开赛前不能改角色；是否符合产品目标需确认 |
-| 32 | 安卓 `76d5b5d6` | UNO 同轮防重结算 | ⚠️ | `MultiScoreboardView.confirmUnoRound` 无 in-flight/重复提交守卫，面板关闭在提交之后；建议补防重与回归用例 |
-| 33 | 安卓 `76d5b5d6` | 九球逐杆：让杆确认误露黑九罚分入口、合并上一杆罚分守卫失效、让杆零分草稿丢弃 | ⚠️ | iOS 逐杆 handoff 直接 `onHandoff` 切人，无罚分面板入口；未逐条复现，建议 B06 回归补用例 |
-| 34 | 安卓 `76d5b5d6` | 三人台球仅选花色/让杆未开打退出草稿清理、空盘进度越界 | ⚠️ | B09 有草稿与非法恢复校验，但未针对这些边界写用例 |
-| 35 | 安卓 `76d5b5d6` | 小组双打开场确认与席位兜底 | ⚠️ 部分 | B14 已在发往手表前确认站位（`2a19a6d6`）；小组场景是否同口径待核对 |
-| 36 | 安卓 `76d5b5d6` | 跨年活动/游客多周期会员权益保护、移除切档取消勾选 | ⚠️ | iOS 权益走 StoreKit 本地验单，活动/切档交互与安卓不同，未核对 |
+| 31 | 安卓 `76d5b5d6` | 预开赛角色管理不一致 | 🟡 单测通过（本轮提交） | 已确认以安卓为准：`CoScoringRoomContent.canEditRoomDeviceRole` 不再要求 `started == true`，仅要求房主、在线且房间未结束；房间页与计分板面板共用同一判断，`managePermission` 增加在线/未结束守卫；`CoScoringProtocolTests.testRoomRoleEditingAllowsPreStartHostAndRequiresLiveConnection` 通过 |
+| 32 | 安卓 `76d5b5d6` | UNO 同轮防重结算 | 🟡 单测通过（本轮提交） | `MultiRoomRules.unoRoundRevision` 以「已结算手数 + resetAtVersion + 系列赛已完成局数」作为轮次上下文；`submitSpecialty` 打开面板时固定上下文，提交入口与冲突重算 `apply` 都重新比对；冲突丢弃的结算命令通过 `roundAction` 回传 `rejectedRoundAction`，面板在上下文变化时关闭。`UnoRoomSettlementTests` 3 项通过（并发冲突不重开一轮、旧命令不串到下一局并把赢家叠分、旧轮次丢弃后续排队编辑并锁住旧决定） |
+| 33 | 安卓 `76d5b5d6` | 九球逐杆：让杆确认误露黑九罚分入口、合并上一杆罚分守卫失效、让杆零分草稿丢弃 | 🟡 单测通过（本轮提交） | 核对结论：① iOS 逐杆 handoff 由 `targetSheet(handoff: true)` 直接 `onHandoff` → `applyShotHandoff` 发 `.handoff` 转移，不经过 `penaltyPlayer` / 罚分面板，无黑九入口误露；② iOS 没有安卓 `NineBallShotPanel`/`NineBallPenaltyPanel` 的「合并上一杆罚分」交互，通用罚分面板对应项不适用；③ 让杆 0 分时 `playerCounts` 递增且 `.chaseTransferred` 属于有效操作，草稿/归档不会丢。已补回归 `ResumeSessionLifecycleTests.testNineBallHandoffZeroPointDraftIsPreserved` 通过 |
+| 34 | 安卓 `76d5b5d6` | 三人台球仅选花色/让杆未开打退出草稿清理、空盘进度越界 | 🟡 单测通过（本轮提交） | 新增草稿进度边界处理与用例：`ThreePoolTests.testUnplayedSuitAndHandoffDoNotCreateARackOrCountProgress`、`SportsSetupDraftTests.testThreePoolDraftProgressIgnoresSuitChoiceAndHandoffOnly` 通过；JifenCore `ThreePoolTests` 全过 |
+| 35 | 安卓 `76d5b5d6` | 小组双打开场确认与席位兜底 | 🟡 单测通过（本轮提交） | 产品确认小组双打也要走站位确认：`GroupDoublesOpening` 统一羽毛球/乒乓球/匹克球双打（仅小组、非单打）的弹窗映射与 A1/A2/B1/B2 → 红A/蓝A/红B/蓝B 槽位兜底；小组详情开赛走 `SportsSetupDialogView` 弹窗，活动/训练从 `GroupMatchEditor` 直接开赛时同样先弹确认；确认结果写入 `SportsSetupResult.doublesOpeningCourt`，`BookingStartPersistence.persistRally` 建草稿时应用。`BadmintonOpeningCourtTests` 新增 2 项、`BookingStartPersistenceTests.testGroupDoublesOpeningCourtIsPersistedIntoRallyStart` 通过 |
+| 36 | 安卓 `76d5b5d6` | 跨年活动/游客多周期会员权益保护、移除切档取消勾选 | 🟡 单测通过（本轮提交） | 按确认范围只做「游客多周期权益」（不是 #37 的抬头限免 3 场；跨年活动与移除切档/取消勾选不做）。iOS 游客购买本就不要求登录（StoreKit 本地验单 + 待补验 JWS），本轮把月/年/终身多笔权益合并抽为 `LocalStoreEntitlementPolicy.combined`（终身优先、否则取最晚到期），`refreshLocalEntitlement` 改用该策略；新增 `GuestMembershipEntitlementTests` 6 项通过（月/年到期保留、终身永久、多周期取最晚/终身优先、空快照与仅待补验 JWS 不授予、服务端临时失败保留本地且不降级、宽限期） |
 | 37 | 安卓 `76d5b5d6` | 断帧抬头试玩态丢失、本地板转开房间重复扣减抬头限免 | ✅ | 3 场抬头限免已移植（`MatchTitleAccess` / `MatchTitleTrialViews`、房间按 `matchId:startRevision` 去重、断帧恢复 trial 态、显示端角标、47 语言 13 键）；`MatchTitleAccessTests` 7 项、`SportsSetupDraftTests` 36 项、`LocalizationIntegrityTests` 38 项、`ScoreboardDisplayTests` 18 项通过；UI 回归 `testSnookerSetupMatchTitleShowsOnScoreboard` 未跑（已加 `-UITestResetSnookerTitleQuota` 隔离额度）；提交 `2bea5d0d` |
 | 38 | 鸿蒙 `0b88c8d5` | 拳击回合得分确认后 `controller.close()` TypeError 崩溃 | ➖ | ArkTS 特有问题；iOS 为 SwiftUI，无同款调用（可顺带抽查拳击确认路径） |
 | 39 | 安卓 `fada5962` / `50b4851b` | 确认弹窗统一组件 + 计分板弹窗固定深色主题 | ➖ | iOS 已有 `Theme.scoreboardDialogSurface` 深色弹窗体系，实现不同，无迁移需求 |
@@ -90,9 +90,9 @@
 
 - 可落到 iOS 的独立小修复共 **41 项**（合并两端重复后）。
 - `✅ 已对齐（已提交）`：**27 项**（#1–#25、#30、#37；其中 #14–#25、#30、#37 于 12-17 收口并提交 `2bea5d0d`）。
-- `🟡 工作区已改未提交`：**0 项**。
+- `🟡 已复核、单测通过（本轮提交）`：**6 项**（#31、#32、#33、#34、#35、#36）。
 - `❌ 明确未修`：**4 项**（#26 权限配色、#27 跨年服务端报价、#28 付费墙渠道评分、#29 评价墙/引导震动）。
-- `⚠️ 待核对 / 需确认`：**7 项**（#31–#36、#40）。
+- `⚠️ 待核对 / 需确认`：**1 项**（#40）。
 - `➖ 不适用 / 暂缓`：**3 项**（#38、#39、#41）。
 
 ## 四、建议
@@ -100,20 +100,23 @@
 1. **本批已收口**：#14–#25、#30、#37 已提交 `2bea5d0d`，工作区未提交的 Swift / 语言资源已清零（仅剩既有 `docs/verification` 等删除未纳入本批提交）。后续按主题继续拆分提交时，建议先跑 `localize.py validate --all --require-reviewed --check-resources` 与相关单测。
 2. **#23 口径已确认**：加入通知弹窗自动关闭是 iOS 新规则，安卓（`JOIN_NOTICE_DURATION_MS = 6_000L`）与鸿蒙（`CO_SCORING_NOTICE_DURATION_MS = 6000`）都已 6 秒自动关闭，三端一致，无需改代码。
 3. **剩余未修项集中在商业/活动与设计差异**：跨年特惠服务端报价（#27）与付费墙渠道评分（#28）、评价墙/引导震动（#29）涉及后端字段、StoreKit 与合规审核，建议单独立项；权限按钮配色（#26）属 iOS 深色房间面板设计差异，保留本端设计不硬搬。
-4. **⚠️ 项需下轮逐条核对**：#31 预开赛角色管理、#32 UNO 同轮防重、#33 九球逐杆让杆/罚分守卫/零分草稿、#34 三人台球草稿边界、#35 小组双打席位兜底、#36 跨年/游客权益、#40 购后引导确认流；建议优先补 #32、#33 的回归用例。
-5. **安卓 `14fa72df` / 鸿蒙 `b6e28111` 新增项未纳入本表**：见第六节，下一轮再评估是否同步。
+4. **12-17 下午补齐 #31、#32、#34、#35**：已复核并单测通过（见第五节），未做真机 / 实房验证；随后完成 #33 核对与回归、#36 游客多周期权益保护，#40 购后引导确认流仍待确认。
+5. **安卓 `14fa72df` / 鸿蒙 `b6e28111` 新增项**：见第六节；英文换边提示已修，九球 0 分事件经复核保留安卓 1–99 迁移口径不改，篮球进攻时限列为独立功能待评估。
 
 ## 五、证据边界
 
 - 12-17 对 #14–#25、#30、#37 完成构建与单测验证：`xcodebuild build-for-testing` 成功；JifenCore `NineBallPenaltyRulesTests` 7 项 + `NineBallShotTests` 6 项通过；`jifenTests` 中 `MatchTitleAccessTests` 7、`SportsSetupDraftTests` 36、`BadmintonOpeningCourtTests` 17、`GroupBilliardsTests` 15、`SetupChoicesTests` 3、`LocalizationIntegrityTests` 38、`ScoreboardDisplayTests` 18、`CardSeriesParityTests` 3、`UnoSeriesParityTests` 3、`NativeCueRoomTests` 14、`CoScoringProtocolTests` 19、`LocalScoreboardDisplayStateTests` 46、`ScoreboardRecordV4Tests` 110 全部通过；`localize.py validate --all --require-reviewed --check-resources` 无 blocker。
 - `NativeCueRoomTests.testCardRoomMatchesAndroidStateAndRecordRows` 原 7 处失败源于旧单局夹具与 3.6 房间多局语义不一致（结算后保持 LIVE 等待 `next_game`/`finish`）；已按新语义更新断言并新增 `testCardRoomSeriesAwaitsNextGameOrFinish`，现 14 项全过。
-- 未做真机 / 实房联调与 UI 自动化回归（`testSnookerSetupMatchTitleShowsOnScoreboard` 仅加了额度隔离参数，未运行）；#15 追分记录复盘为简化版，未逐项复刻安卓球台选点与按局状态；#20、#21、#33、#34 仍只做了代码存在性检查与单测，未逐条复现原问题。
+- 12-17 下午对 #31、#32、#34、#35 的补充验证：`swift test --package-path Packages/JifenCore --filter ThreePoolTests` 通过；`xcodebuild build-for-testing` 成功；`jifenTests` 中 `UnoRoomSettlementTests` 3、`BadmintonOpeningCourtTests` 19、`BookingStartPersistenceTests` 11、`CoScoringPendingJournalTests` 13、`CoScoringProtocolTests` 19、`NativeCueRoomTests` 14、`SportsSetupDraftTests` 37 共 116 项全部通过（`-resultBundlePath` 在 `~/Library/Developer/jifen-ios-test-artifacts/runs/20261217T082508944311Z-uno-room-31-32-35/`）。
+- 12-17 提交前二次复核验证：`swift test --package-path Packages/JifenCore` 全量 497 项通过；`xcodebuild build-for-testing` 成功；`jifenTests` 相关的 `GuestMembershipEntitlementTests` 6、`UnoRoomSettlementTests` 3、`CoScoringProtocolTests` 19、`NativeCueRoomTests` 14、`BadmintonOpeningCourtTests` 19、`BookingStartPersistenceTests` 11、`SportsSetupDraftTests` 37、`ResumeSessionLifecycleTests` 31、`LocalizationIntegrityTests` 38 共 178 项全部通过（`-resultBundlePath` 在 `~/Library/Developer/jifen-ios-test-artifacts/runs/20261217T093251125758Z-precommit-review/`）；`localize.py validate --all --require-reviewed --check-resources` 无 blocker。
+- 全量 `jifenTests`（`-resultBundlePath` 在 `~/Library/Developer/jifen-ios-test-artifacts/runs/20261217T093442182343Z-precommit-full/`）共 1351 项：1347 通过、2 跳过、2 失败——`ScoreboardDisplayTests.testSetupDialogLayoutParityAndBottomClearanceOnCompactSE` 与 `ScoreboardCatalogTests.testSetupDialogHeaderMetricsAndRendering` 渲染斯诺克设置弹窗时因缺少 `SessionStore` 环境崩溃；该依赖来自已提交 `2bea5d0d` 在 `SportsSetupSettingsSection` 新增的 `@Environment(SessionStore.self)`，不是本批未提交改动引入，留待后续处理。
+- 未做真机 / 实房联调与 UI 自动化回归（`testSnookerSetupMatchTitleShowsOnScoreboard` 仅加了额度隔离参数，未运行）；#15 追分记录复盘为简化版，未逐项复刻安卓球台选点与按局状态；#20、#21、#34 仍只做了代码存在性检查与单测，未逐条复现原问题；#33 已做代码核对 + 零分草稿回归。
 - 安卓 `76d5b5d6` 为 365 个文件的大合并，其正文小修复按条目核对；鸿蒙 3.6.1 另有非 12-16 的改动未纳入本表。
 
 ## 六、安卓 `14fa72df` / 鸿蒙 `b6e28111` 中超出本表的新增项（待评估）
 
-- **篮球进攻时限**：安卓新增 `BasketballShotClockExpiredNotice`、`shouldShowBasketballShotClockExpiration` 与 `basketball_shot_clock.mp3`，到期在投屏显示「进攻时间到」并提示；iOS 目前只有手动蜂鸣/自动蜂鸣，未见到期提示与专属音效。
-- **九球追分 0 分事件**：鸿蒙 `b6e28111` 修正 reducer 允许配置为 0 分的事件正常入账、三人犯规 0 分负零与旧版 handoff 拒绝逻辑；iOS 需核对 `NineBallChaseReducer` 的 0 分处理与对应测试。
-- **九球经典规则帮助**：安卓/鸿蒙改用独立文案键并补齐规则帮助资源；iOS 现有 `NineBallRulesView` 帮助文案是否同口径待核对。
-- **已顺带对齐项**：投篮训练弹窗自由模式说明（`shot_training_mode_help`）、训练计分页进入不再强制横屏（`ShotTrainingScoreboardView` 移除横屏偏好持久化）、计分房间分享文案（`scoring_room_share_text`）已在 `2bea5d0d` 中同步；换边提示统一为「换边 / Change Sides」待核对 iOS 对应文案键。
-- **记录页**：安卓 `14fa72df` 调整 `RecordPlayTime` / `RecordSegmentOverview` / `RecordSeriesComponents` 与 UNO 时间线展示；iOS 本批已补 UNO 复盘明细与记录时长展示，其余细节建议下轮对照。
+- **篮球进攻时限**：安卓新增 `BasketballShotClockExpiredNotice`、`shouldShowBasketballShotClockExpiration` 与 `basketball_shot_clock.mp3`，到期在投屏显示「进攻时间到」并提示；iOS 目前只有手动蜂鸣/自动蜂鸣，未见到期提示与专属音效。涉及是否投屏同步提示与音效开关，列为独立功能待确认。
+- **九球追分 0 分事件**：➖ 不移植（保留安卓口径）：鸿蒙 `b6e28111` 允许配置 0 分事件入账；iOS 与安卓现有约束为九球设置分值统一迁移到 1–99（`CrossPlatformParityTests.nineBallAndroidSetupRangeMigratesEveryPointValueToOneThroughNinetyNine` 锁定），放开 0 分会导致该测试失败并与安卓迁移行为不一致；按贴近安卓原则保留现有 clamp，不修改。
+- **九球经典规则帮助**：已对齐，iOS `nine_ball_*` 帮助键（148 个）与鸿蒙 `en_US/element/nine_ball_rule_help.json` 内容一致，无需再改。
+- **已顺带对齐项**：投篮训练弹窗自由模式说明（`shot_training_mode_help`）、训练计分页进入不再强制横屏（`ShotTrainingScoreboardView` 移除横屏偏好持久化）、计分房间分享文案（`scoring_room_share_text`）已在 `2bea5d0d` 中同步；换边提示英文 `change_sides` 由 "Change Ends" 统一为 "Change Sides"（中/其他语言不变，44 语言目录 source_hash 同步，validate 无 blocker）。
+- **记录页**：安卓 `14fa72df` 调整 `RecordPlayTime` / `RecordSegmentOverview` / `RecordSeriesComponents` 与 UNO 时间线展示；iOS 已有分段时长、时间范围/分段展示与 UNO 复盘明细，视为已覆盖，未复刻安卓逐项布局。

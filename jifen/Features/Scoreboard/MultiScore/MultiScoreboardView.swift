@@ -403,7 +403,8 @@ struct MultiScoreboardView: View {
             customAdjustEnabled = root["customAdjustEnabled"]?.boolValue ?? false
             if let opened = roomDialogFrame, let room,
                let adapter = room.adapter as? NativeSpecialtyAdapter,
-               let openingRoot = adapter.data(opened), openingRoot["resetAtVersion"] != root["resetAtVersion"] {
+                let openingRoot = adapter.data(opened),
+                roomDialogContextChanged(adapter: adapter, openingRoot: openingRoot, root: root) {
                 cancelPlayerEdit()
                 showUnoRoundPanel = false
                 customAdjustIndex = nil
@@ -531,6 +532,9 @@ struct MultiScoreboardView: View {
             .contentShape(Rectangle())
             .simultaneousGesture(pagingGesture(layout: layout))
             .onAppear { currentPageCount = layout.pageCount }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+                invalidateUnoRoundPanelIfNeeded()
+            }
             .onChange(of: layout.pageCount) { _, count in currentPageCount = count }
 
             if layout.pageCount > 1,
@@ -1528,7 +1532,10 @@ struct MultiScoreboardView: View {
 
                         Button {
                             unoNumberFieldFocused = false
-                            confirmUnoRound()
+                            if confirmUnoRound() {
+                                showUnoRoundPanel = false
+                                roomDialogFrame = nil
+                            }
                         } label: {
                             Text(NSLocalizedString("uno_confirm_round", value: "确认记分", comment: ""))
                                 .font(.system(size: 16, weight: .semibold))
@@ -1610,10 +1617,34 @@ struct MultiScoreboardView: View {
         showUnoRoundPanel = true
     }
 
-    private func confirmUnoRound() {
+    private func invalidateUnoRoundPanelIfNeeded() {
+        guard showUnoRoundPanel, let room, let adapter = room.adapter as? NativeSpecialtyAdapter,
+              let opened = roomDialogFrame, let openingRoot = adapter.data(opened),
+              let current = adapter.data(room.projected),
+              roomDialogContextChanged(adapter: adapter, openingRoot: openingRoot, root: current) else { return }
+        showUnoRoundPanel = false
+        roomDialogFrame = nil
+    }
+
+    private func roomDialogContextChanged(adapter: NativeSpecialtyAdapter, openingRoot: RoomFields,
+                                          root: RoomFields) -> Bool {
+        if openingRoot["resetAtVersion"] != root["resetAtVersion"] { return true }
+        return adapter.rules.roundSettlementActions(openingRoot).contains {
+            adapter.rules.revisionKey(openingRoot, action: $0) != adapter.rules.revisionKey(root, action: $0)
+        }
+    }
+
+    private func confirmUnoRound() -> Bool {
+        invalidateUnoRoundPanelIfNeeded()
+        guard showUnoRoundPanel else { return false }
+        if let rejected = room?.rejectedRoundAction {
+            showTransientToast(NSLocalizedString("co_score_board_resync", value: "状态已变化，正在重新同步", comment: ""))
+            room?.acknowledgeRoundRejection(rejected)
+            return false
+        }
         guard players.indices.contains(unoSelectedWinnerIndex) else {
-            toastMessage = NSLocalizedString("uno_select_winner_toast", value: "请选择本局赢家", comment: "")
-            return
+            showTransientToast(NSLocalizedString("uno_select_winner_toast", value: "请选择本局赢家", comment: ""))
+            return false
         }
         let number = Int(unoNumberTotalText).map { max(0, min(9999, $0)) } ?? 0
         let delta = UnoRoundScore.total(
@@ -1623,19 +1654,21 @@ struct MultiScoreboardView: View {
             wild50: unoWild50
         )
         guard delta > 0 else {
-            toastMessage = NSLocalizedString(
+            showTransientToast(NSLocalizedString(
                 "uno_zero_score_toast",
                 value: "本局分数不能为 0，请输入赢家手中剩余牌的分值",
                 comment: ""
-            )
-            return
+            ))
+            return false
         }
         if let room {
-            room.submitSpecialty(.uno(seat: unoSelectedWinnerIndex, numbers: number, actions: unoAction20,
+            let submitted = room.submitSpecialty(.uno(seat: unoSelectedWinnerIndex, numbers: number, actions: unoAction20,
                                       wild40: unoWild40, wild50: unoWild50), from: roomDialogFrame)
-            showUnoRoundPanel = false
-            roomDialogFrame = nil
-            return
+            if let rejected = room.rejectedRoundAction {
+                showTransientToast(NSLocalizedString("co_score_board_resync", value: "状态已变化，正在重新同步", comment: ""))
+                room.acknowledgeRoundRejection(rejected)
+            }
+            return submitted
         }
         captureUndo()
         players[unoSelectedWinnerIndex].score = MultiScoreRules.adjustedScore(
@@ -1649,6 +1682,7 @@ struct MultiScoreboardView: View {
         showUnoRoundPanel = false
         scheduleResumePersist()
         checkTargetReached(for: unoSelectedWinnerIndex)
+        return true
     }
 
     // MARK: - Scoring

@@ -25,6 +25,22 @@ nonisolated enum PurchaseFlowState: Equatable {
 /// source of truth, while this policy prevents a cached snapshot from granting
 /// access after its known expiration date.
 nonisolated enum LocalStoreEntitlementPolicy {
+    struct Snapshot: Equatable, Sendable {
+        let isActive: Bool
+        /// nil with `isActive` means a lifetime purchase.
+        let expirationDate: Date?
+    }
+
+    /// Combines every verified local entitlement (monthly, yearly, lifetime).
+    /// Any lifetime purchase wins; otherwise the furthest expiry is kept.
+    static func combined(_ expirations: [Date?]) -> Snapshot {
+        guard !expirations.isEmpty else { return Snapshot(isActive: false, expirationDate: nil) }
+        if expirations.contains(where: { $0 == nil }) {
+            return Snapshot(isActive: true, expirationDate: nil)
+        }
+        return Snapshot(isActive: true, expirationDate: expirations.compactMap { $0 }.max())
+    }
+
     static func isActive(
         hasEntitlementSnapshot: Bool,
         expirationDate: Date?,
@@ -315,9 +331,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
 
     /// 从 StoreKit currentEntitlements 重算未登录状态下的本地会员权益。
     func refreshLocalEntitlement() async {
-        var active = false
-        var permanent = false
-        var latestExpiration: Date?
+        var expirations: [Date?] = []
         var latestAccessExpiration: Date?
         var needsStatusRetry = false
         let now = Date()
@@ -329,18 +343,15 @@ final class StoreKitPurchaseManager: PurchaseProviding {
             // subscriptions in billing grace period. Their transaction expiry
             // can already be in the past, so resolve the grace deadline before
             // applying any date-based cache guard.
-            active = true
             guard let expiration = transaction.expirationDate else {
-                permanent = true
+                expirations.append(nil)
                 continue
             }
             let accessExpiration = await effectiveAccessExpirationDate(
                 for: transaction,
                 transactionExpiration: expiration
             )
-            if latestExpiration == nil || accessExpiration > latestExpiration! {
-                latestExpiration = accessExpiration
-            }
+            expirations.append(accessExpiration)
             if accessExpiration > now {
                 if latestAccessExpiration == nil || accessExpiration > latestAccessExpiration! {
                     latestAccessExpiration = accessExpiration
@@ -352,8 +363,10 @@ final class StoreKitPurchaseManager: PurchaseProviding {
                 needsStatusRetry = true
             }
         }
-        hasLocalEntitlementSnapshot = active
-        localEntitlementExpirationDate = permanent ? nil : latestExpiration
+        let snapshot = LocalStoreEntitlementPolicy.combined(expirations)
+        let permanent = snapshot.isActive && snapshot.expirationDate == nil
+        hasLocalEntitlementSnapshot = snapshot.isActive
+        localEntitlementExpirationDate = snapshot.expirationDate
         localEntitlementAccessExpirationDate = (permanent || needsStatusRetry)
             ? nil
             : latestAccessExpiration

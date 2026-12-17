@@ -44,6 +44,8 @@ protocol SpecialtyRules {
     var game: String { get }
     var codec: String { get }
     func revisionKey(_ root: RoomFields, action: SpecialtyAction) -> CoScoreJSON?
+    /// Settlements bound to a hand/series decision; non-UNO rules use revisionKey instead.
+    func roundSettlementActions(_ root: RoomFields) -> [SpecialtyAction]
     func seed(_ setup: SportsSetupResult, at: Int) -> RoomFields?
     func project(_ root: RoomFields) -> SpecialtyProjection?
     func apply(_ action: SpecialtyAction, to root: RoomFields, at: Int) -> RoomFields?
@@ -52,6 +54,7 @@ protocol SpecialtyRules {
 }
 
 extension SpecialtyRules {
+    func roundSettlementActions(_ root: RoomFields) -> [SpecialtyAction] { [] }
     func revisionKey(_ root: RoomFields, action: SpecialtyAction) -> CoScoreJSON? { nil }
     func timelineUnreadable(_ root: RoomFields) -> Bool { false }
 }
@@ -135,14 +138,24 @@ extension NativeRoomProjectBridge {
     @discardableResult
     func submitSpecialty(_ action: SpecialtyAction, from displayed: CoScoreProjectState? = nil) -> Bool {
         guard let adapter = adapter as? NativeSpecialtyAdapter,
-              let root = adapter.data(displayed ?? projected) else { return false }
+              let root = adapter.data(displayed ?? projected),
+              let openingRoot = adapter.data(projected),
+              !adapter.rules.timelineUnreadable(root), !adapter.rules.timelineUnreadable(openingRoot) else { return false }
         let expected = adapter.rules.revisionKey(root, action: action)
+        var roundAction: SpecialtyAction?
+        if case .uno = action {
+            guard adapter.rules.revisionKey(openingRoot, action: action) == expected else {
+                rejectRound(action)
+                return false
+            }
+            roundAction = action
+        }
         let now = Int(Date().timeIntervalSince1970 * 1_000)
-        return enqueue { project in
+        return enqueue({ project in
             guard let root = adapter.data(project),
                   adapter.rules.revisionKey(root, action: action) == expected else { return nil }
             return adapter.reduce(action, project: project, at: now)
-        }
+        }, roundAction: roundAction)
     }
 }
 

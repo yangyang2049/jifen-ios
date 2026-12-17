@@ -942,4 +942,16 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(seats.map(\.name), ["甲", "乙", "丙"])
         XCTAssertEqual(seats.map(\.id), ["player:0", "player:1", "player:2"])
     }
+
+    func testThreePoolDraftProgressIgnoresSuitChoiceAndHandoffOnly() throws {
+        let rules = ThreeEightRules(five: false, randomGroups: false)
+        let base = ThreeEightMatch(id: "draft", start: 0, names: ["A", "B", "C"], rules: rules)
+        let handoff = try base.shoot(kind: .transfer, seat: 1, now: 1)
+        XCTAssertFalse(ThreePoolDraftPolicy.hasProgress(mode: .three, rotation: nil, three: handoff))
+        XCTAssertFalse(ThreePoolDraftPolicy.hasProgress(mode: .three, rotation: nil, three: base))
+        XCTAssertFalse(ThreePoolDraftPolicy.hasProgress(mode: .rotation, rotation: RotationMatch(id: "r", start: 0, names: ["A", "B", "C"]), three: nil))
+        let played = try handoff.shoot(kind: .pot, group: 0, now: 2)
+        XCTAssertTrue(ThreePoolDraftPolicy.hasProgress(mode: .three, rotation: nil, three: played))
+        XCTAssertTrue(ThreePoolDraftPolicy.hasProgress(mode: .rotation, rotation: RotationMatch(id: "r", start: 0, names: ["A", "B", "C"]).win(seat: 0, now: 1), three: nil))
+    }
 }

@@ -19,6 +19,9 @@ final class NativeRoomProjectBridge: ObservableObject {
         /// Present when this command came back from the pending journal. Its
         /// payload is a cumulative checkpoint and must not be reduced again.
         let restored: CoScorePendingCommit?
+        /// Settlement bound to a hand/series decision, kept so a dropped
+        /// command can be reported even after the round context has moved on.
+        var roundAction: SpecialtyAction? = nil
     }
 
     let adapter: any NativeRoomProjectAdapter
@@ -34,6 +37,8 @@ final class NativeRoomProjectBridge: ObservableObject {
     /// Non-replayable local score preview retained after permission/project
     /// invalidation; the user acknowledges it explicitly.
     @Published private(set) var pendingReview: String?
+    /// A settlement whose round context became stale when its edit was rebased.
+    @Published private(set) var rejectedRoundAction: SpecialtyAction?
     private var revision: Int
     private var edits: [Edit] = []
     private var sentHead: CoScorePendingCommit?
@@ -94,14 +99,14 @@ final class NativeRoomProjectBridge: ObservableObject {
     }
 
     @discardableResult
-    func enqueue(_ transform: @escaping Transform) -> Bool {
+    func enqueue(_ transform: @escaping Transform, roundAction: SpecialtyAction? = nil) -> Bool {
         guard attached, !readOnly, !recoveryConflict, session.room?.matchId == matchID,
               session.canWrite, !session.isEnding, edits.first?.restored == nil,
               let next = transform(projected), next != projected, adapter.accepts(next) else { return false }
         if let identity, !session.pendingWritesAllowed(identity, projectStartRevision: projectStartRevision) {
             return false
         }
-        let edit = Edit(id: UUID().uuidString, apply: transform, restored: nil)
+        let edit = Edit(id: UUID().uuidString, apply: transform, restored: nil, roundAction: roundAction)
         edits.append(edit)
         guard persistLiveQueue() != nil else {
             edits.removeLast()
@@ -109,6 +114,7 @@ final class NativeRoomProjectBridge: ObservableObject {
             return false
         }
         pendingCount = edits.count
+        rejectedRoundAction = nil
         projected = next
         if edits.count == 1 { sendHead() }
         return true
@@ -188,13 +194,18 @@ final class NativeRoomProjectBridge: ObservableObject {
 
     private func rebase() {
         var state = confirmed
+        var staleRound: SpecialtyAction?
         edits = edits.filter { edit in
             if edit.restored != nil { return false }
-            guard let apply = edit.apply, let next = apply(state), next != state, adapter.accepts(next) else { return false }
+            guard let apply = edit.apply, let next = apply(state), next != state, adapter.accepts(next) else {
+                if staleRound == nil { staleRound = edit.roundAction }
+                return false
+            }
             state = next
             return true
         }
         pendingCount = edits.count
+        if edits.isEmpty { rejectedRoundAction = staleRound }
         projected = state
         if edits.isEmpty { clearJournal() }
     }
@@ -285,6 +296,7 @@ final class NativeRoomProjectBridge: ObservableObject {
         retryCount = 0
         recoveryConflict = false
         edits.removeAll()
+        rejectedRoundAction = nil
         sentHead = nil
         pendingCount = 0
         projected = confirmed
@@ -325,6 +337,14 @@ final class NativeRoomProjectBridge: ObservableObject {
 
     func acknowledgeReview() {
         pendingReview = nil
+    }
+
+    func acknowledgeRoundRejection(_ action: SpecialtyAction) {
+        if rejectedRoundAction == action { rejectedRoundAction = nil }
+    }
+
+    func rejectRound(_ action: SpecialtyAction) {
+        rejectedRoundAction = action
     }
 
     func detach() {

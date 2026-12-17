@@ -32,6 +32,7 @@ struct GroupMatchEditor: View {
     @State private var frozenCreatorMemberID: String?
     @State private var sessionID = "ios-" + UUID().uuidString
     @State private var uploadKey = UUID().uuidString
+    @State private var openingCourt: BadmintonOpeningCourt?
     private var currentDetail: GroupDetailCache { store.cache.details[detail.group.id] ?? detail }
     private var choices: [GroupMember] { currentDetail.members.filter { $0.status == "active" && (activity == nil || activity!.registeredMemberIds.contains($0.id)) } }
     private var boundGameID: String? { activitySession?.gameID ?? trainingSession?.startedGameId.flatMap { $0.isEmpty ? nil : $0 } ?? activity.flatMap { $0.gameId.isEmpty ? nil : $0.gameId } }
@@ -55,6 +56,33 @@ struct GroupMatchEditor: View {
         if let capability = store.capabilities?.sport(detail.group.sport), capability.supportsCustomRules == false, let defaults = capability.defaultRules { return defaults }
         if usesSharedSetup { return GroupMatchSetupBridge.rules(from: setupDraft, sport: detail.group.sport, base: defaultRules) }
         return GroupMatchRules(sport: detail.group.sport, setup: setup)
+    }
+    /// 小组双打（活动/训练直接从本页开赛）与安卓一致：未绑定时先确认站位。
+    private var openingCourtSport: ScoreCore.GameType? {
+        guard !manual, boundGameID == nil else { return nil }
+        return GroupDoublesOpening.sport(
+            for: detail.group.sport.gameType,
+            isSingles: format == .singles,
+            inGroup: true
+        )
+    }
+    private var openingCourtNames: [String] {
+        GroupDoublesOpening.slotNames(
+            seats: seats.map { $0.displayName ?? "" },
+            defaults: DefaultParticipantNames.doublesMembers
+        )
+    }
+    private func requestSubmit() {
+        if openingCourtSport != nil, ready {
+            openingCourt = .initial
+        } else {
+            Task { await submit() }
+        }
+    }
+    private func finishOpeningCourt() {
+        guard let court = openingCourt else { return }
+        openingCourt = nil
+        Task { await submit(openingCourt: court) }
     }
     private var seats: [GroupSeat] { seatIDs.enumerated().map { i,id in .init(memberId: id, side: i < format.seatsPerSide ? "A" : "B", seat: i % format.seatsPerSide, displayName: frozenSeats?.first(where: { $0.memberId == id })?.displayName ?? activitySession?.seats.first(where: { $0.memberId == id })?.displayName ?? trainingSession?.seats.first(where: { $0.memberId == id })?.displayName ?? choices.first { $0.id == id }?.displayName) } }
     private var rosterFrozen: Bool { trainingSession != nil || activitySession != nil || frozenRules != nil }
@@ -216,7 +244,7 @@ struct GroupMatchEditor: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             GroupAlignedFooter {
                 Button(manual ? groupText("submit_result", "Submit result") : startTitle) {
-                    Task { await submit() }
+                    requestSubmit()
                 }
                 .buttonStyle(GroupAlignedActionStyle()).disabled(!canSubmit)
                 .accessibilityIdentifier("group_match_submit")
@@ -245,6 +273,35 @@ struct GroupMatchEditor: View {
         }
         .onChange(of: resultDraft.detailsExpanded) { _, value in if value { resultDraft.reconcileDetails(currentRules) } }
         .onChange(of: resultDraft.total) { _, _ in resultDraft.reconcileDetails(currentRules) }
+        .fullScreenCover(isPresented: Binding(
+            get: { openingCourt != nil },
+            set: { if !$0 { openingCourt = nil } }
+        )) {
+            if let court = openingCourt, let sport = openingCourtSport {
+                let names = openingCourtNames
+                let red = [names[0], names[2]].joined(separator: " / ")
+                let blue = [names[1], names[3]].joined(separator: " / ")
+                ZStack {
+                    Color.black.ignoresSafeArea()
+                    BadmintonOpeningCourtDialog(
+                        sport: sport,
+                        rallyScoring: currentRules.useRallyScoring,
+                        nextGame: false,
+                        playerNames: names,
+                        servingTeam0: servingSide != "right",
+                        redTeamName: red,
+                        blueTeamName: blue,
+                        court: Binding(
+                            get: { openingCourt ?? court },
+                            set: { openingCourt = $0 }
+                        ),
+                        onBack: { openingCourt = nil },
+                        onConfirm: { finishOpeningCourt() }
+                    )
+                }
+                .presentationBackground(.clear)
+            }
+        }
     }
     private func initialize() async {
         guard !initialized else { return }; initialized = true; presentedAccountID = store.accountID
@@ -308,13 +365,14 @@ struct GroupMatchEditor: View {
         value.team2Player1Name = b.first; value.team2Player2Name = b.count > 1 ? b[1] : nil
         return value
     }
-    private func submit(sharedSetup: SportsSetupResult? = nil) async {
+    private func submit(sharedSetup: SportsSetupResult? = nil, openingCourt: BadmintonOpeningCourt? = nil) async {
         guard !busy else { return }
         busy = true; defer { busy = false }
         guard let accountID = store.accountID, accountID == presentedAccountID else { error = groupText("need_login", "Please sign in to continue."); return }
         let revision = store.identityRevision
         let rules = currentRules
         var config = sharedSetup ?? configuredSetup()
+        if let openingCourt { config.doublesOpeningCourt = openingCourt }
         if sharedSetup != nil { rules.apply(to: &config) }
         do {
             let authRevision = await store.repository.client.authSessionRevision()

@@ -93,14 +93,31 @@ struct MultiRoomRules: SpecialtyRules {
     let codec = "s3.multi.v1"
     private var uno: Bool { game == "uno" }
 
+    /// Match the UNO hand and series decision that the dialog was opened on,
+    /// not just the room revision. A conflict must not turn a chosen winner into
+    /// a different pending round after another device has already settled it.
+    static func unoRoundRevision(_ root: RoomFields) -> CoScoreJSON? {
+        guard let state = root["uno"]?["roundCount"], state.roomInt != nil,
+              let version = root["version"]?.roomInt else { return nil }
+        let series = RoomCardProgress.read(root) ?? .init(revision: version, actionCount: version)
+        let completed = series.unoGames?.count ?? 0
+        let hands = state.roomInt ?? 0
+        let handCount = CoScoreJSON.number(Double(hands))
+        let gameCount = CoScoreJSON.number(Double(completed))
+        let resetValue: CoScoreJSON = root["resetAtVersion"] ?? .null
+        return .array([handCount, resetValue, gameCount])
+    }
+
     func revisionKey(_ root: RoomFields, action: SpecialtyAction) -> CoScoreJSON? {
         guard uno else { return root["resetAtVersion"] }
-        let game = root["cardSeries"]?["unoGames"]?.arrayValue?.count ?? 0
         switch action {
         case .sport("next_game", _, _), .sport("finish", _, _): return root["version"]
-        case .uno: return .array([.n(game), root["uno"]?["roundCount"] ?? .null])
-        default: return .n(game)
+        case .uno: return Self.unoRoundRevision(root)
+        default: return .n(root["cardSeries"]?["unoGames"]?.arrayValue?.count ?? 0)
         }
+    }
+    func roundSettlementActions(_ root: RoomFields) -> [SpecialtyAction] {
+        uno ? [.uno(seat: 0, numbers: 0, actions: 0, wild40: 0, wild50: 0)] : []
     }
     func seed(_ setup: SportsSetupResult, at: Int) -> RoomFields? {
         let count = setup.playerCount ?? setup.playerNames?.count ?? (uno ? 4 : 3)
@@ -261,6 +278,7 @@ struct MultiRoomRules: SpecialtyRules {
               var version = root["version"]?.roomInt else { return nil }
         let intent: RoomFields
         var u = root["uno"]?.objectValue, rounds = u?["rounds"]?.objectValue ?? [:]
+        var unoRound: (seat: Int, numbers: Int, actions: Int, wild40: Int, wild50: Int)?
         var result = root
         var progress = uno ? RoomCardProgress.read(root) ?? .init(revision: version, actionCount: version) : nil
         let series = roomSeries(root, award: action == .sport("finish", 0, 1))
@@ -271,17 +289,17 @@ struct MultiRoomRules: SpecialtyRules {
             view.scores.indices.contains(seat) ? .string("p\(seat)") : nil
         }
         switch action {
+        case .uno(let seat, let numbers, let actions, let wild40, let wild50):
+            guard uno, Self.unoRoundRevision(root) != nil,
+                  let id = playerID(seat), (0...9999).contains(numbers),
+                  [actions,wild40,wild50].allSatisfy({ (0...99).contains($0) }) else { return nil }
+            let points = numbers + 20 * actions + 40 * wild40 + 50 * wild50
+            guard points > 0 else { return nil }
+            intent = ["kind": .string("AdjustScore"), "id": id, "delta": .n(points)]
+            unoRound = (seat, numbers, actions, wild40, wild50)
         case .score(let i,let delta):
             guard !uno, let id = playerID(i), (-9999...9999).contains(delta), delta != 0 else { return nil }
             intent = ["kind": .string("AdjustScore"), "id": id, "delta": .n(delta)]
-        case .uno(let i,let numbers,let actions,let wild40,let wild50):
-            guard uno, let id = playerID(i), let n = u?["roundCount"]?.roomInt, (0...9999).contains(numbers),
-                  [actions,wild40,wild50].allSatisfy({ (0...99).contains($0) }) else { return nil }
-            let points = numbers+20*actions+40*wild40+50*wild50
-            guard points > 0 else { return nil }
-            intent = ["kind": .string("AdjustScore"), "id": id, "delta": .n(points)]
-            let detail: RoomFields = ["numberTotal":.n(numbers),"action20Count":.n(actions),"wild40Count":.n(wild40),"wild50Count":.n(wild50)]
-            rounds[String(version+1)] = .object(["number":.n(n+1),"breakdown":.object(detail)]); u?["roundCount"] = .n(n+1)
         case .playerEdit(let seat, let name, let score):
             guard let id = playerID(seat) else { return nil }
             let name = name.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(128)) }
@@ -333,6 +351,11 @@ struct MultiRoomRules: SpecialtyRules {
         default: return nil
         }
         guard let adjusted = applying(intent,state:state), adjusted != state else { return nil }
+        if let (_, numbers, actions, wild40, wild50) = unoRound, let n = u?["roundCount"]?.roomInt {
+            let detail: RoomFields = ["numberTotal":.n(numbers),"action20Count":.n(actions),"wild40Count":.n(wild40),"wild50Count":.n(wild50)]
+            rounds[String(version+1)] = .object(["number":.n(n+1),"breakdown":.object(detail)])
+            u?["roundCount"] = .n(n+1)
+        }
         state=adjusted
         func append(_ item: RoomFields) { timeline.append(.object(["actorId":.string("co-scoring"),"at":.n(at),"intent":.object(item)])); version += 1 }
         append(intent)

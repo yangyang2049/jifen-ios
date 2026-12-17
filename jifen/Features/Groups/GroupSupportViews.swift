@@ -1,6 +1,31 @@
 import ScoreCore
 import SwiftUI
 
+/// 小组双打开赛前的站位确认（对齐安卓 `needsOpeningCourt`）：羽毛球、乒乓球、
+/// 匹克球双打在真正开赛前先确认站位，确认结果写入 `SportsSetupResult.doublesOpeningCourt`。
+enum GroupDoublesOpening {
+    static func sport(for gameType: GameType, isSingles: Bool, inGroup: Bool) -> ScoreCore.GameType? {
+        guard inGroup, !isSingles else { return nil }
+        switch gameType {
+        case .badminton: return .badmintonDoubles
+        case .pingpong: return .pingpongDoubles
+        case .pickleball: return .pickleballDoubles
+        default: return nil
+        }
+    }
+
+    /// 小组席位 A1/A2/B1/B2 → 弹窗槽位顺序：红 A、蓝 A、红 B、蓝 B；空名回退默认占位。
+    static func slotNames(seats: [String], defaults: [String]) -> [String] {
+        func resolved(_ seat: Int, _ fallback: Int) -> String {
+            let trimmed = seats.indices.contains(seat)
+                ? seats[seat].trimmingCharacters(in: .whitespacesAndNewlines) : ""
+            if !trimmed.isEmpty { return trimmed }
+            return defaults.indices.contains(fallback) ? defaults[fallback] : ""
+        }
+        return [resolved(0, 0), resolved(2, 2), resolved(1, 1), resolved(3, 3)]
+    }
+}
+
 struct GroupSetupSelection {
     let groupID: String
     let members: [GroupMember]

@@ -446,4 +446,31 @@ final class BadmintonOpeningCourtTests: XCTestCase {
         store.send(.pointWon(.left))
         XCTAssertFalse(store.beginOpeningPlay(with: .initial))
     }
+
+    func testGroupDoublesOpeningOnlyAppliesToGroupDoublesRacketSports() {
+        XCTAssertEqual(GroupDoublesOpening.sport(for: .badminton, isSingles: false, inGroup: true), .badmintonDoubles)
+        XCTAssertEqual(GroupDoublesOpening.sport(for: .pingpong, isSingles: false, inGroup: true), .pingpongDoubles)
+        XCTAssertEqual(GroupDoublesOpening.sport(for: .pickleball, isSingles: false, inGroup: true), .pickleballDoubles)
+        XCTAssertNil(GroupDoublesOpening.sport(for: .badminton, isSingles: true, inGroup: true))
+        XCTAssertNil(GroupDoublesOpening.sport(for: .badminton, isSingles: false, inGroup: false))
+        XCTAssertNil(GroupDoublesOpening.sport(for: .tennis, isSingles: false, inGroup: true))
+        XCTAssertNil(GroupDoublesOpening.sport(for: .shuttlecock, isSingles: false, inGroup: true))
+    }
+
+    func testGroupDoublesOpeningSlotsFollowDialogOrderWithDefaultFallback() {
+        // 小组席位为 A1、A2、B1、B2，弹窗槽位顺序为红 A、蓝 A、红 B、蓝 B。
+        let defaults = ["Red A", "Red B", "Blue A", "Blue B"]
+        XCTAssertEqual(
+            GroupDoublesOpening.slotNames(seats: ["甲", "乙", "丙", "丁"], defaults: defaults),
+            ["甲", "丙", "乙", "丁"]
+        )
+        XCTAssertEqual(
+            GroupDoublesOpening.slotNames(seats: ["", "乙", "  ", "丁"], defaults: defaults),
+            ["Red A", "Blue A", "乙", "丁"]
+        )
+        XCTAssertEqual(
+            GroupDoublesOpening.slotNames(seats: ["甲"], defaults: defaults),
+            ["甲", "Blue A", "Red B", "Blue B"]
+        )
+    }
 }

@@ -42,6 +42,45 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         XCTAssertEqual(setup.nineBallBreakerPlayer, 1)
     }
 
+    func testNineBallHandoffZeroPointDraftIsPreserved() async throws {
+        let config = NineBallChaseConfig(handoffEnabled: true)
+        let state = NineBallChaseState.initial(config: config, playerNames: ["A", "B"], ruleVersion: 2, breakerPlayer: 0)
+        let seed = ScoreSession<NineBallChaseState, NineBallChaseEvent>(
+            gameType: .nineBall,
+            ruleFamily: .s2,
+            reducerType: "nine_ball/v2",
+            state: state,
+            participants: participants
+        )
+        let core = ScoreSessionCore(seedSession: seed, reducer: NineBallChaseReducer())
+        _ = await core.dispatch(
+            actorId: "phone",
+            intent: .chaseTransfer(player: 0, kind: .handoff, payer: nil, continuePlayer: 1),
+            at: 100_001
+        )
+        let after = await core.snapshot().state
+        XCTAssertEqual(after.playerPoints, [0, 0, 0, 0])
+        XCTAssertEqual(after.playerCounts[0][6], 1)
+        XCTAssertEqual(after.currentShooter, 1)
+
+        let data = try JSONEncoder().encode(await core.resumeBundle())
+        let envelope = envelope(
+            sessionID: seed.sessionId,
+            gameType: .nineBall,
+            payloadKind: .scoreSessionBundle,
+            payload: data
+        )
+        let draft = try XCTUnwrap(AbandonedResumeRecordBuilder.buildDraft(envelope: envelope))
+        XCTAssertEqual(draft.status, .draft)
+        let archived = try XCTUnwrap(AbandonedResumeRecordBuilder.build(
+            envelope: envelope,
+            abandonedAt: Date(timeIntervalSince1970: 200)
+        ))
+        XCTAssertEqual(archived.team1FinalScore, 0)
+        XCTAssertEqual(archived.team2FinalScore, 0)
+        XCTAssertGreaterThanOrEqual(archived.totalScoreChanges, 1)
+    }
+
     private enum StubError: Error {
         case write
         case remove

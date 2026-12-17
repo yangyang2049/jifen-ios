@@ -624,6 +624,18 @@ final class CoScoringPendingJournalTests: XCTestCase {
         XCTAssertTrue(CoScoringS1Bridge.allowsFootballIntent(.subtractGoal(side: .right), isHost: false))
     }
 
+    func testRoomRoleEditingAllowsPreStartHostAndRequiresLiveConnection() {
+        let host = CoScoreDevice(role: .host, name: "Host", connected: true, writeAllowed: true)
+        let guest = CoScoreDevice(role: .guest, name: "Guest", connected: true, writeAllowed: false, seatId: "seat-1")
+        let display = CoScoreDevice(role: .display, name: "TV", connected: true, writeAllowed: false, seatId: "seat-2")
+        XCTAssertTrue(CoScoringRoomContent.canEditRoomDeviceRole(isHost: true, device: guest, connected: true, ending: false))
+        XCTAssertFalse(CoScoringRoomContent.canEditRoomDeviceRole(isHost: true, device: host, connected: true, ending: false))
+        XCTAssertFalse(CoScoringRoomContent.canEditRoomDeviceRole(isHost: true, device: display, connected: true, ending: false))
+        XCTAssertFalse(CoScoringRoomContent.canEditRoomDeviceRole(isHost: false, device: guest, connected: true, ending: false))
+        XCTAssertFalse(CoScoringRoomContent.canEditRoomDeviceRole(isHost: true, device: guest, connected: false, ending: false))
+        XCTAssertFalse(CoScoringRoomContent.canEditRoomDeviceRole(isHost: true, device: guest, connected: true, ending: true))
+    }
+
     func testBasketballRestartAfterLostAckDoesNotCountTwice() throws {
         let (journal, defaults) = try newStore()
         var account: String? = "acct"

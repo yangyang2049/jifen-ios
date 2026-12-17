@@ -163,7 +163,8 @@ enum BookingStartPersistence {
             competitionFormat: scoreCoreType == .beachVolleyball ? .doubles : nil,
             competitionPlayerNames: scoreCoreType == .beachVolleyball ? setup.beachVolleyballPlayerNames : nil,
             openingServer: setup.servingSide == MatchSide.right.rawValue ? .right : .left,
-            voiceAnnouncementEnabled: setup.voiceAnnouncement == true
+            voiceAnnouncementEnabled: setup.voiceAnnouncement == true,
+            openingCourt: setup.doublesOpeningCourt
         )
         if let groupContext {
             do { try GroupLocalPersistence.shared.saveContext(groupContext, sessionID: store.sessionId.uuidString) }

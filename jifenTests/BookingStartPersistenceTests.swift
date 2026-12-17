@@ -391,6 +391,48 @@ final class BookingStartPersistenceTests: XCTestCase {
         }
     }
 
+    func testGroupDoublesOpeningCourtIsPersistedIntoRallyStart() async throws {
+        let identity = try identityStore()
+        let court = BadmintonOpeningCourt(redSwapped: true, blueSwapped: false, endsSwapped: true)
+        var setup = SportsSetupResult(team1Name: "甲 / 乙", team2Name: "丙 / 丁")
+        setup.isSingles = false
+        setup.team1Player1Name = "甲"; setup.team1Player2Name = "乙"
+        setup.team2Player1Name = "丙"; setup.team2Player2Name = "丁"
+        setup.servingSide = MatchSide.right.rawValue
+        setup.doublesOpeningCourt = court
+        let request = BookingStartRequest(bookingId: "group-doubles-court", gameType: .badminton, setup: setup)
+        let result = await BookingStartPersistence.persist(request, identity: identity, currentSessionAccountID: { nil })
+        let id = try XCTUnwrap(UUID(uuidString: try XCTUnwrap(result)))
+        defer { Task { await self.removeResumeSessions([id]) } }
+        let payload = try XCTUnwrap(
+            try ResumeSessionRepository.loadPayload(sessionId: id, expectedKind: .scoreSessionBundle)
+        )
+        let bundle = try JSONDecoder().decode(
+            ScoreSessionResumeBundle<RallyMatchState, RallyMatchEvent, RallyMatchIntent>.self,
+            from: payload
+        )
+        XCTAssertEqual(bundle.currentSession.gameType, .badmintonDoubles)
+        let expected = RallySessionStore(
+            leftName: "甲 / 乙",
+            rightName: "丙 / 丁",
+            gameType: .badmintonDoubles,
+            rules: setup.badmintonRules,
+            participants: doublesParticipants(setup),
+            openingServer: .right,
+            openingCourt: court
+        ).state
+        XCTAssertEqual(bundle.currentSession.state, expected)
+        let withoutCourt = RallySessionStore(
+            leftName: "甲 / 乙",
+            rightName: "丙 / 丁",
+            gameType: .badmintonDoubles,
+            rules: setup.badmintonRules,
+            participants: doublesParticipants(setup),
+            openingServer: .right
+        ).state
+        XCTAssertNotEqual(bundle.currentSession.state, withoutCourt)
+    }
+
     private func removeResumeSessions(_ ids: [UUID]) async {
         let repository = ResumeSessionRepository()
         for id in ids {

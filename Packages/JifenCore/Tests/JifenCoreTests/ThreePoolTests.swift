@@ -184,4 +184,27 @@ final class ThreePoolTests: XCTestCase {
         )
         XCTAssertNil(restored)
     }
+
+    func testUnplayedSuitAndHandoffDoNotCreateARackOrCountProgress() throws {
+        let rules = ThreeEightRules(five: false, randomGroups: false)
+        let base = ThreeEightMatch(id: "draft", start: 0, names: ["A", "B", "C"], rules: rules)
+        let transferred = try base.shoot(kind: .transfer, seat: 1, now: 1)
+        XCTAssertEqual(transferred.shots.count, 1)
+        XCTAssertTrue(try transferred.racks().isEmpty)
+        XCTAssertEqual(try transferred.totals(), [0, 0, 0])
+        XCTAssertFalse(try transferred.between())
+        XCTAssertNil(try transferred.finish(now: 2).end)
+        XCTAssertNil(transferred.winnerSeat)
+
+        let legacyChoice = ThreeAction(timestamp: 1, actionType: "SCORE_CHANGE", team: "TEAM1",
+            scoreChange: 0, rotationBreaker: "TEAM1", roundNumber: 1, team1Score: 0, team2Score: 0, team3Score: 0,
+            threeShot: .solids)
+        let chosen = ThreeEightMatch(id: "legacy", start: 0, names: ["A", "B", "C"], rules: rules, shots: [legacyChoice])
+        XCTAssertTrue(try chosen.racks().isEmpty)
+        XCTAssertEqual(try chosen.totals(), [0, 0, 0])
+
+        let played = try transferred.shoot(kind: .pot, group: 0, now: 3)
+        XCTAssertEqual(try played.racks().count, 1)
+        XCTAssertEqual(try played.totals(), [0, 1, 0])
+    }
 }
