@@ -285,22 +285,22 @@ struct HomeTab: View {
                         }
                     )
                     NewYearMembershipEntry(home: true) { EmptyView() }
-                    HomeFeatureShortcuts(
-                        onCast: {
-                            // 宽窗口使用 form sheet，合拢后的窄窗口使用页面。
-                            if usesExpandedLayout {
-                                homeSheet = .cast
-                            } else {
-                                path.append(NavigationDestination.cast)
-                            }
-                        },
-                        onRooms: { showScoringRoom = true }
-                    )
-                    .padding(.horizontal, HomeLayoutPolicy.horizontalInset(size: geo.size, horizontalSizeClass: horizontalSizeClass))
-                    .padding(.bottom, 8)
 
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 0) {
+                            HomeFeatureShortcuts(
+                                onCast: {
+                                    // 宽窗口使用 form sheet，合拢后的窄窗口使用页面。
+                                    if usesExpandedLayout {
+                                        homeSheet = .cast
+                                    } else {
+                                        path.append(NavigationDestination.cast)
+                                    }
+                                },
+                                onRooms: { showScoringRoom = true }
+                            )
+                            .padding(.bottom, 8)
+
                             // Keep the sheet host alive when the Duo switches between Home layouts.
                             WeekendMembershipEntry(
                                 isHomeVisible: canPresentWeekendMembership,
