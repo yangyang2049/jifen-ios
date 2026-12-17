@@ -121,6 +121,10 @@ final class CoScoringHostFlowTests: XCTestCase {
 
         let boardEntry = app.buttons["co_score_board_sync_entry"]
         XCTAssertTrue(boardEntry.waitForExistence(timeout: 10))
+        XCTAssertFalse(
+            boardEntry.frame.intersects(app.buttons["basketball_add_left_1"].frame),
+            "房间状态入口不应覆盖篮球加分按钮"
+        )
         boardEntry.tap()
         XCTAssertTrue(app.buttons["co_score_sync_panel_close"].waitForExistence(timeout: 10))
         app.buttons["co_score_panel_devices"].tap()
@@ -137,7 +141,12 @@ final class CoScoringHostFlowTests: XCTestCase {
         mark("08-room-write-granted-host")
         if app.buttons["co_score_sync_panel_close"].exists { app.buttons["co_score_sync_panel_close"].tap() }
 
-        sleep(15)
+        let hostScore = app.staticTexts["basketball_score_left"]
+        let guestScoreReceived = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "5"),
+            object: hostScore
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [guestScoreReceived], timeout: 35), .completed)
         mark("09-room-guest-scored-host")
         boardEntry.tap()
         XCTAssertTrue(app.buttons["co_score_sync_panel_close"].waitForExistence(timeout: 10))

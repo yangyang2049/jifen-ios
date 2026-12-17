@@ -283,7 +283,7 @@ final class CoScoringProtocolTests: XCTestCase {
         )
         XCTAssertEqual(
             CoScorePermissionDecision.decide(devices: [host, writer, other], targetSeatId: "seat-a", writeAllowed: false),
-            .apply(targetSeatId: "seat-a", currentWriterSeatId: nil)
+            .apply(targetSeatId: "seat-a", currentWriterSeatId: "seat-a")
         )
         XCTAssertEqual(
             CoScorePermissionDecision.decide(devices: [host, other], targetSeatId: "seat-b", writeAllowed: true),

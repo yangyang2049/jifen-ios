@@ -427,8 +427,11 @@ nonisolated enum CoScorePermissionDecision: Equatable {
               target.writeAllowed != writeAllowed else {
             return .noRequest
         }
-        let currentWriter = devices.first { $0.isGuest && $0.writeAllowed && $0.seatId != targetSeatId }
-        if writeAllowed, let currentWriter, let writerSeat = currentWriter.seatId {
+        if !writeAllowed {
+            return .apply(targetSeatId: targetSeatId, currentWriterSeatId: targetSeatId)
+        }
+        if let currentWriter = devices.first(where: { $0.isGuest && $0.writeAllowed }),
+           let writerSeat = currentWriter.seatId {
             return .confirm(
                 targetSeatId: targetSeatId,
                 currentWriterSeatId: writerSeat,
@@ -436,7 +439,7 @@ nonisolated enum CoScorePermissionDecision: Equatable {
                 currentWriterName: currentWriter.displayName
             )
         }
-        return .apply(targetSeatId: targetSeatId, currentWriterSeatId: currentWriter?.seatId)
+        return .apply(targetSeatId: targetSeatId, currentWriterSeatId: nil)
     }
 }
 

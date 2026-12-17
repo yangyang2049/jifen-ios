@@ -83,6 +83,9 @@ final class CoScoringSession: ObservableObject {
     private var roomRevision = 0
     private var attached = false
     private var boundAccountId: String?
+    #if DEBUG
+    private var clearedUITestLastProjectAccounts: Set<String> = []
+    #endif
     private let defaults: UserDefaults
     private let currentAccount: () -> String?
     private let createWaitingRoom: (String) async throws -> CloudMatch
@@ -689,7 +692,9 @@ final class CoScoringSession: ObservableObject {
     /// 兼容旧调用点：按当前设备列表推断当前写入者并走同一权限动作。
     func setGuestWriteAllowed(_ allowed: Bool, seatId: String?) async {
         guard let seatId, !seatId.isEmpty else { return }
-        let currentWriter = devices.first { $0.isGuest && $0.writeAllowed && $0.seatId != seatId }?.seatId
+        let currentWriter = allowed
+            ? devices.first { $0.isGuest && $0.writeAllowed && $0.seatId != seatId }?.seatId
+            : seatId
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             setDeviceWriteAllowed(
                 targetSeatId: seatId,
@@ -1071,7 +1076,8 @@ final class CoScoringSession: ObservableObject {
             defaults.removeObject(forKey: Self.recoveryKey(accountId: accountId))
             pendingJournal.reset(accountId: accountId)
         }
-        if room == nil, ProcessInfo.processInfo.arguments.contains("-UITestClearCoScoringLastProject") {
+        if room == nil, ProcessInfo.processInfo.arguments.contains("-UITestClearCoScoringLastProject"),
+           clearedUITestLastProjectAccounts.insert(accountId).inserted {
             defaults.removeObject(forKey: Self.lastProjectKey(accountId: accountId))
             defaults.removeObject(forKey: Self.recentProjectsKey(accountId: accountId))
         }

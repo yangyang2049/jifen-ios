@@ -1687,7 +1687,7 @@ struct CoScoringBoardView: View {
     @State private var showEntryHint = false
     @State private var showPendingReview = false
     @AppStorage("scoring_room_entry_hint_shown") private var didShowEntryHint = false
-    /// 打开面板不能让入口坐标漂移：安全区只在首次出现时读取一次。
+    /// 只读协作板返回键沿用首次出现时读取的安全区。
     @State private var stableInsets: UIEdgeInsets = .zero
 
     var body: some View {
@@ -1705,77 +1705,79 @@ struct CoScoringBoardView: View {
             roomGuide = ScoreboardUsageHintDescriptor(gameType: game)
         })
         .overlay(alignment: .topLeading) {
-            VStack(alignment: .leading, spacing: 4) {
-                if session.isActive {
-                    VStack(alignment: .leading, spacing: 6) {
-                        syncEntry
-                        if board.hasPendingReview {
-                            Button { showPendingReview = true } label: {
-                                Label(NSLocalizedString("co_score_pending_review_title",
-                                                         value: "待确认的计分", comment: ""),
-                                      systemImage: "exclamationmark.triangle.fill")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .lineLimit(1).minimumScaleFactor(0.7)
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 15).frame(height: 36)
-                                    .background(Color(hex: "B45309"), in: Capsule())
+            GeometryReader { proxy in
+                VStack(alignment: .leading, spacing: 4) {
+                    if session.isActive {
+                        VStack(alignment: .leading, spacing: 6) {
+                            syncEntry
+                            if board.hasPendingReview {
+                                Button { showPendingReview = true } label: {
+                                    Label(NSLocalizedString("co_score_pending_review_title",
+                                                             value: "待确认的计分", comment: ""),
+                                          systemImage: "exclamationmark.triangle.fill")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .lineLimit(1).minimumScaleFactor(0.7)
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 15).frame(height: 36)
+                                        .background(Color(hex: "B45309"), in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("co_score_pending_review_entry")
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("co_score_pending_review_entry")
-                        }
-                        if showEntryHint && canShowEntryHint {
-                            Button { showEntryHint = false } label: {
-                                Label(NSLocalizedString("scoring_room_entry_hint", comment: ""), systemImage: "arrow.up")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .lineLimit(1).minimumScaleFactor(0.7)
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 15).frame(height: 36)
-                                    .background(Color.black.opacity(0.84), in: Capsule())
+                            if showEntryHint && canShowEntryHint {
+                                Button { showEntryHint = false } label: {
+                                    Label(NSLocalizedString("scoring_room_entry_hint", comment: ""), systemImage: "arrow.up")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .lineLimit(1).minimumScaleFactor(0.7)
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 15).frame(height: 36)
+                                        .background(Color.black.opacity(0.84), in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("scoring_room_entry_hint")
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("scoring_room_entry_hint")
                         }
-                    }
-                    .padding(.trailing, 12)
-                    .task(id: canShowEntryHint) {
-                        showEntryHint = false
-                        guard !didShowEntryHint, canShowEntryHint else { return }
-                        do {
-                            try await Task.sleep(for: .milliseconds(500))
-                            guard !Task.isCancelled, !didShowEntryHint else { return }
-                            didShowEntryHint = true
-                            showEntryHint = true
-                            try await Task.sleep(for: .seconds(7))
+                        .padding(.trailing, 12)
+                        .task(id: canShowEntryHint) {
                             showEntryHint = false
-                        } catch { return }
+                            guard !didShowEntryHint, canShowEntryHint else { return }
+                            do {
+                                try await Task.sleep(for: .milliseconds(500))
+                                guard !Task.isCancelled, !didShowEntryHint else { return }
+                                didShowEntryHint = true
+                                showEntryHint = true
+                                try await Task.sleep(for: .seconds(7))
+                                showEntryHint = false
+                            } catch { return }
+                        }
+                    } else {
+                        Button(action: onExit) {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 44, height: 44)
+                                .background(.black.opacity(0.55), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("co_score_board_back")
                     }
-                } else {
-                    Button(action: onExit) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 44, height: 44)
-                            .background(.black.opacity(0.55), in: Circle())
+                    if board.isOfflineScoring {
+                        Text(NSLocalizedString(
+                            "co_score_offline_local",
+                            value: "已断线 · 本机继续计分",
+                            comment: ""
+                        ))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Color.black.opacity(0.75), in: Capsule())
+                        .accessibilityIdentifier("co_score_offline_local")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("co_score_board_back")
                 }
-                if board.isOfflineScoring {
-                    Text(NSLocalizedString(
-                        "co_score_offline_local",
-                        value: "已断线 · 本机继续计分",
-                        comment: ""
-                    ))
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.black.opacity(0.75), in: Capsule())
-                    .accessibilityIdentifier("co_score_offline_local")
-                }
+                .padding(.leading, 20 + proxy.safeAreaInsets.leading)
+                .padding(.top, 20 + proxy.safeAreaInsets.top)
             }
-            .padding(.leading, 20 + stableInsets.left)
-            .padding(.top, 20 + stableInsets.top)
         }
         .overlay {
             if let roomGuide, session.isActive {
@@ -1926,6 +1928,7 @@ struct CoScoringBoardView: View {
                 .frame(width: 24, height: 24)
                 .frame(width: 48, height: 48)
                 .background(Color(hex: "22C55E"), in: Circle())
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("co_score_board_sync_entry")
@@ -2430,6 +2433,7 @@ private struct CoScoringBoardPanel: View {
                             .foregroundStyle(Theme.syncDialogStatusSecondary)
                     }
                     .frame(minHeight: 32)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(permissionBusy)
@@ -2441,6 +2445,7 @@ private struct CoScoringBoardPanel: View {
             }
         }
         .frame(minHeight: 55)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("co_score_full_device_" + device.role.rawValue)
     }
 
