@@ -1965,7 +1965,24 @@ private struct DisplayTwoSideSurface: View {
                 let teamTimeout = state.sportBoolValue("basketballTimeoutActive") == true
                 let clockStopped = !anchor.gameRunning && (showGameTime ? gameRemaining > 0 : !anchor.shotRunning)
                 let showClockStatus = anchor.clockStarted && state.result?.ended != true && (teamTimeout || clockStopped)
+                // 对齐安卓 shouldShowBasketballShotClockExpiration：开钟后进攻时间归零且未结束/未节末。
+                let shotClockExpired = shotRemaining == 0 && anchor.clockStarted
+                    && state.result?.ended != true && !(showGameTime && gameRemaining == 0)
                 VStack(spacing: 6 * chrome) {
+                    if shotClockExpired {
+                        Text(NSLocalizedString(
+                            "basketball_shot_clock_expired",
+                            value: "进攻时间到",
+                            comment: "Basketball shot clock expired"
+                        ))
+                        .font(.system(size: 14 * chrome, weight: .medium))
+                        .foregroundStyle(Color(hex: "FECACA"))
+                        .lineLimit(1)
+                        .padding(.horizontal, 8 * chrome)
+                        .padding(.vertical, 3 * chrome)
+                        .background(Color(hex: "641F26"), in: Capsule())
+                        .accessibilityIdentifier("display_basketball_shot_clock_expired")
+                    }
                     if showClockStatus {
                         basketballClockStatusPill(chrome: chrome, teamTimeout: teamTimeout)
                     }
