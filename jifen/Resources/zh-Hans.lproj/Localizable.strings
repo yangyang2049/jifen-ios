@@ -3535,3 +3535,15 @@
 "nine_shot_log_finish" = "结束本场";
 "nine_shot_log_next" = "继续下一局";
 "nine_shot_log_end" = "第 %d 局结束";
+
+/* 2026-12-17: Basketball shot clock expiration */
+"basketball_shot_clock_expired" = "进攻时间到";
+
+/* 2026-12-17: Guest post-purchase confirmation */
+"guest_purchase_success" = "会员已开通";
+"guest_purchase_success_message" = "会员功能已在本机生效。登录绑定后，换设备也能找回权益。";
+"guest_purchase_bind" = "登录并绑定会员";
+"guest_purchase_later" = "稍后绑定，先使用";
+
+/* 2026-12-17: Paywall App Store rating accessibility */
+"membership_rating_accessibility" = "应用评分 %@，%d 星";
