@@ -405,8 +405,10 @@ final class BilliardsSessionStore<Reducer: DomainReducer> where Reducer.State: E
     func updateRecordContext(
         actionLog: [String],
         detailedActions: [DetailedScoreAction],
-        actionCount: Int
+        actionCount: Int,
+        replacedLastAction: Bool = false
     ) {
+        if replacedLastAction { recordContext.preserveReplacedActionForUndo() }
         let context = ScoreSessionRecordContext(
             actionLog: actionLog,
             detailedActions: detailedActions,

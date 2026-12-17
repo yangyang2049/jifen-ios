@@ -188,6 +188,14 @@ struct SportsSetupDialogView: View {
                                 groupSelection: groupSelection
                             )
                         }
+                        if gameType == .billiards, groupSelection == nil {
+                            Text(NSLocalizedString(
+                                "rotation_free_help",
+                                value: "可以自由记录分数或局数",
+                                comment: "Plain billiards free scoring or racks helper"
+                            ))
+                            .settingsLabelStyle()
+                        }
                         }
 
                         SportsSetupSettingsSection(

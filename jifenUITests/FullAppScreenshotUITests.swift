@@ -3644,6 +3644,147 @@ final class FullAppScreenshotUITests: XCTestCase {
         swipePage(up: false)
     }
 
+    // MARK: - Temporary Three-Pool QA captures (remove before commit)
+
+    private func qaTap(_ label: String, scroll: Bool = true) -> Bool {
+        for _ in 0..<10 {
+            let button = app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+            if button.exists, button.isHittable { button.tap(); return true }
+            if !scroll { break }
+            swipePage(up: true)
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        let fallback = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
+        if fallback.exists, fallback.isHittable { fallback.tap(); return true }
+        return false
+    }
+
+    private func qaWait(_ id: String, timeout: TimeInterval = 8) -> Bool {
+        let el = app.descendants(matching: .any)[id].firstMatch
+        return el.waitForExistence(timeout: timeout)
+    }
+
+    func testQAPlainBilliardsHelp() {
+        continueAfterFailure = false
+        defer { app?.terminate() }
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "billiards", label: "台球"))
+        snap("qa_plain_billiards_setup")
+    }
+
+    func testQAThreePoolSetupRotation() {
+        continueAfterFailure = false
+        defer { app?.terminate() }
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八抢局"))
+        snap("qa_trio_setup_race")
+        XCTAssertTrue(qaTap("车轮战"))
+        snap("qa_trio_setup_rotation")
+        XCTAssertTrue(tapStart())
+        XCTAssertTrue(qaWait("rotation_seat_0", timeout: 10))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        snap("qa_trio_rotation_board")
+        app.descendants(matching: .any)["rotation_seat_0"].firstMatch.tap()
+        XCTAssertTrue(qaWait("rotation_continue"))
+        snap("qa_trio_rotation_result")
+        app.descendants(matching: .any)["rotation_result_records"].firstMatch.tap()
+        XCTAssertTrue(qaWait("rotation_log_close"))
+        snap("qa_trio_rotation_log")
+        app.descendants(matching: .any)["rotation_log_close"].firstMatch.tap()
+        XCTAssertTrue(qaWait("rotation_finish"))
+        app.descendants(matching: .any)["rotation_finish"].firstMatch.tap()
+        XCTAssertTrue(qaWait("rotation_details"))
+        snap("qa_trio_rotation_summary")
+        app.descendants(matching: .any)["rotation_details"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["三人车轮战"].waitForExistence(timeout: 8))
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        snap("qa_trio_rotation_detail", settle: 1.0)
+    }
+
+    func testQAThreePoolFiveBall() {
+        continueAfterFailure = false
+        defer { app?.terminate() }
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八抢局"))
+        XCTAssertTrue(qaTap("三人特色"))
+        XCTAssertTrue(qaTap("分组五球"))
+        snap("qa_trio_setup_five")
+        XCTAssertTrue(qaTap("随机分组"))
+        snap("qa_trio_setup_five_random")
+        XCTAssertTrue(tapStart())
+        XCTAssertTrue(qaWait("trio_pot", timeout: 10))
+        RunLoop.current.run(until: Date().addingTimeInterval(5.0))
+        snap("qa_trio_five_board_drawn", settle: 1.0)
+        app.descendants(matching: .any)["trio_pot"].firstMatch.tap()
+        let pick = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'trio_pick_'")).firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 4))
+        snap("qa_trio_pot_popup")
+        pick.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        snap("qa_trio_five_after_pot")
+        // pot remaining four balls to trigger the rack result panel
+        for _ in 2...5 {
+            XCTAssertTrue(qaWait("trio_pot", timeout: 4))
+            app.descendants(matching: .any)["trio_pot"].firstMatch.tap()
+            let nextPick = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'trio_pick_'")).firstMatch
+            XCTAssertTrue(nextPick.waitForExistence(timeout: 4))
+            nextPick.tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        }
+        XCTAssertTrue(qaWait("trio_result_log", timeout: 6))
+        snap("qa_trio_five_result")
+        app.descendants(matching: .any)["trio_result_log"].firstMatch.tap()
+        XCTAssertTrue(qaWait("trio_log_close"))
+        snap("qa_trio_five_log")
+        app.descendants(matching: .any)["trio_log_close"].firstMatch.tap()
+        XCTAssertTrue(qaWait("trio_continue"))
+        app.descendants(matching: .any)["trio_continue"].firstMatch.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        snap("qa_trio_five_next_rack")
+    }
+
+    func testQAThreePoolSuit() {
+        continueAfterFailure = false
+        defer { app?.terminate() }
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八抢局"))
+        XCTAssertTrue(qaTap("三人特色"))
+        XCTAssertTrue(qaTap("花色计分"))
+        snap("qa_trio_setup_suit")
+        XCTAssertTrue(tapStart())
+        XCTAssertTrue(qaWait("trio_pot", timeout: 10))
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        snap("qa_trio_suit_board")
+        app.descendants(matching: .any)["trio_pot"].firstMatch.tap()
+        XCTAssertTrue(qaWait("trio_suit_1"))
+        snap("qa_trio_suit_popup")
+        app.descendants(matching: .any)["trio_suit_1"].firstMatch.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        snap("qa_trio_suit_after_pot")
+        app.descendants(matching: .any)["trio_miss"].firstMatch.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        snap("qa_trio_suit_after_miss")
+        app.descendants(matching: .any)["trio_foul"].firstMatch.tap()
+        XCTAssertTrue(qaWait("trio_confirm_foul"))
+        snap("qa_trio_foul_popup")
+        app.descendants(matching: .any)["trio_confirm_foul"].firstMatch.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        snap("qa_trio_suit_after_foul")
+        app.descendants(matching: .any)["rotation_records"].firstMatch.tap()
+        XCTAssertTrue(qaWait("trio_log_close"))
+        snap("qa_trio_suit_log")
+        app.descendants(matching: .any)["trio_log_close"].firstMatch.tap()
+        // finish match via menu
+        XCTAssertTrue(openPriorityScoreboardMenu())
+        let finish = app.descendants(matching: .any)["scoreboard_menu_action_finish"].firstMatch
+        XCTAssertTrue(finish.waitForExistence(timeout: 3))
+        finish.tap()
+        XCTAssertTrue(qaWait("trio_finish_confirm"))
+        app.descendants(matching: .any)["trio_finish_confirm"].firstMatch.tap()
+        XCTAssertTrue(qaWait("trio_details"))
+        snap("qa_trio_suit_summary")
+        app.descendants(matching: .any)["trio_details"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["三人黑八 · 花色计分"].waitForExistence(timeout: 8))
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        snap("qa_trio_suit_detail", settle: 1.0)
+    }
+
     private func writeManifest(count: Int) {
         let listing = ((try? FileManager.default.contentsOfDirectory(atPath: UITestScreenshotStore.outputDirectory.path)) ?? [])
             .filter { $0.hasSuffix(".png") }

@@ -511,6 +511,8 @@ public struct ThreeRack: Equatable, Sendable {
     private var passesSinceFirstPot = 0
     public private(set) var changes = 0
     public private(set) var streak = 0
+    /// 打黑八阶段出现过的未进/犯规（用于优先进黑八资格与日志标注），对齐鸿蒙 `missedOrFouledBlackShots`。
+    public private(set) var missedOrFouledBlackShots: [ThreeAction] = []
 
     public init(rules: ThreeEightRules, number: Int, breaker: Int, shots: [ThreeAction], draw: [Int]? = nil) throws {
         self.balls = draw ?? []
@@ -649,6 +651,9 @@ public struct ThreeRack: Equatable, Sendable {
         if pass || kind == .transfer {
             let suit = groups[active]
             if pass {
+                if id == active && blackIsNext {
+                    missedOrFouledBlackShots.append(shot)
+                }
                 changes += 1
                 if firstPotSeat >= 0 {
                     passesSinceFirstPot += 1
@@ -690,17 +695,36 @@ public struct ThreeRack: Equatable, Sendable {
         !rules.five && !done && !needsSuit && (firstPotSeat >= 0 || legacySuits)
     }
 
+    /// 本局还未出现过黑八未进/犯规时，才可选择优先进黑八。
+    public var canRecordPriorityEight: Bool {
+        canRecordEight && missedOrFouledBlackShots.isEmpty
+    }
+
+    private var blackIsNext: Bool {
+        !rules.five && !needsSuit && remainingSuitBalls == 0
+    }
+
+    /// 花色已清完，当前这一杆直接打黑八。
+    public var shootingBlack: Bool {
+        !done && blackIsNext
+    }
+
+    public func remainingBallsOfSuit(_ suit: Int) -> Int {
+        guard !rules.five, suit == 0 || suit == 1 else { return 0 }
+        let pots = suitPots.reduce(0) { $0 + $1[suit] }
+        return max(0, 7 - pots)
+    }
+
     /// 按实际进球累计，同一人可能在不同轮次打进两种花色。
     public var remainingSuitBalls: Int {
         guard !rules.five, let suit = groups[active] else { return 0 }
-        let pots = suitPots.reduce(0) { $0 + $1[suit] }
-        return max(0, 7 - pots)
+        return remainingBallsOfSuit(suit)
     }
 
     /// 同一人本次上手打完当前花色，预选优先；换手后直接打黑八则预选轮换。
     public var suggestedBlackPoints: Int {
         guard canRecordEight else { return 0 }
-        return remainingSuitBalls == 0 && streak > 0 ? 2 : 1
+        return canRecordPriorityEight && shootingBlack && streak > 0 ? 2 : 1
     }
 
     /// 首次进球之前的空杆不影响资格。只有首进者的当杆和紧接着的异色一杆可获奖励。
@@ -807,7 +831,7 @@ public struct ThreeRack: Equatable, Sendable {
                     ? (rules.returnBall && scores[id] > 0)
                     : (foul?.deduct == true)
                 delta = deduct ? -1 : 0
-            } else if black && canRecordEight {
+            } else if black && (kind == .priorityEight ? canRecordPriorityEight : canRecordEight) {
                 delta = (kind == .priorityEight ? 2 : 1) + clearance
             } else {
                 return nil

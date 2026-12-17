@@ -888,6 +888,9 @@ final class MainFlowUITests: XCTestCase {
             app.terminate()
         }
         openSetupCatalogCardByScrolling("nine_ball", in: app)
+        app.buttons["民间追分"].tap()
+        app.buttons["nine_ball_player_count_2"].tap()
+        setNineBallShotTracking(false, in: app)
         app.buttons["nine_ball_setup_start"].tap()
         XCUIDevice.shared.orientation = .landscapeRight
         let acknowledge = app.buttons["nine_ball_breaker_intro_ack"]
@@ -896,9 +899,14 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(app.windows.firstMatch.frame.contains(acknowledge.frame))
         attach(XCUIScreen.main.screenshot(), name: "nine-ball-landscape-intro")
         acknowledge.tap()
-        let player = app.descendants(matching: .any)["nine_ball_player_0_tile"].firstMatch
+        let opening = app.buttons["nine_opening_breaker_confirm"]
+        XCTAssertTrue(opening.waitForExistence(timeout: 5))
+        opening.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(opening.waitForNonExistence(timeout: 5))
+        let player = app.staticTexts.matching(identifier: "nine_ball_player_0_tile")
+            .matching(NSPredicate(format: "label == %@", "0")).firstMatch
         XCTAssertTrue(player.waitForExistence(timeout: 5))
-        player.tap()
+        player.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let help = app.buttons["nine_ball_board_help"]
         XCTAssertTrue(help.waitForExistence(timeout: 5))
         XCTAssertTrue(help.isHittable)
@@ -926,36 +934,24 @@ final class MainFlowUITests: XCTestCase {
         checkPlayerCountOptions()
         app.buttons["民间追分"].tap()
         checkPlayerCountOptions()
-        let tracking = app.switches["nine_ball_shot_enabled"]
-        let setupForm = app.scrollViews.firstMatch
-        for _ in 0..<4 where !tracking.isHittable { setupForm.swipeUp() }
-        XCTAssertTrue(tracking.isHittable)
-        if tracking.value as? String != "1" { tracking.tap() }
+        setNineBallShotTracking(true, in: app)
         XCTAssertTrue(app.buttons["nine_ball_shot_size_9"].waitForExistence(timeout: 5))
         app.buttons["nine_ball_setup_start"].tap()
 
-        let zero = NSPredicate(format: "label == %@", "0")
-        let player = app.staticTexts.matching(identifier: "nine_ball_player_0_tile").matching(zero).firstMatch
-        XCTAssertTrue(player.waitForExistence(timeout: 10))
+        let scores = (0..<2).map { app.staticTexts["nine_shot_score_\($0)"] }
+        XCTAssertTrue(scores[0].waitForExistence(timeout: 10))
         let openingBreaker = app.buttons["nine_opening_breaker_confirm"]
         if openingBreaker.waitForExistence(timeout: 3) {
             openingBreaker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             XCTAssertTrue(openingBreaker.waitForNonExistence(timeout: 5))
         }
-        player.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-
-        let multi = app.buttons["nine_ball_shot_multi"]
-        XCTAssertTrue(multi.waitForExistence(timeout: 5))
-        let confirm = app.buttons["nine_ball_shot_pot_confirm"]
-        let ball = app.buttons["nine_ball_shot_ball_1"]
-        let scores = (0..<2).map { player in
-            app.staticTexts.matching(identifier: "nine_ball_shot_player_\(player)").matching(zero).firstMatch
-        }
-        for score in scores { XCTAssertTrue(score.exists, app.debugDescription) }
+        let confirm = app.buttons["nine_shot_ok"]
+        let ball = app.buttons["nine_shot_ball_1"]
+        XCTAssertTrue(ball.waitForExistence(timeout: 5))
+        for score in scores { XCTAssertEqual(score.label, "0") }
         let initialFrames = scores.map(\.frame)
         let initialBallCenterY = ball.frame.midY
 
-        multi.tap()
         XCTAssertFalse(confirm.exists)
         ball.tap()
         XCTAssertTrue(confirm.isHittable)
@@ -965,18 +961,29 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertFalse(confirm.exists)
         XCTAssertEqual(scores.map(\.frame), initialFrames)
 
-        app.buttons["nine_ball_shot_correct"].tap()
-        let title = app.staticTexts["纠正击球人"]
-        let target = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "nine_ball_shot_correct_")).firstMatch
+        scores[1].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let title = app.staticTexts["更正持杆人"]
+        let target = app.buttons["nine_shot_correct_1"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         XCTAssertTrue(target.isHittable)
         XCTAssertEqual(title.frame.midX, target.frame.midX, accuracy: 0.5)
+        target.tap()
+
+        ball.tap()
+        confirm.tap()
+        XCTAssertFalse(ball.isEnabled)
+        app.buttons["scoreboard_menu_button"].tap()
+        let undo = app.buttons["scoreboard_menu_action_undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        undo.tap()
+        XCTAssertTrue(ball.isEnabled)
     }
 
     func testNineBallThreeAndFourPlayersCanSwitchToPortraitAndScore() {
         for playerCount in 3...4 {
             let app = launchChineseApp()
             openSetupCatalogCardByScrolling("nine_ball", in: app)
+            app.buttons["民间追分"].tap()
             let countLabel = NSPredicate(format: "label MATCHES %@", "\(playerCount) *人")
             let count = app.buttons.matching(countLabel).firstMatch
             XCTAssertTrue(count.waitForExistence(timeout: 5))
@@ -991,6 +998,7 @@ final class MainFlowUITests: XCTestCase {
             XCTAssertTrue(count.isHittable)
             count.tap()
             XCTAssertTrue(count.isSelected)
+            setNineBallShotTracking(false, in: app)
             app.buttons["nine_ball_setup_start"].tap()
 
             let player = app.descendants(matching: .any)["nine_ball_player_0_tile"].firstMatch
@@ -1056,6 +1064,15 @@ final class MainFlowUITests: XCTestCase {
             XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landscape, object: nil)], timeout: 20), .completed)
             app.terminate()
         }
+    }
+
+    private func setNineBallShotTracking(_ enabled: Bool, in app: XCUIApplication) {
+        let tracking = app.switches["nine_ball_shot_enabled"]
+        let setupForm = app.scrollViews.firstMatch
+        for _ in 0..<4 where !tracking.isHittable { setupForm.swipeUp() }
+        XCTAssertTrue(tracking.isHittable)
+        if (tracking.value as? String == "1") != enabled { tracking.tap() }
+        XCTAssertEqual(tracking.value as? String, enabled ? "1" : "0")
     }
 
     func testHomeCastEntryOpensConnectionGuide() {
@@ -3830,28 +3847,13 @@ final class WebViewResilienceUITests: XCTestCase {
 
 @MainActor
 final class FirstRunScoreboardUITests: XCTestCase {
-    func testSportSelectionPracticeUndoAndHome() {
+    func testCleanInstallBypassesOnboardingToHome() {
         let app = XCUIApplication()
         app.launchArguments = ["-UITestFirstRun", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        let next = app.buttons["onboarding_continue"]
-        XCTAssertTrue(next.waitForExistence(timeout: 12))
-        next.tap()
-        XCTAssertFalse(next.isEnabled)
-        app.buttons["onboarding_sport_tennis"].tap()
-        app.buttons["onboarding_sport_badminton"].tap()
-        next.tap()
-        let undo = app.buttons["onboarding_demo_undo"]
-        XCTAssertFalse(undo.isEnabled)
-        app.buttons["onboarding_demo_side_0"].tap()
-        XCTAssertTrue(undo.isEnabled)
-        undo.tap()
-        XCTAssertFalse(undo.isEnabled)
-        next.tap()
-        XCTAssertTrue(app.staticTexts["Your scoreboard is ready"].waitForExistence(timeout: 3))
-        next.tap()
-        if app.buttons["onboarding_continue_free"].waitForExistence(timeout: 2) { app.buttons["onboarding_continue_free"].tap() }
         XCTAssertTrue(app.buttons["home_quick_start_primary"].waitForExistence(timeout: 12))
+        XCTAssertFalse(app.buttons["onboarding_continue"].exists)
+        XCTAssertFalse(app.buttons["onboarding_skip"].exists)
     }
 }
 

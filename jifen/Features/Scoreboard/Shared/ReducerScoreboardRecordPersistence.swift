@@ -16,6 +16,8 @@ struct ScoreSessionRecordCheckpoint: Codable, Equatable {
     /// Optional keeps checkpoints written before this field backward-compatible.
     var presentationFlags: [String: Bool]? = nil
     var basketballClockTicks: Int? = nil
+    var replacedActionLogEntry: String? = nil
+    var replacedDetailedAction: DetailedScoreAction? = nil
 }
 
 struct ScoreSessionRecordContext: Codable, Equatable {
@@ -87,11 +89,23 @@ struct ScoreSessionRecordContext: Codable, Equatable {
         ))
     }
 
+    mutating func preserveReplacedActionForUndo() {
+        guard let index = undoCheckpoints.indices.last else { return }
+        undoCheckpoints[index].replacedActionLogEntry = actionLog.last
+        undoCheckpoints[index].replacedDetailedAction = detailedActions.last
+    }
+
     @discardableResult
     mutating func restoreLastUndoCheckpoint() -> Bool {
         guard let checkpoint = undoCheckpoints.popLast() else { return false }
         actionLog = Array(actionLog.prefix(max(0, checkpoint.actionLogCount)))
         detailedActions = Array(detailedActions.prefix(max(0, checkpoint.detailedActionsCount)))
+        if let entry = checkpoint.replacedActionLogEntry, let index = actionLog.indices.last {
+            actionLog[index] = entry
+        }
+        if let action = checkpoint.replacedDetailedAction, let index = detailedActions.indices.last {
+            detailedActions[index] = action
+        }
         actionCount = max(0, checkpoint.actionCount)
         completedSetScores = Array(completedSetScores.prefix(max(0, checkpoint.completedSetScoresCount)))
         basketballClockTicks = checkpoint.basketballClockTicks

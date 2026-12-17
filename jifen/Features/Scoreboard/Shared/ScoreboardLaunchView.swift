@@ -188,6 +188,9 @@ struct ScoreboardLaunchView: View {
     @State private var openingCourtSettled = false
     /// 入口会在 onSetupConsumed 后清空表单。保留这局的单双打选项，避免重绘时退回单打。
     @State private var rallySetup: SportsSetupResult?
+    /// 三人台球路由在首次进入时锁定：Setup 确认后 onSetupConsumed 会清空父级 setupResult，
+    /// 若每次重绘都重新判定，会退回到双人抢局计分板。
+    @State private var threePoolRouteEnabled: Bool
     @State private var scoreboardSurfaceGeneration = 0
 
     init(
@@ -203,6 +206,7 @@ struct ScoreboardLaunchView: View {
         self.gameType = gameType
         self.setupResult = setupResult
         _rallySetup = State(initialValue: [.pingpong, .pickleball, .badminton].contains(gameType) ? setupResult : nil)
+        _threePoolRouteEnabled = State(initialValue: gameType == .eightBall && ThreePoolRouting.isThreePool(setupResult: setupResult, resumeSessionId: initialResumeSessionId))
         self.initialResumeSessionId = initialResumeSessionId
         self.exactScoreCoreGameType = exactScoreCoreGameType
         self.automaticallyShowsUsageHint = automaticallyShowsUsageHint
@@ -342,7 +346,7 @@ struct ScoreboardLaunchView: View {
             case .billiards:
                 BilliardsScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
             case .eightBall:
-                if ThreePoolRouting.isThreePool(setupResult: setupResult, resumeSessionId: initialResumeSessionId) {
+                if threePoolRouteEnabled {
                     ThreePoolScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
                 } else {
                     EightBallScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)

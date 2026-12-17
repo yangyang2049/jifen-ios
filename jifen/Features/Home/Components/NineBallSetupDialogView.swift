@@ -6,6 +6,40 @@ func nineBallText(_ key: String, _ fallback: String) -> String {
     NSLocalizedString(key, value: fallback, comment: "Nine-ball rules")
 }
 
+enum NineBallShotAccess {
+    private static var defaults: UserDefaults {
+        UserDefaults(suiteName: "nine_ball_local") ?? .standard
+    }
+    static func remaining() -> Int {
+        if defaults.object(forKey: "remaining") != nil { return min(3, max(0, defaults.integer(forKey: "remaining"))) }
+        return 3
+    }
+    static func lastSize() -> Int {
+        let size = defaults.integer(forKey: "size")
+        return [4, 6, 9].contains(size) ? size : 9
+    }
+    @MainActor static func initial(preset: Int?) -> Int? {
+        if !SessionStore.shared.isVIP && remaining() == 0 { return nil }
+        if let preset { return preset }
+        return defaults.bool(forKey: "enabled") ? lastSize() : nil
+    }
+    /// Called once on a new folk match; returns nil when the free quota is exhausted.
+    @MainActor static func start(requested: Int?) -> Int? {
+        let size = requested.flatMap { [4, 6, 9].contains($0) ? $0 : nil }
+        defaults.set(size != nil, forKey: "enabled")
+        if let size {
+            if !SessionStore.shared.isVIP {
+                let left = remaining()
+                if left == 0 { return nil }
+                defaults.set(left - 1, forKey: "remaining")
+            }
+            defaults.set(size, forKey: "size")
+            defaults.set(true, forKey: "used")
+        }
+        return size
+    }
+}
+
 extension NineBallFolkBreakRule {
     var title: String {
         switch self {
@@ -78,6 +112,8 @@ struct NineBallSetupDialogView: View {
     @State private var folk = NineBallSetupFamily.folk.preset()
     @State private var tournament = NineBallChaseConfig(ruleFamily: .tournament)
     @State private var showPenaltySettings = false
+    @State private var shotTrialRemaining = NineBallShotAccess.remaining()
+    @State private var showShotTrialUpgrade = false
     @State private var playerCount = 2
     @State private var playerNames = (1...4).map {
         String.localizedStringWithFormat(NSLocalizedString("multi_score_player_default_format", value: "Player %d", comment: ""), $0)
@@ -218,9 +254,9 @@ struct NineBallSetupDialogView: View {
                         }
                     }
                     if groupSelection == nil { ParticipantDuplicateNamesHint(names: Array(playerNames.prefix(count))) }
-                    Text(family.summaryFields.map { "\($0.title) \(config[keyPath: $0.keyPath])" }.joined(separator: " · "))
-                        .font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("nine_ball_point_summary")
+                    if family == .folk, groupSelection == nil {
+                        shotSettingCard
+                    }
                     VStack(spacing: 0) {
                         Divider()
                         HStack(spacing: 12) {
@@ -242,45 +278,18 @@ struct NineBallSetupDialogView: View {
                             }.buttonStyle(.plain).accessibilityIdentifier("nine_ball_adjust")
                                 .accessibilityValue(expanded ? "expanded" : "collapsed")
                         }
-                        if expanded { adjustments }
-                    }
-                    if family != .tournament {
-                        VStack(spacing: 0) {
-                            Divider()
-                            NineBallPenaltySettingRow {
-                                focusedInput = nil
-                                showPenaltySettings = true
-                            }
-                            if family == .folk, groupSelection == nil {
-                                Divider()
-                                VStack(alignment: .leading, spacing: 8) {
-                                    HStack(spacing: 8) {
-                                        Text(nineBallText("nine_ball_shot_mode", "Shot tracking"))
-                                            .font(.system(size: 14)).foregroundStyle(Theme.textPrimary)
-                                        Spacer(minLength: 4)
-                                        Toggle("", isOn: Binding(get: { folk.shotBallCount != nil }, set: { enabled in
-                                            folk.shotBallCount = enabled ? 9 : nil
-                                        })).labelsHidden().tint(Theme.primary)
-                                            .accessibilityIdentifier("nine_ball_shot_enabled")
-                                    }.frame(minHeight: 40)
-                                    if let size = folk.shotBallCount {
-                                        HStack(spacing: 8) {
-                                            ForEach([4, 6, 9], id: \.self) { option in
-                                                Button {
-                                                    folk.shotBallCount = option
-                                                } label: {
-                                                    Text(shotSizeTitle(option))
-                                                        .font(.system(size: 13, weight: .medium))
-                                                        .foregroundStyle(size == option ? .white : Theme.textPrimary)
-                                                        .frame(maxWidth: .infinity, minHeight: 34)
-                                                        .background(size == option ? Theme.primary : Theme.dialogControlBackground, in: Capsule())
-                                                }.buttonStyle(.plain)
-                                                    .accessibilityIdentifier("nine_ball_shot_size_\(option)")
-                                            }
-                                        }
-                                    }
-                                }.padding(.vertical, 4)
-                            }
+                        if expanded {
+                            adjustments.padding(.top, 2)
+                        } else {
+                            Text(family.summaryFields.map { "\($0.title) \(config[keyPath: $0.keyPath])" }.joined(separator: " · "))
+                                .font(.system(size: 13))
+                                .foregroundStyle(Theme.textPrimary.opacity(0.78))
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity, alignment: .center)
+                                .padding(.vertical, 10)
+                                .accessibilityIdentifier("nine_ball_point_summary")
                         }
                     }
                 }
@@ -398,6 +407,11 @@ struct NineBallSetupDialogView: View {
                 onCancel: { showPenaltySettings = false }
             )
         }
+        .sheet(isPresented: $showShotTrialUpgrade) {
+            MembershipView()
+        }
+        .onAppear { shotTrialRemaining = NineBallShotAccess.remaining() }
+        .onChange(of: family) { _, _ in shotTrialRemaining = NineBallShotAccess.remaining() }
         .sheet(isPresented: Binding(get: { activeNameIndex != nil }, set: { if !$0 { activeNameIndex = nil } })) {
             if let index = activeNameIndex {
                 CommonNameSelectorDialog(nameType: .player,
@@ -455,6 +469,12 @@ struct NineBallSetupDialogView: View {
                 }
             }
             ForEach(fields) { field in pointRow(field) }
+            if family != .tournament {
+                NineBallPenaltySettingRow {
+                    focusedInput = nil
+                    showPenaltySettings = true
+                }
+            }
             // Classic has no rack tracking: no first break, handoff, break order or rack count.
             if !family.isClassic {
                 Divider().padding(.vertical, 4)
@@ -504,6 +524,70 @@ struct NineBallSetupDialogView: View {
                 }
             }
         }.font(.system(size: 14)).foregroundStyle(Theme.textPrimary).tint(Theme.primary)
+    }
+
+    private var shotSettingCard: some View {
+        let vip = SessionStore.shared.isVIP
+        let remaining = shotTrialRemaining
+        let enabled = folk.shotBallCount != nil
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(nineBallText("nine_ball_shot_mode", "Shot tracking"))
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Theme.textPrimary)
+                    Text(vip
+                         ? nineBallText("nine_ball_vip_unlimited", "会员不限次数")
+                         : remaining > 0
+                            ? String(format: nineBallText("nine_shot_log_remaining", "免费试用（剩余 %d 次）"), remaining)
+                            : nineBallText("nine_shot_log_trial_message", "开通会员可继续使用逐杆记录。只记分仍可免费开赛。"))
+                        .font(.system(size: 11))
+                        .foregroundStyle(remaining > 0 || vip ? Theme.textSecondary : Color(hex: "FF9F93"))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 4)
+                Toggle("", isOn: Binding(get: { enabled }, set: { on in
+                    guard on else { folk.shotBallCount = nil; return }
+                    guard vip || remaining > 0 else {
+                        showShotTrialUpgrade = true
+                        return
+                    }
+                    folk.shotBallCount = NineBallShotAccess.lastSize()
+                }))
+                .labelsHidden()
+                .tint(Theme.primary)
+                .disabled(!vip && remaining == 0 && !enabled)
+                .accessibilityIdentifier("nine_ball_shot_enabled")
+            }
+            if enabled {
+                HStack(spacing: 8) {
+                    ForEach([4, 6, 9], id: \.self) { option in
+                        let selected = folk.shotBallCount == option
+                        Button {
+                            folk.shotBallCount = option
+                        } label: {
+                            Text(shotSizeTitle(option))
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(selected ? .white : Theme.textPrimary)
+                                .frame(maxWidth: .infinity, minHeight: 34)
+                                .background(selected ? Theme.primary : Theme.dialogControlBackground, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("nine_ball_shot_size_\(option)")
+                    }
+                }
+                Text(nineBallText("nine_shot_example_title", "示例：开球进 1 号、9 号可选双金；碰 9 后接力在逐杆面板确认。"))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Theme.dialogControlBackground.opacity(0.7), in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("nine_ball_shot_setting")
     }
 
     private func pointRow(_ field: NineBallPointField) -> some View {
@@ -623,6 +707,17 @@ struct NineBallSetupDialogView: View {
         guard canStart, !isSendingSetupToWatch else { return }
         let names = (0..<count).map(resolvedName)
         guard !ParticipantIdentityRules.containsDuplicatePerson(Array(validParticipantSelections.values)) else { error = identityText("already_playing", "你已在其他位置参赛"); return }
+        var shotSize: Int?
+        if family == .folk, groupSelection == nil, folk.shotBallCount != nil {
+            guard let started = NineBallShotAccess.start(requested: folk.shotBallCount) else {
+                error = nineBallText("nine_shot_log_trial_message", "开通会员可继续使用逐杆记录。只记分仍可免费开赛。")
+                showShotTrialUpgrade = true
+                shotTrialRemaining = NineBallShotAccess.remaining()
+                return
+            }
+            shotSize = started
+            shotTrialRemaining = NineBallShotAccess.remaining()
+        }
         var result = SportsSetupResult(team1Name: names[0], team2Name: names[1], team3Name: names.count > 2 ? names[2] : nil,
             team4Name: names.count > 3 ? names[3] : nil, nineBallBigGold: config.bigGold, nineBallSmallGold: config.smallGold,
             nineBallGoldenNine: config.goldenNine, nineBallNormalWin: config.normalWin, nineBallBallInHand: config.ballInHand, nineBallFoul: config.foul,
@@ -631,7 +726,7 @@ struct NineBallSetupDialogView: View {
             nineBallHandoffEnabled: config.handoffEnabled, nineBallThirdFoul: config.thirdFoul, nineBallBreakRule: config.breakRule.rawValue,
             nineBallTotalRacks: config.totalRacks,
             nineBallPenaltyRules: family == .tournament ? nil : (config.penaltyRules ?? .default).normalized,
-            nineBallShotBallCount: family == .folk && groupSelection == nil ? config.shotBallCount : nil,
+            nineBallShotBallCount: shotSize,
             nineBallRuleVersion: family.ruleVersion, playerCount: count, playerNames: names)
         result.participantSelections = validParticipantSelections.isEmpty ? nil : validParticipantSelections
 

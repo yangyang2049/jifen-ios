@@ -79,6 +79,10 @@ extension NineBallChaseReducer {
         } else {
             next.currentShooter = receiver
         }
+        if let table = state.table {
+            next.table = kind.endsRack ? NineBallShotTable(size: table.size)
+                : table.play(player: player, balls: [], changeTurn: true, countsAsShot: kind == .foul)
+        }
         return .init(state: next, events: [
             .chaseTransferred(player: player, kind: kind, deltas: deltas, payer: resolvedPayer,
                               continuePlayer: receiver, roundBefore: state.roundNumber,
@@ -138,10 +142,231 @@ extension NineBallChaseReducer {
         for index in players { next.playerPoints[index] += deltas[index] }
         next.playerCounts[player][foulIndex] += 1
         next.currentShooter = nextShooter
+        if let table = state.table {
+            next.table = table.play(player: player, balls: [], changeTurn: true, countsAsShot: true)
+        }
         return .init(state: next, events: [
             .chaseTransferred(player: player, kind: .foul, deltas: deltas, payer: player,
                               continuePlayer: nextShooter, roundBefore: state.roundNumber,
                               breakerBefore: state.breakerPlayer, nextBreaker: next.breakerPlayer)
         ])
+    }
+}
+
+
+extension NineBallChaseReducer {
+    private func chaseKind(for kind: NineBallShotKind) -> NineBallChaseKind? {
+        switch kind {
+        case .bigGold: .bigGold
+        case .smallGold: .smallGold
+        case .goldenNine: .goldenNine
+        case .normalWin: .normalWin
+        case .foul: .foul
+        case .handoff: .handoff
+        case .pot, .miss, .correct: nil
+        }
+    }
+
+    private func isValidCustomPenalty(
+        state: NineBallChaseState, kind: NineBallShotKind, player: Int,
+        amount: Int?, receiver: NineBallPenaltyReceiver?, blackNine: Bool
+    ) -> Bool {
+        guard let amount else { return true }
+        let count = state.playerCount
+        return kind == .foul && (0...99).contains(amount) && !state.isTournament
+            && (0..<count).contains(player) && receiver != nil
+            && !(receiver == .opposite && count != 4)
+            && !(blackNine && state.ruleVersion >= 2 && player != state.breakerPlayer)
+    }
+
+    /// Port of Android `NineBallChaseReducer.applyTransfer` with shot table support.
+    func shotTransfer(
+        state: NineBallChaseState, player: Int, kind: NineBallShotKind,
+        payer: Int?, continuePlayer: Int?, shotBalls: [Int]?, joinPrevious: Bool,
+        penaltyAmount: Int?, penaltyReceiver: NineBallPenaltyReceiver?, penaltyName: String?,
+        blackNine: Bool, overrideShotWin: Bool, roundNumber: Int, breakerPlayer: Int
+    ) -> ReduceResult<NineBallChaseState, NineBallChaseEvent> {
+        func reject(_ reason: String) -> ReduceResult<NineBallChaseState, NineBallChaseEvent> {
+            .rejected(state: state, reason: reason)
+        }
+        guard state.ruleVersion == 2 || state.ruleVersion == 3 else {
+            return reject("Unsupported nine-ball rule version")
+        }
+        guard roundNumber == state.roundNumber, breakerPlayer == state.breakerPlayer else {
+            return reject("Rack context changed")
+        }
+        let count = state.playerCount
+        guard isValidCustomPenalty(state: state, kind: kind, player: player, amount: penaltyAmount,
+                                   receiver: penaltyReceiver, blackNine: blackNine) else {
+            return reject("Invalid penalty")
+        }
+        guard (0..<count).contains(player) else { return reject("Invalid player") }
+        guard (0..<count).contains(state.breakerPlayer) else { return reject("Invalid breaker") }
+
+        let selected = shotBalls ?? []
+        let endsRound = kind.isWin
+        if overrideShotWin && (!endsRound || !selected.contains(9)) {
+            return reject("Invalid shot result")
+        }
+        var table = state.table
+        if joinPrevious {
+            guard let current = table, let before = current.beforeLastPot(player: player) else {
+                return reject("Rack context changed")
+            }
+            let joined = (current.lastPot ?? []) + [9]
+            let also = before.nineOrigin.flatMap { joined.contains($0) ? nil : $0 }
+            if kind == .foul && !blackNine { return reject("Rack context changed") }
+            if selected != joined && (also == nil || selected != joined + [also!]) {
+                return reject("Rack context changed")
+            }
+            table = before
+        }
+        let balls = kind == .foul ? selected.filter { $0 != 9 } : selected
+        if shotBalls != nil {
+            guard let table else { return reject("Rack context changed") }
+            let shooter = state.currentShooter ?? state.breakerPlayer
+            guard player == shooter,
+                  Set(selected).count == selected.count,
+                  selected.allSatisfy({ table.numbers.contains($0) && table.owners[$0 - 1] < 0 }),
+                  !(balls.contains(9) && (!endsRound || (!overrideShotWin && table.winKind(balls: balls) != kind.rawValue))),
+                  !(!balls.isEmpty && !balls.contains(9) && kind != .pot && kind != .foul) else {
+                return reject("Rack context changed")
+            }
+            if kind == .pot || kind == .miss || kind == .correct {
+                let target: Int
+                switch kind {
+                case .miss:
+                    target = (player + 1) % count
+                case .correct:
+                    guard let continuePlayer, (0..<count).contains(continuePlayer),
+                          continuePlayer != player else { return reject("Invalid shooter") }
+                    target = continuePlayer
+                default:
+                    guard !balls.isEmpty else { return reject("Missing ball") }
+                    target = player
+                }
+                var next = state
+                next.table = table.play(player: player, balls: balls, changeTurn: kind == .miss,
+                                        countsAsShot: kind != .correct)
+                next.breakerPlayer = (kind == .correct && table.shots == 0) ? target : state.breakerPlayer
+                next.currentShooter = target
+                return .init(state: next, events: [
+                    .shotApplied(player: player, kind: kind, balls: balls, continuePlayer: target,
+                                 roundBefore: state.roundNumber, breakerBefore: state.breakerPlayer,
+                                 nextBreaker: next.breakerPlayer, endsRound: false)
+                ])
+            }
+        }
+        guard let chaseKind = chaseKind(for: kind), chaseKind != .ballInHand else {
+            return reject("Unknown event")
+        }
+        if let payer, !(0..<count).contains(payer) { return reject("Invalid payer") }
+        if let continuePlayer, !(0..<count).contains(continuePlayer) { return reject("Invalid next player") }
+        let value = chaseKind == .handoff ? 0 : (penaltyAmount ?? chaseValue(chaseKind, config: state.config))
+        let minimumValue = (chaseKind == .foul && penaltyAmount == 0) ? 0 : 1
+        if chaseKind != .handoff && !(minimumValue...99).contains(value) { return reject("Invalid point value") }
+
+        var deltas = Array(repeating: 0, count: 4)
+        var resolvedPayer: Int?
+        var continuing: Int?
+        var effectiveBreaker = state.breakerPlayer
+        func nextSeat(_ index: Int) -> Int { (index + 1) % count }
+        func transfer(_ from: Int, _ to: Int) {
+            deltas[from] -= value
+            deltas[to] += value
+        }
+        switch chaseKind {
+        case .bigGold:
+            guard player == state.breakerPlayer else { return reject("Big gold requires the rack breaker") }
+            for other in 0..<count where other != player { transfer(other, player) }
+        case .goldenNine:
+            for other in 0..<count where other != player { transfer(other, player) }
+        case .smallGold:
+            if state.config.smallGoldAllPay {
+                for other in 0..<count where other != player { transfer(other, player) }
+            } else {
+                let paying = payer ?? state.breakerPlayer
+                guard paying != player else { return reject("Small gold winner cannot be the rack breaker; correct the breaker") }
+                resolvedPayer = paying
+                effectiveBreaker = paying
+                transfer(paying, player)
+            }
+        case .normalWin:
+            let paying = payer ?? (player + count - 1) % count
+            guard paying != player else { return reject("Payer cannot be the winner") }
+            resolvedPayer = paying
+            transfer(paying, player)
+        case .foul:
+            resolvedPayer = player
+            continuing = nextSeat(player)
+            let recipient = penaltyAmount == nil ? NineBallPenaltyReceiver.next : (penaltyReceiver ?? .next)
+            switch recipient {
+            case .all:
+                for other in 0..<count where other != player { transfer(player, other) }
+            case .prev:
+                transfer(player, (player + count - 1) % count)
+            case .opposite:
+                guard count == 4 else { return reject("Invalid penalty") }
+                transfer(player, (player + 2) % count)
+            case .next:
+                transfer(player, continuing!)
+            }
+        case .handoff:
+            if state.ruleVersion == 3 && !state.config.handoffEnabled {
+                return reject("Handoff disabled")
+            }
+            continuing = continuePlayer ?? (count == 2 ? nextSeat(player) : nil)
+            guard let continuing, continuousInRange(continuing, count), continuing != player else {
+                return reject("Select another player to continue")
+            }
+        case .ballInHand:
+            return reject("Unsupported legacy event")
+        }
+        guard deltas.reduce(0, +) == 0 else { return reject("Unbalanced transfer") }
+        let nextBreaker: Int
+        if !endsRound {
+            nextBreaker = state.breakerPlayer
+        } else {
+            let rule = state.config.effectiveFolkBreakRule
+            let retains = rule == .winner || (rule == .goldOnly && (chaseKind == .bigGold || chaseKind == .goldenNine))
+            nextBreaker = retains ? player : nextSeat(player)
+        }
+        var next = state
+        for index in 0..<count { next.playerPoints[index] += deltas[index] }
+        guard let kindIndex = NineBallChaseKind.allCases.firstIndex(of: chaseKind) else {
+            return reject("Invalid event kind")
+        }
+        next.playerCounts[player][kindIndex] += 1
+        if endsRound {
+            next.roundNumber = max(1, state.roundNumber) + 1
+            next.breakerPlayer = nextBreaker
+            next.currentShooter = nextBreaker
+        } else {
+            next.currentShooter = continuing
+        }
+        if let table {
+            next.table = endsRound ? NineBallShotTable(size: table.size)
+                : table.play(player: player, balls: balls, changeTurn: true, countsAsShot: chaseKind == .foul)
+        }
+        return .init(state: next, events: [
+            .shotTransferred(player: player, kind: kind, deltas: deltas, payer: resolvedPayer,
+                             continuePlayer: continuing, roundBefore: max(1, state.roundNumber),
+                             breakerBefore: effectiveBreaker, nextBreaker: nextBreaker,
+                             endsRound: endsRound, penaltyName: penaltyName)
+        ])
+    }
+
+    private func continuousInRange(_ index: Int, _ count: Int) -> Bool { (0..<count).contains(index) }
+
+    private func chaseValue(_ kind: NineBallChaseKind, config: NineBallChaseConfig) -> Int {
+        switch kind {
+        case .bigGold: config.bigGold
+        case .smallGold: config.smallGold
+        case .goldenNine: config.goldenNine
+        case .normalWin: config.normalWin
+        case .ballInHand: config.ballInHand
+        case .foul: config.foul
+        case .handoff: 0
+        }
     }
 }

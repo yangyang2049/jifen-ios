@@ -418,6 +418,56 @@ public enum ScoreActionProjector {
                     participants: participants, timestamp: timestamp,
                     operationPayload: kind == .foul ? penaltyName : nil
                 )
+            case .shotApplied(let player, let kind, let balls, let continuePlayer, let roundBefore, _, let nextBreaker, let endsRound):
+                return action(
+                    kind == .miss || kind == .correct ? .stateChanged : .scoreChanged,
+                    code: "nine_shot_\(kind.rawValue)",
+                    side: player < 2 ? (player == 0 ? .left : .right) : nil,
+                    scores: (
+                        state.playerPoints.indices.contains(0) ? state.playerPoints[0] : 0,
+                        state.playerPoints.indices.contains(1) ? state.playerPoints[1] : 0
+                    ),
+                    roundNumber: roundBefore,
+                    participants: participants, timestamp: timestamp,
+                    operationPayload: Self.nineBallShotPayload([
+                        "chaseEventKind": kind.rawValue,
+                        "chaseShotBalls": balls,
+                        "chaseContinuePlayer": continuePlayer as Any,
+                        "chaseBreakerPlayer": nextBreaker,
+                        "chaseEndsRound": endsRound
+                    ])
+                )
+            case .shotTransferred(let player, let kind, let deltas, let payer, let continuePlayer, let roundBefore, let breakerBefore, let nextBreaker, let endsRound, let penaltyName):
+                let ownDelta = deltas.indices.contains(player) ? deltas[player] : 0
+                let effectiveDelta: Int = {
+                    if kind == .handoff { return 0 }
+                    if ownDelta != 0 { return ownDelta }
+                    if let continuePlayer, deltas.indices.contains(continuePlayer) { return deltas[continuePlayer] }
+                    return ownDelta
+                }()
+                let type: DetailedScoreActionType = kind == .handoff
+                    ? .stateChanged
+                    : (kind == .foul ? .foul : .scoreChanged)
+                return action(
+                    type, code: "nine_ball_\(kind.rawValue)",
+                    side: player < 2 ? (player == 0 ? .left : .right) : nil,
+                    scores: (
+                        state.playerPoints.indices.contains(0) ? state.playerPoints[0] : 0,
+                        state.playerPoints.indices.contains(1) ? state.playerPoints[1] : 0
+                    ),
+                    delta: kind == .handoff ? nil : effectiveDelta, roundNumber: roundBefore,
+                    participants: participants, timestamp: timestamp,
+                    operationPayload: Self.nineBallShotPayload([
+                        "chaseEventKind": kind.rawValue,
+                        "chasePlayerDeltas": deltas,
+                        "chasePayerPlayer": payer as Any,
+                        "chaseContinuePlayer": continuePlayer as Any,
+                        "chaseBreakerPlayer": breakerBefore,
+                        "chaseNextBreakerPlayer": nextBreaker,
+                        "chaseEndsRound": endsRound,
+                        "chasePenaltyName": penaltyName as Any
+                    ])
+                )
             case .breakerChanged:
                 return action(
                     .stateChanged, code: "nine_ball_breaker_changed",
@@ -662,6 +712,15 @@ public enum ScoreActionProjector {
     }
 
     /// 详细动作构造（共享字段映射口径）。
+    static func nineBallShotPayload(_ fields: [String: Any?]) -> String? {
+        var object: [String: Any] = [:]
+        for (key, value) in fields {
+            if let value { object[key] = value }
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
     public static func action(
         _ type: DetailedScoreActionType,
         code: String,

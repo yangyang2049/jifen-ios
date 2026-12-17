@@ -299,6 +299,69 @@ final class ScoreboardRecordV4Tests: XCTestCase {
         XCTAssertEqual(ScoreboardRecordSummary(from: record).competitionDisplayName, record.competitionDisplayName)
     }
 
+    func testNineBallLegacyTwoPlayerFoulOnlyCreditsOpponentWithEvidence() throws {
+        func legacyEvent(scores: [Int], scoreChange: Int, payload: String) throws -> NineChaseEvent {
+            var record = makeRecord(gameType: .nineBall)
+            record.extraData = ["chaseRuleVersion": AnyCodable(1)]
+            record.detailedActions = [
+                DetailedScoreAction(
+                    type: .foul, team: .team1, scores: scores, scoreChange: scoreChange,
+                    operationPayload: payload
+                )
+            ]
+            let view = try XCTUnwrap(NineBallChaseRecordViewData.build(record))
+            XCTAssertTrue(view.scenario == .legacy)
+            return try XCTUnwrap(view.timeline.first)
+        }
+
+        // 无犯规模式与对手增分证据：保留犯规者，不把正值记到任何人
+        let unknown = try legacyEvent(
+            scores: [3, 0], scoreChange: 3,
+            payload: #"{"chaseEventKind":"foul","chasePenaltyName":"旧版罚分"}"#
+        )
+        XCTAssertEqual(unknown.kind, "foul")
+        XCTAssertEqual(unknown.actor, 0)
+        XCTAssertEqual(unknown.receiver, -1)
+        XCTAssertTrue(unknown.delta.isEmpty)
+        XCTAssertNil(unknown.amount)
+
+        // 明确 opponent_bonus：记给对手
+        let opponent = try legacyEvent(
+            scores: [0, 3], scoreChange: 3,
+            payload: #"{"chaseEventKind":"foul","chaseFoulMode":"opponent_bonus"}"#
+        )
+        XCTAssertEqual(opponent.actor, 0)
+        XCTAssertEqual(opponent.receiver, 1)
+        XCTAssertEqual(opponent.delta, [0, 3])
+        XCTAssertEqual(opponent.amount, 3)
+
+        // 旧记录无模式，但快照显示只有对手增分：记给对手
+        let evidence = try legacyEvent(
+            scores: [0, 3], scoreChange: 3,
+            payload: #"{"chaseEventKind":"foul"}"#
+        )
+        XCTAssertEqual(evidence.actor, 0)
+        XCTAssertEqual(evidence.receiver, 1)
+        XCTAssertTrue(evidence.delta.isEmpty)
+        XCTAssertEqual(evidence.amount, 3)
+    }
+
+    func testUndoJoinedNineBallShotRestoresOriginalLogEntry() throws {
+        let pot = DetailedScoreAction(type: .scoreChanged, team: .team1, operationCode: "nine_ball_shot_pot")
+        let joined = DetailedScoreAction(type: .scoreChanged, team: .team1, operationCode: "nine_ball_transfer_big_gold")
+        var context = ScoreSessionRecordContext(actionLog: ["pot"], detailedActions: [pot])
+        context.pushUndoCheckpoint()
+        context.preserveReplacedActionForUndo()
+        context.actionLog = ["combined"]
+        context.detailedActions = [joined]
+
+        var restored = try XCTUnwrap(ScoreSessionRecordContext.decode(context.encoded))
+        XCTAssertTrue(restored.restoreLastUndoCheckpoint())
+        XCTAssertEqual(restored.actionLog, ["pot"])
+        XCTAssertEqual(restored.detailedActions, [pot])
+        XCTAssertEqual(restored.actionCount, 1)
+    }
+
     func testThreePoolStatisticsRestoreRotationPairings() throws {
         var record = makeRecord(gameType: .eightBall)
         let match = RotationMatch(id: record.id, start: 0, names: ["A", "B", "C"])

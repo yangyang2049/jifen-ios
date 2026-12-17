@@ -756,6 +756,9 @@ extension ScoreboardRecord {
     }
 
     var competitionDisplayName: String {
+        if gameType == .eightBall, let name = ThreePoolRecordDecoder.displayName(extraData: extraData) {
+            return name
+        }
         let name = resolvedScoreCoreGameType?.scoreboardDisplayName ?? gameType.displayName
         guard gameType == .nineBall,
               let mode = NineBallRecordReplay.shotMode(extraData: extraData, configuration: projectConfiguration) else {
@@ -890,6 +893,9 @@ extension ScoreboardRecordSummary {
     }
 
     var competitionDisplayName: String {
+        if gameType == .eightBall, let name = ThreePoolRecordDecoder.displayName(extraData: extraData) {
+            return name
+        }
         let name = resolvedScoreCoreGameType?.scoreboardDisplayName ?? gameType.displayName
         guard gameType == .nineBall,
               let mode = NineBallRecordReplay.shotMode(extraData: extraData, configuration: projectConfiguration) else {

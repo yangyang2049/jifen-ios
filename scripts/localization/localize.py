@@ -76,6 +76,7 @@ SENTENCE_FRAGMENT_KEYS = {
     "doudizhu_winner_separator",
     "group_ranking_me_suffix",
     "group_copy_ranking_me_suffix",
+    "trio_name_sep",
 }
 # Web translation providers return several candidates separated by " | " when they are
 # unsure. The separator survives into the draft (measured on 1,306 Odia rows, including

@@ -50,6 +50,80 @@ public struct NineBallShot: Codable, Equatable, Sendable {
     }
 }
 
+/// Authoritative per-rack shot table, ported from Android `NineShotTable`.
+/// The owner of ball n is stored at index n - 1, or -1 while still on the table.
+public struct NineBallShotTable: Codable, Equatable, Sendable {
+    public var size: Int
+    public var owners: [Int]
+    public var shots: Int
+    public var opening: Bool
+    public var smallGold: Bool
+    public var lastPot: [Int]?
+
+    public init(
+        size: Int,
+        owners: [Int] = Array(repeating: -1, count: 9),
+        shots: Int = 0,
+        opening: Bool = true,
+        smallGold: Bool = false,
+        lastPot: [Int]? = nil
+    ) {
+        self.size = size
+        self.owners = owners
+        self.shots = shots
+        self.opening = opening
+        self.smallGold = smallGold
+        self.lastPot = lastPot
+    }
+
+    public static func start(_ size: Int?) -> Self? {
+        guard let size, size == 4 || size == 6 || size == 9 else { return nil }
+        return Self(size: size)
+    }
+
+    public var numbers: [Int] { Array(1..<size) + [9] }
+    public var signedBalls: [Int] { numbers.map { owners[$0 - 1] < 0 ? $0 : -$0 } }
+    public var nineOrigin: Int? {
+        if opening && shots == 0 { return nil }
+        guard let first = numbers.first(where: { owners[$0 - 1] < 0 }), first != 9 else { return nil }
+        return first
+    }
+
+    /// Preview a combined stroke without mutating the table or its undo history.
+    public func beforeLastPot(player: Int) -> Self? {
+        guard let balls = lastPot, shots > 0, !balls.isEmpty,
+              balls.allSatisfy({ (1...8).contains($0) && owners[$0 - 1] == player }) else { return nil }
+        var copy = self
+        copy.owners = owners.enumerated().map { index, owner in balls.contains(index + 1) ? -1 : owner }
+        copy.shots -= 1
+        copy.lastPot = nil
+        return copy
+    }
+
+    public func winKind(balls: [Int]) -> String {
+        guard balls.contains(9) else { return "normal_win" }
+        if opening && shots == 0 { return "golden_nine" }
+        if numbers.contains(where: { owners[$0 - 1] < 0 && !balls.contains($0) }) { return "normal_win" }
+        if opening { return "big_gold" }
+        if smallGold { return "small_gold" }
+        return "normal_win"
+    }
+
+    public func play(player: Int, balls: [Int], changeTurn: Bool, countsAsShot: Bool) -> Self {
+        var copy = self
+        for index in 0..<min(9, owners.count) where balls.contains(index + 1) {
+            copy.owners[index] = player
+        }
+        copy.shots += countsAsShot ? 1 : 0
+        copy.opening = opening && !changeTurn
+        copy.lastPot = (!changeTurn && countsAsShot && !balls.isEmpty && !balls.contains(9)) ? balls : nil
+        copy.smallGold = changeTurn
+            ? (copy.shots > 0 && copy.owners[0] < 0 && copy.owners[8] < 0)
+            : smallGold
+        return copy
+    }
+}
+
 public struct NineBallTable: Equatable, Sendable {
     public var rack: Int
     public var breaker: Int

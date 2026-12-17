@@ -180,9 +180,14 @@ struct ScoreboardRecordDetailPage: View {
     private func recordContent(_ record: ScoreboardRecord) -> some View {
         let presentation = ScoreboardRecordPresentation(record: record)
         let nineBallRecap = NineBallRecordReplay(record)
+        let nineBallView = NineBallChaseRecordViewData.build(record)
+        let threePoolModel = ThreePoolRecordModel(record: record)
         return ScrollView {
             VStack(spacing: 16) {
                 overviewCard(record)
+                if let threePoolModel {
+                    ThreePoolRecordOverviewSection(model: threePoolModel)
+                }
                 playSessionTimeButton(record)
                 if let cloudRecord {
                     CloudRecordNotesCard(record: cloudRecord)
@@ -199,22 +204,38 @@ struct ScoreboardRecordDetailPage: View {
                     onToast: { recordNoteToast = $0 }
                 ) }
                 if !record.displayParticipants.isEmpty { rankingCard(record) }
-                if cloudRecord == nil || !record.actions.isEmpty || !(record.detailedActions ?? []).isEmpty || !(record.setResults ?? []).isEmpty {
+                if threePoolModel != nil || cloudRecord == nil || !record.actions.isEmpty || !(record.detailedActions ?? []).isEmpty || !(record.setResults ?? []).isEmpty {
                     switch presentation.detailLayout {
                     case .standard:
-                        if presentation.canShowTrend, nineBallRecap == nil {
-                            trendCard(record: record, tabs: presentation.trendTabs)
-                        }
-                        detailModePicker
-                        if mode == .recap, let replay = nineBallRecap {
-                            nineBallReplay(replay)
-                        } else {
-                            recordSectionPicker(presentation.recap)
+                        if let threePoolModel {
+                            detailModePicker
                             if mode == .recap {
-                                threePoolStatistics(record)
-                                recapCard(record: record, sections: visibleRecordSections(presentation.recap))
+                                ThreePoolRecordRecapSection(model: threePoolModel)
                             } else {
-                                timelineCard(record: record, sections: visibleRecordSections(presentation.timelineSections))
+                                ThreePoolRecordTimelineSection(model: threePoolModel)
+                            }
+                        } else {
+                                if presentation.canShowTrend, nineBallRecap == nil, nineBallView == nil {
+                                trendCard(record: record, tabs: presentation.trendTabs)
+                            }
+                            detailModePicker
+                                if let nineBallView, !nineBallView.racks.isEmpty || !nineBallView.timeline.isEmpty {
+                                    NineBallChaseRecordSectionView(
+                                        record: record,
+                                        viewData: nineBallView,
+                                        recap: mode == .recap,
+                                        onOpenTimeline: { mode = .timeline }
+                                    )
+                                } else if mode == .recap, let replay = nineBallRecap {
+                                nineBallReplay(replay)
+                            } else {
+                                recordSectionPicker(presentation.recap)
+                                if mode == .recap {
+                                    threePoolStatistics(record)
+                                    recapCard(record: record, sections: visibleRecordSections(presentation.recap))
+                                } else {
+                                    timelineCard(record: record, sections: visibleRecordSections(presentation.timelineSections))
+                                }
                             }
                         }
                     case .multiScoreTimeline:

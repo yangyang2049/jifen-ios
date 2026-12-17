@@ -135,6 +135,22 @@ enum ThreePoolRouting {
 
 /// 从已存记录恢复三人台球设置（供“续赛/再来一场/记录复盘”使用）。
 enum ThreePoolRecordDecoder {
+    static func displayName(extraData: [String: AnyCodable]?) -> String? {
+        switch mode(extraData: extraData) {
+        case .rotation:
+            return NSLocalizedString("rotation_title", value: "三人车轮战", comment: "")
+        case .three:
+            let title = NSLocalizedString("trio_title", value: "三人黑八", comment: "")
+            guard let rules = threeEightRules(extraData: extraData) else { return title }
+            let family = rules.five
+                ? NSLocalizedString("trio_five", value: "分组五球", comment: "")
+                : NSLocalizedString("trio_suits", value: "花色计分", comment: "")
+            return "\(title) · \(family)"
+        case .race, nil:
+            return nil
+        }
+    }
+
     static func mode(extraData: [String: AnyCodable]?) -> ThreePoolMode? {
         guard let extraData else { return nil }
         if extraData["threeEight"] != nil { return .three }
