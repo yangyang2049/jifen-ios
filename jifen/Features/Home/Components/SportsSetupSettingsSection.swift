@@ -22,7 +22,7 @@ struct SportsSetupSettingsSection: View {
     @State private var customFieldSelections: [CustomField: TextSelection] = [:]
     @FocusState private var focusedCustomField: CustomField?
     @Environment(\.layoutDirection) private var layoutDirection
-    @Environment(SessionStore.self) private var session
+    @Environment(SessionStore.self) private var session: SessionStore?
     @State private var snookerTitleRemaining = MatchTitleAccess.remaining()
     @State private var showSnookerTitleTrialGate = false
     private let numberChipSize: CGFloat = 44
@@ -644,7 +644,7 @@ struct SportsSetupSettingsSection: View {
     @ViewBuilder
     private func buildSnookerSettings() -> some View {
         let primaryPresets = [1, 3, 5, 7]
-        let titleVip = session.isVIP
+        let titleVip = session?.isVIP ?? false
         let titleAvailable = titleVip || snookerTitleRemaining > 0
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
@@ -691,7 +691,7 @@ struct SportsSetupSettingsSection: View {
             }
         }
         .onAppear { refreshSnookerTitleQuota() }
-        .onChange(of: session.isVIP) { _, _ in refreshSnookerTitleQuota() }
+        .onChange(of: session?.isVIP ?? false) { _, _ in refreshSnookerTitleQuota() }
         .matchTitleTrialGate(isPresented: $showSnookerTitleTrialGate) { granted in
             snookerTitleRemaining = MatchTitleAccess.remaining()
             draft.matchTitleEnabled = granted
@@ -700,7 +700,8 @@ struct SportsSetupSettingsSection: View {
 
     private func refreshSnookerTitleQuota() {
         snookerTitleRemaining = MatchTitleAccess.remaining()
-        if !session.isVIP && snookerTitleRemaining == 0 {
+        let isVip = session?.isVIP ?? false
+        if !isVip && snookerTitleRemaining == 0 {
             draft.matchTitleEnabled = false
         }
     }
@@ -711,7 +712,7 @@ struct SportsSetupSettingsSection: View {
             draft.matchTitleEnabled = false
             return
         }
-        if session.isVIP || snookerTitleRemaining > 0 {
+        if (session?.isVIP ?? false) || snookerTitleRemaining > 0 {
             draft.matchTitleEnabled = true
         } else {
             showSnookerTitleTrialGate = true
