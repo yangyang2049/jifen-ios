@@ -27,7 +27,10 @@ struct AccountLoginSheet: View {
     var message: String? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(SessionStore.self) private var session
-    @State private var selectedDetent: PresentationDetent = .height(440)
+    /// 初始高度按 SE2 等 667pt 高度屏幕校准，确保标题、三个登录入口与底部协议行
+    /// 在初始视图完整可见；字号放大或内容增多时仍可滚动，也可上拉到 `.large`。
+    static let compactDetentHeight: CGFloat = 500
+    @State private var selectedDetent: PresentationDetent = .height(AccountLoginSheet.compactDetentHeight)
 
     var body: some View {
         NavigationStack {
@@ -44,7 +47,7 @@ struct AccountLoginSheet: View {
                 }
             }
         }
-        .presentationDetents([.height(440), .large], selection: $selectedDetent)
+        .presentationDetents([.height(Self.compactDetentHeight), .large], selection: $selectedDetent)
         .presentationDragIndicator(.visible)
         .presentationSizing(.form)
         .accessibilityIdentifier("account_login_sheet")

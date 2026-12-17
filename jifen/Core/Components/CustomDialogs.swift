@@ -177,20 +177,26 @@ private struct CustomDialogCard<Content: View>: View {
     }
 }
 
-/// 胶囊按钮（高 48，文字 16 SemiBold）。
+/// 胶囊按钮（默认最小高 48，文字 16 SemiBold）；字号与高度随动态字体缩放，长文案可自然换行增高。
 private struct CustomDialogPillButton: View {
     let title: String
     let background: Color
     let foreground: Color
     let action: () -> Void
 
+    @ScaledMetric(relativeTo: .body) private var fontSize: CGFloat = 16
+    @ScaledMetric(relativeTo: .body) private var minimumHeight: CGFloat = 48
+
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: fontSize, weight: .semibold))
                 .foregroundColor(foreground)
-                .frame(maxWidth: .infinity)
-                .frame(height: 48)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: minimumHeight)
                 .background(Capsule().fill(background))
         }
         .buttonStyle(.plain)
@@ -223,6 +229,8 @@ struct CustomConfirmDialog: View {
     var cancelText: String? = nil
     var confirmColor: Color = customDialogConfirmRed
     var confirmForeground: Color? = nil
+    /// 操作按钮改为纵向堆叠；用于窄屏上文案较长的双按钮确认弹窗，避免横向挤压折行。
+    var stacksActionsVertically: Bool = false
     let onConfirm: () -> Void
     /// 取消按钮独立回调；未提供时与点遮罩一样走 onDismiss（安卓 dismissOnClickOutside 语义）。
     var onCancel: (() -> Void)? = nil
@@ -238,23 +246,36 @@ struct CustomConfirmDialog: View {
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 24)
 
-                HStack(spacing: 16) {
-                    if let cancelText {
-                        CustomDialogPillButton(
-                            title: cancelText,
-                            background: Theme.controlBackground,
-                            foreground: Theme.textPrimary,
-                            action: onCancel ?? onDismiss
-                        )
+                Group {
+                    if stacksActionsVertically {
+                        VStack(spacing: 12) {
+                            actions
+                        }
+                    } else {
+                        HStack(spacing: 16) {
+                            actions
+                        }
                     }
-                    CustomDialogPillButton(
-                        title: confirmText,
-                        background: confirmColor,
-                        foreground: confirmForeground ?? Theme.actionForeground(on: confirmColor),
-                        action: onConfirm
-                    )
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        if let cancelText {
+            CustomDialogPillButton(
+                title: cancelText,
+                background: Theme.controlBackground,
+                foreground: Theme.textPrimary,
+                action: onCancel ?? onDismiss
+            )
+        }
+        CustomDialogPillButton(
+            title: confirmText,
+            background: confirmColor,
+            foreground: confirmForeground ?? Theme.actionForeground(on: confirmColor),
+            action: onConfirm
+        )
     }
 }

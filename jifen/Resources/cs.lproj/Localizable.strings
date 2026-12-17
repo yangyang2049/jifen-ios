@@ -3540,8 +3540,8 @@
 /* 2026-12-17: Guest post-purchase confirmation */
 "guest_purchase_success" = "Membership activated";
 "guest_purchase_success_message" = "Membership is active on this device. Sign in and link an account to restore access on other devices.";
-"guest_purchase_bind" = "Sign in and link membership";
-"guest_purchase_later" = "Link later and start using";
+"guest_purchase_bind" = "Sign in and link";
+"guest_purchase_later" = "Link later";
 
 /* 2026-12-17: Paywall App Store rating accessibility */
 "membership_rating_accessibility" = "App rating %@, %d stars";

@@ -1597,6 +1597,7 @@ private struct BasketballCenterPanel: View {
 
     @State private var showPeriodPicker = false
     @State private var shotClockBlinkPhase = true
+    @State private var shotClockExpiredLabelHeight: CGFloat = 20.5
     @State private var clockControlPulseScale: CGFloat = 1
 
     private let centerBG = Color(hex: "111827")
@@ -1738,6 +1739,20 @@ private struct BasketballCenterPanel: View {
                 .foregroundStyle(shotClockLocked ? Color.white.opacity(0.45) : shotClockExpired ? shotExpired : shotYellow)
                 .opacity(shotClockExpired && !shotClockBlinkPhase ? 0.25 : 1)
                 .accessibilityIdentifier("basketball_shot_clock")
+                // 对齐鸿蒙 buildShotClockExpirationLabel：过期徽标以 overlay + 向上位移悬浮在
+                // 进攻秒数上方，不参与 VStack 布局、不改变进攻秒数尺寸与位置，且不会被裁剪。
+                .overlay(alignment: .top) {
+                    if shotClockExpired {
+                        shotClockExpiredLabel
+                            .fixedSize(horizontal: true, vertical: true)
+                            .onGeometryChange(for: CGFloat.self) { geometry in
+                                ceil(geometry.size.height)
+                            } action: { height in
+                                shotClockExpiredLabelHeight = height
+                            }
+                            .offset(y: -(shotClockExpiredLabelHeight + 4))
+                    }
+                }
                 .task(id: shotClockExpired && !reduceMotion) {
                     shotClockBlinkPhase = true
                     guard shotClockExpired, !reduceMotion else { return }
@@ -1747,20 +1762,6 @@ private struct BasketballCenterPanel: View {
                         shotClockBlinkPhase.toggle()
                     }
                 }
-
-            if shotClockExpired {
-                Text(NSLocalizedString(
-                    "basketball_shot_clock_expired",
-                    value: "进攻时间到",
-                    comment: "Basketball shot clock expired"
-                ))
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Color(hex: "FECACA"))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(Color(hex: "641F26"), in: Capsule())
-                .accessibilityIdentifier("basketball_shot_clock_expired")
-            }
 
             HStack(spacing: Theme.usesPadLayout ? 12 : 10) {
                 ForEach(shotOptions, id: \.self) { seconds in
@@ -1888,6 +1889,21 @@ private struct BasketballCenterPanel: View {
     /// 对齐安卓 `shouldShowBasketballShotClockExpiration`：开钟前进攻钟为 0 不显示「进攻时间到」。
     private var shotClockExpired: Bool {
         !shotClockLocked && clockStarted && state.shotTimeSeconds == 0
+    }
+
+    private var shotClockExpiredLabel: some View {
+        Text(NSLocalizedString(
+            "basketball_shot_clock_expired",
+            value: "进攻时间到",
+            comment: "Basketball shot clock expired"
+        ))
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(Color(hex: "FECACA"))
+        .lineLimit(1)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(Color(hex: "641F26"), in: Capsule())
+        .accessibilityIdentifier("basketball_shot_clock_expired")
     }
 
     /// 三人篮球加时只显示 12 秒进攻钟。

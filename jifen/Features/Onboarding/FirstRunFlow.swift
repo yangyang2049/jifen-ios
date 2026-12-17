@@ -102,8 +102,11 @@ struct FirstRunFlow: View {
                         value: "会员功能已在本机生效。登录绑定后，换设备也能找回权益。",
                         comment: ""
                     ),
-                    confirmText: NSLocalizedString("guest_purchase_bind", value: "登录并绑定会员", comment: ""),
-                    cancelText: NSLocalizedString("guest_purchase_later", value: "稍后绑定，先使用", comment: ""),
+                    confirmText: NSLocalizedString("guest_purchase_bind", value: "登录并绑定", comment: ""),
+                    cancelText: NSLocalizedString("guest_purchase_later", value: "稍后绑定", comment: ""),
+                    confirmColor: Theme.primary,
+                    confirmForeground: Theme.textOnPrimary,
+                    stacksActionsVertically: true,
                     onConfirm: {
                         showGuestBindingPrompt = false
                         showOnboardingLoginSheet = true
