@@ -14,6 +14,8 @@
 		CC9200000000000000000001 /* NativeCueRoomTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9200000000000000000002 /* NativeCueRoomTests.swift */; };
 		CCA000000000000000000001 /* UnoRoomSettlementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCA000000000000000000002 /* UnoRoomSettlementTests.swift */; };
 		CCA100000000000000000001 /* GuestMembershipEntitlementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCA100000000000000000002 /* GuestMembershipEntitlementTests.swift */; };
+		DD1000000000000000000002 /* AppStoreRatingServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1000000000000000000001 /* AppStoreRatingServiceTests.swift */; };
+		DD1000000000000000000004 /* OnboardingPurchaseFlowPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1000000000000000000003 /* OnboardingPurchaseFlowPolicyTests.swift */; };
 		04B923BF21624627AB1BCC66 /* GroupRedesignUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1273C47DF445F6918C0C49 /* GroupRedesignUITests.swift */; };
 		09319D3A1866E048009AFE52 /* MultiScoreDisplayPagingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99DD8908E7A30CF3B9BF14AC /* MultiScoreDisplayPagingTests.swift */; };
 		0F42FD18EEB118C9F7272AB9 /* GroupBilliardsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4CE2EEF5E63287FE52FB39 /* GroupBilliardsUITests.swift */; };
@@ -168,6 +170,8 @@
 		CC9200000000000000000002 /* NativeCueRoomTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NativeCueRoomTests.swift; sourceTree = "<group>"; };
 		CCA000000000000000000002 /* UnoRoomSettlementTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UnoRoomSettlementTests.swift; sourceTree = "<group>"; };
 		CCA100000000000000000002 /* GuestMembershipEntitlementTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GuestMembershipEntitlementTests.swift; sourceTree = "<group>"; };
+		DD1000000000000000000001 /* AppStoreRatingServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppStoreRatingServiceTests.swift; sourceTree = "<group>"; };
+		DD1000000000000000000003 /* OnboardingPurchaseFlowPolicyTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingPurchaseFlowPolicyTests.swift; sourceTree = "<group>"; };
 		07D82E75ABD730744578E876 /* ScheduleModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScheduleModelTests.swift; sourceTree = "<group>"; };
 		0FA5BAD12F18F3EB00182375 /* jifen.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = jifen.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0FA5BAE32F18F43E00182375 /* jifenWatch Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "jifenWatch Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -389,6 +393,8 @@
 				CC9200000000000000000002 /* NativeCueRoomTests.swift */,
 				CCA000000000000000000002 /* UnoRoomSettlementTests.swift */,
 				CCA100000000000000000002 /* GuestMembershipEntitlementTests.swift */,
+				DD1000000000000000000001 /* AppStoreRatingServiceTests.swift */,
+				DD1000000000000000000003 /* OnboardingPurchaseFlowPolicyTests.swift */,
 				43CCE66F82DF4346759C6C83 /* PickleballTargetScoreSetupTests.swift */,
 				5D3F8EC0DD915B1306E2528D /* BookingBasketballTimingTests.swift */,
 				718565C11C07A06DB996CEB5 /* MultiScoreSetupControlsTests.swift */,
@@ -858,6 +864,8 @@
 				CC9200000000000000000001 /* NativeCueRoomTests.swift in Sources */,
 				CCA000000000000000000001 /* UnoRoomSettlementTests.swift in Sources */,
 				CCA100000000000000000001 /* GuestMembershipEntitlementTests.swift in Sources */,
+				DD1000000000000000000002 /* AppStoreRatingServiceTests.swift in Sources */,
+				DD1000000000000000000004 /* OnboardingPurchaseFlowPolicyTests.swift in Sources */,
 				E925086AC2DF541DDDFC17C9 /* PickleballTargetScoreSetupTests.swift in Sources */,
 				C748D22B660C17B977BC6AE9 /* BookingBasketballTimingTests.swift in Sources */,
 				1C857D8A97FF7AD9E36B1DD6 /* MultiScoreSetupControlsTests.swift in Sources */,

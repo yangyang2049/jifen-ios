@@ -197,12 +197,15 @@ struct FirstRunPractice: View {
         var next = match; apply(&next)
         guard next != match else { return }
         history.append(match); match = next
+        VibrationManager.shared.vibrateLight()
         track(action)
     }
 
     private func undo() {
         guard let previous = history.popLast() else { return }
-        match = previous; track("undo")
+        match = previous
+        VibrationManager.shared.vibrateLight()
+        track("undo")
     }
 
     private func track(_ action: String) {

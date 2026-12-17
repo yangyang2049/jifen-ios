@@ -169,6 +169,7 @@ struct MembershipView: View {
     /// 只有刚在本页购买成功后才允许自动弹出会员群邀请，对齐安卓 32b733ce。
     @State private var communityPromptAfterPurchase = false
     @State private var agreementPage: MembershipAgreementPage?
+    @State private var rating: AppStoreRating?
 
     var body: some View {
         GeometryReader { viewport in
@@ -216,6 +217,7 @@ struct MembershipView: View {
         .task {
             if onVerifiedPurchase == nil || manager.products.isEmpty { await manager.loadProducts() }
             await session.reloadProfile()
+            if !isVIP { rating = await AppStoreRatingService.shared.rating() }
         }
         .navigationDestination(item: $agreementPage) { page in
             MembershipAgreementWebPage(page: page)
@@ -327,8 +329,40 @@ struct MembershipView: View {
                 .foregroundColor(Theme.textPrimary)
                 .multilineTextAlignment(.center)
                 .padding(.top, showLogo ? 8 : 0)
+            if !isVIP, let rating {
+                membershipRatingBadge(rating)
+                    .padding(.top, 10)
+            }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - App Store 评分徽章（对齐安卓 StoreRatingBadge：分数 + 星级）
+
+    private func membershipRatingBadge(_ rating: AppStoreRating) -> some View {
+        let filled = AppStoreRatingPolicy.filledStarCount(for: rating.averageRating)
+        let score = AppStoreRatingPolicy.formattedScore(rating.averageRating)
+        return HStack(spacing: 6) {
+            Text(score)
+                .font(.system(size: 18, weight: .heavy))
+                .foregroundColor(Theme.textPrimary)
+            HStack(spacing: 2) {
+                ForEach(0..<5, id: \.self) { index in
+                    Image(systemName: index < filled ? "star.fill" : "star")
+                        .font(.system(size: 12))
+                        .foregroundColor(index < filled ? Theme.goldText : Color.secondary.opacity(0.3))
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(
+            Text(
+                String(
+                    format: NSLocalizedString("membership_rating_accessibility", value: "应用评分 %@，%d 星", comment: ""),
+                    score, filled
+                )
+            )
+        )
     }
 
     // MARK: - 已开通会员摘要
@@ -634,6 +668,7 @@ struct MembershipView: View {
         let accent = promo ? NewYearLifetimeOffer.red : Theme.accentColor
         let plan = planInfo(for: product.id)
         return Button {
+            VibrationManager.shared.vibrateLight()
             withAnimation(.easeInOut(duration: 0.15)) { selectedProductID = product.id }
         } label: {
             HStack(spacing: 10) {
@@ -687,6 +722,7 @@ struct MembershipView: View {
         let isSelected = selectedProduct?.id == product.id
         let plan = planInfo(for: product.id)
         return Button {
+            VibrationManager.shared.vibrateLight()
             withAnimation(.easeInOut(duration: 0.15)) { selectedProductID = product.id }
         } label: {
             ZStack(alignment: .topTrailing) {
@@ -835,6 +871,7 @@ struct MembershipView: View {
 
     private var purchaseButton: some View {
         Button {
+            VibrationManager.shared.vibrateLight()
             Task { await startPurchase() }
         } label: {
             HStack(spacing: 8) {

@@ -11,6 +11,8 @@ struct FirstRunFlow: View {
     @State private var saveError = false
     @State private var benefitCount = 0
     @State private var entered = Date()
+    @State private var showGuestBindingPrompt = false
+    @State private var showOnboardingLoginSheet = false
     private let games = FirstRunPolicy.catalog
 
     private var hasOffer: Bool {
@@ -20,10 +22,13 @@ struct FirstRunFlow: View {
     var body: some View {
         NavigationStack {
             if step == 5 {
-                MembershipView(onVerifiedPurchase: { finish("paid") }, onClose: { finish("free_home") })
+                MembershipView(onVerifiedPurchase: { handleVerifiedPurchase() }, onClose: { finish("free_home") })
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
-                            Button { move(4, "back") } label: { Image(systemName: "chevron.backward") }
+                            Button {
+                                VibrationManager.shared.vibrateLight()
+                                move(4, "back")
+                            } label: { Image(systemName: "chevron.backward") }
                                 .accessibilityLabel(Text("back"))
                                 .disabled(purchaseBusy)
                         }
@@ -31,7 +36,10 @@ struct FirstRunFlow: View {
             } else {
                 VStack(spacing: 14) {
                     HStack {
-                        Button { move(step - 1, "back") } label: {
+                        Button {
+                            VibrationManager.shared.vibrateLight()
+                            move(step - 1, "back")
+                        } label: {
                             Image(systemName: "chevron.backward").frame(width: 42, height: 44)
                         }.opacity(step > 1 ? 1 : 0).disabled(step == 1).accessibilityLabel(Text("back"))
                         HStack(spacing: 4) {
@@ -41,7 +49,10 @@ struct FirstRunFlow: View {
                             }
                         }.accessibilityHidden(true)
                         Spacer()
-                        Button("onboarding_skip") { hasOffer ? move(5, "skip") : finish("skip") }
+                        Button("onboarding_skip") {
+                            VibrationManager.shared.vibrateLight()
+                            hasOffer ? move(5, "skip") : finish("skip")
+                        }
                             .accessibilityIdentifier("onboarding_skip")
                     }
                     ScrollView {
@@ -55,6 +66,7 @@ struct FirstRunFlow: View {
                         }.frame(maxWidth: .infinity).padding(.vertical, 16)
                     }
                     Button {
+                        VibrationManager.shared.vibrateLight()
                         if step < 4 { move(step + 1, "continue") }
                         else if hasOffer { move(5, "view_plans") }
                         else { finish("free_home") }
@@ -81,6 +93,51 @@ struct FirstRunFlow: View {
             AppAnalytics.track(.onboardingOffer, parameters: [.actionName: .string("offer_check"), .result: .string(hasOffer ? "available" : "unavailable")])
         }
         .alert(Text("scoreboard_save_failed"), isPresented: $saveError) { Button("confirm") {} }
+        .overlay {
+            if showGuestBindingPrompt {
+                CustomConfirmDialog(
+                    title: NSLocalizedString("guest_purchase_success", value: "会员已开通", comment: ""),
+                    message: NSLocalizedString(
+                        "guest_purchase_success_message",
+                        value: "会员功能已在本机生效。登录绑定后，换设备也能找回权益。",
+                        comment: ""
+                    ),
+                    confirmText: NSLocalizedString("guest_purchase_bind", value: "登录并绑定会员", comment: ""),
+                    cancelText: NSLocalizedString("guest_purchase_later", value: "稍后绑定，先使用", comment: ""),
+                    onConfirm: {
+                        showGuestBindingPrompt = false
+                        showOnboardingLoginSheet = true
+                    },
+                    onCancel: {
+                        showGuestBindingPrompt = false
+                        finish("paid")
+                    },
+                    onDismiss: {
+                        showGuestBindingPrompt = false
+                        finish("paid")
+                    }
+                )
+            }
+        }
+        .sheet(isPresented: $showOnboardingLoginSheet, onDismiss: { finish("paid") }) {
+            AccountLoginSheet()
+        }
+        .onChange(of: session.isAuthenticated) { _, authenticated in
+            if authenticated { finish("paid") }
+        }
+    }
+
+    private func handleVerifiedPurchase() {
+        let outcome = OnboardingPurchaseFlowPolicy.decide(
+            isAuthenticated: session.isAuthenticated,
+            entitlementActive: manager.hasLocalEntitlement
+        )
+        switch outcome {
+        case .completePaid:
+            finish("paid")
+        case .promptSignInLink:
+            showGuestBindingPrompt = true
+        }
     }
 
     private var purchaseBusy: Bool { if case .purchasing = manager.state { return true }; return false }
@@ -108,6 +165,7 @@ struct FirstRunFlow: View {
                 ForEach(games, id: \.self) { game in
                     let index = picked.firstIndex(of: game)
                     Button {
+                        VibrationManager.shared.vibrateLight()
                         if let index { picked.remove(at: index) } else { picked.append(game) }
                         track(index == nil ? "sport_select" : "sport_remove", game: game)
                     } label: {
