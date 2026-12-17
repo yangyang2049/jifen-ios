@@ -111,7 +111,8 @@ func guandanLocalDisplayState(
     typography: ScoreboardTypographyPreference,
     themeID: String,
     seriesWins: CardSeriesWins? = nil,
-    roundNumber: Int = 1
+    roundNumber: Int = 1,
+    finished: Bool? = nil
 ) -> LocalScoreboardDisplayState {
     let leftSide = guandanLogicalSide(onScreen: .left)
     let rightSide = guandanLogicalSide(onScreen: .right)
@@ -129,7 +130,7 @@ func guandanLocalDisplayState(
         scoreMultiplier: typography.scoreMultiplier,
         nameMultiplier: typography.nameMultiplier,
         secondaryMultiplier: typography.secondaryMultiplier,
-        finished: state.phase == .finished,
+        finished: finished ?? (state.phase == .finished),
         revision: 0
     )
     compact.leftSets = seriesWins?.left
@@ -141,7 +142,8 @@ func guandanLocalDisplayState(
         "guandanLeftAFailCount": .integer(state.aFailCount(for: .red)),
         "guandanRightAFailCount": .integer(state.aFailCount(for: .blue)),
         "guandanTripleAEnabled": .boolean(state.aStageMode == .tripleA),
-        "cardRound": .integer(roundNumber)
+        "currentSet": .integer(roundNumber),
+        "resultScoreLevel": .string(roundNumber > 1 ? "sets" : "score")
     ]
     if let banker = state.aStageTeam ?? state.lastRoundWinner {
         sportState["guandanBankerTeam"] = .string(banker == .red ? "team_0" : "team_1")
@@ -776,9 +778,13 @@ struct GuandanScoreboardView: View {
             if room == nil { registerSync() }
             bindMatchClock()
         }
+        .overlay {
+            if let room { RoomSeriesChoiceView(room: room) }
+        }
         .observeSpecialtyRoom(room) { root in
             guard let match = CardRoomRules(game: "guandan").guandanMatch(root) else { return }
             state = match
+            completedRounds = RoomCardProgress.read(root)?.cardRounds ?? []
             if let timestamp = root["settings"]?["startedAt"]?.roomInt {
                 let started = Date(timeIntervalSince1970: Double(timestamp) / 1_000)
                 if started != gameStartAt {
@@ -845,7 +851,8 @@ struct GuandanScoreboardView: View {
                 let checkpoint = rules.boardSeed(state, startedAt: Int(CoScoringBoardInvitation.milliseconds(gameStartAt)),
                                                  actions: CoScoringBoardActionRows.encode(detailedActions),
                                                  showMatchTime: matchClockSession?.isVisible ?? false)
-                return .specialty(rules, root: checkpoint, recordID: recordID)
+                let progress = RoomCardProgress(revision: 0, cardRounds: completedRounds)
+                return .specialty(rules, root: checkpoint.map { progress.writing(to: $0, revision: 0) }, recordID: recordID)
             },
             onLeaveBoard: onNavigationBack
         )
@@ -1208,6 +1215,7 @@ struct GuandanScoreboardView: View {
         seriesDialogPassed = false
         showGameOverDialog = true
         saveRecord()
+        LocalScoreboardSyncCoordinator.shared.publishSnapshot()
     }
 
     private func finishMatch() {
@@ -1270,14 +1278,16 @@ struct GuandanScoreboardView: View {
     }
 
     private func syncSnapshot() -> LocalScoreboardDisplayState {
-        let rounds = seriesFinalized ? seriesRounds(award: seriesAwardByRank) : completedRounds
+        let rounds = completedRounds.isEmpty && !seriesFinalized
+            ? [] : seriesRounds(award: seriesFinalized && seriesAwardByRank)
         let wins = CardSeriesRules.wins(rounds)
         return guandanLocalDisplayState(
             state: state,
             typography: typographyPreference,
             themeID: ScoreboardAppearanceSnapshot.current().theme.rawValue,
             seriesWins: rounds.isEmpty ? nil : wins,
-            roundNumber: completedRounds.count + 1
+            roundNumber: seriesFinalized ? max(1, rounds.count) : completedRounds.count + 1,
+            finished: room == nil ? seriesFinalized : nil
         )
     }
 

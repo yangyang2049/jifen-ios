@@ -20,15 +20,13 @@ struct FirstRunFlow: View {
     var body: some View {
         NavigationStack {
             if step == 5 {
-                MembershipView(onVerifiedPurchase: { finish("paid") })
-                    .safeAreaInset(edge: .top) {
-                        HStack {
+                MembershipView(onVerifiedPurchase: { finish("paid") }, onClose: { finish("free_home") })
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
                             Button { move(4, "back") } label: { Image(systemName: "chevron.backward") }
                                 .accessibilityLabel(Text("back"))
-                            Spacer()
-                            Button("onboarding_free") { finish("free_home") }
-                                .accessibilityIdentifier("onboarding_continue_free")
-                        }.padding(.horizontal).disabled(purchaseBusy)
+                                .disabled(purchaseBusy)
+                        }
                     }
             } else {
                 VStack(spacing: 14) {

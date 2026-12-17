@@ -29,7 +29,7 @@ enum ThreePoolRulesCodec {
 
     static func jsonValue<T: Encodable>(_ value: T) -> Any? {
         guard let data = try? JSONEncoder().encode(value) else { return nil }
-        return try? JSONSerialization.jsonObject(with: data)
+        return (try? JSONDecoder().decode(AnyCodable.self, from: data))?.value
     }
 
     static func anyCodable<T: Encodable>(_ value: T) -> AnyCodable? {
@@ -37,21 +37,37 @@ enum ThreePoolRulesCodec {
     }
 
     static func fromExtraData<T: Decodable>(_ type: T.Type, extra: [String: AnyCodable]?, key: String) -> T? {
-        guard let raw = extra?[key]?.value else { return nil }
-        if let json = raw as? String {
+        guard let stored = extra?[key] else { return nil }
+        if let json = stored.value as? String {
             return decode(type, from: json)
         }
-        let dictionary: [String: Any]
-        if let dict = raw as? [String: Any] {
-            dictionary = dict
-        } else if let wrapped = raw as? [String: AnyCodable] {
-            dictionary = wrapped.mapValues(\.value)
-        } else {
-            return nil
+        let raw: Any
+        switch key {
+        case "threePoolActions":
+            let fields = ["timestamp", "scoreChange", "roundNumber", "team1Score", "team2Score", "team3Score",
+                          "threeBall", "threeGroup", "threeSuit", "threeFreeSuit"]
+            raw = (stored.value as? [[String: Any]])?.map { repairNumericFields($0, fields: fields) } ?? stored.value
+        case "threeEight":
+            raw = (stored.value as? [String: Any]).map {
+                repairNumericFields($0, fields: ["firstPoints", "runOutPoints", "nextRunOutPoints"])
+            } ?? stored.value
+        default:
+            raw = stored.value
         }
-        guard JSONSerialization.isValidJSONObject(dictionary),
-              let data = try? JSONSerialization.data(withJSONObject: dictionary) else { return nil }
+        let data = JSONSerialization.isValidJSONObject(raw)
+            ? try? JSONSerialization.data(withJSONObject: raw)
+            : try? JSONEncoder().encode(AnyCodable(raw))
+        guard let data else { return nil }
         return try? JSONDecoder().decode(type, from: data)
+    }
+
+    /// Some earlier builds re-encoded Foundation's boxed zero/one as booleans.
+    private static func repairNumericFields(_ fields: [String: Any], fields numericKeys: [String]) -> [String: Any] {
+        var result = fields
+        for key in numericKeys {
+            if let value = result[key] as? Bool { result[key] = value ? 1 : 0 }
+        }
+        return result
     }
 }
 

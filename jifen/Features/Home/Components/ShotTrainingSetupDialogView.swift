@@ -77,7 +77,7 @@ struct ShotTrainingSetupDialogView: View {
                 }
                 Text(NSLocalizedString(
                     "shot_training_mode_help",
-                    value: "固定模式每次记录同一分值；自由模式可在每次出手时选择 1、2 或 3 分。",
+                    value: "自由模式，每次出手可选择 1、2 或 3 分。",
                     comment: ""
                 ))
                 .font(.system(size: 14))

@@ -909,6 +909,70 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(help.waitForNonExistence(timeout: 5))
     }
 
+    func testNineBallShotSelectionKeepsScoreLayout() {
+        let app = launchChineseApp(arguments: ["-nineBall14710BreakerIntroSeen", "YES"])
+        openSetupCatalogCardByScrolling("nine_ball", in: app)
+        let countButtons = (2...4).map { app.buttons["nine_ball_player_count_\($0)"] }
+        func checkPlayerCountOptions() {
+            for button in countButtons { XCTAssertTrue(button.isHittable) }
+            XCTAssertLessThan(countButtons[0].frame.maxX, countButtons[1].frame.minX)
+            XCTAssertLessThan(countButtons[1].frame.maxX, countButtons[2].frame.minX)
+            countButtons[2].tap()
+            XCTAssertTrue(countButtons[2].isSelected)
+            countButtons[0].tap()
+            XCTAssertTrue(countButtons[0].isSelected)
+        }
+        app.buttons["叠分"].tap()
+        checkPlayerCountOptions()
+        app.buttons["民间追分"].tap()
+        checkPlayerCountOptions()
+        let tracking = app.switches["nine_ball_shot_enabled"]
+        let setupForm = app.scrollViews.firstMatch
+        for _ in 0..<4 where !tracking.isHittable { setupForm.swipeUp() }
+        XCTAssertTrue(tracking.isHittable)
+        if tracking.value as? String != "1" { tracking.tap() }
+        XCTAssertTrue(app.buttons["nine_ball_shot_size_9"].waitForExistence(timeout: 5))
+        app.buttons["nine_ball_setup_start"].tap()
+
+        let zero = NSPredicate(format: "label == %@", "0")
+        let player = app.staticTexts.matching(identifier: "nine_ball_player_0_tile").matching(zero).firstMatch
+        XCTAssertTrue(player.waitForExistence(timeout: 10))
+        let openingBreaker = app.buttons["nine_opening_breaker_confirm"]
+        if openingBreaker.waitForExistence(timeout: 3) {
+            openingBreaker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            XCTAssertTrue(openingBreaker.waitForNonExistence(timeout: 5))
+        }
+        player.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+
+        let multi = app.buttons["nine_ball_shot_multi"]
+        XCTAssertTrue(multi.waitForExistence(timeout: 5))
+        let confirm = app.buttons["nine_ball_shot_pot_confirm"]
+        let ball = app.buttons["nine_ball_shot_ball_1"]
+        let scores = (0..<2).map { player in
+            app.staticTexts.matching(identifier: "nine_ball_shot_player_\(player)").matching(zero).firstMatch
+        }
+        for score in scores { XCTAssertTrue(score.exists, app.debugDescription) }
+        let initialFrames = scores.map(\.frame)
+        let initialBallCenterY = ball.frame.midY
+
+        multi.tap()
+        XCTAssertFalse(confirm.exists)
+        ball.tap()
+        XCTAssertTrue(confirm.isHittable)
+        XCTAssertEqual(scores.map(\.frame), initialFrames)
+        XCTAssertEqual(ball.frame.midY, initialBallCenterY, accuracy: 0.5)
+        ball.tap()
+        XCTAssertFalse(confirm.exists)
+        XCTAssertEqual(scores.map(\.frame), initialFrames)
+
+        app.buttons["nine_ball_shot_correct"].tap()
+        let title = app.staticTexts["纠正击球人"]
+        let target = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "nine_ball_shot_correct_")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertTrue(target.isHittable)
+        XCTAssertEqual(title.frame.midX, target.frame.midX, accuracy: 0.5)
+    }
+
     func testNineBallThreeAndFourPlayersCanSwitchToPortraitAndScore() {
         for playerCount in 3...4 {
             let app = launchChineseApp()
@@ -916,7 +980,17 @@ final class MainFlowUITests: XCTestCase {
             let countLabel = NSPredicate(format: "label MATCHES %@", "\(playerCount) *人")
             let count = app.buttons.matching(countLabel).firstMatch
             XCTAssertTrue(count.waitForExistence(timeout: 5))
+            let setupForm = app.scrollViews.firstMatch
+            for _ in 0..<4 where !count.isHittable {
+                if count.frame.midY < setupForm.frame.midY {
+                    setupForm.swipeDown()
+                } else {
+                    setupForm.swipeUp()
+                }
+            }
+            XCTAssertTrue(count.isHittable)
             count.tap()
+            XCTAssertTrue(count.isSelected)
             app.buttons["nine_ball_setup_start"].tap()
 
             let player = app.descendants(matching: .any)["nine_ball_player_0_tile"].firstMatch
@@ -933,6 +1007,13 @@ final class MainFlowUITests: XCTestCase {
                 return frame.height > frame.width
             }
             XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landscape, object: nil)], timeout: 20), .completed)
+
+            let confirmBreaker = app.buttons["nine_opening_breaker_confirm"]
+            XCTAssertTrue(confirmBreaker.waitForExistence(timeout: 5))
+            // Use the center of the capsule; XCTest can pick its rounded corner.
+            confirmBreaker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let openingBreaker = app.descendants(matching: .any)["nine_opening_breaker_dialog"].firstMatch
+            XCTAssertTrue(openingBreaker.waitForNonExistence(timeout: 5))
 
             let menu = app.buttons["scoreboard_menu_button"]
             let rotate = app.buttons["scoreboard_menu_action_layout"]
@@ -958,7 +1039,8 @@ final class MainFlowUITests: XCTestCase {
             }
             attach(XCUIScreen.main.screenshot(), name: "ios-nine-ball-\(playerCount)-portrait")
 
-            player.tap()
+            // The opening break cue is a separate button in the player's panel.
+            app.staticTexts.matching(identifier: "nine_ball_player_0_tile").firstMatch.tap()
             let help = app.buttons["nine_ball_board_help"]
             XCTAssertTrue(help.waitForExistence(timeout: 5))
             XCTAssertTrue(help.isHittable)
@@ -1693,10 +1775,8 @@ final class MainFlowUITests: XCTestCase {
         let back = app.descendants(matching: .any)["scoreboard_back_button"]
         XCTAssertTrue(back.waitForExistence(timeout: 8))
         back.tap()
-        // Phone scoreboards rotate before popping. XCTest can deliver the
-        // first synthesized tap against the pre-rotation surface, so retry if
-        // the scoreboard control is still present after geometry settles.
-        if back.waitForExistence(timeout: 1) {
+        // Confirm within the scoreboard's two-second exit window.
+        if back.exists {
             back.tap()
         }
         // The second tap starts an async resume-session flush before the

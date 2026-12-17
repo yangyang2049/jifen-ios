@@ -131,7 +131,6 @@ struct NineBallRulesView: View {
             .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 9))
     }
     private func penaltyDescription(_ rules: NineBallPenaltyRules, goldenNine: Int, normalWin: Int, classic: Bool) -> String {
-        guard rules.enabled else { return NineBallPenaltyStrings.disabled }
         var parts = [NineBallPenaltyStrings.enabled]
         if rules.black {
             let amount = rules.blackAmount(goldenNine: goldenNine, normalWin: normalWin)

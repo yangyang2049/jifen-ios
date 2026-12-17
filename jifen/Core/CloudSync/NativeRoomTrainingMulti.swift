@@ -1,4 +1,5 @@
 import Foundation
+import RecordCore
 import ScoreCore
 
 struct TrainingRoomRules: SpecialtyRules {
@@ -93,7 +94,13 @@ struct MultiRoomRules: SpecialtyRules {
     private var uno: Bool { game == "uno" }
 
     func revisionKey(_ root: RoomFields, action: SpecialtyAction) -> CoScoreJSON? {
-        root["resetAtVersion"]
+        guard uno else { return root["resetAtVersion"] }
+        let game = root["cardSeries"]?["unoGames"]?.arrayValue?.count ?? 0
+        switch action {
+        case .sport("next_game", _, _), .sport("finish", _, _): return root["version"]
+        case .uno: return .array([.n(game), root["uno"]?["roundCount"] ?? .null])
+        default: return .n(game)
+        }
     }
     func seed(_ setup: SportsSetupResult, at: Int) -> RoomFields? {
         let count = setup.playerCount ?? setup.playerNames?.count ?? (uno ? 4 : 3)
@@ -109,7 +116,10 @@ struct MultiRoomRules: SpecialtyRules {
             "ruleFamily": .string("S3_MULTI_PARTICIPANT"), "reducerType": .string("s3/multi"), "status": .string("LIVE"),
             "metadataTitle": .null, "participants": .array([]), "intentTimeline": .array([]), "state": state, "replaySeedState": state,
             "customAdjustEnabled": .bool(setup.multiScoreCustomAdjustEnabled ?? false), "manualEnd": .bool(false)]
-        if uno { root["uno"] = .object(["targetScore": .n(target), "roundCount": .n(0), "rounds": .object([:])]) }
+        if uno {
+            root["uno"] = .object(["targetScore": .n(target), "roundCount": .n(0), "rounds": .object([:])])
+            root = RoomCardProgress(revision: 0).writing(to: root, revision: 0)
+        }
         return root
     }
     func project(_ root: RoomFields) -> SpecialtyProjection? {
@@ -129,10 +139,43 @@ struct MultiRoomRules: SpecialtyRules {
             guard let data = root["uno"]?.objectValue, let target = data["targetScore"]?.roomInt,
                   (1...99999).contains(target), let rounds = data["roundCount"]?.roomInt, rounds >= 0, rounds < Int.max,
                   data["rounds"]?.objectValue != nil, bound == max(9999,target) else { return nil }
-            sport["targetScore"] = .integer(target); sport["roundCount"] = .integer(rounds)
+            sport["unoTargetScore"] = .integer(target); sport["unoRoundCount"] = .integer(rounds)
+        }
+        if uno, let series = roomSeries(root) {
+            let number = max(1, series.completedCount + (finished ? 0 : 1))
+            if number > 1 {
+                sport["currentSet"] = .integer(number)
+                sport["unoGameWins"] = .integers(series.current.map { UnoSeriesRules.wins(series.games, id: $0.id) })
+            }
+            let winners = UnoSeriesRules.winnerIds(series)
+            let standings = UnoSeriesRules.standings(series)
+            return .init(names: names, scores: finished ? names.indices.map { id in
+                standings.first { $0.id == id }?.score ?? scores[id]
+            } : scores, sport: sport, finished: finished, usesPlayers: true,
+            controls: !finished && series.games.dropFirst(series.completedCount).first?.outcome == .target ? [
+                .init(label: NSLocalizedString("card_series_next", comment: ""), action: .sport("next_game", 0, 0)),
+                .init(label: NSLocalizedString("card_series_end", comment: ""), action: .sport("finish", 0, 0))
+            ] : [], winner: winners.count == 1 ? "player_\(winners[0])" : "draw",
+            manualEnd: finished && winners.isEmpty)
         }
         return SpecialtyProjection(names: names, scores: scores, sport: sport, finished: finished, usesPlayers: true,
                                    manualEnd: root["manualEnd"]?.boolValue == true)
+    }
+
+    func roomSeries(_ root: RoomFields, award: Bool = false) -> UnoSeriesState? {
+        guard uno, let players = root["state"]?["participants"]?.arrayValue,
+              let rules = root["uno"]?.objectValue else { return nil }
+        let seats = players.enumerated().map { index, player in
+            UnoSeriesPlayer(id: index, name: player["name"]?.stringValue ?? "", score: player["score"]?.roomInt ?? 0)
+        }
+        let progress = RoomCardProgress.read(root) ?? .init(revision: root["version"]?.roomInt ?? 0)
+        let completed = progress.unoGames ?? []
+        if root["status"]?.stringValue == "FINISHED" {
+            return .init(games: completed, current: seats, completedCount: completed.count)
+        }
+        return UnoSeriesRules.snapshot(completed: completed, players: seats,
+            nextAction: (progress.actionCount ?? progress.revision) + 1, totalHands: rules["roundCount"]?.roomInt ?? 0,
+            target: rules["targetScore"]?.roomInt ?? 500, award: award)
     }
 
     func boardSeed(names: [String], scores: [Int], startedAt: Int, target: Int,
@@ -165,6 +208,15 @@ struct MultiRoomRules: SpecialtyRules {
               let lo = state["minScore"]?.roomInt, let hi = state["maxScore"]?.roomInt, lo <= hi else { return nil }
         var next = state
         if kind == "Finish" { next["finished"] = .bool(true); return next }
+        if kind == "Reset" {
+            next["participants"] = .array(players.map { value in
+                var player = value.objectValue ?? [:]
+                player["score"] = .n(0)
+                return .object(player)
+            })
+            next["finished"] = .bool(false)
+            return next
+        }
         guard let id = intent["id"]?.stringValue, let i = players.firstIndex(where: { $0["id"]?.stringValue == id }),
               var player = players[i].objectValue, let old = player["score"]?.roomInt else { return nil }
         switch kind {
@@ -184,6 +236,25 @@ struct MultiRoomRules: SpecialtyRules {
         return next
     }
 
+    func recordActions(_ root: RoomFields) -> [DetailedScoreAction] {
+        guard uno, var state = root["replaySeedState"]?.objectValue,
+              let rows = root["intentTimeline"]?.arrayValue else { return [] }
+        return rows.compactMap { row in
+            guard let intent = row["intent"]?.objectValue,
+                  let next = applying(intent, state: state) else { return nil }
+            let previous = state
+            state = next
+            guard let id = intent["id"]?.stringValue,
+                  let players = next["participants"]?.arrayValue,
+                  let seat = players.firstIndex(where: { $0["id"]?.stringValue == id }) else { return nil }
+            let scores = players.map { $0["score"]?.roomInt ?? 0 }
+            let old = previous["participants"]?.arrayValue?[seat]["score"]?.roomInt ?? 0
+            return .init(type: scores[seat] == old ? .stateChanged : .scoreChanged,
+                epochMilliseconds: row["at"]?.roomInt.map(Int64.init), scores: scores,
+                scoreChange: scores[seat] - old, operationCode: intent["kind"]?.stringValue)
+        }
+    }
+
     func apply(_ action: SpecialtyAction, to root: RoomFields, at: Int) -> RoomFields? {
         guard let view = project(root), !view.finished, var state = root["state"]?.objectValue,
               var seed = root["replaySeedState"]?.objectValue, var timeline = root["intentTimeline"]?.arrayValue,
@@ -191,6 +262,11 @@ struct MultiRoomRules: SpecialtyRules {
         let intent: RoomFields
         var u = root["uno"]?.objectValue, rounds = u?["rounds"]?.objectValue ?? [:]
         var result = root
+        var progress = uno ? RoomCardProgress.read(root) ?? .init(revision: version, actionCount: version) : nil
+        let series = roomSeries(root, award: action == .sport("finish", 0, 1))
+        let pending = series?.games.dropFirst(series?.completedCount ?? 0).first?.outcome == .target
+        let deciding = [SpecialtyAction.sport("finish", 0, 0), .sport("finish", 0, 1), .sport("next_game", 0, 0)].contains(action)
+        if pending && !deciding { return nil }
         func playerID(_ seat: Int) -> CoScoreJSON? {
             view.scores.indices.contains(seat) ? .string("p\(seat)") : nil
         }
@@ -221,6 +297,7 @@ struct MultiRoomRules: SpecialtyRules {
                 return nil
             }
         case .sport("reset", _, _):
+            guard !uno else { return nil }
             guard let participants = state["participants"]?.arrayValue else { return nil }
             state["participants"] = .array(participants.map { participant in
                 var entry = participant.objectValue ?? [:]
@@ -239,8 +316,18 @@ struct MultiRoomRules: SpecialtyRules {
             }
             return result
         case .sport("finish", _, _):
+            if uno {
+                guard let series, !series.games.isEmpty else { return nil }
+                progress?.unoGames = series.games
+                result["manualEnd"] = .bool(!UnoSeriesRules.hasWins(series))
+            } else {
+                result["manualEnd"] = .bool(true)
+            }
             intent = ["kind": .string("Finish")]
-            result["manualEnd"] = .bool(true)
+        case .sport("next_game", _, _) where uno:
+            guard pending, let series else { return nil }
+            progress?.unoGames = series.games
+            intent = ["kind": .string("Reset")]
         case .sport("settle_match", _, _) where !uno:
             intent = ["kind": .string("Finish")]
         default: return nil
@@ -249,11 +336,7 @@ struct MultiRoomRules: SpecialtyRules {
         state=adjusted
         func append(_ item: RoomFields) { timeline.append(.object(["actorId":.string("co-scoring"),"at":.n(at),"intent":.object(item)])); version += 1 }
         append(intent)
-        if case .uno = action, let target = u?["targetScore"]?.roomInt,
-           state["participants"]?.arrayValue?.contains(where: { ($0["score"]?.roomInt ?? 0) >= target }) == true {
-            append(["kind":.string("Finish")]); state["finished"] = .bool(true)
-        }
-        if state["finished"]?.boolValue == true { result["status"] = .string("FINISHED") }
+        result["status"] = .string(state["finished"]?.boolValue == true ? "FINISHED" : "LIVE")
         while timeline.count > 256 {
             guard let old = timeline.first?["intent"]?.objectValue, let expanded = applying(old,state:seed) else { return nil }
             seed=expanded; timeline.removeFirst()
@@ -262,6 +345,10 @@ struct MultiRoomRules: SpecialtyRules {
         if let u { result["uno"] = .object(u) }
         result["state"] = .object(state); result["replaySeedState"] = .object(seed)
         result["intentTimeline"] = .array(timeline); result["version"] = .n(version)
+        if var progress {
+            progress.actionCount = (progress.actionCount ?? progress.revision) + (deciding ? 0 : 1)
+            result = progress.writing(to: result, revision: version)
+        }
         return result
     }
 }

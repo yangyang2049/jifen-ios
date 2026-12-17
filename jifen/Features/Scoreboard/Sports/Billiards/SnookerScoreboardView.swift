@@ -18,6 +18,7 @@ func snookerFoulRecordTeam(fouler: MatchSide) -> RecordTeam {
 struct SnookerScoreboardView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(PhoneWatchLinkService.self) private var watchLinkService
+    @Environment(SessionStore.self) private var session
     let initialSetup: SportsSetupResult?
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)?
@@ -34,6 +35,13 @@ struct SnookerScoreboardView: View {
     @State private var rightName: String
     @State private var matchTitle: String?
     @State private var matchTitleDraft: String
+    /// 比赛抬头限免态：none / trial / pending_room / vip / restored。
+    @State private var titleAccess: String
+    @State private var showTitleTrialGate = false
+    @State private var pendingTitleDraft: String?
+    @State private var didAuthorizeInitialTitle = false
+    @State private var titleNotice: String?
+    @State private var titleNoticeTask: Task<Void, Never>?
     @State private var showFoulPanel = false
     @State private var showSettlePanel = false
     @State private var showRecordPanel = false
@@ -110,6 +118,7 @@ struct SnookerScoreboardView: View {
         var restoredDetailedActions: [DetailedScoreAction] = []
         var showFinished = false
         var resumeBundle: BilliardsSessionStore<SnookerReducer>.ResumeBundle?
+        var restoredTitleAccess = MatchTitleAccessState.none.rawValue
 
         if let initialResumeSessionId,
            let sessionId = UUID(uuidString: initialResumeSessionId),
@@ -125,6 +134,8 @@ struct SnookerScoreboardView: View {
                     ?? bundle.currentSession.metadata.extras["matchTitle"]
                     ?? title
             )
+            restoredTitleAccess = bundle.currentSession.metadata.extras["snookerTitleAccess"]
+                ?? (title == nil ? MatchTitleAccessState.none.rawValue : MatchTitleAccessState.restored.rawValue)
             let recordContext = ScoreSessionRecordContext.decode(bundle.auxiliaryPayload)
             restoredActionLog = recordContext?.actionLog ?? []
             restoredDetailedActions = recordContext?.detailedActions ?? []
@@ -150,6 +161,7 @@ struct SnookerScoreboardView: View {
             startedAt: start,
             recordID: id,
             metadataTitle: title,
+            metadataTitleAccess: restoredTitleAccess,
             restoredUndoStates: restoredHistory
         )
         _sessionStore = State(initialValue: store)
@@ -162,6 +174,7 @@ struct SnookerScoreboardView: View {
         _rightName = State(initialValue: right)
         _matchTitle = State(initialValue: title)
         _matchTitleDraft = State(initialValue: title ?? "")
+        _titleAccess = State(initialValue: restoredTitleAccess)
         _showGameOverDialog = State(initialValue: showFinished)
         _initialParticipantSelections = State(initialValue: initialResumeSessionId == nil ? (initialSetup?.participantSelections ?? [:]) : nil)
         _watchSessionId = State(initialValue: initialSetup?.linkedWatchSessionId)
@@ -192,6 +205,7 @@ struct SnookerScoreboardView: View {
         .onAppear {
             onSetupConsumed?()
             if room == nil { registerSync() }
+            authorizeInitialTitleIfNeeded()
             if let watchSessionId,
                let update = watchLinkService.attachPage(sessionId: watchSessionId) {
                 applyAuthoritativeSnooker(update)
@@ -269,6 +283,7 @@ struct SnookerScoreboardView: View {
         .onDisappear {
             cancelTerminalFramePresentation()
             bottomBarShakeTask?.cancel()
+            titleNoticeTask?.cancel()
             if room == nil { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
             let skipSave = watchSessionId != nil
             if let watchSessionId { watchLinkService.detachPage(sessionId: watchSessionId) }
@@ -296,6 +311,12 @@ struct SnookerScoreboardView: View {
             Button(NSLocalizedString("confirm", value: "确定", comment: ""), role: .cancel) { }
         } message: {
             Text(NSLocalizedString("scoreboard_save_failed", value: "保存失败，请稍后重试", comment: ""))
+        }
+        .matchTitleTrialGate(isPresented: $showTitleTrialGate) { granted in
+            guard granted, let pending = pendingTitleDraft else { return }
+            pendingTitleDraft = nil
+            matchTitleDraft = pending
+            commitMatchTitle()
         }
         .scoreboardRoomInvitation(
             enabled: watchSessionId == nil && !state.finished,
@@ -327,7 +348,7 @@ struct SnookerScoreboardView: View {
                     rightName: rightName,
                     leftScore: state.maxFrames > 1 ? state.leftFrames : state.leftScore,
                     rightScore: state.maxFrames > 1 ? state.rightFrames : state.rightScore,
-                    newGameLabel: scoringLocked ? TwoSideScoreboardText.linkedNewGameOnWatch : nil,
+                    newGameLabel: restartNewGameLabel,
                     newGameDisabled: scoringLocked || isStartingNewMatch,
                     onNewGame: {
                         startNewMatch()
@@ -351,6 +372,12 @@ struct SnookerScoreboardView: View {
             if !state.finished, state.frameCompletePending, let winner = state.pendingFrameWinner {
                 snookerFrameResultOverlay(winner: winner)
                     .zIndex(50)
+            }
+
+            if let titleNotice {
+                ToastView(message: titleNotice)
+                    .zIndex(60)
+                    .allowsHitTesting(false)
             }
         }
         .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
@@ -573,6 +600,15 @@ struct SnookerScoreboardView: View {
         snookerLogicalSide(onScreen: screen) == .left ? left : right
     }
 
+    /// 完赛弹窗「再来一场」文案：带抬头且非会员时提示本场将消耗 1 次限免或只记分。
+    private var restartNewGameLabel: String? {
+        if scoringLocked { return TwoSideScoreboardText.linkedNewGameOnWatch }
+        guard matchTitle != nil, !session.isVIP, room == nil else { return nil }
+        return MatchTitleAccess.remaining() > 0
+            ? NSLocalizedString("nshot_restart_trial", value: "再来一场 · 用 1 次限免", comment: "")
+            : NSLocalizedString("nshot_restart_plain", value: "再来一场 · 只记分", comment: "")
+    }
+
     private var finishedWinnerName: String {
         if state.leftFrames > state.rightFrames { return leftName }
         if state.rightFrames > state.leftFrames { return rightName }
@@ -646,12 +682,25 @@ struct SnookerScoreboardView: View {
                 .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.3)))
                 .accessibilityIdentifier("snooker_match_title_editor")
             } else if let matchTitle {
-                Text(matchTitle)
-                    .font(preference.font.swiftUIFont(size: Theme.usesPadLayout ? 20 : 16, weight: .bold))
-                    .foregroundStyle(matchTitleColor(appearance))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .accessibilityIdentifier("snooker_match_title")
+                let titleFontSize: CGFloat = Theme.usesPadLayout ? 20 : 16
+                if titleAccess == MatchTitleAccessState.trial.rawValue {
+                    HStack(spacing: max(6, min(12, titleFontSize * 0.32))) {
+                        Text(matchTitle)
+                            .font(preference.font.swiftUIFont(size: titleFontSize, weight: .bold))
+                            .foregroundStyle(matchTitleColor(appearance))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .accessibilityIdentifier("snooker_match_title")
+                        MatchTitleFreeBadge(titleFontSize: titleFontSize)
+                    }
+                } else {
+                    Text(matchTitle)
+                        .font(preference.font.swiftUIFont(size: titleFontSize, weight: .bold))
+                        .foregroundStyle(matchTitleColor(appearance))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .accessibilityIdentifier("snooker_match_title")
+                }
             }
             framePill(preference: preference, containerSize: containerSize)
         }
@@ -666,13 +715,86 @@ struct SnookerScoreboardView: View {
         let normalized = ScoreboardMatchTitlePolicy.sanitize(matchTitleDraft)
         guard normalized != matchTitle else { return }
         if let room {
-            room.submitSpecialty(.roomTitle(normalized))
+            commitRoomTitle(normalized)
             return
         }
+        let isVip = session.isVIP
+        let nextAccess = MatchTitleAccess.authorize(title: normalized, currentAccess: titleAccess, isVip: isVip)
+        if normalized != nil && nextAccess == MatchTitleAccessState.none.rawValue {
+            pendingTitleDraft = normalized
+            matchTitleDraft = matchTitle ?? ""
+            showTitleTrialGate = true
+            return
+        }
+        titleAccess = nextAccess
         matchTitle = normalized
         matchTitleDraft = normalized ?? ""
-        sessionStore.updateMetadataTitle(normalized)
+        sessionStore.updateMetadataTitle(normalized, titleAccess: nextAccess)
         LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+    }
+
+    /// 房间内只有首次确认新增抬头且未结算过该场次时才扣减额度（对齐鸿蒙 `commitRoomTitle`）。
+    private func commitRoomTitle(_ normalized: String?) {
+        guard let room, !room.readOnly else { return }
+        let matchId = room.matchID
+        let revision = room.startRevision
+        let isVip = session.isVIP
+        let existing = (matchTitle?.isEmpty == false) || MatchTitleAccess.roomTitleGranted(matchId: matchId, revision: revision)
+        if normalized != nil && !existing && !isVip && MatchTitleAccess.remaining() == 0 {
+            pendingTitleDraft = normalized
+            matchTitleDraft = matchTitle ?? ""
+            showTitleTrialGate = true
+            return
+        }
+        guard room.submitSpecialty(.roomTitle(normalized)) else {
+            matchTitleDraft = matchTitle ?? ""
+            return
+        }
+        let grantedTitle = normalized ?? matchTitle
+        let granted = MatchTitleAccess.confirmRoomTitle(
+            matchId: matchId,
+            revision: revision,
+            title: grantedTitle,
+            existing: existing,
+            isVip: isVip
+        )
+        if granted != MatchTitleAccessState.none.rawValue {
+            titleAccess = granted
+        }
+        matchTitleDraft = normalized ?? ""
+    }
+
+    /// 本地新开赛：首次为非空抬头扣减一次限免；额度耗尽时清除抬头并提示本场只计分。
+    private func authorizeInitialTitleIfNeeded() {
+        guard !didAuthorizeInitialTitle else { return }
+        didAuthorizeInitialTitle = true
+        guard room == nil, initialResumeSessionId == nil else { return }
+        let requested = ScoreboardMatchTitlePolicy.sanitize(matchTitle)
+        guard requested != nil else {
+            titleAccess = MatchTitleAccessState.none.rawValue
+            return
+        }
+        let access = MatchTitleAccess.authorize(title: requested, currentAccess: MatchTitleAccessState.none.rawValue, isVip: session.isVIP)
+        titleAccess = access
+        if access == MatchTitleAccessState.none.rawValue {
+            matchTitle = nil
+            matchTitleDraft = ""
+            sessionStore.updateMetadataTitle(nil, titleAccess: MatchTitleAccessState.none.rawValue)
+            showTitleNotice(NSLocalizedString("match_title_trial_plain", value: "比赛抬头不可用，本场只计分", comment: ""))
+            LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+        } else {
+            sessionStore.updateMetadataTitle(matchTitle, titleAccess: access)
+        }
+    }
+
+    private func showTitleNotice(_ message: String) {
+        titleNoticeTask?.cancel()
+        titleNotice = message
+        titleNoticeTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            guard !Task.isCancelled else { return }
+            titleNotice = nil
+        }
     }
 
     private var snookerBottomBar: some View {
@@ -1253,7 +1375,8 @@ struct SnookerScoreboardView: View {
         let display = displayedState
         var snapshot = LocalScoreboardDisplayState(
             gameID: GameType.snooker.canonicalScoreboardIdentifier,
-            title: GameType.snooker.displayName,
+            // 显示端顶部只承载用户设置的真实比赛抬头；未设置时留空隐藏标题带。
+            title: matchTitle ?? "",
             leftName: snookerName(onScreen: .left),
             rightName: snookerName(onScreen: .right),
             leftScore: "\(snookerValue(onScreen: .left, left: display.leftScore, right: display.rightScore))",
@@ -1270,6 +1393,7 @@ struct SnookerScoreboardView: View {
             leftSets: snookerValue(onScreen: .left, left: display.leftFrames, right: display.rightFrames),
             rightSets: snookerValue(onScreen: .right, left: display.leftFrames, right: display.rightFrames)
         )
+        snapshot.matchTitleTrial = matchTitle != nil && titleAccess == MatchTitleAccessState.trial.rawValue
         // 显示端顶部信息条/单杆分（对齐安卓 snooker sportState 键，逻辑侧口径）。
         snapshot.externalState = ScoreboardDisplayState.enriched(
             compact: snapshot,
@@ -1499,6 +1623,25 @@ struct SnookerScoreboardView: View {
             let newStartedAt = Date()
             let newRecordID = UUID().uuidString
             do {try GroupBilliardsPersistence.shared.inheritSource(from:previousIdentityRecord,to:newRecordID)} catch {ScoreboardPersistenceFailureReporter.report(error,context:"Group rematch source");isStartingNewMatch=false;return}
+            // 再来一场重新结算抬头限免：用尽时本场只计分。
+            let requestedTitle = matchTitle
+            var nextTitle = requestedTitle
+            var nextTitleAccess = titleAccess
+            var titleExhausted = false
+            if requestedTitle != nil {
+                let access = MatchTitleAccess.authorize(
+                    title: requestedTitle,
+                    currentAccess: MatchTitleAccessState.none.rawValue,
+                    isVip: session.isVIP
+                )
+                if access == MatchTitleAccessState.none.rawValue {
+                    nextTitle = nil
+                    nextTitleAccess = MatchTitleAccessState.none.rawValue
+                    titleExhausted = true
+                } else {
+                    nextTitleAccess = access
+                }
+            }
             let freshState = SnookerState.initial(
                 striker: state.firstBreaker,
                 maxFrames: state.maxFrames
@@ -1513,7 +1656,8 @@ struct SnookerScoreboardView: View {
                 ],
                 startedAt: newStartedAt,
                 recordID: newRecordID,
-                metadataTitle: matchTitle
+                metadataTitle: nextTitle,
+                metadataTitleAccess: nextTitleAccess
             )
             freshStore.persistSnapshot { freshSaved in
                 isStartingNewMatch = false
@@ -1521,6 +1665,12 @@ struct SnookerScoreboardView: View {
                 sessionStore = freshStore
                 startedAt = newStartedAt
                 recordID = newRecordID
+                matchTitle = nextTitle
+                matchTitleDraft = nextTitle ?? ""
+                titleAccess = nextTitleAccess
+                if titleExhausted {
+                    showTitleNotice(NSLocalizedString("match_title_trial_plain", value: "比赛抬头不可用，本场只计分", comment: ""))
+                }
                 ParticipantIdentityStore.shared.copySelections(from: previousIdentityRecord, to: newRecordID)
                 actionCount = 0
                 actionLog.removeAll()
@@ -1550,6 +1700,9 @@ struct SnookerScoreboardView: View {
         ]
         if let matchTitle {
             projectConfiguration["matchTitle"] = AnyCodable(matchTitle)
+        }
+        if titleAccess != MatchTitleAccessState.none.rawValue {
+            projectConfiguration["snookerTitleAccess"] = AnyCodable(titleAccess)
         }
         let success = ReducerScoreboardRecordPersistence.saveRecord(
             id: recordID, gameType: .snooker, startedAt: startedAt,

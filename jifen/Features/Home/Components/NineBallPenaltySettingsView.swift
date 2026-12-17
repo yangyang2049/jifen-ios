@@ -78,7 +78,6 @@ enum NineBallPenaltyStrings {
 }
 
 struct NineBallPenaltySettingRow: View {
-    var rules: NineBallPenaltyRules
     var onTap: () -> Void
 
     var body: some View {
@@ -88,9 +87,6 @@ struct NineBallPenaltySettingRow: View {
                     .font(.system(size: 14))
                     .foregroundStyle(Theme.textPrimary)
                 Spacer(minLength: 4)
-                Text(rules.enabled ? NineBallPenaltyStrings.enabled : NineBallPenaltyStrings.disabled)
-                    .font(.system(size: 14))
-                    .foregroundStyle(rules.enabled ? Theme.primary : Theme.textSecondary)
                 Image(systemName: "chevron.right").font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
             }
             .frame(minHeight: 44)
@@ -290,7 +286,7 @@ struct NineBallPenaltySettingsDialog: View {
     }
 
     private func handleSave() {
-        if draftRules.enabled, editing >= 0 || (editing == -1 && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+        if editing >= 0 || (editing == -1 && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
             guard applyCustomDraft() else { return }
         }
         guard NineBallPenaltyPresetStore.shared.save(draftItems, classic: classic) else {
@@ -305,84 +301,74 @@ struct NineBallPenaltySettingsDialog: View {
             Text(NineBallPenaltyStrings.title)
                 .font(.system(size: 19, weight: .bold)).foregroundStyle(Theme.textPrimary)
                 .frame(maxWidth: .infinity)
-            HStack(spacing: 12) {
-                Text(NineBallPenaltyStrings.enable).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.textPrimary)
-                Spacer()
-                Toggle("", isOn: Binding(get: { draftRules.enabled }, set: { value in
-                    blackText = nil
-                    update { $0.enabled = value }
-                })).labelsHidden().tint(Theme.primary).accessibilityIdentifier("nine_ball_penalty_enabled")
-            }.frame(minHeight: 40)
-            if draftRules.enabled {
-                Divider()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text(NineBallPenaltyStrings.black).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.textPrimary)
-                            Spacer()
-                            Toggle("", isOn: Binding(get: { draftRules.black }, set: { value in
-                                blackText = nil
-                                update { $0.black = value }
-                            })).labelsHidden().tint(Theme.primary)
-                                .accessibilityIdentifier("nine_ball_penalty_black_toggle")
-                        }.frame(minHeight: 40)
-                        if draftRules.black {
-                            Text(NineBallPenaltyStrings.breakHint)
-                                .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
-                            HStack(spacing: 8) {
-                                sourcePicker()
-                                Spacer()
-                                stepper(blackAmount, black: true)
-                            }
-                            if receivers(black: true).count > 1 {
-                                receiverRow(black: true, selection: draftRules.receiver) { value in
-                                    update { $0.receiver = value }
-                                }
-                            }
-                        }
-                        Divider()
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(NineBallPenaltyStrings.black).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.textPrimary)
+                        Spacer()
+                        Toggle("", isOn: Binding(get: { draftRules.black }, set: { value in
+                            blackText = nil
+                            update { $0.black = value }
+                        })).labelsHidden().tint(Theme.primary)
+                            .accessibilityIdentifier("nine_ball_penalty_black_toggle")
+                    }.frame(minHeight: 40)
+                    if draftRules.black {
+                        Text(NineBallPenaltyStrings.breakHint)
+                            .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
                         HStack(spacing: 8) {
-                            Text(NineBallPenaltyStrings.custom).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.textPrimary)
+                            sourcePicker()
                             Spacer()
-                            Button {
-                                startAdd()
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "plus").font(.system(size: 11))
-                                    Text(NSLocalizedString("common_names_add", value: "添加", comment: "")).font(.system(size: 12))
-                                }
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 10).frame(minHeight: 32)
-                                .background(Theme.primary, in: Capsule())
-                            }.buttonStyle(.plain).accessibilityIdentifier("nine_ball_penalty_custom_add")
+                            stepper(blackAmount, black: true)
                         }
-                        if editing == -1 { customEditor(isNew: true) }
-                        if draftItems.isEmpty && editing != -1 {
-                            Text(NineBallPenaltyStrings.customEmpty).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
-                        }
-                        ForEach(Array(draftItems.enumerated()), id: \.element.id) { index, item in
-                            Button {
-                                startEdit(index)
-                            } label: {
-                                HStack {
-                                    Text(item.name).font(.system(size: 14)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                                    Spacer()
-                                    if !classic && playerCount > 2 {
-                                        Text(NineBallPenaltyStrings.receiverTitle(item.receiver))
-                                            .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
-                                    }
-                                    Text(String(item.amount)).font(.system(size: 14, weight: .medium))
-                                        .foregroundStyle(Theme.primary)
-                                    Image(systemName: editing == index ? "chevron.up" : "chevron.down")
-                                        .font(.system(size: 10)).foregroundStyle(Theme.primary)
-                                }
-                                .frame(minHeight: 40).contentShape(Rectangle())
-                            }.buttonStyle(.plain)
-                            if editing == index { customEditor(isNew: false) }
+                        if receivers(black: true).count > 1 {
+                            receiverRow(black: true, selection: draftRules.receiver) { value in
+                                update { $0.receiver = value }
+                            }
                         }
                     }
-                }.frame(maxHeight: 380)
-            }
+                    Divider()
+                    HStack(spacing: 8) {
+                        Text(NineBallPenaltyStrings.custom).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.textPrimary)
+                        Spacer()
+                        Button {
+                            startAdd()
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "plus").font(.system(size: 11))
+                                Text(NSLocalizedString("common_names_add", value: "添加", comment: "")).font(.system(size: 12))
+                            }
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10).frame(minHeight: 32)
+                            .background(Theme.primary, in: Capsule())
+                        }.buttonStyle(.plain).accessibilityIdentifier("nine_ball_penalty_custom_add")
+                    }
+                    if editing == -1 { customEditor(isNew: true) }
+                    if draftItems.isEmpty && editing != -1 {
+                        Text(NineBallPenaltyStrings.customEmpty).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                    }
+                    ForEach(Array(draftItems.enumerated()), id: \.element.id) { index, item in
+                        Button {
+                            startEdit(index)
+                        } label: {
+                            HStack {
+                                Text(item.name).font(.system(size: 14)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                                Spacer()
+                                if !classic && playerCount > 2 {
+                                    Text(NineBallPenaltyStrings.receiverTitle(item.receiver))
+                                        .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                                }
+                                Text(String(item.amount)).font(.system(size: 14, weight: .medium))
+                                    .foregroundStyle(Theme.primary)
+                                Image(systemName: editing == index ? "chevron.up" : "chevron.down")
+                                    .font(.system(size: 10)).foregroundStyle(Theme.primary)
+                            }
+                            .frame(minHeight: 40).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                        if editing == index { customEditor(isNew: false) }
+                    }
+                }
+            }.frame(maxHeight: 380)
             if error {
                 Text(NineBallPenaltyStrings.invalid).font(.system(size: 12)).foregroundStyle(Theme.destructiveText)
             }

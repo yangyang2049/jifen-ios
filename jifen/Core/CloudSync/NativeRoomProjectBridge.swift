@@ -36,6 +36,7 @@ final class NativeRoomProjectBridge: ObservableObject {
     @Published private(set) var pendingReview: String?
     private var revision: Int
     private var edits: [Edit] = []
+    private var sentHead: CoScorePendingCommit?
     private var retry: Task<Void, Never>?
     private var retryCount = 0
     private var subscriptions = Set<AnyCancellable>()
@@ -82,6 +83,9 @@ final class NativeRoomProjectBridge: ObservableObject {
         restorePending()
     }
 
+    /// 当前项目起始版本；房间抬头限免结算按 `matchId:startRevision` 去重。
+    var startRevision: Int { projectStartRevision }
+
     var statusText: String {
         if recoveryConflict { return NSLocalizedString("co_score_pending_review_title", comment: "") }
         if readOnly { return NSLocalizedString("co_score_board_read_only", comment: "") }
@@ -99,6 +103,11 @@ final class NativeRoomProjectBridge: ObservableObject {
         }
         let edit = Edit(id: UUID().uuidString, apply: transform, restored: nil)
         edits.append(edit)
+        guard persistLiveQueue() != nil else {
+            edits.removeLast()
+            session.showToast(NSLocalizedString("scoreboard_save_failed", comment: ""))
+            return false
+        }
         pendingCount = edits.count
         projected = next
         if edits.count == 1 { sendHead() }
@@ -116,6 +125,9 @@ final class NativeRoomProjectBridge: ObservableObject {
         if conflict { handleConflict(snapshot, project: project); return }
         let ack = snapshot.ackOpId ?? snapshot.opId
         let acknowledged = edits.first.map { $0.id == ack } == true
+        if acknowledged {
+            session.reconcilePendingWithAcknowledgement(snapshot, operationID: ack)
+        }
         if snapshot.revision < revision {
             if acknowledged { settleHead() }
             return
@@ -135,7 +147,7 @@ final class NativeRoomProjectBridge: ObservableObject {
         }
         guard advanced else { return }
         if edits.isEmpty { sendHead(); return }
-        rebase()
+        if sentHead == nil { rebase() }
         sendHead()
     }
 
@@ -144,9 +156,14 @@ final class NativeRoomProjectBridge: ObservableObject {
         retry = nil
         retryCount = 0
         edits.removeFirst()
+        sentHead = nil
         pendingCount = edits.count
-        if edits.isEmpty { clearJournal() }
-        if !edits.isEmpty { rebase(); sendHead() }
+        if let remaining = edits.last?.restored {
+            projected = remaining.project
+        } else {
+            rebase()
+        }
+        sendHead()
     }
 
     private func handleConflict(_ snapshot: CoScoreSnapshot, project: CoScoreProjectState) {
@@ -156,11 +173,15 @@ final class NativeRoomProjectBridge: ObservableObject {
         confirmed = project
         guard let head = edits.first else { sendHead(); return }
         if head.restored != nil {
+            pendingReview = localPreview()
+            projected = confirmed
             recoveryConflict = true
             retry?.cancel()
             return
         }
-        guard advanced else { return }
+        // A conflict can arrive after a broadcast of the same revision.
+        guard advanced || sentHead != nil else { return }
+        sentHead = nil
         rebase()
         sendHead()
     }
@@ -178,6 +199,28 @@ final class NativeRoomProjectBridge: ObservableObject {
         if edits.isEmpty { clearJournal() }
     }
 
+    private func persistLiveQueue() -> CoScorePendingCommit? {
+        guard let first = edits.first else { return nil }
+        let head: CoScorePendingCommit
+        if let sentHead, sentHead.opId == first.id {
+            head = sentHead
+        } else {
+            guard let checkpoint = first.apply?(confirmed) else { return nil }
+            head = .init(opId: first.id, expectedRevision: revision, project: checkpoint,
+                         participants: adapter.participants(checkpoint))
+        }
+        var checkpoint = head.project
+        var tail: CoScorePendingCommit?
+        for edit in edits.dropFirst() {
+            guard let next = edit.apply?(checkpoint), next != checkpoint, adapter.accepts(next) else { continue }
+            checkpoint = next
+            tail = .init(opId: edit.id, expectedRevision: revision, project: next,
+                         participants: adapter.participants(next))
+        }
+        return session.savePendingQueue(identity, generation: projectStartRevision,
+                                        head: head, tail: tail, review: pendingReview) ? head : nil
+    }
+
     private func sendHead() {
         retry?.cancel()
         guard attached, !recoveryConflict, session.room?.matchId == matchID, session.canWrite,
@@ -185,25 +228,15 @@ final class NativeRoomProjectBridge: ObservableObject {
         if let identity, !session.pendingWritesAllowed(identity, projectStartRevision: projectStartRevision) {
             return
         }
-        let next: CoScoreProjectState
-        if let restored = head.restored {
-            next = restored.project
-        } else if let apply = head.apply, let value = apply(confirmed) {
-            next = value
-        } else { return }
-        let command = head.restored ?? CoScorePendingCommit(
-            opId: head.id, expectedRevision: revision, project: next,
-            participants: adapter.participants(next), restored: false)
+        guard let command = head.restored ?? persistLiveQueue() else { return }
         if let identity {
-            guard session.savePending(CoScorePendingRoomRecord(identity: identity,
-                projectStartRevision: projectStartRevision, commands: [command],
-                review: pendingReview)),
-                session.sendPending(command, identity: identity,
-                    projectStartRevision: projectStartRevision, bridge: bridgeID) else { return }
+            guard session.sendPending(command, identity: identity,
+                projectStartRevision: projectStartRevision, bridge: bridgeID) else { return }
         } else {
             session.sendProjectCommit(opId: command.opId, expectedRevision: command.expectedRevision,
                 projectState: command.project, participants: command.participants)
         }
+        sentHead = command
         retryCount += 1
         guard retryCount < 4 else { return }
         retry = Task { [weak self] in
@@ -214,11 +247,11 @@ final class NativeRoomProjectBridge: ObservableObject {
     }
 
     private func resendRestoredHead() {
-        guard let head = edits.first, let restored = head.restored,
-              session.connectionState == .connected, session.canWrite else { return }
+        guard let head = edits.first, let restored = head.restored, let identity,
+              !recoveryConflict, session.connectionState == .connected, session.canWrite else { return }
         retryCount += 1
         guard retryCount < 4 else { return }
-        _ = session.sendPending(restored, identity: identity!,
+        _ = session.sendPending(restored, identity: identity,
             projectStartRevision: projectStartRevision, bridge: bridgeID)
         retry?.cancel()
         retry = Task { [weak self] in
@@ -252,6 +285,7 @@ final class NativeRoomProjectBridge: ObservableObject {
         retryCount = 0
         recoveryConflict = false
         edits.removeAll()
+        sentHead = nil
         pendingCount = 0
         projected = confirmed
         clearJournal()
@@ -271,10 +305,10 @@ final class NativeRoomProjectBridge: ObservableObject {
         guard let identity, session.pendingWritesAllowed(identity, projectStartRevision: projectStartRevision),
               let record = session.loadPending(identity, projectStartRevision: projectStartRevision) else { return }
         pendingReview = record.review
-        guard let command = record.head else { return }
-        edits = [Edit(id: command.opId, apply: nil, restored: command)]
-        pendingCount = 1
-        projected = command.project
+        guard !record.commands.isEmpty, record.commands.allSatisfy({ adapter.accepts($0.project) }) else { return }
+        edits = record.commands.map { Edit(id: $0.opId, apply: nil, restored: $0) }
+        pendingCount = edits.count
+        projected = record.tail?.project ?? record.commands[0].project
         if session.connectionState == .connected { sendHead() }
     }
 

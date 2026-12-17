@@ -22,6 +22,9 @@ struct SportsSetupSettingsSection: View {
     @State private var customFieldSelections: [CustomField: TextSelection] = [:]
     @FocusState private var focusedCustomField: CustomField?
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(SessionStore.self) private var session
+    @State private var snookerTitleRemaining = MatchTitleAccess.remaining()
+    @State private var showSnookerTitleTrialGate = false
     private let numberChipSize: CGFloat = 44
     private let customInputWidth: CGFloat = 64
     private let numberChipCornerRadius: CGFloat = 12
@@ -641,27 +644,77 @@ struct SportsSetupSettingsSection: View {
     @ViewBuilder
     private func buildSnookerSettings() -> some View {
         let primaryPresets = [1, 3, 5, 7]
-        VStack(alignment: .leading, spacing: 8) {
-            Text(NSLocalizedString("snooker_frames", value: "局数", comment: "")).settingsLabelStyle()
-            customNumberChipGrid(
-                presets: primaryPresets,
-                selection: $draft.selectedMaxSets,
-                text: $draft.customMaxSetsText,
-                maxValue: 99,
-                field: .sets
-            )
-        }
-        settingsToggle("match_title", fallback: "比赛抬头", value: $draft.matchTitleEnabled)
-        if draft.matchTitleEnabled {
-            TextField(
-                NSLocalizedString("match_title_placeholder", value: "例如：2026 城市公开赛", comment: "Snooker match title placeholder"),
-                text: Binding(
-                    get: { draft.matchTitle },
-                    set: { draft.matchTitle = ScoreboardMatchTitlePolicy.limitInput($0) }
+        let titleVip = session.isVIP
+        let titleAvailable = titleVip || snookerTitleRemaining > 0
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(NSLocalizedString("snooker_frames", value: "局数", comment: "")).settingsLabelStyle()
+                customNumberChipGrid(
+                    presets: primaryPresets,
+                    selection: $draft.selectedMaxSets,
+                    text: $draft.customMaxSetsText,
+                    maxValue: 99,
+                    field: .sets
                 )
-            )
-            .textFieldStyle(.roundedBorder)
-            .accessibilityIdentifier("setup_snooker_match_title_input")
+            }
+            // 对齐安卓 TrialFeatureSwitchRow / 鸿蒙 SnookerTitleSetting：
+            // 比赛抬头 3 场限免，会员不限；限免用尽时开关保持关闭并弹升级入口。
+            Toggle(isOn: Binding(
+                get: { draft.matchTitleEnabled && titleAvailable },
+                set: { toggleSnookerTitle($0) }
+            )) {
+                HStack(spacing: 6) {
+                    Text(NSLocalizedString("match_title", value: "比赛抬头", comment: ""))
+                        .font(.system(size: 14))
+                        .foregroundStyle(Theme.textPrimary)
+                    SnookerTitleMembershipBadge()
+                    if !titleVip {
+                        Text(SnookerTitleQuota.text(remaining: snookerTitleRemaining))
+                            .font(.system(size: 13))
+                            .foregroundStyle(SnookerTitleQuota.color(remaining: snookerTitleRemaining))
+                            .accessibilityIdentifier("setup_snooker_match_title_quota")
+                    }
+                }
+            }
+            .tint(Theme.primary)
+            .accessibilityIdentifier("setup_snooker_match_title_switch")
+            if draft.matchTitleEnabled && titleAvailable {
+                TextField(
+                    NSLocalizedString("match_title_placeholder", value: "例如：2026 城市公开赛", comment: "Snooker match title placeholder"),
+                    text: Binding(
+                        get: { draft.matchTitle },
+                        set: { draft.matchTitle = ScoreboardMatchTitlePolicy.limitInput($0) }
+                    )
+                )
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("setup_snooker_match_title_input")
+            }
+        }
+        .onAppear { refreshSnookerTitleQuota() }
+        .onChange(of: session.isVIP) { _, _ in refreshSnookerTitleQuota() }
+        .matchTitleTrialGate(isPresented: $showSnookerTitleTrialGate) { granted in
+            snookerTitleRemaining = MatchTitleAccess.remaining()
+            draft.matchTitleEnabled = granted
+        }
+    }
+
+    private func refreshSnookerTitleQuota() {
+        snookerTitleRemaining = MatchTitleAccess.remaining()
+        if !session.isVIP && snookerTitleRemaining == 0 {
+            draft.matchTitleEnabled = false
+        }
+    }
+
+    private func toggleSnookerTitle(_ enabled: Bool) {
+        snookerTitleRemaining = MatchTitleAccess.remaining()
+        guard enabled else {
+            draft.matchTitleEnabled = false
+            return
+        }
+        if session.isVIP || snookerTitleRemaining > 0 {
+            draft.matchTitleEnabled = true
+        } else {
+            showSnookerTitleTrialGate = true
         }
     }
 

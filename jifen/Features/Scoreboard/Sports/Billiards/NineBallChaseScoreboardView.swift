@@ -100,7 +100,6 @@ enum NineBallScoreboardLayerZIndex {
 }
 
 struct NineBallChaseScoreboardView: View {
-    @Environment(\.scoreboardEditAboveMenu) private var editAboveMenu
     @Environment(\.dismiss) private var dismiss
     @Environment(PhoneWatchLinkService.self) private var watchLinkService
     let initialSetup: SportsSetupResult?
@@ -220,12 +219,12 @@ struct NineBallChaseScoreboardView: View {
     }
 
     private var penaltyPanelEnabled: Bool {
-        !state.isTournament && storedPenaltyRules?.enabled != false
+        !state.isTournament
     }
 
     private func canBlackNine(_ player: Int) -> Bool {
         let rules = storedPenaltyRules
-        if state.isTournament || rules?.enabled == false || rules?.black == false { return false }
+        if state.isTournament || rules?.black == false { return false }
         if state.ruleVersion == 1 { return true }
         if let room, let adapter = room.adapter as? NativeSpecialtyAdapter,
            let root = adapter.data(room.projected) {
@@ -280,6 +279,13 @@ struct NineBallChaseScoreboardView: View {
                 sessionId: watchSessionId
             )
         )
+        items.insert(ScoreboardMenuItem(
+            title: NSLocalizedString("edit", value: "编辑", comment: ""),
+            action: "scoreboardEdit",
+            group: .match,
+            icon: "pencil",
+            enabled: !scoringLocked
+        ), at: 0)
         if state.playerCount > 2 {
             items.append(ScoreboardMenuItem(
                 title: windowIsLandscape
@@ -463,38 +469,30 @@ struct NineBallChaseScoreboardView: View {
             }
 
             if shouldShowChrome {
-                // Edit / done above the fixed bottom-right Menu slot
-                VStack {
-                    if editAboveMenu { Spacer() }
-                    HStack {
+                if showEditPanel {
+                    VStack {
                         Spacer()
-                        Button(action: {
-                            guard !scoringLocked else { return }
-                            if showEditPanel {
+                        HStack {
+                            Spacer()
+                            Button {
+                                guard !scoringLocked else { return }
                                 applyPlayerEdits()
-                            } else {
-                                openEditPanel()
+                                revealImmersiveChrome()
+                            } label: {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: ScoreboardConstants.buttonIconSize))
+                                    .foregroundColor(Theme.textOnPrimary)
+                                    .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
+                                    .background(Circle().fill(Theme.primary))
                             }
-                            revealImmersiveChrome()
-                        }) {
-                            Image(systemName: showEditPanel ? "checkmark" : "pencil")
-                                .font(.system(size: ScoreboardConstants.buttonIconSize))
-                                .foregroundColor((showEditPanel ? Theme.textOnPrimary : Color.white))
-                                .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                                .background(Circle().fill(
-                                    showEditPanel ? Theme.primary : Color.black.opacity(0.25)
-                                ))
+                            .buttonStyle(.plain)
+                            .disabled(scoringLocked)
+                            .accessibilityIdentifier("scoreboard_edit_done")
+                            .accessibilityLabel(NSLocalizedString("done", value: "完成", comment: ""))
                         }
-                        .buttonStyle(.plain)
-                        .disabled(scoringLocked)
-                        .accessibilityIdentifier("scoreboard_edit_button")
-                        .accessibilityLabel(showEditPanel ? NSLocalizedString("done", value: "完成", comment: "") : NSLocalizedString("edit", value: "编辑", comment: ""))
                     }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, ScoreboardConstants.buttonPadding)
-                    .padding(.bottom, editAboveMenu ? ScoreboardConstants.editButtonBottomPadding : 0)
-                    .padding(.top, editAboveMenu ? 0 : ScoreboardConstants.buttonPadding)
-                    if !editAboveMenu { Spacer() }
+                    .padding(.trailing, ScoreboardConstants.buttonPadding)
+                    .padding(.bottom, ScoreboardConstants.buttonPadding)
                 }
 
                 // Bottom-left back + bottom-right menu
@@ -578,6 +576,10 @@ struct NineBallChaseScoreboardView: View {
                     }
                     menuConfirm.prepare(forMenuAction: action)
                     switch action {
+                    case "scoreboardEdit":
+                        showMenu = false
+                        openEditPanel()
+                        revealImmersiveChrome()
                     case "undo":
                         if undo() {
                             showNineBallToast(NSLocalizedString("undone", value: "已撤销", comment: "Undo done"))
@@ -661,6 +663,7 @@ struct NineBallChaseScoreboardView: View {
                     onCorrect: { applyShotCorrect(to: $0) },
                     onHandoff: { applyShotHandoff(to: $0) },
                     onUndo: { undo() },
+                    onFinish: { finishFromCompletedRack() },
                     onClose: { showShotBoard = false }
                 )
                 .zIndex(NineBallScoreboardLayerZIndex.shotBoard)
@@ -1960,6 +1963,16 @@ struct NineBallChaseScoreboardView: View {
             return
         }
         showNineBallToast(ScoreboardMenuConfirmAction.settleMatch.localizedToast)
+    }
+    /// 逐杆面板「结束本场」确认后结算（对齐安卓 settleMatch(manualEnd = false)）：
+    /// 已完成的一局按自然完赛落库，不置 manualFinishRequested。
+    private func finishFromCompletedRack() {
+        guard !scoringLocked, !state.finished else { return }
+        if let room {
+            room.submitSpecialty(.sport("settle_match", 0, 0))
+        } else {
+            send(.finishMatch)
+        }
     }
     private func undo() -> Bool {
         guard room == nil else { return false }

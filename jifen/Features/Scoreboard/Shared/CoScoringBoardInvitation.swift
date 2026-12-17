@@ -197,7 +197,7 @@ private struct ScoreboardRoomInvitationModifier: ViewModifier {
             guard code.count == 6 else { return }
             let title = NSLocalizedString(
                 "scoring_room_share_text",
-                value: "打开全能计分器，在手机或网页输入房间码 %@ 查看实时比分。",
+                value: "邀请你查看实时比分\n\n房间码：%@\n在「全能计分器」App 或网页输入房间码即可查看。\n\n下载「全能计分器」\nhttps://jifenqi.com/download",
                 comment: ""
             )
             if !CoScoringShareSupport.present(text: String.localizedStringWithFormat(title, code)) {

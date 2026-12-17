@@ -706,15 +706,29 @@ extension ScoreboardRecord {
     /// Tiebreak-only tennis has no games layer. Old records may still contain
     /// zero-valued set-score fields, but they must not be presented as Games.
     var shouldDisplaySecondaryScore: Bool {
-        guard gameType != .football, gameType != .football5v5 else { return false }
-        return !isTennisTiebreakOnly && team1SetScore != nil && team2SetScore != nil
+        guard gameType != .softTennis, !isTennisTiebreakOnly,
+              let left = team1SetScore, let right = team2SetScore else { return false }
+        return ScoreboardRecordScoreHierarchy.hasVisibleSetScore(
+            gameType: gameType,
+            left: left,
+            right: right,
+            finalLeft: team1FinalScore,
+            finalRight: team2FinalScore
+        )
     }
 
     /// 详情页与分享卡片的"大比分"优先展示局分（几局几胜）或盘分（网球几盘几胜）；
     /// 当记录没有局分结构（如台球/篮球/简单计分，或网球仅抢七）时退回小分/总分。
     /// 与 `shouldDisplaySecondaryScore` 共用同一判定，保证大比分与历史副标题语义一致。
     var primaryScore: (left: Int, right: Int, usesSetScore: Bool) {
-        if gameType == .softTennis { return (team1FinalScore, team2FinalScore, false) }
+        if gameType == .softTennis {
+            if status == .draft,
+               let left = scoreboardInt(mergedProjectConfiguration["leftGames"]),
+               let right = scoreboardInt(mergedProjectConfiguration["rightGames"]) {
+                return (left, right, false)
+            }
+            return (team1FinalScore, team2FinalScore, false)
+        }
         if shouldDisplaySecondaryScore,
            let leftSets = team1SetScore,
            let rightSets = team2SetScore {
@@ -742,7 +756,12 @@ extension ScoreboardRecord {
     }
 
     var competitionDisplayName: String {
-        resolvedScoreCoreGameType?.scoreboardDisplayName ?? gameType.displayName
+        let name = resolvedScoreCoreGameType?.scoreboardDisplayName ?? gameType.displayName
+        guard gameType == .nineBall,
+              let mode = NineBallRecordReplay.shotMode(extraData: extraData, configuration: projectConfiguration) else {
+            return name
+        }
+        return "\(name) · \(mode)"
     }
 
     var configuredMatchTitle: String? {
@@ -871,7 +890,12 @@ extension ScoreboardRecordSummary {
     }
 
     var competitionDisplayName: String {
-        resolvedScoreCoreGameType?.scoreboardDisplayName ?? gameType.displayName
+        let name = resolvedScoreCoreGameType?.scoreboardDisplayName ?? gameType.displayName
+        guard gameType == .nineBall,
+              let mode = NineBallRecordReplay.shotMode(extraData: extraData, configuration: projectConfiguration) else {
+            return name
+        }
+        return "\(name) · \(mode)"
     }
 
     var configuredMatchTitle: String? {
@@ -913,11 +937,27 @@ enum ScoreboardRecordScoreHierarchy {
         switch gameType {
         case .badminton, .shuttlecock, .squash, .padel,
              .pingpong, .volleyball, .airVolleyball, .beachVolleyball,
-             .tennis, .pickleball, .foosball:
+             .tennis, .pickleball, .foosball, .archery, .snooker:
             return true
         default:
             return false
         }
+    }
+
+    /// Mirrors Android `ScoreboardRecordDisplay.hasVisibleSetScore` and
+    /// HarmonyOS `ScoreboardRecordShareCard.getMainScoreLabels`: archery and
+    /// snooker always show their set/frame score, while other projects hide a
+    /// zero-valued set row for an in-progress match and keep showing points.
+    static func hasVisibleSetScore(
+        gameType: GameType,
+        left: Int,
+        right: Int,
+        finalLeft: Int,
+        finalRight: Int
+    ) -> Bool {
+        guard prefersSetScore(gameType) else { return false }
+        if gameType == .archery || gameType == .snooker { return true }
+        return left + right > 0 || finalLeft + finalRight == 0
     }
 
     static func line(
@@ -929,9 +969,15 @@ enum ScoreboardRecordScoreHierarchy {
         isTennisTiebreakOnly: Bool,
         separator: String
     ) -> String? {
-        guard prefersSetScore(gameType), !isTennisTiebreakOnly,
+        guard !isTennisTiebreakOnly,
               let left = team1SetScore, let right = team2SetScore else { return nil }
-        guard left + right > 0 || team1FinalScore + team2FinalScore == 0 else { return nil }
+        guard hasVisibleSetScore(
+            gameType: gameType,
+            left: left,
+            right: right,
+            finalLeft: team1FinalScore,
+            finalRight: team2FinalScore
+        ) else { return nil }
         return "\(left)\(separator)\(right)"
     }
 }

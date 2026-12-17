@@ -230,11 +230,15 @@ struct UnoSeriesDialog: View {
                         Button {
                             onUndo()
                         } label: {
-                            Text(NSLocalizedString("uno_series_undo", value: "撤销本局", comment: ""))
-                                .font(.system(size: 14))
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(control, in: RoundedRectangle(cornerRadius: 12))
+                            HStack(spacing: 6) {
+                                Image(systemName: "arrow.uturn.backward")
+                                    .font(.system(size: 14, weight: .semibold))
+                                Text(NSLocalizedString("uno_series_undo", value: "撤销本局", comment: ""))
+                                    .font(.system(size: 14))
+                            }
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(control, in: RoundedRectangle(cornerRadius: 12))
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("uno_series_undo")

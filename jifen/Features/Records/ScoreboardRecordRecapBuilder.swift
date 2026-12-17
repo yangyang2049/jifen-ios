@@ -34,19 +34,16 @@ enum ScoreboardRecordRecapBuilder {
     ) -> ScoreboardRecordRecapBuildResult {
         let setResults = record.setResults ?? []
         let hasPersistedActionEvidence = record.detailedActions?.isEmpty == false || !record.actions.isEmpty
-        guard hasPersistedActionEvidence || !setResults.isEmpty else {
-            return .init(sections: [], quality: .overallFallback)
-        }
-
         let kind = policy.recapKind
         if kind == .cardRounds {
+            let seriesActions = hasPersistedActionEvidence ? actions : []
             if record.gameType == .uno,
                let series = UnoSeriesRecordCodec.decodeExtra(record.extraData?["unoSeries"]),
-               series.games.count > 1 {
+               !series.games.isEmpty {
                 let sections = series.games.enumerated().map { index, game in
-                    let start = max(0, min(game.from, actions.count))
-                    let end = max(start, min(game.to, actions.count))
-                    let slice = Array(actions[start..<end])
+                    let start = max(0, min(game.from, seriesActions.count))
+                    let end = max(start, min(game.to, seriesActions.count))
+                    let slice = Array(seriesActions[start..<end])
                     let winnerIndex = game.winnerId.flatMap { id in
                         game.scores.firstIndex { $0.playerId == id }
                     }
@@ -78,7 +75,8 @@ enum ScoreboardRecordRecapBuilder {
                         number: index + 1,
                         resetGeneration: 0,
                         result: result,
-                        actions: slice
+                        actions: slice,
+                        outcomeText: unoOutcome(game, isDraft: record.status == .draft)
                     )
                 }
                 return .init(sections: sections, quality: .explicit)
@@ -86,9 +84,9 @@ enum ScoreboardRecordRecapBuilder {
             let stored = CardSeriesRecordCodec.decodeExtra(record.extraData?["cardRounds"])
             if stored.isEmpty == false {
                 let sections = stored.enumerated().map { index, round in
-                    let start = max(0, min(round.from, actions.count))
-                    let end = max(start, min(round.to, actions.count))
-                    let slice = Array(actions[start..<end])
+                    let start = max(0, min(round.from, seriesActions.count))
+                    let end = max(start, min(round.to, seriesActions.count))
+                    let slice = Array(seriesActions[start..<end])
                     let winner: RecordTeam? = round.winner == .team1 ? .team1
                         : (round.winner == .team2 ? .team2 : nil)
                     let result = RecordSetResult(
@@ -104,11 +102,15 @@ enum ScoreboardRecordRecapBuilder {
                         number: index + 1,
                         resetGeneration: 0,
                         result: result,
-                        actions: slice
+                        actions: slice,
+                        outcomeText: cardOutcome(round, record: record)
                     )
                 }
                 return .init(sections: sections, quality: .explicit)
             }
+        }
+        guard hasPersistedActionEvidence || !setResults.isEmpty else {
+            return .init(sections: [], quality: .overallFallback)
         }
         if kind == .events || kind == .ranking {
             return .init(
@@ -214,9 +216,15 @@ enum ScoreboardRecordRecapBuilder {
         }
 
         let sections = drafts.map { draft in
-            ScoreboardRecordRecapSection(
+            let title = record.gameType == .uno && kind == .cardRounds
+                ? String(
+                    format: NSLocalizedString("uno_series_round_format", value: "第 %d 局", comment: ""),
+                    draft.number
+                )
+                : kind.title(number: draft.number)
+            return ScoreboardRecordRecapSection(
                 id: "\(kind.rawValue)-\(draft.resetGeneration)-\(draft.number)",
-                title: kind.title(number: draft.number),
+                title: title,
                 number: draft.number,
                 resetGeneration: draft.resetGeneration,
                 result: draft.result,
@@ -224,6 +232,34 @@ enum ScoreboardRecordRecapBuilder {
             )
         }
         return .init(sections: sections, quality: quality)
+    }
+
+    private static func unfinishedOutcome(isDraft: Bool) -> String {
+        isDraft
+            ? NSLocalizedString("card_series_current", value: "进行中", comment: "")
+            : NSLocalizedString("card_series_partial", value: "未完局", comment: "")
+    }
+
+    private static func cardOutcome(_ round: CardRound, record: ScoreboardRecord) -> String {
+        guard let winner = round.winner, round.outcome != .partial else {
+            return unfinishedOutcome(isDraft: record.status == .draft)
+        }
+        let name = winner == .team1 ? record.team1Name : record.team2Name
+        let format = round.outcome == .pass
+            ? NSLocalizedString("card_series_pass_format", value: "%@ 过A", comment: "")
+            : NSLocalizedString("card_series_award", value: "%@ 计一胜局", comment: "")
+        return String(format: format, name)
+    }
+
+    private static func unoOutcome(_ game: UnoSeriesGame, isDraft: Bool) -> String {
+        guard game.outcome != .partial,
+              let winner = game.scores.first(where: { $0.playerId == game.winnerId }) else {
+            return unfinishedOutcome(isDraft: isDraft)
+        }
+        let format = game.outcome == .agreed
+            ? NSLocalizedString("uno_series_award_format", value: "%@ 按积分计胜局", comment: "")
+            : NSLocalizedString("uno_series_win_format", value: "%@ 获胜", comment: "")
+        return String(format: format, winner.name)
     }
 
     private static func segmentNumber(

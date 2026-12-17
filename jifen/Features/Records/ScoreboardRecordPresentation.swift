@@ -407,6 +407,7 @@ struct ScoreboardRecordRecapSection: Identifiable, Equatable {
     let resetGeneration: Int
     let result: RecordSetResult?
     let actions: [DetailedScoreAction]
+    var outcomeText: String? = nil
 }
 
 struct ScoreboardRecordPresentation {
@@ -683,4 +684,103 @@ enum ScoreboardRecordActionAdapter {
 
 private extension Array {
     subscript(safe index: Index) -> Element? { indices.contains(index) ? self[index] : nil }
+}
+
+struct NineBallRecordReplay {
+    struct Rack: Identifiable {
+        let number: Int
+        let actions: [DetailedScoreAction]
+        var id: Int { number }
+    }
+
+    let record: ScoreboardRecord
+    let names: [String]
+    let racks: [Rack]
+
+    init?(_ record: ScoreboardRecord) {
+        guard record.gameType == .nineBall, let actions = record.detailedActions else { return nil }
+        var byRack: [Int: [DetailedScoreAction]] = [:]
+        for action in actions {
+            let payload = Self.fields(action)
+            let shot = NineBallShot.decode(fromPayload: action.operationPayload)
+            guard shot != nil || payload?["deltas"] is [Int] || action.operationCode == "nine_ball_penalty_foul",
+                  let rack = shot?.rack ?? payload?["roundNumber"] as? Int ?? action.roundNumber, rack > 0 else { continue }
+            byRack[rack, default: []].append(action)
+        }
+        guard !byRack.isEmpty else { return nil }
+        self.record = record
+        let people = record.displayParticipants.map(\.name)
+        names = people.isEmpty ? [record.team1Name, record.team2Name] : Array(people.prefix(4))
+        racks = byRack.sorted { $0.key < $1.key }.map { Rack(number: $0.key, actions: $0.value) }
+    }
+
+    func name(_ seat: Int) -> String {
+        names.indices.contains(seat) ? names[seat] : "—"
+    }
+
+    static func shotMode(extraData: [String: AnyCodable]?, configuration: [String: AnyCodable]?) -> String? {
+        let count = extraData?["chaseShotBallCount"]?.value as? Int
+            ?? configuration?["nineBallShotBallCount"]?.value as? Int
+        switch count {
+        case 4: return NSLocalizedString("nine_ball_shot_size_4", comment: "")
+        case 6: return NSLocalizedString("nine_ball_shot_size_6", comment: "")
+        case 9: return NSLocalizedString("nine_ball_shot_size_9", comment: "")
+        default: return nil
+        }
+    }
+
+    private static func fields(_ action: DetailedScoreAction) -> [String: Any]? {
+        guard let data = action.operationPayload?.data(using: .utf8) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+
+    static func deltas(_ action: DetailedScoreAction) -> [Int] {
+        if let deltas = fields(action)?["deltas"] as? [Int], (2...4).contains(deltas.count) {
+            return deltas
+        }
+        guard action.operationCode == "nine_ball_penalty_foul", let team = action.team,
+              let seat = RecordTeam.allCases.firstIndex(of: team), let delta = action.scoreChange else { return [] }
+        return (0...seat).map { $0 == seat ? delta : 0 }
+    }
+}
+
+struct ThreePoolRecordStatistics {
+    let names: [String]
+    let rotation: RotationMatch?
+    private let shots: [ThreeAction]
+
+    init?(_ record: ScoreboardRecord) {
+        guard record.gameType == .eightBall,
+              let mode = ThreePoolRecordDecoder.mode(extraData: record.extraData),
+              let actions = ThreePoolRulesCodec.fromExtraData([ThreeAction].self, extra: record.extraData, key: "threePoolActions"),
+              !actions.isEmpty else { return nil }
+        let names = ThreePoolRecordDecoder.names(extraData: record.extraData)
+        guard names.count == 3 else { return nil }
+        self.names = names
+        if mode == .rotation {
+            guard let match = ThreePoolRotation.restore(
+                id: record.id, start: Int64(record.startTime.timeIntervalSince1970 * 1_000),
+                names: names, endTime: nil, finished: record.status != .draft,
+                rules: ThreePoolRecordDecoder.rotationRules(extraData: record.extraData),
+                awaitingNextRack: false, actions: actions
+            ), !match.racks.isEmpty else { return nil }
+            rotation = match
+            shots = []
+        } else {
+            rotation = nil
+            shots = actions.filter { $0.threeShot?.isPlay == true }
+        }
+    }
+
+    func personalLine(_ seat: Int) -> String {
+        if let rotation {
+            let stats = rotation.stats[seat]
+            return String.localizedStringWithFormat(NSLocalizedString("three_pool_stats_format", comment: ""),
+                                                     stats.wins, stats.losses)
+        }
+        let plays = shots.filter { ThreeSeats.seat(fromTeamType: $0.team) == seat }
+        return [("three_pool_shot_pot", ThreeShot.pot), ("three_pool_shot_miss", .miss), ("three_pool_shot_foul", .foul)]
+            .map { key, shot in "\(NSLocalizedString(key, comment: "")) \(plays.filter { $0.threeShot == shot }.count)" }
+            .joined(separator: " · ")
+    }
 }

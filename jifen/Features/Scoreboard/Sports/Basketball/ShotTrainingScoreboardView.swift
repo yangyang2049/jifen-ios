@@ -49,7 +49,6 @@ struct ShotTrainingScoreboardView: View {
     var onSetupConsumed: (() -> Void)? = nil
     var onNavigationBack: (() -> Void)? = nil
 
-    private static let landscapeLayoutKey = "basketball_training_use_landscape_layout"
     /// 鸿蒙端 FREE_ENTRY_SIDE_PROMPT_DURATION_MS
     private static let entrySidePromptDuration: TimeInterval = 2
 
@@ -61,7 +60,7 @@ struct ShotTrainingScoreboardView: View {
     @State private var registersParticipantOwner: Bool
     @State private var showGameOver: Bool
     @State private var finalizedRecordID: String?
-    @State private var preferLandscape: Bool
+    @State private var preferLandscape = false
     @State private var showMenu: Bool
     @State private var showEntrySidePrompt = false
     @State private var showToast: Bool
@@ -119,8 +118,6 @@ struct ShotTrainingScoreboardView: View {
         _recordID = State(initialValue: restoredID)
         _showGameOver = State(initialValue: restoredFinished)
         _finalizedRecordID = State(initialValue: restoredFinished ? restoredID : nil)
-        let prefersLandscape = UserDefaults.standard.object(forKey: Self.landscapeLayoutKey) as? Bool ?? true
-        _preferLandscape = State(initialValue: prefersLandscape)
         _registersParticipantOwner = State(initialValue: initialResumeSessionId == nil)
     }
 
@@ -719,7 +716,6 @@ struct ShotTrainingScoreboardView: View {
 
     private func togglePreferredOrientation() {
         preferLandscape.toggle()
-        UserDefaults.standard.set(preferLandscape, forKey: Self.landscapeLayoutKey)
     }
 
     private func finishTraining() {

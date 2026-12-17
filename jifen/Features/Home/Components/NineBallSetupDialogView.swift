@@ -188,11 +188,24 @@ struct NineBallSetupDialogView: View {
                             .accessibilityIdentifier("nine_ball_classic_note")
                     }
                     if family.allowsThreeOrFourPlayers {
-                        Picker("", selection: $playerCount) {
+                        HStack(spacing: 8) {
                             ForEach(2...4, id: \.self) { n in
-                                Text(String.localizedStringWithFormat(NSLocalizedString("players_count_format", value: "%d players", comment: ""), n)).tag(n)
+                                let selected = playerCount == n
+                                Button { playerCount = n } label: {
+                                    Text(String.localizedStringWithFormat(NSLocalizedString("players_count_format", value: "%d players", comment: ""), n))
+                                        .font(.system(size: 14, weight: selected ? .medium : .regular))
+                                        .foregroundStyle(selected ? Theme.textOnPrimary : Theme.textPrimary)
+                                        .lineLimit(2)
+                                        .padding(.horizontal, 8)
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                        .background(selected ? Theme.primary : Theme.dialogControlBackground,
+                                                    in: RoundedRectangle(cornerRadius: 12))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(selected ? .isSelected : [])
+                                .accessibilityIdentifier("nine_ball_player_count_\(n)")
                             }
-                        }.pickerStyle(.segmented)
+                        }
                     }
                     VStack(spacing: 8) {
                         ForEach(0..<count, id: \.self) { index in
@@ -234,7 +247,7 @@ struct NineBallSetupDialogView: View {
                     if family != .tournament {
                         VStack(spacing: 0) {
                             Divider()
-                            NineBallPenaltySettingRow(rules: config.penaltyRules ?? .default) {
+                            NineBallPenaltySettingRow {
                                 focusedInput = nil
                                 showPenaltySettings = true
                             }
@@ -379,7 +392,7 @@ struct NineBallSetupDialogView: View {
                 normalWin: config.normalWin,
                 rules: config.penaltyRules ?? .default,
                 onSave: { rules in
-                    configBinding.wrappedValue.penaltyRules = rules
+                    configBinding.wrappedValue.penaltyRules = rules.normalized
                     showPenaltySettings = false
                 },
                 onCancel: { showPenaltySettings = false }
@@ -617,7 +630,7 @@ struct NineBallSetupDialogView: View {
             nineBallGoldRetainsBreak: config.goldRetainsBreak, nineBallFolkBreakRule: config.folkBreakRule?.rawValue, nineBallRuleFamily: family.ruleFamily.rawValue, nineBallPointScheme: config.pointScheme.rawValue,
             nineBallHandoffEnabled: config.handoffEnabled, nineBallThirdFoul: config.thirdFoul, nineBallBreakRule: config.breakRule.rawValue,
             nineBallTotalRacks: config.totalRacks,
-            nineBallPenaltyRules: family == .tournament ? nil : (config.penaltyRules ?? .default),
+            nineBallPenaltyRules: family == .tournament ? nil : (config.penaltyRules ?? .default).normalized,
             nineBallShotBallCount: family == .folk && groupSelection == nil ? config.shotBallCount : nil,
             nineBallRuleVersion: family.ruleVersion, playerCount: count, playerNames: names)
         result.participantSelections = validParticipantSelections.isEmpty ? nil : validParticipantSelections

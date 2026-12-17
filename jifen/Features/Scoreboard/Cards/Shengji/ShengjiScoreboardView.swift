@@ -167,10 +167,14 @@ struct ShengjiScoreboardView: View {
             if room == nil { registerSync() }
             bindMatchClock()
         }
+        .overlay {
+            if let room { RoomSeriesChoiceView(room: room) }
+        }
         .observeSpecialtyRoom(room) { root in
             let rules = CardRoomRules(game: "shengji")
             guard let match = rules.shengjiMatch(root), let board = rules.project(root) else { return }
             state = match
+            completedRounds = RoomCardProgress.read(root)?.cardRounds ?? []
             leftName = board.names[0]
             rightName = board.names[1]
             if let timestamp = root["settings"]?["startedAt"]?.roomInt {
@@ -204,7 +208,8 @@ struct ShengjiScoreboardView: View {
                                                  startedAt: Int(CoScoringBoardInvitation.milliseconds(startedAt)),
                                                  roundCount: roundCount, actions: CoScoringBoardActionRows.encode(detailedActions),
                                                  showMatchTime: matchClockSession?.isVisible ?? false)
-                return .specialty(rules, root: checkpoint, recordID: recordID)
+                let progress = RoomCardProgress(revision: 0, cardRounds: completedRounds)
+                return .specialty(rules, root: progress.writing(to: checkpoint, revision: 0), recordID: recordID)
             },
             onLeaveBoard: onNavigationBack
         )
@@ -658,6 +663,7 @@ struct ShengjiScoreboardView: View {
         seriesDialogPassed = false
         showGameOverDialog = true
         saveRecord()
+        LocalScoreboardSyncCoordinator.shared.publishSnapshot()
     }
 
     private func finishMatch() {
@@ -750,7 +756,8 @@ struct ShengjiScoreboardView: View {
         }
     }
     private func syncSnapshot() -> LocalScoreboardDisplayState {
-        let rounds = seriesFinalized ? seriesRounds(award: seriesAwardByRank) : completedRounds
+        let rounds = completedRounds.isEmpty && !seriesFinalized
+            ? [] : seriesRounds(award: seriesFinalized && seriesAwardByRank)
         let wins = CardSeriesRules.wins(rounds)
         let leftWins = state.sidesSwapped ? wins.right : wins.left
         let rightWins = state.sidesSwapped ? wins.left : wins.right
@@ -769,16 +776,18 @@ struct ShengjiScoreboardView: View {
             scoreMultiplier: typographyPreference.scoreMultiplier,
             nameMultiplier: typographyPreference.nameMultiplier,
             secondaryMultiplier: typographyPreference.secondaryMultiplier,
-            finished: state.finished,
+            finished: state.finished && (room != nil || seriesFinalized),
             revision: 0
         )
         compact.leftSets = hasWins ? leftWins : nil
         compact.rightSets = hasWins ? rightWins : nil
+        let roundNumber = seriesFinalized ? max(1, rounds.count) : completedRounds.count + 1
         var sportState: [String: ScoreboardDisplayValue] = [
             "team0ScreenSide": .string(state.sidesSwapped ? "right" : "left"),
             "shengjiRedRank": .string(level(state.leftIndex)),
             "shengjiBlueRank": .string(level(state.rightIndex)),
-            "cardRound": .integer(completedRounds.count + 1)
+            "currentSet": .integer(roundNumber),
+            "resultScoreLevel": .string(roundNumber > 1 ? "sets" : "score")
         ]
         if let dealer = state.dealer {
             sportState["shengjiBankerTeam"] = .string(dealer == .left ? "team_0" : "team_1")

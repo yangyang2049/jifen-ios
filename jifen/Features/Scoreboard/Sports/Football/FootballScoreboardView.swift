@@ -116,7 +116,7 @@ struct FootballScoreboardView: View {
                 extraMenuItemsProvider: {
                     // 对齐安卓 S1DualSideScoreRouteScreen 的足球菜单项。
                     var items: [ScoreboardMenuItem] = []
-                    if !scoringLocked {
+                    if canControlClock {
                         items.append(ScoreboardMenuItem(
                             title: NSLocalizedString("basketball_auto_buzzer", value: "自动蜂鸣", comment: ""),
                             action: "footballAutoBuzzer", group: .tools,
@@ -161,12 +161,12 @@ struct FootballScoreboardView: View {
                         guard !scoringLocked else { return }
                         autoBuzzer.toggle()
                     case "footballInjury":
-                        guard !scoringLocked else { return }
+                        guard canControlClock else { return }
                         showStoppageSettings = true
                     case "footballSwitchHalf":
                         requestHalfSwitch(1)
                     case "footballPostRegulation":
-                        guard !scoringLocked else { return }
+                        guard canControlClock else { return }
                         showPostRegulationDialog = true
                     case "resync":
                         watchLinkService.requestScoreResync()
@@ -304,7 +304,7 @@ struct FootballScoreboardView: View {
         .animation(.easeInOut(duration: 0.2), value: halfToConfirm)
         .alert(NSLocalizedString("menu_end_game", value: "结束比赛", comment: ""), isPresented: $showFinishAtFullTime) {
             Button(NSLocalizedString("confirm", value: "确认", comment: "")) {
-                if canFinishAtFullTime && !scoringLocked { viewModel.endGame() }
+                if canFinishAtFullTime && canControlClock { viewModel.endGame() }
             }
             Button(NSLocalizedString("cancel", value: "取消", comment: ""), role: .cancel) {}
         }
@@ -440,12 +440,12 @@ struct FootballScoreboardView: View {
         }
         if decision.periodEnd {
             VibrationManager.shared.vibrateHeavy()
-            if autoBuzzer && !scoringLocked { _ = SoundManager.shared.playSound("buzzer") }
+            if autoBuzzer && canControlClock { _ = SoundManager.shared.playSound("buzzer") }
         }
     }
 
     private func playSignal(_ whistle: Bool) {
-        guard !viewModel.gameFinished, !scoringLocked else { return }
+        guard !viewModel.gameFinished, canControlClock else { return }
         if whistle && viewModel.clockIsRunning { viewModel.toggleClock() }
         _ = SoundManager.shared.playSound(whistle ? "whistle" : "buzzer")
         if whistle {
@@ -457,6 +457,7 @@ struct FootballScoreboardView: View {
 
     @discardableResult
     private func advancePeriod() -> Bool {
+        guard canControlClock else { return false }
         let advanced = viewModel.advanceClockStage()
         if advanced && !isFiveAside { _ = SoundManager.shared.playSound("whistle") }
         return advanced
@@ -478,6 +479,10 @@ struct FootballScoreboardView: View {
             viewModel.clockElapsedSeconds - viewModel.clockPeriodLengthSeconds
         )
         return seconds > 0 ? String(format: "+%02d:%02d", seconds / 60, seconds % 60) : ""
+    }
+
+    private var canControlClock: Bool {
+        !scoringLocked && (collaborative?.canControlFootballClock ?? true)
     }
 
     private var scoringLocked: Bool {
@@ -665,15 +670,15 @@ struct FootballScoreboardView: View {
                         background: Color(hex: "38BDF8").opacity(0.12),
                         buttonTitle: NSLocalizedString("football_post_regulation_action", value: "赛后处理", comment: "")
                     ) {
-                        guard !scoringLocked else { return }
+                        guard canControlClock else { return }
                         showPostRegulationDialog = true
                     }
                 } else {
-                    if !scoringLocked && !viewModel.gameFinished {
+                    if canControlClock && !viewModel.gameFinished {
                         footballSignalButton(whistle: false)
                     }
                     footballClockCapsule
-                    if !scoringLocked && !viewModel.gameFinished {
+                    if canControlClock && !viewModel.gameFinished {
                         footballSignalButton(whistle: true)
                     }
                 }
@@ -715,22 +720,24 @@ struct FootballScoreboardView: View {
             Text(title)
                 .font(.system(size: 14, weight: .heavy))
                 .foregroundColor(titleColor)
-            Button(action: action) {
-                Text(buttonTitle)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(Theme.textOnPrimary)
-                    .padding(.horizontal, 20)
-                    .frame(height: 36)
-                    .background(Capsule().fill(Color(hex: "287B53")))
+            if canControlClock {
+                Button(action: action) {
+                    Text(buttonTitle)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(Theme.textOnPrimary)
+                        .padding(.horizontal, 20)
+                        .frame(height: 36)
+                        .background(Capsule().fill(Color(hex: "287B53")))
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(background))
     }
 
-    /// 计时条保持固定，停表时只提示可以点击的播放图标。
+    /// 计时条保持固定，手动停表时在胶囊背景内循环扫光。
     @ViewBuilder
     private var footballClockCapsule: some View {
         if isFiveAside && viewModel.clockIsRunning && !viewModel.gameFinished {
@@ -759,7 +766,9 @@ struct FootballScoreboardView: View {
 
     private func clockCapsule(text: String) -> some View {
         let canToggle = !viewModel.clockPeriodCompleted
-            && !viewModel.gameFinished && !scoringLocked
+            && !viewModel.gameFinished && canControlClock
+        let showPauseSweep = canToggle && !viewModel.clockIsRunning && !viewModel.awaitsKickoff && !reduceMotion
+        let capsule = RoundedRectangle(cornerRadius: 10, style: .continuous)
         return HStack(spacing: 10) {
             Text(clockStageBadge)
                 .font(.system(size: 13, weight: .heavy))
@@ -781,15 +790,7 @@ struct FootballScoreboardView: View {
             }
 
             if canToggle {
-                Group {
-                    if !viewModel.clockIsRunning && !reduceMotion {
-                        Image(systemName: "play.fill").phaseAnimator([1.0, 0.75]) { icon, opacity in
-                            icon.opacity(opacity)
-                        } animation: { _ in .easeInOut(duration: 0.9) }
-                    } else {
-                        Image(systemName: viewModel.clockIsRunning ? "pause.fill" : "play.fill")
-                    }
-                }
+                Image(systemName: viewModel.clockIsRunning ? "pause.fill" : "play.fill")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(.white.opacity(0.85))
                     .padding(.leading, 2)
@@ -797,7 +798,14 @@ struct FootballScoreboardView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(Color.black.opacity(0.42), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background {
+            capsule.fill(Color.black.opacity(0.42))
+                .overlay {
+                    if showPauseSweep {
+                        FootballPauseSweep().clipShape(capsule)
+                    }
+                }
+        }
         .contentShape(Rectangle())
         .onTapGesture {
             guard canToggle else { return }
@@ -815,8 +823,8 @@ struct FootballScoreboardView: View {
         switch viewModel.clockStage {
         case 1: return "1H"
         case 2: return "2H"
-        case 3: return "1T"
-        default: return "2T"
+        case 3: return "ET1"
+        default: return "ET2"
         }
     }
 
@@ -863,7 +871,7 @@ struct FootballScoreboardView: View {
     }
 
     private var canFinishAtFullTime: Bool {
-        isFiveAside && viewModel.clockStage == 2 && completionHintVisible
+        canControlClock && isFiveAside && viewModel.clockStage == 2 && completionHintVisible
     }
 
     private var completedPeriodTitle: String {
@@ -877,7 +885,7 @@ struct FootballScoreboardView: View {
     }
 
     private func canSwitchHalf(_ stage: Int) -> Bool {
-        !viewModel.gameFinished && !scoringLocked && viewModel.clockStage == stage && viewModel.clockPeriodCompleted
+        !viewModel.gameFinished && canControlClock && viewModel.clockStage == stage && viewModel.clockPeriodCompleted
     }
 
     private func requestHalfSwitch(_ stage: Int) {
@@ -888,7 +896,7 @@ struct FootballScoreboardView: View {
     /// 对齐安卓 S1DualSideScoreRouteScreen 的 outcome 弹窗签名触发：
     /// 进入“常规时间打平待决策”状态时自动弹出；比分变化（重新打平）后再次弹出。
     private func refreshFootballOutcomePrompt() {
-        guard !showGameOverDialog, !scoringLocked else { return }
+        guard !showGameOverDialog, canControlClock else { return }
         guard regulationEndedTied else {
             if showPostRegulationDialog {
                 showPostRegulationDialog = false
@@ -1004,6 +1012,25 @@ struct FootballScoreboardView: View {
                 halfToConfirm = nil
             }
         )
+    }
+}
+
+private struct FootballPauseSweep: View {
+    @State private var start = Date.now
+    private let duration: TimeInterval = 1.35
+
+    var body: some View {
+        GeometryReader { geometry in
+            TimelineView(.animation) { timeline in
+                let elapsed = max(0, timeline.date.timeIntervalSince(start))
+                let phase = elapsed.truncatingRemainder(dividingBy: duration) / duration
+                LinearGradient(colors: [.clear, Theme.primary.opacity(0.52), .clear],
+                               startPoint: .leading, endPoint: .trailing)
+                    .offset(x: geometry.size.width * CGFloat(2 * phase - 1))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

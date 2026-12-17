@@ -47,7 +47,7 @@ enum NineBallShotStrings {
 /// is attached to a `NineBallShot` payload on the detailed action timeline.
 struct NineBallShotBoardView: View {
     private enum Sheet: Equatable {
-        case win, foul, correct, handoff, log
+        case win, foul, correct, handoff, log, finish
     }
 
     let state: NineBallChaseState
@@ -63,6 +63,7 @@ struct NineBallShotBoardView: View {
     let onCorrect: (Int) -> Bool
     let onHandoff: (Int) -> Bool
     let onUndo: () -> Bool
+    let onFinish: () -> Void
     let onClose: () -> Void
 
     @State private var multi = false
@@ -73,6 +74,7 @@ struct NineBallShotBoardView: View {
     @State private var winPayer: Int?
     @State private var includeTarget = false
     @State private var foulBalls: [Int] = []
+    @State private var advancedRack: Int?
 
     private let green = Color(hex: "28BE5E")
     private let mint = Color(hex: "8BEAAA")
@@ -83,8 +85,19 @@ struct NineBallShotBoardView: View {
         Color(hex: "FF6464"), Color(hex: "479FFF"), Color(hex: "38DE94"), Color(hex: "FFC54D")
     ]
 
+    /// 已打完、等待「继续下一局 / 撤销 / 结束本场」的一局（对齐安卓 completedNineRack）。
+    private var completedRack: Int? {
+        guard let rack = NineBallShotRules.completedRack(shots: shots, roundNumber: state.roundNumber),
+              rack != advancedRack else { return nil }
+        return rack
+    }
+
+    private var isComplete: Bool { completedRack != nil }
+
     private var table: NineBallTable {
-        NineBallShotRules.table(shots: shots, size: size, rack: state.roundNumber, breaker: state.breakerPlayer)
+        NineBallShotRules.table(
+            shots: shots, size: size, rack: completedRack ?? state.roundNumber, breaker: state.breakerPlayer
+        )
     }
 
     private var playerCount: Int { state.playerCount }
@@ -259,6 +272,7 @@ struct NineBallShotBoardView: View {
         .onChange(of: shots) { _, _ in
             picked = []
             multi = false
+            advancedRack = nil
             winPayer = winPayer == nil ? defaultPayer(for: winKind) : winPayer
         }
         .accessibilityElement(children: .contain)
@@ -299,7 +313,7 @@ struct NineBallShotBoardView: View {
             ForEach(0..<playerCount, id: \.self) { player in
                 VStack(spacing: 3) {
                     HStack(spacing: 4) {
-                        if table.turn == player {
+                        if !isComplete, table.turn == player {
                             Circle().fill(dot(player)).frame(width: 8, height: 8)
                         }
                         Text(name(player))
@@ -316,7 +330,7 @@ struct NineBallShotBoardView: View {
                     HStack(spacing: 2) {
                         let heldBalls = held(player)
                         if heldBalls.isEmpty {
-                            Text(table.turn == player
+                            Text(!isComplete && table.turn == player
                                  ? nineBallText("nine_ball_shot_rack_format", "Rack %d")
                                  : "")
                                 .font(.system(size: 10))
@@ -335,10 +349,10 @@ struct NineBallShotBoardView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
-                .background(tile.opacity(table.turn == player ? 0.95 : 0.55), in: RoundedRectangle(cornerRadius: 12))
+                .background(tile.opacity(!isComplete && table.turn == player ? 0.95 : 0.55), in: RoundedRectangle(cornerRadius: 12))
                 .overlay {
                     RoundedRectangle(cornerRadius: 12)
-                        .stroke(table.turn == player ? mint : Color.clear, lineWidth: 1.5)
+                        .stroke(!isComplete && table.turn == player ? mint : Color.clear, lineWidth: 1.5)
                 }
                 .accessibilityIdentifier("nine_ball_shot_player_\(player)")
             }
@@ -347,37 +361,44 @@ struct NineBallShotBoardView: View {
 
     private var rackBar: some View {
         HStack(spacing: 8) {
-            Circle().fill(dot(table.turn)).frame(width: 9, height: 9)
-            Text(name(table.turn))
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-            Text(String(format: nineBallText("nine_ball_shot_rack_format", "Rack %d"), table.rack))
-                .font(.system(size: 13))
-                .foregroundStyle(muted)
-            Text(String(format: nineBallText("nine_ball_shot_shot_format", "Shot %d"), table.shots + 1))
-                .font(.system(size: 13))
-                .foregroundStyle(muted)
-            Spacer(minLength: 4)
-            Text(String(format: nineBallText("nine_ball_shot_target_hint", "Target %d"),
-                        NineBallShotRules.firstTarget(table)))
-                .font(.system(size: 12))
-                .foregroundStyle(muted)
-                .lineLimit(1)
-            Button {
-                if onUndo() { resetInput() }
-            } label: {
-                Text(nineBallText("nine_ball_shot_undo", "Undo"))
-                    .font(.system(size: 13, weight: .medium))
+            if isComplete {
+                Text(String(format: nineBallText("nine_shot_log_end", "Rack %d complete"), table.rack))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: 32)
-                    .background(tile, in: Capsule())
+                Spacer(minLength: 4)
+            } else {
+                Circle().fill(dot(table.turn)).frame(width: 9, height: 9)
+                Text(name(table.turn))
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(String(format: nineBallText("nine_ball_shot_rack_format", "Rack %d"), table.rack))
+                    .font(.system(size: 13))
+                    .foregroundStyle(muted)
+                Text(String(format: nineBallText("nine_ball_shot_shot_format", "Shot %d"), table.shots + 1))
+                    .font(.system(size: 13))
+                    .foregroundStyle(muted)
+                Spacer(minLength: 4)
+                Text(String(format: nineBallText("nine_ball_shot_target_hint", "Target %d"),
+                            NineBallShotRules.firstTarget(table)))
+                    .font(.system(size: 12))
+                    .foregroundStyle(muted)
+                    .lineLimit(1)
+                Button {
+                    if onUndo() { resetInput() }
+                } label: {
+                    Text(nineBallText("nine_ball_shot_undo", "Undo"))
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 32)
+                        .background(tile, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(shots.isEmpty)
+                .opacity(shots.isEmpty ? 0.45 : 1)
+                .accessibilityIdentifier("nine_ball_shot_undo")
             }
-            .buttonStyle(.plain)
-            .disabled(shots.isEmpty)
-            .opacity(shots.isEmpty ? 0.45 : 1)
-            .accessibilityIdentifier("nine_ball_shot_undo")
         }
     }
 
@@ -401,7 +422,7 @@ struct NineBallShotBoardView: View {
                         .opacity(pocketed ? 0.55 : 1)
                 }
                 .buttonStyle(.plain)
-                .disabled(pocketed)
+                .disabled(pocketed || isComplete)
                 .accessibilityIdentifier("nine_ball_shot_ball_\(ball)")
             }
         }
@@ -410,37 +431,59 @@ struct NineBallShotBoardView: View {
 
     private var tools: some View {
         VStack(spacing: 8) {
-            if multi && !picked.isEmpty {
-                Button { confirmPicked() } label: {
-                    Text("\(nineBallText("nine_ball_shot_confirm_pot", "Confirm pot")) · \(NineBallShotStrings.ballsText(picked.sorted()))")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(green, in: Capsule())
+            if isComplete {
+                HStack(spacing: 6) {
+                    toolButton(nineBallText("nine_ball_shot_undo", "Undo"), id: "nine_ball_shot_undo_complete") {
+                        if onUndo() { resetInput() }
+                    }
+                    toolButton(nineBallText("nine_shot_log_finish", "End match"), id: "nine_shot_finish") {
+                        sheet = .finish
+                    }
+                    toolButton(nineBallText("nine_shot_log_next", "Next rack"), id: "nine_shot_next",
+                               foreground: .white, background: green) {
+                        advancedRack = completedRack
+                        resetInput()
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("nine_ball_shot_pot_confirm")
-            }
-            HStack(spacing: 6) {
-                toolButton(multi ? NSLocalizedString("cancel", comment: "") : nineBallText("nine_ball_shot_multi", "Multi"),
-                           id: "nine_ball_shot_multi", foreground: mint, background: Color(hex: "25342E")) {
-                    multi.toggle()
-                    picked = []
+            } else {
+                ZStack {
+                    if multi && !picked.isEmpty {
+                        Button { confirmPicked() } label: {
+                            Text("\(nineBallText("nine_ball_shot_confirm_pot", "Confirm pot")) · \(NineBallShotStrings.ballsText(picked.sorted()))")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.65)
+                                .padding(.horizontal, 10)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(green, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("nine_ball_shot_pot_confirm")
+                    }
                 }
-                toolButton(nineBallText("nine_ball_shot_miss", "Miss"), id: "nine_ball_shot_miss") {
-                    if onMiss() { resetInput() }
-                }
-                toolButton(nineBallText("nine_ball_foul", "Foul"), id: "nine_ball_shot_foul",
-                           foreground: Color(hex: "FFADA7"), background: Color(hex: "42292B")) {
-                    foulBalls = []
-                    sheet = .foul
-                }
-                toolButton(nineBallText("nine_ball_shot_correct_turn", "Correct turn"), id: "nine_ball_shot_correct") {
-                    sheet = .correct
-                }
-                if handoffEnabled {
-                    toolButton(nineBallText("nine_ball_handoff", "Handoff"), id: "nine_ball_shot_handoff") {
-                        sheet = .handoff
+                .frame(height: 44)
+                HStack(spacing: 6) {
+                    toolButton(multi ? NSLocalizedString("cancel", comment: "") : nineBallText("nine_ball_shot_multi", "Multi"),
+                               id: "nine_ball_shot_multi", foreground: mint, background: Color(hex: "25342E")) {
+                        multi.toggle()
+                        picked = []
+                    }
+                    toolButton(nineBallText("nine_ball_shot_miss", "Miss"), id: "nine_ball_shot_miss") {
+                        if onMiss() { resetInput() }
+                    }
+                    toolButton(nineBallText("nine_ball_foul", "Foul"), id: "nine_ball_shot_foul",
+                               foreground: Color(hex: "FFADA7"), background: Color(hex: "42292B")) {
+                        foulBalls = []
+                        sheet = .foul
+                    }
+                    toolButton(nineBallText("nine_ball_shot_correct_turn", "Correct turn"), id: "nine_ball_shot_correct") {
+                        sheet = .correct
+                    }
+                    if handoffEnabled {
+                        toolButton(nineBallText("nine_ball_handoff", "Handoff"), id: "nine_ball_shot_handoff") {
+                            sheet = .handoff
+                        }
                     }
                 }
             }
@@ -475,6 +518,7 @@ struct NineBallShotBoardView: View {
                 case .correct: targetSheet(handoff: false)
                 case .handoff: targetSheet(handoff: true)
                 case .log: logSheet
+                case .finish: finishSheet
                 }
             }
             .padding(14)
@@ -686,7 +730,8 @@ struct NineBallShotBoardView: View {
                          : nineBallText("nine_ball_shot_correct_turn", "Correct turn"))
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .multilineTextAlignment(handoff ? .leading : .center)
+                .frame(maxWidth: .infinity, alignment: handoff ? .leading : .center)
             if !handoff {
                 Text(String(format: nineBallText("nine_ball_shot_correct_from", "Current: %@"), name(table.turn)))
                     .font(.system(size: 12))
@@ -716,6 +761,53 @@ struct NineBallShotBoardView: View {
                 .frame(maxWidth: .infinity, minHeight: 40)
                 .background(tile, in: Capsule())
                 .buttonStyle(.plain)
+        }
+    }
+
+    /// 结束本场二次确认（对齐安卓 NineBallMatchFinishDialog / 鸿蒙 finish sheet）：
+    /// 展示当前总分，取消返回，确认后才真正结算。
+    private var finishSheet: some View {
+        VStack(spacing: 12) {
+            Text(nineBallText("nine_shot_log_finish", "End match"))
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, alignment: .center)
+            HStack(spacing: 8) {
+                ForEach(0..<playerCount, id: \.self) { player in
+                    VStack(spacing: 4) {
+                        Text(name(player))
+                            .font(.system(size: 12))
+                            .foregroundStyle(muted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                        Text("\(state.playerPoints[player])")
+                            .font(.system(size: 24, weight: .bold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(12)
+            .background(Color(hex: "282C30"), in: RoundedRectangle(cornerRadius: 12))
+            HStack(spacing: 8) {
+                Button(NSLocalizedString("cancel", comment: "")) { sheet = nil }
+                    .font(.system(size: 14)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 42)
+                    .background(tile, in: Capsule())
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("nine_shot_finish_cancel")
+                Button(NSLocalizedString("settle_match", value: "结算", comment: "")) {
+                    sheet = nil
+                    onFinish()
+                }
+                .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 42)
+                .background(green, in: Capsule())
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("nine_shot_settle")
+            }
         }
     }
 

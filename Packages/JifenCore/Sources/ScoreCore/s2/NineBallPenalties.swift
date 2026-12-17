@@ -18,7 +18,7 @@ public struct NineBallPenaltyRules: Codable, Hashable, Sendable {
     public static let `default` = NineBallPenaltyRules()
 
     public init(
-        enabled: Bool = false,
+        enabled: Bool = true,
         black: Bool = true,
         link: NineBallPenaltyLink = .nine,
         value: Int = 4,
@@ -31,8 +31,9 @@ public struct NineBallPenaltyRules: Codable, Hashable, Sendable {
         self.receiver = receiver
     }
 
+    /// 对齐安卓 `resolvedPenaltyRules`：罚分始终启用，历史记录里的关闭态按开启处理。
     public var normalized: Self {
-        Self(enabled: enabled, black: black, link: link, value: value, receiver: receiver)
+        Self(enabled: true, black: black, link: link, value: value, receiver: receiver)
     }
 
     /// Black-nine points: follow golden nine, normal win, or the fixed custom value.
@@ -55,7 +56,7 @@ public struct NineBallPenaltyRules: Codable, Hashable, Sendable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            enabled: try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? false,
+            enabled: try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true,
             black: try container.decodeIfPresent(Bool.self, forKey: .black) ?? true,
             link: try container.decodeIfPresent(NineBallPenaltyLink.self, forKey: .link) ?? .nine,
             value: try container.decodeIfPresent(Int.self, forKey: .value) ?? 4,

@@ -156,7 +156,7 @@
 "shot_training_2pt" = "2 分";
 "shot_training_3pt" = "3 分";
 "shot_training_free" = "自由";
-"shot_training_mode_help" = "固定模式每次記錄同一分值；自由模式可在每次出手時選擇 1、2 或 3 分。";
+"shot_training_mode_help" = "自由模式，每次出手可選擇 1、2 或 3 分。";
 "shot_training_miss" = "未中";
 "shot_training_made" = "命中";
 "shot_training_finish" = "結束訓練";
@@ -277,7 +277,7 @@
 /* Messages */
 "duplicate_names_warning" = "名稱重複警告";
 "undone" = "已撤銷";
-"change_sides" = "交換場地";
+"change_sides" = "換邊";
 "please_change_sides_manually" = "請手動換邊";
 "press_again_to_exit" = "再按一次退出";
 "click_again_to_reset" = "再次點選重置";
@@ -3277,7 +3277,7 @@
 "scoring_room_role_host" = "房主";
 "scoring_room_scoring_hint" = "在支持協同的項目中可以改分";
 "scoring_room_share" = "分享";
-"scoring_room_share_text" = "打開全能計分器，在手機或網頁輸入房間碼 %@ 查看實時比分。";
+"scoring_room_share_text" = "邀請你查看即時比分\n\n房間碼：%@\n在「全能計分器」App 或網頁輸入房間碼即可查看。\n\n下載「全能計分器」\nhttps://jifenqi.com/download";
 "scoring_room_slot_busy" = "已有一臺協同計分設備";
 "scoring_room_start_scoring" = "開始計分";
 "scoring_room_title" = "計分房間";
@@ -3375,7 +3375,7 @@
 "nine_ball_shot_target_hint" = "目標 %d 號";
 "nine_ball_shot_multi" = "多選";
 "nine_ball_shot_confirm_pot" = "確認進球";
-"nine_ball_shot_miss" = "未進";
+"nine_ball_shot_miss" = "未進換人";
 "nine_ball_shot_pot" = "進球";
 "nine_ball_shot_correct_turn" = "糾正擊球人";
 "nine_ball_shot_undo" = "撤銷";
@@ -3387,7 +3387,7 @@
 "nine_ball_shot_empty_log" = "暫無逐桿記錄";
 "nine_ball_shot_rack_total" = "第 %d 局收支";
 "nine_ball_shot_summary_pot" = "進球 %@";
-"nine_ball_shot_summary_miss" = "未進";
+"nine_ball_shot_summary_miss" = "未進換人";
 "nine_ball_shot_summary_correct" = "改為 %@ 擊球";
 "nine_ball_shot_summary_handoff" = "讓桿給 %@";
 "nine_ball_shot_summary_win" = "%1$@ %2$@";
@@ -3513,3 +3513,26 @@
 "hint_badminton_flash" = "金色閃光與發球";
 
 "hint_badminton_flash_body" = "發球方贏球，同隊兩格閃金色。\n兩人換位，原發球員繼續發球。\n接發方贏球，只閃新的發球員。";
+"display_basketball_clock_stopped" = "停錶";
+"three_pool_record_personal_stats" = "個人戰績";
+"three_pool_record_head_to_head" = "兩兩交手";
+
+/* 2026-12-17: 斯諾克比賽抬頭限免 */
+"nshot_member" = "會員";
+"nshot_trial_free" = "限免 %d 次";
+"nshot_trial_remaining" = "限免剩 %d 次";
+"nshot_trial_last" = "限免剩 1 次";
+"nshot_trial_finished" = "限免已用完";
+"match_title_trial_message" = "開通會員可繼續使用比賽抬頭。不設定抬頭仍可免費計分。";
+"match_title_trial_plain" = "比賽抬頭無法使用，本場只計分";
+"match_trial_upgrade_vip" = "升級會員";
+"nshot_continue_plain" = "繼續只記分";
+"nshot_restart_trial" = "再來一場 · 用 1 次限免";
+"nshot_restart_plain" = "再來一場 · 只記分";
+"snooker_match_title_free_badge" = "限免";
+"snooker_match_title_free_badge_desc" = "免費試用中";
+
+/* 2026-12-17: Nine-ball shot board finish confirmation */
+"nine_shot_log_finish" = "結束本場";
+"nine_shot_log_next" = "繼續下一局";
+"nine_shot_log_end" = "第 %d 局結束";

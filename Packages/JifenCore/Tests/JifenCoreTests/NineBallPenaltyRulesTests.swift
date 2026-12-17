@@ -26,6 +26,19 @@ import SessionCore
 
         let clamped = NineBallChaseConfig(penaltyRules: .init(value: 0))
         #expect(clamped.penaltyRules?.value == 1)
+        #expect(NineBallPenaltyRules.default.enabled == true)
+        #expect(NineBallPenaltyRules(enabled: false).normalized.enabled == true)
+        let legacyDisabled = try JSONDecoder().decode(
+            NineBallPenaltyRules.self,
+            from: Data(#"{"enabled":false,"black":true,"link":"nine","value":4,"receiver":"all"}"#.utf8)
+        )
+        #expect(legacyDisabled.enabled == false)
+        #expect(legacyDisabled.normalized.enabled == true)
+        let legacyMissingEnabled = try JSONDecoder().decode(
+            NineBallPenaltyRules.self,
+            from: Data(#"{"black":true,"link":"nine","value":4,"receiver":"all"}"#.utf8)
+        )
+        #expect(legacyMissingEnabled.enabled == true)
         let state = NineBallChaseState.initial(config: NineBallChaseConfig(penaltyRules: .init(enabled: true, receiver: .all)), playerCount: 4)
         let restored = try JSONDecoder().decode(NineBallChaseState.self, from: JSONEncoder().encode(state))
         #expect(restored.config.penaltyRules?.enabled == true)

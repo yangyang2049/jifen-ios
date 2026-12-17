@@ -389,11 +389,15 @@ struct MultiScoreboardView: View {
             appearance = .current(styleID: typographySession.styleID)
             revealImmersiveChrome()
         }
+        .overlay {
+            if let room { RoomSeriesChoiceView(room: room) }
+        }
         .observeSpecialtyRoom(room) { root in
             let rules = MultiRoomRules(game: gameType == .uno ? "uno" : "multi_scoreboard")
             guard let match = rules.project(root) else { return }
             players = match.names.indices.map { MultiPlayerItem(id: $0, name: match.names[$0], score: match.scores[$0]) }
             gameFinished = match.finished
+            completedUnoGames = RoomCardProgress.read(root)?.unoGames ?? []
             resolvedTargetScore = root["uno"]?["targetScore"]?.roomInt
             unoRoundCount = root["uno"]?["roundCount"]?.roomInt ?? 0
             customAdjustEnabled = root["customAdjustEnabled"]?.boolValue ?? false
@@ -461,7 +465,10 @@ struct MultiScoreboardView: View {
                 let checkpoint = rules.boardSeed(names: players.map(\.name), scores: players.map(\.score),
                                                  startedAt: Int(CoScoringBoardInvitation.milliseconds(gameStartTime)),
                                                  target: effectiveTargetScore, roundCount: unoRoundCount, customAdjust: customAdjustEnabled)
-                return .specialty(rules, root: checkpoint, recordID: recordId)
+                let count = max(0, unoSeriesTimelineCount() - 1)
+                let progress = RoomCardProgress(revision: 0, unoGames: completedUnoGames, actionCount: count)
+                return .specialty(rules, root: gameType == .uno
+                    ? checkpoint.map { progress.writing(to: $0, revision: 0) } : checkpoint, recordID: recordId)
             },
             onLeaveBoard: onNavigationBack
         )
@@ -1925,8 +1932,9 @@ struct MultiScoreboardView: View {
                 let left = players.first ?? MultiPlayerItem(id: 0, name: "", score: 0)
                 let right = players.dropFirst().first ?? MultiPlayerItem(id: 1, name: "", score: 0)
                 var finalScoresById: [Int: Int] = [:]
-                if gameType == .uno, gameFinished, room == nil {
-                    let series = currentUnoSeries(award: unoSeriesAwardByPoints)
+                let unoSeries = gameType == .uno && room == nil
+                    ? currentUnoSeries(award: gameFinished && unoSeriesAwardByPoints) : nil
+                if gameFinished, let series = unoSeries {
                     finalScoresById = Dictionary(
                         uniqueKeysWithValues: UnoSeriesRules.standings(series).map { ($0.id, $0.score) }
                     )
@@ -1960,15 +1968,26 @@ struct MultiScoreboardView: View {
                         order: index
                     )
                 }
+                var sportState: [String: ScoreboardDisplayValue] = [:]
+                if gameType == .uno {
+                    sportState["unoTargetScore"] = .integer(effectiveTargetScore)
+                    sportState["unoRoundCount"] = .integer(unoRoundCount)
+                }
+                if let series = unoSeries {
+                    let number = gameFinished ? series.games.count : series.completedCount + 1
+                    if number > 1 {
+                        sportState["currentSet"] = .integer(number)
+                        sportState["unoGameWins"] = .integers(players.map {
+                            UnoSeriesRules.wins(series.games, id: $0.id)
+                        })
+                    }
+                }
                 compact.externalState = ScoreboardDisplayState.enriched(
                     compact: compact,
                     layoutKind: .multiGrid,
                     orientation: useLandscapeLayout ? .landscape : .portrait,
                     players: displayPlayers,
-                    sportState: [
-                        "unoTargetScore": .integer(gameType == .uno ? effectiveTargetScore : 0),
-                        "unoRoundCount": .integer(gameType == .uno ? unoRoundCount : 0)
-                    ]
+                    sportState: sportState
                 )
                 compact.externalState?.teams = displayPlayers.map {
                     ScoreboardDisplayTeam(
@@ -1976,6 +1995,17 @@ struct MultiScoreboardView: View {
                         name: $0.name,
                         score: $0.score ?? 0,
                         order: $0.order
+                    )
+                }
+                if gameFinished, let series = unoSeries {
+                    let winners = UnoSeriesRules.winnerIds(series)
+                    compact.externalState?.result = .init(
+                        ended: true,
+                        manualEnd: winners.isEmpty,
+                        winnerID: winners.count == 1 ? "player_\(winners[0])" : "draw",
+                        finalScores: Dictionary(uniqueKeysWithValues: displayPlayers.map {
+                            ($0.id, .init(score: $0.score ?? 0))
+                        })
                     )
                 }
                 let multipliers = compact.externalState?.appearance.fontSizeMultipliers

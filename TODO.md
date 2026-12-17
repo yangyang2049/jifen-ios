@@ -19,8 +19,6 @@
 
 ### 候补（下批再做，不插入当前 B 系列批次）
 
-- [ ] **追分记录明细与措辞对齐（候补）**（2026-12-16 登记）：安卓已按鸿蒙 3.6 完成追分记录明细（复盘走势 / 局次 / 逐杆表 / 罚分去向 / 按局状态，见 `jifen-android` `NineChaseRecordSection.kt`）并统一措辞为「自由球 / 未进换人」，鸿蒙已反补同款措辞（追分明细 `ball_in_hand` → `chase_event_ball_in_hand`=自由球，`miss` → `nshot_miss`=未进换人）。iOS 目前只做到一半：逐杆明细只在计分板内（`NineBallShotBoardView.swift`），记录详情仍走通用 `ScoreboardRecordDetailPage.swift`，没有追分专属复盘区块；措辞上 `nine_ball_ball_in_hand`=自由球、`nine_ball_handoff`=让杆已对齐，但逐杆/记录的 miss 仍为「未进」（`nine_ball_shot_miss` / `nine_ball_shot_summary_miss`，`Resources/zh-Hans.lproj/Localizable.strings:3377,3389`，繁中同步），需改为「未进换人」，并补齐记录标题的逐杆模式后缀（四球 / 六球 / 九球，叠分旧记录）。**不插入 `docs/audits/ios-3.6-hos-parity-batches-2026-12-16.md` 的 B01–B17 当前批次**，等当前批次收尾后作为候补下一批处理；验收对照安卓 `NineChaseRecordSection.kt` 与鸿蒙 `NineChaseRecordSection.ets`。
-
 ### 下次测试提醒
 
 - [ ] **照片主题背景图授权核验**：乒乓球默认照片的设置页显示 KeepActive.com.au 署名和原图链接，原图页列明 CC BY-SA 4.0。发版前核对裁切、压暗和 App Store 分发时的授权说明。
@@ -63,3 +61,4 @@
 | 后端 `gameType` 白名单已覆盖 iOS | 线上 `GET /api/client-config/scoreboard`（`x-client-platform: ios`）实返 controller 33 项，含四项新运动（2026-08-30） |
 | 排球与沙排每局首发规则 | `jifen-ios/docs/p0_volleyball_opening_service_rules_todo.md` 自标「已确认，按产品决定暂缓实现」，决胜局需重新掷币的差异已知但不做；不构成待办 |
 | 报告类历史文档 | `BUGS_AND_OPTIMIZATION_REPORT.md` 转为历史证据，其 P0 两项本轮已复核为不成立（见上），P1/P2 项仍需在动手前逐条验证代码；`QA_FEATURE_VALIDATION_REPORT.md`（预约极端参数崩溃、提醒触发精度、批量常用名称英文名拆分）**本轮未复核**，登记为待办前先验证是否仍成立 |
+| 追分记录明细与措辞对齐已完成（2026-12-17） | `ScoreboardRecordPresentation.swift` 新增 `NineBallRecordReplay`（走势图 + 按局逐杆摘要与净分）并补记录标题逐杆模式后缀（四球/六球/九球）；`ScoreboardRecordDetailPage.swift` 新增 `nineBallReplay` 渲染；`nine_ball_shot_miss` / `nine_ball_shot_summary_miss` 改为「未进换人」，47 语言与 44 目录同步；`localize.py validate --all --require-reviewed --check-resources` 通过 |

@@ -174,11 +174,15 @@ struct CardSeriesRoundDialog: View {
                         Button {
                             onUndo()
                         } label: {
-                            Text(NSLocalizedString("card_series_undo", value: "撤销上一手", comment: ""))
-                                .font(.system(size: 14))
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(control, in: RoundedRectangle(cornerRadius: 12))
+                            HStack(spacing: 6) {
+                                Image(systemName: "arrow.uturn.backward")
+                                    .font(.system(size: 14, weight: .semibold))
+                                Text(NSLocalizedString("card_series_undo", value: "撤销上一手", comment: ""))
+                                    .font(.system(size: 14))
+                            }
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(control, in: RoundedRectangle(cornerRadius: 12))
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("card_series_undo")

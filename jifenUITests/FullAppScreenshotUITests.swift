@@ -205,7 +205,12 @@ final class FullAppScreenshotUITests: XCTestCase {
                 app.buttons["取消"].firstMatch.tap()
             }
             snap("chrome_\(id)_01_board")
-            if !["uno", "multiScoreboard"].contains(id) {
+            if id == "nine_ball" {
+                guard let done = openNineBallScoreEditorFromMenu() else { return }
+                snap("chrome_\(id)_02_score_editing")
+                done.tap()
+                snap("chrome_\(id)_03_score_edit_finished")
+            } else if !["uno", "multiScoreboard"].contains(id) {
                 let editID = id == "tennis" ? "tennis_scoreboard_edit_button" : "scoreboard_edit_button"
                 let edit = app.buttons[editID].firstMatch
                 guard edit.waitForExistence(timeout: 5), edit.isHittable, edit.isEnabled else {
@@ -1618,7 +1623,7 @@ final class FullAppScreenshotUITests: XCTestCase {
 
     /// 回归：Setup 打开"比赛抬头"并输入后，计分板顶部正中必须显示抬头文本。
     func testSnookerSetupMatchTitleShowsOnScoreboard() {
-        relaunch()
+        relaunch(extraArguments: ["-UITestResetSnookerTitleQuota"])
         XCTAssertTrue(openPriorityScoreboardSetup(id: "snooker", label: "斯诺克"))
 
         let titleToggle = app.switches.matching(
@@ -2107,7 +2112,11 @@ final class FullAppScreenshotUITests: XCTestCase {
                 let standardEdit = app.buttons["scoreboard_edit_button"].firstMatch
                 let tennisEdit = app.buttons["tennis_scoreboard_edit_button"].firstMatch
                 let edit = standardEdit.exists ? standardEdit : (tennisEdit.exists ? tennisEdit : app.buttons["pencil"].firstMatch)
-                if item.id == "doudizhu" {
+                if item.id == "nine_ball" {
+                    guard let done = openNineBallScoreEditorFromMenu() else { return }
+                    snap("audit_\(item.id)_02_edit", settle: 0.3)
+                    done.tap()
+                } else if item.id == "doudizhu" {
                     gestureSurface.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.09)).tap()
                     XCTAssertTrue(app.descendants(matching: .any)["doudizhu_player_0_name_editor"].firstMatch.waitForExistence(timeout: 2))
                     snap("audit_doudizhu_02_edit", settle: 0.3)
@@ -3029,6 +3038,10 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(dialog.waitForNonExistence(timeout: 2), "Menu did not close for \(id)")
 
         if closedViaMenuAction { return }
+        if id == "nine_ball" {
+            openNineBallScoreEditorFromMenu()?.tap()
+            return
+        }
         let edit = app.descendants(matching: .any)["scoreboard_edit_button"]
         if edit.exists, edit.isHittable {
             edit.tap()
@@ -3037,6 +3050,26 @@ final class FullAppScreenshotUITests: XCTestCase {
             XCTAssertTrue(done.exists, "Edit control disappeared for \(id)")
             if done.exists, done.isHittable { done.tap() }
         }
+    }
+
+    private func openNineBallScoreEditorFromMenu() -> XCUIElement? {
+        XCTAssertFalse(app.buttons["scoreboard_edit_button"].exists)
+        guard openPriorityScoreboardMenu() else {
+            XCTFail("Nine-ball operations menu is unreachable")
+            return nil
+        }
+        let edit = app.buttons["scoreboard_menu_action_scoreboardEdit"].firstMatch
+        guard edit.waitForExistence(timeout: 3), edit.isHittable else {
+            XCTFail("Nine-ball menu edit is unreachable")
+            return nil
+        }
+        edit.tap()
+        let done = app.buttons["scoreboard_edit_done"].firstMatch
+        guard done.waitForExistence(timeout: 3), done.isHittable else {
+            XCTFail("Nine-ball edit completion is unreachable")
+            return nil
+        }
+        return done
     }
 
     /// 沉浸模式会自动隐藏控制栏；角落触摸既是产品支持的唤出方式，也是测试前置条件。

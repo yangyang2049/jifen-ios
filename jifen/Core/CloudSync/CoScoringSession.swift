@@ -942,6 +942,19 @@ final class CoScoringSession: ObservableObject {
         return pendingJournal.save(record)
     }
 
+    func savePendingQueue(_ identity: CoScorePendingIdentity?, generation: Int,
+                          head: CoScorePendingCommit, tail: CoScorePendingCommit?, review: String?) -> Bool {
+        guard let identity else { return true }
+        var commands = [head]
+        if var tail {
+            let (next, overflow) = head.expectedRevision.addingReportingOverflow(1)
+            guard !overflow else { return false }
+            tail.expectedRevision = next
+            commands.append(tail)
+        }
+        return savePending(.init(identity: identity, projectStartRevision: generation, commands: commands, review: review))
+    }
+
     /// Only a still-live bridge bound to this identity and game can send a
     /// persisted command. The original opId, expectedRevision and payload stay
     /// byte-for-byte unchanged across retries and process restarts.
@@ -1434,6 +1447,11 @@ final class CoScoringSession: ObservableObject {
         snapshot = confirmed
         if let gameType = incoming.gameType, !gameType.isEmpty { room?.gameType = gameType }
         room?.started = incoming.started
+        if let gameType = confirmed.gameType ?? room?.gameType,
+           ["guandan", "shengji", "uno"].contains(gameType),
+           confirmed.participants?.first?["metadata"]?["displayState"]?["result"]?["ended"]?.boolValue == true {
+            retainHostProject(confirmed, finishRoom: false)
+        }
         // An acknowledgement for another seat/account must not clear our pending
         // command. The permission frame above has already updated the live room.
         if incoming.ackOpId != nil { reconcilePendingWithAcknowledgement(incoming) }
@@ -1443,21 +1461,19 @@ final class CoScoringSession: ObservableObject {
 
     /// Only an acknowledgement naming our durable head settles it. A newer
     /// snapshot proves the server moved on, not that our own edit was applied.
-    private func reconcilePendingWithAcknowledgement(_ incoming: CoScoreSnapshot) {
+    func reconcilePendingWithAcknowledgement(_ incoming: CoScoreSnapshot, operationID: String? = nil) {
         guard let room, let identity = pendingIdentity(for: room),
-              let record = pendingJournal.load(for: identity), let ack = incoming.ackOpId,
+              incoming.matchId == room.matchId,
+              let record = pendingJournal.load(for: identity), let ack = incoming.ackOpId ?? operationID,
+              pendingWritesAllowed(identity, projectStartRevision: record.projectStartRevision),
               let head = record.head else { return }
-        guard ack == head.opId else { return }
-        if record.commands.count == 2, let tail = record.tail, incoming.revision >= head.expectedRevision,
-           incoming.revision <= tail.expectedRevision {
-            // The persisted cumulative tail was never sent behind the head. It
-            // becomes sendable only against the exact revision it was built on.
-            if incoming.revision == tail.expectedRevision,
-               let waiting = CoScorePendingRoomRecord(identity: identity,
-                    projectStartRevision: record.projectStartRevision, commands: [tail]).validated() {
-                pendingJournal.save(waiting)
-            }
-        } else if incoming.revision >= head.expectedRevision {
+        guard ack == head.opId, incoming.revision > head.expectedRevision else { return }
+        if let tail = record.tail {
+            // A later revision may include somebody else's points. Keep the
+            // tail's exact base so such a recovery conflicts instead of replacing them.
+            pendingJournal.save(.init(identity: identity, projectStartRevision: record.projectStartRevision,
+                                      commands: [tail], review: record.review))
+        } else {
             pendingJournal.clear(for: identity, matchId: identity.matchId)
         }
     }

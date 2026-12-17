@@ -637,6 +637,7 @@ nonisolated enum CoScoreBasketballDisplay {
             "basketballGameRunning": .bool(state.gameRunning),
             "basketballShotRunning": .bool(state.shotRunning),
             "basketballClockStarted": .bool(clockStarted),
+            "basketballTimeoutActive": .bool(state.timeoutActiveSide != nil),
             "basketballClockRevision": .number(Double(updatedAt)),
             "basketballCurrentPeriod": .number(Double(state.currentPeriod)),
             "basketballPeriodSeconds": .number(Double(state.periodDurationSeconds)),

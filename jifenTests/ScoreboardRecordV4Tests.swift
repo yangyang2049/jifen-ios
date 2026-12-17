@@ -280,6 +280,48 @@ final class ScoreboardRecordV4Tests: XCTestCase {
         XCTAssertEqual(record.actions, ["甲 小金 +7"])
     }
 
+    func testNineBallReplayGroupsShotsAndPenaltyTransfersByRack() throws {
+        var record = makeRecord(gameType: .nineBall)
+        XCTAssertNil(NineBallRecordReplay(record))
+        record.projectConfiguration = ["nineBallShotBallCount": AnyCodable(6)]
+        record.detailedActions = [
+            .init(type: .scoreChanged, scores: [3, -3], roundNumber: 2,
+                operationPayload: #"{"roundNumber":1,"deltas":[3,-3],"chaseShot":{"rack":1,"index":1,"player":0,"kind":"normal_win","balls":[9]}}"#),
+            .init(type: .foul, scores: [1, -1], roundNumber: 2, operationCode: "nine_ball_penalty_foul",
+                operationPayload: #"{"roundNumber":2,"deltas":[-2,2],"penaltyName":"Clock"}"#)
+        ]
+        let replay = try XCTUnwrap(NineBallRecordReplay(record))
+        XCTAssertEqual(replay.racks.map(\.number), [1, 2])
+        XCTAssertEqual(replay.racks.map { $0.actions.count }, [1, 1])
+        let penalty = try XCTUnwrap(replay.racks.last?.actions.first)
+        XCTAssertEqual(NineBallRecordReplay.deltas(penalty), [-2, 2])
+        XCTAssertTrue(record.competitionDisplayName.contains(NSLocalizedString("nine_ball_shot_size_6", comment: "")))
+        XCTAssertEqual(ScoreboardRecordSummary(from: record).competitionDisplayName, record.competitionDisplayName)
+    }
+
+    func testThreePoolStatisticsRestoreRotationPairings() throws {
+        var record = makeRecord(gameType: .eightBall)
+        let match = RotationMatch(id: record.id, start: 0, names: ["A", "B", "C"])
+            .win(seat: 0, now: 1)
+        record.extraData = [
+            "billiardsRotation": try XCTUnwrap(ThreePoolRulesCodec.anyCodable(match.rules)),
+            "threePoolActions": try XCTUnwrap(ThreePoolRulesCodec.anyCodable(match.actions())),
+            "players": AnyCodable(match.names.map { ["name": $0] })
+        ]
+        let saved = try JSONDecoder().decode(ScoreboardRecord.self, from: JSONEncoder().encode(record))
+        let stats = try XCTUnwrap(ThreePoolRecordStatistics(saved))
+        let rotation = try XCTUnwrap(stats.rotation)
+        XCTAssertEqual(rotation.racks.map(\.winner), [0])
+        XCTAssertEqual(rotation.racks.map(\.loser), [1])
+        XCTAssertEqual(rotation.stats.map(\.wins), [1, 0, 0])
+
+        let legacyBoxedActions = try JSONSerialization.jsonObject(with: JSONEncoder().encode(match.actions()))
+        record.extraData?["threePoolActions"] = AnyCodable(legacyBoxedActions)
+        let legacy = try JSONDecoder().decode(ScoreboardRecord.self, from: JSONEncoder().encode(record))
+        let legacyStats = try XCTUnwrap(ThreePoolRecordStatistics(legacy))
+        XCTAssertEqual(legacyStats.rotation?.racks, rotation.racks)
+    }
+
     func testNineBallRuleVersionResolvesExtraBeforeConfigurationAndSnapshot() throws {
         var record = makeRecord(gameType: .nineBall)
         record.projectConfiguration = ["nineBallRuleVersion": AnyCodable(2)]

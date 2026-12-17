@@ -83,7 +83,10 @@ nonisolated struct CoScorePendingRoomRecord: Codable, Equatable, Sendable {
                   case .object = command.project.payload,
                   !command.participants.isEmpty else { return nil }
         }
-        if commands.count == 2, commands[1].expectedRevision != commands[0].expectedRevision + 1 { return nil }
+        if commands.count == 2 {
+            let (next, overflow) = commands[0].expectedRevision.addingReportingOverflow(1)
+            guard !overflow, commands[1].expectedRevision == next else { return nil }
+        }
         return self
     }
 

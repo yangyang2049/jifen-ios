@@ -16,7 +16,8 @@ struct CardRoomRules: SpecialtyRules {
         case .sport("settle", _, _) where game == "shengji": return env.settings["round"]
         case .sport("settle", _, _) where game == "guandan": return env.body["version"]
         case .guandanCorrection: return env.body["version"]
-        default: return nil
+        case .sport("next_game", _, _), .sport("finish", _, _): return env.body["version"]
+        default: return root["cardSeries"]?["cardRounds"]?.arrayValue.map { .n($0.count) }
         }
     }
     func seed(_ setup: SportsSetupResult, at: Int) -> RoomFields? {
@@ -41,8 +42,9 @@ struct CardRoomRules: SpecialtyRules {
             state = Dictionary(uniqueKeysWithValues:names.indices.map { ("p\($0+1)",.n(0)) })
             settings["names"] = .array(names.enumerated().map { i,v in .string(v.isEmpty ? String(format:NSLocalizedString("multi_score_player_default_format",comment:""),i+1) : v) })
         }
-        return RoomSessionEnvelope(game:game,codec:codec,schema:48,family:"S4_DEDICATED",reducer:"s4/"+game,
-                                  bodyKey:"game",settingsKey:"settings",state:state,settings:settings).payload
+        let root = RoomSessionEnvelope(game:game,codec:codec,schema:48,family:"S4_DEDICATED",reducer:"s4/"+game,
+                                      bodyKey:"game",settingsKey:"settings",state:state,settings:settings).payload
+        return game == "doudizhu" ? root : RoomCardProgress(revision: 0).writing(to: root, revision: 0)
     }
 
     func boardSeed(names: [String], scores: [Int], startedAt: Int, actions: [CoScoreJSON]) -> RoomFields? {
@@ -99,7 +101,7 @@ struct CardRoomRules: SpecialtyRules {
         return .init(leftIndex: left, rightIndex: right, finished: env.state["finished"]?.boolValue == true, dealer: dealer)
     }
 
-    func project(_ root: RoomFields) -> SpecialtyProjection? {
+    private func baseProjection(_ root: RoomFields) -> SpecialtyProjection? {
         guard let env = envelope(root) else { return nil }
         switch game {
         case "guandan":
@@ -137,11 +139,109 @@ struct CardRoomRules: SpecialtyRules {
         }
     }
 
+    func project(_ root: RoomFields) -> SpecialtyProjection? {
+        guard var view = baseProjection(root), let env = envelope(root),
+              let series = RoomCardProgress.read(root), game == "guandan" || game == "shengji" else {
+            return baseProjection(root)
+        }
+        view.finished = env.body["status"]?.stringValue == "FINISHED"
+        let number = max(1, (series.cardRounds?.count ?? 0) + (view.finished ? 0 : 1))
+        let rounds = view.finished ? series.cardRounds ?? [] : roomRounds(root, view: view)
+        let wins = CardSeriesRules.wins(rounds)
+        if number > 1 {
+            view.sets = [wins.left, wins.right]
+            view.sport["currentSet"] = .integer(number)
+            view.sport["resultScoreLevel"] = .string("sets")
+        }
+        if view.finished {
+            view.winner = wins.winner.map { $0 == .team1 ? "team_0" : "team_1" } ?? "draw"
+            view.manualEnd = wins.left + wins.right == 0
+            if rounds.count == 1, let only = rounds.first {
+                view.scores = [only.left, only.right]
+                let labels = view.scores.map { score in
+                    score >= 15 ? "A+" : guandanRankOrder[max(0, min(guandanRankOrder.count - 1, score - 2))]
+                }
+                view.sport["leftDisplayScore"] = .string(labels[0])
+                view.sport["rightDisplayScore"] = .string(labels[1])
+            }
+        }
+        if pendingWinner(root) != nil {
+            view.controls = [
+                .init(label: NSLocalizedString("card_series_next", comment: ""), action: .sport("next_game", 0, 0)),
+                .init(label: NSLocalizedString("card_series_end", comment: ""), action: .sport("finish", 0, 0))
+            ]
+        }
+        return view
+    }
+
+    func pendingWinner(_ root: RoomFields) -> CardSeriesSide? {
+        guard envelope(root)?.body["status"]?.stringValue != "FINISHED" else { return nil }
+        if game == "guandan", let state = guandanMatch(root), state.phase == .finished {
+            return state.finalWinner.map { $0 == .red ? .team1 : .team2 }
+        }
+        if game == "shengji", let state = shengjiMatch(root) {
+            if state.leftIndex > state.maxTierIndex { return .team1 }
+            if state.rightIndex > state.maxTierIndex { return .team2 }
+        }
+        return nil
+    }
+
+    func roomRounds(_ root: RoomFields, view: SpecialtyProjection, award: Bool = false) -> [CardRound] {
+        let completed = RoomCardProgress.read(root)?.cardRounds ?? []
+        let log = root["settings"]?["actions"]?.arrayValue ?? []
+        let from = completed.last?.to ?? (log.first?["actionType"]?.stringValue == "GAME_START" ? 1 : 0)
+        let plays = log.dropFirst(from).filter {
+            let type = $0["actionType"]?.stringValue
+            return type != "GAME_START" && type != "GAME_END" && type != "EDIT_NAME" &&
+                $0["cardRecordOpCode"]?.stringValue != "sj_claim_dealer"
+        }
+        return CardSeriesRules.rounds(completed: completed, from: from, actionCount: log.count,
+            lastActionIsGameEnd: log.last?["actionType"]?.stringValue == "GAME_END",
+            hands: plays.filter { $0["actionType"]?.stringValue == "SCORE_ADD" || $0["cardRecordOpCode"]?.stringValue == "sj_take_dealer" }.count,
+            played: !plays.isEmpty, left: view.scores[0], right: view.scores[1], passed: pendingWinner(root), award: award)
+    }
+
     func apply(_ action: SpecialtyAction, to root: RoomFields, at: Int) -> RoomFields? {
         guard var env = envelope(root), let display = project(root) else { return nil }
-        if game == "shengji" { return applyShengji(action, to: env, at: at) }
+        if game == "guandan" || game == "shengji" {
+            guard !display.finished else { return nil }
+            var series = RoomCardProgress.read(root) ?? .init(revision: env.body["version"]?.roomInt ?? 0)
+            switch action {
+            case .sport("next_game", _, _), .sport("finish", _, _):
+                let nextGame = action == .sport("next_game", 0, 0)
+                if nextGame && pendingWinner(root) == nil { return nil }
+                let rounds = roomRounds(root, view: display, award: action == .sport("finish", 0, 1))
+                guard let last = rounds.last else { return nil }
+                series.cardRounds = rounds
+                if nextGame {
+                    if let state = guandan(env) {
+                        guard let start = encodeGuandan(.initial(redName: display.names[0], blueName: display.names[1],
+                            aStageMode: state.aStageMode, passACondition: state.passACondition,
+                            tripleAFallbackRank: state.tripleAFallbackRank)) else { return nil }
+                        env.state = start
+                    } else {
+                        env.state = ["leftIdx": .n(0), "rightIdx": .n(0), "maxTierIndex": .n(12), "finished": .bool(false)]
+                    }
+                    env.settings["actions"] = .array(Array((env.settings["actions"]?.arrayValue ?? []).prefix(last.to)))
+                }
+                env.settings["finishedAt"] = .n(nextGame ? 0 : at)
+                env.advance([[:]], at: at, finished: !nextGame, resetWindow: true)
+                return series.writing(to: env.payload, revision: env.body["version"]?.roomInt ?? 0)
+            default:
+                guard pendingWinner(root) == nil else { return nil }
+                let next = game == "guandan" ? applyGuandan(action, to: env, at: at) : applyShengji(action, to: env, at: at)
+                guard let next, var body = next["game"]?.objectValue else { return nil }
+                var payload = next
+                body["status"] = .string("LIVE")
+                payload["game"] = .object(body)
+                var settings = payload["settings"]?.objectValue ?? [:]
+                settings["finishedAt"] = .n(0)
+                payload["settings"] = .object(settings)
+                if action == .sport("reset", 0, 0) { series.cardRounds = [] }
+                return series.writing(to: payload, revision: body["version"]?.roomInt ?? 0)
+            }
+        }
         guard !display.finished else { return nil }
-        if game == "guandan" { return applyGuandan(action, to: env, at: at) }
         var intents: [RoomFields] = []
         switch action {
         case .score(let seat, let delta):
@@ -311,4 +411,23 @@ struct CardRoomRules: SpecialtyRules {
         }
     }
 
+}
+
+struct RoomCardProgress: Codable {
+    var revision: Int
+    var cardRounds: [CardRound]? = nil
+    var unoGames: [UnoSeriesGame]? = nil
+    var actionCount: Int? = nil
+
+    static func read(_ root: RoomFields) -> Self? {
+        root["cardSeries"]?.objectValue.flatMap { RoomSessionEnvelope.decode(Self.self, $0) }
+    }
+
+    func writing(to root: RoomFields, revision: Int) -> RoomFields {
+        var next = root
+        var progress = self
+        progress.revision = revision
+        next["cardSeries"] = RoomSessionEnvelope.encode(progress).map(CoScoreJSON.object)
+        return next
+    }
 }

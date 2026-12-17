@@ -159,6 +159,34 @@ extension View {
     }
 }
 
+struct RoomSeriesChoiceView: View {
+    @ObservedObject var room: NativeRoomProjectBridge
+
+    var body: some View {
+        if let adapter = room.adapter as? NativeSpecialtyAdapter,
+           let root = adapter.data(room.projected),
+           let view = adapter.rules.project(root),
+           view.controls.contains(where: { $0.action == .sport("next_game", 0, 0) }) {
+            let number = (root["cardSeries"]?["cardRounds"]?.arrayValue?.count
+                ?? root["cardSeries"]?["unoGames"]?.arrayValue?.count ?? 0) + 1
+            VStack(spacing: 12) {
+                Text(String(format: NSLocalizedString("card_series_ended_format", comment: ""), number))
+                    .font(.headline)
+                if !room.readOnly {
+                    HStack {
+                        ForEach(view.controls) { control in
+                            Button(control.label) { room.submitSpecialty(control.action) }
+                                .buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
+            }
+            .padding(20)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        }
+    }
+}
+
 struct NativeSpecialtyRoomBoard: View {
     @ObservedObject var bridge: NativeRoomProjectBridge
     let onExit: () -> Void

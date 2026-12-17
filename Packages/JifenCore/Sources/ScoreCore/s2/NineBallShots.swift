@@ -114,6 +114,17 @@ public enum NineBallShotRules {
         return table
     }
 
+    /// Returns the rack number of the just-completed rack that is waiting for
+    /// the player to advance, undo or finish the match. Mirrors Android
+    /// `completedNineRack` / HarmonyOS `isAwaitingNextShotRack`: the score
+    /// engine has already opened the next rack, so the last shot belongs to
+    /// `roundNumber - 1` and must be a 9-ball settlement.
+    public static func completedRack(shots: [NineBallShot], roundNumber: Int) -> Int? {
+        guard let last = shots.last, last.rack == roundNumber - 1 else { return nil }
+        let settled = last.balls.contains(9) || (last.balls.isEmpty && last.kind.isWin)
+        return settled ? last.rack : nil
+    }
+
     public static func canJoin(_ table: NineBallTable) -> Bool {
         table.last?.kind == .pot && table.last?.player == table.turn
     }

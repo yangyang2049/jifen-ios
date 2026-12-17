@@ -27,6 +27,7 @@ enum CoScoringRoomRecord {
         let body = (root["session"] ?? root["game"] ?? root["native"]?["session"])?.objectValue ?? root
         let actions = root["actions"]?.arrayValue ?? settings?["actions"]?.arrayValue ?? settings?["baseActions"]?.arrayValue ?? []
         var steps: [DetailedScoreAction] = switch gameType {
+        case "uno": MultiRoomRules(game: "uno").recordActions(root)
         case "eight_ball", "snooker": CueRoomRules(game: gameType).recordActions(root)
         case "nine_ball": NineBallRoomRules().recordActions(root)
         case "boxing" where actions.isEmpty: BoxingRoomRules().recordActions(root)
@@ -40,6 +41,16 @@ enum CoScoringRoomRecord {
         }
         let recordKey = recordID ?? id.uuidString
         let stored = ScoreboardRecordManager.shared.getRecordById(recordKey)
+        if gameType == "uno", let series = RoomCardProgress.read(root) {
+            let initial = DetailedScoreAction(type: .matchStarted,
+                epochMilliseconds: root["startedAt"]?.roomInt.map(Int64.init), scores: [])
+            let first = steps.first?.epochMilliseconds ?? .max
+            let missing = max(0, (series.actionCount ?? 0) - steps.count)
+            let prefix = (stored?.detailedActions ?? []).filter {
+                $0.type != .matchStarted && $0.type != .matchFinished && ($0.epochMilliseconds ?? .max) < first
+            }
+            steps = [initial] + prefix.prefix(missing) + steps
+        }
         if steps.isEmpty, let stored {
             steps = stored.detailedActions ?? []
         }
@@ -50,8 +61,33 @@ enum CoScoringRoomRecord {
         let players = display.teams.isEmpty ? display.players ?? [] : []
         var extras = stored?.extraData ?? [:]
         extras[ScoreboardRecordConfiguration.Key.scoreCoreGameType] = AnyCodable(sport.rawValue)
+        var seriesScores: [Int]?
+        var seriesWinner: ScoreboardWinnerIdentity?
+        if RoomCardProgress.read(root) != nil {
+            if gameType == "uno", let series = MultiRoomRules(game: gameType).roomSeries(root) {
+                extras["sessionVersion"] = AnyCodable(1)
+                extras["unoSeries"] = AnyCodable(UnoSeriesRecordCodec.encode(series) as Any)
+                let table = UnoSeriesRules.standings(series)
+                seriesScores = series.current.map { seat in table.first { $0.id == seat.id }?.score ?? seat.score }
+                let winners = UnoSeriesRules.winnerIds(series)
+                extras["winnerPlayerIds"] = AnyCodable(winners)
+                if winners.count == 1 { seriesWinner = .participant(index: winners[0]) }
+            } else if gameType == "guandan" || gameType == "shengji" {
+                let rules = CardRoomRules(game: gameType)
+                if let view = rules.project(root) {
+                    let rounds = view.finished ? RoomCardProgress.read(root)?.cardRounds ?? [] : rules.roomRounds(root, view: view)
+                    extras["sessionVersion"] = AnyCodable(1)
+                    extras["cardRounds"] = AnyCodable(CardSeriesRecordCodec.encodeRounds(rounds))
+                    let wins = CardSeriesRules.wins(rounds)
+                    if rounds.count > 1 { seriesScores = [wins.left, wins.right] }
+                    seriesWinner = wins.winner.map { .team($0 == .team1 ? .team0 : .team1) }
+                }
+            }
+        }
         if !players.isEmpty {
-            extras["players"] = AnyCodable(players.map { ["name": $0.name, "score": $0.score ?? 0] as [String: Any] })
+            extras["players"] = AnyCodable(players.enumerated().map { index, player in
+                ["name": player.name, "score": seriesScores?[index] ?? player.score ?? 0] as [String: Any]
+            })
         }
         let first = display.teams.first
         let second = display.teams.dropFirst().first
@@ -65,9 +101,9 @@ enum CoScoringRoomRecord {
         return ScoreboardRecord(id: recordKey, gameType: game, startTime: start, endTime: end,
             duration: end.timeIntervalSince(start), team1Name: first?.name ?? players.first?.name ?? "",
             team2Name: second?.name ?? players.dropFirst().first?.name ?? "",
-            team1FinalScore: first?.score ?? players.first?.score ?? 0,
-            team2FinalScore: second?.score ?? players.dropFirst().first?.score ?? 0,
-            team1SetScore: first?.sets, team2SetScore: second?.sets, winnerIdentity: winner,
+            team1FinalScore: seriesScores?.first ?? first?.score ?? players.first?.score ?? 0,
+            team2FinalScore: seriesScores?.dropFirst().first ?? second?.score ?? players.dropFirst().first?.score ?? 0,
+            team1SetScore: first?.sets, team2SetScore: second?.sets, winnerIdentity: seriesWinner ?? winner,
             detailedActions: steps, totalScoreChanges: steps.filter { $0.type == .scoreChanged }.count,
             extraData: extras)
     }

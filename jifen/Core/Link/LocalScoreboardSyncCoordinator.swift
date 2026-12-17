@@ -79,6 +79,8 @@ struct LocalScoreboardDisplayState: Codable, Equatable {
     /// 网球家族的局数/Game（对齐安卓 DisplayTeamState.games）。
     var leftGames: Int? = nil
     var rightGames: Int? = nil
+    /// 斯诺克比赛抬头限免试用态（显示端据此在抬头旁渲染「限免」角标）。
+    var matchTitleTrial: Bool? = nil
 }
 
 enum LocalScoreboardIntent: String, Codable, CaseIterable {

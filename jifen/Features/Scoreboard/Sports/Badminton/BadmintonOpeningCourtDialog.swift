@@ -164,6 +164,7 @@ struct BadmintonOpeningCourtDialog: View {
 
             Button {
                 court = court.swappingEnds()
+                VibrationManager.shared.vibrateLight()
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.left.arrow.right")
@@ -286,6 +287,7 @@ struct BadmintonOpeningCourtDialog: View {
         let teamName = court.isRedHalf(screenLeft: screenLeft) ? redTeamName : blueTeamName
         return Button {
             court = court.swappedPlayers(screenLeft: screenLeft)
+            VibrationManager.shared.vibrateLight()
         } label: {
             HStack(spacing: 3) {
                 if !locked { Image(systemName: "arrow.up.arrow.down").font(.system(size: 12, weight: .semibold)) }

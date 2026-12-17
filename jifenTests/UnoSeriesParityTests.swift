@@ -88,9 +88,15 @@ final class UnoSeriesParityTests: XCTestCase {
         XCTAssertEqual(presentation.recap[0].number, 1)
         XCTAssertEqual(presentation.recap[0].result?.scores, [520, 300])
         XCTAssertEqual(presentation.recap[0].result?.winner, .team1)
+        XCTAssertEqual(presentation.recap[0].outcomeText, String(
+            format: NSLocalizedString("uno_series_win_format", comment: ""), "A"
+        ))
         XCTAssertEqual(presentation.recap[0].actions.count, 2)
         XCTAssertEqual(presentation.recap[1].result?.scores, [80, 160])
         XCTAssertEqual(presentation.recap[1].result?.winner, .team2)
+        XCTAssertEqual(presentation.recap[1].outcomeText, String(
+            format: NSLocalizedString("uno_series_award_format", comment: ""), "B"
+        ))
         XCTAssertEqual(presentation.recap[1].actions.count, 2)
         XCTAssertEqual(presentation.recapGroupingQuality, .explicit)
     }

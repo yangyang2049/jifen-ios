@@ -107,10 +107,18 @@ final class BilliardsSessionStore<Reducer: DomainReducer> where Reducer.State: E
         startedAt: Date,
         recordID: String,
         metadataTitle: String? = nil,
+        metadataTitleAccess: String? = nil,
         restoredUndoStates: [State] = [],
         resumeRepository: ResumeSessionRepository? = nil
     ) {
         let descriptor = ScoreboardKernelRegistry.descriptor(for: gameType)
+        var metadataExtras: [String: String] = [
+            "startedAtEpochMilliseconds": String(Int64(startedAt.timeIntervalSince1970 * 1_000)),
+            "recordID": recordID
+        ]
+        if let metadataTitleAccess, metadataTitleAccess != MatchTitleAccessState.none.rawValue {
+            metadataExtras["snookerTitleAccess"] = metadataTitleAccess
+        }
         let session = ScoreSession<State, Event>(
             sessionId: UUID(uuidString: recordID) ?? UUID(),
             gameType: gameType,
@@ -119,10 +127,7 @@ final class BilliardsSessionStore<Reducer: DomainReducer> where Reducer.State: E
             state: state,
             status: Self.status(of: state),
             participants: participants,
-            metadata: .init(title: metadataTitle, extras: [
-                "startedAtEpochMilliseconds": String(Int64(startedAt.timeIntervalSince1970 * 1_000)),
-                "recordID": recordID
-            ])
+            metadata: .init(title: metadataTitle, extras: metadataExtras)
         )
         let undoFrames = restoredUndoStates.map {
             ScoreSessionResumeUndoFrame<State, Event>(
@@ -381,8 +386,16 @@ final class BilliardsSessionStore<Reducer: DomainReducer> where Reducer.State: E
         enqueuePersistence()
     }
 
-    func updateMetadataTitle(_ title: String?) {
-        machine.updateMetadata(.init(title: title, extras: machine.currentSession.metadata.extras))
+    func updateMetadataTitle(_ title: String?, titleAccess: String? = nil) {
+        var extras = machine.currentSession.metadata.extras
+        if let titleAccess {
+            if titleAccess == MatchTitleAccessState.none.rawValue {
+                extras.removeValue(forKey: "snookerTitleAccess")
+            } else {
+                extras["snookerTitleAccess"] = titleAccess
+            }
+        }
+        machine.updateMetadata(.init(title: title, extras: extras))
         guard !isProjectingAcceptedTransition else { return }
         enqueuePersistence()
     }

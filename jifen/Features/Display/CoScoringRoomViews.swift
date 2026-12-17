@@ -748,8 +748,34 @@ struct CoScoringRoomContent: View {
                         setupItem = nil
                         Task {
                             guard projectPickerMatchID == session.room?.matchId else { return }
-                            if await session.startProject(gameType: item.gameType, setup: result,
+                            var setup = result
+                            let vip = SessionStore.shared.isVIP
+                            var confirmedTitle: String? = nil
+                            if item.gameType == .snooker,
+                               let title = ScoreboardMatchTitlePolicy.sanitize(setup.matchTitle) {
+                                if !vip && MatchTitleAccess.remaining() <= 0 {
+                                    // 对齐鸿蒙 ScoringRoomPage：限免用尽时本场只计分并提示。
+                                    setup.matchTitle = nil
+                                    session.showToast(NSLocalizedString(
+                                        "match_title_trial_plain",
+                                        value: "比赛抬头不可用，本场只计分",
+                                        comment: ""
+                                    ))
+                                } else {
+                                    confirmedTitle = title
+                                }
+                            }
+                            if await session.startProject(gameType: item.gameType, setup: setup,
                                                           previousProjectRevision: pickerProjectRevision) {
+                                if let confirmedTitle, let room = session.room {
+                                    _ = MatchTitleAccess.confirmRoomTitle(
+                                        matchId: room.matchId,
+                                        revision: session.snapshot?.projectStartRevision ?? 0,
+                                        title: confirmedTitle,
+                                        existing: false,
+                                        isVip: vip
+                                    )
+                                }
                                 openBoard()
                             }
                         }
@@ -917,9 +943,13 @@ struct CoScoringRoomContent: View {
         let preview = CoScoringRoomScorePreview(
             snapshot: session.snapshot, matchID: room?.matchId, gameType: room?.gameType
         )
+        let wireGameType = session.snapshot?.gameType ?? room?.gameType
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(CoScoringProjectSupport.displayName(session.snapshot?.gameType ?? room?.gameType))
+            HStack(alignment: .center, spacing: 8) {
+                if let gameType = CoScoreS1AppGameTypeBridge.appGameType(forWire: wireGameType) {
+                    AppCatalogIcon(gameType: gameType, size: 24)
+                }
+                Text(CoScoringProjectSupport.displayName(wireGameType))
                     .font(.headline)
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
@@ -1480,7 +1510,7 @@ struct CoScoringRoomContent: View {
             let presented = CoScoringShareSupport.present(text: String.localizedStringWithFormat(
                 NSLocalizedString(
                     "scoring_room_share_text",
-                    value: "打开全能计分器，在手机或网页输入房间码 %@ 查看实时比分。",
+                    value: "邀请你查看实时比分\n\n房间码：%@\n在「全能计分器」App 或网页输入房间码即可查看。\n\n下载「全能计分器」\nhttps://jifenqi.com/download",
                     comment: ""
                 ),
                 digits
@@ -1736,6 +1766,13 @@ struct CoScoringBoardView: View {
                 )
                 .transition(.opacity)
                 .zIndex(20)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let toast = session.toast {
+                ToastView(message: toast)
+                    .allowsHitTesting(false)
+                    .zIndex(30)
             }
         }
         .onAppear {
@@ -2544,7 +2581,7 @@ private struct CoScoringBoardPanel: View {
             let presented = CoScoringShareSupport.present(text: String.localizedStringWithFormat(
                 NSLocalizedString(
                     "scoring_room_share_text",
-                    value: "打开全能计分器，在手机或网页输入房间码 %@ 查看实时比分。",
+                    value: "邀请你查看实时比分\n\n房间码：%@\n在「全能计分器」App 或网页输入房间码即可查看。\n\n下载「全能计分器」\nhttps://jifenqi.com/download",
                     comment: ""
                 ),
                 digits

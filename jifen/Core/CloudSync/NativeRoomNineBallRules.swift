@@ -22,14 +22,14 @@ struct NineBallRoomRules: SpecialtyRules {
     /// Penalty rules live in room labels on HarmonyOS (`labels.penaltyRules`).
     func penaltyRules(_ root: RoomFields) -> NineBallPenaltyRules? {
         guard let fields = envelope(root)?.settings["penaltyRules"]?.objectValue else { return nil }
-        return RoomSessionEnvelope.decode(NineBallPenaltyRules.self, fields)
+        return RoomSessionEnvelope.decode(NineBallPenaltyRules.self, fields)?.normalized
     }
 
     func canBlackNine(_ root: RoomFields, player: Int) -> Bool {
         guard let env = envelope(root), let state = Self.decode(env.state),
               (0..<state.playerCount).contains(player) else { return false }
         let rules = penaltyRules(root)
-        if state.isTournament || rules?.enabled == false || rules?.black == false { return false }
+        if state.isTournament || rules?.black == false { return false }
         if state.ruleVersion <= 1 { return true }
         if player != state.breakerPlayer { return false }
         let timeline = env.body["intentTimeline"]?.arrayValue ?? []
@@ -160,7 +160,7 @@ struct NineBallRoomRules: SpecialtyRules {
             result["names"] = .array(names)
         default:
             if case .nineBallPenalty(let seat, _, _, let blackNine, _) = action {
-                guard !before.isTournament, penaltyRules(root)?.enabled != false,
+                guard !before.isTournament,
                       !blackNine || canBlackNine(root, player: seat) else { return nil }
             }
             guard let wire = Self.makeIntent(action, before: before), let next = Self.replay(env.state, wire, at),
@@ -205,8 +205,7 @@ struct NineBallRoomRules: SpecialtyRules {
             guard (0..<before.playerCount).contains(seat), (1...99).contains(amount), !before.isTournament,
                   let receiver = NineBallPenaltyReceiver(rawValue: receiverRaw),
                   receiver != .opposite || before.playerCount == 4,
-                  !blackNine || !before.usesRackRules || seat == before.breakerPlayer,
-                  before.config.penaltyRules?.enabled != false else { return nil }
+                  !blackNine || !before.usesRackRules || seat == before.breakerPlayer else { return nil }
             var row: RoomFields = [
                 "kind": .string(before.usesRackRules ? "ChaseTransfer" : "ChaseEvent"),
                 "side": .string(seat == 0 ? "LEFT" : "RIGHT"),

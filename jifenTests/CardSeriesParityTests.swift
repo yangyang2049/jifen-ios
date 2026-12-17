@@ -4,7 +4,7 @@ import RecordCore
 @testable import jifen
 
 final class CardSeriesParityTests: XCTestCase {
-    func testGuandanDisplayStateCarriesSeriesWinsAndRound() {
+    func testGuandanDisplayStateCarriesSeriesWinsAndRound() throws {
         let state = GuandanMatchState.initial(redName: "Red", blueName: "Blue")
         let snapshot = guandanLocalDisplayState(
             state: state,
@@ -15,9 +15,15 @@ final class CardSeriesParityTests: XCTestCase {
         )
         XCTAssertEqual(snapshot.leftSets, 2)
         XCTAssertEqual(snapshot.rightSets, 1)
-        XCTAssertEqual(snapshot.leftDetail, "2 胜")
-        XCTAssertEqual(snapshot.rightDetail, "1 胜")
-        XCTAssertEqual(snapshot.externalState?.sportInt("cardRound"), 3)
+        let format = NSLocalizedString("card_series_wins_format", comment: "")
+        XCTAssertEqual(snapshot.leftDetail, String(format: format, 2))
+        XCTAssertEqual(snapshot.rightDetail, String(format: format, 1))
+        let external = try XCTUnwrap(snapshot.externalState)
+        let wire = try XCTUnwrap(DisplayStateWireCodec.encode(external))
+        let decoded = try XCTUnwrap(DisplayStateWireCodec.decode(wire))
+        XCTAssertEqual(decoded.sportInt("currentSet"), 3)
+        XCTAssertEqual(decoded.teams.map(\.sets), [2, 1])
+        XCTAssertEqual(decoded.sportString("resultScoreLevel"), "sets")
     }
 
     func testRecordRecapUsesPersistedCardRounds() {
@@ -30,7 +36,7 @@ final class CardSeriesParityTests: XCTestCase {
             CardRound(from: 1, to: 2, left: 4, right: 2, hands: 1, outcome: .agreed, winner: .team1),
             CardRound(from: 2, to: 3, left: 4, right: 3, hands: 0, outcome: .partial)
         ]
-        let record = ScoreboardRecord(
+        var record = ScoreboardRecord(
             id: "card-series-recap",
             gameType: .guandan,
             startTime: Date(timeIntervalSince1970: 1),
@@ -49,10 +55,19 @@ final class CardSeriesParityTests: XCTestCase {
         XCTAssertEqual(presentation.recap[0].number, 1)
         XCTAssertEqual(presentation.recap[0].result?.scores, [4, 2])
         XCTAssertEqual(presentation.recap[0].result?.winner, .team1)
+        XCTAssertEqual(presentation.recap[0].outcomeText, String(
+            format: NSLocalizedString("card_series_award", comment: ""), "Red"
+        ))
         XCTAssertEqual(presentation.recap[0].actions.count, 1)
         XCTAssertEqual(presentation.recap[1].result?.scores, [4, 3])
+        XCTAssertEqual(presentation.recap[1].outcomeText, NSLocalizedString("card_series_partial", comment: ""))
         XCTAssertEqual(presentation.recap[1].actions.count, 1)
         XCTAssertEqual(presentation.recapGroupingQuality, .explicit)
+        record.status = .draft
+        record.detailedActions = nil
+        let draft = ScoreboardRecordPresentation(record: record)
+        XCTAssertEqual(draft.recap.last?.outcomeText, NSLocalizedString("card_series_current", comment: ""))
+        XCTAssertEqual(draft.recap.last?.actions, [])
     }
 
     func testGuandanResumeStateRoundTripsSeriesFields() throws {

@@ -100,6 +100,24 @@ import ScoreCore
         #expect(nextRack.opening)
     }
 
+    @Test func completedRackWaitsForAdvanceAfterNineSettlement() {
+        let pot = NineBallShot(rack: 1, index: 1, player: 0, kind: .pot, balls: [1])
+        let miss = NineBallShot(rack: 1, index: 2, player: 0, kind: .miss, balls: [], to: 1)
+        let win = NineBallShot(rack: 1, index: 3, player: 1, kind: .normalWin, balls: [9], origin: 2)
+        #expect(NineBallShotRules.completedRack(shots: [], roundNumber: 1) == nil)
+        #expect(NineBallShotRules.completedRack(shots: [pot, miss], roundNumber: 1) == nil)
+        #expect(NineBallShotRules.completedRack(shots: [pot, miss], roundNumber: 2) == nil)
+        #expect(NineBallShotRules.completedRack(shots: [pot, miss, win], roundNumber: 2) == 1)
+        // A manual settlement without potted balls still completes the rack.
+        let manual = NineBallShot(rack: 1, index: 0, player: 1, kind: .normalWin, balls: [])
+        #expect(NineBallShotRules.completedRack(shots: [pot, manual], roundNumber: 2) == 1)
+        // Once the next rack has shots, the completed rack is no longer awaiting.
+        let nextRack = NineBallShot(rack: 2, index: 1, player: 1, kind: .pot, balls: [2])
+        #expect(NineBallShotRules.completedRack(shots: [pot, miss, win, nextRack], roundNumber: 2) == nil)
+        // Undo removes the settlement, so the rack is active again.
+        #expect(NineBallShotRules.completedRack(shots: [pot, miss], roundNumber: 2) == nil)
+    }
+
     @Test func shotValidationAndPayloadDecode() throws {
         let table = NineBallShotRules.table(shots: [], size: 4, rack: 1, breaker: 0)
         #expect(NineBallShotRules.shot(table, kind: .pot, balls: []) == nil)

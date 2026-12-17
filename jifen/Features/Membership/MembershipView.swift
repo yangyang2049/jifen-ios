@@ -108,7 +108,10 @@ struct NewYearMembershipEntry<Fallback: View>: View {
                     openedDay = NewYearLifetimeOffer.remainingDays(at: Date())
                 }.toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { showPlans = false } label: { Image(systemName: "xmark") }
+                        Button { showPlans = false } label: {
+                            Text(NSLocalizedString("close", value: "关闭", comment: ""))
+                                .fontWeight(.semibold)
+                        }
                     }
                 }
             }
@@ -153,6 +156,8 @@ struct NewYearMembershipEntry<Fallback: View>: View {
 
 struct MembershipView: View {
     var onVerifiedPurchase: (() -> Void)? = nil
+    /// 新手引导方案页的关闭入口；传入后在导航栏右上角固定显示“关闭”，无需等待即可退出。
+    var onClose: (() -> Void)? = nil
     @Environment(SessionStore.self) private var session
     @State private var manager = StoreKitPurchaseManager.shared
     @State private var acceptedTerms = false
@@ -180,7 +185,7 @@ struct MembershipView: View {
         .navigationTitle(NSLocalizedString("membership_title", value: "会员", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
                     manager.offerCodeRedemptionWillPresent()
                     showOfferCodeRedemption = true
@@ -189,6 +194,15 @@ struct MembershipView: View {
                 }
                 .disabled(isBusy)
                 .accessibilityIdentifier("membership_redeem_offer_code")
+
+                if let onClose {
+                    Button(action: onClose) {
+                        Text(NSLocalizedString("close", value: "关闭", comment: ""))
+                            .fontWeight(.semibold)
+                    }
+                    .disabled(isPurchasing)
+                    .accessibilityIdentifier("onboarding_continue_free")
+                }
             }
         }
         .toolbar(.hidden, for: .tabBar)
@@ -1007,6 +1021,11 @@ struct MembershipView: View {
         case .loading, .purchasing: return true
         default: return false
         }
+    }
+
+    private var isPurchasing: Bool {
+        if case .purchasing = manager.state { return true }
+        return false
     }
 
     private var messageColor: Color {

@@ -867,7 +867,8 @@ struct BasketballScoreboardView: View {
                         "basketballClockRevision": .integer(Int(Date().timeIntervalSince1970 * 1_000)),
                         "basketballGameRunning": .boolean(store.state.gameRunning),
                         "basketballShotRunning": .boolean(store.state.shotRunning),
-                        "basketballClockStarted": .boolean(store.basketballClockStarted)
+                        "basketballClockStarted": .boolean(store.basketballClockStarted),
+                        "basketballTimeoutActive": .boolean(store.state.timeoutActiveSide != nil)
                     ]
                 )
                 let multipliers = compact.externalState?.appearance.fontSizeMultipliers

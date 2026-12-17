@@ -167,6 +167,7 @@ extension ScoreboardDisplayState {
             layoutKind: layout,
             teams: teams,
             matchTitle: state.title,
+            matchTitleTrial: state.matchTitleTrial,
             sportState: sport,
             appearance: ScoreboardDisplayAppearance(
                 theme: state.themeID,

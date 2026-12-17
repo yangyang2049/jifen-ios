@@ -1,3 +1,4 @@
+import Charts
 import CoreImage.CIFilterBuiltins
 import RecordCore
 import ScoreCore
@@ -178,6 +179,7 @@ struct ScoreboardRecordDetailPage: View {
 
     private func recordContent(_ record: ScoreboardRecord) -> some View {
         let presentation = ScoreboardRecordPresentation(record: record)
+        let nineBallRecap = NineBallRecordReplay(record)
         return ScrollView {
             VStack(spacing: 16) {
                 overviewCard(record)
@@ -200,21 +202,20 @@ struct ScoreboardRecordDetailPage: View {
                 if cloudRecord == nil || !record.actions.isEmpty || !(record.detailedActions ?? []).isEmpty || !(record.setResults ?? []).isEmpty {
                     switch presentation.detailLayout {
                     case .standard:
-                        if presentation.canShowTrend {
+                        if presentation.canShowTrend, nineBallRecap == nil {
                             trendCard(record: record, tabs: presentation.trendTabs)
                         }
                         detailModePicker
-                        recordSectionPicker(presentation.recap)
-                        if mode == .recap {
-                            recapCard(
-                                record: record,
-                                sections: visibleRecordSections(presentation.recap)
-                            )
+                        if mode == .recap, let replay = nineBallRecap {
+                            nineBallReplay(replay)
                         } else {
-                            timelineCard(
-                                record: record,
-                                sections: visibleRecordSections(presentation.timelineSections)
-                            )
+                            recordSectionPicker(presentation.recap)
+                            if mode == .recap {
+                                threePoolStatistics(record)
+                                recapCard(record: record, sections: visibleRecordSections(presentation.recap))
+                            } else {
+                                timelineCard(record: record, sections: visibleRecordSections(presentation.timelineSections))
+                            }
                         }
                     case .multiScoreTimeline:
                         multiScoreTimelineCard(
@@ -505,9 +506,11 @@ struct ScoreboardRecordDetailPage: View {
                 }
             }
             Divider()
-            HStack {
-                Label(formattedDate(record.startTime, compact: segmentUnit != nil), systemImage: "calendar")
-                Spacer()
+            HStack(spacing: 8) {
+                Label(formattedDate(record.startTime), systemImage: "calendar")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
                 if let duration = PlaySessionTimeline.effectiveDuration(for: record) {
                     Label(formatScoreboardDuration(duration), systemImage: "clock")
                         .fixedSize(horizontal: true, vertical: false)
@@ -910,14 +913,40 @@ struct ScoreboardRecordDetailPage: View {
                 ForEach(sections) { section in
                     VStack(alignment: .leading, spacing: 8) {
                         Text(section.title).font(.headline)
-                        if let result = section.result, !result.scores.isEmpty {
-                            recapResultRow(result, record: record)
+                        if let outcome = section.outcomeText {
+                            Text(outcome)
+                                .font(.subheadline)
+                                .foregroundStyle(
+                                    record.gameType == .uno && section.result?.winner != nil
+                                        ? Theme.positiveText
+                                        : Theme.textSecondary
+                                )
                         }
-                        ForEach(Array(section.actions.enumerated()), id: \.element.id) { index, action in
-                            actionRow(action, index: index, record: record)
-                        }
-                        if section.actions.isEmpty && section.result == nil {
-                            unavailableDetail
+                        if record.gameType == .uno {
+                            let rows = unoRecapRows(record: record, section: section)
+                            if !rows.isEmpty {
+                                VStack(spacing: 6) {
+                                    ForEach(rows) { row in
+                                        unoPlayerScoreRow(
+                                            name: row.name,
+                                            score: row.score,
+                                            highlighted: row.highlighted
+                                        )
+                                    }
+                                }
+                            } else if section.actions.isEmpty {
+                                unavailableDetail
+                            }
+                        } else {
+                            if let result = section.result, !result.scores.isEmpty {
+                                recapResultRow(result, record: record)
+                            }
+                            ForEach(Array(section.actions.enumerated()), id: \.element.id) { index, action in
+                                actionRow(action, index: index, record: record)
+                            }
+                            if section.actions.isEmpty && section.result == nil {
+                                unavailableDetail
+                            }
                         }
                     }
                     if section.id != sections.last?.id { Divider() }
@@ -925,6 +954,95 @@ struct ScoreboardRecordDetailPage: View {
             }
         }
         .padding(16).background(Theme.surface).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func nineBallReplay(_ replay: NineBallRecordReplay) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Chart {
+                ForEach(replay.names.indices, id: \.self) { seat in
+                    ForEach(replay.racks) { rack in
+                        if let scores = rack.actions.last?.scores, scores.indices.contains(seat) {
+                            let score = scores[seat]
+                            LineMark(x: .value("Rack", rack.number), y: .value("Score", score),
+                                     series: .value("Seat", seat))
+                                .foregroundStyle(by: .value("Player", replay.names[seat]))
+                                .symbol(.circle)
+                        }
+                    }
+                }
+            }
+            .frame(height: 130)
+            ForEach(replay.racks) { rack in
+                DisclosureGroup {
+                    ForEach(rack.actions) { action in
+                        VStack(alignment: .leading, spacing: 3) {
+                            if let shot = NineBallShot.decode(fromPayload: action.operationPayload) {
+                                Text("\(replay.name(shot.player)) · \(NineBallShotStrings.summary(shot, name: replay.name))")
+                            } else {
+                                Text(action.summary ?? actionTitle(action, record: replay.record))
+                            }
+                            let deltas = NineBallRecordReplay.deltas(action)
+                            if deltas.contains(where: { $0 != 0 }) {
+                                let changes = deltas.enumerated().compactMap { seat, delta in
+                                    delta == 0 ? nil : "\(replay.name(seat)) \(delta > 0 ? "+" : "")\(delta)"
+                                }
+                                Text(changes.joined(separator: " · "))
+                                    .foregroundStyle(Theme.textSecondary)
+                            }
+                        }
+                        .font(.subheadline)
+                        .padding(.vertical, 3)
+                    }
+                } label: {
+                    HStack {
+                        Text(String.localizedStringWithFormat(
+                            NSLocalizedString("nine_ball_shot_rack_format", comment: ""), rack.number))
+                        Spacer()
+                        Text(rack.actions.last?.scores.map(String.init).joined(separator: " : ") ?? "")
+                            .monospacedDigit()
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .background(Theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+
+    @ViewBuilder
+    private func threePoolStatistics(_ record: ScoreboardRecord) -> some View {
+        if let statistics = ThreePoolRecordStatistics(record) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(NSLocalizedString("three_pool_record_personal_stats", comment: "")).font(.headline)
+                ForEach(statistics.names.indices, id: \.self) { index in
+                    HStack {
+                        Text(statistics.names[index])
+                        Spacer()
+                        Text(statistics.personalLine(index)).monospacedDigit()
+                    }
+                }
+                if let rotation = statistics.rotation {
+                    Divider()
+                    Text(NSLocalizedString("three_pool_record_head_to_head", comment: "")).font(.headline)
+                    ForEach(0..<2) { left in
+                        ForEach((left + 1)..<3) { right in
+                            let pair = rotation.racks.filter {
+                                ($0.winner == left && $0.loser == right) || ($0.winner == right && $0.loser == left)
+                            }
+                            HStack {
+                                Text(statistics.names[left]).frame(maxWidth: .infinity, alignment: .leading)
+                                Text("\(pair.filter { $0.winner == left }.count) : \(pair.filter { $0.winner == right }.count)")
+                                    .monospacedDigit()
+                                Text(statistics.names[right]).frame(maxWidth: .infinity, alignment: .trailing)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(16)
+            .background(Theme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
     }
 
     private func recapResultRow(_ result: RecordSetResult, record: ScoreboardRecord) -> some View {
@@ -940,6 +1058,180 @@ struct ScoreboardRecordDetailPage: View {
                 .foregroundStyle(Theme.accentForeground)
         }
         .padding(.vertical, 2)
+    }
+
+    private struct UnoScoreDisplayRow: Identifiable {
+        let id: Int
+        let name: String
+        let score: String
+        let highlighted: Bool
+    }
+
+    /// UNO 每盘/每局成绩统一左对齐名字、右对齐分数，避免多玩家成绩挤在一行。
+    private func unoPlayerScoreRow(name: String, score: String, highlighted: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(name)
+                .font(.subheadline)
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(score)
+                .font(.subheadline.weight(highlighted ? .bold : .medium).monospacedDigit())
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func unoRecapRows(
+        record: ScoreboardRecord,
+        section: ScoreboardRecordRecapSection
+    ) -> [UnoScoreDisplayRow] {
+        if let series = UnoSeriesRecordCodec.decodeExtra(record.extraData?["unoSeries"]),
+           let number = section.number,
+           series.games.indices.contains(number - 1) {
+            let game = series.games[number - 1]
+            return game.scores.enumerated().map { index, player in
+                UnoScoreDisplayRow(
+                    id: index,
+                    name: player.name,
+                    score: "\(player.finalScore)",
+                    highlighted: player.playerId == game.winnerId
+                )
+            }
+        }
+        let participants = record.displayParticipants
+        if let result = section.result, !result.scores.isEmpty {
+            let winnerIndex = result.winner.flatMap { RecordTeam.allCases.firstIndex(of: $0) }
+            return result.scores.enumerated().map { index, score in
+                let name = participants.indices.contains(index)
+                    ? participants[index].name
+                    : "\(NSLocalizedString("player", value: "选手", comment: "")) \(index + 1)"
+                return UnoScoreDisplayRow(
+                    id: index,
+                    name: name,
+                    score: "\(score)",
+                    highlighted: index == winnerIndex
+                )
+            }
+        }
+        if let last = section.actions.last(where: {
+            !$0.participants.isEmpty && $0.type != .matchStarted && $0.type != .matchFinished
+        }) {
+            return last.participants.enumerated().map { index, participant in
+                UnoScoreDisplayRow(
+                    id: index,
+                    name: participant.name,
+                    score: "\(participant.score)",
+                    highlighted: false
+                )
+            }
+        }
+        return []
+    }
+
+    private func unoActionRow(
+        _ action: DetailedScoreAction,
+        index: Int,
+        actions: [DetailedScoreAction],
+        record: ScoreboardRecord
+    ) -> some View {
+        let rows = unoTimelineRows(action, record: record)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 10) {
+                Text(actionTime(action, index: index, start: record.startTime, record: record))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: 42, alignment: .leading)
+                Text(unoActionDescription(action, index: index, actions: actions, record: record))
+                    .font(.subheadline)
+                Spacer(minLength: 0)
+            }
+            if !rows.isEmpty {
+                VStack(spacing: 4) {
+                    ForEach(rows) { row in
+                        unoPlayerScoreRow(name: row.name, score: row.score, highlighted: row.highlighted)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func unoActionDescription(
+        _ action: DetailedScoreAction,
+        index: Int,
+        actions: [DetailedScoreAction],
+        record: ScoreboardRecord
+    ) -> String {
+        if isUnoScoringAction(action) {
+            let round = actions.prefix(index + 1).filter(isUnoScoringAction).count
+            if round > 0 {
+                return String(
+                    format: NSLocalizedString("uno_series_round_format", value: "第 %d 局", comment: ""),
+                    round
+                )
+            }
+        }
+        return actionTitle(action, record: record)
+    }
+
+    private func isUnoScoringAction(_ action: DetailedScoreAction) -> Bool {
+        guard action.type != .matchStarted,
+              action.type != .matchFinished,
+              action.type != .reset,
+              action.type != .undo else { return false }
+        return (action.scoreChange ?? 0) != 0
+            || (action.type == .roundFinished && action.winner != nil)
+    }
+
+    private func unoTimelineRows(
+        _ action: DetailedScoreAction,
+        record: ScoreboardRecord
+    ) -> [UnoScoreDisplayRow] {
+        guard action.type != .matchStarted else { return [] }
+        let scorerIndex: Int? = {
+            guard action.type == .scoreChanged || action.type == .roundFinished else { return nil }
+            if let winner = action.winner, let index = RecordTeam.allCases.firstIndex(of: winner) {
+                return index
+            }
+            if let team = action.team, let index = RecordTeam.allCases.firstIndex(of: team) {
+                return index
+            }
+            return nil
+        }()
+        let participants = record.displayParticipants
+        let source: [(name: String, score: Int)]
+        if !action.participants.isEmpty {
+            source = action.participants.sorted { left, right in
+                let leftIndex = Int(left.id) ?? Int.max
+                let rightIndex = Int(right.id) ?? Int.max
+                if leftIndex != rightIndex { return leftIndex < rightIndex }
+                return left.name < right.name
+            }.map { ($0.name, $0.score) }
+        } else if !participants.isEmpty, action.scores.count >= participants.count {
+            source = participants.enumerated().map { index, participant in
+                (participant.name, action.scores[index])
+            }
+        } else {
+            return []
+        }
+        let delta = action.scoreChange.flatMap { $0 != 0 ? $0 : nil }
+        return source.enumerated().map { index, item in
+            let isScorer = scorerIndex == index
+            let signedDelta: String = if isScorer, let delta {
+                delta > 0 ? " (+\(delta))" : " (\(delta))"
+            } else {
+                ""
+            }
+            return UnoScoreDisplayRow(
+                id: index,
+                name: item.name,
+                score: "\(item.score)\(signedDelta)",
+                highlighted: isScorer
+            )
+        }
     }
 
     private func timelineCard(
@@ -960,7 +1252,16 @@ struct ScoreboardRecordDetailPage: View {
                         unavailableDetail
                     } else {
                         ForEach(Array(section.actions.enumerated()), id: \.element.id) { index, action in
-                            actionRow(action, index: index, record: record)
+                            if record.gameType == .uno {
+                                unoActionRow(
+                                    action,
+                                    index: index,
+                                    actions: section.actions,
+                                    record: record
+                                )
+                            } else {
+                                actionRow(action, index: index, record: record)
+                            }
                             if index != section.actions.count - 1 {
                                 Divider().padding(.leading, 48)
                             }
@@ -1510,15 +1811,10 @@ struct ScoreboardRecordDetailPage: View {
         shareFileURL = nil
     }
 
-    private func formattedDate(_ date: Date, compact: Bool) -> String {
+    private func formattedDate(_ date: Date) -> String {
         let formatter = DateFormatter()
-        if compact {
-            let sameYear = Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year)
-            formatter.setLocalizedDateFormatFromTemplate(sameYear ? "MMMdHm" : "yMMMdHm")
-        } else {
-            formatter.dateStyle = .medium
-            formatter.timeStyle = .short
-        }
+        let sameYear = Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year)
+        formatter.setLocalizedDateFormatFromTemplate(sameYear ? "MMMdHm" : "yMMMdHm")
         return formatter.string(from: date)
     }
 }

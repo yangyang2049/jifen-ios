@@ -155,7 +155,7 @@
 "shot_training_2pt" = "2 pts";
 "shot_training_3pt" = "3 pts";
 "shot_training_free" = "Free";
-"shot_training_mode_help" = "Fixed modes record the same value each time. Free mode lets you choose 1, 2, or 3 points for each attempt.";
+"shot_training_mode_help" = "Free mode lets you choose 1, 2, or 3 points for each shot.";
 "shot_training_miss" = "Miss";
 "shot_training_made" = "Made";
 "shot_training_finish" = "Finish Training";
@@ -736,7 +736,7 @@
 "boxing_round_progress" = "Round %d/%d";
 "display_basketball_period" = "Q%d";
 "display_basketball_foul" = "Fouls";
-"display_basketball_clock_pause" = "TIMEOUT";
+"display_basketball_clock_pause" = "Timeout";
 
 /* Stopwatch */
 "got_it" = "Got It";
@@ -3274,7 +3274,7 @@
 "scoring_room_role_host" = "Host";
 "scoring_room_scoring_hint" = "You can change the score in supported projects";
 "scoring_room_share" = "Share";
-"scoring_room_share_text" = "Open iScoreboard and enter room code %@ on your phone or the web to follow live scoring.";
+"scoring_room_share_text" = "You’re invited to watch the live score\n\nRoom code: %@\nEnter the room code in iScoreboard or on the web to watch.\n\nDownload iScoreboard\nhttps://jifenqi.com/download";
 "scoring_room_slot_busy" = "A co-scoring device is already active";
 "scoring_room_start_scoring" = "Start scoring";
 "scoring_room_title" = "Scoring room";
@@ -3372,7 +3372,7 @@
 "nine_ball_shot_target_hint" = "Target %d";
 "nine_ball_shot_multi" = "Multi";
 "nine_ball_shot_confirm_pot" = "Confirm pot";
-"nine_ball_shot_miss" = "Miss";
+"nine_ball_shot_miss" = "Miss and pass turn";
 "nine_ball_shot_pot" = "Pot";
 "nine_ball_shot_correct_turn" = "Correct turn";
 "nine_ball_shot_undo" = "Undo";
@@ -3384,7 +3384,7 @@
 "nine_ball_shot_empty_log" = "No shots yet";
 "nine_ball_shot_rack_total" = "Rack %d totals";
 "nine_ball_shot_summary_pot" = "Pot %@";
-"nine_ball_shot_summary_miss" = "Miss";
+"nine_ball_shot_summary_miss" = "Miss and pass turn";
 "nine_ball_shot_summary_correct" = "Turn changed to %@";
 "nine_ball_shot_summary_handoff" = "Handoff to %@";
 "nine_ball_shot_summary_win" = "%1$@ %2$@";
@@ -3510,3 +3510,26 @@
 "hint_badminton_flash" = "Gold flashes and serving";
 
 "hint_badminton_flash_body" = "The serving pair wins. Both spots flash.\nThe partners swap. The same player serves.\nIf receivers win, only the new server flashes.";
+"display_basketball_clock_stopped" = "Clock stopped";
+"three_pool_record_personal_stats" = "Personal stats";
+"three_pool_record_head_to_head" = "Head-to-head";
+
+/* 2026-12-17: Snooker match title free trial */
+"nshot_member" = "VIP";
+"nshot_trial_free" = "%d free matches";
+"nshot_trial_remaining" = "%d free matches left";
+"nshot_trial_last" = "1 free match left";
+"nshot_trial_finished" = "Free matches used up";
+"match_title_trial_message" = "Become a member to keep using match titles. You can still score for free without a title.";
+"match_title_trial_plain" = "Match title unavailable. Scoring continues without a title.";
+"match_trial_upgrade_vip" = "Upgrade membership";
+"nshot_continue_plain" = "Score only";
+"nshot_restart_trial" = "Rematch · 1 free use";
+"nshot_restart_plain" = "Rematch · Score only";
+"snooker_match_title_free_badge" = "Free";
+"snooker_match_title_free_badge_desc" = "Free trial";
+
+/* 2026-12-17: Nine-ball shot board finish confirmation */
+"nine_shot_log_finish" = "End match";
+"nine_shot_log_next" = "Next rack";
+"nine_shot_log_end" = "Rack %d complete";

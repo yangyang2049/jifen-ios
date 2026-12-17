@@ -214,6 +214,8 @@ struct ScoreboardDisplayState: Codable, Equatable, Sendable {
     var layoutKind: ScoreboardDisplayLayoutKind
     var teams: [ScoreboardDisplayTeam]
     var matchTitle: String? = nil
+    /// 对齐安卓 `DisplayState.matchTitleTrial`：抬头处于限免试用态时显示端渲染角标。
+    var matchTitleTrial: Bool? = nil
     var players: [ScoreboardDisplayPlayer]? = nil
     var sportState: [String: ScoreboardDisplayValue]? = nil
     var appearance: ScoreboardDisplayAppearance

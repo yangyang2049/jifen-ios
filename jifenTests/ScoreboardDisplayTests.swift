@@ -203,6 +203,18 @@ final class ScoreboardDisplayTests: XCTestCase {
         window.isHidden = true
     }
 
+    func testUnoSeriesProgressSurvivesTheDisplayWire() throws {
+        var state = fixture(gameID: "uno", score: 42)
+        state.sportState = [
+            "currentSet": .integer(2),
+            "unoRoundCount": .integer(7),
+            "unoGameWins": .integers([0, 1])
+        ]
+        let wire = try XCTUnwrap(DisplayStateWireCodec.encode(state))
+        let decoded = try XCTUnwrap(DisplayStateWireCodec.decode(wire))
+        XCTAssertEqual(decoded.sportState, state.sportState)
+    }
+
     func testTournamentDisplayMetadataAndCategoriesRoundTrip() throws {
         var state = fixture(gameID: "nine_ball", score: 2)
         let context: [String: ScoreboardDisplayValue] = [
@@ -484,6 +496,19 @@ final class ScoreboardDisplayTests: XCTestCase {
             orientation: .portrait
         )
         XCTAssertEqual(portrait.orientation, .portrait)
+    }
+
+    func testBasketballTimeoutFlagSurvivesDisplayWireRoundTrip() throws {
+        for project in ["basketball", "three_basketball"] {
+            var state = fixture(gameID: project, score: 0)
+            state.sportState = ["basketballGameRunning": .boolean(false), "basketballTimeoutActive": .boolean(true)]
+            let decoded = try XCTUnwrap(DisplayStateWireCodec.decode(try XCTUnwrap(DisplayStateWireCodec.encode(state))))
+            XCTAssertEqual(decoded.sportBoolValue("basketballTimeoutActive"), true)
+            XCTAssertEqual(decoded.sportBoolValue("basketballGameRunning"), false)
+            state.sportState?["basketballTimeoutActive"] = nil
+            let legacy = try XCTUnwrap(DisplayStateWireCodec.decode(try XCTUnwrap(DisplayStateWireCodec.encode(state))))
+            XCTAssertNil(legacy.sportBoolValue("basketballTimeoutActive"))
+        }
     }
 
     func testBasketballAndFootballClocksKeepTheirDistinctSemantics() {

@@ -685,14 +685,32 @@ struct ScoreboardExternalLiveView: View {
             let bandHeight: CGFloat = isLocal
                 ? (isLarge ? 64 : 52) * chromeAll
                 : (isLarge ? 64 : 56) * chromeAll
-            Text(matchTitle)
-                .font(displayFont(size: maximumSize, weight: .medium))
-                .minimumScaleFactor(minimumSize / max(maximumSize, 1))
-                .lineLimit(1)
-                .foregroundStyle(Color(hex: state.appearance.style?.renderColor("matchTitle", slot: "side_center") ?? state.appearance.style?.renderColor("matchTitle", slot: "side_left") ?? "#FFFFFF"))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .frame(height: bandHeight)
-                .padding(.horizontal, (isLarge ? 64 : 32) * chromeAll)
+            let titleColor = Color(hex: state.appearance.style?.renderColor("matchTitle", slot: "side_center") ?? state.appearance.style?.renderColor("matchTitle", slot: "side_left") ?? "#FFFFFF")
+            let isTrial = state.matchTitleTrial == true
+            let badgeFontSize = min(max(maximumSize * 0.5, 10), 24)
+            let badgeGap = min(max(maximumSize * 0.32, 6), 12)
+            HStack(spacing: isTrial ? badgeGap : 0) {
+                Text(matchTitle)
+                    .font(displayFont(size: maximumSize, weight: .medium))
+                    .minimumScaleFactor(minimumSize / max(maximumSize, 1))
+                    .lineLimit(1)
+                    .foregroundStyle(titleColor)
+                    .layoutPriority(1)
+                if isTrial {
+                    Text(NSLocalizedString("snooker_match_title_free_badge", value: "限免", comment: ""))
+                        .font(displayFont(size: badgeFontSize, weight: .bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .padding(.horizontal, badgeFontSize * 0.55)
+                        .padding(.vertical, max(1, badgeFontSize * 0.08))
+                        .background(Color(hex: "FF6B35"), in: Capsule())
+                        .accessibilityLabel(Text(NSLocalizedString("snooker_match_title_free_badge_desc", value: "免费试用中", comment: "")))
+                        .accessibilityIdentifier("external_display_match_title_free_badge")
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .frame(height: bandHeight)
+            .padding(.horizontal, (isLarge ? 64 : 32) * chromeAll)
         }
     }
 
@@ -1618,6 +1636,16 @@ struct ScoreboardExternalLiveView: View {
                 ), nil, nil)
             }
             return (String(format: NSLocalizedString("boxing_round_n", value: "第 %d 回合", comment: ""), round), nil, nil)
+        case "guandan", "shengji":
+            let current = sportNumber("currentSet")
+            guard current > 1 else { return ("", nil, nil) }
+            let leftID = logicalTeam0(isOnScreenSide: true) ? "team_0" : "team_1"
+            let rightID = leftID == "team_0" ? "team_1" : "team_0"
+            return ("", DisplaySportInfoSegments(
+                leading: "\(state.teams.first(where: { $0.id == leftID })?.sets ?? 0)",
+                center: "\(current)",
+                trailing: "\(state.teams.first(where: { $0.id == rightID })?.sets ?? 0)"
+            ), nil)
         case "snooker":
             let maxFrames = sportNumber("snookerMaxFrames")
             guard maxFrames > 1 else { return ("", nil, nil) }
@@ -1679,7 +1707,7 @@ struct ScoreboardExternalLiveView: View {
         return VStack(spacing: 10 * chrome) {
             Text(NSLocalizedString("cast_match_finished", value: "比赛结束", comment: ""))
                 .font(displayFont(size: 32 * chrome, weight: .bold))
-            if let leftTeam, let rightTeam {
+            if state.gameType != "uno", let leftTeam, let rightTeam {
                 HStack(spacing: 28 * chrome) {
                     resultSide(
                         name: leftTeam.name,
@@ -1909,7 +1937,7 @@ private struct DisplayTwoSideSurface: View {
         if isOT { return "OT" }
         if state.gameType == "three_basketball" { return "" }
         let period = max(1, state.sportInt("basketballCurrentPeriod") ?? 1)
-        return ["1st", "2nd", "3rd", "4th"][min(period, 4) - 1]
+        return "Q\(min(period, 4))"
     }
 
     @ViewBuilder
@@ -1934,12 +1962,12 @@ private struct DisplayTwoSideSurface: View {
                 let pulse: CGFloat = (1...5_000).contains(shotRemaining) && anchor.shotRunning
                     ? 1 + 0.035 * CGFloat(abs(sin(Double(nowMs) / 320.0)))
                     : 1
-                VStack(spacing: 10 * chrome) {
-                    if anchor.clockStarted,
-                       state.result?.ended != true,
-                       !anchor.gameRunning,
-                       gameRemaining > 0 {
-                        basketballPauseBar(chrome: chrome)
+                let teamTimeout = state.sportBoolValue("basketballTimeoutActive") == true
+                let clockStopped = !anchor.gameRunning && (showGameTime ? gameRemaining > 0 : !anchor.shotRunning)
+                let showClockStatus = anchor.clockStarted && state.result?.ended != true && (teamTimeout || clockStopped)
+                VStack(spacing: 6 * chrome) {
+                    if showClockStatus {
+                        basketballClockStatusPill(chrome: chrome, teamTimeout: teamTimeout)
                     }
                     HStack(spacing: 12 * chrome) {
                         if !periodText.isEmpty {
@@ -1998,31 +2026,21 @@ private struct DisplayTwoSideSurface: View {
         }
     }
 
-    /// 暂停提示条：已开赛且时钟停走时显示在时间条上方（对齐安卓 BasketballPauseBar）。
-    private func basketballPauseBar(chrome: CGFloat) -> some View {
-        HStack(spacing: 7 * chrome) {
-            HStack(spacing: 3 * chrome) {
-                RoundedRectangle(cornerRadius: 1.5 * chrome)
-                    .fill(Color.white.opacity(0.95))
-                    .frame(width: 3.5 * chrome, height: 13 * chrome)
-                RoundedRectangle(cornerRadius: 1.5 * chrome)
-                    .fill(Color.white.opacity(0.95))
-                    .frame(width: 3.5 * chrome, height: 13 * chrome)
-            }
-            Text(NSLocalizedString("display_basketball_clock_pause", value: "暂停", comment: ""))
-                .font(scoreFont(size: 16 * chrome))
-                .foregroundStyle(.white)
-        }
-        .padding(.horizontal, 14 * chrome)
-        .frame(height: 32 * chrome)
-        .background(
-            Color(red: 0xDA / 255, green: 0x2D / 255, blue: 0x20 / 255).opacity(0.92),
-            in: RoundedRectangle(cornerRadius: 16 * chrome, style: .continuous)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16 * chrome, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.28), lineWidth: 1)
-        )
+    /// 时钟状态标签：已开赛且未结束时，球队暂停或停表显示在时间条上方
+    /// （对齐安卓 BasketballClockPill / 鸿蒙 3.6.1 的深色文字标签，不再用红色暂停条）。
+    private func basketballClockStatusPill(chrome: CGFloat, teamTimeout: Bool) -> some View {
+        Text(teamTimeout
+             ? NSLocalizedString("display_basketball_clock_pause", value: "Timeout", comment: "")
+             : NSLocalizedString("display_basketball_clock_stopped", value: "Clock stopped", comment: ""))
+            .font(.system(size: 14 * chrome, weight: .medium))
+            .foregroundStyle(.white.opacity(0.88))
+            .lineLimit(1)
+            .padding(.horizontal, 8 * chrome)
+            .padding(.vertical, 3 * chrome)
+            .background(
+                Color.black.opacity(0xB3 / 255.0),
+                in: RoundedRectangle(cornerRadius: 8 * chrome, style: .continuous)
+            )
     }
 
     private func panel(side: DisplayTwoSideSideModel, isLeft: Bool) -> some View {
@@ -2635,6 +2653,15 @@ private struct DisplayMultiGridSurface: View {
 
     var body: some View {
         let players = LegacyExternalLayouts.resolvedPlayers(state)
+        let unoGame = state.gameType == "uno" ? state.sportInt("currentSet") ?? 0 : 0
+        let unoFinished = unoGame > 1 && state.result?.ended == true
+        let unoWins: [Int] = {
+            guard unoGame > 1, !unoFinished, case .integers(let wins)? = state.sportState?["unoGameWins"] else {
+                return []
+            }
+            return wins
+        }()
+        let headerHeight: CGFloat = unoGame > 1 ? 42 : 0
         // 多人计分超过 9 人时先切出当前屏，网格铺满画面；3–9 人保持原布局。
         let pagedGrid = Self.pagedGrid(
             state: state,
@@ -2655,7 +2682,7 @@ private struct DisplayMultiGridSurface: View {
         let gap: CGFloat = seamless ? 0 : 4
         let outer: CGFloat = seamless ? 0 : 4
         let rowCount = max(1, layoutRows.count)
-        let cellHeight = max(1, (viewport.height - outer * 2 - gap * CGFloat(rowCount - 1)) / CGFloat(rowCount))
+        let cellHeight = max(1, (viewport.height - headerHeight - outer * 2 - gap * CGFloat(rowCount - 1)) / CGFloat(rowCount))
         // 九球追分带高度（对齐安卓 chaseStatsBandHeight，格内容高度 = 格高 - 追分带）。
         let chaseStatsBandHeight: CGFloat = {
             guard state.gameType == "nine_ball", players.count >= 3, players.count <= 4 else { return 0 }
@@ -2714,6 +2741,7 @@ private struct DisplayMultiGridSurface: View {
                                     Self.GridTile(
                                         name: player.name,
                                         score: player.score ?? 0,
+                                        gameWins: unoWins.indices.contains(player.order) ? unoWins[player.order] : nil,
                                         chaseStats: state.displayChaseCounts(playerIndex: index),
                                         chaseStatsBandHeight: chaseStatsBandHeight,
                                         bottomContentInset: rowIndex == rowCount - 1 ? pageInset : 0,
@@ -2764,6 +2792,20 @@ private struct DisplayMultiGridSurface: View {
                 }
             }
             .padding(outer)
+            .padding(.top, headerHeight)
+
+            if unoGame > 1 {
+                let round = String(
+                    format: NSLocalizedString("uno_series_round_format", value: "第 %d 局", comment: ""),
+                    unoGame
+                )
+                let winsLabel = NSLocalizedString("card_series_wins", value: "胜局", comment: "")
+                Text(unoFinished ? "\(round) · \(winsLabel)" : round)
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .frame(height: headerHeight)
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
 
             // 底部只有悬浮圆点：没有底栏、范围文字、数字页码或操作箭头；单屏隐藏。
             if let pagedGrid, pagedGrid.page.pageCount > 1 {
@@ -2958,6 +3000,7 @@ private struct DisplayMultiGridSurface: View {
     private struct GridTile: View {
         let name: String
         let score: Int
+        var gameWins: Int? = nil
         var chaseStats: [Int] = []
         var chaseStatsBandHeight: CGFloat = 0
         /// 底栏圆点/箭头占位：只有分页且位于末行时非 0，让文本避让圆点。
@@ -3038,7 +3081,8 @@ private struct DisplayMultiGridSurface: View {
             let requestedNameHeight = nameFont * 1.2 * CGFloat(nameMaxLines)
             let requestedGap = (nameFont * 0.28).clamped(8, 22)
             let requestedScoreHeight = scoreFont * 1.02
-            let requestedHeight = requestedNameHeight + requestedGap + requestedScoreHeight
+            let winsHeight = gameWins == nil ? 0 : nameFont * 0.75 + requestedGap
+            let requestedHeight = requestedNameHeight + requestedGap + requestedScoreHeight + winsHeight
             let contentScale = min(1, max(0.35, availableHeight / max(requestedHeight, 1)))
             let fittedName = max(12, nameFont * contentScale)
             let fittedScore = max(24, scoreFont * contentScale)
@@ -3061,6 +3105,16 @@ private struct DisplayMultiGridSurface: View {
                     .foregroundStyle(textColor)
                     .lineLimit(1)
                     .minimumScaleFactor(0.3)
+                if let gameWins {
+                    Text(String(
+                        format: NSLocalizedString("card_series_wins_format", value: "%d 胜", comment: ""),
+                        gameWins
+                    ))
+                    .font(scoreDisplayFont(size: max(12, fittedName * 0.6), weight: .medium))
+                    .foregroundStyle(nameColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                }
             }
         }
 
@@ -3418,8 +3472,8 @@ private struct ScoreboardExternalClockView: View {
         switch half {
         case 1: return "1H"
         case 2: return "2H"
-        case 3: return "1T"
-        default: return "2T"
+        case 3: return "ET1"
+        default: return "ET2"
         }
     }
 

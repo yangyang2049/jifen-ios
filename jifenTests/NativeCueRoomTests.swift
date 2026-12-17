@@ -367,11 +367,63 @@ final class NativeCueRoomTests: XCTestCase {
                 if action == .sport("settle", 1, 0) {
                     XCTAssertTrue(rules.project(state)?.controls.contains(where: { $0.action == action }) == true)
                 }
+                // 3.6 card rooms keep the settled round LIVE until next_game/finish;
+                // a round winner blocks further scoring until the host chooses.
+                if rules.pendingWinner(state) != nil, key == "shengjiScore" {
+                    XCTAssertNil(rules.apply(action, to: state, at: at), "\(key) \(action)")
+                    continue
+                }
                 state = try XCTUnwrap(rules.apply(action, to: state, at: at), "\(key) \(action)")
                 XCTAssertEqual(state["game"]?["state"], expected["state"], "\(key) \(action)")
-                XCTAssertEqual(state["settings"], expected["settings"], "\(key) \(action)")
+                var actualSettings = try XCTUnwrap(state["settings"]?.objectValue)
+                var expectedSettings = try XCTUnwrap(expected["settings"]?.objectValue)
+                if game == "guandan" || game == "shengji" {
+                    XCTAssertEqual(state["game"]?["status"], .string("LIVE"), "\(key) \(action)")
+                    XCTAssertEqual(actualSettings["finishedAt"], .number(0), "\(key) \(action)")
+                    expectedSettings["finishedAt"] = .number(0)
+                }
+                XCTAssertEqual(CoScoreJSON.object(actualSettings), CoScoreJSON.object(expectedSettings), "\(key) \(action)")
+                if game == "guandan" || game == "shengji", rules.pendingWinner(state) != nil {
+                    let projection = try XCTUnwrap(rules.project(state))
+                    XCTAssertFalse(projection.finished, "\(key) \(action)")
+                    XCTAssertTrue(projection.controls.contains(where: { $0.action == .sport("next_game", 0, 0) }),
+                                  "\(key) \(action)")
+                    XCTAssertTrue(projection.controls.contains(where: { $0.action == .sport("finish", 0, 0) }),
+                                  "\(key) \(action)")
+                }
             }
         }
+    }
+
+    func testCardRoomSeriesAwaitsNextGameOrFinish() throws {
+        let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/android-card-room-transitions.json")
+        let fixtures = try JSONDecoder().decode(CoScoreJSON.self, from: Data(contentsOf: source))
+        let rules = CardRoomRules(game: "guandan")
+        let seed = try XCTUnwrap(fixtures["guandanPass"]?["seed"]?.objectValue)
+        let settled = try XCTUnwrap(rules.apply(.sport("settle", 0, 3), to: seed, at: 140))
+        XCTAssertEqual(settled["game"]?["status"], .string("LIVE"))
+        XCTAssertEqual(settled["settings"]?["finishedAt"], .number(0))
+        XCTAssertNil(RoomCardProgress.read(settled)?.cardRounds)
+        let settledProjection = try XCTUnwrap(rules.project(settled))
+        XCTAssertFalse(settledProjection.finished)
+        XCTAssertTrue(settledProjection.controls.contains(where: { $0.action == .sport("next_game", 0, 0) }))
+        XCTAssertTrue(settledProjection.controls.contains(where: { $0.action == .sport("finish", 0, 0) }))
+
+        let next = try XCTUnwrap(rules.apply(.sport("next_game", 0, 0), to: settled, at: 150))
+        XCTAssertEqual(next["game"]?["status"], .string("LIVE"))
+        XCTAssertEqual(next["settings"]?["finishedAt"], .number(0))
+        XCTAssertEqual(RoomCardProgress.read(next)?.cardRounds?.count, 1)
+        let nextProjection = try XCTUnwrap(rules.project(next))
+        XCTAssertFalse(nextProjection.finished)
+        XCTAssertEqual(nextProjection.sport["currentSet"], .integer(2))
+
+        let finished = try XCTUnwrap(rules.apply(.sport("finish", 0, 1), to: settled, at: 160))
+        XCTAssertEqual(finished["game"]?["status"], .string("FINISHED"))
+        XCTAssertEqual(finished["settings"]?["finishedAt"], .number(160))
+        XCTAssertEqual(RoomCardProgress.read(finished)?.cardRounds?.count, 1)
+        let finishedProjection = try XCTUnwrap(rules.project(finished))
+        XCTAssertTrue(finishedProjection.finished)
     }
 
 }

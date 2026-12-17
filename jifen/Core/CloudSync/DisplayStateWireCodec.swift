@@ -24,6 +24,9 @@ enum DisplayStateWireCodec {
         ]
         if let matchTitle = state.matchTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !matchTitle.isEmpty {
             map["matchTitle"] = matchTitle
+            if state.matchTitleTrial == true {
+                map["matchTitleTrial"] = true
+            }
         }
         if let players = state.players, !players.isEmpty {
             map["players"] = players.map { encodePlayer($0) }
@@ -235,13 +238,16 @@ enum DisplayStateWireCodec {
         let clock = (map["clock"] as? [String: Any]).flatMap { decodeClock($0) }
         let rest = (map["rest"] as? [String: Any]).flatMap { decodeRest($0) }
         let appearance = decodeAppearance(map["appearance"] as? [String: Any], gameType: gameType)
+        let decodedMatchTitle = map["matchTitle"] as? String
+        let decodedMatchTitleTrial: Bool? = (decodedMatchTitle != nil && (map["matchTitleTrial"] as? Bool) == true) ? true : nil
 
         return ScoreboardDisplayState(
             gameType: gameType,
             orientation: orientation,
             layoutKind: layoutKind,
             teams: teams,
-            matchTitle: map["matchTitle"] as? String,
+            matchTitle: decodedMatchTitle,
+            matchTitleTrial: decodedMatchTitleTrial,
             players: players?.isEmpty == true ? nil : players,
             sportState: sportState,
             appearance: appearance,
@@ -576,15 +582,15 @@ enum DisplayStateWireCodec {
         "archery_dual": ["archeryCurrentShooter"],
         "basketball": ["basketballRuleSet", "basketballPeriodSeconds", "basketballOvertimeSeconds", "basketballCurrentPeriod", "basketballIsOT", "basketballLeftFouls", "basketballRightFouls",
                        "basketballGameTime", "basketballShotTime", "basketballGameTimeMs", "basketballShotTimeMs", "basketballGameRunning", "basketballShotRunning",
-                       "basketballClockRevision", "basketballClockStarted"],
+                       "basketballClockRevision", "basketballClockStarted", "basketballTimeoutActive"],
         "three_basketball": ["basketballCurrentPeriod", "basketballIsOT", "basketballLeftFouls", "basketballRightFouls",
                              "basketballGameTime", "basketballShotTime", "basketballGameTimeMs", "basketballShotTimeMs", "basketballGameRunning", "basketballShotRunning",
-                             "basketballClockRevision", "basketballClockStarted"],
+                             "basketballClockRevision", "basketballClockStarted", "basketballTimeoutActive"],
         "basketball_training": ["trainingMode", "trainingPoints",
                                 "trainingOneMade", "trainingOneMiss", "trainingTwoMade", "trainingTwoMiss",
                                 "trainingThreeMade", "trainingThreeMiss"],
         "multi_scoreboard": ["multiScoreMode", "multiScoreCurrentRound", "multiScoreRoundDeltas"],
-        "uno": ["unoRoundCount", "unoTargetScore"],
+        "uno": ["unoRoundCount", "unoTargetScore", "unoGameWins"],
         "guandan": ["guandanRedRank", "guandanBlueRank", "guandanLeftAFailCount", "guandanRightAFailCount",
                     "guandanTripleAEnabled", "guandanBankerTeam"],
         "shengji": ["shengjiRedRank", "shengjiBlueRank", "shengjiBankerTeam"]
@@ -598,7 +604,7 @@ enum DisplayStateWireCodec {
         }
         if state.gameType == "basketball" || state.gameType == "three_basketball" {
             allowed.formUnion(["basketballGameTime", "basketballShotTime", "basketballGameTimeMs", "basketballShotTimeMs", "basketballClockRevision",
-                               "basketballGameRunning", "basketballShotRunning", "basketballClockStarted"])
+                               "basketballGameRunning", "basketballShotRunning", "basketballClockStarted", "basketballTimeoutActive"])
         }
         var projected: [String: Any] = [:]
         for (key, value) in sportState where allowed.contains(key) {
