@@ -61,7 +61,7 @@
 | 15 | 安卓 `b9c569e7` | 追分记录明细重做 + 标题补逐杆模式后缀 | ✅ | `ScoreboardRecordPresentation` 新增 `NineBallRecordReplay`（Charts 走势图 + 按局展开逐杆摘要/净分），`ScoreboardRecordDetailPage` 新增 `nineBallReplay` 渲染；`ScoreboardRecord.competitionDisplayName` 补「4 球 / 6 球 / 9 球」后缀。相对安卓 `NineChaseRecordSection`（球台选点、按局状态、统计卡）为简化版复盘；提交 `2bea5d0d` |
 | 16 | 安卓 `845b84f7` | 投屏篮球节次 Q1~Q4、足球加时 ET1/ET2 | ✅ | `ScoreboardExternalDisplayView` 篮球节次 `Q1~Q4`、足球加时 `ET1/ET2`（`ScoreboardExternalClockView`）；提交 `2bea5d0d` |
 | 17 | 安卓 `845b84f7`、`14fa72df` | 投屏区分「暂停 / 停表」状态标签，移除红色暂停条 | ✅ | 红色暂停条已移除，改为深色文字标签（白 88%、14sp Medium、黑 70% 底、圆角 8、内边距 8/3），`Timeout / Clock stopped`（中「暂停 / 停表」）；显示条件对齐安卓最新：`clockStarted && !ended && (teamTimeout || clockStopped)`，3x3 加时按进攻时钟判断停表；`BasketballScoreboardView` 写入 `basketballTimeoutActive`；提交 `2bea5d0d` |
-| 18 | 安卓 `c8fe09e2` | 引导付费页即时关闭 | ✅ | `MembershipView(onClose:)` 右上角「关闭」+ `FirstRunFlow` 传入 `finish("free_home")`；窗口高度自适应与渠道评分/评价墙仍按 #28/#29 单列；提交 `2bea5d0d` |
+| 18 | 安卓 `c8fe09e2` | 引导付费页即时关闭 | ✅ | `MembershipView(onClose:)` 右上角「关闭」+ `FirstRunFlow` 传入 `finish("free_home")`；窗口高度适配已复核（可滚动、购买栏固定底部、紧凑高度隐藏 Logo、关闭按钮常驻）；渠道评分见 #28，评价墙按 #29 单独标注；提交 `2bea5d0d` |
 | 19 | 安卓 `76d5b5d6`、`14fa72df` | 掼蛋/升级空第二局完赛投屏传回 2-2；UNO 房间多局 | ✅ | `NativeRoomCardRules` 新增 `RoomCardProgress` / `cardRounds` 系列赛状态：结算后保持 LIVE 并给出「继续下一局 / 结束本场」，`next_game` 保留系列赛胜局、`finish` 才置 FINISHED；`NativeRoomTrainingMulti` / `UnoSeriesSupport` / `CardSeriesSupport` 与投屏 UNO 胜局、牌类胜局头部已接入；`NativeCueRoomTests` 更新为多局语义并新增 `testCardRoomSeriesAwaitsNextGameOrFinish`（14 项全过），`CardSeriesParityTests` 3 项、`UnoSeriesParityTests` 3 项通过；提交 `2bea5d0d` |
 | 20 | 安卓 `76d5b5d6` | 三人台球/九球续赛与记录边界（缺 3/4 号位比分、数值被编码成 bool） | ✅ | `ThreePoolSupport` 修复 bool→int 数值修复与解码；九球编辑入口移入操作菜单、编辑完成按钮移到右下角；提交 `2bea5d0d`。逐条现象回归仍建议补用例 |
 | 21 | 安卓 `76d5b5d6` / `b042cc09` / `14fa72df` | 操作弹窗/横屏溢出、逐杆面板布局 | ✅ | `NineBallShotBoardView` 多球确认按钮固定高度 ZStack、让杆/更正标题居中，并新增完成一局操作行与结束本场确认弹窗；无专项横屏用例；提交 `2bea5d0d` |
@@ -69,10 +69,10 @@
 | 23 | 安卓 `76d5b5d6` | 加入通知弹窗不再被自动关闭（iOS 新规则：自动关闭） | ✅ | 产品确认以 iOS 规则为准：三端均已 6 秒自动关闭——iOS `CoScoringSession.bannerDurationSeconds = 6`；安卓 `JOIN_NOTICE_DURATION_MS = 6_000L`（`guestJoinNoticeJob` delay 后清空）；鸿蒙 `CO_SCORING_NOTICE_DURATION_MS = 6000`（`setTimeout` 关闭）；无需改代码 |
 | 24 | 安卓 `151b3b88` | 双打开局站位弹窗换位/交换场地轻震动 | ✅ | `BadmintonOpeningCourtDialog` 换位与交换场地调用 `VibrationManager.shared.vibrateLight()`（受全局震动开关控制）；`BadmintonOpeningCourtTests` 17 项通过；提交 `2bea5d0d` |
 | 25 | 安卓 `bd342ebf`、鸿蒙 `0b88c8d5` | 房间顶部卡片项目名左侧 3D 项目图标 | ✅ | `CoScoringRoomViews.matchOverview` 项目名左侧按房间 wire gameType 映射 `AppCatalogIcon(gameType:size: 24)`，未知类型不显示；提交 `2bea5d0d` |
-| 26 | 安卓 `bd342ebf`、鸿蒙 `0b88c8d5` | 权限按钮配色：只看比分浅绿、一起计分主题绿 | ❌ / 设计差异 | iOS 房间面板是深色弹窗，角色为纯文字/无底色胶囊；未按安卓改色。建议保留 iOS 设计，不硬搬 |
-| 27 | 安卓 `09de0cb2` | 跨年特惠读服务端活动报价（campaignId/originalAmountFen、续付确认、结束后不可新购与刷新） | ❌ | `NewYearLifetimeOffer` 仅本地 StoreKit 窗口+价格判断（`MembershipView.swift:35-66`），无服务端报价/续付订单流程 |
-| 28 | 安卓 `09de0cb2` | 付费墙按渠道展示应用商店评分 | ❌ | iOS 无评分徽章/评价墙组件（全仓 `StoreReview` 0 命中） |
-| 29 | 安卓 `c8fe09e2` / `6b98fdec` | 引导评价墙位置/行数适配 + 引导页点击震动 | ❌ | iOS 无 `StoreReviewWall`/OnboardingStep5Paywall；`FirstRunFlow` 无点击震动 |
+| 26 | 安卓 `bd342ebf`、鸿蒙 `0b88c8d5` | 权限按钮配色：只看比分浅绿、一起计分主题绿 | ➖ 保留设计差异 | iOS 房间面板是深色弹窗，角色为纯文字/无底色胶囊；不按安卓改色，属本端设计语言差异。后续不再处理（见 `docs/audits/ios-3.6.1-scope-decisions-2026-12-17.md`） |
+| 27 | 安卓 `09de0cb2` | 跨年特惠读服务端活动报价（campaignId/originalAmountFen、续付确认、结束后不可新购与刷新） | ➖ 本轮不做（专项标注） | 产品决策不做跨年活动：iOS `NewYearLifetimeOffer` 维持本地 StoreKit 窗口+价格判断（`MembershipView.swift:35-66`），不实现服务端报价/续付订单流程；后续不再处理。见 `docs/audits/ios-3.6.1-scope-decisions-2026-12-17.md` |
+| 28 | 安卓 `09de0cb2` | 付费墙按渠道展示应用商店评分 | ✅ 已对齐（本轮） | iOS 单一 App Store（id `6759768784`）：`AppStoreRatingService` 优先读公开 iTunes lookup API（按地区、短超时、缓存、失败静默），读取失败以发版分数 5.0 兜底；`MembershipView` 未开通 Hero 展示分数+星级徽章（`membership_rating_accessibility`）；不做多渠道评分徽章 |
+| 29 | 安卓 `c8fe09e2` / `6b98fdec` | 引导评价墙位置/行数适配 + 引导页点击震动 | ➖ 评价墙本轮不做（单独标注）/ 点击震动已补 | **引导评价墙不引入**（iOS 无 `StoreReviewWall`；单独标注，iOS 以后可能单独做）；`6b98fdec` 中引导页点击震动已按 iOS 适用部分补齐（`FirstRunFlow` / `FirstRunPractice` / 付费墙按钮）；见 `docs/audits/ios-3.6.1-scope-decisions-2026-12-17.md` |
 | 30 | 鸿蒙 `5aa32d5d`、安卓 `14fa72df` | 追分逐杆面板内「结束本场」并正确结算（二次确认） | ✅ | iOS 新增 `NineBallShotRules.completedRack`：结算后保留已完成一局（与安卓 `completedNineRack` / 鸿蒙 `isAwaitingNextShotRack` 一致），底部显示「撤销 / 结束本场 / 继续下一局」；点「结束本场」弹出确认弹窗（标题「结束本场」，展示各选手当前总分，取消 / 结算比赛），确认后才调用 `finishFromCompletedRack()` 结算（本机按自然完赛 `manualEnd = false`，对齐安卓 `settleMatch`）；新增 `nine_shot_log_finish` / `nine_shot_log_next` / `nine_shot_log_end` 三键；`NineBallShotTests` 6 项（含 `completedRackWaitsForAdvanceAfterNineSettlement`）通过；鸿蒙 `NineBallShotBoard.ets` 已有 finish sheet + `settleMatch` 确认，与安卓一致；提交 `2bea5d0d` |
 | 31 | 安卓 `76d5b5d6` | 预开赛角色管理不一致 | 🟡 单测通过（本轮提交） | 已确认以安卓为准：`CoScoringRoomContent.canEditRoomDeviceRole` 不再要求 `started == true`，仅要求房主、在线且房间未结束；房间页与计分板面板共用同一判断，`managePermission` 增加在线/未结束守卫；`CoScoringProtocolTests.testRoomRoleEditingAllowsPreStartHostAndRequiresLiveConnection` 通过 |
 | 32 | 安卓 `76d5b5d6` | UNO 同轮防重结算 | 🟡 单测通过（本轮提交） | `MultiRoomRules.unoRoundRevision` 以「已结算手数 + resetAtVersion + 系列赛已完成局数」作为轮次上下文；`submitSpecialty` 打开面板时固定上下文，提交入口与冲突重算 `apply` 都重新比对；冲突丢弃的结算命令通过 `roundAction` 回传 `rejectedRoundAction`，面板在上下文变化时关闭。`UnoRoomSettlementTests` 3 项通过（并发冲突不重开一轮、旧命令不串到下一局并把赢家叠分、旧轮次丢弃后续排队编辑并锁住旧决定） |
@@ -83,7 +83,7 @@
 | 37 | 安卓 `76d5b5d6` | 断帧抬头试玩态丢失、本地板转开房间重复扣减抬头限免 | ✅ | 3 场抬头限免已移植（`MatchTitleAccess` / `MatchTitleTrialViews`、房间按 `matchId:startRevision` 去重、断帧恢复 trial 态、显示端角标、47 语言 13 键）；`MatchTitleAccessTests` 7 项、`SportsSetupDraftTests` 36 项、`LocalizationIntegrityTests` 38 项、`ScoreboardDisplayTests` 18 项通过；UI 回归 `testSnookerSetupMatchTitleShowsOnScoreboard` 未跑（已加 `-UITestResetSnookerTitleQuota` 隔离额度）；提交 `2bea5d0d` |
 | 38 | 鸿蒙 `0b88c8d5` | 拳击回合得分确认后 `controller.close()` TypeError 崩溃 | ➖ | ArkTS 特有问题；iOS 为 SwiftUI，无同款调用（可顺带抽查拳击确认路径） |
 | 39 | 安卓 `fada5962` / `50b4851b` | 确认弹窗统一组件 + 计分板弹窗固定深色主题 | ➖ | iOS 已有 `Theme.scoreboardDialogSurface` 深色弹窗体系，实现不同，无迁移需求 |
-| 40 | 安卓 `76d5b5d6` | 购后引导确认流 | ⚠️ / ➖ | iOS `FirstRunFlow` 在 StoreKit 验单成功后直接 `finish("paid")`，无独立购后确认页 |
+| 40 | 安卓 `76d5b5d6` | 购后引导确认流 | ✅ 已对齐（本轮） | `OnboardingPurchaseFlowPolicy` 决策 + `FirstRunFlow` 游客购后确认弹窗（「会员已开通 / 会员功能已在本机生效。登录绑定后，换设备也能找回权益。 / 登录并绑定会员 / 稍后绑定，先使用」→ 确认进 `AccountLoginSheet`，取消/关闭直接 `finish("paid")`；已登录购买直接完成）；新增 `OnboardingPurchaseFlowPolicyTests` 3 项 |
 | 41 | 安卓 `76d5b5d6` | `card_session.xml` 中文目录规范 | ➖ | Android 资源目录规范，不适用 iOS |
 
 ## 三、统计
@@ -115,8 +115,14 @@
 
 ## 六、安卓 `14fa72df` / 鸿蒙 `b6e28111` 中超出本表的新增项（待评估）
 
-- **篮球进攻时限**：安卓新增 `BasketballShotClockExpiredNotice`、`shouldShowBasketballShotClockExpiration` 与 `basketball_shot_clock.mp3`，到期在投屏显示「进攻时间到」并提示；iOS 目前只有手动蜂鸣/自动蜂鸣，未见到期提示与专属音效。涉及是否投屏同步提示与音效开关，列为独立功能待确认。
+- **篮球进攻时限**：安卓新增 `BasketballShotClockExpiredNotice`、`shouldShowBasketballShotClockExpiration` 与 `basketball_shot_clock.mp3`；**已对齐（本轮）**：iOS 计分板与外部投屏在开钟后进攻时限归零且未节末/完赛时显示「进攻时间到」徽标（`basketball_shot_clock_expired`），到期边沿触发重震动与专属音效 `basketball_shot_clock.mp3`（与 Android/HOS 逐字节一致，受全局震动/音效开关控制）。
 - **九球追分 0 分事件**：➖ 不移植（保留安卓口径）：鸿蒙 `b6e28111` 允许配置 0 分事件入账；iOS 与安卓现有约束为九球设置分值统一迁移到 1–99（`CrossPlatformParityTests.nineBallAndroidSetupRangeMigratesEveryPointValueToOneThroughNinetyNine` 锁定），放开 0 分会导致该测试失败并与安卓迁移行为不一致；按贴近安卓原则保留现有 clamp，不修改。
 - **九球经典规则帮助**：已对齐，iOS `nine_ball_*` 帮助键（148 个）与鸿蒙 `en_US/element/nine_ball_rule_help.json` 内容一致，无需再改。
 - **已顺带对齐项**：投篮训练弹窗自由模式说明（`shot_training_mode_help`）、训练计分页进入不再强制横屏（`ShotTrainingScoreboardView` 移除横屏偏好持久化）、计分房间分享文案（`scoring_room_share_text`）已在 `2bea5d0d` 中同步；换边提示英文 `change_sides` 由 "Change Ends" 统一为 "Change Sides"（中/其他语言不变，44 语言目录 source_hash 同步，validate 无 blocker）。
 - **记录页**：安卓 `14fa72df` 调整 `RecordPlayTime` / `RecordSegmentOverview` / `RecordSeriesComponents` 与 UNO 时间线展示；iOS 已有分段时长、时间范围/分段展示与 UNO 复盘明细，视为已覆盖，未复刻安卓逐项布局。
+
+## 七、2026-12-17 晚范围决策与本轮收尾
+
+- **明确不做并专项标注（后续不再处理）**：iOS 永不接穿山甲广告（未来广告只考虑 AdMob）；#27 跨年活动；#29 引导评价墙（单独标注，iOS 以后可能单独做）；房间功能；黑八 / 追分本轮暂缓；#26 权限按钮配色保留 iOS 设计差异。详见 `docs/audits/ios-3.6.1-scope-decisions-2026-12-17.md`。
+- **本轮补齐**：SessionStore 环境崩溃修复；篮球进攻时限提示/音效；双打使用说明四角布局（`f69eeb1e`）、单双打震动统一（`5d03e174`）、导航标签主题色（`20df282f`）复核已对齐；三人台球 `a771bb33` / `abeda542` 差异核对已对齐；牌类盘末弹窗 `f0371024` 复核已对齐；引导评价位置与点击震动 `6b98fdec`（iOS 适用部分）、引导付费页即时关闭与窗口高度适配 `c8fe09e2` 复核、#40 购后引导确认流、#28 App Store 评分展示（iTunes lookup API + 发版分数 5.0 兜底）。
+- **本地化**：新增 6 个 key（`basketball_shot_clock_expired`、`guest_purchase_success`、`guest_purchase_success_message`、`guest_purchase_bind`、`guest_purchase_later`、`membership_rating_accessibility`），en / zh-Hans / zh-Hant 为正式文案，44 个生成语言目录与 `.lproj` 先写入英文兜底；`localize.py validate --all --require-reviewed --check-resources` 无 blocker。
