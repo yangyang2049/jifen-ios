@@ -168,11 +168,8 @@ final class CoScoringHostFlowTests: XCTestCase {
         XCTAssertTrue(app.alerts.buttons["结束房间"].waitForExistence(timeout: 10), "结束确认框")
         mark("11-end-confirm-host")
         app.alerts.buttons["结束房间"].tap()
-        sleep(3)
-        let boardBack = app.buttons["co_score_board_back"]
-        XCTAssertTrue(boardBack.waitForExistence(timeout: 20), "板内结束保留最终比分")
+        XCTAssertTrue(app.staticTexts["co_score_ended_notice"].waitForExistence(timeout: 20), "结束后回到房间初始页")
         mark("12-room-ended-host")
-        boardBack.tap()
         XCTAssertTrue(app.buttons["co_score_create_button"].waitForExistence(timeout: 20), "离开结束板回房间初始页")
 
         // 第二轮：房主再开一个房间给只读显示端验收。

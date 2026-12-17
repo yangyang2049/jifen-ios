@@ -808,15 +808,12 @@ final class CoScoringSession: ObservableObject {
                 errorMessage = NSLocalizedString("co_score_end_failed", value: "结束未被服务端确认，请稍后重试", comment: "")
                 return false
             }
-            permissionGeneration += 1
-            saveEndedHostRecord()
-            teardown()
+            endFromServer(confirmedEnded: true)
             return true
         } catch {
             guard self.room?.matchId == room.matchId else { return self.room == nil }
             if CoScoringErrorMapper.shouldClearRecovery(error) {
-                saveEndedHostRecord()
-                teardown()
+                endFromServer(confirmedEnded: true)
                 return true
             }
             endFailed = true
