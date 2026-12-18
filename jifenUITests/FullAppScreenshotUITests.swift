@@ -3829,7 +3829,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(qaWait("trio_finish_confirm"))
         app.descendants(matching: .any)["trio_finish_confirm"].firstMatch.tap()
         XCTAssertTrue(qaWait("trio_details"))
-        assertThreePoolSummaryColumns(["进球", "未进", "犯规", "总分"], closeID: "trio_summary_close")
+        assertThreePoolSummaryColumns(["进球", "未进球", "犯规", "总分"], closeID: "trio_summary_close")
         snap("qa_trio_suit_summary")
         app.descendants(matching: .any)["trio_details"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["三人黑八 · 花色计分"].waitForExistence(timeout: 8))
