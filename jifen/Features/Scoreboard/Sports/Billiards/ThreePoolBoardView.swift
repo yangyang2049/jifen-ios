@@ -229,9 +229,9 @@ struct ThreePoolNumberBall: View {
         ZStack(alignment: .bottomTrailing) {
             ZStack {
                 if isStripe {
-                    VStack(spacing: 0) {
-                        color.frame(height: diameter * 0.65)
+                    ZStack {
                         Color.white
+                        color.frame(height: diameter * 0.65)
                     }
                 } else {
                     color
@@ -869,14 +869,13 @@ struct ThreePoolBoardView<BoardTools: View>: View {
     private func suitBall(seat: Int, control: CGFloat) -> some View {
         ZStack {
             if (trioGroups[safe: seat] ?? -1) == 1 {
-                VStack(spacing: 0) {
-                    Color(hex: "EBA017").frame(height: 15 * control * 0.52)
-                    Color.white
-                }
+                Color.white
+                Color(hex: "EBA017").frame(height: 15 * control * 0.65)
+            } else {
+                Color(hex: "EBA017")
             }
         }
         .frame(width: 15 * control, height: 15 * control)
-        .background((trioGroups[safe: seat] ?? -1) == 1 ? Color.white : Color(hex: "EBA017"))
         .clipShape(Circle())
         .rotationEffect(.degrees(-18))
     }

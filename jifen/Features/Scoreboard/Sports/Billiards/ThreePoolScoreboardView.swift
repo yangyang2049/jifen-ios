@@ -1093,10 +1093,9 @@ struct ThreePoolScoreboardView: View {
     private func confirmEightMessage(match: ThreeEightMatch, rack: ThreeRack?) -> String {
         guard let rack else { return "" }
         let suit = NSLocalizedString((rack.groups[safe: rack.active] ?? nil) == 0 ? "trio_solid" : "trio_stripe", value: "局内花色", comment: "")
-        return String(
-            format: NSLocalizedString("trio_eight_warning", value: "%1$s 本局剩余：%2$d 颗。仍要记录黑八吗？", comment: ""),
-            suit,
-            rack.remainingSuitBalls
+        return threePoolLocalizedFormat(
+            "trio_eight_warning", "%1$s 本局剩余：%2$d 颗。仍要记录黑八吗？",
+            arguments: [suit, rack.remainingSuitBalls]
         )
     }
 

@@ -3671,6 +3671,17 @@ final class FullAppScreenshotUITests: XCTestCase {
         snap("qa_plain_billiards_setup")
     }
 
+    private func assertThreePoolSummaryColumns(_ labels: [String], closeID: String) {
+        for label in labels {
+            let column = app.staticTexts[label].firstMatch
+            XCTAssertTrue(column.isHittable, label)
+            XCTAssertGreaterThanOrEqual(column.frame.width, 12, label)
+        }
+        let close = app.buttons[closeID]
+        XCTAssertTrue(close.isHittable)
+        XCTAssertGreaterThanOrEqual(close.frame.width, 70)
+    }
+
     func testQAThreePoolSetupRotation() {
         continueAfterFailure = false
         defer { app?.terminate() }
@@ -3697,6 +3708,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(qaWait("rotation_finish"))
         app.descendants(matching: .any)["rotation_finish"].firstMatch.tap()
         XCTAssertTrue(qaWait("rotation_details"))
+        assertThreePoolSummaryColumns(["出场", "胜率", "最高连胜"], closeID: "rotation_summary_close")
         snap("qa_trio_rotation_summary")
         app.descendants(matching: .any)["rotation_details"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["三人车轮战"].waitForExistence(timeout: 8))
@@ -3766,6 +3778,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(qaWait("trio_finish_confirm"))
         app.descendants(matching: .any)["trio_finish_confirm"].firstMatch.tap()
         XCTAssertTrue(qaWait("trio_details"))
+        assertThreePoolSummaryColumns(["进球", "犯规", "胜局"], closeID: "trio_summary_close")
         snap("qa_trio_five_summary")
         app.descendants(matching: .any)["trio_details"].firstMatch.tap()
         XCTAssertFalse(app.staticTexts["未找到记录"].waitForExistence(timeout: 3))
@@ -3816,6 +3829,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(qaWait("trio_finish_confirm"))
         app.descendants(matching: .any)["trio_finish_confirm"].firstMatch.tap()
         XCTAssertTrue(qaWait("trio_details"))
+        assertThreePoolSummaryColumns(["进球", "未进", "犯规", "总分"], closeID: "trio_summary_close")
         snap("qa_trio_suit_summary")
         app.descendants(matching: .any)["trio_details"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["三人黑八 · 花色计分"].waitForExistence(timeout: 8))

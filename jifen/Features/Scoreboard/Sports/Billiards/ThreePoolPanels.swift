@@ -8,7 +8,7 @@ private func poolString(_ key: String, _ fallback: String) -> String {
 }
 
 private func poolFormat(_ key: String, _ fallback: String, _ args: CVarArg...) -> String {
-    String(format: NSLocalizedString(key, value: fallback, comment: ""), arguments: args)
+    threePoolLocalizedFormat(key, fallback, arguments: args)
 }
 
 private func poolName(_ names: [String], _ seat: Int) -> String {
@@ -76,9 +76,9 @@ struct ThreePoolScoreRotationTable: View {
     var body: some View {
         let stats = match.stats
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
+            ThreePoolWeightedRow(weights: weights) {
                 ForEach(Array(headers.enumerated()), id: \.offset) { index, value in
-                    cell(value, weight: weights[index], color: ThreePoolPalette.light, bold: false, size: 13, leading: index == 0, dot: ThreePoolPalette.light)
+                    cell(value, color: ThreePoolPalette.light, bold: false, size: 13, leading: index == 0, dot: nil)
                 }
             }
             .frame(height: 30)
@@ -87,11 +87,10 @@ struct ThreePoolScoreRotationTable: View {
                 let stat = stats.indices.contains(seat) ? stats[seat] : RotationStats()
                 let values = rowValues(seat: seat, stat: stat)
                 VStack(spacing: 0) {
-                    HStack(spacing: 0) {
+                    ThreePoolWeightedRow(weights: weights) {
                         ForEach(Array(values.enumerated()), id: \.offset) { index, value in
                             cell(
                                 value,
-                                weight: weights[index],
                                 color: index == 2 ? ThreePoolPalette.green : Color.white,
                                 bold: index == 0 || index == 2,
                                 size: index == 2 ? 20 : 16,
@@ -122,7 +121,7 @@ struct ThreePoolScoreRotationTable: View {
 
     private func rowValues(seat: Int, stat: RotationStats) -> [String] {
         let played = stat.wins + stat.losses
-        let rate = played > 0 ? "\(Int((Double(stat.wins) / Double(played) * 100).rounded()))%" : "0%"
+        let rate = played > 0 ? "\(Int((Double(stat.wins) / Double(played) * 100).rounded()))%" : "—"
         return [
             poolName(match.names, seat),
             "\(played)",
@@ -133,19 +132,19 @@ struct ThreePoolScoreRotationTable: View {
         ]
     }
 
-    private func cell(_ value: String, weight: CGFloat, color: Color, bold: Bool, size: CGFloat, leading: Bool, dot: Color) -> some View {
+    private func cell(_ value: String, color: Color, bold: Bool, size: CGFloat, leading: Bool, dot: Color?) -> some View {
         HStack(spacing: 6) {
-            if leading {
+            if leading, let dot {
                 Circle().fill(dot).frame(width: 9, height: 9)
             }
             Text(value)
                 .font(.system(size: size, weight: bold ? .bold : .regular))
                 .foregroundStyle(color)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .truncationMode(.tail)
         }
         .frame(maxWidth: .infinity, alignment: leading ? .leading : .center)
-        .layoutPriority(Double(weight))
     }
 }
 
@@ -292,20 +291,13 @@ struct RotationSummaryPanel: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
                     .frame(maxWidth: .infinity, alignment: .center)
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color.white)
-                        .frame(width: 36, height: 36)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("rotation_summary_close")
             }
 
             ThreePoolScoreRotationTable(match: match)
 
-            HStack(spacing: 10) {
-                ThreePoolActionButton(label: poolString("rotation_details", "记录详情"), isActive: ready, buttonID: "rotation_details", action: onDetail)
+            ThreePoolWeightedRow(weights: [1, 1, 2], spacing: 10) {
+                ThreePoolActionButton(label: poolString("exit", "退出"), buttonID: "rotation_summary_close", action: onClose)
+                ThreePoolActionButton(label: poolString("record_detail", "记录详情"), isActive: ready, buttonID: "rotation_details", action: onDetail)
                 ThreePoolActionButton(label: poolString("rotation_again", "再来一场"), kind: .primary, isActive: ready, buttonID: "rotation_again", action: onAgain)
             }
         }
@@ -325,6 +317,7 @@ struct RotationLogPanel: View {
     let match: RotationMatch
     let onClose: () -> Void
     @State private var flow = false
+    private let logWeights: [CGFloat] = [0.7, 1, 1, 1, 1, 1.2]
 
     var body: some View {
         VStack(spacing: 8) {
@@ -362,9 +355,9 @@ struct RotationLogPanel: View {
 
             if flow {
                 VStack(spacing: 0) {
-                    HStack(spacing: 0) {
-                        ForEach(Array(headers.enumerated()), id: \.offset) { index, value in
-                            logCell(value, weight: index == 0 ? 0.7 : (index == 5 ? 1.2 : 1), color: ThreePoolPalette.light, size: 13, align: .center)
+                    ThreePoolWeightedRow(weights: logWeights) {
+                        ForEach(Array(headers.enumerated()), id: \.offset) { _, value in
+                            logCell(value, color: ThreePoolPalette.light, size: 13, align: .center)
                         }
                     }
                     .frame(height: 28)
@@ -379,20 +372,19 @@ struct RotationLogPanel: View {
                             }
                             ForEach(Array(match.racks.reversed().enumerated()), id: \.offset) { _, rack in
                                 VStack(spacing: 0) {
-                                    HStack(spacing: 0) {
+                                    ThreePoolWeightedRow(weights: logWeights) {
                                         VStack(spacing: 1) {
-                                            logCell("\(rack.number)", weight: 0.7, color: .white, size: 15, align: .center)
+                                            logCell("\(rack.number)", color: .white, size: 15, align: .center)
                                             Text(poolTimestamp(rack.at))
                                                 .font(.system(size: 11))
                                                 .foregroundStyle(ThreePoolPalette.light)
                                         }
                                         .frame(maxWidth: .infinity)
-                                        .layoutPriority(0.7)
-                                        logCell(poolName(match.names, rack.winner), weight: 1, color: ThreePoolPalette.green, size: 15, align: .center)
-                                        logCell(poolName(match.names, rack.loser), weight: 1, color: .white, size: 15, align: .center)
-                                        logCell(poolName(match.names, rack.lineup.breaker), weight: 1, color: .white, size: 15, align: .center)
-                                        logCell(poolName(match.names, rack.lineup.bench), weight: 1, color: ThreePoolPalette.light, size: 15, align: .center)
-                                        logCell(rack.scores.map(String.init).joined(separator: " – "), weight: 1.2, color: .white, size: 15, align: .center)
+                                        logCell(poolName(match.names, rack.winner), color: ThreePoolPalette.green, size: 15, align: .center)
+                                        logCell(poolName(match.names, rack.loser), color: .white, size: 15, align: .center)
+                                        logCell(poolName(match.names, rack.lineup.breaker), color: .white, size: 15, align: .center)
+                                        logCell(poolName(match.names, rack.lineup.bench), color: ThreePoolPalette.light, size: 15, align: .center)
+                                        logCell(rack.scores.map(String.init).joined(separator: " – "), color: .white, size: 15, align: .center)
                                     }
                                     .frame(height: 50)
                                     Color.white.opacity(0.14).frame(height: 1)
@@ -472,14 +464,14 @@ struct RotationLogPanel: View {
         .accessibilityIdentifier(id)
     }
 
-    private func logCell(_ value: String, weight: CGFloat, color: Color, size: CGFloat, align: Alignment) -> some View {
+    private func logCell(_ value: String, color: Color, size: CGFloat, align: Alignment) -> some View {
         Text(value)
             .font(.system(size: size))
             .foregroundStyle(color)
             .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .truncationMode(.tail)
             .frame(maxWidth: .infinity, alignment: align)
-            .layoutPriority(Double(weight))
     }
 }
 
@@ -519,16 +511,17 @@ struct ThreePoolScoreThreeTable: View {
 
     var body: some View {
         let titles = labels
+        let weights: [CGFloat] = [2.25] + Array(repeating: 1, count: max(0, titles.count - 1))
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
+            ThreePoolWeightedRow(weights: weights) {
                 ForEach(Array(titles.enumerated()), id: \.offset) { index, label in
                     Text(label)
                         .font(.system(size: 14))
                         .foregroundStyle(ThreePoolPalette.light)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: index == 0 ? .leading : .center)
-                        .layoutPriority(index == 0 ? 2.25 : 1)
                 }
             }
             .frame(height: 30)
@@ -536,7 +529,7 @@ struct ThreePoolScoreThreeTable: View {
             ForEach(Array(order.enumerated()), id: \.offset) { rowIndex, seat in
                 let values = rowValues(seat: seat)
                 VStack(spacing: 0) {
-                    HStack(spacing: 0) {
+                    ThreePoolWeightedRow(weights: weights) {
                         ForEach(Array(values.enumerated()), id: \.offset) { index, value in
                             HStack(spacing: 5) {
                                 if index == 0 {
@@ -546,10 +539,10 @@ struct ThreePoolScoreThreeTable: View {
                                     .font(.system(size: 14, weight: index == values.count - 1 ? .bold : .regular))
                                     .foregroundStyle(index == values.count - 1 ? ThreePoolPalette.green : Color.white)
                                     .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
                                     .truncationMode(.tail)
                             }
                             .frame(maxWidth: .infinity, alignment: index == 0 ? .leading : .center)
-                            .layoutPriority(index == 0 ? 2.25 : 1)
                         }
                     }
                     .frame(height: 39)
@@ -850,14 +843,6 @@ struct ThreeSummaryPanel: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
                     .frame(maxWidth: .infinity, alignment: .center)
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color.white)
-                        .frame(width: 36, height: 36)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("trio_summary_close")
             }
 
             Text(description)
@@ -867,8 +852,9 @@ struct ThreeSummaryPanel: View {
 
             ThreePoolScoreThreeTable(match: match)
 
-            HStack(spacing: 10) {
-                ThreePoolActionButton(label: poolString("rotation_details", "记录详情"), isActive: ready, buttonID: "trio_details", action: onDetail)
+            ThreePoolWeightedRow(weights: [1, 1, 2], spacing: 10) {
+                ThreePoolActionButton(label: poolString("exit", "退出"), buttonID: "trio_summary_close", action: onClose)
+                ThreePoolActionButton(label: poolString("record_detail", "记录详情"), isActive: ready, buttonID: "trio_details", action: onDetail)
                 ThreePoolActionButton(label: poolString("rotation_again", "再来一场"), kind: .primary, isActive: ready, buttonID: "trio_again", action: onAgain)
             }
         }
@@ -895,7 +881,8 @@ struct ThreeSummaryPanel: View {
             label = rules.firstPoints == 3 ? poolString("trio_three", "3 / 1 / 0") : poolString("trio_two", "2 / 1 / 0")
         }
         let racks = (try? match.racks()) ?? []
-        return poolFormat("rotation_count", "共 %1$d 局", racks.count) + " · " + label + " · "
+        let grouping = rules.five && rules.randomGroups ? poolString("trio_random", "随机分组") + " · " : ""
+        return grouping + poolFormat("rotation_count", "共 %1$d 局", racks.count) + " · " + label + " · "
             + poolString(rules.winnerBreaks ? "trio_winner" : "trio_cycle", rules.winnerBreaks ? "胜者开球" : "轮流开球")
     }
 }
@@ -970,19 +957,19 @@ struct ThreeLogPanel: View {
 
             if flow {
                 VStack(spacing: 0) {
-                    HStack(spacing: 0) {
+                    ThreePoolWeightedRow(weights: [1.3, 1, 1.8, 1.3]) {
                         Text(poolString("rotation_rack_no", "局次"))
                             .font(.system(size: 12)).foregroundStyle(ThreePoolPalette.light)
-                            .frame(maxWidth: .infinity, alignment: .leading).layoutPriority(1.3)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Text(poolString("rotation_player", "球员"))
                             .font(.system(size: 12)).foregroundStyle(ThreePoolPalette.light)
-                            .frame(maxWidth: .infinity, alignment: .leading).layoutPriority(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Text(poolString("trio_shot", "操作"))
                             .font(.system(size: 12)).foregroundStyle(ThreePoolPalette.light)
-                            .frame(maxWidth: .infinity).layoutPriority(1.8)
+                            .frame(maxWidth: .infinity)
                         Text(poolString(match.rules.five ? "trio_balls" : "trio_points", match.rules.five ? "进球" : "本局"))
                             .font(.system(size: 12)).foregroundStyle(ThreePoolPalette.light)
-                            .frame(maxWidth: .infinity, alignment: .trailing).layoutPriority(1.3)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     .padding(.vertical, 4)
 
@@ -998,13 +985,13 @@ struct ThreeLogPanel: View {
                             }
                             ForEach(rows) { row in
                                 VStack(spacing: 0) {
-                                    HStack(spacing: 0) {
+                                    ThreePoolWeightedRow(weights: [1.3, 1, 1.8, 1.3]) {
                                         Text(poolFormat("rotation_rack", "第 %1$d 局", row.shot.roundNumber ?? 1) + "  " + poolTimestamp(row.shot.timestamp))
                                             .font(.system(size: 12))
                                             .foregroundStyle(ThreePoolPalette.light)
                                             .lineLimit(1)
                                             .frame(maxWidth: .infinity, alignment: .leading)
-                                            .layoutPriority(1.3)
+
                                         let shooter = shooter(row.shot)
                                         HStack(spacing: 5) {
                                             Circle().fill(ThreePoolPalette.seatDot(shooter)).frame(width: 7, height: 7)
@@ -1015,7 +1002,7 @@ struct ThreeLogPanel: View {
                                                 .truncationMode(.tail)
                                         }
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .layoutPriority(1)
+
                                         Text(shotInfo(row.shot, atBlack: row.shotAtBlack))
                                             .font(.system(size: 13))
                                             .foregroundStyle(Color.white)
@@ -1023,13 +1010,13 @@ struct ThreeLogPanel: View {
                                             .lineLimit(2)
                                             .minimumScaleFactor(0.7)
                                             .frame(maxWidth: .infinity)
-                                            .layoutPriority(1.8)
+
                                         Text(shotRackValues(row.shot))
                                             .font(.system(size: 13))
                                             .foregroundStyle(Color.white)
                                             .lineLimit(1)
                                             .frame(maxWidth: .infinity, alignment: .trailing)
-                                            .layoutPriority(1.3)
+
                                     }
                                     .frame(height: 40)
                                     Color(hex: "C7C7CC").opacity(0.15).frame(height: 1)

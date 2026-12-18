@@ -2,6 +2,14 @@ import Foundation
 import RecordCore
 import ScoreCore
 
+/// Shared Android/iOS translations use Java's positional string placeholder.
+/// Foundation expects an Objective-C object placeholder for Swift strings.
+func threePoolLocalizedFormat(_ key: String, _ fallback: String, arguments: [CVarArg]) -> String {
+    let format = NSLocalizedString(key, value: fallback, comment: "")
+        .replacingOccurrences(of: #"%([0-9]+\$)?s"#, with: "%$1@", options: .regularExpression)
+    return String(format: format, arguments: arguments)
+}
+
 enum ThreePoolMode: String, Codable {
     case race
     case rotation

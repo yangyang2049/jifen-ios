@@ -904,6 +904,13 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(rules.nextRunOutPoints, 3)
     }
 
+    func testThreePoolSharedLocalizationFormatsNamesAndCounts() {
+        let result = threePoolLocalizedFormat(
+            "test_three_pool_missing_format", "%1$s / %2$d", arguments: ["Player one", 5]
+        )
+        XCTAssertEqual(result, "Player one / 5")
+    }
+
     func testThreePoolModeDefaultsAndResolvedNamesMatchTheStartedGame() {
         var draft = SportsSetupDraft()
         draft.initialize(

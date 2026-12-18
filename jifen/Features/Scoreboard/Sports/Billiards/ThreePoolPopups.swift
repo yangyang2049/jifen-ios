@@ -6,7 +6,7 @@ private func poolText(_ key: String, _ fallback: String) -> String {
 }
 
 private func poolTextFormat(_ key: String, _ fallback: String, _ args: CVarArg...) -> String {
-    String(format: NSLocalizedString(key, value: fallback, comment: ""), arguments: args)
+    threePoolLocalizedFormat(key, fallback, arguments: args)
 }
 
 private struct ThreePoolPopupBackdrop<Content: View>: View {
@@ -232,10 +232,8 @@ struct ThreePoolSuitPopup: View {
             VStack(spacing: 10) {
                 ZStack {
                     if group == 1 {
-                        VStack(spacing: 0) {
-                            Color(hex: "EBA017").frame(height: 22)
-                            Color.white
-                        }
+                        Color.white
+                        Color(hex: "EBA017").frame(height: 52 * 0.65)
                     } else {
                         Color(hex: "EBA017")
                     }
