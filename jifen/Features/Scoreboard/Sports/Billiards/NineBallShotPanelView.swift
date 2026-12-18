@@ -420,7 +420,11 @@ struct NineBallShotPanelView: View {
     private var seats: some View {
         GeometryReader { proxy in
             let landscape = proxy.size.width > proxy.size.height
-            let scoreSize = min(landscape ? max(54, min(120, proxy.size.height * 0.26)) : 96, 120)
+            // 分数区实际可用高度 = 视口高度 - 顶部留白 38 - 名字行 34 - 持杆行 20 - 底部留白 11；
+            // 同时受每列宽度约束，保证小屏手机与大屏 iPad 都按视口自适应且不溢出。
+            let seatWidth = proxy.size.width / CGFloat(max(1, playerCount))
+            let scoreAreaHeight = max(0, proxy.size.height - 103)
+            let scoreSize = max(44, min(scoreAreaHeight * 0.84, seatWidth * 0.72))
             HStack(spacing: 0) {
                 ForEach(0..<playerCount, id: \.self) { index in
                     let turn = !locked && index == player
