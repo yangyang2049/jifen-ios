@@ -213,6 +213,12 @@ extension SportsSetupDraft {
         if gameType == .eightBall {
             let mode = setup?.billiardsMode ?? "race"
             billiardsMode = ["race", "rotation", "three"].contains(mode) ? mode : "race"
+            if billiardsMode != "race" {
+                let resolved = resolvedThreePoolNames
+                team1Name = resolved[0]
+                team2Name = resolved[1]
+                team3Name = resolved[2]
+            }
             if let rules = ThreePoolRulesCodec.decode(BilliardsRotationRules.self, from: setup?.billiardsRotationRulesJSON) {
                 billiardsRotationWinnerStays = rules.winnerStays
                 billiardsRotationEntrantBreaks = rules.entrantBreaks
@@ -268,6 +274,57 @@ extension SportsSetupDraft {
         selectedMaxSets = sets
         customMaxSetsText = ""
         syncPickleballTargetForSets(gameType: gameType)
+    }
+
+    /// 切换黑八玩法模式：进入车轮战/三人特色时把未修改的抢局默认名换成三人默认名，
+    /// 回到抢局时把未修改的三人默认名换回两人默认名；用户已填姓名始终保留。
+    mutating func setBilliardsMode(_ mode: String) {
+        let normalized = ["race", "rotation", "three"].contains(mode) ? mode : "race"
+        guard normalized != billiardsMode else { return }
+        let wasRace = billiardsMode == "race"
+        billiardsMode = normalized
+        if normalized == "race" {
+            let resolved = Self.resolvedRaceNames([team1Name, team2Name])
+            team1Name = resolved[0]
+            team2Name = resolved[1]
+        } else if wasRace {
+            let resolved = Self.resolvedThreePoolNames([team1Name, team2Name, team3Name], replacingRaceDefaults: true)
+            team1Name = resolved[0]
+            team2Name = resolved[1]
+            team3Name = resolved[2]
+        }
+    }
+
+    var resolvedThreePoolNames: [String] {
+        Self.resolvedThreePoolNames([team1Name, team2Name, team3Name], replacingRaceDefaults: false)
+    }
+
+    private static func resolvedThreePoolNames(_ names: [String], replacingRaceDefaults: Bool) -> [String] {
+        let threeDefaults = DefaultParticipantNames.threePoolPlayerNames
+        let raceDefaults = DefaultParticipantNames.resolve(for: .eightBall)
+        let fallback = [raceDefaults.left, raceDefaults.right, DefaultParticipantNames.numberedPlayer(3)]
+        return names.enumerated().map { index, raw in
+            guard index < threeDefaults.count else { return raw }
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty || (replacingRaceDefaults && trimmed == fallback[index]) {
+                return threeDefaults[index]
+            }
+            return trimmed
+        }
+    }
+
+    private static func resolvedRaceNames(_ names: [String]) -> [String] {
+        let threeDefaults = DefaultParticipantNames.threePoolPlayerNames
+        let raceDefaults = DefaultParticipantNames.resolve(for: .eightBall)
+        let fallback = [raceDefaults.left, raceDefaults.right]
+        return names.enumerated().map { index, raw in
+            guard index < fallback.count else { return raw }
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty || (index < threeDefaults.count && trimmed == threeDefaults[index]) {
+                return fallback[index]
+            }
+            return trimmed
+        }
     }
 
     mutating func applyDefaultsWhenSwitchingToDoubles(
@@ -608,10 +665,10 @@ extension SportsSetupDraft {
         case .eightBall:
             if billiardsMode == "rotation" || billiardsMode == "three" {
                 result.billiardsMode = billiardsMode
-                let trimmedThird = team3Name.trimmingCharacters(in: .whitespacesAndNewlines)
-                result.team3Name = trimmedThird.isEmpty
-                    ? DefaultParticipantNames.numberedPlayer(3)
-                    : trimmedThird
+                let names = resolvedThreePoolNames
+                result.team1Name = names[0]
+                result.team2Name = names[1]
+                result.team3Name = names[2]
                 if billiardsMode == "rotation" {
                     result.billiardsRotationRulesJSON = ThreePoolRulesCodec.encode(
                         BilliardsRotationRules(

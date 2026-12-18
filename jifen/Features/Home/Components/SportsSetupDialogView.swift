@@ -160,17 +160,14 @@ struct SportsSetupDialogView: View {
     @State private var showWatchNotForegroundAlert = false
     @State private var watchOpeningCourt: BadmintonOpeningCourt?
     @State private var groupOpeningCourt: BadmintonOpeningCourt?
+    @State private var showEightBallRulesHelp = false
 
     // Managers
     private let commonNamesManager = CommonNamesManager.shared
 
     var body: some View {
         AdaptiveSetupDialogLayout(maxHeight: maxDialogHeight) {
-            SetupDialogHeaderTitle(
-                gameType: gameType,
-                title: getProjectTitle(),
-                titleAccessibilityIdentifier: "sports_setup_title"
-            )
+            setupHeader
         } content: { maxContentHeight in
             ScrollViewReader { scrollProxy in
                 AdaptiveSetupDialogScrollView(maxHeight: maxContentHeight) {
@@ -292,6 +289,18 @@ struct SportsSetupDialogView: View {
                 .presentationBackground(.clear)
             }
         }
+        .sheet(isPresented: $showEightBallRulesHelp) {
+            NavigationStack {
+                EightBallRulesHelpView(
+                    mode: draft.billiardsMode,
+                    winnerStays: draft.billiardsRotationWinnerStays,
+                    entrantBreaks: draft.billiardsRotationEntrantBreaks,
+                    deductMiss: draft.threeEightDeductMiss,
+                    five: draft.threeEightFive,
+                    raceOnly: groupSelection != nil
+                )
+            }
+        }
         .onChange(of: draft.isSingles) { _, newValue in
             guard shouldShowSinglesDoublesAtTop() else { return }
             if gameType != .shuttlecock { restoreMode(newValue ? "singles" : "doubles") }
@@ -331,7 +340,7 @@ struct SportsSetupDialogView: View {
     @ViewBuilder
     private func buildDialogActions() -> some View {
         VStack(spacing: 10) {
-            if let error = groupSelection?.error ?? (setupSendErrorText.isEmpty ? nil : setupSendErrorText) {
+            if let error = groupSelection?.error ?? threePoolDuplicateNamesError ?? (setupSendErrorText.isEmpty ? nil : setupSendErrorText) {
                 Text(error)
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.destructiveText)
@@ -373,11 +382,11 @@ struct SportsSetupDialogView: View {
                                 }
                             }
                             .frame(width: 50, height: 44)
-                            .foregroundStyle(isStartBlockedByGroup ? Theme.textSecondary : Theme.textOnPrimary)
-                            .background(isStartBlockedByGroup ? Theme.dialogControlBackground : Theme.primary.opacity(0.78))
+                            .foregroundStyle(isStartBlocked ? Theme.textSecondary : Theme.textOnPrimary)
+                            .background(isStartBlocked ? Theme.dialogControlBackground : Theme.primary.opacity(0.78))
                         }
                         .buttonStyle(.plain)
-                        .disabled(isStartBlockedByGroup || isSendingSetupToWatch)
+                        .disabled(isStartBlocked || isSendingSetupToWatch)
                         .accessibilityIdentifier("sports_setup_watch_start")
                         .clipShape(UnevenRoundedRectangle(
                             topLeadingRadius: 0,
@@ -470,6 +479,7 @@ struct SportsSetupDialogView: View {
     }
 
     private func requestStart(startOnWatch: Bool) {
+        guard !isStartBlocked else { return }
         if !startOnWatch, requiresGroupOpeningCourt, groupSelection?.ready(groupSeatIndices) == true {
             groupOpeningCourt = .initial
         } else {
@@ -498,7 +508,7 @@ struct SportsSetupDialogView: View {
     }
 
     private func requestWatchStart() {
-        guard !isStartBlockedByGroup, !isSendingSetupToWatch else { return }
+        guard !isStartBlocked, !isSendingSetupToWatch else { return }
         if requiresWatchOpeningCourt {
             watchOpeningCourt = .initial
         } else {
@@ -519,18 +529,39 @@ struct SportsSetupDialogView: View {
         } label: {
             Text(NSLocalizedString("start_game", comment: "Start Game button"))
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(isStartBlockedByGroup ? Theme.textSecondary : Theme.textOnPrimary)
+                .foregroundStyle(isStartBlocked ? Theme.textSecondary : Theme.textOnPrimary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 44)
-                .background(isStartBlockedByGroup ? Theme.dialogControlBackground : Theme.primary)
+                .background(isStartBlocked ? Theme.dialogControlBackground : Theme.primary)
         }
         .buttonStyle(.plain)
-        .disabled(isStartBlockedByGroup || isSendingSetupToWatch)
+        .disabled(isStartBlocked || isSendingSetupToWatch)
         .opacity(isSendingSetupToWatch ? 0.7 : 1)
         .accessibilityIdentifier("sports_setup_start")
     }
 
     private var isStartBlockedByGroup: Bool { groupSelection?.ready(groupSeatIndices) == false }
+
+    private var isThreePoolMode: Bool {
+        gameType == .eightBall && groupSelection == nil
+            && (draft.billiardsMode == "rotation" || draft.billiardsMode == "three")
+    }
+
+    private var hasDuplicateThreePoolNames: Bool {
+        guard isThreePoolMode else { return false }
+        return Set(draft.resolvedThreePoolNames).count < 3
+    }
+
+    private var threePoolDuplicateNamesError: String? {
+        guard hasDuplicateThreePoolNames else { return nil }
+        return NSLocalizedString(
+            "three_pool_names_must_be_distinct",
+            value: "名称不能重复",
+            comment: "Three-player names must be distinct"
+        )
+    }
+
+    private var isStartBlocked: Bool { isStartBlockedByGroup || hasDuplicateThreePoolNames }
 
     private var groupSeatIndices: [Int] { shouldUseDoublesPlayerInputs() ? [0, 1, 2, 3] : [0, 2] }
 
@@ -578,8 +609,58 @@ struct SportsSetupDialogView: View {
         setupSendErrorText = ""
     }
 
+    /// 黑八个人 Setup 与安卓一致：标题为「黑八」，右侧提供玩法说明入口。
+    private var isEightBallSetup: Bool {
+        gameType == .eightBall && groupSelection == nil
+    }
+
+    @ViewBuilder
+    private var setupHeader: some View {
+        if isEightBallSetup {
+            ZStack {
+                SetupDialogHeaderTitle(
+                    gameType: gameType,
+                    title: getProjectTitle(),
+                    horizontalPadding: 48,
+                    titleAccessibilityIdentifier: "sports_setup_title"
+                )
+                HStack {
+                    Spacer()
+                    Button {
+                        focusedSetupFieldID = nil
+                        showEightBallRulesHelp = true
+                    } label: {
+                        Image(systemName: "questionmark.circle")
+                            .font(.system(size: 20))
+                            .foregroundStyle(Theme.textSecondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(NSLocalizedString(
+                        "rotation_help",
+                        value: "玩法说明",
+                        comment: "Eight-ball setup rules help"
+                    ))
+                    .accessibilityIdentifier("rotation_setup_help")
+                }
+                .padding(.horizontal, 8)
+            }
+            .frame(height: SetupDialogHeaderMetrics.height)
+        } else {
+            SetupDialogHeaderTitle(
+                gameType: gameType,
+                title: getProjectTitle(),
+                titleAccessibilityIdentifier: "sports_setup_title"
+            )
+        }
+    }
+
     private func getProjectTitle() -> String {
-        gameType.displayName
+        if isEightBallSetup {
+            return NSLocalizedString("trio_black", value: "黑八", comment: "Eight-ball setup title")
+        }
+        return gameType.displayName
     }
 
     private func shouldShowSinglesDoublesAtTop() -> Bool {
@@ -651,6 +732,10 @@ struct SportsSetupDialogView: View {
             return
         }
 
+        if isThreePoolMode, Set(finalConfig.threePoolNames).count < 3 {
+            setupSendErrorText = ""
+            return
+        }
         if ParticipantIdentityRules.containsDuplicatePerson(Array((finalConfig.participantSelections ?? [:]).values)) {
             setupSendErrorText = identityText("already_playing", "你已在其他位置参赛")
             return
@@ -717,14 +802,19 @@ struct SportsSetupDialogView: View {
             }
         } else {
             let nameKind = ScoreboardCommonNamePolicy.nameType(for: gameType)
-            if !finalConfig.team1Name.isEmpty && finalConfig.team1Name != defaultTeam1Name {
+            let threePoolDefaults = DefaultParticipantNames.threePoolPlayerNames
+            let isThreePool = gameType == .eightBall && draft.billiardsMode != "race"
+            if !finalConfig.team1Name.isEmpty && finalConfig.team1Name != defaultTeam1Name,
+               !(isThreePool && threePoolDefaults.contains(finalConfig.team1Name)) {
                 await commonNamesManager.saveNameIfNeeded(finalConfig.team1Name, nameKind)
             }
-            if !finalConfig.team2Name.isEmpty && finalConfig.team2Name != defaultTeam2Name {
+            if !finalConfig.team2Name.isEmpty && finalConfig.team2Name != defaultTeam2Name,
+               !(isThreePool && threePoolDefaults.contains(finalConfig.team2Name)) {
                 await commonNamesManager.saveNameIfNeeded(finalConfig.team2Name, nameKind)
             }
-            if gameType == .eightBall, draft.billiardsMode != "race",
-               let third = finalConfig.team3Name?.trimmingCharacters(in: .whitespacesAndNewlines), !third.isEmpty {
+            if isThreePool,
+               let third = finalConfig.team3Name?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !third.isEmpty, !threePoolDefaults.contains(third) {
                 await commonNamesManager.saveNameIfNeeded(third, nameKind)
             }
         }

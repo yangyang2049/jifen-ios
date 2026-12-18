@@ -249,10 +249,10 @@ struct RotationResultPanel: View {
                 .frame(maxWidth: .infinity)
             }
 
-            HStack(spacing: 10) {
+            ThreePoolWeightedRow(weights: [1, 1.26, 1.46], spacing: 10) {
                 ThreePoolActionButton(label: poolString("rotation_undo", "撤销本局"), kind: .undo, buttonID: "rotation_undo", action: onUndo)
-                ThreePoolActionButton(label: poolString("rotation_finish", "结束整场"), weight: 1.26, buttonID: "rotation_finish", action: onFinish)
-                ThreePoolActionButton(label: poolString("rotation_continue", "继续下一局"), kind: .primary, weight: 1.46, buttonID: "rotation_continue", action: onAdvance)
+                ThreePoolActionButton(label: poolString("rotation_finish", "结束整场"), buttonID: "rotation_finish", action: onFinish)
+                ThreePoolActionButton(label: poolString("rotation_continue", "继续下一局"), kind: .primary, buttonID: "rotation_continue", action: onAdvance)
             }
         }
         .threePoolCard()
@@ -696,14 +696,15 @@ struct ThreeResultPanel: View {
                 .accessibilityIdentifier("trio_result_log")
             }
 
-            HStack(spacing: 10) {
+            ThreePoolWeightedRow(weights: [1, 0, 1.65]) {
                 VStack(spacing: 8) {
                     Text(verdict(current?.winners ?? []))
                         .font(.system(size: 23, weight: .bold))
                         .foregroundStyle(Color.white)
                         .multilineTextAlignment(.center)
-                        .lineLimit(2)
+                        .lineLimit(1)
                         .minimumScaleFactor(0.65)
+                        .truncationMode(.tail)
                     Text(reasonText(current: current))
                         .font(.system(size: 14))
                         .foregroundStyle(ThreePoolPalette.green)
@@ -762,24 +763,21 @@ struct ThreeResultPanel: View {
                 .frame(maxWidth: .infinity)
             }
 
-            HStack(spacing: 8) {
+            ThreePoolWeightedRow(weights: match.rules.five ? [1, 1.26, 1.46] : [3, 3, 4], spacing: 8) {
                 ThreePoolActionButton(
                     label: poolString(match.rules.five ? "trio_undo_pot" : "trio_undo_black", match.rules.five ? "撤销进球" : "撤销黑八"),
                     kind: .undo,
-                    weight: match.rules.five ? 1 : 3,
                     buttonID: "trio_undo",
                     action: onUndo
                 )
                 ThreePoolActionButton(
                     label: poolString("rotation_finish", "结束整场"),
-                    weight: match.rules.five ? 1.26 : 3,
                     buttonID: "trio_finish",
                     action: onFinish
                 )
                 ThreePoolActionButton(
                     label: poolString("rotation_continue", "继续下一局"),
                     kind: .primary,
-                    weight: match.rules.five ? 1.46 : 4,
                     buttonID: "trio_continue",
                     action: onAdvance
                 )

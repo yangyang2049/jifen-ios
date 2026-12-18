@@ -2662,7 +2662,7 @@
 "nine_ball_third_foul" = "三犯判負";
 "nine_ball_third_hint" = "本局結束，不另加犯規或普勝分。";
 "nine_ball_total_racks" = "比賽局數";
-"nine_ball_tournament" = "賽事積分";
+"nine_ball_tournament" = "比賽積分";
 "nine_ball_unbalanced_edit" = "修改後的積分合計不為0。";
 "nine_ball_next_seat_breaks" = "下家開球";
 "nine_ball_winner_breaks" = "勝方開球";
@@ -3840,3 +3840,10 @@
 "nrec_via" = "經由 %d 號";
 "nrec_win_line" = "%@ · %@";
 "nrec_wins" = "勝局";
+
+/* 2026-12-18: Three-player pool setup default names */
+"nine_ball_default_player_one" = "玩家一";
+"nine_ball_default_player_two" = "玩家二";
+"nine_ball_default_player_three" = "玩家三";
+"three_pool_names_must_be_distinct" = "名稱不能重複";
+"nine_ball_default_player_four" = "玩家四";

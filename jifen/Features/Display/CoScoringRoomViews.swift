@@ -1691,20 +1691,18 @@ struct CoScoringBoardView: View {
     @State private var stableInsets: UIEdgeInsets = .zero
 
     var body: some View {
-        Group {
-            if board.isWritable {
-                writableBoard
-            } else {
-                readOnlyBoard
+        ZStack(alignment: .topLeading) {
+            Group {
+                if board.isWritable {
+                    writableBoard
+                } else {
+                    readOnlyBoard
+                }
             }
-        }
-        .environment(\.isCoScoringBoard, true)
-        .environment(\.scoreboardUsageHintPresenter, {
-            guard let wire = session.snapshot?.gameType ?? session.room?.gameType,
-                  let game = ScoreCore.GameType(rawValue: wire) else { return }
-            roomGuide = ScoreboardUsageHintDescriptor(gameType: game)
-        })
-        .overlay(alignment: .topLeading) {
+            .zIndex(0)
+
+            // Keep the room controls in their own layer, outside the native
+            // writable board's tap and long-press gesture hierarchy.
             GeometryReader { proxy in
                 VStack(alignment: .leading, spacing: 4) {
                     if session.isActive {
@@ -1778,7 +1776,14 @@ struct CoScoringBoardView: View {
                 .padding(.leading, 20 + proxy.safeAreaInsets.leading)
                 .padding(.top, 20 + proxy.safeAreaInsets.top)
             }
+            .zIndex(1)
         }
+        .environment(\.isCoScoringBoard, true)
+        .environment(\.scoreboardUsageHintPresenter, {
+            guard let wire = session.snapshot?.gameType ?? session.room?.gameType,
+                  let game = ScoreCore.GameType(rawValue: wire) else { return }
+            roomGuide = ScoreboardUsageHintDescriptor(gameType: game)
+        })
         .overlay {
             if let roomGuide, session.isActive {
                 ScoreboardUsageHintDialog(descriptor: roomGuide, alreadyShown: true) { self.roomGuide = nil }

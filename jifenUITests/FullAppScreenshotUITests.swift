@@ -3684,6 +3684,11 @@ final class FullAppScreenshotUITests: XCTestCase {
         snap("qa_trio_rotation_board")
         app.descendants(matching: .any)["rotation_seat_0"].firstMatch.tap()
         XCTAssertTrue(qaWait("rotation_continue"))
+        for id in ["rotation_undo", "rotation_finish", "rotation_continue"] {
+            let action = app.buttons[id]
+            XCTAssertTrue(action.isHittable)
+            XCTAssertGreaterThanOrEqual(action.frame.width, 70, id)
+        }
         snap("qa_trio_rotation_result")
         app.descendants(matching: .any)["rotation_result_records"].firstMatch.tap()
         XCTAssertTrue(qaWait("rotation_log_close"))
@@ -3706,7 +3711,18 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(qaTap("三人特色"))
         XCTAssertTrue(qaTap("分组五球"))
         snap("qa_trio_setup_five")
-        XCTAssertTrue(qaTap("随机分组"))
+        let help = app.buttons["rotation_setup_help"]
+        XCTAssertTrue(help.isHittable)
+        help.tap()
+        XCTAssertTrue(app.buttons["rotation_guide_close"].waitForExistence(timeout: 5))
+        snap("qa_trio_five_help")
+        app.buttons["rotation_guide_close"].tap()
+        scrollUntilExists(identifier: "trio_allocation")
+        let grouping = app.descendants(matching: .any)["trio_allocation"].firstMatch
+        XCTAssertTrue(grouping.isHittable)
+        grouping.tap()
+        snap("qa_trio_group_picker")
+        XCTAssertTrue(qaTap("随机分组", scroll: false))
         snap("qa_trio_setup_five_random")
         XCTAssertTrue(tapStart())
         XCTAssertTrue(qaWait("trio_pot", timeout: 10))
@@ -3729,6 +3745,11 @@ final class FullAppScreenshotUITests: XCTestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(0.9))
         }
         XCTAssertTrue(qaWait("trio_result_log", timeout: 6))
+        for id in ["trio_undo", "trio_finish", "trio_continue"] {
+            let action = app.buttons[id]
+            XCTAssertTrue(action.isHittable)
+            XCTAssertGreaterThanOrEqual(action.frame.width, 70, id)
+        }
         snap("qa_trio_five_result")
         app.descendants(matching: .any)["trio_result_log"].firstMatch.tap()
         XCTAssertTrue(qaWait("trio_log_close"))
@@ -3747,6 +3768,11 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(qaTap("三人特色"))
         XCTAssertTrue(qaTap("花色计分"))
         snap("qa_trio_setup_suit")
+        scrollUntilExists(identifier: "trio_bonus_settings")
+        app.buttons["trio_bonus_settings"].tap()
+        XCTAssertTrue(app.textFields["trio_first_points_input"].exists)
+        XCTAssertTrue(app.textFields["trio_next_points_input"].exists)
+        snap("qa_trio_bonus_expanded")
         XCTAssertTrue(tapStart())
         XCTAssertTrue(qaWait("trio_pot", timeout: 10))
         RunLoop.current.run(until: Date().addingTimeInterval(1.0))

@@ -80,6 +80,21 @@ enum DefaultParticipantNames {
         )
     }
 
+    /// 黑八车轮战 / 三人特色的默认玩家名，对齐安卓 `nine_ball_default_player_one/two/three`。
+    static var threePoolPlayerNames: [String] {
+        [
+            NSLocalizedString("nine_ball_default_player_one", value: "Player one", comment: "Three-player pool default player one"),
+            NSLocalizedString("nine_ball_default_player_two", value: "Player two", comment: "Three-player pool default player two"),
+            NSLocalizedString("nine_ball_default_player_three", value: "Player three", comment: "Three-player pool default player three")
+        ]
+    }
+
+    static var nineBallPlayerNames: [String] {
+        threePoolPlayerNames + [
+            NSLocalizedString("nine_ball_default_player_four", value: "Player four", comment: "Nine-ball default player four")
+        ]
+    }
+
     static var shuttlecockTeamMembers: [String] {
         [
             NSLocalizedString("shuttlecock_red_1", value: "红A", comment: ""),

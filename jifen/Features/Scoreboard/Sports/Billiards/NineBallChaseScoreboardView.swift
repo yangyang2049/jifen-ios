@@ -355,11 +355,9 @@ struct NineBallChaseScoreboardView: View {
             config = NineBallChaseConfig.preset()
             projectedNames = []
         }
+        let defaultNames = DefaultParticipantNames.nineBallPlayerNames
         var names = (0..<4).map { index in
-            projectedNames[safe: index]?.nonEmpty ?? String.localizedStringWithFormat(
-                NSLocalizedString("multi_score_player_default_format", value: "玩家 %d", comment: ""),
-                index + 1
-            )
+            projectedNames[safe: index]?.nonEmpty ?? defaultNames[index]
         }
         var initial = NineBallChaseState.initial(
             config: config,
@@ -479,7 +477,12 @@ struct NineBallChaseScoreboardView: View {
                         onUndo: { undo() },
                         onFinish: { finishFromCompletedRack() },
                         onNext: {},
-                        onOpenPlayerPanel: { player in activeChasePlayer = player }
+                        onOpenPlayerPanel: { player in activeChasePlayer = player },
+                        topSafeInset: topSafeInset,
+                        bottomSafeInset: bottomSafeInset,
+                        horizontalSafeInset: horizontalSafeInset,
+                        availableWidth: proxy.size.width,
+                        portraitLayout: portraitLayout
                     )
                     .frame(width: proxy.size.width, height: proxy.size.height)
                 } else {
@@ -1699,9 +1702,8 @@ struct NineBallChaseScoreboardView: View {
         }
     }
     private func playerName(_ index: Int) -> String {
-        playerNames[safe: index] ?? String.localizedStringWithFormat(
-            NSLocalizedString("multi_score_player_default_format", value: "玩家 %d", comment: ""), index + 1
-        )
+        playerNames[safe: index] ?? DefaultParticipantNames.nineBallPlayerNames[safe: index]
+            ?? DefaultParticipantNames.numberedPlayer(index + 1)
     }
     private func openEditPanel() {
         guard !showEditPanel else { return }

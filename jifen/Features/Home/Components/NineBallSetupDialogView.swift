@@ -115,9 +115,7 @@ struct NineBallSetupDialogView: View {
     @State private var shotTrialRemaining = NineBallShotAccess.remaining()
     @State private var showShotTrialUpgrade = false
     @State private var playerCount = 2
-    @State private var playerNames = (1...4).map {
-        String.localizedStringWithFormat(NSLocalizedString("multi_score_player_default_format", value: "Player %d", comment: ""), $0)
-    }
+    @State private var playerNames = DefaultParticipantNames.nineBallPlayerNames
     @State private var folkBreaker = 0
     @State private var tournamentBreaker = 0
     @State private var activeNameIndex: Int?
@@ -208,15 +206,30 @@ struct NineBallSetupDialogView: View {
             AdaptiveSetupDialogScrollView(maxHeight: maxContentHeight) {
                 VStack(spacing: 18) {
                     groupSelection?.projectRow
-                    Picker("", selection: Binding(get: { family }, set: { next in
-                        counts[family] = playerCount
-                        family = next
-                        playerCount = counts[next] ?? playerCount
-                    })) {
+                    HStack(spacing: 0) {
                         ForEach(visibleFamilies) { option in
-                            Text(option.title).tag(option)
+                            Button {
+                                counts[family] = playerCount
+                                family = option
+                                playerCount = counts[option] ?? playerCount
+                            } label: {
+                                Text(option.title)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(family == option ? Color.white : Theme.textPrimary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 36)
+                                    .background(family == option ? Theme.primary : Color.clear, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(family == option ? .isSelected : [])
                         }
-                    }.pickerStyle(.segmented).accessibilityIdentifier("nine_ball_family")
+                    }
+                    .padding(3)
+                    .background(Theme.dialogControlBackground, in: Capsule())
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("nine_ball_family")
                     if family.isClassic {
                         Text(nineBallText("nine_ball_compare_accumulate", "Scorer gains; opponent’s score stays unchanged."))
                             .font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
@@ -633,7 +646,7 @@ struct NineBallSetupDialogView: View {
         error = ""
     }
     private func playerLabel(_ index: Int) -> String {
-        String.localizedStringWithFormat(NSLocalizedString("multi_score_player_default_format", value: "Player %d", comment: ""), index + 1)
+        DefaultParticipantNames.nineBallPlayerNames[index]
     }
     private func resolvedName(_ index: Int) -> String {
         let value = (groupSelection?.name(at: index) ?? playerNames[index]).trimmingCharacters(in: .whitespacesAndNewlines)

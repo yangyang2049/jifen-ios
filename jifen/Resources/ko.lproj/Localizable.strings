@@ -3837,3 +3837,10 @@
 "nrec_via" = "via %d";
 "nrec_win_line" = "%@ · %@";
 "nrec_wins" = "Wins";
+
+/* 2026-12-18: Three-player pool setup default names */
+"nine_ball_default_player_one" = "선수 1";
+"nine_ball_default_player_two" = "선수 2";
+"nine_ball_default_player_three" = "선수 3";
+"three_pool_names_must_be_distinct" = "중복된 이름";
+"nine_ball_default_player_four" = "선수 4";

@@ -3837,3 +3837,10 @@
 "nrec_via" = "via %d";
 "nrec_win_line" = "%@ · %@";
 "nrec_wins" = "Wins";
+
+/* 2026-12-18: Three-player pool setup default names */
+"nine_ball_default_player_one" = "பிளேயர் 1";
+"nine_ball_default_player_two" = "பிளேயர் 2";
+"nine_ball_default_player_three" = "பிளேயர் 3";
+"three_pool_names_must_be_distinct" = "நகல் பெயர்கள்";
+"nine_ball_default_player_four" = "பிளேயர் 4";

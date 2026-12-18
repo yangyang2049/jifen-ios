@@ -20,7 +20,11 @@ nonisolated struct PersonalHistoricalSeat: Hashable, Sendable {
 final class ParticipantIdentityStore {
     static let shared = ParticipantIdentityStore(
         fileURL: AppTestRuntime.storageRootURL?.appendingPathComponent("identity.json"),
-        currentAccountID: { SessionStore.shared.user?.id }
+        currentAccountID: {
+            // The UI fixture identity and record library are local-only, even
+            // when a network acceptance test signs into a test account.
+            AppTestRuntime.isolatesDefaultPrivateSync ? nil : SessionStore.shared.user?.id
+        }
     )
 
     struct State: Codable {

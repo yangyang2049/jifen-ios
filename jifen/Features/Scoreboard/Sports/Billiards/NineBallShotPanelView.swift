@@ -120,6 +120,11 @@ struct NineBallShotPanelView: View {
     let onFinish: () -> Void
     let onNext: () -> Void
     let onOpenPlayerPanel: (Int) -> Void
+    let topSafeInset: CGFloat
+    let bottomSafeInset: CGFloat
+    let horizontalSafeInset: CGFloat
+    let availableWidth: CGFloat
+    let portraitLayout: Bool
 
     @State private var whitePicked = false
     @State private var chosen: [Int] = []
@@ -394,6 +399,7 @@ struct NineBallShotPanelView: View {
                 rail
                 footer
             }
+            .padding(.top, topSafeInset)
             if let confirmation {
                 confirmationOverlay(confirmation)
             }
@@ -634,33 +640,35 @@ struct NineBallShotPanelView: View {
                                     let owner = table.owners.indices.contains(n - 1) ? table.owners[n - 1] : -1
                                     let pocketed = value < 0
                                     let picked = chosen.contains(n)
+                                    let ownerLabel = owner >= 0 && owner < playerCount ? "\(owner + 1)" : ""
                                     Button {
                                         guard !locked, !pocketed else { return }
                                         toggle(ball: n)
                                     } label: {
-                                        ZStack(alignment: .bottomTrailing) {
-                                            Text("\(n)")
-                                                .font(.system(size: diameter * 0.42, weight: .bold).monospacedDigit())
-                                                .foregroundStyle(n == 9 ? .white : .black)
-                                                .frame(width: diameter, height: diameter)
-                                                .background(shotBallColor(n), in: Circle())
-                                                .overlay {
-                                                    Circle().stroke(picked ? mint : Color.black.opacity(0.25),
-                                                                    lineWidth: picked ? 3 : 1)
-                                                }
-                                                .opacity(pocketed ? 0.4 : 1)
-                                            if owner >= 0, owner < playerCount {
-                                                Text("\(owner + 1)")
-                                                    .font(.system(size: diameter * 0.31, weight: .bold))
-                                                    .foregroundStyle(.white)
-                                                    .frame(width: diameter * 0.52, height: diameter * 0.52)
-                                                    .background(seatColor(owner), in: Circle())
+                                        ZStack {
+                                            ThreePoolNumberBall(
+                                                value: pocketed ? -n : n,
+                                                diameter: diameter,
+                                                ownerLabel: ownerLabel,
+                                                ownerColor: owner >= 0 && owner < playerCount
+                                                    ? seatColor(owner) : .clear
+                                            )
+                                            .allowsHitTesting(false)
+                                            .accessibilityHidden(true)
+                                            if picked {
+                                                Circle()
+                                                    .stroke(mint, lineWidth: 3)
+                                                    .frame(width: diameter, height: diameter)
+                                                    .allowsHitTesting(false)
                                             }
                                         }
                                         .frame(width: diameter, height: diameter)
+                                        .contentShape(Circle())
                                     }
                                     .buttonStyle(.plain)
+                                    .contentShape(Circle())
                                     .disabled(pocketed || locked)
+                                    .accessibilityLabel("\(n)")
                                     .accessibilityIdentifier("nine_shot_ball_\(n)")
                                 }
                             }
@@ -686,21 +694,6 @@ struct NineBallShotPanelView: View {
         return status + diameter * CGFloat(rows) + 4 * CGFloat(max(0, rows - 1))
     }
 
-    private func shotBallColor(_ number: Int) -> Color {
-        switch number % 10 {
-        case 1: Color(hex: "F2C230")
-        case 2: Color(hex: "2367C9")
-        case 3: Color(hex: "D9382E")
-        case 4: Color(hex: "7A3DB8")
-        case 5: Color(hex: "E8762C")
-        case 6: Color(hex: "2E9B57")
-        case 7: Color(hex: "8E2D38")
-        case 8: Color(hex: "1A1E22")
-        case 9: Color(hex: "F2C230")
-        default: Color(hex: "F2C230")
-        }
-    }
-
     /// Android caps the action row width (300/320/220dp) and distributes the
     /// remaining width by weight. Using SwiftUI `layoutPriority` for that made
     /// the lower-priority buttons collapse to zero width, so widths are
@@ -709,6 +702,19 @@ struct NineBallShotPanelView: View {
         if complete { return 300 }
         if hasSelection { return 320 }
         return handoffEnabled ? 300 : 220
+    }
+
+    private var footerHorizontalPadding: CGFloat {
+        let cornerReserve = ScoreboardConstants.buttonSize + ScoreboardConstants.buttonPadding
+        let preferred: CGFloat = 80
+        let side: CGFloat
+        if portraitLayout {
+            let roomForMaxRow = max(0, (availableWidth - footerMaxWidth) / 2)
+            side = min(preferred, max(cornerReserve, roomForMaxRow))
+        } else {
+            side = preferred
+        }
+        return max(horizontalSafeInset, side)
     }
 
     private var footer: some View {
@@ -753,7 +759,7 @@ struct NineBallShotPanelView: View {
                     requestFoul()
                 }
                 .disabled(state.finished)
-                shotButton(nineBallText("snooker_handover", "换手"), id: "nine_shot_miss",
+                shotButton(nineBallText("snooker_foul_switch_turn", "换手"), id: "nine_shot_miss",
                            foreground: handoverForeground, background: handoverBackground,
                            bold: true) {
                     requestMiss()
@@ -769,9 +775,9 @@ struct NineBallShotPanelView: View {
             }
         }
         .frame(maxWidth: footerMaxWidth)
-        .padding(.horizontal, 80)
+        .padding(.horizontal, footerHorizontalPadding)
         .padding(.top, 8)
-        .padding(.bottom, 16)
+        .padding(.bottom, max(16, bottomSafeInset))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nine_shot_action_row")
     }
@@ -1187,11 +1193,9 @@ struct NineBallShotPanelView: View {
     }
 
     private func ballBadge(_ number: Int, size: CGFloat) -> some View {
-        Text("\(number)")
-            .font(.system(size: size * 0.45, weight: .bold).monospacedDigit())
-            .foregroundStyle(number == 9 ? .white : .black)
-            .frame(width: size, height: size)
-            .background(shotBallColor(number), in: Circle())
+        ThreePoolNumberBall(value: number, diameter: size)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     private func correctionOverlay(_ target: Int) -> some View {

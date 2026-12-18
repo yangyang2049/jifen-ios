@@ -98,9 +98,8 @@ extension SportsSetupResult {
 
     /// 三个座位名称：空名回退到默认玩家名，保证统计/记录始终有三席身份。
     var threePoolNames: [String] {
-        let defaults = DefaultParticipantNames.resolve(for: .eightBall)
         let raw = [team1Name, team2Name, team3Name ?? ""]
-        let fallbacks = [defaults.left, defaults.right, DefaultParticipantNames.numberedPlayer(3)]
+        let fallbacks = DefaultParticipantNames.threePoolPlayerNames
         return raw.enumerated().map { index, value in
             let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty ? fallbacks[index] : trimmed

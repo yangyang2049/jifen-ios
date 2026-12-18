@@ -934,8 +934,10 @@ final class MainFlowUITests: XCTestCase {
         checkPlayerCountOptions()
         app.buttons["民间追分"].tap()
         checkPlayerCountOptions()
+        attach(XCUIScreen.main.screenshot(), name: "parity-nineball-folk-setup")
         setNineBallShotTracking(true, in: app)
         XCTAssertTrue(app.buttons["nine_ball_shot_size_9"].waitForExistence(timeout: 5))
+        attach(XCUIScreen.main.screenshot(), name: "parity-nineball-shot-setup")
         app.buttons["nine_ball_setup_start"].tap()
 
         let scores = (0..<2).map { app.staticTexts["nine_shot_score_\($0)"] }
@@ -952,9 +954,11 @@ final class MainFlowUITests: XCTestCase {
         let initialFrames = scores.map(\.frame)
         let initialBallCenterY = ball.frame.midY
 
+        attach(XCUIScreen.main.screenshot(), name: "parity-nineball-shot-board")
         XCTAssertFalse(confirm.exists)
         ball.tap()
         XCTAssertTrue(confirm.isHittable)
+        attach(XCUIScreen.main.screenshot(), name: "parity-nineball-shot-selected")
         XCTAssertEqual(scores.map(\.frame), initialFrames)
         XCTAssertEqual(ball.frame.midY, initialBallCenterY, accuracy: 0.5)
         ball.tap()
@@ -967,16 +971,36 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         XCTAssertTrue(target.isHittable)
         XCTAssertEqual(title.frame.midX, target.frame.midX, accuracy: 0.5)
+        attach(XCUIScreen.main.screenshot(), name: "parity-nineball-shot-correct-player")
         target.tap()
 
         ball.tap()
         confirm.tap()
         XCTAssertFalse(ball.isEnabled)
+        attach(XCUIScreen.main.screenshot(), name: "parity-nineball-shot-confirmed")
         app.buttons["scoreboard_menu_button"].tap()
         let undo = app.buttons["scoreboard_menu_action_undo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
         undo.tap()
         XCTAssertTrue(ball.isEnabled)
+
+        app.buttons["scoreboard_menu_button"].tap()
+        let portraitAction = app.buttons["scoreboard_menu_action_layout"]
+        XCTAssertTrue(portraitAction.waitForExistence(timeout: 5))
+        portraitAction.tap()
+        let window = app.windows.firstMatch
+        let portrait = NSPredicate { _, _ in window.frame.height > window.frame.width }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: portrait, object: nil)], timeout: 20), .completed)
+        XCTAssertTrue(ball.isHittable)
+        ball.tap()
+        for identifier in ["nine_shot_cancel", "nine_shot_foul", "nine_shot_ok"] {
+            let action = app.buttons[identifier]
+            XCTAssertTrue(action.isHittable, identifier)
+            XCTAssertGreaterThanOrEqual(action.frame.width, 44, identifier)
+            XCTAssertTrue(window.frame.contains(action.frame), identifier)
+        }
+        attach(XCUIScreen.main.screenshot(), name: "parity-nineball-shot-portrait")
+        app.buttons["nine_shot_cancel"].tap()
     }
 
     func testNineBallThreeAndFourPlayersCanSwitchToPortraitAndScore() {

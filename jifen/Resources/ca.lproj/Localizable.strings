@@ -3837,3 +3837,10 @@
 "nrec_via" = "via %d";
 "nrec_win_line" = "%@ · %@";
 "nrec_wins" = "Wins";
+
+/* 2026-12-18: Three-player pool setup default names */
+"nine_ball_default_player_one" = "Jugador 1";
+"nine_ball_default_player_two" = "Jugador 2";
+"nine_ball_default_player_three" = "Jugador 3";
+"three_pool_names_must_be_distinct" = "Noms duplicats";
+"nine_ball_default_player_four" = "Jugador 4";

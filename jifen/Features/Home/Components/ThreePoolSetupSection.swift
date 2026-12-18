@@ -7,6 +7,7 @@ import SwiftUI
 struct ThreePoolSetupSection: View {
     @Binding var draft: SportsSetupDraft
     @State private var showBonus = false
+    @State private var activeNameIndex: Int?
 
     private var mode: String { draft.billiardsMode }
 
@@ -17,6 +18,17 @@ struct ThreePoolSetupSection: View {
             if mode != "race" { namesSection }
             if mode == "rotation" { rotationRulesSection }
             else if mode == "three" { threeRulesSection }
+        }
+        .sheet(isPresented: Binding(
+            get: { activeNameIndex != nil },
+            set: { if !$0 { activeNameIndex = nil } }
+        )) {
+            if let index = activeNameIndex {
+                CommonNameSelectorDialog(nameType: .player) { name in
+                    threePoolNameBinding(index).wrappedValue = name
+                    activeNameIndex = nil
+                }
+            }
         }
     }
 
@@ -38,7 +50,7 @@ struct ThreePoolSetupSection: View {
     private func modeChip(_ value: String, _ title: String) -> some View {
         let selected = mode == value
         return Button {
-            draft.billiardsMode = value
+            draft.setBilliardsMode(value)
         } label: {
             Text(title)
                 .font(.system(size: 14, weight: selected ? .semibold : .regular))
@@ -83,21 +95,37 @@ struct ThreePoolSetupSection: View {
 
     // MARK: - 玩家名
 
+    @ViewBuilder
     private var namesSection: some View {
         let defaults = DefaultParticipantNames.resolve(for: .eightBall)
-        let thirdPlaceholder = DefaultParticipantNames.numberedPlayer(3)
-        return HStack(spacing: Theme.sm) {
-            if mode == "race" {
+        let threeDefaults = DefaultParticipantNames.threePoolPlayerNames
+        if mode == "race" {
+            HStack(spacing: Theme.sm) {
                 nameField(defaults.left, text: $draft.team1Name)
                 Text(NSLocalizedString("vs_separator", value: " vs ", comment: "Versus separator"))
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(Theme.textSecondary)
                 nameField(defaults.right, text: $draft.team2Name)
-            } else {
-                nameField(defaults.left, text: $draft.team1Name)
-                nameField(defaults.right, text: $draft.team2Name)
-                nameField(thirdPlaceholder, text: $draft.team3Name)
             }
+        } else {
+            VStack(spacing: 8) {
+                ForEach(0..<threeDefaults.count, id: \.self) { index in
+                    InlineCommonNameTextField(
+                        placeholder: threeDefaults[index],
+                        text: threePoolNameBinding(index),
+                        onChevronTap: { activeNameIndex = index },
+                        leadingLabel: String(index + 1)
+                    )
+                }
+            }
+        }
+    }
+
+    private func threePoolNameBinding(_ index: Int) -> Binding<String> {
+        switch index {
+        case 0: return $draft.team1Name
+        case 1: return $draft.team2Name
+        default: return $draft.team3Name
         }
     }
 
@@ -120,21 +148,23 @@ struct ThreePoolSetupSection: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(NSLocalizedString("rotation_first", value: "首局　1 号开球 · 2 号上场 · 3 号轮休", comment: "Rotation first lineup hint"))
                 .settingsLabelStyle()
-            optionRow(
-                title: NSLocalizedString("rotation_stay_rule", value: "留台规则", comment: "Rotation stay rule title"),
+            menuRow(
+                NSLocalizedString("rotation_stay_rule", value: "留台规则", comment: "Rotation stay rule title"),
+                selection: $draft.billiardsRotationWinnerStays,
                 options: [
                     (true, NSLocalizedString("rotation_win_stays", value: "赢家留台", comment: "Winner stays")),
                     (false, NSLocalizedString("rotation_loss_stays", value: "输家留台", comment: "Loser stays"))
                 ],
-                selection: $draft.billiardsRotationWinnerStays
+                identifier: "rotation_stay"
             )
-            optionRow(
-                title: NSLocalizedString("rotation_break_rule", value: "后续开球", comment: "Rotation break rule title"),
+            menuRow(
+                NSLocalizedString("rotation_break_rule", value: "后续开球", comment: "Rotation break rule title"),
+                selection: $draft.billiardsRotationEntrantBreaks,
                 options: [
                     (true, NSLocalizedString("rotation_new_breaks", value: "新上场者开球", comment: "New player breaks")),
                     (false, NSLocalizedString("rotation_stay_breaks", value: "留台者开球", comment: "Stayer breaks"))
                 ],
-                selection: $draft.billiardsRotationEntrantBreaks
+                identifier: "rotation_break"
             )
         }
     }
@@ -147,37 +177,40 @@ struct ThreePoolSetupSection: View {
 
             if draft.threeEightFive {
                 fiveGroupingRow
-                optionRow(
-                    title: NSLocalizedString("trio_end_rule", value: "收局方式", comment: "Three-eight finish rule title"),
+                menuRow(
+                    NSLocalizedString("trio_end_rule", value: "收局方式", comment: "Three-eight finish rule title"),
+                    selection: $draft.threeEightPlayForSecond,
                     options: [
                         (false, NSLocalizedString("trio_only", value: "只决第一", comment: "Play for first only")),
                         (true, NSLocalizedString("trio_second", value: "继续争第二", comment: "Play for second"))
                     ],
-                    selection: $draft.threeEightPlayForSecond
+                    identifier: "trio_end_rule"
                 )
                 if draft.threeEightPlayForSecond {
                     awardRow
                 }
-                optionRow(
-                    title: NSLocalizedString("trio_foul", value: "犯规", comment: "Foul rule title"),
+                menuRow(
+                    NSLocalizedString("trio_foul", value: "犯规", comment: "Foul rule title"),
+                    selection: $draft.threeEightReturnBall,
                     options: [
                         (false, NSLocalizedString("trio_pass", value: "只换手", comment: "Pass turn only")),
                         (true, NSLocalizedString("trio_return", value: "退一球", comment: "Respot one ball"))
                     ],
-                    selection: $draft.threeEightReturnBall
+                    identifier: "trio_foul"
                 )
             } else {
-                missPenaltyRow
                 bonusSection
+                missPenaltyRow
             }
 
-            optionRow(
-                title: NSLocalizedString("rotation_break_rule", value: "后续开球", comment: "Break rule title"),
+            menuRow(
+                NSLocalizedString("rotation_break_rule", value: "后续开球", comment: "Break rule title"),
+                selection: $draft.threeEightWinnerBreaks,
                 options: [
                     (true, NSLocalizedString("trio_winner", value: "胜者开球", comment: "Winner breaks")),
                     (false, NSLocalizedString("trio_cycle", value: "轮流开球", comment: "Break in order"))
                 ],
-                selection: $draft.threeEightWinnerBreaks
+                identifier: "trio_break"
             )
         }
     }
@@ -208,34 +241,24 @@ struct ThreePoolSetupSection: View {
         draft.threeEightAssignBySeat = value == "seat"
     }
 
-    private var fiveGroupingRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(NSLocalizedString("trio_allocation", value: "分组方式", comment: "Grouping title"))
-                .settingsLabelStyle()
-            HStack(spacing: Theme.sm) {
-                allocationChip("random", NSLocalizedString("trio_random", value: "随机分组", comment: "Random draw"))
-                allocationChip("firstPot", NSLocalizedString("trio_first_pot", value: "首球定组", comment: "First pot sets group"))
-                allocationChip("seat", NSLocalizedString("trio_seat", value: "按顺序分组", comment: "Group by seat"))
-            }
-            .frame(maxWidth: .infinity)
-        }
+    private var allocationBinding: Binding<String> {
+        Binding(
+            get: { allocation },
+            set: { selectAllocation($0) }
+        )
     }
 
-    private func allocationChip(_ value: String, _ title: String) -> some View {
-        let selected = allocation == value
-        return Button {
-            selectAllocation(value)
-        } label: {
-            Text(title)
-                .font(.system(size: 13, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Color.white : Theme.textPrimary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 36)
-                .background(selected ? Theme.primary : Theme.dialogControlBackground)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.sm))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+    private var fiveGroupingRow: some View {
+        menuRow(
+            NSLocalizedString("trio_allocation", value: "分组方式", comment: "Grouping title"),
+            selection: allocationBinding,
+            options: [
+                ("random", NSLocalizedString("trio_random", value: "随机分组", comment: "Random draw")),
+                ("firstPot", NSLocalizedString("trio_first_pot", value: "首球定组", comment: "First pot sets group")),
+                ("seat", NSLocalizedString("trio_seat", value: "按顺序分组", comment: "Group by seat"))
+            ],
+            identifier: "trio_allocation"
+        )
     }
 
     /// 名次积分：2 / 1 / 0 或 3 / 1 / 0。
@@ -276,6 +299,7 @@ struct ThreePoolSetupSection: View {
                 .foregroundStyle(Theme.textPrimary)
         }
         .tint(Theme.primary)
+        .accessibilityIdentifier("trio_deduct_miss")
     }
 
     /// 清台奖励：可展开的两项步进器（一杆清台 / 接续清）。
@@ -297,17 +321,22 @@ struct ThreePoolSetupSection: View {
                         .foregroundStyle(Theme.textSecondary)
                         .rotationEffect(.degrees(showBonus ? 90 : 0))
                 }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("trio_bonus_settings")
 
             if showBonus {
-                stepperRow(
+                ClearanceStepperRow(
                     label: NSLocalizedString("pool_help_clear", value: "一杆清台", comment: "First runout"),
-                    value: $draft.threeEightRunOutPoints
+                    value: $draft.threeEightRunOutPoints,
+                    identifier: "trio_first_points"
                 )
-                stepperRow(
+                ClearanceStepperRow(
                     label: NSLocalizedString("pool_help_next_clear", value: "接续清", comment: "Next runout"),
-                    value: $draft.threeEightNextRunOutPoints
+                    value: $draft.threeEightNextRunOutPoints,
+                    identifier: "trio_next_points"
                 )
                 Text(NSLocalizedString("trio_bonus_hint", value: "设为 0 分可关闭对应奖励", comment: "Set a bonus to 0 to turn it off"))
                     .font(.system(size: 12))
@@ -324,29 +353,126 @@ struct ThreePoolSetupSection: View {
         )
     }
 
-    private func stepperRow(label: String, value: Binding<Int>) -> some View {
+    // MARK: - 通用紧凑选项行
+
+    private func menuRow<Value: Hashable>(
+        _ title: String,
+        selection: Binding<Value>,
+        options: [(Value, String)],
+        identifier: String
+    ) -> some View {
+        let selectedTitle = options.first(where: { $0.0 == selection.wrappedValue })?.1 ?? ""
+        return Menu {
+            ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                Button {
+                    selection.wrappedValue = option.0
+                } label: {
+                    if option.0 == selection.wrappedValue {
+                        Label(option.1, systemImage: "checkmark")
+                    } else {
+                        Text(option.1)
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: Theme.xs) {
+                Text(title)
+                    .font(.system(size: 14, weight: .regular))
+                    .foregroundStyle(Theme.textPrimary)
+                Spacer(minLength: Theme.sm)
+                Text(selectedTitle)
+                    .font(.system(size: 14, weight: .regular))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Image(systemName: "chevron.forward")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// 清台奖励数字行：加减步进并支持直接输入 0...99（0 表示关闭对应奖励）。
+private struct ClearanceStepperRow: View {
+    let label: String
+    @Binding var value: Int
+    let identifier: String
+    @FocusState private var focused: Bool
+    @State private var text: String
+
+    init(label: String, value: Binding<Int>, identifier: String) {
+        self.label = label
+        self._value = value
+        self.identifier = identifier
+        self._text = State(initialValue: String(value.wrappedValue))
+    }
+
+    var body: some View {
         HStack(spacing: Theme.sm) {
             Text(label)
                 .font(.system(size: 14, weight: .regular))
                 .foregroundStyle(Theme.textPrimary)
-            Spacer()
+            Spacer(minLength: Theme.sm)
             HStack(spacing: Theme.xs) {
-                stepButton(systemImage: "minus", isDisabled: value.wrappedValue <= 0) {
-                    value.wrappedValue = max(0, value.wrappedValue - 1)
+                stepButton(systemImage: "minus", isDisabled: value <= 0) {
+                    setValue(max(0, value - 1))
                 }
-                Text(String(value.wrappedValue))
-                    .font(.system(size: 16, weight: .medium))
+                .accessibilityLabel("\(label) −")
+                .accessibilityIdentifier("\(identifier)_minus")
+                TextField("", text: $text)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.center)
                     .monospacedDigit()
+                    .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(Theme.textPrimary)
-                    .frame(minWidth: 36)
-                stepButton(systemImage: "plus", isDisabled: value.wrappedValue >= ThreeEightRules.maxClearancePoints) {
-                    value.wrappedValue = min(ThreeEightRules.maxClearancePoints, value.wrappedValue + 1)
+                    .frame(width: 44, height: 32)
+                    .focused($focused)
+                    .onChange(of: text) { _, newValue in
+                        let digits = String(newValue.filter(\.isNumber).prefix(2))
+                        if digits != newValue {
+                            text = digits
+                            return
+                        }
+                        let clamped = min(ThreeEightRules.maxClearancePoints, max(0, Int(digits) ?? 0))
+                        if value != clamped {
+                            value = clamped
+                        }
+                        if !focused, digits != String(clamped) {
+                            text = String(clamped)
+                        }
+                    }
+                    .onChange(of: value) { _, newValue in
+                        if !focused || Int(text) != newValue {
+                            text = String(newValue)
+                        }
+                    }
+                    .onChange(of: focused) { _, isFocused in
+                        if !isFocused {
+                            text = String(value)
+                        }
+                    }
+                    .accessibilityLabel(label)
+                    .accessibilityIdentifier("\(identifier)_input")
+                stepButton(systemImage: "plus", isDisabled: value >= ThreeEightRules.maxClearancePoints) {
+                    setValue(min(ThreeEightRules.maxClearancePoints, value + 1))
                 }
+                .accessibilityLabel("\(label) +")
+                .accessibilityIdentifier("\(identifier)_plus")
             }
             .padding(4)
             .background(Theme.dialogControlBackground)
             .clipShape(RoundedRectangle(cornerRadius: Theme.sm))
         }
+    }
+
+    private func setValue(_ newValue: Int) {
+        value = newValue
+        text = String(newValue)
     }
 
     private func stepButton(systemImage: String, isDisabled: Bool, action: @escaping () -> Void) -> some View {
@@ -361,35 +487,5 @@ struct ThreePoolSetupSection: View {
         }
         .buttonStyle(.plain)
         .disabled(isDisabled)
-    }
-
-    // MARK: - 通用选项行
-
-    private func optionRow(title: String, options: [(Bool, String)], selection: Binding<Bool>) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).settingsLabelStyle()
-            HStack(spacing: Theme.sm) {
-                ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                    optionChip(option.1, selected: selection.wrappedValue == option.0) {
-                        selection.wrappedValue = option.0
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    private func optionChip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 14, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Color.white : Theme.textPrimary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 36)
-                .background(selected ? Theme.primary : Theme.dialogControlBackground)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.sm))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

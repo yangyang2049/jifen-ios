@@ -904,6 +904,29 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(rules.nextRunOutPoints, 3)
     }
 
+    func testThreePoolModeDefaultsAndResolvedNamesMatchTheStartedGame() {
+        var draft = SportsSetupDraft()
+        draft.initialize(
+            gameType: .eightBall,
+            initialSetup: nil,
+            initialMaxSets: nil,
+            initialPointsPerSet: nil,
+            initialTieBreakPoints: nil
+        )
+        draft.setBilliardsMode("three")
+        let defaults = DefaultParticipantNames.threePoolPlayerNames
+        XCTAssertEqual(draft.resolvedThreePoolNames, defaults)
+        draft.team1Name = " "
+        draft.team2Name = defaults[0]
+        XCTAssertEqual(Set(draft.resolvedThreePoolNames).count, 2)
+        XCTAssertEqual(draft.resolvedThreePoolNames, draft.makeResult(gameType: .eightBall, usesDoublesPlayerInputs: false).threePoolNames)
+
+        draft.team2Name = " Custom "
+        draft.setBilliardsMode("rotation")
+        XCTAssertEqual(draft.resolvedThreePoolNames, [defaults[0], "Custom", defaults[2]])
+        XCTAssertEqual(draft.makeResult(gameType: .eightBall, usesDoublesPlayerInputs: false).threePoolNames, draft.resolvedThreePoolNames)
+    }
+
     func testThreePoolRecordRestoresThreeParticipantsAndRules() throws {
         let rules = ThreeEightRules(five: true, randomGroups: true, playForSecond: true, firstPoints: 3)
         let players: [[String: Any]] = [

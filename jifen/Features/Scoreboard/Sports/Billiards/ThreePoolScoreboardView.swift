@@ -496,7 +496,6 @@ struct ThreePoolScoreboardView: View {
         let shootingBlack = current?.shootingBlack ?? false
         let canPot = current?.canRecordPot ?? false
         let canEight = current?.canRecordEight ?? false
-        let hasBalls = !(match.draws == nil)
         let showBlueEightButton = !match.rules.five && !shootingBlack
         GeometryReader { proxy in
             let scale = threePoolControlScale(threePoolBoardScale(width: proxy.size.width, height: proxy.size.height))
@@ -513,7 +512,7 @@ struct ThreePoolScoreboardView: View {
                         ) { openEight() }
                     } else {
                         toolButton(
-                            label: NSLocalizedString(hasBalls ? "trio_pot_number" : "trio_pot", value: hasBalls ? "点球记进球" : "进球 +1", comment: ""),
+                            label: NSLocalizedString("trio_pot", value: "进球 +1", comment: ""),
                             primary: true,
                             enabled: canPot,
                             weight: 1,

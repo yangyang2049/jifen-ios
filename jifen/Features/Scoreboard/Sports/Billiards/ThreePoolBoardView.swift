@@ -77,13 +77,83 @@ enum ThreePoolDrawTimeline {
 
 // MARK: - Reusable controls
 
+struct ThreePoolWeightedRow<Content: View>: View {
+    let weights: [CGFloat]
+    var spacing: CGFloat = 0
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ThreePoolWeightedRowLayout(weights: weights, spacing: spacing) {
+            content()
+        }
+    }
+}
+
+private struct ThreePoolWeightedRowLayout: Layout {
+    let weights: [CGFloat]
+    var spacing: CGFloat = 0
+
+    private func columnWidths(total: CGFloat, subviews: Subviews) -> [CGFloat] {
+        let gaps = spacing * CGFloat(max(0, subviews.count - 1))
+        var widths = [CGFloat](repeating: 0, count: subviews.count)
+        var fixedTotal: CGFloat = 0
+        var weightTotal: CGFloat = 0
+        for index in subviews.indices {
+            let weight = index < weights.count ? weights[index] : 1
+            if weight > 0 {
+                weightTotal += weight
+            } else {
+                widths[index] = subviews[index].sizeThatFits(.unspecified).width
+                fixedTotal += widths[index]
+            }
+        }
+        let available = max(0, total - gaps - fixedTotal)
+        guard weightTotal > 0 else { return widths }
+        for index in subviews.indices {
+            let weight = index < weights.count ? weights[index] : 1
+            if weight > 0 {
+                widths[index] = available * weight / weightTotal
+            }
+        }
+        return widths
+    }
+
+    private func columnHeights(widths: [CGFloat], subviews: Subviews) -> [CGFloat] {
+        subviews.indices.map { index in
+            subviews[index].sizeThatFits(ProposedViewSize(width: widths[index], height: nil)).height
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let idealWidth = subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width }
+            + spacing * CGFloat(max(0, subviews.count - 1))
+        let total = proposal.width ?? idealWidth
+        let widths = columnWidths(total: total, subviews: subviews)
+        let height = columnHeights(widths: widths, subviews: subviews).max() ?? 0
+        return CGSize(width: total, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let widths = columnWidths(total: bounds.width, subviews: subviews)
+        let heights = columnHeights(widths: widths, subviews: subviews)
+        var x = bounds.minX
+        for index in subviews.indices {
+            subviews[index].place(
+                at: CGPoint(x: x, y: bounds.midY),
+                anchor: .leading,
+                proposal: ProposedViewSize(width: widths[index], height: heights[index])
+            )
+            x += widths[index] + spacing
+        }
+    }
+}
+
 struct ThreePoolActionButton: View {
     enum Kind { case normal, primary, undo }
 
     let label: String
     var kind: Kind = .normal
     var isActive: Bool = true
-    var weight: CGFloat = 1
     var buttonID: String = ""
     let action: () -> Void
 
@@ -115,7 +185,6 @@ struct ThreePoolActionButton: View {
         .buttonStyle(.plain)
         .disabled(!isActive)
         .accessibilityIdentifier(buttonID)
-        .layoutPriority(Double(weight))
     }
 
     private var background: Color {
@@ -814,7 +883,8 @@ struct ThreePoolBoardView<BoardTools: View>: View {
 
     @ViewBuilder
     private func topClockPill(width: CGFloat, scale: CGFloat, gap: CGFloat) -> some View {
-        HStack(spacing: gap * 0.65) {
+        let compact = width < 700
+        HStack(spacing: gap * (compact ? 0.5 : 0.65)) {
             if controls {
                 Image(systemName: "list.bullet.rectangle")
                     .font(.system(size: 14 * scale, weight: .semibold))
@@ -825,12 +895,14 @@ struct ThreePoolBoardView<BoardTools: View>: View {
                 .font(.system(size: 15 * scale))
                 .foregroundStyle(Color.white)
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .truncationMode(.tail)
             Text(clockText())
                 .font(.system(size: 15 * scale, weight: .medium).monospacedDigit())
                 .foregroundStyle(Color.white)
+                .fixedSize()
         }
-        .padding(.horizontal, gap)
+        .padding(.horizontal, compact ? gap * 0.8 : gap)
         .padding(.vertical, gap * 0.5)
         .background(ThreePoolPalette.overlay)
         .clipShape(Capsule())
