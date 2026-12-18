@@ -394,12 +394,14 @@ struct NineBallShotPanelView: View {
     var body: some View {
         ZStack {
             tray.ignoresSafeArea()
-            VStack(spacing: 0) {
-                seats
-                rail
-                footer
+            GeometryReader { proxy in
+                VStack(spacing: 0) {
+                    seats
+                    rail(viewport: proxy.size)
+                    footer
+                }
+                .padding(.top, topSafeInset)
             }
-            .padding(.top, topSafeInset)
             if let confirmation {
                 confirmationOverlay(confirmation)
             }
@@ -520,16 +522,18 @@ struct NineBallShotPanelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var rail: some View {
-        GeometryReader { proxy in
-            let landscape = proxy.size.width > proxy.size.height
-            let firstRow = table.size == 6 ? 4 : 5
-            let columns = landscape ? table.size + 1 : firstRow
-            let diameter = min((proxy.size.width - 12) / CGFloat(max(1, columns)) - 5, landscape ? 54 : 48)
-            let allBalls = [0] + table.signedBalls
-            let rows: [[Int]] = landscape ? [allBalls] : stride(from: 0, to: allBalls.count, by: firstRow).map {
-                Array(allBalls[$0..<min(allBalls.count, $0 + firstRow)])
-            }
+    private func rail(viewport: CGSize) -> some View {
+        let landscape = viewport.width > viewport.height
+        let firstRow = table.size == 6 ? 4 : 5
+        let columns = landscape ? table.size + 1 : firstRow
+        let diameter = max(1, min((viewport.width - 24) / CGFloat(max(1, columns)) - 5, landscape ? 54 : 48))
+        let allBalls = [0] + table.signedBalls
+        let rows: [[Int]] = landscape ? [allBalls] : stride(from: 0, to: allBalls.count, by: firstRow).map {
+            Array(allBalls[$0..<min(allBalls.count, $0 + firstRow)])
+        }
+        let statusHeight: CGFloat = complete ? 0 : 42
+        let railHeight = statusHeight + diameter * CGFloat(rows.count) + 4 * CGFloat(max(0, rows.count - 1))
+        return GeometryReader { _ in
             if let completed = visibleCompleted {
                 let action = completed.action
                 let winnerIndex = (action.nineBallActor ?? 0)
@@ -685,17 +689,6 @@ struct NineBallShotPanelView: View {
         .padding(.horizontal, 6)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nine_shot_status")
-    }
-
-    private var railHeight: CGFloat {
-        let height = UIScreen.main.bounds.height
-        let landscape = UIScreen.main.bounds.width > height
-        let firstRow = table.size == 6 ? 4 : 5
-        let diameter = min((UIScreen.main.bounds.width - 12) / CGFloat(landscape ? table.size + 1 : firstRow) - 5,
-                           landscape ? 54 : 48)
-        let rows = landscape ? 1 : (table.size + 1 + firstRow - 1) / firstRow
-        let status: CGFloat = complete ? 0 : 42
-        return status + diameter * CGFloat(rows) + 4 * CGFloat(max(0, rows - 1))
     }
 
     /// Android caps the action row width (300/320/220dp) and distributes the

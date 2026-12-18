@@ -1011,6 +1011,10 @@ final class MainFlowUITests: XCTestCase {
         let portrait = NSPredicate { _, _ in window.frame.height > window.frame.width }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: portrait, object: nil)], timeout: 20), .completed)
         XCTAssertTrue(ball.isHittable)
+        let fifth = app.buttons["nine_shot_ball_5"]
+        XCTAssertTrue(fifth.isHittable)
+        XCTAssertGreaterThanOrEqual(ball.frame.width, 44)
+        XCTAssertGreaterThan(fifth.frame.midY, ball.frame.midY)
         ball.tap()
         for identifier in ["nine_shot_cancel", "nine_shot_foul", "nine_shot_ok"] {
             let action = app.buttons[identifier]
