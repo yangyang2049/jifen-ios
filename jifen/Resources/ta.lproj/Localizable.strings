@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "பெனால்டி";
+"trio_foul_regular_desc" = "வழக்கமான முறை மாற்றம், கூடுதல் நிபந்தனைகள் இல்லை";
+"trio_foul_free_desc" = "அடுத்த வீரர் ஒற்றை நிறப் பந்துகள் அல்லது பட்டைப் பந்துகளைத் தேர்வு செய்யலாம்";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "வெள்ளைப் பந்து பாக்கெட்டில் / மேசைக்கு வெளியே";
+"npen_balls" = "பாக்கெட்டில் விழுந்த பந்துகள்";
+"npen_reason_title" = "ஃபவுல் வகை (விருப்பத்தேர்வு)";
+"npen_reason_break" = "பிரேக் ஃபவுல்";
+"npen_reason_wrong" = "தவறான பந்து";
+"npen_reason_rail" = "மேசை விளிம்பைத் தொடவில்லை / குறி தவறியது";
+"npen_reason_handoff" = "ஆடும் முறையை ஒப்படைப்பதில் தோல்வி";
+"npen_reason_defense" = "தற்காப்பு ஷாட்டில் ஃபவுல்";
+"npen_reason_push" = "இரட்டை அடி / தள்ளுதல்";
+"npen_reason_offtable" = "மேசைக்கு வெளியே பந்து";
+"npen_reasons_more" = "மேலும்";
+"npen_reasons_less" = "குறைவாக";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "பிளேயர் 3";
 "three_pool_names_must_be_distinct" = "நகல் பெயர்கள்";
 "nine_ball_default_player_four" = "பிளேயர் 4";
+"nine_ball_classic_setup_note" = "புள்ளி பெறுபவரின் மதிப்பெண் கூடும், எதிராளியின் மதிப்பெண் மாறாது";

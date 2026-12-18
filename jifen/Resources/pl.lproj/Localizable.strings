@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Kara";
+"trio_foul_regular_desc" = "Zwykła zmiana gracza, bez dodatkowych warunków";
+"trio_foul_free_desc" = "Następny gracz może wybrać pełne / paski";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "Biała bila w łuzie / poza stołem";
+"npen_balls" = "Wbite bile";
+"npen_reason_title" = "Rodzaj faulu (opcjonalnie)";
+"npen_reason_break" = "Faul przy rozbiciu";
+"npen_reason_wrong" = "Nieprawidłowa bila";
+"npen_reason_rail" = "Bez bandy / pudło";
+"npen_reason_handoff" = "Nieudane przekazanie";
+"npen_reason_defense" = "Faul obronny";
+"npen_reason_push" = "Podwójne uderzenie / pchnięcie";
+"npen_reason_offtable" = "Bila wypadła ze stołu";
+"npen_reasons_more" = "Więcej";
+"npen_reasons_less" = "Mniej";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Gracz 3";
 "three_pool_names_must_be_distinct" = "Zduplikowane nazwy";
 "nine_ball_default_player_four" = "Gracz 4";
+"nine_ball_classic_setup_note" = "Zdobywający punkty zyskuje je; wynik przeciwnika się nie zmienia";

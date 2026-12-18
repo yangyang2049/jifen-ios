@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Vähennys";
+"trio_foul_regular_desc" = "Normaali vuoronvaihto, ilman lisäehtoja";
+"trio_foul_free_desc" = "Seuraava pelaaja voi valita täysvärit / raidalliset";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "Lyöntipallo pussiin / pois pöydältä";
+"npen_balls" = "Pussitetut pallot";
+"npen_reason_title" = "Virheen tyyppi (valinnainen)";
+"npen_reason_break" = "Avausvirhe";
+"npen_reason_wrong" = "Väärä pallo";
+"npen_reason_rail" = "Ei vallia / ohi";
+"npen_reason_handoff" = "Vaihto epäonnistui";
+"npen_reason_defense" = "Safety-virhe";
+"npen_reason_push" = "Kaksoislyönti / työntö";
+"npen_reason_offtable" = "Pallo pöydältä";
+"npen_reasons_more" = "Näytä lisää";
+"npen_reasons_less" = "Näytä vähemmän";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Pelaaja 3";
 "three_pool_names_must_be_distinct" = "Päällekkäiset nimet";
 "nine_ball_default_player_four" = "Pelaaja 4";
+"nine_ball_classic_setup_note" = "Pisteen saaja saa pisteet; vastustajan pisteet pysyvät ennallaan";

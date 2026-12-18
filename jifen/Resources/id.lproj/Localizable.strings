@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Penalti";
+"trio_foul_regular_desc" = "Pergantian giliran biasa, tanpa syarat tambahan";
+"trio_foul_free_desc" = "Pemain berikutnya boleh memilih bola polos atau bergaris";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "Bola putih masuk lubang / keluar meja";
+"npen_balls" = "Bola masuk lubang";
+"npen_reason_title" = "Jenis pelanggaran (opsional)";
+"npen_reason_break" = "Pelanggaran saat break";
+"npen_reason_wrong" = "Bola salah";
+"npen_reason_rail" = "Tidak menyentuh bantalan / meleset";
+"npen_reason_handoff" = "Gagal menyerahkan giliran";
+"npen_reason_defense" = "Pelanggaran saat safety";
+"npen_reason_push" = "Pukulan ganda / dorongan";
+"npen_reason_offtable" = "Bola keluar meja";
+"npen_reasons_more" = "Selengkapnya";
+"npen_reasons_less" = "Lebih sedikit";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Pemain 3";
 "three_pool_names_must_be_distinct" = "Nama Duplikat";
 "nine_ball_default_player_four" = "Pemain 4";
+"nine_ball_classic_setup_note" = "Poin pencetak skor bertambah, skor lawan tetap";

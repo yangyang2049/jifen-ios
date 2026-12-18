@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Điểm phạt";
+"trio_foul_regular_desc" = "Chuyển lượt bình thường, không có điều kiện bổ sung";
+"trio_foul_free_desc" = "Người chơi tiếp theo có thể chọn bi trơn hoặc bi sọc";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "Bi cái vào lỗ / văng khỏi bàn";
+"npen_balls" = "Bi đã vào lỗ";
+"npen_reason_title" = "Loại lỗi (không bắt buộc)";
+"npen_reason_break" = "Lỗi phá bi";
+"npen_reason_wrong" = "Đánh sai bi";
+"npen_reason_rail" = "Không chạm băng / đánh trượt";
+"npen_reason_handoff" = "Chuyển lượt không thành công";
+"npen_reason_defense" = "Lỗi khi đánh phòng thủ";
+"npen_reason_push" = "Chạm bi hai lần / đẩy bi";
+"npen_reason_offtable" = "Bi văng khỏi bàn";
+"npen_reasons_more" = "Thêm";
+"npen_reasons_less" = "Thu gọn";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Người chơi 3";
 "three_pool_names_must_be_distinct" = "Tên trùng lặp";
 "nine_ball_default_player_four" = "Người chơi 4";
+"nine_ball_classic_setup_note" = "Người ghi điểm được cộng điểm, điểm đối thủ giữ nguyên";

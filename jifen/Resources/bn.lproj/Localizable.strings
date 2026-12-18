@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "পেনাল্টি";
+"trio_foul_regular_desc" = "স্বাভাবিকভাবে পালা বদল, অতিরিক্ত শর্ত নেই";
+"trio_foul_free_desc" = "পরের খেলোয়াড় সলিড বা ডোরাকাটা বল বেছে নিতে পারেন";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "সাদা বল পকেটে / টেবিলের বাইরে";
+"npen_balls" = "পকেটে যাওয়া বল";
+"npen_reason_title" = "ফাউলের ধরন (ঐচ্ছিক)";
+"npen_reason_break" = "ব্রেক ফাউল";
+"npen_reason_wrong" = "ভুল বল";
+"npen_reason_rail" = "কুশনে না লাগা / লক্ষ্যভ্রষ্ট";
+"npen_reason_handoff" = "পালা হস্তান্তরে ব্যর্থতা";
+"npen_reason_defense" = "রক্ষণাত্মক শটে ফাউল";
+"npen_reason_push" = "দুইবার আঘাত / ঠেলা";
+"npen_reason_offtable" = "টেবিলের বাইরে বল";
+"npen_reasons_more" = "আরও";
+"npen_reasons_less" = "কম";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "প্লেয়ার 3";
 "three_pool_names_must_be_distinct" = "ডুপ্লিকেট নাম";
 "nine_ball_default_player_four" = "প্লেয়ার 4";
+"nine_ball_classic_setup_note" = "স্কোরকারীর পয়েন্ট বাড়বে, প্রতিপক্ষের স্কোর অপরিবর্তিত থাকবে";

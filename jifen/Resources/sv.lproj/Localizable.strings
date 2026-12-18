@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Avdrag";
+"trio_foul_regular_desc" = "Normalt spelarbyte, inga extra villkor";
+"trio_foul_free_desc" = "Nästa spelare får välja hela / randiga bollar";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "Köboll i ficka / av bordet";
+"npen_balls" = "Sänkta bollar";
+"npen_reason_title" = "Foultyp (valfritt)";
+"npen_reason_break" = "Break-fel";
+"npen_reason_wrong" = "Fel boll";
+"npen_reason_rail" = "Ingen vall / miss";
+"npen_reason_handoff" = "Överlämning misslyckades";
+"npen_reason_defense" = "Safety-fel";
+"npen_reason_push" = "Dubbelstöt / push";
+"npen_reason_offtable" = "Boll utanför bordet";
+"npen_reasons_more" = "Visa mer";
+"npen_reasons_less" = "Visa mindre";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Spelare 3";
 "three_pool_names_must_be_distinct" = "Dubblettnamn";
 "nine_ball_default_player_four" = "Spelare 4";
+"nine_ball_classic_setup_note" = "Den som gör poäng får poängen; motståndarens poäng står kvar";

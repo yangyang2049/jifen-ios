@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>九球逐杆记分 ·「换手」按钮配色方案</title>
+<style>
+  :root {
+    --page: #0B0E10;
+    --card: #14181B;
+    --card-border: #232A2F;
+    --text: #E9EEF0;
+    --text-2: #93A0A6;
+    --text-3: #6D7A80;
+    --tray: #15191B;
+    --tile: #303338;
+    --green: #28BE5E;
+    --mint: #8BEAAA;
+    --foul-bg: #42292B;
+    --foul-fg: #FFADA7;
+    --left: #C62828;
+    --right: #007AFF;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -100px, #162026 0%, var(--page) 60%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding: 32px 20px 64px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  header { margin-bottom: 24px; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--mint); background: rgba(139, 234, 170, .08);
+    border: 1px solid rgba(139, 234, 170, .18);
+    padding: 5px 10px; border-radius: 999px; margin-bottom: 14px;
+  }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 8px; font-weight: 700; }
+  .sub { color: var(--text-2); font-size: 14px; line-height: 1.65; max-width: 760px; margin: 0; }
+  .sub code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px; color: #D6E2E6;
+    background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px;
+  }
+
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+    margin: 22px 0 26px; padding: 12px 14px;
+    background: var(--card); border: 1px solid var(--card-border); border-radius: 14px;
+  }
+  .toolbar .label { font-size: 13px; color: var(--text-2); }
+  .seg {
+    display: inline-flex; padding: 3px; gap: 2px;
+    background: #0E1214; border: 1px solid var(--card-border); border-radius: 999px;
+  }
+  .seg button {
+    appearance: none; border: 0; background: transparent; color: var(--text-2);
+    font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 999px; cursor: pointer;
+    transition: background .18s ease, color .18s ease;
+  }
+  .seg button.active { background: var(--green); color: #fff; }
+  .toolbar .hint { margin-left: auto; font-size: 12px; color: var(--text-3); }
+
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 18px; align-items: start;
+  }
+  .option {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 18px; padding: 16px 16px 18px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .option.recommended {
+    border-color: rgba(139, 234, 170, .45);
+    box-shadow: 0 0 0 1px rgba(139, 234, 170, .12), 0 18px 50px -30px rgba(139, 234, 170, .5);
+  }
+  .opt-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .opt-title { font-size: 15px; font-weight: 700; margin: 0; }
+  .opt-sub { font-size: 12px; color: var(--text-2); margin: 4px 0 0; line-height: 1.5; }
+  .badge {
+    flex: none; font-size: 11px; font-weight: 700; letter-spacing: .02em;
+    padding: 4px 9px; border-radius: 999px;
+    background: rgba(139, 234, 170, .14); color: var(--mint);
+    border: 1px solid rgba(139, 234, 170, .3);
+  }
+  .badge.current { background: rgba(255,255,255,.06); color: var(--text-2); border-color: var(--card-border); }
+
+  /* Phone preview */
+  .phone {
+    width: 100%; max-width: 300px; margin: 0 auto;
+    background: #0C0F11; border-radius: 28px; padding: 8px;
+    border: 1px solid #262D32; box-shadow: 0 18px 40px -24px #000;
+  }
+  .board {
+    border-radius: 21px; overflow: hidden; background: var(--tray);
+    display: flex; flex-direction: column; min-height: 466px;
+  }
+  .seats { position: relative; display: flex; height: 150px; }
+  .seat {
+    flex: 1; position: relative; padding: 28px 6px 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  }
+  .seat-left { background: var(--left); }
+  .seat-right { background: var(--right); }
+  .seat .name { font-size: 15px; font-weight: 700; line-height: 1; }
+  .seat .score { font-size: 52px; font-weight: 700; line-height: .95; font-variant-numeric: tabular-nums; }
+  .seat .turn-chip {
+    font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    background: rgba(0,0,0,.22); line-height: 1.35;
+  }
+  .seat .turn-chip.hidden { visibility: hidden; }
+  .rack-pill {
+    position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
+    font-size: 11px; padding: 4px 10px; border-radius: 999px;
+    background: rgba(0,0,0,.36); white-space: nowrap;
+  }
+  .turn-tri {
+    position: absolute; bottom: -1px; width: 0; height: 0;
+    border-left: 8px solid transparent; border-right: 8px solid transparent;
+    border-bottom: 8px solid var(--tray);
+  }
+  .seat-left .turn-tri { left: 50%; transform: translateX(-50%); }
+
+  .rail { flex: 1; padding: 10px 10px 4px; display: flex; flex-direction: column; gap: 9px; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 11.5px; min-height: 26px; }
+  .status .shot { color: #fff; }
+  .status .pick { color: #fff; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status .manual { color: #fff; font-weight: 500; }
+  .balls { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px 6px; padding: 4px 4px 2px; }
+  .ball {
+    width: 34px; height: 34px; border-radius: 50%; margin: 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800; color: #fff; position: relative;
+    box-shadow: inset -3px -4px 6px rgba(0,0,0,.35), inset 2px 2px 4px rgba(255,255,255,.28);
+  }
+  .ball.cue { background: radial-gradient(circle at 35% 30%, #fff, #e8ecee 70%, #cfd5d8); color: transparent; }
+  .ball.b1 { background: #E7B52C; color: #1A1A1A; }
+  .ball.b2 { background: #2D6FD8; }
+  .ball.b3 { background: #D8433E; }
+  .ball.b4 { background: #7B4BC4; }
+  .ball.b5 { background: #E6842E; }
+  .ball.b6 { background: #2E9B58; }
+  .ball.b7 { background: #8E3B32; }
+  .ball.b8 { background: #191B1D; }
+  .ball.b9 {
+    background: linear-gradient(#fff 0 27%, #E7B52C 27% 73%, #fff 73%);
+    color: #1A1A1A;
+  }
+
+  .footer {
+    display: flex; gap: 6px; width: 100%; max-width: 280px;
+    margin: 0 auto; padding: 12px 8px 18px;
+  }
+  .btn {
+    appearance: none; border: 0; cursor: default;
+    min-height: 42px; border-radius: 999px;
+    font-size: 14px; font-weight: 600; letter-spacing: .01em;
+    display: flex; align-items: center; justify-content: center; white-space: nowrap;
+    transition: background .18s ease, color .18s ease, border-color .18s ease;
+  }
+  .btn.foul { flex: 1; background: var(--foul-bg); color: var(--foul-fg); }
+  .btn.handoff { flex: 1; background: var(--tile); color: #fff; }
+  .btn.cancel { flex: 1; background: var(--tile); color: #fff; }
+  .btn.ok { flex: 1; background: var(--green); color: #fff; }
+  .btn.handover { flex: 1.7; font-weight: 700; }
+
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+  .swatch {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; color: var(--text-2);
+    background: #0E1214; border: 1px solid var(--card-border);
+    padding: 4px 8px 4px 5px; border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255,255,255,.16); }
+  .contrast {
+    font-size: 12px; color: var(--text-2);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .contrast b { color: var(--text); font-weight: 700; }
+  .meter { flex: 1; height: 5px; background: #0E1214; border-radius: 999px; overflow: hidden; }
+  .meter i { display: block; height: 100%; border-radius: 999px; }
+  .notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .notes li { font-size: 12px; line-height: 1.55; color: var(--text-2); padding-left: 14px; position: relative; }
+  .notes li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: #4A585F; }
+  .notes li.good::before { background: var(--mint); }
+  .notes li.warn::before { background: #E5A64A; }
+
+  .verdict {
+    margin-top: 26px; padding: 20px 22px;
+    background: linear-gradient(180deg, rgba(31,58,43,.5), rgba(20,24,27,.9));
+    border: 1px solid rgba(139,234,170,.28); border-radius: 18px;
+  }
+  .verdict h2 { margin: 0 0 10px; font-size: 17px; }
+  .verdict p { margin: 0 0 10px; font-size: 13px; line-height: 1.7; color: #C7D3D7; }
+  .verdict p:last-child { margin-bottom: 0; }
+  .verdict code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #DFF5E7; background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; }
+  .compare {
+    margin-top: 14px; width: 100%; border-collapse: collapse; font-size: 12px;
+  }
+  .compare th, .compare td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .compare th { color: var(--text-3); font-weight: 600; }
+  .compare td { color: var(--text-2); }
+  .compare td:first-child { color: var(--text); font-weight: 600; }
+  @media (max-width: 640px) {
+    body { padding: 20px 12px 40px; }
+    h1 { font-size: 21px; }
+    .toolbar .hint { width: 100%; margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">九球追分 · 逐杆记分</div>
+    <h1>底部「换手」按钮配色方案</h1>
+    <p class="sub">
+      当前实现是浅薄荷绿实心 + 深绿字（<code>#A4EFBF</code> / <code>#0C3823</code>），
+      在深色托盘 <code>#15191B</code> 上比同排的「犯规」「让杆」亮很多，又和真正的主操作绿色
+      <code>#28BE5E</code> 不是同一个绿，所以会显得有点怪。下面给出 4 个方向，点击上方状态可以切换查看它与「确认本杆」出现时的关系。
+    </p>
+  </header>
+
+  <div class="toolbar">
+    <span class="label">面板状态</span>
+    <div class="seg" id="stateSeg">
+      <button type="button" class="active" data-state="idle">未选球（换手 / 犯规 / 让杆）</button>
+      <button type="button" data-state="selected">已选球（犯规 / 确认本杆 / 取消）</button>
+    </div>
+    <span class="hint">尺寸、间距、字号与 iOS 当前实现一致（按钮高 44，底部最大宽 300）</span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <section class="verdict">
+    <h2>推荐：方案 C · 深绿底 + 浅绿字</h2>
+    <p>
+      它和同排的「犯规」按钮是同一套语义色规则：<b>语义色深底 + 同色系亮字</b>（犯规 <code>#42292B / #FFADA7</code>，换手 <code>#1F3A2B / #8BEAAA</code>）。
+      既保留了“换手是主操作”的绿色语义，又不会像实心 Primary 绿或纯白那样在底部抢走全部注意力。
+    </p>
+    <p>
+      对比度 <b>8.51:1</b>，比现状的 9.76:1 略低但依然很清晰，且高于「犯规」按钮的 7.44:1；
+      而 Primary 绿白字只有 2.44:1，既重又不够清晰。纯白方案虽然对比度最高（17.7:1），但在暗色面板里视觉重量最大，
+      而且和「确认本杆 / 继续下一局」的绿色主操作不属同一色系，切换状态时会有两套“主按钮”语言。
+    </p>
+    <table class="compare">
+      <thead>
+        <tr><th>方案</th><th>视觉重量</th><th>对比度</th><th>与现有体系关系</th><th>结论</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>现状 · 薄荷绿</td><td>偏亮、跳脱</td><td>9.76:1</td><td>独立于 Primary 绿，像另一种成功色</td><td>不推荐</td></tr>
+        <tr><td>A · 纯白实心</td><td>最重</td><td>17.7:1</td><td>中性、干净，但主按钮语言与绿色体系并存</td><td>备选</td></tr>
+        <tr><td>B · Primary 绿</td><td>重</td><td>2.44:1</td><td>与确认本杆一致，但白字对比度不足</td><td>不推荐</td></tr>
+        <tr><td><b>C · 深绿底浅绿字</b></td><td>适中</td><td>8.51:1</td><td>与犯规按钮同一套深底浅字规则</td><td><b>推荐</b></td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:14px">
+      落地改动很小：iOS 只需把 <code>handoverBackground</code> 改为 <code>#1F3A2B</code>、<code>handoverForeground</code> 改为 <code>#8BEAAA</code>；
+      Android / 鸿蒙同步替换 <code>shotHandoverBackground</code> / <code>shotHandoverForeground</code> 两个颜色常量即可，布局和字重不用动。
+      如果希望胶囊边缘再清晰一点，可以给按钮加 1px <code>rgba(139,234,170,.28)</code> 描边。
+    </p>
+  </section>
+</div>
+
+<script>
+const OPTIONS = [
+  {
+    id: 'current',
+    title: '现状 · 薄荷绿实心',
+    sub: '当前线上实现，浅绿底 + 深绿字，加粗',
+    badge: '当前',
+    badgeClass: 'current',
+    bg: '#A4EFBF', fg: '#0C3823', border: 'transparent',
+    bold: true,
+    contrast: 9.76,
+    swatches: [['#A4EFBF', 'bg'], ['#0C3823', 'fg']],
+    notes: [
+      ['warn', '在深色托盘里明度最高，视觉上比「犯规 / 让杆」高一个层级'],
+      ['warn', '和 Primary 绿 #28BE5E 不是同一色相，像多出来的一种状态色'],
+      ['good', '文字对比度 9.76:1，可读性没有问题']
+    ]
+  },
+  {
+    id: 'white',
+    title: '方案 A · 纯白实心',
+    sub: '白底 + 深色字，类似系统主按钮',
+    badge: '备选',
+    badgeClass: '',
+    bg: '#FFFFFF', fg: '#15191B', border: 'transparent',
+    bold: true,
+    contrast: 17.7,
+    swatches: [['#FFFFFF', 'bg'], ['#15191B', 'fg']],
+    notes: [
+      ['good', '对比度最高（17.7:1），干净、明确、没有偏色问题'],
+      ['good', '不引入新的绿色色相，和犯规、让杆形成纯粹的中性层级'],
+      ['warn', '在暗色面板里视觉重量最大，1.7 倍宽的白色胶囊会比较抢眼'],
+      ['warn', '切到「确认本杆」时主操作从白色变绿色，主按钮语言不统一']
+    ]
+  },
+  {
+    id: 'primary',
+    title: '方案 B · Primary 绿实心',
+    sub: '直接复用确认本杆的 #28BE5E + 白字',
+    badge: '不推荐',
+    badgeClass: 'current',
+    bg: '#28BE5E', fg: '#FFFFFF', border: 'transparent',
+    bold: true,
+    contrast: 2.44,
+    swatches: [['#28BE5E', 'bg'], ['#FFFFFF', 'fg']],
+    notes: [
+      ['good', '与「确认本杆 / 继续下一局」完全一致，语义最直接'],
+      ['warn', '1.7 倍宽的整块绿色太重，会压过上方球桌和比分'],
+      ['warn', '白字对比度仅 2.44:1，小字/横屏缩放时清晰度不足']
+    ]
+  },
+  {
+    id: 'tinted',
+    title: '方案 C · 深绿底浅绿字',
+    sub: '与「犯规」同规则的语义色深底浅字',
+    badge: '推荐',
+    badgeClass: '',
+    bg: '#1F3A2B', fg: '#8BEAAA', border: 'rgba(139,234,170,.28)',
+    bold: true,
+    contrast: 8.51,
+    swatches: [['#1F3A2B', 'bg'], ['#8BEAAA', 'fg']],
+    notes: [
+      ['good', '和犯规按钮（#42292B / #FFADA7）是同一套深底浅字规则，整体最协调'],
+      ['good', '保留绿色语义但不抢戏，把高饱和 Primary 绿留给确认类主操作'],
+      ['good', '对比度 8.51:1，清晰度与现有犯规按钮相当'],
+      ['good', '改动最小：只换两个颜色常量，必要时加 1px 浅绿描边']
+    ]
+  }
+];
+
+function phoneMarkup(opt) {
+  const border = opt.border === 'transparent' ? 'none' : `1px solid ${opt.border}`;
+  return `
+  <div class="phone">
+    <div class="board">
+      <div class="seats">
+        <div class="seat seat-left">
+          <div class="name">小明</div>
+          <div class="score">12</div>
+          <div class="turn-chip">持杆</div>
+          <div class="turn-tri"></div>
+        </div>
+        <div class="seat seat-right">
+          <div class="name">阿强</div>
+          <div class="score">8</div>
+          <div class="turn-chip hidden">持杆</div>
+        </div>
+        <div class="rack-pill">第 3 局</div>
+      </div>
+      <div class="rail">
+        <div class="status">
+          <span class="shot">第 4 杆</span>
+          <span class="pick" data-idle="先碰 1 号 · 点进袋球" data-selected="已选 2 颗">先碰 1 号 · 点进袋球</span>
+          <span class="manual">手动结算</span>
+        </div>
+        <div class="balls">
+          <div class="ball cue">0</div>
+          <div class="ball b1">1</div>
+          <div class="ball b2">2</div>
+          <div class="ball b3">3</div>
+          <div class="ball b4">4</div>
+          <div class="ball b5">5</div>
+          <div class="ball b6">6</div>
+          <div class="ball b7">7</div>
+          <div class="ball b8">8</div>
+          <div class="ball b9">9</div>
+        </div>
+      </div>
+      <div class="footer" data-footer></div>
+    </div>
+  </div>`;
+}
+
+function footerMarkup(opt, state) {
+  if (state === 'selected') {
+    return `
+      <button class="btn foul" type="button">犯规</button>
+      <button class="btn ok" type="button">确认本杆</button>
+      <button class="btn cancel" type="button">取消</button>`;
+  }
+  const border = opt.border === 'transparent' ? 'none' : `1px solid ${opt.border}`;
+  return `
+    <button class="btn foul" type="button">犯规</button>
+    <button class="btn handover" type="button"
+      style="background:${opt.bg};color:${opt.fg};border:${border};${opt.bold ? 'font-weight:700;' : ''}">换手</button>
+    <button class="btn handoff" type="button">让杆</button>`;
+}
+
+function render() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = OPTIONS.map(opt => {
+    const pct = Math.min(100, Math.round(opt.contrast / 21 * 100));
+    const meterColor = opt.contrast >= 4.5 ? '#8BEAAA' : '#E5A64A';
+    return `
+    <article class="option ${opt.id === 'tinted' ? 'recommended' : ''}" data-option="${opt.id}">
+      <div class="opt-head">
+        <div>
+          <h2 class="opt-title">${opt.title}</h2>
+          <p class="opt-sub">${opt.sub}</p>
+        </div>
+        <span class="badge ${opt.badgeClass}">${opt.badge}</span>
+      </div>
+      ${phoneMarkup(opt)}
+      <div class="swatches">
+        ${opt.swatches.map(([hex, label]) => `<span class="swatch"><span class="dot" style="background:${hex}"></span>${label} ${hex}</span>`).join('')}
+      </div>
+      <div class="contrast">
+        <span>文字对比度</span>
+        <span class="meter"><i style="width:${pct}%;background:${meterColor}"></i></span>
+        <b>${opt.contrast.toFixed(2)}:1</b>
+      </div>
+      <ul class="notes">
+        ${opt.notes.map(([cls, text]) => `<li class="${cls}">${text}</li>`).join('')}
+      </ul>
+    </article>`;
+  }).join('');
+  applyState(currentState);
+}
+
+let currentState = 'idle';
+function applyState(state) {
+  currentState = state;
+  document.querySelectorAll('.option').forEach(card => {
+    const opt = OPTIONS.find(o => o.id === card.dataset.option);
+    const footer = card.querySelector('[data-footer]');
+    if (footer) footer.innerHTML = footerMarkup(opt, state);
+    const pick = card.querySelector('.pick');
+    if (pick) pick.textContent = pick.dataset[state];
+  });
+  document.querySelectorAll('#stateSeg button').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.state === state);
+  });
+}
+
+document.getElementById('stateSeg').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-state]');
+  if (btn) applyState(btn.dataset.state);
+});
+
+render();
+</script>
+</body>
+</html>

@@ -506,10 +506,10 @@ struct ThreePoolScoreboardView: View {
         let canPot = current?.canRecordPot ?? false
         let canEight = current?.canRecordEight ?? false
         let showBlueEightButton = !match.rules.five && !shootingBlack
+        let buttonCount = shootingBlack ? 3 : (showBlueEightButton ? 4 : 3)
         GeometryReader { proxy in
             let scale = min(1.6, max(0.8, threePoolBoardScale(width: proxy.size.width, height: proxy.size.height)))
-            let sideInset: CGFloat = match.rules.five ? 160 : 136
-            let toolWidth = min(max(160, proxy.size.width - sideInset * scale), (showBlueEightButton ? 486 : 422) * scale)
+            let rowWidth = min(max(0, proxy.size.width - 16), CGFloat(buttonCount) * 96)
             VStack {
                 Spacer()
                 HStack(spacing: 0) {
@@ -518,7 +518,6 @@ struct ThreePoolScoreboardView: View {
                             label: NSLocalizedString("trio_pot_black", value: "打进黑八", comment: ""),
                             primary: true,
                             enabled: canEight,
-                            weight: 1,
                             id: "trio_eight"
                         ) { openEight() }
                     } else {
@@ -526,7 +525,6 @@ struct ThreePoolScoreboardView: View {
                             label: NSLocalizedString("trio_pot", value: "进球 +1", comment: ""),
                             primary: true,
                             enabled: canPot,
-                            weight: 1,
                             id: "trio_pot"
                         ) { pot() }
                     }
@@ -534,14 +532,12 @@ struct ThreePoolScoreboardView: View {
                         label: missLabel(match: match),
                         primary: false,
                         enabled: current != nil,
-                        weight: 1,
                         id: "trio_miss"
                     ) { shoot(match, kind: .miss) }
                     toolButton(
                         label: foulLabel(match: match, rack: current),
                         primary: false,
                         enabled: current != nil,
-                        weight: 1,
                         id: "trio_foul"
                     ) { openFoul() }
                     if showBlueEightButton {
@@ -549,15 +545,14 @@ struct ThreePoolScoreboardView: View {
                             label: NSLocalizedString("trio_black", value: "黑八", comment: ""),
                             primary: false,
                             enabled: canEight,
-                            weight: 1,
                             id: "trio_eight"
                         ) { openEight() }
                     }
                 }
-                .frame(width: toolWidth)
+                .frame(width: rowWidth)
                 .padding(4 * scale)
-                .background(Color(hex: "1C1C1EA8"))
-                .clipShape(RoundedRectangle(cornerRadius: 24 * scale, style: .continuous))
+                .background(Color(hex: "F511151B"))
+                .clipShape(Capsule())
                 .contentShape(Rectangle())
                 .onTapGesture {}
                 .padding(.bottom, 10 * scale)
@@ -567,16 +562,16 @@ struct ThreePoolScoreboardView: View {
         .allowsHitTesting(panel == .none && choice == .none && !isEnded && !isBetween && !dealing)
     }
 
-    private func toolButton(label: String, primary: Bool, enabled: Bool, weight: CGFloat, id: String, action: @escaping () -> Void) -> some View {
+    private func toolButton(label: String, primary: Bool, enabled: Bool, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label)
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(primary ? ThreePoolPalette.dark : Color.white)
                 .lineLimit(1)
-                .minimumScaleFactor(0.65)
+                .minimumScaleFactor(0.55)
+                .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity)
-                .frame(height: 40)
-                .padding(.horizontal, 5)
+                .frame(minHeight: 40)
                 .background(primary ? Color.white : Color.clear)
                 .clipShape(Capsule())
                 .frame(minHeight: 44)
@@ -584,6 +579,7 @@ struct ThreePoolScoreboardView: View {
                 .opacity(enabled ? 1 : 0.35)
         }
         .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
         .disabled(!enabled && (id == "trio_pot" || id == "trio_eight"))
         .accessibilityIdentifier(id)
     }
@@ -619,6 +615,7 @@ struct ThreePoolScoreboardView: View {
                     .filter { respot ? $0 < 0 : $0 > 0 }
                     .map { abs($0) }
                 ThreePoolNumberPopup(
+                    playerName: activeName,
                     title: NSLocalizedString(respot ? "trio_return_number" : "trio_pick_number", value: respot ? "选择退回的球" : "选择进球", comment: ""),
                     options: options,
                     prefix: respot ? "trio_respot" : "trio_pick",
@@ -636,7 +633,7 @@ struct ThreePoolScoreboardView: View {
             case .suit:
                 ThreePoolSuitPopup(
                     playerName: activeName,
-                    hint: NSLocalizedString("trio_suit_guide", value: "开局没进就换人。谁先进球，谁选花色，确认后记 1 分。", comment: ""),
+                    hint: NSLocalizedString("trio_suit_hint", value: "首球定色，换手换色", comment: ""),
                     onCancel: { choice = .none },
                     onPick: { suit in shoot(match, kind: .pot, group: suit) }
                 )

@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "減点";
+"trio_foul_regular_desc" = "通常の手番交代、追加条件なし";
+"trio_foul_free_desc" = "次のプレイヤーがソリッド／ストライプを指定できます";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "手球がポケットに入る／場外に出る";
+"npen_balls" = "ポケットしたボール";
+"npen_reason_title" = "ファウルの種類（任意）";
+"npen_reason_break" = "ブレイクファウル";
+"npen_reason_wrong" = "誤ったボール";
+"npen_reason_rail" = "ノークッション／ミス";
+"npen_reason_handoff" = "手番を譲る際の失敗";
+"npen_reason_defense" = "セーフティファウル";
+"npen_reason_push" = "ダブルヒット／プッシュ";
+"npen_reason_offtable" = "ボールが台外へ";
+"npen_reasons_more" = "もっと見る";
+"npen_reasons_less" = "折りたたむ";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "プレイヤー3";
 "three_pool_names_must_be_distinct" = "名前が重複しています";
 "nine_ball_default_player_four" = "プレイヤー4";
+"nine_ball_classic_setup_note" = "得点した側が加点し、相手のスコアは変わりません";

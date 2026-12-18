@@ -231,9 +231,10 @@ struct NineBallSetupDialogView: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("nine_ball_family")
                     if family.isClassic {
-                        Text(nineBallText("nine_ball_compare_accumulate", "Scorer gains; opponent’s score stays unchanged."))
-                            .font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(nineBallText("nine_ball_classic_setup_note", "Scorer gains; opponent’s score stays unchanged"))
+                            .font(.system(size: 13)).foregroundStyle(Theme.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity, alignment: .center)
                             .accessibilityIdentifier("nine_ball_classic_note")
                     }
                     if family.allowsThreeOrFourPlayers {
@@ -269,6 +270,31 @@ struct NineBallSetupDialogView: View {
                     if groupSelection == nil { ParticipantDuplicateNamesHint(names: Array(playerNames.prefix(count))) }
                     if family == .folk, groupSelection == nil {
                         shotSettingCard
+                    }
+                    if !family.isClassic {
+                        HStack {
+                            Text(nineBallText("nine_ball_first_breaker", "First break"))
+                            Spacer()
+                            Picker("", selection: breaker) {
+                                ForEach(0..<count, id: \.self) { Text(resolvedName($0)).tag($0) }
+                            }.pickerStyle(.menu).tint(Theme.accentForeground)
+                        }
+                        if family == .tournament {
+                            tournamentRacksBlock
+                            HStack {
+                                Text(nineBallText("nine_ball_break_rule", "Break order")); Spacer()
+                                Picker("", selection: $tournament.breakRule) {
+                                    Text(nineBallText("nine_ball_winner_breaks", "Winner breaks")).tag(NineBallBreakRule.winner)
+                                    Text(nineBallText("nine_ball_alternate_breaks", "Alternate breaks")).tag(NineBallBreakRule.alternate)
+                                }.pickerStyle(.menu).tint(Theme.accentForeground)
+                            }
+                        } else if isFolk {
+                            NineBallFolkBreakPicker(selection: $folk.effectiveFolkBreakRule)
+                            if count > 2 {
+                                Toggle(nineBallText("nine_ball_small_gold_all_pay", "Small gold: all opponents pay"), isOn: $folk.smallGoldAllPay)
+                            }
+                            Toggle(nineBallText("nine_ball_handoff_enabled", "Allow handoff"), isOn: $folk.handoffEnabled)
+                        }
                     }
                     VStack(spacing: 0) {
                         Divider()
@@ -488,55 +514,42 @@ struct NineBallSetupDialogView: View {
                     showPenaltySettings = true
                 }
             }
-            // Classic has no rack tracking: no first break, handoff, break order or rack count.
-            if !family.isClassic {
-                Divider().padding(.vertical, 4)
-                HStack {
-                    Text(nineBallText("nine_ball_first_breaker", "First break"))
-                    Spacer()
-                    Picker("", selection: breaker) {
-                        ForEach(0..<count, id: \.self) { Text(resolvedName($0)).tag($0) }
-                    }.pickerStyle(.menu).tint(Theme.accentForeground)
-                }
-            }
-            if isFolk {
-                if count > 2 { Toggle(nineBallText("nine_ball_small_gold_all_pay", "Small gold: all opponents pay"), isOn: $folk.smallGoldAllPay) }
-                NineBallFolkBreakPicker(selection: $folk.effectiveFolkBreakRule)
-                Toggle(nineBallText("nine_ball_handoff_enabled", "Allow handoff"), isOn: $folk.handoffEnabled)
-            } else if family == .tournament {
-                HStack {
-                    Text(nineBallText("nine_ball_break_rule", "Break order")); Spacer()
-                    Picker("", selection: $tournament.breakRule) {
-                        Text(nineBallText("nine_ball_winner_breaks", "Winner breaks")).tag(NineBallBreakRule.winner)
-                        Text(nineBallText("nine_ball_alternate_breaks", "Alternate breaks")).tag(NineBallBreakRule.alternate)
-                    }.pickerStyle(.menu).tint(Theme.accentForeground)
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(nineBallText("nine_ball_total_racks", "Total racks"))
-                    NineBallWrappingLayout(spacing: 8) {
-                        ForEach([1, 5, 10, 20], id: \.self) { n in
-                            Button { focusedInput = nil; customRacksActive = false; customRacksText = ""; tournament.totalRacks = n } label: {
-                                Text(String(n)).frame(width: 44, height: 44)
-                                    .background(!customRacksActive && tournament.totalRacks == n ? Theme.primary.opacity(0.15) : Theme.dialogControlBackground)
-                                    .foregroundStyle(!customRacksActive && tournament.totalRacks == n ? Theme.accentForeground : Theme.textPrimary)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                            }.accessibilityIdentifier("nine_ball_racks_\(n)")
-                        }
-                        TextField(NSLocalizedString("custom", comment: ""), text: Binding(get: { customRacksText }, set: { text in
-                            guard focusedInput == "racks" else { return }
-                            customRacksText = String(text.filter(\.isNumber).prefix(2))
-                            if let value = Int(customRacksText), (1...99).contains(value) { tournament.totalRacks = value }
-                        })).keyboardType(.numberPad).multilineTextAlignment(.center)
-                            .focused($focusedInput, equals: "racks").frame(width: 64, height: 44)
-                            .background(Theme.dialogControlBackground).clipShape(RoundedRectangle(cornerRadius: 12))
-                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(!customRacksActive ? Color.clear : Theme.primary, lineWidth: 1))
-                            .accessibilityIdentifier("nine_ball_custom_racks").id("racks")
-                    }.frame(maxWidth: .infinity)
-                    Text(nineBallText("nine_ball_racks_hint", "Total racks, not a race to wins. Ties go to extra racks."))
-                        .font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
-                }
-            }
         }.font(.system(size: 14)).foregroundStyle(Theme.textPrimary).tint(Theme.primary)
+    }
+
+    private var tournamentRacksBlock: some View {
+        VStack(alignment: .center, spacing: 8) {
+            HStack(spacing: 6) {
+                Text(nineBallText("nine_ball_total_racks", "Total racks"))
+                // 与五人制足球「半场时长」的问号一致：点开是锚在问号旁的气泡，而不是居中弹窗。
+                SystemHelpButton(
+                    title: nineBallText("nine_ball_total_racks", "Total racks"),
+                    message: nineBallText("nine_ball_racks_hint", "Total racks, not a race to wins. Ties go to extra racks."),
+                    iconFontSize: 13,
+                    accessibilityIdentifier: "nine_ball_racks_help"
+                )
+            }
+            .frame(maxWidth: .infinity)
+            SetupNumberChoicesLayout(layoutDirection: .leftToRight) {
+                ForEach([1, 5, 10, 20], id: \.self) { n in
+                    Button { focusedInput = nil; customRacksActive = false; customRacksText = ""; tournament.totalRacks = n } label: {
+                        Text(String(n)).frame(width: 44, height: 44)
+                            .background(!customRacksActive && tournament.totalRacks == n ? Theme.primary.opacity(0.15) : Theme.dialogControlBackground)
+                            .foregroundStyle(!customRacksActive && tournament.totalRacks == n ? Theme.accentForeground : Theme.textPrimary)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }.accessibilityIdentifier("nine_ball_racks_\(n)")
+                }
+                TextField(NSLocalizedString("custom", comment: ""), text: Binding(get: { customRacksText }, set: { text in
+                    guard focusedInput == "racks" else { return }
+                    customRacksText = String(text.filter(\.isNumber).prefix(2))
+                    if let value = Int(customRacksText), (1...99).contains(value) { tournament.totalRacks = value }
+                })).keyboardType(.numberPad).multilineTextAlignment(.center)
+                    .focused($focusedInput, equals: "racks").frame(width: 64, height: 44)
+                    .background(Theme.dialogControlBackground).clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(!customRacksActive ? Color.clear : Theme.primary, lineWidth: 1))
+                    .accessibilityIdentifier("nine_ball_custom_racks").id("racks")
+            }.frame(maxWidth: .infinity)
+        }
     }
 
     private var shotSettingCard: some View {
@@ -546,18 +559,21 @@ struct NineBallSetupDialogView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(nineBallText("nine_ball_shot_mode", "Shot tracking"))
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Theme.textPrimary)
-                    Text(vip
-                         ? nineBallText("nine_ball_vip_unlimited", "会员不限次数")
-                         : remaining > 0
-                            ? String(format: nineBallText("nine_shot_log_remaining", "免费试用（剩余 %d 次）"), remaining)
-                            : nineBallText("nine_shot_log_trial_message", "开通会员可继续使用逐杆记录。只记分仍可免费开赛。"))
-                        .font(.system(size: 11))
-                        .foregroundStyle(remaining > 0 || vip ? Theme.textSecondary : Color(hex: "FF9F93"))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
+                    HStack(spacing: 6) {
+                        Text(nineBallText("nine_ball_shot_mode", "Shot tracking"))
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(Theme.textPrimary)
+                        SnookerTitleMembershipBadge()
+                    }
+                    if !vip {
+                        Text(remaining > 0
+                             ? String(format: nineBallText("nine_shot_log_remaining", "免费试用（剩余 %d 次）"), remaining)
+                             : nineBallText("nine_shot_log_trial_message", "开通会员可继续使用逐杆记录。只记分仍可免费开赛。"))
+                            .font(.system(size: 11))
+                            .foregroundStyle(remaining > 0 ? Theme.textSecondary : Color(hex: "FF9F93"))
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                    }
                 }
                 Spacer(minLength: 4)
                 Toggle("", isOn: Binding(get: { enabled }, set: { on in

@@ -747,7 +747,6 @@ struct CoScoringRoomContent: View {
                 showsTimerTab: false,
                 recentGameTypes: recentRoomProjects
             )
-            .presentationDetents([.medium, .large])
         }
         .sheet(item: $roleTarget) { device in
             deviceRoleSheet(device)

@@ -198,7 +198,7 @@ struct ThreePoolActionButton: View {
 
 struct ThreePoolNextArrows: View {
     var body: some View {
-        HStack(spacing: -16) {
+        HStack(spacing: -2) {
             Image(systemName: "chevron.forward")
                 .font(.system(size: 22, weight: .semibold))
                 .opacity(0.35)

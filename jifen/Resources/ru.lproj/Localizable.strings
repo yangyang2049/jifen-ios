@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Штраф";
+"trio_foul_regular_desc" = "Обычная смена игрока, без дополнительных условий";
+"trio_foul_free_desc" = "Следующий игрок может назвать сплошные / полосатые";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "Биток в лузе / за пределами стола";
+"npen_balls" = "Забитые шары";
+"npen_reason_title" = "Тип фола (необязательно)";
+"npen_reason_break" = "Фол на разбивке";
+"npen_reason_wrong" = "Не тот шар";
+"npen_reason_rail" = "Без борта / промах";
+"npen_reason_handoff" = "Неудачная передача";
+"npen_reason_defense" = "Защитный фол";
+"npen_reason_push" = "Двойной удар / толчок";
+"npen_reason_offtable" = "Шар вылетел со стола";
+"npen_reasons_more" = "Ещё";
+"npen_reasons_less" = "Меньше";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Игрок 3";
 "three_pool_names_must_be_distinct" = "Повторяющиеся имена";
 "nine_ball_default_player_four" = "Игрок 4";
+"nine_ball_classic_setup_note" = "Забивший шар получает очки; счёт соперника не меняется";

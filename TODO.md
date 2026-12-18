@@ -1,6 +1,8 @@
 # 全能计分器 iOS TODO（iOS 专属执行细节）
 
-> 最后核对：2026-08-31
+> 最后核对：2026-12-18　基线：3.5（95，已上线）｜3.6（96，待提审/即将上线，分支 `3.6`）
+>
+> 2026-12-18 核对口径：已完成或部分完成事项保留原位不删除，在事项前标注 `〔✅ 已上线…〕` / `〔⏳ 即将上线…〕` / `〔◐ 部分已上线…〕`；未标注的事项尚未上线或未实现。
 >
 > **本文只保留 iOS 端的实现细节与验收。** 跨端功能范围与优先级以主表 `jifen-hos/TODO.md` 为唯一来源；冲突时以主表为准并回改本文。
 >
@@ -10,11 +12,11 @@
 
 ## 待办
 
-### 下一版本（3.5）已登记
+### 原「下一版本（3.5）」登记（3.5 已上线，未完成项顺延）
 
-- [ ] **App 分享邀请闭环**：谷歌安卓已有完整实现（`jifen-android-google` `AppSharePrompt.kt` + `AppShareInviteDialog.kt`），国内安卓 / 鸿蒙 / iOS 都没有。iOS 从零新建，规则与验收见 `docs/next-version-todo-2026-11-26.md` §1。
+- [ ] 〔✅ 已上线（3.5；AppSharePrompt.swift / AppShareInviteOverlay.swift，558e59b9）〕**App 分享邀请闭环**：谷歌安卓已有完整实现（`jifen-android-google` `AppSharePrompt.kt` + `AppShareInviteDialog.kt`），国内安卓 / 鸿蒙 / iOS 都没有。iOS 从零新建，规则与验收见 `docs/next-version-todo-2026-11-26.md` §1。
 - [ ] **麻将玩法**：安卓已有 31 个文件 / 478 处引用，iOS 零实现（`Mahjong|麻将` 0 命中），需整套重建，落地顺序与风险见 `docs/next-version-todo-2026-11-26.md` §2。
-- [x] **关于页开源许可**（2026-11-26 已完成）：iOS `jifen/Features/Me/OpenSourceLicensesView.swift` + `Resources/licenses/license-*.txt`，鸿蒙 `pages/me/OpenSourceLicensesPage.ets` + `rawfile/licenses/`；入口都在「关于」。守门用例 `jifenTests/OpenSourceLicensesTests.swift`（6 例）钉死「新增字体/背景图必须登记许可」。细节见 `docs/next-version-todo-2026-11-26.md` §3。
+- [x] 〔✅ 已上线（3.5；9fb617cc）〕**关于页开源许可**（2026-11-26 已完成）：iOS `jifen/Features/Me/OpenSourceLicensesView.swift` + `Resources/licenses/license-*.txt`，鸿蒙 `pages/me/OpenSourceLicensesPage.ets` + `rawfile/licenses/`；入口都在「关于」。守门用例 `jifenTests/OpenSourceLicensesTests.swift`（6 例）钉死「新增字体/背景图必须登记许可」。细节见 `docs/next-version-todo-2026-11-26.md` §3。
 - [ ] **小组「发起活动」表单字段语言**：安卓与鸿蒙已统一为填充块 + 问号气泡，iOS 内部还有两套（台球用系统 `Form`，其它球类用 `GroupAlignedField`）。结论与分阶段方案见 `docs/group-activity-form-analysis-2026-11-26.md`。
 
 ### 候补（下批再做，不插入当前 B 系列批次）
@@ -23,20 +25,21 @@
 
 - [ ] **照片主题背景图授权核验**：乒乓球默认照片的设置页显示 KeepActive.com.au 署名和原图链接，原图页列明 CC BY-SA 4.0。发版前核对裁切、压暗和 App Store 分发时的授权说明。
 
-- [ ] **[RECORDS-STAT-ROLL] 我的记录顶部统计滚动**（2026-11-04，代码已接入、待用户真机验收）：下次测试 iOS 时主动提醒用户检查记录/项目数字首次 1.2 秒、更新 0.35 秒，覆盖几百/几千、999→1000、筛选减少/归零、快速刷新、减少动态效果及 iPad/大字号；数字最终准确且不裁切。自检补充：隔离 iOS 模拟器 7 组最终显示比对通过（首次、加一、设值、进位、减少、归零、快速改值），真机手感仍待验收。入口 `jifen/Features/Records/RollingRecordStatistic.swift`；跨端范围见 `../jifen-hos/TODO.md` 同标记。
+- [ ] 〔◐ 代码已上线（3.5；8b908d8e），待用户真机验收〕**[RECORDS-STAT-ROLL] 我的记录顶部统计滚动**（2026-11-04，代码已接入、待用户真机验收）：下次测试 iOS 时主动提醒用户检查记录/项目数字首次 1.2 秒、更新 0.35 秒，覆盖几百/几千、999→1000、筛选减少/归零、快速刷新、减少动态效果及 iPad/大字号；数字最终准确且不裁切。自检补充：隔离 iOS 模拟器 7 组最终显示比对通过（首次、加一、设值、进位、减少、归零、快速改值），真机手感仍待验收。入口 `jifen/Features/Records/RollingRecordStatistic.swift`；跨端范围见 `../jifen-hos/TODO.md` 同标记。
 
 ### P0
 
-- [ ] **账号体系对齐**〔主表 P0〕：登录、注销与登录态需与鸿蒙/安卓同一套协议。扫码登录：实现（`QRLoginApprovalView.swift`）与「我的」页入口（`AccountViews.swift` AccountProfileView toolbar，对齐安卓 Me 页顶栏 action，仅登录后显示）均已就绪；**剩余：真机扫码 → /scan → confirm approve|deny → 网页登录成功 的链路实测**。
+- [ ] **全屏竖屏内容避让状态栏 / 挖孔**〔主表 P0，2026-12-18 登记〕：计分页保持全屏沉浸，但内容需避让状态栏、刘海/灵动岛与挖孔区域。重点复核九球追分逐杆记分板顶部「第 N 局」胶囊及姓名/比分区：`NineBallShotPanelView.swift` 依赖 `NineBallChaseScoreboardView.swift` 传入的 `topSafeInset`（当前取 `max(proxy.safeAreaInsets.top, windowInsets.top)`），需确认真机竖屏下不会被灵动岛/状态栏遮挡；同时排查其他全屏计分板、全屏弹窗与顶部工具按钮的顶部避让，横屏与 iPad 保持现状。验收：真机竖屏顶部内容完整可见、不被遮挡且无过大空白，横屏与 iPad 布局不回退。
+- [ ] 〔◐ 部分已上线：扫码登录代码已上线（QRLoginApprovalView，2026-09-01）；剩余真机扫码 → approve/deny 链路实测〕**账号体系对齐**〔主表 P0〕：登录、注销与登录态需与鸿蒙/安卓同一套协议。扫码登录：实现（`QRLoginApprovalView.swift`）与「我的」页入口（`AccountViews.swift` AccountProfileView toolbar，对齐安卓 Me 页顶栏 action，仅登录后显示）均已就绪；**剩余：真机扫码 → /scan → confirm approve|deny → 网页登录成功 的链路实测**。
 - [ ] **比赛记录多端云同步**〔主表 P0，跨端均未实现〕：iOS/安卓/鸿蒙三端均尚未实现、非 iOS 独有缺口；届时字段名与覆盖规则须与鸿蒙/安卓共用，且对齐 BUG-1 已统一的扁平 extraData 键规范；服务端当前只有 `commonDataSync.ts`（常用名称/地点），记录同步 API 尚未存在，须等后端先行。该 API 一旦落地，跨越的正是 P1 架构级 🔴「blob↔flattened 跨端续打」（安卓记录无 `stateSnapshot` → iOS 续打/胜者失真），须同批处理。
 
 - [ ] **多人计分「轮次模式」（iOS 侧）**〔主表 P0，2026-09-24 登记，本版本不动手〕：iOS 零实现——`MultiScoreboardView.swift:572,631` 只有一次性 `settleMatch`，全仓无 `multiRound`/`轮次`（UNO 的 `showUnoRoundPanel` 是另一套，不能当轮次模式复用）。鸿蒙 3.2 为契约来源：`jifen-hos/shared/src/main/ets/scoreboard/core/s3/multiParticipantTypes.ts`（`multiScoreMode: 'continuous' \| 'round_based'`、`MultiRoundState{ number, entries, touched, settled[], undo[], actions[] }`）、`multiRoundReducer.ts`（`set_round_score`/`settle_round`/`undo_round` + `expectedRevision`）、`persistence/multiDualTrackJsonCodec.ts`。落地要求：① 引擎与意图语义按上面对齐，缺 `multiScoreMode` 时按 `continuous` 解码；② 记录投影**必须同时写摊平字段** `multiScoreMode` / `multiScoreSnapshot`，每轮一条 `SET_END` 带 `roundNumber` 与 `multiScoreRoundEntries[{playerId, scoreDelta}]`，`totalRounds` = 含该字段的动作条数——只写 `stateSnapshot` blob 会让安卓读不出（正是「跨端续打 blob↔flattened」那条架构级缺口的同款坑），与 `ScoreboardRecord.swift:997` 现有扁平 extraData 键规范同批；③ 恢复按 `revision` 大者胜（移植 `preferMultiRoundCheckpoint` 判定顺序），并确认 `ScoreboardRecordPresentation.swift:244` 的 `isReliableForResume` 闸门对轮次记录不误放行；④ 详情页补轮次/阶段记录渲染出口（现在只有 `ScoreboardRecordDetailPage.swift:840` 的 `.periodFinished`「本节结束」），显示端 `DisplayStateWireCodec.swift` 同步加轮次区块；⑤ UI：开局选模式、本轮改分→结算→轮次历史，层级对齐鸿蒙 `MultiRoundSettlementDialog` / `MultiRoundHistoryDialog`；⑥ 文案三套（en / zh-Hans / zh-Hant）+ `LocalizationIntegrityTests` 键集合断言同步。验收：四人「逐轮结算」三轮后杀进程恢复轮次与累计分一致，同一条记录安卓与网页显示端读出的轮次增量完全相同。
 
 ### P1
 
-- [ ] **会员兑换码与赠卡**〔主表 P1〕：✅ 2026-09-23 已按新决策接入 Apple StoreKit 系统优惠码兑换页，会员页右上角提供“兑换”入口；不恢复自建兑换码/礼品卡输入框。兑换交易继续走 Apple JWS 验单，登录态直接上传服务端绑定账号，未登录时先保留本机权益并在登录后补验。剩余仅为 App Store Connect 配置优惠码及 Sandbox 真机端到端验收。
-- [ ] **比赛记录结果纠错（iOS 侧）**〔主表 P1〕：✅ 2026-08-31 已实现两队制纠错：`ScoreboardRecordCorrection.applied`（改最终比分/局分、按 局分>当局分 层级重算胜者、平局清空胜者、首次纠错留痕 `correction`、stateSnapshot/detailedActions 不动）；详情页比分卡「纠错」入口 + sheet（`ScoreboardRecordDetailPage.swift:264-276,345-430`）；测试 `testLegacyRecordDecodesWithoutCorrectionAndCorrectionRoundTrips`、`testScoreCorrectionRewritesWinnerPreservesOriginalValuesAndReplayFields` 通过。多人（participants）记录纠错与 revision 语义仍待记录云同步同批定。
-- [ ] **反馈与合规**：2026-08-31 差异核验完成：反馈闭环（API 全套+列表/创建视图）与账号删除（`/api/account-deletion/request` + 输入「注销账号」确认）两端已对齐；已知文案级差异：鸿蒙删除页含会员警告（`AccountDeletionPage.ets:94-124`）、iOS 为确认 sheet 无此文案。剩余：隐私与 Data Safety 文案覆盖相机权限（扫码登录）；上架材料须与 `DEPLOYMENT_PRE_CHECK` 级别的实机验证一致。
+- [ ] 〔◐ 部分已上线：会员页 StoreKit 优惠码兑换入口已上线（2026-09-23）；剩余 App Store Connect 配置与 Sandbox 真机端到端验收〕**会员兑换码与赠卡**〔主表 P1〕：✅ 2026-09-23 已按新决策接入 Apple StoreKit 系统优惠码兑换页，会员页右上角提供“兑换”入口；不恢复自建兑换码/礼品卡输入框。兑换交易继续走 Apple JWS 验单，登录态直接上传服务端绑定账号，未登录时先保留本机权益并在登录后补验。剩余仅为 App Store Connect 配置优惠码及 Sandbox 真机端到端验收。
+- [ ] 〔◐ 部分已上线：两队制纠错已上线（2026-08-31）；多人记录纠错待记录云同步同批〕**比赛记录结果纠错（iOS 侧）**〔主表 P1〕：✅ 2026-08-31 已实现两队制纠错：`ScoreboardRecordCorrection.applied`（改最终比分/局分、按 局分>当局分 层级重算胜者、平局清空胜者、首次纠错留痕 `correction`、stateSnapshot/detailedActions 不动）；详情页比分卡「纠错」入口 + sheet（`ScoreboardRecordDetailPage.swift:264-276,345-430`）；测试 `testLegacyRecordDecodesWithoutCorrectionAndCorrectionRoundTrips`、`testScoreCorrectionRewritesWinnerPreservesOriginalValuesAndReplayFields` 通过。多人（participants）记录纠错与 revision 语义仍待记录云同步同批定。
+- [ ] 〔◐ 部分已上线：反馈闭环与账号删除已上线对齐；剩余隐私与 Data Safety 文案覆盖相机权限〕**反馈与合规**：2026-08-31 差异核验完成：反馈闭环（API 全套+列表/创建视图）与账号删除（`/api/account-deletion/request` + 输入「注销账号」确认）两端已对齐；已知文案级差异：鸿蒙删除页含会员警告（`AccountDeletionPage.ets:94-124`）、iOS 为确认 sheet 无此文案。剩余：隐私与 Data Safety 文案覆盖相机权限（扫码登录）；上架材料须与 `DEPLOYMENT_PRE_CHECK` 级别的实机验证一致。
 - [ ] **补一轮 iOS 跨端一致性对照审计**：**当前最大的结构性缺口**。`jifen-android/docs/2026-08-28-cross-platform-diff/` 只覆盖安卓 vs 鸿蒙两端，iOS 未纳入任何一致性基线。建议按同一方法（计分板容器 / 规则与设置 / 记录列表 / 记录详情与分享四线）做一次 iOS 对照，产出同格式差异表并入主表。
 - [ ] **跨端续打 / 胜者失真（blob↔flattened，架构级 🔴）**〔与掼蛋同类，不在 BUG-1 范围，当前无需求·留作 TODO 未来做〕：iOS 续打读取已存记录的 `stateSnapshot` blob（`ReducerScoreboardRecordPersistence.loadResume` `jifen/Features/Scoreboard/Shared/ReducerScoreboardRecordPersistence.swift:182-198`，解码完整引擎 State+undo+intentTimeline+detailedActions）；安卓记录仅摊平 extraData、无 blob → `loadResume` 返回 nil，`isReliableForResume` 闸门（`ScoreboardRecordPresentation.swift:244` = `status==.finished || stateSnapshot!=nil`）对安卓 finished 记录仍放行 → 详情页点「继续比赛」→ `record_unavailable`「无法继续比赛」。`resolvedWinnerIdentity`：guandan 已在 BUG-1 补 `guandanFinalWinner` extraData 回退（✅）；**shengji 仍仅读 blob 无回退（`ScoreboardRecord.swift:479-487`）**，安卓记录胜者走 legacy/比分回退、不可靠。**当前无跨端续打需求**（记录云同步 API 三端均未实现，用户无「iOS 读安卓记录」路径），无需立即复验/立项；留作 TODO，待未来有跨端记录恢复需求时再处理，届时与记录云同步 API 同批处理。**该场景仅在云同步（P0，iOS 未实现）落地后才会真实触达用户，当前为潜伏问题。**
 

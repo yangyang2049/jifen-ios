@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "દંડ";
+"trio_foul_regular_desc" = "સામાન્ય રીતે વારો બદલાય, કોઈ વધારાની શરત નહીં";
+"trio_foul_free_desc" = "આગળનો ખેલાડી ઘન અથવા પટ્ટાવાળા બોલ પસંદ કરી શકે";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "સફેદ બોલ પોકેટમાં / ટેબલની બહાર";
+"npen_balls" = "પોકેટમાં ગયેલા બોલ";
+"npen_reason_title" = "ફાઉલનો પ્રકાર (વૈકલ્પિક)";
+"npen_reason_break" = "બ્રેક ફાઉલ";
+"npen_reason_wrong" = "ખોટો બોલ";
+"npen_reason_rail" = "કુશનને ન અડવું / નિશાન ચૂકવું";
+"npen_reason_handoff" = "વારો સોંપવામાં નિષ્ફળતા";
+"npen_reason_defense" = "રક્ષણાત્મક શોટમાં ફાઉલ";
+"npen_reason_push" = "બેવડો પ્રહાર / ધક્કો";
+"npen_reason_offtable" = "ટેબલની બહાર બોલ";
+"npen_reasons_more" = "વધુ";
+"npen_reasons_less" = "ઓછું";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "પ્લેયર 3";
 "three_pool_names_must_be_distinct" = "ડુપ્લિકેટ નામો";
 "nine_ball_default_player_four" = "પ્લેયર 4";
+"nine_ball_classic_setup_note" = "સ્કોર કરનારના પોઈન્ટ વધે, વિરોધીનો સ્કોર યથાવત્ રહે";

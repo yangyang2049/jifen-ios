@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Штраф";
+"trio_foul_regular_desc" = "Звичайна зміна гравця, без додаткових умов";
+"trio_foul_free_desc" = "Наступний гравець може назвати суцільні / смугасті";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "Биток у лузі / за межами столу";
+"npen_balls" = "Забиті кулі";
+"npen_reason_title" = "Тип фолу (необов'язково)";
+"npen_reason_break" = "Фол на розбитті";
+"npen_reason_wrong" = "Не та куля";
+"npen_reason_rail" = "Без борту / промах";
+"npen_reason_handoff" = "Невдала передача";
+"npen_reason_defense" = "Захисний фол";
+"npen_reason_push" = "Подвійний удар / поштовх";
+"npen_reason_offtable" = "Куля вилетіла зі столу";
+"npen_reasons_more" = "Більше";
+"npen_reasons_less" = "Менше";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Гравець 3";
 "three_pool_names_must_be_distinct" = "Дубльовані імена";
 "nine_ball_default_player_four" = "Гравець 4";
+"nine_ball_classic_setup_note" = "Гравець, який забив, отримує очки; рахунок суперника не змінюється";

@@ -3844,6 +3844,1064 @@ final class FullAppScreenshotUITests: XCTestCase {
         snap("qa_trio_suit_detail", settle: 1.0)
     }
 
+    func testQAThreePoolSuitFreeBallBlackEight() {
+        continueAfterFailure = false
+        defer { app?.terminate() }
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八抢局"))
+        XCTAssertTrue(qaTap("三人特色"))
+        XCTAssertTrue(qaTap("花色计分"))
+        scrollUntilExists(identifier: "trio_bonus_settings")
+        snap("qa_trio_suit_setup_bonus_collapsed")
+        let bonus = app.buttons["trio_bonus_settings"]
+        if bonus.waitForExistence(timeout: 2), bonus.isHittable {
+            bonus.tap()
+            XCTAssertTrue(app.textFields["trio_first_points_input"].waitForExistence(timeout: 3))
+            snap("qa_trio_suit_setup_bonus_expanded")
+        }
+        XCTAssertTrue(tapStart())
+        XCTAssertTrue(qaWait("trio_pot", timeout: 12))
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        snap("qa_trio_suit_board_initial")
+        app.descendants(matching: .any)["trio_pot"].firstMatch.tap()
+        XCTAssertTrue(qaWait("trio_suit_1"))
+        app.descendants(matching: .any)["trio_suit_1"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["trio_confirm_pot"].waitForExistence(timeout: 2))
+        app.buttons["trio_confirm_pot"].tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_trio_suit_after_pot")
+        // 首颗进球后提前尝试黑八：记录黑八确认弹窗 + 黑八选择弹窗
+        let eightButton = app.descendants(matching: .any)["trio_eight"].firstMatch
+        XCTAssertTrue(eightButton.waitForExistence(timeout: 3))
+        eightButton.tap()
+        if app.descendants(matching: .any)["trio_eight_proceed"].waitForExistence(timeout: 3) {
+            snap("qa_trio_eight_confirm_popup")
+            app.descendants(matching: .any)["trio_eight_proceed"].firstMatch.tap()
+            XCTAssertTrue(qaWait("trio_eight_priority"))
+            snap("qa_trio_eight_choice_popup")
+            app.descendants(matching: .any)["trio_eight_close"].firstMatch.tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        }
+        // 犯规弹窗选择自由球 + 花色
+        let foulButton = app.descendants(matching: .any)["trio_foul"].firstMatch
+        XCTAssertTrue(foulButton.waitForExistence(timeout: 4))
+        foulButton.tap()
+        XCTAssertTrue(qaWait("trio_confirm_foul"))
+        app.descendants(matching: .any)["trio_free_ball"].firstMatch.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        snap("qa_trio_foul_free_ball_popup")
+        app.descendants(matching: .any)["trio_free_stripe"].firstMatch.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        snap("qa_trio_foul_free_ball_selected")
+        app.descendants(matching: .any)["trio_confirm_foul"].firstMatch.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        snap("qa_trio_after_free_ball")
+        // 清完花色 7 球进入打黑八状态（首球已进 1 颗，自由球后轮到下一席补完其余）
+        for _ in 0..<7 {
+            if app.buttons["进黑八"].firstMatch.exists { break }
+            let potButton = app.descendants(matching: .any)["trio_pot"].firstMatch
+            guard potButton.waitForExistence(timeout: 5), potButton.isHittable else { break }
+            potButton.tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.85))
+        }
+        XCTAssertTrue(app.buttons["进黑八"].firstMatch.waitForExistence(timeout: 5), "未进入打黑八状态")
+        snap("qa_trio_shooting_black")
+        app.descendants(matching: .any)["trio_eight"].firstMatch.tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["trio_eight_rotation"].waitForExistence(timeout: 4)
+            || app.descendants(matching: .any)["trio_eight_priority"].waitForExistence(timeout: 1)
+        )
+        snap("qa_trio_black_eight_popup")
+        app.descendants(matching: .any)["trio_eight_rotation"].firstMatch.tap()
+        XCTAssertTrue(qaWait("trio_result_log", timeout: 8))
+        snap("qa_trio_black_eight_result")
+    }
+
+    func testQAThreePoolRaceLifecycle() {
+        continueAfterFailure = false
+        defer { app?.terminate() }
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八抢局"))
+        XCTAssertTrue(qaTap("抢局"))
+        snap("qa_eight_ball_race_setup")
+        let help = app.buttons["eight_ball_race_help"]
+        if help.exists, help.isHittable {
+            help.tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+            snap("qa_eight_ball_race_help")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
+        XCTAssertTrue(tapStart())
+        XCUIDevice.shared.orientation = .landscapeLeft
+        RunLoop.current.run(until: Date().addingTimeInterval(1.6))
+        snap("qa_eight_ball_race_board")
+        let boardReady = ["scoreboard_left_panel", "scoreboard_right_panel", "eight_ball_target", "scoreboard_back_button", "chevron.left"]
+            .contains { app.descendants(matching: .any)[$0].firstMatch.exists }
+        XCTAssertTrue(boardReady, "抢局计分板未打开")
+        gestureSurface.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_eight_ball_race_after_rack")
+        XCTAssertTrue(openPriorityScoreboardMenu())
+        snap("qa_eight_ball_race_menu")
+        let finish = app.descendants(matching: .any)["scoreboard_menu_action_endGame"].firstMatch
+        XCTAssertTrue(finish.waitForExistence(timeout: 3))
+        finish.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        UITestScreenshotStore.capture(app, name: "qa_eight_ball_race_finish_confirm", testCase: self, settleNanoseconds: 50_000_000)
+        if finish.exists { finish.tap() }
+        for _ in 0..<3 where !qaWait("game_over_dialog", timeout: 0.8) {
+            if finish.exists { finish.tap() }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        XCTAssertTrue(qaWait("game_over_dialog", timeout: 4))
+        snap("qa_eight_ball_race_game_over")
+    }
+
+    // MARK: - Temporary Nine-Ball Chase QA captures (remove before commit)
+
+    private func qaNineBallOpenSetup(introSeen: Bool = true) -> Bool {
+        openPriorityScoreboardSetup(
+            id: "nine_ball",
+            label: "追分",
+            extraArguments: ["-nineBall14710BreakerIntroSeen", introSeen ? "YES" : "NO"]
+        )
+    }
+
+    @discardableResult
+    private func qaTapID(_ id: String, timeout: TimeInterval = 5, scroll: Bool = false) -> Bool {
+        let element = app.descendants(matching: .any)[id].firstMatch
+        if scroll {
+            for _ in 0..<8 where !(element.exists && element.isHittable) {
+                swipePage(up: true)
+                RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+            }
+        }
+        guard element.waitForExistence(timeout: timeout) else { return false }
+        for _ in 0..<4 where !element.isHittable {
+            swipePage(up: true)
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        guard element.isHittable else { return false }
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        return true
+    }
+
+    private func qaSelectNineBallSetup(family: String, count: Int? = 2) {
+        let familyButton = app.buttons[family].firstMatch
+        XCTAssertTrue(familyButton.waitForExistence(timeout: 4), "Missing family \(family)")
+        familyButton.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        if let count {
+            XCTAssertTrue(qaTapID("nine_ball_player_count_\(count)"))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        }
+    }
+
+    private func qaNineBallTapPlayerColumn(_ index: Int, count: Int) {
+        let x = (Double(index) + 0.5) / Double(count)
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.55)).tap()
+    }
+
+    private func qaNineBallConfirmTransfer() {
+        let confirm = app.buttons.matching(
+            NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "nine_ball_transfer_dialog", "确认")
+        ).firstMatch
+        if confirm.waitForExistence(timeout: 3) {
+            confirm.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            return
+        }
+        let fallback = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "确认")).firstMatch
+        XCTAssertTrue(fallback.waitForExistence(timeout: 2), "Missing transfer confirm button")
+        fallback.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    private func qaSetNineBallShotTracking(_ enabled: Bool) {
+        let tracking = app.switches["nine_ball_shot_enabled"].firstMatch
+        let any = app.descendants(matching: .any)["nine_ball_shot_enabled"].firstMatch
+        let form = app.scrollViews.firstMatch
+        // 展开分值后逐杆记录卡片可能被滚到上方；先向上滚（swipeDown）把卡片带回可视区，
+        // 再兼容 Switch 与任意元素两种查询。
+        for _ in 0..<8 where !(tracking.exists && tracking.isHittable) && !(any.exists && any.isHittable) {
+            if form.exists { form.swipeDown() } else { app.swipeDown() }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        XCTAssertTrue(tracking.waitForExistence(timeout: 4) || any.waitForExistence(timeout: 2), "Missing nine_ball_shot_enabled switch")
+        let target = tracking.isHittable ? tracking : any
+        XCTAssertTrue(target.isHittable, "nine_ball_shot_enabled not hittable")
+        if (target.value as? String == "1") != enabled { target.tap() }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        XCTAssertEqual(target.value as? String, enabled ? "1" : "0")
+    }
+
+    private func qaNineBallWaitOrientation(landscape: Bool, timeout: TimeInterval = 18) {
+        let predicate = NSPredicate { [weak self] _, _ in
+            guard let window = self?.app?.windows.firstMatch else { return false }
+            let frame = window.frame
+            return landscape ? frame.width > frame.height : frame.height > frame.width
+        }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: nil)], timeout: timeout),
+            .completed,
+            landscape ? "Nine-ball scoreboard did not rotate to landscape" : "Nine-ball scoreboard did not rotate to portrait"
+        )
+        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+    }
+
+    private func qaNineBallWaitOpeningBreakerAndConfirm() {
+        XCTAssertTrue(qaWait("nine_opening_breaker_dialog", timeout: 8), "Missing opening breaker dialog")
+        let confirm = app.buttons["nine_opening_breaker_confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 4))
+        confirm.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["nine_opening_breaker_dialog"].firstMatch.waitForNonExistence(timeout: 6))
+    }
+
+    private func qaNineBallOpenMenu() -> Bool {
+        let dialog = app.descendants(matching: .any)["scoreboard_menu_dialog"]
+        if dialog.exists { return true }
+        let menu = app.buttons["scoreboard_menu_button"]
+        if menu.waitForExistence(timeout: 2), menu.isHittable {
+            menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.96)).tap()
+        }
+        return dialog.waitForExistence(timeout: 3)
+    }
+
+    private func qaNineBallCloseMenu() {
+        let close = app.buttons["scoreboard_menu_close_button"]
+        if close.exists, close.isHittable {
+            close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+        }
+        XCTAssertTrue(app.descendants(matching: .any)["scoreboard_menu_dialog"].waitForNonExistence(timeout: 3))
+    }
+
+    private func qaNineBallMenuTap(_ id: String) -> Bool {
+        let button = app.buttons[id].firstMatch
+        for _ in 0..<5 where !(button.exists && button.isHittable) {
+            app.scrollViews.firstMatch.swipeUp()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        guard button.waitForExistence(timeout: 2), button.isHittable else { return false }
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        return true
+    }
+
+    private func qaNineBallWaitRecordDetail() -> Bool {
+        let close = app.buttons["modal_close_button"].firstMatch
+        let nav = app.navigationBars["比赛详情"].firstMatch
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline {
+            if close.exists || nav.exists { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        return false
+    }
+
+    private func qaNineBallFinishViaMenu(_ confirmName: String) {
+        XCTAssertTrue(qaNineBallOpenMenu(), "Menu did not open")
+        let finish = app.buttons["scoreboard_menu_action_endGame"].firstMatch
+        for _ in 0..<5 where !(finish.exists && finish.isHittable) {
+            app.scrollViews.firstMatch.swipeUp()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        XCTAssertTrue(finish.waitForExistence(timeout: 3), "Missing endGame menu item")
+        finish.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        UITestScreenshotStore.capture(app, name: confirmName, testCase: self, settleNanoseconds: 50_000_000)
+        if finish.exists { finish.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        for _ in 0..<3 where !qaWait("game_over_dialog", timeout: 0.8) {
+            if finish.exists { finish.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        XCTAssertTrue(qaWait("game_over_dialog", timeout: 5), "Game over dialog did not appear")
+    }
+
+    func testQANineBallSetupVariants() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        XCTAssertTrue(qaNineBallOpenSetup())
+        // 民间追分：2 / 3 / 4 人（逐杆记录关闭 = 只记分）
+        qaSelectNineBallSetup(family: "民间追分", count: 2)
+        snap("qa_nineball_setup_folk_2p_shot_off")
+        XCTAssertTrue(qaTapID("nine_ball_player_count_3"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        snap("qa_nineball_setup_folk_3p_shot_off")
+        XCTAssertTrue(qaTapID("nine_ball_player_count_4"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        snap("qa_nineball_setup_folk_4p_shot_off")
+        XCTAssertTrue(qaTapID("nine_ball_player_count_2"))
+
+        // 事件分值（分值与开球）：折叠 / 展开
+        scrollUntilExists(identifier: "nine_ball_adjust")
+        snap("qa_nineball_setup_folk_points_collapsed")
+        XCTAssertTrue(qaTapID("nine_ball_adjust"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        if app.scrollViews.firstMatch.exists {
+            app.scrollViews.firstMatch.swipeUp()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        }
+        snap("qa_nineball_setup_folk_points_expanded")
+        if !qaTapID("nine_ball_adjust", timeout: 1), app.scrollViews.firstMatch.exists {
+            app.scrollViews.firstMatch.swipeDown()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+            qaTapID("nine_ball_adjust", timeout: 2)
+        }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+
+        // 开启逐杆记录：4 球 / 6 球 / 9 球
+        qaSetNineBallShotTracking(true)
+        XCTAssertTrue(app.buttons["nine_ball_shot_size_9"].waitForExistence(timeout: 4))
+        snap("qa_nineball_setup_folk_shot_on_9")
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_4"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        snap("qa_nineball_setup_folk_shot_on_4")
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_6"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        snap("qa_nineball_setup_folk_shot_on_6")
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_9"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        snap("qa_nineball_setup_folk_shot_on_9_selected")
+        qaSetNineBallShotTracking(false)
+
+        // 玩法说明（赛制说明）
+        let help = app.buttons["nine_ball_setup_help"]
+        XCTAssertTrue(help.waitForExistence(timeout: 3), "Missing setup help")
+        help.tap()
+        XCTAssertTrue(app.navigationBars["赛制说明"].waitForExistence(timeout: 6))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        snap("qa_nineball_rules_guide")
+        app.buttons["完成"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["赛制说明"].waitForNonExistence(timeout: 5))
+    }
+
+    func testQANineBallOtherFamiliesSetup() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        XCTAssertTrue(qaNineBallOpenSetup())
+        // 叠分：2 / 3 / 4 人 + 事件分值展开
+        qaSelectNineBallSetup(family: "叠分", count: 2)
+        snap("qa_nineball_setup_classic_2p")
+        XCTAssertTrue(qaTapID("nine_ball_player_count_3"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        snap("qa_nineball_setup_classic_3p")
+        XCTAssertTrue(qaTapID("nine_ball_player_count_4"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        snap("qa_nineball_setup_classic_4p")
+        XCTAssertTrue(qaTapID("nine_ball_player_count_2"))
+        scrollUntilExists(identifier: "nine_ball_adjust")
+        XCTAssertTrue(qaTapID("nine_ball_adjust"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        if app.scrollViews.firstMatch.exists {
+            app.scrollViews.firstMatch.swipeUp()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        }
+        snap("qa_nineball_setup_classic_points_expanded")
+
+        // 比赛积分：2 人 + 事件分值展开
+        XCTAssertTrue(qaNineBallOpenSetup())
+        qaSelectNineBallSetup(family: "比赛积分", count: nil)
+        snap("qa_nineball_setup_tournament_2p")
+        scrollUntilExists(identifier: "nine_ball_adjust")
+        XCTAssertTrue(qaTapID("nine_ball_adjust"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        if app.scrollViews.firstMatch.exists {
+            app.scrollViews.firstMatch.swipeUp()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        }
+        snap("qa_nineball_setup_tournament_points_expanded")
+    }
+
+    func testQANineBallShotLifecycle() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        XCTAssertTrue(qaNineBallOpenSetup(introSeen: false))
+        qaSelectNineBallSetup(family: "民间追分", count: 2)
+        qaSetNineBallShotTracking(true)
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_9"))
+        snap("qa_nineball_shot_setup_9ball")
+        XCTAssertTrue(tapStart())
+
+        // 操作说明（球杆标记说明）→ 首局开球人选择
+        let ack = app.buttons["nine_ball_breaker_intro_ack"]
+        XCTAssertTrue(ack.waitForExistence(timeout: 10), "Missing breaker intro")
+        snap("qa_nineball_shot_breaker_intro")
+        ack.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(qaWait("nine_opening_breaker_dialog", timeout: 8), "Missing opening breaker dialog")
+        snap("qa_nineball_shot_opening_breaker")
+        let confirmBreaker = app.buttons["nine_opening_breaker_confirm"]
+        XCTAssertTrue(confirmBreaker.waitForExistence(timeout: 4))
+        confirmBreaker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["nine_opening_breaker_dialog"].firstMatch.waitForNonExistence(timeout: 6))
+
+        qaNineBallWaitOrientation(landscape: true)
+        let ball1 = app.buttons["nine_shot_ball_1"]
+        XCTAssertTrue(ball1.waitForExistence(timeout: 12), "Shot panel did not open")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_nineball_shot_board_landscape")
+
+        // 选球 → 取消 / 确认
+        ball1.tap()
+        XCTAssertTrue(app.buttons["nine_shot_ok"].waitForExistence(timeout: 4))
+        snap("qa_nineball_shot_selected")
+        app.buttons["nine_shot_cancel"].tap()
+        XCTAssertTrue(app.buttons["nine_shot_miss"].waitForExistence(timeout: 4))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        snap("qa_nineball_shot_selection_cancelled")
+        ball1.tap()
+        XCTAssertTrue(app.buttons["nine_shot_ok"].waitForExistence(timeout: 4))
+        app.buttons["nine_shot_ok"].tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        snap("qa_nineball_shot_confirmed")
+
+        // 犯规弹窗
+        XCTAssertTrue(qaTapID("nine_shot_foul"))
+        XCTAssertTrue(qaWait("nine_ball_penalty_dialog", timeout: 5), "Missing penalty dialog")
+        snap("qa_nineball_shot_foul_dialog")
+        let cancelPenalty = app.buttons.matching(NSPredicate(format: "label == %@", "取消")).firstMatch
+        XCTAssertTrue(cancelPenalty.waitForExistence(timeout: 3))
+        cancelPenalty.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["nine_ball_penalty_dialog"].waitForNonExistence(timeout: 4))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+
+        // 更正持杆人
+        let score1 = app.staticTexts["nine_shot_score_1"]
+        XCTAssertTrue(score1.waitForExistence(timeout: 3))
+        score1.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["nine_shot_correct_1"].waitForExistence(timeout: 4), "Missing correct-turn overlay")
+        snap("qa_nineball_shot_correct_turn_dialog")
+        app.buttons["nine_shot_correct_1"].tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_nineball_shot_after_correct_turn")
+
+        // 换手（未进）
+        XCTAssertTrue(app.buttons["nine_shot_miss"].waitForExistence(timeout: 3))
+        app.buttons["nine_shot_miss"].tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_nineball_shot_after_miss")
+
+        // 让杆
+        let handoff = app.buttons["nine_shot_handoff"]
+        XCTAssertTrue(handoff.waitForExistence(timeout: 3), "Missing handoff button")
+        handoff.tap()
+        XCTAssertTrue(qaWait("nine_ball_transfer_dialog", timeout: 4), "Missing handoff confirmation")
+        snap("qa_nineball_shot_handoff_dialog")
+        qaNineBallConfirmTransfer()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_nineball_shot_after_handoff")
+
+        // 菜单
+        XCTAssertTrue(qaNineBallOpenMenu(), "Menu did not open")
+        snap("qa_nineball_shot_menu")
+        qaNineBallCloseMenu()
+
+        // 返回确认（再按一次退出 toast）
+        let back = app.buttons["scoreboard_back_button"]
+        if !back.exists || !back.isHittable {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.96)).tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        }
+        XCTAssertTrue(back.waitForExistence(timeout: 3))
+        back.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        snap("qa_nineball_shot_back_confirm", settle: 0.15)
+        RunLoop.current.run(until: Date().addingTimeInterval(2.3))
+
+        // 局末：选 9 号 → 本局结算确认 → 局末状态
+        let ball9 = app.buttons["nine_shot_ball_9"]
+        XCTAssertTrue(ball9.waitForExistence(timeout: 4))
+        ball9.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["nine_shot_ok"].waitForExistence(timeout: 4))
+        app.buttons["nine_shot_ok"].tap()
+        XCTAssertTrue(qaWait("nine_ball_transfer_dialog", timeout: 4), "Missing win confirmation")
+        snap("qa_nineball_shot_win_confirm")
+        qaNineBallConfirmTransfer()
+        XCTAssertTrue(qaWait("nine_shot_rack_winner", timeout: 6), "Missing completed rack state")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_nineball_shot_rack_end")
+
+        // 结束确认 → 整场结算
+        XCTAssertTrue(qaTapID("nine_shot_finish"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        snap("qa_nineball_shot_finish_confirm")
+        let confirmFinish = app.buttons.matching(NSPredicate(format: "label == %@", "确认")).firstMatch
+        XCTAssertTrue(confirmFinish.waitForExistence(timeout: 3))
+        confirmFinish.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(qaWait("game_over_dialog", timeout: 6), "Missing game over dialog")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        snap("qa_nineball_shot_game_over")
+
+        // 记录详情
+        app.buttons["game_over_action_records"].tap()
+        XCTAssertTrue(qaNineBallWaitRecordDetail(), "Missing record detail page")
+        RunLoop.current.run(until: Date().addingTimeInterval(1.4))
+        snap("qa_nineball_shot_record_detail", settle: 0.8)
+    }
+
+    func testQANineBallShotThreePlayerPortrait() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        XCTAssertTrue(qaNineBallOpenSetup())
+        qaSelectNineBallSetup(family: "民间追分", count: 3)
+        qaSetNineBallShotTracking(true)
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_9"))
+        snap("qa_nineball_setup_folk_3p_shot_on")
+        XCTAssertTrue(tapStart())
+        qaNineBallWaitOpeningBreakerAndConfirm()
+        qaNineBallWaitOrientation(landscape: true)
+        XCTAssertTrue(app.buttons["nine_shot_ball_1"].waitForExistence(timeout: 12))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_nineball_shot_board_3p_landscape")
+
+        XCTAssertTrue(qaNineBallOpenMenu())
+        XCTAssertTrue(qaNineBallMenuTap("scoreboard_menu_action_layout"), "Missing layout action")
+        qaNineBallWaitOrientation(landscape: false, timeout: 20)
+        RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+        let ball1 = app.buttons["nine_shot_ball_1"]
+        XCTAssertTrue(ball1.waitForExistence(timeout: 5), "Portrait shot panel missing")
+        snap("qa_nineball_shot_board_3p_portrait")
+
+        ball1.tap()
+        XCTAssertTrue(app.buttons["nine_shot_ok"].waitForExistence(timeout: 4))
+        snap("qa_nineball_shot_selected_3p_portrait")
+        app.buttons["nine_shot_cancel"].tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+
+        XCTAssertTrue(qaTapID("nine_shot_foul"))
+        XCTAssertTrue(qaWait("nine_ball_penalty_dialog", timeout: 5))
+        snap("qa_nineball_shot_foul_dialog_3p_portrait")
+    }
+
+    func testQANineBallSimpleScoreLifecycle() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        XCTAssertTrue(qaNineBallOpenSetup())
+        qaSelectNineBallSetup(family: "民间追分", count: 2)
+        snap("qa_nineball_simple_setup")
+        qaSetNineBallShotTracking(false)
+        XCTAssertTrue(tapStart())
+        qaNineBallWaitOpeningBreakerAndConfirm()
+        qaNineBallWaitOrientation(landscape: true)
+        let p0 = app.descendants(matching: .any)["nine_ball_player_0_tile"].firstMatch
+        XCTAssertTrue(p0.waitForExistence(timeout: 12), "Simple scoreboard did not open")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_nineball_simple_board")
+
+        // 加分（普胜）弹窗与确认后
+        qaNineBallTapPlayerColumn(0, count: 2)
+        XCTAssertTrue(qaWait("nine_ball_action_dialog", timeout: 4), "Missing action dialog")
+        snap("qa_nineball_simple_action_dialog")
+        XCTAssertTrue(qaTapID("nine_ball_action_normal_win"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_nineball_simple_after_win")
+
+        // 犯规
+        let p1 = app.descendants(matching: .any)["nine_ball_player_1_tile"].firstMatch
+        XCTAssertTrue(p1.waitForExistence(timeout: 5))
+        qaNineBallTapPlayerColumn(1, count: 2)
+        XCTAssertTrue(qaWait("nine_ball_action_dialog", timeout: 4))
+        XCTAssertTrue(qaTapID("nine_ball_action_foul"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_nineball_simple_after_foul")
+
+        // 换手（让杆）
+        qaNineBallTapPlayerColumn(0, count: 2)
+        XCTAssertTrue(qaWait("nine_ball_action_dialog", timeout: 4))
+        XCTAssertTrue(qaTapID("nine_ball_action_handoff"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_nineball_simple_after_handoff")
+
+        // 撤销
+        XCTAssertTrue(qaNineBallOpenMenu())
+        XCTAssertTrue(qaNineBallMenuTap("scoreboard_menu_action_undo"), "Missing undo item")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        snap("qa_nineball_simple_after_undo", settle: 0.2)
+        qaNineBallCloseMenu()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+
+        // 结束确认 → 整场结算
+        qaNineBallFinishViaMenu("qa_nineball_simple_finish_confirm")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        snap("qa_nineball_simple_game_over")
+
+        // 记录详情
+        app.buttons["game_over_action_records"].tap()
+        XCTAssertTrue(qaNineBallWaitRecordDetail(), "Missing record detail page")
+        RunLoop.current.run(until: Date().addingTimeInterval(1.4))
+        snap("qa_nineball_simple_record_detail", settle: 0.8)
+    }
+
+    func testQANineBallClassicLifecycle() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        XCTAssertTrue(qaNineBallOpenSetup())
+        let classic = app.buttons["叠分"].firstMatch
+        XCTAssertTrue(classic.waitForExistence(timeout: 3))
+        classic.tap()
+        XCTAssertTrue(qaWait("nine_ball_classic_note", timeout: 4))
+        XCTAssertTrue(qaTapID("nine_ball_player_count_2"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        snap("qa_nineball_classic_setup")
+        XCTAssertTrue(tapStart())
+        qaNineBallWaitOrientation(landscape: true)
+        let p0 = app.descendants(matching: .any)["nine_ball_player_0_tile"].firstMatch
+        XCTAssertTrue(p0.waitForExistence(timeout: 12), "Classic scoreboard did not open")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_nineball_classic_board")
+
+        // 加分（普胜）弹窗与确认后
+        qaNineBallTapPlayerColumn(0, count: 2)
+        XCTAssertTrue(qaWait("nine_ball_action_dialog", timeout: 4), "Missing action dialog")
+        snap("qa_nineball_classic_action_dialog")
+        XCTAssertTrue(qaTapID("nine_ball_action_normal_win"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_nineball_classic_after_win")
+
+        // 犯规
+        let p1 = app.descendants(matching: .any)["nine_ball_player_1_tile"].firstMatch
+        XCTAssertTrue(p1.waitForExistence(timeout: 5))
+        qaNineBallTapPlayerColumn(1, count: 2)
+        XCTAssertTrue(qaWait("nine_ball_action_dialog", timeout: 4))
+        XCTAssertTrue(qaTapID("nine_ball_action_foul"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_nineball_classic_after_foul")
+
+        // 自由球（叠分模式无“让杆”入口，以自由球覆盖换种类操作）
+        qaNineBallTapPlayerColumn(0, count: 2)
+        XCTAssertTrue(qaWait("nine_ball_action_dialog", timeout: 4))
+        XCTAssertTrue(qaTapID("nine_ball_action_ball_in_hand"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        snap("qa_nineball_classic_after_ball_in_hand")
+
+        // 结束确认 → 整场结算
+        qaNineBallFinishViaMenu("qa_nineball_classic_finish_confirm")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        snap("qa_nineball_classic_game_over")
+
+        // 记录详情
+        app.buttons["game_over_action_records"].tap()
+        XCTAssertTrue(qaNineBallWaitRecordDetail(), "Missing record detail page")
+        RunLoop.current.run(until: Date().addingTimeInterval(1.4))
+        snap("qa_nineball_classic_record_detail", settle: 0.8)
+    }
+
+    // MARK: - QA v2 setup variants
+
+    func testQANineBallSetupV2() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+
+        // 民间追分 2人 · 不开球（只记分）
+        XCTAssertTrue(qaNineBallOpenSetup())
+        qaSelectNineBallSetup(family: "民间追分", count: 2)
+        let form = app.scrollViews.firstMatch
+        snap("setup-folk-2-noshot")
+
+        // 民间追分 3人 · 逐杆九球（折叠）
+        XCTAssertTrue(qaTapID("nine_ball_player_count_3"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        qaSetNineBallShotTracking(true)
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_9"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        for _ in 0..<6 where form.exists {
+            form.swipeDown()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        snap("setup-folk-3-shot9-collapsed")
+
+        // 展开：顶部 / 中段 / 底部
+        XCTAssertTrue(qaTapID("nine_ball_adjust"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        for _ in 0..<6 where form.exists {
+            form.swipeDown()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        snap("setup-folk-3-shot9-expanded-top")
+        if form.exists { form.swipeUp(); RunLoop.current.run(until: Date().addingTimeInterval(0.3)) }
+        snap("setup-folk-3-shot9-expanded-mid")
+        if form.exists { form.swipeUp(); RunLoop.current.run(until: Date().addingTimeInterval(0.3)) }
+        snap("setup-folk-3-shot9-expanded-bottom")
+
+        // 2人 4/6/9 球；3人 4/6；4人 9球
+        XCTAssertTrue(qaNineBallOpenSetup())
+        qaSelectNineBallSetup(family: "民间追分", count: 2)
+        qaSetNineBallShotTracking(true)
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_4")); RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        snap("setup-folk-2-shot4")
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_6")); RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        snap("setup-folk-2-shot6")
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_9")); RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        snap("setup-folk-2-shot9")
+
+        XCTAssertTrue(qaTapID("nine_ball_player_count_3")); RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_4")); RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        snap("setup-folk-3-shot4")
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_6")); RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        snap("setup-folk-3-shot6")
+
+        XCTAssertTrue(qaTapID("nine_ball_player_count_4")); RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_9")); RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        snap("setup-folk-4-shot9")
+
+        // 叠分 2/3/4 + 展开顶/底
+        XCTAssertTrue(qaNineBallOpenSetup())
+        qaSelectNineBallSetup(family: "叠分", count: 2)
+        snap("setup-classic-2")
+        XCTAssertTrue(qaTapID("nine_ball_player_count_3")); RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        snap("setup-classic-3")
+        XCTAssertTrue(qaTapID("nine_ball_player_count_4")); RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        snap("setup-classic-4")
+        XCTAssertTrue(qaTapID("nine_ball_player_count_2")); RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        scrollUntilExists(identifier: "nine_ball_adjust")
+        XCTAssertTrue(qaTapID("nine_ball_adjust"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        let cform = app.scrollViews.firstMatch
+        for _ in 0..<6 where cform.exists {
+            cform.swipeDown()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        snap("setup-classic-4-expanded-top")
+        if cform.exists { cform.swipeUp(); RunLoop.current.run(until: Date().addingTimeInterval(0.3)); cform.swipeUp(); RunLoop.current.run(until: Date().addingTimeInterval(0.3)) }
+        snap("setup-classic-4-expanded-bottom")
+
+        // 比赛积分 2人 + 展开顶/底 + 总局数问号说明弹窗
+        XCTAssertTrue(qaNineBallOpenSetup())
+        qaSelectNineBallSetup(family: "比赛积分", count: nil)
+        snap("setup-tournament-2")
+        scrollUntilExists(identifier: "nine_ball_adjust")
+        XCTAssertTrue(qaTapID("nine_ball_adjust"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        let tform = app.scrollViews.firstMatch
+        for _ in 0..<6 where tform.exists {
+            tform.swipeDown()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        snap("setup-tournament-2-expanded-top")
+        if tform.exists { tform.swipeUp(); RunLoop.current.run(until: Date().addingTimeInterval(0.3)); tform.swipeUp(); RunLoop.current.run(until: Date().addingTimeInterval(0.3)) }
+        snap("setup-tournament-2-expanded-bottom")
+        let racksHelp = app.buttons["nine_ball_racks_help"]
+        XCTAssertTrue(racksHelp.waitForExistence(timeout: 3), "Missing racks help")
+        racksHelp.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        snap("setup-total-racks-help")
+        // 问号说明已改成锚定气泡（SystemHelpButton，与五人制足球「半场时长」一致），
+        // 不再有「知道了」按钮；点气泡外空白处关闭。
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+
+        // 赛制说明弹窗（顶部 + 滚动底部）
+        XCTAssertTrue(qaNineBallOpenSetup())
+        let help = app.buttons["nine_ball_setup_help"]
+        XCTAssertTrue(help.waitForExistence(timeout: 3), "Missing setup help")
+        help.tap()
+        XCTAssertTrue(app.navigationBars["赛制说明"].waitForExistence(timeout: 6), "Missing rules sheet")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        snap("setup-rules")
+        let rform = app.scrollViews.firstMatch
+        if rform.exists { rform.swipeUp(); RunLoop.current.run(until: Date().addingTimeInterval(0.4)) }
+        snap("setup-rules-bottom")
+        app.buttons["完成"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["赛制说明"].waitForNonExistence(timeout: 5))
+    }
+
+    // MARK: - QA diagnostic (nine-ball shot toggle hitability)
+
+    func testQANineBallDiagnoseShotToggle() {
+        continueAfterFailure = false
+        defer { app?.terminate() }
+        XCTAssertTrue(qaNineBallOpenSetup())
+        let card = app.descendants(matching: .any)["nine_ball_shot_setting"].firstMatch
+        let sw = app.switches["nine_ball_shot_enabled"].firstMatch
+        let swAny = app.descendants(matching: .any)["nine_ball_shot_enabled"].firstMatch
+        for el in [card, sw, swAny] {
+            print("DIAG nineball exists=\(el.exists) frame=\(el.frame) hittable=\(el.isHittable) value=\(el.value as? String ?? "nil") label=\(el.label) type=\(el.elementType.rawValue)")
+        }
+        let children = card.children(matching: .any)
+        let n = children.count
+        print("DIAG card children count=\(n)")
+        for i in 0..<n {
+            let c = children.element(boundBy: i)
+            print("DIAG child[\(i)] frame=\(c.frame) hittable=\(c.isHittable) label=\(c.label) type=\(c.elementType.rawValue) value=\(c.value as? String ?? "nil")")
+        }
+        snap("qa_nineball_diag_toggle")
+    }
+
+    // MARK: - QA v3 opener + confirm dialog clean capture
+
+    func testQANineBallOpenerConfirmV3() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+
+        XCTAssertTrue(qaNineBallOpenSetup(introSeen: false))
+        qaSelectNineBallSetup(family: "民间追分", count: 2)
+        qaSetNineBallShotTracking(true)
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_9"))
+        XCTAssertTrue(tapStart())
+
+        // 开球杆说明 → 首局开球人选择
+        let ack = app.buttons["nine_ball_breaker_intro_ack"]
+        XCTAssertTrue(ack.waitForExistence(timeout: 10), "Missing breaker intro")
+        ack.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+
+        // 等弹窗存在、设备方向稳定为横屏、动画结束后再多等 1.8s 再截图
+        XCTAssertTrue(qaWait("nine_opening_breaker_dialog", timeout: 8), "Missing opener dialog")
+        qaNineBallWaitOrientation(landscape: true)
+        RunLoop.current.run(until: Date().addingTimeInterval(1.8))
+        snap("shot-opener")
+
+        let opener = app.descendants(matching: .any)["nine_opening_breaker_dialog"].firstMatch
+        print("DIAG V3 opener exists=\(opener.exists) frame=\(opener.frame) hittable=\(opener.isHittable)")
+        for id in ["nine_opening_breaker_close", "scoreboard_close", "modal_close_button"] {
+            let c = app.buttons[id].firstMatch
+            if c.exists { print("DIAG V3 opener close[\(id)] frame=\(c.frame) hittable=\(c.isHittable) label=\(c.label)") }
+        }
+        let openerButtons = app.buttons.matching(NSPredicate(format: "label IN %@", ["玩家一", "玩家二", "随机选一人", "确定"]))
+        var openerLabels: [String] = []
+        for i in 0..<openerButtons.count { openerLabels.append(openerButtons.element(boundBy: i).label) }
+        print("DIAG V3 opener buttons=\(openerLabels)")
+
+        // 确认开球人
+        let confirmBreaker = app.buttons["nine_opening_breaker_confirm"]
+        XCTAssertTrue(confirmBreaker.waitForExistence(timeout: 4))
+        confirmBreaker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["nine_opening_breaker_dialog"].firstMatch.waitForNonExistence(timeout: 6))
+
+        // 选球（1 号）→ 三按钮底部行（犯规 / 确认本杆 / 取消）
+        let ball1 = app.buttons["nine_shot_ball_1"]
+        XCTAssertTrue(ball1.waitForExistence(timeout: 12), "Shot panel did not open")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        ball1.tap()
+        XCTAssertTrue(app.buttons["nine_shot_ok"].waitForExistence(timeout: 4))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        snap("shot-ball-confirm")
+
+        var footer: [String] = []
+        for id in ["nine_shot_foul", "nine_shot_ok", "nine_shot_cancel"] {
+            let b = app.buttons[id].firstMatch
+            if b.exists { footer.append("\(id):\(b.label)") }
+        }
+        print("DIAG V3 footer buttons=\(footer)")
+
+        // 取消选球，避免直接记 1 号；二级确认弹窗仅在打进 9 号时弹出
+        app.buttons["nine_shot_cancel"].tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+
+        // 选 9 号 → 点「确认本杆」→ 二级确认弹窗
+        let ball9 = app.buttons["nine_shot_ball_9"]
+        XCTAssertTrue(ball9.waitForExistence(timeout: 4), "Missing ball 9")
+        ball9.tap()
+        XCTAssertTrue(app.buttons["nine_shot_ok"].waitForExistence(timeout: 4))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        app.buttons["nine_shot_ok"].tap()
+        XCTAssertTrue(qaWait("nine_ball_transfer_dialog", timeout: 5), "Missing confirm overlay")
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        snap("shot-confirm-dialog-landscape")
+
+        let overlay = app.descendants(matching: .any)["nine_ball_transfer_dialog"].firstMatch
+        print("DIAG V3 overlay exists=\(overlay.exists) frame=\(overlay.frame) hittable=\(overlay.isHittable)")
+        let back = app.buttons["scoreboard_back_button"].firstMatch
+        let menu = app.buttons["scoreboard_menu_button"].firstMatch
+        print("DIAG V3 overlay back=\(back.exists) hittable=\(back.isHittable) frame=\(back.frame) menu=\(menu.exists) hittable=\(menu.isHittable) frame=\(menu.frame)")
+        // 运行时二级弹窗按钮标识符被外层容器覆盖，按文案定位：取消 / 确认…
+        let cancelBtn = app.buttons.matching(NSPredicate(format: "label == %@", "取消")).firstMatch
+        let confirmBtn = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "确认")).firstMatch
+        print("DIAG V3 overlay cancel=\(cancelBtn.exists) label=\(cancelBtn.label) frame=\(cancelBtn.frame) confirm=\(confirmBtn.exists) label=\(confirmBtn.label) frame=\(confirmBtn.frame)")
+
+        // 提交本杆（二级弹窗确认按钮，按文案定位）
+        XCTAssertTrue(confirmBtn.waitForExistence(timeout: 3), "Missing overlay confirm")
+        confirmBtn.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+
+        // 撤销上一步
+        let undo = app.buttons["nine_shot_undo"]
+        if undo.waitForExistence(timeout: 3) {
+            undo.tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+            snap("shot-undo")
+        }
+
+        // 结束本场 → 整场结算 → 记录明细
+        qaNineBallFinishViaMenu("shot-end-confirm")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        snap("shot-result")
+        app.buttons["game_over_action_records"].tap()
+        if qaNineBallWaitRecordDetail() {
+            RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+            snap("shot-detail")
+            let seg = app.segmentedControls.buttons["明细"]
+            if seg.waitForExistence(timeout: 3) {
+                seg.tap()
+                RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+                snap("shot-detail-breakdown")
+            }
+        }
+    }
+
+    // MARK: - QA v3 result rack + record detail (no undo, keep the pot)
+
+    func testQANineBallResultRackV3() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        XCTAssertTrue(qaNineBallOpenSetup(introSeen: false))
+        qaSelectNineBallSetup(family: "民间追分", count: 2)
+        qaSetNineBallShotTracking(true)
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_9"))
+        XCTAssertTrue(tapStart())
+
+        let ack = app.buttons["nine_ball_breaker_intro_ack"]
+        XCTAssertTrue(ack.waitForExistence(timeout: 10), "Missing breaker intro")
+        ack.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        qaNineBallWaitOpeningBreakerAndConfirm()
+        qaNineBallWaitOrientation(landscape: true)
+
+        let ball9 = app.buttons["nine_shot_ball_9"]
+        XCTAssertTrue(ball9.waitForExistence(timeout: 12), "Shot panel did not open")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+        ball9.tap()
+        XCTAssertTrue(app.buttons["nine_shot_ok"].waitForExistence(timeout: 4))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        app.buttons["nine_shot_ok"].tap()
+        XCTAssertTrue(qaWait("nine_ball_transfer_dialog", timeout: 5), "Missing confirm overlay")
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        let confirmBtn = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "确认")).firstMatch
+        XCTAssertTrue(confirmBtn.waitForExistence(timeout: 3), "Missing overlay confirm")
+        confirmBtn.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+
+        // 结束本场 → 整场结算（已记录进九，不撤销）
+        qaNineBallFinishViaMenu("shot-end-confirm")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        snap("shot-result-rack")
+        app.buttons["game_over_action_records"].tap()
+        if qaNineBallWaitRecordDetail() {
+            RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+            snap("shot-detail-rack")
+            let seg = app.segmentedControls.buttons["明细"]
+            if seg.waitForExistence(timeout: 3) {
+                seg.tap()
+                RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+                snap("shot-detail-rack-breakdown")
+            }
+        }
+    }
+
+    // MARK: - QA v2 portrait panels: 只记分 / 叠分
+
+    func testQANineBallNrClassicPortraitV2() {
+        continueAfterFailure = true
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+
+        // ---------- 只记分（民间追分 2人 · 逐杆关闭）竖屏 ----------
+        XCTAssertTrue(qaNineBallOpenSetup())
+        qaSelectNineBallSetup(family: "民间追分", count: 2)
+        qaSetNineBallShotTracking(false)
+        XCTAssertTrue(tapStart())
+        qaNineBallWaitOpeningBreakerAndConfirm()
+        qaNineBallWaitOrientation(landscape: true)
+        if qaNineBallOpenMenu() {
+            _ = qaNineBallMenuTap("scoreboard_menu_action_layout")
+            qaNineBallWaitOrientation(landscape: false, timeout: 20)
+            RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        }
+        snap("nr-board")
+
+        qaNineBallTapPlayerColumn(0, count: 2)
+        if qaWait("nine_ball_action_dialog", timeout: 4) {
+            snap("nr-add")
+            _ = qaTapID("nine_ball_action_normal_win")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+            snap("nr-after-add")
+        }
+        qaNineBallTapPlayerColumn(1, count: 2)
+        if qaWait("nine_ball_action_dialog", timeout: 4) {
+            _ = qaTapID("nine_ball_action_foul")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+            snap("nr-after-foul")
+        }
+        qaNineBallTapPlayerColumn(0, count: 2)
+        if qaWait("nine_ball_action_dialog", timeout: 4) {
+            snap("nr-handover-panel")
+            _ = qaTapID("nine_ball_action_handoff")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+            snap("nr-after-handover")
+        }
+        if qaNineBallOpenMenu() {
+            _ = qaNineBallMenuTap("scoreboard_menu_action_undo")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+            snap("nr-undo")
+            qaNineBallCloseMenu()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        }
+        qaNineBallFinishViaMenu("nr-end-confirm")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        snap("nr-result")
+        app.buttons["game_over_action_records"].tap()
+        if qaNineBallWaitRecordDetail() {
+            RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+            snap("nr-detail")
+            let detailSeg = app.segmentedControls.buttons["明细"]
+            if detailSeg.waitForExistence(timeout: 3) {
+                detailSeg.tap()
+                RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+                snap("nr-detail-breakdown")
+            }
+        }
+
+        // ---------- 叠分（2人）竖屏 ----------
+        XCTAssertTrue(qaNineBallOpenSetup())
+        let classic = app.buttons["叠分"].firstMatch
+        if classic.waitForExistence(timeout: 3) {
+            classic.tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        }
+        XCTAssertTrue(qaTapID("nine_ball_player_count_2"))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        XCTAssertTrue(tapStart())
+        qaNineBallWaitOrientation(landscape: true)
+        if qaNineBallOpenMenu() {
+            _ = qaNineBallMenuTap("scoreboard_menu_action_layout")
+            qaNineBallWaitOrientation(landscape: false, timeout: 20)
+            RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        }
+        snap("classic-board")
+        qaNineBallTapPlayerColumn(0, count: 2)
+        if qaWait("nine_ball_action_dialog", timeout: 4) {
+            snap("classic-add")
+            _ = qaTapID("nine_ball_action_normal_win")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+            snap("classic-after-add")
+        }
+        qaNineBallTapPlayerColumn(1, count: 2)
+        if qaWait("nine_ball_action_dialog", timeout: 4) {
+            snap("classic-foul-panel")
+            _ = qaTapID("nine_ball_action_foul")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+            snap("classic-after-foul")
+        }
+        qaNineBallTapPlayerColumn(0, count: 2)
+        if qaWait("nine_ball_action_dialog", timeout: 4) {
+            // 叠分无让杆入口，以自由球覆盖换种类操作
+            _ = qaTapID("nine_ball_action_ball_in_hand")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+            snap("classic-after-handover")
+        }
+        qaNineBallFinishViaMenu("classic-end-confirm")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        snap("classic-result")
+        app.buttons["game_over_action_records"].tap()
+        if qaNineBallWaitRecordDetail() {
+            RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+            snap("classic-detail")
+            let detailSeg = app.segmentedControls.buttons["明细"]
+            if detailSeg.waitForExistence(timeout: 3) {
+                detailSeg.tap()
+                RunLoop.current.run(until: Date().addingTimeInterval(0.9))
+                snap("classic-detail-breakdown")
+            }
+        }
+    }
+
     private func writeManifest(count: Int) {
         let listing = ((try? FileManager.default.contentsOfDirectory(atPath: UITestScreenshotStore.outputDirectory.path)) ?? [])
             .filter { $0.hasSuffix(".png") }

@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Kesinti";
+"trio_foul_regular_desc" = "Normal oyuncu değişimi, ek koşul yok";
+"trio_foul_free_desc" = "Sıradaki oyuncu düzler / çizgililer diyebilir";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "Beyaz top cepte / masa dışında";
+"npen_balls" = "Cebe giren toplar";
+"npen_reason_title" = "Faul türü (isteğe bağlı)";
+"npen_reason_break" = "Açılışta faul";
+"npen_reason_wrong" = "Yanlış top";
+"npen_reason_rail" = "Bant yok / kaçırma";
+"npen_reason_handoff" = "Başarısız devir";
+"npen_reason_defense" = "Savunma faulü";
+"npen_reason_push" = "Çift vuruş / itme";
+"npen_reason_offtable" = "Top masanın dışında";
+"npen_reasons_more" = "Daha Fazla";
+"npen_reasons_less" = "Daha az";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Oyuncu 3";
 "three_pool_names_must_be_distinct" = "Yinelenen Adlar";
 "nine_ball_default_player_four" = "Oyuncu 4";
+"nine_ball_classic_setup_note" = "Sayı yapan puan kazanır; rakibin skoru değişmez";

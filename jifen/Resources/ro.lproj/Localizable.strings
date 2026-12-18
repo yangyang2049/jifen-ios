@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Penalizare";
+"trio_foul_regular_desc" = "Schimb obișnuit de jucător, fără condiții suplimentare";
+"trio_foul_free_desc" = "Următorul jucător poate alege pline / dungi";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "Bila albă în buzunar / în afara mesei";
+"npen_balls" = "Bile trimise în buzunare";
+"npen_reason_title" = "Tipul de fault (opțional)";
+"npen_reason_break" = "Fault la spargere";
+"npen_reason_wrong" = "Bilă greșită";
+"npen_reason_rail" = "Fără bandă / ratare";
+"npen_reason_handoff" = "Predare eșuată";
+"npen_reason_defense" = "Fault de apărare";
+"npen_reason_push" = "Lovitură dublă / împingere";
+"npen_reason_offtable" = "Bilă în afara mesei";
+"npen_reasons_more" = "Mai multe";
+"npen_reasons_less" = "Mai puțin";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Jucător 3";
 "three_pool_names_must_be_distinct" = "Nume duplicate";
 "nine_ball_default_player_four" = "Jucător 4";
+"nine_ball_classic_setup_note" = "Cel care înscrie primește puncte; scorul adversarului rămâne neschimbat";

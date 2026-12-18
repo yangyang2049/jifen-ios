@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Penalty";
+"trio_foul_regular_desc" = "Normal turn change, no extra conditions";
+"trio_foul_free_desc" = "Next player may call solids / stripes";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3796,6 +3799,17 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Cue ball pocketed / off table";
+"npen_balls" = "Balls pocketed";
+"npen_reason_title" = "Foul type (optional)";
+"npen_reason_break" = "Break foul";
+"npen_reason_wrong" = "Wrong ball";
+"npen_reason_rail" = "No rail / miss";
+"npen_reason_handoff" = "Failed handoff";
+"npen_reason_defense" = "Safety foul";
+"npen_reason_push" = "Double hit / push";
+"npen_reason_offtable" = "Ball off table";
+"npen_reasons_more" = "More";
+"npen_reasons_less" = "Less";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Player three";
 "three_pool_names_must_be_distinct" = "Names cannot be duplicated";
 "nine_ball_default_player_four" = "Player four";
+"nine_ball_classic_setup_note" = "Scorer gains; opponent’s score stays unchanged";

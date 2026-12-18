@@ -855,6 +855,17 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(preset.goldenNine, 3)
     }
 
+    func testNineBallPenaltyAmountAllowsZeroOnlyInShotMode() {
+        XCTAssertEqual(NineBallPenaltyAmountPolicy.floor(shot: false), 1)
+        XCTAssertEqual(NineBallPenaltyAmountPolicy.floor(shot: true), 0)
+        XCTAssertEqual(NineBallPenaltyAmountPolicy.amount("0", shot: false), 1)
+        XCTAssertEqual(NineBallPenaltyAmountPolicy.amount("0", shot: true), 0)
+        XCTAssertEqual(NineBallPenaltyAmountPolicy.amount("100", shot: false), 99)
+        XCTAssertEqual(NineBallPenaltyAmountPolicy.amount("100", shot: true), 99)
+        XCTAssertEqual(NineBallPenaltyAmountPolicy.amount("", shot: false), 1)
+        XCTAssertEqual(NineBallPenaltyAmountPolicy.amount("", shot: true), 0)
+    }
+
     func testThreePoolSetupRoundTripKeepsModeNamesAndRules() throws {
         var draft = SportsSetupDraft()
         draft.initialize(

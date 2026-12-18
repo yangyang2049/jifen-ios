@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "جرمانہ";
+"trio_foul_regular_desc" = "باری معمول کے مطابق بدلے گی، کوئی اضافی شرط نہیں";
+"trio_foul_free_desc" = "اگلا کھلاڑی سادہ یا دھاری دار گیندیں منتخب کر سکتا ہے";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "سفید گیند پاکٹ میں / میز سے باہر";
+"npen_balls" = "پاکٹ میں گئی گیندیں";
+"npen_reason_title" = "فاؤل کی قسم (اختیاری)";
+"npen_reason_break" = "بریک فاؤل";
+"npen_reason_wrong" = "غلط گیند";
+"npen_reason_rail" = "کنارے سے نہ ٹکرانا / نشانہ چوکنا";
+"npen_reason_handoff" = "باری منتقل کرنے میں ناکامی";
+"npen_reason_defense" = "دفاعی کھیل کا فاؤل";
+"npen_reason_push" = "دوہری ضرب / دھکا";
+"npen_reason_offtable" = "میز سے باہر گیند";
+"npen_reasons_more" = "مزید";
+"npen_reasons_less" = "کم";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "کھلاڑی 3";
 "three_pool_names_must_be_distinct" = "ڈپلیکیٹ نام";
 "nine_ball_default_player_four" = "کھلاڑی 4";
+"nine_ball_classic_setup_note" = "اسکور کرنے والے کے پوائنٹس بڑھیں گے، مخالف کا اسکور برقرار رہے گا";

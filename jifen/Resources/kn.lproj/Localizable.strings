@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "ದಂಡ";
+"trio_foul_regular_desc" = "ಸಾಮಾನ್ಯ ಸರದಿ ಬದಲಾವಣೆ, ಹೆಚ್ಚುವರಿ ಷರತ್ತುಗಳಿಲ್ಲ";
+"trio_foul_free_desc" = "ಮುಂದಿನ ಆಟಗಾರ ಒಂದೇ ಬಣ್ಣದ ಅಥವಾ ಪಟ್ಟೆಯ ಚೆಂಡುಗಳನ್ನು ಆಯ್ಕೆ ಮಾಡಬಹುದು";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "ಬಿಳಿ ಚೆಂಡು ಪಾಕೆಟ್‌ನಲ್ಲಿ / ಮೇಜಿನಿಂದ ಹೊರಗೆ";
+"npen_balls" = "ಪಾಕೆಟ್‌ಗೆ ಬಿದ್ದ ಚೆಂಡುಗಳು";
+"npen_reason_title" = "ಫೌಲ್‌ನ ವಿಧ (ಐಚ್ಛಿಕ)";
+"npen_reason_break" = "ಬ್ರೇಕ್ ಫೌಲ್";
+"npen_reason_wrong" = "ತಪ್ಪಾದ ಚೆಂಡು";
+"npen_reason_rail" = "ಕುಶನ್‌ಗೆ ತಾಗದಿರುವುದು / ಗುರಿ ತಪ್ಪುವುದು";
+"npen_reason_handoff" = "ಸರದಿ ಹಸ್ತಾಂತರ ವಿಫಲ";
+"npen_reason_defense" = "ರಕ್ಷಣಾತ್ಮಕ ಹೊಡೆತದಲ್ಲಿ ಫೌಲ್";
+"npen_reason_push" = "ಎರಡು ಬಾರಿ ಹೊಡೆಯುವುದು / ತಳ್ಳುವುದು";
+"npen_reason_offtable" = "ಮೇಜಿನಿಂದ ಹೊರಬಿದ್ದ ಚೆಂಡು";
+"npen_reasons_more" = "ಇನ್ನಷ್ಟು";
+"npen_reasons_less" = "ಕಡಿಮೆ";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "ಪ್ಲೇಯರ್ 3";
 "three_pool_names_must_be_distinct" = "ಒಂದೇ ಹೆಸರುಗಳು";
 "nine_ball_default_player_four" = "ಪ್ಲೇಯರ್ 4";
+"nine_ball_classic_setup_note" = "ಅಂಕ ಗಳಿಸಿದವರ ಅಂಕ ಹೆಚ್ಚುತ್ತದೆ, ಎದುರಾಳಿಯ ಅಂಕ ಬದಲಾಗುವುದಿಲ್ಲ";

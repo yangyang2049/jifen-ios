@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Ποινή";
+"trio_foul_regular_desc" = "Κανονική αλλαγή παίκτη, χωρίς πρόσθετους όρους";
+"trio_foul_free_desc" = "Ο επόμενος παίκτης μπορεί να δηλώσει μονόχρωμες / ραβδωτές";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "Λευκή μπάλα στην τρύπα / εκτός τραπεζιού";
+"npen_balls" = "Μπάλες που μπήκαν στις τρύπες";
+"npen_reason_title" = "Τύπος φάουλ (προαιρετικό)";
+"npen_reason_break" = "Φάουλ στο σπάσιμο";
+"npen_reason_wrong" = "Λάθος μπάλα";
+"npen_reason_rail" = "Χωρίς σπόντα / αστοχία";
+"npen_reason_handoff" = "Αποτυχία παραχώρησης της σειράς";
+"npen_reason_defense" = "Φάουλ άμυνας";
+"npen_reason_push" = "Διπλή επαφή / ώθηση";
+"npen_reason_offtable" = "Μπάλα εκτός τραπεζιού";
+"npen_reasons_more" = "Περισσότερα";
+"npen_reasons_less" = "Λιγότερα";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Παίκτης 3";
 "three_pool_names_must_be_distinct" = "Διπλότυπα ονόματα";
 "nine_ball_default_player_four" = "Παίκτης 4";
+"nine_ball_classic_setup_note" = "Ο παίκτης που σκοράρει κερδίζει πόντους· η βαθμολογία του αντιπάλου παραμένει ίδια";

@@ -14,10 +14,6 @@ struct QuickStartGridView: View {
     var onNewGameClick: (() -> Void)? = nil
     var onEditClick: (() -> Void)? = nil
 
-    private let smallCardIconSize: CGFloat = 56
-
-    @State private var startGameText: String = NSLocalizedString("home_start_game", comment: "Start Game text for QuickStartGrid")
-    @State private var startTimerText: String = NSLocalizedString("home_start_timer", value: "Start Timer", comment: "Start Timer text for QuickStartGrid")
     @State private var newGameShortText: String = NSLocalizedString("home_new_game_short", comment: "New Game short text for QuickStartGrid")
     @State private var quickStartText: String = NSLocalizedString("home_quick_start", comment: "Quick Start section title")
 
@@ -47,95 +43,95 @@ struct QuickStartGridView: View {
                 .padding(.bottom, Theme.sectionContentSpacing)
             }
 
-            // Grid (using SwiftUI's native Grid for iOS 16+)
-            Grid(horizontalSpacing: Theme.md, verticalSpacing: Theme.md) {
-                GridRow {
-                    Button(action: {
-                        onPrimaryClick?(primarySport)
-                    }) {
-                        BentoCardView( // Primary Card
-                            title: getGameName(type: primarySport),
-                            subtitle: isQuickStartTimerType(primarySport) ? startTimerText : startGameText,
-                            gameType: primarySport,
-                            gradientColors: getGameGradient(type: primarySport),
-                            artworkSize: 72
-                        )
-                    }
-                    .buttonStyle(CardButtonStyle())
-                    .accessibilityIdentifier("home_quick_start_primary")
+            // 对齐安卓 CompactQuickStartCard：主项目、副项目、新比赛三张紧凑卡片一行。
+            HStack(alignment: .top, spacing: Theme.sm) {
+                compactSportButton(
+                    primarySport,
+                    identifier: "home_quick_start_primary",
+                    artworkSize: 34,
+                    action: onPrimaryClick
+                )
 
-                    VStack(spacing: Theme.md) {
-                        quickStartSportButton(
-                            secondarySport,
-                            identifier: "home_quick_start_secondary",
-                            action: onSecondaryClick
-                        )
+                compactSportButton(
+                    secondarySport,
+                    identifier: "home_quick_start_secondary",
+                    artworkSize: 32,
+                    action: onSecondaryClick
+                )
 
-                        if showsTertiarySlot {
-                            quickStartSportButton(
-                                tertiarySport,
-                                identifier: "home_quick_start_tertiary",
-                                action: onTertiaryClick
-                            )
-                        }
-
-                        // Custom New Game Card matching small sports cards layout
-                        Button(action: { onNewGameClick?() }) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: Theme.xxl)
-                                    .fill(Theme.adaptive(Color(hex: "E3F4E8"), Color(hex: "263D31")))
-
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Image(systemName: "plus")
-                                        .resizable()
-                                        .scaledToFit()
-                                        .fontWeight(.bold)
-                                        .foregroundColor(Theme.adaptive(Color(hex: "245A3C"), Color(hex: "BDEBD0")))
-                                        .frame(width: 24, height: 24)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-
-                                    Spacer()
-
-                                    Text(newGameShortText)
-                                        .font(.system(size: Theme.fontH5, weight: .bold))
-                                        .foregroundColor(Theme.adaptive(Color(hex: "245A3C"), Color(hex: "BDEBD0")))
-                                        .lineLimit(2)
-                                        .minimumScaleFactor(0.85)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                                .padding(Theme.cardPadding)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Button(action: { onNewGameClick?() }) {
+                    compactCardContent(
+                        title: newGameShortText,
+                        titleColor: Theme.textPrimary,
+                        background: AnyShapeStyle(Theme.controlBackground)
+                    ) {
+                        Circle()
+                            .fill(Theme.adaptive(Color(hex: "E3F4E8"), Color(hex: "263D31")))
+                            .frame(width: 32, height: 32)
+                            .overlay {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(Theme.adaptive(Color(hex: "245A3C"), Color(hex: "BDEBD0")))
                             }
-                        }
-                        .buttonStyle(CardButtonStyle())
-                        .frame(maxHeight: .infinity) // Added for equal height
-                        .accessibilityIdentifier("home_quick_start_new_game")
                     }
                 }
+                .buttonStyle(CardButtonStyle())
+                .accessibilityIdentifier("home_quick_start_new_game")
             }
-            .frame(height: showsTertiarySlot ? 320 : 240)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func quickStartSportButton(
+    private func compactSportButton(
         _ sport: GameType,
         identifier: String,
+        artworkSize: CGFloat,
         action: ((GameType) -> Void)?
     ) -> some View {
         Button {
             action?(sport)
         } label: {
-            BentoCardView(
+            compactCardContent(
                 title: getGameName(type: sport),
-                subtitle: isQuickStartTimerType(sport) ? startTimerText : startGameText,
-                gameType: sport,
-                gradientColors: getGameGradient(type: sport),
-                artworkSize: smallCardIconSize
-            )
+                titleColor: Theme.homeCardTextPrimary,
+                background: AnyShapeStyle(LinearGradient(
+                    gradient: Gradient(colors: getGameGradient(type: sport)),
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ))
+            ) {
+                AppCatalogIcon(gameType: sport, size: 26, artworkSize: artworkSize)
+            }
         }
         .buttonStyle(CardButtonStyle())
-        .frame(maxHeight: .infinity)
         .accessibilityIdentifier(identifier)
+    }
+
+    private func compactCardContent<Icon: View>(
+        title: String,
+        titleColor: Color,
+        background: AnyShapeStyle,
+        @ViewBuilder icon: () -> Icon
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            icon()
+
+            Spacer(minLength: 6)
+
+            Text(title)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(titleColor)
+                .lineLimit(3)
+                .minimumScaleFactor(0.85)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 11)
+        .frame(maxWidth: .infinity, minHeight: 88, maxHeight: .infinity, alignment: .topLeading)
+        .background(background)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }

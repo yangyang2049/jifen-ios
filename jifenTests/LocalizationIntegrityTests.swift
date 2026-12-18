@@ -265,6 +265,36 @@ final class LocalizationIntegrityTests: XCTestCase {
         }
     }
 
+    /// New 3.6 nine-ball / three-pool UI copy must ship in every locale, and
+    /// generated locales must not silently fall back to the English source.
+    func testNineBallPenaltyAndSetupKeysExistAndAreTranslatedInEveryLocale() throws {
+        let keys = [
+            "trio_foul_deduct", "trio_foul_regular_desc", "trio_foul_free_desc",
+            "nine_ball_classic_setup_note", "npen_balls", "npen_reason_title",
+            "npen_reason_break", "npen_reason_wrong", "npen_reason_rail", "npen_reason_white",
+            "npen_reason_handoff", "npen_reason_defense", "npen_reason_push",
+            "npen_reason_offtable", "npen_reasons_more", "npen_reasons_less"
+        ]
+        let english = try LocalizationTestSupport.valuesByKey(
+            relativePath: LocalizationTestSupport.localizablePaths["en"]!
+        )
+        for locale in LocalizationTestSupport.promotedLocales {
+            let values = try LocalizationTestSupport.valuesByKey(
+                relativePath: LocalizationTestSupport.localizablePaths[locale]!
+            )
+            for key in keys {
+                let value = try XCTUnwrap(values[key], "\(locale) is missing \(key)")
+                XCTAssertFalse(value.isEmpty, "\(locale) has an empty \(key)")
+                if locale != "en" {
+                    XCTAssertNotEqual(
+                        value, english[key],
+                        "\(locale) left \(key) as the English fallback"
+                    )
+                }
+            }
+        }
+    }
+
     func testParticipantIdentityTablesKeepKeysFormatsAndCompiledResourcesInSync() throws {
         let table = "ParticipantIdentity"
         let basePath = "jifen/Resources/en.lproj/\(table).strings"

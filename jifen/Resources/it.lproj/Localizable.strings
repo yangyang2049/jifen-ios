@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Penalità";
+"trio_foul_regular_desc" = "Cambio di turno normale, senza condizioni aggiuntive";
+"trio_foul_free_desc" = "Il giocatore successivo può chiamare piene / rigate";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "Battente in buca / fuori dal tavolo";
+"npen_balls" = "Palle imbucate";
+"npen_reason_title" = "Tipo di fallo (facoltativo)";
+"npen_reason_break" = "Fallo in apertura";
+"npen_reason_wrong" = "Palla sbagliata";
+"npen_reason_rail" = "Nessuna sponda / errore";
+"npen_reason_handoff" = "Cessione del turno non riuscita";
+"npen_reason_defense" = "Fallo nel tiro difensivo";
+"npen_reason_push" = "Doppio colpo / spinta";
+"npen_reason_offtable" = "Palla fuori dal tavolo";
+"npen_reasons_more" = "Altro";
+"npen_reasons_less" = "Meno";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Giocatore 3";
 "three_pool_names_must_be_distinct" = "Nomi duplicati";
 "nine_ball_default_player_four" = "Giocatore 4";
+"nine_ball_classic_setup_note" = "Chi segna guadagna punti; il punteggio dell’avversario resta invariato";

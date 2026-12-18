@@ -3638,6 +3638,9 @@
 "trio_foul_open" = "首球定色";
 "trio_confirm_foul" = "确认换手";
 "trio_foul" = "犯规";
+"trio_foul_deduct" = "扣分";
+"trio_foul_regular_desc" = "正常换手，无附加条件";
+"trio_foul_free_desc" = "下一位可指定全色 / 花色";
 "trio_pass" = "只换手";
 "trio_return" = "退一球";
 "trio_winner" = "胜者开球";
@@ -3798,6 +3801,17 @@
 "npen_edit_shot" = "改罚分";
 "npen_manual_note" = "保留已有记录，不新增杆数或球号。";
 "npen_reason_white" = "白球落袋/飞球";
+"npen_balls" = "本杆进袋球";
+"npen_reason_title" = "犯规类型（选填）";
+"npen_reason_break" = "开球犯规";
+"npen_reason_wrong" = "打错球";
+"npen_reason_rail" = "空杆/未碰库";
+"npen_reason_handoff" = "让杆失败";
+"npen_reason_defense" = "防守/假摔";
+"npen_reason_push" = "连击/推杆";
+"npen_reason_offtable" = "球跳出台面";
+"npen_reasons_more" = "更多";
+"npen_reasons_less" = "收起";
 "npen_scratch" = "改记黑金九";
 "nrec_adjust" = "调整";
 "nrec_balance" = "净分";
@@ -3846,3 +3860,4 @@
 "nine_ball_default_player_three" = "玩家三";
 "three_pool_names_must_be_distinct" = "名称不能重复";
 "nine_ball_default_player_four" = "玩家四";
+"nine_ball_classic_setup_note" = "得分方加分，对手积分不变";

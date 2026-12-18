@@ -137,7 +137,6 @@ struct NineBallChaseScoreboardView: View {
     @State private var roomPenaltyRules: NineBallPenaltyRules?
     @State private var pendingTransfer: NineBallPendingTransfer?
     @State private var correctingSmallGoldPayer = false
-    @State private var showRules = false
     @State private var showBreakerPicker = false
     @State private var showBreakerIntro = false
     @State private var showOpeningBreakerDialog = false
@@ -174,7 +173,8 @@ struct NineBallChaseScoreboardView: View {
     /// Android `completedNineRack`: the engine already opened the next rack, but the
     /// shot panel keeps the completed rack summary until "Next rack" is tapped.
     private var completedNineRack: NineBallCompletedRack? {
-        guard let table = shotTable, let last = detailedActions.last,
+        guard let table = shotTable,
+              let last = detailedActions.reversed().first(where: { $0.roundNumber != nil && $0.nineBallShotBalls != nil }),
               let shotBalls = last.nineBallShotBalls,
               let round = last.roundNumber,
               round == state.roundNumber - 1 else { return nil }
@@ -545,8 +545,9 @@ struct NineBallChaseScoreboardView: View {
                     .padding(.bottom, ScoreboardConstants.buttonPadding)
                 }
 
-                // Bottom-left back + bottom-right menu
-                if !showEditPanel {
+                // Bottom-left back + bottom-right menu. Hidden while a chase/penalty/
+                // transfer/breaker secondary dialog is open so it cannot be tapped underneath.
+                if !showEditPanel && !hasChaseDialog {
                     VStack {
                         Spacer()
                         HStack {
@@ -592,6 +593,10 @@ struct NineBallChaseScoreboardView: View {
                 GameOverDialog(
                     winnerName: finishedWinnerName,
                     gameType: .nineBall,
+                    leftName: state.playerCount == 2 ? playerName(0) : nil,
+                    rightName: state.playerCount == 2 ? playerName(1) : nil,
+                    leftScore: state.playerCount == 2 ? state.playerPoints[0] : nil,
+                    rightScore: state.playerCount == 2 ? state.playerPoints[1] : nil,
                     multiNames: (0..<state.playerCount).map { playerName($0) },
                     multiScores: Array(state.playerPoints.prefix(state.playerCount)),
                     newGameLabel: scoringLocked ? TwoSideScoreboardText.linkedNewGameOnWatch : nil,
@@ -692,9 +697,12 @@ struct NineBallChaseScoreboardView: View {
                     goldenNine: state.config.goldenNine,
                     normalWin: state.config.normalWin,
                     foul: state.config.foul,
-                    onApply: { amount, receiver, blackNine, name in
+                    shot: pendingShotPenalty != nil,
+                    joinPrevious: pendingShotPenalty?.joinPrevious ?? false,
+                    initialBalls: pendingShotPenalty?.balls ?? [],
+                    onApply: { amount, receiver, blackNine, name, balls in
                         applyPenalty(player: player, amount: amount, receiver: receiver,
-                                     blackNine: blackNine, name: name, shot: pendingFoulShot)
+                                     blackNine: blackNine, name: name, shot: pendingFoulShot, shotBalls: balls)
                     },
                     onClose: { penaltyPlayer = nil; pendingFoulShot = nil; pendingShotPenalty = nil }
                 )
@@ -756,19 +764,6 @@ struct NineBallChaseScoreboardView: View {
         .navigationBarBackButtonHidden(true).toolbar(.hidden, for: .navigationBar)
         .statusBarHidden(!windowIsLandscape)
         .lockOrientation(manualOrientation ?? .landscape, overridesIPadPreference: manualOrientation != nil)
-        .sheet(isPresented: $showRules) {
-            let isClassic = state.ruleVersion == 1
-            NavigationStack {
-                NineBallRulesView(
-                    folk: state.isTournament || isClassic ? .init() : state.config,
-                    tournament: state.isTournament ? state.config : .init(ruleFamily: .tournament),
-                    classic: isClassic ? state.config : nil,
-                    activeMatchFamily: NineBallSetupFamily.family(
-                        forRuleVersion: state.ruleVersion, ruleFamily: state.config.ruleFamily
-                    )
-                )
-            }
-        }
         .registerParticipantSetupOnAppear(recordID: recordID, selections: initialParticipantSelections)
         .keepsScreenAwake(appearance.keepScreenOn)
         .onAppear {
@@ -1172,7 +1167,9 @@ struct NineBallChaseScoreboardView: View {
                     .ignoresSafeArea()
                     .onTapGesture { activeChasePlayer = nil }
 
-                AdaptiveSetupDialogLayout(maxHeight: max(150, proxy.size.height - 32)) {
+                // 这个弹窗没有操作区：实测高度 0 会被忽略，必须显式传 0，
+                // 否则默认预留的 88pt 会把内容区压矮，底部「让杆 / 罚分」被裁掉。
+                AdaptiveSetupDialogLayout(maxHeight: max(150, proxy.size.height - 32), initialActionsHeight: 0) {
                     ZStack {
                         Text(playerName(player))
                             .font(.system(size: 20, weight: .semibold))
@@ -1200,58 +1197,44 @@ struct NineBallChaseScoreboardView: View {
                                     }
                                 }
                             }
-                            if state.scoringKinds.contains(.handoff) {
-                                Button {
-                                    beginChaseEvent(.handoff, player: player)
-                                } label: {
-                                    Label(chaseTitle(.handoff), systemImage: "arrow.left.arrow.right")
-                                        .font(.system(size: 15, weight: .medium))
-                                        .frame(maxWidth: .infinity, minHeight: 48)
-                                        .foregroundStyle(.white)
-                                        .background(Color.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 11))
+                            HStack(spacing: 10) {
+                                // 罚分在左、让杆在右，与安卓 / 鸿蒙一致。
+                                if penaltyPanelEnabled {
+                                    Button {
+                                        VibrationManager.shared.vibrateSelection()
+                                        activeChasePlayer = nil
+                                        penaltyPlayer = player
+                                    } label: {
+                                        Label(NineBallPenaltyStrings.title, systemImage: "exclamationmark.triangle")
+                                            .font(.system(size: 15, weight: .medium))
+                                            .frame(maxWidth: .infinity, minHeight: 48)
+                                            .foregroundStyle(.white)
+                                            .background(Color(hex: "D64F4F").opacity(0.35), in: RoundedRectangle(cornerRadius: 11))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(scoringLocked || state.finished)
+                                    .accessibilityIdentifier("nine_ball_action_penalty")
                                 }
-                                .buttonStyle(.plain)
-                                .disabled(scoringLocked || state.finished)
-                                .accessibilityIdentifier("nine_ball_action_handoff")
-                            }
-                            if penaltyPanelEnabled {
-                                Button {
-                                    VibrationManager.shared.vibrateSelection()
-                                    activeChasePlayer = nil
-                                    penaltyPlayer = player
-                                } label: {
-                                    Label(NineBallPenaltyStrings.title, systemImage: "exclamationmark.triangle")
-                                        .font(.system(size: 15, weight: .medium))
-                                        .frame(maxWidth: .infinity, minHeight: 48)
-                                        .foregroundStyle(.white)
-                                        .background(Color(hex: "D64F4F").opacity(0.35), in: RoundedRectangle(cornerRadius: 11))
+                                if state.scoringKinds.contains(.handoff) {
+                                    Button {
+                                        beginChaseEvent(.handoff, player: player)
+                                    } label: {
+                                        Label(chaseTitle(.handoff), systemImage: "arrow.left.arrow.right")
+                                            .font(.system(size: 15, weight: .medium))
+                                            .frame(maxWidth: .infinity, minHeight: 48)
+                                            .foregroundStyle(.white)
+                                            .background(Color.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 11))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(scoringLocked || state.finished)
+                                    .accessibilityIdentifier("nine_ball_action_handoff")
                                 }
-                                .buttonStyle(.plain)
-                                .disabled(scoringLocked || state.finished)
-                                .accessibilityIdentifier("nine_ball_action_penalty")
                             }
                             }
                         .padding(.horizontal, 16)
                         .padding(.bottom, 12)
                     }
-                } actions: {
-                    if state.usesRackRules || state.ruleVersion == 1 {
-                        Button {
-                            activeChasePlayer = nil
-                            showRules = true
-                        } label: {
-                            Text(nineBallText("nine_ball_rules_help", "Format guide"))
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.85))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 8)
-                        .accessibilityIdentifier("nine_ball_board_help")
-                    }
-                }
+                } actions: { EmptyView() }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: dialogWidth)
                 .background(Theme.scoreboardDialogSurface)
@@ -1769,13 +1752,15 @@ struct NineBallChaseScoreboardView: View {
         return editPlayerScores[safe: player] ?? "\(state.playerPoints[player])"
     }
     private func applyPenalty(player: Int, amount: Int, receiver: NineBallPenaltyReceiver,
-                              blackNine: Bool, name: String, shot: NineBallShot? = nil) -> Bool {
+                              blackNine: Bool, name: String, shot: NineBallShot? = nil,
+                              shotBalls: [Int]? = nil) -> Bool {
         guard !scoringLocked, !state.finished else { return false }
         let penalty = NineBallPenaltyRecord(name: name, amount: amount, receiver: receiver, blackNine: blackNine)
         if let request = pendingShotPenalty, request.player == player {
+            let effectiveBalls = shotBalls ?? request.balls
             let intent = NineBallChaseIntent.shotTransfer(
                 player: player, kind: .foul, payer: nil, continuePlayer: nil,
-                shotBalls: request.balls, joinPrevious: request.joinPrevious,
+                shotBalls: effectiveBalls, joinPrevious: request.joinPrevious,
                 penaltyAmount: amount, penaltyReceiver: receiver, penaltyName: name,
                 blackNine: blackNine, overrideShotWin: false,
                 roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer
@@ -1786,7 +1771,7 @@ struct NineBallChaseScoreboardView: View {
             }
             pendingShotPenalty = nil
             penaltyPlayer = nil
-            send(intent, penalty: penalty, shotBalls: request.balls, joinPrevious: request.joinPrevious)
+            send(intent, penalty: penalty, shotBalls: effectiveBalls, joinPrevious: request.joinPrevious)
             return true
         }
         let intent = NineBallChaseIntent.penaltyFoul(player: player, amount: amount, receiver: receiver, blackNine: blackNine)
@@ -2374,7 +2359,7 @@ struct NineBallChaseScoreboardView: View {
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             guard !Task.isCancelled, openingBreakerEligible, state.canChooseOpeningBreaker,
                   !showBreakerIntro, !showOpeningBreakerDialog, !showMenu, !showEditPanel,
-                  !showRules, !showGameOverDialog, !showDisplaySettings else { return }
+                  !showGameOverDialog, !showDisplaySettings else { return }
             openOpeningBreakerPicker()
         }
     }
@@ -2667,22 +2652,20 @@ private struct NineBallOpeningBreakerDialog: View {
         ZStack {
             Color.black.opacity(0.55)
                 .ignoresSafeArea()
-            ScrollView {
-                Group {
-                    if let result {
-                        resultContent(result)
-                    } else {
-                        choicesContent
-                    }
+            Group {
+                if let result {
+                    resultContent(result)
+                } else {
+                    choicesContent
                 }
-                .padding(names.count == 3 ? 16 : 20)
-                .frame(maxWidth: 340)
-                .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("nine_opening_breaker_dialog")
             }
-            .scrollIndicators(.hidden)
+            .padding(names.count == 3 ? 16 : 20)
+            .frame(maxWidth: 340)
+            .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("nine_opening_breaker_dialog")
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onDisappear {
             task?.cancel()
             task = nil
@@ -2730,6 +2713,8 @@ private struct NineBallOpeningBreakerDialog: View {
                     .accessibilityIdentifier("nine_opening_breaker_\(index)")
                 }
             }
+            .frame(minHeight: 120, alignment: .center)
+            .frame(maxWidth: .infinity)
             HStack(spacing: 8) {
                 Button(NSLocalizedString("nine_ball_opening_breaker_random", value: "随机选一人", comment: "")) {
                     drawBreaker()

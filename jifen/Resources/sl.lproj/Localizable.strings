@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Kazen";
+"trio_foul_regular_desc" = "Običajna menjava igralca, brez dodatnih pogojev";
+"trio_foul_free_desc" = "Naslednji igralec lahko izbere polne / črtaste";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "Bela krogla v žepu / zunaj mize";
+"npen_balls" = "Krogle v žepih";
+"npen_reason_title" = "Vrsta prekrška (neobvezno)";
+"npen_reason_break" = "Prekršek pri začetnem udarcu";
+"npen_reason_wrong" = "Napačna krogla";
+"npen_reason_rail" = "Brez dotika bande / zgrešen udarec";
+"npen_reason_handoff" = "Neuspešna predaja poteze";
+"npen_reason_defense" = "Obrambni prekršek";
+"npen_reason_push" = "Dvojni udarec / potiskanje";
+"npen_reason_offtable" = "Krogla izven mize";
+"npen_reasons_more" = "Več";
+"npen_reasons_less" = "Manj";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Igralec 3";
 "three_pool_names_must_be_distinct" = "Podvojena imena";
 "nine_ball_default_player_four" = "Igralec 4";
+"nine_ball_classic_setup_note" = "Igralec, ki doseže točke, jih prejme; nasprotnikov rezultat ostane nespremenjen";

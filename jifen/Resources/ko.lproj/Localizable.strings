@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "감점";
+"trio_foul_regular_desc" = "일반 차례 넘기기, 추가 조건 없음";
+"trio_foul_free_desc" = "다음 선수가 단색 공 또는 줄무늬 공을 지정할 수 있음";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "수구 포켓인 / 테이블 이탈";
+"npen_balls" = "포켓한 공";
+"npen_reason_title" = "파울 유형 (선택 사항)";
+"npen_reason_break" = "브레이크 파울";
+"npen_reason_wrong" = "잘못된 공";
+"npen_reason_rail" = "노쿠션 / 미스";
+"npen_reason_handoff" = "넘기기 실패";
+"npen_reason_defense" = "세이프티 파울";
+"npen_reason_push" = "더블 히트 / 푸시";
+"npen_reason_offtable" = "테이블 밖으로 나간 공";
+"npen_reasons_more" = "더 보기";
+"npen_reasons_less" = "접기";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "선수 3";
 "three_pool_names_must_be_distinct" = "중복된 이름";
 "nine_ball_default_player_four" = "선수 4";
+"nine_ball_classic_setup_note" = "득점한 선수만 점수가 오르고 상대 점수는 그대로";

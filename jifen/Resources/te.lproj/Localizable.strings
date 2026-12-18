@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "పెనాల్టీ";
+"trio_foul_regular_desc" = "సాధారణంగా వంతు మారుతుంది, అదనపు షరతులు లేవు";
+"trio_foul_free_desc" = "తదుపరి ఆటగాడు ఏకరంగు లేదా చారల బంతులను ఎంచుకోవచ్చు";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "తెల్ల బంతి పాకెట్‌లో / టేబుల్ బయట";
+"npen_balls" = "పాకెట్‌లో పడిన బంతులు";
+"npen_reason_title" = "ఫౌల్ రకం (ఐచ్ఛికం)";
+"npen_reason_break" = "బ్రేక్ ఫౌల్";
+"npen_reason_wrong" = "తప్పు బంతి";
+"npen_reason_rail" = "కుషన్‌ను తాకకపోవడం / గురి తప్పడం";
+"npen_reason_handoff" = "వంతు అప్పగించడంలో వైఫల్యం";
+"npen_reason_defense" = "రక్షణాత్మక షాట్‌లో ఫౌల్";
+"npen_reason_push" = "రెండుసార్లు కొట్టడం / నెట్టడం";
+"npen_reason_offtable" = "టేబుల్ బయటకు వెళ్లిన బంతి";
+"npen_reasons_more" = "మరిన్ని";
+"npen_reasons_less" = "తక్కువ";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "ప్లేయర్ 3";
 "three_pool_names_must_be_distinct" = "ఒకే పేర్లు";
 "nine_ball_default_player_four" = "ప్లేయర్ 4";
+"nine_ball_classic_setup_note" = "పాయింట్లు సాధించిన ఆటగాడి స్కోరు పెరుగుతుంది, ప్రత్యర్థి స్కోరు మారదు";

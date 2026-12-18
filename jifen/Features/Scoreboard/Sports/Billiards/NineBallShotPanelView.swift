@@ -142,8 +142,9 @@ struct NineBallShotPanelView: View {
     private let negative = Color(hex: "FF9F93")
     private let foulBackground = Color(hex: "42292B")
     private let foulForeground = Color(hex: "FFADA7")
-    private let handoverBackground = Color(hex: "A4EFBF")
-    private let handoverForeground = Color(hex: "0C3823")
+    private let handoverBackground = Color(hex: "1F3A2B")
+    private let handoverForeground = Color(hex: "8BEAAA")
+    private let handoverBorder = Color(hex: "8BEAAA").opacity(0.28)
 
     private struct ConfirmationState {
         var suggested: NineBallShotKind
@@ -422,87 +423,34 @@ struct NineBallShotPanelView: View {
     private var seats: some View {
         GeometryReader { proxy in
             let landscape = proxy.size.width > proxy.size.height
-            // 分数区实际可用高度 = 视口高度 - 顶部留白 38 - 名字行 34 - 持杆行 20 - 底部留白 11；
+            // 竖屏四人按 2×2 排布，避免一行四列把姓名和分数挤得过窄。
+            let twoByTwo = playerCount == 4 && portraitLayout
+            let columns = twoByTwo ? 2 : max(1, playerCount)
+            let rows = twoByTwo ? 2 : 1
+            // 分数区实际可用高度 = 单元格高度 - 顶部留白 38 - 名字行 34 - 持杆行 20 - 底部留白 11；
             // 同时受每列宽度约束，保证小屏手机与大屏 iPad 都按视口自适应且不溢出。
-            let seatWidth = proxy.size.width / CGFloat(max(1, playerCount))
-            let scoreAreaHeight = max(0, proxy.size.height - 103)
+            let seatWidth = proxy.size.width / CGFloat(columns)
+            let scoreAreaHeight = max(0, proxy.size.height / CGFloat(rows) - 103)
             let scoreSize = max(44, min(scoreAreaHeight * 0.84, seatWidth * 0.72))
-            HStack(spacing: 0) {
-                ForEach(0..<playerCount, id: \.self) { index in
-                    let turn = !locked && index == player
-                    ZStack(alignment: .bottom) {
-                        VStack(spacing: 0) {
-                            HStack(spacing: 3) {
-                                if turn {
-                                    if index == state.breakerPlayer, let onChangeBreaker {
-                                        Button(action: onChangeBreaker) {
-                                            Image("ic_snooker_cue")
-                                                .renderingMode(.template)
-                                                .resizable()
-                                                .scaledToFit()
-                                                .frame(width: 17, height: 17)
-                                                .foregroundStyle(.white)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .accessibilityLabel(nineBallText("nine_ball_current_breaker", "本局开球人"))
-                                    } else {
-                                        Image("ic_snooker_cue")
-                                            .renderingMode(.template)
-                                            .resizable()
-                                            .scaledToFit()
-                                            .frame(width: landscape ? 24 : 17, height: landscape ? 24 : 17)
-                                            .foregroundStyle(.white)
-                                    }
-                                }
-                                Text(name(index))
-                                    .font(.system(size: landscape ? 22 : 17, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.55)
-                            }
-                            .frame(height: 34)
-                            Text("\(state.playerPoints[index])")
-                                .font(.system(size: scoreSize, weight: .bold).monospacedDigit())
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.4)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .accessibilityIdentifier("nine_shot_score_\(index)")
-                            ZStack {
-                                if turn {
-                                    Text(nineBallText("nine_shot_log_hold", "持杆"))
-                                        .font(.system(size: 11, weight: .medium))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 2)
-                                        .background(Color.black.opacity(0.2), in: Capsule())
+            Group {
+                if twoByTwo {
+                    VStack(spacing: 0) {
+                        ForEach(0..<2, id: \.self) { row in
+                            HStack(spacing: 0) {
+                                ForEach(0..<2, id: \.self) { column in
+                                    seat(index: row * 2 + column, landscape: landscape, scoreSize: scoreSize,
+                                         topPadding: row == 0 ? 38 : 14)
                                 }
                             }
-                            .frame(height: 20)
-                        }
-                        .padding(.horizontal, 5)
-                        .padding(.top, 38)
-                        .padding(.bottom, 11)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(seatColor(index))
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            guard !locked, !hasSelection else { return }
-                            if index == player {
-                                onOpenPlayerPanel(index)
-                            } else {
-                                correctTarget = index
-                            }
-                        }
-                        if turn {
-                            Triangle()
-                                .fill(tray)
-                                .frame(width: 18, height: 9)
-                                .accessibilityIdentifier("nine_shot_turn_\(index)")
+                            .frame(height: proxy.size.height / 2)
                         }
                     }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("nine_shot_player_\(index)")
+                } else {
+                    HStack(spacing: 0) {
+                        ForEach(0..<playerCount, id: \.self) { index in
+                            seat(index: index, landscape: landscape, scoreSize: scoreSize, topPadding: 38)
+                        }
+                    }
                 }
             }
             .overlay(alignment: .top) {
@@ -522,8 +470,87 @@ struct NineBallShotPanelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+
+    private func seat(index: Int, landscape: Bool, scoreSize: CGFloat, topPadding: CGFloat) -> some View {
+        let turn = !locked && index == player
+        return ZStack(alignment: .bottom) {
+            VStack(spacing: 0) {
+                HStack(spacing: 3) {
+                    if turn {
+                        if index == state.breakerPlayer, let onChangeBreaker {
+                            Button(action: onChangeBreaker) {
+                                Image("ic_snooker_cue")
+                                    .renderingMode(.template)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 17, height: 17)
+                                    .foregroundStyle(.white)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(nineBallText("nine_ball_current_breaker", "本局开球人"))
+                        } else {
+                            Image("ic_snooker_cue")
+                                .renderingMode(.template)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: landscape ? 24 : 17, height: landscape ? 24 : 17)
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    Text(name(index))
+                        .font(.system(size: landscape ? 22 : 17, weight: .bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.55)
+                }
+                .frame(height: 34)
+                Text("\(state.playerPoints[index])")
+                    .font(.system(size: scoreSize, weight: .bold).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityIdentifier("nine_shot_score_\(index)")
+                ZStack {
+                    if turn {
+                        Text(nineBallText("nine_shot_log_hold", "持杆"))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .background(Color.black.opacity(0.2), in: Capsule())
+                    }
+                }
+                .frame(height: 20)
+            }
+            .padding(.horizontal, 5)
+            .padding(.top, topPadding)
+            .padding(.bottom, 11)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(seatColor(index))
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard !locked, !hasSelection else { return }
+                if index == player {
+                    onOpenPlayerPanel(index)
+                } else {
+                    correctTarget = index
+                }
+            }
+            // 竖屏面板纵向排布，底部三角只指向下一行或屏幕外，仅在横屏一行到底时显示。
+            if turn && !portraitLayout {
+                Triangle()
+                    .fill(tray)
+                    .frame(width: 18, height: 9)
+                    .accessibilityIdentifier("nine_shot_turn_\(index)")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("nine_shot_player_\(index)")
+    }
+
     private func rail(viewport: CGSize) -> some View {
-        let landscape = viewport.width > viewport.height
+        let landscape = !portraitLayout
         let firstRow = table.size == 6 ? 4 : 5
         let columns = landscape ? table.size + 1 : firstRow
         let diameter = max(1, min((viewport.width - 24) / CGFloat(max(1, columns)) - 5, landscape ? 54 : 48))
@@ -574,7 +601,7 @@ struct NineBallShotPanelView: View {
                              : String(format: nineBallText("nine_shot_log_choose", "先碰 %d 号 · 点进袋球"),
                                       table.signedBalls.first(where: { $0 > 0 }) ?? 9))
                             .font(.system(size: 14))
-                            .foregroundStyle(mint)
+                            .foregroundStyle(.white)
                             .lineLimit(1)
                             .minimumScaleFactor(0.65)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -606,7 +633,7 @@ struct NineBallShotPanelView: View {
                             } label: {
                                 Text(nineBallText("nrec_manual", "手动结算"))
                                     .font(.system(size: 13))
-                                    .foregroundStyle(mint)
+                                    .foregroundStyle(.white)
                                     .frame(minHeight: 34)
                             }
                             .buttonStyle(.plain)
@@ -741,10 +768,6 @@ struct NineBallShotPanelView: View {
                 }
                 .disabled(state.finished)
             } else if hasSelection {
-                shotButton(NSLocalizedString("cancel", comment: ""), id: "nine_shot_cancel",
-                           foreground: .white, background: tile) {
-                    resetInput()
-                }
                 if !whitePicked {
                     shotButton(nineBallText("nine_ball_event_foul", "犯规"), id: "nine_shot_foul",
                                foreground: foulForeground, background: foulBackground) {
@@ -757,6 +780,10 @@ struct NineBallShotPanelView: View {
                     submitChosen()
                 }
                 .disabled(state.finished)
+                shotButton(NSLocalizedString("cancel", comment: ""), id: "nine_shot_cancel",
+                           foreground: .white, background: tile) {
+                    resetInput()
+                }
             } else {
                 shotButton(nineBallText("nine_ball_event_foul", "犯规"), id: "nine_shot_foul",
                            foreground: foulForeground, background: foulBackground) {
@@ -765,7 +792,7 @@ struct NineBallShotPanelView: View {
                 .disabled(state.finished)
                 shotButton(nineBallText("snooker_foul_switch_turn", "换手"), id: "nine_shot_miss",
                            foreground: handoverForeground, background: handoverBackground,
-                           bold: true) {
+                           bold: true, border: handoverBorder) {
                     requestMiss()
                 }
                 .disabled(state.finished)
@@ -794,7 +821,7 @@ struct NineBallShotPanelView: View {
 
     private func shotButton(
         _ title: String, id: String, foreground: Color, background: Color,
-        bold: Bool = false, action: @escaping () -> Void
+        bold: Bool = false, border: Color = .clear, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Text(title)
@@ -804,6 +831,7 @@ struct NineBallShotPanelView: View {
                 .minimumScaleFactor(0.55)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(background, in: Capsule())
+                .overlay { Capsule().stroke(border, lineWidth: 1) }
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity, minHeight: 44)
@@ -847,9 +875,17 @@ struct NineBallShotPanelView: View {
         }()
         let manual = confirmation.balls.isEmpty && !handoff
         let scratchAllowed = 9 <= 9 && balls.contains(9) && penaltyEnabled && canBlackNine(confirmation.join)
+        GeometryReader { proxy in
+        let wide = proxy.size.width >= 570 && proxy.size.width > proxy.size.height && !handoff
         ZStack {
             Color.black.opacity(0.5).ignoresSafeArea()
                 .onTapGesture { self.confirmation = nil }
+            if wide {
+                confirmationWideContent(
+                    confirmation, deltas: deltas, result: result,
+                    nextBreaker: nextBreaker, scratchAllowed: scratchAllowed, available: proxy.size
+                )
+            } else {
             VStack(spacing: 10) {
                 HStack(spacing: 4) {
                     Text(handoff ? kindTitle(.handoff) : manual
@@ -1027,7 +1063,7 @@ struct NineBallShotPanelView: View {
                         }
                     }
                 }
-                .frame(maxHeight: 300)
+                .frame(maxHeight: max(140, proxy.size.height - 230))
                 if !handoff {
                     totalsBlock(deltas: deltas)
                 }
@@ -1066,8 +1102,310 @@ struct NineBallShotPanelView: View {
             .padding(14)
             .frame(width: min(UIScreen.main.bounds.width - 32, 460))
             .background(Color(hex: "202525"), in: RoundedRectangle(cornerRadius: 18))
+            }
+        }
         }
         .accessibilityIdentifier("nine_ball_transfer_dialog")
+    }
+
+    /// Landscape / wide settlement: two columns matching Android `wideShot` / HOS `wideWinDialog`.
+    @ViewBuilder
+    private func confirmationWideContent(
+        _ confirmation: ConfirmationState,
+        deltas: [Int],
+        result: ReduceResult<NineBallChaseState, NineBallChaseEvent>,
+        nextBreaker: Int?,
+        scratchAllowed: Bool,
+        available: CGSize
+    ) -> some View {
+        let manual = confirmation.balls.isEmpty
+        let width = min(available.width - 24, 700)
+        let height = min(available.height - 24, 334)
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                confirmationHeaderRow(confirmation, scratchAllowed: scratchAllowed)
+                ScrollView {
+                    confirmationShotInfo(confirmation)
+                        .frame(maxWidth: .infinity)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                totalsBlock(deltas: deltas, background: Color(hex: "30353C"))
+            }
+            .padding(.leading, 18)
+            .padding(.trailing, 16)
+            .padding(.top, 14)
+            .padding(.bottom, 18)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Color(hex: "24282D"))
+
+            VStack(alignment: .leading, spacing: 14) {
+                confirmationScoreHeader(nextBreaker: nextBreaker)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if manual || confirmation.selected != confirmation.suggested {
+                            confirmationKindOptions(confirmation)
+                        }
+                        if playerCount > 2 {
+                            paymentBlock(confirmation, result: result)
+                        } else if needsPayer(confirmation.selected) && playerCount > 2 {
+                            payerOptions(confirmation)
+                        }
+                        if !result.accepted {
+                            Text(nineBallText("nine_ball_correct_breaker_hint", "请更正本局开球人"))
+                                .font(.system(size: 12))
+                                .foregroundStyle(.red)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                confirmationFooter(confirmation, deltas: deltas, accepted: result.accepted, confirmWeight: 2)
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 18)
+            .padding(.top, 14)
+            .padding(.bottom, 18)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Color(hex: "1C1F21"))
+        }
+        .frame(width: max(280, width), height: max(200, height))
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+    }
+
+    @ViewBuilder
+    private func confirmationHeaderRow(_ confirmation: ConfirmationState, scratchAllowed: Bool) -> some View {
+        HStack(spacing: 4) {
+            Text(nineBallText("nine_shot_log_win", "本局结算"))
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(.white)
+            Text("· \(name(player))")
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            if scratchAllowed {
+                Button {
+                    onPenalty(NineBallShotPenaltyRequest(
+                        player: player, balls: confirmationBalls, joinPrevious: confirmation.join,
+                        fromWhite: false, blackNine: true
+                    ))
+                    self.confirmation = nil
+                    resetInput()
+                } label: {
+                    Text(nineBallText("npen_scratch", "改记黑金九"))
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .frame(height: 32)
+                        .background(tile, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("nine_ball_scratch_to_penalty")
+            }
+        }
+        .frame(height: 32)
+    }
+
+    @ViewBuilder
+    private func confirmationScoreHeader(nextBreaker: Int?) -> some View {
+        HStack(spacing: 10) {
+            Text(nineBallText("scoreboard_title", "计分"))
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(.white)
+            Spacer(minLength: 4)
+            if let nextBreaker {
+                HStack(spacing: 6) {
+                    Image("ic_snooker_cue")
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 17, height: 17)
+                        .foregroundStyle(.white)
+                    Text(nineBallText("nine_ball_next_breaker", "下局开球"))
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color(hex: "D7DEE2"))
+                        .lineLimit(1)
+                    Text(name(nextBreaker))
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(mint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                }
+            }
+        }
+        .frame(height: 32)
+    }
+
+    @ViewBuilder
+    private func confirmationShotInfo(_ confirmation: ConfirmationState) -> some View {
+        let joinedBalls = (table.lastPot ?? []) + [9]
+        let joinableBefore = confirmation.balls == [9]
+            && canJoinLastPot(player, joinedBalls) && table.beforeLastPot(player: player) != nil
+            ? table.beforeLastPot(player: player) : nil
+        let preTable = confirmation.join && joinableBefore != nil ? (joinableBefore ?? table) : table
+        let baseBalls = confirmation.join && joinableBefore != nil ? joinedBalls : confirmation.balls
+        let origin: Int? = preTable.nineOrigin.flatMap { value in
+            baseBalls.contains(value) ? nil : value
+        }
+        let balls = confirmationBalls
+        let others = balls.filter { $0 != 9 }
+        VStack(spacing: 10) {
+            if balls.isEmpty {
+                Text(nineBallText("npen_manual_note", "保留已有记录，不新增杆数或球号。"))
+                    .font(.system(size: 13))
+                    .foregroundStyle(muted)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            } else {
+                if joinableBefore != nil {
+                    HStack(spacing: 8) {
+                        optionButton(String(format: nineBallText("nine_shot_log_join", "与第 %d 杆同进"),
+                                            table.shots),
+                                     selected: confirmation.join, enabled: true,
+                                     id: "nine_shot_join") {
+                            updateConfirmationJoin(true)
+                        }
+                        optionButton(String(format: nineBallText("nine_shot_log_single", "第 %d 杆进九"),
+                                            table.shots + 1),
+                                     selected: !confirmation.join, enabled: true,
+                                     id: "nine_shot_single") {
+                            updateConfirmationJoin(false)
+                        }
+                    }
+                }
+                HStack(spacing: 6) {
+                    Text(String(format: nineBallText("nine_shot_log_shot", "第 %d 杆"),
+                                (preTable.shots) + 1))
+                        .font(.system(size: 13))
+                        .foregroundStyle(muted)
+                    if let originValue = origin {
+                        ballBadge(originValue, size: 28)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(mint)
+                    }
+                    ballBadge(9, size: 28)
+                    Text(origin != nil
+                         ? nineBallText("nine_shot_log_combo", "传九进袋")
+                         : ((preTable.shots + 1) == 1
+                            ? nineBallText("nine_shot_log_break", "开球进九")
+                            : nineBallText("nine_shot_log_nine_in", "打进 9 号")))
+                        .font(.system(size: 14))
+                        .foregroundStyle(.white)
+                }
+                .frame(maxWidth: .infinity)
+                if !others.isEmpty {
+                    HStack(spacing: 3) {
+                        Text(nineBallText("nine_shot_log_same", "同杆进袋"))
+                            .font(.system(size: 12))
+                            .foregroundStyle(muted)
+                        ForEach(others, id: \.self) { value in
+                            ballBadge(value, size: 20)
+                        }
+                    }
+                }
+                if let originValue = origin {
+                    Button {
+                        updateConfirmationAlso(!confirmation.also)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: confirmation.also ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(confirmation.also ? mint : .white)
+                            Text(String(format: nineBallText("nine_shot_log_also", "%d 号球也进袋"), originValue))
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(confirmation.also ? mint : .white)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 38)
+                        .background(confirmation.also ? activeBackground : tile,
+                                    in: RoundedRectangle(cornerRadius: 11))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 11)
+                                .stroke(confirmation.also ? green : Color(hex: "818B94"),
+                                        lineWidth: confirmation.also ? 1.5 : 1)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("nine_shot_also")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func confirmationKindOptions(_ confirmation: ConfirmationState) -> some View {
+        VStack(spacing: 8) {
+            ForEach([[NineBallShotKind.normalWin, .bigGold],
+                     [.smallGold, .goldenNine]], id: \.self) { row in
+                HStack(spacing: 8) {
+                    ForEach(row, id: \.self) { kind in
+                        let active = confirmation.selected == kind
+                        let disabled = kindDisabled(kind, player: player)
+                        Button {
+                            guard !disabled, !active else { return }
+                            updateConfirmationKind(kind)
+                        } label: {
+                            Text("\(kindTitle(kind)) \(signed(winPoints(kind)))")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(active ? mint : .white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.65)
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .background(active ? activeBackground : tile,
+                                            in: RoundedRectangle(cornerRadius: 11))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 11)
+                                        .stroke(active ? green : Color.clear, lineWidth: 1.5)
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(disabled)
+                        .opacity(disabled ? 0.38 : 1)
+                        .accessibilityIdentifier("nine_shot_manual_\(kind.rawValue)")
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func confirmationFooter(_ confirmation: ConfirmationState, deltas: [Int], accepted: Bool, confirmWeight: CGFloat) -> some View {
+        let total = 1 + max(0.1, confirmWeight)
+        GeometryReader { geo in
+            let usable = max(0, geo.size.width - 10)
+            HStack(spacing: 10) {
+                Button {
+                    self.confirmation = nil
+                } label: {
+                    Text(NSLocalizedString("cancel", comment: ""))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(tile, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .frame(width: usable / total)
+                .accessibilityIdentifier("nine_ball_transfer_back")
+                Button {
+                    commitConfirmation()
+                } label: {
+                    Text(String(format: nineBallText("nine_ball_confirm_event_format", "确认%@"),
+                                "\(kindTitle(confirmation.selected)) \(signed(deltas.indices.contains(player) ? deltas[player] : 0))"))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(green, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .frame(width: usable * max(0.1, confirmWeight) / total)
+                .disabled(!accepted)
+                .opacity(accepted ? 1 : 0.45)
+                .accessibilityIdentifier("nine_ball_transfer_confirm")
+            }
+        }
+        .frame(height: 44)
     }
 
     private func optionButton(_ title: String, selected: Bool, enabled: Bool, id: String, action: @escaping () -> Void) -> some View {
@@ -1167,7 +1505,7 @@ struct NineBallShotPanelView: View {
     }
 
     @ViewBuilder
-    private func totalsBlock(deltas: [Int]) -> some View {
+    private func totalsBlock(deltas: [Int], background: Color = Color(hex: "1E2426")) -> some View {
         HStack(alignment: .bottom, spacing: 0) {
             Text(nineBallText("nine_shot_log_total", "总分"))
                 .font(.system(size: 11))
@@ -1193,7 +1531,7 @@ struct NineBallShotPanelView: View {
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 8)
-        .background(Color(hex: "1E2426"), in: RoundedRectangle(cornerRadius: 12))
+        .background(background, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func ballBadge(_ number: Int, size: CGFloat) -> some View {
@@ -1239,6 +1577,25 @@ struct NineBallShotPanelView: View {
                 Text(nineBallText("nine_shot_log_finish", "结束本场"))
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(.white)
+                HStack(spacing: 8) {
+                    ForEach(0..<playerCount, id: \.self) { player in
+                        VStack(spacing: 4) {
+                            Text(name(player))
+                                .font(.system(size: 12))
+                                .foregroundStyle(muted)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.65)
+                            Text("\(state.playerPoints[player])")
+                                .font(.system(size: 24, weight: .bold).monospacedDigit())
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .padding(12)
+                .background(Color(hex: "282C30"), in: RoundedRectangle(cornerRadius: 12))
                 HStack(spacing: 10) {
                     Button {
                         showFinishConfirmation = false

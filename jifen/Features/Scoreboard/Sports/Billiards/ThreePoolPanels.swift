@@ -188,15 +188,15 @@ struct RotationResultPanel: View {
                         .foregroundStyle(Color.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.65)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .center)
                     Text(winnerStatText(winnerStat))
                         .font(.system(size: 14))
                         .foregroundStyle(ThreePoolPalette.green)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .center)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .center)
 
                 ThreePoolNextArrows()
 
@@ -204,7 +204,7 @@ struct RotationResultPanel: View {
                     Text(poolFormat("rotation_next", "第 %1$d 局对阵", (last?.number ?? 0) + 1))
                         .font(.system(size: 13))
                         .foregroundStyle(ThreePoolPalette.light)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .center)
                     HStack(spacing: 4) {
                         let active = next.active
                         ForEach(Array(active.enumerated()), id: \.offset) { index, seat in
@@ -351,7 +351,7 @@ struct RotationLogPanel: View {
             .frame(maxWidth: 310)
             .background(ThreePoolPalette.inset)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
 
             if flow {
                 VStack(spacing: 0) {
@@ -493,7 +493,6 @@ struct ThreePoolScoreThreeTable: View {
         if showFouls() { list.append(poolString("trio_foul", "犯规")) }
         if !match.rules.five {
             list.append(poolString("trio_black", "黑八"))
-            list.append(poolString("trio_bonus", "奖励"))
         }
         if match.rules.isRanked {
             list.append(poolString("trio_first_label", "第一"))
@@ -568,16 +567,10 @@ struct ThreePoolScoreThreeTable: View {
             values.append("\(shots.filter { $0.threeShot == .foul }.count)")
         }
         if !match.rules.five {
-            var black = 0
-            var bonus = 0
-            for shot in shots {
-                guard shot.threeShot == .priorityEight || shot.threeShot == .rotationEight else { continue }
-                let extra = threeShotClearance(shot, rules: match.rules)
-                black += (shot.scoreChange ?? 0) - extra
-                bonus += extra
-            }
+            let black = shots
+                .filter { $0.threeShot == .priorityEight || $0.threeShot == .rotationEight }
+                .reduce(0) { $0 + ($1.scoreChange ?? 0) }
             values.append("\(black)")
-            values.append("\(bonus)")
         }
         if match.rules.isRanked {
             for rank in 0..<3 {
@@ -953,7 +946,7 @@ struct ThreeLogPanel: View {
             .frame(maxWidth: 310)
             .background(ThreePoolPalette.inset)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
 
             if flow {
                 VStack(spacing: 0) {

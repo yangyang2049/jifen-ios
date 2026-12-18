@@ -816,10 +816,7 @@ final class MainFlowUITests: XCTestCase {
         player.tap()
         XCTAssertTrue(app.buttons["nine_ball_action_ball_in_hand"].waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertFalse(app.buttons["nine_ball_action_handoff"].exists)
-        let help = app.buttons["nine_ball_board_help"]
-        XCTAssertTrue(help.exists)
-        help.tap()
-        XCTAssertTrue(app.navigationBars["赛制说明"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["nine_ball_board_help"].exists)
     }
 
     func testArcheryMutualMissOffersOnlyAnotherShootOff() {
@@ -907,14 +904,13 @@ final class MainFlowUITests: XCTestCase {
             .matching(NSPredicate(format: "label == %@", "0")).firstMatch
         XCTAssertTrue(player.waitForExistence(timeout: 5))
         player.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let help = app.buttons["nine_ball_board_help"]
-        XCTAssertTrue(help.waitForExistence(timeout: 5))
-        XCTAssertTrue(help.isHittable)
-        XCTAssertGreaterThanOrEqual(help.frame.height, 44)
-        XCTAssertTrue(app.windows.firstMatch.frame.contains(help.frame))
+        let actionDialog = app.descendants(matching: .any)["nine_ball_action_dialog"]
+        XCTAssertTrue(actionDialog.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(actionDialog.frame))
+        XCTAssertFalse(app.buttons["nine_ball_board_help"].exists)
         attach(XCUIScreen.main.screenshot(), name: "nine-ball-landscape-actions")
         app.buttons["nine_ball_action_close"].tap()
-        XCTAssertTrue(help.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(actionDialog.waitForNonExistence(timeout: 5))
     }
 
     func testNineBallShotSelectionKeepsScoreLayout() {
@@ -1119,10 +1115,10 @@ final class MainFlowUITests: XCTestCase {
 
             // The opening break cue is a separate button in the player's panel.
             app.staticTexts.matching(identifier: "nine_ball_player_0_tile").firstMatch.tap()
-            let help = app.buttons["nine_ball_board_help"]
-            XCTAssertTrue(help.waitForExistence(timeout: 5))
-            XCTAssertTrue(help.isHittable)
-            XCTAssertTrue(window.frame.contains(help.frame))
+            let actionDialog = app.descendants(matching: .any)["nine_ball_action_dialog"]
+            XCTAssertTrue(actionDialog.waitForExistence(timeout: 5))
+            XCTAssertTrue(window.frame.contains(actionDialog.frame))
+            XCTAssertFalse(app.buttons["nine_ball_board_help"].exists)
             attach(XCUIScreen.main.screenshot(), name: "ios-nine-ball-\(playerCount)-portrait-actions")
             app.buttons["nine_ball_action_close"].tap()
 

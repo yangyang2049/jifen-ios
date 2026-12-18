@@ -199,16 +199,21 @@ struct EightBallRulesHelpView: View {
     // MARK: - 样式
 
     private func heading(_ title: String) -> some View {
-        Text(title)
-            .font(.system(size: 18, weight: .semibold))
-            .foregroundStyle(Theme.textPrimary)
-            .fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .center, spacing: 9) {
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(Theme.primary)
+                .frame(width: 4, height: 17)
+            Text(title)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func subtitle(_ title: String) -> some View {
         Text(title)
             .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(Theme.textPrimary)
+            .foregroundStyle(Theme.primary)
             .fixedSize(horizontal: false, vertical: true)
     }
 

@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Penalització";
+"trio_foul_regular_desc" = "Canvi de torn normal, sense condicions addicionals";
+"trio_foul_free_desc" = "El jugador següent pot cantar llises / ratllades";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "Bola blanca embocada / fora de la taula";
+"npen_balls" = "Boles embocades";
+"npen_reason_title" = "Tipus de falta (opcional)";
+"npen_reason_break" = "Falta en el tir d’obertura";
+"npen_reason_wrong" = "Bola equivocada";
+"npen_reason_rail" = "Sense banda / errada";
+"npen_reason_handoff" = "Cessió del torn fallida";
+"npen_reason_defense" = "Falta en un tir defensiu";
+"npen_reason_push" = "Doble cop / empenta";
+"npen_reason_offtable" = "Bola fora de la taula";
+"npen_reasons_more" = "Més";
+"npen_reasons_less" = "Menys";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Jugador 3";
 "three_pool_names_must_be_distinct" = "Noms duplicats";
 "nine_ball_default_player_four" = "Jugador 4";
+"nine_ball_classic_setup_note" = "Qui anota suma punts; la puntuació del rival no canvia";

@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Trestné body";
+"trio_foul_regular_desc" = "Normálna výmena hráča, bez ďalších podmienok";
+"trio_foul_free_desc" = "Ďalší hráč môže zvoliť plné / pruhované";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "Biela guľa vo vrecku / mimo stola";
+"npen_balls" = "Gule vo vreckách";
+"npen_reason_title" = "Typ faulu (voliteľné)";
+"npen_reason_break" = "Faul pri rozbíjaní";
+"npen_reason_wrong" = "Nesprávna guľa";
+"npen_reason_rail" = "Bez mantinely / minutie";
+"npen_reason_handoff" = "Neúspešné predanie";
+"npen_reason_defense" = "Obranný faul";
+"npen_reason_push" = "Dvojitý úder / tlačenie";
+"npen_reason_offtable" = "Guľa mimo stola";
+"npen_reasons_more" = "Viac";
+"npen_reasons_less" = "Menej";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Hráč 3";
 "three_pool_names_must_be_distinct" = "Duplicitné mená";
 "nine_ball_default_player_four" = "Hráč 4";
+"nine_ball_classic_setup_note" = "Bod získava skórujúci hráč; skóre súpera sa nemení";

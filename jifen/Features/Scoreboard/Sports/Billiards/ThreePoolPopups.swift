@@ -79,6 +79,83 @@ private struct ThreePoolPopupHeader: View {
     }
 }
 
+private struct ThreePoolSuitBallIcon: View {
+    let stripe: Bool
+    let diameter: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            if stripe {
+                Color.white
+                Color(hex: "EBA017").frame(height: diameter * 0.5)
+            } else {
+                Color(hex: "EBA017")
+            }
+        }
+        .frame(width: diameter, height: diameter)
+        .clipShape(Circle())
+        .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1))
+    }
+}
+
+private struct ThreePoolSuitOption: View {
+    let title: String
+    let stripe: Bool
+    let selected: Bool
+    let id: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                ThreePoolSuitBallIcon(stripe: stripe, diameter: 34)
+                Text(title)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(selected ? ThreePoolPalette.green : Color.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 84)
+            .background(selected ? Color(hex: "193A28") : ThreePoolPalette.inset)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? ThreePoolPalette.green : Color.clear))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct ThreePoolSuitChip: View {
+    let title: String
+    let stripe: Bool
+    let selected: Bool
+    let id: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                ThreePoolSuitBallIcon(stripe: stripe, diameter: 18)
+                Text(title)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(selected ? ThreePoolPalette.green : Color.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+            .background(selected ? Color(hex: "193A28") : ThreePoolPalette.inset)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? ThreePoolPalette.green : Color.clear))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
 private struct ThreePoolSelectOption: View {
     let title: String
     let selected: Bool
@@ -107,6 +184,7 @@ private struct ThreePoolSelectOption: View {
 // MARK: - Number / respot
 
 struct ThreePoolNumberPopup: View {
+    let playerName: String
     let title: String
     let options: [Int]
     let prefix: String
@@ -114,13 +192,25 @@ struct ThreePoolNumberPopup: View {
     let onPick: (Int) -> Void
 
     var body: some View {
-        ThreePoolPopupBackdrop(onTapOutside: onCancel, maxWidth: 300) {
-            VStack(spacing: 8) {
-                ThreePoolPopupHeader(title: title, onCancel: onCancel)
+        ThreePoolPopupBackdrop(onTapOutside: onCancel, maxWidth: 340) {
+            VStack(spacing: 12) {
+                VStack(spacing: 2) {
+                    Text(playerName)
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(Color.white)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                        .multilineTextAlignment(.center)
+                    Text(title)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(ThreePoolPalette.light)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity)
                 HStack(spacing: 6) {
                     ForEach(options, id: \.self) { value in
                         Button { onPick(value) } label: {
-                            ThreePoolNumberBall(value: value, diameter: 44, prefix: prefix)
+                            ThreePoolNumberBall(value: value, diameter: 52, prefix: prefix)
                                 .allowsHitTesting(false)
                                 .contentShape(Circle())
                         }
@@ -129,6 +219,8 @@ struct ThreePoolNumberPopup: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                ThreePoolPopupButton(label: poolText("cancel", "取消"), action: onCancel)
             }
         }
     }
@@ -202,8 +294,8 @@ struct ThreePoolSuitPopup: View {
                     .foregroundStyle(ThreePoolPalette.light)
                     .multilineTextAlignment(.center)
                 HStack(spacing: 8) {
-                    ThreePoolSelectOption(title: poolText("trio_solid", "全色"), selected: selected == 0, id: "trio_suit_0") { selected = 0 }
-                    ThreePoolSelectOption(title: poolText("trio_stripe", "花色"), selected: selected == 1, id: "trio_suit_1") { selected = 1 }
+                    ThreePoolSuitOption(title: poolText("trio_solid", "全色"), stripe: false, selected: selected == 0, id: "trio_suit_0") { selected = 0 }
+                    ThreePoolSuitOption(title: poolText("trio_stripe", "花色"), stripe: true, selected: selected == 1, id: "trio_suit_1") { selected = 1 }
                 }
                 ThreePoolWeightedRow(weights: [1, 2], spacing: 10) {
                     ThreePoolPopupButton(label: poolText("cancel", "取消"), id: "trio_suit_cancel", action: onCancel)
@@ -217,6 +309,93 @@ struct ThreePoolSuitPopup: View {
 }
 
 // MARK: - Foul popup
+
+private struct ThreePoolFoulTypeCard: View {
+    let title: String
+    let subtitle: String
+    let selected: Bool
+    let id: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Text(title)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(selected ? ThreePoolPalette.green : Color.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Text(subtitle)
+                    .font(.system(size: 11))
+                    .foregroundStyle(selected ? ThreePoolPalette.green.opacity(0.85) : Color(hex: "8E8E93"))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+            .frame(height: 70)
+            .background(selected ? Color(hex: "193A28") : ThreePoolPalette.inset)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(selected ? ThreePoolPalette.green : Color.clear, lineWidth: 1.5)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct ThreePoolFoulDeductBar: View {
+    let deducted: Bool
+    let onSelect: (Bool) -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(poolText("trio_foul_deduct", "扣分"))
+                .font(.system(size: 14))
+                .foregroundStyle(Color(hex: "AEAEB2"))
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            HStack(spacing: 2) {
+                segment(poolText("trio_foul_zero", "不扣分"), selected: !deducted, id: "trio_foul_zero") { onSelect(false) }
+                segment(poolText("trio_foul_one", "扣 1 分"), selected: deducted, id: "trio_foul_one") { onSelect(true) }
+            }
+            .padding(2)
+            .background(Color(hex: "3A3A3C"))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 10)
+        .padding(.vertical, 8)
+        .background(ThreePoolPalette.inset)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func segment(_ title: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? ThreePoolPalette.green : Color(hex: "AEAEB2"))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 10)
+                .frame(height: 28)
+                .background(selected ? ThreePoolPalette.dark : Color.clear)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(selected ? ThreePoolPalette.green : Color.clear, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
 
 struct ThreePoolFoulPopup: View {
     let names: [String]
@@ -251,63 +430,67 @@ struct ThreePoolFoulPopup: View {
 
     var body: some View {
         ThreePoolPopupBackdrop(onTapOutside: onCancel) {
-            VStack(spacing: 10) {
-                ThreePoolPopupHeader(title: poolText("trio_foul", "犯规"), onCancel: onCancel)
-                Text(names.indices.contains(active) ? names[active] : "")
-                    .font(.system(size: 17, weight: .medium))
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(names.indices.contains(active) ? names[active] : "") \(poolText("trio_foul", "犯规"))")
+                    .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(Color.white)
-                    .frame(maxWidth: .infinity)
-                Text(poolText("trio_foul", "犯规"))
-                    .font(.system(size: 14))
-                    .foregroundStyle(ThreePoolPalette.light)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                 if isFive {
-                    HStack(spacing: 8) {
-                        optionButton(poolText("trio_foul_zero", "不扣分"), selected: !deducted, id: "trio_foul_zero") {
-                            if freeBall { localDeductFreeBall = false } else { localDeductFoul = false }
-                        }
-                        optionButton(poolText("trio_foul_one", "扣 1 分"), selected: deducted, id: "trio_foul_one") {
-                            if freeBall { localDeductFreeBall = true } else { localDeductFoul = true }
-                        }
-                    }
+                    ThreePoolFoulDeductBar(deducted: deducted) { selectDeduction($0) }
+                        .padding(.top, 12)
                 } else {
-                    HStack(spacing: 8) {
-                        optionButton(poolText("trio_regular_foul", "普通犯规"), selected: !freeBall, id: "trio_regular_foul") {
+                    HStack(spacing: 10) {
+                        ThreePoolFoulTypeCard(
+                            title: poolText("trio_regular_foul", "普通犯规"),
+                            subtitle: poolText("trio_foul_regular_desc", "正常换手，无附加条件"),
+                            selected: !freeBall,
+                            id: "trio_regular_foul"
+                        ) {
                             freeBall = false
                         }
-                        optionButton(poolText("trio_free_ball", "自由球"), selected: freeBall, id: "trio_free_ball") {
+                        ThreePoolFoulTypeCard(
+                            title: poolText("trio_free_ball", "自由球"),
+                            subtitle: poolText("trio_foul_free_desc", "下一位可指定全色 / 花色"),
+                            selected: freeBall,
+                            id: "trio_free_ball"
+                        ) {
                             freeBall = true
                         }
                     }
-                    HStack(spacing: 8) {
-                        optionButton(poolText("trio_foul_zero", "不扣分"), selected: !deducted, id: "trio_foul_zero") {
-                            if freeBall { localDeductFreeBall = false } else { localDeductFoul = false }
-                        }
-                        optionButton(poolText("trio_foul_one", "扣 1 分"), selected: deducted, id: "trio_foul_one") {
-                            if freeBall { localDeductFreeBall = true } else { localDeductFoul = true }
-                        }
-                    }
+                    .padding(.top, 12)
+                    ThreePoolFoulDeductBar(deducted: deducted) { selectDeduction($0) }
+                        .padding(.top, 12)
                 }
 
-                Text(names.indices.contains(nextSeat) ? names[nextSeat] : "")
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(Color.white)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity)
+                HStack(spacing: 6) {
+                    Image("ic_snooker_cue")
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 16, height: 16)
+                        .foregroundStyle(ThreePoolPalette.light)
+                    Text(names.indices.contains(nextSeat) ? names[nextSeat] : "")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Color.white)
+                        .lineLimit(1)
+                    Text(freeBall ? poolText("trio_pick_suit", "选择花色") : hint)
+                        .font(.system(size: 14))
+                        .foregroundStyle(ThreePoolPalette.light)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, 12)
+                .padding(.horizontal, 2)
+
                 if freeBall {
-                    Text(poolText("trio_pick_suit", "选择花色"))
-                        .font(.system(size: 14))
-                        .foregroundStyle(ThreePoolPalette.light)
                     HStack(spacing: 8) {
-                        optionButton(poolText("trio_solid", "全色"), selected: suit == 0, id: "trio_free_solid") { suit = 0 }
-                        optionButton(poolText("trio_stripe", "花色"), selected: suit == 1, id: "trio_free_stripe") { suit = 1 }
+                        ThreePoolSuitChip(title: poolText("trio_solid", "全色"), stripe: false, selected: suit == 0, id: "trio_free_solid") { suit = 0 }
+                        ThreePoolSuitChip(title: poolText("trio_stripe", "花色"), stripe: true, selected: suit == 1, id: "trio_free_stripe") { suit = 1 }
                     }
-                } else {
-                    Text(hint)
-                        .font(.system(size: 14))
-                        .foregroundStyle(ThreePoolPalette.light)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
+                    .padding(.top, 8)
                 }
 
                 ThreePoolWeightedRow(weights: [1, 2], spacing: 10) {
@@ -323,12 +506,17 @@ struct ThreePoolFoulPopup: View {
                         }
                     }
                 }
+                .padding(.top, 16)
             }
         }
     }
 
-    private func optionButton(_ title: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {
-        ThreePoolSelectOption(title: title, selected: selected, id: id, action: action)
+    private func selectDeduction(_ value: Bool) {
+        if freeBall {
+            localDeductFreeBall = value
+        } else {
+            localDeductFoul = value
+        }
     }
 }
 
@@ -541,16 +729,18 @@ struct ThreePoolConfirmPopup: View {
 
     var body: some View {
         ThreePoolPopupBackdrop(onTapOutside: onCancel) {
-            VStack(spacing: 12) {
+            VStack(spacing: 14) {
                 Text(title)
-                    .font(.system(size: 17, weight: .bold))
+                    .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(Color.white)
                     .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, alignment: .center)
                 Text(message)
                     .font(.system(size: 14))
                     .foregroundStyle(ThreePoolPalette.light)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 72, alignment: .center)
                 HStack(spacing: 10) {
                     ThreePoolPopupButton(label: cancelLabel, id: "trio_confirm_cancel", action: onCancel)
                     ThreePoolPopupButton(label: confirmLabel, primary: true, id: confirmID, action: onConfirm)

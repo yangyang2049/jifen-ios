@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "หักคะแนน";
+"trio_foul_regular_desc" = "เปลี่ยนตาตามปกติ ไม่มีเงื่อนไขเพิ่มเติม";
+"trio_foul_free_desc" = "ผู้เล่นถัดไปเลือกชุดลูกสีทึบหรือลูกลายได้";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "ลูกขาวลงหลุม / หลุดออกนอกโต๊ะ";
+"npen_balls" = "ลูกที่ลงหลุม";
+"npen_reason_title" = "ประเภทฟาวล์ (ไม่บังคับ)";
+"npen_reason_break" = "ฟาวล์ตอนแทงเปิด";
+"npen_reason_wrong" = "แทงผิดลูก";
+"npen_reason_rail" = "ไม่ชนขอบโต๊ะ / แทงพลาด";
+"npen_reason_handoff" = "ส่งต่อเทิร์นไม่สำเร็จ";
+"npen_reason_defense" = "ฟาวล์จากการแทงเซฟ";
+"npen_reason_push" = "แทงซ้ำ / แทงดัน";
+"npen_reason_offtable" = "ลูกหลุดออกนอกโต๊ะ";
+"npen_reasons_more" = "เพิ่มเติม";
+"npen_reasons_less" = "น้อยลง";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "ผู้เล่น 3";
 "three_pool_names_must_be_distinct" = "ชื่อซ้ำกัน";
 "nine_ball_default_player_four" = "ผู้เล่น 4";
+"nine_ball_classic_setup_note" = "ผู้ทำคะแนนได้แต้มเพิ่ม คะแนนของคู่แข่งคงเดิม";

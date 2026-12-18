@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "Levonás";
+"trio_foul_regular_desc" = "Normál játékoscsere, további feltételek nélkül";
+"trio_foul_free_desc" = "A következő játékos választhat a teli és csíkos golyók közül";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "Fehér golyó lyukba került / leesett az asztalról";
+"npen_balls" = "Betett golyók";
+"npen_reason_title" = "Szabálytalanság típusa (opcionális)";
+"npen_reason_break" = "Szabálytalanság a nyitó lökésnél";
+"npen_reason_wrong" = "Rossz golyó";
+"npen_reason_rail" = "Falérintés hiánya / elhibázott lökés";
+"npen_reason_handoff" = "Sikertelen átadás";
+"npen_reason_defense" = "Védelmi szabálytalanság";
+"npen_reason_push" = "Dupla találat / tolás";
+"npen_reason_offtable" = "Golyó az asztalon kívül";
+"npen_reasons_more" = "Továbbiak";
+"npen_reasons_less" = "Kevesebb";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "Játékos 3";
 "three_pool_names_must_be_distinct" = "Ismétlődő nevek";
 "nine_ball_default_player_four" = "Játékos 4";
+"nine_ball_classic_setup_note" = "A pontszerző kap pontot; az ellenfél pontszáma változatlan marad";

@@ -3639,6 +3639,9 @@
 "trio_foul_open" = "首球定色";
 "trio_confirm_foul" = "確認換手";
 "trio_foul" = "犯規";
+"trio_foul_deduct" = "扣分";
+"trio_foul_regular_desc" = "正常換手，無附加條件";
+"trio_foul_free_desc" = "下一位可指定全色 / 花色";
 "trio_pass" = "只換手";
 "trio_return" = "退一球";
 "trio_winner" = "勝者開球";
@@ -3799,6 +3802,17 @@
 "npen_edit_shot" = "改罰分";
 "npen_manual_note" = "保留已有記錄，不新增桿數或球號。";
 "npen_reason_white" = "白球落袋/飛球";
+"npen_balls" = "本桿入袋球";
+"npen_reason_title" = "犯規類型（選填）";
+"npen_reason_break" = "開球犯規";
+"npen_reason_wrong" = "打錯球";
+"npen_reason_rail" = "空桿/未碰庫";
+"npen_reason_handoff" = "讓桿失敗";
+"npen_reason_defense" = "防守/假摔";
+"npen_reason_push" = "連擊/推桿";
+"npen_reason_offtable" = "球跳出台面";
+"npen_reasons_more" = "更多";
+"npen_reasons_less" = "收起";
 "npen_scratch" = "改記黑金九";
 "nrec_adjust" = "調整";
 "nrec_balance" = "淨分";
@@ -3847,3 +3861,4 @@
 "nine_ball_default_player_three" = "玩家三";
 "three_pool_names_must_be_distinct" = "名稱不能重複";
 "nine_ball_default_player_four" = "玩家四";
+"nine_ball_classic_setup_note" = "得分方加分，對手積分不變";

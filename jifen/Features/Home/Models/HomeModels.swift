@@ -211,7 +211,7 @@ enum QuickStartLayoutPolicy {
         horizontalSizeClass: UserInterfaceSizeClass?,
         isPad: Bool
     ) -> Bool {
-        // All window sizes use two sports plus New Game: one left card, two right cards.
+        // All window sizes use one compact row: primary sport, secondary sport, New Game.
         return false
     }
 }

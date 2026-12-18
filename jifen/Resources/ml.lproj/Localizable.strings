@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "പെനാൽറ്റി";
+"trio_foul_regular_desc" = "സാധാരണ ഊഴമാറ്റം, അധിക നിബന്ധനകളില്ല";
+"trio_foul_free_desc" = "അടുത്ത കളിക്കാരന് ഒറ്റ നിറമുള്ളതോ വരയുള്ളതോ ആയ പന്തുകൾ തിരഞ്ഞെടുക്കാം";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "വെള്ള പന്ത് പോക്കറ്റിൽ / മേശയ്ക്ക് പുറത്ത്";
+"npen_balls" = "പോക്കറ്റിലായ പന്തുകൾ";
+"npen_reason_title" = "ഫൗളിന്റെ തരം (ഐച്ഛികം)";
+"npen_reason_break" = "ബ്രേക്ക് ഫൗൾ";
+"npen_reason_wrong" = "തെറ്റായ പന്ത്";
+"npen_reason_rail" = "കുഷനിൽ തട്ടിയില്ല / ലക്ഷ്യം തെറ്റി";
+"npen_reason_handoff" = "ഊഴം കൈമാറുന്നതിൽ പരാജയം";
+"npen_reason_defense" = "പ്രതിരോധ ഷോട്ടിലെ ഫൗൾ";
+"npen_reason_push" = "ഇരട്ട അടി / തള്ളൽ";
+"npen_reason_offtable" = "മേശയ്ക്ക് പുറത്ത് പോയ പന്ത്";
+"npen_reasons_more" = "കൂടുതൽ";
+"npen_reasons_less" = "കുറവ്";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "പ്ലേയർ 3";
 "three_pool_names_must_be_distinct" = "ഡ്യൂപ്ലിക്കേറ്റ് പേരുകൾ";
 "nine_ball_default_player_four" = "പ്ലേയർ 4";
+"nine_ball_classic_setup_note" = "സ്കോർ ചെയ്യുന്നയാളുടെ പോയിന്റ് കൂടും, എതിരാളിയുടെ സ്കോർ മാറില്ല";

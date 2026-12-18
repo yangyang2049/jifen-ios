@@ -76,10 +76,13 @@ struct AdaptiveSetupDialogLayout<Header: View, DialogContent: View, Actions: Vie
     private let actions: Actions
 
     @State private var measuredHeaderHeight: CGFloat = SetupDialogHeaderMetrics.height
-    @State private var measuredActionsHeight: CGFloat = 88
+    /// 没有操作区（actions 为 EmptyView）时实测高度是 0，而 0 会被 updateMeasuredHeight 忽略，
+    /// 默认预留的 88pt 就会一直占着内容区高度，把弹窗压矮。这类调用方传 initialActionsHeight: 0。
+    @State private var measuredActionsHeight: CGFloat
 
     init(
         maxHeight: CGFloat,
+        initialActionsHeight: CGFloat = 88,
         @ViewBuilder header: () -> Header,
         @ViewBuilder content: @escaping (CGFloat) -> DialogContent,
         @ViewBuilder actions: () -> Actions
@@ -88,6 +91,7 @@ struct AdaptiveSetupDialogLayout<Header: View, DialogContent: View, Actions: Vie
         self.header = header()
         self.dialogContent = content
         self.actions = actions()
+        _measuredActionsHeight = State(initialValue: initialActionsHeight)
     }
 
     private var maxScrollableContentHeight: CGFloat {

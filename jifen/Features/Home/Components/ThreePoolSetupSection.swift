@@ -35,58 +35,54 @@ struct ThreePoolSetupSection: View {
     // MARK: - 玩法模式
 
     private var modeSegment: some View {
-        HStack(spacing: Theme.sm) {
-            modeChip("race", NSLocalizedString("eight_ball_mode_race", value: "抢局", comment: "Eight-ball race label"))
-            modeChip("rotation", NSLocalizedString("rotation_title_short", value: "车轮战", comment: "Rotation mode label"))
-            modeChip("three", NSLocalizedString("trio_mode_title", value: "三人特色", comment: "Three-player pool mode label"))
+        segmentedControl([
+            ("race", NSLocalizedString("eight_ball_mode_race", value: "抢局", comment: "Eight-ball race label")),
+            ("rotation", NSLocalizedString("rotation_title_short", value: "车轮战", comment: "Rotation mode label")),
+            ("three", NSLocalizedString("trio_mode_title", value: "三人特色", comment: "Three-player pool mode label"))
+        ], selected: mode) { value in
+            draft.setBilliardsMode(value)
         }
-        .frame(maxWidth: .infinity)
     }
 
-    private func modeChip(_ value: String, _ title: String) -> some View {
-        let selected = mode == value
-        return Button {
-            draft.setBilliardsMode(value)
-        } label: {
-            Text(title)
-                .font(.system(size: 14, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Color.white : Theme.textPrimary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 36)
-                .background(selected ? Theme.primary : Theme.dialogControlBackground)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.sm))
+    /// 对齐安卓 `FormSegmentedControl`：整条胶囊轨道 + 选中段绿色填充，段与段之间无间隙。
+    private func segmentedControl(
+        _ options: [(id: String, title: String)],
+        selected: String,
+        onSelect: @escaping (String) -> Void
+    ) -> some View {
+        HStack(spacing: 0) {
+            ForEach(options, id: \.id) { option in
+                let isSelected = option.id == selected
+                Button {
+                    onSelect(option.id)
+                } label: {
+                    Text(option.title)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(isSelected ? Color.white : Theme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
+                        .background(isSelected ? Theme.primary : Color.clear)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .background(Theme.dialogControlBackground)
+        .clipShape(Capsule())
     }
 
     /// 三人特色下的计分族切换：分组五球 / 花色计分。
     private var familySegment: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: Theme.sm) {
-                familyChip(true, NSLocalizedString("trio_five", value: "分组五球", comment: "Five-ball group rule"))
-                familyChip(false, NSLocalizedString("trio_suits", value: "花色计分", comment: "Suit scoring rule"))
-            }
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    private func familyChip(_ five: Bool, _ title: String) -> some View {
-        let selected = draft.threeEightFive == five
-        return Button {
-            draft.threeEightFive = five
+        segmentedControl([
+            ("five", NSLocalizedString("trio_five", value: "分组五球", comment: "Five-ball group rule")),
+            ("suit", NSLocalizedString("trio_suits", value: "花色计分", comment: "Suit scoring rule"))
+        ], selected: draft.threeEightFive ? "five" : "suit") { value in
+            draft.threeEightFive = value == "five"
             showBonus = false
-        } label: {
-            Text(title)
-                .font(.system(size: 14, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Color.white : Theme.textPrimary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 36)
-                .background(selected ? Theme.primary : Theme.dialogControlBackground)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.sm))
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     // MARK: - 玩家名

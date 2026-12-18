@@ -3636,6 +3636,9 @@
 "trio_foul_open" = "Choose on first pot";
 "trio_confirm_foul" = "Confirm turn change";
 "trio_foul" = "Foul";
+"trio_foul_deduct" = "ਪੈਨਲਟੀ";
+"trio_foul_regular_desc" = "ਆਮ ਤਰ੍ਹਾਂ ਵਾਰੀ ਬਦਲੇਗੀ, ਕੋਈ ਵਾਧੂ ਸ਼ਰਤ ਨਹੀਂ";
+"trio_foul_free_desc" = "ਅਗਲਾ ਖਿਡਾਰੀ ਇੱਕੋ ਰੰਗ ਦੀਆਂ ਜਾਂ ਧਾਰੀਦਾਰ ਗੇਂਦਾਂ ਚੁਣ ਸਕਦਾ ਹੈ";
 "trio_pass" = "Pass turn";
 "trio_return" = "Respot one";
 "trio_winner" = "Winner";
@@ -3795,7 +3798,18 @@
 "npen_cue_mark" = "Cue";
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
-"npen_reason_white" = "Cue ball pocketed / off table";
+"npen_reason_white" = "ਚਿੱਟੀ ਗੇਂਦ ਪਾਕੇਟ ਵਿੱਚ / ਮੇਜ਼ ਤੋਂ ਬਾਹਰ";
+"npen_balls" = "ਪਾਕੇਟ ਵਿੱਚ ਗਈਆਂ ਗੇਂਦਾਂ";
+"npen_reason_title" = "ਫਾਊਲ ਦੀ ਕਿਸਮ (ਵਿਕਲਪਿਕ)";
+"npen_reason_break" = "ਬ੍ਰੇਕ ਫਾਊਲ";
+"npen_reason_wrong" = "ਗਲਤ ਗੇਂਦ";
+"npen_reason_rail" = "ਕੁਸ਼ਨ ਨੂੰ ਨਾ ਲੱਗਣਾ / ਨਿਸ਼ਾਨਾ ਖੁੰਝਣਾ";
+"npen_reason_handoff" = "ਵਾਰੀ ਸੌਂਪਣ ਵਿੱਚ ਅਸਫਲਤਾ";
+"npen_reason_defense" = "ਰੱਖਿਆਤਮਕ ਸ਼ਾਟ ਵਿੱਚ ਫਾਊਲ";
+"npen_reason_push" = "ਦੋਹਰੀ ਸੱਟ / ਧੱਕਾ";
+"npen_reason_offtable" = "ਮੇਜ਼ ਤੋਂ ਬਾਹਰ ਗੇਂਦ";
+"npen_reasons_more" = "ਹੋਰ";
+"npen_reasons_less" = "ਘੱਟ";
 "npen_scratch" = "Record black 9";
 "nrec_adjust" = "Adjustment";
 "nrec_balance" = "Net";
@@ -3844,3 +3858,4 @@
 "nine_ball_default_player_three" = "ਪਲੇਅਰ 3";
 "three_pool_names_must_be_distinct" = "ਡੁਪਲੀਕੇਟ ਨਾਮ";
 "nine_ball_default_player_four" = "ਪਲੇਅਰ 4";
+"nine_ball_classic_setup_note" = "ਸਕੋਰ ਕਰਨ ਵਾਲੇ ਦੇ ਅੰਕ ਵਧਣਗੇ, ਵਿਰੋਧੀ ਦਾ ਸਕੋਰ ਨਹੀਂ ਬਦਲੇਗਾ";
