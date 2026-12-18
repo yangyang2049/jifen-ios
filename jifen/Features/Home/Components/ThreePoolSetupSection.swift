@@ -35,16 +35,12 @@ struct ThreePoolSetupSection: View {
     // MARK: - 玩法模式
 
     private var modeSegment: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(NSLocalizedString("trio_mode_title", value: "三人特色", comment: "Three-player pool mode title"))
-                .settingsLabelStyle()
-            HStack(spacing: Theme.sm) {
-                modeChip("race", NSLocalizedString("eight_ball_mode_race", value: "抢局", comment: "Eight-ball race label"))
-                modeChip("rotation", NSLocalizedString("rotation_title_short", value: "车轮战", comment: "Rotation mode label"))
-                modeChip("three", NSLocalizedString("trio_mode_title", value: "三人特色", comment: "Three-player pool mode label"))
-            }
-            .frame(maxWidth: .infinity)
+        HStack(spacing: Theme.sm) {
+            modeChip("race", NSLocalizedString("eight_ball_mode_race", value: "抢局", comment: "Eight-ball race label"))
+            modeChip("rotation", NSLocalizedString("rotation_title_short", value: "车轮战", comment: "Rotation mode label"))
+            modeChip("three", NSLocalizedString("trio_mode_title", value: "三人特色", comment: "Three-player pool mode label"))
         }
+        .frame(maxWidth: .infinity)
     }
 
     private func modeChip(_ value: String, _ title: String) -> some View {

@@ -951,9 +951,11 @@ struct ThreePoolBoardView<BoardTools: View>: View {
             Image(systemName: icon)
                 .font(.system(size: 18 * control, weight: .semibold))
                 .foregroundStyle(Color.white)
-                .frame(width: touch, height: touch)
+                .frame(width: 42 * control, height: 42 * control)
                 .background(ThreePoolPalette.overlay)
                 .clipShape(Circle())
+                .frame(width: touch, height: touch)
+                .contentShape(Rectangle())
                 .opacity(dimmed ? 0.45 : 1)
         }
         .buttonStyle(.plain)

@@ -498,7 +498,9 @@ struct ThreePoolScoreboardView: View {
         let canEight = current?.canRecordEight ?? false
         let showBlueEightButton = !match.rules.five && !shootingBlack
         GeometryReader { proxy in
-            let scale = threePoolControlScale(threePoolBoardScale(width: proxy.size.width, height: proxy.size.height))
+            let scale = min(1.6, max(0.8, threePoolBoardScale(width: proxy.size.width, height: proxy.size.height)))
+            let sideInset: CGFloat = match.rules.five ? 160 : 136
+            let toolWidth = min(max(160, proxy.size.width - sideInset * scale), (showBlueEightButton ? 486 : 422) * scale)
             VStack {
                 Spacer()
                 HStack(spacing: 0) {
@@ -543,8 +545,7 @@ struct ThreePoolScoreboardView: View {
                         ) { openEight() }
                     }
                 }
-                .frame(width: (showBlueEightButton ? 486 : 422) * scale)
-                .frame(maxWidth: 667 - 136 * scale)
+                .frame(width: toolWidth)
                 .padding(4 * scale)
                 .background(Color(hex: "1C1C1EA8"))
                 .clipShape(RoundedRectangle(cornerRadius: 24 * scale, style: .continuous))
@@ -565,10 +566,12 @@ struct ThreePoolScoreboardView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.65)
                 .frame(maxWidth: .infinity)
-                .frame(height: 44)
+                .frame(height: 40)
                 .padding(.horizontal, 5)
                 .background(primary ? Color.white : Color.clear)
                 .clipShape(Capsule())
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
                 .opacity(enabled ? 1 : 0.35)
         }
         .buttonStyle(.plain)
@@ -607,10 +610,9 @@ struct ThreePoolScoreboardView: View {
                     .filter { respot ? $0 < 0 : $0 > 0 }
                     .map { abs($0) }
                 ThreePoolNumberPopup(
-                    title: activeName + " · " + NSLocalizedString(respot ? "trio_return_number" : "trio_pick_number", value: respot ? "选择退回的球" : "选择进球", comment: ""),
+                    title: NSLocalizedString(respot ? "trio_return_number" : "trio_pick_number", value: respot ? "选择退回的球" : "选择进球", comment: ""),
                     options: options,
                     prefix: respot ? "trio_respot" : "trio_pick",
-                    hint: NSLocalizedString("trio_tap_ball_hint", value: "点击球号记录", comment: ""),
                     onCancel: { choice = .none },
                     onPick: { pickNumber($0) }
                 )
@@ -625,7 +627,7 @@ struct ThreePoolScoreboardView: View {
             case .suit:
                 ThreePoolSuitPopup(
                     playerName: activeName,
-                    hint: NSLocalizedString("trio_suit_hint", value: "首次进球定花色，之后每次换手切换", comment: ""),
+                    hint: NSLocalizedString("trio_suit_guide", value: "开局没进就换人。谁先进球，谁选花色，确认后记 1 分。", comment: ""),
                     onCancel: { choice = .none },
                     onPick: { suit in shoot(match, kind: .pot, group: suit) }
                 )

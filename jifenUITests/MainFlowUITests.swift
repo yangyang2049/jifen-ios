@@ -938,12 +938,21 @@ final class MainFlowUITests: XCTestCase {
         setNineBallShotTracking(true, in: app)
         XCTAssertTrue(app.buttons["nine_ball_shot_size_9"].waitForExistence(timeout: 5))
         attach(XCUIScreen.main.screenshot(), name: "parity-nineball-shot-setup")
+        let adjust = app.buttons["nine_ball_adjust"]
+        let form = app.scrollViews.firstMatch
+        for _ in 0..<3 where !adjust.isHittable { form.swipeUp() }
+        if adjust.isHittable {
+            adjust.tap()
+            attach(XCUIScreen.main.screenshot(), name: "parity-nineball-shot-rule-editor")
+            adjust.tap()
+        }
         app.buttons["nine_ball_setup_start"].tap()
 
         let scores = (0..<2).map { app.staticTexts["nine_shot_score_\($0)"] }
         XCTAssertTrue(scores[0].waitForExistence(timeout: 10))
         let openingBreaker = app.buttons["nine_opening_breaker_confirm"]
         if openingBreaker.waitForExistence(timeout: 3) {
+            attach(XCUIScreen.main.screenshot(), name: "parity-nineball-shot-opener")
             openingBreaker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             XCTAssertTrue(openingBreaker.waitForNonExistence(timeout: 5))
         }
@@ -981,9 +990,23 @@ final class MainFlowUITests: XCTestCase {
         app.buttons["scoreboard_menu_button"].tap()
         let undo = app.buttons["scoreboard_menu_action_undo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        attach(XCUIScreen.main.screenshot(), name: "parity-nineball-shot-menu")
         undo.tap()
         XCTAssertTrue(ball.isEnabled)
 
+        let menuClose = app.buttons["scoreboard_menu_close_button"]
+        if !menuClose.exists { app.buttons["scoreboard_menu_button"].tap() }
+        let finish = app.buttons["scoreboard_menu_action_endGame"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !finish.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(finish.isHittable)
+        finish.tap()
+        attach(XCUIScreen.main.screenshot(), name: "parity-nineball-shot-end-confirm")
+        if menuClose.exists { menuClose.tap() }
+        let back = app.buttons["scoreboard_back_button"]
+        XCTAssertTrue(back.isHittable)
+        back.tap()
+        attach(XCUIScreen.main.screenshot(), name: "parity-nineball-shot-exit-confirm")
     }
 
     func testNineBallThreePlayerShotControlsFitPortrait() {

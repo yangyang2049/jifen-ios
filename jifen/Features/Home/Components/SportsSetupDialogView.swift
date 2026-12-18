@@ -685,6 +685,7 @@ struct SportsSetupDialogView: View {
 
     private var canStartOnWatch: Bool {
         groupSelection == nil
+            && !isThreePoolMode
             && AppFeatureFlags.watchLinkEntryEnabled
             && AppFeatureFlags.isWatchLinkSupportedOnCurrentDevice
             && supportsWatchProject

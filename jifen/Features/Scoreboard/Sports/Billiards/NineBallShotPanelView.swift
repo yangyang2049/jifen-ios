@@ -663,6 +663,13 @@ struct NineBallShotPanelView: View {
                                             )
                                             .allowsHitTesting(false)
                                             .accessibilityHidden(true)
+                                            if pocketed && !ownerLabel.isEmpty {
+                                                Image(systemName: "checkmark")
+                                                    .font(.system(size: diameter * 0.42, weight: .bold))
+                                                    .foregroundStyle(Color(hex: "4CAF50"))
+                                                    .allowsHitTesting(false)
+                                                    .accessibilityHidden(true)
+                                            }
                                             if picked {
                                                 Circle()
                                                     .stroke(mint, lineWidth: 3)

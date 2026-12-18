@@ -1971,7 +1971,8 @@ struct NineBallChaseScoreboardView: View {
                             payload: payloadJSON(fields),
                             summary: summary
                         ))
-                        showNineBallToast(summary)
+                        // A potted ball is already marked on the rail, including its owner.
+                        if kind != .pot { showNineBallToast(summary) }
                     case .shotTransferred(let player, let kind, let deltas, let payer, let continuePlayer, let roundBefore, let breakerBefore, let nextBreaker, let endsRound, let penaltyName):
                         let effectiveBalls: [Int]? = shotBalls.map { kind == .foul ? $0.filter { $0 != 9 } : $0 }
                         var fields: [String: Any] = [
