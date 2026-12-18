@@ -56,9 +56,6 @@ class BaseScoreViewModel: ScoreViewModelProtocol {
         
         // Record action
         controller?.recordScoreAction(action: "\(isLeft ? "left" : "right") +\(points)")
-        
-        // Vibration feedback
-        controller?.performVibration(type: .medium)
     }
     
     func subtractScore(isLeft: Bool, points: Int) {
@@ -75,9 +72,6 @@ class BaseScoreViewModel: ScoreViewModelProtocol {
         
         // Record action
         controller?.recordScoreAction(action: "\(isLeft ? "left" : "right") -\(points)")
-        
-        // Vibration feedback
-        controller?.performVibration(type: .light)
     }
 
     /// Applies a signed delta while clamping to `scoreRange` (used by custom ±N panel).
@@ -91,7 +85,6 @@ class BaseScoreViewModel: ScoreViewModelProtocol {
         }
         let sign = delta > 0 ? "+" : ""
         controller?.recordScoreAction(action: "\(isLeft ? "left" : "right") \(sign)\(delta)")
-        controller?.performVibration(type: .medium)
     }
     
     func reset() {
@@ -119,7 +112,6 @@ class BaseScoreViewModel: ScoreViewModelProtocol {
         leftTeam.games = history.leftGames
         rightTeam.games = history.rightGames
         
-        controller.performVibration(type: .light)
         return true
     }
     
@@ -130,7 +122,6 @@ class BaseScoreViewModel: ScoreViewModelProtocol {
     func exchangeSides() {
         saveHistory()
         sidesSwapped.toggle()
-        controller?.performVibration(type: .medium)
     }
     
     // MARK: - Edit Mode
@@ -144,7 +135,6 @@ class BaseScoreViewModel: ScoreViewModelProtocol {
             editState.editingSide = nil
             editState.currentInput = ""
         }
-        controller?.performVibration(type: .medium)
     }
     
     // MARK: - Team Name Editing

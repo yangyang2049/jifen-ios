@@ -748,6 +748,7 @@ struct ScoreboardTemplate: View {
 
         case "endGame":
             if menuConfirm.armOrConfirm(.finish) {
+                config.controller.performVibration(type: .heavy)
                 if let onEndGame = config.onEndGame {
                     onEndGame()
                 } else {
@@ -760,6 +761,7 @@ struct ScoreboardTemplate: View {
 
         case "settleMatch":
             if menuConfirm.armOrConfirm(.settleMatch) {
+                config.controller.performVibration(type: .heavy)
                 if let onEndGame = config.onEndGame { onEndGame() }
                 else { config.viewModel.endGame() }
                 showMenu = false

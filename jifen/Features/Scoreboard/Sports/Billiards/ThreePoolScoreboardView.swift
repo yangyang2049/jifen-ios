@@ -405,7 +405,10 @@ struct ThreePoolScoreboardView: View {
                 onSeat: handleSeat,
                 onRecords: { panel = .log },
                 onBack: handleBack,
-                onMenu: { panel = .menu },
+                onMenu: {
+                    VibrationManager.shared.vibrateMedium()
+                    panel = .menu
+                },
                 onTopRight: { panel = .edit }
             ) {
                 EmptyView()
@@ -462,9 +465,15 @@ struct ThreePoolScoreboardView: View {
                 onSeat: handleSeat,
                 onRecords: { panel = .log },
                 onBack: handleBack,
-                onMenu: { panel = .menu },
+                onMenu: {
+                    VibrationManager.shared.vibrateMedium()
+                    panel = .menu
+                },
                 onTopRight: {
-                    if !isEnded { undoLast() }
+                    if !isEnded {
+                        VibrationManager.shared.vibrateLight()
+                        undoLast()
+                    }
                 }
             ) {
                 if !isEnded {
@@ -685,6 +694,7 @@ struct ThreePoolScoreboardView: View {
         } else if panel != .none {
             panel = .none
         } else {
+            VibrationManager.shared.vibrateHeavy()
             exitScoreboard()
         }
     }
@@ -701,6 +711,7 @@ struct ThreePoolScoreboardView: View {
         if rack.active == seat {
             pot()
         } else {
+            VibrationManager.shared.vibrateSelection()
             targetSeat = seat
             choice = .transfer
         }
@@ -827,6 +838,7 @@ struct ThreePoolScoreboardView: View {
         } else if mode == .three, let match = three {
             three = try? match.finish(now: nowMsValue)
         }
+        VibrationManager.shared.vibrateHeavy()
         saveRecord(finished: true)
         LocalScoreboardSyncCoordinator.shared.publishSnapshot()
     }
@@ -876,9 +888,17 @@ struct ThreePoolScoreboardView: View {
     }
 
     private func applyRotation(_ next: RotationMatch, persist: Bool) {
+        let old = rotation
         panel = .none
         choice = .none
         rotation = next
+        if old?.end == nil, next.end != nil {
+            VibrationManager.shared.vibrateHeavy()
+        } else if old?.between == false, next.between {
+            VibrationManager.shared.vibrateMedium()
+        } else if old != nil {
+            VibrationManager.shared.vibrateLight()
+        }
         if persist {
             persistRecord(finished: false)
             publishSnapshot()
@@ -897,6 +917,14 @@ struct ThreePoolScoreboardView: View {
             }
         }
         three = next
+        let wasBetween = old.flatMap { try? $0.between() } ?? false
+        if old?.end == nil, next.end != nil {
+            VibrationManager.shared.vibrateHeavy()
+        } else if !wasBetween, (try? next.between()) == true {
+            VibrationManager.shared.vibrateMedium()
+        } else if old != nil {
+            VibrationManager.shared.vibrateLight()
+        }
         if (try? next.between()) == true {
             toast(NSLocalizedString("rotation_over", value: "本局结束", comment: ""))
         }
@@ -1015,6 +1043,7 @@ struct ThreePoolScoreboardView: View {
     }
 
     private func handleMenu(_ action: String) {
+        VibrationManager.shared.vibrateMedium()
         panel = .none
         switch action {
         case "undo":

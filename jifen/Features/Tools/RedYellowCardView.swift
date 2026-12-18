@@ -51,6 +51,7 @@ struct RedYellowCardView: View {
             }
         }
         .onChange(of: currentIndex) { _, value in
+            VibrationManager.shared.vibrateLight()
             AppAnalytics.track(.toolAction, parameters: [
                 .itemID: .string("red_yellow_card"),
                 .actionName: .string(value == 0 ? "show_yellow" : "show_red")

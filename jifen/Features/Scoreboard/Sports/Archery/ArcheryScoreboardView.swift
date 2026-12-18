@@ -952,7 +952,6 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
         guard apply(.recordArrow(side: nil, value: value)) else { return }
         let label = value.map(String.init) ?? "M"
         recordLocalScoreAction("archery_arrow_\(shooter.rawValue)_\(label)")
-        controller?.performVibration(type: .light)
         handlePostReduceUI()
     }
 
@@ -1014,7 +1013,6 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
         let accepted = apply(.recordArrow(side: side, value: points))
         guard accepted || !isLinked else { return }
         recordLocalScoreAction("\(isLeft ? "left" : "right") +\(max(0, points))")
-        controller?.performVibration(type: .light)
         handlePostReduceUI()
     }
 
@@ -1023,7 +1021,6 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
         let accepted = apply(.adjustArrowSum(side: isLeft ? .left : .right, delta: -max(0, points)))
         guard accepted || !isLinked else { return }
         recordLocalScoreAction("\(isLeft ? "left" : "right") -\(max(0, points))")
-        controller?.performVibration(type: .light)
     }
 
     override func undo() -> Bool {
@@ -1031,7 +1028,6 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
         let success = sessionStore.undo()
         if isLinked {
             syncLinkedProjection()
-            if success { controller?.performVibration(type: .light) }
             return success
         }
         guard success else { return false }
@@ -1056,7 +1052,6 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
         recordLocalScoreAction("snapshot|archery_undo|\(match.leftArrowSum),\(match.rightArrowSum)|\(match.leftSetPoints),\(match.rightSetPoints)"
         )
         persistenceRevision &+= 1
-        controller?.performVibration(type: .light)
         return true
     }
 
@@ -1069,7 +1064,6 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
         guard apply(.exchangeSides) else { return }
         recordLocalScoreAction("snapshot|exchange_sides|\(match.leftArrowSum),\(match.rightArrowSum)|\(match.leftSetPoints),\(match.rightSetPoints)"
         )
-        controller?.performVibration(type: .medium)
     }
 
     override func reset() {
@@ -1100,7 +1094,6 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
         _ = apply(.completeSet(closestToCenterWinner: leftWins ? .left : .right), recordHistory: false)
         if match.finished {
             gameFinished = true
-            controller?.performVibration(type: .heavy)
         }
         syncTeamsFromMatch()
     }
@@ -1111,7 +1104,6 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
         _ = apply(.completeSet(closestToCenterWinner: nil), recordHistory: false)
         if match.finished {
             gameFinished = true
-            controller?.performVibration(type: .heavy)
         }
         syncTeamsFromMatch()
     }

@@ -382,6 +382,7 @@ struct TennisScoreboardView: View {
                             .padding(.bottom, ScoreboardConstants.buttonPadding)
                             Spacer()
                             Button {
+                                VibrationManager.shared.vibrateMedium()
                                 showMenu = true
                                 revealImmersiveChrome()
                             } label: {
@@ -433,6 +434,7 @@ struct TennisScoreboardView: View {
             LongPressGesture(minimumDuration: 0.55)
                 .onEnded { _ in
                     guard !isStyleEditing, !isEditMode else { return }
+                    VibrationManager.shared.vibrateMedium()
                     showMenu = true
                     revealImmersiveChrome()
                 }
@@ -1958,6 +1960,7 @@ struct TennisScoreboardView: View {
             toastMessage = NSLocalizedString("linked_score_phone_follower", value: "当前由手表计分", comment: "")
             return
         }
+        VibrationManager.shared.vibrateMedium()
         menuConfirm.prepare(forMenuAction: action)
         switch action {
         case "undo":
@@ -1981,6 +1984,7 @@ struct TennisScoreboardView: View {
             }
         case "endGame":
             if menuConfirm.armOrConfirm(.finish) {
+                VibrationManager.shared.vibrateHeavy()
                 dispatch(.finish)
                 showMenu = false
             } else {
@@ -2149,6 +2153,7 @@ struct TennisScoreboardView: View {
         if exitConfirmDeadline.map({ now <= $0 }) != true {
             exitConfirmDeadline = now.addingTimeInterval(2)
             showToast(NSLocalizedString("press_again_to_exit", value: "再按一次退出", comment: ""))
+            VibrationManager.shared.vibrateHeavy()
             revealImmersiveChrome()
             return
         }

@@ -657,6 +657,7 @@ struct MultiScoreboardView: View {
                 Spacer()
 
                 Button {
+                    VibrationManager.shared.vibrateMedium()
                     showMenu = true
                 } label: {
                     Image(systemName: "line.3.horizontal")
@@ -1117,6 +1118,7 @@ struct MultiScoreboardView: View {
     }
 
     private func handleMultiScoreMenuAction(_ action: String) {
+        VibrationManager.shared.vibrateMedium()
         menuConfirm.prepare(forMenuAction: action)
         switch action {
         case "undo":
@@ -2368,6 +2370,7 @@ struct MultiScoreboardView: View {
             onNavigationBack()
             return
         }
+        VibrationManager.shared.vibrateHeavy()
         if fromMenu {
             if menuConfirm.armOrConfirm(.exit) {
                 toastMessage = nil

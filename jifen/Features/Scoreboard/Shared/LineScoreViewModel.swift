@@ -172,7 +172,6 @@ class LineScoreViewModel: BaseScoreViewModel {
         apply(previous)
         recordSnapshot(code: "undo")
         persistenceRevision &+= 1
-        controller?.performVibration(type: .light)
         return true
     }
 
@@ -210,7 +209,6 @@ class LineScoreViewModel: BaseScoreViewModel {
             annotation: snapshotAnnotation(for: intent)
         )
         persistenceRevision &+= 1
-        controller?.performVibration(type: .light)
     }
 
     /// Subclasses can share a sport reducer while keeping the line-score

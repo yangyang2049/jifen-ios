@@ -565,6 +565,7 @@ struct NineBallChaseScoreboardView: View {
                             Spacer()
 
                             Button {
+                                VibrationManager.shared.vibrateMedium()
                                 showMenu = true
                                 revealImmersiveChrome()
                             } label: {
@@ -624,6 +625,7 @@ struct NineBallChaseScoreboardView: View {
                         showMenu = false
                         return
                     }
+                    VibrationManager.shared.vibrateMedium()
                     menuConfirm.prepare(forMenuAction: action)
                     switch action {
                     case "scoreboardEdit":
@@ -731,6 +733,7 @@ struct NineBallChaseScoreboardView: View {
         .simultaneousGesture(TapGesture().onEnded { revealImmersiveChrome() })
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.55).onEnded { _ in
             guard !showEditPanel, !hasChaseDialog else { return }
+            VibrationManager.shared.vibrateMedium()
             showMenu = true
             revealImmersiveChrome()
         })
@@ -820,7 +823,12 @@ struct NineBallChaseScoreboardView: View {
                 showGameOverDialog = true
             }
         }
-        .onChange(of: state) { _, newState in
+        .onChange(of: state) { oldState, newState in
+            if newState.finished && !oldState.finished {
+                VibrationManager.shared.vibrateHeavy()
+            } else if newState.roundNumber > oldState.roundNumber {
+                VibrationManager.shared.vibrateMedium()
+            }
             if let pendingTransfer, !pendingTransfer.context.matches(newState) {
                 self.pendingTransfer = nil
                 showNineBallRetryToast()
@@ -1076,7 +1084,7 @@ struct NineBallChaseScoreboardView: View {
                 finished: state.finished,
                 scoringLocked: scoringLocked
             ) else { return }
-            VibrationManager.shared.vibrateLight()
+            VibrationManager.shared.vibrateSelection()
             activeChasePlayer = player
         }
         .accessibilityIdentifier("nine_ball_player_\(player)_tile")
@@ -1114,7 +1122,7 @@ struct NineBallChaseScoreboardView: View {
         if showEditPanel {
             HStack(spacing: 12) {
                 Button {
-                    VibrationManager.shared.vibrateLight()
+                    VibrationManager.shared.vibrateSelection()
                     adjustEditingScore(player: player, delta: -1)
                 } label: {
                     Image(systemName: "minus")
@@ -1130,7 +1138,7 @@ struct NineBallChaseScoreboardView: View {
                     .lineLimit(1)
                     .monospacedDigit()
                 Button {
-                    VibrationManager.shared.vibrateLight()
+                    VibrationManager.shared.vibrateSelection()
                     adjustEditingScore(player: player, delta: 1)
                 } label: {
                     Image(systemName: "plus")
@@ -1208,7 +1216,7 @@ struct NineBallChaseScoreboardView: View {
                             }
                             if penaltyPanelEnabled {
                                 Button {
-                                    VibrationManager.shared.vibrateLight()
+                                    VibrationManager.shared.vibrateSelection()
                                     activeChasePlayer = nil
                                     penaltyPlayer = player
                                 } label: {
@@ -1263,7 +1271,7 @@ struct NineBallChaseScoreboardView: View {
 
     private func nineBallActionButton(_ kind: NineBallChaseKind, player: Int) -> some View {
         Button {
-            VibrationManager.shared.vibrateLight()
+            VibrationManager.shared.vibrateSelection()
             beginChaseEvent(kind, player: player)
         } label: {
             VStack(spacing: 0) {

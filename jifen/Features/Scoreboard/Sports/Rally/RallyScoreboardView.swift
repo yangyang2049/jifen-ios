@@ -861,6 +861,7 @@ struct RallyScoreboardView: View {
             LongPressGesture(minimumDuration: 0.55)
                 .onEnded { _ in
                     guard !isStyleEditing, !isEditMode, !openingCourtLocked else { return }
+                    VibrationManager.shared.vibrateMedium()
                     showMenu = true
                     revealImmersiveChrome()
                 }
@@ -2197,6 +2198,7 @@ struct RallyScoreboardView: View {
                             .padding(.bottom, ScoreboardConstants.buttonPadding)
                         }
                         chromeButton(systemName: "line.3.horizontal") {
+                            VibrationManager.shared.vibrateMedium()
                             showMenu = true
                         }
                         .modifier(ScoreboardMenuVoiceStatus(
@@ -2320,6 +2322,7 @@ struct RallyScoreboardView: View {
             showToast(NSLocalizedString("linked_score_phone_follower", value: "当前由手表计分", comment: ""))
             return
         }
+        VibrationManager.shared.vibrateMedium()
         menuConfirm.prepare(forMenuAction: action)
         switch action {
         case "undo":
@@ -2343,6 +2346,7 @@ struct RallyScoreboardView: View {
             }
         case "endGame":
             if menuConfirm.armOrConfirm(.finish) {
+                VibrationManager.shared.vibrateHeavy()
                 finishMatch()
                 showMenu = false
             } else {
@@ -2350,6 +2354,7 @@ struct RallyScoreboardView: View {
             }
         case "settleMatch":
             if menuConfirm.armOrConfirm(.settleMatch) {
+                VibrationManager.shared.vibrateHeavy()
                 finishMatch()
                 showMenu = false
             } else {
@@ -3215,6 +3220,7 @@ struct RallyScoreboardView: View {
         if exitConfirmDeadline.map({ now <= $0 }) != true {
             exitConfirmDeadline = now.addingTimeInterval(2)
             showToast(NSLocalizedString("press_again_to_exit", value: "再按一次退出", comment: ""))
+            VibrationManager.shared.vibrateHeavy()
             revealImmersiveChrome()
             return
         }

@@ -55,7 +55,7 @@ struct BoxingScoreboardView: View {
     }
 
     private var boxingBoard: some View {
-        let roomTap: ((Bool) -> Void)? = room == nil ? nil : { _ in openRoundDialog() }
+        let roomTap: ((Bool) -> Void)? = room == nil ? nil : { _ in openRoundDialog(vibrate: false) }
         return ScoreboardTemplate(
         config: TemplateConfig(
             gameType: .boxing,
@@ -166,7 +166,7 @@ struct BoxingScoreboardView: View {
                     leftScore: $roundLeftPoints,
                     rightScore: $roundRightPoints,
                     onConfirm: {
-                        VibrationManager.shared.vibrateLight()
+                        VibrationManager.shared.vibrateMedium()
                         if let room {
                             room.submitSpecialty(.boxing(left: roundLeftPoints, right: roundRightPoints), from: roundFrame)
                         } else if viewModel.sidesSwapped {
@@ -298,7 +298,7 @@ struct BoxingScoreboardView: View {
     }
 
     private var centerAddRoundButton: some View {
-        Button(action: openRoundDialog) {
+        Button(action: { openRoundDialog() }) {
             Image(systemName: "plus")
                 .font(.system(size: 32, weight: .bold))
                 .foregroundColor(.white)
@@ -314,13 +314,13 @@ struct BoxingScoreboardView: View {
         .opacity(viewModel.gameFinished ? 0.45 : 1)
     }
 
-    private func openRoundDialog() {
+    private func openRoundDialog(vibrate: Bool = true) {
         guard !viewModel.gameFinished, room?.readOnly != true else { return }
         roundFrame = room?.projected
         roundLeftPoints = 10
         roundRightPoints = 10
         showRoundDialog = true
-        controller.performVibration(type: .light)
+        if vibrate { controller.performVibration(type: .light) }
     }
 
     private func boxingName(onScreen side: MatchSide) -> String {

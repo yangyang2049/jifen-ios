@@ -356,6 +356,7 @@ struct DoudizhuScoreboardView: View {
             LongPressGesture(minimumDuration: 0.55)
                 .onEnded { _ in
                     guard !isEditMode, !showScorePanel else { return }
+                    VibrationManager.shared.vibrateMedium()
                     showMenu = true
                     revealImmersiveChrome()
                 }
@@ -590,6 +591,7 @@ struct DoudizhuScoreboardView: View {
                 Spacer()
 
                 Button {
+                    VibrationManager.shared.vibrateMedium()
                     showMenu = true
                 } label: {
                     Image(systemName: "line.3.horizontal")
@@ -1161,6 +1163,7 @@ struct DoudizhuScoreboardView: View {
     }
 
     private func handleDoudizhuMenuAction(_ action: String) {
+        VibrationManager.shared.vibrateMedium()
         menuConfirm.prepare(forMenuAction: action)
         switch action {
         case "undo":

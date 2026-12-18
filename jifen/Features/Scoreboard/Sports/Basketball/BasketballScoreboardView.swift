@@ -298,6 +298,7 @@ struct BasketballScoreboardView: View {
         .onLongPressGesture(minimumDuration: 0.55) {
             guard !isEditMode, !styleEditorEntry.isEditing else { return }
             dismissSignalButtonHints()
+            VibrationManager.shared.vibrateMedium()
             showMenu = true
             revealImmersiveChrome()
         }
@@ -384,7 +385,7 @@ struct BasketballScoreboardView: View {
         }
         .onChange(of: store.state.timeoutRemainingSeconds) { previous, remaining in
             guard store.state.timeoutActiveSide != nil, previous > 0, remaining == 0 else { return }
-            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            VibrationManager.shared.vibrateHeavy()
             showToastMessage(NSLocalizedString(
                 "basketball_timeout_timeup",
                 value: "暂停时间到，点中央播放键恢复比赛",
@@ -489,6 +490,7 @@ struct BasketballScoreboardView: View {
                         .padding(.bottom, ScoreboardConstants.buttonPadding)
                     Spacer()
                     chromeButton(systemName: "line.3.horizontal") {
+                        VibrationManager.shared.vibrateMedium()
                         showMenu = true
                     }
                     .padding(.trailing, ScoreboardConstants.buttonPadding)
@@ -587,9 +589,13 @@ struct BasketballScoreboardView: View {
                 showSignalButton: !styleEditorEntry.isEditing,
                 isSignalPlaying: soundManager.activeSoundName == signalSoundName,
                 showSignalHint: showSignalButtonHints && !styleEditorEntry.isEditing && !showMenu && !store.state.finished,
-                onScore: {
-                    VibrationManager.shared.vibrateLight()
-                    store.send(.addPoints(side: logicalSide, points: $0))
+                onScore: { points in
+                    if points >= 3 {
+                        VibrationManager.shared.vibrateMedium()
+                    } else {
+                        VibrationManager.shared.vibrateLight()
+                    }
+                    store.send(.addPoints(side: logicalSide, points: points))
                 },
                 onFoul: { store.addFoul(logicalSide) },
                 onRemoveFoul: { store.send(.removeFoul(side: logicalSide)) },
@@ -597,7 +603,7 @@ struct BasketballScoreboardView: View {
                 onRestoreTimeout: { store.send(.adjustTimeout(side: logicalSide, delta: 1)) },
                 onTimeoutResumeHint: {
                     timeoutPlayPulseGeneration += 1
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    VibrationManager.shared.vibrateLight()
                     showToastMessage(NSLocalizedString(
                         "basketball_timeout_resume_hint",
                         value: "点中央播放键恢复比赛",
@@ -725,6 +731,7 @@ struct BasketballScoreboardView: View {
     }
 
     private func handleMenuAction(_ action: String) {
+        VibrationManager.shared.vibrateMedium()
         menuConfirm.prepare(forMenuAction: action)
         switch action {
         case "undo":
@@ -752,6 +759,7 @@ struct BasketballScoreboardView: View {
             }
         case "endGame":
             if menuConfirm.armOrConfirm(.finish) {
+                VibrationManager.shared.vibrateHeavy()
                 store.send(.finish)
                 showGameOverDialog = true
                 showMenu = false
@@ -1474,7 +1482,7 @@ private struct BasketballTeamPanel: View {
                         return
                     }
                     timeoutPendingConfirmation = false
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    VibrationManager.shared.vibrateLight()
                     onRestoreTimeout()
                 }
                 .exclusively(
@@ -1485,7 +1493,7 @@ private struct BasketballTeamPanel: View {
                             timeoutPendingConfirmation = false
                             onTimeout()
                         } else if timeouts > 0 {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            VibrationManager.shared.vibrateLight()
                             timeoutPendingConfirmation = true
                         }
                     }

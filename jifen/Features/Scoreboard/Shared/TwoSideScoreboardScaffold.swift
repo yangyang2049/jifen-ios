@@ -358,6 +358,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
             .simultaneousGesture(TapGesture().onEnded { revealImmersiveChrome() })
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.55).onEnded { _ in
                 guard !isStyleEditing, !isEditMode else { return }
+                VibrationManager.shared.vibrateMedium()
                 showMenu = true
                 revealImmersiveChrome()
             })
@@ -367,6 +368,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                       value.translation.width < -60,
                       abs(value.translation.width) > abs(value.translation.height) else { return }
                 if onUndo() {
+                    VibrationManager.shared.vibrateMedium()
                     showToastMessage(NSLocalizedString("undone", value: "已撤销", comment: ""))
                 } else {
                     showToastMessage(NSLocalizedString("no_undo_available", value: "没有可撤销的操作", comment: ""))
@@ -428,11 +430,15 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                     showMenu = false
                 },
                 onMenuItemClick: { action in
+                    if action != "undo" {
+                        VibrationManager.shared.vibrateMedium()
+                    }
                     menuConfirm.prepare(forMenuAction: action)
                     switch action {
                     case "undo":
                         guard let onUndo else { return }
                         if onUndo() {
+                            VibrationManager.shared.vibrateMedium()
                             showToastMessage(NSLocalizedString("undone", value: "已撤销", comment: "Undo done"))
                         } else {
                             showToastMessage(NSLocalizedString("no_undo_available", value: "没有可撤销的操作", comment: ""))
@@ -453,6 +459,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                         }
                     case "endGame":
                         if menuConfirm.armOrConfirm(.finish) {
+                            VibrationManager.shared.vibrateHeavy()
                             onEndGame?()
                             showMenu = false
                         } else {
@@ -564,7 +571,10 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                     HStack {
                         chromeButton("chevron.left", action: requestBack)
                         Spacer()
-                        chromeButton("line.3.horizontal") { showMenu = true }
+                        chromeButton("line.3.horizontal") {
+                            VibrationManager.shared.vibrateMedium()
+                            showMenu = true
+                        }
                     }
                 }
                 .padding(ScoreboardConstants.buttonPadding)
@@ -849,6 +859,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     }
 
     private func toggleEditMode() {
+        VibrationManager.shared.vibrateMedium()
         if isEditMode {
             onEditCommit?(
                 editLeftName.trimmingCharacters(in: .whitespacesAndNewlines),

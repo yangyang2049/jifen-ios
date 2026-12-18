@@ -377,6 +377,7 @@ struct ShengjiScoreboardView: View {
                 NSLocalizedString("shengji_claim_dealer", value: "抢庄", comment: ""),
                 width: Theme.usesPadLayout ? 104 : 88
             ) {
+                VibrationManager.shared.vibrateMedium()
                 send(.claimDealer(side))
             }
             .accessibilityIdentifier(side == .left ? "ui_test_shengji_left_banker" : "ui_test_shengji_right_banker")
@@ -387,11 +388,13 @@ struct ShengjiScoreboardView: View {
                         NSLocalizedString("shengji_take_dealer", value: "上台", comment: ""),
                         width: Theme.usesPadLayout ? 96 : 80
                     ) {
+                        VibrationManager.shared.vibrateMedium()
                         send(.resolveRound(winner: side, delta: 0))
                     }
                 }
                 ForEach([1, 2, 3], id: \.self) { step in
                     scoreboardCardActionButton("\(step)", isAddition: true) {
+                        VibrationManager.shared.vibrateMedium()
                         send(.resolveRound(winner: side, delta: step))
                     }
                 }

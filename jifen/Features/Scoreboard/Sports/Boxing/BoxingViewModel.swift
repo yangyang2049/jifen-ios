@@ -118,7 +118,6 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
 
         controller?.recordScoreAction(action: "round \(max(0, leftPoints))-\(max(0, rightPoints))")
         persistenceRevision &+= 1
-        controller?.performVibration(type: .medium)
     }
 
     func setMaxRounds(_ rounds: Int) {
@@ -269,7 +268,6 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
         apply(result.state)
         controller?.recordScoreAction(action: "\(isLeft ? "left" : "right") +\(points)")
         persistenceRevision &+= 1
-        controller?.performVibration(type: .medium)
     }
 
     override func subtractScore(isLeft: Bool, points: Int) {
@@ -294,7 +292,6 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
         apply(result.state)
         controller?.recordScoreAction(action: "\(isLeft ? "left" : "right") -\(points)")
         persistenceRevision &+= 1
-        controller?.performVibration(type: .light)
     }
 
     override func exchangeSides() {
@@ -308,7 +305,6 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
         apply(result.state)
         recordSnapshot(code: "exchange_side")
         persistenceRevision &+= 1
-        controller?.performVibration(type: .medium)
     }
 
     override func undo() -> Bool {
@@ -335,7 +331,6 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
 
         recordSnapshot(code: "undo")
         persistenceRevision &+= 1
-        controller?.performVibration(type: .light)
         return true
     }
 

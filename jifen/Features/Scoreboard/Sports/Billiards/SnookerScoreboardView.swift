@@ -857,6 +857,7 @@ struct SnookerScoreboardView: View {
                 let legal = displayedState.canPot(ball.points)
                 Button {
                     guard legal, !scoringLocked else { return }
+                    VibrationManager.shared.vibrateLight()
                     send(.potBall(points: ball.points))
                 } label: {
                     Group {
@@ -893,6 +894,7 @@ struct SnookerScoreboardView: View {
             }
             Button {
                 guard !scoringLocked else { return }
+                VibrationManager.shared.vibrateLight()
                 foulSwitchTurn = true
                 showFoulPanel = true
             } label: {
@@ -910,6 +912,7 @@ struct SnookerScoreboardView: View {
             .disabled(scoringLocked || displayedState.finished)
             Button {
                 guard !scoringLocked else { return }
+                VibrationManager.shared.vibrateLight()
                 send(.handover)
             } label: {
                 Text(NSLocalizedString("snooker_handover", value: "交杆", comment: ""))
@@ -1049,6 +1052,7 @@ struct SnookerScoreboardView: View {
     private func snookerFoulTurnButton(_ title: String, switchTurn: Bool) -> some View {
         let selected = foulSwitchTurn == switchTurn
         return Button {
+            VibrationManager.shared.vibrateLight()
             foulSwitchTurn = switchTurn
         } label: {
             Text(title)
@@ -1071,6 +1075,7 @@ struct SnookerScoreboardView: View {
                 finished: state.finished,
                 scoringLocked: scoringLocked
             ) else { return }
+            VibrationManager.shared.vibrateLight()
             send(.foul(pointsToOpponent: points, switchTurn: foulSwitchTurn))
             dismissFoulPanel()
         } label: {
