@@ -984,9 +984,27 @@ final class MainFlowUITests: XCTestCase {
         undo.tap()
         XCTAssertTrue(ball.isEnabled)
 
+    }
+
+    func testNineBallThreePlayerShotControlsFitPortrait() {
+        let app = launchChineseApp(arguments: ["-nineBall14710BreakerIntroSeen", "YES"])
+        openSetupCatalogCardByScrolling("nine_ball", in: app)
+        app.buttons["\u{6c11}\u{95f4}\u{8ffd}\u{5206}"].tap()
+        let count = app.buttons["nine_ball_player_count_3"]
+        XCTAssertTrue(count.waitForExistence(timeout: 5))
+        count.tap()
+        XCTAssertTrue(count.isSelected)
+        setNineBallShotTracking(true, in: app)
+        app.buttons["nine_ball_setup_start"].tap()
+        let ball = app.buttons["nine_shot_ball_1"]
+        XCTAssertTrue(ball.waitForExistence(timeout: 10))
+        let openingBreaker = app.buttons["nine_opening_breaker_confirm"]
+        if openingBreaker.waitForExistence(timeout: 3) {
+            openingBreaker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            XCTAssertTrue(openingBreaker.waitForNonExistence(timeout: 5))
+        }
+        app.buttons["scoreboard_menu_button"].tap()
         let portraitAction = app.buttons["scoreboard_menu_action_layout"]
-        // Undo can keep the menu open. Open it only when it has closed.
-        if !portraitAction.exists { app.buttons["scoreboard_menu_button"].tap() }
         XCTAssertTrue(portraitAction.waitForExistence(timeout: 5))
         portraitAction.tap()
         let window = app.windows.firstMatch

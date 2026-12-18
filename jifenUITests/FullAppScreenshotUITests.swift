@@ -3759,6 +3759,18 @@ final class FullAppScreenshotUITests: XCTestCase {
         app.descendants(matching: .any)["trio_continue"].firstMatch.tap()
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         snap("qa_trio_five_next_rack")
+        XCTAssertTrue(openPriorityScoreboardMenu())
+        let finish = app.descendants(matching: .any)["scoreboard_menu_action_finish"].firstMatch
+        XCTAssertTrue(finish.waitForExistence(timeout: 3))
+        finish.tap()
+        XCTAssertTrue(qaWait("trio_finish_confirm"))
+        app.descendants(matching: .any)["trio_finish_confirm"].firstMatch.tap()
+        XCTAssertTrue(qaWait("trio_details"))
+        snap("qa_trio_five_summary")
+        app.descendants(matching: .any)["trio_details"].firstMatch.tap()
+        XCTAssertFalse(app.staticTexts["\u{672a}\u{627e}\u{5230}\u{8bb0}\u{5f55}"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "\u{5206}\u{7ec4}\u{4e94}\u{7403}")).firstMatch.waitForExistence(timeout: 8))
+        snap("qa_trio_five_detail")
     }
 
     func testQAThreePoolSuit() {
