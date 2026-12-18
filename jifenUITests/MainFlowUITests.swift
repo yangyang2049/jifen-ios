@@ -984,8 +984,9 @@ final class MainFlowUITests: XCTestCase {
         undo.tap()
         XCTAssertTrue(ball.isEnabled)
 
-        app.buttons["scoreboard_menu_button"].tap()
         let portraitAction = app.buttons["scoreboard_menu_action_layout"]
+        // Undo can keep the menu open. Open it only when it has closed.
+        if !portraitAction.exists { app.buttons["scoreboard_menu_button"].tap() }
         XCTAssertTrue(portraitAction.waitForExistence(timeout: 5))
         portraitAction.tap()
         let window = app.windows.firstMatch
