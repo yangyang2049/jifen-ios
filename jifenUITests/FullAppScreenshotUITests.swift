@@ -3768,8 +3768,8 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(qaWait("trio_details"))
         snap("qa_trio_five_summary")
         app.descendants(matching: .any)["trio_details"].firstMatch.tap()
-        XCTAssertFalse(app.staticTexts["\u{672a}\u{627e}\u{5230}\u{8bb0}\u{5f55}"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "\u{5206}\u{7ec4}\u{4e94}\u{7403}")).firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["未找到记录"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "分组五球")).firstMatch.waitForExistence(timeout: 8))
         snap("qa_trio_five_detail")
     }
 

@@ -989,7 +989,7 @@ final class MainFlowUITests: XCTestCase {
     func testNineBallThreePlayerShotControlsFitPortrait() {
         let app = launchChineseApp(arguments: ["-nineBall14710BreakerIntroSeen", "YES"])
         openSetupCatalogCardByScrolling("nine_ball", in: app)
-        app.buttons["\u{6c11}\u{95f4}\u{8ffd}\u{5206}"].tap()
+        app.buttons["民间追分"].tap()
         let count = app.buttons["nine_ball_player_count_3"]
         XCTAssertTrue(count.waitForExistence(timeout: 5))
         count.tap()
