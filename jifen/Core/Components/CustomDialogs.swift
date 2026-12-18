@@ -231,6 +231,8 @@ struct CustomConfirmDialog: View {
     var confirmForeground: Color? = nil
     /// 操作按钮改为纵向堆叠；用于窄屏上文案较长的双按钮确认弹窗，避免横向挤压折行。
     var stacksActionsVertically: Bool = false
+    /// 纵向堆叠时把确认按钮放在上方（对齐安卓/鸿蒙主操作在上的弹窗）。
+    var primaryActionFirst: Bool = false
     let onConfirm: () -> Void
     /// 取消按钮独立回调；未提供时与点遮罩一样走 onDismiss（安卓 dismissOnClickOutside 语义）。
     var onCancel: (() -> Void)? = nil
@@ -249,7 +251,14 @@ struct CustomConfirmDialog: View {
                 Group {
                     if stacksActionsVertically {
                         VStack(spacing: 12) {
-                            actions
+                            if primaryActionFirst {
+                                confirmAction
+                                if let cancelText {
+                                    cancelAction(cancelText)
+                                }
+                            } else {
+                                actions
+                            }
                         }
                     } else {
                         HStack(spacing: 16) {
@@ -264,13 +273,21 @@ struct CustomConfirmDialog: View {
     @ViewBuilder
     private var actions: some View {
         if let cancelText {
-            CustomDialogPillButton(
-                title: cancelText,
-                background: Theme.controlBackground,
-                foreground: Theme.textPrimary,
-                action: onCancel ?? onDismiss
-            )
+            cancelAction(cancelText)
         }
+        confirmAction
+    }
+
+    private func cancelAction(_ title: String) -> some View {
+        CustomDialogPillButton(
+            title: title,
+            background: Theme.controlBackground,
+            foreground: Theme.textPrimary,
+            action: onCancel ?? onDismiss
+        )
+    }
+
+    private var confirmAction: some View {
         CustomDialogPillButton(
             title: confirmText,
             background: confirmColor,

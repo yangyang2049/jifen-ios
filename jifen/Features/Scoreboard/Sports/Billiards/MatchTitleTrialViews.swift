@@ -70,25 +70,45 @@ private struct MatchTitleTrialGateModifier: ViewModifier {
     @Environment(SessionStore.self) private var session
     let onFinish: (Bool) -> Void
     @State private var showMembership = false
+    @State private var openMembershipAfterDismiss = false
 
     func body(content: Content) -> some View {
         content
-            .alert(
-                NSLocalizedString("nshot_trial_finished", value: "限免已用完", comment: ""),
-                isPresented: $isPresented
-            ) {
-                Button(NSLocalizedString("match_trial_upgrade_vip", value: "升级会员", comment: "")) {
+            // 透明全屏覆盖保证弹窗始终相对窗口居中（设置页里该修饰器挂在分区 VStack 上，overlay 会被限制在分区范围内）；
+            // 关闭后再打开会员页，避免弹窗尚未消失时同时展示 sheet。
+            .fullScreenCover(isPresented: $isPresented, onDismiss: {
+                if openMembershipAfterDismiss {
+                    openMembershipAfterDismiss = false
                     showMembership = true
-                }
-                Button(NSLocalizedString("nshot_continue_plain", value: "继续只记分", comment: ""), role: .cancel) {
+                } else {
                     onFinish(session.isVIP)
                 }
-            } message: {
-                Text(NSLocalizedString(
-                    "match_title_trial_message",
-                    value: "开通会员可继续使用比赛抬头。不设置抬头仍可免费计分。",
-                    comment: ""
-                ))
+            }) {
+                CustomConfirmDialog(
+                    title: NSLocalizedString("nshot_trial_finished", value: "限免已用完", comment: ""),
+                    message: NSLocalizedString(
+                        "match_title_trial_message",
+                        value: "开通会员可继续使用比赛抬头。不设置抬头仍可免费计分。",
+                        comment: ""
+                    ),
+                    confirmText: NSLocalizedString("match_trial_upgrade_vip", value: "升级会员", comment: ""),
+                    cancelText: NSLocalizedString("nshot_continue_plain", value: "继续只记分", comment: ""),
+                    confirmColor: Theme.accentColor,
+                    confirmForeground: Theme.textOnPrimary,
+                    stacksActionsVertically: true,
+                    primaryActionFirst: true,
+                    onConfirm: {
+                        openMembershipAfterDismiss = true
+                        isPresented = false
+                    },
+                    onCancel: {
+                        isPresented = false
+                    },
+                    onDismiss: {
+                        isPresented = false
+                    }
+                )
+                .presentationBackground(.clear)
             }
             .sheet(isPresented: $showMembership, onDismiss: {
                 onFinish(session.isVIP)
