@@ -65,17 +65,20 @@ final class NativeRoomProjectBridge: ObservableObject {
         readOnly = !session.canWrite
         projectStartRevision = snapshot.projectStartRevision ?? session.recovery?.projectStartRevision ?? 0
         identity = session.pendingIdentity(for: room)
-        if let identity { session.registerProjectBridge(bridgeID, identity: identity) }
-        session.onSnapshotUpdated = { [weak self] in self?.receive($0, conflict: false) }
-        session.onSnapshotConflict = { [weak self] in self?.receive($0, conflict: true) }
-        session.onWriteRejected = { [weak self] in self?.rejected($0) }
-        session.drainPending = { [weak self] timeout in
-            let deadline = ContinuousClock.now + .milliseconds(Int(timeout * 1000))
-            while let self, self.attached, self.pendingCount > 0, ContinuousClock.now < deadline {
-                do { try await Task.sleep(for: .milliseconds(75)) } catch { return false }
-            }
-            return self?.pendingCount == 0
-        }
+        session.registerProjectBridge(bridgeID, identity: identity, projectStartRevision: projectStartRevision,
+            callbacks: .init(
+                onSnapshotUpdated: { [weak self] in self?.receive($0, conflict: false) },
+                onSnapshotConflict: { [weak self] in self?.receive($0, conflict: true) },
+                onWriteRejected: { [weak self] in self?.rejected($0) },
+                drainPending: { [weak self] timeout in
+                    let deadline = ContinuousClock.now + .milliseconds(Int(timeout * 1000))
+                    while let self, self.attached, self.pendingCount > 0, ContinuousClock.now < deadline {
+                        do { try await Task.sleep(for: .milliseconds(75)) } catch { return false }
+                    }
+                    return self?.pendingCount == 0
+                },
+                detach: { [weak self] in self?.detach() }
+            ))
         session.$room.receive(on: DispatchQueue.main).sink { [weak self] _ in
             guard let self else { return }
             self.readOnly = self.session.room?.matchId != self.matchID || !self.session.canWrite
@@ -145,6 +148,10 @@ final class NativeRoomProjectBridge: ObservableObject {
             settleHead()
             return
         }
+        if edits.isEmpty {
+            projected = confirmed
+            return
+        }
         if edits.first?.restored != nil {
             // A snapshot without our opId does not prove the restored head was
             // accepted. Resend it unchanged; never rebase a frozen checkpoint.
@@ -152,7 +159,6 @@ final class NativeRoomProjectBridge: ObservableObject {
             return
         }
         guard advanced else { return }
-        if edits.isEmpty { sendHead(); return }
         if sentHead == nil { rebase() }
         sendHead()
     }
@@ -177,7 +183,10 @@ final class NativeRoomProjectBridge: ObservableObject {
         let advanced = snapshot.revision > revision
         revision = snapshot.revision
         confirmed = project
-        guard let head = edits.first else { sendHead(); return }
+        guard let head = edits.first else {
+            projected = confirmed
+            return
+        }
         if head.restored != nil {
             pendingReview = localPreview()
             projected = confirmed
@@ -229,7 +238,7 @@ final class NativeRoomProjectBridge: ObservableObject {
                          participants: adapter.participants(next))
         }
         return session.savePendingQueue(identity, generation: projectStartRevision,
-                                        head: head, tail: tail, review: pendingReview) ? head : nil
+                                        head: head, tail: tail, review: pendingReview, bridge: bridgeID) ? head : nil
     }
 
     private func sendHead() {
@@ -245,7 +254,7 @@ final class NativeRoomProjectBridge: ObservableObject {
                 projectStartRevision: projectStartRevision, bridge: bridgeID) else { return }
         } else {
             session.sendProjectCommit(opId: command.opId, expectedRevision: command.expectedRevision,
-                projectState: command.project, participants: command.participants)
+                projectState: command.project, participants: command.participants, bridge: bridgeID)
         }
         sentHead = command
         retryCount += 1
@@ -309,7 +318,7 @@ final class NativeRoomProjectBridge: ObservableObject {
     }
 
     private func clearJournal() {
-        guard let identity else { return }
+        guard session.isActiveProjectBridge(bridgeID), let identity else { return }
         session.clearPendingForRoom(identity: identity, matchId: matchID)
     }
 
@@ -326,6 +335,7 @@ final class NativeRoomProjectBridge: ObservableObject {
 
     /// User decided what to do with a restored conflict or review preview.
     func resolvePending(discard: Bool) {
+        guard session.isActiveProjectBridge(bridgeID) else { return }
         if recoveryConflict, !discard { return }
         if discard {
             dropEdits()
@@ -349,13 +359,10 @@ final class NativeRoomProjectBridge: ObservableObject {
 
     func detach() {
         attached = false
+        readOnly = true
         retry?.cancel()
         subscriptions.removeAll()
         session.unregisterProjectBridge(bridgeID)
-        session.onSnapshotUpdated = nil
-        session.onSnapshotConflict = nil
-        session.onWriteRejected = nil
-        session.drainPending = nil
     }
 }
 

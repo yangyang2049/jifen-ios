@@ -923,6 +923,139 @@ final class CoScoringPendingJournalTests: XCTestCase {
         XCTAssertNil(journal.load(for: identity))
         restored.detach()
     }
+
+    func testReopeningNativeBridgeKeepsPendingCommitAndReplacementCallbacks() throws {
+        let (journal, defaults) = try newStore()
+        let session = makeSession(defaults: defaults, journal: journal, account: { "acct" })
+        let adapter = PendingJournalFakeAdapter()
+        func project(_ points: Int) -> CoScoreProjectState {
+            .init(codec: "journal.test.v1", payload: .object(["points": .n(points)]))
+        }
+        let initial = snapshot(revision: 5, project: project(1), gameType: adapter.gameType)
+        session.debugBindRoom(room(gameType: adapter.gameType), snapshot: initial)
+        let old = try XCTUnwrap(NativeRoomProjectBridge(adapter: adapter, snapshot: initial, session: session))
+        XCTAssertTrue(old.enqueue { _ in project(2) })
+        let identity = try XCTUnwrap(session.currentPendingIdentity())
+        let commit = try XCTUnwrap(journal.load(for: identity)?.head)
+        let replacement = try XCTUnwrap(NativeRoomProjectBridge(adapter: adapter, snapshot: initial, session: session))
+        defer { replacement.detach() }
+        XCTAssertTrue(old.readOnly)
+        XCTAssertEqual(replacement.projected, project(2))
+        XCTAssertEqual(session.debugSentCommits.last?.opId, commit.opId)
+        XCTAssertFalse(old.enqueue { _ in project(99) })
+        old.resolvePending(discard: true)
+        old.detach()
+        XCTAssertEqual(journal.load(for: identity)?.head, commit)
+
+        session.debugReceive(try stateEnvelope(snapshot(revision: 6, project: commit.project,
+            ack: commit.opId, gameType: adapter.gameType)))
+        XCTAssertEqual(replacement.pendingCount, 0)
+        session.debugReceive(try stateEnvelope(snapshot(revision: 7, project: project(3), gameType: adapter.gameType)))
+        XCTAssertEqual(replacement.projected, project(3))
+    }
+
+    func testReopeningBasketballBridgeKeepsReplacementCallbacks() throws {
+        let (journal, defaults) = try newStore()
+        let session = makeSession(defaults: defaults, journal: journal, account: { "acct" })
+        let initial = basketballState()
+        session.debugBindRoom(room(), snapshot: snapshot(revision: 5, project: initial.project))
+        let old = try XCTUnwrap(CoScoringBasketballBridge(gameType: "basketball", checkpoint: initial.checkpoint,
+                                                        revision: 5, session: session))
+        let replacement = try XCTUnwrap(CoScoringBasketballBridge(gameType: "basketball", checkpoint: initial.checkpoint,
+                                                                revision: 5, session: session))
+        defer { replacement.detach() }
+        XCTAssertTrue(old.readOnly)
+        old.detach()
+        session.debugReceive(try stateEnvelope(snapshot(revision: 6, project: basketballState(score: 2).project)))
+        XCTAssertEqual(replacement.store.state.leftScore, 2)
+        replacement.store.send(.addPoints(side: .left, points: 1))
+        XCTAssertEqual(replacement.pendingCount, 1)
+        XCTAssertEqual(session.debugSentCommits.count, 1)
+    }
+
+    func testReopeningS1BridgeKeepsReplacementCallbacks() throws {
+        let (journal, defaults) = try newStore()
+        let session = makeSession(defaults: defaults, journal: journal, account: { "acct" })
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/android-s1-rally-v1.json")
+        let raw = try XCTUnwrap(JSONDecoder().decode(CoScoreJSON.self, from: Data(contentsOf: url)).objectValue)
+        let project = CoScoreProjectState(codec: try XCTUnwrap(raw["codec"]?.stringValue),
+                                          payload: raw["payload"] ?? .object([:]))
+        let checkpoint = try XCTUnwrap(CoScoreS1WireCodec.decode(project, gameType: .badminton))
+        session.debugBindRoom(room(gameType: "badminton"),
+            snapshot: snapshot(revision: 5, project: project, gameType: "badminton"))
+        let old = try XCTUnwrap(CoScoringS1Bridge(gameType: .badminton, checkpoint: checkpoint, revision: 5, session: session))
+        let replacement = try XCTUnwrap(CoScoringS1Bridge(gameType: .badminton, checkpoint: checkpoint, revision: 5, session: session))
+        defer { replacement.detach() }
+        XCTAssertTrue(old.readOnly)
+        old.detach()
+        replacement.rallyStore?.send(.pointWon(.left))
+        let sent = try XCTUnwrap(session.debugSentCommits.first)
+        XCTAssertEqual(replacement.pendingCount, 1)
+        session.debugReceive(try stateEnvelope(snapshot(revision: 6, project: sent.projectState,
+            ack: sent.opId, gameType: "badminton")))
+        XCTAssertEqual(replacement.pendingCount, 0)
+    }
+
+    func testNativeBridgeAppliesPeerSnapshotsWithoutLocalEdits() throws {
+        for role in [CoScoreRole.host, .guest] {
+            let (journal, defaults) = try newStore()
+            let session = makeSession(defaults: defaults, journal: journal, account: { "acct" })
+            let adapter = PendingJournalFakeAdapter()
+            func project(_ points: Int) -> CoScoreProjectState {
+                CoScoreProjectState(codec: "journal.test.v1", payload: .object(["points": .n(points)]))
+            }
+            let initial = snapshot(revision: 5, project: project(1), writeAllowed: true,
+                                   seat: "guest", gameType: adapter.gameType)
+            session.debugBindRoom(room(gameType: adapter.gameType, role: role,
+                                       writeAllowed: true, seat: "guest"), snapshot: initial)
+            let bridge = try XCTUnwrap(NativeRoomProjectBridge(adapter: adapter, snapshot: initial,
+                                                              session: session))
+            defer { bridge.detach() }
+
+            let peer = snapshot(revision: 6, project: project(2), writeAllowed: true,
+                                seat: "guest", gameType: adapter.gameType)
+            session.debugReceive(try stateEnvelope(peer))
+            XCTAssertEqual(bridge.confirmed, project(2))
+            XCTAssertEqual(bridge.projected, project(2))
+            XCTAssertEqual(bridge.pendingCount, 0)
+            XCTAssertTrue(session.debugSentCommits.isEmpty)
+
+            // An out-of-order frame must not undo the newly displayed score.
+            session.debugReceive(try stateEnvelope(initial))
+            XCTAssertEqual(bridge.projected, project(2))
+        }
+    }
+
+    func testNativeBridgeConflictAppliesPeerSnapshotWithoutLocalEdits() throws {
+        for role in [CoScoreRole.host, .guest] {
+            let (journal, defaults) = try newStore()
+            let session = makeSession(defaults: defaults, journal: journal, account: { "acct" })
+            let adapter = PendingJournalFakeAdapter()
+            func project(_ points: Int) -> CoScoreProjectState {
+                CoScoreProjectState(codec: "journal.test.v1", payload: .object(["points": .n(points)]))
+            }
+            let initial = snapshot(revision: 5, project: project(1), writeAllowed: true,
+                                   seat: "guest", gameType: adapter.gameType)
+            session.debugBindRoom(room(gameType: adapter.gameType, role: role,
+                                       writeAllowed: true, seat: "guest"), snapshot: initial)
+            let bridge = try XCTUnwrap(NativeRoomProjectBridge(adapter: adapter, snapshot: initial,
+                                                              session: session))
+            defer { bridge.detach() }
+
+            let peer = snapshot(revision: 6, project: project(2), writeAllowed: true,
+                                seat: "guest", gameType: adapter.gameType)
+            session.debugReceive(WsEnvelope(
+                type: WsMessageType.coScoreProjectConflict.rawValue,
+                payload: ["snapshot": try snapshotPayload(peer)],
+                timestamp: 0
+            ))
+            XCTAssertEqual(bridge.confirmed, project(2))
+            XCTAssertEqual(bridge.projected, project(2))
+            XCTAssertEqual(bridge.pendingCount, 0)
+            XCTAssertTrue(session.debugSentCommits.isEmpty)
+        }
+    }
 }
 
 @MainActor

@@ -114,23 +114,6 @@ final class CoScoringS1Bridge: ObservableObject {
         case .line:
             self.rallyStore = nil
         }
-        session.onSnapshotUpdated = { [weak self] snapshot in
-            self?.handle(snapshot)
-        }
-        session.onSnapshotConflict = { [weak self] snapshot in
-            self?.handleConflict(snapshot)
-        }
-        session.onWriteRejected = { [weak self] code in
-            self?.handleRejected(code)
-        }
-        session.drainPending = { [weak self] timeout in
-            guard let self else { return true }
-            let deadline = ContinuousClock.now + .milliseconds(Int(timeout * 1_000))
-            while !self.pending.isEmpty && ContinuousClock.now < deadline {
-                do { try await Task.sleep(for: .milliseconds(100)) } catch { return false }
-            }
-            return self.pending.isEmpty
-        }
         session.$room
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.updateWritability() }
@@ -165,7 +148,21 @@ final class CoScoringS1Bridge: ObservableObject {
         updateWritability()
         projectStartRevision = session.snapshot?.projectStartRevision ?? session.recovery?.projectStartRevision ?? 0
         identity = session.room.flatMap { session.pendingIdentity(for: $0) }
-        if let identity { session.registerProjectBridge(bridgeID, identity: identity) }
+        session.registerProjectBridge(bridgeID, identity: identity, projectStartRevision: projectStartRevision,
+            callbacks: .init(
+                onSnapshotUpdated: { [weak self] in self?.handle($0) },
+                onSnapshotConflict: { [weak self] in self?.handleConflict($0) },
+                onWriteRejected: { [weak self] in self?.handleRejected($0) },
+                drainPending: { [weak self] timeout in
+                    guard let self else { return true }
+                    let deadline = ContinuousClock.now + .milliseconds(Int(timeout * 1_000))
+                    while self.pendingCount > 0 && ContinuousClock.now < deadline {
+                        do { try await Task.sleep(for: .milliseconds(100)) } catch { return false }
+                    }
+                    return self.pendingCount == 0
+                },
+                detach: { [weak self] in self?.detach() }
+            ))
         restorePending()
         phase = readOnly ? .readOnly : .synced
     }
@@ -179,10 +176,9 @@ final class CoScoringS1Bridge: ObservableObject {
         }
         (lineViewModel as? FootballViewModel)?.submitLinkedIntent = nil
         lineViewModel?.collaborativeObserver = nil
-        if session.onSnapshotUpdated != nil { session.onSnapshotUpdated = nil }
-        session.drainPending = nil
-        session.onSnapshotConflict = nil
-        session.onWriteRejected = nil
+        lineViewModel?.collaborativeWritable = false
+        rallyStore?.collaborativeWritable = false
+        readOnly = true
         cancellables.removeAll()
     }
 
@@ -236,7 +232,7 @@ final class CoScoringS1Bridge: ObservableObject {
     @discardableResult
     private func enqueue(_ intent: PendingOp.Intent) -> Bool {
         let createdAt = Int64(Date().timeIntervalSince1970 * 1_000)
-        guard !readOnly, !recoveryConflict, restoredHead == nil, !session.isEnding,
+        guard session.isActiveProjectBridge(bridgeID), !readOnly, !recoveryConflict, restoredHead == nil, !session.isEnding,
               let current = projectedCheckpoint(), Self.apply(intent, to: current, at: createdAt) != nil else {
             if recoveryConflict { applyProjectionToBoard() }
             return false
@@ -310,10 +306,11 @@ final class CoScoringS1Bridge: ObservableObject {
             tail = commit(operation, from: checkpoint)
         }
         return session.savePendingQueue(identity, generation: projectStartRevision,
-                                        head: head, tail: tail, review: pendingReview) ? head : nil
+                                        head: head, tail: tail, review: pendingReview, bridge: bridgeID) ? head : nil
     }
 
     private func sendNextIfPossible() {
+        guard session.isActiveProjectBridge(bridgeID) else { return }
         guard !recoveryConflict, inFlight == nil, restoredHead != nil || !pending.isEmpty else {
             if pending.isEmpty, phase == .syncing { phase = readOnly ? .readOnly : .synced }
             return
@@ -363,7 +360,7 @@ final class CoScoringS1Bridge: ObservableObject {
                 projectStartRevision: projectStartRevision, bridge: bridgeID) else { return }
         } else {
             session.sendProjectCommit(opId: command.opId, expectedRevision: command.expectedRevision,
-                projectState: command.project, participants: command.participants)
+                projectState: command.project, participants: command.participants, bridge: bridgeID)
         }
         sentCommit = command
         inFlight = command.opId
@@ -372,7 +369,7 @@ final class CoScoringS1Bridge: ObservableObject {
     }
 
     private func resendInFlight() {
-        guard let id = inFlight, session.connectionState == .connected, session.canWrite else { return }
+        guard session.isActiveProjectBridge(bridgeID), let id = inFlight, session.connectionState == .connected, session.canWrite else { return }
         if let restored = restoredHead, restored.opId == id, let identity {
             phase = .syncing
             session.sendPending(restored, identity: identity,
@@ -400,7 +397,8 @@ final class CoScoringS1Bridge: ObservableObject {
             opId: opId,
             expectedRevision: baseRevision,
             projectState: CoScoreS1WireCodec.encode(checkpoint),
-            participants: CoScoreS1Display.participants(checkpoint: checkpoint, updatedAt: now)
+            participants: CoScoreS1Display.participants(checkpoint: checkpoint, updatedAt: now),
+            bridge: bridgeID
         )
     }
 
@@ -557,11 +555,12 @@ final class CoScoringS1Bridge: ObservableObject {
     }
 
     private func clearJournal() {
-        guard let identity else { return }
+        guard session.isActiveProjectBridge(bridgeID), let identity else { return }
         session.clearPendingForRoom(identity: identity, matchId: session.room?.matchId ?? "")
     }
 
     func resolvePending(discard: Bool) {
+        guard session.isActiveProjectBridge(bridgeID) else { return }
         if recoveryConflict, !discard { return }
         if discard {
             pending.removeAll()

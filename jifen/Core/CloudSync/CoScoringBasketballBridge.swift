@@ -109,22 +109,6 @@ final class CoScoringBasketballBridge: ObservableObject {
         store.collaborativeObserver = { [weak self] _, intent in
             self?.enqueue(intent)
         }
-        session.onSnapshotUpdated = { [weak self] snapshot in
-            self?.handle(snapshot)
-        }
-        session.onSnapshotConflict = { [weak self] snapshot in
-            self?.handleConflict(snapshot)
-        }
-        session.onWriteRejected = { [weak self] code in
-            self?.handleRejected(code)
-        }
-        session.onPermissionChanged = { [weak self] writable in
-            self?.applyWritability(writable)
-        }
-        session.drainPending = { [weak self] timeout in
-            guard let self else { return true }
-            return await self.awaitPendingDrain(timeout: timeout)
-        }
         session.$room
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.updateWritability() }
@@ -160,7 +144,18 @@ final class CoScoringBasketballBridge: ObservableObject {
         }
         projectStartRevision = session.snapshot?.projectStartRevision ?? session.recovery?.projectStartRevision ?? 0
         identity = session.room.flatMap { session.pendingIdentity(for: $0) }
-        if let identity { session.registerProjectBridge(bridgeID, identity: identity) }
+        session.registerProjectBridge(bridgeID, identity: identity, projectStartRevision: projectStartRevision,
+            callbacks: .init(
+                onSnapshotUpdated: { [weak self] in self?.handle($0) },
+                onSnapshotConflict: { [weak self] in self?.handleConflict($0) },
+                onWriteRejected: { [weak self] in self?.handleRejected($0) },
+                onPermissionChanged: { [weak self] in self?.applyWritability($0) },
+                drainPending: { [weak self] timeout in
+                    guard let self else { return true }
+                    return await self.awaitPendingDrain(timeout: timeout)
+                },
+                detach: { [weak self] in self?.detach() }
+            ))
         restorePending()
         phase = readOnly ? .readOnly : .synced
     }
@@ -174,11 +169,8 @@ final class CoScoringBasketballBridge: ObservableObject {
         retryTask = nil
         session.unregisterProjectBridge(bridgeID)
         store.collaborativeObserver = nil
-        session.onSnapshotUpdated = nil
-        session.onSnapshotConflict = nil
-        session.onWriteRejected = nil
-        session.onPermissionChanged = nil
-        session.drainPending = nil
+        store.collaborativeWritable = false
+        readOnly = true
         cancellables.removeAll()
     }
 
@@ -233,7 +225,7 @@ final class CoScoringBasketballBridge: ObservableObject {
     // MARK: - 本地操作 -> 提交
 
     private func enqueue(_ intent: BasketballMatchIntent) {
-        guard !readOnly, !recoveryConflict, restoredHead == nil, !session.isEnding else {
+        guard session.isActiveProjectBridge(bridgeID), !readOnly, !recoveryConflict, restoredHead == nil, !session.isEnding else {
             // 本地 store 可能已应用该意图；被拒绝时退回权威投影。
             if recoveryConflict { store.applyCollaborativeCheckpoint(base) }
             return
@@ -280,10 +272,11 @@ final class CoScoringBasketballBridge: ObservableObject {
             tail = commit(operation, from: checkpoint)
         }
         return session.savePendingQueue(identity, generation: projectStartRevision,
-                                        head: head, tail: tail, review: pendingReview) ? head : nil
+                                        head: head, tail: tail, review: pendingReview, bridge: bridgeID) ? head : nil
     }
 
     private func sendNextIfPossible() {
+        guard session.isActiveProjectBridge(bridgeID) else { return }
         guard !recoveryConflict, inFlight == nil, restoredHead != nil || !pending.isEmpty else {
             if pending.isEmpty, phase == .syncing { phase = readOnly ? .readOnly : .synced }
             return
@@ -333,7 +326,7 @@ final class CoScoringBasketballBridge: ObservableObject {
                 projectStartRevision: projectStartRevision, bridge: bridgeID) else { return }
         } else {
             session.sendProjectCommit(opId: command.opId, expectedRevision: command.expectedRevision,
-                projectState: command.project, participants: command.participants)
+                projectState: command.project, participants: command.participants, bridge: bridgeID)
         }
         sentCommit = command
         inFlight = command.opId
@@ -352,7 +345,7 @@ final class CoScoringBasketballBridge: ObservableObject {
     }
 
     private func resendInFlight() {
-        guard let id = inFlight,
+        guard session.isActiveProjectBridge(bridgeID), let id = inFlight,
               session.connectionState == .connected,
               session.canWrite else { return }
         if let restored = restoredHead, restored.opId == id, let identity {
@@ -387,7 +380,8 @@ final class CoScoringBasketballBridge: ObservableObject {
                 state: head.state,
                 updatedAt: Int64(Date().timeIntervalSince1970 * 1_000),
                 clockStarted: head.clockStarted
-            )
+            ),
+            bridge: bridgeID
         )
         scheduleInFlightRetry(opId: id)
     }
@@ -547,12 +541,13 @@ final class CoScoringBasketballBridge: ObservableObject {
     }
 
     private func clearJournal() {
-        guard let identity else { return }
+        guard session.isActiveProjectBridge(bridgeID), let identity else { return }
         session.clearPendingForRoom(identity: identity, matchId: session.room?.matchId ?? "")
     }
 
     /// 用户在核对提示里选择：放弃本地待确认计分，或保留待确认并重试。
     func resolvePending(discard: Bool) {
+        guard session.isActiveProjectBridge(bridgeID) else { return }
         if recoveryConflict, !discard { return }
         if discard {
             pending.removeAll()

@@ -63,14 +63,28 @@ final class CoScoringSession: ObservableObject {
     @Published private(set) var roomVersion: Int?
     @Published private(set) var joined = false
 
-    // 协作计分板回调（由 CoScoringBasketballBridge 注册）
-    var onSnapshotUpdated: ((CoScoreSnapshot) -> Void)?
-    var onSnapshotConflict: ((CoScoreSnapshot) -> Void)?
-    var onWriteRejected: ((String?) -> Void)?
-    /// 房间权限变化（升/降权）时通知当前原生板清空或恢复待发队列。
-    var onPermissionChanged: ((Bool) -> Void)?
-    /// 结束房间前结清未确认计分；返回 false 表示超时，不能把网络失败当成功。
-    var drainPending: ((TimeInterval) async -> Bool)?
+    struct ProjectBridgeCallbacks {
+        let onSnapshotUpdated: (CoScoreSnapshot) -> Void
+        let onSnapshotConflict: (CoScoreSnapshot) -> Void
+        let onWriteRejected: (String?) -> Void
+        var onPermissionChanged: ((Bool) -> Void)? = nil
+        let drainPending: (TimeInterval) async -> Bool
+        let detach: () -> Void
+    }
+
+    private struct ProjectBridgeBinding {
+        let id: UUID
+        let identity: CoScorePendingIdentity?
+        let projectStartRevision: Int
+        let matchId: String?
+        let callbacks: ProjectBridgeCallbacks
+    }
+
+    private var onSnapshotUpdated: ((CoScoreSnapshot) -> Void)? { projectBridge?.callbacks.onSnapshotUpdated }
+    private var onSnapshotConflict: ((CoScoreSnapshot) -> Void)? { projectBridge?.callbacks.onSnapshotConflict }
+    private var onWriteRejected: ((String?) -> Void)? { projectBridge?.callbacks.onWriteRejected }
+    private var onPermissionChanged: ((Bool) -> Void)? { projectBridge?.callbacks.onPermissionChanged }
+    private var drainPending: ((TimeInterval) async -> Bool)? { projectBridge?.callbacks.drainPending }
 
     private var wsHandlerIDs: [(WsMessageType, UUID)] = []
     private var connectionCancellable: AnyCancellable?
@@ -102,7 +116,7 @@ final class CoScoringSession: ObservableObject {
 
     /// Bridges share one restoration contract: the journal belongs to the exact
     /// account, room, role, seat, protocol and game generation of this session.
-    private var projectBridges: [UUID: CoScorePendingIdentity] = [:]
+    private var projectBridge: ProjectBridgeBinding?
     private var lastProjectFrame: AcceptedProjectFrame?
 
     init(defaults: UserDefaults, currentAccount: @escaping () -> String?,
@@ -862,7 +876,7 @@ final class CoScoringSession: ObservableObject {
     private func setRoom(_ value: RoomState?, hostRecordID: UUID? = nil, hostBoardRecordID: String? = nil) {
         boundAccountId = value == nil ? nil : recoveryAccountId
         // A changed room, role, seat or protocol is a fresh write authorization.
-        projectBridges.removeAll()
+        invalidateProjectBridge()
         lastProjectFrame = nil
         room = value
         if value != nil { endFailed = false }
@@ -938,13 +952,27 @@ final class CoScoringSession: ObservableObject {
 
     /// Registers the sole live receiver for project frames. The previous bridge
     /// is invalidated: its queued tasks and late callbacks cannot write anymore.
-    func registerProjectBridge(_ bridge: UUID, identity: CoScorePendingIdentity) {
-        projectBridges = projectBridges.filter { $0.key == bridge || $0.value.accountId != identity.accountId }
-        projectBridges = [bridge: identity]
+    func registerProjectBridge(_ bridge: UUID, identity: CoScorePendingIdentity?,
+                               projectStartRevision: Int, callbacks: ProjectBridgeCallbacks) {
+        if projectBridge?.id == bridge { return }
+        invalidateProjectBridge()
+        projectBridge = .init(id: bridge, identity: identity, projectStartRevision: projectStartRevision,
+                              matchId: room?.matchId, callbacks: callbacks)
     }
 
     func unregisterProjectBridge(_ bridge: UUID) {
-        projectBridges.removeValue(forKey: bridge)
+        guard projectBridge?.id == bridge else { return }
+        projectBridge = nil
+    }
+
+    func isActiveProjectBridge(_ bridge: UUID) -> Bool {
+        projectBridge?.id == bridge
+    }
+
+    private func invalidateProjectBridge() {
+        let previous = projectBridge
+        projectBridge = nil
+        previous?.callbacks.detach()
     }
 
     /// True only while the live, same-account room still allows this identity
@@ -975,7 +1003,9 @@ final class CoScoringSession: ObservableObject {
     }
 
     func savePendingQueue(_ identity: CoScorePendingIdentity?, generation: Int,
-                          head: CoScorePendingCommit, tail: CoScorePendingCommit?, review: String?) -> Bool {
+                          head: CoScorePendingCommit, tail: CoScorePendingCommit?, review: String?, bridge: UUID) -> Bool {
+        guard let binding = projectBridge, binding.id == bridge, binding.identity == identity,
+              binding.projectStartRevision == generation else { return false }
         guard let identity else { return true }
         var commands = [head]
         if var tail {
@@ -993,11 +1023,12 @@ final class CoScoringSession: ObservableObject {
     @discardableResult
     func sendPending(_ command: CoScorePendingCommit, identity: CoScorePendingIdentity,
                      projectStartRevision: Int, bridge: UUID) -> Bool {
-        guard projectBridges[bridge] == identity,
+        guard projectBridge?.id == bridge, projectBridge?.identity == identity,
+              projectBridge?.projectStartRevision == projectStartRevision,
               pendingWritesAllowed(identity, projectStartRevision: projectStartRevision) else { return false }
         if let snapshot, snapshot.revision < command.expectedRevision { return false }
         sendProjectCommit(opId: command.opId, expectedRevision: command.expectedRevision,
-                          projectState: command.project, participants: command.participants)
+                          projectState: command.project, participants: command.participants, bridge: bridge)
         return true
     }
 
@@ -1011,9 +1042,14 @@ final class CoScoringSession: ObservableObject {
         opId: String,
         expectedRevision: Int,
         projectState: CoScoreProjectState,
-        participants: [CoScoreJSON]
+        participants: [CoScoreJSON],
+        bridge: UUID
     ) {
-        guard let room, expectedRevision >= (snapshot?.projectStartRevision ?? 0) else { return }
+        guard let room, canWrite, let binding = projectBridge, binding.id == bridge,
+              binding.matchId == room.matchId,
+              binding.identity == currentPendingIdentity(),
+              binding.projectStartRevision == (snapshot?.projectStartRevision ?? recovery?.projectStartRevision ?? 0),
+              expectedRevision >= binding.projectStartRevision else { return }
         #if DEBUG
         debugSentCommits.append(DebugCommitFrame(opId: opId, expectedRevision: expectedRevision,
             projectState: projectState, participants: participants))
@@ -1269,7 +1305,7 @@ final class CoScoringSession: ObservableObject {
         // immediately if the account changed without an active room.
         if let frame = lastProjectFrame, let account = recoveryAccountId, frame.identity.accountId != account {
             lastProjectFrame = nil
-            projectBridges.removeAll()
+            invalidateProjectBridge()
         }
         if room == nil { refreshRecovery() }
     }
@@ -1279,7 +1315,7 @@ final class CoScoringSession: ObservableObject {
         inviteRefreshTask?.cancel()
         inviteRefreshTask = nil
         let priorOwner = boundAccountId ?? recovery?.accountId
-        projectBridges.removeAll()
+        invalidateProjectBridge()
         lastProjectFrame = nil
         detach()
         MatchWebSocketManager.shared.disableAutoReconnect()
@@ -1372,11 +1408,7 @@ final class CoScoringSession: ObservableObject {
     }
 
     private func detach() {
-        onSnapshotUpdated = nil
-        onSnapshotConflict = nil
-        onWriteRejected = nil
-        onPermissionChanged = nil
-        drainPending = nil
+        invalidateProjectBridge()
         guard attached else { return }
         attached = false
         wsHandlerIDs.forEach { type, id in MatchWebSocketManager.shared.off(type, id: id) }
@@ -1489,12 +1521,7 @@ final class CoScoringSession: ObservableObject {
                 pendingJournal.clear(for: identity, matchId: incoming.matchId)
             }
             if current?.started == true { retainHostProject(current, finishRoom: false) }
-            onSnapshotUpdated = nil
-            onSnapshotConflict = nil
-            onWriteRejected = nil
-            onPermissionChanged = nil
-            drainPending = nil
-            projectBridges.removeAll()
+            invalidateProjectBridge()
             lastProjectFrame = nil
         }
         var confirmed = incoming
