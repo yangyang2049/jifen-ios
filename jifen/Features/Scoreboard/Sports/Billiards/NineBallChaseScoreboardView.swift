@@ -637,8 +637,7 @@ struct NineBallChaseScoreboardView: View {
                         showMenu = false
                         return
                     }
-                    VibrationManager.shared.vibrateMedium()
-                    menuConfirm.prepare(forMenuAction: action)
+                    menuConfirm.prepareForMenuTap(action)
                     switch action {
                     case "scoreboardEdit":
                         showMenu = false
@@ -826,12 +825,7 @@ struct NineBallChaseScoreboardView: View {
                 showGameOverDialog = true
             }
         }
-        .onChange(of: state) { oldState, newState in
-            if newState.finished && !oldState.finished {
-                VibrationManager.shared.vibrateHeavy()
-            } else if newState.roundNumber > oldState.roundNumber {
-                VibrationManager.shared.vibrateMedium()
-            }
+        .onChange(of: state) { _, newState in
             if let pendingTransfer, !pendingTransfer.context.matches(newState) {
                 self.pendingTransfer = nil
                 showNineBallRetryToast()
@@ -1009,6 +1003,7 @@ struct NineBallChaseScoreboardView: View {
                             if state.usesRackRules {
                                 if player == state.breakerPlayer, canShowOpeningBreakerCue {
                                     Button {
+                                        VibrationManager.shared.vibrateLight()
                                         openOpeningBreakerPicker()
                                     } label: {
                                         Image("ic_snooker_cue")
@@ -1223,7 +1218,6 @@ struct NineBallChaseScoreboardView: View {
 
     private func nineBallActionButton(_ kind: NineBallChaseKind, player: Int) -> some View {
         Button {
-            VibrationManager.shared.vibrateSelection()
             beginChaseEvent(kind, player: player)
         } label: {
             VStack(spacing: 0) {
@@ -1365,6 +1359,7 @@ struct NineBallChaseScoreboardView: View {
             VStack(spacing: 8) {
                 ForEach(0..<state.playerCount, id: \.self) { player in
                     Button {
+                        VibrationManager.shared.vibrateSelection()
                         if openingBreakerEligible, state.canChooseOpeningBreaker {
                             if player != state.breakerPlayer {
                                 send(.setOpeningBreaker(player: player))
@@ -1423,6 +1418,7 @@ struct NineBallChaseScoreboardView: View {
                             Spacer()
                         }
                         Button(NSLocalizedString("nine_ball_correct", value: "更正", comment: "")) {
+                            VibrationManager.shared.vibrateSelection()
                             correctingSmallGoldPayer.toggle()
                         }
                         .font(.system(size: 12))
@@ -1530,6 +1526,7 @@ struct NineBallChaseScoreboardView: View {
             ForEach((0..<state.playerCount).filter { $0 != pending.player }, id: \.self) { player in
                 let selected = (continuing ? pending.continuePlayer : pending.payer) == player
                 Button {
+                    VibrationManager.shared.vibrateSelection()
                     if continuing { pendingTransfer?.continuePlayer = player }
                     else { pendingTransfer?.payer = player }
                 } label: {
@@ -1672,6 +1669,7 @@ struct NineBallChaseScoreboardView: View {
             }
             send(pending.intent, expectedContext: pending.context)
         } else {
+            VibrationManager.shared.vibrateSelection()
             correctingSmallGoldPayer = kind == .smallGold && pending.payer == player
             pendingTransfer = pending
         }
@@ -1713,6 +1711,7 @@ struct NineBallChaseScoreboardView: View {
             showNineBallToast(nineBallText("nine_ball_unbalanced_edit", "The edited scores do not total zero."))
         }
         if let room {
+            VibrationManager.shared.vibrateMedium()
             let deltas = scores.indices.map { scores[$0] - state.playerPoints[$0] }
             for seat in 0..<state.playerCount {
                 if names[seat] != playerName(seat) {
@@ -1769,6 +1768,18 @@ struct NineBallChaseScoreboardView: View {
         return true
     }
 
+    // A room projection or a restored rack can also change the round number.
+    // Give feedback only for an accepted input from this board.
+    private func didSubmitPlay(_ intent: NineBallChaseIntent) {
+        switch intent {
+        case .shotTransfer, .chaseEvent, .chaseTransfer, .checkedChaseTransfer,
+             .penaltyFoul, .tournamentEvent, .checkedTournamentEvent, .adminCorrect:
+            VibrationManager.shared.vibrateMedium()
+        default:
+            break
+        }
+    }
+
     private func send(_ intent: NineBallChaseIntent, expectedContext: NineBallTransferContext? = nil,
                       penalty: NineBallPenaltyRecord? = nil, shot: NineBallShot? = nil,
                       shotBalls: [Int]? = nil, joinPrevious: Bool = false) {
@@ -1793,8 +1804,9 @@ struct NineBallChaseScoreboardView: View {
             } else {
                 checked = intent
             }
-            if let action = NineBallRoomRules.action(checked, in: projected, penaltyName: penalty?.name) {
-                room.submitSpecialty(action)
+            if let action = NineBallRoomRules.action(checked, in: projected, penaltyName: penalty?.name),
+               room.submitSpecialty(action) {
+                didSubmitPlay(checked)
             }
             return
         }
@@ -1814,6 +1826,7 @@ struct NineBallChaseScoreboardView: View {
             },
             linked: linkedMatch,
             completion: { intent, _, next, events in
+                didSubmitPlay(intent)
                 let writesLocalHistory = linkedMatch == nil
                 let previousJoinedAction: DetailedScoreAction? = joinPrevious && writesLocalHistory
                     ? detailedActions.last : nil
@@ -2078,6 +2091,7 @@ struct NineBallChaseScoreboardView: View {
     /// 已完成的一局按自然完赛落库，不置 manualFinishRequested。
     private func finishFromCompletedRack() {
         guard !scoringLocked, !state.finished else { return }
+        VibrationManager.shared.vibrateHeavy()
         if let room {
             room.submitSpecialty(.sport("settle_match", 0, 0))
         } else {
@@ -2093,6 +2107,7 @@ struct NineBallChaseScoreboardView: View {
         ) {
             return sessionStore.undo(linked: linkedMatch) { success, restored in
                 guard success else { return }
+                VibrationManager.shared.vibrateMedium()
                 if linkedMatch != nil {
                     readLinkedRecordContext()
                 } else {
@@ -2172,6 +2187,7 @@ struct NineBallChaseScoreboardView: View {
                  shotBalls: request.balls, joinPrevious: request.joinPrevious)
             return
         }
+        VibrationManager.shared.vibrateLight()
         pendingShotPenalty = request
         pendingFoulShot = nil
         penaltyPlayer = request.player
@@ -2669,6 +2685,7 @@ private struct NineBallOpeningBreakerDialog: View {
                 ForEach(Array(names.enumerated()), id: \.offset) { index, name in
                     Button {
                         guard highlighted == nil else { return }
+                            VibrationManager.shared.vibrateSelection()
                         selected = index
                     } label: {
                         Text(name)
@@ -2751,6 +2768,7 @@ private struct NineBallOpeningBreakerDialog: View {
 
     private func drawBreaker() {
         guard result == nil, highlighted == nil, names.count >= 2 else { return }
+            VibrationManager.shared.vibrateMedium()
         let order = names.count == 4 ? [0, 1, 3, 2] : Array(names.indices)
         let winner = Int.random(in: 0..<order.count)
         task?.cancel()
@@ -2775,6 +2793,7 @@ private struct NineBallOpeningBreakerDialog: View {
 
     private func confirm() {
         guard result == nil, highlighted == nil else { return }
+            VibrationManager.shared.vibrateMedium()
         let player = selected
         result = player
         task?.cancel()

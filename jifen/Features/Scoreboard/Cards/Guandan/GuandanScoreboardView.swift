@@ -830,6 +830,7 @@ struct GuandanScoreboardView: View {
             Button(NSLocalizedString("confirm", value: "确认", comment: ""), role: .destructive) {
                 guard let side = pendingEditWrapSide else { return }
                 pendingEditWrapSide = nil
+                VibrationManager.shared.vibrateMedium()
                 editDraft?.adjust(side: side, delta: 1)
             }
         } message: {
@@ -884,7 +885,9 @@ struct GuandanScoreboardView: View {
     private func applyGuandanRound(side: GuandanSide, step: Int) {
         guard state.phase != .finished else { return }
         if let room {
-            room.submitSpecialty(.sport("settle", side == .red ? 0 : 1, step))
+            if room.submitSpecialty(.sport("settle", side == .red ? 0 : 1, step)) {
+                VibrationManager.shared.vibrateMedium()
+            }
             return
         }
         let timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
@@ -939,7 +942,9 @@ struct GuandanScoreboardView: View {
                 action = .guandanCorrection(red: red, blue: blue, redRank: redRank, blueRank: blueRank)
             default: return
             }
-            room.submitSpecialty(action)
+            if room.submitSpecialty(action), case .adjustRank = intent {
+                VibrationManager.shared.vibrateLight()
+            }
             return
         }
         let timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
@@ -951,7 +956,7 @@ struct GuandanScoreboardView: View {
         actionCount += 1
         appendSnapshot(String(describing: intent))
         appendDetailedAction(for: intent, previousState: previous, epochMilliseconds: timestamp)
-        VibrationManager.shared.vibrateMedium()
+        if case .adjustRank = intent { VibrationManager.shared.vibrateLight() }
         if state.phase == .finished {
             seriesFinalized = true
             showGameOverDialog = true

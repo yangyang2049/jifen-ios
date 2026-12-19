@@ -680,8 +680,7 @@ struct ScoreboardTemplate: View {
             showToastMessage(NSLocalizedString("linked_score_phone_follower", value: "当前由手表计分", comment: ""))
             return
         }
-        config.controller.performVibration(type: .medium)
-        menuConfirm.prepare(forMenuAction: action)
+        menuConfirm.prepareForMenuTap(action)
 
         switch action {
         case "whistle":
@@ -737,6 +736,7 @@ struct ScoreboardTemplate: View {
             // Undo (keep dialog open)
             let success = config.viewModel.undo()
             if success {
+                config.controller.performVibration(type: .medium)
                 if !config.viewModel.recordsUndoActionInternally {
                     config.controller.recordScoreAction(action: "undo")
                 }
@@ -748,7 +748,6 @@ struct ScoreboardTemplate: View {
 
         case "endGame":
             if menuConfirm.armOrConfirm(.finish) {
-                config.controller.performVibration(type: .heavy)
                 if let onEndGame = config.onEndGame {
                     onEndGame()
                 } else {
@@ -761,7 +760,6 @@ struct ScoreboardTemplate: View {
 
         case "settleMatch":
             if menuConfirm.armOrConfirm(.settleMatch) {
-                config.controller.performVibration(type: .heavy)
                 if let onEndGame = config.onEndGame { onEndGame() }
                 else { config.viewModel.endGame() }
                 showMenu = false
@@ -879,12 +877,13 @@ struct ScoreboardTemplate: View {
             onTap: { handleScorePanelTap(isLeft: logicalIsLeft(forScreen: $0)) },
             onSubtract: canSwipe ? { screenLeft in
                 cancelPendingTap()
+                VibrationManager.shared.vibrateLight()
                 config.viewModel.subtractScore(isLeft: logicalIsLeft(forScreen: screenLeft), points: 1)
                 LocalScoreboardSyncCoordinator.shared.publishSnapshot()
             } : nil,
             onUndo: canSwipe && config.showsUndo ? {
                 cancelPendingTap()
-                _ = config.viewModel.undo()
+                if config.viewModel.undo() { config.controller.performVibration(type: .light) }
                 LocalScoreboardSyncCoordinator.shared.publishSnapshot()
             } : nil,
             touchGuard: appearance.touchGuard, allowsSwipeScoring: canSwipe
@@ -1108,15 +1107,12 @@ struct ScoreboardTemplate: View {
             showToastMessage(NSLocalizedString("scoreboard_main_score_overflow", value: "大分超限", comment: ""))
             return
         }
+        VibrationManager.shared.vibrateLight()
         if let archery = viewModel as? ArcheryViewModel {
             archery.adjustScore(isLeft: isLeft, delta: delta)
-            return
-        }
-        if delta > 0 {
-            VibrationManager.shared.vibrateLight()
+        } else if delta > 0 {
             viewModel.addScore(isLeft: isLeft, points: delta)
         } else {
-            VibrationManager.shared.vibrateLight()
             viewModel.subtractScore(isLeft: isLeft, points: -delta)
         }
     }
@@ -1128,6 +1124,7 @@ struct ScoreboardTemplate: View {
             showToastMessage(NSLocalizedString("scoreboard_set_score_overflow", value: "局分超限", comment: ""))
             return
         }
+        VibrationManager.shared.vibrateLight()
         if let vm = viewModel as? ArcheryViewModel {
             vm.adjustSets(isLeft: isLeft, delta: delta)
         } else if let vm = viewModel as? BoxingViewModel {

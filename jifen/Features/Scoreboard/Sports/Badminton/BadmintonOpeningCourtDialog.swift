@@ -390,7 +390,10 @@ struct BadmintonOpeningCourtDialog: View {
                 .accessibilityIdentifier("badminton_opening_back")
                 }
 
-                Button(action: onConfirm) {
+                Button {
+                    VibrationManager.shared.vibrateMedium()
+                    onConfirm()
+                } label: {
                     Text(nextGame ? NSLocalizedString("court_next", comment: "") : NSLocalizedString("badminton_opening_start", value: "Start match", comment: ""))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color.white)

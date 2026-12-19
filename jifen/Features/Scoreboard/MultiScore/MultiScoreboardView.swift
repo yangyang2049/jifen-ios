@@ -625,6 +625,7 @@ struct MultiScoreboardView: View {
     private func goToPage(_ target: Int, layout: MultiScorePageLayout) {
         guard layout.pageCount > 1 else { return }
         let clamped = min(max(0, target), layout.pageCount - 1)
+        if clamped != layout.page { VibrationManager.shared.vibrateSelection() }
         anchorPlayer = min(clamped * layout.capacity, max(0, players.count - 1))
         revealImmersiveChrome()
     }
@@ -868,6 +869,7 @@ struct MultiScoreboardView: View {
 
         if customAdjustEnabled {
             roomDialogFrame = room?.projected
+            VibrationManager.shared.vibrateLight()
             customAdjustIndex = index
             return
         }
@@ -941,6 +943,7 @@ struct MultiScoreboardView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(matches), id: \.element.id) { index, player in
                         Button {
+                            VibrationManager.shared.vibrateSelection()
                             anchorPlayer = index
                             showRoster = false
                             revealImmersiveChrome()
@@ -1118,8 +1121,7 @@ struct MultiScoreboardView: View {
     }
 
     private func handleMultiScoreMenuAction(_ action: String) {
-        VibrationManager.shared.vibrateMedium()
-        menuConfirm.prepare(forMenuAction: action)
+        menuConfirm.prepareForMenuTap(action)
         switch action {
         case "undo":
             undoLast()
@@ -1208,7 +1210,6 @@ struct MultiScoreboardView: View {
         } else {
             finishedWinnerName = ""
         }
-        VibrationManager.shared.vibrateHeavy()
         persistRecord(finished: true)
         LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         showGameOverDialog = true
@@ -1276,8 +1277,10 @@ struct MultiScoreboardView: View {
             MultiScoreRules.scoreRange.clamp(playerEditScore)
         }
         if let room {
-            room.submitSpecialty(.playerEdit(seat: index, name: old.name == name ? nil : name,
-                                          score: old.score == newScore ? nil : newScore), from: roomDialogFrame)
+            if room.submitSpecialty(.playerEdit(seat: index, name: old.name == name ? nil : name,
+                                                score: old.score == newScore ? nil : newScore), from: roomDialogFrame) {
+                VibrationManager.shared.vibrateMedium()
+            }
             cancelPlayerEdit()
             return
         }
@@ -1286,6 +1289,7 @@ struct MultiScoreboardView: View {
             return
         }
 
+        VibrationManager.shared.vibrateMedium()
         captureUndo(restoresNames: old.name != name)
         if old.score != newScore {
             appendRecordAction("edit:\(index):\(newScore - old.score)")
@@ -1301,7 +1305,10 @@ struct MultiScoreboardView: View {
     }
 
     private func playerEditAdjustButton(systemName: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            VibrationManager.shared.vibrateLight()
+            action()
+        } label: {
             Image(systemName: systemName)
                 .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(.white.opacity(0.8))
@@ -1576,7 +1583,9 @@ struct MultiScoreboardView: View {
                 Spacer()
                 HStack(spacing: 0) {
                     Button {
-                        if value.wrappedValue > 0 { value.wrappedValue -= 1 }
+                        guard value.wrappedValue > 0 else { return }
+                        VibrationManager.shared.vibrateLight()
+                        value.wrappedValue -= 1
                     } label: {
                         Image(systemName: "minus")
                             .font(.system(size: 14, weight: .bold))
@@ -1592,7 +1601,9 @@ struct MultiScoreboardView: View {
                         .frame(minWidth: 32, alignment: .center)
 
                     Button {
-                        if value.wrappedValue < 20 { value.wrappedValue += 1 }
+                        guard value.wrappedValue < 20 else { return }
+                        VibrationManager.shared.vibrateLight()
+                        value.wrappedValue += 1
                     } label: {
                         Image(systemName: "plus")
                             .font(.system(size: 14, weight: .bold))
@@ -1610,6 +1621,7 @@ struct MultiScoreboardView: View {
     private func openUnoRoundPanel(index: Int) {
         guard !gameFinished else { return }
         roomDialogFrame = room?.projected
+        VibrationManager.shared.vibrateLight()
         unoRoundPlayerIndex = index
         unoSelectedWinnerIndex = index
         unoNumberTotalText = ""
@@ -1670,6 +1682,7 @@ struct MultiScoreboardView: View {
                 showTransientToast(NSLocalizedString("co_score_board_resync", value: "状态已变化，正在重新同步", comment: ""))
                 room.acknowledgeRoundRejection(rejected)
             }
+            if submitted { VibrationManager.shared.vibrateMedium() }
             return submitted
         }
         captureUndo()
@@ -1679,11 +1692,10 @@ struct MultiScoreboardView: View {
         )
         unoRoundCount += 1
         appendRecordAction("uno_round:\(unoSelectedWinnerIndex):+\(delta)")
-        VibrationManager.shared.vibrateLight()
         LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         showUnoRoundPanel = false
         scheduleResumePersist()
-        checkTargetReached(for: unoSelectedWinnerIndex)
+        giveScoreFeedbackAndCheckTarget()
         return true
     }
 
@@ -1692,23 +1704,26 @@ struct MultiScoreboardView: View {
     private func adjustScore(index: Int, delta: Int) {
         guard !gameFinished, players.indices.contains(index), delta != 0 else { return }
         if let room {
-            room.submitSpecialty(.score(seat: index, delta: delta), from: customAdjustIndex == nil ? nil : roomDialogFrame)
+            if room.submitSpecialty(.score(seat: index, delta: delta), from: customAdjustIndex == nil ? nil : roomDialogFrame) {
+                VibrationManager.shared.vibrateLight()
+            }
             return
         }
         captureUndo()
         players[index].score = MultiScoreRules.adjustedScore(players[index].score, delta: delta)
         appendRecordAction("adjust:\(index):\(delta > 0 ? "+" : "")\(delta)")
-        checkTargetReached(for: index)
-        VibrationManager.shared.vibrateLight()
+        giveScoreFeedbackAndCheckTarget()
         LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         scheduleResumePersist()
     }
 
-    private func checkTargetReached(for index: Int) {
-        guard gameType == .uno, room == nil, !gameFinished else { return }
-        if let leader = UnoSeriesRules.leader(unoSeriesPlayers()), leader.score >= effectiveTargetScore {
+    private func giveScoreFeedbackAndCheckTarget() {
+        if gameType == .uno, room == nil, !gameFinished,
+           let leader = UnoSeriesRules.leader(unoSeriesPlayers()), leader.score >= effectiveTargetScore {
             VibrationManager.shared.vibrateHeavy()
             openUnoSeriesDialog(initialAward: false)
+        } else {
+            VibrationManager.shared.vibrateLight()
         }
     }
 
@@ -1895,7 +1910,6 @@ struct MultiScoreboardView: View {
             unoSeriesDialog = nil
             unoSeriesActionBase = unoSeriesTimelineCount()
         }
-        VibrationManager.shared.vibrateMedium()
         LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         scheduleResumePersist()
     }
@@ -1929,7 +1943,6 @@ struct MultiScoreboardView: View {
         showUnoRoundPanel = false
         anchorPlayer = 0
         castAnchorPlayer = 0
-        VibrationManager.shared.vibrateMedium()
         LocalScoreboardSyncCoordinator.shared.publishSnapshot()
     }
 

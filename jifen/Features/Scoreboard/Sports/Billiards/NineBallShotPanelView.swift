@@ -246,6 +246,7 @@ struct NineBallShotPanelView: View {
 
     private func toggle(ball: Int) {
         guard !locked else { return }
+        VibrationManager.shared.vibrateSelection()
         if ball == 0 {
             whitePicked.toggle()
         } else if let index = chosen.firstIndex(of: ball) {
@@ -266,6 +267,7 @@ struct NineBallShotPanelView: View {
         }
         guard !chosen.isEmpty else { return }
         if chosen.contains(9) {
+            VibrationManager.shared.vibrateLight()
             let suggestedString = table.winKind(balls: chosen)
             let suggested = NineBallShotKind(rawValue: suggestedString) ?? .normalWin
             let joinable = chosen == [9]
@@ -392,6 +394,7 @@ struct NineBallShotPanelView: View {
     }
 
     private func openHandoff() {
+        VibrationManager.shared.vibrateLight()
         confirmation = ConfirmationState(
             suggested: .handoff, selected: .handoff, manualKind: false,
             join: false, also: false, payer: 0,
@@ -495,7 +498,10 @@ struct NineBallShotPanelView: View {
                 HStack(spacing: 3) {
                     if turn {
                         if index == state.breakerPlayer, let onChangeBreaker {
-                            Button(action: onChangeBreaker) {
+                            Button {
+                                VibrationManager.shared.vibrateLight()
+                                onChangeBreaker()
+                            } label: {
                                 Image("ic_snooker_cue")
                                     .renderingMode(.template)
                                     .resizable()
@@ -548,6 +554,7 @@ struct NineBallShotPanelView: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 guard !locked, !hasSelection else { return }
+                    VibrationManager.shared.vibrateSelection()
                 if index == player {
                     onOpenPlayerPanel(index)
                 } else {
@@ -639,6 +646,7 @@ struct NineBallShotPanelView: View {
                             .accessibilityIdentifier("nine_shot_white_penalty")
                         } else if !hasSelection && !locked {
                             Button {
+                                VibrationManager.shared.vibrateLight()
                                 let kind: NineBallShotKind = .normalWin
                                 confirmation = ConfirmationState(
                                     suggested: kind, selected: kind, manualKind: true,
@@ -775,11 +783,13 @@ struct NineBallShotPanelView: View {
                 .disabled(state.finished)
                 shotButton(nineBallText("nine_shot_log_finish", "结束本场"), id: "nine_shot_finish",
                            foreground: .white, background: tile) {
+                    VibrationManager.shared.vibrateLight()
                     showFinishConfirmation = true
                 }
                 .disabled(state.finished)
                 shotButton(nineBallText("nine_shot_log_next", "继续下一局"), id: "nine_shot_next",
                            foreground: .white, background: green) {
+                    VibrationManager.shared.vibrateMedium()
                     advancedRack = completed?.action.roundNumber
                     resetForNewState()
                 }
@@ -1137,6 +1147,7 @@ struct NineBallShotPanelView: View {
                 }
                 if let originValue = origin {
                     Button {
+                        VibrationManager.shared.vibrateSelection()
                         updateConfirmationAlso(!confirmation.also)
                     } label: {
                         HStack(spacing: 6) {
@@ -1191,6 +1202,7 @@ struct NineBallShotPanelView: View {
                         let disabled = kindDisabled(kind, player: player)
                         Button {
                             guard !disabled, !active else { return }
+                            VibrationManager.shared.vibrateSelection()
                             updateConfirmationKind(kind)
                         } label: {
                             Text("\(kindTitle(kind)) \(signed(winPoints(kind)))")
@@ -1259,7 +1271,10 @@ struct NineBallShotPanelView: View {
     }
 
     private func optionButton(_ title: String, selected: Bool, enabled: Bool, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            if !selected { VibrationManager.shared.vibrateSelection() }
+            action()
+        } label: {
             Text(title)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(selected ? mint : .white)

@@ -524,6 +524,7 @@ struct ArcheryScoreboardView: View {
                     HStack(spacing: 12) {
                         Button {
                             showClosestToCenter = false
+                            VibrationManager.shared.vibrateMedium()
                             pendingClosestContinue?(true)
                             pendingClosestContinue = nil
                         } label: {
@@ -537,6 +538,7 @@ struct ArcheryScoreboardView: View {
                         .buttonStyle(.plain)
                         Button {
                             showClosestToCenter = false
+                            VibrationManager.shared.vibrateMedium()
                             pendingClosestContinue?(false)
                             pendingClosestContinue = nil
                         } label: {
@@ -551,6 +553,7 @@ struct ArcheryScoreboardView: View {
                     }
                 }
                 Button {
+                    VibrationManager.shared.vibrateMedium()
                     showClosestToCenter = false
                     closestBothMissed = false
                     pendingClosestContinue = nil

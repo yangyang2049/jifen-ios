@@ -2208,6 +2208,7 @@ struct OfficialBreakOverlay: View {
                 }
                 Button {
                     let action = state.afterAction
+                    VibrationManager.shared.vibrateMedium()
                     deliverVoiceCue(.earlyResume)
                     session.skip()
                     completeOnce(action)

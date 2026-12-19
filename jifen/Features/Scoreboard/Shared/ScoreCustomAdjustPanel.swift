@@ -187,7 +187,10 @@ struct ScoreCustomAdjustPanel: View {
         height: CGFloat,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        Button {
+            if !selected { VibrationManager.shared.vibrateSelection() }
+            action()
+        } label: {
             HStack(spacing: 10) {
                 Image(systemName: systemName)
                     .font(.system(size: 18, weight: .bold))
@@ -205,8 +208,6 @@ struct ScoreCustomAdjustPanel: View {
     }
 
     private func apply(_ value: Int) {
-        // 对齐安卓 ScoreEditAdjustRows：调分提交时轻震反馈。
-        VibrationManager.shared.vibrateLight()
         onAdjust(sign * value)
         onDismiss()
     }

@@ -379,7 +379,10 @@ struct ThreePoolScoreboardView: View {
                     VibrationManager.shared.vibrateMedium()
                     panel = .menu
                 },
-                onEdit: { panel = .edit }
+                onEdit: {
+                    VibrationManager.shared.vibrateLight()
+                    panel = .edit
+                }
             )
         } else {
             let match = initialThree
@@ -439,7 +442,6 @@ struct ThreePoolScoreboardView: View {
                 },
                 onTopRight: {
                     if !isEnded {
-                        VibrationManager.shared.vibrateLight()
                         undoLast()
                     }
                 }
@@ -623,7 +625,10 @@ struct ThreePoolScoreboardView: View {
                     playerName: activeName,
                     message: confirmEightMessage(match: match, rack: rack),
                     onCancel: { choice = .none },
-                    onProceed: { choice = .eight }
+                    onProceed: {
+                        VibrationManager.shared.vibrateLight()
+                        choice = .eight
+                    }
                 )
             case .eight:
                 ThreePoolEightPopup(
@@ -690,14 +695,17 @@ struct ThreePoolScoreboardView: View {
         }
         guard rack.canRecordPot else { return }
         if rack.needsSuit {
+            VibrationManager.shared.vibrateLight()
             choice = .suit
             return
         }
         if !rack.balls.isEmpty {
+            VibrationManager.shared.vibrateLight()
             choice = .number
             return
         }
         if match.rules.five && rack.groups[safe: rack.active] == nil {
+            VibrationManager.shared.vibrateLight()
             choice = .group
             return
         }
@@ -714,12 +722,14 @@ struct ThreePoolScoreboardView: View {
         guard mode == .three, let match = three, let rack = try? match.currentRack() else { return }
         if match.rules.five {
             if !rack.balls.isEmpty && match.rules.returnBall && rack.scores[safe: rack.active, default: 0] > 0 {
+                VibrationManager.shared.vibrateLight()
                 choice = .respot
                 return
             }
             shoot(match, kind: .foul)
             return
         }
+        VibrationManager.shared.vibrateLight()
         choice = .foul
     }
 
@@ -746,6 +756,7 @@ struct ThreePoolScoreboardView: View {
     private func openEight() {
         guard mode == .three, let match = three, !match.rules.five, let rack = try? match.currentRack() else { return }
         guard rack.canRecordEight else { return }
+        VibrationManager.shared.vibrateLight()
         choice = rack.shootingBlack ? .eight : .confirmEight
     }
 
@@ -809,6 +820,7 @@ struct ThreePoolScoreboardView: View {
     }
 
     private func startNewMatch() {
+        VibrationManager.shared.vibrateMedium()
         let now = Date()
         let startMs = Int64(now.timeIntervalSince1970 * 1_000)
         recordID = ScoreboardRecordIdentity.next(prefix: GameType.eightBall.canonicalScoreboardIdentifier)
@@ -879,6 +891,7 @@ struct ThreePoolScoreboardView: View {
         if allowDraw, next.draws != nil {
             let advanced = old.map { next.number > $0.number && (next.draws?.count ?? 0) > ($0.draws?.count ?? 0) } ?? false
             if advanced {
+                VibrationManager.shared.vibrateMedium()
                 beginDraw(next, first: false)
                 return
             }
@@ -1011,7 +1024,7 @@ struct ThreePoolScoreboardView: View {
     }
 
     private func handleMenu(_ action: String) {
-        VibrationManager.shared.vibrateMedium()
+        if action != "undo" { VibrationManager.shared.vibrateMedium() }
         panel = .none
         switch action {
         case "undo":

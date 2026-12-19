@@ -221,17 +221,33 @@ struct BasketballScoreboardView: View {
                                 typography: typographyPreference,
                                 timeoutPlayPulseGeneration: timeoutPlayPulseGeneration,
                                 onToggleClock: {
+                                    VibrationManager.shared.vibrateMedium()
                                     if store.state.timeoutActiveSide != nil {
                                         store.send(.endTimeout, recordsUndo: false)
                                     } else {
                                         store.send(.setClockRunning(!store.state.gameRunning))
                                     }
                                 },
-                                onResetGameClock: { store.send(.resetGameClock) },
-                                onResetShotClock: { store.send(.resetShotClock(seconds: $0)) },
-                                onAdvancePeriod: { store.send(.advanceToNextPeriod) },
-                                onEnterOvertime: { store.send(.enterOvertime) },
-                                onSelectPeriod: { store.send(.selectPeriod($0)) }
+                                onResetGameClock: {
+                                    VibrationManager.shared.vibrateMedium()
+                                    store.send(.resetGameClock)
+                                },
+                                onResetShotClock: {
+                                    VibrationManager.shared.vibrateLight()
+                                    store.send(.resetShotClock(seconds: $0))
+                                },
+                                onAdvancePeriod: {
+                                    VibrationManager.shared.vibrateMedium()
+                                    store.send(.advanceToNextPeriod)
+                                },
+                                onEnterOvertime: {
+                                    VibrationManager.shared.vibrateMedium()
+                                    store.send(.enterOvertime)
+                                },
+                                onSelectPeriod: {
+                                    VibrationManager.shared.vibrateSelection()
+                                    store.send(.selectPeriod($0))
+                                }
                             )
                         }
                     }
@@ -310,6 +326,7 @@ struct BasketballScoreboardView: View {
                           value.translation.width < -50,
                           abs(value.translation.width) > abs(value.translation.height) else { return }
                     store.undo { success in
+                        if success { VibrationManager.shared.vibrateMedium() }
                         showToastMessage(
                             success
                                 ? NSLocalizedString("undone", value: "已撤销", comment: "Undo done")
@@ -468,6 +485,7 @@ struct BasketballScoreboardView: View {
             HStack {
                 Spacer()
                 chromeButton(systemName: isEditMode ? "checkmark" : "pencil") {
+                    VibrationManager.shared.vibrateLight()
                     if isEditMode {
                         commitBasketballEdits()
                     } else {
@@ -597,9 +615,19 @@ struct BasketballScoreboardView: View {
                     }
                     store.send(.addPoints(side: logicalSide, points: points))
                 },
-                onFoul: { store.addFoul(logicalSide) },
-                onRemoveFoul: { store.send(.removeFoul(side: logicalSide)) },
-                onTimeout: { store.send(.useTimeout(side: logicalSide)) },
+                onFoul: {
+                    VibrationManager.shared.vibrateMedium()
+                    store.addFoul(logicalSide)
+                },
+                onRemoveFoul: {
+                    guard displayFouls(for: screenSide) > 0 else { return }
+                    VibrationManager.shared.vibrateLight()
+                    store.send(.removeFoul(side: logicalSide))
+                },
+                onTimeout: {
+                    VibrationManager.shared.vibrateMedium()
+                    store.send(.useTimeout(side: logicalSide))
+                },
                 onRestoreTimeout: { store.send(.adjustTimeout(side: logicalSide, delta: 1)) },
                 onTimeoutResumeHint: {
                     timeoutPlayPulseGeneration += 1
@@ -731,11 +759,11 @@ struct BasketballScoreboardView: View {
     }
 
     private func handleMenuAction(_ action: String) {
-        VibrationManager.shared.vibrateMedium()
-        menuConfirm.prepare(forMenuAction: action)
+        menuConfirm.prepareForMenuTap(action)
         switch action {
         case "undo":
             store.undo { success in
+                if success { VibrationManager.shared.vibrateMedium() }
                 showToastMessage(
                     success
                         ? NSLocalizedString("undone", value: "已撤销", comment: "Undo done")
@@ -759,7 +787,6 @@ struct BasketballScoreboardView: View {
             }
         case "endGame":
             if menuConfirm.armOrConfirm(.finish) {
-                VibrationManager.shared.vibrateHeavy()
                 store.send(.finish)
                 showGameOverDialog = true
                 showMenu = false
@@ -775,7 +802,6 @@ struct BasketballScoreboardView: View {
         case BasketballMenuItemPolicy.autoBuzzerActionID:
             autoBuzzerEnabled.toggle()
             preferences.basketballAutoBuzzerEnabled = autoBuzzerEnabled
-            VibrationManager.shared.vibrateLight()
             showToastMessage(
                 autoBuzzerEnabled
                     ? NSLocalizedString("basketball_auto_buzzer_on", value: "自动蜂鸣已开启（主计时到 00:00 响一次）", comment: "Basketball auto buzzer enabled")
@@ -1109,7 +1135,10 @@ private struct BasketballEditTeamPanel: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             HStack(spacing: 4) {
-                Button(action: minus) {
+                Button {
+                    VibrationManager.shared.vibrateLight()
+                    minus()
+                } label: {
                     Image(systemName: "minus")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(controlColor.opacity(minusEnabled ? 0.8 : 0.3))
@@ -1122,7 +1151,10 @@ private struct BasketballEditTeamPanel: View {
                     .font(.system(size: 22, weight: .semibold))
                     .monospacedDigit()
                     .frame(minWidth: compact ? 30 : 34)
-                Button(action: plus) {
+                Button {
+                    VibrationManager.shared.vibrateLight()
+                    plus()
+                } label: {
                     Image(systemName: "plus")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(controlColor.opacity(0.8))
@@ -1662,6 +1694,7 @@ private struct BasketballCenterPanel: View {
         VStack(spacing: 14) {
             if state.gameMode == .fiveVFive {
                 Button {
+                    VibrationManager.shared.vibrateLight()
                     showPeriodPicker.toggle()
                 } label: {
                     HStack(spacing: 4) {

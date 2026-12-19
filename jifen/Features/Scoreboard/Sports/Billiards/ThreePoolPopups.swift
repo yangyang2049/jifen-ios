@@ -135,7 +135,10 @@ private struct ThreePoolSuitOption: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            if !selected { VibrationManager.shared.vibrateSelection() }
+            action()
+        } label: {
             VStack(spacing: 8) {
                 ThreePoolSuitBallIcon(stripe: stripe, diameter: 34)
                 Text(title)
@@ -164,7 +167,10 @@ private struct ThreePoolSuitChip: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            if !selected { VibrationManager.shared.vibrateSelection() }
+            action()
+        } label: {
             HStack(spacing: 6) {
                 ThreePoolSuitBallIcon(stripe: stripe, diameter: 18)
                 Text(title)
@@ -347,7 +353,10 @@ private struct ThreePoolFoulTypeCard: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            if !selected { VibrationManager.shared.vibrateSelection() }
+            action()
+        } label: {
             VStack(spacing: 3) {
                 Text(title)
                     .font(.system(size: 16, weight: .semibold))
@@ -405,7 +414,10 @@ private struct ThreePoolFoulDeductBar: View {
     }
 
     private func segment(_ title: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            if !selected { VibrationManager.shared.vibrateSelection() }
+            action()
+        } label: {
             Text(title)
                 .font(.system(size: 13, weight: selected ? .semibold : .regular))
                 .foregroundStyle(selected ? ThreePoolPalette.green : Color(hex: "AEAEB2"))

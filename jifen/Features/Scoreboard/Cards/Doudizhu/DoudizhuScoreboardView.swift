@@ -721,6 +721,7 @@ struct DoudizhuScoreboardView: View {
         selectedBaseScore = 1
         selectedMultiplierPower = 0
         selectedWinners = Array(repeating: false, count: players.count)
+        VibrationManager.shared.vibrateLight()
         roomRoundFrame = room?.projected
         showScorePanel = true
     }
@@ -765,7 +766,9 @@ struct DoudizhuScoreboardView: View {
 
     private func adjustDoudizhuEditScore(index: Int, delta: Int) {
         if let room {
-            room.submitSpecialty(.score(seat: index, delta: delta))
+            if room.submitSpecialty(.score(seat: index, delta: delta)) {
+                VibrationManager.shared.vibrateLight()
+            }
             return
         }
         let timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
@@ -1004,6 +1007,7 @@ struct DoudizhuScoreboardView: View {
         fontSize: CGFloat
     ) -> some View {
         Button {
+            VibrationManager.shared.vibrateSelection()
             toggleDoudizhuWinner(index)
         } label: {
             Text(players[index].name)
@@ -1045,7 +1049,10 @@ struct DoudizhuScoreboardView: View {
         selected: Bool,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        Button {
+            VibrationManager.shared.vibrateSelection()
+            action()
+        } label: {
             Text(title)
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle((selected ? Theme.textOnPrimary : Color.white))
@@ -1087,8 +1094,10 @@ struct DoudizhuScoreboardView: View {
     private func applyDoudizhuRound() {
         guard !gameFinished else { return }
         if let room {
-            room.submitSpecialty(.landlordRound(winners: selectedWinners, base: selectedBaseScore,
-                                                multiplier: selectedMultiplierPower), from: roomRoundFrame)
+            if room.submitSpecialty(.landlordRound(winners: selectedWinners, base: selectedBaseScore,
+                                                multiplier: selectedMultiplierPower), from: roomRoundFrame) {
+                VibrationManager.shared.vibrateMedium()
+            }
             roomRoundFrame = nil
             return
         }
@@ -1163,8 +1172,7 @@ struct DoudizhuScoreboardView: View {
     }
 
     private func handleDoudizhuMenuAction(_ action: String) {
-        VibrationManager.shared.vibrateMedium()
-        menuConfirm.prepare(forMenuAction: action)
+        menuConfirm.prepareForMenuTap(action)
         switch action {
         case "undo":
             undoLast()
@@ -1201,7 +1209,6 @@ struct DoudizhuScoreboardView: View {
         showGameOverDialog = true
         showScorePanel = false
         saveRecord(finished: true)
-        VibrationManager.shared.vibrateMedium()
     }
 
     private func confirmFinish() {

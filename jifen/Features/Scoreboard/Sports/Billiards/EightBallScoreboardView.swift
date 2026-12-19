@@ -332,6 +332,7 @@ struct EightBallScoreboardView: View {
             onPanelSwipe: { isLeft, delta in
                 // 对齐安卓上滑加分/下滑减分（scoreboardPanelSwipeGestures）。
                 guard !scoringLocked, !state.finished else { return }
+                VibrationManager.shared.vibrateLight()
                 if delta > 0 {
                     send(.addRack(screenSide(isLeft ? .left : .right)))
                 } else {

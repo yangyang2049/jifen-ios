@@ -8,6 +8,19 @@
 
 import SwiftUI
 
+extension ScoreboardMenuConfirmState {
+    /// Only local taps give feedback. Undo reports its result in the completion handler.
+    func prepareForMenuTap(_ action: String) {
+        prepare(forMenuAction: action)
+        guard action != "undo" else { return }
+        if finishConfirming || settleConfirming {
+            VibrationManager.shared.vibrateHeavy()
+        } else {
+            VibrationManager.shared.vibrateMedium()
+        }
+    }
+}
+
 // MARK: - Model
 
 enum ScoreboardMenuGroup: String, Equatable {

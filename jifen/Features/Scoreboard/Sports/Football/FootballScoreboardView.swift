@@ -304,7 +304,9 @@ struct FootballScoreboardView: View {
         .animation(.easeInOut(duration: 0.2), value: halfToConfirm)
         .alert(NSLocalizedString("menu_end_game", value: "结束比赛", comment: ""), isPresented: $showFinishAtFullTime) {
             Button(NSLocalizedString("confirm", value: "确认", comment: "")) {
-                if canFinishAtFullTime && canControlClock { viewModel.endGame() }
+                guard canFinishAtFullTime && canControlClock else { return }
+                VibrationManager.shared.vibrateHeavy()
+                viewModel.endGame()
             }
             Button(NSLocalizedString("cancel", value: "取消", comment: ""), role: .cancel) {}
         }
@@ -459,7 +461,10 @@ struct FootballScoreboardView: View {
     private func advancePeriod() -> Bool {
         guard canControlClock else { return false }
         let advanced = viewModel.advanceClockStage()
-        if advanced && !isFiveAside { _ = SoundManager.shared.playSound("whistle") }
+        if advanced {
+            VibrationManager.shared.vibrateMedium()
+            if !isFiveAside { _ = SoundManager.shared.playSound("whistle") }
+        }
         return advanced
     }
 
@@ -692,6 +697,7 @@ struct FootballScoreboardView: View {
                     .padding(.top, 4)
                 if canFinishAtFullTime {
                     Button(NSLocalizedString("menu_end_game", value: "结束比赛", comment: "")) {
+                        VibrationManager.shared.vibrateLight()
                         showFinishAtFullTime = true
                     }
                     .buttonStyle(.borderedProminent)
@@ -721,7 +727,10 @@ struct FootballScoreboardView: View {
                 .font(.system(size: 14, weight: .heavy))
                 .foregroundColor(titleColor)
             if canControlClock {
-                Button(action: action) {
+                Button {
+                    VibrationManager.shared.vibrateLight()
+                    action()
+                } label: {
                     Text(buttonTitle)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(Theme.textOnPrimary)
@@ -810,7 +819,9 @@ struct FootballScoreboardView: View {
         .onTapGesture {
             guard canToggle else { return }
             let kickoff = viewModel.awaitsKickoff
-            if viewModel.toggleClock() && kickoff { _ = SoundManager.shared.playSound("whistle") }
+            guard viewModel.toggleClock() else { return }
+            VibrationManager.shared.vibrateMedium()
+            if kickoff { _ = SoundManager.shared.playSound("whistle") }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(clockStageTitle) \(text)")
@@ -936,6 +947,7 @@ struct FootballScoreboardView: View {
             },
             onCancel: {
                 showPostRegulationDialog = false
+                VibrationManager.shared.vibrateHeavy()
                 viewModel.endGame()
             },
             onDismiss: {
@@ -964,6 +976,7 @@ struct FootballScoreboardView: View {
                 HStack(spacing: 12) {
                     ForEach([15, 30, 60, 90], id: \.self) { seconds in
                         Button {
+                            VibrationManager.shared.vibrateLight()
                             viewModel.addStoppage(seconds)
                         } label: {
                             AddValueLabel(
@@ -978,6 +991,7 @@ struct FootballScoreboardView: View {
                 }
                 HStack {
                     Button(NSLocalizedString("football_undo_stoppage", value: "撤销最近一次补时", comment: "")) {
+                        VibrationManager.shared.vibrateLight()
                         viewModel.undoLastStoppage()
                     }.disabled(!viewModel.canUndoLastStoppage)
                         .accessibilityIdentifier("football_stoppage_undo")

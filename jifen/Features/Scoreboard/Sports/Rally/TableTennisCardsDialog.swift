@@ -134,7 +134,10 @@ struct TableTennisCardsDialog: View {
     ) -> some View {
         let selected = selectedSide == side
         let nameColor = Self.nameStripTextColor(panelColor: color, selected: selected)
-        return Button { selectedSide = side } label: {
+        return Button {
+            VibrationManager.shared.vibrateSelection()
+            selectedSide = side
+        } label: {
             VStack(spacing: 0) {
                 Text(name)
                     .font(.system(size: 13, weight: .bold))

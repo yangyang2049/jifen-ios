@@ -1960,8 +1960,7 @@ struct TennisScoreboardView: View {
             toastMessage = NSLocalizedString("linked_score_phone_follower", value: "当前由手表计分", comment: "")
             return
         }
-        VibrationManager.shared.vibrateMedium()
-        menuConfirm.prepare(forMenuAction: action)
+        menuConfirm.prepareForMenuTap(action)
         switch action {
         case "undo":
             performUndo()
@@ -1984,7 +1983,6 @@ struct TennisScoreboardView: View {
             }
         case "endGame":
             if menuConfirm.armOrConfirm(.finish) {
-                VibrationManager.shared.vibrateHeavy()
                 dispatch(.finish)
                 showMenu = false
             } else {
@@ -2181,6 +2179,7 @@ struct TennisScoreboardView: View {
     }
 
     private func showUndoResult(_ success: Bool) {
+        if success { VibrationManager.shared.vibrateMedium() }
         showToast(success
             ? NSLocalizedString("undone", value: "已撤销", comment: "Undo done")
             : NSLocalizedString("no_undo_available", value: "没有可撤销的操作", comment: ""))

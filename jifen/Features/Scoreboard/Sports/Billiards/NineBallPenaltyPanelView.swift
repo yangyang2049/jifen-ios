@@ -256,6 +256,7 @@ struct NineBallPenaltyPanelView: View {
     private func chip(_ id: Kind, title: String) -> some View {
         let selected = kind == id
         return Button {
+            VibrationManager.shared.vibrateSelection()
             select(id)
         } label: {
             Text(title)
@@ -272,6 +273,7 @@ struct NineBallPenaltyPanelView: View {
     private func savedChip(_ index: Int, _ item: NineBallPenaltyItem) -> some View {
         let selected = kind == .saved(index)
         return Button {
+            VibrationManager.shared.vibrateSelection()
             select(.saved(index), item: item)
         } label: {
             Text(item.name)
@@ -288,6 +290,7 @@ struct NineBallPenaltyPanelView: View {
     private func reasonChip(_ option: (key: String, title: String)) -> some View {
         let selected = kind == .reason(option.key)
         return Button {
+            VibrationManager.shared.vibrateSelection()
             selectReason(option)
         } label: {
             Text(option.title)
@@ -313,6 +316,7 @@ struct NineBallPenaltyPanelView: View {
     private func receiverButton(_ option: NineBallPenaltyReceiver) -> some View {
         let selected = target == option
         return Button {
+            VibrationManager.shared.vibrateSelection()
             target = option
             message = nil
         } label: {
@@ -415,6 +419,7 @@ struct NineBallPenaltyPanelView: View {
                     ForEach(rows[rowIndex], id: \.self) { number in
                         let selected = balls.contains(number)
                         Button {
+                            VibrationManager.shared.vibrateSelection()
                             toggleBall(number)
                         } label: {
                             ThreePoolNumberBall(value: number, diameter: 36)
@@ -463,8 +468,9 @@ struct NineBallPenaltyPanelView: View {
             Spacer()
             HStack(spacing: 0) {
                 Button {
-                    amountText = String(NineBallPenaltyAmountPolicy.amount(
-                        String(amount - 1), shot: shot))
+                    let next = NineBallPenaltyAmountPolicy.amount(String(amount - 1), shot: shot)
+                    if next != amount { VibrationManager.shared.vibrateLight() }
+                    amountText = String(next)
                     message = nil
                 } label: {
                     Image(systemName: "minus").frame(width: 40, height: 40).foregroundStyle(.white)
@@ -479,6 +485,7 @@ struct NineBallPenaltyPanelView: View {
                 .frame(width: 40, height: 40).foregroundStyle(.white)
                 .accessibilityIdentifier("nine_ball_penalty_amount")
                 Button {
+                    if amount < 99 { VibrationManager.shared.vibrateLight() }
                     amountText = String(min(99, amount + 1))
                     message = nil
                 } label: {

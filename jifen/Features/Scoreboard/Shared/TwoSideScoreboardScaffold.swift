@@ -430,10 +430,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                     showMenu = false
                 },
                 onMenuItemClick: { action in
-                    if action != "undo" {
-                        VibrationManager.shared.vibrateMedium()
-                    }
-                    menuConfirm.prepare(forMenuAction: action)
+                    menuConfirm.prepareForMenuTap(action)
                     switch action {
                     case "undo":
                         guard let onUndo else { return }
@@ -459,7 +456,6 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                         }
                     case "endGame":
                         if menuConfirm.armOrConfirm(.finish) {
-                            VibrationManager.shared.vibrateHeavy()
                             onEndGame?()
                             showMenu = false
                         } else {
@@ -834,7 +830,10 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     }
 
     private func editCircleButton(systemName: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            VibrationManager.shared.vibrateLight()
+            action()
+        } label: {
             Image(systemName: systemName)
                 .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(appearance.palette.foreground.opacity(0.75))

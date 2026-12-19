@@ -501,6 +501,7 @@ struct ShotTrainingScoreboardView: View {
                     .modifier(ScoreboardBackButtonAccessibility(isBack: true))
                 Spacer()
                 chromeButton(systemName: "line.3.horizontal") {
+                    VibrationManager.shared.vibrateMedium()
                     showMenu = true
                 }
                 .accessibilityIdentifier("scoreboard_menu_button")
@@ -575,7 +576,7 @@ struct ShotTrainingScoreboardView: View {
     }
 
     private func handleMenuAction(_ action: String) {
-        menuConfirm.prepare(forMenuAction: action)
+        menuConfirm.prepareForMenuTap(action)
         switch action {
         case "resync":
             watchLinkService.requestScoreResync()
@@ -757,7 +758,6 @@ struct ShotTrainingScoreboardView: View {
             training = next
             showGameOver = true
         }
-        VibrationManager.shared.vibrateMedium()
     }
 
     /// 重新开始：先把上一段落库为已结束，再清零。

@@ -416,6 +416,7 @@ struct SnookerScoreboardView: View {
                 .foregroundStyle(.secondary)
 
                 Button {
+                    VibrationManager.shared.vibrateMedium()
                     confirmPendingFrame()
                 } label: {
                     Text(NSLocalizedString("snooker_next_frame", value: "下一局", comment: ""))
@@ -429,6 +430,7 @@ struct SnookerScoreboardView: View {
 
                 // 局末直接结束比赛，不必先进入下一局（对齐安卓 89e979c0）。
                 Button {
+                    VibrationManager.shared.vibrateHeavy()
                     manualFinishRequested = true
                     send(.finishMatch)
                 } label: {
@@ -1002,6 +1004,7 @@ struct SnookerScoreboardView: View {
                         Button {
                             guard !scoringLocked else { return }
                             dismissFoulPanel()
+                            VibrationManager.shared.vibrateLight()
                             send(.potBallAsSide(side: displayedState.striker, points: points, special: special))
                         } label: {
                             let title = extra
@@ -1132,6 +1135,7 @@ struct SnookerScoreboardView: View {
                 .pickerStyle(.segmented)
                 Button(NSLocalizedString("snooker_settle_frame", value: "结算本局", comment: "")) {
                     guard !scoringLocked else { return }
+                    VibrationManager.shared.vibrateMedium()
                     settleCurrentFrame(winner: settleWinner)
                     showSettlePanel = false
                 }

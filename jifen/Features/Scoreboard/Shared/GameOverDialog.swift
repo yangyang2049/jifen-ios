@@ -326,6 +326,7 @@ struct GameOverDialog: View {
             .actionName: .string("play_again"),
             .result: .string(AnalyticsResult.requested.rawValue)
         ])
+        VibrationManager.shared.vibrateMedium()
         onNewGame()
     }
 

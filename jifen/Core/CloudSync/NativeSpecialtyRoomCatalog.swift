@@ -189,8 +189,12 @@ struct RoomSeriesChoiceView: View {
                 if !room.readOnly {
                     HStack {
                         ForEach(view.controls) { control in
-                            Button(control.label) { room.submitSpecialty(control.action) }
-                                .buttonStyle(.borderedProminent)
+                            Button(control.label) {
+                                if room.submitSpecialty(control.action) {
+                                    VibrationManager.shared.vibrateMedium()
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
                         }
                     }
                 }
@@ -444,9 +448,10 @@ struct NativeSpecialtyRoomBoard: View {
         let shownRevision = adapter.rules.revisionKey(shown, action: action)
         guard expectedRevision == nil || expectedRevision == shownRevision else { return }
         let expected = expectedRevision ?? shownRevision
-        _ = bridge.enqueue { project in
+        let submitted = bridge.enqueue { project in
             guard let root = adapter.data(project), adapter.rules.revisionKey(root,action:action) == expected else { return nil }
             return adapter.reduce(action,project:project,at:now)
         }
+        if submitted { VibrationManager.shared.vibrateLight() }
     }
 }

@@ -133,6 +133,7 @@ struct CardSeriesRoundDialog: View {
 
     private func option(_ key: String, _ fallback: String, value: Bool) -> some View {
         Button {
+            VibrationManager.shared.vibrateSelection()
             award = value
         } label: {
             HStack(spacing: 10) {
@@ -209,6 +210,7 @@ struct CardSeriesRoundDialog: View {
                     }
                     if passed && undoable {
                         Button {
+                            VibrationManager.shared.vibrateMedium()
                             onUndo()
                         } label: {
                             HStack(spacing: 6) {
@@ -226,7 +228,12 @@ struct CardSeriesRoundDialog: View {
                     }
                     HStack(spacing: 8) {
                         Button {
-                            if passed { onFinish(false) } else { if let onCancel { onCancel() } else { onKeep() } }
+                            if passed {
+                                VibrationManager.shared.vibrateHeavy()
+                                onFinish(false)
+                            } else {
+                                (onCancel ?? onKeep)()
+                            }
                         } label: {
                             Text(passed
                                  ? NSLocalizedString("card_series_end", value: "结束系列赛", comment: "")
@@ -239,7 +246,13 @@ struct CardSeriesRoundDialog: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier(passed ? "card_series_end" : "card_series_keep")
                         Button {
-                            if passed { onNext() } else { onFinish(award) }
+                            if passed {
+                                VibrationManager.shared.vibrateMedium()
+                                onNext()
+                            } else {
+                                VibrationManager.shared.vibrateHeavy()
+                                onFinish(award)
+                            }
                         } label: {
                             Text(passed
                                  ? NSLocalizedString("card_series_next", value: "下一局", comment: "")

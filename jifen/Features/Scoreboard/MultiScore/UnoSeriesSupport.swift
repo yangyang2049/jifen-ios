@@ -102,6 +102,7 @@ struct UnoSeriesDialog: View {
 
     private func choice(_ title: String, value: Bool) -> some View {
         Button {
+            VibrationManager.shared.vibrateSelection()
             award = value
         } label: {
             HStack(spacing: 10) {

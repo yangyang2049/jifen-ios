@@ -125,6 +125,7 @@ struct SimpleScoreboardView: View {
                     currentScore: isLeft ? viewModel.leftTeam.score : viewModel.rightTeam.score,
                     onDismiss: { adjustTargetIsLeft = nil },
                     onAdjust: { delta in
+                        VibrationManager.shared.vibrateLight()
                         viewModel.adjustScore(isLeft: isLeft, delta: delta)
                         if collaborative == nil { LocalScoreboardSyncCoordinator.shared.publishSnapshot() }
                     }

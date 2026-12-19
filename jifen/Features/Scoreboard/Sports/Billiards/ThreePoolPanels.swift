@@ -845,7 +845,10 @@ struct ThreeResultPanel: View {
                     }
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
-                    .onTapGesture { picking = true }
+                    .onTapGesture {
+                        VibrationManager.shared.vibrateLight()
+                        picking = true
+                    }
                     .accessibilityIdentifier("trio_next")
                 }
                 .padding(.horizontal, 10)

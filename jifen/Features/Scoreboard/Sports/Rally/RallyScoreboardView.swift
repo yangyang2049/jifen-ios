@@ -760,6 +760,7 @@ struct RallyScoreboardView: View {
                         onClose: { showPingPongPauseDialog = false },
                         onSelect: { side, type in
                             showPingPongPauseDialog = false
+                            VibrationManager.shared.vibrateMedium()
                             dispatch(.pingPongAdministrativeAction(type: type, side: side))
                         }
                     )
@@ -1277,6 +1278,7 @@ struct RallyScoreboardView: View {
                 guard !scoringLocked, !store.state.finished else { return }
                 let side = logicalSide(forScreen: screenLeft ? .left : .right)
                 guard (side == .left ? store.state.leftPoints : store.state.rightPoints) > 0 else { return }
+                VibrationManager.shared.vibrateLight()
                 dispatch(.adjustPoints(side: side, delta: -1))
             }, onUndo: { guard !scoringLocked else { return }; performUndo() }, touchGuard: appearance.touchGuard)
     }
@@ -2184,6 +2186,7 @@ struct RallyScoreboardView: View {
                         Spacer()
                         if showsVolleyballWhistle {
                             Button {
+                                VibrationManager.shared.vibrateMedium()
                                 SoundManager.shared.playSound("whistle")
                                 revealImmersiveChrome()
                             } label: {
@@ -2324,8 +2327,7 @@ struct RallyScoreboardView: View {
             showToast(NSLocalizedString("linked_score_phone_follower", value: "当前由手表计分", comment: ""))
             return
         }
-        VibrationManager.shared.vibrateMedium()
-        menuConfirm.prepare(forMenuAction: action)
+        menuConfirm.prepareForMenuTap(action)
         switch action {
         case "undo":
             performUndo()
@@ -2348,7 +2350,6 @@ struct RallyScoreboardView: View {
             }
         case "endGame":
             if menuConfirm.armOrConfirm(.finish) {
-                VibrationManager.shared.vibrateHeavy()
                 finishMatch()
                 showMenu = false
             } else {
@@ -2356,7 +2357,6 @@ struct RallyScoreboardView: View {
             }
         case "settleMatch":
             if menuConfirm.armOrConfirm(.settleMatch) {
-                VibrationManager.shared.vibrateHeavy()
                 finishMatch()
                 showMenu = false
             } else {
@@ -2613,6 +2613,7 @@ struct RallyScoreboardView: View {
         pingPongPenaltySelectedSide = side
         showPingPongCardsDialog = false
         if store.state.pingPongPenaltyStage(for: side) == .report {
+            VibrationManager.shared.vibrateLight()
             DispatchQueue.main.async { showPingPongPenaltyConfirmation = true }
         } else {
             confirmPingPongPenalty()
@@ -2658,8 +2659,10 @@ struct RallyScoreboardView: View {
         let stage = store.state.pingPongPenaltyStage(for: side)
         pingPongPenaltySelectedSide = nil
         if let actionType = stage.administrativeActionType {
+            VibrationManager.shared.vibrateMedium()
             dispatch(.pingPongAdministrativeAction(type: actionType, side: side))
         } else {
+            VibrationManager.shared.vibrateHeavy()
             dispatch(.pingPongForfeit(side: side))
         }
     }
@@ -2744,9 +2747,11 @@ struct RallyScoreboardView: View {
     private func confirmBadmintonMisconduct() {
         guard let side = badmintonMisconductSide, let kind = badmintonMisconductKind else { return }
         if kind == .disqualify {
+            VibrationManager.shared.vibrateLight()
             showBadmintonDisqualifyConfirmation = true
             return
         }
+        VibrationManager.shared.vibrateMedium()
         dispatch(.badmintonMisconduct(side: side, kind: kind))
         closeBadmintonMisconduct()
     }
@@ -2754,6 +2759,7 @@ struct RallyScoreboardView: View {
     private func confirmBadmintonDisqualify() {
         guard let side = badmintonMisconductSide else { return }
         showBadmintonDisqualifyConfirmation = false
+        VibrationManager.shared.vibrateHeavy()
         dispatch(.badmintonMisconduct(side: side, kind: .disqualify))
         closeBadmintonMisconduct()
     }
@@ -2856,6 +2862,7 @@ struct RallyScoreboardView: View {
         let name = side == .left ? store.state.leftName : store.state.rightName
         let selected = badmintonMisconductSide == side
         return Button {
+            VibrationManager.shared.vibrateSelection()
             badmintonMisconductSide = side
             badmintonMisconductKind = nil
         } label: {
@@ -2875,6 +2882,7 @@ struct RallyScoreboardView: View {
     private func badmintonKindChip(_ kind: BadmintonMisconductKind) -> some View {
         let selected = badmintonMisconductKind == kind
         return Button {
+            VibrationManager.shared.vibrateSelection()
             badmintonMisconductKind = kind
         } label: {
             HStack(spacing: 8) {
@@ -3716,6 +3724,7 @@ struct RallyScoreboardView: View {
     }
 
     private func showUndoResult(_ success: Bool) {
+        if success { VibrationManager.shared.vibrateMedium() }
         if success {
             showToast(NSLocalizedString("undone", value: "已撤销", comment: ""))
         } else {
