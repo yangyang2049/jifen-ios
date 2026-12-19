@@ -51,6 +51,7 @@ struct CoScoringRoomHomeView: View {
                 if session.isActive {
                     CoScoringRoomContent(
                         onOpenBoard: { board in
+                            if activeBoard !== board { activeBoard?.detach() }
                             activeBoard = board
                             showBoard = true
                         },
