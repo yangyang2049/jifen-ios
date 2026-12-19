@@ -11,12 +11,7 @@ enum UnoSeriesRecordCodec {
     static func decode(_ value: Any?) -> UnoSeriesState? {
         guard let value else { return nil }
         if let series = value as? UnoSeriesState { return series }
-        if let text = value as? String, let data = text.data(using: .utf8) {
-            return try? JSONDecoder().decode(UnoSeriesState.self, from: data)
-        }
-        guard JSONSerialization.isValidJSONObject(value),
-              let data = try? JSONSerialization.data(withJSONObject: value) else { return nil }
-        return try? JSONDecoder().decode(UnoSeriesState.self, from: data)
+        return CardSeriesRecordCodec.decodeSeries(UnoSeriesState.self, from: value)
     }
 
     static func decodeExtra(_ value: AnyCodable?) -> UnoSeriesState? {

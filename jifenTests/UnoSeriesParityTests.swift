@@ -26,7 +26,15 @@ final class UnoSeriesParityTests: XCTestCase {
         let encoded = try XCTUnwrap(UnoSeriesRecordCodec.encode(series))
         let decoded = try XCTUnwrap(UnoSeriesRecordCodec.decode(encoded))
         XCTAssertEqual(decoded, series)
-        let extra = try XCTUnwrap(UnoSeriesRecordCodec.decodeExtra(AnyCodable(encoded)))
+        let data = try JSONEncoder().encode(AnyCodable(["series": encoded, "flag": true] as [String: Any]))
+        let saved = try JSONDecoder().decode([String: AnyCodable].self, from: data)
+        XCTAssertEqual(saved["flag"]?.value as? Bool, true)
+        let extra = try XCTUnwrap(UnoSeriesRecordCodec.decodeExtra(saved["series"]))
+        XCTAssertEqual(extra, series)
+        let legacy = #"{"games":[{"from":true,"winnerId":false,"scores":[{"playerId":false,"name":"A","finalScore":true}]}],"completedCount":true}"#
+        let repaired = try XCTUnwrap(UnoSeriesRecordCodec.decode(legacy))
+        XCTAssertEqual(repaired.games.first?.scores.first?.finalScore, 1)
+        XCTAssertEqual(repaired.games.first?.winnerId, 0)
         XCTAssertEqual(extra.games.first?.winnerId, 0)
         XCTAssertEqual(extra.completedCount, 1)
     }
@@ -99,6 +107,13 @@ final class UnoSeriesParityTests: XCTestCase {
         ))
         XCTAssertEqual(presentation.recap[1].actions.count, 2)
         XCTAssertEqual(presentation.recapGroupingQuality, .explicit)
+        var raw = record
+        raw.detailedActions = nil
+        raw.actions = ["uno_round:1:+300", "uno_round:0:+520", "layout:portrait",
+                       "uno_round:0:+80", "uno_round:1:+160"]
+        let replay = ScoreboardRecordPresentation(record: raw)
+        XCTAssertEqual(replay.recap[0].actions.last?.scores.prefix(2).map { $0 }, [520, 300])
+        XCTAssertEqual(replay.recap[1].actions.map { Array($0.scores.prefix(2)) }, [[80, 0], [80, 160]])
     }
 
     func testMultiScoreResumeAndUndoRoundTripUnoSeriesFields() throws {

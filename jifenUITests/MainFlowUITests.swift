@@ -856,6 +856,28 @@ final class MainFlowUITests: XCTestCase {
         recordMiss(at: left)
     }
 
+    func testGuandanPassAOffersUndoAndNextRoundBeforeSeriesFinish() {
+        let app = launchChineseApp()
+        openSetupCatalogCardByScrolling("guandan", in: app)
+        app.buttons["开始"].tap()
+        let add = app.buttons["guandan_round_red_plus_3"]
+        let next = app.buttons["card_series_next"]
+        let undo = app.buttons["card_series_undo"]
+        guard add.waitForExistence(timeout: 8) else { return XCTFail("未进入掼蛋计分板") }
+        for _ in 0..<5 { add.tap() }
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertTrue(undo.isHittable)
+        undo.tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        XCTAssertTrue(next.isHittable)
+        next.tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertFalse(next.exists)
+        add.tap()
+    }
+
     func testSnookerFinishesFromPendingFrame() {
         let app = launchChineseApp()
         openSetupCatalogCardByScrolling("snooker", in: app)
@@ -2507,9 +2529,20 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertEqual(field.value as? String, "14")
     }
 
+    func testPersonalNineBallSetupOffersShotTracking() {
+        let app = launchChineseApp()
+        openSetupCatalogCardByScrolling("nine_ball", in: app)
+        app.buttons["民间追分"].tap()
+        let tracking = app.switches["nine_ball_shot_enabled"]
+        for _ in 0..<4 where !tracking.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(tracking.isHittable)
+    }
+
     func testEightBallRaceHelpStaysBesideCenteredLabel() {
         let app = launchChineseApp()
         openSetupCatalogCardByScrolling("eight_ball", in: app)
+        XCTAssertTrue(app.buttons["车轮战"].exists)
+        XCTAssertTrue(app.buttons["三人特色"].exists)
         let help = app.buttons["eight_ball_race_help"]
         revealSetupControl(help, in: app)
         let window = app.windows.firstMatch.frame

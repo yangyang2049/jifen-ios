@@ -62,6 +62,21 @@ final class CoScoringSession: ObservableObject {
     static let bannerDurationSeconds: TimeInterval = 6
 
     @Published private(set) var room: RoomState?
+    private var roomClock: ScoreboardServerClock?
+
+    var basketballNow: Int64 {
+        roomClock?.milliseconds ?? ScoreboardClientConfigStore.shared.serverMilliseconds
+            ?? Int64(Date().timeIntervalSince1970 * 1_000)
+    }
+
+    private func sampleClock(_ envelope: WsEnvelope, for incoming: CoScoreSnapshot) {
+        guard incoming.matchId == room?.matchId,
+              incoming.revision >= (snapshot?.revision ?? 0),
+              (incoming.projectStartRevision ?? Int.max) >= (snapshot?.projectStartRevision ?? 0),
+              let sample = ScoreboardServerClock(envelope.timestamp) else { return }
+        roomClock = sample
+    }
+
     @Published private(set) var snapshot: CoScoreSnapshot?
     @Published private(set) var devices: [CoScoreDevice] = []
     @Published private(set) var connectionState: WsConnectionState = .disconnected
@@ -529,7 +544,7 @@ final class CoScoringSession: ObservableObject {
             periodDurationSeconds: periodSeconds,
             overtimeDurationSeconds: overtimeSeconds
         )
-        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+        let now = basketballNow
         let checkpoint = CoScoreBasketballCodec.encode(
             gameType: gameType,
             state: state,
@@ -900,6 +915,7 @@ final class CoScoringSession: ObservableObject {
         // A changed room, role, seat or protocol is a fresh write authorization.
         invalidateProjectBridge()
         lastProjectFrame = nil
+        if room?.matchId != value?.matchId { roomClock = nil }
         room = value
         if value != nil { endFailed = false }
         if value == nil {
@@ -1384,6 +1400,8 @@ final class CoScoringSession: ObservableObject {
         }))
         wsHandlerIDs.append((.coScoreRoom, ws.on(.coScoreRoom) { [weak self] envelope in
             guard let self, let info = CoScoreSnapshot.parseRoom(envelope.payload) else { return }
+            if info.matchId == self.room?.matchId, info.revision >= self.roomRevision,
+               let sample = ScoreboardServerClock(envelope.timestamp) { self.roomClock = sample }
             self.handleRoom(info)
         }))
         wsHandlerIDs.append((.coScoreDeviceJoined, ws.on(.coScoreDeviceJoined) { [weak self] envelope in
@@ -1415,6 +1433,7 @@ final class CoScoringSession: ObservableObject {
                   let raw = envelope.payload?["snapshot"] as? [String: Any],
                   let incoming = CoScoreSnapshot.parse(raw),
                   incoming.matchId == self.room?.matchId else { return }
+            self.sampleClock(envelope, for: incoming)
             if self.apply(snapshot: incoming) { self.onSnapshotConflict?(incoming) }
         }))
         wsHandlerIDs.append((.sessionEnded, ws.on(.sessionEnded) { [weak self] _ in
@@ -1442,6 +1461,7 @@ final class CoScoringSession: ObservableObject {
     private func handleState(_ envelope: WsEnvelope) {
         guard let incoming = CoScoreSnapshot.parse(envelope.payload),
               incoming.matchId == room?.matchId else { return }
+        sampleClock(envelope, for: incoming)
         guard apply(snapshot: incoming) else { return }
         // The active bridge settles confirmations first, then sees the same
         // authoritative snapshot through this single guarded callback.
@@ -1467,8 +1487,10 @@ final class CoScoringSession: ObservableObject {
             if let info = CoScoreSnapshot.parseRoom(envelope.payload) { handleRoom(info) }
         case .coScoreProjectConflict:
             if let raw = envelope.payload?["snapshot"] as? [String: Any],
-               let incoming = CoScoreSnapshot.parse(raw), incoming.matchId == room?.matchId,
-               apply(snapshot: incoming) { onSnapshotConflict?(incoming) }
+               let incoming = CoScoreSnapshot.parse(raw), incoming.matchId == room?.matchId {
+                sampleClock(envelope, for: incoming)
+                if apply(snapshot: incoming) { onSnapshotConflict?(incoming) }
+            }
         case .coScoreRejected:
             let code = envelope.payload?["code"] as? String
             if code == "SESSION_ENDED" { endFromServer(confirmedEnded: true); return }

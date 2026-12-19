@@ -27,12 +27,35 @@ nonisolated struct ScoreboardClientConfig: Decodable, Sendable {
     var gameTypes: [ScoreboardClientConfigEntry] = []
 }
 
+/// Server epoch sampled at receipt. Advancing it with a monotonic clock avoids
+/// importing a participant's phone time (or later clock adjustments) into a game.
+nonisolated struct ScoreboardServerClock: Sendable {
+    private let epoch: Int64
+    private let sample = ContinuousClock.now
+
+    init?(_ timestamp: Int64?) {
+        guard let timestamp, timestamp > 0, timestamp < 253_402_300_800_000 else { return nil }
+        epoch = timestamp
+    }
+
+    var milliseconds: Int64 {
+        let elapsed = sample.duration(to: .now).components
+        return epoch + elapsed.seconds * 1_000 + elapsed.attoseconds / 1_000_000_000_000_000
+    }
+}
+
 final class ScoreboardClientConfigStore: @unchecked Sendable {
     static let shared = ScoreboardClientConfigStore()
 
     private let lock = NSLock()
     private var capabilities: [String: Bool] = [:]
     private var revision: Int? = nil
+    private var clock: ScoreboardServerClock?
+    var serverMilliseconds: Int64? {
+        lock.lock()
+        defer { lock.unlock() }
+        return clock?.milliseconds
+    }
     private var refreshing = false
     private var lastAttempt: Date? = nil
 
@@ -79,6 +102,7 @@ final class ScoreboardClientConfigStore: @unchecked Sendable {
                 next[entry.id] = sync.controller
             }
             lock.lock()
+            if let sample = ScoreboardServerClock(config.serverTime) { clock = sample }
             if revision != config.revision {
                 revision = config.revision
                 capabilities = next

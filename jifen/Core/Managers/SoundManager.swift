@@ -185,8 +185,9 @@ final class ScoreVoiceAnnouncer {
     }
 
     func refreshAfterForeground() {
-        // Resolve the inventory again. Playback always checks it afresh; the
-        // per-match notification budget survives background/foreground changes.
+        // Leaving the foreground cancels speech. An idle app must not wait for
+        // the system voice service. Enabling and playing both recheck voices.
+        guard scoreChangeTask != nil || synthesizer.isSpeaking || synthesizer.isPaused else { return }
         guard let language = SportsVoiceSupport.language,
               SportsVoiceSupport.voice(for: language) != nil else { stop(); return }
     }

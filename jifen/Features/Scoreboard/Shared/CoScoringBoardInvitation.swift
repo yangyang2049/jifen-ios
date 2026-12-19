@@ -232,7 +232,7 @@ extension CoScoringBoardInvitation {
     }
 
     static func basketball(_ store: BasketballSessionStore) -> Self? {
-        let now = milliseconds(Date())
+        let now = CoScoringSession.shared.basketballNow
         let checkpoint = store.roomInvitationCheckpoint(at: now)
         let state = checkpoint.state
         guard !state.finished else { return nil }

@@ -26,7 +26,7 @@ final class CardSeriesParityTests: XCTestCase {
         XCTAssertEqual(decoded.sportString("resultScoreLevel"), "sets")
     }
 
-    func testRecordRecapUsesPersistedCardRounds() {
+    func testRecordRecapUsesPersistedCardRounds() throws {
         let actions: [DetailedScoreAction] = [
             .init(type: .matchStarted, epochMilliseconds: 1_000, scores: [2, 2], operationCode: "guandan_match_started"),
             .init(type: .roundFinished, epochMilliseconds: 2_000, team: .team1, scores: [4, 2], scoreChange: 2, operationCode: "guandan_rank_upgrade"),
@@ -50,6 +50,8 @@ final class CardSeriesParityTests: XCTestCase {
             extraData: ["cardRounds": AnyCodable(CardSeriesRecordCodec.encodeRounds(rounds))],
             status: .finished
         )
+        record = try JSONDecoder().decode(ScoreboardRecord.self, from: JSONEncoder().encode(record))
+        XCTAssertEqual(CardSeriesRecordCodec.decodeExtra(record.extraData?["cardRounds"]), rounds)
         let presentation = ScoreboardRecordPresentation(record: record)
         XCTAssertEqual(presentation.recap.count, 2)
         XCTAssertEqual(presentation.recap[0].number, 1)
@@ -63,11 +65,53 @@ final class CardSeriesParityTests: XCTestCase {
         XCTAssertEqual(presentation.recap[1].outcomeText, NSLocalizedString("card_series_partial", comment: ""))
         XCTAssertEqual(presentation.recap[1].actions.count, 1)
         XCTAssertEqual(presentation.recapGroupingQuality, .explicit)
+        var legacy = record
+        legacy.detailedActions = actions + [
+            .init(type: .roundFinished, epochMilliseconds: 4_000, scores: [2, 4], operationCode: "guandan_upgrade")
+        ]
+        let continuation = CardRound(from: 2, to: 4, left: 2, right: 4, hands: 1, outcome: .partial)
+        legacy.extraData = ["cardRounds": AnyCodable(CardSeriesRecordCodec.encodeRounds([rounds[0], continuation]))]
+        let secondGame = ScoreboardRecordPresentation(record: legacy).recap[1]
+        XCTAssertEqual(secondGame.actions.map(\.scores), [[2, 4]])
         record.status = .draft
         record.detailedActions = nil
         let draft = ScoreboardRecordPresentation(record: record)
         XCTAssertEqual(draft.recap.last?.outcomeText, NSLocalizedString("card_series_current", comment: ""))
         XCTAssertEqual(draft.recap.last?.actions, [])
+    }
+
+    func testShengjiRecapDisplaysLocalIndicesAndRoomRanksWithoutChangingSeriesWins() {
+        var record = ScoreboardRecord(
+            id: "shengji-recap", gameType: .shengji, startTime: Date(), endTime: Date(),
+            team1Name: "A", team2Name: "B", team1FinalScore: 1, team2FinalScore: 0,
+            totalScoreChanges: 2,
+            extraData: ["canonicalGameType": AnyCodable(jifen.GameType.shengji.canonicalScoreboardIdentifier)],
+            status: .finished
+        )
+        let passed = NSLocalizedString("shengji_pass_a", value: "过A", comment: "")
+        XCTAssertEqual(CardRecordRankDisplay.line([0, 2], in: record), "2 : 4")
+        XCTAssertEqual(CardRecordRankDisplay.line([9, 12], in: record), "J : A")
+        XCTAssertEqual(CardRecordRankDisplay.line([13, 3], in: record), "\(passed) : 5")
+        XCTAssertEqual(record.displayScore(), "1 : 0")
+        record.extraData = ["sessionVersion": AnyCodable(1)]
+        XCTAssertEqual(CardRecordRankDisplay.line([2, 4], in: record), "2 : 4")
+        XCTAssertEqual(CardRecordRankDisplay.line([15, 5], in: record), "\(passed) : 5")
+    }
+
+    func testLegacySeriesDrawIgnoresLastGameWinner() throws {
+        let legacy = #"[{"from":true,"to":7,"hands":5,"outcome":"pass","winner":"TEAM1"},{"from":7,"to":9,"hands":true,"outcome":"agreed","winner":"TEAM2"}]"#
+        let payload = try JSONDecoder().decode(AnyCodable.self, from: Data(legacy.utf8))
+        XCTAssertEqual(CardSeriesRecordCodec.decodeExtra(payload).map(\.hands), [5, 1])
+        for game in [jifen.GameType.guandan, .shengji] {
+            let record = ScoreboardRecord(
+                id: "series-draw", gameType: game, startTime: Date(), endTime: Date(),
+                team1Name: "A", team2Name: "B", team1FinalScore: 1, team2FinalScore: 1,
+                winnerIdentity: .team(.team1), totalScoreChanges: 6,
+                extraData: ["cardRounds": payload], status: .finished
+            )
+            XCTAssertNil(record.resolvedWinnerIdentity)
+            XCTAssertNil(ScoreboardRecordSummary(from: record).resolvedWinnerIdentity)
+        }
     }
 
     func testGuandanResumeStateRoundTripsSeriesFields() throws {

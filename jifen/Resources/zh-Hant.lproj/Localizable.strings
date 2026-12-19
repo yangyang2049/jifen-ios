@@ -3418,7 +3418,7 @@
 "card_series_no_hands" = "還沒記錄任何一局，可返回退出。";
 "uno_series_round_format" = "第 %d 局";
 "uno_series_ended_format" = "第 %d 局結束";
-"uno_series_hands_format" = "%d 局";
+"uno_series_hands_format" = "%d 回合";
 "uno_series_win_format" = "%@ 獲勝";
 "uno_series_award_format" = "%@ 按積分計勝局";
 "uno_series_next" = "下一局積分清零，保留目標分和勝局數。";

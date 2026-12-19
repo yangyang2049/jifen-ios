@@ -1073,7 +1073,8 @@ struct ScoreboardRecordDetailPage: View {
                 record.gameType == .doudizhu
                     ? DoudizhuRecordDetailPolicy.scoreLine(scores: result.scores)
                         ?? result.scores.map(String.init).joined(separator: " : ")
-                    : result.scores.map(String.init).joined(separator: " : ")
+                    : CardRecordRankDisplay.line(result.scores, in: record)
+                        ?? result.scores.map(String.init).joined(separator: " : ")
             )
                 .font(.subheadline.bold().monospacedDigit())
                 .foregroundStyle(Theme.accentForeground)
@@ -1427,6 +1428,7 @@ struct ScoreboardRecordDetailPage: View {
             return DoudizhuRecordDetailPolicy.scoreLine(for: action)
         }
         guard action.scores.count >= 2 else { return nil }
+        if let ranks = CardRecordRankDisplay.line(action.scores, in: record) { return ranks }
         return "\(action.scores[0]) : \(action.scores[1])"
     }
 

@@ -200,11 +200,11 @@ final class CoScoringProtocolTests: XCTestCase {
         let checkpoint = BasketballProjectCheckpoint(state: state, anchorEpochMs: 1_000, clockStarted: false)
         let first = CoScoringBasketballBridge.PendingOp(
             id: "op-1",
-            intent: .addPoints(side: .left, points: 2)
+            intent: .addPoints(side: .left, points: 2), createdAt: 1_001
         )
         let second = CoScoringBasketballBridge.PendingOp(
             id: "op-2",
-            intent: .addPoints(side: .left, points: 3)
+            intent: .addPoints(side: .left, points: 3), createdAt: 1_002
         )
         let headOnly = try XCTUnwrap(CoScoringBasketballBridge.apply(first.intent, to: checkpoint))
         XCTAssertEqual(headOnly.state.leftScore, 2)
@@ -952,6 +952,37 @@ final class CoScoringPendingJournalTests: XCTestCase {
         XCTAssertEqual(replacement.pendingCount, 0)
         session.debugReceive(try stateEnvelope(snapshot(revision: 7, project: project(3), gameType: adapter.gameType)))
         XCTAssertEqual(replacement.projected, project(3))
+    }
+
+    func testBasketballUsesRoomTimeForRemoteClockAndLocalPause() throws {
+        let (journal, defaults) = try newStore()
+        let session = makeSession(defaults: defaults, journal: journal, account: { "acct" })
+        let initial = basketballState()
+        session.debugBindRoom(room(), snapshot: snapshot(revision: 5, project: initial.project))
+        let bridge = try XCTUnwrap(CoScoringBasketballBridge(gameType: "basketball", checkpoint: initial.checkpoint,
+                                                           revision: 5, session: session))
+        defer { bridge.detach() }
+        let serverNow = Int64(Date().timeIntervalSince1970 * 1_000) - 242_000
+        var running = initial.checkpoint.state
+        running.gameRunning = true
+        running.shotRunning = true
+        let project = CoScoreBasketballCodec.encode(gameType: "basketball", state: running,
+                                                     anchorEpochMs: serverNow - 6_000, clockStarted: true)
+        var envelope = try stateEnvelope(snapshot(revision: 6, project: project))
+        envelope.timestamp = serverNow
+        session.debugReceive(envelope)
+        XCTAssertEqual(bridge.store.state.gameTimeSeconds, 594)
+        XCTAssertEqual(bridge.store.state.shotTimeSeconds, 18)
+        var stale = try stateEnvelope(snapshot(revision: 5, project: initial.project))
+        stale.timestamp = serverNow + 242_000
+        session.debugReceive(stale)
+        bridge.store.send(.setClockRunning(false))
+        let sent = try XCTUnwrap(session.debugSentCommits.first)
+        let paused = try XCTUnwrap(CoScoreBasketballCodec.decode(sent.projectState, gameType: "basketball"))
+        XCTAssertFalse(paused.state.gameRunning)
+        XCTAssertEqual(paused.state.gameTimeSeconds, 594)
+        XCTAssertEqual(paused.state.shotTimeSeconds, 18)
+        XCTAssertTrue((serverNow..<(serverNow + 1_000)).contains(paused.anchorEpochMs))
     }
 
     func testReopeningBasketballBridgeKeepsReplacementCallbacks() throws {

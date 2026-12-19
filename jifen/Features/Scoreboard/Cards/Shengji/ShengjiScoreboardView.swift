@@ -227,7 +227,7 @@ struct ShengjiScoreboardView: View {
                 let finalWins = CardSeriesRules.wins(finalRounds)
                 let hasSeriesScore = finalRounds.count > 1 && finalWins.left + finalWins.right > 0
                 let finalSide: MatchSide? = hasSeriesScore
-                    ? (finalWins.winner == .team1 ? .left : finalWins.winner == .team2 ? .right : state.winnerSide)
+                    ? finalWins.winner.map { $0 == .team1 ? .left : .right }
                     : state.winnerSide
                 let winnerName: String = switch finalSide {
                 case .left: leftName
@@ -382,21 +382,31 @@ struct ShengjiScoreboardView: View {
             }
             .accessibilityIdentifier(side == .left ? "ui_test_shengji_left_banker" : "ui_test_shengji_right_banker")
         } else if !state.finished {
-            HStack(spacing: 12) {
-                if state.dealer != side {
-                    scoreboardCardActionButton(
-                        NSLocalizedString("shengji_take_dealer", value: "上台", comment: ""),
-                        width: Theme.usesPadLayout ? 96 : 80
-                    ) {
-                        VibrationManager.shared.vibrateMedium()
-                        send(.resolveRound(winner: side, delta: 0))
-                    }
+            // Keep the two outer corners free for Back and Menu, even after swapping sides.
+            let outer: Edge.Set = side == shengjiLogicalSide(onScreen: .left) ? .leading : .trailing
+            ViewThatFits(in: .horizontal) {
+                roundActions(side: side, compact: false).padding(.horizontal, 76)
+                roundActions(side: side, compact: false).padding(outer, 76)
+                roundActions(side: side, compact: true).padding(outer, 76)
+            }
+        }
+    }
+
+    private func roundActions(side: MatchSide, compact: Bool) -> some View {
+        HStack(spacing: compact ? 6 : 12) {
+            if state.dealer != side {
+                scoreboardCardActionButton(
+                    NSLocalizedString("shengji_take_dealer", value: "上台", comment: ""),
+                    width: compact ? 56 : (Theme.usesPadLayout ? 96 : 80)
+                ) {
+                    VibrationManager.shared.vibrateMedium()
+                    send(.resolveRound(winner: side, delta: 0))
                 }
-                ForEach([1, 2, 3], id: \.self) { step in
-                    scoreboardCardActionButton("\(step)", isAddition: true) {
-                        VibrationManager.shared.vibrateMedium()
-                        send(.resolveRound(winner: side, delta: step))
-                    }
+            }
+            ForEach([1, 2, 3], id: \.self) { step in
+                scoreboardCardActionButton("\(step)", isAddition: true, width: compact ? 44 : nil) {
+                    VibrationManager.shared.vibrateMedium()
+                    send(.resolveRound(winner: side, delta: step))
                 }
             }
         }

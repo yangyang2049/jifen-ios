@@ -246,6 +246,26 @@ enum DoudizhuRecordRole: Equatable {
     case farmer
 }
 
+/// Card game recaps contain ranks rather than series win counts. Only the
+/// native Shengji reducer writes zero-based indices. Room and imported
+/// scores, like Guandan scores, already start at 2.
+enum CardRecordRankDisplay {
+    static func line(_ scores: [Int], in record: ScoreboardRecord) -> String? {
+        guard scores.count == 2, record.gameType == .shengji || record.gameType == .guandan else { return nil }
+        let indexed = record.gameType == .shengji &&
+            record.extraData?["canonicalGameType"]?.value as? String == record.gameType.canonicalScoreboardIdentifier
+        return scores.map { score in
+            let first = indexed ? 0 : 2
+            guard score >= first else { return String(score) }
+            let index = score - first
+            if record.gameType == .shengji, index == guandanRankOrder.count {
+                return NSLocalizedString("shengji_pass_a", value: "过A", comment: "")
+            }
+            return guandanRankOrder.indices.contains(index) ? guandanRankOrder[index] : String(score)
+        }.joined(separator: " : ")
+    }
+}
+
 struct DoudizhuRecordScoreDetail: Equatable {
     let team: RecordTeam
     let playerName: String
@@ -499,8 +519,16 @@ enum ScoreboardRecordActionAdapter {
         var roundNumber = 1
         let periodNumber = 1
         var multiScores = Array(repeating: 0, count: max(4, record.displayParticipants.count))
+        // UNO's Next Game clears the board without logging a reset. Series
+        // offsets count the synthetic start, but exclude layout-only changes.
+        let unoGameStarts: Set<Int> = record.gameType == .uno
+            ? Set(UnoSeriesRecordCodec.decodeExtra(record.extraData?["unoSeries"])?.games.map(\.from) ?? [])
+            : []
 
         for raw in record.actions {
+            if unoGameStarts.contains(result.count) {
+                multiScores = Array(repeating: 0, count: multiScores.count)
+            }
             let parts = raw.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
             let timestamp = parts.first.flatMap(Int64.init)
             let body = timestamp == nil ? raw : parts.dropFirst().joined(separator: "|")

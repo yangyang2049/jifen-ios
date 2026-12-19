@@ -699,15 +699,15 @@ struct GuandanScoreboardView: View {
         ZStack {
             guandanBoard
 
+            // 过 A 只结束当前局，系列赛结算由局末面板单独确认。
             if showSeriesRoundDialog {
                 guandanSeriesRoundDialog
-            }
-            if showGameOverDialog {
+            } else if showGameOverDialog {
                 let finalRounds = seriesRounds(award: seriesAwardByRank)
                 let finalWins = CardSeriesRules.wins(finalRounds)
                 let hasSeriesScore = finalRounds.count > 1 && finalWins.left + finalWins.right > 0
                 let finalSide: GuandanSide? = hasSeriesScore
-                    ? (finalWins.winner == .team1 ? .red : finalWins.winner == .team2 ? .blue : state.finalWinner)
+                    ? finalWins.winner.map { $0 == .team1 ? .red : .blue }
                     : state.finalWinner
                 let winnerName: String = switch finalSide {
                 case .red: state.redTeam.name
@@ -801,11 +801,6 @@ struct GuandanScoreboardView: View {
                 pendingEditWrapSide = nil
             }
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
-        }
-        .onChange(of: state.phase) { _, phase in
-            if room == nil, phase == .finished {
-                showGameOverDialog = true
-            }
         }
         .onChange(of: matchClockSession?.isVisible) { _, _ in saveRecord() }
         .overlay(alignment: .bottom) {
@@ -1186,6 +1181,12 @@ struct GuandanScoreboardView: View {
         let timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
         let reset = reducer.reduce(state: state, intent: .reset, at: timestamp)
         guard reset.accepted else { return }
+        // The A-pass ended this game, but continuing keeps the series alive.
+        // Its range already excludes the provisional match-end marker.
+        if detailedActions.last?.type == .matchFinished,
+           completedRounds.last?.to == detailedActions.count - 1 {
+            detailedActions.removeLast()
+        }
         state = guandanPresentationStartedState(reset.state, at: timestamp)
         history.removeAll()
         historyTimeline.removeAll()
@@ -1300,7 +1301,7 @@ struct GuandanScoreboardView: View {
         let savedWins = CardSeriesRules.wins(savedRounds)
         let hasSeriesScore = savedRounds.count > 1 && savedWins.left + savedWins.right > 0
         let finalSide: GuandanSide? = hasSeriesScore
-            ? (savedWins.winner == .team1 ? .red : savedWins.winner == .team2 ? .blue : state.finalWinner)
+            ? savedWins.winner.map { $0 == .team1 ? .red : .blue }
             : state.finalWinner
         let winnerIdentity: ScoreboardWinnerIdentity? = finalSide.map {
             .team($0 == .red ? .team0 : .team1)

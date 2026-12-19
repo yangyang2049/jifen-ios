@@ -30,6 +30,7 @@ private enum ScoreboardSetupCatalog {
 @ViewBuilder
 func scoreboardSetupDialog(
     for gameType: GameType,
+    isRoomSetup: Bool = false,
     initialSetup: SportsSetupResult? = nil,
     rememberChoices: Bool = false,
     maxDialogHeight: CGFloat,
@@ -55,7 +56,7 @@ func scoreboardSetupDialog(
             initialSetup: initialSetup,
             maxDialogHeight: maxDialogHeight,
             onConfirm: confirmed,
-            onCancel: onCancel, memory: memory
+            onCancel: onCancel, memory: memory, isRoomSetup: isRoomSetup
         )
     default:
         let defaults = DefaultParticipantNames.resolve(for: gameType)
@@ -88,7 +89,7 @@ func scoreboardSetupDialog(
                 initialSetup: initialSetup,
                 maxDialogHeight: maxDialogHeight,
                 onConfirm: confirmed,
-                onCancel: onCancel, memory: memory
+                onCancel: onCancel, memory: memory, isRoomSetup: isRoomSetup
             )
         }
     }

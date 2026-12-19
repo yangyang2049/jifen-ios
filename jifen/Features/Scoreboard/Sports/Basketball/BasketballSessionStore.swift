@@ -156,8 +156,7 @@ final class BasketballSessionStore {
     }
 
     /// 从协作房间的篮球检查点创建计分板（不写本地草稿）。
-    convenience init?(collaborative incoming: BasketballProjectCheckpoint, gameType: String) {
-        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+    convenience init?(collaborative incoming: BasketballProjectCheckpoint, gameType: String, at now: Int64) {
         let checkpoint = incoming.advanced(to: now)
         let remainder = max(0, min(999, now - max(0, checkpoint.anchorEpochMs)))
         guard gameType == "basketball" || gameType == "three_basketball" else { return nil }
@@ -185,8 +184,7 @@ final class BasketballSessionStore {
     }
 
     /// 用服务端权威检查点替换本地状态（不进入撤销栈、不落本地记录）。
-    func applyCollaborativeCheckpoint(_ incoming: BasketballProjectCheckpoint) {
-        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+    func applyCollaborativeCheckpoint(_ incoming: BasketballProjectCheckpoint, at now: Int64) {
         let checkpoint = incoming.advanced(to: now)
         let remainder = max(0, min(999, now - max(0, checkpoint.anchorEpochMs)))
         let current = machine.currentSession

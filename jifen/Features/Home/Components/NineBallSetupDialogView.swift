@@ -106,6 +106,11 @@ struct NineBallSetupDialogView: View {
     var onCancel: (() -> Void)?
     var groupSelection: GroupSetupSelection? = nil
     var memory: SetupChoices? = nil
+    var isRoomSetup = false
+    private var allowsShotTracking: Bool {
+        family == .folk && groupSelection == nil && !isRoomSetup
+    }
+
     @State private var counts: [NineBallSetupFamily: Int] = [:]
     @State private var family: NineBallSetupFamily = .folk
     @State private var classic = NineBallSetupFamily.classic.preset()
@@ -268,7 +273,7 @@ struct NineBallSetupDialogView: View {
                         }
                     }
                     if groupSelection == nil { ParticipantDuplicateNamesHint(names: Array(playerNames.prefix(count))) }
-                    if family == .folk, groupSelection == nil {
+                    if allowsShotTracking {
                         shotSettingCard
                     }
                     if !family.isClassic {
@@ -715,7 +720,7 @@ struct NineBallSetupDialogView: View {
         family = NineBallSetupFamily.family(forRuleVersion: setup.nineBallRuleVersion, ruleFamily: config.ruleFamily)
         if family == .tournament { config.penaltyRules = nil }
         else if config.penaltyRules == nil { config.penaltyRules = .default }
-        if family != .folk { config.shotBallCount = nil }
+        if !allowsShotTracking { config.shotBallCount = nil }
         switch family {
         case .classic:
             classic = config
@@ -737,7 +742,7 @@ struct NineBallSetupDialogView: View {
         let names = (0..<count).map(resolvedName)
         guard !ParticipantIdentityRules.containsDuplicatePerson(Array(validParticipantSelections.values)) else { error = identityText("already_playing", "你已在其他位置参赛"); return }
         var shotSize: Int?
-        if family == .folk, groupSelection == nil, folk.shotBallCount != nil {
+        if allowsShotTracking, folk.shotBallCount != nil {
             guard let started = NineBallShotAccess.start(requested: folk.shotBallCount) else {
                 error = nineBallText("nine_shot_log_trial_message", "开通会员可继续使用逐杆记录。只记分仍可免费开赛。")
                 showShotTrialUpgrade = true

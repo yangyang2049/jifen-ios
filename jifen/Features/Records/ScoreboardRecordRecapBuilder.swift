@@ -66,7 +66,7 @@ enum ScoreboardRecordRecapBuilder {
                         index + 1
                     )
                     let handsText = String(
-                        format: NSLocalizedString("uno_series_hands_format", value: "%d 局", comment: ""),
+                        format: NSLocalizedString("uno_series_hands_format", value: "%d 回合", comment: ""),
                         game.hands
                     )
                     return ScoreboardRecordRecapSection(
@@ -84,8 +84,14 @@ enum ScoreboardRecordRecapBuilder {
             let stored = CardSeriesRecordCodec.decodeExtra(record.extraData?["cardRounds"])
             if stored.isEmpty == false {
                 let sections = stored.enumerated().map { index, round in
-                    let start = max(0, min(round.from, seriesActions.count))
+                    var start = max(0, min(round.from, seriesActions.count))
                     let end = max(start, min(round.to, seriesActions.count))
+                    // Early Guandan series retained the previous game's end
+                    // marker at the next game's start. Keep later indices intact.
+                    if record.gameType == .guandan, index > 0, start + 1 < end,
+                       seriesActions[start].type == .matchFinished {
+                        start += 1
+                    }
                     let slice = Array(seriesActions[start..<end])
                     let winner: RecordTeam? = round.winner == .team1 ? .team1
                         : (round.winner == .team2 ? .team2 : nil)

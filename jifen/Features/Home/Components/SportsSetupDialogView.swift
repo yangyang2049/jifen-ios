@@ -149,6 +149,11 @@ struct SportsSetupDialogView: View {
     var groupSelection: GroupSetupSelection? = nil
 
     var memory: SetupChoices? = nil
+    var isRoomSetup = false
+    private var allowsThreePlayerModes: Bool {
+        gameType == .eightBall && groupSelection == nil && !isRoomSetup
+    }
+
     @State private var loadedMode: String?
     @State private var draft = SportsSetupDraft()
     @State private var isSendingSetupToWatch = false
@@ -174,7 +179,7 @@ struct SportsSetupDialogView: View {
                     VStack(spacing: 20) {
                         groupSelection?.projectRow
                         if showParticipants {
-                        if gameType == .eightBall, groupSelection == nil {
+                        if allowsThreePlayerModes {
                             ThreePoolSetupSection(draft: $draft)
                         } else {
                             SportsSetupParticipantSection(
@@ -297,7 +302,7 @@ struct SportsSetupDialogView: View {
                     entrantBreaks: draft.billiardsRotationEntrantBreaks,
                     deductMiss: draft.threeEightDeductMiss,
                     five: draft.threeEightFive,
-                    raceOnly: groupSelection != nil
+                    raceOnly: !allowsThreePlayerModes
                 )
             }
         }
@@ -543,7 +548,7 @@ struct SportsSetupDialogView: View {
     private var isStartBlockedByGroup: Bool { groupSelection?.ready(groupSeatIndices) == false }
 
     private var isThreePoolMode: Bool {
-        gameType == .eightBall && groupSelection == nil
+        allowsThreePlayerModes
             && (draft.billiardsMode == "rotation" || draft.billiardsMode == "three")
     }
 
@@ -605,6 +610,7 @@ struct SportsSetupDialogView: View {
             if !draft.isSingles && gameType != .shuttlecock { draft.applyDefaultDoublesMembers() }
             draft.applyRules(gameType: gameType, setup: saved)
         }
+        if isRoomSetup && gameType == .eightBall { draft.setBilliardsMode("race") }
         loadedMode = gameType == .shuttlecock ? draft.competitionFormat.rawValue : (draft.isSingles ? "singles" : "doubles")
         setupSendErrorText = ""
     }

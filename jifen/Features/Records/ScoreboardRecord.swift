@@ -563,6 +563,9 @@ extension ScoreboardRecord {
     /// Schema-v5 winner first, followed by lossless project state and finally
     /// legacy tokens/names. Ambiguous names intentionally resolve to nil.
     var resolvedWinnerIdentity: ScoreboardWinnerIdentity? {
+        // In a drawn series the snapshot (or an older saved winner) describes only the last game.
+        if (gameType == .guandan || gameType == .shengji), team1FinalScore == team2FinalScore,
+           CardSeriesRecordCodec.isDraw(extraData?["cardRounds"]) { return nil }
         if let winnerIdentity { return winnerIdentity }
 
         switch gameType {
@@ -829,6 +832,9 @@ extension ScoreboardRecordSummary {
     }
 
     var resolvedWinnerIdentity: ScoreboardWinnerIdentity? {
+        // In a drawn series the snapshot (or an older saved winner) describes only the last game.
+        if (gameType == .guandan || gameType == .shengji), team1FinalScore == team2FinalScore,
+           CardSeriesRecordCodec.isDraw(extraData?["cardRounds"]) { return nil }
         if let winnerIdentity { return winnerIdentity }
         let rawWinner = winner?.trimmingCharacters(in: .whitespacesAndNewlines)
         if let stableIdentity = ScoreboardWinnerIdentity.fromStableLegacyToken(rawWinner) {
@@ -1405,8 +1411,9 @@ nonisolated struct AnyCodable: Codable {
         switch value {
         case is NSNull:
             try container.encodeNil()
-        case let bool as Bool:
-            try container.encode(bool)
+        // JSONSerialization bridges numeric 0/1 to NSNumber, which also casts to Bool.
+        case let number as NSNumber where CFGetTypeID(number) == CFBooleanGetTypeID():
+            try container.encode(number.boolValue)
         case let int as Int:
             try container.encode(int)
         case let int64 as Int64:

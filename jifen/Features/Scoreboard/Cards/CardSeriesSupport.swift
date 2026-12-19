@@ -12,14 +12,51 @@ enum CardSeriesRecordCodec {
     }
 
     static func decodeRounds(_ value: Any?) -> [CardRound] {
-        guard let value else { return [] }
-        if let text = value as? String, let data = text.data(using: .utf8) {
-            return (try? JSONDecoder().decode([CardRound].self, from: data)) ?? []
+        decodeSeries([CardRound].self, from: value) ?? []
+    }
+
+    static func isDraw(_ value: AnyCodable?) -> Bool {
+        let rounds = decodeExtra(value)
+        guard rounds.count > 1 else { return false }
+        let wins = CardSeriesRules.wins(rounds)
+        return wins.left > 0 && wins.left == wins.right
+    }
+
+    static func decodeSeries<T: Decodable>(_ type: T.Type, from value: Any?) -> T? {
+        guard let value else { return nil }
+        let data: Data
+        if let text = value as? String {
+            data = Data(text.utf8)
+        } else {
+            guard JSONSerialization.isValidJSONObject(value),
+                  let encoded = try? JSONSerialization.data(withJSONObject: value) else { return nil }
+            data = encoded
         }
-        guard JSONSerialization.isValidJSONObject(value),
-              let data = try? JSONSerialization.data(withJSONObject: value),
-              let rounds = try? JSONDecoder().decode([CardRound].self, from: data) else { return [] }
-        return rounds
+        let decoder = JSONDecoder()
+        if let result = try? decoder.decode(type, from: data) { return result }
+        // Early 3.6 records wrote integer 0/1 as false/true. Neither series schema
+        // has Boolean fields. Repair only numeric keys, without rewriting the source.
+        guard let object = try? JSONSerialization.jsonObject(with: data),
+              let repaired = try? JSONSerialization.data(withJSONObject: repairSeriesNumbers(object)) else { return nil }
+        return try? decoder.decode(type, from: repaired)
+    }
+
+    private static func repairSeriesNumbers(_ value: Any) -> Any {
+        if let items = value as? [Any] { return items.map(repairSeriesNumbers) }
+        guard var fields = value as? [String: Any] else { return value }
+        for (key, field) in fields {
+            switch key {
+            case "games", "current", "scores":
+                fields[key] = repairSeriesNumbers(field)
+            case "from", "to", "left", "right", "hands", "playerId", "finalScore",
+                 "winnerId", "id", "score", "completedCount":
+                if let number = field as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() {
+                    fields[key] = number.intValue
+                }
+            default: break
+            }
+        }
+        return fields
     }
 
     static func decodeExtra(_ value: AnyCodable?) -> [CardRound] {

@@ -22,7 +22,7 @@ final class CoScoringBasketballBridge: ObservableObject {
     struct PendingOp {
         let id: String
         let intent: BasketballMatchIntent
-        let createdAt = Int64(Date().timeIntervalSince1970 * 1_000)
+        let createdAt: Int64
     }
 
     let store: BasketballSessionStore
@@ -97,10 +97,10 @@ final class CoScoringBasketballBridge: ObservableObject {
 
     init?(gameType: String, checkpoint: BasketballProjectCheckpoint, revision: Int,
           session: CoScoringSession? = nil) {
-        guard let store = BasketballSessionStore(collaborative: checkpoint, gameType: gameType) else {
+        let session = session ?? .shared
+        guard let store = BasketballSessionStore(collaborative: checkpoint, gameType: gameType, at: session.basketballNow) else {
             return nil
         }
-        let session = session ?? .shared
         self.store = store
         self.gameType = gameType
         self.session = session
@@ -140,7 +140,7 @@ final class CoScoringBasketballBridge: ObservableObject {
            let checkpoint = CoScoreBasketballCodec.decode(remote, gameType: gameType) {
             self.base = checkpoint
             self.baseRevision = session.snapshot?.revision ?? revision
-            store.applyCollaborativeCheckpoint(checkpoint)
+            applyToStore(checkpoint)
         }
         projectStartRevision = session.snapshot?.projectStartRevision ?? session.recovery?.projectStartRevision ?? 0
         identity = session.room.flatMap { session.pendingIdentity(for: $0) }
@@ -158,6 +158,10 @@ final class CoScoringBasketballBridge: ObservableObject {
             ))
         restorePending()
         phase = readOnly ? .readOnly : .synced
+    }
+
+    private func applyToStore(_ checkpoint: BasketballProjectCheckpoint) {
+        store.applyCollaborativeCheckpoint(checkpoint, at: session.basketballNow)
     }
 
     private func refreshPendingCount() {
@@ -227,20 +231,20 @@ final class CoScoringBasketballBridge: ObservableObject {
     private func enqueue(_ intent: BasketballMatchIntent) {
         guard session.isActiveProjectBridge(bridgeID), !readOnly, !recoveryConflict, restoredHead == nil, !session.isEnding else {
             // 本地 store 可能已应用该意图；被拒绝时退回权威投影。
-            if recoveryConflict { store.applyCollaborativeCheckpoint(base) }
+            if recoveryConflict { applyToStore(base) }
             return
         }
-        pending.append(PendingOp(id: UUID().uuidString, intent: intent))
+        pending.append(PendingOp(id: UUID().uuidString, intent: intent, createdAt: session.basketballNow))
         guard persistLiveQueue() != nil else {
             pending.removeLast()
             session.showToast(NSLocalizedString("scoreboard_save_failed", comment: ""))
-            store.applyCollaborativeCheckpoint(Self.projected(base: base, pending: pending) ?? base)
+            applyToStore(Self.projected(base: base, pending: pending) ?? base)
             return
         }
         refreshPendingCount()
         // 以「最新服务端快照 + 全部未确认操作」作为本地显示，避免本地与服务端分叉。
         if let working = Self.projected(base: base, pending: pending) {
-            store.applyCollaborativeCheckpoint(working)
+            applyToStore(working)
         }
         sendNextIfPossible()
     }
@@ -255,7 +259,7 @@ final class CoScoringBasketballBridge: ObservableObject {
             project: CoScoreBasketballCodec.encode(gameType: gameType, state: checkpoint.state,
                 anchorEpochMs: checkpoint.anchorEpochMs, clockStarted: checkpoint.clockStarted),
             participants: CoScoreBasketballDisplay.participants(gameType: gameType, state: checkpoint.state,
-                updatedAt: Int64(Date().timeIntervalSince1970 * 1_000), clockStarted: checkpoint.clockStarted))
+                updatedAt: session.basketballNow, clockStarted: checkpoint.clockStarted))
     }
 
     private func persistLiveQueue() -> CoScorePendingCommit? {
@@ -378,7 +382,7 @@ final class CoScoringBasketballBridge: ObservableObject {
             participants: CoScoreBasketballDisplay.participants(
                 gameType: gameType,
                 state: head.state,
-                updatedAt: Int64(Date().timeIntervalSince1970 * 1_000),
+                updatedAt: session.basketballNow,
                 clockStarted: head.clockStarted
             ),
             bridge: bridgeID
@@ -446,11 +450,11 @@ final class CoScoringBasketballBridge: ObservableObject {
             retryTask?.cancel()
             retryTask = nil
             inFlight = nil
-            store.applyCollaborativeCheckpoint(base)
+            applyToStore(base)
             return
         }
         if let working = Self.projected(base: base, pending: pending) {
-            store.applyCollaborativeCheckpoint(working)
+            applyToStore(working)
         }
         if inFlight != nil {
             // 保留同一个 opId，用最新版本重放；服务端按事务顺序接受。
@@ -570,11 +574,11 @@ final class CoScoringBasketballBridge: ObservableObject {
     private func projectedAfterDrop() {
         if !recoveryConflict, let pending = restoredTail ?? restoredHead,
            let checkpoint = CoScoreBasketballCodec.decode(pending.project, gameType: gameType) {
-            store.applyCollaborativeCheckpoint(checkpoint)
+            applyToStore(checkpoint)
         } else if let working = Self.projected(base: base, pending: pending) {
-            store.applyCollaborativeCheckpoint(working)
+            applyToStore(working)
         } else {
-            store.applyCollaborativeCheckpoint(base)
+            applyToStore(base)
         }
         phase = readOnly ? .readOnly : .synced
     }
