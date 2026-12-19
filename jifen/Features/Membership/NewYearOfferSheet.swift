@@ -74,8 +74,7 @@ struct NewYearOfferSheet: View {
                 .padding(.bottom, 8)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .background(LinearGradient(colors: [NewYearLifetimeOffer.red.opacity(0.075), .clear],
-                                       startPoint: .top, endPoint: .center).ignoresSafeArea())
+            .background(sheetBackground)
             .overlay(alignment: .topTrailing) {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark")
@@ -190,15 +189,29 @@ struct NewYearOfferSheet: View {
         }
     }
 
+    private var sheetBackground: some View {
+        LinearGradient(colors: [NewYearLifetimeOffer.red.opacity(0.075), .clear],
+                       startPoint: .top, endPoint: .center)
+            .background(Color(uiColor: .systemBackground))
+            .ignoresSafeArea()
+    }
+
     private var benefits: some View {
-        List {
-            ForEach(MembershipView.benefits, id: \.0) { key, title, icon in
-                Label(NSLocalizedString(key, value: title, comment: ""), systemImage: icon)
+        VStack(spacing: 0) {
+            NewYearBenefitsHeader()
+            List {
+                ForEach(MembershipView.benefits, id: \.0) { key, title, icon in
+                    Label(NSLocalizedString(key, value: title, comment: ""), systemImage: icon)
+                        .frame(minHeight: 34)
+                        .listRowBackground(accent.opacity(0.05))
+                }
             }
+            .tint(accent)
+            .contentMargins(.top, 12, for: .scrollContent)
+            .scrollContentBackground(.hidden)
         }
-        .navigationTitle(NSLocalizedString("vip_features_title", comment: ""))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
+        .background(sheetBackground)
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func run(_ action: NewYearCheckout) {
@@ -208,6 +221,33 @@ struct NewYearOfferSheet: View {
             feedback = await checkout(action)
             busy = false
         }
+    }
+}
+
+/// Keep the same navigation bar visibility on both sides of the push, so the sheet's top inset stays fixed.
+private struct NewYearBenefitsHeader: View {
+    @Environment(\.dismiss) private var pop
+
+    var body: some View {
+        Text(NSLocalizedString("vip_features_title", comment: ""))
+            .font(.headline)
+            .multilineTextAlignment(.center)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, 52)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .overlay(alignment: .leading) {
+                Button { pop() } label: {
+                    Image(systemName: "chevron.backward")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(Text("back"))
+                .accessibilityIdentifier("new_year_2027_back")
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
     }
 }
 
