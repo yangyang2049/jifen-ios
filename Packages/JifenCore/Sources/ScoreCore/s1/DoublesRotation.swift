@@ -272,7 +272,8 @@ public struct RallyDoublesDisplayState: Equatable, Sendable {
         doubles: RallyDoublesState,
         logicalSide: MatchSide,
         screenSide: MatchSide,
-        appliesCourtOrder: Bool = true
+        appliesCourtOrder: Bool = true,
+        mirrorsPickleballRightCourt: Bool = true
     ) -> Self {
         let team0 = logicalSide == .left
         var topIndex = team0 ? 0 : 1
@@ -285,7 +286,7 @@ public struct RallyDoublesDisplayState: Equatable, Sendable {
         case .pickleball(let rotation):
             let swapped = team0 ? rotation.team0PartnersSwapped : rotation.team1PartnersSwapped
             if appliesCourtOrder, swapped { swap(&topIndex, &bottomIndex) }
-            if screenSide == .right { swap(&topIndex, &bottomIndex) }
+            if mirrorsPickleballRightCourt, screenSide == .right { swap(&topIndex, &bottomIndex) }
         case .pingPong, .foosball:
             break
         }

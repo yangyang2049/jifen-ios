@@ -120,6 +120,8 @@ nonisolated struct CoScoreS1Settings: Codable, Equatable, Sendable {
     var showMatchTime: Bool
     var footballClock: CoScoreJSON?
     var footballInjuryHistory: [Int]
+    var openingTeam0CourtOrderSwapped: Bool? = nil
+    var openingTeam1CourtOrderSwapped: Bool? = nil
 
     init(
         doublesNames: CoScoreS1DoublesNames = .init(),
@@ -244,9 +246,17 @@ nonisolated enum CoScoreS1WireCodec {
             "participants": .array([]),
             "intentTimeline": .array(checkpoint.intentTimeline)
         ]
+        var settings = settingsObject(checkpoint.settings, doublesNames: checkpoint.settings.doublesNames)
+        if case .rally(let initialState) = checkpoint.seed,
+           let doubles = initialState.doubles,
+           case .badminton(let rotation) = doubles.rotation {
+            settings["openingTeam0CourtOrderSwapped"] = .bool(rotation.team0CourtOrderSwapped)
+            settings["openingTeam1CourtOrderSwapped"] = .bool(rotation.team1CourtOrderSwapped)
+            settings["confirmedBadmintonOpeningCourt"] = .bool(true)
+        }
         let payload: [String: CoScoreJSON] = [
             "session": .object(session),
-            "settings": .object(settingsObject(checkpoint.settings, doublesNames: checkpoint.settings.doublesNames)),
+            "settings": .object(settings),
             "actions": .array(checkpoint.actions)
         ]
         return CoScoreProjectState(codec: checkpoint.kind.codec, payload: RoomWirePacking.pack(payload) ?? .object(payload))
@@ -513,7 +523,7 @@ nonisolated enum CoScoreS1WireCodec {
     private static func decodeSettings(_ object: [String: CoScoreJSON]?) -> CoScoreS1Settings {
         guard let object else { return .init() }
         let names = object["doublesNames"]?.objectValue
-        return CoScoreS1Settings(
+        var settings = CoScoreS1Settings(
             doublesNames: CoScoreS1DoublesNames(
                 redTopName: names?["redTopName"]?.stringValue,
                 redBottomName: names?["redBottomName"]?.stringValue,
@@ -530,6 +540,9 @@ nonisolated enum CoScoreS1WireCodec {
             footballClock: object["footballClock"],
             footballInjuryHistory: (object["footballInjuryHistory"]?.arrayValue ?? []).compactMap(\.intValue)
         )
+        settings.openingTeam0CourtOrderSwapped = object["openingTeam0CourtOrderSwapped"]?.boolValue
+        settings.openingTeam1CourtOrderSwapped = object["openingTeam1CourtOrderSwapped"]?.boolValue
+        return settings
     }
 
     private static func decodeRallyState(
@@ -735,7 +748,19 @@ nonisolated enum CoScoreS1WireCodec {
                 openingReceiverSlotIndex: openingServer == .left ? 1 : 0
             )
         case .badmintonDoubles, .shuttlecock:
-            return .badminton(playerNames: slots, servingTeam0: openingServer == .left)
+            let servingTeam0 = openingServer == .left
+            let redSwapped = settings.openingTeam0CourtOrderSwapped ?? false
+            let blueSwapped = settings.openingTeam1CourtOrderSwapped ?? false
+            var doubles = RallyDoublesState.badminton(playerNames: slots, servingTeam0: servingTeam0)
+            doubles.rotation = .badminton(.init(
+                serverSlotIndex: badmintonPlayerAtServiceCourt(team0: servingTeam0, rightCourt: true,
+                    team0CourtOrderSwapped: redSwapped, team1CourtOrderSwapped: blueSwapped),
+                receiverSlotIndex: badmintonPlayerAtServiceCourt(team0: !servingTeam0, rightCourt: true,
+                    team0CourtOrderSwapped: redSwapped, team1CourtOrderSwapped: blueSwapped),
+                team0CourtOrderSwapped: redSwapped,
+                team1CourtOrderSwapped: blueSwapped
+            ))
+            return doubles
         case .pickleballDoubles:
             return .pickleball(playerNames: slots, servingTeam0: openingServer == .left)
         case .foosballDoubles:
@@ -993,13 +1018,16 @@ nonisolated enum CoScoreS1WireCodec {
 
     /// Keep participant IDs in roster order. The slot describes the visible row on the current end.
     static func doublesPlayers(
-        doubles: RallyDoublesState, sidesSwapped: Bool, includeTeamColors: Bool = true
+        doubles: RallyDoublesState, sidesSwapped: Bool, includeTeamColors: Bool = true,
+        mirrorsPickleballRightCourt: Bool = true
     ) -> [ScoreboardDisplayPlayer] {
         let left = RallyDoublesDisplayState.resolve(
-            doubles: doubles, logicalSide: .left, screenSide: sidesSwapped ? .right : .left
+            doubles: doubles, logicalSide: .left, screenSide: sidesSwapped ? .right : .left,
+            mirrorsPickleballRightCourt: mirrorsPickleballRightCourt
         )
         let right = RallyDoublesDisplayState.resolve(
-            doubles: doubles, logicalSide: .right, screenSide: sidesSwapped ? .left : .right
+            doubles: doubles, logicalSide: .right, screenSide: sidesSwapped ? .left : .right,
+            mirrorsPickleballRightCourt: mirrorsPickleballRightCourt
         )
         let hasServer: Bool
         if case .foosball = doubles.rotation { hasServer = false } else { hasServer = true }

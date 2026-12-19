@@ -122,7 +122,8 @@ struct NativeRoomCourtRules: SpecialtyRules {
 
     func displayPlayers(_ root: RoomFields) -> [ScoreboardDisplayPlayer]? {
         guard doubles, let state = rallyState(root), let lineup = state.doubles else { return nil }
-        return CoScoreS1Display.doublesPlayers(doubles: lineup, sidesSwapped: state.sidesSwapped, includeTeamColors: false)
+        return CoScoreS1Display.doublesPlayers(doubles: lineup, sidesSwapped: state.sidesSwapped,
+            includeTeamColors: false, mirrorsPickleballRightCourt: false)
     }
 
     func applyRally(_ intent: RallyMatchIntent, to root: RoomFields, at: Int) -> RoomFields? {

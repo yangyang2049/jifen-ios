@@ -1918,7 +1918,8 @@ struct RallyScoreboardView: View {
             doubles: doubles,
             logicalSide: logical,
             screenSide: screenSide,
-            appliesCourtOrder: !isEditMode
+            appliesCourtOrder: !isEditMode,
+            mirrorsPickleballRightCourt: !store.collaborativeMode
         )
         return (display.topPlayerIndex, display.bottomPlayerIndex)
     }
@@ -2104,7 +2105,8 @@ struct RallyScoreboardView: View {
         let display = RallyDoublesDisplayState.resolve(
             doubles: doubles,
             logicalSide: servingLogicalSide,
-            screenSide: servingScreenSide
+            screenSide: servingScreenSide,
+            mirrorsPickleballRightCourt: !store.collaborativeMode
         )
         return display.serverIsTop ?? (doubles.serverSlotIndex == 0 || doubles.serverSlotIndex == 1)
     }

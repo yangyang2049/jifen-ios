@@ -439,7 +439,7 @@ final class CoScoringS1ProtocolTests: XCTestCase {
         }
     }
 
-    func testPickleballRoomProjectionMirrorsTheServingPairAfterChangingEnds() throws {
+    func testPickleballRoomProjectionKeepsBothTeamsRowsAfterChangingEnds() throws {
         var setup = SportsSetupResult(team1Name: "Red", team2Name: "Blue")
         setup.isSingles = false
         setup.servingSide = "right"
@@ -448,13 +448,21 @@ final class CoScoringS1ProtocolTests: XCTestCase {
         let rules = NativeRoomCourtRules(game: "pickleball_doubles")
         let initial = try XCTUnwrap(rules.seed(setup, at: 1_000))
         let changed = try XCTUnwrap(rules.applyRally(.exchangeSides, to: initial, at: 2_000))
-        for (root, expectedRow) in [(initial, "top"), (changed, "bottom")] {
+        for root in [initial, changed] {
             let players = try XCTUnwrap(rules.displayPlayers(root))
             let server = try XCTUnwrap(players.first { $0.isServer == true })
             XCTAssertEqual(server.id, "player_3")
             XCTAssertEqual(server.name, "D")
             XCTAssertEqual(server.teamID, "team_1")
-            XCTAssertEqual(server.slot, expectedRow)
+            XCTAssertEqual(server.slot, "bottom")
+            XCTAssertEqual(players.first { $0.id == "player_0" }?.name, "A")
+            XCTAssertEqual(players.first { $0.id == "player_0" }?.slot, "top")
+            XCTAssertEqual(players.first { $0.id == "player_1" }?.name, "C")
+            XCTAssertEqual(players.first { $0.id == "player_1" }?.slot, "top")
+            XCTAssertEqual(players.first { $0.id == "player_2" }?.name, "B")
+            XCTAssertEqual(players.first { $0.id == "player_2" }?.slot, "bottom")
+            XCTAssertEqual(players.first { $0.id == "player_3" }?.name, "D")
+            XCTAssertEqual(players.first { $0.id == "player_3" }?.slot, "bottom")
             XCTAssertEqual(Set(players.filter { $0.teamID == "team_1" }.compactMap(\.slot)), ["top", "bottom"])
         }
     }
@@ -485,6 +493,73 @@ final class CoScoringS1ProtocolTests: XCTestCase {
             XCTAssertEqual(wire["doubles\(side)BottomName"] as? String, "A")
             XCTAssertEqual(wire["serverVisualSlot"] as? String, side.lowercased() + "_top")
         }
+    }
+
+    func testBadmintonRoomWirePreservesConfirmedOpeningCourtForAndroid() throws {
+        var setup = SportsSetupResult(team1Name: "Red", team2Name: "Blue")
+        setup.isSingles = false
+        var checkpoint = try XCTUnwrap(CoScoreS1CheckpointFactory.checkpoint(gameType: .badmintonDoubles, setup: setup))
+        guard case .rally(let state) = checkpoint.seed else { return XCTFail("Missing rally") }
+        let confirmed = BadmintonOpeningCourt(blueSwapped: true).applying(to: state)
+        checkpoint.seed = .rally(state: confirmed)
+        checkpoint.payload = checkpoint.seed
+        let wire = CoScoreS1WireCodec.encode(checkpoint)
+        let payload = CoScoreS1WireCodec.unpackProjectScorePayload(wire.payload)
+        XCTAssertEqual(payload?["settings"]?["openingTeam0CourtOrderSwapped"]?.boolValue, false)
+        XCTAssertEqual(payload?["settings"]?["openingTeam1CourtOrderSwapped"]?.boolValue, true)
+        XCTAssertEqual(payload?["settings"]?["confirmedBadmintonOpeningCourt"]?.boolValue, true)
+    }
+
+    private func rallyDoubles(of checkpoint: CoScoreS1Checkpoint) throws -> RallyDoublesState {
+        guard case .rally(let state) = checkpoint.payload, let doubles = state.doubles else {
+            throw XCTSkip("Missing doubles lineup")
+        }
+        return doubles
+    }
+
+    /// 加入端解码发起端 wire 后，羽毛球 / 乒乓球双打保持默认站位：
+    /// 红 A 上 / 红 B 下、蓝 A 上 / 蓝 B 下，不出现蓝队上下相反。
+    func testDoublesWireRoundTripKeepsHostDefaultOrderOnJoiner() throws {
+        for gameType: ScoreCore.GameType in [.badmintonDoubles, .pingpongDoubles] {
+            var setup = SportsSetupResult(team1Name: "Red", team2Name: "Blue")
+            setup.isSingles = false
+            setup.team1Player1Name = "Red A"
+            setup.team1Player2Name = "Red B"
+            setup.team2Player1Name = "Blue A"
+            setup.team2Player2Name = "Blue B"
+            let checkpoint = try XCTUnwrap(CoScoreS1CheckpointFactory.checkpoint(gameType: gameType, setup: setup))
+            let decoded = try XCTUnwrap(CoScoreS1WireCodec.decode(
+                CoScoreS1WireCodec.encode(checkpoint), gameType: gameType))
+            let doubles = try rallyDoubles(of: decoded)
+            let left = RallyDoublesDisplayState.resolve(doubles: doubles, logicalSide: .left, screenSide: .left)
+            let right = RallyDoublesDisplayState.resolve(doubles: doubles, logicalSide: .right, screenSide: .right)
+            XCTAssertEqual(doubles.playerNames[left.topPlayerIndex], "Red A")
+            XCTAssertEqual(doubles.playerNames[left.bottomPlayerIndex], "Red B")
+            XCTAssertEqual(doubles.playerNames[right.topPlayerIndex], "Blue A")
+            XCTAssertEqual(doubles.playerNames[right.bottomPlayerIndex], "Blue B")
+        }
+    }
+
+    /// 发起端确认过的羽毛球开场站位（蓝队上下互换）必须随 wire 到达加入端，
+    /// 加入端按同一基线镜像显示：蓝 B 上 / 蓝 A 下。
+    func testBadmintonJoinerMirrorsConfirmedOpeningCourtOrder() throws {
+        var setup = SportsSetupResult(team1Name: "Red", team2Name: "Blue")
+        setup.isSingles = false
+        setup.team1Player1Name = "Red A"
+        setup.team1Player2Name = "Red B"
+        setup.team2Player1Name = "Blue A"
+        setup.team2Player2Name = "Blue B"
+        var checkpoint = try XCTUnwrap(CoScoreS1CheckpointFactory.checkpoint(gameType: .badmintonDoubles, setup: setup))
+        guard case .rally(let seed) = checkpoint.seed else { return XCTFail("Missing rally seed") }
+        let confirmed = BadmintonOpeningCourt(blueSwapped: true).applying(to: seed)
+        checkpoint.seed = .rally(state: confirmed)
+        checkpoint.payload = checkpoint.seed
+        let decoded = try XCTUnwrap(CoScoreS1WireCodec.decode(
+            CoScoreS1WireCodec.encode(checkpoint), gameType: .badmintonDoubles))
+        let doubles = try rallyDoubles(of: decoded)
+        let right = RallyDoublesDisplayState.resolve(doubles: doubles, logicalSide: .right, screenSide: .right)
+        XCTAssertEqual(doubles.playerNames[right.topPlayerIndex], "Blue B")
+        XCTAssertEqual(doubles.playerNames[right.bottomPlayerIndex], "Blue A")
     }
 
     func testSimpleScoreRejectsNonAtomicLocalMutations() throws {
