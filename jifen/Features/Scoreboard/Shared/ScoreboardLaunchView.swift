@@ -184,8 +184,8 @@ struct ScoreboardLaunchView: View {
     @State private var iPadOrientationOwnerID = UUID()
     @State private var matchClockSession: ScoreboardMatchClockSession?
     @State private var matchClockOutputOwnerID = "scoreboard-match-clock-\(UUID().uuidString)"
-    /// 双打新开要等站位确认：确认前把首次使用说明推迟，确认后再按原策略判断。
-    @State private var openingCourtSettled = false
+    /// 双打站位及追分开球确认完成后，再按原策略显示首次使用说明。
+    @State private var openingSelectionSettled = false
     /// 入口会在 onSetupConsumed 后清空表单。保留这局的单双打选项，避免重绘时退回单打。
     @State private var rallySetup: SportsSetupResult?
     /// 三人台球路由在首次进入时锁定：Setup 确认后 onSetupConsumed 会清空父级 setupResult，
@@ -258,7 +258,7 @@ struct ScoreboardLaunchView: View {
                     onSetupConsumed: onSetupConsumed,
                     usageHintCoordinatorOverride: usageHintCoordinator,
                     onOpeningCourtConfirmed: {
-                        openingCourtSettled = true
+                        openingSelectionSettled = true
                         presentAutomaticUsageHintIfNeeded()
                     },
                     onSetupReplaced: replaceScoreboardSetup
@@ -352,7 +352,17 @@ struct ScoreboardLaunchView: View {
                     EightBallScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
                 }
             case .nineBall:
-                NineBallChaseScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
+                NineBallChaseScoreboardView(
+                    initialSetup: setupResult,
+                    initialResumeSessionId: initialResumeSessionId,
+                    onSetupConsumed: onSetupConsumed,
+                    onNavigationBack: onBack,
+                    onOpeningFlowCompleted: {
+                        guard !openingSelectionSettled else { return }
+                        openingSelectionSettled = true
+                        presentAutomaticUsageHintIfNeeded()
+                    }
+                )
             case .snooker:
                 SnookerScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
             case .guandan:
@@ -517,10 +527,10 @@ struct ScoreboardLaunchView: View {
     }
 
     private func presentAutomaticUsageHintIfNeeded() {
-        // 双打新开时站位确认独占屏幕：首次使用说明推迟到确认之后，
+        // 开局确认独占屏幕：首次使用说明推迟到确认之后，
         // 其余判断（是否请求、手表开局、联动）仍由原策略决定。
-        if !openingCourtSettled,
-           ScoreboardUsageHintAutomaticPresentationPolicy.defersToOpeningCourt(
+        if !openingSelectionSettled,
+           gameType == .nineBall || ScoreboardUsageHintAutomaticPresentationPolicy.defersToOpeningCourt(
                gameType: gameType,
                setup: rallySetup ?? setupResult,
                resumesSession: initialResumeSessionId != nil

@@ -923,16 +923,25 @@ final class MainFlowUITests: XCTestCase {
         setNineBallShotTracking(false, in: app)
         app.buttons["nine_ball_setup_start"].tap()
         XCUIDevice.shared.orientation = .landscapeRight
+        let opening = app.buttons["nine_opening_breaker_confirm"]
         let acknowledge = app.buttons["nine_ball_breaker_intro_ack"]
+        XCTAssertTrue(opening.waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertFalse(acknowledge.exists)
+        XCTAssertTrue(opening.isHittable)
+        let secondPlayer = app.buttons["nine_opening_breaker_1"]
+        XCTAssertTrue(secondPlayer.exists)
+        let name = secondPlayer.label
+        secondPlayer.tap()
+        opening.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(acknowledge.waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["第 1 局 · \(name)开球"].exists)
+        XCTAssertFalse(opening.exists)
         XCTAssertTrue(acknowledge.isHittable)
         XCTAssertTrue(app.windows.firstMatch.frame.contains(acknowledge.frame))
         attach(XCUIScreen.main.screenshot(), name: "nine-ball-landscape-intro")
         acknowledge.tap()
-        let opening = app.buttons["nine_opening_breaker_confirm"]
-        XCTAssertTrue(opening.waitForExistence(timeout: 5))
-        opening.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(opening.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(acknowledge.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(opening.exists)
         let player = app.staticTexts.matching(identifier: "nine_ball_player_0_tile")
             .matching(NSPredicate(format: "label == %@", "0")).firstMatch
         XCTAssertTrue(player.waitForExistence(timeout: 5))
@@ -944,6 +953,40 @@ final class MainFlowUITests: XCTestCase {
         attach(XCUIScreen.main.screenshot(), name: "nine-ball-landscape-actions")
         app.buttons["nine_ball_action_close"].tap()
         XCTAssertTrue(actionDialog.waitForNonExistence(timeout: 5))
+    }
+
+    func testNineBallFirstUseRandomBreakerPrecedesUsageGuide() {
+        continueAfterFailure = false
+        let app = launchLocalizedApp(
+            language: "zh-Hans",
+            locale: "zh_CN",
+            skipUsageHints: false,
+            arguments: ["-UITestResetScoreboardUsageHints", "-nineBall14710BreakerIntroSeen", "NO"]
+        )
+        defer {
+            XCUIDevice.shared.orientation = .portrait
+            app.terminate()
+        }
+        openSetupCatalogCardByScrolling("nine_ball", in: app)
+        app.buttons["民间追分"].tap()
+        app.buttons["nine_ball_player_count_4"].tap()
+        setNineBallShotTracking(false, in: app)
+        app.buttons["nine_ball_setup_start"].tap()
+
+        let random = app.buttons["nine_opening_breaker_random"]
+        let introduction = app.buttons["nine_ball_breaker_intro_ack"]
+        let usageGuide = app.descendants(matching: .any)["scoreboard_usage_hint_dialog"].firstMatch
+        XCTAssertTrue(random.waitForExistence(timeout: 8))
+        XCTAssertFalse(introduction.exists)
+        XCTAssertFalse(usageGuide.exists)
+        let names = (0..<4).map { app.buttons["nine_opening_breaker_\($0)"].label }
+        random.tap()
+        XCTAssertTrue(introduction.waitForExistence(timeout: 10))
+        let confirmed = names.filter { app.staticTexts["第 1 局 · \($0)开球"].exists }
+        XCTAssertEqual(confirmed.count, 1)
+        XCTAssertFalse(usageGuide.exists)
+        introduction.tap()
+        XCTAssertTrue(usageGuide.waitForExistence(timeout: 5))
     }
 
     func testNineBallOffTableAndSpecialFouls() {
@@ -1080,13 +1123,13 @@ final class MainFlowUITests: XCTestCase {
         app.buttons["nine_ball_setup_start"].tap()
 
         let scores = (0..<2).map { app.staticTexts["nine_shot_score_\($0)"] }
-        XCTAssertTrue(scores[0].waitForExistence(timeout: 10))
         let openingBreaker = app.buttons["nine_opening_breaker_confirm"]
         if openingBreaker.waitForExistence(timeout: 3) {
             attach(XCUIScreen.main.screenshot(), name: "parity-nineball-shot-opener")
             openingBreaker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             XCTAssertTrue(openingBreaker.waitForNonExistence(timeout: 5))
         }
+        XCTAssertTrue(scores[0].waitForExistence(timeout: 10))
         let confirm = app.buttons["nine_shot_ok"]
         let ball = app.buttons["nine_shot_ball_1"]
         XCTAssertTrue(ball.waitForExistence(timeout: 5))
@@ -1263,10 +1306,7 @@ final class MainFlowUITests: XCTestCase {
             setNineBallShotTracking(false, in: app)
             app.buttons["nine_ball_setup_start"].tap()
 
-            let player = app.descendants(matching: .any)["nine_ball_player_0_tile"].firstMatch
-            XCTAssertTrue(player.waitForExistence(timeout: 10))
             let acknowledge = app.buttons["nine_ball_breaker_intro_ack"]
-            if acknowledge.waitForExistence(timeout: 3) { acknowledge.tap() }
             let window = app.windows.firstMatch
             let landscape = NSPredicate { _, _ in
                 let frame = app.windows.firstMatch.frame
@@ -1284,6 +1324,9 @@ final class MainFlowUITests: XCTestCase {
             confirmBreaker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let openingBreaker = app.descendants(matching: .any)["nine_opening_breaker_dialog"].firstMatch
             XCTAssertTrue(openingBreaker.waitForNonExistence(timeout: 5))
+            if acknowledge.waitForExistence(timeout: 3) { acknowledge.tap() }
+            let player = app.descendants(matching: .any)["nine_ball_player_0_tile"].firstMatch
+            XCTAssertTrue(player.waitForExistence(timeout: 10))
 
             let menu = app.buttons["scoreboard_menu_button"]
             let rotate = app.buttons["scoreboard_menu_action_layout"]
@@ -3413,15 +3456,16 @@ final class MainFlowUITests: XCTestCase {
         language: String,
         locale: String,
         appearance: String? = nil,
+        skipUsageHints: Bool = true,
         arguments: [String] = []
     ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += [
             "-AppleLanguages", "(\(language))",
             "-AppleLocale", locale,
-            "-UITestSkipLegalConsent",
-            "-UITestSkipScoreboardUsageHints"
+            "-UITestSkipLegalConsent"
         ]
+        if skipUsageHints { app.launchArguments.append("-UITestSkipScoreboardUsageHints") }
         app.launchArguments += ordinaryFlowOrientationArguments
         if let appearance {
             app.launchArguments += ["-jifen-v2.appAppearanceMode", appearance]

@@ -107,6 +107,7 @@ struct NineBallChaseScoreboardView: View {
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)?
     var onNavigationBack: (() -> Void)?
+    var onOpeningFlowCompleted: (() -> Void)?
     var room: NativeRoomProjectBridge?
     @State private var sessionStore: BilliardsSessionStore<NineBallChaseReducer>
     @State private var actionLog: [String] = []
@@ -143,7 +144,6 @@ struct NineBallChaseScoreboardView: View {
     @State private var showBreakerIntro = false
     @State private var showOpeningBreakerDialog = false
     @State private var openingBreakerEligible = false
-    @State private var openingBreakerTask: Task<Void, Never>?
     @State private var exitConfirmDeadline: Date?
     @State private var showToast: Bool
     @State private var toastMessage: String
@@ -340,6 +340,7 @@ struct NineBallChaseScoreboardView: View {
         initialResumeSessionId: String? = nil,
         onSetupConsumed: (() -> Void)? = nil,
         onNavigationBack: (() -> Void)? = nil,
+        onOpeningFlowCompleted: (() -> Void)? = nil,
         initialShowMenu: Bool = false,
         initialToastMessage: String? = nil,
         room: NativeRoomProjectBridge? = nil
@@ -348,6 +349,7 @@ struct NineBallChaseScoreboardView: View {
         self.initialResumeSessionId = initialResumeSessionId
         self.onSetupConsumed = onSetupConsumed
         self.onNavigationBack = onNavigationBack
+        self.onOpeningFlowCompleted = onOpeningFlowCompleted
         self.room = room
         _showMenu = State(initialValue: initialShowMenu)
         _showToast = State(initialValue: initialToastMessage != nil)
@@ -424,11 +426,13 @@ struct NineBallChaseScoreboardView: View {
         _showGameOverDialog = State(initialValue: showFinished)
         _initialParticipantSelections = State(initialValue: initialResumeSessionId == nil ? (initialSetup?.participantSelections ?? [:]) : nil)
         _watchSessionId = State(initialValue: initialSetup?.linkedWatchSessionId)
-        _openingBreakerEligible = State(initialValue: room == nil
+        let offersOpeningBreaker = room == nil
             && initialResumeSessionId == nil
             && initialSetup?.linkedWatchSessionId == nil
             && initialSetup?.startOnWatch != true
-            && initial.ruleVersion >= 2)
+            && initial.usesRackRules
+        _openingBreakerEligible = State(initialValue: offersOpeningBreaker)
+        _showOpeningBreakerDialog = State(initialValue: offersOpeningBreaker && initial.canChooseOpeningBreaker)
     }
 
     private var state: NineBallChaseState { sessionStore.state }
@@ -792,17 +796,10 @@ struct NineBallChaseScoreboardView: View {
                 applyAuthoritativeNineBall(update)
             }
             revealImmersiveChrome()
-            if state.usesRackRules,
-               !UserDefaults.standard.bool(forKey: "nineBall14710BreakerIntroSeen") {
-                showBreakerIntro = true
+            if !showOpeningBreakerDialog {
+                usageHints?.usePoolGuide(usageGuide)
+                showBreakerIntroductionIfNeeded()
             }
-            if openingBreakerEligible, !showBreakerIntro {
-                scheduleOpeningBreakerPicker()
-            }
-        }
-        .onDisappear {
-            openingBreakerTask?.cancel()
-            openingBreakerTask = nil
         }
         .onChange(of: usageGuide, initial: true) { _, guide in
             usageHints?.usePoolGuide(guide)
@@ -844,8 +841,6 @@ struct NineBallChaseScoreboardView: View {
                 showNineBallRetryToast()
             }
             if !newState.canChooseOpeningBreaker {
-                openingBreakerTask?.cancel()
-                openingBreakerTask = nil
                 showOpeningBreakerDialog = false
             }
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
@@ -1352,9 +1347,7 @@ struct NineBallChaseScoreboardView: View {
             nineBallPrimaryButton(NSLocalizedString("got_it", value: "知道了", comment: "")) {
                 UserDefaults.standard.set(true, forKey: "nineBall14710BreakerIntroSeen")
                 showBreakerIntro = false
-                if openingBreakerEligible {
-                    scheduleOpeningBreakerPicker()
-                }
+                onOpeningFlowCompleted?()
             }
             .accessibilityIdentifier("nine_ball_breaker_intro_ack")
             .padding(.horizontal, 18)
@@ -2036,7 +2029,9 @@ struct NineBallChaseScoreboardView: View {
                             type: .stateChanged, code: "nine_ball_breaker_changed",
                             roundNumber: next.roundNumber, payload: nineBallShotPayloadString(shot), summary: summary
                         ))
-                        showNineBallToast(summary)
+                        if !showOpeningBreakerDialog {
+                            showNineBallToast(summary)
+                        }
                     case .sidesExchanged:
                         recordLocalAction(nineBallDetailedAction(type: .sideChanged, code: "exchange_side"))
                     case .totalsAdjusted:
@@ -2365,33 +2360,30 @@ struct NineBallChaseScoreboardView: View {
         playerNames = (0..<4).map { state.resolvedName(at: $0, fallback: playerNames[safe: $0]) }
     }
 
-    private func scheduleOpeningBreakerPicker() {
-        openingBreakerTask?.cancel()
-        openingBreakerTask = nil
-        guard openingBreakerEligible, room == nil, state.canChooseOpeningBreaker else { return }
-        openingBreakerTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_200_000_000)
-            guard !Task.isCancelled, openingBreakerEligible, state.canChooseOpeningBreaker,
-                  !showBreakerIntro, !showOpeningBreakerDialog, !showMenu, !showEditPanel,
-                  !showGameOverDialog, !showDisplaySettings else { return }
-            openOpeningBreakerPicker()
+    private func showBreakerIntroductionIfNeeded() {
+        if state.usesRackRules,
+           !UserDefaults.standard.bool(forKey: "nineBall14710BreakerIntroSeen") {
+            showBreakerIntro = true
+        } else {
+            onOpeningFlowCompleted?()
         }
     }
 
     private func openOpeningBreakerPicker() {
-        guard openingBreakerEligible, room == nil, state.canChooseOpeningBreaker,
-              !showOpeningBreakerDialog else { return }
-        openingBreakerTask?.cancel()
-        openingBreakerTask = nil
+        guard canShowOpeningBreakerCue, room == nil,
+              !showOpeningBreakerDialog, !showBreakerIntro else { return }
         showOpeningBreakerDialog = true
     }
 
     private func chooseOpeningBreaker(_ player: Int) {
-        guard showOpeningBreakerDialog else { return }
-        if openingBreakerEligible, state.canChooseOpeningBreaker, player != state.breakerPlayer {
+        guard showOpeningBreakerDialog, canShowOpeningBreakerCue,
+              (0..<state.playerCount).contains(player) else { return }
+        if player != state.breakerPlayer {
             send(.setOpeningBreaker(player: player))
         }
+        guard state.breakerPlayer == player else { return }
         showOpeningBreakerDialog = false
+        showBreakerIntroductionIfNeeded()
     }
 
     private func startNewMatch() {
@@ -2459,13 +2451,11 @@ struct NineBallChaseScoreboardView: View {
                 pendingTransfer = nil
                 correctingSmallGoldPayer = false
                 showBreakerPicker = false
-                showOpeningBreakerDialog = false
-                let introWillShow = freshState.usesRackRules && !UserDefaults.standard.bool(forKey: "nineBall14710BreakerIntroSeen")
-                showBreakerIntro = introWillShow
-                openingBreakerEligible = room == nil && freshState.ruleVersion >= 2
-                if openingBreakerEligible, !introWillShow {
-                    scheduleOpeningBreakerPicker()
-                }
+                openingBreakerEligible = room == nil && freshState.usesRackRules
+                    && (try? GroupBilliardsPersistence.shared.source(recordID: newRecordID)) == nil
+                showOpeningBreakerDialog = openingBreakerEligible && freshState.canChooseOpeningBreaker
+                showBreakerIntro = false
+                if !showOpeningBreakerDialog { showBreakerIntroductionIfNeeded() }
                 showEditPanel = false
                 manualFinishRequested = false
                 showGameOverDialog = false

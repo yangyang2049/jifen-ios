@@ -4424,17 +4424,18 @@ final class FullAppScreenshotUITests: XCTestCase {
         snap("qa_nineball_shot_setup_9ball")
         XCTAssertTrue(tapStart())
 
-        // 操作说明（球杆标记说明）→ 首局开球人选择
+        // 首局开球人选择 → 球杆标记说明
         let ack = app.buttons["nine_ball_breaker_intro_ack"]
-        XCTAssertTrue(ack.waitForExistence(timeout: 10), "Missing breaker intro")
-        snap("qa_nineball_shot_breaker_intro")
-        ack.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(qaWait("nine_opening_breaker_dialog", timeout: 8), "Missing opening breaker dialog")
+        XCTAssertFalse(ack.exists)
         snap("qa_nineball_shot_opening_breaker")
         let confirmBreaker = app.buttons["nine_opening_breaker_confirm"]
         XCTAssertTrue(confirmBreaker.waitForExistence(timeout: 4))
         confirmBreaker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.descendants(matching: .any)["nine_opening_breaker_dialog"].firstMatch.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(ack.waitForExistence(timeout: 10), "Missing breaker intro")
+        snap("qa_nineball_shot_breaker_intro")
+        ack.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
         qaNineBallWaitOrientation(landscape: true)
         let ball1 = app.buttons["nine_shot_ball_1"]
@@ -5042,13 +5043,12 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(qaTapID("nine_ball_shot_size_9"))
         XCTAssertTrue(tapStart())
 
-        // 开球杆说明 → 首局开球人选择
+        // 首局开球人选择 → 开球杆说明
         let ack = app.buttons["nine_ball_breaker_intro_ack"]
-        XCTAssertTrue(ack.waitForExistence(timeout: 10), "Missing breaker intro")
-        ack.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
         // 等弹窗存在、设备方向稳定为横屏、动画结束后再多等 1.8s 再截图
         XCTAssertTrue(qaWait("nine_opening_breaker_dialog", timeout: 8), "Missing opener dialog")
+        XCTAssertFalse(ack.exists)
         qaNineBallWaitOrientation(landscape: true)
         RunLoop.current.run(until: Date().addingTimeInterval(1.8))
         snap("shot-opener")
@@ -5069,6 +5069,8 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(confirmBreaker.waitForExistence(timeout: 4))
         confirmBreaker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.descendants(matching: .any)["nine_opening_breaker_dialog"].firstMatch.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(ack.waitForExistence(timeout: 10), "Missing breaker intro")
+        ack.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
         // 选球（1 号）→ 三按钮底部行（犯规 / 确认本杆 / 取消）
         let ball1 = app.buttons["nine_shot_ball_1"]
@@ -5153,9 +5155,9 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(tapStart())
 
         let ack = app.buttons["nine_ball_breaker_intro_ack"]
+        qaNineBallWaitOpeningBreakerAndConfirm()
         XCTAssertTrue(ack.waitForExistence(timeout: 10), "Missing breaker intro")
         ack.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        qaNineBallWaitOpeningBreakerAndConfirm()
         qaNineBallWaitOrientation(landscape: true)
 
         let ball9 = app.buttons["nine_shot_ball_9"]
