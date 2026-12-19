@@ -138,6 +138,23 @@ final class UnoRoomSettlementTests: XCTestCase {
         return session.pendingJournal.load(for: identity)
     }
 
+    func testMultiRoomScoreEditAndCompactionPreserveCoreBounds() throws {
+        let rules = MultiRoomRules(game: "multi_scoreboard")
+        var setup = SportsSetupResult(team1Name: "Red", team2Name: "Blue")
+        setup.playerCount = 3; setup.playerNames = ["A", "B", "C"]
+        var root = try XCTUnwrap(rules.seed(setup, at: 100))
+        root = try XCTUnwrap(rules.apply(.playerEdit(seat: 0, name: "Edited", score: 20_000), to: root, at: 101))
+        XCTAssertEqual(rules.project(root)?.scores, [9999, 0, 0])
+        XCTAssertEqual(rules.project(root)?.names.first, "Edited")
+        for n in 0..<256 {
+            root = try XCTUnwrap(rules.apply(.score(seat: 1, delta: 1), to: root, at: 102 + n))
+        }
+        XCTAssertEqual(rules.project(root)?.scores, [9999, 256, 0])
+        XCTAssertEqual(root["intentTimeline"]?.arrayValue?.count, 256)
+        XCTAssertEqual(root["replaySeedState"]?["participants"]?.arrayValue?.first?["score"]?.roomInt, 9999)
+        XCTAssertEqual(root["replaySeedState"]?["participants"]?.arrayValue?.first?["name"]?.stringValue, "Edited")
+    }
+
     func testScoreConflictsRetainEveryScoreAndDoNotOpenAnotherRound() throws {
         let (session, _, _) = try session()
         let adapter = try XCTUnwrap(NativeSpecialtyRoomCatalog.adapter(for: "multi_scoreboard")) as NativeSpecialtyAdapter

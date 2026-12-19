@@ -219,7 +219,7 @@ struct MultiRoomRules: SpecialtyRules {
         return root
     }
 
-    // Mirrors MultiParticipantReducer for all intents that can precede the retained replay window.
+    // Project the ScoreCore score/edit rules back into the original wire fields.
     private func applying(_ intent: RoomFields, state: RoomFields) -> RoomFields? {
         guard var players = state["participants"]?.arrayValue, let kind = intent["kind"]?.stringValue,
               let lo = state["minScore"]?.roomInt, let hi = state["maxScore"]?.roomInt, lo <= hi else { return nil }
@@ -235,20 +235,33 @@ struct MultiRoomRules: SpecialtyRules {
             return next
         }
         guard let id = intent["id"]?.stringValue, let i = players.firstIndex(where: { $0["id"]?.stringValue == id }),
-              var player = players[i].objectValue, let old = player["score"]?.roomInt else { return nil }
+              var player = players[i].objectValue, let old = player["score"]?.roomInt,
+              let name = player["name"]?.stringValue else { return nil }
+        let command: MultiParticipantIntent
         switch kind {
         case "AdjustScore":
             guard let delta = intent["delta"]?.roomInt else { return nil }
-            let n = old.addingReportingOverflow(delta)
-            guard !n.overflow else { return nil }
-            player["score"] = .n(min(hi,max(lo,n.partialValue)))
+            guard !old.addingReportingOverflow(delta).overflow else { return nil }
+            command = .adjustScore(id: id, delta: delta)
         case "SetScore","EditParticipant":
             guard let score = intent["score"]?.roomInt else { return nil }
-            player["score"] = .n(min(hi,max(lo,score)))
-            if let name = intent["newName"] { player["name"] = name }
-        case "RenameParticipant": guard let name = intent["newName"] else { return nil }; player["name"] = name
+            if let newName = intent["newName"] {
+                guard let value = newName.stringValue else { return nil }
+                command = .editParticipant(id: id, newName: value, score: score)
+            } else {
+                command = .setScore(id: id, score: score)
+            }
+        case "RenameParticipant":
+            guard let newName = intent["newName"]?.stringValue else { return nil }
+            command = .renameParticipant(id: id, newName: newName)
         default: return nil
         }
+        let core = MultiParticipantState(participants: [.init(id: id, name: name, score: old)],
+                                         minScore: lo, maxScore: hi)
+        let update = MultiParticipantReducer().reduce(state: core, intent: command, at: 0)
+        guard update.accepted, let participant = update.state.participants.first else { return nil }
+        player["score"] = .n(participant.score)
+        player["name"] = .string(participant.name)
         players[i] = .object(player); next["participants"] = .array(players)
         return next
     }
