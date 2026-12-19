@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Kod ditebus. Keahlian dikemas kini.";
 "membership_redeem_success_signed_out" = "Kod ditebus. Keahlian aktif pada peranti ini; log masuk untuk menyegerakkannya ke peranti anda yang lain.";
 "vip_purchasing" = "Membeli...";
+"new_year_title" = "Promosi Tahun Baharu 2027";
+"new_year_offer" = "Promosi Tahun Baharu";
+"new_year_buy" = "Beli pada harga %@";
+"new_year_remaining" = "Baki %@";
+"new_year_last_day" = "Hari terakhir";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Dapatkan VIP Sekarang";
 "vip_agreement_plain_prefix" = "Saya telah membaca dan bersetuju dengan ";
 "vip_agreement_link_separator" = " dan ";

@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Kôd je iskorišten. Članstvo ažurirano.";
 "membership_redeem_success_signed_out" = "Kôd je iskorišten. Članstvo je aktivno na ovom uređaju; prijavite se da biste ga sinkronizirali s drugim uređajima.";
 "vip_purchasing" = "Kupnja...";
+"new_year_title" = "Novogodišnja ponuda 2027.";
+"new_year_offer" = "Novogodišnja ponuda";
+"new_year_buy" = "Kupi za %@";
+"new_year_remaining" = "Preostalo vrijeme · %@";
+"new_year_last_day" = "Zadnji dan";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Preuzmite VIP sada";
 "vip_agreement_plain_prefix" = "Pročitao/la sam i prihvaćam: ";
 "vip_agreement_link_separator" = " i ";

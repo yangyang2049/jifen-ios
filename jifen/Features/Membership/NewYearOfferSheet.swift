@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// Simplified Chinese campaign, presented only for the mainland StoreKit quote.
 struct NewYearOfferSheet: View {
-    let price: String
+    let price: NewYearOfferPrice
     let signedIn: Bool
     let checkout: @MainActor @Sendable (NewYearCheckout) async -> String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
+    @Environment(\.layoutDirection) private var direction
+    @State private var contentHeight: CGFloat = 510
     @State private var agreed = false
     @State private var busy = false
     @State private var feedback: String?
@@ -17,17 +19,31 @@ struct NewYearOfferSheet: View {
         scheme == .dark ? Color(red: 1, green: 0.59, blue: 0.58) : Color(red: 0.77, green: 0.1, blue: 0.15)
     }
 
+    // Display Apple's scheduled dates, not the UTC dates of a particular storefront's rollout.
+    private var period: String {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .gmt
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        let first = formatter.string(from: NewYearLifetimeOffer.firstDay)
+        let last = formatter.string(from: NewYearLifetimeOffer.lastDay)
+        return first + " – " + last
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
                     NewYearScoreArtwork()
                         .frame(height: 157)
-                    Text(verbatim: "2027 跨年特惠")
+                    Text(NSLocalizedString("new_year_title", comment: ""))
                         .font(.title.bold())
+                        .minimumScaleFactor(0.78)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         .accessibilityAddTraits(.isHeader)
                         .padding(.top, 5)
-                    Text(verbatim: "12.25 – 01.03")
+                    Text(verbatim: period)
                         .font(.subheadline.weight(.medium).monospacedDigit())
                         .foregroundStyle(.secondary)
                         .padding(.top, 5)
@@ -42,8 +58,10 @@ struct NewYearOfferSheet: View {
                     } label: {
                         HStack {
                             if busy { ProgressView().tint(.white) }
-                            Text(NSLocalizedString("vip_buy_now", comment: ""))
+                            Text(verbatim: price.buyLabel)
                                 .font(.headline)
+                                .minimumScaleFactor(0.78)
+                                .padding(.horizontal, 12)
                         }
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 52)
@@ -72,6 +90,9 @@ struct NewYearOfferSheet: View {
                 .padding(.horizontal, 22)
                 .padding(.top, 24)
                 .padding(.bottom, 8)
+                .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { height in
+                    contentHeight = height
+                }
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(sheetBackground)
@@ -95,7 +116,7 @@ struct NewYearOfferSheet: View {
         }
         .interactiveDismissDisabled(busy)
         .presentationBackground(Color(uiColor: .systemBackground))
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(512), .large])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(max(486, contentHeight)), .large])
         .presentationDragIndicator(.visible)
         .sheet(item: $agreementPage) { page in
             NavigationStack {
@@ -132,12 +153,13 @@ struct NewYearOfferSheet: View {
             .stroke(line, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
             .frame(width: 1, height: 51)
             VStack(spacing: 2) {
-                Text(verbatim: price)
+                Text(verbatim: price.current)
                     .font(.title2.bold().monospacedDigit())
                     .foregroundStyle(accent)
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
-                Text(verbatim: NewYearLifetimeOffer.originalPrice)
+                Text(verbatim: price.regular)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                     .font(.footnote)
                     .strikethrough()
                     .foregroundStyle(.secondary)
@@ -147,8 +169,15 @@ struct NewYearOfferSheet: View {
         }
         .padding(.vertical, 12)
         .frame(minHeight: 80)
-        .background(accent.opacity(0.05), in: NewYearTicket())
-        .overlay(NewYearTicket().stroke(line, lineWidth: 1))
+        .background {
+            let shape = NewYearTicket(rtl: direction == .rightToLeft)
+            // The path already accounts for layout direction. Keep fill and stroke in one coordinate system.
+            ZStack {
+                shape.fill(accent.opacity(0.05))
+                shape.stroke(line, lineWidth: 1)
+            }
+            .environment(\.layoutDirection, .leftToRight)
+        }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("new_year_2027_ticket")
     }
@@ -159,6 +188,7 @@ struct NewYearOfferSheet: View {
             var user = AttributedString(NSLocalizedString("vip_user_agreement_link", comment: ""))
             user.link = LegalDocuments.termsURL
             text += user
+            text += AttributedString(NSLocalizedString("vip_agreement_link_separator", comment: ""))
         }
         var member = AttributedString(NSLocalizedString("vip_membership_agreement_link", comment: ""))
         member.link = LegalDocuments.membershipAgreementURL
@@ -252,8 +282,9 @@ private struct NewYearBenefitsHeader: View {
 }
 
 private struct NewYearTicket: Shape {
+    let rtl: Bool
     func path(in rect: CGRect) -> Path {
-        let x = rect.maxX - 118
+        let x = rtl ? rect.minX + 118 : rect.maxX - 118
         var path = Path(roundedRect: rect, cornerRadius: 14)
         for y in [rect.minY, rect.maxY] {
             path = path.subtracting(Path(ellipseIn: CGRect(x: x - 6, y: y - 6, width: 12, height: 12)))
@@ -283,6 +314,11 @@ private struct NewYearScoreArtwork: View {
             let scale = min(geometry.size.width / 320, geometry.size.height / 170)
             ZStack(alignment: .topLeading) {
                 Self.phone.resizable().frame(width: 320, height: 170)
+                // Opaque captions match the two solid panels in the shared phone asset.
+                greeting("new_year_greeting_left", panel: Color(red: 1, green: 59 / 255, blue: 48 / 255))
+                    .position(x: 105, y: 54)
+                greeting("new_year_greeting_right", panel: Color(red: 0, green: 122 / 255, blue: 1))
+                    .position(x: 214, y: 54)
                 score(frame: 0).offset(x: 65, y: 69)
                 score(frame: raised || reduceMotion ? 2 : 1).offset(x: 174, y: 69)
                 Self.star.resizable().frame(width: 14, height: 14).position(x: 28, y: 39)
@@ -292,12 +328,23 @@ private struct NewYearScoreArtwork: View {
             .scaleEffect(scale)
             .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
         }
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
         .allowsHitTesting(false)
         .onAppear {
             guard !reduceMotion else { return }
             withAnimation(.easeOut(duration: 0.52).delay(0.42)) { raised = true }
         }
+    }
+
+    private func greeting(_ key: String, panel: Color) -> some View {
+        Text(verbatim: NSLocalizedString(key, comment: ""))
+            .font(.system(size: 16, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.64)
+            .frame(width: 99, height: 24)
+            .background(panel)
     }
 
     private func score(frame: CGFloat) -> some View {

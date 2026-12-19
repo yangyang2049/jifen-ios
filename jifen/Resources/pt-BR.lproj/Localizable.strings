@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Código resgatado. Assinatura atualizada.";
 "membership_redeem_success_signed_out" = "Código resgatado. A assinatura está ativa neste dispositivo; faça login para sincronizá-la com os outros dispositivos.";
 "vip_purchasing" = "Comprando...";
+"new_year_title" = "Oferta de Ano Novo 2027";
+"new_year_offer" = "Oferta de Ano Novo";
+"new_year_buy" = "Comprar por %@";
+"new_year_remaining" = "Restam %@";
+"new_year_last_day" = "Último dia";
+"new_year_greeting_left" = "Feliz";
+"new_year_greeting_right" = "Ano Novo";
 "vip_buy_now" = "Assinar VIP agora";
 "vip_agreement_plain_prefix" = "Li e concordo com: ";
 "vip_agreement_link_separator" = " e ";

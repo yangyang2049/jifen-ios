@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "কোড রিডিম করা হয়েছে। সদস্যপদ আপডেট করা হয়েছে।";
 "membership_redeem_success_signed_out" = "কোড রিডিম করা হয়েছে। সদস্যপদ এই ডিভাইসে সক্রিয় আছে; আপনার অন্যান্য ডিভাইসে সিঙ্ক করতে সাইন ইন করুন।";
 "vip_purchasing" = "ক্রয় করা হচ্ছে...";
+"new_year_title" = "নববর্ষের অফার ২০২৭";
+"new_year_offer" = "নববর্ষের অফার";
+"new_year_buy" = "%@ দিয়ে কিনুন";
+"new_year_remaining" = "বাকি %@";
+"new_year_last_day" = "শেষ দিন";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "এখনই VIP পান";
 "vip_agreement_plain_prefix" = "আমি পড়েছি এবং সম্মত: ";
 "vip_agreement_link_separator" = " এবং ";

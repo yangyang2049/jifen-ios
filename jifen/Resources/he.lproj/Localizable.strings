@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "הקוד מומש. המינוי עודכן.";
 "membership_redeem_success_signed_out" = "הקוד מומש. המינוי פעיל במכשיר הזה; יש להיכנס כדי לסנכרן אותו למכשירים האחרים.";
 "vip_purchasing" = "רוכש...";
+"new_year_title" = "מבצע לשנה החדשה 2027";
+"new_year_offer" = "מבצע לשנה החדשה";
+"new_year_buy" = "רכישה ב־%@";
+"new_year_remaining" = "נותרו %@";
+"new_year_last_day" = "יום אחרון";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "קבל VIP עכשיו";
 "vip_agreement_plain_prefix" = "קראתי ואני מסכים/ה: ";
 "vip_agreement_link_separator" = " ו";

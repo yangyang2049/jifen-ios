@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Koda unovčena. Članstvo posodobljeno.";
 "membership_redeem_success_signed_out" = "Koda unovčena. Članstvo je aktivno v tej napravi; se prijavite, da ga sinhronizirate z drugimi napravami.";
 "vip_purchasing" = "Nakup ...";
+"new_year_title" = "Novoletna ponudba 2027";
+"new_year_offer" = "Novoletna ponudba";
+"new_year_buy" = "Kupi za %@";
+"new_year_remaining" = "Preostali čas · %@";
+"new_year_last_day" = "Zadnji dan";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Pridobite VIP zdaj";
 "vip_agreement_plain_prefix" = "Prebral(a) sem in sprejemam: ";
 "vip_agreement_link_separator" = " in ";

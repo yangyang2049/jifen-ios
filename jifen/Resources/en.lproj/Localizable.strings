@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Code redeemed. Membership updated.";
 "membership_redeem_success_signed_out" = "Code redeemed. Membership is active on this device; sign in to sync it to your other devices.";
 "vip_purchasing" = "Purchasing...";
+"new_year_title" = "New Year Sale 2027";
+"new_year_offer" = "New Year Sale";
+"new_year_buy" = "Buy for %@";
+"new_year_remaining" = "%@ left";
+"new_year_last_day" = "Last day";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Get VIP Now";
 "vip_agreement_plain_prefix" = "I have read and agree to the ";
 "vip_agreement_link_separator" = " and ";

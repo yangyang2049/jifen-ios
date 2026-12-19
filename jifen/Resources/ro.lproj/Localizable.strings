@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Cod folosit. Abonament actualizat.";
 "membership_redeem_success_signed_out" = "Cod folosit. Abonamentul este activ pe acest dispozitiv; conectează-te pentru a-l sincroniza cu celelalte dispozitive.";
 "vip_purchasing" = "Se achiziționează...";
+"new_year_title" = "Ofertă de Anul Nou 2027";
+"new_year_offer" = "Ofertă de Anul Nou";
+"new_year_buy" = "Cumpără cu %@";
+"new_year_remaining" = "Au mai rămas %@";
+"new_year_last_day" = "Ultima zi";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Obține VIP acum";
 "vip_agreement_plain_prefix" = "Am citit și accept: ";
 "vip_agreement_link_separator" = " și ";

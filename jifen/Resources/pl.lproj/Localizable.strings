@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Kod wykorzystany. Członkostwo zaktualizowane.";
 "membership_redeem_success_signed_out" = "Kod wykorzystany. Członkostwo jest aktywne na tym urządzeniu; zaloguj się, aby zsynchronizować je z innymi urządzeniami.";
 "vip_purchasing" = "Kupowanie...";
+"new_year_title" = "Oferta noworoczna 2027";
+"new_year_offer" = "Oferta noworoczna";
+"new_year_buy" = "Kup za %@";
+"new_year_remaining" = "Pozostały czas · %@";
+"new_year_last_day" = "Ostatni dzień";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Zdobądź VIP teraz";
 "vip_agreement_plain_prefix" = "Potwierdzam zapoznanie się i akceptuję: ";
 "vip_agreement_link_separator" = " i ";

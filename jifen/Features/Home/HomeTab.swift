@@ -1258,7 +1258,7 @@ struct HomeTab: View {
     }
 
     private var canPresentWeekendMembership: Bool {
-        canPresentHomeCampaign && !NewYearLifetimeOffer.isWithinWindow(at: Date())
+        canPresentHomeCampaign && !NewYearLifetimeOffer.isWithinWindow(at: Date(), storefront: "CHN")
     }
 
     private var canPresentHomeCampaign: Bool {

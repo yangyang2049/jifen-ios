@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Ο κωδικός εξαργυρώθηκε. Η ιδιότητα μέλους ενημερώθηκε.";
 "membership_redeem_success_signed_out" = "Ο κωδικός εξαργυρώθηκε. Η συνδρομή είναι ενεργή σε αυτήν τη συσκευή. Συνδεθείτε για να το συγχρονίσετε με τις άλλες συσκευές σας.";
 "vip_purchasing" = "Αγορά...";
+"new_year_title" = "Πρωτοχρονιάτικη προσφορά 2027";
+"new_year_offer" = "Προσφορά Πρωτοχρονιάς";
+"new_year_buy" = "Αγορά με %@";
+"new_year_remaining" = "Απομένουν %@";
+"new_year_last_day" = "Τελευταία ημέρα";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Λήψη VIP τώρα";
 "vip_agreement_plain_prefix" = "Έχω διαβάσει και αποδέχομαι: ";
 "vip_agreement_link_separator" = " και ";

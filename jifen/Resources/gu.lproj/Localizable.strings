@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "કોડ રિડીમ કર્યો. સભ્યપદ અપડેટ કર્યું.";
 "membership_redeem_success_signed_out" = "કોડ રિડીમ કર્યો. આ ઉપકરણ પર સભ્યપદ સક્રિય છે; તેને તમારા અન્ય ઉપકરણો સાથે સમન્વયિત કરવા માટે સાઇન ઇન કરો.";
 "vip_purchasing" = "ખરીદી...";
+"new_year_title" = "નવા વર્ષની ઑફર 2027";
+"new_year_offer" = "નવા વર્ષની ઑફર";
+"new_year_buy" = "%@માં ખરીદો";
+"new_year_remaining" = "%@ બાકી";
+"new_year_last_day" = "છેલ્લો દિવસ";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "હમણાં VIP મેળવો";
 "vip_agreement_plain_prefix" = "મેં વાંચ્યું છે અને સંમત છું: ";
 "vip_agreement_link_separator" = " અને ";

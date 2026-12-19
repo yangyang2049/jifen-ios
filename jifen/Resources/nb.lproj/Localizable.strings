@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Kode innløst. Medlemskapet er oppdatert.";
 "membership_redeem_success_signed_out" = "Kode innløst. Medlemskap er aktivt på denne enheten; logg på for å synkronisere den til de andre enhetene dine.";
 "vip_purchasing" = "Kjøper...";
+"new_year_title" = "Nyttårstilbud 2027";
+"new_year_offer" = "Nyttårstilbud";
+"new_year_buy" = "Kjøp for %@";
+"new_year_remaining" = "%@ igjen";
+"new_year_last_day" = "Siste dag";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Få VIP nå";
 "vip_agreement_plain_prefix" = "Jeg har lest og godtar ";
 "vip_agreement_link_separator" = " og ";

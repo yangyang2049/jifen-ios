@@ -16,7 +16,7 @@ nonisolated enum NewYearHomePlacement: Equatable {
 struct NewYearOfferPresenter: View {
     let homeAvailable: Bool
     @Binding var isPresenting: Bool
-    let price: String?
+    let price: NewYearOfferPrice?
     let signedIn: Bool
     let checkout: @MainActor @Sendable (NewYearCheckout) async -> String?
     @AppStorage("new_year_2027_popup_shown") private var seen = false
@@ -24,15 +24,14 @@ struct NewYearOfferPresenter: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
-            let days = NewYearLifetimeOffer.remainingDays(at: context.date)
-            let valid = price != nil && NewYearLifetimeOffer.isWithinWindow(at: context.date)
+            let valid = price?.window.contains(context.date) == true
             let placement = NewYearHomePlacement.resolve(
                 available: homeAvailable && valid, presented: isPresenting, seen: seen
             )
             VStack(spacing: 0) {
                 if placement == .banner, let price {
                     Button(action: present) {
-                        NewYearMembershipLabel(home: true, price: price, days: days)
+                        NewYearMembershipLabel(home: true, price: price, date: context.date)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("new_year_2027_banner")
@@ -40,6 +39,9 @@ struct NewYearOfferPresenter: View {
             }
             .onChange(of: placement, initial: true) { _, next in
                 if next == .automatic { present() }
+            }
+            .onChange(of: price?.storefront) { previous, current in
+                if previous != nil && previous != current { showSheet = false }
             }
             .onChange(of: valid) { _, available in
                 if !available { showSheet = false }

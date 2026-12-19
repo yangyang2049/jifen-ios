@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Kode telah ditebus. Keanggotaan diperbarui.";
 "membership_redeem_success_signed_out" = "Kode telah ditebus. Keanggotaan aktif di perangkat ini; masuk untuk menyinkronkannya ke perangkat Anda yang lain.";
 "vip_purchasing" = "Membeli...";
+"new_year_title" = "Promo Tahun Baru 2027";
+"new_year_offer" = "Promo Tahun Baru";
+"new_year_buy" = "Beli seharga %@";
+"new_year_remaining" = "Tersisa %@";
+"new_year_last_day" = "Hari terakhir";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Dapatkan VIP Sekarang";
 "vip_agreement_plain_prefix" = "Saya telah membaca dan menyetujui ";
 "vip_agreement_link_separator" = " dan ";

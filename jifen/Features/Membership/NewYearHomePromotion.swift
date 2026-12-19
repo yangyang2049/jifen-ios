@@ -7,7 +7,7 @@ struct NewYearHomePromotion: View {
     @Binding var isPresenting: Bool
     @Environment(SessionStore.self) private var session
     @State private var manager = StoreKitPurchaseManager.shared
-    @State private var product: Product?
+    @State private var quote: NewYearLifetimeOffer.Quote?
     @State private var checkoutActive = false
     @State private var completed = false
 
@@ -22,12 +22,13 @@ struct NewYearHomePromotion: View {
     var body: some View {
         NewYearOfferPresenter(
             homeAvailable: homeAvailable, isPresenting: $isPresenting,
-            price: eligible || checkoutActive ? product?.displayPrice : nil,
+            price: eligible || checkoutActive ? quote?.price : nil,
             signedIn: session.isAuthenticated, checkout: { await checkout($0) }
         )
-        .modifier(MembershipQuoteRefresh(enabled: homeAvailable && eligible && !checkoutActive) {
-            guard NewYearLifetimeOffer.available(at: .now), AppFeatureFlags.accountFeaturesEnabled else {
-                product = nil
+        .modifier(MembershipQuoteRefresh(enabled: homeAvailable && eligible && !checkoutActive) { store in
+            if store != quote?.price.storefront { quote = nil }
+            guard NewYearLifetimeOffer.isWithinWindow(at: .now, storefront: store), AppFeatureFlags.accountFeaturesEnabled else {
+                quote = nil
                 return
             }
             let account = session.user?.id
@@ -35,26 +36,26 @@ struct NewYearHomePromotion: View {
             guard !Task.isCancelled, eligible else { return }
             if session.isAuthenticated {
                 guard await session.reloadProfile() else {
-                    if !Task.isCancelled { product = nil }
+                    if !Task.isCancelled { quote = nil }
                     return
                 }
             }
             guard !Task.isCancelled, eligible, account == session.user?.id else { return }
-            let quote = await NewYearLifetimeOffer.loadProduct()
+            let refreshed = await NewYearLifetimeOffer.loadQuote(storefront: store)
             guard !Task.isCancelled, eligible, account == session.user?.id else { return }
-            product = quote
+            quote = refreshed
         })
         .onChange(of: session.user?.id) { _, _ in
-            product = nil
+            quote = nil
             completed = false
         }
         .onChange(of: eligible) { _, allowed in
-            if !allowed && !checkoutActive { product = nil }
+            if !allowed && !checkoutActive { quote = nil }
         }
     }
 
     private func checkout(_ action: NewYearCheckout) async -> String? {
-        guard !checkoutActive, eligible, let product else { return nil }
+        guard !checkoutActive, eligible, let quote else { return nil }
         checkoutActive = true
         defer { checkoutActive = false }
         switch action {
@@ -62,15 +63,15 @@ struct NewYearHomePromotion: View {
             await manager.restorePurchases()
         case .purchase:
             let storefront = await StoreKit.Storefront.current?.countryCode
-            guard eligible, NewYearLifetimeOffer.matches(product, storefront: storefront) else {
-                self.product = nil
+            guard eligible, NewYearLifetimeOffer.price(for: quote.product, storefront: storefront) == quote.price else {
+                self.quote = nil
                 return nil
             }
-            await manager.purchase(product)
+            await manager.purchase(quote.product, quotedStorefront: quote.price.storefront)
         }
         if session.isVIP || (action == .purchase && manager.state == .succeeded) {
             completed = true
-            self.product = nil
+            self.quote = nil
             return nil
         }
         if manager.state == .cancelled { return nil }

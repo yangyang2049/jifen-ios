@@ -166,7 +166,7 @@ struct WeekendMembershipEntry: View {
         return session.canReceiveMembershipOffer && AppStore.canMakePayments && !purchaseIsInProgress
             && WeekendMembershipCampaign.isReturningLaunch && hasPlayed
             && WeekendMembershipCampaign.usesSimplifiedChinese
-            && !NewYearLifetimeOffer.isWithinWindow(at: WeekendMembershipCampaign.now)
+            && !NewYearLifetimeOffer.isWithinWindow(at: WeekendMembershipCampaign.now, storefront: "CHN")
             && WeekendMembershipCampaign.canPresent(at: WeekendMembershipCampaign.now)
     }
 
@@ -383,7 +383,7 @@ struct WeekendMembershipEntry: View {
                 storefront: await StoreKit.Storefront.current?.countryCode, currency: package.storeProduct.currencyCode
               ),
               session.canReceiveMembershipOffer,
-              !NewYearLifetimeOffer.isWithinWindow(at: WeekendMembershipCampaign.now),
+              !NewYearLifetimeOffer.isWithinWindow(at: WeekendMembershipCampaign.now, storefront: "CHN"),
               manager.state != .pending
         else { return (false, CampaignPurchaseError.unavailable) }
         await manager.purchase(product)

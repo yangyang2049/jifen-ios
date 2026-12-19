@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Код активовано. Членство оновлено.";
 "membership_redeem_success_signed_out" = "Код активовано. Членство діє на цьому пристрої; увійдіть, щоб синхронізувати його з іншими пристроями.";
 "vip_purchasing" = "Триває покупка…";
+"new_year_title" = "Новорічна акція 2027";
+"new_year_offer" = "Новорічна акція";
+"new_year_buy" = "Купити за %@";
+"new_year_remaining" = "До кінця акції · %@";
+"new_year_last_day" = "Останній день";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Отримати VIP зараз";
 "vip_agreement_plain_prefix" = "Я прочитав(-ла) і погоджуюся: ";
 "vip_agreement_link_separator" = " та ";

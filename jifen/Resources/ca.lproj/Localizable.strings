@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Codi bescanviat. Subscripció actualitzada.";
 "membership_redeem_success_signed_out" = "Codi bescanviat. La subscripció està activa en aquest dispositiu; inicia la sessió per sincronitzar-la amb els altres.";
 "vip_purchasing" = "S'està comprant...";
+"new_year_title" = "Oferta de Cap d’Any 2027";
+"new_year_offer" = "Oferta de Cap d’Any";
+"new_year_buy" = "Compra per %@";
+"new_year_remaining" = "Queden %@";
+"new_year_last_day" = "Últim dia";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Obtén VIP ara";
 "vip_agreement_plain_prefix" = "He llegit i accepto: ";
 "vip_agreement_link_separator" = " i ";

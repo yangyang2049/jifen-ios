@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Код активирован. Подписка обновлена.";
 "membership_redeem_success_signed_out" = "Код активирован. Подписка действует на этом устройстве; войдите, чтобы синхронизировать её с другими устройствами.";
 "vip_purchasing" = "Покупка...";
+"new_year_title" = "Новогодняя акция 2027";
+"new_year_offer" = "Новогодняя акция";
+"new_year_buy" = "Купить за %@";
+"new_year_remaining" = "До конца акции · %@";
+"new_year_last_day" = "Последний день";
+"new_year_greeting_left" = "С Новым";
+"new_year_greeting_right" = "годом!";
 "vip_buy_now" = "Получить VIP";
 "vip_agreement_plain_prefix" = "Я прочитал(-а) и принимаю: ";
 "vip_agreement_link_separator" = " и ";

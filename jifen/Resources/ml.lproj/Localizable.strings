@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "കോഡ് റിഡീം ചെയ്തു. അംഗത്വം അപ്ഡേറ്റ് ചെയ്തു.";
 "membership_redeem_success_signed_out" = "കോഡ് റിഡീം ചെയ്തു. ഈ ഉപകരണത്തിൽ അംഗത്വം സജീവമാണ്; നിങ്ങളുടെ മറ്റ് ഉപകരണങ്ങളിലേക്ക് ഇത് സമന്വയിപ്പിക്കാൻ സൈൻ ഇൻ ചെയ്യുക.";
 "vip_purchasing" = "വാങ്ങുന്നു...";
+"new_year_title" = "പുതുവത്സര ഓഫർ 2027";
+"new_year_offer" = "പുതുവത്സര ഓഫർ";
+"new_year_buy" = "%@ നൽകി വാങ്ങുക";
+"new_year_remaining" = "%@ ബാക്കി";
+"new_year_last_day" = "അവസാന ദിവസം";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "ഇപ്പോൾ VIP നേടൂ";
 "vip_agreement_plain_prefix" = "ഇനിപ്പറയുന്നവ വായിച്ച് അംഗീകരിക്കുന്നു: ";
 "vip_agreement_link_separator" = " ഒപ്പം ";

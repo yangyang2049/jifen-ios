@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "コードを適用しました。会員情報を更新しました。";
 "membership_redeem_success_signed_out" = "コードを適用しました。このデバイスでは会員特典が有効です。他のデバイスと同期するにはサインインしてください。";
 "vip_purchasing" = "購入中…";
+"new_year_title" = "2027年 新春セール";
+"new_year_offer" = "新春セール";
+"new_year_buy" = "%@で購入";
+"new_year_remaining" = "残り%@";
+"new_year_last_day" = "本日最終日";
+"new_year_greeting_left" = "謹賀";
+"new_year_greeting_right" = "新年";
 "vip_buy_now" = "今すぐVIPになる";
 "vip_agreement_plain_prefix" = "以下を読み、同意します：";
 "vip_agreement_link_separator" = "および";

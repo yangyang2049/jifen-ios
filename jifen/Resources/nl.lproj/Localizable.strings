@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Code ingewisseld. Lidmaatschap bijgewerkt.";
 "membership_redeem_success_signed_out" = "Code ingewisseld. Het lidmaatschap is actief op dit apparaat; Meld u aan om het met uw andere apparaten te synchroniseren.";
 "vip_purchasing" = "Bezig met aankopen...";
+"new_year_title" = "Nieuwjaarsaanbieding 2027";
+"new_year_offer" = "Nieuwjaarsaanbieding";
+"new_year_buy" = "Koop voor %@";
+"new_year_remaining" = "Nog %@";
+"new_year_last_day" = "Laatste dag";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Nu VIP kopen";
 "vip_agreement_plain_prefix" = "Ik ga akkoord met de ";
 "vip_agreement_link_separator" = " en ";

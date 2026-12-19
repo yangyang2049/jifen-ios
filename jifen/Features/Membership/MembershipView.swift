@@ -31,108 +31,36 @@ nonisolated enum MembershipSummarySourcePolicy {
     }
 }
 
-@MainActor
-enum NewYearLifetimeOffer {
-    static let originalPrice = "¥48"
-    static let red = Color(red: 211 / 255, green: 47 / 255, blue: 47 / 255)
-    static let start = ISO8601DateFormatter().date(from: "2026-12-25T00:00:00+08:00")!
-    static let end = ISO8601DateFormatter().date(from: "2027-01-04T00:00:00+08:00")!
-
-    static func isWithinWindow(at date: Date) -> Bool {
-        date >= start && date < end
-    }
-
-    static func available(at date: Date) -> Bool {
-        isWithinWindow(at: date) && WeekendMembershipCampaign.usesSimplifiedChinese
-    }
-
-    static func priceEligible(productID: String, storefront: String?, currencyCode: String, price: Decimal) -> Bool {
-        productID == StoreKitPurchaseManager.lifetimeProductID && price == 20 &&
-            MembershipStoreQuote.isMainlandPromotion(storefront: storefront, currency: currencyCode)
-    }
-
-    static func matches(_ product: Product, storefront: String?, at date: Date = Date()) -> Bool {
-        available(at: date) && MembershipStoreQuote.isValid(product, storefront: storefront) && priceEligible(
-            productID: product.id,
-            storefront: storefront,
-            currencyCode: product.priceFormatStyle.currencyCode,
-            price: product.price
-        )
-    }
-
-    static func loadProduct() async -> Product? {
-        guard AppFeatureFlags.accountFeaturesEnabled, available(at: .now), AppStore.canMakePayments,
-              await StoreKit.Storefront.current?.countryCode == "CHN",
-              let product = try? await Product.products(for: [StoreKitPurchaseManager.lifetimeProductID]).first,
-              await StoreKit.Storefront.current?.countryCode == "CHN", !Task.isCancelled,
-              matches(product, storefront: "CHN") else { return nil }
-        return product
-    }
-
-    static func remainingDays(at date: Date) -> Int {
-        Int(ceil(end.timeIntervalSince(date) / 86400))
-    }
-}
-
-/// Re-read StoreKit on foregrounding, a store switch, or either campaign boundary.
-struct MembershipQuoteRefresh: ViewModifier {
-    @Environment(\.scenePhase) private var phase
-    let enabled: Bool
-    let refresh: @MainActor () async -> Void
-
-    func body(content: Content) -> some View {
-        let active = enabled && phase == .active
-        content
-            .task(id: active) {
-                guard active else { return }
-                let boundaries = [NewYearLifetimeOffer.start, NewYearLifetimeOffer.end].filter { $0 > Date() }
-                await refresh()
-                for date in boundaries {
-                    do { try await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow))) }
-                    catch { return }
-                    guard !Task.isCancelled else { return }
-                    await refresh()
-                }
-            }
-            .task(id: active) {
-                guard active else { return }
-                for await _ in StoreKit.Storefront.updates {
-                    guard !Task.isCancelled else { return }
-                    await refresh()
-                }
-            }
-    }
-}
-
 /// The settings row links to the regular plans page regardless of the Home prompt.
 struct NewYearSettingsEntry<Fallback: View>: View {
     @ViewBuilder let fallback: () -> Fallback
     @Environment(SessionStore.self) private var session
-    @State private var price: String?
+    @State private var price: NewYearOfferPrice?
 
     var body: some View {
         Group {
             if let price, session.canReceiveMembershipOffer {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
-                    if NewYearLifetimeOffer.available(at: context.date) {
-                        NewYearMembershipLabel(home: false, price: price, days: NewYearLifetimeOffer.remainingDays(at: context.date))
+                    if price.window.contains(context.date) {
+                        NewYearMembershipLabel(home: false, price: price, date: context.date)
                     } else { fallback() }
                 }
             } else { fallback() }
         }
-        .modifier(MembershipQuoteRefresh(enabled: session.canReceiveMembershipOffer) {
+        .modifier(MembershipQuoteRefresh(enabled: session.canReceiveMembershipOffer) { store in
             price = nil
-            let product = await NewYearLifetimeOffer.loadProduct()
+            let quote = await NewYearLifetimeOffer.loadQuote(storefront: store)
             guard !Task.isCancelled else { return }
-            price = product?.displayPrice
+            price = quote?.price
         })
     }
 }
 
 struct NewYearMembershipLabel: View {
     let home: Bool
-    let price: String
-    let days: Int
+    let price: NewYearOfferPrice
+    let date: Date
+    @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -143,25 +71,25 @@ struct NewYearMembershipLabel: View {
                     Text(verbatim: "27").frame(width: 24, height: 34).background(Color.blue)
                 }.font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .environment(\.layoutDirection, .leftToRight)
             }
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(verbatim: home ? "跨年特惠 · 终身买断" : "VIP 会员")
-                        .font(.system(size: home ? 14 : 16, weight: .bold)).foregroundStyle(Theme.textPrimary)
-                    if !home {
-                        Text(verbatim: "跨年特惠").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
-                            .padding(.horizontal, 7).padding(.vertical, 2).background(NewYearLifetimeOffer.red, in: Capsule())
-                    }
-                }
-                Text(verbatim: (home ? "" : "终身买断 · ") + (days == 1 ? "今日截止" : "仅剩 \(days) 天"))
+                Text(NSLocalizedString("new_year_offer", comment: ""))
+                    .font(.system(size: home ? 14 : 16, weight: .bold))
+                    .foregroundStyle(Theme.textPrimary)
+                Text(NSLocalizedString("membership_lifetime_badge", comment: "") + " · " + price.remaining(at: date, locale: locale))
                     .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
             }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             if home {
-                Text(verbatim: "\(price) 开通").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                Text(verbatim: price.current).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                    .lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
                     .padding(.horizontal, 12).frame(minHeight: 40).background(NewYearLifetimeOffer.red, in: Capsule())
             } else {
-                Text(verbatim: price).font(.system(size: 18, weight: .bold)).foregroundStyle(scheme == .dark ? Color.red : NewYearLifetimeOffer.red)
+                Text(verbatim: price.current).font(.system(size: 18, weight: .bold)).foregroundStyle(scheme == .dark ? Color.red : NewYearLifetimeOffer.red)
+                    .lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
                 Image(systemName: "chevron.right").foregroundStyle(Theme.textSecondary).font(.system(size: 14))
             }
         }
@@ -231,7 +159,7 @@ struct MembershipView: View {
                 manager: manager
             )
         )
-        .modifier(MembershipQuoteRefresh(enabled: !isVIP) {
+        .modifier(MembershipQuoteRefresh(enabled: !isVIP) { _ in
             await manager.loadProducts()
         })
         .task {
@@ -296,7 +224,7 @@ struct MembershipView: View {
     private var isVIP: Bool { session.isVIP }
 
     private var promotion: Product? {
-        manager.products.first { NewYearLifetimeOffer.matches($0, storefront: manager.productStorefront) }
+        manager.products.first { NewYearLifetimeOffer.price(for: $0, storefront: manager.productStorefront) != nil }
     }
 
     /// 非促销商品按 月 → 年 → 终身 排序。
@@ -686,7 +614,8 @@ struct MembershipView: View {
     /// 左侧标题/副标题、右侧价格，终身在价格下方显示徽标。
     private func horizontalPlanCard(_ product: Product) -> some View {
         let isSelected = selectedProduct?.id == product.id
-        let promo = promotion?.id == product.id
+        let offerPrice = NewYearLifetimeOffer.price(for: product, storefront: manager.productStorefront)
+        let promo = offerPrice != nil
         let accent = promo ? NewYearLifetimeOffer.red : Theme.accentColor
         let plan = planInfo(for: product.id)
         return Button {
@@ -695,13 +624,18 @@ struct MembershipView: View {
         } label: {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(plan.title).font(.system(size: 16, weight: .bold))
-                            .foregroundColor(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
-                        if promo {
-                            Text(verbatim: "跨年特惠").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                                .padding(.horizontal, 7).padding(.vertical, 3).background(accent, in: Capsule())
+                    let title = Text(plan.title).font(.system(size: 16, weight: .bold))
+                        .foregroundColor(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
+                    if promo {
+                        let badge = Text(NSLocalizedString("new_year_offer", comment: ""))
+                            .font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                            .padding(.horizontal, 7).padding(.vertical, 3).background(accent, in: Capsule())
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 6) { title; badge }.fixedSize()
+                            VStack(alignment: .leading, spacing: 4) { title; badge }
                         }
+                    } else {
+                        title
                     }
                     Text(plan.subtitle)
                         .font(.system(size: 11))
@@ -714,8 +648,8 @@ struct MembershipView: View {
                         .font(.system(size: 20, weight: .bold))
                         .foregroundColor(promo ? accent : (isSelected ? Theme.accentForeground : Theme.textPrimary))
                         .fixedSize()
-                    if promo {
-                        Text(verbatim: NewYearLifetimeOffer.originalPrice).strikethrough()
+                    if let offerPrice {
+                        Text(verbatim: offerPrice.regular).strikethrough()
                             .font(.system(size: 12)).foregroundColor(Theme.textSecondary)
                     } else if planKind(for: product.id) == .lifetime {
                         Text(plan.badge)
@@ -901,8 +835,8 @@ struct MembershipView: View {
                     ProgressView().tint(.white)
                     Text(NSLocalizedString("vip_purchasing", value: "购买中...", comment: ""))
                 } else {
-                    if let offer = promotion, selectedProductID == offer.id {
-                        Text(verbatim: "继续 · 终身 \(offer.displayPrice)")
+                    if let product = selectedProduct, let price = NewYearLifetimeOffer.price(for: product, storefront: manager.productStorefront) {
+                        Text(verbatim: price.buyLabel).minimumScaleFactor(0.75)
                     } else {
                         Text(NSLocalizedString("vip_buy_now", value: "立即开通", comment: ""))
                     }
@@ -1061,7 +995,7 @@ struct MembershipView: View {
         }
         agreementHint = false
         if onVerifiedPurchase != nil { FirstRunPolicy.startPurchase(product.id) }
-        await manager.purchase(product)
+        await manager.purchase(product, quotedStorefront: manager.productStorefront)
         if onVerifiedPurchase != nil, manager.state != .pending, manager.state != .succeeded {
             UserDefaults.standard.removeObject(forKey: FirstRunPolicy.pendingPurchaseKey)
         }

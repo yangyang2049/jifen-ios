@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Código canjeado. Membresía actualizada.";
 "membership_redeem_success_signed_out" = "Código canjeado. La membresía está activa en este dispositivo; inicia sesión para sincronizarla con tus otros dispositivos.";
 "vip_purchasing" = "Comprando...";
+"new_year_title" = "Oferta de Año Nuevo 2027";
+"new_year_offer" = "Oferta de Año Nuevo";
+"new_year_buy" = "Comprar por %@";
+"new_year_remaining" = "Quedan %@";
+"new_year_last_day" = "Último día";
+"new_year_greeting_left" = "¡Feliz";
+"new_year_greeting_right" = "Año Nuevo!";
 "vip_buy_now" = "Obtén VIP ahora";
 "vip_agreement_plain_prefix" = "He leído y acepto: ";
 "vip_agreement_link_separator" = " y ";

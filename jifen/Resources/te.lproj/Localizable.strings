@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "కోడ్ రీడీమ్ చేయబడింది. సభ్యత్వం నవీకరించబడింది.";
 "membership_redeem_success_signed_out" = "కోడ్ రీడీమ్ చేయబడింది. ఈ పరికరంలో సభ్యత్వం సక్రియంగా ఉంది; దీన్ని మీ ఇతర పరికరాలకు సమకాలీకరించడానికి సైన్ ఇన్ చేయండి.";
 "vip_purchasing" = "కొనుగోలు చేస్తోంది...";
+"new_year_title" = "నూతన సంవత్సర ఆఫర్ 2027";
+"new_year_offer" = "నూతన సంవత్సర ఆఫర్";
+"new_year_buy" = "%@ చెల్లించి కొనండి";
+"new_year_remaining" = "ఇంకా %@ మిగిలి ఉంది";
+"new_year_last_day" = "చివరి రోజు";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "ఇప్పుడు VIP పొందండి";
 "vip_agreement_plain_prefix" = "నేను కిందివి చదివి అంగీకరిస్తున్నాను: ";
 "vip_agreement_link_separator" = " మరియు ";

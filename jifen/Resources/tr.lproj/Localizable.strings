@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Kod kullanıldı. Üyelik güncellendi.";
 "membership_redeem_success_signed_out" = "Kod kullanıldı. Üyelik bu cihazda etkin; diğer cihazlarınızla senkronize etmek için oturum açın.";
 "vip_purchasing" = "Satın Alınıyor...";
+"new_year_title" = "2027 Yılbaşı Fırsatı";
+"new_year_offer" = "Yılbaşı Fırsatı";
+"new_year_buy" = "Satın al · %@";
+"new_year_remaining" = "Son %@";
+"new_year_last_day" = "Son gün";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "VIP'yi Hemen Alın";
 "vip_agreement_plain_prefix" = "Şunları okudum ve kabul ediyorum: ";
 "vip_agreement_link_separator" = " ve ";

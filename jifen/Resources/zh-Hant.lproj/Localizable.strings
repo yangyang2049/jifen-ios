@@ -1497,6 +1497,13 @@
 "membership_redeem_success" = "兌換成功，會員狀態已更新";
 "membership_redeem_success_signed_out" = "兌換成功，會員已在本機生效；登入後可同步到你的其他裝置";
 "vip_purchasing" = "購買中...";
+"new_year_title" = "2027 跨年優惠";
+"new_year_offer" = "跨年優惠";
+"new_year_buy" = "立即開通 · %@";
+"new_year_remaining" = "僅剩 %@";
+"new_year_last_day" = "最後一天";
+"new_year_greeting_left" = "新年";
+"new_year_greeting_right" = "快樂";
 "vip_buy_now" = "立即開通";
 "vip_agreement_plain_prefix" = "已閱讀並同意";
 "vip_agreement_link_separator" = "";

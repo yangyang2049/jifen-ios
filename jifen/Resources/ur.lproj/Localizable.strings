@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "کوڈ استعمال ہو گیا۔ رکنیت تازہ کر دی گئی۔";
 "membership_redeem_success_signed_out" = "کوڈ استعمال ہو گیا۔ رکنیت اس آلے پر فعال ہے؛ اسے دوسرے آلات پر مطابقت پذیر کرنے کے لیے سائن ان کریں۔";
 "vip_purchasing" = "خریداری جاری ہے…";
+"new_year_title" = "نئے سال کی پیشکش 2027";
+"new_year_offer" = "نئے سال کی پیشکش";
+"new_year_buy" = "%@ میں خریدیں";
+"new_year_remaining" = "%@ باقی";
+"new_year_last_day" = "آخری دن";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "ابھی VIP حاصل کریں۔";
 "vip_agreement_plain_prefix" = "میں نے پڑھ لیا ہے اور متفق ہوں: ";
 "vip_agreement_link_separator" = " اور ";

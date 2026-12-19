@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "تم استرداد الرمز وتحديث العضوية.";
 "membership_redeem_success_signed_out" = "تم استرداد الرمز. العضوية نشطة على هذا الجهاز؛ سجّل الدخول لمزامنتها مع أجهزتك الأخرى.";
 "vip_purchasing" = "شراء...";
+"new_year_title" = "عرض رأس السنة 2027";
+"new_year_offer" = "عرض رأس السنة";
+"new_year_buy" = "شراء بسعر %@";
+"new_year_remaining" = "المتبقي %@";
+"new_year_last_day" = "اليوم الأخير";
+"new_year_greeting_left" = "سعيد";
+"new_year_greeting_right" = "عام جديد";
 "vip_buy_now" = "احصل على VIP الآن";
 "vip_agreement_plain_prefix" = "لقد قرأت وأوافق على: ";
 "vip_agreement_link_separator" = " و";

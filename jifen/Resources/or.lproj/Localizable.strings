@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "କୋଡ୍ ରିଡିମ୍ ହେଲା. ସଦସ୍ୟତା ଅଦ୍ୟତନ ହେଲା.";
 "membership_redeem_success_signed_out" = "କୋଡ୍ ରିଡିମ୍ ହେଲା. ଏହି ଉପକରଣରେ ସଦସ୍ୟତା ସକ୍ରିୟ ଅଛି; ଅନ୍ୟ ଉପକରଣଗୁଡ଼ିକୁ ସିଙ୍କ୍ କରିବା ପାଇଁ ସାଇନ୍-ଇନ୍ କରନ୍ତୁ.";
 "vip_purchasing" = "କ୍ରୟ ...";
+"new_year_title" = "ନୂଆ ବର୍ଷ ଅଫର୍ 2027";
+"new_year_offer" = "ନୂଆ ବର୍ଷ ଅଫର୍";
+"new_year_buy" = "%@ ଦେଇ କିଣନ୍ତୁ";
+"new_year_remaining" = "%@ ବାକି";
+"new_year_last_day" = "ଶେଷ ଦିନ";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "ବର୍ତ୍ତମାନ VIP ପାଆନ୍ତୁ";
 "vip_agreement_plain_prefix" = "ମୁଁ ନିମ୍ନଲିଖିତ ପଢ଼ି ସହମତ ଅଛି: ";
 "vip_agreement_link_separator" = " ଏବଂ ";

@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "โค้ดที่แลกแล้วอัพเดตสถานะสมาชิกแล้ว";
 "membership_redeem_success_signed_out" = "โค้ดที่แลกแล้วการเป็นสมาชิกเปิดใช้งานบนอุปกรณ์นี้ลงชื่อเข้าใช้เพื่อซิงค์กับอุปกรณ์อื่นๆ ของคุณ";
 "vip_purchasing" = "กำลังจัดซื้อ...";
+"new_year_title" = "โปรโมชันปีใหม่ 2027";
+"new_year_offer" = "โปรโมชันปีใหม่";
+"new_year_buy" = "ซื้อในราคา %@";
+"new_year_remaining" = "เหลืออีก %@";
+"new_year_last_day" = "วันสุดท้าย";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "รับ VIP ทันที";
 "vip_agreement_plain_prefix" = "ฉันได้อ่านและยอมรับ ";
 "vip_agreement_link_separator" = " และ ";

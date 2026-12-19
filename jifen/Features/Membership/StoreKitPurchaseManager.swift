@@ -40,9 +40,10 @@ nonisolated enum MembershipStoreQuote {
                 price: product.price, displayPrice: product.displayPrice)
     }
 
-    static func currentProduct(matching quote: Product) async throws -> Product? {
+    static func currentProduct(matching quote: Product, quotedStorefront: String? = nil) async throws -> Product? {
         let storefront = await StoreKit.Storefront.current?.countryCode
-        guard isValid(quote, storefront: storefront),
+        guard quotedStorefront == nil || quotedStorefront == storefront,
+              isValid(quote, storefront: storefront),
               let current = try await Product.products(for: [quote.id]).first(where: { $0.id == quote.id }),
               await StoreKit.Storefront.current?.countryCode == storefront,
               isValid(current, storefront: storefront),
@@ -216,10 +217,14 @@ final class StoreKitPurchaseManager: PurchaseProviding {
     }
 
     func purchase(_ quote: Product) async {
+        await purchase(quote, quotedStorefront: nil)
+    }
+
+    func purchase(_ quote: Product, quotedStorefront: String?) async {
         // Never replace an expired promotion or a cached paywall price with a different charge.
         let account = SessionStore.shared.user?.id
         state = .purchasing(quote.id)
-        guard let product = try? await MembershipStoreQuote.currentProduct(matching: quote) else {
+        guard let product = try? await MembershipStoreQuote.currentProduct(matching: quote, quotedStorefront: quotedStorefront) else {
             state = .idle
             if !Task.isCancelled { await loadProducts() }
             fail(NSLocalizedString("membership_load_empty", value: "暂时无法购买，请稍后再试", comment: ""))

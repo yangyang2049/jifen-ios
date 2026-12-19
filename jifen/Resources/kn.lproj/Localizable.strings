@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "ಕೋಡ್ ರಿಡೀಮ್ ಮಾಡಲಾಗಿದೆ. ಸದಸ್ಯತ್ವವನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ.";
 "membership_redeem_success_signed_out" = "ಕೋಡ್ ರಿಡೀಮ್ ಮಾಡಲಾಗಿದೆ. ಈ ಸಾಧನದಲ್ಲಿ ಸದಸ್ಯತ್ವ ಸಕ್ರಿಯವಾಗಿದೆ; ಅದನ್ನು ನಿಮ್ಮ ಇತರ ಸಾಧನಗಳಿಗೆ ಸಿಂಕ್ ಮಾಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ.";
 "vip_purchasing" = "ಖರೀದಿ...";
+"new_year_title" = "ಹೊಸ ವರ್ಷದ ಕೊಡುಗೆ 2027";
+"new_year_offer" = "ಹೊಸ ವರ್ಷದ ಕೊಡುಗೆ";
+"new_year_buy" = "%@ ನೀಡಿ ಖರೀದಿಸಿ";
+"new_year_remaining" = "%@ ಬಾಕಿ";
+"new_year_last_day" = "ಕೊನೆಯ ದಿನ";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "ಈಗ VIP ಪಡೆಯಿರಿ";
 "vip_agreement_plain_prefix" = "ನಾನು ಈ ಕೆಳಗಿನವುಗಳನ್ನು ಓದಿ ಒಪ್ಪುತ್ತೇನೆ: ";
 "vip_agreement_link_separator" = " ಮತ್ತು ";

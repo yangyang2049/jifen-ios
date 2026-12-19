@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "कोड भुनाया गया। सदस्यता अद्यतन की गई.";
 "membership_redeem_success_signed_out" = "कोड भुनाया गया। इस डिवाइस पर सदस्यता सक्रिय है; इसे अपने अन्य डिवाइस से सिंक करने के लिए साइन इन करें।";
 "vip_purchasing" = "खरीदारी...";
+"new_year_title" = "नववर्ष ऑफ़र 2027";
+"new_year_offer" = "नववर्ष ऑफ़र";
+"new_year_buy" = "%@ में खरीदें";
+"new_year_remaining" = "%@ बाकी";
+"new_year_last_day" = "आखिरी दिन";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "अभी VIP प्राप्त करें";
 "vip_agreement_plain_prefix" = "मैंने पढ़ा है और सहमत हूँ: ";
 "vip_agreement_link_separator" = " और ";

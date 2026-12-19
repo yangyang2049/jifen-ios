@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Kód bol uplatnený. Členstvo aktualizované.";
 "membership_redeem_success_signed_out" = "Kód bol uplatnený. Na tomto zariadení je aktívne členstvo; prihláste sa a synchronizujte ho s ostatnými zariadeniami.";
 "vip_purchasing" = "Nákup...";
+"new_year_title" = "Novoročná ponuka 2027";
+"new_year_offer" = "Novoročná ponuka";
+"new_year_buy" = "Kúpiť za %@";
+"new_year_remaining" = "Zostávajúci čas · %@";
+"new_year_last_day" = "Posledný deň";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Získajte VIP teraz";
 "vip_agreement_plain_prefix" = "Prečítal(a) som si a prijímam: ";
 "vip_agreement_link_separator" = " a ";

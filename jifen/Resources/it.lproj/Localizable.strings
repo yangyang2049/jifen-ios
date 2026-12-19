@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Codice riscattato. Iscrizione aggiornata.";
 "membership_redeem_success_signed_out" = "Codice riscattato. L'iscrizione è attiva su questo dispositivo; accedi per sincronizzarlo con gli altri tuoi dispositivi.";
 "vip_purchasing" = "Acquisto in corso...";
+"new_year_title" = "Offerta di Capodanno 2027";
+"new_year_offer" = "Offerta di Capodanno";
+"new_year_buy" = "Acquista a %@";
+"new_year_remaining" = "Ancora %@";
+"new_year_last_day" = "Ultimo giorno";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Ottieni VIP ora";
 "vip_agreement_plain_prefix" = "Ho letto e accetto: ";
 "vip_agreement_link_separator" = " e ";

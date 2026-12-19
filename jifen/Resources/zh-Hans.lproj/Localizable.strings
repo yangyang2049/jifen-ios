@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "兑换成功，会员状态已更新";
 "membership_redeem_success_signed_out" = "兑换成功，会员已在本机生效；登录后可同步到你的其他设备";
 "vip_purchasing" = "购买中...";
+"new_year_title" = "2027 跨年特惠";
+"new_year_offer" = "跨年特惠";
+"new_year_buy" = "立即开通 · %@";
+"new_year_remaining" = "仅剩 %@";
+"new_year_last_day" = "最后一天";
+"new_year_greeting_left" = "新年";
+"new_year_greeting_right" = "快乐";
 "vip_buy_now" = "立即开通";
 "vip_agreement_plain_prefix" = "已阅读并同意";
 "vip_agreement_link_separator" = "";

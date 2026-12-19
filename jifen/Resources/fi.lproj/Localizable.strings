@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Koodi lunastettu. Jäsenyys päivitetty.";
 "membership_redeem_success_signed_out" = "Koodi lunastettu. Jäsenyys on aktiivinen tällä laitteella; kirjaudu sisään synkronoidaksesi sen muiden laitteidesi kanssa.";
 "vip_purchasing" = "Ostetaan...";
+"new_year_title" = "Uudenvuoden tarjous 2027";
+"new_year_offer" = "Uudenvuoden tarjous";
+"new_year_buy" = "Osta hintaan %@";
+"new_year_remaining" = "%@ jäljellä";
+"new_year_last_day" = "Viimeinen päivä";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Hanki VIP nyt";
 "vip_agreement_plain_prefix" = "Olen lukenut ja hyväksyn: ";
 "vip_agreement_link_separator" = " ja ";

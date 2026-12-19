@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "Đã đổi mã. Đã cập nhật thành viên.";
 "membership_redeem_success_signed_out" = "Đã đổi mã. Tư cách thành viên đang hoạt động trên thiết bị này; đăng nhập để đồng bộ hóa nó với các thiết bị khác của bạn.";
 "vip_purchasing" = "Mua hàng...";
+"new_year_title" = "Ưu đãi năm mới 2027";
+"new_year_offer" = "Ưu đãi năm mới";
+"new_year_buy" = "Mua với giá %@";
+"new_year_remaining" = "Còn %@";
+"new_year_last_day" = "Ngày cuối";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "Nhận ngay VIP";
 "vip_agreement_plain_prefix" = "Tôi đã đọc và đồng ý với ";
 "vip_agreement_link_separator" = " và ";

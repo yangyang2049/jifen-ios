@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "코드를 사용했습니다. 멤버십이 업데이트되었습니다.";
 "membership_redeem_success_signed_out" = "코드를 사용했습니다. 이 기기에서 멤버십이 활성화되었습니다. 다른 기기와 동기화하려면 로그인하세요.";
 "vip_purchasing" = "구매 중...";
+"new_year_title" = "2027 새해 특가";
+"new_year_offer" = "새해 특가";
+"new_year_buy" = "%@에 구매";
+"new_year_remaining" = "%@ 남음";
+"new_year_last_day" = "마지막 날";
+"new_year_greeting_left" = "새해 복";
+"new_year_greeting_right" = "많이 받으세요";
 "vip_buy_now" = "지금 VIP 시작하기";
 "vip_agreement_plain_prefix" = "다음을 읽고 동의합니다: ";
 "vip_agreement_link_separator" = " 및 ";

@@ -1495,6 +1495,13 @@
 "membership_redeem_success" = "A kód beváltva. A tagság frissítve.";
 "membership_redeem_success_signed_out" = "A kód beváltva. A tagság aktív ezen az eszközön; jelentkezzen be, hogy szinkronizálja más eszközeivel.";
 "vip_purchasing" = "Vásárlás...";
+"new_year_title" = "Újévi ajánlat 2027";
+"new_year_offer" = "Újévi ajánlat";
+"new_year_buy" = "Vásárlás · %@";
+"new_year_remaining" = "Még %@";
+"new_year_last_day" = "Utolsó nap";
+"new_year_greeting_left" = "Happy";
+"new_year_greeting_right" = "New Year";
 "vip_buy_now" = "VIP-tagság igénylése";
 "vip_agreement_plain_prefix" = "Elolvastam és elfogadom: ";
 "vip_agreement_link_separator" = " és ";
