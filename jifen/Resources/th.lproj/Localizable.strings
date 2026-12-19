@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "ความกว้างคงที่";
 "scoreboard_font_seven_segment" = "ตัวเลข LED";
 "scoreboard_font_sports" = "กีฬา";
-"scoreboard_force_ipad_landscape" = "บังคับแนวนอนบน iPad";
+"scoreboard_force_ipad_landscape" = "หมุนกระดานคะแนนเป็นแนวนอนอัตโนมัติ";
 "scoreboard_landscape_hint_title" = "ดีกว่าในแนวนอน";
-"scoreboard_landscape_hint_message" = "ป้ายบอกคะแนนทำงานได้ดีที่สุดในแนวนอนหมุนอุปกรณ์ของคุณหรือใช้แนวนอนสำหรับกระดานคะแนนเสมอ";
-"scoreboard_landscape_hint_confirm" = "ใช้แนวนอนเสมอ";
+"scoreboard_landscape_hint_message" = "คะแนนจะใหญ่ขึ้นและอ่านง่ายขึ้นในแนวนอน คุณตั้งค่าให้เปิดกระดานคะแนนในแนวนอนเสมอได้ และปิดตัวเลือกนี้ภายหลังได้ในการตั้งค่ากระดานคะแนน";
+"scoreboard_landscape_hint_confirm" = "แนวนอนเสมอ";
+"scoreboard_landscape_hint_cancel" = "ใช้แนวเดิม";
 "scoreboard_keep_screen_on" = "เปิดหน้าจอไว้";
 "scoreboard_immersive_mode" = "โหมดดื่มด่ำ";
 "scoreboard_touch_guard" = "ทัชการ์ด";

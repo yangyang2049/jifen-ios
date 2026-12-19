@@ -2001,7 +2001,7 @@ final class MainFlowUITests: XCTestCase {
         let hint = app.descendants(matching: .any)["scoreboard_ipad_landscape_hint"]
         XCTAssertTrue(hint.waitForExistence(timeout: 8))
         XCTAssertLessThan(app.windows.firstMatch.frame.width, app.windows.firstMatch.frame.height)
-        app.buttons["取消"].tap()
+        app.buttons["保持当前方向"].tap()
         XCTAssertFalse(hint.waitForExistence(timeout: 2))
 
         let surface = app.descendants(matching: .any)["scoreboard_orientation_surface"]
@@ -2043,7 +2043,7 @@ final class MainFlowUITests: XCTestCase {
             app.descendants(matching: .any)["scoreboard_ipad_landscape_hint"]
                 .waitForExistence(timeout: 8)
         )
-        app.buttons["开启横屏"].tap()
+        app.buttons["始终横屏"].tap()
 
         let deadline = Date().addingTimeInterval(5)
         var landscapeApplied = false

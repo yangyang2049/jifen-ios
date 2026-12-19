@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Monospaziato";
 "scoreboard_font_seven_segment" = "Cifra LED";
 "scoreboard_font_sports" = "Sport";
-"scoreboard_force_ipad_landscape" = "Forza orientamento orizzontale su iPad";
+"scoreboard_force_ipad_landscape" = "Tabellone automatico in orizzontale";
 "scoreboard_landscape_hint_title" = "Meglio in orizzontale";
-"scoreboard_landscape_hint_message" = "I tabelloni segnapunti funzionano meglio in modalità orizzontale. Ruota il tuo dispositivo o utilizza sempre l'orientamento orizzontale per i tabelloni segnapunti.";
-"scoreboard_landscape_hint_confirm" = "Utilizza sempre l'orientamento orizzontale";
+"scoreboard_landscape_hint_message" = "In orizzontale i punteggi sono più grandi e leggibili. Puoi aprire sempre il tabellone in orizzontale e disattivare questa opzione in seguito nelle impostazioni del tabellone.";
+"scoreboard_landscape_hint_confirm" = "Sempre in orizzontale";
+"scoreboard_landscape_hint_cancel" = "Mantieni orientamento";
 "scoreboard_keep_screen_on" = "Mantieni lo schermo acceso";
 "scoreboard_immersive_mode" = "Modalità immersiva";
 "scoreboard_touch_guard" = "Protezione tattile";

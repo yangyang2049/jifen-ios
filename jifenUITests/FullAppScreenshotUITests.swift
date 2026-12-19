@@ -202,7 +202,7 @@ final class FullAppScreenshotUITests: XCTestCase {
             let back = app.buttons["scoreboard_back_button"].firstMatch
             XCTAssertTrue(back.waitForExistence(timeout: 8))
             if app.staticTexts["横屏体验更佳"].exists {
-                app.buttons["取消"].firstMatch.tap()
+                app.buttons["保持当前方向"].firstMatch.tap()
             }
             snap("chrome_\(id)_01_board")
             if id == "nine_ball" {
@@ -1229,7 +1229,7 @@ final class FullAppScreenshotUITests: XCTestCase {
     // MARK: - iPad 商店源图（横屏 2752×2064，en / zh-Hans 各一套）
 
     /// iPad 的卖点全在宽度上：Home 双列、记分牌按视口自缩放、记录详情限宽 920 的图表。
-    /// 统一横屏还顺带避开了"开启横屏"一次性提示——那个弹窗只在竖屏进记分牌时弹。
+    /// 统一横屏还顺带避开了"始终横屏"一次性提示——那个弹窗只在竖屏进记分牌时弹。
     /// 比分与人名沿用两个手机包同一批数据，三个包讲的是同一场球。
     func testCaptureAppStoreSourceScreenshotsEnglishIPad() {
         capturePadScreenshots(Self.englishStorePack)

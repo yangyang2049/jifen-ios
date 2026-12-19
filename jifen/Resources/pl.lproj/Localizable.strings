@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "O stałej szerokości";
 "scoreboard_font_seven_segment" = "Cyfra LED";
 "scoreboard_font_sports" = "Sport";
-"scoreboard_force_ipad_landscape" = "Wymuś orientację poziomą na iPadzie";
+"scoreboard_force_ipad_landscape" = "Automatyczny obrót tablicy do poziomu";
 "scoreboard_landscape_hint_title" = "Lepiej w poziomie";
-"scoreboard_landscape_hint_message" = "Tablice wyników najlepiej działają w orientacji poziomej. Obróć urządzenie lub ustaw tę orientację na stałe dla tablic wyników.";
+"scoreboard_landscape_hint_message" = "W poziomie wyniki są większe i bardziej czytelne. Możesz zawsze otwierać tablicę w poziomie i wyłączyć tę opcję później w ustawieniach tablicy wyników.";
 "scoreboard_landscape_hint_confirm" = "Zawsze w poziomie";
+"scoreboard_landscape_hint_cancel" = "Zachowaj orientację";
 "scoreboard_keep_screen_on" = "Pozostaw ekran włączony";
 "scoreboard_immersive_mode" = "Tryb immersyjny";
 "scoreboard_touch_guard" = "Ochrona przed przypadkowym dotykiem";

@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Monoespaçado";
 "scoreboard_font_seven_segment" = "Dígito LED";
 "scoreboard_font_sports" = "Esportes";
-"scoreboard_force_ipad_landscape" = "Forçar modo paisagem no iPad";
+"scoreboard_force_ipad_landscape" = "Girar o placar para o modo paisagem";
 "scoreboard_landscape_hint_title" = "Melhor em paisagem";
-"scoreboard_landscape_hint_message" = "Os placares funcionam melhor no modo paisagem. Gire o dispositivo ou use sempre o modo paisagem nos placares.";
-"scoreboard_landscape_hint_confirm" = "Usar sempre o modo paisagem";
+"scoreboard_landscape_hint_message" = "No modo paisagem, os pontos ficam maiores e mais fáceis de ler. Você pode abrir o placar sempre nesse modo e desativar a opção depois nas configurações do placar.";
+"scoreboard_landscape_hint_confirm" = "Sempre em paisagem";
+"scoreboard_landscape_hint_cancel" = "Manter orientação";
 "scoreboard_keep_screen_on" = "Manter a tela ligada";
 "scoreboard_immersive_mode" = "Modo imersivo";
 "scoreboard_touch_guard" = "Proteção contra toques";

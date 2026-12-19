@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "मोनोस्पेस्ड";
 "scoreboard_font_seven_segment" = "LED अंक";
 "scoreboard_font_sports" = "क्रीडा";
-"scoreboard_force_ipad_landscape" = "iPad वर लँडस्केप फोर्स करा";
+"scoreboard_force_ipad_landscape" = "स्कोअरबोर्ड आपोआप लँडस्केपमध्ये उघडा";
 "scoreboard_landscape_hint_title" = "लँडस्केपमध्ये उत्तम";
-"scoreboard_landscape_hint_message" = "स्कोअरबोर्ड लँडस्केपमध्ये सर्वोत्तम कार्य करतात. तुमचे डिव्हाइस फिरवा किंवा नेहमी स्कोअरबोर्डसाठी लँडस्केप वापरा.";
-"scoreboard_landscape_hint_confirm" = "नेहमी लँडस्केप वापरा";
+"scoreboard_landscape_hint_message" = "लँडस्केपमध्ये स्कोअर मोठा आणि स्पष्ट दिसतो. तुम्ही स्कोअरबोर्ड नेहमी लँडस्केपमध्ये उघडू शकता आणि नंतर स्कोअरबोर्ड सेटिंग्जमध्ये हा पर्याय बंद करू शकता.";
+"scoreboard_landscape_hint_confirm" = "नेहमी लँडस्केप";
+"scoreboard_landscape_hint_cancel" = "दिशा बदलू नका";
 "scoreboard_keep_screen_on" = "स्क्रीन चालू ठेवा";
 "scoreboard_immersive_mode" = "इमर्सिव्ह मोड";
 "scoreboard_touch_guard" = "टच गार्ड";

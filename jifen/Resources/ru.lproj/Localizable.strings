@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Моноширинный";
 "scoreboard_font_seven_segment" = "Светодиодная цифра";
 "scoreboard_font_sports" = "Спорт";
-"scoreboard_force_ipad_landscape" = "Всегда альбомная ориентация на iPad";
+"scoreboard_force_ipad_landscape" = "Автоповорот табло в альбомный режим";
 "scoreboard_landscape_hint_title" = "Лучше в альбомной ориентации";
-"scoreboard_landscape_hint_message" = "Табло удобнее использовать в альбомной ориентации. Поверните устройство или включите постоянную альбомную ориентацию для табло.";
-"scoreboard_landscape_hint_confirm" = "Всегда использовать альбомную ориентацию";
+"scoreboard_landscape_hint_message" = "В альбомном режиме счёт крупнее и его легче читать. Можно всегда открывать табло в этом режиме. Позже эту опцию можно отключить в настройках табло.";
+"scoreboard_landscape_hint_confirm" = "Всегда горизонтально";
+"scoreboard_landscape_hint_cancel" = "Не менять ориентацию";
 "scoreboard_keep_screen_on" = "Не отключать экран";
 "scoreboard_immersive_mode" = "Режим погружения";
 "scoreboard_touch_guard" = "Защита от случайных касаний";

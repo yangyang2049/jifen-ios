@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "مونو اسپیسڈ";
 "scoreboard_font_seven_segment" = "ایل ای ڈی ہندسے";
 "scoreboard_font_sports" = "کھیل";
-"scoreboard_force_ipad_landscape" = "iPad پر افقی سمت لازمی کریں";
+"scoreboard_force_ipad_landscape" = "اسکور بورڈ خودکار طور پر افقی انداز میں کھولیں";
 "scoreboard_landscape_hint_title" = "افقی سمت میں بہتر";
-"scoreboard_landscape_hint_message" = "اسکور بورڈ افقی سمت میں بہترین کام کرتے ہیں۔ اپنا آلہ گھمائیں، یا اسکور بورڈ کے لیے ہمیشہ افقی سمت استعمال کریں۔";
-"scoreboard_landscape_hint_confirm" = "ہمیشہ افقی سمت استعمال کریں";
+"scoreboard_landscape_hint_message" = "افقی انداز میں اسکور بڑا اور واضح نظر آتا ہے۔ آپ اسکور بورڈ ہمیشہ افقی انداز میں کھول سکتے ہیں اور بعد میں اسکور بورڈ کی ترتیبات میں یہ اختیار بند کر سکتے ہیں۔";
+"scoreboard_landscape_hint_confirm" = "ہمیشہ افقی";
+"scoreboard_landscape_hint_cancel" = "سمت نہ بدلیں";
 "scoreboard_keep_screen_on" = "اسکرین کو آن رکھیں";
 "scoreboard_immersive_mode" = "تمام اسکرین موڈ";
 "scoreboard_touch_guard" = "غیر ارادی لمس سے تحفظ";

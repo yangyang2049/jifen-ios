@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Enoprostorni";
 "scoreboard_font_seven_segment" = "Številka LED";
 "scoreboard_font_sports" = "Šport";
-"scoreboard_force_ipad_landscape" = "Vsili ležeče na iPadu";
+"scoreboard_force_ipad_landscape" = "Samodejno obrni semafor ležeče";
 "scoreboard_landscape_hint_title" = "Bolje ležeče";
-"scoreboard_landscape_hint_message" = "Semaforji najbolje delujejo v ležečem položaju. Zasukajte svojo napravo ali za tabele vedno uporabite ležeče položaje.";
-"scoreboard_landscape_hint_confirm" = "Vedno uporabljaj ležeče";
+"scoreboard_landscape_hint_message" = "V ležečem položaju je rezultat večji in lažje berljiv. Semafor lahko vedno odprete ležeče in to možnost pozneje izklopite v nastavitvah semaforja.";
+"scoreboard_landscape_hint_confirm" = "Vedno ležeče";
+"scoreboard_landscape_hint_cancel" = "Ohrani usmerjenost";
 "scoreboard_keep_screen_on" = "Naj bo zaslon vklopljen";
 "scoreboard_immersive_mode" = "Poglobljeni način";
 "scoreboard_touch_guard" = "Zaščita dotika";

@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Monoespaciado";
 "scoreboard_font_seven_segment" = "Dígito LED";
 "scoreboard_font_sports" = "Deportiva";
-"scoreboard_force_ipad_landscape" = "Forzar orientación horizontal en iPad";
+"scoreboard_force_ipad_landscape" = "Marcador en horizontal automáticamente";
 "scoreboard_landscape_hint_title" = "Mejor en horizontal";
-"scoreboard_landscape_hint_message" = "Los marcadores se ven mejor en orientación horizontal. Gira el dispositivo o usa siempre la orientación horizontal para los marcadores.";
-"scoreboard_landscape_hint_confirm" = "Usar siempre orientación horizontal";
+"scoreboard_landscape_hint_message" = "En horizontal, los puntos se ven más grandes y se leen mejor. Puedes abrir siempre el marcador en horizontal y desactivar esta opción más adelante en Configuración del marcador.";
+"scoreboard_landscape_hint_confirm" = "Siempre en horizontal";
+"scoreboard_landscape_hint_cancel" = "Mantener orientación";
 "scoreboard_keep_screen_on" = "Mantener la pantalla encendida";
 "scoreboard_immersive_mode" = "Modo inmersivo";
 "scoreboard_touch_guard" = "Protección contra toques accidentales";

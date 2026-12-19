@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "מונו-רווח";
 "scoreboard_font_seven_segment" = "ספרת LED";
 "scoreboard_font_sports" = "ספורט";
-"scoreboard_force_ipad_landscape" = "כפיית תצוגה לרוחב ב-iPad";
+"scoreboard_force_ipad_landscape" = "סיבוב אוטומטי של לוח התוצאות לרוחב";
 "scoreboard_landscape_hint_title" = "עדיף לרוחב";
-"scoreboard_landscape_hint_message" = "לוחות תוצאות מוצגים בצורה הטובה ביותר לרוחב. סובבו את המכשיר, או השתמשו תמיד בתצוגה לרוחב בלוחות תוצאות.";
-"scoreboard_landscape_hint_confirm" = "תמיד להשתמש לרוחב";
+"scoreboard_landscape_hint_message" = "בתצוגה לרוחב התוצאות גדולות וברורות יותר. אפשר לפתוח את לוח התוצאות תמיד לרוחב ולבטל את האפשרות בהמשך בהגדרות לוח התוצאות.";
+"scoreboard_landscape_hint_confirm" = "תמיד לרוחב";
+"scoreboard_landscape_hint_cancel" = "שמירת הכיוון הנוכחי";
 "scoreboard_keep_screen_on" = "השאר את המסך מופעל";
 "scoreboard_immersive_mode" = "מצב סוחף";
 "scoreboard_touch_guard" = "מניעת נגיעות מקריות";

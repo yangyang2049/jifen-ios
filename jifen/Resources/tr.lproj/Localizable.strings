@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Tek aralıklı";
 "scoreboard_font_seven_segment" = "LED Haneli";
 "scoreboard_font_sports" = "Spor";
-"scoreboard_force_ipad_landscape" = "iPad’de Yatay Ekranı Zorla";
+"scoreboard_force_ipad_landscape" = "Puan tablosunu otomatik olarak yatay aç";
 "scoreboard_landscape_hint_title" = "Yatay Ekranda Daha İyi";
-"scoreboard_landscape_hint_message" = "Skor tabloları en iyi yatay ekran modunda çalışır. Cihazınızı döndürün veya puan tabloları için her zaman yatay ekranyı kullanın.";
-"scoreboard_landscape_hint_confirm" = "Her Zaman Yatay Kullan";
+"scoreboard_landscape_hint_message" = "Yatay modda skorlar daha büyük ve okunaklı olur. Puan tablosunu her zaman yatay açabilir ve bu seçeneği daha sonra puan tablosu ayarlarından kapatabilirsiniz.";
+"scoreboard_landscape_hint_confirm" = "Her zaman yatay";
+"scoreboard_landscape_hint_cancel" = "Yönü koru";
 "scoreboard_keep_screen_on" = "Ekranı Açık Tut";
 "scoreboard_immersive_mode" = "Sürükleyici Mod";
 "scoreboard_touch_guard" = "Dokunmatik Koruma";

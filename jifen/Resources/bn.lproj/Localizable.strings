@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "মনোস্পেসড";
 "scoreboard_font_seven_segment" = "LED ডিজিট";
 "scoreboard_font_sports" = "খেলাধুলা";
-"scoreboard_force_ipad_landscape" = "আইপ্যাডে ল্যান্ডস্কেপ জোর করে";
+"scoreboard_force_ipad_landscape" = "স্কোরবোর্ড স্বয়ংক্রিয়ভাবে ল্যান্ডস্কেপে খুলুন";
 "scoreboard_landscape_hint_title" = "ল্যান্ডস্কেপে আরও ভালো";
-"scoreboard_landscape_hint_message" = "স্কোরবোর্ড ল্যান্ডস্কেপে সবচেয়ে ভালো কাজ করে। আপনার ডিভাইস ঘোরান, অথবা সর্বদা স্কোরবোর্ডের জন্য ল্যান্ডস্কেপ ব্যবহার করুন।";
-"scoreboard_landscape_hint_confirm" = "সর্বদা ল্যান্ডস্কেপ ব্যবহার করুন";
+"scoreboard_landscape_hint_message" = "ল্যান্ডস্কেপে স্কোর বড় ও স্পষ্ট দেখা যায়। আপনি স্কোরবোর্ড সবসময় ল্যান্ডস্কেপে খুলতে পারেন এবং পরে স্কোরবোর্ড সেটিংস থেকে এই বিকল্পটি বন্ধ করতে পারেন।";
+"scoreboard_landscape_hint_confirm" = "সবসময় ল্যান্ডস্কেপ";
+"scoreboard_landscape_hint_cancel" = "দিক অপরিবর্তিত রাখুন";
 "scoreboard_keep_screen_on" = "স্ক্রীন চালু রাখুন";
 "scoreboard_immersive_mode" = "ইমারসিভ মোড";
 "scoreboard_touch_guard" = "টাচ গার্ড";

@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "ମୋନୋସ୍ପେସ୍";
 "scoreboard_font_seven_segment" = "LED ସଂଖ୍ୟା";
 "scoreboard_font_sports" = "କ୍ରୀଡା";
-"scoreboard_force_ipad_landscape" = "ଆଇପ୍ୟାଡରେ ଲ୍ୟାଣ୍ଡସ୍କେପ୍ ଫୋର୍ସ କରନ୍ତୁ";
+"scoreboard_force_ipad_landscape" = "ସ୍କୋରବୋର୍ଡ ସ୍ୱୟଂଚାଳିତ ଭାବେ ଲ୍ୟାଣ୍ଡସ୍କେପ୍‌ରେ ଖୋଲନ୍ତୁ";
 "scoreboard_landscape_hint_title" = "ଲ୍ୟାଣ୍ଡସ୍କେପରେ ଭଲ";
-"scoreboard_landscape_hint_message" = "ସ୍କୋରବୋର୍ଡ ଲ୍ୟାଣ୍ଡସ୍କେପ୍ ରେ ସର୍ବୋତ୍ତମ ଦେଖାଯାଏ. ଆପଣଙ୍କ ଉପକରଣ ଘୱରାନ୍ତୁ, ଅଥବା ସ୍କୋରବୋର୍ଡ ପାଇଁ ସବୁଦିନ ଲ୍ୟାଣ୍ଡସ୍କେପ୍ ବ୍ୟବହାର କରନ୍ତୁ.";
-"scoreboard_landscape_hint_confirm" = "ସର୍ବଦା ଲ୍ୟାଣ୍ଡସ୍କେପ୍ ବ୍ୟବହାର କରନ୍ତୁ";
+"scoreboard_landscape_hint_message" = "ଲ୍ୟାଣ୍ଡସ୍କେପ୍‌ରେ ସ୍କୋର ବଡ଼ ଓ ସ୍ପଷ୍ଟ ଦେଖାଯାଏ। ଆପଣ ସ୍କୋରବୋର୍ଡ ସବୁବେଳେ ଲ୍ୟାଣ୍ଡସ୍କେପ୍‌ରେ ଖୋଲିପାରିବେ ଏବଂ ପରେ ସ୍କୋରବୋର୍ଡ ସେଟିଂସରେ ଏହି ବିକଳ୍ପ ବନ୍ଦ କରିପାରିବେ।";
+"scoreboard_landscape_hint_confirm" = "ସବୁବେଳେ ଲ୍ୟାଣ୍ଡସ୍କେପ୍";
+"scoreboard_landscape_hint_cancel" = "ଦିଗ ବଦଳାନ୍ତୁ ନାହିଁ";
 "scoreboard_keep_screen_on" = "ସ୍କ୍ରିନ୍ ଅନ୍ ରଖନ୍ତୁ";
 "scoreboard_immersive_mode" = "ଇମର୍ସିଭ୍ ମୋଡ୍";
 "scoreboard_touch_guard" = "ଟଚ୍ ଗାର୍ଡ";

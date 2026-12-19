@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Monospatie";
 "scoreboard_font_seven_segment" = "LED-cijfer";
 "scoreboard_font_sports" = "Sport";
-"scoreboard_force_ipad_landscape" = "Altijd liggend op iPad";
+"scoreboard_force_ipad_landscape" = "Scorebord automatisch draaien";
 "scoreboard_landscape_hint_title" = "Beter in liggende stand";
-"scoreboard_landscape_hint_message" = "Scoreborden werken het beste in liggende stand. Draai je apparaat of gebruik scoreborden altijd in liggende stand.";
-"scoreboard_landscape_hint_confirm" = "Altijd liggend gebruiken";
+"scoreboard_landscape_hint_message" = "In de liggende stand zijn scores groter en beter leesbaar. Je kunt het scorebord altijd liggend openen en dit later uitzetten in de scorebordinstellingen.";
+"scoreboard_landscape_hint_confirm" = "Altijd liggend";
+"scoreboard_landscape_hint_cancel" = "Stand behouden";
 "scoreboard_keep_screen_on" = "Scherm ingeschakeld houden";
 "scoreboard_immersive_mode" = "Meeslepende modus";
 "scoreboard_touch_guard" = "Aanraakbeveiliging";

@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Monospace";
 "scoreboard_font_seven_segment" = "LED-siffra";
 "scoreboard_font_sports" = "Sport";
-"scoreboard_force_ipad_landscape" = "Lås landskapsläge på iPad";
+"scoreboard_force_ipad_landscape" = "Vrid resultattavlan till liggande läge automatiskt";
 "scoreboard_landscape_hint_title" = "Bättre i landskapsläge";
-"scoreboard_landscape_hint_message" = "Resultattavlor fungerar bäst i landskap. Rotera enheten, eller använd alltid landskapsläge för resultattavlor.";
-"scoreboard_landscape_hint_confirm" = "Använd alltid liggande";
+"scoreboard_landscape_hint_message" = "I liggande läge blir poängen större och lättare att läsa. Du kan alltid öppna resultattavlan i liggande läge och stänga av det senare i inställningarna för resultattavlan.";
+"scoreboard_landscape_hint_confirm" = "Alltid liggande";
+"scoreboard_landscape_hint_cancel" = "Behåll riktning";
 "scoreboard_keep_screen_on" = "Håll skärmen på";
 "scoreboard_immersive_mode" = "Uppsluckande läge";
 "scoreboard_touch_guard" = "Pekskydd";

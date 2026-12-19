@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Độ rộng cố định";
 "scoreboard_font_seven_segment" = "Chữ số LED";
 "scoreboard_font_sports" = "Thể thao";
-"scoreboard_force_ipad_landscape" = "Buộc nằm ngang trên iPad";
+"scoreboard_force_ipad_landscape" = "Tự động xoay ngang bảng điểm";
 "scoreboard_landscape_hint_title" = "Tốt hơn khi nằm ngang";
-"scoreboard_landscape_hint_message" = "Bảng điểm hoạt động tốt nhất ở chế độ nằm ngang. Xoay thiết bị của bạn hoặc luôn sử dụng chế độ ngang cho bảng điểm.";
-"scoreboard_landscape_hint_confirm" = "Luôn dùng chế độ ngang";
+"scoreboard_landscape_hint_message" = "Ở chế độ ngang, điểm số lớn hơn và dễ đọc hơn. Bạn có thể đặt bảng điểm luôn mở theo chiều ngang và tắt tùy chọn này sau trong phần Cài đặt bảng điểm.";
+"scoreboard_landscape_hint_confirm" = "Luôn xoay ngang";
+"scoreboard_landscape_hint_cancel" = "Giữ hướng hiện tại";
 "scoreboard_keep_screen_on" = "Giữ màn hình luôn bật";
 "scoreboard_immersive_mode" = "Chế độ nhập vai";
 "scoreboard_touch_guard" = "Bảo vệ cảm ứng";

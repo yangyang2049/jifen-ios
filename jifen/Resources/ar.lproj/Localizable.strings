@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "أحادي المسافة";
 "scoreboard_font_seven_segment" = "أرقام LED";
 "scoreboard_font_sports" = "رياضي";
-"scoreboard_force_ipad_landscape" = "فرض الوضع الأفقي على iPad";
+"scoreboard_force_ipad_landscape" = "تدوير لوحة النتائج تلقائيًا إلى الوضع الأفقي";
 "scoreboard_landscape_hint_title" = "أفضل في الوضع الأفقي";
-"scoreboard_landscape_hint_message" = "تعمل لوحات النتائج بشكل أفضل في الوضع الأفقي. أدر جهازك، أو استخدم الوضع الأفقي دائمًا للوحات النتائج.";
-"scoreboard_landscape_hint_confirm" = "استخدام الوضع الأفقي دائمًا";
+"scoreboard_landscape_hint_message" = "تظهر النتائج بحجم أكبر وبوضوح أكثر في الوضع الأفقي. يمكنك فتح لوحة النتائج دائمًا بهذا الوضع وإيقاف هذا الخيار لاحقًا من إعدادات لوحة النتائج.";
+"scoreboard_landscape_hint_confirm" = "أفقي دائمًا";
+"scoreboard_landscape_hint_cancel" = "إبقاء الاتجاه الحالي";
 "scoreboard_keep_screen_on" = "إبقاء الشاشة قيد التشغيل";
 "scoreboard_immersive_mode" = "الوضع الغامر";
 "scoreboard_touch_guard" = "الحماية من اللمسات غير المقصودة";

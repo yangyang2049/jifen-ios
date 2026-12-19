@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Lebar Tetap";
 "scoreboard_font_seven_segment" = "Angka LED";
 "scoreboard_font_sports" = "Olahraga";
-"scoreboard_force_ipad_landscape" = "Paksa Lansekap di iPad";
+"scoreboard_force_ipad_landscape" = "Putar papan skor otomatis ke mode lanskap";
 "scoreboard_landscape_hint_title" = "Lebih Baik dalam Lansekap";
-"scoreboard_landscape_hint_message" = "Papan skor berfungsi paling baik dalam lanskap. Putar perangkat Anda, atau selalu gunakan lanskap untuk papan skor.";
-"scoreboard_landscape_hint_confirm" = "Selalu Gunakan Layar Mendatar";
+"scoreboard_landscape_hint_message" = "Skor lebih besar dan mudah dibaca dalam mode lanskap. Papan skor bisa selalu dibuka dalam mode ini. Anda dapat menonaktifkannya nanti di Pengaturan Papan Skor.";
+"scoreboard_landscape_hint_confirm" = "Selalu lanskap";
+"scoreboard_landscape_hint_cancel" = "Pertahankan posisi";
 "scoreboard_keep_screen_on" = "Tetap Aktifkan Layar";
 "scoreboard_immersive_mode" = "Mode Imersif";
 "scoreboard_touch_guard" = "Pelindung Sentuh";

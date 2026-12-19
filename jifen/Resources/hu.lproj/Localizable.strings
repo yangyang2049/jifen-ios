@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Rögzített szélességű";
 "scoreboard_font_seven_segment" = "LED számjegy";
 "scoreboard_font_sports" = "Sport";
-"scoreboard_force_ipad_landscape" = "Fekvő tájolás kényszerítése iPaden";
+"scoreboard_force_ipad_landscape" = "Eredménytábla automatikus elforgatása fekvő helyzetbe";
 "scoreboard_landscape_hint_title" = "Fekvő helyzetben jobb";
-"scoreboard_landscape_hint_message" = "Az eredménytáblák fekvő helyzetben működnek a legjobban. Forgassa el az eszközt, vagy mindig használjon fekvő helyzetet az eredményjelző táblákhoz.";
-"scoreboard_landscape_hint_confirm" = "Mindig használjon fekvőt";
+"scoreboard_landscape_hint_message" = "Fekvő helyzetben a pontszámok nagyobbak és jobban olvashatók. Az eredménytábla mindig megnyílhat fekvő helyzetben. Ezt később kikapcsolhatod az eredménytábla beállításaiban.";
+"scoreboard_landscape_hint_confirm" = "Mindig fekvő";
+"scoreboard_landscape_hint_cancel" = "Tájolás megtartása";
 "scoreboard_keep_screen_on" = "Tartsa bekapcsolva a képernyőt";
 "scoreboard_immersive_mode" = "Magával ragadó mód";
 "scoreboard_touch_guard" = "Érintésvédő";

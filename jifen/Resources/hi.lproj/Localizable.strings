@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "मोनोस्पेस्ड";
 "scoreboard_font_seven_segment" = "LED डिजिट";
 "scoreboard_font_sports" = "खेल";
-"scoreboard_force_ipad_landscape" = "आईपैड पर फोर्स लैंडस्केप";
+"scoreboard_force_ipad_landscape" = "स्कोरबोर्ड अपने आप लैंडस्केप में खोलें";
 "scoreboard_landscape_hint_title" = "लैंडस्केप में बेहतर";
-"scoreboard_landscape_hint_message" = "स्कोरबोर्ड लैंडस्केप में सबसे अच्छा काम करते हैं। डिवाइस घुमाएँ या स्कोरबोर्ड के लिए हमेशा लैंडस्केप इस्तेमाल करें।";
-"scoreboard_landscape_hint_confirm" = "हमेशा लैंडस्केप का उपयोग करें";
+"scoreboard_landscape_hint_message" = "लैंडस्केप में स्कोर बड़ा और साफ़ दिखता है। आप स्कोरबोर्ड हमेशा लैंडस्केप में खोल सकते हैं और बाद में स्कोरबोर्ड सेटिंग्स में यह विकल्प बंद कर सकते हैं।";
+"scoreboard_landscape_hint_confirm" = "हमेशा लैंडस्केप";
+"scoreboard_landscape_hint_cancel" = "दिशा न बदलें";
 "scoreboard_keep_screen_on" = "स्क्रीन चालू रखें";
 "scoreboard_immersive_mode" = "इमर्सिव मोड";
 "scoreboard_touch_guard" = "टच गार्ड";

@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "மோனோஸ்பேஸ்டு";
 "scoreboard_font_seven_segment" = "LED இலக்கம்";
 "scoreboard_font_sports" = "விளையாட்டு";
-"scoreboard_force_ipad_landscape" = "ஐபாடில் ஃபோர்ஸ் லேண்ட்ஸ்கேப்";
+"scoreboard_force_ipad_landscape" = "ஸ்கோர்போர்டைத் தானாகக் கிடைமட்டமாகத் திற";
 "scoreboard_landscape_hint_title" = "கிடைமட்டத் திரையில் சிறந்தது";
-"scoreboard_landscape_hint_message" = "ஸ்கோர்போர்டுகள் கிடைமட்டத் திரையில் சிறப்பாகச் செயல்படும். சாதனத்தைத் திருப்பவும் அல்லது ஸ்கோர்போர்டுகளுக்கு எப்போதும் கிடைமட்டத் திரையைப் பயன்படுத்தவும்.";
-"scoreboard_landscape_hint_confirm" = "எப்போதும் கிடைமட்டத் திரையைப் பயன்படுத்து";
+"scoreboard_landscape_hint_message" = "கிடைமட்டக் காட்சியில் ஸ்கோர் பெரிதாகவும் தெளிவாகவும் தெரியும். ஸ்கோர்போர்டை எப்போதும் கிடைமட்டமாகத் திறக்கலாம். பின்னர் ஸ்கோர்போர்டு அமைப்புகளில் இந்த விருப்பத்தை முடக்கலாம்.";
+"scoreboard_landscape_hint_confirm" = "எப்போதும் கிடைமட்டம்";
+"scoreboard_landscape_hint_cancel" = "திசையை மாற்ற வேண்டாம்";
 "scoreboard_keep_screen_on" = "திரையைத் தொடர்ந்து இயக்கத்தில் வை";
 "scoreboard_immersive_mode" = "முழுத்திரை முறை";
 "scoreboard_touch_guard" = "டச் காவலர்";

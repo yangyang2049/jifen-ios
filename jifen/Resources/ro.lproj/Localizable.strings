@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Monospațiat";
 "scoreboard_font_seven_segment" = "Cifră LED";
 "scoreboard_font_sports" = "Sport";
-"scoreboard_force_ipad_landscape" = "Forțează orientarea orizontală pe iPad";
+"scoreboard_force_ipad_landscape" = "Rotire automată a tabelei pe orizontală";
 "scoreboard_landscape_hint_title" = "Mai bine pe orizontală";
-"scoreboard_landscape_hint_message" = "Tabelele de scor funcționează cel mai bine pe orizontală. Rotește dispozitivul sau folosește mereu această orientare pentru tabele.";
+"scoreboard_landscape_hint_message" = "Pe orizontală, scorul este mai mare și mai ușor de citit. Poți deschide mereu tabela pe orizontală și poți dezactiva opțiunea ulterior din setările tabelei.";
 "scoreboard_landscape_hint_confirm" = "Mereu pe orizontală";
+"scoreboard_landscape_hint_cancel" = "Păstrează orientarea";
 "scoreboard_keep_screen_on" = "Menține ecranul aprins";
 "scoreboard_immersive_mode" = "Modul imersiv";
 "scoreboard_touch_guard" = "Protecție la atingeri accidentale";

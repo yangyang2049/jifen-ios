@@ -327,6 +327,25 @@ struct ScoreboardUsageHintDialog: View {
 
     @State private var bodyTextHeight: CGFloat = 0
 
+    @ViewBuilder private func hintRow(_ line: String) -> some View {
+        if let icon = line.first, icon.unicodeScalars.first?.properties.isEmoji == true,
+           !icon.isNumber, line.dropFirst().first?.isWhitespace == true {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Group {
+                    if icon == "➕" { Image(systemName: "plus.circle.fill") }
+                    else if icon == "⚫" { Image(systemName: "8.circle.fill") }
+                    else { Text(String(icon)) }
+                }
+                .frame(width: 20)
+                .accessibilityHidden(true)
+                Text(String(line.dropFirst().drop(while: { $0.isWhitespace })))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            Text(line).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     var body: some View {
         if let pages = UsageHintAnimatedPages.pages(for: descriptor) {
             ScoreboardUsageHintAnimatedDialog(
@@ -343,11 +362,12 @@ struct ScoreboardUsageHintDialog: View {
             )
             let dialogWidth = Theme.dialogWidth(
                 availableWidth: proxy.size.width,
-                role: .informational
+                phonePreferredWidth: proxy.size.width > proxy.size.height ? 460 : 360,
+                padPreferredWidth: 480
             )
             let maximumBodyHeight = max(
                 88,
-                min(300, proxy.size.height * 0.92 - (compactHeight ? 132 : 168))
+                min(480, proxy.size.height * 0.94 - (compactHeight ? 116 : 168))
             )
 
             ZStack {
@@ -370,9 +390,9 @@ struct ScoreboardUsageHintDialog: View {
                     // 双击减分/防误触说明），短说明按内容收缩高度，只有长说明才撑到
                     // maximumBodyHeight 出现滚动。
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: compactHeight ? 5 : 8) {
                             ForEach(Array(descriptor.hintLines.enumerated()), id: \.offset) { _, line in
-                                Text(line)
+                                hintRow(line)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
@@ -400,7 +420,7 @@ struct ScoreboardUsageHintDialog: View {
                             comment: ""
                         ))
                         .font(.system(size: metrics.buttonFontSize, weight: .semibold))
-                        .foregroundStyle(Theme.textOnPrimary)
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: metrics.buttonHeight)
                         .background(Theme.accentColor)

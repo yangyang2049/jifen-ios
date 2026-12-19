@@ -859,10 +859,11 @@
 "scoreboard_font_monospaced" = "等寬數字";
 "scoreboard_font_seven_segment" = "LED數字";
 "scoreboard_font_sports" = "運動";
-"scoreboard_force_ipad_landscape" = "iPad 強制橫屏";
+"scoreboard_force_ipad_landscape" = "計分板自動橫屏";
 "scoreboard_landscape_hint_title" = "橫屏體驗更佳";
-"scoreboard_landscape_hint_message" = "計分板更適合橫屏顯示。可直接旋轉裝置，或開啟強制橫屏。";
-"scoreboard_landscape_hint_confirm" = "開啟橫屏";
+"scoreboard_landscape_hint_message" = "橫屏可讓比分顯示得更大、更清晰。你可以開啟計分板自動橫屏，之後也可以在計分設定中關閉。";
+"scoreboard_landscape_hint_confirm" = "始終橫屏";
+"scoreboard_landscape_hint_cancel" = "保持目前方向";
 "scoreboard_keep_screen_on" = "螢幕常亮";
 "scoreboard_immersive_mode" = "沉浸模式";
 "scoreboard_touch_guard" = "觸摸防誤觸";

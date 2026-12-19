@@ -398,15 +398,15 @@ struct ScoreboardLaunchView: View {
                     ),
                     message: NSLocalizedString(
                         "scoreboard_landscape_hint_message",
-                        value: "计分板更适合横屏显示。可直接旋转设备，或开启强制横屏。",
+                        value: "横屏可让比分显示得更大、更清晰。你可以开启计分板自动横屏，之后也可以在计分设置中关闭。",
                         comment: ""
                     ),
                     confirmText: NSLocalizedString(
                         "scoreboard_landscape_hint_confirm",
-                        value: "开启横屏",
+                        value: "始终横屏",
                         comment: ""
                     ),
-                    cancelText: NSLocalizedString("cancel", value: "取消", comment: ""),
+                    cancelText: NSLocalizedString("scoreboard_landscape_hint_cancel", value: "保持当前方向", comment: ""),
                     confirmColor: Theme.accentColor,
                     confirmForeground: Theme.textOnPrimary,
                     onConfirm: enableForcedIPadLandscape,

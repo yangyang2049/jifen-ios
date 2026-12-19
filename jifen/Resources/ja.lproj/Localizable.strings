@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "等幅";
 "scoreboard_font_seven_segment" = "LED数字";
 "scoreboard_font_sports" = "スポーツ";
-"scoreboard_force_ipad_landscape" = "iPadで横向きに固定";
+"scoreboard_force_ipad_landscape" = "スコアボードを自動で横向きにする";
 "scoreboard_landscape_hint_title" = "横向きがおすすめ";
-"scoreboard_landscape_hint_message" = "スコアボードは横向きで使用すると最適です。デバイスを回転するか、スコアボードには常に横向きを使用してください。";
+"scoreboard_landscape_hint_message" = "横向きにすると得点が大きく見やすくなります。スコアボードを常に横向きで開くように設定できます。後からスコアボードの設定で解除できます。";
 "scoreboard_landscape_hint_confirm" = "常に横向きで表示";
+"scoreboard_landscape_hint_cancel" = "向きを変えない";
 "scoreboard_keep_screen_on" = "画面を常にオン";
 "scoreboard_immersive_mode" = "没入モード";
 "scoreboard_touch_guard" = "誤タッチ防止";

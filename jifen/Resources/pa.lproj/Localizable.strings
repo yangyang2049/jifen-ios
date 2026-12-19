@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "ਮੋਨੋਸਪੇਸਡ";
 "scoreboard_font_seven_segment" = "LED ਅੰਕ";
 "scoreboard_font_sports" = "ਖੇਡਾਂ";
-"scoreboard_force_ipad_landscape" = "ਆਈਪੈਡ 'ਤੇ ਲੈਂਡਸਕੇਪ ਨੂੰ ਫੋਰਸ ਕਰੋ";
+"scoreboard_force_ipad_landscape" = "ਸਕੋਰਬੋਰਡ ਆਪਣੇ ਆਪ ਲੈਂਡਸਕੇਪ ਵਿੱਚ ਖੋਲ੍ਹੋ";
 "scoreboard_landscape_hint_title" = "ਲੈਂਡਸਕੇਪ ਵਿੱਚ ਬਿਹਤਰ";
-"scoreboard_landscape_hint_message" = "ਸਕੋਰਬੋਰਡ ਲੈਂਡਸਕੇਪ ਵਿੱਚ ਵਧੀਆ ਕੰਮ ਕਰਦੇ ਹਨ। ਆਪਣੀ ਡਿਵਾਈਸ ਨੂੰ ਘੁੰਮਾਓ, ਜਾਂ ਸਕੋਰਬੋਰਡਾਂ ਲਈ ਹਮੇਸ਼ਾਂ ਲੈਂਡਸਕੇਪ ਦੀ ਵਰਤੋਂ ਕਰੋ।";
-"scoreboard_landscape_hint_confirm" = "ਹਮੇਸ਼ਾ ਲੈਂਡਸਕੇਪ ਦੀ ਵਰਤੋਂ ਕਰੋ";
+"scoreboard_landscape_hint_message" = "ਲੈਂਡਸਕੇਪ ਵਿੱਚ ਸਕੋਰ ਵੱਡਾ ਅਤੇ ਸਾਫ਼ ਦਿਸਦਾ ਹੈ। ਤੁਸੀਂ ਸਕੋਰਬੋਰਡ ਹਮੇਸ਼ਾ ਲੈਂਡਸਕੇਪ ਵਿੱਚ ਖੋਲ੍ਹ ਸਕਦੇ ਹੋ ਅਤੇ ਬਾਅਦ ਵਿੱਚ ਸਕੋਰਬੋਰਡ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਇਹ ਚੋਣ ਬੰਦ ਕਰ ਸਕਦੇ ਹੋ।";
+"scoreboard_landscape_hint_confirm" = "ਹਮੇਸ਼ਾ ਲੈਂਡਸਕੇਪ";
+"scoreboard_landscape_hint_cancel" = "ਦਿਸ਼ਾ ਨਾ ਬਦਲੋ";
 "scoreboard_keep_screen_on" = "ਸਕ੍ਰੀਨ ਚਾਲੂ ਰੱਖੋ";
 "scoreboard_immersive_mode" = "ਇਮਰਸਿਵ ਮੋਡ";
 "scoreboard_touch_guard" = "ਟੱਚ ਗਾਰਡ";

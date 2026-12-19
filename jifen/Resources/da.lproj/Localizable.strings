@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Fast bredde";
 "scoreboard_font_seven_segment" = "LED ciffer";
 "scoreboard_font_sports" = "Sport";
-"scoreboard_force_ipad_landscape" = "Brug altid liggende på iPad";
+"scoreboard_force_ipad_landscape" = "Drej automatisk resultattavlen til liggende format";
 "scoreboard_landscape_hint_title" = "Bedre i liggende";
-"scoreboard_landscape_hint_message" = "Resultattavler fungerer bedst i liggende format. Roter enheden, eller brug altid liggende format til resultattavler.";
-"scoreboard_landscape_hint_confirm" = "Brug altid liggende";
+"scoreboard_landscape_hint_message" = "I liggende format er tallene større og lettere at læse. Du kan altid åbne resultattavlen i liggende format og slå det fra senere i indstillingerne for resultattavlen.";
+"scoreboard_landscape_hint_confirm" = "Altid liggende";
+"scoreboard_landscape_hint_cancel" = "Behold retning";
 "scoreboard_keep_screen_on" = "Hold skærmen tændt";
 "scoreboard_immersive_mode" = "Fordybende tilstand";
 "scoreboard_touch_guard" = "Berøringsbeskyttelse";

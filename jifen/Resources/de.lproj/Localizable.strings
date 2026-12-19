@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Monospace";
 "scoreboard_font_seven_segment" = "LED-Ziffer";
 "scoreboard_font_sports" = "Sport";
-"scoreboard_force_ipad_landscape" = "Querformat auf dem iPad erzwingen";
+"scoreboard_force_ipad_landscape" = "Punktetafel automatisch ins Querformat drehen";
 "scoreboard_landscape_hint_title" = "Besser im Querformat";
-"scoreboard_landscape_hint_message" = "Punktestände funktionieren am besten im Querformat. Drehen Sie Ihr Gerät oder verwenden Sie für Punktestände immer das Querformat.";
-"scoreboard_landscape_hint_confirm" = "Immer Querformat verwenden";
+"scoreboard_landscape_hint_message" = "Im Querformat sind die Zahlen größer und leichter zu lesen. Du kannst die Punktetafel immer im Querformat öffnen und diese Option später in den Punktestand-Einstellungen deaktivieren.";
+"scoreboard_landscape_hint_confirm" = "Immer im Querformat";
+"scoreboard_landscape_hint_cancel" = "Ausrichtung behalten";
 "scoreboard_keep_screen_on" = "Bildschirm eingeschaltet lassen";
 "scoreboard_immersive_mode" = "Immersiver Modus";
 "scoreboard_touch_guard" = "Berührungsschutz";

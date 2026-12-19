@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Monospace";
 "scoreboard_font_seven_segment" = "Digit LED";
 "scoreboard_font_sports" = "Sukan";
-"scoreboard_force_ipad_landscape" = "Paksa Landskap pada iPad";
+"scoreboard_force_ipad_landscape" = "Putar papan markah ke mod landskap secara automatik";
 "scoreboard_landscape_hint_title" = "Lebih Baik dalam Landskap";
-"scoreboard_landscape_hint_message" = "Papan skor berfungsi paling baik dalam landskap. Putar peranti anda atau sentiasa gunakan landskap untuk papan skor.";
-"scoreboard_landscape_hint_confirm" = "Sentiasa Gunakan Landskap";
+"scoreboard_landscape_hint_message" = "Markah lebih besar dan mudah dibaca dalam mod landskap. Anda boleh membuka papan markah dalam mod ini setiap kali dan mematikan pilihan ini kemudian dalam Tetapan Papan Markah.";
+"scoreboard_landscape_hint_confirm" = "Sentiasa landskap";
+"scoreboard_landscape_hint_cancel" = "Kekalkan orientasi";
 "scoreboard_keep_screen_on" = "Pastikan Skrin Kekal Hidup";
 "scoreboard_immersive_mode" = "Mod Imersif";
 "scoreboard_touch_guard" = "Pengawal Sentuh";

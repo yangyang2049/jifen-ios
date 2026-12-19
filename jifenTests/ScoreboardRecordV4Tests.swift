@@ -1159,7 +1159,7 @@ final class ScoreboardRecordV4Tests: XCTestCase {
     }
 
     func testBasketballDetailsNeverShowScoreTrend() {
-        for gameType in [jifen.GameType.basketball, .threeBasketball] {
+        for gameType in [jifen.GameType.basketball, .threeBasketball, .basketballTraining] {
             var record = makeRecord(id: "no-trend-\(gameType.rawValue)", gameType: gameType)
             record.detailedActions = [
                 .init(type: .scoreChanged, scores: [1, 0], scoreChange: 1),

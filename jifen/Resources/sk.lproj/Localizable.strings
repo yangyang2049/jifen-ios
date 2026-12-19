@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Neproporcionálne";
 "scoreboard_font_seven_segment" = "LED číslica";
 "scoreboard_font_sports" = "Šport";
-"scoreboard_force_ipad_landscape" = "Vynútiť orientáciu na šírku na iPade";
+"scoreboard_force_ipad_landscape" = "Automaticky otočiť tabuľku na šírku";
 "scoreboard_landscape_hint_title" = "Lepšie na šírku";
-"scoreboard_landscape_hint_message" = "Hodnotiace tabuľky fungujú najlepšie na šírku. Otočte svoje zariadenie alebo vždy používajte na šírku pre tabuľky výsledkov.";
-"scoreboard_landscape_hint_confirm" = "Vždy používať na šírku";
+"scoreboard_landscape_hint_message" = "Na šírku je skóre väčšie a čitateľnejšie. Výsledkovú tabuľku môžete vždy otvárať na šírku. Túto možnosť môžete neskôr vypnúť v nastaveniach tabuľky.";
+"scoreboard_landscape_hint_confirm" = "Vždy na šírku";
+"scoreboard_landscape_hint_cancel" = "Ponechať orientáciu";
 "scoreboard_keep_screen_on" = "Nechajte obrazovku zapnutú";
 "scoreboard_immersive_mode" = "Imerzívny režim";
 "scoreboard_touch_guard" = "Ochrana dotyku";

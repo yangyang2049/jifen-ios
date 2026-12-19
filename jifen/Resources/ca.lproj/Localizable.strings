@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Monoespaiat";
 "scoreboard_font_seven_segment" = "Dígit LED";
 "scoreboard_font_sports" = "Esports";
-"scoreboard_force_ipad_landscape" = "Força l’orientació horitzontal a l’iPad";
+"scoreboard_force_ipad_landscape" = "Marcador en horitzontal automàticament";
 "scoreboard_landscape_hint_title" = "Millor en horitzontal";
-"scoreboard_landscape_hint_message" = "Els marcadors funcionen millor en horitzontal. Gira el dispositiu o activa sempre aquesta orientació per als marcadors.";
+"scoreboard_landscape_hint_message" = "En horitzontal, els punts es veuen més grans i es llegeixen millor. Pots obrir sempre el marcador en horitzontal i desactivar aquesta opció més endavant a la configuració del marcador.";
 "scoreboard_landscape_hint_confirm" = "Sempre en horitzontal";
+"scoreboard_landscape_hint_cancel" = "Mantén l’orientació";
 "scoreboard_keep_screen_on" = "Mantén la pantalla encesa";
 "scoreboard_immersive_mode" = "Mode immersiu";
 "scoreboard_touch_guard" = "Protecció contra tocs accidentals";

@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "고정폭 숫자";
 "scoreboard_font_seven_segment" = "LED 숫자";
 "scoreboard_font_sports" = "스포츠";
-"scoreboard_force_ipad_landscape" = "iPad에서 가로 화면 고정";
+"scoreboard_force_ipad_landscape" = "점수판 자동 가로 전환";
 "scoreboard_landscape_hint_title" = "가로 화면 권장";
-"scoreboard_landscape_hint_message" = "점수판은 가로 화면에서 가장 보기 좋습니다. 기기를 회전하거나 점수판을 항상 가로 화면으로 표시할 수 있습니다.";
-"scoreboard_landscape_hint_confirm" = "항상 가로 모드 사용";
+"scoreboard_landscape_hint_message" = "가로 모드에서는 점수가 더 크고 선명하게 보입니다. 점수판을 항상 가로로 열도록 설정할 수 있습니다. 나중에 점수판 설정에서 해제할 수 있습니다.";
+"scoreboard_landscape_hint_confirm" = "항상 가로로 보기";
+"scoreboard_landscape_hint_cancel" = "현재 방향 유지";
 "scoreboard_keep_screen_on" = "화면 항상 켜기";
 "scoreboard_immersive_mode" = "몰입형 모드";
 "scoreboard_touch_guard" = "오입력 방지";

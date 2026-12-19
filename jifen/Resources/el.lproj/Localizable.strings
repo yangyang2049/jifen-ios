@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Σταθερού πλάτους";
 "scoreboard_font_seven_segment" = "Ψηφίο LED";
 "scoreboard_font_sports" = "Αθλητισμός";
-"scoreboard_force_ipad_landscape" = "Επιβολή οριζόντιου προσανατολισμού στο iPad";
+"scoreboard_force_ipad_landscape" = "Αυτόματη οριζόντια προβολή πίνακα";
 "scoreboard_landscape_hint_title" = "Καλύτερα σε οριζόντιο προσανατολισμό";
-"scoreboard_landscape_hint_message" = "Οι πίνακες αποτελεσμάτων λειτουργούν καλύτερα σε οριζόντιο προσανατολισμό. Περιστρέψτε τη συσκευή σας ή χρησιμοποιήστε πάντα οριζόντιο προσανατολισμό για τους πίνακες.";
-"scoreboard_landscape_hint_confirm" = "Πάντα οριζόντιος προσανατολισμός";
+"scoreboard_landscape_hint_message" = "Στην οριζόντια προβολή το σκορ είναι μεγαλύτερο και πιο ευανάγνωστο. Μπορείτε να ανοίγετε πάντα τον πίνακα οριζόντια και να απενεργοποιήσετε την επιλογή αργότερα στις ρυθμίσεις του πίνακα.";
+"scoreboard_landscape_hint_confirm" = "Πάντα οριζόντια";
+"scoreboard_landscape_hint_cancel" = "Ίδιος προσανατολισμός";
 "scoreboard_keep_screen_on" = "Διατήρηση της οθόνης ενεργή";
 "scoreboard_immersive_mode" = "Λειτουργία εμβύθισης";
 "scoreboard_touch_guard" = "Προστασία αφής";

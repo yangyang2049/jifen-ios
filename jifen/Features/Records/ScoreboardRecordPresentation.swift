@@ -386,16 +386,14 @@ struct ScoreboardRecordProjectPolicy: Equatable {
     static func policy(for gameType: GameType) -> Self {
         switch gameType {
         // Trend visibility mirrors Android CHART_UNSUPPORTED_TYPES deny-list:
-        // football/basketball/boxing/tennis/eight-ball/card games/multi-score
+        // football/basketball/boxing/tennis/eight-ball/card games/multi-score/shot training
         // stay hidden; everything else shows when action data allows.
         case .pingpong, .badminton, .shuttlecock, .squash, .pickleball, .volleyball, .beachVolleyball,
              .airVolleyball, .foosball, .archery, .snooker:
             return .init(trendAllowed: true, trendExcludesMultiParticipant: true, trendRequiresNonNegativeScores: true, recapKind: .sets)
         case .basketball:
             return .init(trendAllowed: false, trendExcludesMultiParticipant: false, trendRequiresNonNegativeScores: false, recapKind: .periods)
-        case .basketballTraining:
-            return .init(trendAllowed: true, trendExcludesMultiParticipant: true, trendRequiresNonNegativeScores: true, recapKind: .events)
-        case .threeBasketball:
+        case .basketballTraining, .threeBasketball:
             return .init(trendAllowed: false, trendExcludesMultiParticipant: false, trendRequiresNonNegativeScores: false, recapKind: .events)
         case .billiards, .nineBall, .simpleScore:
             return .init(trendAllowed: true, trendExcludesMultiParticipant: true, trendRequiresNonNegativeScores: true, recapKind: .events)

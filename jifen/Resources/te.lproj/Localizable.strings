@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "మోనోస్పేస్డ్";
 "scoreboard_font_seven_segment" = "LED అంకెలు";
 "scoreboard_font_sports" = "క్రీడలు";
-"scoreboard_force_ipad_landscape" = "ఐప్యాడ్‌లో ఫోర్స్ ల్యాండ్‌స్కేప్";
+"scoreboard_force_ipad_landscape" = "స్కోర్‌బోర్డ్‌ను ఆటోమేటిక్‌గా ల్యాండ్‌స్కేప్‌లో తెరవండి";
 "scoreboard_landscape_hint_title" = "ల్యాండ్‌స్కేప్‌లో మెరుగ్గా ఉంది";
-"scoreboard_landscape_hint_message" = "స్కోర్‌బోర్డ్‌లు ల్యాండ్‌స్కేప్‌లో ఉత్తమంగా పని చేస్తాయి. మీ పరికరాన్ని తిప్పండి లేదా స్కోర్‌బోర్డ్‌ల కోసం ఎల్లప్పుడూ ల్యాండ్‌స్కేప్‌ని ఉపయోగించండి.";
-"scoreboard_landscape_hint_confirm" = "ఎల్లప్పుడూ ల్యాండ్‌స్కేప్‌ని ఉపయోగించండి";
+"scoreboard_landscape_hint_message" = "ల్యాండ్‌స్కేప్‌లో స్కోర్ పెద్దగా, స్పష్టంగా కనిపిస్తుంది. స్కోర్‌బోర్డ్‌ను ఎల్లప్పుడూ ల్యాండ్‌స్కేప్‌లో తెరిచేలా సెట్ చేయవచ్చు. తర్వాత స్కోర్‌బోర్డ్ సెట్టింగ్‌లలో ఈ ఎంపికను ఆఫ్ చేయవచ్చు.";
+"scoreboard_landscape_hint_confirm" = "ఎల్లప్పుడూ ల్యాండ్‌స్కేప్";
+"scoreboard_landscape_hint_cancel" = "దిశ మార్చవద్దు";
 "scoreboard_keep_screen_on" = "స్క్రీన్ ఆన్‌లో ఉంచండి";
 "scoreboard_immersive_mode" = "లీనమయ్యే మోడ్";
 "scoreboard_touch_guard" = "టచ్ గార్డ్";

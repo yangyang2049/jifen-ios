@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Mono-espacé";
 "scoreboard_font_seven_segment" = "Chiffre LED";
 "scoreboard_font_sports" = "Sports";
-"scoreboard_force_ipad_landscape" = "Forcer le mode paysage sur iPad";
+"scoreboard_force_ipad_landscape" = "Passage automatique en mode paysage";
 "scoreboard_landscape_hint_title" = "Mieux en mode paysage";
-"scoreboard_landscape_hint_message" = "Les tableaux de score sont plus adaptés au mode paysage. Faites pivoter votre appareil ou utilisez toujours le mode paysage pour les tableaux de score.";
-"scoreboard_landscape_hint_confirm" = "Toujours utiliser le mode paysage";
+"scoreboard_landscape_hint_message" = "En mode paysage, les scores sont plus grands et plus lisibles. Vous pouvez toujours ouvrir le tableau de score dans ce mode et désactiver cette option plus tard dans les réglages du tableau de score.";
+"scoreboard_landscape_hint_confirm" = "Toujours en paysage";
+"scoreboard_landscape_hint_cancel" = "Garder l’orientation";
 "scoreboard_keep_screen_on" = "Garder l'écran allumé";
 "scoreboard_immersive_mode" = "Mode immersif";
 "scoreboard_touch_guard" = "Protection tactile";

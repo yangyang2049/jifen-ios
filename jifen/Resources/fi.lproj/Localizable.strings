@@ -856,10 +856,11 @@
 "scoreboard_font_monospaced" = "Tasalevyinen";
 "scoreboard_font_seven_segment" = "LED-numero";
 "scoreboard_font_sports" = "Urheilu";
-"scoreboard_force_ipad_landscape" = "Pakota vaaka-asento iPadissa";
+"scoreboard_force_ipad_landscape" = "Käännä tulostaulu automaattisesti vaakaan";
 "scoreboard_landscape_hint_title" = "Parempi vaaka-asennossa";
-"scoreboard_landscape_hint_message" = "Tulostaulut toimivat parhaiten vaaka-asennossa. Pyöritä laitettasi tai käytä tulostauluissa aina vaakasuuntaa.";
-"scoreboard_landscape_hint_confirm" = "Käytä aina vaakasuuntaa";
+"scoreboard_landscape_hint_message" = "Vaakatasossa pisteet näkyvät suurempina ja selkeämmin. Voit avata tulostaulun aina vaakatasossa ja poistaa valinnan myöhemmin tulostaulun asetuksista.";
+"scoreboard_landscape_hint_confirm" = "Aina vaakatasossa";
+"scoreboard_landscape_hint_cancel" = "Säilytä suunta";
 "scoreboard_keep_screen_on" = "Pidä näyttö päällä";
 "scoreboard_immersive_mode" = "Immersiivinen tila";
 "scoreboard_touch_guard" = "Kosketussuoja";

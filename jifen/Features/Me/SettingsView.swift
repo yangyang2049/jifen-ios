@@ -717,7 +717,7 @@ private struct ScoreboardSettingsView: View {
                     VStack(spacing: 0) {
                         if Theme.usesPadLayout {
                             ScoreboardToggleSettingRow(
-                                title: NSLocalizedString("scoreboard_force_ipad_landscape", value: "计分板强制横屏", comment: ""),
+                                title: NSLocalizedString("scoreboard_force_ipad_landscape", value: "计分板自动横屏", comment: ""),
                                 isOn: $forceIPadLandscape,
                                 toggleAccessibilityIdentifier: "scoreboard_force_ipad_landscape_toggle"
                             )

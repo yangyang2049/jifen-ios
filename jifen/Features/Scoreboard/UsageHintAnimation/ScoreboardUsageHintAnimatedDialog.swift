@@ -25,12 +25,18 @@ struct ScoreboardUsageHintAnimatedDialog: View {
                 availableWidth: proxy.size.width,
                 role: .informational
             )
-            // 舞台按视口 responsive：矮设备（SE 横屏）用更扁的比例 + 更小的高度占比，
-            // 保证标题/说明/导航不被挤出屏；平板空间富余，比例更松弛、占比更大。
+            // Reserve the navigation and up to three lines before sizing the demo.
+            // A short landscape viewport must also fit the menu replay button.
             let isPad = Theme.usesPadLayout
             let stageRatio: CGFloat = isPad ? 1.78 : (compactHeight ? 2.4 : 2.1)
-            let stageHeightFraction: CGFloat = isPad ? 0.62 : (compactHeight ? 0.42 : 0.52)
-            let stageMaxHeight = proxy.size.height * stageHeightFraction
+            let captionHeight = metrics.bodyFontSize * (isPad ? 4.2 : 3.5)
+            let spacing: CGFloat = compactHeight ? 6 : metrics.contentSpacing
+            let titleHeight = metrics.titleFontSize * (compactHeight ? 1.4 : 1.6)
+            let chromeHeight = 2 * metrics.verticalPadding + titleHeight
+                + spacing * (alreadyShown ? 4 : 3)
+                + metrics.buttonHeight * (alreadyShown ? 2 : 1) + captionHeight
+            let stageMaxHeight = max(64, min((dialogWidth - 2 * metrics.horizontalPadding) / stageRatio,
+                                             proxy.size.height - chromeHeight - 16))
 
             ZStack {
                 Theme.scoreboardDialogScrim
@@ -38,7 +44,7 @@ struct ScoreboardUsageHintAnimatedDialog: View {
                     .contentShape(Rectangle())
                     .onTapGesture { }
 
-                VStack(spacing: metrics.contentSpacing) {
+                VStack(spacing: spacing) {
                     Text(NSLocalizedString(
                         pages[pageIdx].titleKey,
                         value: "使用说明",
@@ -47,8 +53,9 @@ struct ScoreboardUsageHintAnimatedDialog: View {
                     .font(.system(size: metrics.titleFontSize, weight: .bold))
                     .foregroundStyle(Theme.scoreboardDialogTextPrimary)
                     .frame(maxWidth: .infinity)
-                    .frame(minHeight: metrics.titleFontSize * 1.6)
-                    .padding(.vertical, metrics.contentSpacing * 0.4)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.65)
+                    .frame(height: titleHeight)
                     .multilineTextAlignment(.center)
 
                     carousel(ratio: stageRatio, maxHeight: stageMaxHeight)
@@ -59,10 +66,11 @@ struct ScoreboardUsageHintAnimatedDialog: View {
                             .lineSpacing(metrics.bodyLineSpacing * 0.8)
                             .foregroundStyle(Theme.scoreboardDialogTextPrimary.opacity(0.9))
                             .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: .infinity, minHeight: captionHeight)
                     }
+                    .scrollBounceBehavior(.basedOnSize)
                     .id(pageIdx)
-                    .frame(height: metrics.bodyFontSize * (compactHeight ? 2.2 : 3.5))
+                    .frame(height: captionHeight)
 
                     navRow(metrics: metrics)
 
@@ -74,7 +82,7 @@ struct ScoreboardUsageHintAnimatedDialog: View {
                                 comment: ""
                             ))
                             .font(.system(size: metrics.buttonFontSize, weight: .semibold))
-                            .foregroundStyle(Theme.textOnPrimary)
+                            .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .frame(height: metrics.buttonHeight)
                             .background(Theme.accentColor)
@@ -110,8 +118,7 @@ struct ScoreboardUsageHintAnimatedDialog: View {
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .aspectRatio(ratio, contentMode: .fit)
-        .frame(maxWidth: .infinity, maxHeight: maxHeight)
+        .frame(width: maxHeight * ratio, height: maxHeight)
         .overlay(
             // 轻点画面重播本页；透明层只吃 tap，横向滑动仍由 TabView 处理
             Color.clear
@@ -157,7 +164,7 @@ struct ScoreboardUsageHintAnimatedDialog: View {
                         comment: ""
                     ))
                     .font(.system(size: metrics.buttonFontSize, weight: .semibold))
-                    .foregroundStyle(Theme.textOnPrimary)
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 18)
                     .frame(height: metrics.buttonHeight * 0.86)
                     .background(Theme.accentColor)
