@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "ルームを作成";
 "scoring_room_detail" = "ルームの詳細";
 "scoring_room_device_count" = "%d台の端末";
-"scoring_room_device_role_sheet_title" = "端末の役割を変更";
+"scoring_room_device_role_accessibility" = "%@、端末の役割を変更";
+"scoring_room_device_role_hint" = "閲覧のみか共同採点かを選択します";
 "scoring_room_devices" = "ルームの端末";
 "scoring_room_end" = "ルームを終了";
 "scoring_room_end_retry_message" = "ルームはまだ開いています。もう一度終了をお試しください。";

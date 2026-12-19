@@ -9,6 +9,7 @@ UITestScreenshots/
 UITestScreenshots-iPad/
 UITestScreenshots-All/
 .workbuddy/
+.workbuddy-ai/
 .trae/
 
 # 业务/合同类文档不入库

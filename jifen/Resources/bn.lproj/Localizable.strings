@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "রুম তৈরি করুন";
 "scoring_room_detail" = "রুমের বিবরণ";
 "scoring_room_device_count" = "%d ডিভাইস";
-"scoring_room_device_role_sheet_title" = "ডিভাইসের ভূমিকা বদলান";
+"scoring_room_device_role_accessibility" = "%@, ডিভাইসের ভূমিকা বদলান";
+"scoring_room_device_role_hint" = "শুধু দেখা বা সহযোগী স্কোরিং বেছে নিন";
 "scoring_room_devices" = "রুমের ডিভাইস";
 "scoring_room_end" = "রুম বন্ধ করুন";
 "scoring_room_end_retry_message" = "রুম এখনও খোলা আছে। আবার বন্ধ করার চেষ্টা করুন।";

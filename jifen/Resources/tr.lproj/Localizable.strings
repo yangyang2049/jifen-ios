@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Oda oluştur";
 "scoring_room_detail" = "Oda ayrıntıları";
 "scoring_room_device_count" = "%d cihaz";
-"scoring_room_device_role_sheet_title" = "Cihaz rolünü değiştir";
+"scoring_room_device_role_accessibility" = "%@, Cihaz rolünü değiştir";
+"scoring_room_device_role_hint" = "Yalnızca izleme veya ortak puanlama seçin";
 "scoring_room_devices" = "Oda cihazları";
 "scoring_room_end" = "Odayı kapat";
 "scoring_room_end_retry_message" = "Oda hâlâ açık. Kapatmayı tekrar deneyin.";

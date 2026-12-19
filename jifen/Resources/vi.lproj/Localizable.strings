@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Tạo phòng";
 "scoring_room_detail" = "Chi tiết phòng";
 "scoring_room_device_count" = "%d thiết bị";
-"scoring_room_device_role_sheet_title" = "Đổi vai trò thiết bị";
+"scoring_room_device_role_accessibility" = "%@, Đổi vai trò thiết bị";
+"scoring_room_device_role_hint" = "Chọn chỉ xem hoặc cùng tính điểm";
 "scoring_room_devices" = "Thiết bị trong phòng";
 "scoring_room_end" = "Kết thúc phòng";
 "scoring_room_end_retry_message" = "Phòng vẫn đang mở. Hãy thử kết thúc lại.";

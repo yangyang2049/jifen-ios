@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Vytvořit místnost";
 "scoring_room_detail" = "Podrobnosti místnosti";
 "scoring_room_device_count" = "%d zařízení";
-"scoring_room_device_role_sheet_title" = "Změnit roli zařízení";
+"scoring_room_device_role_accessibility" = "%@, Změnit roli zařízení";
+"scoring_room_device_role_hint" = "Vyberte, zda chcete jen sledovat, nebo společně skórovat";
 "scoring_room_devices" = "Zařízení místnosti";
 "scoring_room_end" = "Ukončit místnost";
 "scoring_room_end_retry_message" = "Místnost je stále otevřená. Zkuste ji znovu ukončit.";

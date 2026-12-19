@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Create room";
 "scoring_room_detail" = "Room details";
 "scoring_room_device_count" = "%d devices";
-"scoring_room_device_role_sheet_title" = "Change device role";
+"scoring_room_device_role_accessibility" = "%@, change device role";
+"scoring_room_device_role_hint" = "Choose whether to watch only or co-score";
 "scoring_room_devices" = "Room devices";
 "scoring_room_end" = "End room";
 "scoring_room_end_retry_message" = "The room is still open. Try ending it again.";

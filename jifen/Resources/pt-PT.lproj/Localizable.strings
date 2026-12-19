@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Criar sala";
 "scoring_room_detail" = "Detalhes da sala";
 "scoring_room_device_count" = "%d dispositivos";
-"scoring_room_device_role_sheet_title" = "Alterar função do dispositivo";
+"scoring_room_device_role_accessibility" = "%@, Alterar função do dispositivo";
+"scoring_room_device_role_hint" = "Escolha entre só ver e pontuar em conjunto";
 "scoring_room_devices" = "Dispositivos da sala";
 "scoring_room_end" = "Encerrar sala";
 "scoring_room_end_retry_message" = "A sala ainda está aberta. Tente encerrá-la novamente.";

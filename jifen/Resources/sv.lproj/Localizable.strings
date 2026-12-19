@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Skapa rum";
 "scoring_room_detail" = "Rumsuppgifter";
 "scoring_room_device_count" = "%d enheter";
-"scoring_room_device_role_sheet_title" = "Ändra enhetens roll";
+"scoring_room_device_role_accessibility" = "%@, Ändra enhetens roll";
+"scoring_room_device_role_hint" = "Välj mellan endast visning och delad poängräkning";
 "scoring_room_devices" = "Rumsenheter";
 "scoring_room_end" = "Avsluta rummet";
 "scoring_room_end_retry_message" = "Rummet är fortfarande öppet. Försök avsluta det igen.";

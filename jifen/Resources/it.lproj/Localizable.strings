@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Crea stanza";
 "scoring_room_detail" = "Dettagli stanza";
 "scoring_room_device_count" = "%d dispositivi";
-"scoring_room_device_role_sheet_title" = "Cambia ruolo del dispositivo";
+"scoring_room_device_role_accessibility" = "%@, Cambia ruolo del dispositivo";
+"scoring_room_device_role_hint" = "Scegli tra sola visualizzazione e punteggio condiviso";
 "scoring_room_devices" = "Dispositivi nella stanza";
 "scoring_room_end" = "Chiudi stanza";
 "scoring_room_end_retry_message" = "La stanza è ancora aperta. Riprova a chiuderla.";

@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "മുറി സൃഷ്ടിക്കുക";
 "scoring_room_detail" = "മുറിയുടെ വിശദാംശങ്ങൾ";
 "scoring_room_device_count" = "%d ഉപകരണങ്ങൾ";
-"scoring_room_device_role_sheet_title" = "ഉപകരണത്തിന്റെ റോൾ മാറ്റുക";
+"scoring_room_device_role_accessibility" = "%@, ഉപകരണത്തിന്റെ റോൾ മാറ്റുക";
+"scoring_room_device_role_hint" = "കാണൽ മാത്രം അല്ലെങ്കിൽ സഹകരണ സ്കോറിംഗ് തിരഞ്ഞെടുക്കുക";
 "scoring_room_devices" = "മുറിയിലെ ഉപകരണങ്ങൾ";
 "scoring_room_end" = "മുറി അവസാനിപ്പിക്കുക";
 "scoring_room_end_retry_message" = "മുറി ഇപ്പോഴും തുറന്നിരിക്കുന്നു. വീണ്ടും അവസാനിപ്പിക്കാൻ ശ്രമിക്കുക.";

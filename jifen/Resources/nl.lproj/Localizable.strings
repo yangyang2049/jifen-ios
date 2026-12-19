@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Kamer maken";
 "scoring_room_detail" = "Kamerdetails";
 "scoring_room_device_count" = "%d apparaten";
-"scoring_room_device_role_sheet_title" = "Apparaatrol wijzigen";
+"scoring_room_device_role_accessibility" = "%@, Apparaatrol wijzigen";
+"scoring_room_device_role_hint" = "Kies tussen alleen kijken en samen scoren";
 "scoring_room_devices" = "Apparaten in kamer";
 "scoring_room_end" = "Kamer beëindigen";
 "scoring_room_end_retry_message" = "De kamer is nog open. Probeer het opnieuw te beëindigen.";

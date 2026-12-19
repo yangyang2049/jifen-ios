@@ -702,9 +702,9 @@ struct CoScoringRoomContent: View {
     @State private var pickerProjectRevision: Int?
     @State private var setupItem: ScoreboardSetupItem?
     @State private var boardRequested = false
-    @State private var roleTarget: CoScoreDevice?
     @State private var copiedToast: String?
     @State private var pendingBannerGrant: CoScoreGuestJoined?
+    @State private var permissionBusy = false
     @State private var pendingRoleChange: PendingRoleChange?
 
     struct PendingRoleChange {
@@ -748,10 +748,6 @@ struct CoScoringRoomContent: View {
                 showsTimerTab: false,
                 recentGameTypes: recentRoomProjects
             )
-        }
-        .sheet(item: $roleTarget) { device in
-            deviceRoleSheet(device)
-                .presentationDetents([.height(320)])
         }
         .overlay {
             CenteredSetupDialogPresenter(item: $setupItem, alignment: .center) { item, dismiss, maxDialogHeight in
@@ -1091,9 +1087,9 @@ struct CoScoringRoomContent: View {
             }
             Spacer(minLength: 0)
             if canEdit {
-                Button {
-                    roleTarget = device
-                } label: {
+                CoScoringDeviceRoleMenu(device: device, onChoose: { writeAllowed in
+                    requestPermission(device, writeAllowed: writeAllowed)
+                }) {
                     HStack(spacing: 3) {
                         Text(roleLabel(device))
                             .font(.system(size: 11))
@@ -1106,7 +1102,7 @@ struct CoScoringRoomContent: View {
                     .padding(.vertical, 7)
                     .background(Theme.controlBackground, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .disabled(permissionBusy)
                 .accessibilityIdentifier("co_score_toggle_write")
             } else {
                 Text(roleLabel(device))
@@ -1115,6 +1111,7 @@ struct CoScoringRoomContent: View {
             }
         }
         .padding(.vertical, 10)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("co_score_device_" + device.role.rawValue)
     }
 
@@ -1129,82 +1126,6 @@ struct CoScoringRoomContent: View {
         case .display:
             return NSLocalizedString("scoring_room_role_display", value: "只看比分", comment: "")
         }
-    }
-
-    // MARK: 修改设备身份（Android DeviceRoleDialog）
-
-    private func deviceRoleSheet(_ device: CoScoreDevice) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(NSLocalizedString("scoring_room_device_role_sheet_title", value: "修改设备身份", comment: ""))
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.white)
-                Spacer()
-                Button { roleTarget = nil } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 30, height: 30)
-                        .background(.white.opacity(0.12), in: Circle())
-                }
-                .buttonStyle(.plain)
-            }
-            Text(device.displayName)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
-
-            roleAction(
-                label: NSLocalizedString("scoring_room_role_display", value: "只看比分", comment: ""),
-                description: NSLocalizedString("scoring_room_readonly_hint", value: "可以实时看比分", comment: ""),
-                identifier: "co_score_role_display",
-                enabled: device.writeAllowed && session.connectionState == .connected && !session.isEnding
-            ) {
-                roleTarget = nil
-                requestPermission(device, writeAllowed: false)
-            }
-
-            roleAction(
-                label: NSLocalizedString("scoring_room_role_guest", value: "一起计分", comment: ""),
-                description: device.writeAllowed
-                    ? NSLocalizedString("scoring_room_slot_busy", value: "已有一台协同计分设备", comment: "")
-                    : NSLocalizedString("scoring_room_scoring_hint", value: "在支持协同的项目中可以改分", comment: ""),
-                identifier: "co_score_role_guest",
-                enabled: !device.writeAllowed && session.connectionState == .connected && !session.isEnding
-            ) {
-                roleTarget = nil
-                requestPermission(device, writeAllowed: true)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Theme.scoreboardDialogSurface.ignoresSafeArea())
-        .presentationBackground(Theme.scoreboardDialogSurface)
-    }
-
-    private func roleAction(
-        label: String,
-        description: String,
-        identifier: String,
-        enabled: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(enabled ? Color.white : Theme.syncDialogStatusSecondary)
-                Text(description)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.syncDialogStatusSecondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .accessibilityIdentifier(identifier)
     }
 
     // MARK: 操作
@@ -1514,12 +1435,13 @@ struct CoScoringRoomContent: View {
         writeAllowed: Bool,
         currentWriterSeatId: String?
     ) {
-        guard isHost, session.connectionState == .connected, !session.isEnding else { return }
+        guard !permissionBusy, isHost, session.connectionState == .connected, session.joined, !session.isEnding else { return }
+        permissionBusy = true
         session.setDeviceWriteAllowed(
             targetSeatId: targetSeatId,
             writeAllowed: writeAllowed,
             currentWriterSeatId: currentWriterSeatId
-        ) { _ in }
+        ) { _ in permissionBusy = false }
     }
 
     // MARK: 分享 / Toast
@@ -1937,14 +1859,8 @@ struct CoScoringBoardView: View {
     }
 }
 
-/// 板内居中房间面板：根页、设备列表、设备身份三个页面共用同一个面板与右上关闭。
+/// 板内居中房间面板：设备角色在设备行展开菜单，不另开页面。
 private struct CoScoringBoardPanel: View {
-    enum Page {
-        case root
-        case devices
-        case role(CoScoreDevice)
-    }
-
     struct PendingRole {
         let targetSeatId: String
         let targetName: String
@@ -1958,7 +1874,7 @@ private struct CoScoringBoardPanel: View {
     let onEnded: () -> Void
 
     @ObservedObject private var session = CoScoringSession.shared
-    @State private var page: Page = .root
+    @State private var showingDevices = false
     @State private var showEndConfirmation = false
     @State private var showLeaveConfirmation = false
     @State private var ending = false
@@ -1981,10 +1897,25 @@ private struct CoScoringBoardPanel: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
+        let panelContent = VStack(spacing: 10) {
+            if showingDevices { devicesContent } else { rootContent }
+            if let toast {
+                Text(toast)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.syncDialogStatusSecondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
+
+        return GeometryReader { proxy in
             let insets = safeInsets
-            let compact = proxy.size.height > proxy.size.width && proxy.size.height < 430
-                || proxy.size.width > proxy.size.height && proxy.size.height < 430
+            let compact = proxy.size.height < 430
+            let top = max(12, insets.top + 8)
+            let bottom = max(12, insets.bottom + 8)
+            let availableHeight = max(0, proxy.size.height - top - bottom)
+            let heightLimit = min(availableHeight, 480)
             ZStack {
                 Color.black.opacity(0.48)
                     .ignoresSafeArea()
@@ -1992,34 +1923,28 @@ private struct CoScoringBoardPanel: View {
 
                 VStack(spacing: 0) {
                     titleBar(compact: compact)
-                    ScrollView(showsIndicators: false) {
-                        VStack(spacing: 10) {
-                            content
-                            if let toast {
-                                Text(toast)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(Theme.syncDialogStatusSecondary)
-                                    .frame(maxWidth: .infinity, alignment: .center)
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 10)
+                    ViewThatFits(in: .vertical) {
+                        panelContent.fixedSize(horizontal: false, vertical: true)
+                        ScrollView(showsIndicators: false) { panelContent }
                     }
-                    .frame(maxHeight: compact ? proxy.size.height - insets.top - insets.bottom - 96 : nil)
-                    if !compact, isRootPage, isHost, !ended {
+                    if !compact, !showingDevices, isHost, !ended {
                         Divider().overlay(Color.white.opacity(0.12))
                         endAction
                             .padding(.bottom, 6)
                     }
                 }
                 .frame(maxWidth: 400)
-                .frame(maxHeight: compact ? proxy.size.height - insets.top - insets.bottom - 16 : nil)
                 .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .frame(maxHeight: heightLimit)
                 .padding(.horizontal, 20)
-                .padding(.top, max(12, insets.top + 8))
-                .padding(.bottom, max(12, insets.bottom + 8))
+                .padding(.top, top)
+                .padding(.bottom, bottom)
             }
             .ignoresSafeArea()
+        }
+        .id(showingDevices)
+        .onChange(of: ended) { _, ended in
+            if ended { showingDevices = false }
         }
         .allowsHitTesting(!showLeaveConfirmation)
         .accessibilityHidden(showLeaveConfirmation)
@@ -2093,14 +2018,10 @@ private struct CoScoringBoardPanel: View {
 
     private func titleBar(compact: Bool) -> some View {
         HStack(spacing: 8) {
-            if !isRootPage {
+            if showingDevices {
                 Button {
                     guard !ending else { return }
-                    if case .role(_) = page {
-                        page = .devices
-                    } else {
-                        page = .root
-                    }
+                    showingDevices = false
                 } label: {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 14, weight: .semibold))
@@ -2116,7 +2037,7 @@ private struct CoScoringBoardPanel: View {
                 .foregroundStyle(.white)
                 .lineLimit(1)
             Spacer(minLength: 0)
-            if compact, isRootPage, isHost, !ended {
+            if compact, !showingDevices, isHost, !ended {
                 Button {
                     showEndConfirmation = true
                 } label: {
@@ -2136,39 +2057,16 @@ private struct CoScoringBoardPanel: View {
         .padding(12)
     }
 
-    private var isRootPage: Bool {
-        if case .root = page { return true }
-        return false
-    }
-
     private var pageTitle: String {
-        switch page {
-        case .root:
-            if !session.isActive { return NSLocalizedString("scoring_room_closed_title", value: "房间已结束", comment: "") }
-            if isHost { return NSLocalizedString("scoring_room_title", value: "计分房间", comment: "") }
-            return session.canWrite
-                ? NSLocalizedString("scoring_room_role_guest", value: "一起计分", comment: "")
-                : NSLocalizedString("scoring_room_role_display", value: "只看比分", comment: "")
-        case .devices:
-            return NSLocalizedString("scoring_room_devices", value: "房间设备", comment: "")
-        case .role(_):
-            return NSLocalizedString("scoring_room_device_role_sheet_title", value: "修改设备身份", comment: "")
-        }
+        if showingDevices { return NSLocalizedString("scoring_room_devices", value: "房间设备", comment: "") }
+        if !session.isActive { return NSLocalizedString("scoring_room_closed_title", value: "房间已结束", comment: "") }
+        if isHost { return NSLocalizedString("scoring_room_title", value: "计分房间", comment: "") }
+        return session.canWrite
+            ? NSLocalizedString("scoring_room_role_guest", value: "一起计分", comment: "")
+            : NSLocalizedString("scoring_room_role_display", value: "只看比分", comment: "")
     }
 
     // MARK: 内容
-
-    @ViewBuilder
-    private var content: some View {
-        switch page {
-        case .root:
-            rootContent
-        case .devices:
-            devicesContent
-        case .role(let device):
-            roleContent(device)
-        }
-    }
 
     private var rootContent: some View {
         VStack(spacing: 10) {
@@ -2253,7 +2151,7 @@ private struct CoScoringBoardPanel: View {
     private var devicesSummary: some View {
         VStack(spacing: 0) {
             Button {
-                page = .devices
+                showingDevices = true
             } label: {
                 HStack(spacing: 6) {
                     Text(NSLocalizedString("scoring_room_devices", value: "房间设备", comment: ""))
@@ -2415,9 +2313,9 @@ private struct CoScoringBoardPanel: View {
             if CoScoringRoomContent.canEditRoomDeviceRole(isHost: isHost, device: device,
                 connected: session.connectionState == .connected && session.joined,
                 ending: session.isEnding || ended) {
-                Button {
-                    page = .role(device)
-                } label: {
+                CoScoringDeviceRoleMenu(device: device, onChoose: { writeAllowed in
+                    choose(device, writeAllowed: writeAllowed)
+                }) {
                     HStack(spacing: 3) {
                         Text(roleLabel(device))
                             .font(.system(size: 12))
@@ -2427,9 +2325,7 @@ private struct CoScoringBoardPanel: View {
                             .foregroundStyle(Theme.syncDialogStatusSecondary)
                     }
                     .frame(minHeight: 32)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .disabled(permissionBusy)
                 .accessibilityIdentifier("co_score_device_role")
             } else {
@@ -2441,58 +2337,6 @@ private struct CoScoringBoardPanel: View {
         .frame(minHeight: 55)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("co_score_full_device_" + device.role.rawValue)
-    }
-
-    private func roleContent(_ device: CoScoreDevice) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(device.displayName)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
-            roleOption(
-                label: NSLocalizedString("scoring_room_role_display", value: "只看比分", comment: ""),
-                description: NSLocalizedString("scoring_room_readonly_hint", value: "可以实时看比分", comment: ""),
-                identifier: "co_score_role_display",
-                enabled: device.writeAllowed && !permissionBusy
-            ) {
-                choose(device, writeAllowed: false)
-            }
-            roleOption(
-                label: NSLocalizedString("scoring_room_role_guest", value: "一起计分", comment: ""),
-                description: device.writeAllowed
-                    ? NSLocalizedString("scoring_room_slot_busy", value: "已有一台协同计分设备", comment: "")
-                    : NSLocalizedString("scoring_room_scoring_hint", value: "在支持协同的项目中可以改分", comment: ""),
-                identifier: "co_score_role_guest",
-                enabled: !device.writeAllowed && !permissionBusy
-            ) {
-                choose(device, writeAllowed: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func roleOption(
-        label: String,
-        description: String,
-        identifier: String,
-        enabled: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(enabled ? Color.white : Theme.syncDialogStatusSecondary)
-                Text(description)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.syncDialogStatusSecondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .accessibilityIdentifier(identifier)
     }
 
     private var endAction: some View {
@@ -2514,6 +2358,7 @@ private struct CoScoringBoardPanel: View {
     // MARK: 动作
 
     private func choose(_ device: CoScoreDevice, writeAllowed: Bool) {
+        guard !permissionBusy, isHost, session.connectionState == .connected, session.joined, !session.isEnding else { return }
         let decision = CoScorePermissionDecision.decide(
             devices: displayDevices,
             targetSeatId: device.seatId,
@@ -2553,7 +2398,6 @@ private struct CoScoringBoardPanel: View {
         ) { success in
             permissionBusy = false
             if success {
-                page = .devices
                 showToast(writeAllowed
                     ? NSLocalizedString("scoring_room_permission_granted", value: "已允许协作设备计分", comment: "")
                     : NSLocalizedString("scoring_room_permission_revoked", value: "已改为只读", comment: ""))

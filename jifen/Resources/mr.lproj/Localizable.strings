@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "खोली तयार करा";
 "scoring_room_detail" = "खोलीचे तपशील";
 "scoring_room_device_count" = "%d डिव्हाइस";
-"scoring_room_device_role_sheet_title" = "डिव्हाइसची भूमिका बदला";
+"scoring_room_device_role_accessibility" = "%@, डिव्हाइसची भूमिका बदला";
+"scoring_room_device_role_hint" = "फक्त पाहणे किंवा सहयोगी स्कोअरिंग निवडा";
 "scoring_room_devices" = "खोलीतील डिव्हाइस";
 "scoring_room_end" = "खोली संपवा";
 "scoring_room_end_retry_message" = "खोली अजून उघडी आहे. पुन्हा संपवण्याचा प्रयत्न करा.";

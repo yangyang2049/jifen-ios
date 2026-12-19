@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Створити кімнату";
 "scoring_room_detail" = "Деталі кімнати";
 "scoring_room_device_count" = "Пристроїв: %d";
-"scoring_room_device_role_sheet_title" = "Змінити роль пристрою";
+"scoring_room_device_role_accessibility" = "%@, Змінити роль пристрою";
+"scoring_room_device_role_hint" = "Виберіть лише перегляд або спільне ведення рахунку";
 "scoring_room_devices" = "Пристрої кімнати";
 "scoring_room_end" = "Завершити кімнату";
 "scoring_room_end_retry_message" = "Кімната все ще відкрита. Спробуйте завершити її знову.";

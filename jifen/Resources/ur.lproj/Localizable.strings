@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "روم بنائیں";
 "scoring_room_detail" = "روم کی تفصیلات";
 "scoring_room_device_count" = "%d ڈیوائسز";
-"scoring_room_device_role_sheet_title" = "ڈیوائس کا کردار تبدیل کریں";
+"scoring_room_device_role_accessibility" = "%@، ڈیوائس کا کردار تبدیل کریں";
+"scoring_room_device_role_hint" = "صرف دیکھنے یا مشترکہ اسکورنگ کا انتخاب کریں";
 "scoring_room_devices" = "روم کی ڈیوائسز";
 "scoring_room_end" = "روم بند کریں";
 "scoring_room_end_retry_message" = "روم ابھی کھلا ہے۔ دوبارہ بند کرنے کی کوشش کریں۔";

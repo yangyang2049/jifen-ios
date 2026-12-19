@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Crea una sala";
 "scoring_room_detail" = "Detalls de la sala";
 "scoring_room_device_count" = "%d dispositius";
-"scoring_room_device_role_sheet_title" = "Canvia el rol del dispositiu";
+"scoring_room_device_role_accessibility" = "%@, Canvia el rol del dispositiu";
+"scoring_room_device_role_hint" = "Tria entre només mirar o puntuar junts";
 "scoring_room_devices" = "Dispositius de la sala";
 "scoring_room_end" = "Tanca la sala";
 "scoring_room_end_retry_message" = "La sala encara està oberta. Torna-ho a provar de tancar-la.";

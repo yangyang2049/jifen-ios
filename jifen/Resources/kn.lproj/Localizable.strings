@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "ಕೊಠಡಿ ರಚಿಸಿ";
 "scoring_room_detail" = "ಕೊಠಡಿಯ ವಿವರಗಳು";
 "scoring_room_device_count" = "%d ಸಾಧನಗಳು";
-"scoring_room_device_role_sheet_title" = "ಸಾಧನದ ಪಾತ್ರ ಬದಲಿಸಿ";
+"scoring_room_device_role_accessibility" = "%@, ಸಾಧನದ ಪಾತ್ರ ಬದಲಿಸಿ";
+"scoring_room_device_role_hint" = "ವೀಕ್ಷಣೆ ಮಾತ್ರ ಅಥವಾ ಸಹಯೋಗದ ಸ್ಕೋರಿಂಗ್ ಆಯ್ಕೆಮಾಡಿ";
 "scoring_room_devices" = "ಕೊಠಡಿಯ ಸಾಧನಗಳು";
 "scoring_room_end" = "ಕೊಠಡಿ ಕೊನೆಗೊಳಿಸಿ";
 "scoring_room_end_retry_message" = "ಕೊಠಡಿ ಇನ್ನೂ ತೆರೆದಿದೆ. ಮತ್ತೆ ಕೊನೆಗೊಳಿಸಲು ಪ್ರಯತ್ನಿಸಿ.";

@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "방 만들기";
 "scoring_room_detail" = "방 상세 정보";
 "scoring_room_device_count" = "%d대의 기기";
-"scoring_room_device_role_sheet_title" = "기기 역할 변경";
+"scoring_room_device_role_accessibility" = "%@, 기기 역할 변경";
+"scoring_room_device_role_hint" = "보기 전용 또는 공동 득점을 선택하세요";
 "scoring_room_devices" = "방 기기";
 "scoring_room_end" = "방 종료";
 "scoring_room_end_retry_message" = "방이 아직 열려 있습니다. 다시 종료해 보세요.";

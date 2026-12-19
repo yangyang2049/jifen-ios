@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Créer une salle";
 "scoring_room_detail" = "Détails de la salle";
 "scoring_room_device_count" = "%d appareils";
-"scoring_room_device_role_sheet_title" = "Changer le rôle de l’appareil";
+"scoring_room_device_role_accessibility" = "%@, Changer le rôle de l’appareil";
+"scoring_room_device_role_hint" = "Choisissez entre le mode spectateur et le co-pointage";
 "scoring_room_devices" = "Appareils de la salle";
 "scoring_room_end" = "Fermer la salle";
 "scoring_room_end_retry_message" = "La salle est toujours ouverte. Essayez de la fermer à nouveau.";

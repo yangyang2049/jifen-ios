@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Ustvari sobo";
 "scoring_room_detail" = "Podrobnosti sobe";
 "scoring_room_device_count" = "Naprave: %d";
-"scoring_room_device_role_sheet_title" = "Spremeni vlogo naprave";
+"scoring_room_device_role_accessibility" = "%@, Spremeni vlogo naprave";
+"scoring_room_device_role_hint" = "Izberite samo ogled ali skupno točkovanje";
 "scoring_room_devices" = "Naprave v sobi";
 "scoring_room_end" = "Zaključi sobo";
 "scoring_room_end_retry_message" = "Soba je še vedno odprta. Poskusite jo znova zaključiti.";

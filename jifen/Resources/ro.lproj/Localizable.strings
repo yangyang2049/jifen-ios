@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Creează camera";
 "scoring_room_detail" = "Detalii cameră";
 "scoring_room_device_count" = "%d dispozitive";
-"scoring_room_device_role_sheet_title" = "Schimbă rolul dispozitivului";
+"scoring_room_device_role_accessibility" = "%@, Schimbă rolul dispozitivului";
+"scoring_room_device_role_hint" = "Alege între simpla vizionare și punctarea în comun";
 "scoring_room_devices" = "Dispozitivele camerei";
 "scoring_room_end" = "Închide camera";
 "scoring_room_end_retry_message" = "Camera este încă deschisă. Încearcă să o închizi din nou.";

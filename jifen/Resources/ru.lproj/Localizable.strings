@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Создать комнату";
 "scoring_room_detail" = "Сведения о комнате";
 "scoring_room_device_count" = "Устройств: %d";
-"scoring_room_device_role_sheet_title" = "Изменить роль устройства";
+"scoring_room_device_role_accessibility" = "%@, Изменить роль устройства";
+"scoring_room_device_role_hint" = "Выберите, только смотреть или вести счёт вместе";
 "scoring_room_devices" = "Устройства комнаты";
 "scoring_room_end" = "Завершить комнату";
 "scoring_room_end_retry_message" = "Комната всё ещё открыта. Попробуйте завершить её снова.";

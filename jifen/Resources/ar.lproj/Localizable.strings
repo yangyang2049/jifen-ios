@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "إنشاء غرفة";
 "scoring_room_detail" = "تفاصيل الغرفة";
 "scoring_room_device_count" = "%d أجهزة";
-"scoring_room_device_role_sheet_title" = "تغيير دور الجهاز";
+"scoring_room_device_role_accessibility" = "%@، تغيير دور الجهاز";
+"scoring_room_device_role_hint" = "اختر بين المشاهدة فقط والتسجيل التعاوني";
 "scoring_room_devices" = "أجهزة الغرفة";
 "scoring_room_end" = "إنهاء الغرفة";
 "scoring_room_end_retry_message" = "الغرفة لا تزال مفتوحة. حاول إنهاءها مرة أخرى.";

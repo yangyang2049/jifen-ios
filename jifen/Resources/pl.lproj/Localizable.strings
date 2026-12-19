@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Utwórz pokój";
 "scoring_room_detail" = "Szczegóły pokoju";
 "scoring_room_device_count" = "Urządzenia: %d";
-"scoring_room_device_role_sheet_title" = "Zmień rolę urządzenia";
+"scoring_room_device_role_accessibility" = "%@, Zmień rolę urządzenia";
+"scoring_room_device_role_hint" = "Wybierz tylko podgląd lub wspólne prowadzenie punktacji";
 "scoring_room_devices" = "Urządzenia pokoju";
 "scoring_room_end" = "Zakończ pokój";
 "scoring_room_end_retry_message" = "Pokój jest nadal otwarty. Spróbuj go ponownie zakończyć.";

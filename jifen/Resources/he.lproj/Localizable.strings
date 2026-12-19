@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "יצירת חדר";
 "scoring_room_detail" = "פרטי החדר";
 "scoring_room_device_count" = "%d מכשירים";
-"scoring_room_device_role_sheet_title" = "שינוי תפקיד המכשיר";
+"scoring_room_device_role_accessibility" = "%@, שינוי תפקיד המכשיר";
+"scoring_room_device_role_hint" = "בחירה בין צפייה בלבד לניקוד משותף";
 "scoring_room_devices" = "מכשירי החדר";
 "scoring_room_end" = "סגירת החדר";
 "scoring_room_end_retry_message" = "החדר עדיין פתוח. נסו לסיים אותו שוב.";

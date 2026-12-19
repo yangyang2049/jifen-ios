@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "สร้างห้อง";
 "scoring_room_detail" = "รายละเอียดห้อง";
 "scoring_room_device_count" = "%d อุปกรณ์";
-"scoring_room_device_role_sheet_title" = "เปลี่ยนบทบาทอุปกรณ์";
+"scoring_room_device_role_accessibility" = "%@, เปลี่ยนบทบาทอุปกรณ์";
+"scoring_room_device_role_hint" = "เลือกดูอย่างเดียวหรือช่วยให้คะแนน";
 "scoring_room_devices" = "อุปกรณ์ในห้อง";
 "scoring_room_end" = "ปิดห้อง";
 "scoring_room_end_retry_message" = "ห้องยังเปิดอยู่ โปรดลองปิดอีกครั้ง";

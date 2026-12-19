@@ -3237,7 +3237,8 @@
 "scoring_room_create" = "创建房间";
 "scoring_room_detail" = "房间详情";
 "scoring_room_device_count" = "%d 台设备";
-"scoring_room_device_role_sheet_title" = "修改设备身份";
+"scoring_room_device_role_accessibility" = "%@，修改权限";
+"scoring_room_device_role_hint" = "选择只看比分或一起计分";
 "scoring_room_devices" = "房间设备";
 "scoring_room_end" = "结束房间";
 "scoring_room_end_retry_message" = "房间仍在，结束失败，请重试。";

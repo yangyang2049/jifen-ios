@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Luo huone";
 "scoring_room_detail" = "Huoneen tiedot";
 "scoring_room_device_count" = "%d laitetta";
-"scoring_room_device_role_sheet_title" = "Vaihda laitteen rooli";
+"scoring_room_device_role_accessibility" = "%@, Vaihda laitteen rooli";
+"scoring_room_device_role_hint" = "Valitse vain katselu tai yhteispisteytys";
 "scoring_room_devices" = "Huoneen laitteet";
 "scoring_room_end" = "Lopeta huone";
 "scoring_room_end_retry_message" = "Huone on yhä auki. Yritä lopettaa se uudelleen.";

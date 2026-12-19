@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Cipta bilik";
 "scoring_room_detail" = "Butiran bilik";
 "scoring_room_device_count" = "%d peranti";
-"scoring_room_device_role_sheet_title" = "Tukar peranan peranti";
+"scoring_room_device_role_accessibility" = "%@, Tukar peranan peranti";
+"scoring_room_device_role_hint" = "Pilih tonton sahaja atau pemarkahan bersama";
 "scoring_room_devices" = "Peranti bilik";
 "scoring_room_end" = "Tamatkan bilik";
 "scoring_room_end_retry_message" = "Bilik masih terbuka. Cuba tamatkan sekali lagi.";

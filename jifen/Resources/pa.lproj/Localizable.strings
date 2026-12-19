@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "ਰੂਮ ਬਣਾਓ";
 "scoring_room_detail" = "ਰੂਮ ਵੇਰਵੇ";
 "scoring_room_device_count" = "%d ਡਿਵਾਈਸਾਂ";
-"scoring_room_device_role_sheet_title" = "ਡਿਵਾਈਸ ਭੂਮਿਕਾ ਬਦਲੋ";
+"scoring_room_device_role_accessibility" = "%@, ਡਿਵਾਈਸ ਭੂਮਿਕਾ ਬਦਲੋ";
+"scoring_room_device_role_hint" = "ਸਿਰਫ਼ ਦੇਖਣਾ ਜਾਂ ਸਹਿਯੋਗੀ ਸਕੋਰਿੰਗ ਚੁਣੋ";
 "scoring_room_devices" = "ਰੂਮ ਡਿਵਾਈਸ";
 "scoring_room_end" = "ਰੂਮ ਖਤਮ ਕਰੋ";
 "scoring_room_end_retry_message" = "ਰੂਮ ਅਜੇ ਵੀ ਖੁੱਲ੍ਹਾ ਹੈ। ਦੁਬਾਰਾ ਖਤਮ ਕਰਨ ਦੀ ਕੋਸ਼ਿਸ਼ ਕਰੋ।";

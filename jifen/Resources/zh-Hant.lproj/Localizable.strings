@@ -3238,7 +3238,8 @@
 "scoring_room_create" = "創建房間";
 "scoring_room_detail" = "房間詳情";
 "scoring_room_device_count" = "%d 臺設備";
-"scoring_room_device_role_sheet_title" = "修改設備身份";
+"scoring_room_device_role_accessibility" = "%@，修改權限";
+"scoring_room_device_role_hint" = "選擇只看比分或一起計分";
 "scoring_room_devices" = "房間設備";
 "scoring_room_end" = "結束房間";
 "scoring_room_end_retry_message" = "房間仍在，結束失敗，請重試。";

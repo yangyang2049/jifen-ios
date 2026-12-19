@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Szoba létrehozása";
 "scoring_room_detail" = "Szoba részletei";
 "scoring_room_device_count" = "%d eszköz";
-"scoring_room_device_role_sheet_title" = "Eszköz szerepének módosítása";
+"scoring_room_device_role_accessibility" = "%@, Eszköz szerepének módosítása";
+"scoring_room_device_role_hint" = "Válasszon a megtekintés és a közös pontozás között";
 "scoring_room_devices" = "Szoba eszközei";
 "scoring_room_end" = "Szoba bezárása";
 "scoring_room_end_retry_message" = "A szoba még nyitva van. Próbáld újra bezárni.";

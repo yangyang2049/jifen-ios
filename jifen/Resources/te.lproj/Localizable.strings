@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "గదిని సృష్టించండి";
 "scoring_room_detail" = "గది వివరాలు";
 "scoring_room_device_count" = "%d పరికరాలు";
-"scoring_room_device_role_sheet_title" = "పరికర పాత్రను మార్చండి";
+"scoring_room_device_role_accessibility" = "%@, పరికర పాత్రను మార్చండి";
+"scoring_room_device_role_hint" = "చూడటం మాత్రమే లేదా సహకార స్కోరింగ్ ఎంచుకోండి";
 "scoring_room_devices" = "గది పరికరాలు";
 "scoring_room_end" = "గదిని ముగించండి";
 "scoring_room_end_retry_message" = "గది ఇంకా తెరిచి ఉంది. మళ్లీ ముగించడానికి ప్రయత్నించండి.";

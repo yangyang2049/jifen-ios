@@ -13,6 +13,9 @@ final class CoScoringHostFlowTests: XCTestCase {
         app.launchEnvironment["JIFEN_TEST_EMAIL"] = env["HOST_EMAIL"] ?? ""
         app.launchEnvironment["JIFEN_TEST_PASSWORD"] = env["HOST_PASSWORD"] ?? ""
         app.launchArguments += ["-UITestCoScoringLogin", "-UITestClearSession", "-UITestClearCoScoringRecovery", "-UITestClearCoScoringLastProject"]
+        if name.contains("testHostRoomLifecycle") {
+            app.launchArguments += ["-AppleLanguages", "(zh-Hans)"]
+        }
         if name.contains("testBoardInvitationAndRestartKeepTheRoomCode") {
             app.launchArguments += ["-UITestSkipLegalConsent", "-UITestSkipScoreboardUsageHints"]
         }
@@ -80,6 +83,22 @@ final class CoScoringHostFlowTests: XCTestCase {
         XCTAssertEqual(codeLabel.label.filter(\.isNumber), code)
     }
 
+    private func chooseDeviceRole(writeAllowed: Bool) {
+        let role = app.buttons["co_score_device_role"]
+        XCTAssertTrue(role.waitForExistence(timeout: 15), "板上完整设备列表")
+        role.tap()
+        // 系统菜单将标题和副标题合并为 label，不透传 SwiftUI 的菜单项标识。
+        let options = app.collectionViews.cells.buttons
+        let grant = options.matching(NSPredicate(format: "label BEGINSWITH %@", "一起计分")).firstMatch
+        let revoke = options.matching(NSPredicate(format: "label BEGINSWITH %@", "只看比分")).firstMatch
+        XCTAssertTrue(grant.waitForExistence(timeout: 5), "短按展开一起计分选项")
+        XCTAssertTrue(revoke.waitForExistence(timeout: 5), "短按展开只看比分选项")
+        XCTAssertEqual(grant.isEnabled, writeAllowed)
+        XCTAssertEqual(revoke.isEnabled, !writeAllowed)
+        (writeAllowed ? grant : revoke).tap()
+        XCTAssertTrue(grant.waitForNonExistence(timeout: 5), "选择权限后菜单应收起")
+    }
+
     func testHostRoomLifecycle() throws {
         XCTAssertTrue(app.buttons["home_room_shortcut"].waitForExistence(timeout: 40), "首页计分房间入口")
         sleep(1)
@@ -128,12 +147,7 @@ final class CoScoringHostFlowTests: XCTestCase {
         boardEntry.tap()
         XCTAssertTrue(app.buttons["co_score_sync_panel_close"].waitForExistence(timeout: 10))
         app.buttons["co_score_panel_devices"].tap()
-        let deviceRole = app.buttons["co_score_device_role"]
-        XCTAssertTrue(deviceRole.waitForExistence(timeout: 15), "板上完整设备列表")
-        deviceRole.tap()
-        let grant = app.buttons["co_score_role_guest"]
-        XCTAssertTrue(grant.waitForExistence(timeout: 15), "设备身份页")
-        grant.tap()
+        chooseDeviceRole(writeAllowed: true)
         if app.alerts.buttons["切换设备"].waitForExistence(timeout: 5) {
             app.alerts.buttons["切换设备"].tap()
         }
@@ -151,12 +165,7 @@ final class CoScoringHostFlowTests: XCTestCase {
         boardEntry.tap()
         XCTAssertTrue(app.buttons["co_score_sync_panel_close"].waitForExistence(timeout: 10))
         app.buttons["co_score_panel_devices"].tap()
-        let deviceRole2 = app.buttons["co_score_device_role"]
-        XCTAssertTrue(deviceRole2.waitForExistence(timeout: 15), "板上完整设备列表")
-        deviceRole2.tap()
-        let revoke = app.buttons["co_score_role_display"]
-        XCTAssertTrue(revoke.waitForExistence(timeout: 15), "设备身份页")
-        revoke.tap()
+        chooseDeviceRole(writeAllowed: false)
         sleep(4)
         mark("10-room-write-revoked-host")
         if app.buttons["co_score_sync_panel_close"].exists { app.buttons["co_score_sync_panel_close"].tap() }

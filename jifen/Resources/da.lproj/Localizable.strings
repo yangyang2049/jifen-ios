@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Opret rum";
 "scoring_room_detail" = "Rumdetaljer";
 "scoring_room_device_count" = "%d enheder";
-"scoring_room_device_role_sheet_title" = "Skift enhedsrolle";
+"scoring_room_device_role_accessibility" = "%@, Skift enhedsrolle";
+"scoring_room_device_role_hint" = "Vælg mellem kun at se og at føre point sammen";
 "scoring_room_devices" = "Rummets enheder";
 "scoring_room_end" = "Afslut rum";
 "scoring_room_end_retry_message" = "Rummet er stadig åbent. Prøv at afslutte det igen.";

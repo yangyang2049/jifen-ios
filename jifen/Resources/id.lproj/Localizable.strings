@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Buat ruang";
 "scoring_room_detail" = "Detail ruang";
 "scoring_room_device_count" = "%d perangkat";
-"scoring_room_device_role_sheet_title" = "Ubah peran perangkat";
+"scoring_room_device_role_accessibility" = "%@, Ubah peran perangkat";
+"scoring_room_device_role_hint" = "Pilih hanya menonton atau ikut mencatat skor";
 "scoring_room_devices" = "Perangkat ruang";
 "scoring_room_end" = "Tutup ruang";
 "scoring_room_end_retry_message" = "Ruang masih terbuka. Coba tutup lagi.";

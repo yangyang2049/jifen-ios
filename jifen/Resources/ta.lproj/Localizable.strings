@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "அறையை உருவாக்கவும்";
 "scoring_room_detail" = "அறை விவரங்கள்";
 "scoring_room_device_count" = "%d சாதனங்கள்";
-"scoring_room_device_role_sheet_title" = "சாதனத்தின் பங்கை மாற்றவும்";
+"scoring_room_device_role_accessibility" = "%@, சாதனத்தின் பங்கை மாற்றவும்";
+"scoring_room_device_role_hint" = "பார்க்க மட்டும் அல்லது கூட்டு ஸ்கோரிங் என்பதைத் தேர்ந்தெடுக்கவும்";
 "scoring_room_devices" = "அறைச் சாதனங்கள்";
 "scoring_room_end" = "அறையை முடிக்கவும்";
 "scoring_room_end_retry_message" = "அறை இன்னும் திறந்துள்ளது. மீண்டும் முடிக்க முயலவும்.";

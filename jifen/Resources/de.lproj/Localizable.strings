@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Raum erstellen";
 "scoring_room_detail" = "Raumdetails";
 "scoring_room_device_count" = "%d Geräte";
-"scoring_room_device_role_sheet_title" = "Geräterolle ändern";
+"scoring_room_device_role_accessibility" = "%@, Geräterolle ändern";
+"scoring_room_device_role_hint" = "Wähle zwischen Zuschauen und gemeinsamem Zählen";
 "scoring_room_devices" = "Raumgeräte";
 "scoring_room_end" = "Raum beenden";
 "scoring_room_end_retry_message" = "Der Raum ist noch geöffnet. Versuche das Beenden erneut.";

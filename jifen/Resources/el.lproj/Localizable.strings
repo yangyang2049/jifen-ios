@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Δημιουργία δωματίου";
 "scoring_room_detail" = "Λεπτομέρειες δωματίου";
 "scoring_room_device_count" = "%d συσκευές";
-"scoring_room_device_role_sheet_title" = "Αλλαγή ρόλου συσκευής";
+"scoring_room_device_role_accessibility" = "%@, Αλλαγή ρόλου συσκευής";
+"scoring_room_device_role_hint" = "Επιλέξτε μόνο παρακολούθηση ή συνεργατικό σκοράρισμα";
 "scoring_room_devices" = "Συσκευές δωματίου";
 "scoring_room_end" = "Τερματισμός δωματίου";
 "scoring_room_end_retry_message" = "Το δωμάτιο είναι ακόμη ανοιχτό. Δοκιμάστε ξανά τον τερματισμό.";

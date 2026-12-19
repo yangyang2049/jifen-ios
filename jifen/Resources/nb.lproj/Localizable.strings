@@ -3235,7 +3235,8 @@
 "scoring_room_create" = "Opprett rom";
 "scoring_room_detail" = "Romdetaljer";
 "scoring_room_device_count" = "%d enheter";
-"scoring_room_device_role_sheet_title" = "Endre enhetsrolle";
+"scoring_room_device_role_accessibility" = "%@, Endre enhetsrolle";
+"scoring_room_device_role_hint" = "Velg mellom å bare se og å føre poeng sammen";
 "scoring_room_devices" = "Enheter i rommet";
 "scoring_room_end" = "Avslutt rommet";
 "scoring_room_end_retry_message" = "Rommet er fortsatt åpent. Prøv å avslutte igjen.";
