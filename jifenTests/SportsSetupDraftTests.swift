@@ -304,6 +304,28 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(result.team2Player2Name, "乙二")
     }
 
+    func testFixedDoublesRoomSetupUsesFourDefaultMembers() {
+        let red = NSLocalizedString("co_score_default_red", value: "主队", comment: "")
+        let blue = NSLocalizedString("co_score_default_blue", value: "客队", comment: "")
+        let defaults = DefaultParticipantNames.doublesMembers
+        for game: jifen.GameType in [.padel, .beachVolleyball] {
+            var draft = SportsSetupDraft()
+            let setup = CoScoringSession.initialProjectSetup(gameType: game, redName: red, blueName: blue)
+            draft.initialize(gameType: game, initialSetup: setup, initialMaxSets: nil,
+                             initialPointsPerSet: nil, initialTieBreakPoints: nil)
+            let result = draft.makeResult(gameType: game, usesDoublesPlayerInputs: true)
+            XCTAssertEqual([result.team1Player1Name, result.team1Player2Name,
+                            result.team2Player1Name, result.team2Player2Name], defaults.map(Optional.some))
+
+            let named = CoScoringSession.initialProjectSetup(gameType: game, redName: "Ada / Bea", blueName: blue)
+            XCTAssertEqual(named.team1Name, "Ada / Bea")
+            XCTAssertEqual(named.team2Name, DefaultParticipantNames.doublesSideNames(for: game).right)
+        }
+        let singles = CoScoringSession.initialProjectSetup(gameType: .badminton, redName: red, blueName: blue)
+        XCTAssertEqual(singles.team1Name, red)
+        XCTAssertEqual(singles.team2Name, blue)
+    }
+
     func testBeachVolleyballSetupBuildsTwoPlayerLabels() {
         var draft = SportsSetupDraft()
         draft.team1Player1Name = " Ada / Club "

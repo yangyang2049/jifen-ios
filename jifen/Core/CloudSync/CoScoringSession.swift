@@ -21,6 +21,19 @@ final class CoScoringSession: ObservableObject {
         var blueName: String
     }
 
+    static func initialProjectSetup(gameType: GameType, redName: String, blueName: String) -> SportsSetupResult {
+        guard gameType == .beachVolleyball || gameType == .padel else {
+            return SportsSetupResult(team1Name: redName, team2Name: blueName)
+        }
+        let defaults = DefaultParticipantNames.doublesSideNames(for: gameType)
+        let roomRed = NSLocalizedString("co_score_default_red", value: "主队", comment: "")
+        let roomBlue = NSLocalizedString("co_score_default_blue", value: "客队", comment: "")
+        return SportsSetupResult(
+            team1Name: redName.isEmpty || redName == roomRed ? defaults.left : redName,
+            team2Name: blueName.isEmpty || blueName == roomBlue ? defaults.right : blueName
+        )
+    }
+
     struct Recovery: Codable, Equatable {
         var matchId: String
         var shortCode: String

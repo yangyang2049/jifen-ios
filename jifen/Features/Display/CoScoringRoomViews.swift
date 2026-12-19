@@ -756,9 +756,10 @@ struct CoScoringRoomContent: View {
             CenteredSetupDialogPresenter(item: $setupItem, alignment: .center) { item, dismiss, maxDialogHeight in
                 scoreboardSetupDialog(
                     for: item.gameType,
-                    initialSetup: SportsSetupResult(
-                        team1Name: session.room?.redName ?? "",
-                        team2Name: session.room?.blueName ?? ""
+                    initialSetup: CoScoringSession.initialProjectSetup(
+                        gameType: item.gameType,
+                        redName: session.room?.redName ?? "",
+                        blueName: session.room?.blueName ?? ""
                     ),
                     maxDialogHeight: maxDialogHeight,
                     onConfirm: { result in
