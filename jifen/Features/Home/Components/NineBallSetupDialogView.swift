@@ -134,6 +134,7 @@ struct NineBallSetupDialogView: View {
     @State private var error = ""
     @State private var initialized = false
     @State private var isSendingSetupToWatch = false
+    @State private var showWatchOpeningBreaker = false
     @State private var setupSendErrorText = ""
     @State private var showExitWhileSendingConfirm = false
     @State private var showWatchNotForegroundAlert = false
@@ -151,6 +152,7 @@ struct NineBallSetupDialogView: View {
     }
 
     private var isFolk: Bool { family == .folk }
+    private var choosesBreakerInSetup: Bool { groupSelection != nil || isRoomSetup }
     private var count: Int { family.allowsThreeOrFourPlayers ? playerCount : 2 }
     private var config: NineBallChaseConfig {
         switch family {
@@ -179,7 +181,8 @@ struct NineBallSetupDialogView: View {
         groupSelection == nil ? NineBallSetupFamily.allCases : [.folk, .tournament]
     }
     private var modified: Bool {
-        config != family.preset(scheme: config.pointScheme) || breaker.wrappedValue != 0 || !inputsValid
+        config != family.preset(scheme: config.pointScheme)
+            || (choosesBreakerInSetup && breaker.wrappedValue != 0) || !inputsValid
     }
     private var canStart: Bool { inputsValid && groupSelection?.ready(Array(0..<count)) != false }
     private var inputsValid: Bool {
@@ -277,12 +280,14 @@ struct NineBallSetupDialogView: View {
                         shotSettingCard
                     }
                     if !family.isClassic {
-                        HStack {
-                            Text(nineBallText("nine_ball_first_breaker", "First break"))
-                            Spacer()
-                            Picker("", selection: breaker) {
-                                ForEach(0..<count, id: \.self) { Text(resolvedName($0)).tag($0) }
-                            }.pickerStyle(.menu).tint(Theme.accentForeground)
+                        if choosesBreakerInSetup {
+                            HStack {
+                                Text(nineBallText("nine_ball_first_breaker", "First break"))
+                                Spacer()
+                                Picker("", selection: breaker) {
+                                    ForEach(0..<count, id: \.self) { Text(resolvedName($0)).tag($0) }
+                                }.pickerStyle(.menu).tint(Theme.accentForeground)
+                            }
                         }
                         if family == .tournament {
                             tournamentRacksBlock
@@ -373,7 +378,11 @@ struct NineBallSetupDialogView: View {
                             ))
                             Button {
                                 focusedInput = nil
-                                Task { await confirm(startOnWatch: true) }
+                                if choosesBreakerInSetup {
+                                    Task { await confirm(startOnWatch: true) }
+                                } else {
+                                    showWatchOpeningBreaker = true
+                                }
                             } label: {
                                 Group {
                                     if isSendingSetupToWatch {
@@ -393,7 +402,7 @@ struct NineBallSetupDialogView: View {
                             .clipShape(UnevenRoundedRectangle(
                                 topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 22, topTrailingRadius: 22
                             ))
-                            .linkedScoreWatchStartGuide(isEligible: canStartOnWatch, dismissWhen: isSendingSetupToWatch)
+                            .linkedScoreWatchStartGuide(isEligible: canStartOnWatch, dismissWhen: isSendingSetupToWatch || showWatchOpeningBreaker)
                         }
                         .frame(maxWidth: .infinity)
                         .clipShape(Capsule())
@@ -426,6 +435,20 @@ struct NineBallSetupDialogView: View {
                     value: "现在正在等待手表确认。退出后将取消本次同步计分。",
                     comment: ""
                 ))
+            }
+        }
+        .allowsHitTesting(!showWatchOpeningBreaker)
+        .accessibilityHidden(showWatchOpeningBreaker)
+        .overlay {
+            if showWatchOpeningBreaker {
+                NineBallOpeningBreakerDialog(
+                    names: (0..<count).map(resolvedName),
+                    breaker: 0,
+                    onCancel: { showWatchOpeningBreaker = false }
+                ) { player in
+                    showWatchOpeningBreaker = false
+                    Task { await confirm(startOnWatch: true, selectedOpeningBreaker: player) }
+                }
             }
         }
         .sheet(isPresented: $showRules) {
@@ -740,7 +763,7 @@ struct NineBallSetupDialogView: View {
         for (index, name) in names.prefix(4).enumerated() { playerNames[index] = name }
         participantSelections = setup.participantSelections ?? [:]
     }
-    @MainActor private func confirm(startOnWatch: Bool = false) async {
+    @MainActor private func confirm(startOnWatch: Bool = false, selectedOpeningBreaker: Int? = nil) async {
         guard canStart, !isSendingSetupToWatch else { return }
         let names = (0..<count).map(resolvedName)
         guard !ParticipantIdentityRules.containsDuplicatePerson(Array(validParticipantSelections.values)) else { error = identityText("already_playing", "你已在其他位置参赛"); return }
@@ -758,7 +781,8 @@ struct NineBallSetupDialogView: View {
         var result = SportsSetupResult(team1Name: names[0], team2Name: names[1], team3Name: names.count > 2 ? names[2] : nil,
             team4Name: names.count > 3 ? names[3] : nil, nineBallBigGold: config.bigGold, nineBallSmallGold: config.smallGold,
             nineBallGoldenNine: config.goldenNine, nineBallNormalWin: config.normalWin, nineBallBallInHand: config.ballInHand, nineBallFoul: config.foul,
-            nineBallBreakerPlayer: family.isClassic ? 0 : breaker.wrappedValue, nineBallSmallGoldAllPay: isFolk && count > 2 && config.smallGoldAllPay,
+            nineBallBreakerPlayer: family.isClassic ? 0 : (selectedOpeningBreaker ?? (choosesBreakerInSetup ? breaker.wrappedValue : nil)),
+            nineBallSmallGoldAllPay: isFolk && count > 2 && config.smallGoldAllPay,
             nineBallGoldRetainsBreak: config.goldRetainsBreak, nineBallFolkBreakRule: config.folkBreakRule?.rawValue, nineBallRuleFamily: family.ruleFamily.rawValue, nineBallPointScheme: config.pointScheme.rawValue,
             nineBallHandoffEnabled: config.handoffEnabled, nineBallThirdFoul: config.thirdFoul, nineBallBreakRule: config.breakRule.rawValue,
             nineBallTotalRacks: config.totalRacks,

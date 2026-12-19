@@ -918,9 +918,12 @@ final class MainFlowUITests: XCTestCase {
             app.terminate()
         }
         openSetupCatalogCardByScrolling("nine_ball", in: app)
+        app.buttons["比赛积分"].tap()
+        XCTAssertFalse(app.staticTexts["首局开球"].exists)
         app.buttons["民间追分"].tap()
         app.buttons["nine_ball_player_count_2"].tap()
         setNineBallShotTracking(false, in: app)
+        XCTAssertFalse(app.staticTexts["首局开球"].exists)
         app.buttons["nine_ball_setup_start"].tap()
         XCUIDevice.shared.orientation = .landscapeRight
         let opening = app.buttons["nine_opening_breaker_confirm"]
@@ -971,6 +974,7 @@ final class MainFlowUITests: XCTestCase {
         app.buttons["民间追分"].tap()
         app.buttons["nine_ball_player_count_4"].tap()
         setNineBallShotTracking(false, in: app)
+        XCTAssertFalse(app.staticTexts["首局开球"].exists)
         app.buttons["nine_ball_setup_start"].tap()
 
         let random = app.buttons["nine_opening_breaker_random"]

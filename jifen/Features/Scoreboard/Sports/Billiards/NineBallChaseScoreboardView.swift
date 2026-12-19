@@ -2634,9 +2634,10 @@ struct NineBallChaseScoreboardView: View {
     }
 }
 
-private struct NineBallOpeningBreakerDialog: View {
+struct NineBallOpeningBreakerDialog: View {
     let names: [String]
     let breaker: Int
+    let onCancel: (() -> Void)?
     let choose: (Int) -> Void
     @State private var selected: Int
     @State private var result: Int?
@@ -2645,9 +2646,10 @@ private struct NineBallOpeningBreakerDialog: View {
 
     private let breakerGreen = Color(hex: "2F8542")
 
-    init(names: [String], breaker: Int, choose: @escaping (Int) -> Void) {
+    init(names: [String], breaker: Int, onCancel: (() -> Void)? = nil, choose: @escaping (Int) -> Void) {
         self.names = names
         self.breaker = breaker
+        self.onCancel = onCancel
         self.choose = choose
         _selected = State(initialValue: min(max(0, breaker), max(0, names.count - 1)))
     }
@@ -2666,6 +2668,12 @@ private struct NineBallOpeningBreakerDialog: View {
             .padding(names.count == 3 ? 16 : 20)
             .frame(maxWidth: 340)
             .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                if let onCancel, result == nil, highlighted == nil {
+                    ScoreboardDialogCloseButton(action: onCancel, accessibilityIdentifier: "nine_opening_breaker_close")
+                        .padding(4)
+                }
+            }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("nine_opening_breaker_dialog")
         }
