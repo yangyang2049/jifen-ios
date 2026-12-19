@@ -1525,19 +1525,7 @@ struct CoScoringRoomContent: View {
 
     private func shareCode() {
         Task {
-            guard let code = await session.hostInviteCode() else { return }
-            let digits = CoScoreRoomCode.sixDigits(code)
-            guard digits.count == 6 else { return }
-            session.rememberInviteCode(digits)
-            let presented = CoScoringShareSupport.present(text: String.localizedStringWithFormat(
-                NSLocalizedString(
-                    "scoring_room_share_text",
-                    value: "邀请你查看实时比分\n\n房间码：%@\n在「全能计分器」App 或网页输入房间码即可查看。\n\n下载「全能计分器」\nhttps://jifenqi.com/download",
-                    comment: ""
-                ),
-                digits
-            ))
-            if !presented {
+            if await CoScoringShareSupport.shareInvite(using: session) == .unavailable {
                 showCopiedToast(NSLocalizedString(
                     "scoring_room_share_unavailable",
                     value: "系统分享不可用，请改为复制房间码",
@@ -2605,27 +2593,17 @@ private struct CoScoringBoardPanel: View {
 
     private func shareCode() {
         Task {
-            guard let code = await session.hostInviteCode() else { return }
-            let digits = CoScoreRoomCode.sixDigits(code)
-            guard digits.count == 6 else {
+            switch await CoScoringShareSupport.shareInvite(using: session) {
+            case .invalidCode:
                 showToast(NSLocalizedString("scoring_room_code_refresh_failed", value: "房间码刷新失败，请稍后重试", comment: ""))
-                return
-            }
-            session.rememberInviteCode(digits)
-            let presented = CoScoringShareSupport.present(text: String.localizedStringWithFormat(
-                NSLocalizedString(
-                    "scoring_room_share_text",
-                    value: "邀请你查看实时比分\n\n房间码：%@\n在「全能计分器」App 或网页输入房间码即可查看。\n\n下载「全能计分器」\nhttps://jifenqi.com/download",
-                    comment: ""
-                ),
-                digits
-            ))
-            if !presented {
+            case .unavailable:
                 showToast(NSLocalizedString(
                     "scoring_room_share_unavailable",
                     value: "系统分享不可用，请改为复制房间码",
                     comment: ""
                 ))
+            case .noCode, .presented:
+                break
             }
         }
     }
@@ -2995,6 +2973,26 @@ private struct CoScoringJoinNoticeWindowRoot: View {
 
 /// 房间码系统分享：只分享文本，不附带整屏截图。
 enum CoScoringShareSupport {
+    enum InviteResult: Equatable {
+        case noCode, invalidCode, presented, unavailable
+    }
+
+    @MainActor
+    static func shareInvite(using session: CoScoringSession) async -> InviteResult {
+        guard let code = await session.hostInviteCode() else { return .noCode }
+        let digits = CoScoreRoomCode.sixDigits(code)
+        guard digits.count == 6 else { return .invalidCode }
+        session.rememberInviteCode(digits)
+        let text = String.localizedStringWithFormat(
+            NSLocalizedString(
+                "scoring_room_share_text",
+                value: "邀请你查看实时比分\n\n房间码：%@\n在「全能计分器」App 或网页输入房间码即可查看。\n\n下载「全能计分器」\nhttps://jifenqi.com/download",
+                comment: ""
+            ), digits
+        )
+        return present(text: text) ? .presented : .unavailable
+    }
+
     @discardableResult
     static func present(text: String) -> Bool {
         let activity = UIActivityViewController(activityItems: [text], applicationActivities: nil)
