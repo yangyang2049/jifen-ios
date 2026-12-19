@@ -3265,7 +3265,7 @@ private struct DisplayShotTrainingSurface: View {
     var body: some View {
         ZStack {
             if isFreeMode {
-                VStack(spacing: 1) {
+                VStack(spacing: 0) {
                     freeZone(made: false)
                     freeZone(made: true)
                 }
@@ -3276,7 +3276,7 @@ private struct DisplayShotTrainingSurface: View {
                 }
                 .allowsHitTesting(false)
             } else {
-                HStack(spacing: 1) {
+                HStack(spacing: 0) {
                     fixedPanel(made: false)
                     fixedPanel(made: true)
                 }
@@ -3308,8 +3308,13 @@ private struct DisplayShotTrainingSurface: View {
     private func freeZone(made: Bool) -> some View {
         ZStack {
             Color(hex: ShotTrainingZonePalette.hex(made: made))
-            HStack(spacing: 1) {
+            HStack(spacing: 0) {
                 ForEach(1...3, id: \.self) { points in
+                    if points > 1 {
+                        Rectangle()
+                            .fill(Color.white.opacity(0.18))
+                            .frame(width: 1)
+                    }
                     Text("\(cellCount(points: points, made: made))")
                         .font(.system(size: cellFontSize, weight: .bold, design: .rounded))
                         .monospacedDigit()
@@ -3317,12 +3322,6 @@ private struct DisplayShotTrainingSurface: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            Text(zoneName(made: made))
-                .font(.system(size: labelFontSize, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.7))
-                .padding(10 * chrome)
-                // 顶部居中留给模式徽章，分区标签贴各自的左上/左下角，避免叠字。
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: made ? .bottomLeading : .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -3332,9 +3331,8 @@ private struct DisplayShotTrainingSurface: View {
             .font(.system(size: badgeFontSize, weight: .bold))
             .monospacedDigit()
             .foregroundStyle(Color(red: 0.1, green: 0.1, blue: 0.12))
-            .padding(.horizontal, badgeFontSize * 0.7)
-            .padding(.vertical, badgeFontSize * 0.3)
-            .background(Color.white.opacity(0.88), in: Capsule())
+            .frame(width: badgeFontSize * 2, height: badgeFontSize * 2)
+            .background(Color.white.opacity(0.92), in: Circle())
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
