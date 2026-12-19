@@ -305,6 +305,25 @@ final class CoScoringS1ProtocolTests: XCTestCase {
         }
     }
 
+    /// 只读 / 默认权限下由房主投影下发的多人计分（及 UNO）配色，必须与房主端、Android MULTI_PLAYER_GRID_COLORS 同一顺序：
+    /// 红、蓝、绿、橙……（第 3 位玩家=绿 #22C55E，第 4 位=橙 #F59E0B）。
+    func testMultiAndUnoRoomProjectionUsesSharedColorOrder() throws {
+        let shared = MultiScoreboardStyle.colorfulPalette.map { "#" + $0 }
+        for game in ["multi_scoreboard", "uno"] {
+            let adapter = try XCTUnwrap(NativeSpecialtyRoomCatalog.adapter(for: game)) as NativeSpecialtyAdapter
+            var setup = SportsSetupResult(team1Name: "Red", team2Name: "Blue")
+            setup.playerCount = 4
+            setup.playerNames = ["A", "B", "C", "D"]
+            let seed = try XCTUnwrap(adapter.rules.seed(setup, at: 100))
+            let display = try XCTUnwrap(adapter.display(.init(codec: adapter.rules.codec, payload: .object(seed))))
+            let players = try XCTUnwrap(display.players)
+            XCTAssertEqual(players.count, 4, game)
+            XCTAssertEqual(Array(players.prefix(4).compactMap(\.color)), Array(shared.prefix(4)), game)
+            XCTAssertEqual(players[2].color, "#22C55E", game)
+            XCTAssertEqual(players[3].color, "#F59E0B", game)
+        }
+    }
+
     func testFootballClockTransitionsMatchAndroidWire() throws {
         let data = Data(try fixtureText("android-project-room-transitions").utf8)
         let rows = try XCTUnwrap(JSONDecoder().decode(CoScoreJSON.self, from: data)["football"]?.arrayValue)

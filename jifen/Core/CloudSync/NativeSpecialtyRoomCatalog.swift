@@ -106,7 +106,8 @@ final class NativeSpecialtyAdapter: NativeRoomProjectAdapter {
     }
     func display(_ project: CoScoreProjectState) -> ScoreboardDisplayState? {
         guard let root = data(project), let view = rules.project(root), view.names.count == view.scores.count else { return nil }
-        let colors = ["#EF4444", "#3B82F6", "#F59E0B", "#10B981"]
+        // 与房主端 / Android MULTI_PLAYER_GRID_COLORS 共用同一 12 色顺序，只读投影不能另起一套调色板。
+        let colors = MultiScoreboardStyle.colorfulPalette.map { "#" + $0 }
         let players: [ScoreboardDisplayPlayer]?
         if view.usesPlayers {
             players = view.names.indices.map { i in

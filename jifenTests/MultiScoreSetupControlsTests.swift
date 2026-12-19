@@ -81,6 +81,17 @@ final class MultiScoreSetupControlsTests: XCTestCase {
         XCTAssertEqual(paper.backgroundHex(index: 49), "F4F3EF")
     }
 
+    func testColorfulPaletteMatchesSharedRoomOrder() {
+        // 房间彩色顺序以发起端为准：iOS 与 Android MULTI_PLAYER_GRID_COLORS 必须一致。
+        let shared = ["EF4444", "3B82F6", "22C55E", "F59E0B", "A855F7", "EC4899",
+                      "14B8A6", "F97316", "6366F1", "84CC16", "06B6D4", "E11D48"]
+        XCTAssertEqual(MultiScoreboardStyle.colorfulPalette, shared)
+        let style = MultiScoreboardStyle.default
+        for (index, hex) in shared.enumerated() {
+            XCTAssertEqual(style.backgroundHex(index: index), hex)
+        }
+    }
+
     func testEveryBundledLanguageProvidesAllStyleAndColorNames() throws {
         let keys = ["multi_score_style", "multi_score_style_solid", "multi_score_style_colorful"]
             + MultiScoreboardStyle.SolidColor.allCases.map { "multi_score_color_" + $0.rawValue }
