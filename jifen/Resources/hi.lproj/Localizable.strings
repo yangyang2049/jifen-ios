@@ -1080,6 +1080,7 @@
 "record_recap_round_format" = "दौर %d";
 "record_recap_frame_format" = "फ़्रेम %d";
 "record_recap_archery_set_format" = "सेट %d";
+"record_recap_archery_arrows_format" = "सेट %d · तीरों की संख्या %d/%d";
 "record_recap_soft_tennis_game_format" = "खेल %d";
 "record_recap_snooker_frame_format" = "फ़्रेम %d";
 "record_recap_eight_ball_rack_format" = "बिलियर्ड्स राउंड %d";

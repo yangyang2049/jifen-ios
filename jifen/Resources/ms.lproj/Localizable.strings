@@ -1080,6 +1080,7 @@
 "record_recap_round_format" = "Pusingan %d";
 "record_recap_frame_format" = "Frame %d";
 "record_recap_archery_set_format" = "Set ke-%d";
+"record_recap_archery_arrows_format" = "Set ke-%d · Anak panah %d/%d";
 "record_recap_soft_tennis_game_format" = "Permainan %d";
 "record_recap_snooker_frame_format" = "Bingkai %d";
 "record_recap_eight_ball_rack_format" = "Bola Billiards %d";

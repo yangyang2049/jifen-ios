@@ -147,10 +147,7 @@ struct ArcheryScoreboardView: View {
                     },
                     scoringEnabledProvider: { !viewModel.mutationLocked && room?.readOnly != true },
                     syncSportStateProvider: {
-                        [
-                            "team0ScreenSide": .string(viewModel.match.sidesSwapped ? "right" : "left"),
-                            "archeryCurrentShooter": .string(viewModel.currentShooterIsLeft ? "team_0" : "team_1")
-                        ]
+                        ArcheryDisplayProgress.sportState(viewModel.match)
                     },
                     onScorePanelTap: room == nil ? nil : { left in
                         guard left == viewModel.currentShooterIsLeft else {
@@ -1409,6 +1406,21 @@ private struct ArcheryMiddleLayer: View {
 
     var body: some View {
         Group {
+            if !isEditMode && !viewModel.gameFinished {
+                let match = viewModel.match
+                Text(ArcheryDisplayProgress.text(set: match.currentSet, leftArrows: match.arrowsLeftThisSet,
+                    rightArrows: match.arrowsRightThisSet, arrowsPerSet: match.arrowsPerSet,
+                    shootOff: match.isShootOffSet))
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(.black.opacity(0.38), in: Capsule())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 20)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("archery_progress_badge")
+            }
             if !isEditMode && !viewModel.gameFinished && !scoringLocked {
                 GeometryReader { geo in
                     let indicatorSize = ScoreboardLayoutMetrics.serveIndicatorSize(

@@ -305,6 +305,30 @@ final class CoScoringS1ProtocolTests: XCTestCase {
         }
     }
 
+    func testArcheryRoomProgressSurvivesTwoArrowsAndDisplayWire() throws {
+        let rules = NativeRoomCourtRules(game: "archery_dual")
+        let adapter = NativeSpecialtyAdapter(rules)
+        let setup = SportsSetupResult(team1Name: "Red", team2Name: "Blue")
+        var root = try XCTUnwrap(rules.seed(setup, at: 1_000))
+        for (seat, points) in [(0, 9), (1, 10)] {
+            let version = try XCTUnwrap(rules.archeryVersion(root))
+            root = try XCTUnwrap(rules.apply(.sport("arrow_\(points)", seat, version), to: root, at: 2_000 + seat))
+        }
+        let match = try XCTUnwrap(rules.archeryMatch(root))
+        XCTAssertEqual(match.leftArrowSum, 9)
+        XCTAssertEqual(match.rightArrowSum, 10)
+        XCTAssertEqual(match.arrowsLeftThisSet, 1)
+        XCTAssertEqual(match.arrowsRightThisSet, 1)
+
+        let display = try XCTUnwrap(adapter.display(.init(codec: rules.codec, payload: .object(root))))
+        let wire = try XCTUnwrap(DisplayStateWireCodec.encode(display)?["sportState"] as? [String: Any])
+        XCTAssertEqual(wire["archeryArrowsLeftThisSet"] as? Int, 1)
+        XCTAssertEqual(wire["archeryArrowsRightThisSet"] as? Int, 1)
+        XCTAssertEqual(wire["archeryArrowsPerSet"] as? Int, 3)
+        XCTAssertEqual(wire["currentSet"] as? Int, 1)
+        XCTAssertEqual(wire["archeryCurrentShooter"] as? String, "team_0")
+    }
+
     /// 只读 / 默认权限下由房主投影下发的多人计分（及 UNO）配色，必须与房主端、Android MULTI_PLAYER_GRID_COLORS 同一顺序：
     /// 红、蓝、绿、橙……（第 3 位玩家=绿 #22C55E，第 4 位=橙 #F59E0B）。
     func testMultiAndUnoRoomProjectionUsesSharedColorOrder() throws {

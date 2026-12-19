@@ -1080,6 +1080,7 @@
 "record_recap_round_format" = "फेरी %d";
 "record_recap_frame_format" = "फ्रेम %d";
 "record_recap_archery_set_format" = "सेट %d";
+"record_recap_archery_arrows_format" = "सेट %d · बाणांची संख्या %d/%d";
 "record_recap_soft_tennis_game_format" = "गेम %d";
 "record_recap_snooker_frame_format" = "फ्रेम %d";
 "record_recap_eight_ball_rack_format" = "पान क्रमांक %d.";

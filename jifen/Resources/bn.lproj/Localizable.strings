@@ -1080,6 +1080,7 @@
 "record_recap_round_format" = "রাউন্ড %d";
 "record_recap_frame_format" = "ফ্রেম %d";
 "record_recap_archery_set_format" = "সেট %d";
+"record_recap_archery_arrows_format" = "সেট %d · তীরের সংখ্যা %d/%d";
 "record_recap_soft_tennis_game_format" = "খেলা %d";
 "record_recap_snooker_frame_format" = "ফ্রেম %d";
 "record_recap_eight_ball_rack_format" = "রেক %d";

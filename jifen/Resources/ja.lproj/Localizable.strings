@@ -1080,6 +1080,7 @@
 "record_recap_round_format" = "第%dラウンド";
 "record_recap_frame_format" = "第%dフレーム";
 "record_recap_archery_set_format" = "第%dセット";
+"record_recap_archery_arrows_format" = "第%dセット · 射数 %d/%d";
 "record_recap_soft_tennis_game_format" = "ゲーム%d";
 "record_recap_snooker_frame_format" = "第%dフレーム";
 "record_recap_eight_ball_rack_format" = "ラック%d";

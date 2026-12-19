@@ -1080,6 +1080,7 @@
 "record_recap_round_format" = "Round %d";
 "record_recap_frame_format" = "Manche %d";
 "record_recap_archery_set_format" = "Manche %d";
+"record_recap_archery_arrows_format" = "Manche %d · Flèches %d/%d";
 "record_recap_soft_tennis_game_format" = "Jeu %d";
 "record_recap_snooker_frame_format" = "Manche %d";
 "record_recap_eight_ball_rack_format" = "Billard rond %d";

@@ -1080,6 +1080,7 @@
 "record_recap_round_format" = "Vòng %d";
 "record_recap_frame_format" = "Frame %d";
 "record_recap_archery_set_format" = "Hiệp %d";
+"record_recap_archery_arrows_format" = "Hiệp %d · Số mũi tên %d/%d";
 "record_recap_soft_tennis_game_format" = "Trò chơi số %d.";
 "record_recap_snooker_frame_format" = "Số khung %d.";
 "record_recap_eight_ball_rack_format" = "Vòng bi-a %d";

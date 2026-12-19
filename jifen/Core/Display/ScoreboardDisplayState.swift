@@ -1,4 +1,30 @@
 import Foundation
+import ScoreCore
+
+enum ArcheryDisplayProgress {
+    static func sportState(_ match: ArcheryMatchState) -> [String: ScoreboardDisplayValue] {
+        [
+            "currentSet": .integer(match.currentSet),
+            "team0ScreenSide": .string(match.sidesSwapped ? "right" : "left"),
+            "archeryCurrentShooter": .string(match.currentShooterIsLeft ? "team_0" : "team_1"),
+            "archeryArrowsLeftThisSet": .integer(match.arrowsLeftThisSet),
+            "archeryArrowsRightThisSet": .integer(match.arrowsRightThisSet),
+            "archeryArrowsPerSet": .integer(match.arrowsPerSet)
+        ]
+    }
+
+    static func text(set: Int, leftArrows: Int, rightArrows: Int, arrowsPerSet: Int,
+                     shootOff: Bool) -> String {
+        if shootOff {
+            let title = NSLocalizedString("record_recap_shoot_off_title", comment: "")
+            let round = String(format: NSLocalizedString("record_recap_round_format", comment: ""), max(1, set - 5))
+            return title + " · " + round
+        }
+        let arrows = leftArrows + rightArrows
+        return String(format: NSLocalizedString("record_recap_archery_arrows_format", comment: ""),
+                      max(1, set), arrows, arrowsPerSet * 2)
+    }
+}
 
 enum ScoreboardDisplayOrientation: String, Codable, Sendable {
     case portrait

@@ -1626,6 +1626,13 @@ struct ScoreboardExternalLiveView: View {
             return (String(format: NSLocalizedString("display_basketball_period", value: "第 %d 节", comment: ""), period), nil, nil)
         case "three_basketball":
             return ("", nil, nil)
+        case "archery_dual":
+            guard let left = state.sportInt("archeryArrowsLeftThisSet"),
+                  let right = state.sportInt("archeryArrowsRightThisSet"),
+                  let limit = state.sportInt("archeryArrowsPerSet"), limit > 0 else { return ("", nil, nil) }
+            let shootOff = limit == 1 && state.teams.count == 2 && state.teams.allSatisfy { $0.sets == 5 }
+            return (ArcheryDisplayProgress.text(set: sportNumber("currentSet"), leftArrows: left,
+                rightArrows: right, arrowsPerSet: limit, shootOff: shootOff), nil, nil)
         case "boxing":
             let round = max(1, sportNumber("boxingCurrentRound"))
             let maxRounds = sportNumber("boxingMaxRounds")

@@ -72,8 +72,9 @@ struct NativeRoomCourtRules: SpecialtyRules {
         var metadata: [String: ScoreboardDisplayValue] = ["currentSet": .integer(s["currentSet"]?.roomInt ?? 1),
             "team0ScreenSide": .string(s["sidesSwapped"]?.boolValue == true ? "right" : "left")]
         if archery {
-            metadata["archeryCurrentShooter"] = .string(side == 0 ? "left" : "right")
-            if let a = archeryState(s), a.needsClosestToCenter {
+            guard let match = archeryState(s) else { return nil }
+            metadata.merge(ArcheryDisplayProgress.sportState(match)) { _, new in new }
+            if match.needsClosestToCenter {
                 if !bothMissed(env) {
                     for (i,name) in [left,right].enumerated() {
                         controls.append(.init(label: name, action: .sport("closest", i, version)))

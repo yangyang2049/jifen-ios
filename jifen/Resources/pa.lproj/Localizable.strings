@@ -1080,6 +1080,7 @@
 "record_recap_round_format" = "ਦੌਰ %d";
 "record_recap_frame_format" = "ਫਰੇਮ %d";
 "record_recap_archery_set_format" = "ਸੈੱਟ %d";
+"record_recap_archery_arrows_format" = "ਸੈੱਟ %d · ਤੀਰਾਂ ਦੀ ਗਿਣਤੀ %d/%d";
 "record_recap_soft_tennis_game_format" = "ਖੇਡ %d";
 "record_recap_snooker_frame_format" = "ਫਰੇਮ %d";
 "record_recap_eight_ball_rack_format" = "ਰੈੱਕ %d";

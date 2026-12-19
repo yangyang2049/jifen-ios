@@ -1080,6 +1080,7 @@
 "record_recap_round_format" = "%d라운드";
 "record_recap_frame_format" = "%d프레임";
 "record_recap_archery_set_format" = "%d세트";
+"record_recap_archery_arrows_format" = "%d세트 · 화살 수 %d/%d";
 "record_recap_soft_tennis_game_format" = "게임 %d";
 "record_recap_snooker_frame_format" = "%d프레임";
 "record_recap_eight_ball_rack_format" = "선반 %d";

@@ -1082,6 +1082,7 @@
 "record_recap_round_format" = "第 %d 回合";
 "record_recap_frame_format" = "第 %d 局";
 "record_recap_archery_set_format" = "第 %d 局";
+"record_recap_archery_arrows_format" = "第 %d 局 · 箭數 %d/%d";
 "record_recap_soft_tennis_game_format" = "第 %d 局";
 "record_recap_snooker_frame_format" = "第 %d 局";
 "record_recap_eight_ball_rack_format" = "第 %d 局";

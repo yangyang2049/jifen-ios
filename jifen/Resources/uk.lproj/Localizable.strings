@@ -1080,6 +1080,7 @@
 "record_recap_round_format" = "Раунд %d";
 "record_recap_frame_format" = "Фрейм %d";
 "record_recap_archery_set_format" = "Партія %d";
+"record_recap_archery_arrows_format" = "Партія %d · Стріли %d/%d";
 "record_recap_soft_tennis_game_format" = "Гра %d";
 "record_recap_snooker_frame_format" = "Фрейм %d";
 "record_recap_eight_ball_rack_format" = "Стелаж %d";

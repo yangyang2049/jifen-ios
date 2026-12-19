@@ -1080,6 +1080,7 @@
 "record_recap_round_format" = "రౌండ్ %d";
 "record_recap_frame_format" = "ఫ్రేమ్ %d";
 "record_recap_archery_set_format" = "సెట్ %d";
+"record_recap_archery_arrows_format" = "సెట్ %d · బాణాల సంఖ్య %d/%d";
 "record_recap_soft_tennis_game_format" = "ఆట %d";
 "record_recap_snooker_frame_format" = "ఫ్రేమ్ %d";
 "record_recap_eight_ball_rack_format" = "రేక్ %d";
