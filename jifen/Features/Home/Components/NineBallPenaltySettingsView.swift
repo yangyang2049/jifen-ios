@@ -171,7 +171,7 @@ struct NineBallPenaltySettingsDialog: View {
                 Image(systemName: "chevron.down").font(.system(size: 10)).foregroundStyle(Theme.primary)
             }
             .padding(.horizontal, 10).frame(minHeight: 38)
-            .background(Theme.dialogControlBackground, in: Capsule())
+            .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .accessibilityIdentifier("nine_ball_penalty_link")
     }
@@ -215,7 +215,7 @@ struct NineBallPenaltySettingsDialog: View {
                 Image(systemName: "plus").frame(width: 36, height: 38).foregroundStyle(Theme.textPrimary)
             }.accessibilityLabel("+")
         }
-        .background(Theme.dialogControlBackground, in: Capsule())
+        .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func setPoints(black: Bool, _ input: Int) {
@@ -232,6 +232,7 @@ struct NineBallPenaltySettingsDialog: View {
         HStack(spacing: 6) {
             ForEach(receivers(black: black), id: \.self) { option in
                 let selected = selection == option
+                let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
                 Button {
                     set(option)
                 } label: {
@@ -241,10 +242,11 @@ struct NineBallPenaltySettingsDialog: View {
                         .foregroundStyle(selected ? Theme.primary : Theme.textPrimary)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .padding(.horizontal, 4)
-                        .background(Theme.dialogControlBackground, in: Capsule())
-                        .overlay(Capsule().stroke(selected ? Theme.primary : Color.clear, lineWidth: 1))
+                        .background(Theme.dialogControlBackground, in: shape)
+                        .overlay(shape.strokeBorder(selected ? Theme.primary : Color.clear, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("nine_ball_penalty_\(black ? "black" : "custom")_to_\(option.rawValue)")
             }
         }
@@ -380,7 +382,7 @@ struct NineBallPenaltySettingsDialog: View {
                     Text(NSLocalizedString("cancel", comment: ""))
                         .font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.textPrimary)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Theme.dialogControlBackground, in: Capsule())
+                        .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }.buttonStyle(.plain)
                 Button(action: handleSave) {
                     Text(NSLocalizedString("save", comment: ""))

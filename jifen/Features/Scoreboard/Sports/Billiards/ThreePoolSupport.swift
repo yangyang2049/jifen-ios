@@ -10,6 +10,17 @@ func threePoolLocalizedFormat(_ key: String, _ fallback: String, arguments: [CVa
     return String(format: format, arguments: arguments)
 }
 
+func threePoolRackEndTitle(_ number: Int) -> String {
+    threePoolLocalizedFormat("rotation_over", "第 %1$d 局结束", arguments: [number])
+}
+
+extension RotationMatch {
+    var isPlayingRematch: Bool {
+        !between && end == nil && racks.last?.rematch == true
+    }
+
+}
+
 enum ThreePoolMode: String, Codable {
     case race
     case rotation

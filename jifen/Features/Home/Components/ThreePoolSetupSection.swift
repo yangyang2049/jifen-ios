@@ -71,7 +71,7 @@ struct ThreePoolSetupSection: View {
             }
         }
         .background(Theme.dialogControlBackground)
-        .clipShape(Capsule())
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     /// 三人特色下的计分族切换：分组五球 / 花色计分。

@@ -3575,6 +3575,12 @@
 "rotation_previous" = "Undo last rack";
 "rotation_finish" = "End match";
 "rotation_continue" = "Next rack";
+"rotation_rotate_in" = "Einwechseln";
+"rotation_keep" = "Weiterspielen";
+"rotation_confirm_rotate_in" = "Wechsel bestätigen";
+"rotation_confirm_keep" = "Weiterspielen bestätigen";
+"rotation_bench_continue" = "Pausen in Folge %1$d";
+"rotation_rematch_tag" = "Revanche";
 "rotation_records" = "Match log";
 "rotation_total" = "Totals";
 "rotation_log" = "Racks";
@@ -3592,7 +3598,7 @@
 "rotation_edit" = "Edit names";
 "rotation_help" = "How to play";
 "rotation_guide" = "Two players compete while the third sits out. The resting player has a dimmed panel. Tap the winner’s score to record each win.";
-"rotation_guide_next" = "The resting player returns to play whoever stays at the table. Choose who stays and who breaks in setup.";
+"rotation_guide_next" = "Wer pausiert hat, spielt gegen die Person, die am Tisch bleibt. Möchten dieselben beiden erneut spielen, wählt am Ende der Runde „Weiterspielen“. Wer verloren hat, stößt an, und die dritte Person setzt erneut aus.";
 "rotation_guide_records" = "Tap the rack number or use the bottom-right menu to see totals and rack history. Total wins determine rank. Racks sat out do not count as games played.";
 "rotation_confirm_end" = "Only the %1$d completed racks will count.";
 "rotation_exit" = "Leave match";

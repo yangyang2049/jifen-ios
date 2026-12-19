@@ -16,7 +16,7 @@ nonisolated enum GroupBilliardsVariant: String, Codable, CaseIterable, Identifia
 nonisolated enum GroupBilliardsGroup: String, Codable, CaseIterable, Identifiable, Sendable {
     case nineBall = "nine_ball", eight = "eight_ball", snooker, standard
     var id: String { rawValue }
-    /// chip 文案分别是九球 / 黑八抢局 / 斯诺克 / 台球，全部复用已复核键
+    /// chip 文案分别是追分 / 黑八 / 斯诺克 / 普通台球，全部复用已复核键
     /// （`schedule_billiards_nine_ball` 与 `GameType.displayName`），不新增 47 语种键。
     @MainActor var title: String {
         switch self {

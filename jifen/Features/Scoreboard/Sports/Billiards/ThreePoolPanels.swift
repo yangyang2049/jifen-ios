@@ -150,111 +150,191 @@ struct ThreePoolScoreRotationTable: View {
 
 // MARK: - Rotation result / summary / log
 
+private extension RotationMatch {
+    func previewLineup(keep: Bool) -> RotationLineup {
+        guard between, var last = racks.last else { return nextLineup() }
+        last.rematch = keep
+        return last.next(rules: rules)
+    }
+}
+
 struct RotationResultPanel: View {
     let match: RotationMatch
+    @Binding var keep: Bool
     let onRecords: () -> Void
     let onUndo: () -> Void
     let onFinish: () -> Void
-    let onAdvance: () -> Void
+    let onAdvance: (Bool) -> Void
 
     var body: some View {
-        let last = match.racks.last
-        let next = match.nextLineup()
-        let winnerSeat = last?.winner ?? 0
-        let winnerStat = match.stats.indices.contains(winnerSeat) ? match.stats[winnerSeat] : RotationStats()
-        VStack(spacing: 14) {
-            HStack(spacing: 8) {
-                Text(poolFormat("rotation_over", "第 %1$d 局结束", last?.number ?? 0))
-                    .font(.system(size: 14))
-                    .foregroundStyle(ThreePoolPalette.light)
-                Spacer()
-                Button(action: onRecords) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "list.bullet.rectangle")
-                        Text(poolString("rotation_records", "本场记录"))
-                    }
-                    .font(.system(size: 14))
-                    .foregroundStyle(ThreePoolPalette.light)
-                    .frame(height: 32)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("rotation_result_records")
-            }
-
-            HStack(spacing: 10) {
-                VStack(spacing: 10) {
-                    Text(poolFormat("rotation_wins", "%1$s 获胜", poolName(match.names, winnerSeat)))
-                        .font(.system(size: 25, weight: .bold))
-                        .foregroundStyle(Color.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                    Text(winnerStatText(winnerStat))
-                        .font(.system(size: 14))
-                        .foregroundStyle(ThreePoolPalette.green)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                }
-                .frame(maxWidth: .infinity, alignment: .center)
-
-                ThreePoolNextArrows()
-
-                VStack(spacing: 8) {
-                    Text(poolFormat("rotation_next", "第 %1$d 局对阵", (last?.number ?? 0) + 1))
-                        .font(.system(size: 13))
-                        .foregroundStyle(ThreePoolPalette.light)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                    HStack(spacing: 4) {
-                        let active = next.active
-                        ForEach(Array(active.enumerated()), id: \.offset) { index, seat in
-                            if index == 1 {
-                                Text("VS")
-                                    .font(.system(size: 15, weight: .bold))
-                                    .foregroundStyle(ThreePoolPalette.light)
-                            }
-                            VStack(spacing: 3) {
-                                Text(poolName(match.names, seat))
-                                    .font(.system(size: 19))
-                                    .foregroundStyle(Color.white)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                                Text(roleText(seat: seat, last: last, next: next))
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(ThreePoolPalette.light)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                            }
-                            .frame(maxWidth: .infinity)
+        if let last = match.racks.last {
+            let next = match.previewLineup(keep: keep)
+            GeometryReader { proxy in
+                let compact = proxy.size.height < 300
+                AdaptiveSetupDialogScrollView(maxHeight: proxy.size.height, bottomClearance: 0) {
+                    VStack(spacing: compact ? 10 : 14) {
+                        header(last)
+                        ThreePoolWeightedRow(weights: [1, 0, 1.64]) {
+                            winner(last)
+                            ThreePoolNextArrows(rack: last.number)
+                            preview(last: last, next: next)
+                        }
+                        HStack(spacing: 10) {
+                            ThreePoolActionButton(
+                                label: poolString("rotation_finish", "结束整场"),
+                                buttonID: "rotation_finish", action: onFinish
+                            )
+                            ThreePoolActionButton(
+                                label: keep ? poolString("rotation_confirm_keep", "确认继续对局")
+                                    : poolString("rotation_keep", "继续对局"),
+                                kind: keep ? .primary : .normal, buttonID: "rotation_keep"
+                            ) { select(keep: true) }
+                            ThreePoolActionButton(
+                                label: keep ? poolString("rotation_rotate_in", "轮换上场")
+                                    : poolString("rotation_confirm_rotate_in", "确认轮换上场"),
+                                kind: keep ? .normal : .primary, buttonID: "rotation_continue"
+                            ) { select(keep: false) }
                         }
                     }
-                    .frame(maxWidth: .infinity)
-                    Color.white.opacity(0.14).frame(height: 1)
-                    HStack(spacing: 12) {
-                        Text(poolString("rotation_bench", "轮休"))
-                            .font(.system(size: 14))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, compact ? 10 : 13)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 664)
+                .background(ThreePoolPalette.dark, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+
+    private func select(keep requested: Bool) {
+        if requested == keep {
+            onAdvance(requested)
+        } else {
+            keep = requested
+            VibrationManager.shared.vibrateSelection()
+        }
+    }
+
+    private func header(_ last: RotationRack) -> some View {
+        HStack(spacing: 8) {
+            Text(threePoolRackEndTitle(last.number))
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: onRecords) {
+                HStack(spacing: 6) {
+                    Image(systemName: "list.bullet.rectangle")
+                        .font(.system(size: 16))
+                    Text(poolString("rotation_records", "本场记录"))
+                        .font(.system(size: 14))
+                }
+                .foregroundStyle(ThreePoolPalette.light)
+                .frame(minHeight: 40)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("rotation_result_records")
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+    }
+
+    private func winner(_ last: RotationRack) -> some View {
+        let stats = match.stats
+        let stat = stats.indices.contains(last.winner) ? stats[last.winner] : RotationStats()
+        return VStack(spacing: 0) {
+            HStack(spacing: 7) {
+                Text(poolName(match.names, last.winner))
+                    .minimumScaleFactor(0.6)
+                    .accessibilityIdentifier("rotation_winner_name")
+                Text(poolFormat("rotation_wins", "%1$s 获胜", "").trimmingCharacters(in: .whitespaces))
+                    .minimumScaleFactor(0.6)
+                    .layoutPriority(1)
+                    .accessibilityIdentifier("rotation_winner_wins")
+            }
+            .lineLimit(1)
+            .font(.system(size: 25, weight: .bold))
+            .foregroundStyle(ThreePoolPalette.green)
+            Text(winnerStatText(stat))
+                .font(.system(size: 14))
+                .foregroundStyle(Color.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.top, 10)
+            Button(action: onUndo) {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.system(size: 15))
+                    Text(poolString("rotation_undo", "撤销本局"))
+                        .font(.system(size: 13.5, weight: .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .foregroundStyle(ThreePoolPalette.green)
+                .padding(.horizontal, 8)
+                .frame(minWidth: 70, minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("rotation_undo")
+            .padding(.top, 2)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func preview(last: RotationRack, next: RotationLineup) -> some View {
+        VStack(spacing: 0) {
+            Text(poolFormat("rotation_rack", "第 %1$d 局", last.number + 1))
+                .font(.system(size: 13))
+                .foregroundStyle(ThreePoolPalette.light)
+            HStack(alignment: .top, spacing: 6) {
+                ForEach(Array(next.active.enumerated()), id: \.offset) { index, seat in
+                    if index == 1 {
+                        Text("VS")
+                            .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(ThreePoolPalette.light)
-                        Text(poolName(match.names, next.bench))
-                            .font(.system(size: 17))
+                            .padding(.top, 3)
+                    }
+                    VStack(spacing: 3) {
+                        Text(poolName(match.names, seat))
+                            .font(.system(size: 19, weight: .bold))
                             .foregroundStyle(Color.white)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
+                            .minimumScaleFactor(15.0 / 19)
+                        Text(roleText(seat: seat, last: last, next: next))
+                            .font(.system(size: 13, weight: seat == next.breaker ? .semibold : .regular))
+                            .foregroundStyle(seat == next.breaker ? Color.white : ThreePoolPalette.light)
+                            .minimumScaleFactor(0.65)
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .padding(12)
-                .background(ThreePoolPalette.inset)
-                .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                .frame(maxWidth: .infinity)
             }
-
-            ThreePoolWeightedRow(weights: [1, 1.26, 1.46], spacing: 10) {
-                ThreePoolActionButton(label: poolString("rotation_undo", "撤销本局"), kind: .undo, buttonID: "rotation_undo", action: onUndo)
-                ThreePoolActionButton(label: poolString("rotation_finish", "结束整场"), buttonID: "rotation_finish", action: onFinish)
-                ThreePoolActionButton(label: poolString("rotation_continue", "继续下一局"), kind: .primary, buttonID: "rotation_continue", action: onAdvance)
+            .padding(.top, 4)
+            Color.white.opacity(0.14).frame(height: 1).padding(.vertical, 6)
+            HStack(spacing: 12) {
+                Text(poolString("rotation_bench", "轮休"))
+                    .font(.system(size: 14))
+                    .foregroundStyle(ThreePoolPalette.light)
+                Text(poolName(match.names, next.bench))
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(Color.white)
+                    .minimumScaleFactor(15.0 / 17)
             }
+            .frame(height: 24)
+            // 保留同一行高度，切换阵容时底部按钮不移动。
+            Text(keep ? poolFormat("rotation_bench_continue", "已连休 %1$d 局", match.restStreak(next.bench)) : "")
+                .font(.system(size: 12))
+                .foregroundStyle(Color(hex: "FFE08A"))
+                .minimumScaleFactor(0.7)
+                .frame(height: 16)
         }
-        .threePoolCard()
+        .lineLimit(1)
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .padding(.bottom, 6)
+        .background(ThreePoolPalette.inset, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("rotation_next_card")
     }
 
     private func winnerStatText(_ stat: RotationStats) -> String {
@@ -265,8 +345,8 @@ struct RotationResultPanel: View {
         return text
     }
 
-    private func roleText(seat: Int, last: RotationRack?, next: RotationLineup) -> String {
-        let isEntrant = last.map { $0.lineup.bench == seat } ?? false
+    private func roleText(seat: Int, last: RotationRack, next: RotationLineup) -> String {
+        let isEntrant = !keep && last.lineup.bench == seat
         let role = poolString(isEntrant ? "rotation_enter" : "rotation_stay", isEntrant ? "新上场" : "留台")
         return seat == next.breaker ? role + " · " + poolString("rotation_break", "开球") : role
     }
@@ -315,6 +395,7 @@ struct RotationSummaryPanel: View {
 
 struct RotationLogPanel: View {
     let match: RotationMatch
+    let keep: Bool
     let onClose: () -> Void
     @State private var flow = false
     private let logWeights: [CGFloat] = [0.7, 1, 1, 1, 1, 1.2]
@@ -373,13 +454,7 @@ struct RotationLogPanel: View {
                             ForEach(Array(match.racks.reversed().enumerated()), id: \.offset) { _, rack in
                                 VStack(spacing: 0) {
                                     ThreePoolWeightedRow(weights: logWeights) {
-                                        VStack(spacing: 1) {
-                                            logCell("\(rack.number)", color: .white, size: 15, align: .center)
-                                            Text(poolTimestamp(rack.at))
-                                                .font(.system(size: 11))
-                                                .foregroundStyle(ThreePoolPalette.light)
-                                        }
-                                        .frame(maxWidth: .infinity)
+                                        rackNumber(rack)
                                         logCell(poolName(match.names, rack.winner), color: ThreePoolPalette.green, size: 15, align: .center)
                                         logCell(poolName(match.names, rack.loser), color: .white, size: 15, align: .center)
                                         logCell(poolName(match.names, rack.lineup.breaker), color: .white, size: 15, align: .center)
@@ -402,7 +477,7 @@ struct RotationLogPanel: View {
                 .frame(maxHeight: 210)
             }
 
-            let next = match.nextLineup()
+            let next = match.previewLineup(keep: keep)
             HStack(spacing: 10) {
                 Text(poolFormat("rotation_rack", "第 %1$d 局", match.racks.count + 1))
                     .font(.system(size: 14))
@@ -413,9 +488,13 @@ struct RotationLogPanel: View {
                             Text("VS").font(.system(size: 13)).foregroundStyle(ThreePoolPalette.light)
                         }
                         if seat == next.breaker {
-                            Image(systemName: "play.fill")
-                                .font(.system(size: 10))
+                            Image("ic_snooker_cue")
+                                .renderingMode(.template)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 17, height: 17)
                                 .foregroundStyle(Color.white)
+                                .accessibilityLabel(poolString("rotation_break", "开球"))
                         }
                         Text(poolName(match.names, seat))
                             .font(.system(size: 14))
@@ -437,6 +516,33 @@ struct RotationLogPanel: View {
         }
         .threePoolCard()
         .frame(maxHeight: 360)
+    }
+
+    private func rackNumber(_ rack: RotationRack) -> some View {
+        let previous = rack.number - 2
+        let continued = match.racks.indices.contains(previous) && match.racks[previous].rematch
+        return VStack(spacing: 1) {
+            HStack(spacing: 4) {
+                Text("\(rack.number)")
+                    .font(.system(size: 15))
+                    .foregroundStyle(Color.white)
+                    .layoutPriority(1)
+                if continued {
+                    Text(poolString("rotation_rematch_tag", "续战"))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(ThreePoolPalette.rematchFill, in: Capsule())
+                }
+            }
+            Text(poolTimestamp(rack.at))
+                .font(.system(size: 11))
+                .foregroundStyle(ThreePoolPalette.light)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity)
     }
 
     private var headers: [String] {
@@ -651,7 +757,7 @@ struct ThreeResultPanel: View {
                         .frame(maxWidth: .infinity)
                         .padding(12)
                         .background(seat == next ? ThreePoolPalette.green : ThreePoolPalette.inset)
-                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("trio_open_\(seat)")
@@ -665,7 +771,7 @@ struct ThreeResultPanel: View {
         let nextBreaker = (try? match.nextBreaker()) ?? 0
         return VStack(spacing: 12) {
             HStack(spacing: 8) {
-                Text(poolFormat("rotation_over", "第 %1$d 局结束", match.number))
+                Text(threePoolRackEndTitle(match.number))
                     .font(.system(size: 14))
                     .foregroundStyle(ThreePoolPalette.light)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -752,7 +858,7 @@ struct ThreeResultPanel: View {
             ThreePoolWeightedRow(weights: match.rules.five ? [1, 1.26, 1.46] : [3, 3, 4], spacing: 8) {
                 ThreePoolActionButton(
                     label: poolString(match.rules.five ? "trio_undo_pot" : "trio_undo_black", match.rules.five ? "撤销进球" : "撤销黑八"),
-                    kind: .undo,
+                    kind: match.rules.five ? .undo : .normal,
                     buttonID: "trio_undo",
                     action: onUndo
                 )

@@ -352,7 +352,7 @@ struct NineBallShotBoardView: View {
                 .background(tile.opacity(!isComplete && table.turn == player ? 0.95 : 0.55), in: RoundedRectangle(cornerRadius: 12))
                 .overlay {
                     RoundedRectangle(cornerRadius: 12)
-                        .stroke(!isComplete && table.turn == player ? mint : Color.clear, lineWidth: 1.5)
+                        .strokeBorder(!isComplete && table.turn == player ? mint : Color.clear, lineWidth: 1.5)
                 }
                 .accessibilityIdentifier("nine_ball_shot_player_\(player)")
             }
@@ -417,7 +417,7 @@ struct NineBallShotBoardView: View {
                             in: Circle()
                         )
                         .overlay {
-                            Circle().stroke(selected ? mint : Color.white.opacity(0.12), lineWidth: selected ? 2.5 : 1)
+                            Circle().strokeBorder(selected ? mint : Color.white.opacity(0.12), lineWidth: selected ? 2.5 : 1)
                         }
                         .opacity(pocketed ? 0.55 : 1)
                 }
@@ -567,7 +567,7 @@ struct NineBallShotBoardView: View {
                             .background(selected ? Color(hex: "133B29") : tile, in: RoundedRectangle(cornerRadius: 10))
                             .overlay {
                                 RoundedRectangle(cornerRadius: 10)
-                                    .stroke(selected ? green : Color.clear, lineWidth: 1.5)
+                                    .strokeBorder(selected ? green : Color.clear, lineWidth: 1.5)
                             }
                         }
                         .buttonStyle(.plain)
@@ -608,7 +608,7 @@ struct NineBallShotBoardView: View {
                                         .background(selected ? Color(hex: "133B29") : tile, in: RoundedRectangle(cornerRadius: 9))
                                         .overlay {
                                             RoundedRectangle(cornerRadius: 9)
-                                                .stroke(selected ? green : Color.clear, lineWidth: 1)
+                                                .strokeBorder(selected ? green : Color.clear, lineWidth: 1)
                                         }
                                 }
                                 .buttonStyle(.plain)
@@ -689,7 +689,7 @@ struct NineBallShotBoardView: View {
                                 .frame(maxWidth: .infinity)
                                 .background(selected ? Color(hex: "133B29") : tile, in: Circle())
                                 .overlay {
-                                    Circle().stroke(selected ? mint : Color.clear, lineWidth: 2)
+                                    Circle().strokeBorder(selected ? mint : Color.clear, lineWidth: 2)
                                 }
                         }
                         .buttonStyle(.plain)

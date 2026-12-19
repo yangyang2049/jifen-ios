@@ -362,6 +362,22 @@ final class ScoreboardRecordV4Tests: XCTestCase {
         XCTAssertEqual(restored.actionCount, 1)
     }
 
+    func testThreePoolRematchRoundTripsRecordAndDisplay() throws {
+        var record = makeRecord(gameType: .eightBall)
+        let match = RotationMatch(id: record.id, start: 0, names: ["A", "B", "C"])
+            .win(seat: 0, now: 1)
+            .advance(keep: true)
+        let second = match.win(seat: 1, now: 2)
+        record.extraData = [
+            "billiardsRotation": try XCTUnwrap(ThreePoolRulesCodec.anyCodable(match.rules)),
+            "threePoolActions": try XCTUnwrap(ThreePoolRulesCodec.anyCodable(second.actions())),
+            "players": AnyCodable(match.names.map { ["name": $0] })
+        ]
+        let saved = try JSONDecoder().decode(ScoreboardRecord.self, from: JSONEncoder().encode(record))
+        let stats = try XCTUnwrap(ThreePoolRecordStatistics(saved))
+        XCTAssertEqual(stats.rotation?.racks, second.racks)
+    }
+
     func testThreePoolStatisticsRestoreRotationPairings() throws {
         var record = makeRecord(gameType: .eightBall)
         let match = RotationMatch(id: record.id, start: 0, names: ["A", "B", "C"])

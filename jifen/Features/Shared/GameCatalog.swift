@@ -126,9 +126,9 @@ enum GameCatalog {
         ScoreboardCatalogItem(gameType: .boxing, emoji: "🥊", section: .otherSports),
 
         ScoreboardCatalogItem(gameType: .billiards, emoji: "🎱", section: .billiards),
-        ScoreboardCatalogItem(gameType: .snooker, emoji: "🎱", section: .billiards),
         ScoreboardCatalogItem(gameType: .eightBall, emoji: "🎱", section: .billiards),
         ScoreboardCatalogItem(gameType: .nineBall, emoji: "🎱", section: .billiards),
+        ScoreboardCatalogItem(gameType: .snooker, emoji: "🎱", section: .billiards),
 
         ScoreboardCatalogItem(gameType: .doudizhu, emoji: "🃏", section: .cardGames),
         ScoreboardCatalogItem(gameType: .guandan, emoji: "🃏", section: .cardGames),

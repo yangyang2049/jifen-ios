@@ -952,6 +952,14 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(result, "Player one / 5")
     }
 
+    func testThreePoolRackEndTitleIncludesCompletedRackNumber() {
+        for number in [1, 2, 12] {
+            let title = threePoolRackEndTitle(number)
+            XCTAssertTrue(title.contains(String(number)), title)
+            XCTAssertFalse(title.contains("%"), title)
+        }
+    }
+
     func testThreePoolModeDefaultsAndResolvedNamesMatchTheStartedGame() {
         var draft = SportsSetupDraft()
         draft.initialize(

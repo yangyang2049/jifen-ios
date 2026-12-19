@@ -3575,6 +3575,12 @@
 "rotation_previous" = "Undo last rack";
 "rotation_finish" = "End match";
 "rotation_continue" = "Next rack";
+"rotation_rotate_in" = "வீரரை மாற்று";
+"rotation_keep" = "தொடர்ந்து விளையாடு";
+"rotation_confirm_rotate_in" = "மாற்றத்தை உறுதிசெய்";
+"rotation_confirm_keep" = "தொடர்வதை உறுதிசெய்";
+"rotation_bench_continue" = "தொடர்ந்து %1$d சுற்றுகள் ஓய்வு";
+"rotation_rematch_tag" = "மறுபோட்டி";
 "rotation_records" = "Match log";
 "rotation_total" = "Totals";
 "rotation_log" = "Racks";
@@ -3592,7 +3598,7 @@
 "rotation_edit" = "Edit names";
 "rotation_help" = "How to play";
 "rotation_guide" = "Two players compete while the third sits out. The resting player has a dimmed panel. Tap the winner’s score to record each win.";
-"rotation_guide_next" = "The resting player returns to play whoever stays at the table. Choose who stays and who breaks in setup.";
+"rotation_guide_next" = "ஓய்வில் இருந்தவர் மேசையில் தொடரும் வீரரை எதிர்கொள்வார். அதே இருவரும் மீண்டும் விளையாட விரும்பினால் சுற்றின் முடிவில் “தொடர்ந்து விளையாடு” என்பதைத் தேர்ந்தெடுக்கவும். தோற்றவர் பிரேக் செய்வார். மூன்றாவது வீரர் மேலும் ஒரு சுற்று காத்திருப்பார்.";
 "rotation_guide_records" = "Tap the rack number or use the bottom-right menu to see totals and rack history. Total wins determine rank. Racks sat out do not count as games played.";
 "rotation_confirm_end" = "Only the %1$d completed racks will count.";
 "rotation_exit" = "Leave match";

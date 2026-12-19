@@ -3575,6 +3575,12 @@
 "rotation_previous" = "Undo last rack";
 "rotation_finish" = "End match";
 "rotation_continue" = "Next rack";
+"rotation_rotate_in" = "खेळाडू बदला";
+"rotation_keep" = "खेळ सुरू ठेवा";
+"rotation_confirm_rotate_in" = "बदलाची पुष्टी करा";
+"rotation_confirm_keep" = "पुढे खेळण्याची पुष्टी करा";
+"rotation_bench_continue" = "सलग %1$d फेऱ्या विश्रांती";
+"rotation_rematch_tag" = "पुन्हा सामना";
 "rotation_records" = "Match log";
 "rotation_total" = "Totals";
 "rotation_log" = "Racks";
@@ -3592,7 +3598,7 @@
 "rotation_edit" = "Edit names";
 "rotation_help" = "How to play";
 "rotation_guide" = "Two players compete while the third sits out. The resting player has a dimmed panel. Tap the winner’s score to record each win.";
-"rotation_guide_next" = "The resting player returns to play whoever stays at the table. Choose who stays and who breaks in setup.";
+"rotation_guide_next" = "विश्रांती घेतलेला खेळाडू टेबलवर राहणाऱ्या खेळाडूविरुद्ध खेळतो. त्याच दोघांना पुन्हा खेळायचे असल्यास फेरीच्या शेवटी “खेळ सुरू ठेवा” निवडा. हरलेला खेळाडू ब्रेक करतो आणि तिसरा खेळाडू आणखी एक फेरी थांबतो.";
 "rotation_guide_records" = "Tap the rack number or use the bottom-right menu to see totals and rack history. Total wins determine rank. Racks sat out do not count as games played.";
 "rotation_confirm_end" = "Only the %1$d completed racks will count.";
 "rotation_exit" = "Leave match";

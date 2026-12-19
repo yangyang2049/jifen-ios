@@ -694,6 +694,14 @@ struct ThreePoolRecordTimelineSection: View {
                                     rack.number))
                             .font(.system(size: 13))
                             .foregroundStyle(Theme.textSecondary)
+                        let previous = rack.number - 2
+                        if match.racks.indices.contains(previous), match.racks[previous].rematch {
+                            Text(NSLocalizedString("rotation_rematch_tag", value: "续战", comment: ""))
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Color.white)
+                                .padding(.horizontal, 5)
+                                .background(ThreePoolPalette.rematchFill, in: Capsule())
+                        }
                         Text(timeText(rack.at))
                             .font(.system(size: 12))
                             .foregroundStyle(Theme.textSecondary)

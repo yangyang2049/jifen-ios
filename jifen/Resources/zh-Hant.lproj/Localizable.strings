@@ -173,7 +173,7 @@
 "game_checkers" = "國際跳棋";
 "timer_checkers" = "國際跳棋";
 "game_boxing" = "拳擊";
-"game_billiards" = "檯球";
+"game_billiards" = "普通撞球";
 "game_pickleball" = "匹克球";
 "game_guandan" = "摜蛋";
 "display_guandan_pass_a" = "過A %d";
@@ -748,7 +748,7 @@
 "game_tennis_doubles" = "網球雙打";
 "game_pingpong_doubles" = "乒乓球雙打";
 "game_pickleball_doubles" = "匹克球雙打";
-"game_eight_ball" = "黑八搶局";
+"game_eight_ball" = "黑八";
 "game_nine_ball" = "追分";
 "game_snooker" = "斯諾克";
 "setup_serving_side" = "發球方";
@@ -3578,6 +3578,12 @@
 "rotation_previous" = "撤銷上一局";
 "rotation_finish" = "結束整場";
 "rotation_continue" = "繼續下一局";
+"rotation_rotate_in" = "輪換上場";
+"rotation_keep" = "繼續對局";
+"rotation_confirm_rotate_in" = "確認輪換上場";
+"rotation_confirm_keep" = "確認繼續對局";
+"rotation_bench_continue" = "已連休 %1$d 局";
+"rotation_rematch_tag" = "續戰";
 "rotation_records" = "本場記錄";
 "rotation_total" = "總計";
 "rotation_log" = "流水";
@@ -3595,7 +3601,7 @@
 "rotation_edit" = "編輯姓名";
 "rotation_help" = "玩法說明";
 "rotation_guide" = "每局兩人上場，一人輪休。輪休者的分欄變暗。每局結束，點贏家的分數記 1 勝。";
-"rotation_guide_next" = "上一局輪休的人上場，與留台者對打。可在賽前調整誰留台、誰開球。";
+"rotation_guide_next" = "上一局輪休的人上場，與留台者對打。如兩人想繼續對局，可在局末彈窗切換「繼續對局」，由本局負方開球，輪休者繼續等待。";
 "rotation_guide_records" = "點頂部局次或從右下角選單查看總計和逐局流水。整場按勝局數排名，輪休不計入出場次數。";
 "rotation_confirm_end" = "已完成 %1$d 局，目前未結束的對局不計入結算。";
 "rotation_exit" = "退出比賽";

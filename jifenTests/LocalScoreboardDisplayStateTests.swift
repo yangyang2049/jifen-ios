@@ -717,6 +717,7 @@ final class LocalScoreboardDisplayStateTests: XCTestCase {
         let narrow = CGSize(width: 500, height: 800)
 
         XCTAssertEqual(ScoreboardPlayerGridLayout.nineBallRows(playerCount: 2, containerSize: narrow), [[0, 1]])
+        XCTAssertEqual(ScoreboardPlayerGridLayout.nineBallRows(playerCount: 2, containerSize: narrow, forceWide: false), [[0], [1]])
         XCTAssertEqual(ScoreboardPlayerGridLayout.nineBallRows(playerCount: 3, containerSize: wide), [[0, 1, 2]])
         XCTAssertEqual(ScoreboardPlayerGridLayout.nineBallRows(playerCount: 4, containerSize: wide), [[0, 1, 2, 3]])
         XCTAssertEqual(ScoreboardPlayerGridLayout.nineBallRows(playerCount: 3, containerSize: narrow), [[0], [1], [2]])

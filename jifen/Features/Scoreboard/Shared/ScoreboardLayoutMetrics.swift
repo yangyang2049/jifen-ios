@@ -780,7 +780,7 @@ enum ScoreboardPlayerGridLayout {
             ?? (safeCount <= 2
                 || containerSize.width >= containerSize.height * 0.9)
         guard !usesWideLayout else { return [indices] }
-        if safeCount == 3 {
+        if safeCount <= 3 {
             return indices.map { [$0] }
         }
         return [Array(indices.prefix(2)), Array(indices.dropFirst(2))]

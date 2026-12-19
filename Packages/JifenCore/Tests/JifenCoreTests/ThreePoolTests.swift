@@ -67,6 +67,79 @@ final class ThreePoolTests: XCTestCase {
         XCTAssertTrue(restoredDraft?.between == true)
     }
 
+    func testRotationRematchKeepsPairAndLoserBreaksForOneRack() throws {
+        for winnerStays in [false, true] {
+            for entrantBreaks in [false, true] {
+                let rules = BilliardsRotationRules(winnerStays: winnerStays, entrantBreaks: entrantBreaks)
+                let match = RotationMatch(id: "r", start: 0, names: ["A", "B", "C"], rules: rules)
+                XCTAssertEqual(match.advance(keep: true), match)
+                let first = match.win(seat: 0, now: 1)
+                let kept = first.advance(keep: true)
+                XCTAssertNotEqual(first.advance(), kept)
+                XCTAssertEqual(kept.lineup, RotationLineup(bench: 2, breaker: 1))
+                XCTAssertEqual(kept.restStreak(2), 1)
+                XCTAssertEqual(kept.undo(), match)
+                XCTAssertEqual(kept.win(seat: 2, now: 2), kept)
+                let second = kept.win(seat: 1, now: 2)
+                XCTAssertEqual(second.lineup, kept.lineup)
+                XCTAssertEqual(second.number, 2)
+                XCTAssertEqual(second.restStreak(2), 2)
+                XCTAssertEqual(second.stats[2], RotationStats())
+                XCTAssertEqual(second.undo(), kept)
+                let rotated = second.advance()
+                let expected = RotationLineup(bench: winnerStays ? 0 : 1, breaker: entrantBreaks ? 2 : (winnerStays ? 1 : 0))
+                XCTAssertEqual(rotated.lineup, expected)
+                XCTAssertEqual(rotated.advance(keep: true), rotated)
+                XCTAssertEqual(rotated.restStreak(2), 2)
+                XCTAssertEqual(rotated.restStreak(expected.bench), 0)
+                XCTAssertEqual(rotated.undo(), kept)
+                let third = rotated.win(seat: 2, now: 3)
+                XCTAssertEqual(third.restStreak(2), 0)
+                XCTAssertEqual(third.restStreak(expected.bench), 1)
+                XCTAssertEqual(third.undo(), rotated)
+            }
+        }
+    }
+
+    func testRotationRematchSurvivesSnapshotAndActionRestore() throws {
+        let match = RotationMatch(id: "r", start: 0, names: ["A", "B", "C"])
+        let kept = match.win(seat: 0, now: 1).advance(keep: true).win(seat: 1, now: 2).advance(keep: true)
+        XCTAssertEqual(kept.actions().map(\.rotationRematch), [true, true])
+        XCTAssertEqual(kept.nextLineup(), RotationLineup(bench: 2, breaker: 0))
+        let between = kept.win(seat: 0, now: 3)
+        XCTAssertEqual(between.restStreak(2), 3)
+        XCTAssertEqual(between.actions().map(\.rotationRematch), [true, true, nil])
+        let finished = between.finish(now: 4)
+        XCTAssertEqual(finished.advance(keep: true), finished)
+        XCTAssertEqual(finished.undo(), finished)
+        for state in [kept, between, finished] {
+            let encoded = try JSONEncoder().encode(state)
+            XCTAssertEqual(try JSONDecoder().decode(RotationMatch.self, from: encoded), state)
+            let actions = try JSONDecoder().decode([ThreeAction].self, from: JSONEncoder().encode(state.actions()))
+            let restored = ThreePoolRotation.restore(
+                id: state.id, start: state.start, names: state.names, endTime: state.end,
+                finished: state.end != nil, rules: state.rules, awaitingNextRack: state.between, actions: actions
+            )
+            XCTAssertEqual(restored, state)
+        }
+    }
+
+    func testLegacyRotationRackAndActionDefaultToNormalRotation() throws {
+        let legacyRack = Data(#"{"number":1,"at":1,"lineup":{"bench":2,"breaker":0},"winner":0,"loser":1,"scores":[1,0,0]}"#.utf8)
+        let rack = try JSONDecoder().decode(RotationRack.self, from: legacyRack)
+        XCTAssertFalse(rack.rematch)
+        XCTAssertEqual(rack.next(rules: .standard), RotationLineup(bench: 1, breaker: 2))
+        let legacyAction = Data(#"{"timestamp":1,"actionType":"SCORE_ADD","team":"TEAM1","team1Score":1,"team2Score":0,"team3Score":0}"#.utf8)
+        let action = try JSONDecoder().decode(ThreeAction.self, from: legacyAction)
+        XCTAssertNil(action.rotationRematch)
+        let match = try XCTUnwrap(ThreePoolRotation.restore(
+            id: "r", start: 0, names: ["A", "B", "C"], endTime: nil, finished: false,
+            rules: .standard, awaitingNextRack: false, actions: [action]
+        ))
+        XCTAssertEqual(match.racks, [rack])
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(match.actions()), as: UTF8.self).contains("rotationRematch"))
+    }
+
     func testFiveBallRandomRackFlow() throws {
         let draw = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
         var match = ThreeEightMatch(id: "t1", start: 0, names: ["A", "B", "C"], rules: .standard, draws: [draw])

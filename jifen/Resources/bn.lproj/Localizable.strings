@@ -3575,6 +3575,12 @@
 "rotation_previous" = "Undo last rack";
 "rotation_finish" = "End match";
 "rotation_continue" = "Next rack";
+"rotation_rotate_in" = "খেলোয়াড় বদল";
+"rotation_keep" = "খেলা চালিয়ে যান";
+"rotation_confirm_rotate_in" = "বদল নিশ্চিত করুন";
+"rotation_confirm_keep" = "খেলা চালিয়ে যাওয়া নিশ্চিত করুন";
+"rotation_bench_continue" = "টানা %1$d দান বিশ্রাম";
+"rotation_rematch_tag" = "আবার খেলা";
 "rotation_records" = "Match log";
 "rotation_total" = "Totals";
 "rotation_log" = "Racks";
@@ -3592,7 +3598,7 @@
 "rotation_edit" = "Edit names";
 "rotation_help" = "How to play";
 "rotation_guide" = "Two players compete while the third sits out. The resting player has a dimmed panel. Tap the winner’s score to record each win.";
-"rotation_guide_next" = "The resting player returns to play whoever stays at the table. Choose who stays and who breaks in setup.";
+"rotation_guide_next" = "বিশ্রামে থাকা খেলোয়াড় টেবিলে থেকে যাওয়া খেলোয়াড়ের সঙ্গে খেলবেন। একই দুজন আরেক দান খেলতে চাইলে দান শেষে “খেলা চালিয়ে যান” বেছে নিন। পরাজিত খেলোয়াড় ব্রেক করবেন এবং তৃতীয় জন আরও এক দান অপেক্ষা করবেন।";
 "rotation_guide_records" = "Tap the rack number or use the bottom-right menu to see totals and rack history. Total wins determine rank. Racks sat out do not count as games played.";
 "rotation_confirm_end" = "Only the %1$d completed racks will count.";
 "rotation_exit" = "Leave match";

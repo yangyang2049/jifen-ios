@@ -64,7 +64,7 @@ enum BookingSportType: String, CaseIterable, Identifiable {
         case .pickleball:
             return NSLocalizedString("game_pickleball", value: "匹克球", comment: "")
         case .billiards:
-            return NSLocalizedString("game_billiards", value: "台球", comment: "")
+            return NSLocalizedString("scoreboard_billiards", value: "台球", comment: "")
         case .other:
             return NSLocalizedString("schedule_sport_other", value: "其他", comment: "")
         }

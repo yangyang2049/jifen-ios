@@ -2270,13 +2270,16 @@ final class ScoreboardDisplayTests: XCTestCase {
         let zhHantPath = try XCTUnwrap(Bundle.main.path(forResource: "zh-Hant", ofType: "lproj"))
         let zhHansBundle = try XCTUnwrap(Bundle(path: zhHansPath))
         let zhHantBundle = try XCTUnwrap(Bundle(path: zhHantPath))
+        XCTAssertEqual(NSLocalizedString("scoreboard_billiards", bundle: zhHansBundle, comment: ""), "台球")
+        XCTAssertEqual(NSLocalizedString("game_billiards", bundle: zhHansBundle, comment: ""), "普通台球")
+        XCTAssertEqual(NSLocalizedString("game_billiards", bundle: zhHantBundle, comment: ""), "普通撞球")
         XCTAssertEqual(
             NSLocalizedString("game_eight_ball", bundle: zhHansBundle, comment: ""),
-            "黑八抢局"
+            "黑八"
         )
         XCTAssertEqual(
             NSLocalizedString("game_eight_ball", bundle: zhHantBundle, comment: ""),
-            "黑八搶局"
+            "黑八"
         )
 
     }

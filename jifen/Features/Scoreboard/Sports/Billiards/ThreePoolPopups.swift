@@ -9,24 +9,53 @@ private func poolTextFormat(_ key: String, _ fallback: String, _ args: CVarArg..
     threePoolLocalizedFormat(key, fallback, arguments: args)
 }
 
-private struct ThreePoolPopupBackdrop<Content: View>: View {
+private struct ThreePoolPopupBackdrop<Content: View, Actions: View>: View {
     let onTapOutside: () -> Void
-    var maxWidth: CGFloat = 340
-    @ViewBuilder let content: () -> Content
+    let maxWidth: CGFloat
+    let content: Content
+    let actions: Actions
+
+    init(
+        onTapOutside: @escaping () -> Void,
+        maxWidth: CGFloat = 340,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder actions: () -> Actions = { EmptyView() }
+    ) {
+        self.onTapOutside = onTapOutside
+        self.maxWidth = maxWidth
+        self.content = content()
+        self.actions = actions()
+    }
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.45)
-                .ignoresSafeArea()
-                .onTapGesture(perform: onTapOutside)
-            content()
-                .padding(16)
+        GeometryReader { proxy in
+            let inset: CGFloat = proxy.size.height < 300 ? 8 : 16
+            let hasActions = Actions.self != EmptyView.self
+            let footerHeight: CGFloat = hasActions ? 46 + inset : 0
+            ZStack {
+                Color.black.opacity(0.45)
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: onTapOutside)
+                VStack(spacing: hasActions ? inset : 0) {
+                    AdaptiveSetupDialogScrollView(
+                        maxHeight: max(44, proxy.size.height - 2 * inset - footerHeight - 12),
+                        bottomClearance: 0
+                    ) {
+                        content
+                    }
+                    .scrollDismissesKeyboard(.interactively)
+                    actions
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, inset)
+                .padding(.horizontal, 16)
                 .frame(maxWidth: maxWidth)
                 .background(ThreePoolPalette.dark)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 16)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -117,9 +146,9 @@ private struct ThreePoolSuitOption: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 84)
-            .background(selected ? Color(hex: "193A28") : ThreePoolPalette.inset)
+            .background(selected ? ThreePoolPalette.selectionFill : ThreePoolPalette.inset)
             .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? ThreePoolPalette.green : Color.clear))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? ThreePoolPalette.green : Color.clear))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
@@ -146,9 +175,9 @@ private struct ThreePoolSuitChip: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 44)
-            .background(selected ? Color(hex: "193A28") : ThreePoolPalette.inset)
+            .background(selected ? ThreePoolPalette.selectionFill : ThreePoolPalette.inset)
             .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? ThreePoolPalette.green : Color.clear))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? ThreePoolPalette.green : Color.clear))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
@@ -171,9 +200,9 @@ private struct ThreePoolSelectOption: View {
                 .minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity)
                 .frame(height: 44)
-                .background(selected ? Color(hex: "193A28") : ThreePoolPalette.inset)
+                .background(selected ? ThreePoolPalette.selectionFill : ThreePoolPalette.inset)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? ThreePoolPalette.green : Color.clear))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? ThreePoolPalette.green : Color.clear))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
@@ -260,7 +289,7 @@ struct ThreePoolGroupPopup: View {
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 48)
                                 .background(ThreePoolPalette.inset)
-                                .clipShape(Capsule())
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("trio_group_\(group)")
@@ -336,11 +365,11 @@ private struct ThreePoolFoulTypeCard: View {
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity)
             .frame(height: 70)
-            .background(selected ? Color(hex: "193A28") : ThreePoolPalette.inset)
+            .background(selected ? ThreePoolPalette.selectionFill : ThreePoolPalette.inset)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(selected ? ThreePoolPalette.green : Color.clear, lineWidth: 1.5)
+                    .strokeBorder(selected ? ThreePoolPalette.green : Color.clear, lineWidth: 1.5)
             )
         }
         .buttonStyle(.plain)
@@ -384,11 +413,11 @@ private struct ThreePoolFoulDeductBar: View {
                 .minimumScaleFactor(0.8)
                 .padding(.horizontal, 10)
                 .frame(height: 28)
-                .background(selected ? ThreePoolPalette.dark : Color.clear)
+                .background(selected ? ThreePoolPalette.selectionFill : Color.clear)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(selected ? ThreePoolPalette.green : Color.clear, lineWidth: 1)
+                        .strokeBorder(selected ? ThreePoolPalette.green : Color.clear, lineWidth: 1)
                 )
         }
         .buttonStyle(.plain)
@@ -476,12 +505,17 @@ struct ThreePoolFoulPopup: View {
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(Color.white)
                         .lineLimit(1)
+                        .truncationMode(.tail)
+                        .minimumScaleFactor(freeBall ? 1 : 0.7)
+                        .accessibilityIdentifier("trio_foul_next_player")
                     Text(freeBall ? poolText("trio_pick_suit", "选择花色") : hint)
                         .font(.system(size: 14))
                         .foregroundStyle(ThreePoolPalette.light)
                         .lineLimit(1)
-                    Spacer(minLength: 0)
+                        .minimumScaleFactor(0.7)
+                        .layoutPriority(freeBall ? 1 : 0)
                 }
+                .frame(maxWidth: .infinity, alignment: freeBall ? .center : .leading)
                 .padding(.top, 12)
                 .padding(.horizontal, 2)
 
@@ -492,21 +526,20 @@ struct ThreePoolFoulPopup: View {
                     }
                     .padding(.top, 8)
                 }
-
-                ThreePoolWeightedRow(weights: [1, 2], spacing: 10) {
-                    ThreePoolPopupButton(label: poolText("cancel", "取消"), id: "trio_foul_cancel", action: onCancel)
-                    ThreePoolPopupButton(
-                        label: poolText("trio_confirm_foul", "确认换手"),
-                        primary: true,
-                        enabled: !freeBall || suit >= 0,
-                        id: "trio_confirm_foul"
-                    ) {
-                        if !freeBall || suit >= 0 {
-                            onConfirm(deducted, freeBall ? suit : nil)
-                        }
+            }
+        } actions: {
+            ThreePoolWeightedRow(weights: [1, 2], spacing: 10) {
+                ThreePoolPopupButton(label: poolText("cancel", "取消"), id: "trio_foul_cancel", action: onCancel)
+                ThreePoolPopupButton(
+                    label: poolText("trio_confirm_foul", "确认换手"),
+                    primary: true,
+                    enabled: !freeBall || suit >= 0,
+                    id: "trio_confirm_foul"
+                ) {
+                    if !freeBall || suit >= 0 {
+                        onConfirm(deducted, freeBall ? suit : nil)
                     }
                 }
-                .padding(.top, 16)
             }
         }
     }
@@ -632,7 +665,7 @@ struct ThreePoolTransferPopup: View {
                         .padding(.horizontal, 14)
                         .frame(height: 46)
                         .background(ThreePoolPalette.inset)
-                        .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .disabled(seat == active)
@@ -686,6 +719,7 @@ struct ThreePoolEditNamesPopup: View {
                         )
                         .font(.system(size: 15))
                         .foregroundStyle(Color.white)
+                        .submitLabel(.done)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .padding(.horizontal, 12)
@@ -695,11 +729,12 @@ struct ThreePoolEditNamesPopup: View {
                         .accessibilityIdentifier("trio_name_field_\(seat)")
                     }
                 }
-                HStack(spacing: 10) {
-                    ThreePoolPopupButton(label: poolText("cancel", "取消"), id: "trio_names_cancel", action: onCancel)
-                    ThreePoolPopupButton(label: poolText("save", "保存"), primary: true, id: "trio_names_save") {
-                        onSave(drafts)
-                    }
+            }
+        } actions: {
+            HStack(spacing: 10) {
+                ThreePoolPopupButton(label: poolText("cancel", "取消"), id: "trio_names_cancel", action: onCancel)
+                ThreePoolPopupButton(label: poolText("save", "保存"), primary: true, id: "trio_names_save") {
+                    onSave(drafts)
                 }
             }
         }

@@ -109,7 +109,7 @@ struct EightBallRulesHelpView: View {
                 .fixedSize(horizontal: false, vertical: true)
             paragraph(text(
                 "rotation_guide_next",
-                "上一局轮休的人上场，与留台者对打。可在赛前调整谁留台、谁开球。"
+                "上一局轮休的人上场，与留台者对打。如两人想继续对局，可在局末弹窗切换「继续对局」，由本局负方开球，轮休者继续等待。"
             ))
             Divider()
             heading(text("rotation_records", "本场记录"))

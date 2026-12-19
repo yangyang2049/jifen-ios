@@ -23,6 +23,8 @@ struct ThreePoolScoreboardView: View {
     @State private var mode: ThreePoolMode
     @State private var names: [String]
     @State private var rotation: RotationMatch?
+    // 局末选择只是预览，查看记录再返回时保留，确认后才写入对局。
+    @State private var rotationKeep = false
     @State private var three: ThreeEightMatch?
     @State private var recordID: String
     @State private var startedAt: Date
@@ -215,9 +217,10 @@ struct ThreePoolScoreboardView: View {
         ZStack {
             Color.black.ignoresSafeArea()
 
+            let boardBlocked = dealing || panel != .none || choice != .none || isEnded || isBetween
             board
-                .disabled(dealing)
-                .allowsHitTesting(!dealing)
+                .allowsHitTesting(!boardBlocked)
+                .accessibilityHidden(boardBlocked)
 
             if panel == .menu && !isEnded {
                 MenuDialog(
@@ -239,7 +242,7 @@ struct ThreePoolScoreboardView: View {
                     if mode == .three {
                         ThreeLogPanel(match: initialThree) { panel = .none }
                     } else {
-                        RotationLogPanel(match: initialRotation) { panel = .none }
+                        RotationLogPanel(match: initialRotation, keep: rotationKeep) { panel = .none }
                     }
                 }
             } else if panel == .edit {
@@ -298,10 +301,11 @@ struct ThreePoolScoreboardView: View {
                     } else {
                         RotationResultPanel(
                             match: initialRotation,
+                            keep: $rotationKeep,
                             onRecords: { panel = .log },
                             onUndo: { undoLast() },
                             onFinish: { finish() },
-                            onAdvance: { advanceRotationFromResult() }
+                            onAdvance: advanceRotationFromResult
                         )
                     }
                 }
@@ -309,19 +313,17 @@ struct ThreePoolScoreboardView: View {
 
             choicePopup
 
-            if let toastMessage {
-                VStack {
-                    Spacer()
-                    Text(toastMessage)
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Color.white)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 9)
-                        .background(Color.black.opacity(0.82))
-                        .clipShape(Capsule())
-                        .padding(.bottom, 76)
-                }
-                .allowsHitTesting(false)
+            if let toastMessage, isBetween, panel == .none {
+                Text(toastMessage)
+                    .accessibilityIdentifier("three_pool_toast")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Color.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 9)
+                    .background(Color.black.opacity(0.82), in: Capsule())
+                    .padding(.top, 6)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .allowsHitTesting(false)
             }
         }
         .preferredColorScheme(.dark)
@@ -365,43 +367,11 @@ struct ThreePoolScoreboardView: View {
         if mode == .rotation {
             let match = initialRotation
             let lineup = match.lineup
-            ThreePoolBoardView(
-                names: names,
-                scores: match.scores,
-                bench: lineup.bench,
-                breaker: lineup.breaker,
-                rack: match.number,
-                startMs: match.start,
-                endMs: match.end ?? -1,
-                winner: match.between ? (match.racks.last?.winner ?? -1) : -1,
-                controls: true,
-                trio: false,
-                trioFive: true,
-                trioShootingBlack: false,
-                trioOpener: 0,
-                trioGroups: [-1, -1, -1],
-                trioBalls: [],
-                trioRanks: [-1, -1, -1],
-                drawAt: 0,
-                undoEnabled: !isEmpty,
-                topRightUndo: false,
-                rackLabel: rackLabel(match.number),
-                summaryLabel: NSLocalizedString("rotation_summary", value: "整场结算", comment: ""),
-                benchLabel: NSLocalizedString("rotation_bench", value: "轮休", comment: ""),
-                winsLabel: NSLocalizedString("rotation_wins_short", value: "胜", comment: ""),
-                breakLabel: NSLocalizedString("rotation_break", value: "开球", comment: ""),
-                recordsLabel: NSLocalizedString("rotation_records", value: "本场记录", comment: ""),
-                backLabel: NSLocalizedString("back", value: "返回", comment: ""),
-                menuLabel: NSLocalizedString("three_pool_menu", value: "更多", comment: ""),
-                editLabel: NSLocalizedString("rotation_edit", value: "修改名称", comment: ""),
-                undoLabel: NSLocalizedString("rotation_previous", value: "撤销上一局", comment: ""),
-                positionLabel: NSLocalizedString("trio_position", value: "第 %1$d 位", comment: ""),
-                waitingLabel: NSLocalizedString("trio_waiting", value: "待分配", comment: ""),
-                solidLabel: NSLocalizedString("trio_solid", value: "全色", comment: ""),
-                stripeLabel: NSLocalizedString("trio_stripe", value: "花色", comment: ""),
-                shootingBlackLabel: NSLocalizedString("trio_shooting_black", value: "打黑八", comment: ""),
-                placeLabel: NSLocalizedString("trio_place", value: "第 %1$d 名", comment: ""),
-                onNumber: { _ in },
+            ThreePoolBoardView<EmptyView>.rotation(
+                names: names, scores: match.scores,
+                bench: lineup.bench, breaker: lineup.breaker, rack: match.number,
+                start: match.start, end: match.end, winner: match.between ? match.racks.last?.winner : nil,
+                rematch: match.isPlayingRematch,
                 onSeat: handleSeat,
                 onRecords: { panel = .log },
                 onBack: handleBack,
@@ -409,10 +379,8 @@ struct ThreePoolScoreboardView: View {
                     VibrationManager.shared.vibrateMedium()
                     panel = .menu
                 },
-                onTopRight: { panel = .edit }
-            ) {
-                EmptyView()
-            }
+                onEdit: { panel = .edit }
+            )
         } else {
             let match = initialThree
             let rack = try? match.currentRack()
@@ -807,9 +775,9 @@ struct ThreePoolScoreboardView: View {
         }
     }
 
-    private func advanceRotationFromResult() {
+    private func advanceRotationFromResult(keep: Bool) {
         guard let match = rotation, match.between else { return }
-        applyRotation(match.advance(), persist: true)
+        applyRotation(match.advance(keep: keep), persist: true)
     }
 
     private func advanceThreeFromResult() {
@@ -852,6 +820,7 @@ struct ThreePoolScoreboardView: View {
         dealing = false
         if mode == .rotation {
             let rules = rotation?.rules ?? .standard
+            rotationKeep = false
             rotation = RotationMatch(id: recordID, start: startMs, names: names, rules: rules)
             three = nil
             publishSnapshot()
@@ -886,6 +855,7 @@ struct ThreePoolScoreboardView: View {
 
     private func applyRotation(_ next: RotationMatch, persist: Bool) {
         let old = rotation
+        if old?.racks.count != next.racks.count { rotationKeep = false }
         panel = .none
         choice = .none
         rotation = next
@@ -915,15 +885,16 @@ struct ThreePoolScoreboardView: View {
         }
         three = next
         let wasBetween = old.flatMap { try? $0.between() } ?? false
+        let isNowBetween = (try? next.between()) == true
         if old?.end == nil, next.end != nil {
             VibrationManager.shared.vibrateHeavy()
-        } else if !wasBetween, (try? next.between()) == true {
+        } else if !wasBetween, isNowBetween {
             VibrationManager.shared.vibrateMedium()
         } else if old != nil {
             VibrationManager.shared.vibrateLight()
         }
-        if (try? next.between()) == true {
-            toast(NSLocalizedString("rotation_over", value: "本局结束", comment: ""))
+        if !wasBetween, isNowBetween {
+            toast(threePoolRackEndTitle(next.number))
         }
         persistRecord(finished: false)
         publishSnapshot()

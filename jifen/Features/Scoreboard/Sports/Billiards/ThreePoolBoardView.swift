@@ -8,6 +8,8 @@ enum ThreePoolPalette {
     static let inset = Color(hex: "2C2C2E")
     static let light = Color(hex: "C7C7CC")
     static let green = Color(hex: "30CE5C")
+    static let rematchFill = Color(hex: "168348")
+    static let selectionFill = Color(hex: "193A28")
     static let selectedTab = Color(hex: "545459")
     static let overlay = Color.black.opacity(0.30)
     static let benchDim = Color.black.opacity(0.42)
@@ -178,7 +180,7 @@ struct ThreePoolActionButton: View {
             .background(background)
             .clipShape(Capsule())
             .overlay(
-                Capsule().stroke(kind == .undo ? Color(hex: "65656B") : Color.clear, lineWidth: kind == .undo ? 1 : 0)
+                Capsule().strokeBorder(kind == .undo ? Color(hex: "65656B") : Color.clear, lineWidth: kind == .undo ? 1 : 0)
             )
             .opacity(isActive ? 1 : 0.45)
         }
@@ -197,17 +199,28 @@ struct ThreePoolActionButton: View {
 }
 
 struct ThreePoolNextArrows: View {
+    var rack: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
+
     var body: some View {
         HStack(spacing: -2) {
-            Image(systemName: "chevron.forward")
-                .font(.system(size: 22, weight: .semibold))
-                .opacity(0.35)
-            Image(systemName: "chevron.forward")
-                .font(.system(size: 22, weight: .semibold))
-                .opacity(0.7)
+            ForEach(0..<2, id: \.self) { index in
+                Image(systemName: "chevron.forward")
+                    .font(.system(size: 22, weight: .semibold))
+                    .opacity((index == 0 ? 0.35 : 0.7) + (pulse ? 0.3 : 0))
+                    .offset(x: pulse ? 3 : 0)
+                    .animation(.easeInOut(duration: pulse ? 0.28 : 0.47).delay(Double(index) * 0.12), value: pulse)
+            }
         }
         .foregroundStyle(Color.white)
         .padding(.horizontal, 16)
+        .task(id: rack) {
+            guard rack != nil, !reduceMotion else { return }
+            pulse = true
+            try? await Task.sleep(for: .milliseconds(280))
+            pulse = false
+        }
     }
 }
 
@@ -542,6 +555,7 @@ struct ThreePoolBoardView<BoardTools: View>: View {
     let startMs: Int64
     let endMs: Int64
     let winner: Int
+    var rematch = false
     let controls: Bool
     let trio: Bool
     let trioFive: Bool
@@ -805,7 +819,7 @@ struct ThreePoolBoardView<BoardTools: View>: View {
                 .background(ThreePoolPalette.badgeFill)
                 .clipShape(Capsule())
                 .overlay(
-                    Capsule().stroke(seat == breaker ? Color.white.opacity(0.85) : Color.clear, lineWidth: 1.5)
+                    Capsule().strokeBorder(seat == breaker ? Color.white.opacity(0.85) : Color.clear, lineWidth: 1.5)
                 )
                 .padding(.bottom, controls ? touch + gap * 1.85 : gap)
                 .opacity(ThreePoolDrawTimeline.fade(drawMs, 1100, 1330))
@@ -834,7 +848,7 @@ struct ThreePoolBoardView<BoardTools: View>: View {
                 .background(trioFive ? ThreePoolPalette.badgeFill : (badgeText(seat).isEmpty ? Color.clear : Color(hex: "B3101722")))
                 .clipShape(Capsule())
                 .overlay(
-                    Capsule().stroke(
+                    Capsule().strokeBorder(
                         !trioFive && !badgeText(seat).isEmpty ? Color.white.opacity(0.9) : Color.clear,
                         lineWidth: 1.5
                     )
@@ -896,6 +910,15 @@ struct ThreePoolBoardView<BoardTools: View>: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .truncationMode(.tail)
+            if rematch && endMs < 0 {
+                Text(NSLocalizedString("rotation_rematch_tag", value: "续战", comment: ""))
+                    .font(.system(size: 12 * scale, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .lineLimit(1)
+                    .padding(.horizontal, 8 * scale)
+                    .padding(.vertical, 2 * scale)
+                    .background(ThreePoolPalette.rematchFill, in: Capsule())
+            }
             Text(clockText())
                 .font(.system(size: 15 * scale, weight: .medium).monospacedDigit())
                 .foregroundStyle(Color.white)
@@ -966,5 +989,55 @@ struct ThreePoolBoardView<BoardTools: View>: View {
 private extension Array {
     subscript(safe index: Int) -> Element? {
         indices.contains(index) ? self[index] : nil
+    }
+}
+
+extension ThreePoolBoardView where BoardTools == EmptyView {
+    static func rotation(
+        names: [String], scores: [Int], bench: Int, breaker: Int, rack: Int,
+        start: Int64, end: Int64?, winner: Int?, rematch: Bool,
+        onSeat: ((Int) -> Void)? = nil,
+        onRecords: @escaping () -> Void = {},
+        onBack: @escaping () -> Void = {},
+        onMenu: @escaping () -> Void = {},
+        onEdit: @escaping () -> Void = {}
+    ) -> Self {
+        Self(
+            names: names, scores: scores, bench: bench, breaker: breaker, rack: rack,
+            startMs: start, endMs: end ?? -1, winner: winner ?? -1,
+            rematch: rematch, controls: onSeat != nil,
+            trio: false,
+            trioFive: true,
+            trioShootingBlack: false,
+            trioOpener: 0,
+            trioGroups: [-1, -1, -1],
+            trioBalls: [],
+            trioRanks: [-1, -1, -1],
+            drawAt: 0,
+            undoEnabled: rack > 1,
+            topRightUndo: false,
+            rackLabel: threePoolLocalizedFormat("rotation_rack", "第 %1$d 局", arguments: [rack]),
+            summaryLabel: NSLocalizedString("rotation_summary", value: "整场结算", comment: ""),
+            benchLabel: NSLocalizedString("rotation_bench", value: "轮休", comment: ""),
+            winsLabel: NSLocalizedString("rotation_wins_short", value: "胜", comment: ""),
+            breakLabel: NSLocalizedString("rotation_break", value: "开球", comment: ""),
+            recordsLabel: NSLocalizedString("rotation_records", value: "本场记录", comment: ""),
+            backLabel: NSLocalizedString("back", value: "返回", comment: ""),
+            menuLabel: NSLocalizedString("three_pool_menu", value: "更多", comment: ""),
+            editLabel: NSLocalizedString("rotation_edit", value: "修改名称", comment: ""),
+            undoLabel: NSLocalizedString("rotation_previous", value: "撤销上一局", comment: ""),
+            positionLabel: NSLocalizedString("trio_position", value: "第 %1$d 位", comment: ""),
+            waitingLabel: NSLocalizedString("trio_waiting", value: "待分配", comment: ""),
+            solidLabel: NSLocalizedString("trio_solid", value: "全色", comment: ""),
+            stripeLabel: NSLocalizedString("trio_stripe", value: "花色", comment: ""),
+            shootingBlackLabel: NSLocalizedString("trio_shooting_black", value: "打黑八", comment: ""),
+            placeLabel: NSLocalizedString("trio_place", value: "第 %1$d 名", comment: ""),
+            onNumber: { _ in },
+            onSeat: onSeat ?? { _ in },
+            onRecords: onRecords,
+            onBack: onBack,
+            onMenu: onMenu,
+            onTopRight: onEdit
+        ) { EmptyView() }
     }
 }

@@ -20,8 +20,8 @@ final class FullAppScreenshotUITests: XCTestCase {
         ("air_volleyball", "气排球"),
         ("archery", "射箭"),
         ("boxing", "拳击"),
-        ("billiards", "台球"),
-        ("eight_ball", "黑八抢局"),
+        ("billiards", "普通台球"),
+        ("eight_ball", "黑八"),
         ("nine_ball", "追分"),
         ("snooker", "斯诺克"),
         ("doudizhu", "斗地主"),
@@ -3664,10 +3664,26 @@ final class FullAppScreenshotUITests: XCTestCase {
         return el.waitForExistence(timeout: timeout)
     }
 
+    func testQABilliardsCatalogEntries() {
+        continueAfterFailure = false
+        defer { app?.terminate() }
+        relaunch()
+        snap("pool_launch_home", settle: 1.0)
+        XCTAssertTrue(selectTab("计分"))
+        scrollUntilExists(identifier: "scoreboard_catalog_snooker")
+        let entries = [("billiards", "普通台球"), ("eight_ball", "黑八"), ("nine_ball", "追分"), ("snooker", "斯诺克")]
+        for (id, title) in entries {
+            let card = app.buttons["scoreboard_catalog_\(id)"].firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 3))
+            XCTAssertEqual(card.label, title)
+        }
+        snap("billiards_catalog")
+    }
+
     func testQAPlainBilliardsHelp() {
         continueAfterFailure = false
         defer { app?.terminate() }
-        XCTAssertTrue(openPriorityScoreboardSetup(id: "billiards", label: "台球"))
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "billiards", label: "普通台球"))
         snap("qa_plain_billiards_setup")
     }
 
@@ -3685,7 +3701,7 @@ final class FullAppScreenshotUITests: XCTestCase {
     func testQAThreePoolSetupRotation() {
         continueAfterFailure = false
         defer { app?.terminate() }
-        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八抢局"))
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
         snap("qa_trio_setup_race")
         XCTAssertTrue(qaTap("车轮战"))
         snap("qa_trio_setup_rotation")
@@ -3693,18 +3709,65 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(qaWait("rotation_seat_0", timeout: 10))
         RunLoop.current.run(until: Date().addingTimeInterval(0.8))
         snap("qa_trio_rotation_board")
+        XCTAssertTrue(openPriorityScoreboardMenu())
+        XCTAssertTrue(qaTapID("scoreboard_menu_action_edit", scroll: true))
+        XCTAssertTrue(qaTapID("trio_name_field_2"))
+        snap("trio_rotation_edit_names")
+        let save = app.buttons["trio_names_save"]
+        XCTAssertTrue(save.isHittable)
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(save.frame))
+        if app.keyboards.firstMatch.exists {
+            XCTAssertFalse(app.keyboards.firstMatch.frame.intersects(save.frame))
+        }
+        save.tap()
+        XCTAssertTrue(qaWait("rotation_seat_0"))
         app.descendants(matching: .any)["rotation_seat_0"].firstMatch.tap()
         XCTAssertTrue(qaWait("rotation_continue"))
-        for id in ["rotation_undo", "rotation_finish", "rotation_continue"] {
+        for id in ["rotation_undo", "rotation_finish", "rotation_keep", "rotation_continue"] {
             let action = app.buttons[id]
             XCTAssertTrue(action.isHittable)
             XCTAssertGreaterThanOrEqual(action.frame.width, 70, id)
         }
+        for id in ["rotation_finish", "rotation_keep"] {
+            XCTAssertEqual(app.buttons[id].frame.width, app.buttons["rotation_continue"].frame.width, accuracy: 2)
+        }
+        XCTAssertEqual(app.buttons["rotation_continue"].label, "确认轮换上场")
         snap("qa_trio_rotation_result")
+        XCTAssertTrue(qaTapID("rotation_keep"))
+        XCTAssertEqual(app.buttons["rotation_keep"].label, "确认继续对局")
+        snap("trio_rotation_keep_preview")
         app.descendants(matching: .any)["rotation_result_records"].firstMatch.tap()
         XCTAssertTrue(qaWait("rotation_log_close"))
         snap("qa_trio_rotation_log")
         app.descendants(matching: .any)["rotation_log_close"].firstMatch.tap()
+        XCTAssertTrue(qaWait("rotation_finish"))
+        XCTAssertEqual(app.buttons["rotation_keep"].label, "确认继续对局")
+        XCTAssertTrue(qaTapID("rotation_keep"))
+        XCTAssertTrue(qaWait("rotation_seat_1"))
+        let records = app.descendants(matching: .any)["rotation_records"].firstMatch
+        XCTAssertTrue(records.label.contains("续战"))
+        snap("trio_rotation_rematch")
+        XCTAssertTrue(qaTapID("rotation_seat_1"))
+        XCTAssertTrue(qaWait("rotation_continue"))
+        XCTAssertEqual(app.buttons["rotation_continue"].label, "确认轮换上场")
+        XCTAssertTrue(qaTapID("rotation_keep"))
+        XCTAssertTrue(app.staticTexts["已连休 2 局"].waitForExistence(timeout: 3))
+        snap("trio_rotation_rest_streak")
+        XCTAssertTrue(qaTapID("rotation_result_records"))
+        XCTAssertTrue(qaTapID("rotation_tab_log"))
+        XCTAssertTrue(app.staticTexts["续战"].waitForExistence(timeout: 3))
+        snap("trio_rotation_flow")
+        XCTAssertTrue(qaTapID("rotation_log_close"))
+        XCTAssertTrue(qaWait("rotation_keep"))
+        XCTAssertTrue(qaTapID("rotation_continue"))
+        XCTAssertEqual(app.buttons["rotation_continue"].label, "确认轮换上场")
+        XCTAssertTrue(qaTapID("rotation_continue"))
+        XCTAssertTrue(qaWait("rotation_seat_2"))
+        XCTAssertFalse(records.label.contains("续战"))
+        XCTAssertTrue(qaTapID("rotation_seat_2"))
+        XCTAssertTrue(qaTapID("rotation_undo"))
+        XCTAssertTrue(qaWait("rotation_seat_2"))
+        XCTAssertTrue(qaTapID("rotation_seat_2"))
         XCTAssertTrue(qaWait("rotation_finish"))
         app.descendants(matching: .any)["rotation_finish"].firstMatch.tap()
         XCTAssertTrue(qaWait("rotation_details"))
@@ -3719,7 +3782,7 @@ final class FullAppScreenshotUITests: XCTestCase {
     func testQAThreePoolFiveBall() {
         continueAfterFailure = false
         defer { app?.terminate() }
-        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八抢局"))
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
         XCTAssertTrue(qaTap("三人特色"))
         XCTAssertTrue(qaTap("分组五球"))
         snap("qa_trio_setup_five")
@@ -3776,7 +3839,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(finish.waitForExistence(timeout: 3))
         finish.tap()
         XCTAssertTrue(qaWait("trio_finish_confirm"))
-        snap("qa_trio_finish_confirm")
+        snap("qa_trio_five_finish_confirm")
         app.descendants(matching: .any)["trio_finish_confirm"].firstMatch.tap()
         XCTAssertTrue(qaWait("trio_details"))
         assertThreePoolSummaryColumns(["进球", "犯规", "胜局"], closeID: "trio_summary_close")
@@ -3790,7 +3853,7 @@ final class FullAppScreenshotUITests: XCTestCase {
     func testQAThreePoolSuit() {
         continueAfterFailure = false
         defer { app?.terminate() }
-        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八抢局"))
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
         XCTAssertTrue(qaTap("三人特色"))
         XCTAssertTrue(qaTap("花色计分"))
         snap("qa_trio_setup_suit")
@@ -3813,7 +3876,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         snap("qa_trio_suit_selected")
         confirmPot.tap()
         RunLoop.current.run(until: Date().addingTimeInterval(0.8))
-        snap("qa_trio_suit_after_pot")
+        snap("qa_trio_suit_first_pot")
         app.descendants(matching: .any)["trio_miss"].firstMatch.tap()
         RunLoop.current.run(until: Date().addingTimeInterval(0.8))
         snap("qa_trio_suit_after_miss")
@@ -3844,10 +3907,37 @@ final class FullAppScreenshotUITests: XCTestCase {
         snap("qa_trio_suit_detail", settle: 1.0)
     }
 
+    func testQAThreePoolFreeBallLongName() {
+        continueAfterFailure = false
+        defer { app?.terminate() }
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
+        XCTAssertTrue(qaTap("三人特色"))
+        XCTAssertTrue(qaTap("花色计分"))
+        XCTAssertTrue(tapStart())
+        XCTAssertTrue(qaWait("trio_foul", timeout: 12))
+        XCTAssertTrue(openPriorityScoreboardMenu())
+        XCTAssertTrue(qaTapID("scoreboard_menu_action_edit", scroll: true))
+        XCTAssertTrue(qaTapID("trio_name_field_1"))
+        let longName = "International Billiards Championship Player"
+        app.textFields["trio_name_field_1"].typeText(longName)
+        XCTAssertTrue(qaTapID("trio_names_save"))
+        XCTAssertTrue(qaTapID("trio_foul"))
+        XCTAssertTrue(qaTapID("trio_free_ball"))
+        XCTAssertTrue(qaWait("trio_free_solid"))
+        let caption = app.staticTexts["选花色"].firstMatch
+        let name = app.staticTexts["trio_foul_next_player"]
+        snap("trio_foul_long_name")
+        XCTAssertTrue(caption.exists && name.exists)
+        XCTAssertTrue(name.label.contains(longName))
+        XCTAssertEqual(name.frame.midY, caption.frame.midY, accuracy: 2)
+        XCTAssertLessThanOrEqual(name.frame.maxX, caption.frame.minX)
+        XCTAssertLessThanOrEqual(caption.frame.maxX, app.buttons["trio_free_stripe"].frame.maxX)
+    }
+
     func testQAThreePoolSuitFreeBallBlackEight() {
         continueAfterFailure = false
         defer { app?.terminate() }
-        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八抢局"))
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
         XCTAssertTrue(qaTap("三人特色"))
         XCTAssertTrue(qaTap("花色计分"))
         scrollUntilExists(identifier: "trio_bonus_settings")
@@ -3891,6 +3981,11 @@ final class FullAppScreenshotUITests: XCTestCase {
         snap("qa_trio_foul_free_ball_popup")
         app.descendants(matching: .any)["trio_free_stripe"].firstMatch.tap()
         RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        XCTAssertTrue(qaTapID("trio_foul_one"))
+        XCTAssertTrue(app.buttons["trio_foul_one"].isSelected)
+        snap("trio_foul_free_ball_deduct")
+        XCTAssertTrue(qaTapID("trio_foul_zero"))
+        XCTAssertTrue(app.buttons["trio_foul_zero"].isSelected)
         snap("qa_trio_foul_free_ball_selected")
         app.descendants(matching: .any)["trio_confirm_foul"].firstMatch.tap()
         RunLoop.current.run(until: Date().addingTimeInterval(1.0))
@@ -3913,13 +4008,22 @@ final class FullAppScreenshotUITests: XCTestCase {
         snap("qa_trio_black_eight_popup")
         app.descendants(matching: .any)["trio_eight_rotation"].firstMatch.tap()
         XCTAssertTrue(qaWait("trio_result_log", timeout: 8))
+        let undo = app.buttons["trio_undo"]
+        let finish = app.buttons["trio_finish"]
+        XCTAssertTrue(undo.isHittable && finish.isHittable)
+        XCTAssertEqual(undo.label, "撤销黑八")
+        XCTAssertEqual(undo.frame.width, finish.frame.width, accuracy: 2)
+        XCTAssertEqual(undo.frame.height, finish.frame.height, accuracy: 1)
         snap("qa_trio_black_eight_result")
+        undo.tap()
+        XCTAssertTrue(app.buttons["进黑八"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(finish.exists)
     }
 
     func testQAThreePoolRaceLifecycle() {
         continueAfterFailure = false
         defer { app?.terminate() }
-        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八抢局"))
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
         XCTAssertTrue(qaTap("抢局"))
         snap("qa_eight_ball_race_setup")
         let help = app.buttons["eight_ball_race_help"]
@@ -3962,7 +4066,8 @@ final class FullAppScreenshotUITests: XCTestCase {
         openPriorityScoreboardSetup(
             id: "nine_ball",
             label: "追分",
-            extraArguments: ["-nineBall14710BreakerIntroSeen", introSeen ? "YES" : "NO"]
+            // Each audit should start with shot tracking available, independent of earlier runs.
+            extraArguments: ["-nineBall14710BreakerIntroSeen", introSeen ? "YES" : "NO", "-remaining", "3"]
         )
     }
 
@@ -3997,8 +4102,11 @@ final class FullAppScreenshotUITests: XCTestCase {
     }
 
     private func qaNineBallTapPlayerColumn(_ index: Int, count: Int) {
-        let x = (Double(index) + 0.5) / Double(count)
-        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.55)).tap()
+        let position = (Double(index) + 0.5) / Double(count)
+        let stacked = count <= 3 && app.frame.width < app.frame.height
+        app.coordinate(withNormalizedOffset: stacked
+            ? CGVector(dx: 0.5, dy: position)
+            : CGVector(dx: position, dy: 0.55)).tap()
     }
 
     private func qaNineBallConfirmTransfer() {
@@ -4124,6 +4232,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(qaNineBallOpenSetup())
         // 民间追分：2 / 3 / 4 人（逐杆记录关闭 = 只记分）
         qaSelectNineBallSetup(family: "民间追分", count: 2)
+        qaSetNineBallShotTracking(false)
         snap("qa_nineball_setup_folk_2p_shot_off")
         XCTAssertTrue(qaTapID("nine_ball_player_count_3"))
         RunLoop.current.run(until: Date().addingTimeInterval(0.4))
@@ -4325,7 +4434,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(qaTapID("nine_shot_finish"))
         RunLoop.current.run(until: Date().addingTimeInterval(0.6))
         snap("qa_nineball_shot_finish_confirm")
-        let confirmFinish = app.buttons.matching(NSPredicate(format: "label == %@", "确认")).firstMatch
+        let confirmFinish = app.buttons.matching(NSPredicate(format: "label == %@", "结算")).firstMatch
         XCTAssertTrue(confirmFinish.waitForExistence(timeout: 3))
         confirmFinish.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(qaWait("game_over_dialog", timeout: 6), "Missing game over dialog")
@@ -4337,6 +4446,92 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(qaNineBallWaitRecordDetail(), "Missing record detail page")
         RunLoop.current.run(until: Date().addingTimeInterval(1.4))
         snap("qa_nineball_shot_record_detail", settle: 0.8)
+    }
+
+    func testQANineBallFourPlayerShotSettlement() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        XCTAssertTrue(qaNineBallOpenSetup())
+        qaSelectNineBallSetup(family: "民间追分", count: 4)
+        qaSetNineBallShotTracking(true)
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_9"))
+        XCTAssertTrue(tapStart())
+        qaNineBallWaitOpeningBreakerAndConfirm()
+        qaNineBallWaitOrientation(landscape: true)
+        XCTAssertTrue(qaTapID("nine_shot_ball_9"))
+        XCTAssertTrue(qaTapID("nine_shot_ok"))
+        XCTAssertTrue(qaWait("nine_ball_transfer_dialog"))
+        let normal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "普通胜")).firstMatch
+        XCTAssertTrue(normal.isHittable)
+        normal.tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "确认普通胜")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        XCTAssertTrue(confirm.isHittable)
+        snap("nineball_four_shot_transfer")
+        let points = confirm.label.filter { $0.isNumber }
+        XCTAssertFalse(points.isEmpty)
+        confirm.tap()
+        let winner = app.staticTexts["nine_shot_rack_winner"]
+        XCTAssertTrue(winner.waitForExistence(timeout: 5))
+        XCTAssertTrue(winner.label.contains("普通胜 +" + points))
+        snap("nineball_four_shot_winner")
+    }
+
+    func testQANineBallTournamentActionsWithoutHelp() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        XCTAssertTrue(qaNineBallOpenSetup())
+        qaSelectNineBallSetup(family: "比赛积分", count: nil)
+        XCTAssertTrue(tapStart())
+        qaNineBallWaitOpeningBreakerAndConfirm()
+        qaNineBallWaitOrientation(landscape: true)
+        qaNineBallTapPlayerColumn(0, count: 2)
+        XCTAssertTrue(qaWait("nine_ball_action_dialog"))
+        XCTAssertTrue(app.buttons["nine_ball_action_foul"].isHittable)
+        XCTAssertFalse(app.buttons["nine_ball_board_help"].exists)
+        XCTAssertFalse(app.buttons["赛制说明"].exists)
+        snap("nineball_tournament_actions")
+        let close = app.buttons["nine_ball_action_close"]
+        XCTAssertTrue(close.exists)
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(close.frame))
+        // Hit the visible X directly. A tap on the surrounding scrim would also dismiss this dialog.
+        close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["nine_ball_action_foul"].waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["scoreboard_menu_button"].waitForExistence(timeout: 4))
+    }
+
+    func testQANineBallThreePlayerTransferFooter() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        XCTAssertTrue(qaNineBallOpenSetup())
+        qaSelectNineBallSetup(family: "民间追分", count: 3)
+        qaSetNineBallShotTracking(false)
+        XCTAssertTrue(tapStart())
+        qaNineBallWaitOpeningBreakerAndConfirm()
+        qaNineBallWaitOrientation(landscape: true)
+        snap("nineball_three_board")
+        qaNineBallTapPlayerColumn(0, count: 3)
+        XCTAssertTrue(qaTapID("nine_ball_action_normal_win"))
+        XCTAssertTrue(qaWait("nine_ball_transfer_dialog"))
+        snap("nineball_transfer_footer")
+
+        // Do not use the scrolling tap helper to verify first-screen actions.
+        let back = app.buttons["返回"].firstMatch
+        let confirm = app.buttons["确认普通胜"].firstMatch
+        XCTAssertTrue(back.isHittable && confirm.isHittable)
+        XCTAssertTrue(app.frame.contains(back.frame) && app.frame.contains(confirm.frame))
+        XCTAssertEqual(back.frame.midY, confirm.frame.midY, accuracy: 1)
+        back.tap()
+        XCTAssertTrue(qaWait("nine_ball_action_dialog"))
+        XCTAssertTrue(qaTapID("nine_ball_action_normal_win"))
+        XCTAssertTrue(confirm.waitForExistence(timeout: 4))
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(qaNineBallOpenMenu())
+        XCTAssertTrue(qaNineBallMenuTap("scoreboard_menu_action_layout"))
+        qaNineBallWaitOrientation(landscape: false)
+        snap("nineball_three_portrait")
     }
 
     func testQANineBallShotThreePlayerPortrait() {
@@ -4371,6 +4566,12 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(qaTapID("nine_shot_foul"))
         XCTAssertTrue(qaWait("nine_ball_penalty_dialog", timeout: 5))
         snap("qa_nineball_shot_foul_dialog_3p_portrait")
+        app.buttons.matching(NSPredicate(format: "label == %@", "取消")).firstMatch.tap()
+        XCTAssertTrue(qaTapID("nine_shot_ball_9"))
+        XCTAssertTrue(qaTapID("nine_shot_ok"))
+        XCTAssertTrue(qaWait("nine_ball_transfer_dialog"))
+        snap("nineball_shot_settlement_portrait")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "确认")).firstMatch.isHittable)
     }
 
     func testQANineBallSimpleScoreLifecycle() {
@@ -4387,6 +4588,16 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(p0.waitForExistence(timeout: 12), "Simple scoreboard did not open")
         RunLoop.current.run(until: Date().addingTimeInterval(0.9))
         snap("qa_nineball_simple_board")
+        XCTAssertTrue(qaNineBallOpenMenu())
+        XCTAssertTrue(qaNineBallMenuTap("scoreboard_menu_action_layout"))
+        qaNineBallWaitOrientation(landscape: false)
+        snap("nineball_two_portrait")
+        let first = app.descendants(matching: .any)["nine_ball_player_0_tile"].firstMatch
+        let second = app.descendants(matching: .any)["nine_ball_player_1_tile"].firstMatch
+        XCTAssertLessThan(first.frame.midY, second.frame.midY)
+        XCTAssertTrue(qaNineBallOpenMenu())
+        XCTAssertTrue(qaNineBallMenuTap("scoreboard_menu_action_layout"))
+        qaNineBallWaitOrientation(landscape: true)
 
         // 加分（普胜）弹窗与确认后
         qaNineBallTapPlayerColumn(0, count: 2)
@@ -4916,5 +5127,390 @@ final class FullAppScreenshotUITests: XCTestCase {
 
         \(listing)
         """.write(to: manifest, atomically: true, encoding: .utf8)
+    }
+}
+
+// MARK: - QANineExtra
+
+extension FullAppScreenshotUITests {
+    private func qaNineExtraOpenTournament(racks: Int) {
+        XCTAssertTrue(qaNineBallOpenSetup())
+        qaSelectNineBallSetup(family: "比赛积分", count: nil)
+        XCTAssertTrue(qaTapID("nine_ball_racks_\(racks)", scroll: true))
+        snap("nine_extra_tournament_setup_\(racks)")
+        XCTAssertTrue(tapStart())
+        qaNineBallWaitOpeningBreakerAndConfirm()
+        qaNineBallWaitOrientation(landscape: true)
+        XCTAssertTrue(qaWait("nine_ball_player_0_tile"))
+    }
+
+    private func qaNineExtraRotate(landscape: Bool) {
+        XCTAssertTrue(qaNineBallOpenMenu())
+        XCTAssertTrue(qaNineBallMenuTap("scoreboard_menu_action_layout"))
+        qaNineBallWaitOrientation(landscape: landscape)
+    }
+
+    private func qaNineExtraEvent(_ kind: String, player: Int, count: Int = 2, panel: String? = nil) {
+        qaNineBallTapPlayerColumn(player, count: count)
+        XCTAssertTrue(qaWait("nine_ball_action_dialog", timeout: 5))
+        if let panel { snap(panel) }
+        XCTAssertTrue(qaTapID("nine_ball_action_\(kind)"))
+        XCTAssertTrue(app.descendants(matching: .any)["nine_ball_action_dialog"].firstMatch.waitForNonExistence(timeout: 4))
+    }
+
+    private func qaNineExtraTournamentResult(_ prefix: String) {
+        XCTAssertTrue(qaWait("game_over_dialog"))
+        snap("\(prefix)_game_over")
+        XCTAssertTrue(qaTapID("game_over_action_records"))
+        XCTAssertTrue(qaNineBallWaitRecordDetail())
+        snap("\(prefix)_record", settle: 1.3)
+    }
+
+    func testQANineExtraTournamentNormalFinish() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        qaNineExtraOpenTournament(racks: 1)
+        snap("nine_extra_tournament_initial")
+        qaNineExtraEvent("foul", player: 1)
+        XCTAssertFalse(app.descendants(matching: .any)["game_over_dialog"].firstMatch.exists)
+        snap("nine_extra_tournament_first_foul")
+        qaNineExtraRotate(landscape: false)
+        snap("nine_extra_tournament_portrait")
+        qaNineExtraEvent("normal_win", player: 0, panel: "nine_extra_tournament_portrait_actions")
+        qaNineExtraTournamentResult("nine_extra_tournament_normal")
+    }
+
+    func testQANineExtraTournamentEarlyFinish() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        qaNineExtraOpenTournament(racks: 5)
+        qaNineExtraEvent("foul", player: 1)
+        qaNineExtraEvent("foul", player: 1)
+        qaNineExtraEvent("foul", player: 1, panel: "nine_extra_tournament_third_foul_warning")
+        snap("nine_extra_tournament_third_foul_result")
+        // 三犯判负给对方 4 分。随后连赢两局小金，18 分仍能追上，第 4 局结束领先 25 分才提前结束。
+        for rack in 2...4 {
+            XCTAssertFalse(app.descendants(matching: .any)["game_over_dialog"].firstMatch.exists)
+            qaNineExtraEvent("small_gold", player: 0)
+            if rack < 4 { snap("nine_extra_tournament_rack_\(rack)") }
+        }
+        qaNineExtraTournamentResult("nine_extra_tournament_early")
+    }
+
+    func testQANineExtraClassicThreePenalty() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        XCTAssertTrue(qaNineBallOpenSetup())
+        qaSelectNineBallSetup(family: "叠分", count: 3)
+        XCTAssertTrue(tapStart())
+        qaNineBallWaitOrientation(landscape: true)
+        XCTAssertTrue(qaWait("nine_ball_player_0_tile"))
+        snap("nine_extra_classic_three_landscape")
+        qaNineExtraEvent("big_gold", player: 0, count: 3)
+        snap("nine_extra_classic_three_big_gold")
+        qaNineExtraRotate(landscape: false)
+        snap("nine_extra_classic_three_portrait")
+        qaNineExtraEvent("penalty", player: 0, count: 3, panel: "nine_extra_classic_three_actions")
+        XCTAssertTrue(qaWait("nine_ball_penalty_dialog"))
+        XCTAssertTrue(qaTapID("nine_ball_penalty_chip_custom"))
+        XCTAssertTrue(qaTapID("nine_ball_penalty_more"))
+        snap("nine_extra_classic_three_custom_penalty")
+        XCTAssertTrue(qaTapID("nine_ball_penalty_apply"))
+        XCTAssertTrue(app.descendants(matching: .any)["nine_ball_penalty_dialog"].firstMatch.waitForNonExistence(timeout: 4))
+        snap("nine_extra_classic_three_penalty_applied")
+        qaNineBallFinishViaMenu("nine_extra_classic_three_end_confirm")
+        snap("nine_extra_classic_three_game_over")
+    }
+
+    func testQANineExtraFourShotManual() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        XCTAssertTrue(qaNineBallOpenSetup())
+        qaSelectNineBallSetup(family: "民间追分", count: 4)
+        qaSetNineBallShotTracking(true)
+        XCTAssertTrue(qaTapID("nine_ball_shot_size_6"))
+        XCTAssertTrue(tapStart())
+        qaNineBallWaitOpeningBreakerAndConfirm()
+        qaNineBallWaitOrientation(landscape: true)
+        XCTAssertTrue(qaWait("nine_shot_manual"))
+        snap("nine_extra_four_shot_six_landscape")
+        qaNineExtraRotate(landscape: false)
+        snap("nine_extra_four_shot_six_portrait")
+        XCTAssertTrue(qaTapID("nine_shot_manual"))
+        XCTAssertTrue(qaWait("nine_ball_transfer_dialog"))
+        snap("nine_extra_four_shot_manual")
+        qaNineBallConfirmTransfer()
+        XCTAssertTrue(qaWait("nine_shot_rack_winner"))
+        snap("nine_extra_four_shot_manual_winner")
+        XCTAssertTrue(qaTapID("nine_shot_next"))
+        XCTAssertTrue(qaWait("nine_shot_manual"))
+        snap("nine_extra_four_shot_next")
+        qaNineExtraRotate(landscape: true)
+        snap("nine_extra_four_shot_next_landscape")
+    }
+}
+
+// QAPlainAndSnooker
+extension FullAppScreenshotUITests {
+    private func qaOpenCueBoard(snooker: Bool, prefix: String) {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(openPriorityScoreboardSetup(
+            id: snooker ? "snooker" : "billiards", label: snooker ? "斯诺克" : "普通台球"
+        ))
+        if snooker {
+            let three = app.buttons.matching(NSPredicate(format: "label == %@", "3")).firstMatch
+            XCTAssertTrue(three.waitForExistence(timeout: 4))
+            three.tap()
+        }
+        snap(prefix + "_setup")
+        XCTAssertTrue(tapStart())
+        XCTAssertTrue(waitForPriorityScoreboard())
+        qaNineBallWaitOrientation(landscape: true)
+        XCTAssertTrue(qaWait(snooker ? "snooker_ball_1" : "scoreboard_left_panel"))
+        snap(prefix + "_board")
+    }
+
+    private func qaCueScore(_ side: String, _ points: Int) {
+        // Snooker exposes the main score and break as separate children of the panel.
+        let panel = app.otherElements["scoreboard_\(side)_panel"].firstMatch
+        if panel.exists {
+            let values = panel.staticTexts.matching(NSPredicate(format: "label == %@", String(points)))
+            XCTAssertTrue(values.firstMatch.waitForExistence(timeout: 4), "\(side) score should be \(points)")
+            return
+        }
+        let score = app.staticTexts.matching(
+            NSPredicate(format: "identifier == %@ AND label == %@", "scoreboard_\(side)_panel", String(points))
+        ).firstMatch
+        XCTAssertTrue(score.waitForExistence(timeout: 4), "\(side) score should be \(points)")
+    }
+
+    private func qaCueFinish(action: String, prefix: String) {
+        XCTAssertTrue(openPriorityScoreboardMenu())
+        let button = app.buttons["scoreboard_menu_action_" + action].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 4) && button.isHittable)
+        let center = button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        center.tap()
+        XCTAssertFalse(app.descendants(matching: .any)["game_over_dialog"].firstMatch.exists)
+        UITestScreenshotStore.capture(app, name: prefix + "_confirm", testCase: self, settleNanoseconds: 50_000_000)
+        // The screenshot can outlast the two-second confirmation window on a busy simulator.
+        // Check expiry separately, then send two individual taps without a screenshot in between.
+        RunLoop.current.run(until: Date().addingTimeInterval(2.2))
+        XCTAssertTrue(button.isHittable)
+        XCTAssertFalse(app.descendants(matching: .any)["game_over_dialog"].firstMatch.exists)
+        center.tap()
+        center.tap()
+        XCTAssertTrue(qaWait("game_over_dialog"))
+        snap(prefix + "_result")
+    }
+
+    func testQAPlainBilliardsSettlement() {
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        qaOpenCueBoard(snooker: false, prefix: "plain_pool")
+        for (side, points) in [("left", 1), ("right", 1), ("left", 2)] {
+            gestureSurface.coordinate(withNormalizedOffset: CGVector(dx: side == "left" ? 0.25 : 0.75, dy: 0.5)).tap()
+            qaCueScore(side, points)
+        }
+        snap("plain_pool_scored")
+        qaCueFinish(action: "settleMatch", prefix: "plain_pool_settle")
+    }
+
+    func testQAPlainBilliardsEarlyEnd() {
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        qaOpenCueBoard(snooker: false, prefix: "plain_pool_early")
+        gestureSurface.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).tap()
+        qaCueScore("right", 1)
+        qaCueFinish(action: "endGame", prefix: "plain_pool_early")
+    }
+
+    func testQASnookerClearance() {
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        qaOpenCueBoard(snooker: true, prefix: "snooker_pool")
+        // 15 reds with blacks followed by the six colours, then settle the second frame.
+        for _ in 0..<15 {
+            app.buttons["snooker_ball_1"].tap()
+            app.buttons["snooker_ball_7"].tap()
+        }
+        qaCueScore("left", 120)
+        snap("snooker_pool_colours")
+        for points in 2...7 { app.buttons["snooker_ball_\(points)"].tap() }
+        XCTAssertTrue(qaWait("snooker_next_frame_button"))
+        XCTAssertTrue(app.buttons["snooker_finish_match_button"].isHittable)
+        snap("snooker_pool_frame_result")
+        XCTAssertTrue(qaTapID("snooker_next_frame_button"))
+        qaCueScore("left", 0)
+        snap("snooker_pool_next_frame")
+        // The second frame opens on the right. A foul gives the first-frame winner the lead.
+        XCTAssertTrue(qaTapID("snooker_foul_button"))
+        XCTAssertTrue(qaTapID("snooker_foul_4"))
+        qaCueScore("left", 4)
+        XCTAssertTrue(openPriorityScoreboardMenu())
+        XCTAssertTrue(qaNineBallMenuTap("scoreboard_menu_action_settleFrame"))
+        XCTAssertTrue(app.staticTexts["选择本局胜方"].firstMatch.waitForExistence(timeout: 5))
+        snap("snooker_pool_settle_frame")
+        app.buttons["结算本局"].firstMatch.tap()
+        XCTAssertTrue(qaWait("game_over_dialog"))
+        snap("snooker_pool_match_result")
+    }
+
+    func testQASnookerFoulEarlyEnd() {
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        qaOpenCueBoard(snooker: true, prefix: "snooker_pool_early")
+        XCTAssertTrue(qaTapID("snooker_ball_1"))
+        XCTAssertTrue(qaTapID("snooker_ball_7"))
+        qaCueScore("left", 8)
+        snap("snooker_pool_scored")
+        XCTAssertTrue(qaTapID("snooker_foul_button"))
+        for points in 4...7 {
+            let button = app.buttons["snooker_foul_\(points)"]
+            XCTAssertTrue(button.waitForExistence(timeout: 3) && button.isHittable)
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(button.frame))
+        }
+        snap("snooker_pool_foul")
+        XCTAssertTrue(qaTapID("snooker_foul_5"))
+        qaCueScore("right", 5)
+        snap("snooker_pool_after_foul")
+        qaCueFinish(action: "endGame", prefix: "snooker_pool_early")
+    }
+}
+
+// QABlackExtra
+extension FullAppScreenshotUITests {
+    func testQABlackExtraRaceNormal() {
+        continueAfterFailure = false
+        defer { app?.terminate(); XCUIDevice.shared.orientation = .portrait }
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
+        XCTAssertTrue(qaTap("抢局"))
+        XCTAssertTrue(tapStart())
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(qaWait("eight_ball_target", timeout: 12))
+        let badge = app.descendants(matching: .any)["eight_ball_target"].firstMatch
+        guard let target = Int(badge.label), target > 0 else { return XCTFail("抢局目标无效") }
+        for rack in 1...target {
+            if rack == target { snap("black_race_match_point") }
+            gestureSurface.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        }
+        XCTAssertTrue(qaWait("game_over_dialog"))
+        snap("black_race_target_reached")
+    }
+
+    func testQABlackExtraRotationEarly() {
+        continueAfterFailure = false
+        defer { app?.terminate() }
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
+        XCTAssertTrue(qaTap("车轮战"))
+        XCTAssertTrue(tapStart())
+        XCTAssertTrue(qaTapID("rotation_seat_0", timeout: 12))
+        XCTAssertTrue(qaTapID("rotation_continue"))
+        XCTAssertTrue(qaWait("rotation_seat_2"))
+        XCTAssertTrue(openPriorityScoreboardMenu())
+        snap("black_rotation_menu")
+        XCTAssertTrue(qaTapID("scoreboard_menu_action_finish"))
+        XCTAssertTrue(qaWait("trio_finish_confirm"))
+        snap("black_rotation_early_confirm")
+        XCTAssertTrue(qaTapID("trio_finish_confirm"))
+        XCTAssertTrue(qaWait("rotation_details"))
+        snap("black_rotation_early_summary")
+    }
+
+    private func qaStartFiveBall(respot: Bool) {
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
+        XCTAssertTrue(qaTap("三人特色"))
+        XCTAssertTrue(qaTap("分组五球"))
+        scrollUntilExists(identifier: "trio_allocation")
+        XCTAssertTrue(qaTapID("trio_allocation"))
+        XCTAssertTrue(qaTap("随机分组", scroll: false))
+        if respot {
+            scrollUntilExists(identifier: "trio_foul")
+            XCTAssertTrue(qaTapID("trio_foul", scroll: true))
+            XCTAssertTrue(qaTap("退一球", scroll: false))
+            snap("black_five_respot_setup")
+        }
+        XCTAssertTrue(tapStart())
+        XCTAssertTrue(qaWait("trio_pot", timeout: 12))
+        RunLoop.current.run(until: Date().addingTimeInterval(5))
+    }
+
+    private func qaPotFiveBall() {
+        XCTAssertTrue(qaTapID("trio_pot"))
+        let pick = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'trio_pick_'")).firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 4))
+        pick.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+    }
+
+    func testQAFiveBallRespot() {
+        continueAfterFailure = false
+        defer { app?.terminate() }
+        qaStartFiveBall(respot: true)
+        qaPotFiveBall()
+        snap("black_five_before_return")
+        XCTAssertTrue(qaTapID("trio_foul"))
+        let ball = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'trio_respot_'")).firstMatch
+        XCTAssertTrue(ball.waitForExistence(timeout: 4))
+        snap("black_five_choose_return")
+        ball.tap()
+        XCTAssertTrue(ball.waitForNonExistence(timeout: 4))
+        snap("black_five_after_return")
+    }
+
+    func testQABlackExtraFiveNormal() {
+        continueAfterFailure = false
+        defer { app?.terminate() }
+        qaStartFiveBall(respot: false)
+        for _ in 1...5 { qaPotFiveBall() }
+        XCTAssertTrue(qaWait("trio_finish"))
+        snap("black_five_complete_rack")
+        XCTAssertTrue(qaTapID("trio_finish"))
+        XCTAssertTrue(qaWait("trio_details"))
+        snap("black_five_complete_summary")
+    }
+
+    private func qaClearStripes() {
+        XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
+        XCTAssertTrue(qaTap("三人特色"))
+        XCTAssertTrue(qaTap("花色计分"))
+        XCTAssertTrue(tapStart())
+        XCTAssertTrue(qaTapID("trio_pot", timeout: 12))
+        XCTAssertTrue(qaTapID("trio_suit_1"))
+        XCTAssertTrue(qaTapID("trio_confirm_pot"))
+        for _ in 2...7 { XCTAssertTrue(qaTapID("trio_pot")) }
+        XCTAssertFalse(app.buttons["trio_pot"].exists)
+    }
+
+    func testQABlackFreeBallAfterClearance() {
+        continueAfterFailure = false
+        defer { app?.terminate() }
+        qaClearStripes()
+        XCTAssertTrue(qaTapID("trio_foul"))
+        XCTAssertTrue(qaTapID("trio_free_ball"))
+        XCTAssertTrue(qaTapID("trio_free_stripe"))
+        snap("black_suit_free_empty")
+        XCTAssertTrue(qaTapID("trio_confirm_foul"))
+        XCTAssertTrue(app.buttons["进黑八"].firstMatch.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["trio_pot"].exists)
+        snap("black_suit_free_black")
+    }
+
+}
+
+extension FullAppScreenshotUITests {
+    func testQANineFourClassic() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait; app?.terminate() }
+        XCTAssertTrue(qaNineBallOpenSetup())
+        qaSelectNineBallSetup(family: "叠分", count: 4)
+        XCTAssertTrue(tapStart())
+        qaNineBallWaitOrientation(landscape: true)
+        XCTAssertTrue(qaWait("nine_ball_player_0_tile"))
+        snap("four_classic_board")
+        qaNineExtraEvent("big_gold", player: 0, count: 4, panel: "four_classic_actions")
+        snap("four_classic_win")
+        qaNineExtraRotate(landscape: false)
+        snap("four_classic_vertical")
+        qaNineBallFinishViaMenu("four_classic_confirm")
+        XCTAssertTrue(qaWait("game_over_dialog"))
+        snap("four_classic_result")
     }
 }

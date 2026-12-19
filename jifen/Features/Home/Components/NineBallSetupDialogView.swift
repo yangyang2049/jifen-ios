@@ -225,14 +225,14 @@ struct NineBallSetupDialogView: View {
                                     .minimumScaleFactor(0.75)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 36)
-                                    .background(family == option ? Theme.primary : Color.clear, in: Capsule())
+                                    .background(family == option ? Theme.primary : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(family == option ? .isSelected : [])
                         }
                     }
                     .padding(3)
-                    .background(Theme.dialogControlBackground, in: Capsule())
+                    .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("nine_ball_family")
                     if family.isClassic {
@@ -551,7 +551,7 @@ struct NineBallSetupDialogView: View {
                 })).keyboardType(.numberPad).multilineTextAlignment(.center)
                     .focused($focusedInput, equals: "racks").frame(width: 64, height: 44)
                     .background(Theme.dialogControlBackground).clipShape(RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(!customRacksActive ? Color.clear : Theme.primary, lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(!customRacksActive ? Color.clear : Theme.primary, lineWidth: 1))
                     .accessibilityIdentifier("nine_ball_custom_racks").id("racks")
             }.frame(maxWidth: .infinity)
         }
@@ -605,7 +605,7 @@ struct NineBallSetupDialogView: View {
                                 .font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(selected ? .white : Theme.textPrimary)
                                 .frame(maxWidth: .infinity, minHeight: 34)
-                                .background(selected ? Theme.primary : Theme.dialogControlBackground, in: Capsule())
+                                .background(selected ? Theme.primary : Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("nine_ball_shot_size_\(option)")
@@ -647,7 +647,7 @@ struct NineBallSetupDialogView: View {
                 Divider().frame(height: 22)
                 Button { step(field, 1) } label: { Image(systemName: "plus").frame(width: 37, height: 40).foregroundStyle(Theme.textSecondary) }
                     .disabled(config[keyPath: field.keyPath] >= 99).accessibilityLabel("+ \(field.title)")
-            }.font(.system(size: 15)).background(Theme.dialogControlBackground).clipShape(Capsule()).fixedSize()
+            }.font(.system(size: 15)).background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous)).fixedSize()
         }.frame(minHeight: 44).buttonStyle(.plain).id(draftKey(field))
     }
     private func step(_ field: NineBallPointField, _ delta: Int) {
@@ -810,13 +810,18 @@ struct NineBallWrappingLayout: Layout {
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let layout = positions(width: bounds.width, subviews: subviews)
-        for (index, point) in layout.points.enumerated() { subviews[index].place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), proposal: .unspecified) }
+        for (index, point) in layout.points.enumerated() {
+            subviews[index].place(
+                at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y),
+                proposal: ProposedViewSize(width: bounds.width, height: nil)
+            )
+        }
     }
     private func positions(width: CGFloat, subviews: Subviews) -> (size: CGSize, points: [CGPoint]) {
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
         var points: [CGPoint] = []
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = view.sizeThatFits(ProposedViewSize(width: width, height: nil))
             if x > 0 && x + size.width > width { x = 0; y += rowHeight + spacing; rowHeight = 0 }
             points.append(CGPoint(x: x, y: y)); x += size.width + spacing; rowHeight = max(rowHeight, size.height)
         }

@@ -8,7 +8,13 @@ nonisolated enum GroupSport: String, Codable, CaseIterable, Identifiable, Sendab
     init(from decoder: Decoder) throws { self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unsupported }
     var id: String { rawValue }
     var gameType: GameType { switch self { case .badminton: .badminton; case .tableTennis: .pingpong; case .tennis: .tennis; case .pickleball: .pickleball; case .billiards, .unsupported: .billiards } }
-    @MainActor var title: String { self == .unsupported ? billiardsText("unsupported") : gameType.displayName }
+    @MainActor var title: String {
+        switch self {
+        case .unsupported: billiardsText("unsupported")
+        case .billiards: ScoreboardTabSection.billiards.title
+        default: gameType.displayName
+        }
+    }
 }
 nonisolated enum GroupFormat: String, Codable, CaseIterable, Identifiable, Sendable {
     case singles, doubles, individuals, mixed, unsupported

@@ -3575,6 +3575,12 @@
 "rotation_previous" = "Undo last rack";
 "rotation_finish" = "End match";
 "rotation_continue" = "Next rack";
+"rotation_rotate_in" = "കളിക്കാരനെ മാറ്റുക";
+"rotation_keep" = "കളി തുടരുക";
+"rotation_confirm_rotate_in" = "മാറ്റം സ്ഥിരീകരിക്കുക";
+"rotation_confirm_keep" = "തുടരാൻ സ്ഥിരീകരിക്കുക";
+"rotation_bench_continue" = "തുടർച്ചയായി %1$d റൗണ്ട് വിശ്രമം";
+"rotation_rematch_tag" = "വീണ്ടും മത്സരം";
 "rotation_records" = "Match log";
 "rotation_total" = "Totals";
 "rotation_log" = "Racks";
@@ -3592,7 +3598,7 @@
 "rotation_edit" = "Edit names";
 "rotation_help" = "How to play";
 "rotation_guide" = "Two players compete while the third sits out. The resting player has a dimmed panel. Tap the winner’s score to record each win.";
-"rotation_guide_next" = "The resting player returns to play whoever stays at the table. Choose who stays and who breaks in setup.";
+"rotation_guide_next" = "വിശ്രമിച്ചിരുന്ന കളിക്കാരൻ മേശയിൽ തുടരുന്ന കളിക്കാരനെ നേരിടും. അതേ രണ്ടുപേർക്കും വീണ്ടും കളിക്കാൻ താൽപ്പര്യമുണ്ടെങ്കിൽ റൗണ്ടിന്റെ അവസാനം “കളി തുടരുക” തിരഞ്ഞെടുക്കുക. തോറ്റയാൾ ബ്രേക്ക് ചെയ്യും. മൂന്നാമത്തെ കളിക്കാരൻ ഒരു റൗണ്ട് കൂടി കാത്തിരിക്കും.";
 "rotation_guide_records" = "Tap the rack number or use the bottom-right menu to see totals and rack history. Total wins determine rank. Racks sat out do not count as games played.";
 "rotation_confirm_end" = "Only the %1$d completed racks will count.";
 "rotation_exit" = "Leave match";

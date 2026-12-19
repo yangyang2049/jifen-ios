@@ -722,11 +722,21 @@ final class ScoreboardCatalogTests: XCTestCase {
             .badminton, .tennis, .pingpong, .pickleball, .shuttlecock, .squash, .softTennis, .padel,
             .football, .football5v5, .basketball, .threeBasketball, .basketballTraining,
             .volleyball, .beachVolleyball, .airVolleyball, .archery, .boxing,
-            .billiards, .snooker, .eightBall, .nineBall,
+            .billiards, .eightBall, .nineBall, .snooker,
             .doudizhu, .guandan, .shengji, .uno,
             .foosball, .simpleScore, .multiScoreboard
         ])
         XCTAssertEqual(GameCatalog.scoreboardItems.count, 29)
+    }
+
+    func testBilliardsOrderInScoreTabAndQuickStart() {
+        let expected: [jifen.GameType] = [.billiards, .eightBall, .nineBall, .snooker]
+        for locale in ["zh-Hans", "zh-Hant", "en"] {
+            let tab = GameCatalog.scoreTabItems(in: .billiards, localization: locale)
+            let quickStart = GameCatalog.selectableScoreboardGameTypes(localization: locale)
+            XCTAssertEqual(tab.map(\.gameType), expected)
+            XCTAssertEqual(quickStart.filter(expected.contains), expected)
+        }
     }
 
     func testScoreTabGroupsAndOrdersSportsByDisplayLanguage() {
