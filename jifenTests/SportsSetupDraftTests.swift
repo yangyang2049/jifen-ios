@@ -4,6 +4,14 @@ import XCTest
 
 @MainActor
 final class SportsSetupDraftTests: XCTestCase {
+    func testThreeBasketballSetupCarriesItsOwnGameMode() {
+        let draft = SportsSetupDraft()
+        XCTAssertEqual(draft.makeResult(gameType: .threeBasketball, usesDoublesPlayerInputs: false).basketballMode,
+                       "three_x_three")
+        XCTAssertEqual(draft.makeResult(gameType: .basketball, usesDoublesPlayerInputs: false).basketballMode,
+                       "five_v_five")
+    }
+
     func testBasketballCustomPreferencesPresetsAndRecordRestart() throws {
         let suite = "basketball-test-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

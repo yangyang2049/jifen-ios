@@ -542,6 +542,8 @@ extension SportsSetupDraft {
             result.basketballPeriodSeconds = BasketballMatchEngine.periodSeconds(BasketballRuleSet(rawValue: basketballRuleSet) ?? .fiba,
                 customSeconds: max(1, min(99, basketballPeriodMinutes)) * 60)
             result.basketballOvertimeSeconds = basketballRuleSet == "custom" ? max(1, min(99, basketballOvertimeMinutes)) * 60 : 300
+        case .threeBasketball:
+            result.basketballMode = "three_x_three"
         case .boxing:
             result.maxRounds = SetupInputCorrection.boxingRounds(selectedMaxSets > 0 ? String(selectedMaxSets) : nil, fallback: 3)
         case .pingpong:

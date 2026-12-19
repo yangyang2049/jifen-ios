@@ -462,7 +462,9 @@ final class CoScoringSession: ObservableObject {
     @discardableResult
     func startProject(gameType: GameType, setup: SportsSetupResult, previousProjectRevision: Int? = nil) async -> Bool {
         if gameType == .basketball || gameType == .threeBasketball {
-            return await startBasketballProject(setup: setup, previousProjectRevision: previousProjectRevision)
+            var basketballSetup = setup
+            basketballSetup.basketballMode = gameType == .threeBasketball ? "three_x_three" : "five_v_five"
+            return await startBasketballProject(setup: basketballSetup, previousProjectRevision: previousProjectRevision)
         }
         let wire: CoScoreProjectState
         let projectType: String
