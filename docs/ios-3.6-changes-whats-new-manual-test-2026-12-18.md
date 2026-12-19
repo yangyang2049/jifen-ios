@@ -153,3 +153,110 @@
 - [ ] **数据重置**：清除本地数据后不残留房间恢复、待确认计分日志、九球罚分常用项。
 - [ ] **发音/音频资源**：`basketball_shot_clock.mp3` 与蜂鸣音在静音/音量键模式下行为符合预期，不与其他音效叠放。
 - [ ] **发布材料**：App Store 版本说明用 §2 稿；构建号为 3.6 (96)；多人计分发布门禁 `python3 scripts/verify_multi_score_release.py --simulator <UDID>` 在最终候选提交上通过；归档包检查。
+
+---
+
+## 4. 真机记分房间联调汇总（2026-12-18）
+
+> 设备：iPhone SE（Apple 登录“石狮子”，房主，3.6 (96)） + Huawei Nova 9（华为账号登录，加入方，Android 3.6 (360)）。统一流程：新建房间 → 加入 → 开赛 → 房主切换 Android 权限（一起计分 ↔ 只看比分）→ 双向计分/结算 → 只读验证 → Android 退出重进 → 结束房间。
+> 分批报告：`~/Library/Developer/jifen-ios-test-artifacts/runs/20261218T153156641996Z-ios36-coscore-room-manual/report.md`、`.../20261218T174735139861Z-ios36-coscore-room-tennis-billiards-black8/report.md`、`.../20261218T195354081821Z-ios36-coscore-room-remaining/report.md`。
+
+### 4.1 通过 / 基本通过（18 项）
+
+羽毛球单打（622339，一次安卓重进后 2:2→3:2 漂移未复现）、羽毛球双打（299050，仅站位问题）、乒乓球单打（583895）、乒乓球双打（453084，仅站位/发球标记问题）、三人篮球（896888，板面同篮球待确认）、网球单打（545605）、网球双打（558648，站位两端一致）、普通台球（476945）、足球（946404）、五人制足球（230816）、排球（955388）、沙滩排球（201430，命名待确认）、气排球（538914）、简单计分（712944）、毽球（903428，仅测团队赛）、壁球（978927）、软式网球（677748）、板式网球（010938，命名待确认）。
+
+### 4.2 未通过 / 部分通过
+
+| 项目 | 房间码 | 结果 | 关键现象 |
+| --- | --- | --- | --- |
+| 篮球 FIBA | 535875 | 部分通过 | 计时运行中 Android 不实时走表，暂停后才跳到实际时间 |
+| 黑八（抢局 / 车轮战 / 三人-分组五球 / 三人-花色计分） | 172410 / 509687 / 762433 / 383031 | 失败 | 加入方得分不实时同步到 iOS 房主，房主再次计分才带出 |
+| 匹克球双打 | 525730 | 部分通过 | 加入方得分不实时同步；双打右侧站位两端上下相反 |
+| 多人计分 | 993562 | 部分通过 | 加入方得分不实时同步；初始颜色顺序两端不同；只读期间点击疑似仍生效（待复查） |
+| 投篮训练 | 699846 | 失败 | 加入方得分不实时同步；iPhone 竖屏上下分栏 vs Android 横屏左右分栏 |
+| 射箭 | 877806 | 失败 | 加入方得分不实时同步；Android 有“第1局·箭数 x/6”而 iPhone 无，Android 重进后徽标丢失；房主第二次记 10 未生效/未同步 |
+| 拳击 | 681693 | 失败 | 加入方回合结算不实时同步且 iPhone 长时间不刷新；Android 缺底部每回合胜场小分 |
+| 桌上足球 | 292545 | 失败 | 加入方得分不实时同步到 iOS 房主 |
+| 斯诺克 | 157308 | 失败 | 加入方得分不实时同步到 iOS 房主 |
+| 追分 | 055984 | 失败 | 加入方得分不实时同步；iPhone 横屏左右分栏 vs Android 竖屏上下分栏；大金/小金按钮可用状态两端相反 |
+| UNO | 286471 | 失败 | 加入方得分不实时同步；初始颜色顺序两端不同（重进后一致）；Android 缺“第1局·目标 500”徽标 |
+| 斗地主 | 768878 | 失败 | 加入方结算不实时同步（Android 0/6/-6，iPhone 仍 4/-2/-2，重进仍不同步） |
+| 掼蛋 | 916386 | 失败 | 加入方得分不实时同步到 iOS 房主 |
+| 升级 | 599965 | 失败 | 加入方得分不实时同步；“抢庄/上台”文案待确认 |
+
+### 4.3 缺陷汇总与优先级
+
+- **P0 / 需优先排查：加入方（Android）得分或回合结算不实时同步到 iOS 房主**。跨项目复现：黑八 4 变体、匹克球双打、多人计分、投篮训练、射箭、拳击、桌上足球、斯诺克、追分、UNO、斗地主、掼蛋、升级。房主计分 → Android 同步正常；反向不同步。疑似同步协议/房间快照问题，不建议按“小问题”直接改，需专项排查。
+- **P1：双打右侧蓝队上下站位两端相反**（羽毛球、乒乓球、匹克球双打）：iOS 为蓝 A 上 / 蓝 B 下（符合默认），Android 相反；用户已确认加入端应与发起端镜像一致。
+- **P1：篮球 FIBA 计时运行中 Android 不实时走表**（暂停后跳到实际时间）。
+- **P2：展示/交互差异**：多人计分初始颜色顺序、UNO 初始颜色顺序与局号徽标、投篮训练与追分横竖屏分栏（按朝向规则非缺陷）、追分大金/小金按钮启用状态、射箭进度徽标与二次计分、拳击底部回合小分（用户确认不需要补齐）。
+
+### 4.4 工作区已修 / 待重新打包复查
+
+> 以下改动已在工作区（未提交），**不在本次真机 3.6 (96) 安装包内**，需重新打包后复查；已保留，未覆盖。
+
+- `jifen/Features/Display/CoScoringRoomViews.swift`：房主修改 nova9 设备身份时提前切回设备页，角色页自动关闭（对应“修改设备身份后弹层不自动关闭，直接改掉”）。
+- `jifen/Core/CloudSync/CoScoreS1Protocol.swift` + `CoScoringSession.swift`：双打开局站位 `openingTeam0CourtOrderSwapped` / `openingTeam1CourtOrderSwapped` 写入房间设置并在快照解码恢复；对应双打站位镜像问题。
+- `jifen/Features/Home/Models/SportsSetupDraft.swift` + `CoScoringSession.swift`：三人篮球 `basketballMode = three_x_three`。
+- `jifen/Core/CloudSync/CoScoringSession.swift`：权限变更响应到达前若权威名单已更新，不再因 `permissionVersion` 变化误判失败，按请求结果确认；对应多人计分只读切换疑似未即时生效的复查项。
+- 相关测试：`jifenTests/CoScoringS1ProtocolTests.swift`、`jifenTests/SportsSetupDraftTests.swift` 已同步更新。
+- **P0 加入方→房主计分实时同步（iOS 侧根因）**：`jifen/Core/CloudSync/NativeRoomProjectBridge.swift` 的 `receive` / `handleConflict` 在无本地待提交编辑（`edits.isEmpty`）时直接 `return`，只更新 `confirmed` 而未把 `projected` 回写为 `confirmed`，导致房主端界面停留在旧比分，直到房主自己再计分一次才带出加入方得分。现已改为同步 `projected = confirmed`（覆盖黑八、匹克球双打、多人计分、投篮训练、射箭、拳击、桌上足球、斯诺克、追分、UNO、斗地主、掼蛋、升级等所有 native bridge 房间）；测试见 `jifenTests/CoScoringProtocolTests.swift` 的 `testNativeBridgeAppliesPeerSnapshotsWithoutLocalEdits`、`testNativeBridgeConflictAppliesPeerSnapshotWithoutLocalEdits`。
+- **双打右侧蓝队站位**：`NativeRoomCourtRules.swift` 房间投影对匹克球不做右区对角镜像，`CoScoreS1Protocol.swift` 通过 `openingTeam0/1CourtOrderSwapped` 把羽毛球开场确认站位送达加入端，`RallyScoreboardView.swift` / `DoublesRotation.swift` 仅单机板保留匹克球右区镜像；Android 侧 `S1DoublesDisplayMapping.kt` 等按同一口径对齐；测试见 `jifenTests/CoScoringS1ProtocolTests.swift` 新增用例（详见 `docs/ios-3.6-doubles-court-order-fix-2026-12-18.md`）。
+- **篮球 FIBA 计时（Android 侧）**：`shared-core/.../BasketballScoreSessionViewModel.kt` 加入端投影时钟由墙钟改为锚定 `elapsedRealtime` 的单调样本（`BasketballProjectClockSample`），`BasketballScoreRouteScreen.kt` 下发命令时间戳用 `projectCommandTime()`；加入端收到 running 检查点后本地实时走表、暂停帧到达时对齐权威剩余。回归测试：`BasketballCollaborativeScoringTest.guestRunningCheckpointTicksDownLocallyUntilPausedFrameAligns`。
+- **多人计分 / UNO 初始颜色顺序（Android 侧 + 只读投影）**：`MultiScoreGrid.kt` / `MultiScoreScreen.kt` 在房间协作下（`roomPalette = coScoring.active`）使用与 iOS `MultiScoreboardStyle.colorfulPalette` 一致的 12 色顺序（红、蓝、绿、橙…），加入端初始即与发起端一致；iOS `NativeSpecialtyRoomCatalog.swift` 的 `NativeSpecialtyAdapter.display()` 原先硬编码 4 色 `红/蓝/橙/绿` 作为只读投影颜色，导致默认“只看比分”权限下 Android 初始板面仍为 红/蓝/橙/绿，现已改为 `MultiScoreboardStyle.colorfulPalette` 同一 12 色顺序；测试见 `MultiScoreboardStyleTest.roomColorfulPaletteFollowsTheSharedDisplayOrder`、`jifenTests/MultiScoreSetupControlsTests.swift` 的 `testColorfulPaletteMatchesSharedRoomOrder` 与 `jifenTests/CoScoringS1ProtocolTests.swift` 的 `testMultiAndUnoRoomProjectionUsesSharedColorOrder`。
+- **射箭进度徽标**：iOS `ArcheryScoreboardView.swift` / `ScoreboardDisplayState.swift`（`ArcheryDisplayProgress`）新增“第 N 局 · 箭数 x/y”徽标并新增 `record_recap_archery_arrows_format` 多语言文案（47 个 locale 资源 + 44 个 catalog 已同步，`localize.py validate --all --require-reviewed --check-resources` 无 blocker）；Android `DisplayState.kt` 的 archery 白名单补入箭数字段，退出重进/快照恢复后徽标不再丢失（详见 `docs/archery-progress-badge-fix-2026-12-18.md`）。
+- **拳击底部每回合胜场小分**：用户确认 Android 不需要，本轮未改拳击板面。
+
+### 4.5 产品/设计讨论结论
+
+**已确认（不计为缺陷）**
+
+- 三人篮球板面：就是这些内容（比分/节次/进攻钟/犯规），与篮球板面一致为预期，无需改动。
+- 沙滩排球 / 板式网球姓名：Android 已是 4 个输入框（红A、红B、蓝A、蓝B，展示为“红A / 红B” vs “蓝A / 蓝B”）；iOS 源码同样走 `doublesNameInputs` 四输入与 `doublesMembers` 默认名，两端已对齐，不算缺陷（待 iPhone 镜像恢复后再实机核对一次）。
+- 横竖屏分栏规则：横屏左右分栏、竖屏上下分栏；本机记分默认竖屏、投屏端默认横屏；现有设计允许两端独立切换布局，iOS 默认横屏、Android 记忆上次使用布局，两端方向不同是允许的，无需修复。投篮训练/追分测试时两端朝向不同属于朝向差异，不是板面不一致。
+- 射箭“第1局·箭数 x/6”进度徽标（含 Android 重进丢失）已确认**统一补齐**，已加入本轮修复；拳击 Android 底部每回合胜场小分用户确认**不需要**，不改动。
+- 多人计分 / UNO 初始颜色顺序：**以发起端（房主）的颜色顺序为准**，加入端初始即应与发起端一致（当前 Android 初始顺序不同、重进后才一致），已加入本轮修复。
+- 升级“抢庄 / 上台”：符合规则，不是缺陷。首局未定庄时双方显示“抢庄”，点一方即为庄家；定庄后非庄家一方额外显示“上台”（0 级胜/上台），庄家方显示 +1/+2/+3；iOS、Android、鸿蒙实现一致。掼蛋板面没有“抢庄/上台”按钮，之前记录归并到升级项。
+- 追分大金/小金按钮：民间双人追分规则为“本局开球人：大金可点、小金禁用；另一位选手：大金禁用、小金可点”。iOS（`NineBallChaseScoreboardView.isChaseEventUnavailable`）与 Android（`NineBallBoardDialogs`）判定一致；实测截图 `android_chase_panel2.png` 显示主队为开球人、打开的是客队面板，大金禁用/小金可点正确，此前差异是两端打开了不同选手的计分面板，不是缺陷。iOS 房间实时同步缺陷修复后可在新版本用同一选手真机复验一次。
+
+**待讨论**
+
+- 无（所有待确认项已收口）。
+
+### 4.6 2026-12-19 主线真机复测（iPhone SE + Nova 9）
+
+**范围与结论**：15 个记分房间项目全部完成复测，核心跨端得分/设置实时同步、权限自动返回、双打站位、射箭徽标、多人计分/UNO 颜色顺序均通过；仅 FIBA 运行中双端时钟显示偏差待受控复核，另有 3 项只读初始次要差异（不影响计分同步）。
+
+| 项目 | 房间码 | 结果 | 备注 |
+| --- | --- | --- | --- |
+| 多人计分 | 872273 / 392640 | 通过 | 新 iOS 包只读/授权后均红蓝绿橙；权限自动返回 |
+| 匹克球双打 | 405827 | 通过 | 初始/轮转站位一致，得分同步 |
+| 羽毛球双打 | 634529 | 通过 | 初始/轮转站位一致 |
+| 射箭 | 533104 | 通过 | 第1局·箭数 0/6→1/6→2/6，强杀重进保留 |
+| 篮球 FIBA | 987923 / 007522 | 部分通过 | 走表/暂停对齐通过；运行中双端时钟差约10–24秒待复核 |
+| 拳击 | 048472 | 通过 | 回合徽标一致，客队记9→9:10、2/3 |
+| UNO | 101409 / 593419 | 通过（次要差异） | 新包颜色通过；只读初始无“第1局·目标500” |
+| 乒乓球双打 | 609740 | 通过 | 双打姓名、站位一致，蓝方+1→0:1 |
+| 投篮训练 | 433566 | 通过（次要差异） | 同步通过；只读初始文案/徽标差异；分区黑线已修复 |
+| 追分 | 323912 | 通过（次要差异） | 普胜+4同步；只读初始底栏缩写 |
+| 黑八抢局 | 858888 | 通过 | 客队+1同步 |
+| 斗地主 | 557247 | 通过 | 关羽获胜结算同步 |
+| 掼蛋 | 529285 | 通过 | 客队+1同步 |
+| 升级 | 152746 | 通过 | 抢庄/上台与客队+1同步 |
+| 斯诺克 | 097944 | 通过 | 红球/剩余球/彩球激活同步 |
+
+**新增修复：Android 投篮训练红绿分区中间黑线**
+
+- 现象：Android 本机/协作板投篮训练横屏（以及竖屏上下分栏）红绿区域之间有一条深灰/黑细线；iOS 与训练结束/只读界面无此线。
+- 根因：`jifen-android/.../ShotTrainingScreen.kt` 在两个 `ScoreZonePanel` 间插入 `1.dp` 的 `Box(...background(ShotTrainingColors.zoneDivider))`（`0x33FFFFFF`），叠在黑色页面背景上呈暗线，3x 屏约 4px。
+- 修复：移除 `zoneDivider` 常量与横屏 `Row`、竖屏 `Column` 两处分隔 `Box`，红绿直接相邻；保留自由模式三子格内部 `freeDivider`（与 iOS 一致）。
+- 验证：重编安装 `app-huawei-release.apk` 后实机新开 1 分训练，竖屏红绿交界像素由 `(185,59,59)` 直接变为 `(47,158,79)`，无过渡/暗线；修复前协作板交界为 `(60,60,61)` 暗线。安卓单测 `testHuaweiDebugUnitTest --tests 'com.douhua.jifen.screen.score.training.*'` 通过。
+
+**遗留待复核/次要差异（非阻塞）**
+
+- FIBA 运行中双端时钟显示偏差：一次对照 Android 启动后 iOS 少约24秒、iOS 启动后 Android 多约10秒，暂停即对齐；未排除截图时序误差，需按统一基准受控计时复核。
+- UNO 只读初始缺“第1局·目标500”徽标（授权后显示）。
+- 追分只读初始底栏为缩写（授权后全称）。
+- **投篮训练两套版式统一（2026-12-19 补充）**：自由模式三端统一为「1 分/2 分/3 分徽标压在红绿分区中心线上，格内只显示数字、不显示命中/未中」；固定 1/2/3 分模式统一为「各分区显示大分数 + 未中/命中」。据此修正 iOS 本机与投屏：恢复自由模式中心线 1/2/3 分徽标、移除自由模式格内/角标「命中/未中」；投屏分区/子格间改为 0 间距并用 1px 白色 0.18 细线（避免黑色背景透出成黑线），投屏徽标改为白色圆形；Android 与鸿蒙投屏的固定模式补齐「未中/命中」文字。
+
+**说明**：本轮修复与复测改动均未提交 commit；复测报告与证据在 `~/Library/Developer/jifen-ios-test-artifacts/runs/20261219T043615021005Z-ios36-coscore-room-retest/`。
