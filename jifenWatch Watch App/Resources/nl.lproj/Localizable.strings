@@ -103,7 +103,7 @@
 "game_three_basketball" = "3x3 basketbal";
 "linked_score_sport_archery" = "Boogschieten";
 "linked_score_sport_eight_ball" = "8-ball";
-"linked_score_sport_nine_ball" = "9-ball puntenjacht";
+"linked_score_sport_nine_ball" = "Puntenjacht";
 "linked_score_sport_snooker" = "Snooker";
 "linked_score_sport_shuttlecock" = "Jianzi";
 "linked_score_sport_squash" = "Squash";
@@ -312,7 +312,7 @@
 "edit" = "Bewerken";
 "game_badminton_doubles" = "Badminton-dubbelspel";
 "game_eight_ball" = "8-ball";
-"game_nine_ball" = "9-ball puntenjacht";
+"game_nine_ball" = "Puntenjacht";
 "game_pickleball_doubles" = "Pickleball-dubbelspel";
 "game_pingpong_doubles" = "Tafeltennis-dubbelspel";
 "game_snooker" = "Snooker";

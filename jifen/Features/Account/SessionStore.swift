@@ -68,6 +68,7 @@ final class SessionStore {
     private let postAuthenticationWarmup: (@MainActor (String?) async -> Void)?
     private let postAccountLinkCleanup: (@MainActor (String) async -> Void)?
     private var didRestore = false
+    private var confirmedGuest = false
     /// 两步补偿：图片已传成功但 PATCH profile 失败时记住 URL，下次上传先补 PATCH，不重复传图。
     private var pendingAvatarURL: String?
     #if DEBUG
@@ -117,9 +118,15 @@ final class SessionStore {
     /// （Guideline 5.1.1(v)：购买与权益不强制要求登录账号）。
     var isVIP: Bool { user?.isVIP == true || StoreKitPurchaseManager.shared.hasLocalEntitlement }
 
+    /// A failed launch restore still has a login to retry. Do not treat it as a guest.
+    var canReceiveMembershipOffer: Bool {
+        !isWorking && (isAuthenticated || (state == .signedOut && confirmedGuest)) && !isVIP
+    }
+
     func restore() async {
         guard !didRestore else { return }
         didRestore = true
+        confirmedGuest = false
         #if DEBUG
         if GroupCaptureFixture.enabled {
             NSTimeZone.default = TimeZone(identifier: "Asia/Shanghai")!
@@ -165,6 +172,7 @@ final class SessionStore {
         let snapshot = await tokenStore.authSnapshot()
         guard generation == sessionGeneration else { return }
         guard snapshot.token != nil else {
+            confirmedGuest = true
             state = .signedOut
             return
         }
@@ -219,12 +227,13 @@ final class SessionStore {
     }
     #endif
 
-    func reloadProfile() async {
-        guard isAuthenticated else { return }
+    @discardableResult
+    func reloadProfile() async -> Bool {
+        guard isAuthenticated else { return false }
         #if DEBUG
         // 假登录态没有真实 token，不能用 Keychain 里遗留的旧凭证打真实接口，
         // 否则用户身份会被替换成别的账号，与夹具账号不一致后会报「请先登录」。
-        if uiTestFakeSessionActive { return }
+        if uiTestFakeSessionActive { return true }
         #endif
         let generation = sessionGeneration
         let revision = await tokenStore.authSessionRevision()
@@ -233,9 +242,11 @@ final class SessionStore {
             let profile: AppUser = try await client.request("/api/auth/me", requiresAuth: true, expectedAuthRevision: revision)
             try await ensureSession(revision: revision, generation: generation)
             user = profile
+            return true
         } catch {
-            guard generation == sessionGeneration else { return }
+            guard generation == sessionGeneration else { return false }
             await handle(error)
+            return false
         }
     }
 
@@ -426,6 +437,7 @@ final class SessionStore {
         guard await client.clearSession(expectedAuthRevision: revision), generation == sessionGeneration else { return }
         pendingAvatarURL = nil
         lastProfileReloadAt = nil
+        confirmedGuest = true
         user = nil
         state = .signedOut
         // Disconnect private state before yielding to other sync managers. A
@@ -457,6 +469,7 @@ final class SessionStore {
         }
         pendingAvatarURL = nil
         lastProfileReloadAt = nil
+        confirmedGuest = false
         user = nil
         state = .signedOut
         wechatBindingStatus = nil

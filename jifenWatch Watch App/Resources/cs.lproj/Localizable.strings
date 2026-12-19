@@ -103,7 +103,7 @@
 "game_three_basketball" = "Basketbal 3x3";
 "linked_score_sport_archery" = "Lukostřelba";
 "linked_score_sport_eight_ball" = "Osmikoule";
-"linked_score_sport_nine_ball" = "Devítka – bodová honička";
+"linked_score_sport_nine_ball" = "Bodová honička";
 "linked_score_sport_snooker" = "Snooker";
 "linked_score_sport_shuttlecock" = "Jianzi";
 "linked_score_sport_squash" = "Squash";
@@ -312,7 +312,7 @@
 "edit" = "Upravit";
 "game_badminton_doubles" = "Badmintonová čtyřhra";
 "game_eight_ball" = "Osmikoule";
-"game_nine_ball" = "Devítka – bodová honička";
+"game_nine_ball" = "Bodová honička";
 "game_pickleball_doubles" = "Pickleballová čtyřhra";
 "game_pingpong_doubles" = "Stolní tenis čtyřhra";
 "game_snooker" = "Snooker";

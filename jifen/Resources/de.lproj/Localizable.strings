@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Weiße Kugel versenkt / vom Tisch";
-"npen_balls" = "Gelochte Kugeln";
+"npen_balls" = "Gelochte Kugeln / Kugel vom Tisch";
 "npen_reason_title" = "Foultyp (optional)";
 "npen_reason_break" = "Break-Foul";
 "npen_reason_wrong" = "Falsche Kugel";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Doppelte Namen";
 "nine_ball_default_player_four" = "Spieler 4";
 "nine_ball_classic_setup_note" = "Wer punktet, bekommt Punkte; der Gegner behält seinen Punktestand";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Wählen Sie den Rack-Sieger → +1\n🔄 Einwechseln / Weiterspielen → Nächstes Rack\n📋 Verlauf anzeigen · ↩ Rückgängig";
+"hint_pool_suits" = "🎱 Gelocht +1 → Volle / Halbe\n🔄 Daneben / Foulpunkte\n⚫ 8 → +2 / +1 → Bestätigen";
+"hint_pool_five" = "🎱 Gelocht → Wählen Sie eine Gruppe\n🔄 Daneben / Foulpunkte\n🏁 Fünf-Kugel-Gruppe · Rangfolgeregel";
+"hint_pool_random_five" = "🎱 Tippen Sie auf einen Ihrer Bälle, um einen Topf zu erzielen\n🔄 Daneben / Foulpunkte → Einen Ball zurückgeben\n🏁 Fünf-Kugel-Gruppe · Rangfolgeregel";
+"hint_pool_score" = "👆 Spieler → Normaler Sieg / Großes Gold / Kleines Gold\n💰 + ↔ − → Bestätigen\n🚩 Spieler → Foul\n↩️ Bei einem Fehler zunächst nach links wischen oder „Rückgängig“ verwenden";
+"hint_pool_classic" = "👆 Spieler → Normaler Sieg / Großes Gold / Kleines Gold\n➕ A + / B ±0\n🚩 Spieler → Foul\n↩️ Bei einem Fehler zunächst nach links wischen oder „Rückgängig“ verwenden";
+"hint_pool_tournament" = "👆 Spieler → Normaler Sieg / Großes Gold / Kleines Gold\n🚩 3 × Foul → Rack komplett\n🏁 Total\n↩️ Bei einem Fehler zunächst nach links wischen oder „Rückgängig“ verwenden";
+"hint_pool_shots" = "🎱 Tippen Sie auf einen Ihrer Bälle, um einen Topf zu erzielen\n🔄 Miss und Pass Turn / Foul\n🏁 9 → Normaler Sieg → Bestätigen\n↩️ Rückgängig";
+"hint_futsal_clock" = "5-gegen-5-Fußball · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Zum Pausieren oder Fortsetzen der Zeitmessung auf die Uhr tippen · 20:00.0 → 19:59.9";
+"hint_signals" = "Hupe · Pfeife";
+"hint_signals_body" = "Hupe ▶ · Pfeife ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Zum Rückgängigmachen nach links wischen";
+"hint_basket_three_foul_body" = "🚩 Zum Hinzufügen in den Foulbereich tippen; zum Entfernen lange drücken · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Zurücksetzen · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Zurücksetzen · 12 s";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Zurücksetzen · 14 / 24 s";
+
+"npen_black_gold" = "Schwarzes Gold";
+
+"npen_offtable_required" = "Vom Tisch gesprungene Kugeln auswählen";
+
+"npen_end_rack" = "Spiel nach der Strafe beenden";
+"nrec_penalty_destination" = "Empfänger der Strafpunkte";

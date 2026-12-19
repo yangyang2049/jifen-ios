@@ -46,17 +46,27 @@ enum NewYearLifetimeOffer {
         isWithinWindow(at: date) && WeekendMembershipCampaign.usesSimplifiedChinese
     }
 
-    static func priceEligible(productID: String, currencyCode: String, price: Decimal) -> Bool {
-        productID == StoreKitPurchaseManager.lifetimeProductID &&
-            currencyCode == "CNY" && price > 0 && price < 48
+    static func priceEligible(productID: String, storefront: String?, currencyCode: String, price: Decimal) -> Bool {
+        productID == StoreKitPurchaseManager.lifetimeProductID && price == 20 &&
+            MembershipStoreQuote.isMainlandPromotion(storefront: storefront, currency: currencyCode)
     }
 
-    static func matches(_ product: Product, at date: Date = Date()) -> Bool {
-        available(at: date) && priceEligible(
+    static func matches(_ product: Product, storefront: String?, at date: Date = Date()) -> Bool {
+        available(at: date) && MembershipStoreQuote.isValid(product, storefront: storefront) && priceEligible(
             productID: product.id,
+            storefront: storefront,
             currencyCode: product.priceFormatStyle.currencyCode,
             price: product.price
         )
+    }
+
+    static func loadProduct() async -> Product? {
+        guard AppFeatureFlags.accountFeaturesEnabled, available(at: .now), AppStore.canMakePayments,
+              await StoreKit.Storefront.current?.countryCode == "CHN",
+              let product = try? await Product.products(for: [StoreKitPurchaseManager.lifetimeProductID]).first,
+              await StoreKit.Storefront.current?.countryCode == "CHN", !Task.isCancelled,
+              matches(product, storefront: "CHN") else { return nil }
+        return product
     }
 
     static func remainingDays(at date: Date) -> Int {
@@ -64,61 +74,68 @@ enum NewYearLifetimeOffer {
     }
 }
 
-/// The entry only reads the StoreKit quote. Checkout stays in MembershipView.
-struct NewYearMembershipEntry<Fallback: View>: View {
-    let home: Bool
+/// Re-read StoreKit on foregrounding, a store switch, or either campaign boundary.
+struct MembershipQuoteRefresh: ViewModifier {
+    @Environment(\.scenePhase) private var phase
+    let enabled: Bool
+    let refresh: @MainActor () async -> Void
+
+    func body(content: Content) -> some View {
+        let active = enabled && phase == .active
+        content
+            .task(id: active) {
+                guard active else { return }
+                let boundaries = [NewYearLifetimeOffer.start, NewYearLifetimeOffer.end].filter { $0 > Date() }
+                await refresh()
+                for date in boundaries {
+                    do { try await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow))) }
+                    catch { return }
+                    guard !Task.isCancelled else { return }
+                    await refresh()
+                }
+            }
+            .task(id: active) {
+                guard active else { return }
+                for await _ in StoreKit.Storefront.updates {
+                    guard !Task.isCancelled else { return }
+                    await refresh()
+                }
+            }
+    }
+}
+
+/// The settings row links to the regular plans page regardless of the Home prompt.
+struct NewYearSettingsEntry<Fallback: View>: View {
     @ViewBuilder let fallback: () -> Fallback
     @Environment(SessionStore.self) private var session
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.scenePhase) private var phase
-    @AppStorage("new_year_2027_banner_days_left_on_click") private var openedDay = 0
     @State private var price: String?
-    @State private var showPlans = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            if let price, !session.isVIP {
+        Group {
+            if let price, session.canReceiveMembershipOffer {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
-                    let days = NewYearLifetimeOffer.remainingDays(at: context.date)
-                    if days > 0 && (!home || openedDay != days) {
-                        if home {
-                            Button {
-                                showPlans = true
-                            } label: { label(price: price, days: days) }
-                            .buttonStyle(.plain)
-                        } else {
-                            label(price: price, days: days)
-                        }
+                    if NewYearLifetimeOffer.available(at: context.date) {
+                        NewYearMembershipLabel(home: false, price: price, days: NewYearLifetimeOffer.remainingDays(at: context.date))
                     } else { fallback() }
                 }
             } else { fallback() }
         }
-        .task(id: phase) {
-            guard phase == .active else { return }
+        .modifier(MembershipQuoteRefresh(enabled: session.canReceiveMembershipOffer) {
             price = nil
-            guard AppFeatureFlags.accountFeaturesEnabled, !session.isVIP,
-                  NewYearLifetimeOffer.available(at: Date()), AppStore.canMakePayments else { return }
-            let products = try? await Product.products(for: [StoreKitPurchaseManager.lifetimeProductID])
-            guard !Task.isCancelled, let product = products?.first, NewYearLifetimeOffer.matches(product) else { return }
-            price = product.displayPrice
-        }
-        .sheet(isPresented: $showPlans) {
-            NavigationStack {
-                MembershipView().onAppear {
-                    openedDay = NewYearLifetimeOffer.remainingDays(at: Date())
-                }.toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button { showPlans = false } label: {
-                            Text(NSLocalizedString("close", value: "关闭", comment: ""))
-                                .fontWeight(.semibold)
-                        }
-                    }
-                }
-            }
-        }
+            let product = await NewYearLifetimeOffer.loadProduct()
+            guard !Task.isCancelled else { return }
+            price = product?.displayPrice
+        })
     }
+}
 
-    private func label(price: String, days: Int) -> some View {
+struct NewYearMembershipLabel: View {
+    let home: Bool
+    let price: String
+    let days: Int
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
         HStack(spacing: 10) {
             if home {
                 HStack(spacing: 0) {
@@ -214,8 +231,10 @@ struct MembershipView: View {
                 manager: manager
             )
         )
+        .modifier(MembershipQuoteRefresh(enabled: !isVIP) {
+            await manager.loadProducts()
+        })
         .task {
-            if onVerifiedPurchase == nil || manager.products.isEmpty { await manager.loadProducts() }
             await session.reloadProfile()
             if !isVIP { rating = await AppStoreRatingService.shared.rating() }
         }
@@ -277,7 +296,7 @@ struct MembershipView: View {
     private var isVIP: Bool { session.isVIP }
 
     private var promotion: Product? {
-        manager.products.first { NewYearLifetimeOffer.matches($0) }
+        manager.products.first { NewYearLifetimeOffer.matches($0, storefront: manager.productStorefront) }
     }
 
     /// 非促销商品按 月 → 年 → 终身 排序。
@@ -392,12 +411,14 @@ struct MembershipView: View {
             }
 
             VStack(spacing: 10) {
-                identityRow(
-                    label: NSLocalizedString("membership_valid_until", value: "有效期至", comment: ""),
-                    value: activeValidUntilText,
-                    valueColor: Theme.textPrimary,
-                    valueSize: 13
-                )
+                if let activeValidUntilText {
+                    identityRow(
+                        label: NSLocalizedString("membership_valid_until", value: "有效期至", comment: ""),
+                        value: activeValidUntilText,
+                        valueColor: Theme.textPrimary,
+                        valueSize: 13
+                    )
+                }
                 if let code = membershipCode {
                     identityRow(
                         label: NSLocalizedString("me_profile_membership_number_label", value: "会员编号", comment: ""),
@@ -463,17 +484,15 @@ struct MembershipView: View {
         }
     }
 
-    private var activeValidUntilText: String {
+    private var activeValidUntilText: String? {
         switch activeMembershipSource {
         case .server:
-            guard let membership = activeServerMembership else {
-                return localValidUntilText
-            }
+            guard let membership = activeServerMembership else { return nil }
             return validUntilText(for: membership)
         case .localStore:
             return localValidUntilText
         case .legacyServer:
-            return NSLocalizedString("membership_expires_forever", value: "永久有效", comment: "")
+            return nil
         }
     }
 
@@ -500,7 +519,7 @@ struct MembershipView: View {
         }
     }
 
-    private func validUntilText(for membership: AppMembership) -> String {
+    private func validUntilText(for membership: AppMembership) -> String? {
         if let expiresAt = membership.expiresAt?.nilIfBlank {
             if let date = APIDateParser.date(from: expiresAt) {
                 return DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .none)
@@ -510,6 +529,7 @@ struct MembershipView: View {
             }
             return expiresAt
         }
+        guard membership.isLifetime else { return nil }
         return NSLocalizedString("membership_expires_forever", value: "永久有效", comment: "")
     }
 
@@ -529,22 +549,20 @@ struct MembershipView: View {
         }
     }
 
-    private var membershipBenefits: [(String, String, String)] {
-        [
-            ("vip_feature_stats", "高级统计", "chart.bar.xaxis"),
-            ("vip_feature_themes", "专属主题", "paintpalette"),
-            ("vip_feature_cloud", "云端同步", "icloud.and.arrow.up"),
-            ("vip_feature_no_ads", "无广告体验", "rectangle.badge.xmark"),
-            ("vip_feature_early_access", "优先体验", "sparkles"),
-            ("vip_feature_cast", "专业投屏体验", "play.tv")
-        ]
-    }
+    static let benefits: [(String, String, String)] = [
+        ("vip_feature_stats", "高级统计", "chart.bar.xaxis"),
+        ("vip_feature_themes", "专属主题", "paintpalette"),
+        ("vip_feature_cloud", "云端同步", "icloud.and.arrow.up"),
+        ("vip_feature_no_ads", "无广告体验", "rectangle.badge.xmark"),
+        ("vip_feature_early_access", "优先体验", "sparkles"),
+        ("vip_feature_cast", "专业投屏体验", "play.tv")
+    ]
 
     private var featureList: some View {
         let maxWidth: CGFloat = Locale.current.language.languageCode?.identifier == "zh" ? 170 : 250
         return HStack {
             VStack(spacing: 0) {
-                ForEach(membershipBenefits, id: \.0) { key, fallback, symbol in
+                ForEach(Self.benefits, id: \.0) { key, fallback, symbol in
                     HStack(spacing: 10) {
                         Image(systemName: symbol)
                             .font(.system(size: 16, weight: .medium))
@@ -578,8 +596,8 @@ struct MembershipView: View {
             .padding(.horizontal, 2)
 
             VStack(spacing: 0) {
-                ForEach(membershipBenefits.indices, id: \.self) { index in
-                    let benefit = membershipBenefits[index]
+                ForEach(Self.benefits.indices, id: \.self) { index in
+                    let benefit = Self.benefits[index]
                     HStack(spacing: 12) {
                         Image(systemName: benefit.2)
                             .font(.system(size: 14, weight: .semibold))
@@ -601,7 +619,7 @@ struct MembershipView: View {
                     .frame(minHeight: 56)
                     .padding(.horizontal, 16)
 
-                    if index < membershipBenefits.count - 1 {
+                    if index < Self.benefits.count - 1 {
                         Theme.divider
                             .frame(height: 1)
                             .padding(.leading, 56)
@@ -623,11 +641,15 @@ struct MembershipView: View {
     @ViewBuilder
     private var planCards: some View {
         if manager.products.isEmpty {
-            Group {
+            VStack(spacing: 12) {
                 if manager.didLoadProducts {
                     Text(NSLocalizedString("membership_store_unavailable", value: "Apple 内购暂不可用", comment: ""))
                         .font(.system(size: 14))
                         .foregroundColor(Theme.textSecondary)
+                    Button(NSLocalizedString("retry", value: "重试", comment: "")) {
+                        Task { await manager.loadProducts() }
+                    }
+                    .disabled(isBusy)
                 } else {
                     // 商品读取中：只显示一个大号加载指示，不暴露读取来源。
                     ProgressView()
@@ -1127,7 +1149,7 @@ struct MembershipAgreementPage: Identifiable, Hashable {
     }
 }
 
-private struct MembershipAgreementWebPage: View {
+struct MembershipAgreementWebPage: View {
     let page: MembershipAgreementPage
 
     var body: some View {

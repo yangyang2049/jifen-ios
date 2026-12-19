@@ -103,7 +103,7 @@
 "game_three_basketball" = "3x3 basket";
 "linked_score_sport_archery" = "Bågskytte";
 "linked_score_sport_eight_ball" = "Åttaboll";
-"linked_score_sport_nine_ball" = "9-Ball-poängjakt";
+"linked_score_sport_nine_ball" = "Poängjakt";
 "linked_score_sport_snooker" = "Snooker";
 "linked_score_sport_shuttlecock" = "Jianzi";
 "linked_score_sport_squash" = "Squash";
@@ -312,7 +312,7 @@
 "edit" = "Redigera";
 "game_badminton_doubles" = "Badmintondubbel";
 "game_eight_ball" = "Åttaboll";
-"game_nine_ball" = "9-Ball-poängjakt";
+"game_nine_ball" = "Poängjakt";
 "game_pickleball_doubles" = "Pickleballdubbel";
 "game_pingpong_doubles" = "Bordtennisdubbel";
 "game_snooker" = "Snooker";

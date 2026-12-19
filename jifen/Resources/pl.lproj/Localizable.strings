@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Biała bila w łuzie / poza stołem";
-"npen_balls" = "Wbite bile";
+"npen_balls" = "Wbite bile / Bila wypadła ze stołu";
 "npen_reason_title" = "Rodzaj faulu (opcjonalnie)";
 "npen_reason_break" = "Faul przy rozbiciu";
 "npen_reason_wrong" = "Nieprawidłowa bila";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Zduplikowane nazwy";
 "nine_ball_default_player_four" = "Gracz 4";
 "nine_ball_classic_setup_note" = "Zdobywający punkty zyskuje je; wynik przeciwnika się nie zmienia";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Wybierz zwycięzcę stojaka → +1\n🔄 Zmień gracza / Graj dalej → Następna partia\n📋 Zobacz zapisy · ↩ Cofnij";
+"hint_pool_suits" = "🎱 Wbita bila +1 → Pełne / Paski\n🔄 Pudło / Faul\n⚫ 8 → +2 / +1 → Potwierdź";
+"hint_pool_five" = "🎱 Wbita bila → Wybierz grupę\n🔄 Pudło / Faul\n🏁 Grupy pięciokulowe · Reguła rankingu";
+"hint_pool_random_five" = "🎱 Dotknij jednej z piłek, aby zdobyć pulę\n🔄 Pudło / Faul → Zwróć jedną piłkę\n🏁 Grupy pięciokulowe · Reguła rankingu";
+"hint_pool_score" = "👆 Gracz → Zwykła wygrana / Wielkie złoto / Małe złoto\n💰 + ↔ − → Potwierdź\n🚩 Gracz → Faul\n↩️ Przy błędzie najpierw przesuń w lewo lub użyj Cofnij";
+"hint_pool_classic" = "👆 Gracz → Zwykła wygrana / Wielkie złoto / Małe złoto\n➕ A + / B ±0\n🚩 Gracz → Faul\n↩️ Przy błędzie najpierw przesuń w lewo lub użyj Cofnij";
+"hint_pool_tournament" = "👆 Gracz → Zwykła wygrana / Wielkie złoto / Małe złoto\n🚩 3 × Faul → Rack kompletny\n🏁 Total\n↩️ Przy błędzie najpierw przesuń w lewo lub użyj Cofnij";
+"hint_pool_shots" = "🎱 Dotknij jednej z piłek, aby zdobyć pulę\n🔄 Miss i pass turn / Faul\n🏁 9 → Zwykła wygrana → Potwierdź\n↩️ Cofnij";
+"hint_futsal_clock" = "Piłka nożna 5×5 · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Stuknij zegar, aby wstrzymać lub wznowić odmierzanie czasu · 20:00.0 → 19:59.9";
+"hint_signals" = "Brzęczyk · Gwizdek";
+"hint_signals_body" = "Brzęczyk ▶ · Gwizdek ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Przesuń w lewo, aby cofnąć";
+"hint_basket_three_foul_body" = "🚩 Dotknij obszaru fauli, aby dodać faul; przytrzymaj, aby go usunąć · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Zresetuj · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Zresetuj · 12 s";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Zresetuj · 14 / 24 s";
+
+"npen_black_gold" = "Czarne złoto";
+
+"npen_offtable_required" = "Wybierz bile, które wypadły ze stołu";
+
+"npen_end_rack" = "Zakończ partię po karze";
+"nrec_penalty_destination" = "Punkty dla";

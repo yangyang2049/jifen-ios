@@ -284,7 +284,10 @@ struct HomeTab: View {
                             }
                         }
                     )
-                    NewYearMembershipEntry(home: true) { EmptyView() }
+                    NewYearHomePromotion(
+                        homeAvailable: canPresentHomeCampaign && !showAppShareInvite,
+                        isPresenting: $weekendMembershipPresented
+                    )
 
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 0) {
@@ -1255,7 +1258,11 @@ struct HomeTab: View {
     }
 
     private var canPresentWeekendMembership: Bool {
-        allowsWeekendMembershipPresentation && !NewYearLifetimeOffer.isWithinWindow(at: Date())
+        canPresentHomeCampaign && !NewYearLifetimeOffer.isWithinWindow(at: Date())
+    }
+
+    private var canPresentHomeCampaign: Bool {
+        allowsWeekendMembershipPresentation
             && path.isEmpty && scenePhase == .active
             && homeSheet == nil && groupInvitation == nil && groupPush.destination == nil
             && groupReminders.destination == nil && !showNewGameDialog && !showQuickStartEditSheet

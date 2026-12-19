@@ -1415,6 +1415,42 @@ def add_known_region(locale: str) -> None:
     atomic_write(PROJECT_FILE, updated)
 
 
+def command_sync_watch(args: argparse.Namespace) -> int:
+    """Render shared Watch labels from reviewed phone rows, preserving Watch-only text."""
+    shared = read_json(SCRIPT_DIR / "watch_shared_strings.json")["Localizable"]
+    source = source_by_identity()
+    pending = {}
+    for spec in choose_locales(args):
+        locale = spec["ios"]
+        if spec.get("existing"):
+            raise ValueError("hand-authored locale: " + locale)
+        catalog = load_catalog(locale)
+        path = REPO_ROOT / "jifenWatch Watch App" / "Resources" / (locale + ".lproj") / "Localizable.strings"
+        content = path.read_text(encoding="utf-8")
+        replacements = []
+        for _, _, match in strings_assignments(path, content):
+            key = decode_apple_string(match.group("key")[1:-1])
+            if key not in shared:
+                continue
+            identity = ("Localizable", shared[key])
+            row = catalog.get(identity, {})
+            if (row.get("status") not in REVIEW_STATES or not row.get("final")
+                    or row.get("source_hash") != source[identity].source_hash):
+                raise ValueError("missing or stale review: %s/%s" % (locale, shared[key]))
+            if row["final"] != decode_apple_string(match.group("value")[1:-1]):
+                start, end = match.span("value")
+                replacements.append((start, end, '"' + encode_apple_string(row["final"]) + '"'))
+        if replacements:
+            for start, end, value in reversed(replacements):
+                content = content[:start] + value + content[end:]
+            pending[path] = content
+            print("%s: %d shared Watch labels" % (locale, len(replacements)))
+    if not args.dry_run:
+        for path, content in pending.items():
+            atomic_write(path, content)
+    return 0
+
+
 def command_promote(args: argparse.Namespace) -> int:
     report = validate_locale(args.locale, require_reviewed=True)
     if not report["passed"]:
@@ -1523,6 +1559,11 @@ def build_parser() -> argparse.ArgumentParser:
     validate.add_argument("--check-resources", action="store_true", help="check bundled strings and plurals against the catalogs")
     validate.add_argument("--output", type=Path)
     validate.set_defaults(handler=command_validate)
+
+    watch = subparsers.add_parser("sync-watch", help="sync shared Watch Localizable labels from reviewed catalogs")
+    add_selection(watch)
+    watch.add_argument("--dry-run", action="store_true")
+    watch.set_defaults(handler=command_sync_watch)
 
     promote = subparsers.add_parser("promote", help="bundle one fully reviewed locale")
     promote.add_argument("--locale", required=True, choices=sorted(item["ios"] for item in manifest()["locales"] if not item.get("existing")))

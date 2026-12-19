@@ -103,7 +103,7 @@
 "game_three_basketball" = "3x3 ಬ್ಯಾಸ್ಕೆಟ್‌ಬಾಲ್";
 "linked_score_sport_archery" = "ಬಿಲ್ಲುಗಾರಿಕೆ";
 "linked_score_sport_eight_ball" = "ಎಂಟು-ಬಾಲ್";
-"linked_score_sport_nine_ball" = "9-ಬಾಲ್ ಚೇಸ್";
+"linked_score_sport_nine_ball" = "ಪಾಯಿಂಟ್ ಚೇಸ್";
 "linked_score_sport_snooker" = "ಸ್ನೂಕರ್";
 "linked_score_sport_shuttlecock" = "ಜಿಯಾಂಜಿ";
 "linked_score_sport_squash" = "ಸ್ಕ್ವಾಷ್";
@@ -312,7 +312,7 @@
 "edit" = "ಸಂಪಾದಿಸಿ";
 "game_badminton_doubles" = "ಬ್ಯಾಡ್ಮಿಂಟನ್ ಡಬಲ್ಸ್";
 "game_eight_ball" = "ಎಂಟು-ಬಾಲ್";
-"game_nine_ball" = "9-ಬಾಲ್ ಚೇಸ್";
+"game_nine_ball" = "ಪಾಯಿಂಟ್ ಚೇಸ್";
 "game_pickleball_doubles" = "ಪಿಕಲ್‌ಬಾಲ್ ಡಬಲ್ಸ್";
 "game_pingpong_doubles" = "ಟೇಬಲ್ ಟೆನ್ನಿಸ್ ಡಬಲ್ಸ್";
 "game_snooker" = "ಸ್ನೂಕರ್";

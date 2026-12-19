@@ -6,6 +6,7 @@ import SwiftUI
 /// 个人本机三人台球计分板：车轮战与三人黑八（分组五球 / 花色计分）。
 /// 横屏布局、操作面板与结算面板对齐 Android RotationBoard / ThreeBoard 与鸿蒙 RotationScoreboard。
 struct ThreePoolScoreboardView: View {
+    @Environment(\.scoreboardUsageHintCoordinator) private var usageHints
     @Environment(\.dismiss) private var dismiss
     let initialSetup: SportsSetupResult?
     var initialResumeSessionId: String? = nil
@@ -347,6 +348,7 @@ struct ThreePoolScoreboardView: View {
             Button(NSLocalizedString("common_ok", value: "好", comment: ""), role: .cancel) {}
         }
         .onAppear {
+            usageHints?.usePoolGuide(.eight(mode, rules: three?.rules ?? .standard))
             onSetupConsumed?()
             registerScoreboardSync()
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
@@ -476,10 +478,10 @@ struct ThreePoolScoreboardView: View {
         let canPot = current?.canRecordPot ?? false
         let canEight = current?.canRecordEight ?? false
         let showBlueEightButton = !match.rules.five && !shootingBlack
-        let buttonCount = shootingBlack ? 3 : (showBlueEightButton ? 4 : 3)
         GeometryReader { proxy in
             let scale = min(1.6, max(0.8, threePoolBoardScale(width: proxy.size.width, height: proxy.size.height)))
-            let rowWidth = min(max(0, proxy.size.width - 16), CGFloat(buttonCount) * 96)
+            let barWidth = min(proxy.size.width - 136 * scale, (showBlueEightButton ? 640 : 560) * scale)
+            let rowWidth = max(0, barWidth - 8 * scale)
             VStack {
                 Spacer()
                 HStack(spacing: 0) {
@@ -521,7 +523,7 @@ struct ThreePoolScoreboardView: View {
                 }
                 .frame(width: rowWidth)
                 .padding(4 * scale)
-                .background(Color(hex: "F511151B"))
+                .background(BilliardsScoreboardPalette.dock)
                 .clipShape(Capsule())
                 .contentShape(Rectangle())
                 .onTapGesture {}
@@ -631,16 +633,18 @@ struct ThreePoolScoreboardView: View {
                     }
                 )
             case .eight:
-                ThreePoolEightPopup(
-                    playerName: activeName,
-                    canPriority: rack?.canRecordPriorityEight ?? false,
-                    hint: eightChoiceHint(rack: rack),
-                    onCancel: { choice = .none },
-                    onPick: { priority in
-                        let bonus = rack?.clearanceBonus ?? 0
-                        shoot(match, kind: priority ? .priorityEight : .rotationEight, clearance: bonus)
-                    }
-                )
+                if let rack {
+                    ThreePoolEightPopup(
+                        playerName: activeName,
+                        rack: rack,
+                        hint: eightChoiceHint(rack: rack),
+                        onCancel: { choice = .none },
+                        onConfirm: { priority in
+                            guard choice == .eight else { return }
+                            shoot(match, kind: priority ? .priorityEight : .rotationEight, clearance: rack.clearanceBonus)
+                        }
+                    )
+                }
             case .transfer:
                 ThreePoolTransferPopup(
                     names: names,
@@ -704,7 +708,7 @@ struct ThreePoolScoreboardView: View {
             choice = .number
             return
         }
-        if match.rules.five && rack.groups[safe: rack.active] == nil {
+        if match.rules.five && (rack.groups[safe: rack.active] ?? nil) == nil {
             VibrationManager.shared.vibrateLight()
             choice = .group
             return
@@ -923,7 +927,7 @@ struct ThreePoolScoreboardView: View {
     private func beginDraw(_ next: ThreeEightMatch, first: Bool) {
         cancelDraw()
         let now = nowMs()
-        let lead: Int64 = first ? 450 : 60
+        let lead: Int64 = first ? 1500 : 500
         let start = now + lead
         drawAt = start
         var updated = next
@@ -1013,6 +1017,13 @@ struct ThreePoolScoreboardView: View {
                 action: "edit",
                 group: .tools,
                 icon: "pencil"
+            ),
+            ScoreboardMenuItem(
+                title: NSLocalizedString("scoreboard_usage_hint_menu", comment: ""),
+                action: "usageHint",
+                group: .tools,
+                icon: "info.circle",
+                keepDialogOpen: true
             ),
             ScoreboardMenuItem(
                 title: NSLocalizedString("display_connection_tab_cast", value: "投屏", comment: ""),
@@ -1308,9 +1319,9 @@ struct ThreePoolScoreboardView: View {
         var value = ScoreboardDisplayState.enriched(
             compact: compact,
             layoutKind: .multiGrid,
-            orientation: .portrait,
+            orientation: mode == .rotation ? .landscape : .portrait,
             players: displayPlayers,
-            sportState: [
+            sportState: rotation?.rotationDisplayFields ?? [
                 "unoTargetScore": .integer(0),
                 "unoRoundCount": .integer(0)
             ]

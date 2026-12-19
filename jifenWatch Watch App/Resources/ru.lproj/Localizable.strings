@@ -103,7 +103,7 @@
 "game_three_basketball" = "Баскетбол 3×3";
 "linked_score_sport_archery" = "Стрельба из лука";
 "linked_score_sport_eight_ball" = "Пул-8";
-"linked_score_sport_nine_ball" = "Пул-9 на очки";
+"linked_score_sport_nine_ball" = "Пул на очки";
 "linked_score_sport_snooker" = "Снукер";
 "linked_score_sport_shuttlecock" = "Цзяньцзы";
 "linked_score_sport_squash" = "Сквош";
@@ -312,7 +312,7 @@
 "edit" = "Изменить";
 "game_badminton_doubles" = "Бадминтон, парный разряд";
 "game_eight_ball" = "Пул-8";
-"game_nine_ball" = "Пул-9 на очки";
+"game_nine_ball" = "Пул на очки";
 "game_pickleball_doubles" = "Пиклбол в парном разряде";
 "game_pingpong_doubles" = "Пинг-понг · пары";
 "game_snooker" = "Снукер";

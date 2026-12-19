@@ -103,7 +103,7 @@
 "game_three_basketball" = "3x3 koripallo";
 "linked_score_sport_archery" = "Jousiammunta";
 "linked_score_sport_eight_ball" = "8-pallo";
-"linked_score_sport_nine_ball" = "9-pallo chase";
+"linked_score_sport_nine_ball" = "Pistejahti";
 "linked_score_sport_snooker" = "Snooker";
 "linked_score_sport_shuttlecock" = "Jianzi";
 "linked_score_sport_squash" = "Squash";
@@ -312,7 +312,7 @@
 "edit" = "Muokkaa";
 "game_badminton_doubles" = "Sulkapallon nelinpeli";
 "game_eight_ball" = "8-pallo";
-"game_nine_ball" = "9-pallo chase";
+"game_nine_ball" = "Pistejahti";
 "game_pickleball_doubles" = "Pickleball-nelinpelit";
 "game_pingpong_doubles" = "Pöytätennisnelinpelit";
 "game_snooker" = "Snooker";

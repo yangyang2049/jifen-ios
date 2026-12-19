@@ -373,11 +373,18 @@ struct CoScoringRoomHomeView: View {
                         Text(NSLocalizedString("scoring_room_waiting_short", value: "待开赛", comment: ""))
                             .font(.system(size: 13))
                             .foregroundStyle(Theme.textSecondary)
-                    } else {
-                        Text(String(format: "%d : %d", recovery.confirmedRed ?? 0, recovery.confirmedBlue ?? 0))
+                    } else if let score = recovery.scoreText {
+                        Text(score)
                             .font(.system(size: 13, weight: .semibold, design: .monospaced))
                             .foregroundStyle(Theme.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("co_score_resume_score")
                     }
+                }
+                if recovery.scoreText != nil, let time = recovery.confirmedAt {
+                    Label(time.formatted(date: .abbreviated, time: .shortened), systemImage: "clock")
+                        .font(.caption)
+                        .foregroundStyle(Theme.textSecondary)
                 }
             }
             HStack(spacing: 8) {
@@ -644,8 +651,12 @@ struct CoScoringRoomScorePreview {
     let entries: [Entry]
     var visible: ArraySlice<Entry> { entries.prefix(entries.count > 4 ? 3 : 4) }
     var remaining: Int { entries.count - visible.count }
+    var summary: String? {
+        guard !entries.isEmpty, !entries.contains(where: { $0.score == "–" }) else { return nil }
+        return entries.map(\.score).joined(separator: " : ")
+    }
 
-    init(snapshot: CoScoreSnapshot?, matchID: String?, gameType: String?) {
+    init(snapshot: CoScoreSnapshot?, matchID: String?, gameType: String?, allowLegacyScores: Bool = true) {
         guard let snapshot, snapshot.matchId == matchID else {
             entries = []
             return
@@ -658,6 +669,10 @@ struct CoScoringRoomScorePreview {
                 let swapsTwoTeams = orderedTeams.count == 2 && state.sportString("team0ScreenSide") == "right"
                 let teams = swapsTwoTeams ? Array(orderedTeams.reversed()) : orderedTeams
                 entries = teams.enumerated().map { index, team in
+                    if state.result?.ended == true, ["guandan", "shengji"].contains(state.gameType),
+                       state.sportString("resultScoreLevel") == "sets", let wins = team.sets {
+                        return Entry(id: team.id, name: team.name, score: String(wins))
+                    }
                     let score = teams.count == 2 ? state.formattedTwoSideScore(
                         gameType: state.gameType, isLeft: index == 0, isLogicalTeam0: team.id == "team_0",
                         rawScoreText: state.sportString(index == 0 ? "leftDisplayScore" : "rightDisplayScore")
@@ -674,7 +689,7 @@ struct CoScoringRoomScorePreview {
                         return Entry(id: id, name: name, score: player["score"]?.intValue?.formatted() ?? "–")
                     }
             }
-        } else if snapshot.projectState == nil {
+        } else if allowLegacyScores && snapshot.projectState == nil {
             entries = [
                 Entry(id: "red", name: participants.first?["name"]?.stringValue
                       ?? NSLocalizedString("co_score_default_red", comment: ""), score: snapshot.red.formatted()),
@@ -1588,6 +1603,15 @@ final class CoScoringActiveBoard: ObservableObject {
     }
 }
 
+/// 计分板内的自绘弹窗需要盖住房间浮层，关闭时由视图树自动恢复。
+struct CoScoringControlsHiddenKey: PreferenceKey {
+    static var defaultValue: Bool { false }
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
 struct CoScoringBoardView: View {
     @ObservedObject var board: CoScoringActiveBoard
     let onExit: () -> Void
@@ -1602,17 +1626,9 @@ struct CoScoringBoardView: View {
     /// 只读协作板返回键沿用首次出现时读取的安全区。
     @State private var stableInsets: UIEdgeInsets = .zero
 
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            Group {
-                if board.isWritable {
-                    writableBoard
-                } else {
-                    readOnlyBoard
-                }
-            }
-            .zIndex(0)
-
+    @ViewBuilder
+    private func roomControls(hidden: Bool) -> some View {
+        if !hidden {
             // Keep the room controls in their own layer, outside the native
             // writable board's tap and long-press gesture hierarchy.
             GeometryReader { proxy in
@@ -1688,13 +1704,34 @@ struct CoScoringBoardView: View {
                 .padding(.leading, 20 + proxy.safeAreaInsets.leading)
                 .padding(.top, 20 + proxy.safeAreaInsets.top)
             }
-            .zIndex(1)
+        }
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if board.isWritable {
+                writableBoard
+            } else {
+                readOnlyBoard
+            }
+        }
+        .overlayPreferenceValue(CoScoringControlsHiddenKey.self) { hidden in
+            roomControls(hidden: hidden)
         }
         .environment(\.isCoScoringBoard, true)
         .environment(\.scoreboardUsageHintPresenter, {
             guard let wire = session.snapshot?.gameType ?? session.room?.gameType,
                   let game = ScoreCore.GameType(rawValue: wire) else { return }
-            roomGuide = ScoreboardUsageHintDescriptor(gameType: game)
+            if game == .nineBall, case .native(let bridge) = board.content,
+               let adapter = bridge.adapter as? NativeSpecialtyAdapter,
+               let root = adapter.data(bridge.projected), let match = NineBallRoomRules().match(root),
+               let guide = ScoreboardUsageHintDescriptor.PoolGuide.nine(
+                   version: match.ruleVersion, config: match.config, hasTable: false
+               ) {
+                roomGuide = .init(poolGuide: guide)
+            } else {
+                roomGuide = ScoreboardUsageHintDescriptor(gameType: game)
+            }
         })
         .overlay {
             if let roomGuide, session.isActive {

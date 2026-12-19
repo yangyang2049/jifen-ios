@@ -48,6 +48,8 @@ final class WatchNineBallUITests: XCTestCase {
 
     private func launchApp() -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+                               "-watch_scoreboard_layout", "horizontal"]
         app.launch()
         sleep(3)
         return app

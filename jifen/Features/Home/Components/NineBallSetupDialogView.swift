@@ -295,9 +295,6 @@ struct NineBallSetupDialogView: View {
                             }
                         } else if isFolk {
                             NineBallFolkBreakPicker(selection: $folk.effectiveFolkBreakRule)
-                            if count > 2 {
-                                Toggle(nineBallText("nine_ball_small_gold_all_pay", "Small gold: all opponents pay"), isOn: $folk.smallGoldAllPay)
-                            }
                             Toggle(nineBallText("nine_ball_handoff_enabled", "Allow handoff"), isOn: $folk.handoffEnabled)
                         }
                     }
@@ -512,7 +509,13 @@ struct NineBallSetupDialogView: View {
                         .pickerStyle(.segmented).frame(maxWidth: 170)
                 }
             }
-            ForEach(fields) { field in pointRow(field) }
+            ForEach(fields) { field in
+                pointRow(field)
+                if field == .smallGold && isFolk && count > 2 {
+                    Toggle(nineBallText("nine_ball_small_gold_all_pay", "Small gold: all opponents pay"), isOn: $folk.smallGoldAllPay)
+                        .accessibilityIdentifier("nine_ball_small_gold_all_pay_toggle")
+                }
+            }
             if family != .tournament {
                 NineBallPenaltySettingRow {
                     focusedInput = nil

@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "הכדור הלבן נכנס לכיס / יצא מהשולחן";
-"npen_balls" = "כדורים שהוכנסו לכיסים";
+"npen_balls" = "כדורים שהוכנסו לכיסים / כדור מחוץ לשולחן";
 "npen_reason_title" = "סוג עבירה (רשות)";
 "npen_reason_break" = "עבירת פתיחה";
 "npen_reason_wrong" = "כדור שגוי";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "שמות כפולים";
 "nine_ball_default_player_four" = "שחקן 4";
 "nine_ball_classic_setup_note" = "הניקוד מתווסף לשחקן המבקיע וניקוד היריב נשאר ללא שינוי";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 בחר את המנצח. → +1\n🔄 חילוף שחקנים / המשך משחק → מערכה הבאה\n📋 הצג רשומות · ↩ בטל";
+"hint_pool_suits" = "🎱 הכנסת כדור +1 → מלאים / פסים\n🔄 החטאה / עבירה\n⚫ 8 → +2 / +1 → אשר";
+"hint_pool_five" = "🎱 הכנסת כדור → בחר קבוצה\n🔄 החטאה / עבירה\n🏁 קבוצות של חמישה כדורים · סדר עדיפות";
+"hint_pool_random_five" = "🎱 לחץ על אחד הכדורים שלך כדי להשיג כוס\n🔄 החטאה / עבירה → החזיר כדור אחד\n🏁 קבוצות של חמישה כדורים · סדר עדיפות";
+"hint_pool_score" = "👆 שחקן → ניצחון רגיל / זהב גדול / זהב קטן\n💰 + ↔ − → אשר\n🚩 שחקן → עבירה\n↩️ החלק שמאלה או השתמש תחילה בבטל כשנעשה טעות";
+"hint_pool_classic" = "👆 שחקן → ניצחון רגיל / זהב גדול / זהב קטן\n➕ A + / B ±0\n🚩 שחקן → עבירה\n↩️ החלק שמאלה או השתמש תחילה בבטל כשנעשה טעות";
+"hint_pool_tournament" = "👆 שחקן → ניצחון רגיל / זהב גדול / זהב קטן\n🚩 3 × עבירה → תיקון מלא.\n🏁 Total\n↩️ החלק שמאלה או השתמש תחילה בבטל כשנעשה טעות";
+"hint_pool_shots" = "🎱 לחץ על אחד הכדורים שלך כדי להשיג כוס\n🔄 פספסתי ופספסת. / עבירה\n🏁 9 → ניצחון רגיל → אשר\n↩️ בטל";
+"hint_futsal_clock" = "5×5 כדורגל · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ הקש על השעון כדי להשהות או לחדש את התזמון · 20:00.0 → 19:59.9";
+"hint_signals" = "זמזם · משרוקית";
+"hint_signals_body" = "זמזם ▶ · משרוקית ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ החלק שמאלה כדי לבטל";
+"hint_basket_three_foul_body" = "🚩 הקש על אזור העבירה כדי להוסיף עבירה; לחץ לחיצה ארוכה כדי להסיר אחד · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "איפוס · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → איפוס · 12 שנ׳";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → איפוס · 14 / 24 שנ׳";
+
+"npen_black_gold" = "זהב שחור";
+
+"npen_offtable_required" = "בחרו את הכדורים שיצאו מהשולחן";
+
+"npen_end_rack" = "סיום המשחקון אחרי העונש";
+"nrec_penalty_destination" = "מקבל נקודות העונשין";

@@ -14,6 +14,19 @@ public struct NineBallPenaltyRules: Codable, Hashable, Sendable {
     public var link: NineBallPenaltyLink
     public var value: Int
     public var receiver: NineBallPenaltyReceiver
+    public var blackGold: Bool
+    public var blackGoldLink: NineBallPenaltyLink
+    public var blackGoldValue: Int
+    public var blackGoldReceiver: NineBallPenaltyReceiver
+
+    public func goldAmount(normalWin: Int) -> Int {
+        Self.point(blackGoldLink == .fixed ? blackGoldValue : normalWin)
+    }
+
+    public func shotReceiver(gold: Bool, count: Int) -> NineBallPenaltyReceiver {
+        let seat = gold ? blackGoldReceiver : receiver
+        return count == 2 || (seat == .opposite && count != 4) ? .next : seat
+    }
 
     public static let `default` = NineBallPenaltyRules()
 
@@ -22,18 +35,26 @@ public struct NineBallPenaltyRules: Codable, Hashable, Sendable {
         black: Bool = true,
         link: NineBallPenaltyLink = .nine,
         value: Int = 4,
-        receiver: NineBallPenaltyReceiver = .all
+        receiver: NineBallPenaltyReceiver = .all,
+        blackGold: Bool = true, blackGoldLink: NineBallPenaltyLink = .win,
+        blackGoldValue: Int = 4, blackGoldReceiver: NineBallPenaltyReceiver = .next
     ) {
         self.enabled = enabled
         self.black = black
         self.link = link
         self.value = Self.point(value)
+        self.blackGold = blackGold
+        self.blackGoldLink = blackGoldLink == .fixed ? .fixed : .win
+        self.blackGoldValue = Self.point(blackGoldValue)
+        self.blackGoldReceiver = blackGoldReceiver
         self.receiver = receiver
     }
 
     /// 对齐安卓 `resolvedPenaltyRules`：罚分始终启用，历史记录里的关闭态按开启处理。
     public var normalized: Self {
-        Self(enabled: true, black: black, link: link, value: value, receiver: receiver)
+        var copy = self
+        copy.enabled = true
+        return copy
     }
 
     /// Black-nine points: follow golden nine, normal win, or the fixed custom value.
@@ -50,7 +71,7 @@ public struct NineBallPenaltyRules: Codable, Hashable, Sendable {
     private static func point(_ value: Int) -> Int { min(99, max(1, value)) }
 
     private enum CodingKeys: String, CodingKey {
-        case enabled, black, link, value, receiver
+        case enabled, black, link, value, receiver, blackGold, blackGoldLink, blackGoldValue, blackGoldReceiver
     }
 
     public init(from decoder: Decoder) throws {
@@ -60,7 +81,11 @@ public struct NineBallPenaltyRules: Codable, Hashable, Sendable {
             black: try container.decodeIfPresent(Bool.self, forKey: .black) ?? true,
             link: try container.decodeIfPresent(NineBallPenaltyLink.self, forKey: .link) ?? .nine,
             value: try container.decodeIfPresent(Int.self, forKey: .value) ?? 4,
-            receiver: try container.decodeIfPresent(NineBallPenaltyReceiver.self, forKey: .receiver) ?? .all
+            receiver: try container.decodeIfPresent(NineBallPenaltyReceiver.self, forKey: .receiver) ?? .all,
+            blackGold: try container.decodeIfPresent(Bool.self, forKey: .blackGold) ?? true,
+            blackGoldLink: try container.decodeIfPresent(NineBallPenaltyLink.self, forKey: .blackGoldLink) ?? .win,
+            blackGoldValue: try container.decodeIfPresent(Int.self, forKey: .blackGoldValue) ?? 4,
+            blackGoldReceiver: try container.decodeIfPresent(NineBallPenaltyReceiver.self, forKey: .blackGoldReceiver) ?? .next
         )
     }
 }
@@ -117,4 +142,13 @@ extension NineBallPenaltyRules {
 /// Filters a saved preset list to entries usable in the current session.
 public func nineBallValidPenalties(_ items: [NineBallPenaltyItem], playerCount: Int) -> [NineBallPenaltyItem] {
     items.filter { $0.isValid && ($0.receiver != .opposite || playerCount == 4) }
+}
+
+extension NineBallChaseState {
+    public func canBlackGold(player: Int, join: Bool) -> Bool {
+        guard usesRackRules, !isTournament, (config.penaltyRules ?? .default).blackGold,
+              player == (currentShooter ?? breakerPlayer),
+              let table = join ? table?.beforeLastPot(player: player) : table else { return false }
+        return !(table.opening && table.shots == 0) && table.owners[8] < 0
+    }
 }

@@ -78,6 +78,22 @@ final class UnoRoomSettlementTests: XCTestCase {
             guestWriteAllowed: true, guestSeatId: "seat-1", projectState: project, projectStartRevision: 0)
     }
 
+    func testRoomFinishShowsTwoGamesAndWinsWhileRetainingLastGamePoints() throws {
+        let rules = MultiRoomRules(game: "uno")
+        var root = try XCTUnwrap(state(target: 10).payload.objectValue)
+        for seat in 0...1 {
+            root = try XCTUnwrap(rules.apply(.uno(seat: seat, numbers: 0, actions: 1, wild40: 0, wild50: 0),
+                                             to: root, at: 100 + 10 * seat))
+            root = try XCTUnwrap(rules.apply(.sport(seat == 0 ? "next_game" : "finish", 0, 0),
+                                             to: root, at: 101 + 10 * seat))
+        }
+        let projection = try XCTUnwrap(rules.project(root))
+        XCTAssertTrue(projection.finished)
+        XCTAssertEqual(projection.scores, [1, 1])
+        XCTAssertEqual(projection.sport["currentSet"], .integer(2))
+        XCTAssertEqual(rules.roomSeries(root)?.current.map(\.score), [0, 20])
+    }
+
     func testStaleRoundDropsQueuedFollowUpAndLocksOldDecision() throws {
         let (session, _, _) = try session()
         let state = state(target: 20)

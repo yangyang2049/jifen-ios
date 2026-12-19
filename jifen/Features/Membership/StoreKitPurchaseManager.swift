@@ -20,6 +20,38 @@ nonisolated enum PurchaseFlowState: Equatable {
     case failed(String)
 }
 
+/// Store prices belong to the App Store account. The device language is not a currency source.
+nonisolated enum MembershipStoreQuote {
+    static func isMainlandPromotion(storefront: String?, currency: String?) -> Bool {
+        storefront == "CHN" && currency == "CNY"
+    }
+
+    static func isValid(storefront: String?, currency: String, price: Decimal, displayPrice: String) -> Bool {
+        guard let storefront, !storefront.isEmpty, !currency.isEmpty, price > 0,
+              !displayPrice.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        if storefront == "CHN" {
+            return currency == "CNY" && !displayPrice.contains("$") && !displayPrice.contains("USD")
+        }
+        return true
+    }
+
+    static func isValid(_ product: Product, storefront: String?) -> Bool {
+        isValid(storefront: storefront, currency: product.priceFormatStyle.currencyCode,
+                price: product.price, displayPrice: product.displayPrice)
+    }
+
+    static func currentProduct(matching quote: Product) async throws -> Product? {
+        let storefront = await StoreKit.Storefront.current?.countryCode
+        guard isValid(quote, storefront: storefront),
+              let current = try await Product.products(for: [quote.id]).first(where: { $0.id == quote.id }),
+              await StoreKit.Storefront.current?.countryCode == storefront,
+              isValid(current, storefront: storefront),
+              current.price == quote.price,
+              current.priceFormatStyle.currencyCode == quote.priceFormatStyle.currencyCode else { return nil }
+        return current
+    }
+}
+
 /// Keeps the time-sensitive part of local StoreKit entitlement evaluation
 /// deterministic and unit-testable. `Transaction.currentEntitlements` is the
 /// source of truth, while this policy prevents a cached snapshot from granting
@@ -105,6 +137,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
     ]
 
     private(set) var products: [Product] = []
+    private(set) var productStorefront: String?
     private(set) var didLoadProducts = false
     private(set) var state: PurchaseFlowState = .idle
     var message: String?
@@ -138,12 +171,23 @@ final class StoreKitPurchaseManager: PurchaseProviding {
     }
 
     func loadProducts() async {
+        switch state {
+        case .loading, .purchasing, .pending: return
+        default: break
+        }
         state = .loading
         didLoadProducts = false
+        products = []
+        productStorefront = nil
         message = nil
         do {
+            let storefront = await StoreKit.Storefront.current?.countryCode
             let values = try await Product.products(for: Self.productIDs)
-            products = values.sorted { productOrder($0.id) < productOrder($1.id) }
+            if await StoreKit.Storefront.current?.countryCode == storefront {
+                productStorefront = storefront
+                products = values.filter { MembershipStoreQuote.isValid($0, storefront: storefront) }
+                    .sorted { productOrder($0.id) < productOrder($1.id) }
+            }
             didLoadProducts = true
             state = .idle
             if products.isEmpty {
@@ -171,7 +215,20 @@ final class StoreKitPurchaseManager: PurchaseProviding {
         #endif
     }
 
-    func purchase(_ product: Product) async {
+    func purchase(_ quote: Product) async {
+        // Never replace an expired promotion or a cached paywall price with a different charge.
+        let account = SessionStore.shared.user?.id
+        state = .purchasing(quote.id)
+        guard let product = try? await MembershipStoreQuote.currentProduct(matching: quote) else {
+            state = .idle
+            if !Task.isCancelled { await loadProducts() }
+            fail(NSLocalizedString("membership_load_empty", value: "暂时无法购买，请稍后再试", comment: ""))
+            return
+        }
+        guard !Task.isCancelled, SessionStore.shared.user?.id == account, !SessionStore.shared.isVIP else {
+            fail(NSLocalizedString("membership_load_empty", value: "暂时无法购买，请稍后再试", comment: ""))
+            return
+        }
         let revenueCatIdentity = RevenueCatMembership.identity(for: .shared)
         AppAnalytics.trackPurchaseFlow(.started, flow: "purchase", itemID: product.id)
         // Guideline 5.1.1(v)：不允许把注册/登录作为购买前提。未登录时直接走 StoreKit，

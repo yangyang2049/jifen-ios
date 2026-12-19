@@ -102,9 +102,112 @@ enum CardSeriesActionMetricsReader {
     }
 }
 
-/// Shared round-end dialog for Guandan/Shengji series. Mirrors HarmonyOS
-/// `CardRoundDialog`: pass-A offers next round / finish, manual finish asks
-/// whether the current open round should be awarded to the rank leader.
+/// Compact, centered series dialog shared by Guandan, Shengji and UNO.
+struct CardSeriesDialogFrame<Content: View, Actions: View>: View {
+    let title: String
+    let identifier: String
+    let onDismiss: (() -> Void)?
+    @ViewBuilder let content: (Bool) -> Content
+    @ViewBuilder let actions: () -> Actions
+
+    var body: some View {
+        GeometryReader { proxy in
+            let landscape = proxy.size.width > proxy.size.height
+            let width = max(0, min(landscape ? 600 : 470, proxy.size.width - 48))
+            let maxHeight = max(150, proxy.size.height - 24)
+            ZStack {
+                Theme.scoreboardDialogScrim
+                    .ignoresSafeArea()
+                    .onTapGesture { onDismiss?() }
+                AdaptiveSetupDialogLayout(maxHeight: maxHeight, initialActionsHeight: 62) {
+                    Text(title)
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(Theme.scoreboardDialogTextPrimary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 18)
+                        .padding(.top, 16)
+                        .padding(.bottom, 10)
+                } content: { maxContentHeight in
+                    AdaptiveSetupDialogScrollView(maxHeight: maxContentHeight, bottomClearance: 0) {
+                        content(landscape && width >= 476)
+                            .padding(.horizontal, 18)
+                    }
+                } actions: {
+                    actions()
+                        .padding(.horizontal, 18)
+                        .padding(.top, 10)
+                        .padding(.bottom, 16)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: width)
+                .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 22))
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(identifier)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+struct CardSeriesDialogActions: View {
+    let cancelLabel: String
+    let confirmLabel: String
+    let cancelID: String
+    let confirmID: String
+    var confirmEnabled = true
+    let onCancel: () -> Void
+    let onConfirm: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            action(cancelLabel, id: cancelID, primary: false, perform: onCancel)
+            action(confirmLabel, id: confirmID, primary: true, perform: onConfirm)
+                .disabled(!confirmEnabled)
+                .opacity(confirmEnabled ? 1 : 0.45)
+        }
+    }
+
+    private func action(_ title: String, id: String, primary: Bool, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            Text(title)
+                .font(.system(size: primary ? 15 : 14, weight: primary ? .semibold : .regular))
+                .foregroundStyle(Color.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(primary ? Theme.primary : Theme.scoreboardDialogControl, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+}
+
+struct CardSeriesUndoButton: View {
+    let title: String
+    let identifier: String
+    let onUndo: () -> Void
+
+    var body: some View {
+        Button(action: onUndo) {
+            HStack(spacing: 4) {
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.system(size: 16, weight: .medium))
+                Text(title).font(.system(size: 14))
+            }
+            .foregroundStyle(Theme.scoreboardDialogTextPrimary)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 struct CardSeriesRoundDialog: View {
     let title: String
     let passed: Bool
@@ -123,10 +226,6 @@ struct CardSeriesRoundDialog: View {
 
     @State private var award = false
 
-    private let surface = Color(hex: "1C1C1E")
-    private let control = Color(hex: "2C2C2E")
-    private let secondaryText = Color(hex: "98989D")
-
     private func message(_ key: String, _ fallback: String) -> String {
         String(format: NSLocalizedString(key, value: fallback, comment: ""), leader)
     }
@@ -138,7 +237,7 @@ struct CardSeriesRoundDialog: View {
         } label: {
             HStack(spacing: 10) {
                 Circle()
-                    .strokeBorder(award == value ? Theme.primary : secondaryText, lineWidth: award == value ? 5 : 1)
+                    .strokeBorder(award == value ? Theme.primary : Theme.scoreboardDialogTextSecondary, lineWidth: award == value ? 5 : 1)
                     .frame(width: 18, height: 18)
                 Text(message(key, fallback))
                     .font(.system(size: 15))
@@ -148,132 +247,118 @@ struct CardSeriesRoundDialog: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(12)
-            .background(control, in: RoundedRectangle(cornerRadius: 12))
+            .background(Theme.scoreboardDialogControl, in: RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(value ? "card_series_option_award" : "card_series_option_retain")
     }
 
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.55).ignoresSafeArea()
-                .onTapGesture { if !passed { if let onCancel { onCancel() } else { onKeep() } } }
-            ScrollView {
-                VStack(spacing: 12) {
-                    Text(title)
-                        .font(.system(size: 17, weight: .medium))
+    private var summary: some View {
+        VStack(spacing: 10) {
+            if empty {
+                Text(NSLocalizedString("card_series_empty", value: "本局尚无有效出牌记录。", comment: ""))
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.scoreboardDialogTextSecondary)
+                    .multilineTextAlignment(.center)
+            } else {
+                Text(ranks)
+                    .font(.system(size: 17))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            if passed {
+                Text(NSLocalizedString("card_series_continue_hint", value: "继续下一局将保留本场系列赛记录。", comment: ""))
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.scoreboardDialogTextSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            if showWins {
+                HStack(spacing: 12) {
+                    Text(NSLocalizedString("card_series_wins", value: "胜局", comment: ""))
+                        .font(.system(size: 15))
+                        .foregroundStyle(Theme.scoreboardDialogTextSecondary)
+                    Text(award ? agreedLine : winLine)
+                        .font(.system(size: 23, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if passed {
-                        Text(message("card_series_pass_format", "%@ 过A"))
-                            .font(.system(size: 22, weight: .bold))
-                            .foregroundStyle(Theme.primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("card_series_wins")
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var options: some View {
+        VStack(spacing: 8) {
+            option("card_series_retain", "%@ 不计胜局", value: false)
+            if !leader.isEmpty {
+                option("card_series_award", "%@ 计一胜局", value: true)
+            }
+        }
+    }
+
+    var body: some View {
+        CardSeriesDialogFrame(title: title, identifier: "card_series_round_dialog", onDismiss: passed ? nil : (onCancel ?? onKeep)) { landscape in
+            VStack(spacing: 10) {
+                if passed {
+                    Text(message("card_series_pass_format", "%@ 过A"))
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(Theme.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity)
+                }
+                if !passed && !empty && landscape {
+                    HStack(spacing: 16) {
+                        summary.frame(maxWidth: .infinity)
+                        options.frame(maxWidth: .infinity)
                     }
-                    if empty {
-                        Text(NSLocalizedString("card_series_empty", value: "本局尚无有效出牌记录。", comment: ""))
-                            .font(.system(size: 15))
-                            .foregroundStyle(secondaryText)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    } else {
-                        Text(ranks)
-                            .font(.system(size: 17))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    if passed {
-                        Text(NSLocalizedString("card_series_continue_hint", value: "继续下一局将保留本场系列赛记录。", comment: ""))
-                            .font(.system(size: 13))
-                            .foregroundStyle(secondaryText)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    } else if !empty {
-                        option("card_series_retain", "%@ 不计胜局", value: false)
-                        if !leader.isEmpty {
-                            option("card_series_award", "%@ 计一胜局", value: true)
-                        }
-                    }
-                    if showWins {
-                        HStack(spacing: 12) {
-                            Text(NSLocalizedString("card_series_wins", value: "胜局", comment: ""))
-                                .font(.system(size: 15))
-                                .foregroundStyle(secondaryText)
-                            Text(award ? agreedLine : winLine)
-                                .font(.system(size: 23, weight: .bold))
-                                .foregroundStyle(.white)
-                                .accessibilityIdentifier("card_series_wins")
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    if passed && undoable {
-                        Button {
+                } else {
+                    summary
+                    if !passed && !empty { options }
+                }
+            }
+        } actions: {
+            VStack(spacing: 4) {
+                if passed && undoable {
+                    CardSeriesUndoButton(
+                        title: NSLocalizedString("card_series_undo", value: "撤销上一手", comment: ""),
+                        identifier: "card_series_undo",
+                        onUndo: {
                             VibrationManager.shared.vibrateMedium()
                             onUndo()
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "arrow.uturn.backward")
-                                    .font(.system(size: 14, weight: .semibold))
-                                Text(NSLocalizedString("card_series_undo", value: "撤销上一手", comment: ""))
-                                    .font(.system(size: 14))
-                            }
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(control, in: RoundedRectangle(cornerRadius: 12))
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("card_series_undo")
-                    }
-                    HStack(spacing: 8) {
-                        Button {
-                            if passed {
-                                VibrationManager.shared.vibrateHeavy()
-                                onFinish(false)
-                            } else {
-                                (onCancel ?? onKeep)()
-                            }
-                        } label: {
-                            Text(passed
-                                 ? NSLocalizedString("card_series_end", value: "结束系列赛", comment: "")
-                                 : NSLocalizedString("card_series_keep", value: "保留", comment: ""))
-                                .font(.system(size: 14))
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(control, in: RoundedRectangle(cornerRadius: 12))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier(passed ? "card_series_end" : "card_series_keep")
-                        Button {
-                            if passed {
-                                VibrationManager.shared.vibrateMedium()
-                                onNext()
-                            } else {
-                                VibrationManager.shared.vibrateHeavy()
-                                onFinish(award)
-                            }
-                        } label: {
-                            Text(passed
-                                 ? NSLocalizedString("card_series_next", value: "下一局", comment: "")
-                                 : NSLocalizedString("card_series_confirm", value: "确认结束", comment: ""))
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(Theme.primary, in: RoundedRectangle(cornerRadius: 12))
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(empty && !passed)
-                        .opacity(empty && !passed ? 0.45 : 1)
-                        .accessibilityIdentifier(passed ? "card_series_next" : "card_series_confirm")
-                    }
+                    )
                 }
-                .padding(18)
+                CardSeriesDialogActions(
+                    cancelLabel: passed
+                        ? NSLocalizedString("card_series_end", value: "结束系列赛", comment: "")
+                        : NSLocalizedString("card_series_keep", value: "保留", comment: ""),
+                    confirmLabel: passed
+                        ? NSLocalizedString("card_series_next", value: "下一局", comment: "")
+                        : NSLocalizedString("card_series_confirm", value: "确认结束", comment: ""),
+                    cancelID: passed ? "card_series_end" : "card_series_keep",
+                    confirmID: passed ? "card_series_next" : "card_series_confirm",
+                    confirmEnabled: passed || !empty,
+                    onCancel: {
+                        if passed {
+                            VibrationManager.shared.vibrateHeavy()
+                            onFinish(false)
+                        } else {
+                            (onCancel ?? onKeep)()
+                        }
+                    },
+                    onConfirm: {
+                        if passed {
+                            VibrationManager.shared.vibrateMedium()
+                            onNext()
+                        } else {
+                            VibrationManager.shared.vibrateHeavy()
+                            onFinish(award)
+                        }
+                    }
+                )
             }
-            .frame(maxWidth: 470, maxHeight: 540)
-            .background(surface, in: RoundedRectangle(cornerRadius: 22))
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("card_series_round_dialog")
         }
     }
 }

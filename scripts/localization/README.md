@@ -67,6 +67,9 @@ The Watch and sports voice tables have independent checks.
 
 ```sh
 python3 scripts/localization/localize.py validate --all --require-reviewed --check-resources
+# After changing a shared label, regenerate the 44 Watch translations from the
+# reviewed phone catalogs. Use --dry-run to preview the affected locales.
+python3 scripts/localization/localize.py sync-watch --all
 python3 scripts/localization/watch_coverage.py --check
 python3 scripts/localization/localize.py voice validate
 ```

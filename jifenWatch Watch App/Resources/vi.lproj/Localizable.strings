@@ -103,7 +103,7 @@
 "game_three_basketball" = "Bóng rổ 3x3";
 "linked_score_sport_archery" = "Bắn cung";
 "linked_score_sport_eight_ball" = "Tám quả bóng";
-"linked_score_sport_nine_ball" = "Bida đuổi 9 bóng";
+"linked_score_sport_nine_ball" = "Bida đuổi";
 "linked_score_sport_snooker" = "Snooker";
 "linked_score_sport_shuttlecock" = "Kiến Tử";
 "linked_score_sport_squash" = "Bóng quần";
@@ -312,7 +312,7 @@
 "edit" = "Chỉnh sửa";
 "game_badminton_doubles" = "Cầu lông đôi";
 "game_eight_ball" = "Tám quả bóng";
-"game_nine_ball" = "Bida đuổi 9 bóng";
+"game_nine_ball" = "Bida đuổi";
 "game_pickleball_doubles" = "Pickleball đôi";
 "game_pingpong_doubles" = "Đôi bóng bàn";
 "game_snooker" = "Snooker";

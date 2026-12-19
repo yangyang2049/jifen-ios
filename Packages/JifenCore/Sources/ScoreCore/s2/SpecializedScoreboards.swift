@@ -424,7 +424,8 @@ public enum NineBallChaseIntent: Codable, Equatable, Sendable {
         player: Int, kind: NineBallShotKind, payer: Int?, continuePlayer: Int?,
         shotBalls: [Int]?, joinPrevious: Bool, penaltyAmount: Int?,
         penaltyReceiver: NineBallPenaltyReceiver?, penaltyName: String?, blackNine: Bool,
-        overrideShotWin: Bool, roundNumber: Int, breakerPlayer: Int
+        overrideShotWin: Bool, roundNumber: Int, breakerPlayer: Int,
+        blackGold: Bool? = nil, endRack: Bool? = nil
     )
 
     public func checkingRack(roundNumber: Int, breakerPlayer: Int) -> Self {
@@ -493,11 +494,12 @@ public struct NineBallChaseReducer: DomainReducer {
             return penaltyFoul(state: next, player: player, amount: amount, receiver: receiver, blackNine: blackNine)
         case .shotTransfer(let player, let kind, let payer, let continuePlayer, let shotBalls, let joinPrevious,
                            let penaltyAmount, let penaltyReceiver, let penaltyName, let blackNine,
-                           let overrideShotWin, let roundNumber, let breakerPlayer):
+                           let overrideShotWin, let roundNumber, let breakerPlayer, let blackGold, let endRack):
             return shotTransfer(state: next, player: player, kind: kind, payer: payer, continuePlayer: continuePlayer,
                                 shotBalls: shotBalls, joinPrevious: joinPrevious, penaltyAmount: penaltyAmount,
                                 penaltyReceiver: penaltyReceiver, penaltyName: penaltyName, blackNine: blackNine,
-                                overrideShotWin: overrideShotWin, roundNumber: roundNumber, breakerPlayer: breakerPlayer)
+                                overrideShotWin: overrideShotWin, roundNumber: roundNumber, breakerPlayer: breakerPlayer,
+                                blackGold: blackGold ?? false, endRack: endRack ?? false)
         case .chaseEvent(let player, let kind):
             guard next.ruleVersion == 1 else { return .rejected(state: state, reason: "Rule v2 requires a transfer event") }
             guard (0 ..< next.playerCount).contains(player) else { return .rejected(state: state, reason: "Invalid player") }

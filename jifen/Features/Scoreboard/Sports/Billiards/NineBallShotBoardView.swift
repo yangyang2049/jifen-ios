@@ -78,8 +78,7 @@ struct NineBallShotBoardView: View {
 
     private let green = Color(hex: "28BE5E")
     private let mint = Color(hex: "8BEAAA")
-    private let tile = Color(hex: "303338")
-    private let dock = Color(hex: "15191B")
+    private let tile = Theme.scoreboardDialogControl
     private let muted = Color(hex: "C5CBCE")
     private let dots: [Color] = [
         Color(hex: "FF6464"), Color(hex: "479FFF"), Color(hex: "38DE94"), Color(hex: "FFC54D")
@@ -257,7 +256,7 @@ struct NineBallShotBoardView: View {
                 }
                 .padding(14)
                 .frame(width: min(proxy.size.width - 24, 700), height: min(proxy.size.height - 24, 560))
-                .background(Color(hex: "1C1F21"), in: RoundedRectangle(cornerRadius: 20))
+                .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20))
                 .overlay {
                     RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.06), lineWidth: 1)
                 }
@@ -524,7 +523,7 @@ struct NineBallShotBoardView: View {
             .padding(14)
             .frame(width: min(proxy.size.width - 48, 520))
             .frame(maxHeight: min(proxy.size.height - 48, 480))
-            .background(Color(hex: "202525"), in: RoundedRectangle(cornerRadius: 18))
+            .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 18))
             .contentShape(Rectangle())
             .onTapGesture { }
         }
@@ -632,7 +631,7 @@ struct NineBallShotBoardView: View {
                             }
                         }
                         .padding(8)
-                        .background(Color(hex: "282C30"), in: RoundedRectangle(cornerRadius: 10))
+                        .background(Theme.scoreboardDialogControl, in: RoundedRectangle(cornerRadius: 10))
                     }
                 }
             }
@@ -790,7 +789,7 @@ struct NineBallShotBoardView: View {
                 }
             }
             .padding(12)
-            .background(Color(hex: "282C30"), in: RoundedRectangle(cornerRadius: 12))
+            .background(Theme.scoreboardDialogControl, in: RoundedRectangle(cornerRadius: 12))
             HStack(spacing: 8) {
                 Button(NSLocalizedString("cancel", comment: "")) { sheet = nil }
                     .font(.system(size: 14)).foregroundStyle(.white)
@@ -849,7 +848,7 @@ struct NineBallShotBoardView: View {
                             }
                             .padding(8)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color(hex: "292D30"), in: RoundedRectangle(cornerRadius: 10))
+                            .background(Theme.scoreboardDialogControl, in: RoundedRectangle(cornerRadius: 10))
                         }
                     }
                 }

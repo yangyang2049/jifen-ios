@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Bola blanca embocada / fora de la taula";
-"npen_balls" = "Boles embocades";
+"npen_balls" = "Boles embocades / Bola fora de la taula";
 "npen_reason_title" = "Tipus de falta (opcional)";
 "npen_reason_break" = "Falta en el tir d’obertura";
 "npen_reason_wrong" = "Bola equivocada";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Noms duplicats";
 "nine_ball_default_player_four" = "Jugador 4";
 "nine_ball_classic_setup_note" = "Qui anota suma punts; la puntuació del rival no canvia";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Escolliu el guanyador del rack → +1\n🔄 Fer el canvi / Continuar jugant → Partida següent\n📋 Consulta l’historial · ↩ Desfer";
+"hint_pool_suits" = "🎱 Bola embocada +1 → Llises / Ratllades\n🔄 Fallat / Falta\n⚫ 8 → +2 / +1 → Confirma";
+"hint_pool_five" = "🎱 Bola embocada → Escolliu un grup\n🔄 Fallat / Falta\n🏁 Grups de cinc boles · Regla de classificació";
+"hint_pool_random_five" = "🎱 Toqueu una de les vostres boles per marcar un pot\n🔄 Fallat / Falta → Torna una bola\n🏁 Grups de cinc boles · Regla de classificació";
+"hint_pool_score" = "👆 Jugador → Victòria normal / Or gran / Or petit\n💰 + ↔ − → Confirma\n🚩 Jugador → Falta\n↩️ Si t’equivoques, llisca a l’esquerra o fes servir primer Desfer";
+"hint_pool_classic" = "👆 Jugador → Victòria normal / Or gran / Or petit\n➕ A + / B ±0\n🚩 Jugador → Falta\n↩️ Si t’equivoques, llisca a l’esquerra o fes servir primer Desfer";
+"hint_pool_tournament" = "👆 Jugador → Victòria normal / Or gran / Or petit\n🚩 3 × Falta → Rack complet\n🏁 Total\n↩️ Si t’equivoques, llisca a l’esquerra o fes servir primer Desfer";
+"hint_pool_shots" = "🎱 Toqueu una de les vostres boles per marcar un pot\n🔄 Perdre i passar el torn / Falta\n🏁 9 → Victòria normal → Confirma\n↩️ Desfer";
+"hint_futsal_clock" = "Futbol 5×5 · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Toca el rellotge per aturar o reprendre el temps · 20:00.0 → 19:59.9";
+"hint_signals" = "Sirena · Xiulet";
+"hint_signals_body" = "Sirena ▶ · Xiulet ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Llisca a l’esquerra per desfer";
+"hint_basket_three_foul_body" = "🚩 Toca la zona de faltes per sumar-ne una; mantén-la premuda per eliminar-ne una · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Restableix · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Restableix · 12 s";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Restableix · 14 / 24 s";
+
+"npen_black_gold" = "Or negre";
+
+"npen_offtable_required" = "Tria les boles que han sortit de la taula";
+
+"npen_end_rack" = "Acaba la partida després de la penalització";
+"nrec_penalty_destination" = "Receptor de la penalització";

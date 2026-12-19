@@ -103,7 +103,7 @@
 "game_three_basketball" = "3x3 باسکٹ بال";
 "linked_score_sport_archery" = "تیر اندازی";
 "linked_score_sport_eight_ball" = "آٹھ گیند";
-"linked_score_sport_nine_ball" = "9 بال پوائنٹس";
+"linked_score_sport_nine_ball" = "پوائنٹس چیس";
 "linked_score_sport_snooker" = "سنوکر";
 "linked_score_sport_shuttlecock" = "جیانزی";
 "linked_score_sport_squash" = "اسکواش";
@@ -312,7 +312,7 @@
 "edit" = "ترمیم کریں۔";
 "game_badminton_doubles" = "بیڈمنٹن ڈبلز";
 "game_eight_ball" = "آٹھ گیند";
-"game_nine_ball" = "9 بال پوائنٹس";
+"game_nine_ball" = "پوائنٹس چیس";
 "game_pickleball_doubles" = "پکل بال ڈبلز";
 "game_pingpong_doubles" = "ٹیبل ٹینس ڈبلز";
 "game_snooker" = "سنوکر";

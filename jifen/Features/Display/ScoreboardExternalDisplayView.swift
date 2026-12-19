@@ -759,14 +759,30 @@ struct ScoreboardExternalLiveView: View {
         case .teamCourt:
             teamCourtSurface(viewport: viewport)
         case .multiGrid:
-            DisplayMultiGridSurface(
-                state: state,
-                viewport: viewport,
-                cardStyle: false,
-                projection: projection,
-                anchorPlayer: multiScoreAnchorPlayer,
-                onPage: onMultiScorePage
-            )
+            if state.gameType == "eight_ball", let players = state.players, players.count == 3,
+               let rack = state.sportInt("rotationRack"),
+               let bench = state.sportInt("rotationBench"), players.indices.contains(bench),
+               let breaker = state.sportInt("rotationBreaker"), players.indices.contains(breaker),
+               let start = state.sportInt("rotationStart"), start >= 0 {
+                let seats = players.sorted { $0.order < $1.order }
+                ThreePoolBoardView<EmptyView>.rotation(
+                    names: seats.map(\.name), scores: seats.map { $0.score ?? 0 },
+                    bench: bench, breaker: breaker, rack: rack, start: Int64(start),
+                    end: state.sportInt("rotationEnd").map { Int64($0) },
+                    winner: state.sportInt("rotationWinner"),
+                    rematch: state.sportBoolValue("rotationRematch") == true
+                )
+                .allowsHitTesting(false)
+            } else {
+                DisplayMultiGridSurface(
+                    state: state,
+                    viewport: viewport,
+                    cardStyle: false,
+                    projection: projection,
+                    anchorPlayer: multiScoreAnchorPlayer,
+                    onPage: onMultiScorePage
+                )
+            }
         case .cardThreePlayer:
             DisplayMultiGridSurface(state: state, viewport: viewport, cardStyle: true, projection: projection)
         case .shotTrainingGrid:

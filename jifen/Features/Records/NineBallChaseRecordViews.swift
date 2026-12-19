@@ -23,6 +23,7 @@ struct NineChaseEvent: Identifiable, Hashable {
     let time: String
     let kind: String
     let penaltyName: String?
+    let endsRound: Bool
     let actor: Int
     let to: Int
     let shot: Int
@@ -47,6 +48,7 @@ struct NineChaseRackView: Identifiable {
     var after: [Int] = []
     var fouls: [Int]
     var shotCount: Int = 0
+    var nextBreaker: Int?
     var id: Int { number }
 }
 
@@ -213,6 +215,13 @@ struct NineBallChaseRecordViewData {
                 }
             }
         }
+        // A round counter can advance even when nobody played another rack.
+        for next in racks where next.shotCount > 0 || next.win != nil || next.events.contains(where: { $0.kind == "foul" || $0.kind == "handoff" }) {
+            guard let index = racks.firstIndex(where: { $0.number == next.number - 1 }),
+                  let closing = racks[index].events.last(where: { $0.kind == "foul" && $0.endsRound }) else { continue }
+            let breaker = next.breaker >= 0 ? next.breaker : closing.to
+            if players.indices.contains(breaker) { racks[index].nextBreaker = breaker }
+        }
         if scenario == .folkScore && !knownTransfers { stats = [] }
         let trend: [[Int]]
         if !racks.isEmpty && racks.allSatisfy({ $0.after.count == count }) {
@@ -375,8 +384,9 @@ struct NineBallChaseRecordViewData {
         } else {
             amount = value
         }
+        let endsRound = payload["chaseEndsRound"] as? Bool == true
         let balls = (action.nineBallShotBalls ?? [])
-            .filter { (1...9).contains($0) && !(kind == "foul" && $0 == 9) }
+            .filter { (1...9).contains($0) && !(kind == "foul" && !endsRound && $0 == 9) }
             .reduce(into: [Int]()) { result, ball in if !result.contains(ball) { result.append(ball) } }
         let joinedBalls: [Int] = {
             guard let joined = action.nineBallJoinedPotObject else { return [] }
@@ -401,7 +411,7 @@ struct NineBallChaseRecordViewData {
         return NineChaseEvent(
             id: id, time: time, kind: kind,
             penaltyName: NineBallActionPayload.string(payload["chasePenaltyName"] ?? payload["penaltyName"]),
-            actor: actor, to: continuePlayer, shot: shotIndex, balls: balls,
+            endsRound: endsRound, actor: actor, to: continuePlayer, shot: shotIndex, balls: balls,
             origin: origin, manual: win && shotIndex == 0 && balls.isEmpty,
             delta: delta, after: after, payers: payers, receiver: receiver, amount: amount
         )
@@ -449,7 +459,7 @@ struct NineBallChaseRecordViewData {
 private extension NineChaseEvent {
     func withKind(_ kind: String) -> NineChaseEvent {
         NineChaseEvent(
-            id: id, time: time, kind: kind, penaltyName: penaltyName, actor: actor, to: to,
+            id: id, time: time, kind: kind, penaltyName: penaltyName, endsRound: endsRound, actor: actor, to: to,
             shot: shot, balls: balls, origin: origin, manual: manual, delta: delta,
             after: after, payers: payers, receiver: receiver, amount: amount
         )
@@ -647,7 +657,10 @@ struct NineBallChaseRecordSectionView: View {
                         }
                     } else {
                         Spacer()
-                        Text(nineBallText("nrec_unfinished", "未完成"))
+                        let closing = rack.events.last
+                        let ended = closing?.kind == "foul" && closing?.endsRound == true
+                        Text(ended ? [closing?.penaltyName, nineBallText("record_set_finished", "Rack finished")]
+                            .compactMap { $0 }.joined(separator: " · ") : nineBallText("nrec_unfinished", "未完成"))
                             .font(.system(size: 13))
                             .foregroundStyle(Theme.textSecondary)
                     }
@@ -782,7 +795,36 @@ struct NineBallChaseRecordSectionView: View {
         }
     }
 
+    private func shotDetail(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(label)
+            Spacer(minLength: 0)
+            Text(value).multilineTextAlignment(.trailing)
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(Theme.textSecondary)
+        .padding(.leading, 36)
+    }
+
     private func shotRow(_ event: NineChaseEvent, rack: NineChaseRackView) -> some View {
+        VStack(spacing: 4) {
+            shotSummary(event, rack: rack)
+            if event.kind == "foul" {
+                let recipients = event.delta.indices.filter { event.delta[$0] > 0 }
+                if !recipients.isEmpty {
+                    shotDetail(nineBallText("nrec_penalty_destination", "Penalty recipient"),
+                               recipients.map { "\(name($0)) \(signed(event.delta[$0]))" }.joined(separator: " · "))
+                }
+                if event.endsRound, let breaker = rack.nextBreaker {
+                    shotDetail(nineBallText("nine_ball_next_breaker", "Next break"), name(breaker))
+                }
+            }
+        }
+        .padding(.vertical, 6)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    private func shotSummary(_ event: NineChaseEvent, rack: NineChaseRackView) -> some View {
         HStack(alignment: .top, spacing: 6) {
             Text(event.shot > 0 ? "\(event.shot)" : "—")
                 .frame(width: 30, alignment: .leading)
@@ -806,6 +848,19 @@ struct NineBallChaseRecordSectionView: View {
                     }
                 } else if event.kind == "foul" {
                     Text(event.penaltyName ?? label(event.kind)).font(.system(size: 13, weight: .medium))
+                    if !event.balls.isEmpty {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 18, maximum: 22), spacing: 3)], alignment: .trailing) {
+                            ForEach(event.balls, id: \.self) { ball in ballBadge(ball, size: 18) }
+                        }
+                    }
+                    ForEach(event.delta.indices.filter { event.delta[$0] < 0 }, id: \.self) { index in
+                        Text("\(name(index)) \(signed(event.delta[index]))")
+                            .font(.system(size: 12)).foregroundStyle(valueColor(event.delta[index]))
+                    }
+                    if !event.endsRound && event.to >= 0 {
+                        Text(nineBallText("nrec_next", "Next shot") + " · " + name(event.to))
+                            .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                    }
                 } else if event.kind == "correct" {
                     Text("→ \(name(event.to))").font(.system(size: 13, weight: .medium))
                 } else if event.kind == "handoff" {
@@ -818,12 +873,12 @@ struct NineBallChaseRecordSectionView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.textSecondary)
                 }
-                if !event.payers.isEmpty, let amount = event.amount, amount >= 0 {
+                if event.kind != "foul", !event.payers.isEmpty, let amount = event.amount, amount >= 0 {
                     Text("\(event.payers.map(name).joined(separator: "、")) \(signed(-amount))")
                         .font(.system(size: 11))
                         .foregroundStyle(valueColor(-amount))
                 }
-                if rack.win?.id == event.id || event.kind == "foul" {
+                if rack.win?.id == event.id && event.kind != "foul" {
                     if let amount = event.amount, amount != 0 {
                         Text("\(name(event.receiver >= 0 ? event.receiver : event.actor)) \(signed(amount))")
                             .font(.system(size: 11))
@@ -833,15 +888,13 @@ struct NineBallChaseRecordSectionView: View {
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             if viewData.players.count > 2 {
-                Text(event.to >= 0 ? name(event.to) : "—")
+                Text(event.kind == "foul" ? "" : event.to >= 0 ? name(event.to) : "—")
                     .frame(width: 58, alignment: .trailing)
                     .lineLimit(1)
             }
         }
         .font(.system(size: 13))
         .foregroundStyle(Theme.textPrimary)
-        .padding(.vertical, 6)
-        .overlay(alignment: .bottom) { Divider() }
     }
 
     private func eventLine(_ event: NineChaseEvent) -> some View {

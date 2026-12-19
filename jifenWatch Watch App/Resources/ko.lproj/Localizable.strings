@@ -103,7 +103,7 @@
 "game_three_basketball" = "3x3 농구";
 "linked_score_sport_archery" = "양궁";
 "linked_score_sport_eight_ball" = "에이트볼";
-"linked_score_sport_nine_ball" = "9볼 점수전";
+"linked_score_sport_nine_ball" = "추격 점수";
 "linked_score_sport_snooker" = "스누커";
 "linked_score_sport_shuttlecock" = "제기차기";
 "linked_score_sport_squash" = "스쿼시";
@@ -312,7 +312,7 @@
 "edit" = "편집";
 "game_badminton_doubles" = "배드민턴 복식";
 "game_eight_ball" = "에이트볼";
-"game_nine_ball" = "9볼 점수전";
+"game_nine_ball" = "추격 점수";
 "game_pickleball_doubles" = "피클볼 복식";
 "game_pingpong_doubles" = "탁구 복식";
 "game_snooker" = "스누커";

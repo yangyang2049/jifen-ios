@@ -34,6 +34,7 @@ enum NineBallPenaltyStrings {
     static var enable: String { nineBallText("nine_ball_penalty_enable", "Enable penalties") }
     static var enabled: String { nineBallText("nine_ball_penalty_enabled", "On") }
     static var disabled: String { nineBallText("nine_ball_penalty_disabled", "Off") }
+    static var gold: String { nineBallText("npen_black_gold", "Black Gold") }
     static var black: String { nineBallText("nine_ball_penalty_black", "Black Gold 9") }
     static var normal: String { nineBallText("nine_ball_penalty_normal", "Regular foul") }
     static var custom: String { nineBallText("nine_ball_penalty_custom", "Custom") }
@@ -68,7 +69,7 @@ enum NineBallPenaltyStrings {
         }
     }
 
-    static var reservedNames: [String] { [black, normal, custom, title] }
+    static var reservedNames: [String] { [black, gold, normal, custom, title] }
 
     static func canSaveNamedCustom(_ item: NineBallPenaltyItem, existing: [NineBallPenaltyItem], editing: Int?) -> Bool {
         let trimmed = item.trimmedName
@@ -138,7 +139,6 @@ struct NineBallPenaltySettingsDialog: View {
 
     private func receivers(black: Bool) -> [NineBallPenaltyReceiver] {
         if classic || playerCount <= 2 { return [.next] }
-        if black { return [.next, .prev, .all] }
         return playerCount == 4 ? [.next, .prev, .opposite, .all] : [.next, .prev, .all]
     }
 
@@ -148,6 +148,37 @@ struct NineBallPenaltySettingsDialog: View {
         var next = draftRules
         patch(&next)
         draftRules = next.normalized
+    }
+
+    private var goldSettings: some View {
+        let points = draftRules.goldAmount(normalWin: normalWin)
+        let follow = NineBallPenaltyStrings.followSource(NineBallPointField.normalWin.title)
+        return VStack(alignment: .leading, spacing: 8) {
+            Toggle(NineBallPenaltyStrings.gold, isOn: $draftRules.blackGold)
+                .font(.system(size: 15, weight: .medium)).tint(Theme.primary)
+                .accessibilityIdentifier("nine_ball_penalty_gold_toggle")
+            if draftRules.blackGold {
+                HStack {
+                    Menu(draftRules.blackGoldLink == .fixed ? NineBallPenaltyStrings.fixed : follow) {
+                        Button(follow) { draftRules.blackGoldLink = .win }
+                        Button(NineBallPenaltyStrings.fixed) {
+                            draftRules.blackGoldValue = points
+                            draftRules.blackGoldLink = .fixed
+                        }
+                    }.font(.system(size: 13)).foregroundStyle(Theme.primary)
+                    Spacer()
+                    Stepper(String(points), value: Binding(get: { points }, set: { value in
+                        draftRules.blackGoldLink = .fixed
+                        draftRules.blackGoldValue = value
+                    }), in: 1...99).fixedSize()
+                }
+                if playerCount > 2 {
+                    receiverRow(black: true, selection: draftRules.shotReceiver(gold: true, count: playerCount), gold: true) {
+                        draftRules.blackGoldReceiver = $0
+                    }
+                }
+            }
+        }
     }
 
     private func sourcePicker() -> some View {
@@ -228,7 +259,7 @@ struct NineBallPenaltySettingsDialog: View {
         }
     }
 
-    private func receiverRow(black: Bool, selection: NineBallPenaltyReceiver, set: @escaping (NineBallPenaltyReceiver) -> Void) -> some View {
+    private func receiverRow(black: Bool, selection: NineBallPenaltyReceiver, gold: Bool = false, set: @escaping (NineBallPenaltyReceiver) -> Void) -> some View {
         HStack(spacing: 6) {
             ForEach(receivers(black: black), id: \.self) { option in
                 let selected = selection == option
@@ -247,7 +278,7 @@ struct NineBallPenaltySettingsDialog: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityIdentifier("nine_ball_penalty_\(black ? "black" : "custom")_to_\(option.rawValue)")
+                .accessibilityIdentifier("nine_ball_penalty_\(gold ? "gold" : black ? "black" : "custom")_to_\(option.rawValue)")
             }
         }
     }
@@ -328,6 +359,10 @@ struct NineBallPenaltySettingsDialog: View {
                                 update { $0.receiver = value }
                             }
                         }
+                    }
+                    if !classic {
+                        Divider()
+                        goldSettings
                     }
                     Divider()
                     HStack(spacing: 8) {

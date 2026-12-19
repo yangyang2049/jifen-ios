@@ -103,7 +103,7 @@
 "game_three_basketball" = "3x3 ବାସ୍କେଟବଲ୍";
 "linked_score_sport_archery" = "ତୀରନ୍ଦାଜ";
 "linked_score_sport_eight_ball" = "ଆଠ-ବଲ୍";
-"linked_score_sport_nine_ball" = "9-ବଲ୍ ଚେସ୍";
+"linked_score_sport_nine_ball" = "ପଏଣ୍ଟ ଚେଜ୍";
 "linked_score_sport_snooker" = "ସ୍ନୁକର";
 "linked_score_sport_shuttlecock" = "ଜିଆନଜି";
 "linked_score_sport_squash" = "ସ୍କ୍ୱାସ୍";
@@ -312,7 +312,7 @@
 "edit" = "ସଂପାଦନ କରନ୍ତୁ";
 "game_badminton_doubles" = "ବ୍ୟାଡମିଣ୍ଟନ୍ ଡବଲ୍ସ";
 "game_eight_ball" = "ଆଠ-ବଲ୍";
-"game_nine_ball" = "9-ବଲ୍ ଚେସ୍";
+"game_nine_ball" = "ପଏଣ୍ଟ ଚେଜ୍";
 "game_pickleball_doubles" = "ପିକଲେବଲ୍ ଡବଲ୍ସ";
 "game_pingpong_doubles" = "ଟେବୁଲ୍ ଟେନିସ୍ ଡବଲ୍ସ";
 "game_snooker" = "ସ୍ନୁକର";

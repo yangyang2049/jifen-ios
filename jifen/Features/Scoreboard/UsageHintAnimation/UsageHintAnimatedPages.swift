@@ -5,17 +5,18 @@ import SwiftUI
 enum UsageHintAnimatedPages {
     @MainActor
     static func pages(for descriptor: ScoreboardUsageHintDescriptor) -> [HintPage]? {
+        guard descriptor.poolGuide == nil else { return nil }
         let preferences = PreferencesManager.shared
         return pages(game: descriptor.gameType, doubleTap: preferences.scoreboardDoubleTapSubtractEnabled,
                      guardEnabled: preferences.scoreboardTouchGuardEnabled)
     }
 
     static func pages(game: ScoreCore.GameType, doubleTap: Bool, guardEnabled: Bool) -> [HintPage]? {
-        if game == .basketball { return basketball }
+        if game == .basketball || game == .threeBasketball { return basketball(game) }
         guard [.badminton, .badmintonDoubles, .pingpong, .pingpongDoubles,
-               .football, .billiards, .eightBall].contains(game) else { return nil }
+               .football, .football5v5, .billiards, .eightBall].contains(game) else { return nil }
         let rack = game == .eightBall
-        let football = game == .football
+        let football = game == .football || game == .football5v5
         let ping = game == .pingpong || game == .pingpongDoubles
         let badminton = game == .badminton || game == .badmintonDoubles
         let low = rack || football
@@ -23,7 +24,7 @@ enum UsageHintAnimatedPages {
         case .badminton: "hint_score_badminton"
         case .pingpong: "hint_score_pingpong"
         case .badmintonDoubles, .pingpongDoubles: "hint_score_doubles"
-        case .football: "hint_score_goal"
+        case .football, .football5v5: "hint_score_goal"
         case .eightBall: "hint_score_rack"
         default: "hint_score_billiards"
         }
@@ -57,7 +58,7 @@ enum UsageHintAnimatedPages {
         }
         if guardEnabled {
             list.append(page("hint_guard", "scoreboard_usage_hint_touch_guard", 1, 1, [
-                tap(1.55, 0.75, 0.5, .setScoreRight(2)), HintBeat(action: .setServeRight, at: 1.55)
+                tap(0.65, 0.555, 0.29), tap(1.8, 0.75, 0.5, .setScoreRight(2)), HintBeat(action: .setServeRight, at: 1.8)
             ], duration: 3.15))
         }
         if game == .pingpongDoubles {
@@ -96,9 +97,17 @@ enum UsageHintAnimatedPages {
                              ping ? 10 : 20, ping ? 10 : 18, beats,
                              sets: ping ? 2 : 1, point: !ping, duration: finalTime + 2.4))
         }
-        if football {
+        if game == .football {
             list.append(page("hint_football_clock", "hint_football_clock_body", 1, 1, [
-                tap(1.2, 0.5, 0.18), tap(2.6, 0.5, 0.18)
+                tap(1.2, 0.5, 0.105), tap(2.5, 0.5, 0.105), tap(3.7, 0.94, 0.87),
+                tap(4.9, 0.5, 0.5), tap(6.1, 0.56, 0.6), tap(7.2, 0.74, 0.28)
+            ], duration: 10))
+        } else if game == .football5v5 {
+            list.append(page("hint_futsal_clock", "hint_futsal_clock_body", 0, 0, [
+                tap(1.5, 0.5, 0.105), tap(4.75, 0.5, 0.105), tap(7.1, 0.5, 0.105)
+            ], duration: 9))
+            list.append(page("hint_signals", "hint_signals_body", 1, 1, [
+                tap(1.5, 0.325, 0.105), tap(4.1, 0.675, 0.105)
             ], duration: 6.5))
         }
         if rack {
@@ -122,20 +131,53 @@ enum UsageHintAnimatedPages {
                  rippleAt: end, then: [HintBeat(action: action, at: end)])
     }
 
-    private static var basketball: [HintPage] {
-        func page(_ key: String, _ beats: [HintBeat]) -> HintPage {
-            let title = "hint_basket_" + key
-            return HintPage(titleKey: title, captionKey: title + "_body", animation: HintAnimation(
-                initialLeft: 40, initialRight: 38, beats: beats, duration: (beats.last?.rippleAt ?? beats.last?.time ?? 0) + 2,
-                game: .basketball, scene: title))
+    private static func basketball(_ game: ScoreCore.GameType) -> [HintPage] {
+        let three = game == .threeBasketball
+        let left = three ? 12 : 40
+        let right = three ? 10 : 38
+        let play = BasketballHintLayout.play(three)
+        func cue(_ t: Double, _ point: HintNormalizedPoint, _ action: HintAction? = nil) -> HintBeat {
+            tap(t, point.x, point.y, action)
         }
+        func score(_ t: Double, _ isLeft: Bool, _ points: Int, _ action: HintAction) -> HintBeat {
+            cue(t, BasketballHintLayout.score(isLeft, points, three), action)
+        }
+        func page(_ title: String, _ beats: [HintBeat], caption: String? = nil) -> HintPage {
+            HintPage(titleKey: title, captionKey: caption ?? title + "_body", animation: HintAnimation(
+                initialLeft: left, initialRight: right, beats: beats,
+                duration: (beats.last?.rippleAt ?? beats.last?.time ?? 0) + 2, game: game, scene: title))
+        }
+        var points = [score(0.9, true, 1, .setScoreLeft(left + 1)),
+                      score(2.35, false, 2, .setScoreRight(right + 2))]
+        if !three { points.append(score(3.8, true, 3, .setScoreLeft(left + 4))) }
+        points.append(swipe(5.55, 0.36, 0.45, 0.08, 0.45, three ? .undoScoreRight(right) : .undoScoreLeft(left + 1)))
+        let foul = BasketballHintLayout.foul
+        let timeout = BasketballHintLayout.timeout
+        var resets = [cue(1.2, BasketballHintLayout.reset(three ? 12 : 14))]
+        if !three { resets.append(cue(3, BasketballHintLayout.reset(24))) }
         return [
-            page("clock", [tap(0.9, 0.5, 0.54), tap(3.5, 0.5, 0.54)]),
-            page("score", [tap(0.9, 0.08, 0.65, .setScoreLeft(41)), tap(2.35, 0.81, 0.65, .setScoreRight(40)),
-                           tap(3.8, 0.32, 0.65, .setScoreLeft(44)), swipe(5.55, 0.36, 0.35, 0.08, 0.35, .undoScoreLeft(41))]),
-            page("foul", [tap(1.6, 0.19, 0.12), HintBeat(at: 2.85, gesture: .tap(at: .init(0.19, 0.12)), rippleAt: 3.65)]),
-            page("timeout", [tap(0.9, 0.19, 0.87), tap(2.2, 0.5, 0.5), tap(4.65, 0.5, 0.54)]),
-            page("whistle", [tap(2.25, 0.93, 0.88)])
+            page("hint_basket_clock", [cue(0.9, play), cue(3.5, play)]),
+            page("hint_basket_score", points, caption: three ? "hint_basket_three_score_body" : nil),
+            page("hint_basket_foul", [cue(1.6, foul), HintBeat(at: 2.8, gesture: .tap(at: foul), rippleAt: 3.65)],
+                 caption: three ? "hint_basket_three_foul_body" : nil),
+            page("hint_basket_timeout", [cue(0.9, timeout), cue(2.2, timeout), cue(4.65, play)]),
+            page("hint_signals", [cue(0.9, BasketballHintLayout.buzzer), cue(2.45, BasketballHintLayout.whistle), cue(4.65, play)]),
+            page("hint_basket_shot", resets, caption: three ? "hint_basket_shot_12_body" : "hint_basket_shot_14_24_body")
         ]
+    }
+}
+
+// The controls and their gesture cues share the same normalized locations.
+nonisolated enum BasketballHintLayout {
+    static let buzzer = HintNormalizedPoint(0.341, 0.878)
+    static let whistle = HintNormalizedPoint(0.659, 0.878)
+    static let timeout = HintNormalizedPoint(0.198, 0.878)
+    static let foul = HintNormalizedPoint(0.194, 0.757)
+    static func play(_ three: Bool) -> HintNormalizedPoint { .init(0.5, three ? 0.48 : 0.50) }
+    static func score(_ left: Bool, _ points: Int, _ three: Bool) -> HintNormalizedPoint {
+        .init(left ? 0.071 : 0.929, 0.5 + (Double(points) - (three ? 1.5 : 2)) * 0.161)
+    }
+    static func reset(_ seconds: Int) -> HintNormalizedPoint {
+        .init(seconds == 12 ? 0.5 : seconds == 14 ? 0.4615 : 0.5385, 0.9)
     }
 }

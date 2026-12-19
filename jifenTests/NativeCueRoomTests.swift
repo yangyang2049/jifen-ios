@@ -75,6 +75,22 @@ final class NativeCueRoomTests: XCTestCase {
         XCTAssertEqual(snapshot["labels"]?["resetRevision"]?.roomInt, 4)
     }
 
+    func testNineBallSettlementReplaysAsFinishWithoutClaimingEarlyExit() throws {
+        let rules = NineBallRoomRules()
+        let seed = try XCTUnwrap(fixture("nineBallTransfer")["seed"]?.objectValue)
+        let scored = try XCTUnwrap(rules.apply(.nineBallPenalty(seat: 2, amount: 2, receiver: "all",
+            blackNine: false, name: nil), to: seed, at: 100))
+        for (operation, early) in [("settle_match", false), ("finish", true)] {
+            let final = try XCTUnwrap(rules.apply(.sport(operation, 0, 0), to: scored, at: 200))
+            XCTAssertEqual(final["native"]?["labels"]?["manualEnd"], .bool(true))
+            XCTAssertEqual(final["earlyFinishManually"], .bool(early))
+            XCTAssertEqual(final["native"]?["session"]?["status"], .string("FINISHED"))
+            XCTAssertEqual(rules.project(final)?.manualEnd, early)
+            XCTAssertEqual(rules.project(final)?.scores, rules.project(scored)?.scores)
+            XCTAssertNil(rules.apply(.sport(operation, 0, 0), to: final, at: 300))
+        }
+    }
+
     func testNineBallAcceptsLegacyAndCurrentAndroidRoomEnvelopes() throws {
         let rules = NineBallRoomRules()
         let foul = try XCTUnwrap(NineBallChaseKind.allCases.firstIndex(of: .foul))
@@ -417,6 +433,17 @@ final class NativeCueRoomTests: XCTestCase {
         let nextProjection = try XCTUnwrap(rules.project(next))
         XCTAssertFalse(nextProjection.finished)
         XCTAssertEqual(nextProjection.sport["currentSet"], .integer(2))
+        XCTAssertEqual(nextProjection.sets, [1, 0])
+        let played = try XCTUnwrap(rules.apply(.sport("settle", 1, 2), to: next, at: 161))
+        for (award, expected) in [(0, [1, 0]), (1, [1, 1])] {
+            let end = try XCTUnwrap(rules.apply(.sport("finish", 0, award), to: played, at: 170))
+            let projection = try XCTUnwrap(rules.project(end))
+            XCTAssertEqual(projection.sport["currentSet"], .integer(2))
+            XCTAssertEqual(projection.scores, expected)
+            XCTAssertEqual(projection.sets, expected)
+            XCTAssertEqual(RoomCardProgress.read(end)?.cardRounds?.last?.right, 4)
+            XCTAssertNil(rules.apply(.sport("next_game", 0, 0), to: end, at: 180))
+        }
 
         let finished = try XCTUnwrap(rules.apply(.sport("finish", 0, 1), to: settled, at: 160))
         XCTAssertEqual(finished["game"]?["status"], .string("FINISHED"))

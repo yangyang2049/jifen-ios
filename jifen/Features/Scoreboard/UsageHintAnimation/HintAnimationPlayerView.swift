@@ -9,6 +9,7 @@ struct RallyMiniScoreboard: View {
     let leftName: String
     let rightName: String
     let showSets: Bool
+    let showClock: Bool
     let guardEnabled: Bool
 
     private var palette: ScoreboardPalette { ScoreboardTheme.defaultTheme.palette }
@@ -34,13 +35,14 @@ struct RallyMiniScoreboard: View {
         let bumpTime = isLeft ? state.bumpLeftTime : state.bumpRightTime
         let undoElapsed = time - undoTime
         return VStack(spacing: 0) {
+            if showClock { Spacer().frame(height: unit * 0.12) }
             Text(name)
                 .font(.system(size: unit * 0.11, weight: .bold))
                 .foregroundStyle(palette.foreground)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .padding(.horizontal, 8)
-            Spacer().frame(height: unit * 0.06)
+            Spacer().frame(height: unit * (showClock ? 0.02 : 0.06))
             Text("\(score)")
                 .font(.system(size: unit * 0.38, weight: .bold))
                 .foregroundStyle(
@@ -53,9 +55,7 @@ struct RallyMiniScoreboard: View {
                 .lineLimit(1)
                 .scaleEffect(bumpScale(bumpTime: bumpTime))
                 .padding(.horizontal, 10)
-                .overlay {
-                    if guardEnabled { RoundedRectangle(cornerRadius: 8).stroke(.yellow, lineWidth: 2) }
-                }
+
             Spacer().frame(height: unit * 0.05)
             Text(showSets ? "\(sets)" : " ")
                 .font(.system(size: unit * 0.13, weight: .bold))
@@ -64,6 +64,7 @@ struct RallyMiniScoreboard: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(isLeft ? palette.left : palette.right)
+        .overlay { if guardEnabled { HintScoringArea() } }
     }
 
     private func bumpScale(bumpTime: Double) -> CGFloat {
@@ -128,8 +129,8 @@ struct HintAnimationPlayerView: View {
         let dy = min(max((CGFloat(0.5 - camera.focus.y) * size.height) * scale, -maxOffsetY), maxOffsetY)
         return ZStack {
             // 示例名字跟随应用语言：与记分板缺省名同源（选手A/选手B…），见 DefaultParticipantNames。
-            if animation.game == .basketball {
-                BasketballHintBoard(state: state, scene: animation.scene, time: time)
+            if animation.game == .basketball || animation.game == .threeBasketball {
+                BasketballHintBoard(state: state, animation: animation, time: time)
             } else if animation.game == .badmintonDoubles || animation.game == .pingpongDoubles {
                 let members = DefaultParticipantNames.doublesMembers
                 DoublesMiniScoreboard(
@@ -144,9 +145,10 @@ struct HintAnimationPlayerView: View {
                 let names = DefaultParticipantNames.resolve(for: GameType(scoreCoreGameType: animation.game) ?? .badminton)
                 RallyMiniScoreboard(state: state, time: time, leftName: names.left, rightName: names.right,
                                     showSets: animation.game == .pingpong || animation.game == .badminton,
+                                    showClock: animation.game == .football || animation.game == .football5v5,
                                     guardEnabled: animation.scene == "hint_guard")
-                if animation.game == .football {
-                    footballClock(height: size.height, time: time)
+                if animation.game == .football || animation.game == .football5v5 {
+                    FootballHintControls(animation: animation, time: time)
                 }
             }
             gestureLayer(time: time, size: size)
@@ -155,22 +157,9 @@ struct HintAnimationPlayerView: View {
         .offset(x: dx, y: dy)
     }
 
-    private func footballClock(height: CGFloat, time: Double) -> some View {
-        let demo = animation.scene == "hint_football_clock"
-        let paused = demo && time >= 1.2 && time < 2.6
-        let elapsed = (demo ? 2698 : 754) + Int(time - (demo ? min(1.4, max(0, time - 1.2)) : 0))
-        return HStack(spacing: 5) {
-            Image(systemName: paused ? "play.fill" : "pause.fill")
-            Text(String(format: "%02d:%02d", min(45, elapsed / 60), elapsed >= 2700 ? 0 : elapsed % 60))
-            if elapsed >= 2700 { Text(String(format: "+00:%02d", elapsed - 2700)).foregroundStyle(.yellow) }
-        }
-        .font(.system(size: height * 0.105, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
-        .padding(6).background(.black.opacity(0.85), in: Capsule())
-        .offset(y: -height * 0.32)
-    }
-
     private func gestureLayer(time: Double, size: CGSize) -> some View {
         ZStack(alignment: .topLeading) {
+            let diameter = min(30, size.height * 0.14)
             if let gesture = HintFrameResolver.gesture(for: animation, at: time) {
                 if let trail = gesture.trail {
                     ForEach(Array(trail.enumerated()), id: \.offset) { index, point in
@@ -187,20 +176,20 @@ struct HintAnimationPlayerView: View {
                 Circle()
                     .stroke(Color.white.opacity(0.9), lineWidth: 2)
                     .background(Circle().fill(Color.white.opacity(0.14)))
-                    .frame(width: 30, height: 30)
+                    .frame(width: diameter, height: diameter)
                     .offset(
-                        x: CGFloat(gesture.position.x) * size.width - 15,
-                        y: CGFloat(gesture.position.y) * size.height - 15
+                        x: CGFloat(gesture.position.x) * size.width - diameter / 2,
+                        y: CGFloat(gesture.position.y) * size.height - diameter / 2
                     )
             }
             ForEach(Array(HintFrameResolver.ripples(for: animation, at: time).enumerated()), id: \.offset) { _, ripple in
                 Circle()
                     .stroke(Color.white.opacity(0.85 * (1 - ripple.progress)), lineWidth: 2)
-                    .frame(width: 30, height: 30)
+                    .frame(width: diameter, height: diameter)
                     .scaleEffect(0.5 + 1.4 * CGFloat(ripple.progress))
                     .offset(
-                        x: CGFloat(ripple.position.x) * size.width - 15,
-                        y: CGFloat(ripple.position.y) * size.height - 15
+                        x: CGFloat(ripple.position.x) * size.width - diameter / 2,
+                        y: CGFloat(ripple.position.y) * size.height - diameter / 2
                     )
             }
         }
@@ -321,9 +310,7 @@ private struct DoublesMiniScoreboard: View {
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
                     .scaleEffect(bumpScale(bumpTime: bumpTime))
-                    .overlay {
-                        if guardEnabled { RoundedRectangle(cornerRadius: 8).stroke(.yellow, lineWidth: 2) }
-                    }
+
                 HStack {
                     if isLeft {
                         Spacer()
@@ -344,6 +331,7 @@ private struct DoublesMiniScoreboard: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(isLeft ? palette.left : palette.right)
+        .overlay { if guardEnabled { HintScoringArea() } }
     }
 
     private func seat(name: String, flash: Bool, unit: CGFloat) -> some View {
@@ -379,96 +367,14 @@ private struct DoublesMiniScoreboard: View {
     }
 }
 
-private struct BasketballHintBoard: View {
-    let state: HintFrameState
-    let scene: String
-    let time: Double
-
-    private var foul: Bool { scene == "hint_basket_foul" }
-    private var timeout: Bool { scene == "hint_basket_timeout" }
-    private var elapsed: Double {
-        switch scene {
-        case "hint_basket_clock": min(2.6, max(0, time - 0.9))
-        case "hint_basket_foul": min(1.6, time)
-        case "hint_basket_timeout": min(time, 2.2) + max(0, time - 4.65)
-        case "hint_basket_whistle": min(time, 2.25)
-        default: 0
-        }
-    }
-    private var running: Bool {
-        switch scene {
-        case "hint_basket_clock": (0.9..<3.5).contains(time)
-        case "hint_basket_foul": time < 1.6
-        case "hint_basket_timeout": time < 2.2 || time >= 4.65
-        case "hint_basket_whistle": time < 2.25
-        default: false
-        }
-    }
-    private var shot: Int {
-        switch scene {
-        case "hint_basket_score": time < 0.9 ? 18 : 24
-        case "hint_basket_foul": 14 - Int(elapsed)
-        case "hint_basket_timeout": 20 - Int(elapsed)
-        case "hint_basket_whistle": 16 - Int(elapsed)
-        default: 24 - Int(elapsed)
-        }
-    }
-
+private struct HintScoringArea: View {
     var body: some View {
         GeometryReader { proxy in
-            let h = proxy.size.height
-            let seconds = 240 - Int(elapsed)
-            let inTimeout = timeout && (2.2..<4.65).contains(time)
-            HStack(spacing: 0) {
-                half(left: true, h: h)
-                VStack(spacing: h * 0.035) {
-                    Text("Q2")
-                    Text(inTimeout ? String(format: "1:%02d", 40 - Int(time - 2.2)) :
-                         String(format: "%02d:%02d", seconds / 60, seconds % 60))
-                        .foregroundStyle(.yellow)
-                    Image(systemName: running ? "pause.circle.fill" : "play.circle.fill")
-                        .font(.system(size: h * 0.19))
-                    Text(String(shot)).foregroundStyle(.orange)
-                }
-                .font(.system(size: h * 0.112, weight: .bold)).monospacedDigit()
-                .frame(width: proxy.size.width * 0.22)
-                half(left: false, h: h)
-            }
-            .foregroundStyle(.white)
-            .overlay {
-                if timeout && (0.9..<2.2).contains(time) {
-                    Text("basketball_timeout_confirm").font(.system(size: h * 0.1, weight: .semibold))
-                        .foregroundStyle(.white).padding(10).background(Theme.primaryDark, in: Capsule())
-                }
-            }
+            let fraction = ScoreboardTouchGuard.allowedFraction
+            RoundedRectangle(cornerRadius: 7)
+                .strokeBorder(.yellow, lineWidth: 1.5)
+                .frame(width: proxy.size.width * fraction, height: proxy.size.height * fraction)
+                .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
         }
-    }
-
-    private func half(left: Bool, h: CGFloat) -> some View {
-        let bonus = left && foul && (1.6..<3.65).contains(time)
-        let count = left && foul ? (bonus ? 5 : 4) : 2
-        return VStack(spacing: 0) {
-            HStack(spacing: 3) {
-                Text(bonus ? "BONUS" : NSLocalizedString("basketball_fouls", comment: ""))
-                ForEach(0..<5, id: \.self) { i in
-                    Circle().fill(i < count ? Color.yellow : Color.white.opacity(0.26)).frame(width: h * 0.046)
-                }
-            }.frame(height: h * 0.2)
-            Text(String(left ? state.left : state.right))
-                .font(.system(size: h * 0.34, weight: .bold)).monospacedDigit().frame(height: h * 0.34)
-            HStack(spacing: 0) {
-                ForEach(1...3, id: \.self) { n in
-                    Text("+\(n)").font(.system(size: h * 0.115, weight: .bold)).frame(maxWidth: .infinity)
-                }
-            }.frame(height: h * 0.22).background(.black.opacity(0.18))
-            HStack {
-                Text("basketball_timeout")
-                Text(left && timeout && time >= 2.2 ? "1" : "2")
-                if !left { Image("icon_3d_whistle").resizable().scaledToFit().frame(width: h * 0.18) }
-            }.frame(height: h * 0.24)
-        }
-        .font(.system(size: h * 0.078, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.55)
-        .frame(maxWidth: .infinity)
-        .background(left ? ScoreboardTheme.defaultTheme.palette.left : ScoreboardTheme.defaultTheme.palette.right)
     }
 }

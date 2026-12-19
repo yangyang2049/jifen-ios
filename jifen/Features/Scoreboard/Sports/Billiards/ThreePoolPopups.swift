@@ -50,7 +50,7 @@ private struct ThreePoolPopupBackdrop<Content: View, Actions: View>: View {
                 .padding(.vertical, inset)
                 .padding(.horizontal, 16)
                 .frame(maxWidth: maxWidth)
-                .background(ThreePoolPalette.dark)
+                .background(ThreePoolPalette.surface)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .padding(.horizontal, 16)
             }
@@ -403,7 +403,7 @@ private struct ThreePoolFoulDeductBar: View {
                 segment(poolText("trio_foul_one", "扣 1 分"), selected: deducted, id: "trio_foul_one") { onSelect(true) }
             }
             .padding(2)
-            .background(Color(hex: "3A3A3C"))
+            .background(ThreePoolPalette.surface)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .padding(.leading, 14)
@@ -600,10 +600,22 @@ struct ThreePoolConfirmEightPopup: View {
 
 struct ThreePoolEightPopup: View {
     let playerName: String
-    let canPriority: Bool
+    let rack: ThreeRack
     let hint: String
     let onCancel: () -> Void
-    let onPick: (_ priority: Bool) -> Void
+    let onConfirm: (_ priority: Bool) -> Void
+
+    @State private var preferPriority = true
+
+    private var prioritySelected: Bool {
+        rack.canRecordPriorityEight && preferPriority
+    }
+
+    private var confirmLabel: String {
+        let delta = (prioritySelected ? 2 : 1) + rack.clearanceBonus
+        return poolTextFormat("trio_confirm_black", "确认 +%1$d · 本局 %2$d 分",
+                              delta, rack.scores[rack.active] + delta)
+    }
 
     var body: some View {
         ThreePoolPopupBackdrop(onTapOutside: onCancel) {
@@ -614,30 +626,70 @@ struct ThreePoolEightPopup: View {
                 Text(playerName)
                     .font(.system(size: 15))
                     .foregroundStyle(ThreePoolPalette.green)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 Text(hint)
                     .font(.system(size: 13))
                     .foregroundStyle(ThreePoolPalette.light)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
                 HStack(spacing: 10) {
-                    ThreePoolPopupButton(
-                        label: poolText("trio_early", "优先进黑八 +2"),
-                        primary: true,
-                        enabled: canPriority,
-                        id: "trio_eight_priority"
-                    ) {
-                        onPick(true)
-                    }
-                    ThreePoolPopupButton(
-                        label: poolText("trio_late", "轮换进黑八 +1"),
-                        primary: !canPriority,
-                        id: "trio_eight_rotation"
-                    ) {
-                        onPick(false)
-                    }
+                    eightOption(priority: true)
+                    eightOption(priority: false)
                 }
+                if rack.clearanceBonus > 0 {
+                    Text(rack.clearanceKind == "first"
+                         ? poolTextFormat("trio_run_out", "一杆清台 +%1$d", rack.clearanceBonus)
+                         : poolTextFormat("trio_take_over", "接续清 +%1$d", rack.clearanceBonus))
+                        .font(.system(size: 13))
+                        .foregroundStyle(ThreePoolPalette.light)
+                        .multilineTextAlignment(.center)
+                }
+            }
+        } actions: {
+            ThreePoolWeightedRow(weights: [1, 2], spacing: 10) {
                 ThreePoolPopupButton(label: poolText("cancel", "取消"), id: "trio_eight_close", action: onCancel)
+                ThreePoolPopupButton(label: confirmLabel, primary: true, id: "trio_confirm_black") {
+                    onConfirm(prioritySelected)
+                }
             }
         }
+    }
+
+    private func eightOption(priority: Bool) -> some View {
+        let label = priority ? poolText("trio_early", "优先进黑八 +2") : poolText("trio_late", "轮换进黑八 +1")
+        // 战绩也使用同一条完整文案，仅在按钮中拆出分数。
+        let scoreRange = label.range(of: #"\+\d+$"#, options: .regularExpression)
+        let title = scoreRange.map { label[..<$0.lowerBound].trimmingCharacters(in: .whitespaces) } ?? label
+        let selected = priority == prioritySelected
+        let enabled = !priority || rack.canRecordPriorityEight
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return Button {
+            if !selected { VibrationManager.shared.vibrateSelection() }
+            preferPriority = priority
+        } label: {
+            VStack(spacing: 4) {
+                Text(title)
+                    .font(.system(size: 15, weight: selected ? .bold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if let scoreRange {
+                    Text(String(label[scoreRange]))
+                        .font(.system(size: 22, weight: .bold).monospacedDigit())
+                }
+            }
+            .foregroundStyle(selected ? ThreePoolPalette.green : Color.white.opacity(0.9))
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 76)
+            .background(selected ? ThreePoolPalette.selectionFill : ThreePoolPalette.inset, in: shape)
+            .overlay(shape.strokeBorder(selected ? ThreePoolPalette.green : .clear, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.45)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityLabel(Text(label))
+        .accessibilityIdentifier(priority ? "trio_eight_priority" : "trio_eight_rotation")
     }
 }
 

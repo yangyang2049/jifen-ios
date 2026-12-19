@@ -175,33 +175,107 @@ extension View {
 
 struct RoomSeriesChoiceView: View {
     @ObservedObject var room: NativeRoomProjectBridge
+    @Binding var manualEnd: Bool
+    @State private var choiceSize = CGSize.zero
+    @State private var blockingLateTap = false
+
+    init(room: NativeRoomProjectBridge, manualEnd: Binding<Bool> = .constant(false)) {
+        self.room = room
+        _manualEnd = manualEnd
+    }
 
     var body: some View {
         if let adapter = room.adapter as? NativeSpecialtyAdapter,
            let root = adapter.data(room.projected),
-           let view = adapter.rules.project(root),
-           view.controls.contains(where: { $0.action == .sport("next_game", 0, 0) }) {
-            let number = (root["cardSeries"]?["cardRounds"]?.arrayValue?.count
-                ?? root["cardSeries"]?["unoGames"]?.arrayValue?.count ?? 0) + 1
-            VStack(spacing: 12) {
-                Text(String(format: NSLocalizedString("card_series_ended_format", comment: ""), number))
-                    .font(.headline)
-                if !room.readOnly {
-                    HStack {
-                        ForEach(view.controls) { control in
-                            Button(control.label) {
-                                if room.submitSpecialty(control.action) {
-                                    VibrationManager.shared.vibrateMedium()
+           let view = adapter.rules.project(root) {
+            let frame = room.projected
+            let completed = root["cardSeries"]?["cardRounds"]?.arrayValue?.count
+                ?? root["cardSeries"]?["unoGames"]?.arrayValue?.count ?? 0
+            let pending = view.controls.contains { $0.action == .sport("next_game", 0, 0) }
+            ZStack {
+                if pending {
+                    Theme.scoreboardDialogScrim.ignoresSafeArea().onTapGesture {}
+                    VStack(spacing: 12) {
+                        Text(String(format: NSLocalizedString("card_series_ended_format", comment: ""), completed + 1))
+                            .font(.headline)
+                        if !room.readOnly {
+                            HStack {
+                                ForEach(view.controls) { control in
+                                    Button(control.label) {
+                                        if room.submitSpecialty(control.action, from: frame) {
+                                            VibrationManager.shared.vibrateMedium()
+                                        }
+                                    }
+                                    .buttonStyle(.borderedProminent)
                                 }
                             }
-                            .buttonStyle(.borderedProminent)
                         }
                     }
+                    .padding(20)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { choiceSize = $0 }
+                } else if manualEnd, !room.readOnly, !view.finished, let rules = adapter.rules as? CardRoomRules {
+                    finishDialog(rules, root: root, view: view, frame: frame)
+                } else if let sets = view.sets, sets.count == 2, let number = view.sport["currentSet"]?.intValue {
+                    HStack(spacing: 12) {
+                        Text(String(sets[0])).bold()
+                        Text(String(format: NSLocalizedString("card_series_round_format", comment: ""), number))
+                        Text(String(sets[1])).bold()
+                    }
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 7)
+                    .background(.black.opacity(0.55), in: Capsule())
+                    .padding(.top, root["settings"]?["showMatchTime"]?.boolValue == true ? 52 : 12)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("room_card_series_score")
+                }
+                if blockingLateTap, !pending {
+                    // Absorb a single late tap only where the dismissed dialog was.
+                    Color.clear
+                        .frame(width: choiceSize.width, height: choiceSize.height)
+                        .contentShape(Rectangle())
+                        .onTapGesture { blockingLateTap = false }
+                        .accessibilityHidden(true)
                 }
             }
-            .padding(20)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+            .onChange(of: frame) { _, _ in manualEnd = false }
+            .onChange(of: pending) { wasPending, isPending in
+                // A peer can dismiss the dialog while this device is still tapping Next.
+                blockingLateTap = wasPending && !isPending && !view.finished && !room.readOnly
+            }
+            .task(id: blockingLateTap) {
+                guard blockingLateTap else { return }
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                blockingLateTap = false
+            }
         }
+    }
+
+    private func finishDialog(_ rules: CardRoomRules, root: RoomFields, view: SpecialtyProjection,
+                              frame: CoScoreProjectState) -> some View {
+        let rounds = rules.roomRounds(root, view: view)
+        let awarded = rules.roomRounds(root, view: view, award: true)
+        let wins = CardSeriesRules.wins(rounds)
+        let awardWins = CardSeriesRules.wins(awarded)
+        let leader = wins.left != awardWins.left ? view.names[0] : wins.right != awardWins.right ? view.names[1] : ""
+        let left = view.sport["leftDisplayScore"]?.stringValue ?? String(view.scores[0])
+        let right = view.sport["rightDisplayScore"]?.stringValue ?? String(view.scores[1])
+        return CardSeriesRoundDialog(
+            title: NSLocalizedString("card_series_end", comment: ""),
+            passed: false, empty: rounds.isEmpty, undoable: false,
+            ranks: "\(view.names[0]) \(left) · \(view.names[1]) \(right)", leader: leader,
+            showWins: rounds.count > 1, winLine: "\(wins.left) - \(wins.right)",
+            agreedLine: "\(awardWins.left) - \(awardWins.right)",
+            onNext: {}, onKeep: { manualEnd = false }, onUndo: {},
+            onFinish: { award in
+                if room.submitSpecialty(.sport("finish", 0, award ? 1 : 0), from: frame) {
+                    manualEnd = false
+                }
+            },
+            onCancel: { manualEnd = false }
+        )
     }
 }
 

@@ -109,6 +109,17 @@ enum WeekendMembershipCampaign {
             RevenueCatMembership.logger.info("Weekend membership offering is disabled or outside its configured window.")
             return nil
         }
+        if mode == .appStore {
+            // RevenueCat can cache an offering across a storefront or price change.
+            guard let item = offering.lifetime?.storeProduct, let product = item.sk2Product,
+                  item.currencyCode == product.priceFormatStyle.currencyCode,
+                  item.price == product.price,
+                  item.localizedPriceString == product.displayPrice,
+                  try await MembershipStoreQuote.currentProduct(matching: product) != nil else {
+                RevenueCatMembership.logger.notice("Weekend membership has no matching App Store quote.")
+                return nil
+            }
+        }
         return offering
     }
 
@@ -145,18 +156,17 @@ struct WeekendMembershipEntry: View {
 
     private var hasLifetime: Bool {
         let membership = session.user?.membership
-        let cycle = membership?.billingCycle.lowercased()
-        let hasAccountLifetime = membership?.isActive == true
-            && ["lifetime", "permanent", "permant"].contains(cycle ?? "")
+        let hasAccountLifetime = membership?.isActive == true && membership?.isLifetime == true
         return hasAccountLifetime || (manager.hasLocalEntitlement && manager.localEntitlementExpirationDate == nil)
     }
 
     private var canOffer: Bool {
         guard isHomeVisible, !shareInvitePresented, session.state != .restoring else { return false }
         if WeekendMembershipCampaign.isManualPreview { return true }
-        return AppStore.canMakePayments && !purchaseIsInProgress
-            && WeekendMembershipCampaign.isReturningLaunch && hasPlayed && !hasLifetime
+        return session.canReceiveMembershipOffer && AppStore.canMakePayments && !purchaseIsInProgress
+            && WeekendMembershipCampaign.isReturningLaunch && hasPlayed
             && WeekendMembershipCampaign.usesSimplifiedChinese
+            && !NewYearLifetimeOffer.isWithinWindow(at: WeekendMembershipCampaign.now)
             && WeekendMembershipCampaign.canPresent(at: WeekendMembershipCampaign.now)
     }
 
@@ -209,6 +219,7 @@ struct WeekendMembershipEntry: View {
         }
         .task(id: canOffer) {
             guard canOffer, presentedPaywall == nil else { return }
+            let account = session.user?.id
             if !WeekendMembershipCampaign.isPreview {
                 await manager.refreshLocalEntitlement()
                 guard canOffer, !Task.isCancelled else { return }
@@ -224,6 +235,16 @@ struct WeekendMembershipEntry: View {
                 }
                 #endif
                 guard let next else { return }
+                if !WeekendMembershipCampaign.isPreview {
+                    if session.isAuthenticated {
+                        guard await session.reloadProfile() else { return }
+                    }
+                    guard MembershipStoreQuote.isMainlandPromotion(
+                        storefront: await StoreKit.Storefront.current?.countryCode,
+                        currency: next.lifetime?.storeProduct.currencyCode
+                    ) else { return }
+                }
+                guard !Task.isCancelled, canOffer, session.user?.id == account else { return }
                 let now = WeekendMembershipCampaign.now
                 guard WeekendMembershipCampaign.isAvailable(next, at: now),
                       WeekendMembershipCampaign.reservePresentation(at: now) else { return }
@@ -236,6 +257,15 @@ struct WeekendMembershipEntry: View {
                 previewOffering = nil
                 previewMessage = "周末会员预览加载失败，请检查网络和 RevenueCat 配置。"
                 #endif
+            }
+        }
+        .onChange(of: session.canReceiveMembershipOffer) { _, eligible in
+            if !eligible && !WeekendMembershipCampaign.isManualPreview { presentedPaywall = nil }
+        }
+        .onChange(of: session.user?.id) { _, _ in presentedPaywall = nil }
+        .task {
+            for await _ in StoreKit.Storefront.updates {
+                presentedPaywall = nil
             }
         }
         .sheet(item: $presentedPaywall, onDismiss: { isPresenting = false }) { paywall in
@@ -349,7 +379,11 @@ struct WeekendMembershipEntry: View {
         guard WeekendMembershipCampaign.isAvailable(offering, at: WeekendMembershipCampaign.now),
               package.storeProduct.productIdentifier == StoreKitPurchaseManager.lifetimeProductID,
               let product = package.storeProduct.sk2Product,
-              !hasLifetime,
+              MembershipStoreQuote.isMainlandPromotion(
+                storefront: await StoreKit.Storefront.current?.countryCode, currency: package.storeProduct.currencyCode
+              ),
+              session.canReceiveMembershipOffer,
+              !NewYearLifetimeOffer.isWithinWindow(at: WeekendMembershipCampaign.now),
               manager.state != .pending
         else { return (false, CampaignPurchaseError.unavailable) }
         await manager.purchase(product)

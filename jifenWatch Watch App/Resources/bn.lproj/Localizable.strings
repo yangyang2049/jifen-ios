@@ -103,7 +103,7 @@
 "game_three_basketball" = "3x3 বাস্কেটবল";
 "linked_score_sport_archery" = "তীরন্দাজি";
 "linked_score_sport_eight_ball" = "আট-বল";
-"linked_score_sport_nine_ball" = "9-বল চেজ";
+"linked_score_sport_nine_ball" = "পয়েন্ট চেজ";
 "linked_score_sport_snooker" = "স্নুকার";
 "linked_score_sport_shuttlecock" = "জিয়ানজি";
 "linked_score_sport_squash" = "স্কোয়াশ";
@@ -312,7 +312,7 @@
 "edit" = "সম্পাদনা করুন";
 "game_badminton_doubles" = "ব্যাডমিন্টন ডাবলস";
 "game_eight_ball" = "আট-বল";
-"game_nine_ball" = "9-বল চেজ";
+"game_nine_ball" = "পয়েন্ট চেজ";
 "game_pickleball_doubles" = "পিকলবল ডাবলস";
 "game_pingpong_doubles" = "টেবিল টেনিস ডাবলস";
 "game_snooker" = "স্নুকার";

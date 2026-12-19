@@ -44,18 +44,55 @@ enum ScoreboardUsageHintHelper {
 }
 
 struct ScoreboardUsageHintDescriptor: Equatable, Hashable, Identifiable {
+    enum PoolGuide: String, CaseIterable {
+        case rotation, suits, five, randomFive = "random_five"
+        case classic, shots, tournament
+
+        var game: ScoreCore.GameType {
+            switch self {
+            case .rotation, .suits, .five, .randomFive: .eightBall
+            case .classic, .shots, .tournament: .nineBall
+            }
+        }
+
+        static func eight(_ mode: ThreePoolMode, rules: ThreeEightRules) -> Self? {
+            switch mode {
+            case .race: nil
+            case .rotation: .rotation
+            case .three: rules.five ? (rules.randomGroups ? .randomFive : .five) : .suits
+            }
+        }
+
+        static func nine(version: Int, config: NineBallChaseConfig, hasTable: Bool) -> Self? {
+            if version == 1 { return .classic }
+            if version == 3 && config.ruleFamily == .tournament { return .tournament }
+            return hasTable ? .shots : nil
+        }
+    }
+
     let gameType: ScoreCore.GameType
+    let poolGuide: PoolGuide?
 
-    var id: String { gameType.rawValue }
+    init(gameType: ScoreCore.GameType) {
+        self.gameType = gameType
+        self.poolGuide = nil
+    }
 
-    /// Singles and doubles are independent scoreboards for both copy and the
-    /// lifetime-only automatic presentation rule.
+    init(poolGuide: PoolGuide) {
+        self.gameType = poolGuide.game
+        self.poolGuide = poolGuide
+    }
+
+    var id: String { scoreboardPersistenceID }
+
+    // Keep existing race / score-only keys and give each different set of controls its own flag.
     var scoreboardPersistenceID: String {
-        gameType.rawValue
+        gameType.rawValue + (poolGuide.map { "_" + $0.rawValue } ?? "")
     }
 
     var localizationKey: String {
-        switch gameType {
+        if let poolGuide { return "hint_pool_" + poolGuide.rawValue }
+        return switch gameType {
         case .football: "scoreboard_usage_hint_football"
         case .football5v5: "scoreboard_usage_hint_football_5v5"
         case .basketball: "scoreboard_usage_hint_basketball"
@@ -80,7 +117,7 @@ struct ScoreboardUsageHintDescriptor: Equatable, Hashable, Identifiable {
         case .boxing: "scoreboard_usage_hint_boxing"
         case .billiards: "scoreboard_usage_hint_billiards"
         case .eightBall: "scoreboard_usage_hint_eight_ball"
-        case .nineBall: "scoreboard_usage_hint_nine_ball"
+        case .nineBall: "hint_pool_score"
         case .snooker: "scoreboard_usage_hint_snooker"
         case .guandan: "scoreboard_usage_hint_guandan"
         case .shengji: "scoreboard_usage_hint_shengji"
@@ -101,6 +138,8 @@ struct ScoreboardUsageHintDescriptor: Equatable, Hashable, Identifiable {
     /// 基础说明 + （双击减分开启且该项目支持时）双击说明 + （防误触开启时）防误触说明。
     var hintLineLocalizationKeys: [String] {
         var keys = [localizationKey]
+        // These boards have action panels rather than tap-to-increment score areas.
+        if poolGuide != nil || [.nineBall, .snooker, .basketballTraining].contains(gameType) { return keys }
         let preferences = PreferencesManager.shared
         if preferences.scoreboardDoubleTapSubtractEnabled,
            ScoreboardUsageHintHelper.supportsDoubleTapSubtract(gameType) {
@@ -127,13 +166,20 @@ struct ScoreboardUsageHintDescriptor: Equatable, Hashable, Identifiable {
         setup: SportsSetupResult?,
         exactGameType: ScoreCore.GameType? = nil
     ) -> ScoreboardUsageHintDescriptor? {
-        if let exactGameType {
-            return ScoreboardUsageHintDescriptor(gameType: exactGameType)
-        }
-        guard let resolved = gameType.scoreCoreGameType(
+        guard let resolved = exactGameType ?? gameType.scoreCoreGameType(
             isSingles: setup?.isSingles != false
-        ) else {
-            return nil
+        ) else { return nil }
+        if let setup {
+            if resolved == .eightBall,
+               let guide = PoolGuide.eight(setup.threePoolMode, rules: setup.threePoolThreeEightRules) {
+                return .init(poolGuide: guide)
+            }
+            if resolved == .nineBall,
+               case let .nineBall(_, config)? = setup.billiardsConfiguration(for: .nineBall),
+               let guide = PoolGuide.nine(version: setup.nineBallRuleVersion ?? 3, config: config,
+                                          hasTable: config.shotBallCount != nil && setup.linkedWatchSessionId == nil) {
+                return .init(poolGuide: guide)
+            }
         }
         return ScoreboardUsageHintDescriptor(gameType: resolved)
     }
@@ -157,7 +203,7 @@ struct ScoreboardUsageHintStore {
         }
 
         // Preserve the exact singles/doubles flag written by earlier builds.
-        return defaults.bool(forKey: Self.legacyKeyPrefix + descriptor.gameType.rawValue)
+        return defaults.bool(forKey: Self.legacyKeyPrefix + descriptor.scoreboardPersistenceID)
     }
 
     func markShown(_ descriptor: ScoreboardUsageHintDescriptor) {
@@ -202,7 +248,7 @@ enum ScoreboardUsageHintAutomaticPresentationPolicy {
 @MainActor
 @Observable
 final class ScoreboardUsageHintCoordinator {
-    let descriptor: ScoreboardUsageHintDescriptor
+    private(set) var descriptor: ScoreboardUsageHintDescriptor
     private let store: ScoreboardUsageHintStore
     private(set) var isPresented = false
     private static var didPrepareUITestState = false
@@ -220,6 +266,12 @@ final class ScoreboardUsageHintCoordinator {
     /// 展示时现读，避免 init 到展示之间被 UI 测试复位等操作弄脏。
     var alreadyShown: Bool {
         store.hasShown(descriptor)
+    }
+
+    // Resumed games can lack setup data. Use the restored board before showing its guide.
+    func usePoolGuide(_ guide: ScoreboardUsageHintDescriptor.PoolGuide?) {
+        guard guide != descriptor.poolGuide else { return }
+        descriptor = guide.map { .init(poolGuide: $0) } ?? .init(gameType: descriptor.gameType)
     }
 
     func presentAutomaticallyIfNeeded() {

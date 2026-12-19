@@ -170,3 +170,83 @@ import SessionCore
         #expect(!(await core.undo(actorId: "phone")) == false)
     }
 }
+
+@Test func trackedFoulKeepsTheLowestBallAndResolvesNineByPhase() throws {
+    let reducer = NineBallChaseReducer()
+    let rules = try #require(NineBallPenaltyRules.decode(jsonString: #"{"black":false}"#))
+    #expect(rules.blackGold && rules.goldAmount(normalWin: 6) == 6)
+    for count in 2...4 {
+        var state = NineBallChaseState(playerCount: count, playerPoints: [], playerCounts: [],
+            config: .init(penaltyRules: rules, shotBallCount: 9), finished: false, ruleVersion: 3,
+            table: NineBallShotTable(size: 9))
+        func foul(_ balls: [Int], gold: Bool = false, end: Bool = false) -> NineBallChaseIntent {
+            .shotTransfer(player: 0, kind: .foul, payer: nil, continuePlayer: nil, shotBalls: balls,
+                joinPrevious: false, penaltyAmount: 6, penaltyReceiver: count == 4 ? .opposite : .all,
+                penaltyName: nil, blackNine: false, overrideShotWin: false, roundNumber: 1,
+                breakerPlayer: 0, blackGold: gold, endRack: end)
+        }
+        #expect(!reducer.reduce(state: state, intent: foul([9], gold: true), at: 0).accepted)
+        state.table = state.table?.play(player: 0, balls: [1], changeTurn: false, countsAsShot: true)
+        let legacy = foul([2, 3])
+        let data = try JSONEncoder().encode(legacy)
+        #expect(try JSONDecoder().decode(NineBallChaseIntent.self, from: data) == legacy)
+        let both = reducer.reduce(state: state, intent: legacy, at: 1).state
+        #expect(both.table?.nineOrigin == 4)
+        var disabled = state
+        disabled.config.penaltyRules?.blackGold = false
+        #expect(!reducer.reduce(state: disabled, intent: foul([3, 9], gold: true), at: 1).accepted)
+        let single = reducer.reduce(state: disabled, intent: foul([3, 9]), at: 1).state
+        #expect(single.table?.owners[1] == -1 && single.table?.owners[2] == 0 && single.table?.owners[8] == -1)
+        #expect(single.currentShooter == 1)
+        let keep = reducer.reduce(state: state, intent: foul([2, 3, 9], gold: true), at: 2).state
+        #expect(keep.table?.owners[1] == 0 && keep.table?.owners[2] == 0 && keep.table?.owners[8] == -1)
+        #expect(keep.playerPoints[count == 4 ? 2 : 1] == 6)
+        let end = reducer.reduce(state: state, intent: foul([3, 9], gold: true, end: true), at: 3).state
+        #expect(end.roundNumber == 2 && end.breakerPlayer == 1 && end.table?.shots == 0)
+    }
+}
+
+@Test func openingAndLaterNinePenaltiesHaveIndependentAmountsAndRecipients() throws {
+    let rules = NineBallPenaltyRules.default
+    let custom = NineBallPenaltyRules(link: .fixed, value: 11, receiver: .next,
+        blackGoldLink: .fixed, blackGoldValue: 8, blackGoldReceiver: .opposite)
+    #expect(NineBallPenaltyRules.decode(jsonString: custom.jsonString) == custom)
+    #expect(custom.blackAmount(goldenNine: 7, normalWin: 3) == 11)
+    #expect(custom.goldAmount(normalWin: 3) == 8)
+    for count in 2...4 {
+        #expect(custom.shotReceiver(gold: false, count: count) == .next)
+        #expect(custom.shotReceiver(gold: true, count: count) == (count == 4 ? .opposite : .next))
+        var state = NineBallChaseState(playerCount: count, playerPoints: [], playerCounts: [],
+            config: .init(goldenNine: 7, normalWin: 3, penaltyRules: rules, shotBallCount: 9),
+            finished: false, ruleVersion: 3, table: NineBallShotTable(size: 9))
+        let reducer = NineBallChaseReducer()
+        func special(_ opening: Bool) -> NineBallChaseIntent {
+            .shotTransfer(player: 0, kind: .foul, payer: nil, continuePlayer: nil, shotBalls: [3, 9],
+                joinPrevious: false, penaltyAmount: opening
+                    ? rules.blackAmount(goldenNine: 7, normalWin: 3) : rules.goldAmount(normalWin: 3),
+                penaltyReceiver: rules.shotReceiver(gold: !opening, count: count), penaltyName: nil,
+                blackNine: opening, overrideShotWin: false, roundNumber: 1, breakerPlayer: 0,
+                blackGold: !opening, endRack: true)
+        }
+        let opening = reducer.reduce(state: state, intent: special(true), at: 1)
+        try #require(opening.accepted)
+        #expect(opening.state.playerPoints[0] == -7 * (count - 1))
+        #expect(opening.state.playerPoints[1..<count].allSatisfy { $0 == 7 })
+        state.config.penaltyRules?.black = false
+        #expect(!reducer.reduce(state: state, intent: special(true), at: 1).accepted)
+        let ordinary = NineBallChaseIntent.shotTransfer(player: 0, kind: .foul, payer: nil,
+            continuePlayer: nil, shotBalls: [3, 9], joinPrevious: false, penaltyAmount: 1,
+            penaltyReceiver: .next, penaltyName: nil, blackNine: false, overrideShotWin: false,
+            roundNumber: 1, breakerPlayer: 0)
+        let fallback = reducer.reduce(state: state, intent: ordinary, at: 1)
+        try #require(fallback.accepted)
+        #expect(fallback.state.playerPoints.prefix(2) == [-1, 1])
+        #expect(fallback.state.roundNumber == 1 && fallback.state.currentShooter == 1)
+        #expect(fallback.state.table?.owners[2] == 0 && fallback.state.table?.owners[8] == -1)
+        state.table = state.table?.play(player: 0, balls: [1], changeTurn: false, countsAsShot: true)
+        let later = reducer.reduce(state: state, intent: special(false), at: 2)
+        try #require(later.accepted)
+        #expect(later.state.playerPoints.prefix(2) == [-3, 3])
+        #expect(later.state.playerPoints.dropFirst(2).allSatisfy { $0 == 0 })
+    }
+}

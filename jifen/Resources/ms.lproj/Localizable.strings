@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Bola putih masuk poket / terkeluar dari meja";
-"npen_balls" = "Bola masuk poket";
+"npen_balls" = "Bola masuk poket / Bola terkeluar dari meja";
 "npen_reason_title" = "Jenis kesalahan (pilihan)";
 "npen_reason_break" = "Kesalahan pukulan pembukaan";
 "npen_reason_wrong" = "Bola yang salah";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Nama Pendua";
 "nine_ball_default_player_four" = "Pemain 4";
 "nine_ball_classic_setup_note" = "Mata penjaring bertambah, skor lawan kekal";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Pilih pemenang rak → +1\n🔄 Tukar pemain / Terus bermain → Rak seterusnya\n📋 Lihat rekod · ↩ Buat asal";
+"hint_pool_suits" = "🎱 Bola Masuk +1 → Penuh / Berjalur\n🔄 Tersasar / Faul\n⚫ 8 → +2 / +1 → Sahkan";
+"hint_pool_five" = "🎱 Bola Masuk → Pilih kumpulan\n🔄 Tersasar / Faul\n🏁 Kumpulan lima-bola · Peraturan penarafan";
+"hint_pool_random_five" = "🎱 Tekan salah satu bola anda untuk mencetak gol\n🔄 Tersasar / Faul → Kembalikan satu bola\n🏁 Kumpulan lima-bola · Peraturan penarafan";
+"hint_pool_score" = "👆 Pemain → Menang biasa / Emas Besar / Emas Kecil\n💰 + ↔ − → Sahkan\n🚩 Pemain → Foul\n↩️ Leret ke kiri atau gunakan Buat asal dahulu apabila kesilapan dilakukan";
+"hint_pool_classic" = "👆 Pemain → Menang biasa / Emas Besar / Emas Kecil\n➕ A + / B ±0\n🚩 Pemain → Foul\n↩️ Leret ke kiri atau gunakan Buat asal dahulu apabila kesilapan dilakukan";
+"hint_pool_tournament" = "👆 Pemain → Menang biasa / Emas Besar / Emas Kecil\n🚩 3 × Foul → Rack selesai\n🏁 Total\n↩️ Leret ke kiri atau gunakan Buat asal dahulu apabila kesilapan dilakukan";
+"hint_pool_shots" = "🎱 Tekan salah satu bola anda untuk mencetak gol\n🔄 Terlepas dan lalui pusingan / Foul\n🏁 9 → Menang biasa → Sahkan\n↩️ Buat asal";
+"hint_futsal_clock" = "Bola Sepak 5×5 · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Ketik jam untuk menjeda atau menyambung masa · 20:00.0 → 19:59.9";
+"hint_signals" = "Buzzer · Wisel";
+"hint_signals_body" = "Buzzer ▶ · Wisel ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Leret ke kiri untuk membuat asal";
+"hint_basket_three_foul_body" = "🚩 Ketik kawasan foul untuk menambah foul; tekan lama untuk mengeluarkan satu · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Tetapkan semula · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Tetapkan semula · 12 saat";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Tetapkan semula · 14 / 24 saat";
+
+"npen_black_gold" = "Hitam Emas";
+
+"npen_offtable_required" = "Pilih bola yang terkeluar dari meja";
+
+"npen_end_rack" = "Tamatkan rak selepas penalti";
+"nrec_penalty_destination" = "Penerima mata penalti";

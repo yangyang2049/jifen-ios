@@ -405,7 +405,7 @@ struct SnookerScoreboardView: View {
                     winner == .left ? leftName : rightName
                 ))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(BilliardsScoreboardPalette.secondaryText)
 
                 Text(String.localizedStringWithFormat(
                     NSLocalizedString("snooker_frame_result_frames", value: "局分 %d : %d", comment: ""),
@@ -413,7 +413,7 @@ struct SnookerScoreboardView: View {
                     state.rightFrames
                 ))
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(BilliardsScoreboardPalette.secondaryText)
 
                 Button {
                     VibrationManager.shared.vibrateMedium()
@@ -440,13 +440,14 @@ struct SnookerScoreboardView: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Theme.destructiveText)
+                .environment(\.colorScheme, .dark)
                 .disabled(linkScoringLocked)
                 .accessibilityIdentifier("snooker_finish_match_button")
             }
-            .foregroundStyle(.primary)
+            .foregroundStyle(Theme.scoreboardDialogTextPrimary)
             .padding(22)
             .frame(maxWidth: 420)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .padding(.horizontal, 24)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("snooker_frame_result_dialog")
@@ -815,7 +816,7 @@ struct SnookerScoreboardView: View {
         .padding(.vertical, verticalPadding)
         .background(
             Capsule()
-                .fill(Color.black.opacity(0.28))
+                .fill(BilliardsScoreboardPalette.dock)
         )
         .overlay {
             Capsule()

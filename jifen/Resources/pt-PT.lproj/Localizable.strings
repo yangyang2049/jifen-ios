@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Bola branca embolsada / fora da mesa";
-"npen_balls" = "Bolas embolsadas";
+"npen_balls" = "Bolas embolsadas / Bola fora da mesa";
 "npen_reason_title" = "Tipo de falta (opcional)";
 "npen_reason_break" = "Falta na tacada de abertura";
 "npen_reason_wrong" = "Bola errada";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Nomes duplicados";
 "nine_ball_default_player_four" = "Jogador 4";
 "nine_ball_classic_setup_note" = "Quem pontua soma pontos; a pontuação do adversário não muda";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Escolha o vencedor do rack → +1\n🔄 Trocar jogador / Continuar a jogar → Jogo seguinte\n📋 Ver registos · ↩ Desfazer";
+"hint_pool_suits" = "🎱 Encaçapada +1 → Lisas / Listradas\n🔄 Falhou / Falta\n⚫ 8 → +2 / +1 → Confirmar";
+"hint_pool_five" = "🎱 Encaçapada → Escolha um grupo\n🔄 Falhou / Falta\n🏁 Grupos de cinco bolas · Regra de classificação";
+"hint_pool_random_five" = "🎱 Toque em uma de suas bolas para marcar um pote\n🔄 Falhou / Falta → Retornar uma bola\n🏁 Grupos de cinco bolas · Regra de classificação";
+"hint_pool_score" = "👆 Jogador → Vitória normal / Grande Ouro / Ouro Pequeno\n💰 + ↔ − → Confirmar\n🚩 Jogador → Falta\n↩️ Se se enganar, deslize para a esquerda ou utilize primeiro Desfazer";
+"hint_pool_classic" = "👆 Jogador → Vitória normal / Grande Ouro / Ouro Pequeno\n➕ A + / B ±0\n🚩 Jogador → Falta\n↩️ Se se enganar, deslize para a esquerda ou utilize primeiro Desfazer";
+"hint_pool_tournament" = "👆 Jogador → Vitória normal / Grande Ouro / Ouro Pequeno\n🚩 3 × Falta → Rack completo\n🏁 Total\n↩️ Se se enganar, deslize para a esquerda ou utilize primeiro Desfazer";
+"hint_pool_shots" = "🎱 Toque em uma de suas bolas para marcar um pote\n🔄 Faltar e passar a vez / Falta\n🏁 9 → Vitória normal → Confirmar\n↩️ Desfazer";
+"hint_futsal_clock" = "Futebol 5×5 · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Toque no cronómetro para colocar em pausa ou retomar a contagem · 20:00.0 → 19:59.9";
+"hint_signals" = "Sirene · Apito";
+"hint_signals_body" = "Sirene ▶ · Apito ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Deslize para a esquerda para desfazer";
+"hint_basket_three_foul_body" = "🚩 Toque na área da falta para adicionar uma falta; mantenha premido para remover uma · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Repor · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Repor · 12 s";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Repor · 14 / 24 s";
+
+"npen_black_gold" = "Ouro preto";
+
+"npen_offtable_required" = "Selecione as bolas que saíram da mesa";
+
+"npen_end_rack" = "Encerrar a partida após a penalidade";
+"nrec_penalty_destination" = "Pontos para";

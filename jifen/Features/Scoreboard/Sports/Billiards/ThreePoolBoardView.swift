@@ -1,12 +1,14 @@
 import Combine
+import CoreText
 import SwiftUI
 
 // MARK: - Three-pool visual tokens (aligned with Harmony RotationBoardView / Android ThreeBoard)
 
 enum ThreePoolPalette {
     static let dark = Color(hex: "1D1D20")
-    static let inset = Color(hex: "2C2C2E")
-    static let light = Color(hex: "C7C7CC")
+    static let surface = Theme.scoreboardDialogSurface
+    static let inset = Theme.scoreboardDialogControl
+    static let light = BilliardsScoreboardPalette.secondaryText
     static let green = Color(hex: "30CE5C")
     static let rematchFill = Color(hex: "168348")
     static let selectionFill = Color(hex: "193A28")
@@ -300,6 +302,11 @@ struct ThreePoolNumberBall: View {
 
 // MARK: - Five-ball drawing overlay
 
+private enum FiveBallRowLayout {
+    static let inset: CGFloat = 4
+    static let spacing: CGFloat = 3
+}
+
 private struct ThreePoolDrawOverlay: View {
     let t: Int
     let title: String
@@ -313,6 +320,7 @@ private struct ThreePoolDrawOverlay: View {
             let h = size.height
             guard w > 0, h > 0, numbers.count == 15 else { return }
             let scale = min(w / 1260, h / 570)
+            let rowY = h - bottom - FiveBallRowLayout.inset - diameter / 2
 
             if t < 1490 {
                 let alpha = ThreePoolDrawTimeline.progress(t, 85, 260)
@@ -324,18 +332,18 @@ private struct ThreePoolDrawOverlay: View {
                 var burst = context
                 burst.translateBy(x: w / 2, y: h / 2 + 3 * scale)
                 burst.scaleBy(x: scale, y: scale)
-                drawBurst(&burst, size: size)
+                drawBurst(burst)
                 if t > 770 {
                     let u = ThreePoolDrawTimeline.progress(t, 770, 1060)
-                    let pull = pow(ThreePoolDrawTimeline.progress(t, 1060, 1190), 0.58)
-                    let x = -685 + u * 569 - pull * 119
-                    let fadeOut = 1 - ThreePoolDrawTimeline.progress(t, 1060, 1190)
+                    let recoil = ThreePoolDrawTimeline.progress(t, 1060, 1190)
+                    let x = -685 + u * 569 - pow(recoil, 0.58) * 119
+                    burst.opacity = 1 - recoil
                     for i in -1...1 {
                         var speed = Path()
                         speed.addRect(CGRect(x: x - 170 + CGFloat(i * 30), y: CGFloat(i * 11), width: 140 - CGFloat(i * 30), height: 4))
-                        burst.fill(speed, with: .color(Color.white.opacity(0.55 * fadeOut)))
+                        burst.fill(speed, with: .color(Color.white.opacity(0.55)))
                     }
-                    drawBall(&burst, x: x, y: 0, r: 30, n: 0, spin: 0)
+                    drawBall(burst, x: x, y: 0, r: 30, n: 0, spin: 0)
                     if t > 1060 {
                         let p = ThreePoolDrawTimeline.progress(t, 1060, 1230)
                         burst.opacity = 1 - p
@@ -350,29 +358,33 @@ private struct ThreePoolDrawOverlay: View {
                 var flying = context
                 flying.opacity = alpha
                 for i in 0..<15 {
-                    let pos = fiveBallFrame(i: i, t: t, width: w, height: h, scale: scale, diameter: diameter)
+                    let pos = fiveBallFrame(i: i, t: t, width: w, height: h, scale: scale, rowY: rowY)
                     if pos.progress > 0.03 && pos.progress < 1 {
-                        let tail = fiveBallFrame(i: i, t: t - 35, width: w, height: h, scale: scale, diameter: diameter)
+                        let tail = fiveBallFrame(i: i, t: t - 35, width: w, height: h, scale: scale, rowY: rowY)
                         var path = Path()
                         path.move(to: CGPoint(x: tail.x, y: tail.y))
                         path.addLine(to: CGPoint(x: pos.x, y: pos.y))
                         flying.stroke(path, with: .color(Color.white.opacity(0.35)), lineWidth: pos.r * 0.86)
                     }
-                    drawBall(&flying, x: pos.x, y: pos.y, r: pos.r, n: numbers[i], spin: pos.spin)
+                    if pos.landing > 0 && pos.landing < 1 {
+                        let radius = pos.r + pos.landing * 18 * scale
+                        let ring = CGRect(x: pos.x - radius, y: rowY - radius, width: 2 * radius, height: 2 * radius)
+                        flying.stroke(Path(ellipseIn: ring), with: .color(.white.opacity(1 - pos.landing)), lineWidth: 2 * scale)
+                    }
+                    drawBall(flying, x: pos.x, y: pos.y, r: pos.r, n: numbers[i], spin: pos.spin)
                 }
             }
 
             if t > 1600 {
                 let p = ThreePoolDrawTimeline.progress(t, 1600, ThreePoolDrawTimeline.sparksEndMs)
                 if p > 0 && p < 1 {
-                    let baseY = h - bottom - 5.5 - diameter / 2
                     var sparks = context
                     sparks.opacity = sin(p * .pi)
-                    sparks.translateBy(x: 0, y: 0)
                     for i in 0..<22 {
                         let sx = CGFloat(((i * 197) % 1200) + 30) / 1260 * w
-                        let sy = baseY - 18 - CGFloat(sin(p * .pi) * Double(((i * 131) % 93) + 73)) + CGFloat(p * 47)
-                        drawSpark(&sparks, x: sx, y: sy, angle: CGFloat(i) + p * 8, star: i % 3 == 0,
+                        let rise = sin(p * .pi) * Double(((i * 131) % 93) + 73)
+                        let sy = rowY - (18 + rise - p * 47) * scale
+                        drawSpark(sparks, x: sx, y: sy, angle: CGFloat(i) + p * 8, star: i % 3 == 0,
                                   color: i % 2 == 0 ? Color(hex: "FFE057") : Color.white, scale: scale)
                     }
                 }
@@ -381,7 +393,7 @@ private struct ThreePoolDrawOverlay: View {
         .allowsHitTesting(false)
     }
 
-    private func fiveBallFrame(i: Int, t: Int, width: CGFloat, height: CGFloat, scale: CGFloat, diameter: CGFloat) -> (x: CGFloat, y: CGFloat, r: CGFloat, spin: Double, progress: Double, landing: Double) {
+    private func fiveBallFrame(i: Int, t: Int, width: CGFloat, height: CGFloat, scale: CGFloat, rowY: CGFloat) -> (x: CGFloat, y: CGFloat, r: CGFloat, spin: Double, progress: Double, landing: Double) {
         let seat = i / 5
         let index = i % 5
         let order = index * 3 + seat
@@ -392,13 +404,12 @@ private struct ThreePoolDrawOverlay: View {
         let row = i - (col + 1) * col / 2
         let x = width / 2 + CGFloat(col * 36 - 66) * scale
         let y = height / 2 + (3 + (CGFloat(row) - CGFloat(col) / 2) * 42) * scale
-        let baseY = height - bottom - 5.5 - diameter / 2
-        let dest = (CGFloat(seat) + 0.5) * width / 3 + (CGFloat(index) - 2) * (diameter + 3)
+        let dest = (CGFloat(seat) + 0.5) * width / 3 + (CGFloat(index) - 2) * (diameter + FiveBallRowLayout.spacing)
         let arc = sin(.pi * u) * scale
         let ease = 1 - pow(1 - u, 3)
         return (
             x: x + (dest - x) * ease + (CGFloat(index) - 2) * arc * 16,
-            y: y + (baseY - y) * u * u - arc * (55 + CGFloat((i * 7) % 5) * 19) - scale * 13 * sin(z * .pi) * (1 - z),
+            y: y + (rowY - y) * u * u - arc * (55 + CGFloat((i * 7) % 5) * 19) - scale * 13 * sin(z * .pi) * (1 - z),
             r: (1 - ease) * 20 * scale + ease * diameter / 2,
             spin: (1 - u) * (Double(seat - 1) * 2 + Double(index - 2) * 1.16 + 2.6),
             progress: u,
@@ -406,9 +417,11 @@ private struct ThreePoolDrawOverlay: View {
         )
     }
 
-    private func drawBurst(_ context: inout GraphicsContext, size: CGSize) {
+    private func drawBurst(_ source: GraphicsContext) {
         let a = ThreePoolDrawTimeline.progress(t, 130, 250) * (1 - ThreePoolDrawTimeline.progress(t, 955, 1065))
         if a <= 0 { return }
+        // 标题的缩放和淡出只作用于这一层，白球沿独立轨迹撞击球堆。
+        var context = source
         context.opacity = a
         let pop = 0.79 + 0.21 * a + 0.095 * sin(.pi * ThreePoolDrawTimeline.progress(t, 128, 420))
         context.scaleBy(x: pop, y: pop)
@@ -455,13 +468,13 @@ private struct ThreePoolDrawOverlay: View {
         for i in 0..<16 {
             let angle = Double(i) * 2.399 + sin(Double(t) * 0.002 + Double(i)) * 0.07
             let distance = 210 + 90 * Double(i % 4) + 28 * sin(Double(i) * 3 + Double(t) * 0.005)
-            drawSpark(&context, x: CGFloat(cos(angle) * distance), y: CGFloat(sin(angle) * distance * 0.44),
+            drawSpark(context, x: CGFloat(cos(angle) * distance), y: CGFloat(sin(angle) * distance * 0.44),
                       angle: CGFloat(angle) + CGFloat(t) * 0.0025, star: i % 3 == 0,
                       color: i % 2 == 0 ? .white : Color(hex: "FFE057"), scale: 1)
         }
-        drawBall(&context, x: -320, y: -76 + 9 * CGFloat(sin(Double(t) / 161)), r: 36, n: 1, spin: Double(t) * 0.002)
-        drawBall(&context, x: 301, y: 66 + 8 * CGFloat(cos(Double(t) / 149)), r: 42, n: 8, spin: -Double(t) * 0.001)
-        drawBall(&context, x: 192, y: -107 + 7 * CGFloat(sin(Double(t) / 116)), r: 23, n: 11, spin: -0.43)
+        drawBall(context, x: -320, y: -76 + 9 * CGFloat(sin(Double(t) / 161)), r: 36, n: 1, spin: Double(t) * 0.002)
+        drawBall(context, x: 301, y: 66 + 8 * CGFloat(cos(Double(t) / 149)), r: 42, n: 8, spin: -Double(t) * 0.001)
+        drawBall(context, x: 192, y: -107 + 7 * CGFloat(sin(Double(t) / 116)), r: 23, n: 11, spin: -0.43)
 
         let english = title.count > 2
         let fontSize: CGFloat = english ? 110 : 128
@@ -483,63 +496,82 @@ private struct ThreePoolDrawOverlay: View {
             let size = 1 + 0.13 * sin(d * .pi)
             glyph.scaleBy(x: size * (english ? 0.87 : 1), y: size)
             glyph.rotate(by: .degrees(-4.5))
-            let baseFont = Font.system(size: fontSize, weight: .heavy)
-            var outline = glyph
-            outline.draw(Text(text).font(baseFont).foregroundStyle(Color(hex: "142035")), at: CGPoint(x: 0, y: 12), anchor: .center)
-            outline.draw(Text(text).font(baseFont).foregroundStyle(Color(hex: "142035")), at: CGPoint(x: 0, y: 0), anchor: .center)
-            glyph.draw(Text(text).font(baseFont).foregroundStyle(i == 0 ? Color.white : Color(hex: "FFE057")),
-                       at: CGPoint(x: 0, y: 12), anchor: .center)
-            glyph.draw(Text(text).font(baseFont).foregroundStyle(i == 0 ? Color.white : Color(hex: "FFE057")),
-                       at: CGPoint(x: 0, y: 0), anchor: .center)
+            drawTitle(text, in: glyph, size: fontSize, color: i == 0 ? .white : Color(hex: "FFE057"))
         }
     }
 
-    private func drawSpark(_ context: inout GraphicsContext, x: CGFloat, y: CGFloat, angle: CGFloat, star: Bool, color: Color, scale: CGFloat) {
-        context.drawLayer { layer in
-            layer.translateBy(x: x, y: y)
-            layer.rotate(by: .radians(Double(angle)))
-            layer.scaleBy(x: scale, y: scale)
-            if star {
-                var p = Path()
-                p.move(to: CGPoint(x: 0, y: -13)); p.addLine(to: CGPoint(x: 3, y: -3))
-                p.addLine(to: CGPoint(x: 11, y: 0)); p.addLine(to: CGPoint(x: 3, y: 3))
-                p.addLine(to: CGPoint(x: 0, y: 13)); p.addLine(to: CGPoint(x: -3, y: 3))
-                p.addLine(to: CGPoint(x: -11, y: 0)); p.addLine(to: CGPoint(x: -3, y: -3))
-                p.closeSubpath()
-                layer.fill(p, with: .color(color))
-            } else {
-                layer.fill(Path(CGRect(x: -4, y: -9, width: 8, height: 18)), with: .color(color))
-            }
+    private func drawTitle(_ text: String, in context: GraphicsContext, size: CGFloat, color: Color) {
+        let font = UIFont.systemFont(ofSize: size, weight: .semibold)
+        let ink = UIColor(Color(hex: "142035"))
+        let outline = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
+            .font: font, .foregroundColor: ink, .strokeColor: ink, .strokeWidth: -6
+        ]))
+        let face = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
+            .font: font, .foregroundColor: UIColor(color)
+        ]))
+        let bounds = CTLineGetBoundsWithOptions(face, .useGlyphPathBounds)
+        context.withCGContext { cg in
+            cg.scaleBy(x: 1, y: -1)
+            cg.textMatrix = .identity
+            cg.setLineJoin(.round)
+            cg.textPosition = CGPoint(x: -bounds.midX, y: -bounds.midY - 6)
+            CTLineDraw(outline, cg)
+            cg.textPosition = CGPoint(x: -bounds.midX, y: -bounds.midY)
+            CTLineDraw(outline, cg)
+            cg.textPosition = CGPoint(x: -bounds.midX, y: -bounds.midY)
+            CTLineDraw(face, cg)
         }
     }
 
-    private func drawBall(_ context: inout GraphicsContext, x: CGFloat, y: CGFloat, r: CGFloat, n: Int, spin: Double) {
-        context.drawLayer { layer in
-            layer.translateBy(x: x, y: y)
-            layer.rotate(by: .radians(spin))
-            let fill = n == 0 ? Color.white : ThreePoolPalette.ballColor(n)
-            if n > 8 {
-                layer.fill(Path(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2)), with: .color(.white))
-                layer.clip(to: Path(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2)))
-                layer.fill(Path(CGRect(x: -r, y: -r * 0.65, width: r * 2, height: r * 1.3)), with: .color(fill))
-            } else {
-                layer.fill(Path(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2)), with: .color(fill))
-            }
-            if n > 0 {
-                layer.fill(Path(ellipseIn: CGRect(x: -r * 0.66, y: -r * 0.66, width: r * 1.32, height: r * 1.32)), with: .color(.white))
-                layer.draw(
-                    Text("\(n)")
-                        .font(.system(size: r * 0.86, weight: .bold))
-                        .foregroundStyle(Color(hex: "15171A")),
-                    at: CGPoint(x: 0, y: 0),
-                    anchor: .center
-                )
-                layer.rotate(by: .radians(-spin - 0.4))
-                layer.fill(
-                    Path(CGRect(x: -r * 0.25, y: -r * 0.88, width: r * 0.42, height: r * 0.14)),
-                    with: .color(Color.white.opacity(0.55))
-                )
-            }
+    private func drawSpark(_ context: GraphicsContext, x: CGFloat, y: CGFloat, angle: CGFloat, star: Bool, color: Color, scale: CGFloat) {
+        var layer = context
+        layer.translateBy(x: x, y: y)
+        layer.rotate(by: .radians(Double(angle)))
+        layer.scaleBy(x: scale, y: scale)
+        if star {
+            var p = Path()
+            p.move(to: CGPoint(x: 0, y: -13)); p.addLine(to: CGPoint(x: 3, y: -3))
+            p.addLine(to: CGPoint(x: 11, y: 0)); p.addLine(to: CGPoint(x: 3, y: 3))
+            p.addLine(to: CGPoint(x: 0, y: 13)); p.addLine(to: CGPoint(x: -3, y: 3))
+            p.addLine(to: CGPoint(x: -11, y: 0)); p.addLine(to: CGPoint(x: -3, y: -3))
+            p.closeSubpath()
+            layer.fill(p, with: .color(color))
+        } else {
+            layer.fill(Path(CGRect(x: -4, y: -9, width: 8, height: 18)), with: .color(color))
+        }
+    }
+
+    private func drawBall(_ context: GraphicsContext, x: CGFloat, y: CGFloat, r radius: CGFloat, n: Int, spin: Double) {
+        // 用球槽的固定字号绘制，再整体缩放，避免飞行途中每帧重新排版 15 个球号。
+        let r = diameter / 2
+        let scale = radius / r
+        var layer = context
+        layer.translateBy(x: x, y: y)
+        layer.rotate(by: .radians(spin))
+        layer.scaleBy(x: scale, y: scale)
+        let fill = n == 0 ? Color.white : ThreePoolPalette.ballColor(n)
+        let circle = Path(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2))
+        layer.fill(circle, with: .color(n > 8 ? .white : fill))
+        if n > 8 {
+            var stripe = layer
+            stripe.clip(to: circle)
+            stripe.fill(Path(CGRect(x: -r, y: -r * 0.65, width: r * 2, height: r * 1.3)), with: .color(fill))
+        }
+        if n > 0 {
+            layer.fill(Path(ellipseIn: CGRect(x: -r * 0.66, y: -r * 0.66, width: r * 1.32, height: r * 1.32)), with: .color(.white))
+            layer.draw(
+                Text("\(n)")
+                    .font(.system(size: r * 0.86, weight: .bold))
+                    .foregroundStyle(Color(hex: "15171A")),
+                at: CGPoint(x: 0, y: 0),
+                anchor: .center
+            )
+            layer.stroke(circle, with: .color(.white.opacity(0.33)), lineWidth: 1)
+            layer.rotate(by: .radians(-spin))
+            layer.translateBy(x: -r * 0.32, y: -r * 0.64)
+            layer.rotate(by: .degrees(-22))
+            let highlight = CGRect(x: -r * 0.28, y: -r * 0.1, width: r * 0.56, height: r * 0.2)
+            layer.fill(Capsule().path(in: highlight), with: .color(.white.opacity(0.55)))
         }
     }
 }
@@ -615,7 +647,7 @@ struct ThreePoolBoardView<BoardTools: View>: View {
                 }
                 .frame(width: width, height: height)
 
-                if drawAt > 0 && drawMs < ThreePoolDrawTimeline.sparksEndMs && trioBalls.count == 15 {
+                if drawAt > 0 && drawMs >= 0 && drawMs < ThreePoolDrawTimeline.sparksEndMs && trioBalls.count == 15 {
                     ThreePoolDrawOverlay(
                         t: drawMs,
                         title: NSLocalizedString("trio_draw_title", value: "抽球", comment: ""),
@@ -654,7 +686,7 @@ struct ThreePoolBoardView<BoardTools: View>: View {
             .onReceive(timer) { date in
                 clockNow = Int64(date.timeIntervalSince1970 * 1_000)
                 if drawAt > 0 {
-                    let elapsed = ThreePoolDrawTimeline.elapsed(start: drawAt, now: clockNow)
+                    let elapsed = clockNow < drawAt ? -1 : ThreePoolDrawTimeline.elapsed(start: drawAt, now: clockNow)
                     if elapsed != drawMs {
                         if elapsed >= ThreePoolDrawTimeline.durationMs {
                             drawMs = ThreePoolDrawTimeline.durationMs
@@ -674,7 +706,8 @@ struct ThreePoolBoardView<BoardTools: View>: View {
         if drawAt <= 0 {
             drawMs = ThreePoolDrawTimeline.durationMs
         } else {
-            drawMs = ThreePoolDrawTimeline.elapsed(start: drawAt, now: nowMs())
+            let now = nowMs()
+            drawMs = now < drawAt ? -1 : ThreePoolDrawTimeline.elapsed(start: drawAt, now: now)
         }
     }
 
@@ -718,17 +751,20 @@ struct ThreePoolBoardView<BoardTools: View>: View {
     }
 
     private func badgeText(_ seat: Int) -> String {
+        if !trioFive {
+            guard seat == breaker else { return "" }
+            if trioShootingBlack { return shootingBlackLabel }
+            let suit = trioGroups[safe: seat] ?? -1
+            if suit == 0 { return solidLabel }
+            if suit == 1 { return stripeLabel }
+            return ""
+        }
         let rank = trioRanks[safe: seat] ?? -1
         if rank >= 0 {
             return placeLabel.replacingOccurrences(of: "%1$d", with: "\(rank + 1)")
         }
         let group = trioGroups[safe: seat] ?? -1
-        if trioFive {
-            return group >= 0 && group < ThreePoolPalette.bands.count ? ThreePoolPalette.bands[group] : waitingLabel
-        }
-        if seat != breaker || group < 0 { return "" }
-        if trioShootingBlack { return shootingBlackLabel }
-        return group == 0 ? solidLabel : stripeLabel
+        return group >= 0 && group < ThreePoolPalette.bands.count ? ThreePoolPalette.bands[group] : waitingLabel
     }
 
     private func clockText() -> String {
@@ -803,7 +839,7 @@ struct ThreePoolBoardView<BoardTools: View>: View {
 
             if hasBallGroup {
                 let balls = Array(trioBalls[(seat * 5)..<min(trioBalls.count, seat * 5 + 5)])
-                HStack(spacing: 3) {
+                HStack(spacing: FiveBallRowLayout.spacing) {
                     ForEach(Array(balls.enumerated()), id: \.offset) { _, value in
                         ThreePoolNumberBall(
                             value: value,
@@ -815,7 +851,7 @@ struct ThreePoolBoardView<BoardTools: View>: View {
                         .opacity(drawMs < ThreePoolDrawTimeline.landedMs ? 0 : 1)
                     }
                 }
-                .padding(4)
+                .padding(FiveBallRowLayout.inset)
                 .background(ThreePoolPalette.badgeFill)
                 .clipShape(Capsule())
                 .overlay(
@@ -824,13 +860,17 @@ struct ThreePoolBoardView<BoardTools: View>: View {
                 .padding(.bottom, controls ? touch + gap * 1.85 : gap)
                 .opacity(ThreePoolDrawTimeline.fade(drawMs, 1100, 1330))
                 .onTapGesture {}
-            } else if trio && endMs < 0 {
+            } else if trio && endMs < 0 && (trioFive || !badgeText(seat).isEmpty) {
                 HStack(spacing: 7 * control) {
-                    Text(positionLabel.replacingOccurrences(of: "%1$d", with: "\(((seat - trioOpener + 3) % 3) + 1)"))
-                        .font(.system(size: 13 * control))
-                        .foregroundStyle(Color.white)
+                    if trioFive {
+                        Text(positionLabel.replacingOccurrences(of: "%1$d", with: "\(((seat - trioOpener + 3) % 3) + 1)"))
+                            .font(.system(size: 13 * control))
+                            .foregroundStyle(Color.white)
+                    }
                     if !badgeText(seat).isEmpty {
-                        Color(hex: "C7C7CC").frame(width: 1, height: 14 * control)
+                        if trioFive {
+                            Color(hex: "C7C7CC").frame(width: 1, height: 14 * control)
+                        }
                         if !trioFive && trioShootingBlack {
                             ThreePoolNumberBall(value: 8, diameter: 15 * control, prefix: "trio_black_badge")
                         } else if !trioFive {

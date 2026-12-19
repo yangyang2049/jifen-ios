@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Fehér golyó lyukba került / leesett az asztalról";
-"npen_balls" = "Betett golyók";
+"npen_balls" = "Betett golyók / Golyó az asztalon kívül";
 "npen_reason_title" = "Szabálytalanság típusa (opcionális)";
 "npen_reason_break" = "Szabálytalanság a nyitó lökésnél";
 "npen_reason_wrong" = "Rossz golyó";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Ismétlődő nevek";
 "nine_ball_default_player_four" = "Játékos 4";
 "nine_ball_classic_setup_note" = "A pontszerző kap pontot; az ellenfél pontszáma változatlan marad";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Válassza ki a rack győztesét → +1\n🔄 Játékoscsere / Játék folytatása → Következő parti\n📋 Előzmények megtekintése · ↩ Visszavonás";
+"hint_pool_suits" = "🎱 Belökés +1 → Teljesek / Csíkozottak\n🔄 Rontott / Szabálytalanság\n⚫ 8 → +2 / +1 → Erősítse meg";
+"hint_pool_five" = "🎱 Belökés → Válasszon egy csoportot\n🔄 Rontott / Szabálytalanság\n🏁 Öt golyós csoportok · Rangsorolási szabály";
+"hint_pool_random_five" = "🎱 Érintse meg az egyik golyóját, hogy pontot szerezzen\n🔄 Rontott / Szabálytalanság → Vissza egy labdát\n🏁 Öt golyós csoportok · Rangsorolási szabály";
+"hint_pool_score" = "👆 Játékos → Sima győzelem / Nagy arany / Kis arany\n💰 + ↔ − → Erősítse meg\n🚩 Játékos → Szabálytalanság\n↩️ Csúsztasson balra, vagy először használja a Visszavonás gombot, ha hiba történik";
+"hint_pool_classic" = "👆 Játékos → Sima győzelem / Nagy arany / Kis arany\n➕ A + / B ±0\n🚩 Játékos → Szabálytalanság\n↩️ Csúsztasson balra, vagy először használja a Visszavonás gombot, ha hiba történik";
+"hint_pool_tournament" = "👆 Játékos → Sima győzelem / Nagy arany / Kis arany\n🚩 3 × Szabálytalanság → Rack complete - 1\n🏁 Total\n↩️ Csúsztasson balra, vagy először használja a Visszavonás gombot, ha hiba történik";
+"hint_pool_shots" = "🎱 Érintse meg az egyik golyóját, hogy pontot szerezzen\n🔄 Miss és pass turn / Szabálytalanság\n🏁 9 → Sima győzelem → Erősítse meg\n↩️ Visszavonás";
+"hint_futsal_clock" = "5×5 futball · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Érintse meg az órát az időzítés szüneteltetéséhez vagy folytatásához · 20:00.0 → 19:59.9";
+"hint_signals" = "Csengő · Síp";
+"hint_signals_body" = "Csengő ▶ · Síp ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Csúsztassa balra a visszavonáshoz";
+"hint_basket_three_foul_body" = "🚩 Koppintson a szabálytalanság területére a szabálytalanság hozzáadásához; hosszan nyomja meg az egyik eltávolításához · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Visszaállítás · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Visszaállítás · 12 s";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Visszaállítás · 14 / 24 s";
+
+"npen_black_gold" = "Fekete arany";
+
+"npen_offtable_required" = "Válaszd ki az asztalról leesett golyókat";
+
+"npen_end_rack" = "Játszma vége a büntetés után";
+"nrec_penalty_destination" = "A pontok címzettje";

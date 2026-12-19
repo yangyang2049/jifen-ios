@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Köboll i ficka / av bordet";
-"npen_balls" = "Sänkta bollar";
+"npen_balls" = "Sänkta bollar / Boll utanför bordet";
 "npen_reason_title" = "Foultyp (valfritt)";
 "npen_reason_break" = "Break-fel";
 "npen_reason_wrong" = "Fel boll";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Dubblettnamn";
 "nine_ball_default_player_four" = "Spelare 4";
 "nine_ball_classic_setup_note" = "Den som gör poäng får poängen; motståndarens poäng står kvar";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Välj rackvinnaren → +1\n🔄 Byt spelare / Spela vidare → Nästa rack\n📋 Visa poster · ↩ Ångra";
+"hint_pool_suits" = "🎱 Potta +1 → Hela bollar / Randiga bollar\n🔄 Bom / Fel\n⚫ 8 → +2 / +1 → Bekräfta";
+"hint_pool_five" = "🎱 Potta → Välj en grupp\n🔄 Bom / Fel\n🏁 Fem-bolls grupper · Rankningsregel";
+"hint_pool_random_five" = "🎱 Tryck på en av dina bollar för att göra en pott\n🔄 Bom / Fel → Återvänd en boll\n🏁 Fem-bolls grupper · Rankningsregel";
+"hint_pool_score" = "👆 Spelare → Vanlig vinst / Stort guld / Litet guld\n💰 + ↔ − → Bekräfta\n🚩 Spelare → Fel\n↩️ Svep åt vänster eller använd Ångra först när ett misstag görs";
+"hint_pool_classic" = "👆 Spelare → Vanlig vinst / Stort guld / Litet guld\n➕ A + / B ±0\n🚩 Spelare → Fel\n↩️ Svep åt vänster eller använd Ångra först när ett misstag görs";
+"hint_pool_tournament" = "👆 Spelare → Vanlig vinst / Stort guld / Litet guld\n🚩 3 × Fel → Rack komplett med rack\n🏁 Total\n↩️ Svep åt vänster eller använd Ångra först när ett misstag görs";
+"hint_pool_shots" = "🎱 Tryck på en av dina bollar för att göra en pott\n🔄 Missa och passera sväng / Fel\n🏁 9 → Vanlig vinst → Bekräfta\n↩️ Ångra";
+"hint_futsal_clock" = "5×5 fotboll · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Tryck på klockan för att pausa eller återuppta tidtagningen · 20:00.0 → 19:59.9";
+"hint_signals" = "Signal · Vissla";
+"hint_signals_body" = "Signal ▶ · Vissla ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Svep åt vänster för att ångra";
+"hint_basket_three_foul_body" = "🚩 Tryck på feltavlan för att lägga till ett fel; tryck länge för att ta bort ett fel · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Återställ · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Återställ · 12 s";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Återställ · 14 / 24 s";
+
+"npen_black_gold" = "Svart guld";
+
+"npen_offtable_required" = "Välj kloten som flög av bordet";
+
+"npen_end_rack" = "Avsluta omgången efter straffet";
+"nrec_penalty_destination" = "Poäng till";

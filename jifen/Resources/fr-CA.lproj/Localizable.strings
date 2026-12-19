@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Bille blanche empochée / hors de la table";
-"npen_balls" = "Billes empochées";
+"npen_balls" = "Billes empochées / Bille hors table";
 "npen_reason_title" = "Type de faute (facultatif)";
 "npen_reason_break" = "Faute au cassé";
 "npen_reason_wrong" = "Mauvaise bille";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Noms en double";
 "nine_ball_default_player_four" = "Joueur 4";
 "nine_ball_classic_setup_note" = "Le joueur qui marque gagne des points ; le pointage de l’adversaire reste inchangé";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Choisissez le gagnant du rack → +1\n🔄 Faire la rotation / Continuer à jouer → Manche suivante\n📋 Afficher l’historique · ↩ Annuler";
+"hint_pool_suits" = "🎱 Empocher +1 → Pleines / Rayées\n🔄 Raté / Faute\n⚫ 8 → +2 / +1 → Confirmer";
+"hint_pool_five" = "🎱 Empocher → Choisir un groupe\n🔄 Raté / Faute\n🏁 Groupes de cinq balles · Règle de classement";
+"hint_pool_random_five" = "🎱 Appuyez sur l'une de vos boules pour marquer un pot\n🔄 Raté / Faute → Retourner une balle\n🏁 Groupes de cinq balles · Règle de classement";
+"hint_pool_score" = "👆 Joueur → Victoire normale / Gros or / Petit or\n💰 + ↔ − → Confirmer\n🚩 Joueur → Faute\n↩️ En cas d’erreur, balayez vers la gauche ou utilisez d’abord Annuler";
+"hint_pool_classic" = "👆 Joueur → Victoire normale / Gros or / Petit or\n➕ A + / B ±0\n🚩 Joueur → Faute\n↩️ En cas d’erreur, balayez vers la gauche ou utilisez d’abord Annuler";
+"hint_pool_tournament" = "👆 Joueur → Victoire normale / Gros or / Petit or\n🚩 3 × Faute → Rack complet\n🏁 Total\n↩️ En cas d’erreur, balayez vers la gauche ou utilisez d’abord Annuler";
+"hint_pool_shots" = "🎱 Appuyez sur l'une de vos boules pour marquer un pot\n🔄 Coup manqué, tour suivant / Faute\n🏁 9 → Victoire normale → Confirmer\n↩️ Annuler";
+"hint_futsal_clock" = "Soccer 5 c. 5 · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Touchez le chronomètre pour le mettre en pause ou le reprendre · 20:00.0 → 19:59.9";
+"hint_signals" = "Sifflet long · Sifflet";
+"hint_signals_body" = "Sifflet long ▶ · Sifflet ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Balayez vers la gauche pour annuler";
+"hint_basket_three_foul_body" = "🚩 Touchez la zone des fautes pour en ajouter une; maintenez le doigt pour en retirer une · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Réinitialiser · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Réinitialiser · 12 s";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Réinitialiser · 14 / 24 s";
+
+"npen_black_gold" = "Or noir";
+
+"npen_offtable_required" = "Sélectionnez les billes sorties de la table";
+
+"npen_end_rack" = "Finir la manche après la pénalité";
+"nrec_penalty_destination" = "Points attribués à";

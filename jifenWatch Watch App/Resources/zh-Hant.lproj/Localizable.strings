@@ -259,7 +259,7 @@
 "watch_finish_confirm_message" = "將結束並儲存本場比賽。";
 "watch_reset_confirm_title" = "重新開始？";
 "watch_reset_confirm_message" = "當前比分將被清空。";
-"watch_side_exchange" = "交換場地";
+"watch_side_exchange" = "換邊";
 "watch_winner_format" = "%@ 獲勝";
 "watch_finished_win_badge" = "勝";
 "watch_finished_winner" = "勝方";

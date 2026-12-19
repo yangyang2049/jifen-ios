@@ -193,7 +193,7 @@ struct SettingsView: View {
                 accountEntry
                 settingsRowDivider
                 NavigationLink { MembershipView() } label: {
-                    NewYearMembershipEntry(home: false) {
+                    NewYearSettingsEntry {
                         SettingsNavigationRow(
                             title: session.isVIP
                                 ? NSLocalizedString("membership_entry_title_active", value: "VIP 会员", comment: "")

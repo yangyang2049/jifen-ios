@@ -299,6 +299,22 @@ final class ScoreboardRecordV4Tests: XCTestCase {
         XCTAssertEqual(ScoreboardRecordSummary(from: record).competitionDisplayName, record.competitionDisplayName)
     }
 
+    func testNineBallEndingFoulUsesOnlyPlayedNextRack() throws {
+        var record = makeRecord(gameType: .nineBall)
+        record.extraData = ["chaseRuleVersion": AnyCodable(3), "chaseShotBallCount": AnyCodable(9),
+                            "chaseRoundNumber": AnyCodable(2)]
+        let ending = DetailedScoreAction(type: .foul, team: .team1, scores: [-4, 4], roundNumber: 1,
+            operationPayload: #"{"chaseEventKind":"foul","chaseEndsRound":true,"chaseShotBalls":[9],"chaseContinuePlayer":1}"#)
+        let next = DetailedScoreAction(type: .scoreChanged, team: .team1, scores: [-4, 4], roundNumber: 2,
+            operationPayload: #"{"chaseEventKind":"pot","chaseBreakerPlayer":0,"chaseShotBalls":[1]}"#)
+        record.detailedActions = [ending]
+        let last = try XCTUnwrap(NineBallChaseRecordViewData.build(record)?.racks.first)
+        XCTAssertNil(last.nextBreaker)
+        record.detailedActions = [ending, next]
+        let first = try XCTUnwrap(NineBallChaseRecordViewData.build(record)?.racks.first)
+        XCTAssertEqual(first.nextBreaker, 0)
+    }
+
     func testNineBallLegacyTwoPlayerFoulOnlyCreditsOpponentWithEvidence() throws {
         func legacyEvent(scores: [Int], scoreChange: Int, payload: String) throws -> NineChaseEvent {
             var record = makeRecord(gameType: .nineBall)
@@ -367,7 +383,12 @@ final class ScoreboardRecordV4Tests: XCTestCase {
         let match = RotationMatch(id: record.id, start: 0, names: ["A", "B", "C"])
             .win(seat: 0, now: 1)
             .advance(keep: true)
+        XCTAssertEqual(match.rotationDisplayFields["rotationRematch"], .boolean(true))
+        XCTAssertEqual(match.rotationDisplayFields["rotationBreaker"], .integer(1))
+        XCTAssertEqual(match.rotationDisplayFields["rotationBench"], .integer(2))
         let second = match.win(seat: 1, now: 2)
+        XCTAssertEqual(second.rotationDisplayFields["rotationRematch"], .boolean(false))
+        XCTAssertEqual(second.rotationDisplayFields["rotationWinner"], .integer(1))
         record.extraData = [
             "billiardsRotation": try XCTUnwrap(ThreePoolRulesCodec.anyCodable(match.rules)),
             "threePoolActions": try XCTUnwrap(ThreePoolRulesCodec.anyCodable(second.actions())),

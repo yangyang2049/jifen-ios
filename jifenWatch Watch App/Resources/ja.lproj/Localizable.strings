@@ -103,7 +103,7 @@
 "game_three_basketball" = "3x3バスケットボール";
 "linked_score_sport_archery" = "アーチェリー";
 "linked_score_sport_eight_ball" = "エイトボール";
-"linked_score_sport_nine_ball" = "9ボール・ポイント戦";
+"linked_score_sport_nine_ball" = "追いかけ";
 "linked_score_sport_snooker" = "スヌーカー";
 "linked_score_sport_shuttlecock" = "ジェンズ";
 "linked_score_sport_squash" = "スカッシュ";
@@ -312,7 +312,7 @@
 "edit" = "編集";
 "game_badminton_doubles" = "バドミントンダブルス";
 "game_eight_ball" = "エイトボール";
-"game_nine_ball" = "9ボール・ポイント戦";
+"game_nine_ball" = "追いかけ";
 "game_pickleball_doubles" = "ピックルボールダブルス";
 "game_pingpong_doubles" = "卓球ダブルス";
 "game_snooker" = "スヌーカー";

@@ -147,7 +147,9 @@ struct NineBallRoomRules: SpecialtyRules {
         case .sport("finish", _, _), .sport("settle_match", _, _):
             let manualEnd: Bool
             if case .sport("finish", _, _) = action { manualEnd = true } else { manualEnd = false }
-            env.settings["manualEnd"] = .bool(manualEnd)
+            // The cue replay has no Finish intent. Android requires this flag to
+            // reconstruct the terminal state. The outer flag distinguishes settle from early exit.
+            env.settings["manualEnd"] = .bool(true)
             var next = env.state
             next["finished"] = .bool(true)
             guard env.advanceCue(nil, state: next, at: at, finished: true, replay: Self.replay) else { return nil }

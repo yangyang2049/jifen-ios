@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Bila albă în buzunar / în afara mesei";
-"npen_balls" = "Bile trimise în buzunare";
+"npen_balls" = "Bile trimise în buzunare / Bilă în afara mesei";
 "npen_reason_title" = "Tipul de fault (opțional)";
 "npen_reason_break" = "Fault la spargere";
 "npen_reason_wrong" = "Bilă greșită";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Nume duplicate";
 "nine_ball_default_player_four" = "Jucător 4";
 "nine_ball_classic_setup_note" = "Cel care înscrie primește puncte; scorul adversarului rămâne neschimbat";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Alegeți câștigătorul rack-ului → +1\n🔄 Schimbă jucătorul / Continuă jocul → Jocul următor\n📋 Vezi istoricul · ↩ Anulează ultima acțiune";
+"hint_pool_suits" = "🎱 Bilă introdusă +1 → Pline / Dungi\n🔄 Ratare / Fault\n⚫ 8 → +2 / +1 → Confirmă";
+"hint_pool_five" = "🎱 Bilă introdusă → Alege un grup\n🔄 Ratare / Fault\n🏁 Grupuri de cinci bile · Regula de clasare";
+"hint_pool_random_five" = "🎱 Apăsați una dintre bilele pentru a înscrie un pot\n🔄 Ratare / Fault → Întoarce o minge\n🏁 Grupuri de cinci bile · Regula de clasare";
+"hint_pool_score" = "👆 Jucător → Victorie normală / Aur mare / Aur Mic\n💰 + ↔ − → Confirmă\n🚩 Jucător → Fault\n↩️ Dacă greșești, glisează spre stânga sau folosește mai întâi anularea ultimei acțiuni";
+"hint_pool_classic" = "👆 Jucător → Victorie normală / Aur mare / Aur Mic\n➕ A + / B ±0\n🚩 Jucător → Fault\n↩️ Dacă greșești, glisează spre stânga sau folosește mai întâi anularea ultimei acțiuni";
+"hint_pool_tournament" = "👆 Jucător → Victorie normală / Aur mare / Aur Mic\n🚩 3 × Fault → Rack complet\n🏁 Total\n↩️ Dacă greșești, glisează spre stânga sau folosește mai întâi anularea ultimei acțiuni";
+"hint_pool_shots" = "🎱 Apăsați una dintre bilele pentru a înscrie un pot\n🔄 Miss și treceți turnul / Fault\n🏁 9 → Victorie normală → Confirmă\n↩️ Anulează ultima acțiune";
+"hint_futsal_clock" = "Fotbal 5×5 · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Atingeți ceasul pentru a întrerupe sau a relua cronometrarea · 20:00.0 → 19:59.9";
+"hint_signals" = "Sirenă · Fluier";
+"hint_signals_body" = "Sirenă ▶ · Fluier ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Glisează spre stânga pentru a anula";
+"hint_basket_three_foul_body" = "🚩 Atinge zona faulturilor pentru a adăuga un fault; apasă lung pentru a elimina unul · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Resetare · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Resetare · 12 s";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Resetare · 14 / 24 s";
+
+"npen_black_gold" = "Aur negru";
+
+"npen_offtable_required" = "Selectează bilele ieșite de pe masă";
+
+"npen_end_rack" = "Încheie jocul după penalizare";
+"nrec_penalty_destination" = "Puncte acordate";

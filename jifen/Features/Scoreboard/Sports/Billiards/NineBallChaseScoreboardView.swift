@@ -100,6 +100,7 @@ enum NineBallScoreboardLayerZIndex {
 }
 
 struct NineBallChaseScoreboardView: View {
+    @Environment(\.scoreboardUsageHintCoordinator) private var usageHints
     @Environment(\.dismiss) private var dismiss
     @Environment(PhoneWatchLinkService.self) private var watchLinkService
     let initialSetup: SportsSetupResult?
@@ -164,6 +165,10 @@ struct NineBallChaseScoreboardView: View {
     private var hasChaseDialog: Bool {
         shotDialogPresented || activeChasePlayer != nil || penaltyPlayer != nil || pendingTransfer != nil
             || showBreakerPicker || showOpeningBreakerDialog || showBreakerIntro
+    }
+
+    private var usageGuide: ScoreboardUsageHintDescriptor.PoolGuide? {
+        .nine(version: state.ruleVersion, config: state.config, hasTable: shotTable != nil)
     }
 
     private var shotTable: NineBallShotTable? {
@@ -255,7 +260,7 @@ struct NineBallChaseScoreboardView: View {
         }
         guard player == state.breakerPlayer else { return false }
         if let table = shotTable {
-            return table.shots == 0 || (joinPrevious && table.shots == 1)
+            return table.opening && table.shots == (joinPrevious ? 1 : 0)
         }
         // No scoring action has been recorded in the current rack yet.
         return !detailedActions.contains { action in
@@ -268,8 +273,13 @@ struct NineBallChaseScoreboardView: View {
         openingBreakerEligible && !showEditPanel && !scoringLocked && state.canChooseOpeningBreaker
     }
 
+    private var hasPortraitShotNavigation: Bool {
+        !windowIsLandscape && shotTable != nil
+    }
+
     private var shouldShowChrome: Bool {
-        !appearance.immersiveMode
+        hasPortraitShotNavigation
+            || !appearance.immersiveMode
             || chromeVisible
             || showDisplaySettings
             || showMenu
@@ -441,8 +451,35 @@ struct NineBallChaseScoreboardView: View {
         )
     }
 
-    private var controlBottomPadding: CGFloat {
-        shotTable == nil ? 8 : ScoreboardConstants.buttonPadding
+    private var cornerNavigation: some View {
+        HStack {
+            Button(action: requestBack) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: ScoreboardConstants.buttonIconSize))
+                    .foregroundColor(.white)
+                    .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
+                    .background(Circle().fill(Color.black.opacity(0.25)))
+            }
+            .buttonStyle(.plain)
+            .modifier(ScoreboardBackButtonAccessibility(isBack: true))
+
+            Spacer()
+
+            Button {
+                VibrationManager.shared.vibrateMedium()
+                showMenu = true
+                revealImmersiveChrome()
+            } label: {
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: ScoreboardConstants.buttonIconSize))
+                    .foregroundColor(.white)
+                    .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
+                    .background(Circle().fill(Color.black.opacity(0.25)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("scoreboard_menu_button")
+        }
+        .padding(.horizontal, ScoreboardConstants.buttonPadding)
     }
 
     var body: some View {
@@ -482,12 +519,14 @@ struct NineBallChaseScoreboardView: View {
                         topSafeInset: topSafeInset,
                         bottomSafeInset: bottomSafeInset,
                         horizontalSafeInset: horizontalSafeInset,
-                        availableWidth: proxy.size.width,
-                        portraitLayout: portraitLayout
+                        portraitLayout: portraitLayout,
+                        portraitNavigation: cornerNavigation
                     )
                     .frame(width: proxy.size.width, height: proxy.size.height)
                 } else {
-                // 小分区只保留系统安全区，悬浮按钮的显隐不改变计分板布局。
+                // Keep names and statistics clear of the floating room controls, even as chrome fades.
+                let roomControls = room != nil && !portraitLayout && rows.count == 1 && state.playerCount >= 3
+                let controlInset = ScoreboardConstants.buttonPadding + ScoreboardConstants.buttonSize
                 VStack(spacing: spacing) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
                         let cellWidth = (
@@ -507,8 +546,8 @@ struct NineBallChaseScoreboardView: View {
                                     height: cellHeight + top + bottom,
                                     leadingSafeInset: columnIndex == 0 ? horizontalSafeInset : 0,
                                     trailingSafeInset: columnIndex == row.count - 1 ? horizontalSafeInset : 0,
-                                    topSafeInset: top,
-                                    bottomSafeInset: bottom,
+                                    topSafeInset: top + (roomControls ? controlInset - 8 : 0),
+                                    bottomSafeInset: bottom + (roomControls ? controlInset + 4 : 0),
                                     portraitLayout: portraitLayout
                                 )
                             }
@@ -552,47 +591,15 @@ struct NineBallChaseScoreboardView: View {
                     .padding(.bottom, ScoreboardConstants.buttonPadding)
                 }
 
-                // Bottom-left back + bottom-right menu. Hidden while a chase/penalty/
-                // transfer/breaker secondary dialog is open so it cannot be tapped underneath.
-                if !showEditPanel && !hasChaseDialog {
+                if !hasPortraitShotNavigation && !showEditPanel && !hasChaseDialog {
                     VStack {
                         Spacer()
-                        HStack {
-                            Button(action: requestBack) {
-                                Image(systemName: "chevron.left")
-                                    .font(.system(size: ScoreboardConstants.buttonIconSize))
-                                    .foregroundColor(.white)
-                                    .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                                    .background(Circle().fill(Color.black.opacity(0.25)))
-                            }
-                            .buttonStyle(.plain)
-                            .modifier(ScoreboardBackButtonAccessibility(isBack: true))
-                            .padding(.leading, ScoreboardConstants.buttonPadding)
-                            .padding(.bottom, controlBottomPadding)
-
-                            Spacer()
-
-                            Button {
-                                VibrationManager.shared.vibrateMedium()
-                                showMenu = true
-                                revealImmersiveChrome()
-                            } label: {
-                                Image(systemName: "line.3.horizontal")
-                                    .font(.system(size: ScoreboardConstants.buttonIconSize))
-                                    .foregroundColor(.white)
-                                    .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                                    .background(Circle().fill(Color.black.opacity(0.25)))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("scoreboard_menu_button")
-                            .padding(.trailing, ScoreboardConstants.buttonPadding)
-                            .padding(.bottom, controlBottomPadding)
-                        }
+                        cornerNavigation.padding(.bottom, 8)
                     }
                 }
             }
 
-            if appearance.immersiveMode && !chromeVisible && !showEditPanel && !hasChaseDialog {
+            if !shouldShowChrome {
                 ImmersiveCornerRevealZones(onReveal: revealImmersiveChrome)
             }
 
@@ -706,9 +713,12 @@ struct NineBallChaseScoreboardView: View {
                     shot: pendingShotPenalty != nil,
                     joinPrevious: pendingShotPenalty?.joinPrevious ?? false,
                     initialBalls: pendingShotPenalty?.balls ?? [],
-                    onApply: { amount, receiver, blackNine, name, balls in
+                    editingWhite: pendingShotPenalty?.action == .editWhite,
+                    initialBlackNine: pendingShotPenalty?.blackNine,
+                    onApply: { amount, receiver, blackNine, name, balls, gold, endRack, joined in
                         applyPenalty(player: player, amount: amount, receiver: receiver,
-                                     blackNine: blackNine, name: name, shot: pendingFoulShot, shotBalls: balls)
+                                     blackNine: blackNine, name: name, shot: pendingFoulShot, shotBalls: balls,
+                                     gold: gold, endRack: endRack, joined: joined)
                     },
                     onClose: { penaltyPlayer = nil; pendingFoulShot = nil; pendingShotPenalty = nil }
                 )
@@ -793,6 +803,9 @@ struct NineBallChaseScoreboardView: View {
         .onDisappear {
             openingBreakerTask?.cancel()
             openingBreakerTask = nil
+        }
+        .onChange(of: usageGuide, initial: true) { _, guide in
+            usageHints?.usePoolGuide(guide)
         }
         .onChange(of: preferences.scoreboardRevision) { _, _ in
             appearance = .current(styleID: typographySession.styleID)
@@ -1736,17 +1749,17 @@ struct NineBallChaseScoreboardView: View {
     }
     private func applyPenalty(player: Int, amount: Int, receiver: NineBallPenaltyReceiver,
                               blackNine: Bool, name: String, shot: NineBallShot? = nil,
-                              shotBalls: [Int]? = nil) -> Bool {
+                              shotBalls: [Int]? = nil, gold: Bool = false, endRack: Bool = false, joined: Bool = false) -> Bool {
         guard !scoringLocked, !state.finished else { return false }
         let penalty = NineBallPenaltyRecord(name: name, amount: amount, receiver: receiver, blackNine: blackNine)
         if let request = pendingShotPenalty, request.player == player {
             let effectiveBalls = shotBalls ?? request.balls
             let intent = NineBallChaseIntent.shotTransfer(
                 player: player, kind: .foul, payer: nil, continuePlayer: nil,
-                shotBalls: effectiveBalls, joinPrevious: request.joinPrevious,
+                shotBalls: effectiveBalls, joinPrevious: joined,
                 penaltyAmount: amount, penaltyReceiver: receiver, penaltyName: name,
                 blackNine: blackNine, overrideShotWin: false,
-                roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer
+                roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer, blackGold: gold, endRack: endRack
             )
             guard NineBallChaseReducer().reduce(state: state, intent: intent, at: 0).accepted else {
                 showNineBallToast(NineBallPenaltyStrings.invalid)
@@ -1754,7 +1767,7 @@ struct NineBallChaseScoreboardView: View {
             }
             pendingShotPenalty = nil
             penaltyPlayer = nil
-            send(intent, penalty: penalty, shotBalls: effectiveBalls, joinPrevious: request.joinPrevious)
+            send(intent, penalty: penalty, shotBalls: effectiveBalls, joinPrevious: joined)
             return true
         }
         let intent = NineBallChaseIntent.penaltyFoul(player: player, amount: amount, receiver: receiver, blackNine: blackNine)
@@ -1964,7 +1977,7 @@ struct NineBallChaseScoreboardView: View {
                         // A potted ball is already marked on the rail, including its owner.
                         if kind != .pot { showNineBallToast(summary) }
                     case .shotTransferred(let player, let kind, let deltas, let payer, let continuePlayer, let roundBefore, let breakerBefore, let nextBreaker, let endsRound, let penaltyName):
-                        let effectiveBalls: [Int]? = shotBalls.map { kind == .foul ? $0.filter { $0 != 9 } : $0 }
+                        let effectiveBalls: [Int]? = shotBalls.map { kind == .foul && !endsRound ? $0.filter { $0 != 9 } : $0 }
                         var fields: [String: Any] = [
                             "ruleVersion": next.ruleVersion,
                             "playerId": player + 1,
@@ -2164,20 +2177,21 @@ struct NineBallChaseScoreboardView: View {
 
     private func handleShotPenalty(_ request: NineBallShotPenaltyRequest) {
         guard !scoringLocked, !state.finished else { return }
-        if request.fromWhite {
+        if request.action == .confirmWhite {
             let rules = effectivePenaltyRules
             let black = request.blackNine ?? false
-            let name = black ? NineBallPenaltyStrings.black : nineBallText("npen_reason_white", "白球落袋/飞球")
-            let amount = black
+            let gold = request.balls.contains(9) && state.canBlackGold(player: request.player, join: request.joinPrevious)
+            let name = gold ? NineBallPenaltyStrings.gold : black ? NineBallPenaltyStrings.black : nineBallText("npen_reason_white", "白球落袋/飞球")
+            let amount = gold ? rules.goldAmount(normalWin: state.config.normalWin) : black
                 ? rules.blackAmount(goldenNine: state.config.goldenNine, normalWin: state.config.normalWin)
                 : max(1, state.config.foul)
-            let receiver: NineBallPenaltyReceiver = black && state.playerCount > 2 ? rules.receiver : .next
+            let receiver: NineBallPenaltyReceiver = black || gold ? rules.shotReceiver(gold: gold, count: state.playerCount) : .next
             let intent = NineBallChaseIntent.shotTransfer(
                 player: request.player, kind: .foul, payer: nil, continuePlayer: nil,
                 shotBalls: request.balls, joinPrevious: request.joinPrevious,
                 penaltyAmount: amount, penaltyReceiver: receiver, penaltyName: name,
                 blackNine: black, overrideShotWin: false,
-                roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer
+                roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer, blackGold: gold, endRack: black || gold
             )
             guard NineBallChaseReducer().reduce(state: state, intent: intent, at: 0).accepted else {
                 showNineBallToast(NineBallPenaltyStrings.invalid)

@@ -103,7 +103,7 @@
 "game_three_basketball" = "3x3 kosárlabda";
 "linked_score_sport_archery" = "Íjászat";
 "linked_score_sport_eight_ball" = "Nyolcgolyós";
-"linked_score_sport_nine_ball" = "9-ball chase";
+"linked_score_sport_nine_ball" = "Pontvadászat";
 "linked_score_sport_snooker" = "Snooker";
 "linked_score_sport_shuttlecock" = "Jianzi";
 "linked_score_sport_squash" = "Squash";
@@ -312,7 +312,7 @@
 "edit" = "Szerkesztés";
 "game_badminton_doubles" = "Tollaslabda páros";
 "game_eight_ball" = "Nyolcgolyós";
-"game_nine_ball" = "9-ball chase";
+"game_nine_ball" = "Pontvadászat";
 "game_pickleball_doubles" = "Pickleball páros";
 "game_pingpong_doubles" = "Asztalitenisz páros";
 "game_snooker" = "Snooker";

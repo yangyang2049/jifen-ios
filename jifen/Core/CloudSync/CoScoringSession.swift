@@ -52,6 +52,17 @@ final class CoScoringSession: ObservableObject {
         var confirmedBlue: Int?
         var accountId: String?
         var projectStartRevision: Int? = nil
+        var confirmedScoreText: String? = nil
+        var confirmedAt: Date? = nil
+
+        var scoreText: String? {
+            guard started else { return nil }
+            if let confirmedScoreText { return confirmedScoreText }
+            // Older project records contain placeholder red/blue values, except basketball.
+            guard protocolVersion == 1 || gameType == "basketball" || gameType == "three_basketball",
+                  let confirmedRed, let confirmedBlue else { return nil }
+            return "\(confirmedRed) : \(confirmedBlue)"
+        }
     }
 
     static let shared = CoScoringSession(
@@ -1162,6 +1173,21 @@ final class CoScoringSession: ObservableObject {
               decoded.accountId == nil || decoded.accountId == accountId else {
             return nil
         }
+        // A pending edit may have reached the server just before the app stopped.
+        // Until the next snapshot, neither the cached score nor the local preview is reliable.
+        if let role = CoScoreRole(rawValue: decoded.role) {
+            let identity = CoScorePendingIdentity(accountId: accountId, matchId: decoded.matchId, role: role,
+                guestSeatId: decoded.guestSeatId, protocolVersion: decoded.protocolVersion)
+            if let pending = pendingJournal.load(for: identity),
+               pending.projectStartRevision == (decoded.projectStartRevision ?? 0) {
+                var masked = decoded
+                masked.confirmedScoreText = nil
+                masked.confirmedRed = nil
+                masked.confirmedBlue = nil
+                masked.confirmedAt = nil
+                return masked
+            }
+        }
         return decoded
     }
 
@@ -1278,13 +1304,20 @@ final class CoScoringSession: ObservableObject {
 
     private func saveRecovery(hostRecordID: UUID? = nil, hostBoardRecordID: String? = nil) {
         guard let room, let accountId = recoveryAccountId, boundAccountId == accountId else { return }
-        let generation = snapshot?.projectStartRevision
+        let frame = snapshot.flatMap { $0.matchId == room.matchId ? $0 : nil }
+        let generation = frame?.projectStartRevision
         let previous = recovery.flatMap { (saved: Recovery) -> Recovery? in
             guard saved.matchId == room.matchId,
                   !saved.started || generation == nil || (saved.projectStartRevision ?? 0) == generation else { return nil }
             return saved
         }
-        let confirmed = confirmedScore()
+        let previousScore = previous.flatMap { saved -> Recovery? in
+            guard room.started, saved.started, saved.role == room.role.rawValue,
+                  saved.gameType == room.gameType, saved.protocolVersion == room.protocolVersion,
+                  room.role != .guest || saved.guestSeatId == room.guestSeatId else { return nil }
+            return saved
+        }
+        let confirmed = recoveryScores(room: room, frame: frame, previous: previousScore)
         let value = Recovery(
             matchId: room.matchId,
             shortCode: room.shortCode,
@@ -1298,12 +1331,41 @@ final class CoScoringSession: ObservableObject {
             shortCodeExpiry: room.shortCodeExpiry,
             localRecordID: room.role == .host ? (hostRecordID ?? previous?.localRecordID ?? UUID()) : nil,
             localBoardRecordID: room.role == .host ? (hostBoardRecordID ?? previous?.localBoardRecordID) : nil,
-            confirmedRed: confirmed?.0 ?? previous?.confirmedRed,
-            confirmedBlue: confirmed?.1 ?? previous?.confirmedBlue,
+            confirmedRed: confirmed.red,
+            confirmedBlue: confirmed.blue,
             accountId: accountId,
-            projectStartRevision: generation ?? previous?.projectStartRevision
+            projectStartRevision: generation ?? previous?.projectStartRevision,
+            confirmedScoreText: confirmed.text,
+            confirmedAt: confirmed.time
         )
         persistRecovery(value, accountId: accountId)
+    }
+
+    private func recoveryScores(room: RoomState, frame: CoScoreSnapshot?, previous: Recovery?)
+        -> (text: String?, red: Int?, blue: Int?, time: Date?) {
+        // A ticket or roster may arrive before the first snapshot after reconnecting.
+        guard let frame else {
+            return (previous?.scoreText, previous?.confirmedRed, previous?.confirmedBlue, previous?.confirmedAt)
+        }
+        guard room.started, frame.started, frame.gameType == nil || frame.gameType == room.gameType else {
+            return (nil, nil, nil, nil)
+        }
+        let preview = CoScoringRoomScorePreview(snapshot: frame, matchID: room.matchId,
+            gameType: room.gameType, allowLegacyScores: room.protocolVersion == 1)
+        var red: Int?
+        var blue: Int?
+        if let project = frame.projectState, let gameType = room.gameType,
+           let checkpoint = CoScoreBasketballCodec.decode(project, gameType: gameType) {
+            red = checkpoint.state.leftScore
+            blue = checkpoint.state.rightScore
+        } else if room.protocolVersion == 1 && frame.projectState == nil {
+            red = frame.red
+            blue = frame.blue
+        }
+        var text = preview.summary
+        if text == nil, let red, let blue { text = "\(red) : \(blue)" }
+        let time = text.map { $0 == previous?.scoreText ? previous?.confirmedAt ?? Date() : Date() }
+        return (text, red, blue, time)
     }
 
     private func persistRecovery(_ value: Recovery, accountId: String) {
@@ -1311,15 +1373,6 @@ final class CoScoringSession: ObservableObject {
             defaults.set(data, forKey: Self.recoveryKey(accountId: accountId))
             recovery = value
         }
-    }
-
-    private func confirmedScore() -> (Int, Int)? {
-        guard let snapshot else { return nil }
-        if let room, let gameType = room.gameType, let project = snapshot.projectState,
-           let checkpoint = CoScoreBasketballCodec.decode(project, gameType: gameType) {
-            return (checkpoint.state.leftScore, checkpoint.state.rightScore)
-        }
-        return (snapshot.red, snapshot.blue)
     }
 
     private func clearRecovery(matchId: String) {
@@ -1581,7 +1634,7 @@ final class CoScoringSession: ObservableObject {
         // An acknowledgement for another seat/account must not clear our pending
         // command. The permission frame above has already updated the live room.
         if incoming.ackOpId != nil { reconcilePendingWithAcknowledgement(incoming) }
-        if incoming.ackOpId != nil || incoming.projectState != nil { saveRecovery() }
+        saveRecovery()
         return !changedProject
     }
 

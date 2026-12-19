@@ -38,7 +38,7 @@ private extension View {
         self
             .padding(16)
             .frame(maxWidth: maxWidth)
-            .background(ThreePoolPalette.dark)
+            .background(ThreePoolPalette.surface)
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
@@ -201,7 +201,7 @@ struct RotationResultPanel: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 664)
-                .background(ThreePoolPalette.dark, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .background(ThreePoolPalette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

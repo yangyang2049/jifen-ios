@@ -16,6 +16,7 @@ enum NineBallPenaltyAmountPolicy {
 struct NineBallPenaltyPanelView: View {
     enum Kind: Hashable {
         case black
+        case normal
         case custom
         case saved(Int)
         case reason(String)
@@ -32,8 +33,27 @@ struct NineBallPenaltyPanelView: View {
     let foul: Int
     let playerCount: Int
     let shot: Bool
-    let joinPrevious: Bool
-    let onApply: (Int, NineBallPenaltyReceiver, Bool, String, [Int]) -> Bool
+    @State private var joinPrevious: Bool
+    @State private var endRack = true
+    private struct Draft {
+        let kind: Kind
+        let label: String
+        let reason: String
+        let amount: String
+        let target: NineBallPenaltyReceiver
+    }
+    @State private var previous: Draft?
+    private var gold: Bool {
+        shot && state.canBlackGold(player: player, join: joinPrevious)
+    }
+    private var specialAvailable: Bool {
+        gold || (canBlack && (!shot || state.table?.shots == (joinPrevious ? 1 : 0)))
+    }
+    private var specialTitle: String { gold ? NineBallPenaltyStrings.gold : NineBallPenaltyStrings.black }
+    private var ends: Bool { shot && kind == .black && endRack }
+    private var needsBall: Bool { kind == .reason("npen_reason_offtable") && balls.isEmpty }
+    private var canApply: Bool { !needsBall && !amountText.isEmpty && preview.accepted }
+    let onApply: (Int, NineBallPenaltyReceiver, Bool, String, [Int], Bool, Bool, Bool) -> Bool
     let onClose: () -> Void
 
     @State private var kind: Kind
@@ -45,6 +65,7 @@ struct NineBallPenaltyPanelView: View {
     @State private var submitted = false
     @State private var balls: [Int]
     @State private var reasonLabel = ""
+    @State private var reasonsExpanded = false
 
     init(
         player: Int,
@@ -59,7 +80,9 @@ struct NineBallPenaltyPanelView: View {
         shot: Bool = false,
         joinPrevious: Bool = false,
         initialBalls: [Int] = [],
-        onApply: @escaping (Int, NineBallPenaltyReceiver, Bool, String, [Int]) -> Bool,
+        editingWhite: Bool = false,
+        initialBlackNine: Bool? = nil,
+        onApply: @escaping (Int, NineBallPenaltyReceiver, Bool, String, [Int], Bool, Bool, Bool) -> Bool,
         onClose: @escaping () -> Void
     ) {
         self.player = player
@@ -73,18 +96,28 @@ struct NineBallPenaltyPanelView: View {
         self.foul = foul
         self.playerCount = state.playerCount
         self.shot = shot
-        self.joinPrevious = joinPrevious
+        _joinPrevious = State(initialValue: joinPrevious)
         self.onApply = onApply
         self.onClose = onClose
-        let initial: Kind = canBlack ? .black : .custom
+        let isGold = shot && state.canBlackGold(player: player, join: joinPrevious)
+        let useBlack = shot ? initialBalls.contains(9) && (canBlack || isGold) : canBlack && (initialBlackNine ?? true)
+        let ordinary: Kind = editingWhite ? .reason("npen_reason_white") : (shot ? .normal : .custom)
+        let initial: Kind = useBlack ? .black : ordinary
+        if useBlack && editingWhite {
+            _previous = State(initialValue: Draft(kind: ordinary, label: "",
+                reason: nineBallText("npen_reason_white", "Cue ball pocketed / off table"), amount: String(foul), target: .next))
+        }
+        if editingWhite && !useBlack {
+            _reasonLabel = State(initialValue: nineBallText("npen_reason_white", "白球落袋/飞球"))
+        }
         _kind = State(initialValue: initial)
         _label = State(initialValue: "")
         _amountText = State(initialValue: String(initial == .black
-            ? rules.blackAmount(goldenNine: goldenNine, normalWin: normalWin)
+            ? (isGold ? rules.goldAmount(normalWin: normalWin) : rules.blackAmount(goldenNine: goldenNine, normalWin: normalWin))
             : NineBallPenaltyAmountPolicy.amount(String(foul), shot: shot)))
         let initialTarget: NineBallPenaltyReceiver = state.playerCount == 2 ? .next
             : (initial == .black
-                ? (rules.receiver == .opposite && state.playerCount != 4 ? .next : rules.receiver)
+                ? rules.shotReceiver(gold: isGold, count: state.playerCount)
                 : .next)
         _target = State(initialValue: initialTarget)
         _saved = State(initialValue: NineBallPenaltyPresetStore.shared.load(classic: classic))
@@ -93,7 +126,8 @@ struct NineBallPenaltyPanelView: View {
 
     private var name: String {
         switch kind {
-        case .black: NineBallPenaltyStrings.black
+        case .black: specialTitle
+        case .normal: NineBallPenaltyStrings.normal
         case .custom: label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? NineBallPenaltyStrings.title : label.trimmingCharacters(in: .whitespacesAndNewlines)
         case .saved(let index): saved.indices.contains(index) ? saved[index].name : NineBallPenaltyStrings.title
@@ -110,7 +144,7 @@ struct NineBallPenaltyPanelView: View {
     }
 
     private var availableBalls: [Int] {
-        guard let table = state.table else { return [] }
+        guard let table = joinPrevious ? state.table?.beforeLastPot(player: player) : state.table else { return [] }
         let owners = table.owners
         return table.numbers.filter { n in
             owners.indices.contains(n - 1) ? owners[n - 1] < 0 : true
@@ -123,8 +157,9 @@ struct NineBallPenaltyPanelView: View {
                 player: player, kind: .foul, payer: nil, continuePlayer: nil,
                 shotBalls: balls, joinPrevious: joinPrevious,
                 penaltyAmount: amount, penaltyReceiver: target, penaltyName: name,
-                blackNine: kind == .black, overrideShotWin: false,
-                roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer
+                blackNine: kind == .black && !gold, overrideShotWin: false,
+                roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer,
+                blackGold: kind == .black && gold, endRack: ends
             )
             return NineBallChaseReducer().reduce(state: state, intent: intent, at: 0)
         }
@@ -163,15 +198,27 @@ struct NineBallPenaltyPanelView: View {
     }
 
     private func select(_ next: Kind, item: NineBallPenaltyItem? = nil) {
+        reasonsExpanded = false
+        if shot && kind == next { return }
+        if shot && kind == .black && next != .black { balls.removeAll { $0 == 9 } }
+        if next == .black && kind != .black {
+            previous = Draft(kind: kind, label: label, reason: reasonLabel, amount: amountText, target: target)
+        }
+        if next != .black && joinPrevious {
+            joinPrevious = false
+            balls.removeAll { state.table?.lastPot?.contains($0) == true }
+        }
         kind = next
         message = nil
         switch next {
         case .black:
             label = ""
             reasonLabel = ""
-            amountText = String(rules.blackAmount(goldenNine: goldenNine, normalWin: normalWin))
-            target = playerCount == 2 ? .next : rules.receiver
-        case .custom:
+            if shot && !balls.contains(9) { balls.append(9) }
+            endRack = true
+            amountText = String(gold ? rules.goldAmount(normalWin: normalWin) : rules.blackAmount(goldenNine: goldenNine, normalWin: normalWin))
+            target = rules.shotReceiver(gold: gold, count: playerCount)
+        case .custom, .normal:
             label = ""
             reasonLabel = ""
             amountText = String(NineBallPenaltyAmountPolicy.amount(String(foul), shot: shot))
@@ -190,23 +237,35 @@ struct NineBallPenaltyPanelView: View {
     }
 
     private func selectReason(_ option: (key: String, title: String)) {
+        if kind == .black && ["npen_reason_white", "npen_reason_offtable"].contains(option.key) {
+            previous = Draft(kind: .reason(option.key), label: "", reason: option.title, amount: String(foul), target: .next)
+            return
+        }
         if kind == .reason(option.key) {
-            select(.custom)
+            select(.normal)
         } else {
-            kind = .reason(option.key)
+            select(.reason(option.key))
             reasonLabel = option.title
-            label = ""
-            message = nil
-            amountText = String(NineBallPenaltyAmountPolicy.amount(String(foul), shot: shot))
-            target = .next
         }
     }
 
     private func toggleBall(_ number: Int) {
         if let index = balls.firstIndex(of: number) {
+            if joinPrevious && state.table?.lastPot?.contains(number) == true { return }
             balls.remove(at: index)
+            if number == 9 && kind == .black {
+                select(.normal)
+                if let previous {
+                    kind = previous.kind
+                    reasonLabel = previous.reason
+                    label = previous.label
+                    amountText = previous.amount
+                    target = previous.target
+                }
+            }
         } else {
             balls.append(number)
+            if number == 9 && specialAvailable { select(.black) }
         }
         message = nil
     }
@@ -250,21 +309,25 @@ struct NineBallPenaltyPanelView: View {
     private var keepText: String {
         let next = (player + 1) % playerCount
         let base = NineBallPenaltyStrings.keep(playerName(next))
-        return kind == .black ? "\(NineBallPenaltyStrings.spot) · \(base)" : base
+        if ends {
+            return String(format: nineBallText("nine_shot_log_next_breaker", "Next break: %@"), playerName(next))
+        }
+        return kind == .black || balls.contains(9) ? "\(NineBallPenaltyStrings.spot) · \(base)" : base
     }
 
     private func chip(_ id: Kind, title: String) -> some View {
         let selected = kind == id
         return Button {
             VibrationManager.shared.vibrateSelection()
-            select(id)
+            if shot && selected && id == .black { toggleBall(9) }
+            else { select(shot && selected ? .normal : id) }
         } label: {
             Text(title)
                 .font(.system(size: 14))
                 .lineLimit(1)
                 .foregroundStyle(selected ? Color(hex: "98EAB9") : .white)
                 .padding(.horizontal, 12).frame(minHeight: 36)
-                .background(selected ? Color(hex: "285142") : Color(hex: "393F42"), in: Capsule())
+                .background(selected ? Color(hex: "285142") : Theme.scoreboardDialogControl, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("nine_ball_penalty_chip_\(idIdentifier(id))")
@@ -281,7 +344,7 @@ struct NineBallPenaltyPanelView: View {
                 .lineLimit(1)
                 .foregroundStyle(selected ? Color(hex: "98EAB9") : .white)
                 .padding(.horizontal, 12).frame(minHeight: 36)
-                .background(selected ? Color(hex: "285142") : Color(hex: "393F42"), in: Capsule())
+                .background(selected ? Color(hex: "285142") : Theme.scoreboardDialogControl, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("nine_ball_penalty_saved_\(index)")
@@ -298,7 +361,7 @@ struct NineBallPenaltyPanelView: View {
                 .lineLimit(1)
                 .foregroundStyle(selected ? Color(hex: "98EAB9") : .white)
                 .padding(.horizontal, 8).frame(minHeight: 30)
-                .background(selected ? Color(hex: "285142") : Color(hex: "393F42"), in: Capsule())
+                .background(selected ? Color(hex: "285142") : Theme.scoreboardDialogControl, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("nine_ball_penalty_reason_\(option.key)")
@@ -307,6 +370,7 @@ struct NineBallPenaltyPanelView: View {
     private func idIdentifier(_ id: Kind) -> String {
         switch id {
         case .black: "black"
+        case .normal: "normal"
         case .custom: "custom"
         case .saved(let index): "saved_\(index)"
         case .reason(let key): "reason_\(key)"
@@ -315,6 +379,7 @@ struct NineBallPenaltyPanelView: View {
 
     private func receiverButton(_ option: NineBallPenaltyReceiver) -> some View {
         let selected = target == option
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         return Button {
             VibrationManager.shared.vibrateSelection()
             target = option
@@ -326,15 +391,16 @@ struct NineBallPenaltyPanelView: View {
                 .foregroundStyle(selected ? Color(hex: "98EAB9") : .white)
                 .frame(maxWidth: .infinity, minHeight: 38)
                 .padding(.horizontal, 6)
-                .background(selected ? Color(hex: "285142") : Color(hex: "393F42"), in: Capsule())
-                .overlay(Capsule().stroke(selected ? Color(hex: "98EAB9") : Color.clear, lineWidth: 1))
+                .background(selected ? Color(hex: "285142") : Theme.scoreboardDialogControl, in: shape)
+                .overlay(shape.strokeBorder(selected ? Color(hex: "98EAB9") : Color.clear, lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("nine_ball_penalty_to_\(option.rawValue)")
     }
 
     private func confirm() {
-        guard !submitted else { return }
+        guard !submitted && canApply else { return }
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         let customItem: NineBallPenaltyItem?
         if kind == .custom, !trimmed.isEmpty {
@@ -347,7 +413,7 @@ struct NineBallPenaltyPanelView: View {
         } else {
             customItem = nil
         }
-        guard preview.accepted, onApply(amount, target, kind == .black, name, balls) else {
+        guard onApply(amount, target, kind == .black && !gold, name, balls, kind == .black && gold, ends, joinPrevious) else {
             message = NineBallPenaltyStrings.invalid
             return
         }
@@ -369,7 +435,7 @@ struct NineBallPenaltyPanelView: View {
     private var roomChipsSection: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                if canBlack { chip(.black, title: NineBallPenaltyStrings.black) }
+                if specialAvailable { chip(.black, title: specialTitle) }
                 chip(.custom, title: NineBallPenaltyStrings.custom)
                 ForEach(displayedSaved, id: \.index) { entry in
                     savedChip(entry.index, entry.item)
@@ -378,26 +444,50 @@ struct NineBallPenaltyPanelView: View {
         }
     }
 
-    @ViewBuilder
-    private var reasonSection: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(nineBallText("npen_reason_title", "Foul type (optional)"))
-                .font(.system(size: 12))
-                .foregroundStyle(Color(hex: "CAD3D0"))
-            HStack(spacing: 5) {
-                if canBlack { chip(.black, title: NineBallPenaltyStrings.black) }
-                chip(.custom, title: NineBallPenaltyStrings.custom)
-                ForEach(displayedSaved, id: \.index) { entry in
-                    savedChip(entry.index, entry.item)
+    private func reasonSection(collapsible: Bool) -> some View {
+        let title = nineBallText("npen_reason_title", "Foul type (optional)")
+        let selection = kind == .custom ? NineBallPenaltyStrings.custom : name
+        return VStack(alignment: .leading, spacing: 5) {
+            if collapsible {
+                Button {
+                    VibrationManager.shared.vibrateLight()
+                    reasonsExpanded.toggle()
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(title)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color(hex: "CAD3D0"))
+                        Spacer(minLength: 0)
+                        Text(reasonsExpanded ? nineBallText("npen_reasons_less", "Less") : selection)
+                            .font(.system(size: 14, weight: .medium))
+                        Image(systemName: reasonsExpanded ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 12, weight: .semibold))
+                    }
+                    .lineLimit(1)
+                    .foregroundStyle(Color(hex: "98EAB9"))
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 40)
+                    .background(Theme.scoreboardDialogControl, in: RoundedRectangle(cornerRadius: 10))
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(title)
+                .accessibilityValue(selection)
+                .accessibilityHint(reasonsExpanded ? nineBallText("npen_reasons_less", "Less") : nineBallText("npen_reasons_more", "More"))
+                .accessibilityIdentifier("nine_ball_penalty_reasons_toggle")
+            } else {
+                Text(title)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color(hex: "CAD3D0"))
             }
-            let rows = stride(from: 0, to: reasonOptions.count, by: 4).map {
-                Array(reasonOptions[$0..<min($0 + 4, reasonOptions.count)])
-            }
-            ForEach(rows.indices, id: \.self) { rowIndex in
-                HStack(spacing: 5) {
-                    ForEach(rows[rowIndex].indices, id: \.self) { itemIndex in
-                        reasonChip(rows[rowIndex][itemIndex])
+            if !collapsible || reasonsExpanded {
+                NineBallWrappingLayout(spacing: 5) {
+                    if specialAvailable { chip(.black, title: specialTitle) }
+                    ForEach(reasonOptions, id: \.key) { option in
+                        reasonChip(option)
+                    }
+                    chip(.custom, title: NineBallPenaltyStrings.custom)
+                    ForEach(displayedSaved, id: \.index) { entry in
+                        savedChip(entry.index, entry.item)
                     }
                 }
             }
@@ -405,14 +495,18 @@ struct NineBallPenaltyPanelView: View {
     }
 
     @ViewBuilder
-    private var ballRowSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(nineBallText("npen_balls", "Balls pocketed"))
+    private func ballRowSection(width: CGFloat, wide: Bool) -> some View {
+        VStack(alignment: .leading, spacing: wide ? 6 : 8) {
+            Text((needsBall ? nineBallText("npen_offtable_required", "Select the balls knocked off the table")
+                  : nineBallText("npen_balls", "Balls pocketed or off the table")) + " · " + nineBallText("nine_ball_shot_multi", "Multi-select"))
                 .font(.system(size: 12))
-                .foregroundStyle(Color(hex: "CAD3D0"))
-            // 9 球时拆成 5 + 4 两行，其余保持一行；球径按可用宽度放大到 48 上限。
-            let rows = stride(from: 0, to: availableBalls.count, by: 5).map {
-                Array(availableBalls[$0..<min($0 + 5, availableBalls.count)])
+                .foregroundStyle(Color(hex: needsBall ? "98EAB9" : "CAD3D0"))
+            let numbers = availableBalls
+            let columns = numbers.count > 6 ? 5 : max(1, numbers.count)
+            let maxDiameter: CGFloat = wide && numbers.count > columns ? 40 : 48
+            let diameter = min(maxDiameter, max(30, (width - CGFloat(columns - 1) * 8) / CGFloat(columns)))
+            let rows = stride(from: 0, to: numbers.count, by: columns).map {
+                Array(numbers[$0..<min($0 + columns, numbers.count)])
             }
             ForEach(rows.indices, id: \.self) { rowIndex in
                 HStack(spacing: 8) {
@@ -422,42 +516,57 @@ struct NineBallPenaltyPanelView: View {
                             VibrationManager.shared.vibrateSelection()
                             toggleBall(number)
                         } label: {
-                            ThreePoolNumberBall(value: number, diameter: 36)
-                                .frame(width: 36, height: 36)
-                                .overlay(Circle().stroke(selected ? Color(hex: "98EAB9") : Color.clear, lineWidth: 2))
+                            ZStack {
+                                ThreePoolNumberBall(value: number, diameter: selected ? diameter - 10 : diameter - 4)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
+                                Circle()
+                                    .strokeBorder(selected ? Color(hex: "98EAB9") : Color.clear, lineWidth: 3)
+                                    .allowsHitTesting(false)
+                            }
+                            .frame(width: diameter, height: diameter)
+                            .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
+                        .contentShape(Circle())
+                        .accessibilityLabel(String(format: NSLocalizedString("trio_numbered_ball", value: "Ball %1$d", comment: ""), number))
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                         .accessibilityIdentifier("nine_ball_penalty_pot_\(number)")
                     }
                 }
+                .frame(maxWidth: .infinity)
             }
         }
     }
 
     @ViewBuilder
-    private var inputsSection: some View {
+    private func inputsSection(width: CGFloat, wide: Bool, collapsibleReasons: Bool) -> some View {
         if shot {
-            reasonSection
-            ballRowSection
+            reasonSection(collapsible: collapsibleReasons)
+            ballRowSection(width: width, wide: wide)
         } else {
             roomChipsSection
         }
+        if !wide || !shot { penaltyNameField }
+        if !shot { scoreValueSection }
+    }
+
+    @ViewBuilder
+    private var penaltyNameField: some View {
         if kind == .custom {
             TextField(NineBallPenaltyStrings.namePlaceholder, text: Binding(get: { label }, set: { value in
                 label = String(value.prefix(NineBallPenaltyItem.maximumNameLength))
                 message = nil
-            }))
+            }), prompt: Text(NineBallPenaltyStrings.namePlaceholder).foregroundColor(Color(hex: "CAD3D0")))
             .font(.system(size: 14)).foregroundStyle(.white)
+            .submitLabel(.done)
             .padding(.horizontal, 12).frame(minHeight: 38)
-            .background(Color(hex: "39413F"), in: RoundedRectangle(cornerRadius: 10))
+            .background(Theme.scoreboardDialogControl, in: RoundedRectangle(cornerRadius: 10))
             .accessibilityIdentifier("nine_ball_penalty_name")
             if saved.contains(where: { $0.name == label.trimmingCharacters(in: .whitespacesAndNewlines) }) {
                 Text(NineBallPenaltyStrings.updateHint)
                     .font(.system(size: 12)).foregroundStyle(Color(hex: "CAD3D0"))
             }
-        }
-        if !shot {
-            scoreValueSection
         }
     }
 
@@ -465,6 +574,7 @@ struct NineBallPenaltyPanelView: View {
     private var scoreValueSection: some View {
         HStack(spacing: 8) {
             Text(NineBallPenaltyStrings.score).font(.system(size: 14)).foregroundStyle(.white)
+                .lineLimit(2).minimumScaleFactor(0.7)
             Spacer()
             HStack(spacing: 0) {
                 Button {
@@ -493,12 +603,17 @@ struct NineBallPenaltyPanelView: View {
                 }.buttonStyle(.plain).accessibilityLabel("+")
                     .accessibilityIdentifier("nine_ball_penalty_more")
             }
-            .background(Color(hex: "39413F"), in: RoundedRectangle(cornerRadius: 10))
+            .background(Theme.scoreboardDialogControl, in: RoundedRectangle(cornerRadius: 10))
         }
     }
 
     @ViewBuilder
     private var valuesSection: some View {
+        if shot && kind == .black {
+            Toggle(specialTitle + " · " + nineBallText("npen_end_rack", "End rack after penalty"), isOn: $endRack)
+                .font(.system(size: 14, weight: .medium)).foregroundStyle(Color(hex: "FFE08A"))
+                .tint(Theme.primary).accessibilityIdentifier("nine_ball_penalty_end_rack")
+        }
         if shot {
             scoreValueSection
         }
@@ -515,6 +630,8 @@ struct NineBallPenaltyPanelView: View {
             }
         }
         Text(changesText)
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.75)
             .font(.system(size: 15, weight: .medium))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .center)
@@ -527,6 +644,7 @@ struct NineBallPenaltyPanelView: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .accessibilityIdentifier("nine_ball_penalty_keep")
+                .padding(.top, 13)
         }
         if let message {
             Text(message).font(.system(size: 12)).foregroundStyle(Color(hex: "F09892"))
@@ -535,48 +653,66 @@ struct NineBallPenaltyPanelView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let wide = proxy.size.width >= 570 && proxy.size.width > proxy.size.height
+            let availableWidth = max(0, proxy.size.width - 24)
+            let wide = availableWidth >= 570 && proxy.size.width > proxy.size.height
+            let dialogWidth = min(availableWidth, wide ? 684 : 420)
+            let columnHeight = max(0, proxy.size.height - 52)
+            let scrollHeight = max(44, proxy.size.height - 158)
+            // The single column also needs space for the name, amount and recipients.
+            let collapsibleReasons = wide ? columnHeight < 380 : scrollHeight < 560
             ZStack {
                 Theme.scoreboardDialogScrim
                     .ignoresSafeArea()
                     .onTapGesture { onClose() }
                 VStack(spacing: 10) {
-                    headerRow
                     if wide {
+                        let columnWidth = (dialogWidth - 28 - 2 * 16 - 1) / 2
                         HStack(alignment: .top, spacing: 16) {
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: 9) {
-                                    inputsSection
+                            VStack(alignment: .leading, spacing: 8) {
+                                headerRow(showClose: false)
+                                ScrollView {
+                                    VStack(alignment: .leading, spacing: shot ? 6 : 9) {
+                                        playerLabel
+                                        inputsSection(width: columnWidth, wide: true, collapsibleReasons: collapsibleReasons)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 }
+                                .defaultScrollAnchor(.center, for: .alignment)
                             }
-                            .frame(maxWidth: .infinity)
-                            Rectangle().fill(Color(hex: "424B48")).frame(width: 1).frame(height: proxy.size.height - 28)
+                            .frame(width: columnWidth)
+                            Rectangle().fill(Theme.scoreboardDialogControl).frame(width: 1)
                             VStack(spacing: 10) {
                                 ScrollView {
                                     VStack(alignment: .leading, spacing: 9) {
+                                        if shot { penaltyNameField }
                                         valuesSection
                                     }
                                 }
+                                .defaultScrollAnchor(.center, for: .alignment)
                                 .frame(maxWidth: .infinity)
                                 actionsRow
                             }
                             .frame(maxWidth: .infinity)
                         }
-                        .frame(maxHeight: min(300, max(100, proxy.size.height - 52)))
+                        .frame(height: min(shot ? 380 : 300, columnHeight))
                     } else {
-                        ScrollView {
+                        headerRow(showClose: shot && proxy.size.height >= proxy.size.width)
+                        AdaptiveSetupDialogScrollView(maxHeight: scrollHeight, bottomClearance: 0) {
                             VStack(alignment: .leading, spacing: 9) {
-                                inputsSection
+                                playerLabel
+                                inputsSection(width: dialogWidth - 28, wide: false, collapsibleReasons: collapsibleReasons)
                                 valuesSection
                             }
                         }
-                        .frame(maxHeight: max(70, proxy.size.height - 158))
+                        .fixedSize(horizontal: false, vertical: true)
                         actionsRow
                     }
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .padding(14)
-                .frame(width: Theme.dialogWidth(availableWidth: proxy.size.width, phonePreferredWidth: 420, padPreferredWidth: 684))
-                .background(Color(hex: "202525"), in: RoundedRectangle(cornerRadius: 20))
+                .frame(width: dialogWidth)
+                .background(Theme.scoreboardDialogSurface)
+                .clipShape(RoundedRectangle(cornerRadius: 20))
                 .contentShape(Rectangle())
                 .onTapGesture { }
                 .accessibilityElement(children: .contain)
@@ -585,31 +721,51 @@ struct NineBallPenaltyPanelView: View {
         }
     }
 
-    private var headerRow: some View {
+    private var playerLabel: some View {
+        Text(playerName(player))
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .accessibilityIdentifier("nine_ball_penalty_player")
+    }
+
+    private func headerRow(showClose: Bool) -> some View {
         HStack {
-            Text("\(playerName(player)) · \(shot ? NineBallShotStrings.kindTitle(.foul) : NineBallPenaltyStrings.title)")
+            Text(shot ? NineBallShotStrings.kindTitle(.foul) : NineBallPenaltyStrings.title)
+                .accessibilityIdentifier("nine_ball_penalty_title")
+                .accessibilityAddTraits(.isHeader)
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
-            Spacer()
+                .minimumScaleFactor(0.7)
+            Spacer(minLength: 4)
+            if showClose {
+                ScoreboardDialogCloseButton(action: onClose, accessibilityIdentifier: "nine_ball_penalty_close")
+            }
         }
     }
 
     private var actionsRow: some View {
         HStack(spacing: 9) {
-            Button(NSLocalizedString("cancel", comment: "")) { onClose() }
-                .font(.system(size: 15)).foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Color(hex: "424849"), in: Capsule())
-                .buttonStyle(.plain)
-            Button(NineBallPenaltyStrings.confirm) { confirm() }
-                .font(.system(size: 15, weight: .medium)).foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Color(hex: "22854C"), in: Capsule())
-                .buttonStyle(.plain)
-                .disabled(!preview.accepted)
-                .opacity(preview.accepted ? 1 : 0.5)
-                .accessibilityIdentifier("nine_ball_penalty_apply")
+            Button(action: onClose) {
+                Text(NSLocalizedString("cancel", comment: ""))
+                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Theme.scoreboardDialogControl, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            Button(action: confirm) {
+                Text(ends ? nineBallText("npen_end_rack", "End rack after penalty") : NineBallPenaltyStrings.confirm)
+                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color(hex: "22854C"), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canApply)
+            .opacity(canApply ? 1 : 0.5)
+            .accessibilityIdentifier("nine_ball_penalty_apply")
         }
+        .lineLimit(1).minimumScaleFactor(0.65)
     }
 }

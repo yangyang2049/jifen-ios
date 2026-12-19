@@ -228,7 +228,7 @@
 "watch_phone_link_intro" = "Start on phone, score on watch";
 "watch_phone_link_support" = "Start a sport on your iPhone, then score on your watch.";
 "watch_phone_link_status" = "Connection Status";
-"watch_phone_link_steps" = "How to use";
+"watch_phone_link_steps" = "How to Use";
 "watch_phone_link_step_1" = "Set up a match or shooting drill on your phone.";
 "watch_phone_link_step_2" = "Tap Start on Apple Watch";
 "watch_phone_link_step_3" = "Score on your watch. The record syncs when you finish.";
@@ -289,7 +289,7 @@
 "watch_finish_confirm_message" = "This match will end and be saved.";
 "watch_reset_confirm_title" = "Restart match?";
 "watch_reset_confirm_message" = "The current score will be cleared.";
-"watch_side_exchange" = "Change Ends";
+"watch_side_exchange" = "Change Sides";
 "watch_winner_format" = "%@ wins";
 "watch_finished_win_badge" = "WIN";
 "watch_finished_winner" = "Winner";

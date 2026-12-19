@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Battente in buca / fuori dal tavolo";
-"npen_balls" = "Palle imbucate";
+"npen_balls" = "Palle imbucate / Palla fuori dal tavolo";
 "npen_reason_title" = "Tipo di fallo (facoltativo)";
 "npen_reason_break" = "Fallo in apertura";
 "npen_reason_wrong" = "Palla sbagliata";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Nomi duplicati";
 "nine_ball_default_player_four" = "Giocatore 4";
 "nine_ball_classic_setup_note" = "Chi segna guadagna punti; il punteggio dell’avversario resta invariato";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Scegli il vincitore del rack → +1\n🔄 Cambio giocatore / Continua a giocare → Prossima partita\n📋 Vedi la cronologia · ↩ Annulla";
+"hint_pool_suits" = "🎱 Imbucata +1 → Piene / Rigate\n🔄 Errore / Fallo\n⚫ 8 → +2 / +1 → Conferma";
+"hint_pool_five" = "🎱 Imbucata → Scegli un gruppo\n🔄 Errore / Fallo\n🏁 Gruppi di cinque palline · Regola di classificazione";
+"hint_pool_random_five" = "🎱 Toccare una delle palle per segnare un piatto\n🔄 Errore / Fallo → Ritorna una palla\n🏁 Gruppi di cinque palline · Regola di classificazione";
+"hint_pool_score" = "👆 Giocatore → Vittoria normale / Oro grande / Oro piccolo\n💰 + ↔ − → Conferma\n🚩 Giocatore → Fallo\n↩️ Scorri verso sinistra o usa Annulla quando viene commesso un errore";
+"hint_pool_classic" = "👆 Giocatore → Vittoria normale / Oro grande / Oro piccolo\n➕ A + / B ±0\n🚩 Giocatore → Fallo\n↩️ Scorri verso sinistra o usa Annulla quando viene commesso un errore";
+"hint_pool_tournament" = "👆 Giocatore → Vittoria normale / Oro grande / Oro piccolo\n🚩 3 × Fallo → Rack completo di\n🏁 Total\n↩️ Scorri verso sinistra o usa Annulla quando viene commesso un errore";
+"hint_pool_shots" = "🎱 Toccare una delle palle per segnare un piatto\n🔄 Miss e pass turno / Fallo\n🏁 9 → Vittoria normale → Conferma\n↩️ Annulla";
+"hint_futsal_clock" = "Calcio 5×5 · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Tocca l'orologio per mettere in pausa o riprendere il cronometraggio · 20:00.0 → 19:59.9";
+"hint_signals" = "Cicalino · Fischio";
+"hint_signals_body" = "Cicalino ▶ · Fischio ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Scorri verso sinistra per annullare";
+"hint_basket_three_foul_body" = "🚩 Tocca l'area del fallo per aggiungere un fallo; premi a lungo per rimuoverne uno · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Ripristina · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Ripristina · 12 s";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Ripristina · 14 / 24 s";
+
+"npen_black_gold" = "Oro nero";
+
+"npen_offtable_required" = "Seleziona le bilie uscite dal tavolo";
+
+"npen_end_rack" = "Termina la manche dopo la penalità";
+"nrec_penalty_destination" = "Punti assegnati a";

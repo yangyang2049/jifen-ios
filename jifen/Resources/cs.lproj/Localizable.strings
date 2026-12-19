@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Bílá koule v kapse / mimo stůl";
-"npen_balls" = "Koule v kapsách";
+"npen_balls" = "Koule v kapsách / Koule mimo stůl";
 "npen_reason_title" = "Typ faulu (volitelně)";
 "npen_reason_break" = "Faul při rozbíjení";
 "npen_reason_wrong" = "Nesprávná koule";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Duplicitní názvy";
 "nine_ball_default_player_four" = "Hráč 4";
 "nine_ball_classic_setup_note" = "Bod získává skórující hráč; skóre soupeře se nemění";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Vyberte si vítěze stojanů → +1\n🔄 Vystřídat / Hrát dál → Další strana\n📋 Zobrazit záznamy · ↩ Vrátit zpět";
+"hint_pool_suits" = "🎱 Potopení koule +1 → Plné / Pruhované\n🔄 Netrefeno / Faul\n⚫ 8 → +2 / +1 → Potvrďte";
+"hint_pool_five" = "🎱 Potopení koule → Vyberte skupinu\n🔄 Netrefeno / Faul\n🏁 Pěti-koule skupiny · Pravidlo hodnocení";
+"hint_pool_random_five" = "🎱 Klepněte na jeden z vašich míčů na skóre hrnce\n🔄 Netrefeno / Faul → Vraťte jeden míč\n🏁 Pěti-koule skupiny · Pravidlo hodnocení";
+"hint_pool_score" = "👆 Hráč → Běžná výhra / Velké zlato / Malé zlato\n💰 + ↔ − → Potvrďte\n🚩 Hráč → Faul\n↩️ Při chybě nejprve přejeďte doleva nebo použijte Vrátit zpět";
+"hint_pool_classic" = "👆 Hráč → Běžná výhra / Velké zlato / Malé zlato\n➕ A + / B ±0\n🚩 Hráč → Faul\n↩️ Při chybě nejprve přejeďte doleva nebo použijte Vrátit zpět";
+"hint_pool_tournament" = "👆 Hráč → Běžná výhra / Velké zlato / Malé zlato\n🚩 3 × Faul → Partie dokončena\n🏁 Total\n↩️ Při chybě nejprve přejeďte doleva nebo použijte Vrátit zpět";
+"hint_pool_shots" = "🎱 Klepněte na jeden z vašich míčů na skóre hrnce\n🔄 Miss a pass turn / Faul\n🏁 9 → Běžná výhra → Potvrďte\n↩️ Vrátit zpět";
+"hint_futsal_clock" = "Fotbal 5×5 · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Klepnutím na hodiny pozastavíte nebo obnovíte měření času · 20:00.0 → 19:59.9";
+"hint_signals" = "Bzučák · Píšťalka";
+"hint_signals_body" = "Bzučák ▶ · Píšťalka ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Přejetím doleva vrátíte akci zpět";
+"hint_basket_three_foul_body" = "🚩 Klepnutím na oblast faulů přidáte faul; dlouhým stisknutím jej odstraníte · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Resetovat · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Resetovat · 12 s";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Resetovat · 14 / 24 s";
+
+"npen_black_gold" = "Černé zlato";
+
+"npen_offtable_required" = "Vyberte koule vyražené ze stolu";
+
+"npen_end_rack" = "Po trestu ukončit hru";
+"nrec_penalty_destination" = "Příjemce bodů";

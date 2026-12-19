@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "دخول الكرة البيضاء في الجيب / خروجها من الطاولة";
-"npen_balls" = "الكرات المدخلة في الجيوب";
+"npen_balls" = "الكرات المدخلة في الجيوب / كرة خارج الطاولة";
 "npen_reason_title" = "نوع الخطأ (اختياري)";
 "npen_reason_break" = "خطأ ضربة البداية";
 "npen_reason_wrong" = "كرة خاطئة";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "الأسماء المكررة";
 "nine_ball_default_player_four" = "اللاعب 4";
 "nine_ball_classic_setup_note" = "تضاف النقاط إلى المسجل ويبقى رصيد الخصم كما هو";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 اختار الفائز → +1\n🔄 تبديل اللاعبين / مواصلة اللعب → الشوط التالي\n📋 عرض السجلات · ↩ تراجع";
+"hint_pool_suits" = "🎱 إسقاط كرة +1 → مصمتة / مخططة\n🔄 أخطأ / خطأ\n⚫ 8 → +2 / +1 → تأكيد";
+"hint_pool_five" = "🎱 إسقاط كرة → اختار مجموعة\n🔄 أخطأ / خطأ\n🏁 مجموعات الكرات الخمس · قاعدة الترتيب";
+"hint_pool_random_five" = "🎱 لمس واحدة من كراتك لتسجيل كوب\n🔄 أخطأ / خطأ → أعيد الكرة\n🏁 مجموعات الكرات الخمس · قاعدة الترتيب";
+"hint_pool_score" = "👆 اللاعب → فوز عادي / الذهب الكبير / ذهب صغير\n💰 + ↔ − → تأكيد\n🚩 اللاعب → خطأ\n↩️ عند الخطأ، اسحب إلى اليسار أو استخدم «تراجع» أولًا";
+"hint_pool_classic" = "👆 اللاعب → فوز عادي / الذهب الكبير / ذهب صغير\n➕ A + / B ±0\n🚩 اللاعب → خطأ\n↩️ عند الخطأ، اسحب إلى اليسار أو استخدم «تراجع» أولًا";
+"hint_pool_tournament" = "👆 اللاعب → فوز عادي / الذهب الكبير / ذهب صغير\n🚩 3 × خطأ → رف كامل\n🏁 Total\n↩️ عند الخطأ، اسحب إلى اليسار أو استخدم «تراجع» أولًا";
+"hint_pool_shots" = "🎱 لمس واحدة من كراتك لتسجيل كوب\n🔄 خذ واختر / خطأ\n🏁 9 → فوز عادي → تأكيد\n↩️ تراجع";
+"hint_futsal_clock" = "كرة القدم 5×5 · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ اضغط على الساعة لإيقاف التوقيت مؤقتًا أو استئنافه · 20:00.0 → 19:59.9";
+"hint_signals" = "الجرس · صافرة";
+"hint_signals_body" = "الجرس ▶ · صافرة ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ اسحب إلى اليسار للتراجع";
+"hint_basket_three_foul_body" = "🚩 اضغط على منطقة الأخطاء لإضافة خطأ؛ واضغط مطولًا لإزالة خطأ · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "إعادة تعيين · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → إعادة تعيين · 12 ث";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → إعادة تعيين · 14 / 24 ث";
+
+"npen_black_gold" = "الذهب الأسود";
+
+"npen_offtable_required" = "حدد الكرات التي خرجت من الطاولة";
+
+"npen_end_rack" = "إنهاء الشوط بعد العقوبة";
+"nrec_penalty_destination" = "مستفيد العقوبة";

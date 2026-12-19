@@ -7,15 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		CCC000000000000000000003 /* CoScoringGuestFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCC000000000000000000004 /* CoScoringGuestFlowTests.swift */; };
-		CCC000000000000000000001 /* CoScoringHostFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCC000000000000000000002 /* CoScoringHostFlowTests.swift */; };
-		CC9000000000000000000001 /* CoScoringProtocolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9000000000000000000002 /* CoScoringProtocolTests.swift */; };
-		CC9100000000000000000001 /* CoScoringS1ProtocolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9100000000000000000002 /* CoScoringS1ProtocolTests.swift */; };
-		CC9200000000000000000001 /* NativeCueRoomTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9200000000000000000002 /* NativeCueRoomTests.swift */; };
-		CCA000000000000000000001 /* UnoRoomSettlementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCA000000000000000000002 /* UnoRoomSettlementTests.swift */; };
-		CCA100000000000000000001 /* GuestMembershipEntitlementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCA100000000000000000002 /* GuestMembershipEntitlementTests.swift */; };
-		DD1000000000000000000002 /* AppStoreRatingServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1000000000000000000001 /* AppStoreRatingServiceTests.swift */; };
-		DD1000000000000000000004 /* OnboardingPurchaseFlowPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1000000000000000000003 /* OnboardingPurchaseFlowPolicyTests.swift */; };
 		04B923BF21624627AB1BCC66 /* GroupRedesignUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1273C47DF445F6918C0C49 /* GroupRedesignUITests.swift */; };
 		09319D3A1866E048009AFE52 /* MultiScoreDisplayPagingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99DD8908E7A30CF3B9BF14AC /* MultiScoreDisplayPagingTests.swift */; };
 		0F42FD18EEB118C9F7272AB9 /* GroupBilliardsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4CE2EEF5E63287FE52FB39 /* GroupBilliardsUITests.swift */; };
@@ -24,6 +15,7 @@
 		2DB38D61DF48EE1A17B38843 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A6C476D58990954AF104F51A /* Foundation.framework */; };
 		614D317A62708BF7CFA926F2 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A6C476D58990954AF104F51A /* Foundation.framework */; };
 		76E3C9919DBC4F7AAB4D90D0 /* GroupContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72FD1719554A44229EC4AEAA /* GroupContractTests.swift */; };
+		A18BCD510000000000000002 /* RecordSegmentPhase2Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A18BCD510000000000000001 /* RecordSegmentPhase2Tests.swift */; };
 		A9C0600ED82342CDBF1AAF6E /* MainFlowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF62EF83E413A0609FABE6B /* MainFlowUITests.swift */; };
 		AA1000000000000000000002 /* Support/LocalizationTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000000000000000000001 /* Support/LocalizationTestSupport.swift */; };
 		AB1000000000000000000002 /* AccountPasswordLoginTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1000000000000000000001 /* AccountPasswordLoginTests.swift */; };
@@ -61,17 +53,27 @@
 		C20000000000000000000007 /* TelemetryDeck in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000007 /* TelemetryDeck */; };
 		C23000000000000000000001 /* WechatOpenSDK in Frameworks */ = {isa = PBXBuildFile; productRef = A23000000000000000000001 /* WechatOpenSDK */; };
 		C748D22B660C17B977BC6AE9 /* BookingBasketballTimingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D3F8EC0DD915B1306E2528D /* BookingBasketballTimingTests.swift */; };
+		CC9000000000000000000001 /* CoScoringProtocolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9000000000000000000002 /* CoScoringProtocolTests.swift */; };
+		CC9100000000000000000001 /* CoScoringS1ProtocolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9100000000000000000002 /* CoScoringS1ProtocolTests.swift */; };
+		CC9200000000000000000001 /* NativeCueRoomTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9200000000000000000002 /* NativeCueRoomTests.swift */; };
+		CCA000000000000000000001 /* UnoRoomSettlementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCA000000000000000000002 /* UnoRoomSettlementTests.swift */; };
+		CCA100000000000000000001 /* GuestMembershipEntitlementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCA100000000000000000002 /* GuestMembershipEntitlementTests.swift */; };
+		CCC000000000000000000001 /* CoScoringHostFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCC000000000000000000002 /* CoScoringHostFlowTests.swift */; };
+		CCC000000000000000000003 /* CoScoringGuestFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCC000000000000000000004 /* CoScoringGuestFlowTests.swift */; };
 		CCD15D3C49FDE98D34734F0E /* MultiScorePagingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F1078853789E2731F9870B9 /* MultiScorePagingTests.swift */; };
+		D320267FD43FAD5D30160A72 /* SetupChoicesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D320267FD43FAD5D30160A71 /* SetupChoicesTests.swift */; };
 		D42000000000000000000002 /* LocalDataResetCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D42000000000000000000001 /* LocalDataResetCoordinatorTests.swift */; };
 		D43000000000000000000002 /* OfflineReleaseBoundaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D43000000000000000000001 /* OfflineReleaseBoundaryTests.swift */; };
 		D44000000000000000000002 /* TimerAndToolOfflineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D44000000000000000000001 /* TimerAndToolOfflineTests.swift */; };
 		D67019110000000000000002 /* ReportSheetContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D67019110000000000000001 /* ReportSheetContractTests.swift */; };
 		D67019110000000000000004 /* GroupAlignedFormsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D67019110000000000000003 /* GroupAlignedFormsUITests.swift */; };
 		D670D0020000000000000002 /* DuoToolsWalkthroughUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D670D0020000000000000001 /* DuoToolsWalkthroughUITests.swift */; };
+		DD1000000000000000000002 /* AppStoreRatingServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1000000000000000000001 /* AppStoreRatingServiceTests.swift */; };
+		DD1000000000000000000004 /* OnboardingPurchaseFlowPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1000000000000000000003 /* OnboardingPurchaseFlowPolicyTests.swift */; };
 		E10000000000000000000002 /* RallySessionStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000001 /* RallySessionStoreTests.swift */; };
-		E391361A55CF44D0A49CFB33 /* BadmintonOpeningCourtTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E391361A55CF44D0A49CFB32 /* BadmintonOpeningCourtTests.swift */; };
 		E10000000000000000000004 /* BoardTimerConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000003 /* BoardTimerConfigTests.swift */; };
 		E20000000000000000000002 /* RecordRecapUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E20000000000000000000001 /* RecordRecapUITests.swift */; };
+		E391361A55CF44D0A49CFB33 /* BadmintonOpeningCourtTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E391361A55CF44D0A49CFB32 /* BadmintonOpeningCourtTests.swift */; };
 		E925086AC2DF541DDDFC17C9 /* PickleballTargetScoreSetupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43CCE66F82DF4346759C6C83 /* PickleballTargetScoreSetupTests.swift */; };
 		F10000000000000000000002 /* FullAppScreenshotUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* FullAppScreenshotUITests.swift */; };
 		F10000000000000000000004 /* UITestScreenshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000003 /* UITestScreenshotStore.swift */; };
@@ -80,7 +82,6 @@
 		F30000000000000000000004 /* ScoreboardRecordV4Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000003 /* ScoreboardRecordV4Tests.swift */; };
 		F30000000000000000000006 /* CardSeriesParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000005 /* CardSeriesParityTests.swift */; };
 		F30000000000000000000008 /* UnoSeriesParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000007 /* UnoSeriesParityTests.swift */; };
-		A18BCD510000000000000002 /* RecordSegmentPhase2Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A18BCD510000000000000001 /* RecordSegmentPhase2Tests.swift */; };
 		F40000000000000000000002 /* LocalScoreboardDisplayStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000001 /* LocalScoreboardDisplayStateTests.swift */; };
 		F50000000000000000000002 /* ScoreboardMenuConfirmStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50000000000000000000001 /* ScoreboardMenuConfirmStateTests.swift */; };
 		F530CC64174A44D0981AE32E /* GroupPreviewDecodingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68621CE31D5740DBAF6A4FDF /* GroupPreviewDecodingTests.swift */; };
@@ -100,7 +101,6 @@
 		FC8000000000000000000002 /* ShotTrainingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC8000000000000000000001 /* ShotTrainingTests.swift */; };
 		FC90000000000000000000002 /* NetworkResilienceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC90000000000000000000001 /* NetworkResilienceTests.swift */; };
 		FD2000000000000000000002 /* SportsSetupDraftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD2000000000000000000001 /* SportsSetupDraftTests.swift */; };
-		D320267FD43FAD5D30160A72 /* SetupChoicesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D320267FD43FAD5D30160A71 /* SetupChoicesTests.swift */; };
 		FE1000000000000000000002 /* ScoreboardDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE1000000000000000000001 /* ScoreboardDisplayTests.swift */; };
 		FE2000000000000000000002 /* MatchTitleAccessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE2000000000000000000001 /* MatchTitleAccessTests.swift */; };
 		FEE320261003000000000002 /* FeedbackLanguageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEE320261003000000000001 /* FeedbackLanguageTests.swift */; };
@@ -163,15 +163,6 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		CCC000000000000000000004 /* CoScoringGuestFlowTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CoScoringGuestFlowTests.swift; sourceTree = "<group>"; };
-		CCC000000000000000000002 /* CoScoringHostFlowTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CoScoringHostFlowTests.swift; sourceTree = "<group>"; };
-		CC9000000000000000000002 /* CoScoringProtocolTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CoScoringProtocolTests.swift; sourceTree = "<group>"; };
-		CC9100000000000000000002 /* CoScoringS1ProtocolTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CoScoringS1ProtocolTests.swift; sourceTree = "<group>"; };
-		CC9200000000000000000002 /* NativeCueRoomTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NativeCueRoomTests.swift; sourceTree = "<group>"; };
-		CCA000000000000000000002 /* UnoRoomSettlementTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UnoRoomSettlementTests.swift; sourceTree = "<group>"; };
-		CCA100000000000000000002 /* GuestMembershipEntitlementTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GuestMembershipEntitlementTests.swift; sourceTree = "<group>"; };
-		DD1000000000000000000001 /* AppStoreRatingServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppStoreRatingServiceTests.swift; sourceTree = "<group>"; };
-		DD1000000000000000000003 /* OnboardingPurchaseFlowPolicyTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingPurchaseFlowPolicyTests.swift; sourceTree = "<group>"; };
 		07D82E75ABD730744578E876 /* ScheduleModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScheduleModelTests.swift; sourceTree = "<group>"; };
 		0FA5BAD12F18F3EB00182375 /* jifen.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = jifen.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0FA5BAE32F18F43E00182375 /* jifenWatch Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "jifenWatch Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -188,6 +179,7 @@
 		7F1078853789E2731F9870B9 /* MultiScorePagingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiScorePagingTests.swift; sourceTree = "<group>"; };
 		911E22E26F6E46118B7955CE /* GroupPortParityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupPortParityTests.swift; sourceTree = "<group>"; };
 		99DD8908E7A30CF3B9BF14AC /* MultiScoreDisplayPagingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiScoreDisplayPagingTests.swift; sourceTree = "<group>"; };
+		A18BCD510000000000000001 /* RecordSegmentPhase2Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordSegmentPhase2Tests.swift; sourceTree = "<group>"; };
 		A6C476D58990954AF104F51A /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		AA1000000000000000000001 /* Support/LocalizationTestSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Support/LocalizationTestSupport.swift; sourceTree = "<group>"; };
 		AAF62EF83E413A0609FABE6B /* MainFlowUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainFlowUITests.swift; sourceTree = "<group>"; };
@@ -204,7 +196,15 @@
 		BC20261126000000000000D2 /* WeekendMembershipTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekendMembershipTests.swift; sourceTree = "<group>"; };
 		BC20261200000000000000C1 /* WatchLinkIntroLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLinkIntroLaunchTests.swift; sourceTree = "<group>"; };
 		C0D320261002000000000001 /* APIClientSessionIsolationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = APIClientSessionIsolationTests.swift; sourceTree = "<group>"; };
+		CC9000000000000000000002 /* CoScoringProtocolTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CoScoringProtocolTests.swift; sourceTree = "<group>"; };
+		CC9100000000000000000002 /* CoScoringS1ProtocolTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CoScoringS1ProtocolTests.swift; sourceTree = "<group>"; };
+		CC9200000000000000000002 /* NativeCueRoomTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NativeCueRoomTests.swift; sourceTree = "<group>"; };
+		CCA000000000000000000002 /* UnoRoomSettlementTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UnoRoomSettlementTests.swift; sourceTree = "<group>"; };
+		CCA100000000000000000002 /* GuestMembershipEntitlementTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GuestMembershipEntitlementTests.swift; sourceTree = "<group>"; };
+		CCC000000000000000000002 /* CoScoringHostFlowTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CoScoringHostFlowTests.swift; sourceTree = "<group>"; };
+		CCC000000000000000000004 /* CoScoringGuestFlowTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CoScoringGuestFlowTests.swift; sourceTree = "<group>"; };
 		D20000000000000000000001 /* jifenWatch Watch AppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "jifenWatch Watch AppTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		D320267FD43FAD5D30160A71 /* SetupChoicesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SetupChoicesTests.swift; sourceTree = "<group>"; };
 		D42000000000000000000001 /* LocalDataResetCoordinatorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocalDataResetCoordinatorTests.swift; sourceTree = "<group>"; };
 		D43000000000000000000001 /* OfflineReleaseBoundaryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OfflineReleaseBoundaryTests.swift; sourceTree = "<group>"; };
 		D44000000000000000000001 /* TimerAndToolOfflineTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimerAndToolOfflineTests.swift; sourceTree = "<group>"; };
@@ -212,11 +212,13 @@
 		D67019110000000000000003 /* GroupAlignedFormsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupAlignedFormsUITests.swift; sourceTree = "<group>"; };
 		D670D0020000000000000001 /* DuoToolsWalkthroughUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoToolsWalkthroughUITests.swift; sourceTree = "<group>"; };
 		D8B51BCB1FC8EEE1F9DFA4A8 /* jifenUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = jifenUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		DD1000000000000000000001 /* AppStoreRatingServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppStoreRatingServiceTests.swift; sourceTree = "<group>"; };
+		DD1000000000000000000003 /* OnboardingPurchaseFlowPolicyTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingPurchaseFlowPolicyTests.swift; sourceTree = "<group>"; };
 		DF4CE2EEF5E63287FE52FB39 /* GroupBilliardsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupBilliardsUITests.swift; sourceTree = "<group>"; };
 		E10000000000000000000001 /* RallySessionStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RallySessionStoreTests.swift; sourceTree = "<group>"; };
-		E391361A55CF44D0A49CFB32 /* BadmintonOpeningCourtTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BadmintonOpeningCourtTests.swift; sourceTree = "<group>"; };
 		E10000000000000000000003 /* BoardTimerConfigTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardTimerConfigTests.swift; sourceTree = "<group>"; };
 		E20000000000000000000001 /* RecordRecapUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordRecapUITests.swift; sourceTree = "<group>"; };
+		E391361A55CF44D0A49CFB32 /* BadmintonOpeningCourtTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BadmintonOpeningCourtTests.swift; sourceTree = "<group>"; };
 		E90000000000000000000001 /* jifenWatch Watch AppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "jifenWatch Watch AppUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		F10000000000000000000001 /* FullAppScreenshotUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FullAppScreenshotUITests.swift; sourceTree = "<group>"; };
 		F10000000000000000000003 /* UITestScreenshotStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UITestScreenshotStore.swift; sourceTree = "<group>"; };
@@ -225,7 +227,6 @@
 		F30000000000000000000003 /* ScoreboardRecordV4Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoreboardRecordV4Tests.swift; sourceTree = "<group>"; };
 		F30000000000000000000005 /* CardSeriesParityTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CardSeriesParityTests.swift; sourceTree = "<group>"; };
 		F30000000000000000000007 /* UnoSeriesParityTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UnoSeriesParityTests.swift; sourceTree = "<group>"; };
-		A18BCD510000000000000001 /* RecordSegmentPhase2Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordSegmentPhase2Tests.swift; sourceTree = "<group>"; };
 		F40000000000000000000001 /* LocalScoreboardDisplayStateTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocalScoreboardDisplayStateTests.swift; sourceTree = "<group>"; };
 		F50000000000000000000001 /* ScoreboardMenuConfirmStateTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoreboardMenuConfirmStateTests.swift; sourceTree = "<group>"; };
 		F60000000000000000000001 /* AppReviewPromptTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppReviewPromptTests.swift; sourceTree = "<group>"; };
@@ -243,7 +244,6 @@
 		FC8000000000000000000001 /* ShotTrainingTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShotTrainingTests.swift; sourceTree = "<group>"; };
 		FC90000000000000000000001 /* NetworkResilienceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NetworkResilienceTests.swift; sourceTree = "<group>"; };
 		FD2000000000000000000001 /* SportsSetupDraftTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SportsSetupDraftTests.swift; sourceTree = "<group>"; };
-		D320267FD43FAD5D30160A71 /* SetupChoicesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SetupChoicesTests.swift; sourceTree = "<group>"; };
 		FE1000000000000000000001 /* ScoreboardDisplayTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoreboardDisplayTests.swift; sourceTree = "<group>"; };
 		FE2000000000000000000001 /* MatchTitleAccessTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MatchTitleAccessTests.swift; sourceTree = "<group>"; };
 		FEE320261003000000000001 /* FeedbackLanguageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackLanguageTests.swift; sourceTree = "<group>"; };
@@ -1129,7 +1129,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = jifen/Config/JifenDebug.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 96;
+				CURRENT_PROJECT_VERSION = 100;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = X9VDZZL3C3;
 				ENABLE_APP_SANDBOX = YES;
@@ -1188,7 +1188,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = jifen/Config/JifenAppStore.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 96;
+				CURRENT_PROJECT_VERSION = 100;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = X9VDZZL3C3;
 				ENABLE_APP_SANDBOX = YES;
@@ -1245,7 +1245,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 96;
+				CURRENT_PROJECT_VERSION = 100;
 				DEVELOPMENT_TEAM = X9VDZZL3C3;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1279,7 +1279,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 96;
+				CURRENT_PROJECT_VERSION = 100;
 				DEVELOPMENT_TEAM = X9VDZZL3C3;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;

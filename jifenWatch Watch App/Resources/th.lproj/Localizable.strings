@@ -103,7 +103,7 @@
 "game_three_basketball" = "บาสเก็ตบอล 3x3";
 "linked_score_sport_archery" = "ยิงธนู";
 "linked_score_sport_eight_ball" = "แปดลูก";
-"linked_score_sport_nine_ball" = "ไล่แต้ม 9 บอล";
+"linked_score_sport_nine_ball" = "ไล่แต้ม";
 "linked_score_sport_snooker" = "สนุกเกอร์";
 "linked_score_sport_shuttlecock" = "เจี้ยนจือ";
 "linked_score_sport_squash" = "สควอช";
@@ -312,7 +312,7 @@
 "edit" = "แก้ไข";
 "game_badminton_doubles" = "แบดมินตันคู่";
 "game_eight_ball" = "แปดลูก";
-"game_nine_ball" = "ไล่แต้ม 9 บอล";
+"game_nine_ball" = "ไล่แต้ม";
 "game_pickleball_doubles" = "พิกเคิลบอลคู่";
 "game_pingpong_doubles" = "เทเบิลเทนนิสคู่";
 "game_snooker" = "สนุกเกอร์";

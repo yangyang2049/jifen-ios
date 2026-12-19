@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Bela krogla v žepu / zunaj mize";
-"npen_balls" = "Krogle v žepih";
+"npen_balls" = "Krogle v žepih / Krogla izven mize";
 "npen_reason_title" = "Vrsta prekrška (neobvezno)";
 "npen_reason_break" = "Prekršek pri začetnem udarcu";
 "npen_reason_wrong" = "Napačna krogla";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Podvojena imena";
 "nine_ball_default_player_four" = "Igralec 4";
 "nine_ball_classic_setup_note" = "Igralec, ki doseže točke, jih prejme; nasprotnikov rezultat ostane nespremenjen";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Izberite zmagovalca stojala → +1\n🔄 Zamenjaj igralca / Nadaljuj igro → Naslednja partija\n📋 Ogled zapisov · ↩ Razveljavi";
+"hint_pool_suits" = "🎱 Zadeta krogla +1 → Polne / Črtaste\n🔄 Zgrešeno / Prekršek\n⚫ 8 → +2 / +1 → Potrdi";
+"hint_pool_five" = "🎱 Zadeta krogla → Izberite skupino\n🔄 Zgrešeno / Prekršek\n🏁 Skupine s petimi žogami · Pravilo o razvrstitvi";
+"hint_pool_random_five" = "🎱 Dotaknite se ene od vaših kroglic, da bi dosegel pot\n🔄 Zgrešeno / Prekršek → Vrni eno žogo\n🏁 Skupine s petimi žogami · Pravilo o razvrstitvi";
+"hint_pool_score" = "👆 Igralec → Običajna zmaga / Veliko zlato / Majhno zlato\n💰 + ↔ − → Potrdi\n🚩 Igralec → Prekršek\n↩️ Ob napaki najprej povlecite levo ali uporabite Razveljavi";
+"hint_pool_classic" = "👆 Igralec → Običajna zmaga / Veliko zlato / Majhno zlato\n➕ A + / B ±0\n🚩 Igralec → Prekršek\n↩️ Ob napaki najprej povlecite levo ali uporabite Razveljavi";
+"hint_pool_tournament" = "👆 Igralec → Običajna zmaga / Veliko zlato / Majhno zlato\n🚩 3 × Prekršek → Komplet za stojalo\n🏁 Total\n↩️ Ob napaki najprej povlecite levo ali uporabite Razveljavi";
+"hint_pool_shots" = "🎱 Dotaknite se ene od vaših kroglic, da bi dosegel pot\n🔄 Miss in pass zavoj / Prekršek\n🏁 9 → Običajna zmaga → Potrdi\n↩️ Razveljavi";
+"hint_futsal_clock" = "Nogomet 5×5 · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Dotaknite se ure, da začasno ustavite ali nadaljujete merjenje časa · 20:00.0 → 19:59.9";
+"hint_signals" = "Brenčalo · Piščalka";
+"hint_signals_body" = "Brenčalo ▶ · Piščalka ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Za razveljavitev povlecite levo";
+"hint_basket_three_foul_body" = "🚩 Tapnite območje prekrškov, da dodate prekršek; pridržite za odstranitev · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Ponastavi · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Ponastavi · 12 s";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Ponastavi · 14 / 24 s";
+
+"npen_black_gold" = "Črno zlato";
+
+"npen_offtable_required" = "Izberite krogle, ki so padle z mize";
+
+"npen_end_rack" = "Končaj igro po kazni";
+"nrec_penalty_destination" = "Prejemnik točk";

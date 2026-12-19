@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Bi cái vào lỗ / văng khỏi bàn";
-"npen_balls" = "Bi đã vào lỗ";
+"npen_balls" = "Bi đã vào lỗ / Bi văng khỏi bàn";
 "npen_reason_title" = "Loại lỗi (không bắt buộc)";
 "npen_reason_break" = "Lỗi phá bi";
 "npen_reason_wrong" = "Đánh sai bi";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Tên trùng lặp";
 "nine_ball_default_player_four" = "Người chơi 4";
 "nine_ball_classic_setup_note" = "Người ghi điểm được cộng điểm, điểm đối thủ giữ nguyên";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Chọn người thắng cuộc → +1\n🔄 Đổi người chơi / Chơi tiếp → Ván tiếp\n📋 Xem bản ghi · ↩ Hoàn tác";
+"hint_pool_suits" = "🎱 Bi vào lỗ +1 → Bóng đặc / Bóng sọc\n🔄 Trượt / Lỗi\n⚫ 8 → +2 / +1 → Xác nhận";
+"hint_pool_five" = "🎱 Bi vào lỗ → Chọn nhóm\n🔄 Trượt / Lỗi\n🏁 Nhóm năm quả bóng · Quy tắc xếp hạng";
+"hint_pool_random_five" = "🎱 Nhấn vào một trong những quả bóng của bạn để ghi điểm\n🔄 Trượt / Lỗi → Trả lại một quả bóng\n🏁 Nhóm năm quả bóng · Quy tắc xếp hạng";
+"hint_pool_score" = "👆 Người chơi → Thắng thường / Vàng lớn / Vàng Nhỏ\n💰 + ↔ − → Xác nhận\n🚩 Người chơi → Lỗi\n↩️ Vuốt sang trái hoặc sử dụng Hoàn tác trước khi mắc lỗi";
+"hint_pool_classic" = "👆 Người chơi → Thắng thường / Vàng lớn / Vàng Nhỏ\n➕ A + / B ±0\n🚩 Người chơi → Lỗi\n↩️ Vuốt sang trái hoặc sử dụng Hoàn tác trước khi mắc lỗi";
+"hint_pool_tournament" = "👆 Người chơi → Thắng thường / Vàng lớn / Vàng Nhỏ\n🚩 3 × Lỗi → Đã hoàn thành.\n🏁 Total\n↩️ Vuốt sang trái hoặc sử dụng Hoàn tác trước khi mắc lỗi";
+"hint_pool_shots" = "🎱 Nhấn vào một trong những quả bóng của bạn để ghi điểm\n🔄 Đi qua và đi qua / Lỗi\n🏁 9 → Thắng thường → Xác nhận\n↩️ Hoàn tác";
+"hint_futsal_clock" = "Bóng đá 5×5 · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Nhấn vào đồng hồ để tạm dừng hoặc tiếp tục tính thời gian · 20:00.0 → 19:59.9";
+"hint_signals" = "Còi báo · Tiếng còi";
+"hint_signals_body" = "Còi báo ▶ · Tiếng còi ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Vuốt sang trái để hoàn tác";
+"hint_basket_three_foul_body" = "🚩 Chạm vào khu vực phạm lỗi để thêm phạm lỗi; nhấn và giữ để xóa một cái · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Đặt lại · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Đặt lại · 12 giây";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Đặt lại · 14 / 24 giây";
+
+"npen_black_gold" = "Đen vàng";
+
+"npen_offtable_required" = "Chọn các bi văng khỏi bàn";
+
+"npen_end_rack" = "Kết thúc ván sau khi phạt";
+"nrec_penalty_destination" = "Người nhận điểm phạt";

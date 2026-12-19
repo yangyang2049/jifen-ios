@@ -101,6 +101,76 @@ final class CoScoringProtocolTests: XCTestCase {
         XCTAssertTrue(CoScoringRoomScorePreview(snapshot: frame, matchID: "previous", gameType: nil).entries.isEmpty)
     }
 
+    func testRecoveryKeepsConfirmedPlayerOrderAndClearsScoresOnProjectChange() throws {
+        let suite = "room-scores-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        func makeSession() -> CoScoringSession {
+            CoScoringSession(defaults: defaults, currentAccount: { "preview" }) { _, _ in
+                throw URLError(.notConnectedToInternet)
+            }
+        }
+        let room = CoScoringSession.RoomState(matchId: "room", shortCode: "123456", shortCodeExpiry: 0,
+            role: .guest, gameType: "nine_ball", started: true, guestWriteAllowed: true,
+            guestSeatId: "seat", protocolVersion: 2, redName: "A", blueName: "B")
+        let session = makeSession()
+        let frame = try XCTUnwrap(CoScoreSnapshot.parse([
+            "matchId": "room", "revision": 1, "projectStartRevision": 1, "gameType": "nine_ball", "started": true
+        ]))
+        session.debugBindRoom(room, snapshot: frame)
+        XCTAssertNil(session.recovery?.scoreText)
+        let players = [-4, 24, -16, -4].enumerated().map { i, score -> [String: Any] in
+            ["id": "player_\(i)", "name": "P\(i)", "score": score, "order": i]
+        }
+        let display: [String: Any] = ["gameType": "nine_ball", "players": Array(players.reversed()), "teams": []]
+        var payload: [String: Any] = [
+            "matchId": "room", "revision": 3, "projectStartRevision": 1, "gameType": "nine_ball",
+            "started": true, "guestWriteAllowed": true, "guestSeatId": "seat",
+            "scores": ["red": 0, "blue": 0], "projectState": ["codec": "s2.nine-ball.v1"],
+            "participants": [["metadata": ["displayState": display]]]
+        ]
+        func deliver() {
+            session.debugReceive(WsEnvelope(type: WsMessageType.coScoreState.rawValue, payload: payload, timestamp: 0))
+        }
+        deliver()
+        let restored = makeSession()
+        restored.refreshRecovery()
+        XCTAssertEqual(restored.recovery?.scoreText, "-4 : 24 : -16 : -4")
+        XCTAssertNotNil(restored.recovery?.confirmedAt)
+        payload["participants"] = []
+        payload["revision"] = 2
+        deliver()
+        XCTAssertEqual(session.recovery?.scoreText, "-4 : 24 : -16 : -4")
+        payload["revision"] = 4
+        payload["projectStartRevision"] = 4
+        payload["gameType"] = "uno"
+        deliver()
+        restored.refreshRecovery()
+        XCTAssertEqual(restored.recovery?.gameType, "uno")
+        XCTAssertNil(restored.recovery?.scoreText)
+    }
+
+    func testRecoveryUpdatesLegacyPeerScoreWithoutLocalAcknowledgement() throws {
+        let suite = "room-basic-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = CoScoringSession(defaults: defaults, currentAccount: { "basic" }) { _, _ in
+            throw URLError(.notConnectedToInternet)
+        }
+        let room = CoScoringSession.RoomState(matchId: "basic", shortCode: "123456", shortCodeExpiry: 0,
+            role: .host, gameType: "simple_score", started: true, guestWriteAllowed: false,
+            guestSeatId: nil, protocolVersion: 1, redName: "A", blueName: "B")
+        var payload: [String: Any] = ["matchId": "basic", "revision": 1, "started": true,
+                                     "gameType": "simple_score", "scores": ["red": 0, "blue": 0]]
+        session.debugBindRoom(room, snapshot: try XCTUnwrap(CoScoreSnapshot.parse(payload)))
+        XCTAssertEqual(session.recovery?.scoreText, "0 : 0")
+        payload["revision"] = 2
+        payload["scores"] = ["red": 7, "blue": 4]
+        session.debugReceive(WsEnvelope(type: WsMessageType.coScoreState.rawValue, payload: payload, timestamp: 0))
+        session.refreshRecovery()
+        XCTAssertEqual(session.recovery?.scoreText, "7 : 4")
+    }
+
     func testSnapshotParsingKeepsScoresAndFlagsIndependent() throws {
         let raw = try jsonObject("""
         {"matchId":"m1","revision":2,"scores":{"red":1,"blue":0},

@@ -289,7 +289,7 @@
 "watch_finish_confirm_message" = "将结束并保存本场比赛。";
 "watch_reset_confirm_title" = "重新开始？";
 "watch_reset_confirm_message" = "当前比分将被清空。";
-"watch_side_exchange" = "交换场地";
+"watch_side_exchange" = "换边";
 "watch_winner_format" = "%@ 获胜";
 "watch_finished_win_badge" = "胜";
 "watch_finished_winner" = "胜方";

@@ -103,7 +103,7 @@
 "game_three_basketball" = "كرة سلة 3×3";
 "linked_score_sport_archery" = "الرماية";
 "linked_score_sport_eight_ball" = "ثماني كرات";
-"linked_score_sport_nine_ball" = "9 كرات بالنقاط";
+"linked_score_sport_nine_ball" = "مطاردة النقاط";
 "linked_score_sport_snooker" = "سنوكر";
 "linked_score_sport_shuttlecock" = "جيانزي";
 "linked_score_sport_squash" = "إسكواش";
@@ -312,7 +312,7 @@
 "edit" = "تحرير";
 "game_badminton_doubles" = "زوجي كرة الريشة";
 "game_eight_ball" = "ثماني كرات";
-"game_nine_ball" = "9 كرات بالنقاط";
+"game_nine_ball" = "مطاردة النقاط";
 "game_pickleball_doubles" = "زوجي البيكل بول";
 "game_pingpong_doubles" = "زوجي تنس الطاولة";
 "game_snooker" = "سنوكر";

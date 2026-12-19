@@ -156,7 +156,11 @@ struct CardRoomRules: SpecialtyRules {
         if view.finished {
             view.winner = wins.winner.map { $0 == .team1 ? "team_0" : "team_1" } ?? "draw"
             view.manualEnd = wins.left + wins.right == 0
-            if rounds.count == 1, let only = rounds.first {
+            if let score = CardSeriesRules.seriesScore(rounds) {
+                view.scores = [wins.left, wins.right]
+                view.sport["leftDisplayScore"] = .string(score[0])
+                view.sport["rightDisplayScore"] = .string(score[1])
+            } else if rounds.count == 1, let only = rounds.first {
                 view.scores = [only.left, only.right]
                 let labels = view.scores.map { score in
                     score >= 15 ? "A+" : guandanRankOrder[max(0, min(guandanRankOrder.count - 1, score - 2))]

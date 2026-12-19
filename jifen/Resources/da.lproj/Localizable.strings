@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Stødbal i hul / af bordet";
-"npen_balls" = "Sænkede kugler";
+"npen_balls" = "Sænkede kugler / Kugle uden for bordet";
 "npen_reason_title" = "Foultype (valgfri)";
 "npen_reason_break" = "Break-foul";
 "npen_reason_wrong" = "Forkert kugle";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Dublerede navne";
 "nine_ball_default_player_four" = "Spiller 4";
 "nine_ball_classic_setup_note" = "Den, der scorer, får point; modstanderens score er uændret";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Vælg vinderen af stativet → +1\n🔄 Skift spiller / Spil videre → Næste rack\n📋 Se historik · ↩ Fortryd";
+"hint_pool_suits" = "🎱 Sæt en bold i lommen +1 → Hele / Stribede\n🔄 Brændt / Forseelse\n⚫ 8 → +2 / +1 → Bekræft";
+"hint_pool_five" = "🎱 Sæt en bold i lommen → Vælg en gruppe\n🔄 Brændt / Forseelse\n🏁 Grupper med fem bolde · Rangordningsregel";
+"hint_pool_random_five" = "🎱 Tryk på en af dine bolde for at score en pulje\n🔄 Brændt / Forseelse → Returner en bold\n🏁 Grupper med fem bolde · Rangordningsregel";
+"hint_pool_score" = "👆 Spiller → Almindelig sejr / Stort guld / Lille guld\n💰 + ↔ − → Bekræft\n🚩 Spiller → Forseelse\n↩️ Stryg til venstre eller brug Fortryd først, når der er begået en fejl";
+"hint_pool_classic" = "👆 Spiller → Almindelig sejr / Stort guld / Lille guld\n➕ A + / B ±0\n🚩 Spiller → Forseelse\n↩️ Stryg til venstre eller brug Fortryd først, når der er begået en fejl";
+"hint_pool_tournament" = "👆 Spiller → Almindelig sejr / Stort guld / Lille guld\n🚩 3 × Forseelse → Rack komplet\n🏁 Total\n↩️ Stryg til venstre eller brug Fortryd først, når der er begået en fejl";
+"hint_pool_shots" = "🎱 Tryk på en af dine bolde for at score en pulje\n🔄 Miss og pass tur / Forseelse\n🏁 9 → Almindelig sejr → Bekræft\n↩️ Fortryd";
+"hint_futsal_clock" = "5×5 fodbold · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Tryk på uret for at pause eller genoptage timing · 20:00.0 → 19:59.9";
+"hint_signals" = "Buzzer · Fløjte";
+"hint_signals_body" = "Buzzer ▶ · Fløjte ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Stryg til venstre for at fortryde";
+"hint_basket_three_foul_body" = "🚩 Tryk på foulområdet for at tilføje en foul; tryk længe for at fjerne en · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Nulstil · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Nulstil · 12 s";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Nulstil · 14 / 24 s";
+
+"npen_black_gold" = "Sort guld";
+
+"npen_offtable_required" = "Vælg kuglerne, der røg af bordet";
+
+"npen_end_rack" = "Afslut spillet efter straffen";
+"nrec_penalty_destination" = "Modtager af strafpoint";

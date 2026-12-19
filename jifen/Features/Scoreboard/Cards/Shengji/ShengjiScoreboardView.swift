@@ -168,13 +168,14 @@ struct ShengjiScoreboardView: View {
             bindMatchClock()
         }
         .overlay {
-            if let room { RoomSeriesChoiceView(room: room) }
+            if let room { RoomSeriesChoiceView(room: room, manualEnd: $showSeriesRoundDialog) }
         }
         .observeSpecialtyRoom(room) { root in
             let rules = CardRoomRules(game: "shengji")
             guard let match = rules.shengjiMatch(root), let board = rules.project(root) else { return }
             state = match
             completedRounds = RoomCardProgress.read(root)?.cardRounds ?? []
+            seriesFinalized = root["game"]?["status"]?.stringValue == "FINISHED"
             leftName = board.names[0]
             rightName = board.names[1]
             if let timestamp = root["settings"]?["startedAt"]?.roomInt {
@@ -219,7 +220,7 @@ struct ShengjiScoreboardView: View {
         ZStack {
             shengjiScaffold
 
-            if showSeriesRoundDialog {
+            if room == nil && showSeriesRoundDialog {
                 shengjiSeriesRoundDialog
             }
             if showGameOverDialog {
@@ -281,22 +282,23 @@ struct ShengjiScoreboardView: View {
     private var shengjiScaffold: some View {
         let undoAction: (() -> Bool)? = room == nil ? { undo() } : nil
         let exchangeAction: (() -> Void)? = room == nil ? { send(.exchangeSides) } : nil
+        let roomScores = room != nil && seriesFinalized ? CardSeriesRules.seriesScore(completedRounds) : nil
         return TwoSideScoreboardScaffold(
             gameType: .shengji,
             leftName: shengjiName(onScreen: .left),
             rightName: shengjiName(onScreen: .right),
-            leftScore: level(shengjiValue(onScreen: .left, left: state.leftIndex, right: state.rightIndex)),
-            rightScore: level(shengjiValue(onScreen: .right, left: state.leftIndex, right: state.rightIndex)),
+            leftScore: roomScores?[0] ?? level(shengjiValue(onScreen: .left, left: state.leftIndex, right: state.rightIndex)),
+            rightScore: roomScores?[1] ?? level(shengjiValue(onScreen: .right, left: state.leftIndex, right: state.rightIndex)),
             leftDetail: nil,
             rightDetail: nil,
-            finished: state.finished,
+            finished: state.finished || seriesFinalized,
             onLeftTap: {},
             onRightTap: {},
             onUndo: undoAction,
             onReset: resetMatch,
             onExchange: exchangeAction,
             onBack: exit,
-            showEndGame: room == nil,
+            showEndGame: room == nil || (room?.isHost == true && !seriesFinalized),
             onEndGame: finishMatch,
             onEditCommit: applyEdit,
             nameEditingEnabled: room == nil,
@@ -373,7 +375,7 @@ struct ShengjiScoreboardView: View {
 
     @ViewBuilder
     private func shengjiPanelActions(side: MatchSide) -> some View {
-        if state.dealer == nil {
+        if !seriesFinalized && state.dealer == nil {
             scoreboardCardActionButton(
                 NSLocalizedString("shengji_claim_dealer", value: "抢庄", comment: ""),
                 width: Theme.usesPadLayout ? 104 : 88
@@ -382,7 +384,7 @@ struct ShengjiScoreboardView: View {
                 send(.claimDealer(side))
             }
             .accessibilityIdentifier(side == .left ? "ui_test_shengji_left_banker" : "ui_test_shengji_right_banker")
-        } else if !state.finished {
+        } else if !state.finished && !seriesFinalized {
             // Keep the two outer corners free for Back and Menu, even after swapping sides.
             let outer: Edge.Set = side == shengjiLogicalSide(onScreen: .left) ? .leading : .trailing
             ViewThatFits(in: .horizontal) {
@@ -681,7 +683,7 @@ struct ShengjiScoreboardView: View {
     }
 
     private func finishMatch() {
-        if room != nil { send(.finish); return }
+        guard !seriesFinalized else { return }
         guard !state.finished else { return }
         pendingPassWinner = nil
         seriesDialogPassed = false

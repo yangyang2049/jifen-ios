@@ -103,7 +103,7 @@
 "game_three_basketball" = "Bola Keranjang 3x3";
 "linked_score_sport_archery" = "Memanah";
 "linked_score_sport_eight_ball" = "Lapan bola";
-"linked_score_sport_nine_ball" = "Kejar 9 Bola";
+"linked_score_sport_nine_ball" = "Kejar mata";
 "linked_score_sport_snooker" = "Snuker";
 "linked_score_sport_shuttlecock" = "Jianzi";
 "linked_score_sport_squash" = "Skuasy";
@@ -312,7 +312,7 @@
 "edit" = "Edit";
 "game_badminton_doubles" = "Badminton Beregu";
 "game_eight_ball" = "Lapan bola";
-"game_nine_ball" = "Kejar 9 Bola";
+"game_nine_ball" = "Kejar mata";
 "game_pickleball_doubles" = "Beregu Pickleball";
 "game_pingpong_doubles" = "Pingpong Beregu";
 "game_snooker" = "Snuker";

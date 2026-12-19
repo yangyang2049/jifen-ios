@@ -976,6 +976,9 @@ struct BilliardsRuleDetailFields: View {
         }
         numberRow(billiardsText("big_gold"), number(\.bigGold))
         numberRow(billiardsText("small_gold"), number(\.smallGold))
+        if rules.family != .tournament {
+            Toggle(billiardsText("all_pay"), isOn: flag(\.smallGoldAllPay)).font(GroupTypography.body).tint(Theme.primary)
+        }
         if rules.family == .folk {
             numberRow(billiardsText("golden"), number(\.goldenNine))
         }
@@ -994,7 +997,6 @@ struct BilliardsRuleDetailFields: View {
                     .accessibilityIdentifier("billiards_break_rule")
             }
         } else {
-            Toggle(billiardsText("all_pay"), isOn: flag(\.smallGoldAllPay)).font(GroupTypography.body).tint(Theme.primary)
             NineBallFolkBreakPicker(selection: $rules.config.effectiveFolkBreakRule).font(GroupTypography.body).tint(Theme.primary)
             Toggle(billiardsText("handoff"), isOn: flag(\.handoffEnabled)).font(GroupTypography.body).tint(Theme.primary)
         }
@@ -1078,11 +1080,13 @@ struct GroupBilliardsRulesFields: View {
             if [.folk, .tournament].contains(rules.knownVariant) {
                 Stepper("\(billiardsText("big_gold")): \(rules.config.bigGold ?? 10)", value: value(\.bigGold), in: 1...99)
                 Stepper("\(billiardsText("small_gold")): \(rules.config.smallGold ?? 7)", value: value(\.smallGold), in: 1...99)
+                if rules.knownVariant == .folk {
+                    Toggle(billiardsText("all_pay"), isOn: flag(\.smallGoldAllPay))
+                }
                 Stepper("\(billiardsText("normal_win")): \(rules.config.normalWin ?? 4)", value: value(\.normalWin), in: 1...99)
                 Stepper("\(billiardsText("foul")): \(rules.config.foul ?? 1)", value: value(\.foul), in: 1...99)
                 if rules.knownVariant == .folk {
                     Stepper("\(billiardsText("golden")): \(rules.config.goldenNine ?? 4)", value: value(\.goldenNine), in: 1...99)
-                    Toggle(billiardsText("all_pay"), isOn: flag(\.smallGoldAllPay))
                     NineBallFolkBreakPicker(selection: $rules.config.effectiveFolkBreakRule)
                     Toggle(billiardsText("handoff"), isOn: flag(\.handoffEnabled))
                 } else {

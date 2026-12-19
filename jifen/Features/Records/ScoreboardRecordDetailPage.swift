@@ -443,30 +443,20 @@ struct ScoreboardRecordDetailPage: View {
             }
             .frame(maxWidth: .infinity, alignment: .center)
             if record.isSyncedFromWatch {
-                VStack(spacing: 6) {
-                    Label(
-                        NSLocalizedString(
-                            "record_detail_synced_from_watch_badge",
-                            value: "手表记录已同步",
-                            comment: ""
-                        ),
-                        systemImage: "applewatch"
-                    )
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.accentForeground)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Theme.accentColor.opacity(0.12))
-                    .clipShape(Capsule())
-                    Text(NSLocalizedString(
-                        "record_detail_synced_from_watch_hint",
-                        value: "这条记录已从手表同步到手机",
+                Label(
+                    NSLocalizedString(
+                        "record_detail_synced_from_watch_badge",
+                        value: "手表记录已同步",
                         comment: ""
-                    ))
-                    .font(.caption)
-                    .foregroundStyle(Theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                }
+                    ),
+                    systemImage: "applewatch"
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.accentForeground)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Theme.accentColor.opacity(0.12))
+                .clipShape(Capsule())
                 .frame(maxWidth: .infinity)
             }
             if let matchTitle = record.configuredMatchTitle {

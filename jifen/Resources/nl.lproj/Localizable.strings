@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Witte bal gepot / van tafel";
-"npen_balls" = "Gepotte ballen";
+"npen_balls" = "Gepotte ballen / Bal van tafel";
 "npen_reason_title" = "Fouttype (optioneel)";
 "npen_reason_break" = "Breakfout";
 "npen_reason_wrong" = "Verkeerde bal";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Dubbele namen";
 "nine_ball_default_player_four" = "Speler 4";
 "nine_ball_classic_setup_note" = "De scorende speler krijgt punten; de score van de tegenstander blijft ongewijzigd";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Kies de rekwinnaar → +1\n🔄 Speler wisselen / Doorspelen → Volgende rack\n📋 Historie bekijken · ↩ Ongedaan maken";
+"hint_pool_suits" = "🎱 Bal potten +1 → Volle ballen / Halve ballen\n🔄 Mis / Fout\n⚫ 8 → +2 / +1 → Bevestigen";
+"hint_pool_five" = "🎱 Bal potten → Kies een groep\n🔄 Mis / Fout\n🏁 Vijf-ball groepen · Rangschikkingsregel";
+"hint_pool_random_five" = "🎱 Tik op een van je ballen om een pot te scoren\n🔄 Mis / Fout → Terug één bal\n🏁 Vijf-ball groepen · Rangschikkingsregel";
+"hint_pool_score" = "👆 Speler → Gewone winst / Groot goud / Klein goud\n💰 + ↔ − → Bevestigen\n🚩 Speler → Fout\n↩️ Veeg naar links of gebruik eerst Ongedaan maken als er een fout is gemaakt";
+"hint_pool_classic" = "👆 Speler → Gewone winst / Groot goud / Klein goud\n➕ A + / B ±0\n🚩 Speler → Fout\n↩️ Veeg naar links of gebruik eerst Ongedaan maken als er een fout is gemaakt";
+"hint_pool_tournament" = "👆 Speler → Gewone winst / Groot goud / Klein goud\n🚩 3 × Fout → Rekken compleet\n🏁 Total\n↩️ Veeg naar links of gebruik eerst Ongedaan maken als er een fout is gemaakt";
+"hint_pool_shots" = "🎱 Tik op een van je ballen om een pot te scoren\n🔄 Miss en pass draai / Fout\n🏁 9 → Gewone winst → Bevestigen\n↩️ Ongedaan maken";
+"hint_futsal_clock" = "5×5 voetbal · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Tik op de klok om de timing te pauzeren of te hervatten · 20:00.0 → 19:59.9";
+"hint_signals" = "Zoemer · Fluit";
+"hint_signals_body" = "Zoemer ▶ · Fluit ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Veeg naar links om ongedaan te maken";
+"hint_basket_three_foul_body" = "🚩 Tik op het overtredingsvak om een overtreding toe te voegen; houd lang ingedrukt om er een te verwijderen · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Opnieuw instellen · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Opnieuw instellen · 12 s";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Opnieuw instellen · 14 / 24 s";
+
+"npen_black_gold" = "Zwart goud";
+
+"npen_offtable_required" = "Selecteer de ballen die van tafel gingen";
+
+"npen_end_rack" = "Rack beëindigen na de straf";
+"nrec_penalty_destination" = "Punten voor";

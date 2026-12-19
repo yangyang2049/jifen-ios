@@ -65,6 +65,7 @@ final class WatchFullMatrixUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         sleep(3)
+        dismissLinkErrorIfNeeded(app)
         return app
     }
 
@@ -135,19 +136,25 @@ final class WatchFullMatrixUITests: XCTestCase {
         let tile = app.buttons[title]
         XCTAssertTrue(tile.waitForExistence(timeout: 5), "首页未出现项目「\(title)」")
         for _ in 0..<24 {
+            dismissLinkErrorIfNeeded(app)
             if tile.isHittable { break }
-            let midY = tile.frame.midY
-            if midY > 200 {
-                smallDrag(app, dy: -55)
-            } else if midY < 90 {
-                smallDrag(app, dy: 30)
-            } else {
-                smallDrag(app, dy: -25)
-            }
+            let distance = tile.frame.midY - app.frame.midY
+            let step = min(max(abs(distance), 35), 100)
+            let scroll = app.scrollViews.firstMatch
+            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: distance > 0 ? 0.75 : 0.25))
+            start.press(forDuration: 0.05,
+                        thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance > 0 ? -step : step)),
+                        withVelocity: .slow,
+                        thenHoldForDuration: 0.1)
         }
         XCTAssertTrue(tile.isHittable, "首页项目「\(title)」未滚动到可点击位置")
         tile.tap()
         sleep(1)
+    }
+
+    private func dismissLinkErrorIfNeeded(_ app: XCUIApplication) {
+        let alert = app.alerts["联动失败"]
+        if alert.exists { alert.buttons.firstMatch.tap() }
     }
 
     /// 打开长按菜单（左半屏长按）。射箭面板打开时先关闭。
@@ -272,9 +279,10 @@ final class WatchFullMatrixUITests: XCTestCase {
         capture(app, "badminton_board_initial", page: "羽毛球计分板（开局）",
                 state: "0:0，红色发球指示；名称行避让系统时钟")
 
-        // 计分到 6:4 → 撤销一次 → 5:4
-        for _ in 0..<6 { tapContender(app, left: true) }
-        for _ in 0..<4 { tapContender(app, left: false) }
+        // 计分到 5:5 → 撤销一次 → 5:4
+        // 双方保持在局中休息阈值 6 分以下，先验撤销，再触发休息。
+        for _ in 0..<5 { tapContender(app, left: true) }
+        for _ in 0..<5 { tapContender(app, left: false) }
         sleep(1)
         undoViaMenu(app)
         closeMenuIfNeeded(app)
@@ -282,11 +290,11 @@ final class WatchFullMatrixUITests: XCTestCase {
                 state: "撤销后 5:4；撤销路径走长按菜单")
 
         // 11 分局中休息在 6 分触发（(11+1)/2）
-        for _ in 0..<5 { tapContender(app, left: true) }
+        tapContender(app, left: true)
         XCTAssertTrue(app.staticTexts["局中休息"].waitForExistence(timeout: 5),
                       "羽毛球 11 分制到 6 分应弹出局中休息")
         capture(app, "badminton_midgame_rest", page: "羽毛球局中休息遮罩",
-                state: "局中休息遮罩（10 分制中点 6 分触发）")
+                state: "局中休息遮罩（11 分制中点 6 分触发）")
         let resumeMid = app.buttons["继续"]
         XCTAssertTrue(resumeMid.waitForExistence(timeout: 3))
         resumeMid.tap()
@@ -343,15 +351,20 @@ final class WatchFullMatrixUITests: XCTestCase {
         tapSportTile("乒乓球", in: app)
         capture(app, "pingpong_setup_top", page: "乒乓球 Setup 首屏",
                 state: "局数 1/3/5/7、每局分数 5/7/9/11/15/21")
-        // 真实短局路径：默认 5 局制 + 默认 11 分（每局分数可选集为 7/9/11/15，
-        // 「5 分」不可选——此前「1 局 5 分」的用例目标本身不成立）。为在脚本窗口内
-        // 自然完赛，把每局分数降到可选集下限 7 分并保持 5 局，真实打满 3 局到完赛。
-        let chip7 = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "7")).firstMatch
-        XCTAssertTrue(chip7.waitForExistence(timeout: 3), "每局分数区应有 7")
-        chip7.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // 明确选三局两胜和每局 7 分，才能以 2:1 自然完赛。
+        let threeSets = app.buttons["3"].firstMatch
+        XCTAssertTrue(threeSets.waitForExistence(timeout: 3))
+        threeSets.tap()
+        let sevenOptions = app.buttons.matching(NSPredicate(format: "label == %@", "7"))
+        XCTAssertTrue(sevenOptions.firstMatch.waitForExistence(timeout: 3))
+        XCTAssertGreaterThanOrEqual(sevenOptions.count, 2, "局数和每局分数区均有 7")
+        let sevenPoints = sevenOptions.element(boundBy: sevenOptions.count - 1)
+        for _ in 0..<5 where !sevenPoints.isHittable { smallDrag(app, dy: -45) }
+        XCTAssertTrue(sevenPoints.isHittable)
+        sevenPoints.tap()
         sleep(1)
-        capture(app, "pingpong_setup_short", page: "乒乓球 Setup（5 局 · 7 分）",
-                state: "每局分数 7 呈高亮选中态；局数保持默认 5（三胜制）")
+        capture(app, "pingpong_setup_short", page: "乒乓球 Setup（3 局 · 7 分）",
+                state: "局数 3、每局分数 7")
         app.buttons["开始"].tap()
         sleep(2)
         capture(app, "pingpong_board_initial", page: "乒乓球计分板（开局）",
@@ -380,10 +393,10 @@ final class WatchFullMatrixUITests: XCTestCase {
         }
         capture(app, "pingpong_set3_start", page: "乒乓球第 3 局开局",
                 state: "局分 1:1；决胜局 0:0")
-        // 第 3 局：A 得 7 分 → 局分 2:1（五局三胜）→ 完赛遮罩
+        // 第 3 局：A 得 7 分 → 局分 2:1（三局两胜）→ 完赛遮罩
         for _ in 0..<7 { tapContender(app, left: true) }
         XCTAssertTrue(app.staticTexts["watch_finished_title"].waitForExistence(timeout: 10),
-                      "五局三胜 2:1 打满后应出现完赛遮罩")
+                      "三局两胜 2:1 打满后应出现完赛遮罩")
         capture(app, "pingpong_finished", page: "乒乓球完赛遮罩",
                 state: "局分 2:1；胜方 A；再来一场/返回首页")
         XCTAssertEqual(app.staticTexts["watch_finished_score_0"].label, "2",
@@ -537,7 +550,7 @@ final class WatchFullMatrixUITests: XCTestCase {
         let app = launchApp()
         dismissResumeBarIfNeeded(app)
 
-        tapSportTile("黑八", in: app)
+        tapSportTile("八球", in: app)
         capture(app, "eightball_setup_top", page: "黑八 Setup 首屏",
                 state: "目标局数；多局时展开让局选项")
         let cap3 = app.buttons["3"].firstMatch
@@ -825,28 +838,28 @@ final class WatchFullMatrixUITests: XCTestCase {
         backFromSetup(app)
     }
 
-    /// 独立短用例：十秒挑战（说明 → 计时 → 结果）
+    /// 独立短用例：掐秒挑战（说明 → 计时 → 结果）
     func testMatrixToolTenSecond() throws {
         continueAfterFailure = false
         let app = launchApp()
         dismissResumeBarIfNeeded(app)
-        XCTAssertTrue(gotoTools(app), "工具页应有十秒挑战")
-        app.buttons["十秒挑战"].firstMatch.tap()
+        XCTAssertTrue(gotoTools(app), "工具页应有掐秒挑战")
+        app.buttons["掐秒挑战"].firstMatch.tap()
         sleep(2)
         if app.buttons["知道了"].waitForExistence(timeout: 2) {
-            capture(app, "tool_10s_usage", page: "十秒挑战（首次使用说明）",
+            capture(app, "tool_10s_usage", page: "掐秒挑战（首次使用说明）",
                     state: "系统 Alert（原生窗口）")
             app.buttons["知道了"].tap()
             sleep(1)
         }
-        capture(app, "tool_10s_ready", page: "十秒挑战（就绪）", state: "👆 提示")
+        capture(app, "tool_10s_ready", page: "掐秒挑战（就绪）", state: "👆 提示")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
         usleep(600_000)
-        capture(app, "tool_10s_running", page: "十秒挑战（计时中）",
+        capture(app, "tool_10s_running", page: "掐秒挑战（计时中）",
                 state: "秒表数字递增")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
         sleep(1)
-        capture(app, "tool_10s_result", page: "十秒挑战（结果）",
+        capture(app, "tool_10s_result", page: "掐秒挑战（结果）",
                 state: "历史 chip 记录")
         backFromSetup(app)
     }
@@ -868,9 +881,13 @@ final class WatchFullMatrixUITests: XCTestCase {
         entry.tap()
         XCTAssertTrue(app.navigationBars["计数器"].waitForExistence(timeout: 5))
         capture(app, "counter_initial", page: "计数器（初始）", state: "0")
-        let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42))
-        for _ in 0..<3 { center.tap(); usleep(300_000) }
-        XCTAssertTrue(app.staticTexts["3"].waitForExistence(timeout: 3), "计数应到 3")
+        let increment = app.buttons["watch_counter_increment"]
+        XCTAssertTrue(increment.waitForExistence(timeout: 3))
+        XCTAssertEqual(increment.label, "0")
+        for _ in 0..<3 { increment.tap(); usleep(300_000) }
+        let countThree = app.buttons.matching(identifier: "watch_counter_increment")
+            .matching(NSPredicate(format: "label == %@", "3")).firstMatch
+        XCTAssertTrue(countThree.waitForExistence(timeout: 3), "计数应到 3")
         capture(app, "counter_3", page: "计数器（+3 后）", state: "3")
         // 不点「结束」（该路径正在被另一会话修复），返回工具页
         backFromSetup(app)
@@ -1119,8 +1136,18 @@ final class WatchFullMatrixUITests: XCTestCase {
         let app = launchApp()
         dismissResumeBarIfNeeded(app)
 
+        // 每个项目独立开局，避免上一块记分板的退出动画或续赛状态遮住下一项目。
+        func prepareNextSport() {
+            swipeBackToHome(app)
+            app.terminate()
+            app.launch()
+            sleep(3)
+            dismissLinkErrorIfNeeded(app)
+            dismissResumeBarIfNeeded(app)
+        }
+
         // 毽子
-        tapSportTile("毽子", in: app)
+        tapSportTile("毽球", in: app)
         XCTAssertTrue(app.buttons["开始"].waitForExistence(timeout: 4))
         capture(app, "shuttlecock_setup_top", page: "毽子 Setup 首屏",
                 state: "局数 1/3/5、每局分数 11/15/21")
@@ -1129,11 +1156,13 @@ final class WatchFullMatrixUITests: XCTestCase {
         capture(app, "shuttlecock_board_initial", page: "毽子计分板（开局）", state: "0:0")
         tapContender(app, left: true)
         sleep(1)
+        XCTAssertTrue(app.staticTexts["1"].firstMatch.waitForExistence(timeout: 3))
         capture(app, "shuttlecock_1_0", page: "毽子计分板（计分后）", state: "1:0")
         undoViaMenu(app)
         closeMenuIfNeeded(app)
+        XCTAssertFalse(app.staticTexts["1"].firstMatch.exists)
         capture(app, "shuttlecock_after_undo", page: "毽子计分板（撤销后）", state: "0:0")
-        swipeBackToHome(app)
+        prepareNextSport()
 
         // 壁球
         tapSportTile("壁球", in: app)
@@ -1145,11 +1174,13 @@ final class WatchFullMatrixUITests: XCTestCase {
         capture(app, "squash_board_initial", page: "壁球计分板（开局）", state: "0:0")
         tapContender(app, left: true)
         sleep(1)
+        XCTAssertTrue(app.staticTexts["1"].firstMatch.waitForExistence(timeout: 3))
         capture(app, "squash_1_0", page: "壁球计分板（计分后）", state: "1:0")
         undoViaMenu(app)
         closeMenuIfNeeded(app)
+        XCTAssertFalse(app.staticTexts["1"].firstMatch.exists)
         capture(app, "squash_after_undo", page: "壁球计分板（撤销后）", state: "0:0")
-        swipeBackToHome(app)
+        prepareNextSport()
 
         // 匹克球（单打）
         tapSportTile("匹克球", in: app)
@@ -1179,9 +1210,11 @@ final class WatchFullMatrixUITests: XCTestCase {
         capture(app, "pickleball_board_initial", page: "匹克球计分板（开局）", state: "0:0")
         tapContender(app, left: true)
         sleep(1)
+        XCTAssertTrue(app.staticTexts["1"].firstMatch.waitForExistence(timeout: 3))
         capture(app, "pickleball_1_0", page: "匹克球计分板（计分后）", state: "1:0")
         undoViaMenu(app)
         closeMenuIfNeeded(app)
+        XCTAssertFalse(app.staticTexts["1"].firstMatch.exists)
         capture(app, "pickleball_after_undo", page: "匹克球计分板（撤销后）", state: "0:0")
         swipeBackToHome(app)
     }

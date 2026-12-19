@@ -19,6 +19,18 @@ extension RotationMatch {
         !between && end == nil && racks.last?.rematch == true
     }
 
+    var rotationDisplayFields: [String: ScoreboardDisplayValue] {
+        var fields: [String: ScoreboardDisplayValue] = [
+            "rotationRack": .integer(number),
+            "rotationBench": .integer(lineup.bench),
+            "rotationBreaker": .integer(lineup.breaker),
+            "rotationStart": .integer(Int(start)),
+            "rotationRematch": .boolean(isPlayingRematch)
+        ]
+        if let end { fields["rotationEnd"] = .integer(Int(end)) }
+        if between, let winner = racks.last?.winner { fields["rotationWinner"] = .integer(winner) }
+        return fields
+    }
 }
 
 enum ThreePoolMode: String, Codable {

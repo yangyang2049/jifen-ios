@@ -615,17 +615,18 @@ struct GuandanScoreboardView: View {
 
     private var guandanBoard: some View {
         let undoAction: (() -> Bool)? = room == nil ? { undo() } : nil
+        let roomScores = room != nil && seriesFinalized ? CardSeriesRules.seriesScore(completedRounds) : nil
         return TwoSideScoreboardScaffold(
         gameType: .guandan,
         leftName: guandanName(onScreen: .left),
         rightName: guandanName(onScreen: .right),
-        leftScore: editDraft?.rank(for: guandanSide(onScreen: .left))
+        leftScore: roomScores?[0] ?? editDraft?.rank(for: guandanSide(onScreen: .left))
             ?? state.displayRank(for: guandanSide(onScreen: .left)),
-        rightScore: editDraft?.rank(for: guandanSide(onScreen: .right))
+        rightScore: roomScores?[1] ?? editDraft?.rank(for: guandanSide(onScreen: .right))
             ?? state.displayRank(for: guandanSide(onScreen: .right)),
         leftDetail: nil,
         rightDetail: nil,
-        finished: state.phase == .finished,
+        finished: state.phase == .finished || seriesFinalized,
         onLeftTap: {},
         onRightTap: {},
         onUndo: undoAction,
@@ -641,7 +642,7 @@ struct GuandanScoreboardView: View {
                 dismiss()
             }
         },
-        showEndGame: true,
+        showEndGame: room == nil || !seriesFinalized,
         onEndGame: finishMatch,
         onEditCommit: applyEdit,
         onEditAdjust: { isLeft, delta in
@@ -700,7 +701,7 @@ struct GuandanScoreboardView: View {
             guandanBoard
 
             // 过 A 只结束当前局，系列赛结算由局末面板单独确认。
-            if showSeriesRoundDialog {
+            if room == nil && showSeriesRoundDialog {
                 guandanSeriesRoundDialog
             } else if showGameOverDialog {
                 let finalRounds = seriesRounds(award: seriesAwardByRank)
@@ -779,12 +780,13 @@ struct GuandanScoreboardView: View {
             bindMatchClock()
         }
         .overlay {
-            if let room { RoomSeriesChoiceView(room: room) }
+            if let room { RoomSeriesChoiceView(room: room, manualEnd: $showSeriesRoundDialog) }
         }
         .observeSpecialtyRoom(room) { root in
             guard let match = CardRoomRules(game: "guandan").guandanMatch(root) else { return }
             state = match
             completedRounds = RoomCardProgress.read(root)?.cardRounds ?? []
+            seriesFinalized = root["game"]?["status"]?.stringValue == "FINISHED"
             if let timestamp = root["settings"]?["startedAt"]?.roomInt {
                 let started = Date(timeIntervalSince1970: Double(timestamp) / 1_000)
                 if started != gameStartAt {
@@ -864,7 +866,7 @@ struct GuandanScoreboardView: View {
 
     @ViewBuilder
     private func guandanPanelActions(side: GuandanSide, isLeftScreen: Bool) -> some View {
-        if state.phase != .finished {
+        if state.phase != .finished && !seriesFinalized {
             HStack(spacing: Theme.usesPadLayout ? 24 : 20) {
                 ForEach([1, 2, 3], id: \.self) { step in
                     scoreboardCardActionButton("\(step)", isAddition: true) {
@@ -1225,7 +1227,7 @@ struct GuandanScoreboardView: View {
     }
 
     private func finishMatch() {
-        if room != nil { send(.finish); return }
+        guard !seriesFinalized else { return }
         guard state.phase != .finished else { return }
         pendingPassWinner = nil
         seriesDialogPassed = false

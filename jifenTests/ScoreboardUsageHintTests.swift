@@ -324,15 +324,69 @@ extension ScoreboardUsageHintTests {
         let counts: [(ScoreCore.GameType, Int)] = [
             (.badminton, 3), (.badmintonDoubles, 4),
             (.pingpong, 4), (.pingpongDoubles, 5),
-            (.football, 3), (.billiards, 2), (.eightBall, 3), (.basketball, 5)
+            (.football, 3), (.football5v5, 4), (.billiards, 2), (.eightBall, 3),
+            (.basketball, 6), (.threeBasketball, 6)
         ]
         for (game, count) in counts {
             let pages = try XCTUnwrap(UsageHintAnimatedPages.pages(game: game, doubleTap: false, guardEnabled: false))
             XCTAssertEqual(pages.count, count)
             XCTAssertEqual(UsageHintAnimatedPages.pages(game: game, doubleTap: true, guardEnabled: true)?.count,
-                           count + (game == .basketball ? 0 : 2))
+                           count + (game == .basketball || game == .threeBasketball ? 0 : 2))
             XCTAssertTrue(pages.allSatisfy { $0.animation.game == game })
         }
+    }
+
+    func testPoolGuideFollowsBoardAndHasIndependentFirstVisit() throws {
+        typealias Descriptor = ScoreboardUsageHintDescriptor
+        typealias Guide = Descriptor.PoolGuide
+        let store = ScoreboardUsageHintStore(defaults: defaults)
+        let race = Descriptor(gameType: .eightBall)
+        let scores = Descriptor(gameType: .nineBall)
+        store.markShown(race)
+        store.markShown(scores)
+        XCTAssertNotNil(UsageHintAnimatedPages.pages(for: race))
+        XCTAssertNil(UsageHintAnimatedPages.pages(for: scores))
+        XCTAssertNil(Guide.eight(.race, rules: .standard))
+        XCTAssertEqual(Guide.eight(.rotation, rules: .standard), .rotation)
+        XCTAssertEqual(Guide.eight(.three, rules: .init(five: false)), .suits)
+        XCTAssertEqual(Guide.eight(.three, rules: .init(randomGroups: false)), .five)
+        XCTAssertEqual(Guide.eight(.three, rules: .init(randomGroups: true)), .randomFive)
+        XCTAssertEqual(Guide.nine(version: 1, config: .init(), hasTable: false), .classic)
+        XCTAssertEqual(Guide.nine(version: 3, config: .init(ruleFamily: .tournament), hasTable: false), .tournament)
+        XCTAssertNil(Guide.nine(version: 3, config: .init(), hasTable: false))
+        XCTAssertEqual(Guide.nine(version: 3, config: .init(), hasTable: true), .shots)
+        for guide in Guide.allCases {
+            let descriptor = Descriptor(poolGuide: guide)
+            XCTAssertFalse(store.hasShown(descriptor))
+            XCTAssertNil(UsageHintAnimatedPages.pages(for: descriptor))
+            XCTAssertEqual(descriptor.hintLineLocalizationKeys, [descriptor.localizationKey])
+            XCTAssertGreaterThanOrEqual(descriptor.hintLines.count, 3)
+            store.markShown(descriptor)
+        }
+        var setup = SportsSetupResult(team1Name: "A", team2Name: "B")
+        setup.billiardsMode = "rotation"
+        XCTAssertEqual(Descriptor.resolve(gameType: .eightBall, setup: setup, exactGameType: .eightBall)?.poolGuide, .rotation)
+    }
+
+    func testTimedGuidesRespectScoringAndClockControls() throws {
+        let three = try XCTUnwrap(UsageHintAnimatedPages.pages(game: .threeBasketball, doubleTap: true, guardEnabled: true))
+        XCTAssertEqual(three.map(\.titleKey), ["hint_basket_clock", "hint_basket_score", "hint_basket_foul",
+                                             "hint_basket_timeout", "hint_signals", "hint_basket_shot"])
+        let score = three[1].animation
+        XCTAssertEqual(HintFrameResolver.state(for: score, at: 4).left, 13)
+        XCTAssertEqual(HintFrameResolver.state(for: score, at: 4).right, 12)
+        XCTAssertEqual(HintFrameResolver.state(for: score, at: 6).right, 10)
+        let timeout = three[3].animation
+        XCTAssertEqual(timeout.beats[0].gesture, timeout.beats[1].gesture)
+        XCTAssertEqual(three[5].animation.beats.count, 1)
+        let five = try XCTUnwrap(UsageHintAnimatedPages.pages(game: .basketball, doubleTap: false, guardEnabled: false))
+        XCTAssertEqual(five[5].animation.beats.count, 2)
+        let futsal = try XCTUnwrap(UsageHintAnimatedPages.pages(game: .football5v5, doubleTap: false, guardEnabled: false))
+        XCTAssertEqual(futsal.suffix(2).map(\.titleKey), ["hint_futsal_clock", "hint_signals"])
+        XCTAssertTrue((three + five + futsal).allSatisfy {
+            NSLocalizedString($0.titleKey, comment: "") != $0.titleKey
+                && NSLocalizedString($0.captionKey!, comment: "") != $0.captionKey
+        })
     }
 
     func testDoublesGuidePagesUseDedicatedCopyAndExistingOptionalPages() throws {

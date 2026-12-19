@@ -3811,7 +3811,7 @@
 "npen_edit_shot" = "改罰分";
 "npen_manual_note" = "保留已有記錄，不新增桿數或球號。";
 "npen_reason_white" = "白球落袋/飛球";
-"npen_balls" = "本桿入袋球";
+"npen_balls" = "本桿入袋或出檯的目標球";
 "npen_reason_title" = "犯規類型（選填）";
 "npen_reason_break" = "開球犯規";
 "npen_reason_wrong" = "打錯球";
@@ -3819,7 +3819,7 @@
 "npen_reason_handoff" = "讓桿失敗";
 "npen_reason_defense" = "防守/假摔";
 "npen_reason_push" = "連擊/推桿";
-"npen_reason_offtable" = "球跳出台面";
+"npen_reason_offtable" = "目標球跳出檯面";
 "npen_reasons_more" = "更多";
 "npen_reasons_less" = "收起";
 "npen_scratch" = "改記黑金九";
@@ -3871,3 +3871,29 @@
 "three_pool_names_must_be_distinct" = "名稱不能重複";
 "nine_ball_default_player_four" = "玩家四";
 "nine_ball_classic_setup_note" = "得分方加分，對手積分不變";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 點場上贏家的比分，記 1 勝。暗色欄是輪休玩家。\n🔄 局末選「輪換上場」或「繼續對局」，核對開球人後再確認。\n📋 點頂部局次看本場紀錄，記錯可從選單復原上一局。";
+"hint_pool_suits" = "🎱 點「進球 +1」，首球選全色或花色。\n🔄 未進點「未進換手」，犯規時選類型和扣分方式。\n⚫ 進黑八時選優先或輪換，核對分數後確認。";
+"hint_pool_five" = "🎱 點「進球」記錄本組進球，未定組時先選組別。\n🔄 未進或犯規時點對應按鈕換手。\n🏁 每人打完本組 5 顆球後按規則排名，8 號算普通球。";
+"hint_pool_random_five" = "🎱 抽球後，點持桿人名下的球號記錄進球。\n🔄 未進或犯規時換手。需要退球時，選一顆已進球擺回。\n🏁 打完本組 5 顆球後按規則排名，8 號算普通球。";
+"hint_pool_score" = "👆 點玩家比分，選擇普通勝、大金、小金等勝法。\n💰 核對付分人、分數和下局開球人，再確認。\n🚩 犯規時點犯規玩家，依面板提示處理罰分。\n↩️ 左滑或從選單復原上一步。";
+"hint_pool_classic" = "👆 點玩家比分，選擇進球事件直接記分。\n➕ 得分時只給該玩家加分，對手分數不變。\n🚩 犯規時先點犯規玩家，再選對應事件。\n↩️ 左滑或從選單復原上一步。";
+"hint_pool_tournament" = "👆 點玩家比分，選普通勝、大金或小金，積分直接累計。\n🚩 點犯規方記犯規，同一人本局累計三犯判負。\n🏁 打完設定局數比總積分，平分加賽。\n↩️ 左滑或從選單復原上一步。";
+"hint_pool_shots" = "🎱 核對持桿人，點進袋球號記錄這一桿。\n🔄 未進或犯規點對應按鈕，依提示確認下一位持桿人。\n🏁 進 9 號後核對勝法和分數，也可點「手動結算」。\n↩️ 記錯可復原上一桿。";
+"hint_futsal_clock" = "五人制比賽倒數計時";
+"hint_futsal_clock_body" = "點頂部時鐘開球，按 0.1 秒倒數。再點時鐘可暫停或繼續。";
+"hint_signals" = "蜂鳴器與哨子";
+"hint_signals_body" = "點左側蜂鳴器發聲，計時繼續。點右側哨子，計時暫停。";
+"hint_basket_three_score_body" = "點球隊旁的 +1 或 +2 加分，進攻鐘回到 12 秒。加錯了向左滑復原。";
+"hint_basket_three_foul_body" = "點犯規區加 1 次並停錶，長按減 1 次。第 7 次起顯示 BONUS，第 10 次起顯示 DBL。";
+"hint_basket_shot" = "重設進攻鐘";
+"hint_basket_shot_12_body" = "點進攻鐘下方的「12」，把進攻時間重設為 12 秒。";
+"hint_basket_shot_14_24_body" = "點進攻鐘下方的「14」或「24」，重設為對應秒數。";
+
+"npen_black_gold" = "黑金";
+
+"npen_offtable_required" = "請選擇跳出檯面的目標球";
+
+"npen_end_rack" = "罰分後結束本局";
+"nrec_penalty_destination" = "罰分去向";

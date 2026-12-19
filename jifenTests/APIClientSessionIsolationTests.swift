@@ -234,6 +234,47 @@ private nonisolated final class DelayedAuthURLProtocol: URLProtocol, @unchecked 
         let session = URLSession(configuration: config)
         return (store, APIClient(session: session, tokenStore: store), session, ["fake-a-" + id, "fake-b-" + id, "fake-refreshed-" + id])
     }
+    func testMembershipOfferOnlyAllowsGuestOnceSignedOutIsConfirmed() async {
+        let (store, client, session, _) = fixture()
+        defer { session.invalidateAndCancel() }
+        let account = SessionStore(client: client, tokenStore: store, postAuthenticationWarmup: { _ in })
+        XCTAssertFalse(account.canReceiveMembershipOffer)
+        await account.restore()
+        XCTAssertEqual(account.state, .signedOut)
+        XCTAssertTrue(account.canReceiveMembershipOffer)
+    }
+
+    func testMembershipOfferWaitsForRestoreAndExcludesCrossPlatformMembers() async throws {
+        let (store, client, session, tokens) = fixture()
+        defer { session.invalidateAndCancel(); DelayedAuthURLProtocol.unregister(tokens: tokens) }
+        try await store.setAuth(token: tokens[0], expiresAt: Date().addingTimeInterval(3600))
+        let account = SessionStore(client: client, tokenStore: store, postAuthenticationWarmup: { _ in })
+        XCTAssertFalse(account.canReceiveMembershipOffer)
+        let profiles = [
+            #"{"id":"account","role":"FREE","plan":"FREE","createdAt":1}"#,
+            #"{"id":"account","role":"VIP","plan":"FREE","createdAt":1}"#,
+            #"{"id":"account","role":"FREE","plan":"VIP","createdAt":1}"#
+        ] + ["year", "month", "lifetime"].map { cycle in
+            #"{"id":"account","role":"FREE","plan":"FREE","createdAt":1,"membership":{"memberNo":"sample","displayCode":"sample","numberLabel":"","tier":"vip","billingCycle":"\#(cycle)","purchaseChannel":"wechat","purchasedAt":"","status":"active","identitySummary":""}}"#
+        }
+        for (index, body) in profiles.enumerated() {
+            DelayedAuthURLProtocol.register(tokens: tokens) { proto in
+                proto.reply(status: 200, body: proto.request.url?.path == "/api/auth/me" ? body : #"{"success":true}"#)
+            }
+            if index == 0 {
+                await account.restore()
+                XCTAssertTrue(account.isAuthenticated)
+                XCTAssertTrue(account.canReceiveMembershipOffer)
+            } else {
+                let refreshed = await account.reloadProfile()
+                XCTAssertTrue(refreshed)
+                XCTAssertTrue(account.isVIP)
+                XCTAssertFalse(account.canReceiveMembershipOffer)
+                XCTAssertEqual(account.user?.membership?.isLifetime == true, index == profiles.count - 1)
+            }
+        }
+    }
+
     private func refreshBody(_ token: String) -> String {
         let expiry = ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600))
         return "{\"token\":\"\(token)\",\"expiresAt\":\"\(expiry)\"}"
@@ -503,9 +544,11 @@ private nonisolated final class DelayedAuthURLProtocol: URLProtocol, @unchecked 
             else { await account.signInWithEmail(account: "bad@example.invalid", password: "invalid") }
         }
         await fulfillment(of: [retryRequested], timeout: 3)
+        XCTAssertFalse(account.canReceiveMembershipOffer)
         if retryFails {
             await failedSignIn.value
             XCTAssertEqual(account.state, .signedOut)
+            XCTAssertFalse(account.canReceiveMembershipOffer, "offline restore is not a confirmed guest")
             XCTAssertFalse(account.isWorking)
             XCTAssertNotNil(account.lastError)
         }

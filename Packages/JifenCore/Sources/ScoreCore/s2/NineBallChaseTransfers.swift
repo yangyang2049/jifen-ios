@@ -184,7 +184,8 @@ extension NineBallChaseReducer {
         state: NineBallChaseState, player: Int, kind: NineBallShotKind,
         payer: Int?, continuePlayer: Int?, shotBalls: [Int]?, joinPrevious: Bool,
         penaltyAmount: Int?, penaltyReceiver: NineBallPenaltyReceiver?, penaltyName: String?,
-        blackNine: Bool, overrideShotWin: Bool, roundNumber: Int, breakerPlayer: Int
+        blackNine: Bool, overrideShotWin: Bool, roundNumber: Int, breakerPlayer: Int,
+        blackGold: Bool, endRack: Bool
     ) -> ReduceResult<NineBallChaseState, NineBallChaseEvent> {
         func reject(_ reason: String) -> ReduceResult<NineBallChaseState, NineBallChaseEvent> {
             .rejected(state: state, reason: reason)
@@ -204,7 +205,9 @@ extension NineBallChaseReducer {
         guard (0..<count).contains(state.breakerPlayer) else { return reject("Invalid breaker") }
 
         let selected = shotBalls ?? []
-        let endsRound = kind.isWin
+        let special = blackNine || blackGold
+        if endRack && !special { return reject("Invalid end rack") }
+        let endsRound = kind.isWin || endRack
         if overrideShotWin && (!endsRound || !selected.contains(9)) {
             return reject("Invalid shot result")
         }
@@ -215,11 +218,21 @@ extension NineBallChaseReducer {
             }
             let joined = (current.lastPot ?? []) + [9]
             let also = before.nineOrigin.flatMap { joined.contains($0) ? nil : $0 }
-            if kind == .foul && !blackNine { return reject("Rack context changed") }
-            if selected != joined && (also == nil || selected != joined + [also!]) {
+            if kind == .foul && !special { return reject("Rack context changed") }
+            if kind == .foul {
+                guard selected.starts(with: joined) else { return reject("Rack context changed") }
+            } else if selected != joined && (also == nil || selected != joined + [also!]) {
                 return reject("Rack context changed")
             }
             table = before
+        }
+        if special {
+            let rules = state.config.penaltyRules ?? .default
+            let opening = table?.opening == true && table?.shots == 0
+            guard kind == .foul, penaltyAmount != nil, selected.contains(9), blackNine != blackGold,
+                  blackNine == opening, opening ? rules.black : rules.blackGold else {
+                return reject("Invalid special foul")
+            }
         }
         let balls = kind == .foul ? selected.filter { $0 != 9 } : selected
         if shotBalls != nil {
@@ -329,7 +342,7 @@ extension NineBallChaseReducer {
         } else {
             let rule = state.config.effectiveFolkBreakRule
             let retains = rule == .winner || (rule == .goldOnly && (chaseKind == .bigGold || chaseKind == .goldenNine))
-            nextBreaker = retains ? player : nextSeat(player)
+            nextBreaker = retains && !endRack ? player : nextSeat(player)
         }
         var next = state
         for index in 0..<count { next.playerPoints[index] += deltas[index] }

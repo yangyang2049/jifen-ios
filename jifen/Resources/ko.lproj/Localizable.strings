@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "수구 포켓인 / 테이블 이탈";
-"npen_balls" = "포켓한 공";
+"npen_balls" = "포켓한 공 / 테이블 밖으로 나간 공";
 "npen_reason_title" = "파울 유형 (선택 사항)";
 "npen_reason_break" = "브레이크 파울";
 "npen_reason_wrong" = "잘못된 공";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "중복된 이름";
 "nine_ball_default_player_four" = "선수 4";
 "nine_ball_classic_setup_note" = "득점한 선수만 점수가 오르고 상대 점수는 그대로";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 랙 승자를 선택 → +1\n🔄 선수 교체 / 계속 대결 → 다음 프레임\n📋 기록 보기 · ↩ 실행 취소";
+"hint_pool_suits" = "🎱 포팅 +1 → 전색 / 반색\n🔄 실패 / 파울\n⚫ 8 → +2 / +1 → 확인";
+"hint_pool_five" = "🎱 포팅 → 그룹 선택\n🔄 실패 / 파울\n🏁 다섯 개의 공 그룹 · 순위 규칙";
+"hint_pool_random_five" = "🎱 냄비를 득점하기 위해 공 중 하나를 누릅니다\n🔄 실패 / 파울 → 하나의 공을 반환\n🏁 다섯 개의 공 그룹 · 순위 규칙";
+"hint_pool_score" = "👆 선수 → 일반 승리 / 빅 골드 / 스몰 골드\n💰 + ↔ − → 확인\n🚩 선수 → 파울\n↩️ 잘못 입력했다면 먼저 왼쪽으로 쓸거나 ‘실행 취소’ 사용";
+"hint_pool_classic" = "👆 선수 → 일반 승리 / 빅 골드 / 스몰 골드\n➕ A + / B ±0\n🚩 선수 → 파울\n↩️ 잘못 입력했다면 먼저 왼쪽으로 쓸거나 ‘실행 취소’ 사용";
+"hint_pool_tournament" = "👆 선수 → 일반 승리 / 빅 골드 / 스몰 골드\n🚩 3 × 파울 → 랙 완성\n🏁 Total\n↩️ 잘못 입력했다면 먼저 왼쪽으로 쓸거나 ‘실행 취소’ 사용";
+"hint_pool_shots" = "🎱 냄비를 득점하기 위해 공 중 하나를 누릅니다\n🔄 실패 후 차례 교대 / 파울\n🏁 9 → 일반 승리 → 확인\n↩️ 실행 취소";
+"hint_futsal_clock" = "5×5 축구 · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ 경기 시간을 탭하여 타이머 일시 정지 또는 재개 · 20:00.0 → 19:59.9";
+"hint_signals" = "부저 · 호루라기";
+"hint_signals_body" = "부저 ▶ · 호루라기 ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ 왼쪽으로 쓸어 실행 취소";
+"hint_basket_three_foul_body" = "🚩 파울 영역을 탭하여 파울 추가, 길게 눌러 1개 차감 · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "재설정 · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → 재설정 · 12 초";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → 재설정 · 14 / 24 초";
+
+"npen_black_gold" = "블랙 골드";
+
+"npen_offtable_required" = "테이블 밖으로 나간 공을 선택하세요";
+
+"npen_end_rack" = "벌점 적용 후 랙 종료";
+"nrec_penalty_destination" = "벌점 수령자";

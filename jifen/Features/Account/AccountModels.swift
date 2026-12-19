@@ -13,6 +13,9 @@ nonisolated struct AppMembership: Codable, Equatable, Sendable {
     var identitySummary: String
 
     var isActive: Bool { status == "active" }
+    var isLifetime: Bool {
+        ["lifetime", "permanent", "permant"].contains(billingCycle.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
 
     func localizedTitle(bundle: Bundle = .main) -> String {
         MembershipDisplayText.title(billingCycle: billingCycle, bundle: bundle)

@@ -1,4 +1,8 @@
 import Foundation
+import StoreKit
+#if targetEnvironment(simulator)
+import StoreKitTest
+#endif
 import XCTest
 @testable import jifen
 
@@ -35,20 +39,25 @@ final class WeekendMembershipTests: XCTestCase {
         XCTAssertFalse(NewYearLifetimeOffer.isWithinWindow(at: end))
         XCTAssertEqual(NewYearLifetimeOffer.remainingDays(at: start), 10)
         XCTAssertEqual(NewYearLifetimeOffer.remainingDays(at: lastDay), 1)
+        let lifetime = StoreKitPurchaseManager.lifetimeProductID
         XCTAssertTrue(NewYearLifetimeOffer.priceEligible(
-            productID: StoreKitPurchaseManager.lifetimeProductID, currencyCode: "CNY", price: Decimal(47.99)
+            productID: lifetime, storefront: "CHN", currencyCode: "CNY", price: 20
+        ))
+        for price: Decimal in [0, 20.27, 24, 47.99, 48] {
+            XCTAssertFalse(NewYearLifetimeOffer.priceEligible(
+                productID: lifetime, storefront: "CHN", currencyCode: "CNY", price: price
+            ))
+        }
+        for store in ["USA", "HKG", "TWN", nil] {
+            XCTAssertFalse(NewYearLifetimeOffer.priceEligible(
+                productID: lifetime, storefront: store, currencyCode: "CNY", price: 20
+            ))
+        }
+        XCTAssertFalse(NewYearLifetimeOffer.priceEligible(
+            productID: lifetime, storefront: "CHN", currencyCode: "USD", price: 20
         ))
         XCTAssertFalse(NewYearLifetimeOffer.priceEligible(
-            productID: StoreKitPurchaseManager.lifetimeProductID, currencyCode: "CNY", price: Decimal(48)
-        ))
-        XCTAssertFalse(NewYearLifetimeOffer.priceEligible(
-            productID: StoreKitPurchaseManager.lifetimeProductID, currencyCode: "CNY", price: Decimal(0)
-        ))
-        XCTAssertFalse(NewYearLifetimeOffer.priceEligible(
-            productID: StoreKitPurchaseManager.lifetimeProductID, currencyCode: "USD", price: Decimal(30)
-        ))
-        XCTAssertFalse(NewYearLifetimeOffer.priceEligible(
-            productID: "monthly", currencyCode: "CNY", price: Decimal(30)
+            productID: StoreKitPurchaseManager.monthlyProductID, storefront: "CHN", currencyCode: "CNY", price: 20
         ))
         // 跨年窗口覆盖的周末由跨年活动占用，周末活动不展示；活动结束后恢复。
         let fridayInWindow = try date("2026-12-25T02:00:00Z")
@@ -61,6 +70,82 @@ final class WeekendMembershipTests: XCTestCase {
         XCTAssertFalse(NewYearLifetimeOffer.isWithinWindow(at: nextFriday))
         XCTAssertTrue(WeekendMembershipSchedule.isActive(at: nextFriday))
     }
+
+    func testNewYearAutomaticSheetPrecedesBannerAndDoesNotRepeatOnRelaunch() {
+        XCTAssertEqual(NewYearHomePlacement.resolve(available: true, presented: false, seen: false), .automatic)
+        XCTAssertEqual(NewYearHomePlacement.resolve(available: true, presented: true, seen: false), .hidden)
+        XCTAssertEqual(NewYearHomePlacement.resolve(available: true, presented: true, seen: true), .hidden)
+        XCTAssertEqual(NewYearHomePlacement.resolve(available: true, presented: false, seen: true), .banner)
+    }
+
+    func testNewYearNoPresentationOrBannerWhenQuoteOrEligibilityIsLost() {
+        for seen in [false, true] {
+            for presented in [false, true] {
+                XCTAssertEqual(NewYearHomePlacement.resolve(available: false, presented: presented, seen: seen), .hidden)
+            }
+        }
+    }
+
+    func testStoreKitQuotesRespectMainlandStorefrontAndDoNotConvertForeignPrices() {
+        XCTAssertTrue(MembershipStoreQuote.isMainlandPromotion(storefront: "CHN", currency: "CNY"))
+        XCTAssertFalse(MembershipStoreQuote.isMainlandPromotion(storefront: "CHN", currency: "USD"))
+        XCTAssertFalse(MembershipStoreQuote.isMainlandPromotion(storefront: "USA", currency: "USD"))
+        XCTAssertFalse(MembershipStoreQuote.isMainlandPromotion(storefront: nil, currency: "CNY"))
+        func valid(_ store: String?, _ currency: String, _ display: String, price: Decimal = 48) -> Bool {
+            MembershipStoreQuote.isValid(storefront: store, currency: currency, price: price, displayPrice: display)
+        }
+        XCTAssertTrue(valid("CHN", "CNY", "¥48.00"))
+        XCTAssertTrue(valid("CHN", "CNY", "CN¥20", price: 20))
+        XCTAssertFalse(valid("CHN", "USD", "$6.99"))
+        XCTAssertFalse(valid("CHN", "CNY", "US$6.99"))
+        XCTAssertFalse(valid("CHN", "CNY", "USD 6.99"))
+        XCTAssertFalse(valid("CHN", "CNY", " "))
+        XCTAssertFalse(valid("CHN", "CNY", "¥0", price: 0))
+        XCTAssertFalse(valid(nil, "USD", "$6.99"))
+        XCTAssertTrue(valid("USA", "USD", "$6.99", price: 6.99))
+        XCTAssertTrue(valid("HKG", "HKD", "HK$48"))
+    }
+
+    #if targetEnvironment(simulator)
+    @MainActor
+    func testMainlandLifetimeQuoteFromStoreKit() async throws {
+        // Keep this local to the test. Never attach a test store to the shipping scheme.
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".storekit")
+        let sku = StoreKitPurchaseManager.lifetimeProductID
+        let config = """
+        {
+          "identifier": "\(UUID().uuidString)",
+          "products": [{
+            "displayPrice": "20", "familyShareable": false, "internalID": "10001",
+            "localizations": [{"description": "Test", "displayName": "Lifetime", "locale": "en_US"}],
+            "productID": "\(sku)", "referenceName": "Lifetime", "type": "NonConsumable"
+          }],
+          "nonRenewingSubscriptions": [], "subscriptionGroups": [],
+          "settings": {"_locale": "zh_CN", "_storefront": "CHN"},
+          "version": {"major": 3, "minor": 0}
+        }
+        """
+        try Data(config.utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = try SKTestSession(contentsOf: file)
+        store.storefront = "CHN"
+        store.locale = Locale(identifier: "zh_CN")
+        defer { store.resetToDefaultState() }
+        let products = try await Product.products(for: [sku])
+        let product = try XCTUnwrap(products.first)
+        let country = await Storefront.current?.countryCode
+        XCTAssertEqual(country, "CHN")
+        XCTAssertEqual(product.priceFormatStyle.currencyCode, "CNY")
+        XCTAssertEqual(product.price, 20)
+        XCTAssertTrue(MembershipStoreQuote.isValid(product, storefront: country))
+        XCTAssertTrue(NewYearLifetimeOffer.priceEligible(
+            productID: product.id, storefront: country, currencyCode: product.priceFormatStyle.currencyCode, price: product.price
+        ))
+        let verified = try await MembershipStoreQuote.currentProduct(matching: product)
+        XCTAssertEqual(verified?.displayPrice, product.displayPrice)
+        XCTContext.runActivity(named: "StoreKit CHN ∙ \(product.displayPrice)") { _ in }
+    }
+    #endif
 
     func testOfferingWindowAcceptsJSONIntegersAndFoundationNumbers() throws {
         let start = try date("2026-11-27T09:00:00+08:00")

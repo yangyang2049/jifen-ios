@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "手球がポケットに入る／場外に出る";
-"npen_balls" = "ポケットしたボール";
+"npen_balls" = "ポケットしたボール / ボールが台外へ";
 "npen_reason_title" = "ファウルの種類（任意）";
 "npen_reason_break" = "ブレイクファウル";
 "npen_reason_wrong" = "誤ったボール";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "名前が重複しています";
 "nine_ball_default_player_four" = "プレイヤー4";
 "nine_ball_classic_setup_note" = "得点した側が加点し、相手のスコアは変わりません";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 ラックの勝者を選ぶ → +1\n🔄 交代する / 対戦を続ける → 次のラックへ\n📋 記録を見る · ↩ 元に戻す";
+"hint_pool_suits" = "🎱 ポット +1 → ソリッド / ストライプ\n🔄 ミス / ファウル\n⚫ 8 → +2 / +1 → 確認";
+"hint_pool_five" = "🎱 ポット → グループを選択\n🔄 ミス / ファウル\n🏁 五球群 · 順位付け規則";
+"hint_pool_random_five" = "🎱 ボールをタップしてポットを得る\n🔄 ミス / ファウル → ボールを1つ返します\n🏁 五球群 · 順位付け規則";
+"hint_pool_score" = "👆 プレーヤー → 通常勝利 / ビッグゴールド / スモールゴールド\n💰 + ↔ − → 確認\n🚩 プレーヤー → ファウル\n↩️ 入力ミスは、まず左にスワイプするか「元に戻す」で取り消す";
+"hint_pool_classic" = "👆 プレーヤー → 通常勝利 / ビッグゴールド / スモールゴールド\n➕ A + / B ±0\n🚩 プレーヤー → ファウル\n↩️ 入力ミスは、まず左にスワイプするか「元に戻す」で取り消す";
+"hint_pool_tournament" = "👆 プレーヤー → 通常勝利 / ビッグゴールド / スモールゴールド\n🚩 3 × ファウル → ラック完了\n🏁 Total\n↩️ 入力ミスは、まず左にスワイプするか「元に戻す」で取り消す";
+"hint_pool_shots" = "🎱 ボールをタップしてポットを得る\n🔄 ミス・交代 / ファウル\n🏁 9 → 通常勝利 → 確認\n↩️ 元に戻す";
+"hint_futsal_clock" = "5対5サッカー · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ 時計をタップして計時を一時停止または再開 · 20:00.0 → 19:59.9";
+"hint_signals" = "ブザー · ホイッスル";
+"hint_signals_body" = "ブザー ▶ · ホイッスル ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ 左にスワイプして元に戻す";
+"hint_basket_three_foul_body" = "🚩 ファウルエリアをタップしてファウルを追加し、長押しで1つ減らす · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "リセット · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → リセット · 12 秒";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → リセット · 14 / 24 秒";
+
+"npen_black_gold" = "ブラック・ゴールド";
+
+"npen_offtable_required" = "台外に飛び出した的球を選択";
+
+"npen_end_rack" = "ペナルティ後にラック終了";
+"nrec_penalty_destination" = "反則点の付与先";

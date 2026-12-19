@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Lyöntipallo pussiin / pois pöydältä";
-"npen_balls" = "Pussitetut pallot";
+"npen_balls" = "Pussitetut pallot / Pallo pöydältä";
 "npen_reason_title" = "Virheen tyyppi (valinnainen)";
 "npen_reason_break" = "Avausvirhe";
 "npen_reason_wrong" = "Väärä pallo";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Päällekkäiset nimet";
 "nine_ball_default_player_four" = "Pelaaja 4";
 "nine_ball_classic_setup_note" = "Pisteen saaja saa pisteet; vastustajan pisteet pysyvät ennallaan";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Valitse telinevoittaja → +1\n🔄 Vaihda pelaajaa / Jatka peliä → Seuraava erä\n📋 Näytä historia · ↩ Kumoa";
+"hint_pool_suits" = "🎱 Pussitus +1 → Täysvärit / Raidalliset\n🔄 Ohi / Virhe\n⚫ 8 → +2 / +1 → Vahvista";
+"hint_pool_five" = "🎱 Pussitus → Valitse ryhmä\n🔄 Ohi / Virhe\n🏁 Viiden pallon ryhmät · Ranking-sääntö";
+"hint_pool_random_five" = "🎱 Napauta yhtä palloistasi saadaksesi potin\n🔄 Ohi / Virhe → Palauttaa yhden pallon\n🏁 Viiden pallon ryhmät · Ranking-sääntö";
+"hint_pool_score" = "👆 Pelaaja → Tavallinen voitto / Iso kulta / Pieni kulta\n💰 + ↔ − → Vahvista\n🚩 Pelaaja → Virhe\n↩️ Pyyhkäise vasemmalle tai käytä Kumoa ensin, kun tapahtuu virhe";
+"hint_pool_classic" = "👆 Pelaaja → Tavallinen voitto / Iso kulta / Pieni kulta\n➕ A + / B ±0\n🚩 Pelaaja → Virhe\n↩️ Pyyhkäise vasemmalle tai käytä Kumoa ensin, kun tapahtuu virhe";
+"hint_pool_tournament" = "👆 Pelaaja → Tavallinen voitto / Iso kulta / Pieni kulta\n🚩 3 × Virhe → Rack complete -sarja\n🏁 Total\n↩️ Pyyhkäise vasemmalle tai käytä Kumoa ensin, kun tapahtuu virhe";
+"hint_pool_shots" = "🎱 Napauta yhtä palloistasi saadaksesi potin\n🔄 Miss ja pass kääntö / Virhe\n🏁 9 → Tavallinen voitto → Vahvista\n↩️ Kumoa";
+"hint_futsal_clock" = "5×5 jalkapallo · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Napauta kelloa keskeyttääksesi tai jatkaaksesi ajoitusta · 20:00.0 → 19:59.9";
+"hint_signals" = "Summeri · Pilli";
+"hint_signals_body" = "Summeri ▶ · Pilli ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Kumoa pyyhkäisemällä vasemmalle";
+"hint_basket_three_foul_body" = "🚩 Lisää virhe napauttamalla virhealuetta; poista yksi painamalla pitkään · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Nollaa · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Nollaa · 12 s";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Nollaa · 14 / 24 s";
+
+"npen_black_gold" = "Musta kulta";
+
+"npen_offtable_required" = "Valitse pöydältä lentäneet pallot";
+
+"npen_end_rack" = "Päätä erä rangaistuksen jälkeen";
+"nrec_penalty_destination" = "Pisteiden saaja";

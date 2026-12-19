@@ -103,7 +103,7 @@
 "game_three_basketball" = "Baschet 3x3";
 "linked_score_sport_archery" = "Tir cu arcul";
 "linked_score_sport_eight_ball" = "Bila 8";
-"linked_score_sport_nine_ball" = "Bila 9 — puncte";
+"linked_score_sport_nine_ball" = "Biliard pe puncte";
 "linked_score_sport_snooker" = "Snooker";
 "linked_score_sport_shuttlecock" = "Jianzi";
 "linked_score_sport_squash" = "Squash";
@@ -312,7 +312,7 @@
 "edit" = "Editează";
 "game_badminton_doubles" = "Badminton dublu";
 "game_eight_ball" = "Bila 8";
-"game_nine_ball" = "Bila 9 — puncte";
+"game_nine_ball" = "Biliard pe puncte";
 "game_pickleball_doubles" = "Pickleball Dublu";
 "game_pingpong_doubles" = "Tenis de masă dublu";
 "game_snooker" = "Snooker";

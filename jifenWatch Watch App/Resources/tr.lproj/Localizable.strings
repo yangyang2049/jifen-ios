@@ -103,7 +103,7 @@
 "game_three_basketball" = "3x3 Basketbol";
 "linked_score_sport_archery" = "Okçuluk";
 "linked_score_sport_eight_ball" = "Sekiz top";
-"linked_score_sport_nine_ball" = "9 Top Takibi";
+"linked_score_sport_nine_ball" = "Puan takibi";
 "linked_score_sport_snooker" = "Snooker";
 "linked_score_sport_shuttlecock" = "Jianzi";
 "linked_score_sport_squash" = "Squash";
@@ -312,7 +312,7 @@
 "edit" = "Düzenle";
 "game_badminton_doubles" = "Badminton Çiftler";
 "game_eight_ball" = "Sekiz top";
-"game_nine_ball" = "9 Top Takibi";
+"game_nine_ball" = "Puan takibi";
 "game_pickleball_doubles" = "Pickleball Çiftler";
 "game_pingpong_doubles" = "Masa Tenisi Çiftler";
 "game_snooker" = "Snooker";

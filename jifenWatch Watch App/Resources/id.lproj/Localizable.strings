@@ -103,7 +103,7 @@
 "game_three_basketball" = "Bola Basket 3x3";
 "linked_score_sport_archery" = "Panahan";
 "linked_score_sport_eight_ball" = "Bola delapan";
-"linked_score_sport_nine_ball" = "Kejar 9 Bola";
+"linked_score_sport_nine_ball" = "Kejar poin";
 "linked_score_sport_snooker" = "Snooker";
 "linked_score_sport_shuttlecock" = "Jianzi";
 "linked_score_sport_squash" = "Squash";
@@ -312,7 +312,7 @@
 "edit" = "Sunting";
 "game_badminton_doubles" = "Bulu Tangkis Ganda";
 "game_eight_ball" = "Bola delapan";
-"game_nine_ball" = "Kejar 9 Bola";
+"game_nine_ball" = "Kejar poin";
 "game_pickleball_doubles" = "Pickleball Ganda";
 "game_pingpong_doubles" = "Tenis Meja Ganda";
 "game_snooker" = "Snooker";

@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Cue ball pocketed / off table";
-"npen_balls" = "Balls pocketed";
+"npen_balls" = "Balls pocketed or off the table";
 "npen_reason_title" = "Foul type (optional)";
 "npen_reason_break" = "Break foul";
 "npen_reason_wrong" = "Wrong ball";
@@ -3816,7 +3816,7 @@
 "npen_reason_handoff" = "Failed handoff";
 "npen_reason_defense" = "Safety foul";
 "npen_reason_push" = "Double hit / push";
-"npen_reason_offtable" = "Ball off table";
+"npen_reason_offtable" = "Object ball off table";
 "npen_reasons_more" = "More";
 "npen_reasons_less" = "Less";
 "npen_scratch" = "Record black 9";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Names cannot be duplicated";
 "nine_ball_default_player_four" = "Player four";
 "nine_ball_classic_setup_note" = "Scorer gains; opponent’s score stays unchanged";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Tap the winner’s score. The dim panel shows who is sitting out.\n🔄 Choose rotation or a rematch, then check who breaks and confirm.\n📋 Tap the rack number to see results. Undo the last rack from the menu.";
+"hint_pool_suits" = "🎱 Tap Pot +1 and choose solids or stripes on the first pot.\n🔄 Pass after a miss. For a foul, select the type and deduction.\n⚫ For the 8-ball, choose priority or rotation and confirm the points.";
+"hint_pool_five" = "🎱 Tap Pot. Choose a group if none has been assigned.\n🔄 Tap Miss or Foul to pass the turn.\n🏁 Clear your five balls to place. The 8-ball is a regular ball.";
+"hint_pool_random_five" = "🎱 After the draw, tap the ball under the shooter’s name to record it.\n🔄 Pass on a miss or foul. If prompted, select a potted ball to return.\n🏁 Clear your five balls to place. The 8-ball is a regular ball.";
+"hint_pool_score" = "👆 Tap a player’s score and choose how they won.\n💰 Check who pays, the points and the next breaker. Confirm the result.\n🚩 Select the offending player and record the foul or penalty.\n↩️ Swipe left or use Undo in the menu.";
+"hint_pool_classic" = "👆 Tap a player’s score and choose the event to record it.\n➕ Points go to the scorer without deducting from the others.\n🚩 For a foul, select the offending player first.\n↩️ Swipe left or use Undo in the menu.";
+"hint_pool_tournament" = "👆 Tap the scorer and choose the win type to add points.\n🚩 Record fouls against the offender. Three in a rack lose that rack.\n🏁 Total points decide the match. Play another rack if tied.\n↩️ Swipe left or use Undo in the menu.";
+"hint_pool_shots" = "🎱 Check the shooter and tap the balls potted on this shot.\n🔄 Record a miss or foul and follow the prompts for the next turn.\n🏁 Check the win and points after potting the 9, or settle manually.\n↩️ Undo a shot to correct it.";
+"hint_futsal_clock" = "Futsal countdown";
+"hint_futsal_clock_body" = "Tap the top clock to start the countdown in tenths of a second. Tap again to pause or resume.";
+"hint_signals" = "Buzzer and whistle";
+"hint_signals_body" = "Tap the left buzzer to sound it without stopping play. Tap the right whistle to pause the clock.";
+"hint_basket_three_score_body" = "Tap +1 or +2 to score and reset the shot clock to 12 seconds. Swipe left to undo.";
+"hint_basket_three_foul_body" = "Tap Fouls to add one and stop both clocks. Hold to remove one. BONUS at 7, DBL at 10.";
+"hint_basket_shot" = "Reset the shot clock";
+"hint_basket_shot_12_body" = "Tap 12 below the shot clock to reset it to 12 seconds.";
+"hint_basket_shot_14_24_body" = "Tap 14 or 24 below the shot clock to reset it to that many seconds.";
+
+"npen_black_gold" = "Black Gold";
+
+"npen_offtable_required" = "Select the balls knocked off the table";
+
+"npen_end_rack" = "End rack after penalty";
+"nrec_penalty_destination" = "Penalty recipient";

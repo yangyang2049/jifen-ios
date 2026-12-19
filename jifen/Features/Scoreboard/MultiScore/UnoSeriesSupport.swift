@@ -37,9 +37,7 @@ struct UnoSeriesDialog: View {
 
     @State private var award: Bool
 
-    private let surface = Color(hex: "1C1C1E")
-    private let control = Color(hex: "2C2C2E")
-    private let secondaryText = Color(hex: "98989D")
+    private let secondaryText = Theme.scoreboardDialogTextSecondary
 
     init(
         completed: [UnoSeriesGame],
@@ -117,165 +115,136 @@ struct UnoSeriesDialog: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(12)
-            .background(control, in: RoundedRectangle(cornerRadius: 12))
+            .background(Theme.scoreboardDialogControl, in: RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(value ? "uno_series_option_award" : "uno_series_option_retain")
     }
 
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.55)
-                .ignoresSafeArea()
-                .onTapGesture { if !reached { onKeep() } }
-            ScrollView {
-                VStack(spacing: 12) {
-                    Text(title)
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if reached {
-                        Text(label("uno_series_win_format", "%@ 获胜", leader?.name ?? ""))
-                            .font(.system(size: 22, weight: .bold))
-                            .foregroundStyle(Theme.primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    if empty {
-                        Text(NSLocalizedString("card_series_empty", value: "本局尚无有效出牌记录。", comment: ""))
-                            .font(.system(size: 15))
-                            .foregroundStyle(secondaryText)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    HStack {
-                        Text(String(
-                            format: NSLocalizedString("uno_target_badge", value: "目标 %d", comment: ""),
-                            target
-                        ))
-                        .font(.system(size: 13))
-                        .foregroundStyle(secondaryText)
-                        Spacer()
-                        if !empty || !showWins {
-                            Text(NSLocalizedString("uno_series_points", value: "本局积分", comment: ""))
-                                .font(.system(size: 13))
-                                .foregroundStyle(secondaryText)
-                                .frame(width: 64, alignment: .trailing)
-                        }
-                        if showWins {
-                            Text(NSLocalizedString("card_series_wins", value: "胜局", comment: ""))
-                                .font(.system(size: 13))
-                                .foregroundStyle(secondaryText)
-                                .frame(width: 64, alignment: .trailing)
-                        }
-                    }
-                    VStack(spacing: 6) {
-                        ForEach(players, id: \.id) { player in
-                            HStack {
-                                Text(player.name)
-                                    .font(.system(size: 15))
-                                    .foregroundStyle(.white)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.75)
-                                Spacer()
-                                if !empty || !showWins {
-                                    Text("\(points(player))")
-                                        .font(.system(size: 16).monospacedDigit())
-                                        .foregroundStyle(.white)
-                                        .frame(width: 64, alignment: .trailing)
-                                }
-                                if showWins {
-                                    Text("\(wins(player))")
-                                        .font(.system(size: 17, weight: .bold).monospacedDigit())
-                                        .foregroundStyle(
-                                            (reached || award) && player.id == leader?.id
-                                                ? Theme.primary
-                                                : Color.white
-                                        )
-                                        .frame(width: 64, alignment: .trailing)
-                                }
-                            }
-                            .accessibilityIdentifier("uno_series_row_\(player.id)")
-                        }
-                    }
-                    .padding(.vertical, 4)
+    private var pointsVisible: Bool { !empty || !showWins }
 
-                    if reached {
-                        Text(NSLocalizedString(
-                            "uno_series_next",
-                            value: "下一局积分清零，保留目标分和胜局数。",
-                            comment: ""
-                        ))
-                        .font(.system(size: 13))
-                        .foregroundStyle(secondaryText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    } else if !empty {
-                        choice(
-                            label("card_series_retain", "%@ 不计胜局", leader?.name ?? ""),
-                            value: false
-                        )
-                        if let leader {
-                            choice(
-                                label("uno_series_award_format", "%@ 按积分计胜局", leader.name),
-                                value: true
-                            )
-                        }
-                    }
-
-                    if reached, undoable {
-                        Button {
-                            onUndo()
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "arrow.uturn.backward")
-                                    .font(.system(size: 14, weight: .semibold))
-                                Text(NSLocalizedString("uno_series_undo", value: "撤销本局", comment: ""))
-                                    .font(.system(size: 14))
-                            }
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(control, in: RoundedRectangle(cornerRadius: 12))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("uno_series_undo")
-                    }
-
-                    HStack(spacing: 8) {
-                        Button {
-                            if reached { onFinish(false) } else { onKeep() }
-                        } label: {
-                            Text(reached
-                                 ? NSLocalizedString("card_series_end", value: "结束系列赛", comment: "")
-                                 : NSLocalizedString("card_series_keep", value: "保留", comment: ""))
-                                .font(.system(size: 14))
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(control, in: RoundedRectangle(cornerRadius: 12))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier(reached ? "uno_series_end" : "uno_series_keep")
-
-                        Button {
-                            if reached { onNext() } else { onFinish(award) }
-                        } label: {
-                            Text(reached
-                                 ? NSLocalizedString("card_series_next", value: "下一局", comment: "")
-                                 : NSLocalizedString("card_series_confirm", value: "确认结束", comment: ""))
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(Theme.primary, in: RoundedRectangle(cornerRadius: 12))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier(reached ? "uno_series_next" : "uno_series_confirm")
-                    }
-                }
-                .padding(18)
+    private var options: some View {
+        VStack(spacing: 8) {
+            choice(label("card_series_retain", "%@ 不计胜局", leader?.name ?? ""), value: false)
+            if let leader {
+                choice(label("uno_series_award_format", "%@ 按积分计胜局", leader.name), value: true)
             }
-            .frame(maxWidth: 470, maxHeight: 560)
-            .background(surface, in: RoundedRectangle(cornerRadius: 22))
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("uno_series_dialog")
+        }
+    }
+
+    private func playerRow(_ player: UnoSeriesPlayer, compact: Bool) -> some View {
+        HStack(spacing: 10) {
+            Text(player.name)
+                .font(.system(size: 15))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if pointsVisible {
+                Text("\(points(player))")
+                    .font(.system(size: 16).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .frame(width: compact ? 56 : 64, alignment: .trailing)
+            }
+            if showWins {
+                Text("\(wins(player))")
+                    .font(.system(size: 17, weight: .bold).monospacedDigit())
+                    .foregroundStyle((reached || award) && player.id == leader?.id ? Theme.primary : Color.white)
+                    .frame(width: compact ? 44 : 64, alignment: .trailing)
+            }
+        }
+        .accessibilityIdentifier("uno_series_row_\(player.id)")
+    }
+
+    private func playerHeader(compact: Bool) -> some View {
+        HStack(spacing: 10) {
+            Spacer(minLength: 0)
+            if pointsVisible {
+                Text(NSLocalizedString("uno_series_points", value: "本局积分", comment: ""))
+                    .frame(width: compact ? 56 : 64, alignment: .trailing)
+            }
+            if showWins {
+                Text(NSLocalizedString("card_series_wins", value: "胜局", comment: ""))
+                    .frame(width: compact ? 44 : 64, alignment: .trailing)
+            }
+        }
+        .font(.system(size: 13))
+        .foregroundStyle(secondaryText)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+    }
+
+    private func summary(twoColumns: Bool) -> some View {
+        let columns = Array(repeating: GridItem(.flexible(minimum: 0), spacing: 24), count: twoColumns ? 2 : 1)
+        return VStack(spacing: 6) {
+            Text(String(format: NSLocalizedString("uno_target_badge", value: "目标 %d", comment: ""), target))
+                .font(.system(size: 13))
+                .foregroundStyle(secondaryText)
+                .frame(maxWidth: .infinity, alignment: reached ? .center : .leading)
+            LazyVGrid(columns: columns, spacing: 5) {
+                ForEach(0..<columns.count, id: \.self) { _ in
+                    playerHeader(compact: twoColumns)
+                }
+                ForEach(players, id: \.id) { player in
+                    playerRow(player, compact: twoColumns)
+                }
+            }
+        }
+    }
+
+    var body: some View {
+        CardSeriesDialogFrame(title: title, identifier: "uno_series_dialog", onDismiss: reached ? nil : onKeep) { landscape in
+            VStack(spacing: 8) {
+                if reached {
+                    Text(label("uno_series_win_format", "%@ 获胜", leader?.name ?? ""))
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(Theme.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity)
+                    Text(NSLocalizedString("uno_series_next", value: "下一局积分清零，保留目标分和胜局数。", comment: ""))
+                        .font(.system(size: 13))
+                        .foregroundStyle(secondaryText)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
+                if empty {
+                    Text(NSLocalizedString("card_series_empty", value: "本局尚无有效出牌记录。", comment: ""))
+                        .font(.system(size: 15))
+                        .foregroundStyle(secondaryText)
+                        .multilineTextAlignment(.center)
+                }
+                if !reached && !empty && landscape {
+                    HStack(alignment: .top, spacing: 16) {
+                        summary(twoColumns: false).frame(maxWidth: .infinity)
+                        options.frame(maxWidth: .infinity)
+                    }
+                } else {
+                    summary(twoColumns: reached && landscape && players.count >= 4)
+                    if !reached && !empty { options }
+                }
+            }
+        } actions: {
+            VStack(spacing: 4) {
+                if reached && undoable {
+                    CardSeriesUndoButton(
+                        title: NSLocalizedString("uno_series_undo", value: "撤销本局", comment: ""),
+                        identifier: "uno_series_undo", onUndo: onUndo
+                    )
+                }
+                CardSeriesDialogActions(
+                    cancelLabel: reached
+                        ? NSLocalizedString("card_series_end", value: "结束系列赛", comment: "")
+                        : NSLocalizedString("card_series_keep", value: "保留", comment: ""),
+                    confirmLabel: reached
+                        ? NSLocalizedString("card_series_next", value: "下一局", comment: "")
+                        : NSLocalizedString("card_series_confirm", value: "确认结束", comment: ""),
+                    cancelID: reached ? "uno_series_end" : "uno_series_keep",
+                    confirmID: reached ? "uno_series_next" : "uno_series_confirm",
+                    onCancel: { if reached { onFinish(false) } else { onKeep() } },
+                    onConfirm: { if reached { onNext() } else { onFinish(award) } }
+                )
+            }
         }
     }
 }

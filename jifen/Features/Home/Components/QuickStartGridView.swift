@@ -95,7 +95,7 @@ struct QuickStartGridView: View {
                 title: getGameName(type: sport),
                 titleColor: Theme.homeCardTextPrimary,
                 background: AnyShapeStyle(LinearGradient(
-                    gradient: Gradient(colors: getGameGradient(type: sport)),
+                    gradient: Gradient(colors: getQuickStartGameGradient(type: sport)),
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 ))

@@ -9,6 +9,11 @@ import SwiftUI
 import RecordCore
 import ScoreCore
 
+enum BilliardsScoreboardPalette {
+    static let dock = Color(hex: "181818")
+    static let secondaryText = Color(hex: "C7C7CC")
+}
+
 enum BilliardsRecordIdentity {
     static func initial(resuming recordID: String?) -> String {
         recordID ?? UUID().uuidString

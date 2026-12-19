@@ -103,7 +103,7 @@
 "game_three_basketball" = "Μπάσκετ 3x3";
 "linked_score_sport_archery" = "Τοξοβολία";
 "linked_score_sport_eight_ball" = "8-ball";
-"linked_score_sport_nine_ball" = "9-ball chase";
+"linked_score_sport_nine_ball" = "Μπιλιάρδο με πόντους";
 "linked_score_sport_snooker" = "Σνούκερ";
 "linked_score_sport_shuttlecock" = "Τζιάνζι";
 "linked_score_sport_squash" = "Σκουός";
@@ -312,7 +312,7 @@
 "edit" = "Επεξεργασία";
 "game_badminton_doubles" = "Διπλά Μπάντμιντον";
 "game_eight_ball" = "8-ball";
-"game_nine_ball" = "9-ball chase";
+"game_nine_ball" = "Μπιλιάρδο με πόντους";
 "game_pickleball_doubles" = "Διπλό Pickleball";
 "game_pingpong_doubles" = "Πινγκ πονγκ διπλό";
 "game_snooker" = "Σνούκερ";

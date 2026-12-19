@@ -103,7 +103,7 @@
 "game_three_basketball" = "Košarka 3x3";
 "linked_score_sport_archery" = "Lokostrelstvo";
 "linked_score_sport_eight_ball" = "Osmica";
-"linked_score_sport_nine_ball" = "Devetka – lov na točke";
+"linked_score_sport_nine_ball" = "Lov na točke";
 "linked_score_sport_snooker" = "Snooker";
 "linked_score_sport_shuttlecock" = "Jianzi";
 "linked_score_sport_squash" = "Squash";
@@ -312,7 +312,7 @@
 "edit" = "Uredi";
 "game_badminton_doubles" = "Badminton dvojice";
 "game_eight_ball" = "Osmica";
-"game_nine_ball" = "Devetka – lov na točke";
+"game_nine_ball" = "Lov na točke";
 "game_pickleball_doubles" = "Pickleball dvojice";
 "game_pingpong_doubles" = "Namizni tenis dvojice";
 "game_snooker" = "Snooker";

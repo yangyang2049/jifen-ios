@@ -3808,7 +3808,7 @@
 "npen_edit_shot" = "Penalty";
 "npen_manual_note" = "Keep existing records; no shot or ball is added.";
 "npen_reason_white" = "Beyaz top cepte / masa dışında";
-"npen_balls" = "Cebe giren toplar";
+"npen_balls" = "Cebe giren toplar / Top masanın dışında";
 "npen_reason_title" = "Faul türü (isteğe bağlı)";
 "npen_reason_break" = "Açılışta faul";
 "npen_reason_wrong" = "Yanlış top";
@@ -3868,3 +3868,29 @@
 "three_pool_names_must_be_distinct" = "Yinelenen Adlar";
 "nine_ball_default_player_four" = "Oyuncu 4";
 "nine_ball_classic_setup_note" = "Sayı yapan puan kazanır; rakibin skoru değişmez";
+
+/* Mode-specific scoreboard instructions */
+"hint_pool_rotation" = "👆 Rack kazananını seç → +1\n🔄 Oyuncu değiştir / Oyuna devam et → Sıradaki el\n📋 Kayıtları görüntüle · ↩ Geri al";
+"hint_pool_suits" = "🎱 Top Sokma +1 → Düzler / Çizgililer\n🔄 Kaçtı / Faul\n⚫ 8 → +2 / +1 → Onayla";
+"hint_pool_five" = "🎱 Top Sokma → Bir grup seç\n🔄 Kaçtı / Faul\n🏁 Beş top grubu · Sıralama kuralı";
+"hint_pool_random_five" = "🎱 Toplardan birini vurup bir pot kazan\n🔄 Kaçtı / Faul → Bir topu geri ver\n🏁 Beş top grubu · Sıralama kuralı";
+"hint_pool_score" = "👆 Oyuncu → Normal galibiyet / Büyük Altın / Küçük Altın\n💰 + ↔ − → Onayla\n🚩 Oyuncu → Faul\n↩️ Bir hata yapıldığında sola kaydırın veya ilk önce Geri Al'ı kullanın";
+"hint_pool_classic" = "👆 Oyuncu → Normal galibiyet / Büyük Altın / Küçük Altın\n➕ A + / B ±0\n🚩 Oyuncu → Faul\n↩️ Bir hata yapıldığında sola kaydırın veya ilk önce Geri Al'ı kullanın";
+"hint_pool_tournament" = "👆 Oyuncu → Normal galibiyet / Büyük Altın / Küçük Altın\n🚩 3 × Faul → Rack tamamlandı.\n🏁 Total\n↩️ Bir hata yapıldığında sola kaydırın veya ilk önce Geri Al'ı kullanın";
+"hint_pool_shots" = "🎱 Toplardan birini vurup bir pot kazan\n🔄 Kaçır ve geç dön / Faul\n🏁 9 → Normal galibiyet → Onayla\n↩️ Geri al";
+"hint_futsal_clock" = "5×5 Futbol · 20:00.0";
+"hint_futsal_clock_body" = "⏯️ Zamanlamayı duraklatmak veya devam ettirmek için saate dokunun · 20:00.0 → 19:59.9";
+"hint_signals" = "Buzzer · Düdük";
+"hint_signals_body" = "Buzzer ▶ · Düdük ⏸";
+"hint_basket_three_score_body" = "+1 / +2 → 12″ · ↩️ Geri almak için sola kaydırın";
+"hint_basket_three_foul_body" = "🚩 Faul eklemek için faul alanına dokunun; birini kaldırmak için uzun basın · 7 → BONUS · 10 → DBL";
+"hint_basket_shot" = "Sıfırla · ⏱";
+"hint_basket_shot_12_body" = "👆 12 → Sıfırla · 12 sn";
+"hint_basket_shot_14_24_body" = "👆 14 / 24 → Sıfırla · 14 / 24 sn";
+
+"npen_black_gold" = "Siyah Altın";
+
+"npen_offtable_required" = "Masadan çıkan topları seçin";
+
+"npen_end_rack" = "Cezadan sonra seti bitir";
+"nrec_penalty_destination" = "Puanı alan";

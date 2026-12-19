@@ -297,6 +297,7 @@ struct MultiScoreboardView: View {
 
                     if showUnoRoundPanel {
                         unoRoundOverlay(safeArea: safeGeometry.safeAreaInsets)
+                            .preference(key: CoScoringControlsHiddenKey.self, value: true)
                     }
 
                     if let dialog = unoSeriesDialog {
@@ -683,7 +684,7 @@ struct MultiScoreboardView: View {
             )
             let badgeText = String(
                 format: NSLocalizedString("uno_series_round_format", value: "第 %d 局", comment: ""),
-                completedUnoGames.count + 1
+                max(1, completedUnoGames.count + (room != nil && gameFinished ? 0 : 1))
             ) + " · " + targetText
             let secondarySize = ScoreboardTypographyResolver.resolve(
                 ScoreboardTypographyLayoutContext(

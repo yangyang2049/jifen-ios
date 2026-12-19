@@ -103,7 +103,7 @@
 "game_three_basketball" = "3x3 ബാസ്കറ്റ്ബോൾ";
 "linked_score_sport_archery" = "അമ്പെയ്ത്ത്";
 "linked_score_sport_eight_ball" = "എട്ട്-ബോൾ";
-"linked_score_sport_nine_ball" = "9-ബോൾ ചേസ്";
+"linked_score_sport_nine_ball" = "പോയിന്റ് ചേസ്";
 "linked_score_sport_snooker" = "സ്നൂക്കർ";
 "linked_score_sport_shuttlecock" = "ജിയാൻസി";
 "linked_score_sport_squash" = "സ്ക്വാഷ്";
@@ -312,7 +312,7 @@
 "edit" = "എഡിറ്റ് ചെയ്യുക";
 "game_badminton_doubles" = "ബാഡ്മിൻ്റൺ ഡബിൾസ്";
 "game_eight_ball" = "എട്ട്-ബോൾ";
-"game_nine_ball" = "9-ബോൾ ചേസ്";
+"game_nine_ball" = "പോയിന്റ് ചേസ്";
 "game_pickleball_doubles" = "പിക്കിൾബോൾ ഡബിൾസ്";
 "game_pingpong_doubles" = "ടേബിൾ ടെന്നീസ് ഡബിൾസ്";
 "game_snooker" = "സ്നൂക്കർ";
