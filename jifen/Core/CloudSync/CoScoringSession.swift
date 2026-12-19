@@ -668,9 +668,16 @@ final class CoScoringSession: ObservableObject {
                 }
                 // 异步回来时房间、座位或版本已变化：结果不得作用于过期设备。
                 guard generation == self.permissionGeneration,
-                      self.room?.matchId == room.matchId,
-                      self.permissionVersion == versionAtRequest else {
+                      self.room?.matchId == room.matchId else {
                     completion?(false)
+                    return
+                }
+                if self.permissionVersion != versionAtRequest {
+                    // The authoritative roster may arrive over the socket before the HTTP response.
+                    // Acknowledge the requested state without overwriting that newer roster.
+                    completion?(self.devices.contains {
+                        $0.seatId == targetSeatId && $0.isGuest && $0.writeAllowed == writeAllowed
+                    })
                     return
                 }
                 if writeAllowed {
