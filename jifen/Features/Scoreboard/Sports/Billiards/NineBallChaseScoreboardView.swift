@@ -2784,13 +2784,14 @@ private struct NineBallOpeningBreakerDialog: View {
         guard result == nil, highlighted == nil, names.count >= 2 else { return }
             VibrationManager.shared.vibrateMedium()
         let order = names.count == 4 ? [0, 1, 3, 2] : Array(names.indices)
-        let winner = Int.random(in: 0..<order.count)
+        let winnerIndex = Int.random(in: 0..<order.count)
+        let winner = order[winnerIndex]
         task?.cancel()
         task = Task { @MainActor in
             for step in 0...10 {
                 guard !Task.isCancelled else { return }
                 let remaining = 10 - step
-                highlighted = order[(winner + order.count - remaining % order.count) % order.count]
+                highlighted = order[(winnerIndex + order.count - remaining % order.count) % order.count]
                 if remaining == 0 {
                     try? await Task.sleep(nanoseconds: 160_000_000)
                     break
