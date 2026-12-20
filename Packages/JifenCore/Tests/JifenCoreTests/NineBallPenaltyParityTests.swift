@@ -11,7 +11,7 @@ import ScoreCore
     #expect(result.state.roundNumber == 1)
     #expect(result.state.breakerPlayer == 0)
     #expect(result.state.playerCounts[0][5] == 1)
-    guard case .chaseTransferred(let player, let kind, let deltas, let payer, let continuePlayer, _, _, _) = result.events.first else {
+    guard case .chaseTransferred(let player, let kind, let deltas, let payer, let continuePlayer, _, _, _, _) = result.events.first else {
         Issue.record("expected a transfer event")
         return
     }

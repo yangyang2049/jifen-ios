@@ -47,6 +47,8 @@ enum NineBallSetupFamily: String, CaseIterable, Identifiable {
         case .folk:
             var config = NineBallChaseConfig.preset(scheme, family: .folk)
             config.penaltyRules = .default
+            // C+ 新建设置默认开启让杆翻倍；已存旧配置缺字段仍按关闭解码。
+            config.handoffDoubleEnabled = true
             return config
         case .tournament:
             return .preset(.standard, family: .tournament)

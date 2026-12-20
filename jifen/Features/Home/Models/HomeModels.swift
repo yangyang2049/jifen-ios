@@ -280,6 +280,8 @@ struct SportsSetupResult: Codable, Hashable {
     var nineBallRuleFamily: String? = nil
     var nineBallPointScheme: String? = nil
     var nineBallHandoffEnabled: Bool? = nil
+    /// C+ 民间追分让杆翻倍子开关；仅民间规则生效，旧记录/旧配置缺省为关闭。
+    var nineBallHandoffDoubleEnabled: Bool? = nil
     var nineBallThirdFoul: Int? = nil
     var nineBallBreakRule: String? = nil
     var nineBallTotalRacks: Int? = nil
@@ -383,6 +385,7 @@ extension SportsSetupResult {
                     ruleFamily: NineBallRuleFamily(rawValue: nineBallRuleFamily ?? "") ?? .folk,
                     pointScheme: NineBallPointScheme(rawValue: nineBallPointScheme ?? "") ?? .standard,
                     handoffEnabled: nineBallHandoffEnabled ?? true,
+                    handoffDoubleEnabled: nineBallRuleFamily == "tournament" ? nil : nineBallHandoffDoubleEnabled,
                     thirdFoul: nineBallThirdFoul ?? 2,
                     breakRule: NineBallBreakRule(rawValue: nineBallBreakRule ?? "") ?? .winner,
                     totalRacks: nineBallTotalRacks ?? 10,

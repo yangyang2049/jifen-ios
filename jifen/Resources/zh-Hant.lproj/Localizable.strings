@@ -2635,6 +2635,16 @@
 "nine_ball_feedback_prompt" = "遇到問題或有建議？";
 "nine_ball_folk" = "民間追分";
 "nine_ball_handoff_enabled" = "開啓讓桿";
+"nine_ball_handoff_double_enabled" = "讓桿翻倍";
+"nine_ball_handoff_double_help_title" = "讓桿翻倍";
+"nine_ball_handoff_double_help_two" = "接桿選手直接獲勝時，讓桿人按當前規則雙倍支付；中途換手後按普通規則結算。";
+"nine_ball_handoff_double_help_multi" = "3–4 人局中，接桿選手直接獲勝時，讓桿人按獲勝類型的應付總額雙倍獨付；中途換手後按普通規則結算。";
+"nine_ball_handoff_double_help_example" = "例：普勝 %1$d 分，直接獲勝後讓桿人支付 %2$d 分。";
+"nine_ball_handoff_direct_win" = "直接獲勝";
+"nine_ball_handoff_changed_hand" = "中途已換手";
+"nine_ball_handoff_formula_two" = "讓桿翻倍 · %1$d × 2 = %2$d";
+"nine_ball_handoff_formula_many" = "%1$@ 獨付 · %2$d × 2 = %3$d";
+"nine_ball_handoff_confirm_hint" = "讓桿後，接桿選手繼續擊球；若其直接獲勝，讓桿人按當前規則雙倍支付。";
 "nine_ball_help_agreement" = "這裡展示的是本應用的民間預設，並非全國統一規則，開局前請同桌確認約定。";
 "nine_ball_help_all_pay" = "小金設為其餘每人付分。";
 "nine_ball_help_break_nine" = "開球進9，記小金";

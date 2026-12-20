@@ -138,6 +138,7 @@ struct NineBallSetupDialogView: View {
     @State private var setupSendErrorText = ""
     @State private var showExitWhileSendingConfirm = false
     @State private var showWatchNotForegroundAlert = false
+    @State private var showHandoffDoubleHelp = false
     @FocusState private var focusedInput: String?
 
     private var supportsWatchProject: Bool { true }
@@ -301,6 +302,35 @@ struct NineBallSetupDialogView: View {
                         } else if isFolk {
                             NineBallFolkBreakPicker(selection: $folk.effectiveFolkBreakRule)
                             Toggle(nineBallText("nine_ball_handoff_enabled", "Allow handoff"), isOn: $folk.handoffEnabled)
+                            if folk.handoffEnabled && groupSelection == nil {
+                                HStack(spacing: 6) {
+                                    Text(nineBallText("nine_ball_handoff_double_enabled", "让杆翻倍"))
+                                        .font(.system(size: 13))
+                                        .foregroundStyle(Theme.textSecondary)
+                                    Button {
+                                        focusedInput = nil
+                                        showHandoffDoubleHelp = true
+                                    } label: {
+                                        Image(systemName: "questionmark.circle")
+                                            .font(.system(size: 13))
+                                            .foregroundStyle(Theme.textSecondary.opacity(0.8))
+                                            .frame(width: 24, height: 24)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("nine_ball_handoff_double_help")
+                                    .popover(isPresented: $showHandoffDoubleHelp) {
+                                        nineBallHandoffDoubleHelpPopover
+                                    }
+                                    Spacer()
+                                    Toggle("", isOn: Binding(
+                                        get: { folk.handoffDoubleEnabled ?? false },
+                                        set: { folk.handoffDoubleEnabled = $0 }
+                                    ))
+                                    .labelsHidden()
+                                    .accessibilityIdentifier("nine_ball_handoff_double_toggle")
+                                }
+                                .padding(.leading, 16)
+                            }
                         }
                     }
                     VStack(spacing: 0) {
@@ -740,6 +770,34 @@ struct NineBallSetupDialogView: View {
         }
     }
 
+    private var nineBallHandoffDoubleHelpPopover: some View {
+        let base = max(1, folk.normalWin)
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(nineBallText("nine_ball_handoff_double_help_title", "让杆翻倍"))
+                .font(.system(size: 16, weight: .semibold))
+            Text(nineBallText(
+                count == 2
+                    ? "nine_ball_handoff_double_help_two"
+                    : "nine_ball_handoff_double_help_multi",
+                count == 2
+                    ? "接杆选手直接获胜时，让杆人按当前规则双倍支付；中途换手后按普通规则结算。"
+                    : "接杆选手直接获胜时，让杆人按获胜类型的应付总额双倍独付；中途换手后按普通规则结算。"
+            ))
+            .font(.system(size: 13))
+            .foregroundStyle(.secondary)
+            Text(String.localizedStringWithFormat(
+                nineBallText("nine_ball_handoff_double_help_example",
+                             "例：普胜 %1$d 分，直接获胜后让杆人支付 %2$d 分。"),
+                base, base * 2
+            ))
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(Color(hex: "F5C451"))
+        }
+        .padding(18)
+        .frame(maxWidth: 340)
+        .presentationDetents([.height(230)])
+    }
+
     private func restore(_ setup: SportsSetupResult, includeNames: Bool) {
         guard case let .nineBall(names, setupConfig) = setup.billiardsConfiguration(for: .nineBall) else { return }
         var config = setupConfig
@@ -784,7 +842,9 @@ struct NineBallSetupDialogView: View {
             nineBallBreakerPlayer: family.isClassic ? 0 : (selectedOpeningBreaker ?? (choosesBreakerInSetup ? breaker.wrappedValue : nil)),
             nineBallSmallGoldAllPay: isFolk && count > 2 && config.smallGoldAllPay,
             nineBallGoldRetainsBreak: config.goldRetainsBreak, nineBallFolkBreakRule: config.folkBreakRule?.rawValue, nineBallRuleFamily: family.ruleFamily.rawValue, nineBallPointScheme: config.pointScheme.rawValue,
-            nineBallHandoffEnabled: config.handoffEnabled, nineBallThirdFoul: config.thirdFoul, nineBallBreakRule: config.breakRule.rawValue,
+            nineBallHandoffEnabled: config.handoffEnabled,
+            nineBallHandoffDoubleEnabled: isFolk && groupSelection == nil ? config.handoffDoubleEnabled : nil,
+            nineBallThirdFoul: config.thirdFoul, nineBallBreakRule: config.breakRule.rawValue,
             nineBallTotalRacks: config.totalRacks,
             nineBallPenaltyRules: family == .tournament ? nil : (config.penaltyRules ?? .default).normalized,
             nineBallShotBallCount: shotSize,

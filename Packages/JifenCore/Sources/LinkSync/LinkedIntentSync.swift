@@ -23,8 +23,8 @@ public enum LinkedScoreboardIntent: Codable, Equatable, Sendable {
         // 排在宽匹配之前，否则会被下面的 chase/tournament 宽 case 吞掉。
         // 带分值的 chase/tournament 事件保持 isScoring，不能误伤。
         case .nineBall(.chaseEvent(_, .handoff)),
-             .nineBall(.chaseTransfer(_, .handoff, _, _)), .nineBall(.tournamentEvent(_, .handoff)),
-             .nineBall(.checkedChaseTransfer(_, .handoff, _, _, _, _)), .nineBall(.checkedTournamentEvent(_, .handoff, _, _)):
+             .nineBall(.chaseTransfer(_, .handoff, _, _, _)), .nineBall(.tournamentEvent(_, .handoff)),
+             .nineBall(.checkedChaseTransfer(_, .handoff, _, _, _, _, _)), .nineBall(.checkedTournamentEvent(_, .handoff, _, _)):
             false
         case .rally(.pointWon), .rally(.adjustPoints), .rally(.adjustSets),
              // 乒乓红牌 / 羽毛球红牌都会给对方加分，属于得分操作（黄牌仅记录、

@@ -2637,6 +2637,16 @@
 "nine_ball_feedback_prompt" = "Found a problem or have an idea?";
 "nine_ball_folk" = "Casual chase";
 "nine_ball_handoff_enabled" = "Allow handoff";
+"nine_ball_handoff_double_enabled" = "Double after handoff";
+"nine_ball_handoff_double_help_title" = "Double after handoff";
+"nine_ball_handoff_double_help_two" = "When the player receiving a handoff wins directly, the giver pays double under the current rules. If the visit changes hands, normal settlement applies.";
+"nine_ball_handoff_double_help_multi" = "In 3-4 player games, when the receiver wins directly, the giver solely pays double the total amount due for the winning result. If the visit changes hands, normal settlement applies.";
+"nine_ball_handoff_double_help_example" = "e.g. a normal win is %1$d; after a direct win the giver pays %2$d.";
+"nine_ball_handoff_direct_win" = "Win directly";
+"nine_ball_handoff_changed_hand" = "Turn changed";
+"nine_ball_handoff_formula_two" = "Double after handoff · %1$d × 2 = %2$d";
+"nine_ball_handoff_formula_many" = "%1$@ solely pays · %2$d × 2 = %3$d";
+"nine_ball_handoff_confirm_hint" = "After the handoff, the receiver continues; if they win directly, the giver pays double under the current rules.";
 "nine_ball_help_agreement" = "These are app presets, not a national standard. Agree on the rules with everyone before starting.";
 "nine_ball_help_all_pay" = "Small gold: every other player pays.";
 "nine_ball_help_break_nine" = "9 on the break";

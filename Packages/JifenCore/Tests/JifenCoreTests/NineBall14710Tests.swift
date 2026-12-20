@@ -226,7 +226,7 @@ struct NineBall14710Tests {
             state: .initial(playerCount: 4),
             intent: .chaseTransfer(player: 2, kind: .smallGold, payer: 3, continuePlayer: nil), at: 1
         )
-        guard case let .chaseTransferred(player, kind, deltas, payer, continuing, round, breaker, next) = try #require(result.events.first) else {
+        guard case let .chaseTransferred(player, kind, deltas, payer, continuing, round, breaker, next, _) = try #require(result.events.first) else {
             Issue.record("Missing transfer event")
             return
         }

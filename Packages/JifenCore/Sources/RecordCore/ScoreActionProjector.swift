@@ -391,7 +391,7 @@ public enum ScoreActionProjector {
                     participants: participants, timestamp: timestamp,
                     operationPayload: kind == .foul ? penaltyName : nil
                 )
-            case .chaseTransferred(let player, let kind, let deltas, _, let continuePlayer, _, _, _):
+            case .chaseTransferred(let player, let kind, let deltas, let payer, let continuePlayer, _, _, _, let doubled):
                 // transfer 语义下 deltas 对每个玩家是“零和转账”，取行动者自己的
                 // 变化量作为 scoreChange；比赛模式犯规给对手加分（行动者 delta 为 0），
                 // 此时取受分者变化量，让详情页与 totalScoreChanges 统计口径一致。
@@ -407,6 +407,19 @@ public enum ScoreActionProjector {
                 let type: DetailedScoreActionType = kind == .handoff
                     ? .stateChanged
                     : (kind == .foul ? .foul : .scoreChanged)
+                let payload: String? = {
+                    if kind == .foul { return penaltyName }
+                    guard doubled == true else { return nil }
+                    var fields: [String: Any] = [
+                        "chaseEventKind": kind.rawValue,
+                        "chasePlayerDeltas": deltas,
+                        "deltas": deltas,
+                        "chaseHandoffDoubled": true
+                    ]
+                    if let payer { fields["chasePayerPlayer"] = payer; fields["payer"] = payer }
+                    if let continuePlayer { fields["chaseContinuePlayer"] = continuePlayer }
+                    return Self.nineBallShotPayload(fields)
+                }()
                 return action(
                     type, code: "nine_ball_\(kind.rawValue)",
                     side: player < 2 ? (player == 0 ? .left : .right) : nil,
@@ -416,7 +429,7 @@ public enum ScoreActionProjector {
                     ),
                     delta: kind == .handoff ? nil : effectiveDelta, roundNumber: player + 1,
                     participants: participants, timestamp: timestamp,
-                    operationPayload: kind == .foul ? penaltyName : nil
+                    operationPayload: payload
                 )
             case .shotApplied(let player, let kind, let balls, let continuePlayer, let roundBefore, _, let nextBreaker, let endsRound):
                 return action(
@@ -437,7 +450,7 @@ public enum ScoreActionProjector {
                         "chaseEndsRound": endsRound
                     ])
                 )
-            case .shotTransferred(let player, let kind, let deltas, let payer, let continuePlayer, let roundBefore, let breakerBefore, let nextBreaker, let endsRound, let penaltyName):
+            case .shotTransferred(let player, let kind, let deltas, let payer, let continuePlayer, let roundBefore, let breakerBefore, let nextBreaker, let endsRound, let penaltyName, let doubled):
                 let ownDelta = deltas.indices.contains(player) ? deltas[player] : 0
                 let effectiveDelta: Int = {
                     if kind == .handoff { return 0 }
@@ -465,7 +478,8 @@ public enum ScoreActionProjector {
                         "chaseBreakerPlayer": breakerBefore,
                         "chaseNextBreakerPlayer": nextBreaker,
                         "chaseEndsRound": endsRound,
-                        "chasePenaltyName": penaltyName as Any
+                        "chasePenaltyName": penaltyName as Any,
+                        "chaseHandoffDoubled": doubled == true
                     ])
                 )
             case .breakerChanged:

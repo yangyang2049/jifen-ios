@@ -16,7 +16,7 @@ enum SpecialtyAction: Hashable {
     case landlordRound(winners: [Bool], base: Int, multiplier: Int)
     case guandanCorrection(red: String, blue: String, redRank: String, blueRank: String)
     case boxing(left: Int, right: Int)
-    case nineBall(seat: Int, event: Int, payer: Int?, next: Int?)
+    case nineBall(seat: Int, event: Int, payer: Int?, next: Int?, interrupted: Bool = false)
     case nineBallPenalty(seat: Int, amount: Int, receiver: String, blackNine: Bool, name: String?)
     case sport(String, Int, Int)
 }
@@ -469,7 +469,7 @@ struct NativeSpecialtyRoomBoard: View {
             send(.sport("foul_continue", seat, points), adapter)
             return
         }
-        if case .nineBall(let seat, let event, _, _) = action, NineBallChaseKind.allCases.indices.contains(event),
+        if case .nineBall(let seat, let event, _, _, _) = action, NineBallChaseKind.allCases.indices.contains(event),
            (projection.sport["chaseRuleVersion"]?.intValue ?? 1) > 1, projection.sport["chaseRuleFamily"] != .string("tournament") {
             let kind = NineBallChaseKind.allCases[event]
             let payer = kind == .normalWin || (kind == .smallGold && projection.sport["chaseSmallGoldAllPay"] != .boolean(true))

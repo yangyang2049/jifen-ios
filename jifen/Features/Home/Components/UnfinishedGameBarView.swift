@@ -356,6 +356,7 @@ struct UnfinishedGameSummary: Sendable {
             result.nineBallRuleFamily = state.config.ruleFamily.rawValue
             result.nineBallPointScheme = state.config.pointScheme.rawValue
             result.nineBallHandoffEnabled = state.config.handoffEnabled
+            result.nineBallHandoffDoubleEnabled = state.config.handoffDoubleEnabled
             result.nineBallThirdFoul = state.config.thirdFoul
             result.nineBallBreakRule = state.config.breakRule.rawValue
             result.nineBallTotalRacks = state.config.totalRacks

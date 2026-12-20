@@ -184,6 +184,8 @@ public struct NineBallChaseConfig: Codable, Equatable, Sendable {
     public var ruleFamily: NineBallRuleFamily
     public var pointScheme: NineBallPointScheme
     public var handoffEnabled: Bool
+    /// C+ optional doubling-after-handoff switch. Absent on legacy configs => false.
+    public var handoffDoubleEnabled: Bool?
     public var thirdFoul: Int
     public var breakRule: NineBallBreakRule
     public var totalRacks: Int
@@ -193,13 +195,14 @@ public struct NineBallChaseConfig: Codable, Equatable, Sendable {
     /// Folk shot tracking rack size: 4, 6 or 9; nil/absent disables shot mode.
     public var shotBallCount: Int?
 
-    public init(bigGold: Int = 10, smallGold: Int = 7, goldenNine: Int = 4, normalWin: Int = 4, ballInHand: Int = 1, foul: Int = 1, smallGoldAllPay: Bool = false, goldRetainsBreak: Bool = true, folkBreakRule: NineBallFolkBreakRule? = nil, ruleFamily: NineBallRuleFamily = .folk, pointScheme: NineBallPointScheme = .standard, handoffEnabled: Bool = true, thirdFoul: Int = 2, breakRule: NineBallBreakRule = .winner, totalRacks: Int = 10, penaltyRules: NineBallPenaltyRules? = nil, shotBallCount: Int? = nil) {
+    public init(bigGold: Int = 10, smallGold: Int = 7, goldenNine: Int = 4, normalWin: Int = 4, ballInHand: Int = 1, foul: Int = 1, smallGoldAllPay: Bool = false, goldRetainsBreak: Bool = true, folkBreakRule: NineBallFolkBreakRule? = nil, ruleFamily: NineBallRuleFamily = .folk, pointScheme: NineBallPointScheme = .standard, handoffEnabled: Bool = true, handoffDoubleEnabled: Bool? = nil, thirdFoul: Int = 2, breakRule: NineBallBreakRule = .winner, totalRacks: Int = 10, penaltyRules: NineBallPenaltyRules? = nil, shotBallCount: Int? = nil) {
         self.bigGold = Self.point(bigGold); self.smallGold = Self.point(smallGold)
         self.goldenNine = Self.point(goldenNine); self.normalWin = Self.point(normalWin)
         self.ballInHand = Self.point(ballInHand); self.foul = Self.point(foul)
         self.smallGoldAllPay = smallGoldAllPay; self.goldRetainsBreak = goldRetainsBreak
         self.folkBreakRule = folkBreakRule
         self.ruleFamily = ruleFamily; self.pointScheme = pointScheme; self.handoffEnabled = handoffEnabled
+        self.handoffDoubleEnabled = handoffDoubleEnabled
         self.thirdFoul = Self.point(thirdFoul); self.breakRule = breakRule; self.totalRacks = Self.point(totalRacks)
         self.penaltyRules = penaltyRules?.normalized
         self.shotBallCount = NineBallShotRules.normalizedSize(shotBallCount)
@@ -213,14 +216,15 @@ public struct NineBallChaseConfig: Codable, Equatable, Sendable {
         .init(bigGold: bigGold, smallGold: smallGold, goldenNine: goldenNine, normalWin: normalWin,
               ballInHand: ballInHand, foul: foul, smallGoldAllPay: smallGoldAllPay,
               goldRetainsBreak: goldRetainsBreak, folkBreakRule: folkBreakRule, ruleFamily: ruleFamily, pointScheme: pointScheme,
-              handoffEnabled: handoffEnabled, thirdFoul: thirdFoul, breakRule: breakRule, totalRacks: totalRacks,
+              handoffEnabled: handoffEnabled, handoffDoubleEnabled: handoffDoubleEnabled,
+              thirdFoul: thirdFoul, breakRule: breakRule, totalRacks: totalRacks,
               penaltyRules: penaltyRules, shotBallCount: shotBallCount)
     }
     public var maximumRackSwing: Int { 2 * foul + max(bigGold, smallGold, normalWin, thirdFoul) }
     private static func point(_ value: Int) -> Int { min(99, max(1, value)) }
     private enum CodingKeys: String, CodingKey {
         case bigGold, smallGold, goldenNine, normalWin, ballInHand, foul, smallGoldAllPay, goldRetainsBreak, folkBreakRule
-        case ruleFamily, pointScheme, handoffEnabled, thirdFoul, breakRule, totalRacks, penaltyRules, shotBallCount
+        case ruleFamily, pointScheme, handoffEnabled, handoffDoubleEnabled, thirdFoul, breakRule, totalRacks, penaltyRules, shotBallCount
     }
     public init(from decoder: Decoder) throws {
         let v = try decoder.container(keyedBy: CodingKeys.self)
@@ -233,6 +237,7 @@ public struct NineBallChaseConfig: Codable, Equatable, Sendable {
                   ruleFamily: try v.decodeIfPresent(NineBallRuleFamily.self, forKey: .ruleFamily) ?? .folk,
                   pointScheme: try v.decodeIfPresent(NineBallPointScheme.self, forKey: .pointScheme) ?? .standard,
                   handoffEnabled: try v.decodeIfPresent(Bool.self, forKey: .handoffEnabled) ?? true,
+                  handoffDoubleEnabled: try v.decodeIfPresent(Bool.self, forKey: .handoffDoubleEnabled),
                   thirdFoul: try v.decodeIfPresent(Int.self, forKey: .thirdFoul) ?? 2,
                   breakRule: try v.decodeIfPresent(NineBallBreakRule.self, forKey: .breakRule) ?? .winner,
                   totalRacks: try v.decodeIfPresent(Int.self, forKey: .totalRacks) ?? 10,
@@ -277,6 +282,11 @@ public struct NineBallChaseState: Codable, Equatable, Sendable {
     /// The configured opening breaker, kept separately from the current rack.
     public var initialBreakerPlayer: Int
     public var currentShooter: Int?
+    /// C+ live handoff whose recipient is still on the same uninterrupted visit.
+    /// `pendingHandoffTo` always mirrors `currentShooter` while the visit is live.
+    public var pendingHandoffFrom: Int?
+    public var pendingHandoffTo: Int?
+    public var pendingHandoffRound: Int?
 
     public var rackFouls: [Int]
     /// Authoritative shot-by-shot table for folk shot mode (4/6/9-ball). Nil when shot tracking is off.
@@ -310,6 +320,9 @@ public struct NineBallChaseState: Codable, Equatable, Sendable {
         breakerPlayer: Int = 0,
         initialBreakerPlayer: Int? = nil,
         currentShooter: Int? = nil,
+        pendingHandoffFrom: Int? = nil,
+        pendingHandoffTo: Int? = nil,
+        pendingHandoffRound: Int? = nil,
         rackFouls: [Int] = [],
         table: NineBallShotTable? = nil
     ) {
@@ -320,6 +333,17 @@ public struct NineBallChaseState: Codable, Equatable, Sendable {
         self.breakerPlayer = (0..<self.playerCount).contains(breakerPlayer) ? breakerPlayer : 0
         self.initialBreakerPlayer = (0..<self.playerCount).contains(initialBreakerPlayer ?? breakerPlayer) ? (initialBreakerPlayer ?? breakerPlayer) : 0
         self.currentShooter = currentShooter.flatMap { (0..<normalizedPlayerCount).contains($0) ? $0 : nil }
+        if let from = pendingHandoffFrom, let to = pendingHandoffTo, let handoffRound = pendingHandoffRound,
+           (0..<normalizedPlayerCount).contains(from), (0..<normalizedPlayerCount).contains(to), from != to,
+           handoffRound >= 1 {
+            self.pendingHandoffFrom = from
+            self.pendingHandoffTo = to
+            self.pendingHandoffRound = handoffRound
+        } else {
+            self.pendingHandoffFrom = nil
+            self.pendingHandoffTo = nil
+            self.pendingHandoffRound = nil
+        }
         self.playerPoints = Array((playerPoints + Array(repeating: 0, count: 4)).prefix(4))
         let count = self.ruleVersion == 1 ? 6 : 7
         self.playerCounts = (0..<4).map { index in
@@ -374,7 +398,8 @@ public struct NineBallChaseState: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case playerCount, playerPoints, playerCounts, config, finished, playerNames, sidesSwapped
-        case ruleVersion, roundNumber, breakerPlayer, initialBreakerPlayer, currentShooter, rackFouls, table
+        case ruleVersion, roundNumber, breakerPlayer, initialBreakerPlayer, currentShooter
+        case pendingHandoffFrom, pendingHandoffTo, pendingHandoffRound, rackFouls, table
     }
 
     public init(from decoder: Decoder) throws {
@@ -392,6 +417,9 @@ public struct NineBallChaseState: Codable, Equatable, Sendable {
             breakerPlayer: try container.decodeIfPresent(Int.self, forKey: .breakerPlayer) ?? 0,
             initialBreakerPlayer: try container.decodeIfPresent(Int.self, forKey: .initialBreakerPlayer) ?? 0,
             currentShooter: try container.decodeIfPresent(Int.self, forKey: .currentShooter),
+            pendingHandoffFrom: try container.decodeIfPresent(Int.self, forKey: .pendingHandoffFrom),
+            pendingHandoffTo: try container.decodeIfPresent(Int.self, forKey: .pendingHandoffTo),
+            pendingHandoffRound: try container.decodeIfPresent(Int.self, forKey: .pendingHandoffRound),
             rackFouls: try container.decodeIfPresent([Int].self, forKey: .rackFouls) ?? [],
             table: try container.decodeIfPresent(NineBallShotTable.self, forKey: .table)
         )
@@ -405,7 +433,10 @@ public enum NineBallPenaltyReceiver: String, Codable, CaseIterable, Hashable, Se
 public enum NineBallChaseIntent: Codable, Equatable, Sendable {
     /// Only valid for legacy sessions. New sessions require the transfer intent.
     case chaseEvent(player: Int, kind: NineBallChaseKind)
-    case chaseTransfer(player: Int, kind: NineBallChaseKind, payer: Int?, continuePlayer: Int?)
+    /// `handoffInterrupted` marks a score-only win after the recipient's visit
+    /// was interrupted by a turn change; such a win settles at normal rates.
+    case chaseTransfer(player: Int, kind: NineBallChaseKind, payer: Int?, continuePlayer: Int?,
+                       handoffInterrupted: Bool? = false)
     /// A foul carrying an explicit room penalty amount and recipient. HarmonyOS
     /// rooms encode these on `chase_transfer` / `chase_event`; older iOS peers
     /// only ever paid the configured foul to the next seat.
@@ -414,7 +445,7 @@ public enum NineBallChaseIntent: Codable, Equatable, Sendable {
     // A distinct wire case prevents older reducers from silently dropping the rack check.
     case checkedChaseTransfer(
         player: Int, kind: NineBallChaseKind, payer: Int?, continuePlayer: Int?,
-        roundNumber: Int, breakerPlayer: Int
+        roundNumber: Int, breakerPlayer: Int, handoffInterrupted: Bool? = false
     )
     case checkedTournamentEvent(player: Int, kind: NineBallChaseKind, roundNumber: Int, breakerPlayer: Int)
     case checkedSetBreaker(player: Int, roundNumber: Int, breakerPlayer: Int)
@@ -425,14 +456,15 @@ public enum NineBallChaseIntent: Codable, Equatable, Sendable {
         shotBalls: [Int]?, joinPrevious: Bool, penaltyAmount: Int?,
         penaltyReceiver: NineBallPenaltyReceiver?, penaltyName: String?, blackNine: Bool,
         overrideShotWin: Bool, roundNumber: Int, breakerPlayer: Int,
-        blackGold: Bool? = nil, endRack: Bool? = nil
+        blackGold: Bool? = nil, endRack: Bool? = nil, handoffInterrupted: Bool? = false
     )
 
     public func checkingRack(roundNumber: Int, breakerPlayer: Int) -> Self {
         switch self {
-        case .chaseTransfer(let player, let kind, let payer, let continuePlayer):
+        case .chaseTransfer(let player, let kind, let payer, let continuePlayer, let interrupted):
             return .checkedChaseTransfer(player: player, kind: kind, payer: payer, continuePlayer: continuePlayer,
-                                         roundNumber: roundNumber, breakerPlayer: breakerPlayer)
+                                         roundNumber: roundNumber, breakerPlayer: breakerPlayer,
+                                         handoffInterrupted: interrupted)
         case .tournamentEvent(let player, let kind):
             return .checkedTournamentEvent(player: player, kind: kind, roundNumber: roundNumber, breakerPlayer: breakerPlayer)
         case .setBreaker(let player):
@@ -458,10 +490,10 @@ public enum NineBallChaseEvent: Codable, Equatable, Sendable {
     case totalsAdjusted
     case sidesExchanged
     case matchFinished
-    case chaseTransferred(player: Int, kind: NineBallChaseKind, deltas: [Int], payer: Int?, continuePlayer: Int?, roundBefore: Int, breakerBefore: Int, nextBreaker: Int)
+    case chaseTransferred(player: Int, kind: NineBallChaseKind, deltas: [Int], payer: Int?, continuePlayer: Int?, roundBefore: Int, breakerBefore: Int, nextBreaker: Int, handoffDoubled: Bool? = false)
     case breakerChanged(player: Int)
     case shotApplied(player: Int, kind: NineBallShotKind, balls: [Int], continuePlayer: Int?, roundBefore: Int, breakerBefore: Int, nextBreaker: Int, endsRound: Bool)
-    case shotTransferred(player: Int, kind: NineBallShotKind, deltas: [Int], payer: Int?, continuePlayer: Int?, roundBefore: Int, breakerBefore: Int, nextBreaker: Int, endsRound: Bool, penaltyName: String?)
+    case shotTransferred(player: Int, kind: NineBallShotKind, deltas: [Int], payer: Int?, continuePlayer: Int?, roundBefore: Int, breakerBefore: Int, nextBreaker: Int, endsRound: Bool, penaltyName: String?, handoffDoubled: Bool? = false)
 }
 
 public struct NineBallChaseReducer: DomainReducer {
@@ -487,6 +519,9 @@ public struct NineBallChaseReducer: DomainReducer {
             next.roundNumber = 1
             next.breakerPlayer = next.initialBreakerPlayer
             next.currentShooter = nil
+            next.pendingHandoffFrom = nil
+            next.pendingHandoffTo = nil
+            next.pendingHandoffRound = nil
             next.rackFouls = Array(repeating: 0, count: 4)
             next.table = state.table.map { NineBallShotTable(size: $0.size) }
             return .init(state: next, events: [.totalsAdjusted])
@@ -494,12 +529,14 @@ public struct NineBallChaseReducer: DomainReducer {
             return penaltyFoul(state: next, player: player, amount: amount, receiver: receiver, blackNine: blackNine)
         case .shotTransfer(let player, let kind, let payer, let continuePlayer, let shotBalls, let joinPrevious,
                            let penaltyAmount, let penaltyReceiver, let penaltyName, let blackNine,
-                           let overrideShotWin, let roundNumber, let breakerPlayer, let blackGold, let endRack):
+                           let overrideShotWin, let roundNumber, let breakerPlayer, let blackGold, let endRack,
+                           let handoffInterrupted):
             return shotTransfer(state: next, player: player, kind: kind, payer: payer, continuePlayer: continuePlayer,
                                 shotBalls: shotBalls, joinPrevious: joinPrevious, penaltyAmount: penaltyAmount,
                                 penaltyReceiver: penaltyReceiver, penaltyName: penaltyName, blackNine: blackNine,
                                 overrideShotWin: overrideShotWin, roundNumber: roundNumber, breakerPlayer: breakerPlayer,
-                                blackGold: blackGold ?? false, endRack: endRack ?? false)
+                                blackGold: blackGold ?? false, endRack: endRack ?? false,
+                                handoffInterrupted: handoffInterrupted ?? false)
         case .chaseEvent(let player, let kind):
             guard next.ruleVersion == 1 else { return .rejected(state: state, reason: "Rule v2 requires a transfer event") }
             guard (0 ..< next.playerCount).contains(player) else { return .rejected(state: state, reason: "Invalid player") }
@@ -513,17 +550,19 @@ public struct NineBallChaseReducer: DomainReducer {
             next.playerPoints[scorePlayer] += scoreDelta
             next.playerCounts[player][kindIndex] += 1
             return .init(state: next, events: [.chaseApplied(player: player, scorePlayer: scorePlayer, kind: kind, delta: scoreDelta)])
-        case .chaseTransfer(let player, let kind, let payer, let continuePlayer):
+        case .chaseTransfer(let player, let kind, let payer, let continuePlayer, let interrupted):
             guard next.usesRackRules, !next.isTournament else { return .rejected(state: state, reason: "Session requires its own scoring intent") }
-            return transfer(state: next, player: player, kind: kind, payer: payer, continuePlayer: continuePlayer)
+            return transfer(state: next, player: player, kind: kind, payer: payer, continuePlayer: continuePlayer,
+                            handoffInterrupted: interrupted ?? false)
         case .tournamentEvent(let player, let kind):
             return tournament(state: next, player: player, kind: kind)
-        case .checkedChaseTransfer(let player, let kind, let payer, let continuePlayer, let round, let breaker):
+        case .checkedChaseTransfer(let player, let kind, let payer, let continuePlayer, let round, let breaker, let interrupted):
             guard round == next.roundNumber, breaker == next.breakerPlayer else {
                 return .rejected(state: state, reason: "Nine-ball rack changed")
             }
             guard next.usesRackRules, !next.isTournament else { return .rejected(state: state, reason: "Session requires its own scoring intent") }
-            return transfer(state: next, player: player, kind: kind, payer: payer, continuePlayer: continuePlayer)
+            return transfer(state: next, player: player, kind: kind, payer: payer, continuePlayer: continuePlayer,
+                            handoffInterrupted: interrupted ?? false)
         case .checkedTournamentEvent(let player, let kind, let round, let breaker):
             guard round == next.roundNumber, breaker == next.breakerPlayer else {
                 return .rejected(state: state, reason: "Nine-ball rack changed")
@@ -538,6 +577,9 @@ public struct NineBallChaseReducer: DomainReducer {
                 return .rejected(state: state, reason: "Invalid breaker")
             }
             next.breakerPlayer = player
+            next.pendingHandoffFrom = nil
+            next.pendingHandoffTo = nil
+            next.pendingHandoffRound = nil
             next.table = next.table.map { var copy = $0; copy.lastPot = nil; return copy }
             if next.table?.shots == 0 { next.currentShooter = player }
             return .init(state: next, events: [.breakerChanged(player: player)])
@@ -547,6 +589,9 @@ public struct NineBallChaseReducer: DomainReducer {
             }
             next.breakerPlayer = player
             next.initialBreakerPlayer = player
+            next.pendingHandoffFrom = nil
+            next.pendingHandoffTo = nil
+            next.pendingHandoffRound = nil
             next.table = next.table.map { var copy = $0; copy.lastPot = nil; return copy }
             if next.table?.shots == 0 { next.currentShooter = player }
             return .init(state: next, events: [.breakerChanged(player: player)])
@@ -593,6 +638,8 @@ public struct NineBallChaseReducer: DomainReducer {
               config: state.config, finished: state.finished, playerNames: state.playerNames,
               sidesSwapped: state.sidesSwapped, ruleVersion: state.ruleVersion, roundNumber: state.roundNumber,
               breakerPlayer: state.breakerPlayer, initialBreakerPlayer: state.initialBreakerPlayer, currentShooter: state.currentShooter,
+              pendingHandoffFrom: state.pendingHandoffFrom, pendingHandoffTo: state.pendingHandoffTo,
+              pendingHandoffRound: state.pendingHandoffRound,
               rackFouls: state.rackFouls, table: state.table)
     }
 

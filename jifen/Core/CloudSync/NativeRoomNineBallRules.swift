@@ -126,6 +126,10 @@ struct NineBallRoomRules: SpecialtyRules {
             "chaseGoldRetainsBreak": .boolean(state.config.goldRetainsBreak), "chasePointScheme": .string(state.config.pointScheme.rawValue),
             "chaseFolkBreakRule": .string(state.config.effectiveFolkBreakRule.rawValue),
             "chaseBreakRule": .string(state.config.breakRule.rawValue), "chaseHandoffEnabled": .boolean(state.config.handoffEnabled),
+            "chaseHandoffDoubleEnabled": .boolean(state.config.handoffDoubleEnabled == true),
+            "chasePendingHandoffFrom": .integer(state.pendingHandoffFrom ?? -1),
+            "chasePendingHandoffTo": .integer(state.pendingHandoffTo ?? -1),
+            "chasePendingHandoffRound": .integer(state.pendingHandoffRound ?? -1),
             "chaseTotalRacks": .integer(state.config.totalRacks), "multiGridColumns": .integer(state.playerCount),
             "chasePenaltyRules": .string((penaltyRules(root) ?? state.config.penaltyRules)?.jsonString ?? ""),
             "chasePoints": .integerMap(["big_gold":state.config.bigGold, "small_gold":state.config.smallGold,
@@ -173,18 +177,19 @@ struct NineBallRoomRules: SpecialtyRules {
     }
 
     static func action(_ intent: NineBallChaseIntent, in state: NineBallChaseState, penaltyName: String? = nil) -> SpecialtyAction? {
-        func event(_ seat: Int, _ kind: NineBallChaseKind, payer: Int? = nil, next: Int? = nil) -> SpecialtyAction? {
+        func event(_ seat: Int, _ kind: NineBallChaseKind, payer: Int? = nil, next: Int? = nil,
+                   interrupted: Bool = false) -> SpecialtyAction? {
             guard let index = NineBallChaseKind.allCases.firstIndex(of: kind) else { return nil }
-            return .nineBall(seat: seat, event: index, payer: payer, next: next)
+            return .nineBall(seat: seat, event: index, payer: payer, next: next, interrupted: interrupted)
         }
         switch intent {
         case .chaseEvent(let seat, let kind), .tournamentEvent(let seat, let kind):
             return event(seat, kind)
-        case .chaseTransfer(let seat, let kind, let payer, let next):
-            return event(seat, kind, payer: payer, next: next)
-        case .checkedChaseTransfer(let seat, let kind, let payer, let next, let round, let breaker)
+        case .chaseTransfer(let seat, let kind, let payer, let next, let interrupted):
+            return event(seat, kind, payer: payer, next: next, interrupted: interrupted ?? false)
+        case .checkedChaseTransfer(let seat, let kind, let payer, let next, let round, let breaker, let interrupted)
             where round == state.roundNumber && breaker == state.breakerPlayer:
-            return event(seat, kind, payer: payer, next: next)
+            return event(seat, kind, payer: payer, next: next, interrupted: interrupted ?? false)
         case .checkedTournamentEvent(let seat, let kind, let round, let breaker)
             where round == state.roundNumber && breaker == state.breakerPlayer:
             return event(seat, kind)
@@ -219,7 +224,7 @@ struct NineBallRoomRules: SpecialtyRules {
             ]
             if let name, !name.isEmpty { row["penaltyName"] = .string(String(name.prefix(64))) }
             return row
-        case .nineBall(let seat, let index, let payer, let next):
+        case .nineBall(let seat, let index, let payer, let next, let interrupted):
             guard (0..<before.playerCount).contains(seat), NineBallChaseKind.allCases.indices.contains(index) else { return nil }
             let kind = NineBallChaseKind.allCases[index]
             guard before.scoringKinds.contains(kind) else { return nil }
@@ -232,6 +237,8 @@ struct NineBallRoomRules: SpecialtyRules {
             }
             if let payer { row["payerPlayer"] = .n(payer) }
             if let next { row["continuePlayer"] = .n(next) }
+            // C+ 中途换手标记仅在为 true 时上行，旧端与后端按未知字段忽略。
+            if interrupted { row["handoffInterrupted"] = .bool(true) }
             return row
         case .score(let seat, let delta):
             guard (0..<before.playerCount).contains(seat), (-999_999...999_999).contains(delta), delta != 0 else { return nil }
@@ -298,7 +305,9 @@ struct NineBallRoomRules: SpecialtyRules {
                 guard let value = penaltyCommand(kind) else { return nil }
                 command = value
             } else {
-                command = .chaseTransfer(player: player, kind: kind, payer: wire["payerPlayer"]?.roomInt, continuePlayer: wire["continuePlayer"]?.roomInt)
+                command = .chaseTransfer(player: player, kind: kind, payer: wire["payerPlayer"]?.roomInt,
+                                         continuePlayer: wire["continuePlayer"]?.roomInt,
+                                         handoffInterrupted: wire["handoffInterrupted"]?.boolValue ?? false)
             }
         case "TournamentEvent":
             guard let kind else { return nil }

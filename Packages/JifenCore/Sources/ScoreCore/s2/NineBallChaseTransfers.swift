@@ -7,7 +7,8 @@ extension NineBallChaseReducer {
         player: Int,
         kind: NineBallChaseKind,
         payer: Int?,
-        continuePlayer: Int?
+        continuePlayer: Int?,
+        handoffInterrupted: Bool = false
     ) -> ReduceResult<NineBallChaseState, NineBallChaseEvent> {
         let players = 0..<state.playerCount
         guard players.contains(player) else { return .rejected(state: state, reason: "Invalid player") }
@@ -15,7 +16,22 @@ extension NineBallChaseReducer {
         if let continuePlayer, !players.contains(continuePlayer) { return .rejected(state: state, reason: "Invalid continuing player") }
         guard kind != .ballInHand else { return .rejected(state: state, reason: "Ball in hand is included in a foul; use handoff for a non-scoring operation") }
 
+        // C+ 民间追分让杆翻倍：仅当接杆人仍处于同一轮、同一连续击球访问，且
+        // 本次是直接获胜（未中途换手）时，由让杆人按普胜/小金单份或全付总额独付双倍。
+        let doublingAllowed = state.ruleVersion >= 2 && !state.isTournament
+            && state.config.handoffDoubleEnabled == true && state.config.handoffEnabled
+        let pendingFrom = state.pendingHandoffFrom
+        let doubled = doublingAllowed && kind.endsRack && !handoffInterrupted
+            && isValidHandoffSeat(pendingFrom, count: state.playerCount) && pendingFrom != player
+            && state.pendingHandoffRound == state.roundNumber
+            && state.pendingHandoffTo == player
+            && state.currentShooter == player
+
         var next = state
+        // 任何被接受的结算事件都结束本次让杆挂起；新的 handoff 会在下方重新挂起。
+        next.pendingHandoffFrom = nil
+        next.pendingHandoffTo = nil
+        next.pendingHandoffRound = nil
         var deltas = Array(repeating: 0, count: 4)
         var resolvedPayer: Int?
         var receiver: Int?
@@ -27,15 +43,32 @@ extension NineBallChaseReducer {
         func allOthersPay(_ points: Int) {
             for opponent in players where opponent != player { pay(opponent, player, points) }
         }
+        func doubledTotal(unit: Int, allPay: Bool) -> Int {
+            unit * (allPay ? state.playerCount - 1 : 1) * 2
+        }
 
         switch kind {
         case .bigGold:
             guard player == state.breakerPlayer else { return .rejected(state: state, reason: "Big gold requires the rack breaker") }
-            allOthersPay(state.config.bigGold)
+            if doubled, let from = pendingFrom {
+                resolvedPayer = from
+                pay(from, player, doubledTotal(unit: state.config.bigGold, allPay: true))
+            } else {
+                allOthersPay(state.config.bigGold)
+            }
         case .goldenNine:
-            allOthersPay(state.config.goldenNine)
+            if doubled, let from = pendingFrom {
+                resolvedPayer = from
+                pay(from, player, doubledTotal(unit: state.config.goldenNine, allPay: true))
+            } else {
+                allOthersPay(state.config.goldenNine)
+            }
         case .smallGold:
-            if state.config.smallGoldAllPay {
+            if doubled, let from = pendingFrom {
+                resolvedPayer = from
+                pay(from, player, doubledTotal(unit: state.config.smallGold,
+                                               allPay: state.config.smallGoldAllPay))
+            } else if state.config.smallGoldAllPay {
                 allOthersPay(state.config.smallGold)
             } else {
                 let payingPlayer = payer ?? state.breakerPlayer
@@ -45,10 +78,15 @@ extension NineBallChaseReducer {
                 pay(payingPlayer, player, state.config.smallGold)
             }
         case .normalWin:
-            let payingPlayer = payer ?? (player + state.playerCount - 1) % state.playerCount
+            let defaultPayer = (player + state.playerCount - 1) % state.playerCount
+            let payingPlayer = doubled ? pendingFrom! : (payer ?? defaultPayer)
             guard payingPlayer != player else { return .rejected(state: state, reason: "Winner cannot pay themselves") }
             resolvedPayer = payingPlayer
-            pay(payingPlayer, player, state.config.normalWin)
+            if doubled, let from = pendingFrom {
+                pay(from, player, doubledTotal(unit: state.config.normalWin, allPay: false))
+            } else {
+                pay(payingPlayer, player, state.config.normalWin)
+            }
         case .foul:
             resolvedPayer = player
             receiver = (player + 1) % state.playerCount
@@ -60,6 +98,11 @@ extension NineBallChaseReducer {
                 return .rejected(state: state, reason: "Select another player to continue")
             }
             receiver = continuing
+            if doublingAllowed {
+                next.pendingHandoffFrom = player
+                next.pendingHandoffTo = continuing
+                next.pendingHandoffRound = next.roundNumber
+            }
         case .ballInHand:
             return .rejected(state: state, reason: "Unsupported legacy event")
         }
@@ -86,8 +129,14 @@ extension NineBallChaseReducer {
         return .init(state: next, events: [
             .chaseTransferred(player: player, kind: kind, deltas: deltas, payer: resolvedPayer,
                               continuePlayer: receiver, roundBefore: state.roundNumber,
-                              breakerBefore: breakerBefore, nextBreaker: next.breakerPlayer)
+                              breakerBefore: breakerBefore, nextBreaker: next.breakerPlayer,
+                              handoffDoubled: doubled)
         ])
+    }
+
+    private func isValidHandoffSeat(_ seat: Int?, count: Int) -> Bool {
+        guard let seat else { return false }
+        return (0..<count).contains(seat)
     }
 
     /// Replays a foul with a room-supplied penalty. Mirrors HarmonyOS
@@ -109,6 +158,9 @@ extension NineBallChaseReducer {
             return .rejected(state: state, reason: "Invalid penalty")
         }
         var next = state
+        next.pendingHandoffFrom = nil
+        next.pendingHandoffTo = nil
+        next.pendingHandoffRound = nil
         if state.ruleVersion == 1 {
             let scorePlayer = state.playerCount == 2 ? (player == 0 ? 1 : 0) : player
             let scoreDelta = state.playerCount > 2 ? -amount : amount
@@ -185,7 +237,7 @@ extension NineBallChaseReducer {
         payer: Int?, continuePlayer: Int?, shotBalls: [Int]?, joinPrevious: Bool,
         penaltyAmount: Int?, penaltyReceiver: NineBallPenaltyReceiver?, penaltyName: String?,
         blackNine: Bool, overrideShotWin: Bool, roundNumber: Int, breakerPlayer: Int,
-        blackGold: Bool, endRack: Bool
+        blackGold: Bool, endRack: Bool, handoffInterrupted: Bool = false
     ) -> ReduceResult<NineBallChaseState, NineBallChaseEvent> {
         func reject(_ reason: String) -> ReduceResult<NineBallChaseState, NineBallChaseEvent> {
             .rejected(state: state, reason: reason)
@@ -263,6 +315,12 @@ extension NineBallChaseReducer {
                                         countsAsShot: kind != .correct)
                 next.breakerPlayer = (kind == .correct && table.shots == 0) ? target : state.breakerPlayer
                 next.currentShooter = target
+                // 未进/更正击球人都会中断接杆访问；连续合法进球（pot）保留挂起。
+                if kind != .pot {
+                    next.pendingHandoffFrom = nil
+                    next.pendingHandoffTo = nil
+                    next.pendingHandoffRound = nil
+                }
                 return .init(state: next, events: [
                     .shotApplied(player: player, kind: kind, balls: balls, continuePlayer: target,
                                  roundBefore: state.roundNumber, breakerBefore: state.breakerPlayer,
@@ -279,6 +337,15 @@ extension NineBallChaseReducer {
         let minimumValue = (chaseKind == .foul && penaltyAmount == 0) ? 0 : 1
         if chaseKind != .handoff && !(minimumValue...99).contains(value) { return reject("Invalid point value") }
 
+        // C+ 让杆翻倍（逐杆路径）：只有真正的获胜结算且接杆访问未中断才翻倍。
+        let doublingAllowed = state.ruleVersion >= 2 && !state.isTournament
+            && state.config.handoffDoubleEnabled == true && state.config.handoffEnabled
+        let pendingFrom = state.pendingHandoffFrom
+        let doubled = doublingAllowed && chaseKind.endsRack && !handoffInterrupted
+            && (0..<count).contains(pendingFrom ?? -1) && pendingFrom != player
+            && state.pendingHandoffRound == state.roundNumber
+            && state.pendingHandoffTo == player
+            && state.currentShooter == player
         var deltas = Array(repeating: 0, count: 4)
         var resolvedPayer: Int?
         var continuing: Int?
@@ -288,14 +355,31 @@ extension NineBallChaseReducer {
             deltas[from] -= value
             deltas[to] += value
         }
+        func transferAmount(_ from: Int, _ to: Int, _ amount: Int) {
+            deltas[from] -= amount
+            deltas[to] += amount
+        }
         switch chaseKind {
         case .bigGold:
             guard player == state.breakerPlayer else { return reject("Big gold requires the rack breaker") }
-            for other in 0..<count where other != player { transfer(other, player) }
+            if doubled, let from = pendingFrom {
+                resolvedPayer = from
+                transferAmount(from, player, value * (count - 1) * 2)
+            } else {
+                for other in 0..<count where other != player { transfer(other, player) }
+            }
         case .goldenNine:
-            for other in 0..<count where other != player { transfer(other, player) }
+            if doubled, let from = pendingFrom {
+                resolvedPayer = from
+                transferAmount(from, player, value * (count - 1) * 2)
+            } else {
+                for other in 0..<count where other != player { transfer(other, player) }
+            }
         case .smallGold:
-            if state.config.smallGoldAllPay {
+            if doubled, let from = pendingFrom {
+                resolvedPayer = from
+                transferAmount(from, player, value * (state.config.smallGoldAllPay ? count - 1 : 1) * 2)
+            } else if state.config.smallGoldAllPay {
                 for other in 0..<count where other != player { transfer(other, player) }
             } else {
                 let paying = payer ?? state.breakerPlayer
@@ -305,10 +389,15 @@ extension NineBallChaseReducer {
                 transfer(paying, player)
             }
         case .normalWin:
-            let paying = payer ?? (player + count - 1) % count
+            let defaultPayer = (player + count - 1) % count
+            let paying = doubled ? pendingFrom! : (payer ?? defaultPayer)
             guard paying != player else { return reject("Payer cannot be the winner") }
             resolvedPayer = paying
-            transfer(paying, player)
+            if doubled, let from = pendingFrom {
+                transferAmount(from, player, value * 2)
+            } else {
+                transfer(paying, player)
+            }
         case .foul:
             resolvedPayer = player
             continuing = nextSeat(player)
@@ -345,6 +434,15 @@ extension NineBallChaseReducer {
             nextBreaker = retains && !endRack ? player : nextSeat(player)
         }
         var next = state
+        // 结算/犯规后挂起失效；若本次是让杆，则在同一原子操作内重新挂起。
+        next.pendingHandoffFrom = nil
+        next.pendingHandoffTo = nil
+        next.pendingHandoffRound = nil
+        if chaseKind == .handoff, doublingAllowed, let continuing {
+            next.pendingHandoffFrom = player
+            next.pendingHandoffTo = continuing
+            next.pendingHandoffRound = state.roundNumber
+        }
         for index in 0..<count { next.playerPoints[index] += deltas[index] }
         guard let kindIndex = NineBallChaseKind.allCases.firstIndex(of: chaseKind) else {
             return reject("Invalid event kind")
@@ -365,7 +463,8 @@ extension NineBallChaseReducer {
             .shotTransferred(player: player, kind: kind, deltas: deltas, payer: resolvedPayer,
                              continuePlayer: continuing, roundBefore: max(1, state.roundNumber),
                              breakerBefore: effectiveBreaker, nextBreaker: nextBreaker,
-                             endsRound: endsRound, penaltyName: penaltyName)
+                             endsRound: endsRound, penaltyName: penaltyName,
+                             handoffDoubled: doubled)
         ])
     }
 
@@ -381,5 +480,45 @@ extension NineBallChaseReducer {
         case .foul: config.foul
         case .handoff: 0
         }
+    }
+}
+
+// MARK: - C+ handoff doubling presentation helpers
+
+public extension NineBallChaseState {
+    /// 民间追分让杆翻倍总开关（旧配置缺字段为 false）。
+    var isHandoffDoubleEnabled: Bool {
+        ruleVersion >= 2 && !isTournament
+            && config.handoffDoubleEnabled == true && config.handoffEnabled
+    }
+
+    /// 该座位是否为当前有效让杆的接杆人（同一轮、同一连续访问、仍在击球）。
+    func hasPendingHandoff(for recipient: Int) -> Bool {
+        guard isHandoffDoubleEnabled,
+              let from = pendingHandoffFrom, let to = pendingHandoffTo,
+              (0..<playerCount).contains(from), (0..<playerCount).contains(to), from != to,
+              pendingHandoffRound == roundNumber, to == recipient,
+              currentShooter == recipient else { return false }
+        return true
+    }
+
+    /// 让杆人座位（存在有效挂起时）。
+    var activeHandoffPayer: Int? {
+        guard let to = currentShooter, hasPendingHandoff(for: to) else { return nil }
+        return pendingHandoffFrom
+    }
+
+    /// 不提交地预览一次只记分转账，供确认弹窗展示翻倍结果。
+    func previewChaseTransfer(
+        player: Int, kind: NineBallChaseKind, payer: Int? = nil,
+        continuePlayer: Int? = nil, handoffInterrupted: Bool = false
+    ) -> ReduceResult<NineBallChaseState, NineBallChaseEvent> {
+        NineBallChaseReducer().reduce(
+            state: self,
+            intent: .chaseTransfer(player: player, kind: kind, payer: payer,
+                                  continuePlayer: continuePlayer,
+                                  handoffInterrupted: handoffInterrupted),
+            at: 0
+        )
     }
 }

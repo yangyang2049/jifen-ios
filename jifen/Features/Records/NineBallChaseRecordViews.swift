@@ -35,6 +35,8 @@ struct NineChaseEvent: Identifiable, Hashable {
     let payers: [Int]
     let receiver: Int
     let amount: Int?
+    /// C+ 让杆后接杆人直接获胜，本笔按翻倍结算。
+    var doubled: Bool = false
 }
 
 struct NineChaseRackView: Identifiable {
@@ -384,6 +386,7 @@ struct NineBallChaseRecordViewData {
         } else {
             amount = value
         }
+        let doubled = payload["chaseHandoffDoubled"] as? Bool == true
         let endsRound = payload["chaseEndsRound"] as? Bool == true
         let balls = (action.nineBallShotBalls ?? [])
             .filter { (1...9).contains($0) && !(kind == "foul" && !endsRound && $0 == 9) }
@@ -413,7 +416,8 @@ struct NineBallChaseRecordViewData {
             penaltyName: NineBallActionPayload.string(payload["chasePenaltyName"] ?? payload["penaltyName"]),
             endsRound: endsRound, actor: actor, to: continuePlayer, shot: shotIndex, balls: balls,
             origin: origin, manual: win && shotIndex == 0 && balls.isEmpty,
-            delta: delta, after: after, payers: payers, receiver: receiver, amount: amount
+            delta: delta, after: after, payers: payers, receiver: receiver, amount: amount,
+            doubled: doubled
         )
     }
 
@@ -461,7 +465,8 @@ private extension NineChaseEvent {
         NineChaseEvent(
             id: id, time: time, kind: kind, penaltyName: penaltyName, endsRound: endsRound, actor: actor, to: to,
             shot: shot, balls: balls, origin: origin, manual: manual, delta: delta,
-            after: after, payers: payers, receiver: receiver, amount: amount
+            after: after, payers: payers, receiver: receiver, amount: amount,
+            doubled: doubled
         )
     }
 }
@@ -902,6 +907,11 @@ struct NineBallChaseRecordSectionView: View {
             HStack(spacing: 6) {
                 Text(event.time).font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
                 Text(label(event.kind)).font(.system(size: 13, weight: .medium))
+                if event.doubled {
+                    Text("×2")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color(hex: "F5C451"))
+                }
                 if !event.balls.isEmpty {
                     Text(event.balls.map { "\($0)" }.joined(separator: "、"))
                         .font(.system(size: 12))
@@ -918,8 +928,37 @@ struct NineBallChaseRecordSectionView: View {
             if !detail.isEmpty {
                 Text(detail).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
             }
+            handoffFormulaLabel(event)
         }
         .padding(.vertical, 3)
+    }
+
+    /// C+ 让杆翻倍算式（记录详情/流水共用）。
+    private func handoffFormulaText(_ event: NineChaseEvent) -> String? {
+        guard event.doubled, let amount = event.amount, amount > 0 else { return nil }
+        let base = amount / 2
+        if viewData.players.count == 2 {
+            return String.localizedStringWithFormat(
+                nineBallText("nine_ball_handoff_formula_two",
+                             "让杆翻倍 · %1$d × 2 = %2$d"), base, amount)
+        }
+        if let payer = event.payers.first(where: { $0 != event.receiver && $0 != event.actor })
+            ?? event.payers.first {
+            return String.localizedStringWithFormat(
+                nineBallText("nine_ball_handoff_formula_many",
+                             "%1$@ 独付 · %2$d × 2 = %3$d"),
+                name(payer), base, amount)
+        }
+        return nil
+    }
+
+    @ViewBuilder
+    private func handoffFormulaLabel(_ event: NineChaseEvent) -> some View {
+        if let formula = handoffFormulaText(event) {
+            Text(formula)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color(hex: "F5C451"))
+        }
     }
 
     private func transferLine(_ event: NineChaseEvent) -> some View {
@@ -927,6 +966,11 @@ struct NineBallChaseRecordSectionView: View {
             HStack(spacing: 6) {
                 Text(event.time).font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
                 Text(label(event.kind)).font(.system(size: 13, weight: .medium))
+                if event.doubled {
+                    Text("×2")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color(hex: "F5C451"))
+                }
                 if let penalty = event.penaltyName, !penalty.isEmpty {
                     Text(penalty).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
                 }
@@ -947,6 +991,7 @@ struct NineBallChaseRecordSectionView: View {
             } else if event.kind == "handoff" {
                 Text("→ \(name(event.to))").font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
             }
+            handoffFormulaLabel(event)
         }
         .padding(.vertical, 3)
     }
@@ -965,6 +1010,7 @@ struct NineBallChaseRecordSectionView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
             }
+            handoffFormulaLabel(win)
         }
     }
 

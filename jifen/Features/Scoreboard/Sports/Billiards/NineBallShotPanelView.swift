@@ -876,13 +876,14 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
         let result = preview(for: request)
         let deltas = result.events.first.flatMap { event -> [Int]? in
             switch event {
-            case .shotTransferred(_, _, let deltas, _, _, _, _, _, _, _): return deltas
+            case .shotTransferred(_, _, let deltas, _, _, _, _, _, _, _, _): return deltas
             default: return nil
             }
         } ?? []
+        let doubledInfo = shotHandoffDoubleInfo(result)
         let nextBreaker: Int? = {
             guard result.accepted else { return nil }
-            if case .shotTransferred(_, _, _, _, _, _, _, _, let ends, _) = result.events.first, ends {
+            if case .shotTransferred(_, _, _, _, _, _, _, _, let ends, _, _) = result.events.first, ends {
                 return result.state.breakerPlayer
             }
             return nil
@@ -921,6 +922,16 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
                                             }
                                         }
                                     }
+                                    if state.isHandoffDoubleEnabled {
+                                        Text(nineBallText(
+                                            "nine_ball_handoff_confirm_hint",
+                                            "让杆后，接杆选手继续击球；若其直接获胜，让杆人按当前规则双倍支付。"
+                                        ))
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(muted)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    }
                                 } else {
                                     confirmationShotInfo(confirmation)
                                     confirmationScoreHeader(nextBreaker: nextBreaker)
@@ -931,6 +942,7 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
                     } actions: {
                         VStack(spacing: 10) {
                             if !handoff {
+                                if let doubledInfo { shotHandoffFormula(doubledInfo) }
                                 totalsBlock(deltas: deltas)
                             }
                             confirmationFooter(confirmation, deltas: deltas, accepted: result.accepted)
@@ -967,6 +979,7 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
                         .frame(maxWidth: .infinity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if let doubledInfo = shotHandoffDoubleInfo(result) { shotHandoffFormula(doubledInfo) }
                 totalsBlock(deltas: deltas)
             }
             .padding(.leading, 18)
@@ -1350,9 +1363,40 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
 
     private func playerDelta(_ result: ReduceResult<NineBallChaseState, NineBallChaseEvent>, player: Int) -> Int {
         guard result.accepted,
-              case .shotTransferred(_, _, let deltas, _, _, _, _, _, _, _) = result.events.first,
+              case .shotTransferred(_, _, let deltas, _, _, _, _, _, _, _, _) = result.events.first,
               deltas.indices.contains(player) else { return 0 }
         return deltas[player]
+    }
+
+    /// C+ 逐杆结算翻倍信息：(让杆人, 获胜总得分, 单份基数)。
+    private func shotHandoffDoubleInfo(
+        _ result: ReduceResult<NineBallChaseState, NineBallChaseEvent>
+    ) -> (payer: Int, total: Int, base: Int)? {
+        guard result.accepted,
+              let event = result.events.first,
+              case .shotTransferred(_, _, let deltas, let payer, _, _, _, _, _, _, let doubled) = event,
+              doubled == true, let payer,
+              let winIndex = deltas.enumerated().max(by: { $0.element < $1.element })?.offset,
+              deltas[winIndex] > 0 else { return nil }
+        let total = deltas[winIndex]
+        return (payer, total, total / 2)
+    }
+
+    @ViewBuilder
+    private func shotHandoffFormula(_ info: (payer: Int, total: Int, base: Int)) -> some View {
+        Text(playerCount == 2
+             ? String.localizedStringWithFormat(
+                nineBallText("nine_ball_handoff_formula_two",
+                             "让杆翻倍 · %1$d × 2 = %2$d"),
+                info.base, info.total)
+             : String.localizedStringWithFormat(
+                nineBallText("nine_ball_handoff_formula_many",
+                             "%1$@ 独付 · %2$d × 2 = %3$d"),
+                name(info.payer), info.base, info.total))
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Color(hex: "F5C451"))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("nine_ball_handoff_formula")
     }
 
     @ViewBuilder

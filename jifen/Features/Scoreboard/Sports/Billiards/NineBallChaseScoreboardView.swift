@@ -73,9 +73,12 @@ struct NineBallPendingTransfer: Equatable {
     let context: NineBallTransferContext
     var payer: Int?
     var continuePlayer: Int?
+    /// 接杆人在获胜前是否已经中途换手（仅让杆翻倍确认使用）。
+    var handoffInterrupted: Bool = false
 
     var intent: NineBallChaseIntent {
-        .chaseTransfer(player: player, kind: kind, payer: payer, continuePlayer: continuePlayer)
+        .chaseTransfer(player: player, kind: kind, payer: payer, continuePlayer: continuePlayer,
+                       handoffInterrupted: handoffInterrupted)
     }
 
     /// Consume the visible confirmation synchronously, before the store queues it.
@@ -1035,6 +1038,18 @@ struct NineBallChaseScoreboardView: View {
                             }
                             Text(playerName(player))
                                 .minimumScaleFactor(0.6)
+                            if state.hasPendingHandoff(for: player) {
+                                Text("×2")
+                                    .font(.system(size: compact ? 10 : 12, weight: .bold))
+                                    .foregroundStyle(Color(hex: "F5C451"))
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .stroke(Color(hex: "F5C451").opacity(0.85), lineWidth: 1)
+                                    )
+                                    .accessibilityIdentifier("nine_ball_handoff_badge_\(player)")
+                            }
                         }
                     }
                 }
@@ -1394,20 +1409,72 @@ struct NineBallChaseScoreboardView: View {
         }
     }
 
+    /// 从预览事件中提取让杆翻倍结果：(让杆人, 获胜总得分, 单份基数 T)。
+    private func handoffDoubleOutcome(
+        _ preview: ReduceResult<NineBallChaseState, NineBallChaseEvent>
+    ) -> (payer: Int, total: Int, base: Int)? {
+        for event in preview.events {
+            if case .chaseTransferred(_, _, let deltas, let payer, _, _, _, _, let doubled) = event,
+               doubled == true, let payer,
+               let winIndex = deltas.enumerated().max(by: { $0.element < $1.element })?.offset,
+               deltas[winIndex] > 0 {
+                let total = deltas[winIndex]
+                return (payer, total, total / 2)
+            }
+        }
+        return nil
+    }
+
     private func nineBallTransferDialog(_ pending: NineBallPendingTransfer) -> some View {
         let preview = NineBallChaseReducer().reduce(state: state, intent: pending.intent, at: 0)
         let deltas = (0..<state.playerCount).map { preview.state.playerPoints[$0] - state.playerPoints[$0] }
         let singleSmall = pending.kind == .smallGold && !state.config.smallGoldAllPay
+        let isWin = pending.kind.endsRack
+        let asksVisitChoice = isWin && state.hasPendingHandoff(for: pending.player)
+        let doubleOutcome = preview.accepted ? handoffDoubleOutcome(preview) : nil
+        let doubled = doubleOutcome != nil
+        let showPayerOptions = !doubled && (
+            pending.kind == .normalWin ||
+            (singleSmall && (correctingSmallGoldPayer || !preview.accepted))
+        )
+        let showSmallGoldSummary = singleSmall && !doubled &&
+            !(correctingSmallGoldPayer || !preview.accepted)
+        let deltaPlayers: [Int] = doubled
+            ? Array(0..<state.playerCount)
+            : (0..<state.playerCount).filter { deltas[$0] != 0 }
         return nineBallDialog(
             title: "\(playerName(pending.player)) · \(chaseTitle(pending.kind))",
             identifier: "nine_ball_transfer_dialog",
-            onClose: { pendingTransfer = nil }
+            onClose: {
+                pendingTransfer = nil
+                activeChasePlayer = nil
+            }
         ) {
             VStack(spacing: 10) {
-                if pending.kind == .normalWin {
+                if asksVisitChoice {
+                    // C+：接杆人获胜时选择直接获胜或中途已换手。
+                    HStack(spacing: 10) {
+                        nineBallVisitChoiceButton(
+                            title: NSLocalizedString("nine_ball_handoff_direct_win", value: "直接获胜", comment: ""),
+                            selected: !pending.handoffInterrupted,
+                            identifier: "nine_ball_handoff_direct"
+                        ) {
+                            pendingTransfer?.handoffInterrupted = false
+                        }
+                        nineBallVisitChoiceButton(
+                            title: NSLocalizedString("nine_ball_handoff_changed_hand", value: "中途已换手", comment: ""),
+                            selected: pending.handoffInterrupted,
+                            identifier: "nine_ball_handoff_interrupted"
+                        ) {
+                            pendingTransfer?.handoffInterrupted = true
+                        }
+                    }
+                }
+
+                if showPayerOptions {
                     nineBallReviewLabel(NSLocalizedString("nine_ball_payer", value: "付分人", comment: ""))
                     nineBallPlayerOptions(pending, continuing: false)
-                } else if singleSmall {
+                } else if showSmallGoldSummary {
                     nineBallReviewLabel(NSLocalizedString("nine_ball_breaker_pays", value: "开球人付分", comment: ""))
                     HStack(spacing: 7) {
                         Text(playerName(pending.payer ?? state.breakerPlayer))
@@ -1434,21 +1501,43 @@ struct NineBallChaseScoreboardView: View {
                     .foregroundStyle(.white)
                     .padding(12)
                     .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
-                    if correctingSmallGoldPayer || !preview.accepted {
-                        nineBallPlayerOptions(pending, continuing: false)
-                    }
                 } else if pending.kind == .handoff {
-                    nineBallReviewLabel(NSLocalizedString("nine_ball_continue_player", value: "继续击球", comment: ""))
+                    nineBallReviewLabel(NSLocalizedString("nine_ball_continue_player", value: "选择继续击球的选手", comment: ""))
                     nineBallPlayerOptions(pending, continuing: true)
+                    Text(NSLocalizedString(
+                        "nine_ball_handoff_confirm_hint",
+                        value: "让杆后，接杆选手继续击球；若其直接获胜，让杆人按当前规则双倍支付。",
+                        comment: ""
+                    ))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.white.opacity(0.45))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if let outcome = doubleOutcome {
+                    Text(state.playerCount == 2
+                         ? String.localizedStringWithFormat(
+                            NSLocalizedString("nine_ball_handoff_formula_two",
+                                              value: "让杆翻倍 · %1$d × 2 = %2$d", comment: ""),
+                            outcome.base, outcome.total)
+                         : String.localizedStringWithFormat(
+                            NSLocalizedString("nine_ball_handoff_formula_many",
+                                              value: "%1$@ 独付 · %2$d × 2 = %3$d", comment: ""),
+                            playerName(outcome.payer), outcome.base, outcome.total))
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color(hex: "F5C451"))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("nine_ball_handoff_formula")
                 }
 
                 if !preview.accepted {
                     Text(NSLocalizedString("nine_ball_correct_breaker_hint", value: "请更正本局开球人", comment: ""))
                         .font(.system(size: 12))
                         .foregroundStyle(Color(hex: "F09892"))
-                } else if !singleSmall && pending.kind != .handoff {
+                } else if !singleSmall && pending.kind != .handoff && !deltaPlayers.isEmpty {
                     HStack(spacing: 8) {
-                        ForEach((0..<state.playerCount).filter { deltas[$0] != 0 }, id: \.self) { player in
+                        ForEach(deltaPlayers, id: \.self) { player in
                             VStack(spacing: 5) {
                                 Text(playerName(player))
                                     .font(.system(size: 13))
@@ -1486,16 +1575,16 @@ struct NineBallChaseScoreboardView: View {
                 HStack(spacing: 10) {
                     Button {
                         pendingTransfer = nil
-                        activeChasePlayer = pending.player
+                        activeChasePlayer = nil
                     } label: {
-                        Text(NSLocalizedString("back", value: "返回", comment: ""))
+                        Text(NSLocalizedString("cancel", value: "取消", comment: ""))
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: (proxy.size.width - 10) / 3, height: 44)
                             .background(Color.white.opacity(0.12), in: Capsule())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityIdentifier("nine_ball_transfer_back")
+                    .accessibilityIdentifier("nine_ball_transfer_cancel")
                     nineBallPrimaryButton(String.localizedStringWithFormat(
                         NSLocalizedString("nine_ball_confirm_event_format", value: "确认%@", comment: ""), chaseTitle(pending.kind)
                     )) {
@@ -1518,6 +1607,25 @@ struct NineBallChaseScoreboardView: View {
             .padding(.horizontal, 18)
             .padding(.bottom, 17)
         }
+    }
+
+    private func nineBallVisitChoiceButton(title: String, selected: Bool, identifier: String,
+                                           action: @escaping () -> Void) -> some View {
+        Button {
+            VibrationManager.shared.vibrateSelection()
+            action()
+        } label: {
+            Text(title)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(selected ? .white : Color.white.opacity(0.72))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(
+                    selected ? Theme.primary : Color.white.opacity(0.08),
+                    in: RoundedRectangle(cornerRadius: 12)
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
     }
 
     private func nineBallReviewLabel(_ text: String) -> some View {
@@ -1667,7 +1775,12 @@ struct NineBallChaseScoreboardView: View {
             continuePlayer: kind == .handoff ? (player + state.playerCount - 1) % state.playerCount : nil
         )
         activeChasePlayer = nil
-        if state.playerCount == 2 || kind == .foul {
+        // C+：让杆操作本身、以及接杆人直接获胜（2 人局原本一键提交）都需要确认弹窗，
+        // 用于展示让杆翻倍或选择“中途已换手”。
+        let asksHandoffDouble = kind == .handoff
+            ? state.isHandoffDoubleEnabled
+            : (kind.endsRack && state.hasPendingHandoff(for: player))
+        if (state.playerCount == 2 || kind == .foul) && !asksHandoffDouble {
             let preview = NineBallChaseReducer().reduce(state: state, intent: pending.intent, at: 0)
             guard preview.accepted else {
                 showNineBallToast(NSLocalizedString("nine_ball_correct_breaker_hint", value: "请更正本局开球人", comment: ""))
@@ -1893,14 +2006,22 @@ struct NineBallChaseScoreboardView: View {
                             summary: (penalty != nil || shot != nil)
                                 ? appendShotSummary(baseSummary ?? "", shot: shot) : nil
                         ))
-                    case .chaseTransferred(let player, let kind, let deltas, let payer, let continuePlayer, let roundBefore, let breakerBefore, let nextBreaker):
+                    case .chaseTransferred(let player, let kind, let deltas, let payer, let continuePlayer, let roundBefore, let breakerBefore, let nextBreaker, let doubled):
                         var payload: [String: Any] = [
                             "ruleVersion": next.ruleVersion, "actor": player, "deltas": deltas,
+                            "chasePlayerDeltas": deltas,
+                            "chaseHandoffDoubled": doubled == true,
                             "roundNumber": roundBefore, "breakerBefore": breakerBefore,
                             "nextBreaker": nextBreaker
                         ]
-                        if let payer { payload["payer"] = payer }
-                        if let continuePlayer { payload["continuePlayer"] = continuePlayer }
+                        if let payer {
+                            payload["payer"] = payer
+                            payload["chasePayerPlayer"] = payer
+                        }
+                        if let continuePlayer {
+                            payload["continuePlayer"] = continuePlayer
+                            payload["chaseContinuePlayer"] = continuePlayer
+                        }
                         if let penalty {
                             payload["penaltyAmount"] = penalty.amount
                             payload["penaltyReceiver"] = penalty.receiver.rawValue
@@ -1969,7 +2090,7 @@ struct NineBallChaseScoreboardView: View {
                         ))
                         // A potted ball is already marked on the rail, including its owner.
                         if kind != .pot { showNineBallToast(summary) }
-                    case .shotTransferred(let player, let kind, let deltas, let payer, let continuePlayer, let roundBefore, let breakerBefore, let nextBreaker, let endsRound, let penaltyName):
+                    case .shotTransferred(let player, let kind, let deltas, let payer, let continuePlayer, let roundBefore, let breakerBefore, let nextBreaker, let endsRound, let penaltyName, let doubled):
                         let effectiveBalls: [Int]? = shotBalls.map { kind == .foul && !endsRound ? $0.filter { $0 != 9 } : $0 }
                         var fields: [String: Any] = [
                             "ruleVersion": next.ruleVersion,
@@ -1980,6 +2101,7 @@ struct NineBallChaseScoreboardView: View {
                             "chaseBreakerPlayer": breakerBefore,
                             "chaseNextBreakerPlayer": nextBreaker,
                             "chaseEndsRound": endsRound,
+                            "chaseHandoffDoubled": doubled == true,
                             "roundNumber": roundBefore,
                             "breakerBefore": breakerBefore,
                             "nextBreaker": nextBreaker,

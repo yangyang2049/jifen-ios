@@ -2636,6 +2636,16 @@
 "nine_ball_feedback_prompt" = "遇到问题或有建议？";
 "nine_ball_folk" = "民间追分";
 "nine_ball_handoff_enabled" = "开启让杆";
+"nine_ball_handoff_double_enabled" = "让杆翻倍";
+"nine_ball_handoff_double_help_title" = "让杆翻倍";
+"nine_ball_handoff_double_help_two" = "接杆选手直接获胜时，让杆人按当前规则双倍支付；中途换手后按普通规则结算。";
+"nine_ball_handoff_double_help_multi" = "3–4 人局中，接杆选手直接获胜时，让杆人按获胜类型的应付总额双倍独付；中途换手后按普通规则结算。";
+"nine_ball_handoff_double_help_example" = "例：普胜 %1$d 分，直接获胜后让杆人支付 %2$d 分。";
+"nine_ball_handoff_direct_win" = "直接获胜";
+"nine_ball_handoff_changed_hand" = "中途已换手";
+"nine_ball_handoff_formula_two" = "让杆翻倍 · %1$d × 2 = %2$d";
+"nine_ball_handoff_formula_many" = "%1$@ 独付 · %2$d × 2 = %3$d";
+"nine_ball_handoff_confirm_hint" = "让杆后，接杆选手继续击球；若其直接获胜，让杆人按当前规则双倍支付。";
 "nine_ball_help_agreement" = "这里展示的是本应用的民间预设，并非全国统一规则，开局前请同桌确认约定。";
 "nine_ball_help_all_pay" = "小金设为其余每人付分。";
 "nine_ball_help_break_nine" = "开球进9，记小金";
