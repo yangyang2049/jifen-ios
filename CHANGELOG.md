@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **九球追分民间「让杆翻倍」（2026-12-20，对齐鸿蒙 `5fb2c54f`）**：民间追分 v2/v3 开启让杆后新增独立子开关（新建设置默认开，旧配置缺字段按关），接杆人同一连续访问直接获胜时由让杆人独付 2T（2 人普胜 4→8，4 人黄金九 12→24）；中途换手/犯规/更正击球人/他人获胜/换开球人/重置使挂起失效。覆盖设置、计分板角标/算式与「直接获胜 / 中途已换手」选择、逐杆面板、记录详情/流水/分享、草稿续赛与房间投影字段，旧记录与旧房间兼容；三语手写文案 + 44 语种 catalog 英文兜底。`JifenCore` 511 项测试全过（含新增 12 例）；同树模拟器构建与 8 张验收截图见隔离分支 `cd94f6ba`。同时恢复本地 `Packages/JifenCore` 目录（工程仍以本地 Swift Package 引用）。
 - **手机足球记录支持进球分钟（2026-11-23，P1a）**：`LineScoreViewModel` 新增 `snapshotAnnotation(for:)` 钩子，`FootballViewModel` 在 `.pointWon` 时把比赛钟快照写成动作串第六段（`...|scores||football:<period>:<elapsed>`）；`ScoreboardRecordActionAdapter` 解析回 `footballPeriod/footballElapsedSeconds`，记录详情时间线与分享卡把进球时间渲染成 `53′ / 45+2′`（与安卓、鸿蒙同口径，换算逻辑落在 `ScoreCore.FootballGoalMinute`，手表端改为共用同一实现）。新增 `FootballClockAnnotation` 编解码与单测（`swift test` 301→7 项足球专项全过）。
 - **手表足球手机联动（2026-11-23，P1b）**：`LinkCore` 新增 `LinkedFootballState` 与 `LinkedScoreboardSnapshot.football`（含 Codable 往返单测）；手机 `SportsSetupWatchSessionLauncher` 支持足球/五人制（11 人制带开表锚点、五人制停在开局态），`FootballScoreboardView` 接 `linkedWatchSessionId`：attach/apply/发布/接管/结束回传与「手表请求接管」确认；手表 `WatchFootballScoreView` 接 `linkedSessionId`，控制器时发布快照、跟随时锁定计分并在菜单给出「手表接管」，结束走 `publishMatchFinished`。顺带修掉 `SportsSetupDialogView` 里重复两遍的「在手表开始」代码块（会连发两次 Setup）。**未做双端 WCSession 端到端验证**（需要解锁的两台设备）。
 - **手表记录同步状态与自动同步开关（2026-11-23，P2a）**：`WatchRecordManager` 记录每条记录的同步状态（pending/sent，持久化在 `watch_record_sync_states`），手机确认后由 `clearPendingWatchRecords` 标记已同步；记录详情新增同步卡片（已同步/等待同步/未同步 + 「同步到手机」手动重试）；设置页新增「自动同步记录」开关（默认开，关闭后仅手动同步）。
