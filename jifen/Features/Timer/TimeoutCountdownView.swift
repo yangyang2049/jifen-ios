@@ -195,7 +195,7 @@ struct TimeoutCountdownView: View {
                 Color.clear.frame(width: 60, height: 60)
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Theme.spacing)
         .padding(.top, Theme.xs)
     }
 
@@ -437,7 +437,7 @@ struct TimeoutCountdownView: View {
                         .frame(width: 32, height: 32)
                 }
                 .contentShape(Rectangle())
-                .padding(12)
+                .padding(Theme.spacing)
         }
     }
 

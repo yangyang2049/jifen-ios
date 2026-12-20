@@ -643,7 +643,7 @@ struct NineBallSetupDialogView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Theme.spacing)
         .padding(.vertical, 10)
         .background(Theme.dialogControlBackground.opacity(0.7), in: RoundedRectangle(cornerRadius: 14))
         .accessibilityElement(children: .contain)

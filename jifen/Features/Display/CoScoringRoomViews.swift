@@ -559,7 +559,7 @@ struct CoScoringRoomHomeView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("co_score_join_cancel")
         }
-        .padding(12)
+        .padding(Theme.spacing)
         .frame(maxWidth: .infinity)
         .background(Theme.appCardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
@@ -1663,7 +1663,7 @@ struct CoScoringBoardView: View {
                                 .accessibilityIdentifier("scoring_room_entry_hint")
                             }
                         }
-                        .padding(.trailing, 12)
+                        .padding(.trailing, Theme.spacing)
                         .task(id: canShowEntryHint) {
                             showEntryHint = false
                             guard !didShowEntryHint, canShowEntryHint else { return }
@@ -2092,7 +2092,7 @@ private struct CoScoringBoardPanel: View {
                 accessibilityIdentifier: "co_score_sync_panel_close"
             )
         }
-        .padding(12)
+        .padding(Theme.spacing)
     }
 
     private var pageTitle: String {

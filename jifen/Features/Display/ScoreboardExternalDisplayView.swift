@@ -1765,7 +1765,7 @@ struct ScoreboardExternalLiveView: View {
                 Button(action: onExit) {
                     Text(NSLocalizedString("display_exit", value: "退出显示", comment: ""))
                         .font(.system(size: 18 * chrome, weight: .semibold))
-                        .padding(.horizontal, Theme.lg).padding(.vertical, 12)
+                        .padding(.horizontal, Theme.lg).padding(.vertical, Theme.spacing)
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("display_result_exit")

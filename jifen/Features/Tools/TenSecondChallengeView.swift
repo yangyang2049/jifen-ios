@@ -137,7 +137,7 @@ struct TenSecondChallengeView: View {
     private func buildTimeDisplay() -> some View {
         VStack(spacing: 16) {
             targetPicker
-                .padding(.bottom, 12)
+                .padding(.bottom, Theme.spacing)
 
             // Main timer display
             Text(formatTime(currentTime))

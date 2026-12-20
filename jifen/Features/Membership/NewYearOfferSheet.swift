@@ -61,7 +61,7 @@ struct NewYearOfferSheet: View {
                             Text(verbatim: price.buyLabel)
                                 .font(.headline)
                                 .minimumScaleFactor(0.78)
-                                .padding(.horizontal, 12)
+                                .padding(.horizontal, Theme.spacing)
                         }
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 52)
@@ -167,7 +167,7 @@ struct NewYearOfferSheet: View {
             .padding(.horizontal, 5)
             .frame(width: 118)
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, Theme.spacing)
         .frame(minHeight: 80)
         .background {
             let shape = NewYearTicket(rtl: direction == .rightToLeft)
@@ -277,7 +277,7 @@ private struct NewYearBenefitsHeader: View {
                 .accessibilityIdentifier("new_year_2027_back")
             }
             .padding(.horizontal, Theme.padding)
-            .padding(.top, 12)
+            .padding(.top, Theme.spacing)
     }
 }
 

@@ -179,7 +179,7 @@ struct QRLoginApprovalView: View {
                         .fill(Theme.appCardBackground)
                 )
                 .padding(.horizontal, Theme.padding)
-                .padding(.top, 12)
+                .padding(.top, Theme.spacing)
             }
         }
     }

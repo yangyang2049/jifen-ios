@@ -127,7 +127,7 @@ struct QuickStartGridView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Theme.spacing)
         .padding(.vertical, 11)
         .frame(maxWidth: .infinity, minHeight: 88, maxHeight: .infinity, alignment: .topLeading)
         .background(background)

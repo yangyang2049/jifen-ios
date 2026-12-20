@@ -422,7 +422,7 @@ struct ThreePoolRecordRecapSection: View {
                 pairingsCard(rotation)
             }
         }
-        .padding(12)
+        .padding(Theme.spacing)
         .background(Theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
@@ -472,7 +472,7 @@ struct ThreePoolRecordRecapSection: View {
                 }
             }
         }
-        .padding(12)
+        .padding(Theme.spacing)
         .background(Theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }

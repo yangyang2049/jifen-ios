@@ -199,7 +199,7 @@ struct HomeSharingActiveHeaderView: View {
                 Text(NSLocalizedString("sync_retry_shortcode", value: "重新生成短码", comment: ""))
                     .font(.system(size: 12))
                     .foregroundColor(.white)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, Theme.spacing)
                     .frame(height: 32)
                     .background(Color.white.opacity(0.16), in: Capsule())
             }

@@ -52,7 +52,7 @@ struct WhistleToolView: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 480)
                     .padding(.horizontal, Theme.lg)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, Theme.spacing)
                     .frame(maxWidth: .infinity)
                     .background(Theme.backgroundColor)
                     .accessibilityIdentifier("whistle_media_volume_hint")

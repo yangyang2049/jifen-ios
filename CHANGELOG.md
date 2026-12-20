@@ -28,7 +28,7 @@
 - **多人板文案改安卓口径**：比分清零 / 结算记分 / 结束记分，UNO 保持原共用文案；`scoreboard_usage_hint_multi_scoreboard` 同步改为分页口径（三套语言）。
 
 ### Changed
-- **设计令牌守门与同值迁移（2026-12-20，内部）**：新增 `scripts/theme_tokens.py`（`audit` / `baseline` / `migrate` / `undo`）与 `scripts/theme_token_baseline.json`，基线棘轮禁止新增裸 padding、Theme 外裸 `Color(hex:)` 与写死 chrome 黑底；首批将 Core/Components、Home、Records、Feedback、Membership、Account 共 36 个文件 180 处等值 padding（4/8/16/24）替换为 `Theme.xs` / `Theme.sm` / `Theme.padding` / `Theme.lg`，裸 padding 1075→895，视觉零变化；第二批覆盖 Tools / Timer / Me / Groups / Display / Onboarding / Scan / Schedule / Activity / Identity / Core/CloudSync 共 35 个文件 128 处，裸 padding 895→767，基线刷新为 767/420/11。
+- **设计令牌守门与同值迁移（2026-12-20，内部）**：新增 `scripts/theme_tokens.py`（`audit` / `baseline` / `migrate` / `undo`）与 `scripts/theme_token_baseline.json`，基线棘轮禁止新增裸 padding、Theme 外裸 `Color(hex:)` 与写死 chrome 黑底；首批将 Core/Components、Home、Records、Feedback、Membership、Account 共 36 个文件 180 处等值 padding（4/8/16/24）替换为 `Theme.xs` / `Theme.sm` / `Theme.padding` / `Theme.lg`，裸 padding 1075→895，视觉零变化；第二批覆盖 Tools / Timer / Me / Groups / Display / Onboarding / Scan / Schedule / Activity / Identity / Core/CloudSync 共 35 个文件 128 处，裸 padding 895→767；第三轮补齐 `12 → Theme.spacing` 39 个文件 90 处，裸 padding 767→677，基线刷新为 677/420/11。其余偏离刻度的 6/10/14/18/20 等 513 处按 `docs/audits/theme-offscale-padding-2026-12-20.md` 逐项判定为光学校正或布局常量保留，不新增非刻度 token；`theme_tokens.py` 新增 `report` 子命令输出字面量直方图与逐行清单。
 - **篮球时长仅限赛前设置**：按用户确认的规则，移除误加的计分板内“修改时长”入口、弹窗和专用修改方法；赛前/预约的每节与加时时长配置保留，正常暂停、重置时钟及历史配置兼容保留。
 - **多人计分手势（本端有意差异）**：分页时保留格内上滑加 1 / 下滑减 1，翻页只用水平滑动与底部圆点箭头；分页模式关闭整页左滑撤销（撤销改由菜单提供），3～9 人单页保留原左滑撤销。安卓 3.4 分页模式是关闭格内滑动的，本端按用户要求保留。
 - **多人结果区滚动**：`GameOverDialog` 多人结果超过可视上限时内部滚动，50 人不再撑破弹窗（竖屏同样生效）。

@@ -437,7 +437,7 @@ struct NineBallPenaltySettingsDialog: View {
                 name = String(value.prefix(NineBallPenaltyItem.maximumNameLength))
             }))
             .font(.system(size: 14)).foregroundStyle(Theme.textPrimary)
-            .padding(.horizontal, 12).frame(minHeight: 40)
+            .padding(.horizontal, Theme.spacing).frame(minHeight: 40)
             .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10))
             .accessibilityIdentifier("nine_ball_penalty_name")
             if draftItems.contains(where: { $0.name == name.trimmingCharacters(in: .whitespacesAndNewlines) }) {

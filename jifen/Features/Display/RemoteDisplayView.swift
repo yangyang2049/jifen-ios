@@ -264,7 +264,7 @@ struct RemoteDisplayView: View {
                         .foregroundStyle(.white.opacity(0.72))
                         .lineLimit(1)
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, Theme.spacing)
                 .padding(.vertical, 7)
                 .background(.black.opacity(0.46), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .padding(.top, Theme.padding)

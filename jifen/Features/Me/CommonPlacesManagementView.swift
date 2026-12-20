@@ -69,7 +69,7 @@ struct CommonPlacesManagementView: View {
                         ) {
                             openAddSheet()
                         }
-                        .padding(.bottom, 12)
+                        .padding(.bottom, Theme.spacing)
                     }
                 }
 
@@ -363,8 +363,8 @@ struct CommonPlacesManagementView: View {
                     .font(.system(size: 16))
                     .foregroundColor(Theme.textPrimary)
                     .focused($isEditorFocused)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, Theme.spacing)
+                    .padding(.vertical, Theme.spacing)
                     .background(Theme.dialogControlBackground)
                     .cornerRadius(10)
                     Spacer()

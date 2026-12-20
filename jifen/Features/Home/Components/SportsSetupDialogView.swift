@@ -124,7 +124,7 @@ struct LinkedScoreWatchStartGuidePopover: View {
             .foregroundStyle(Theme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(12)
+        .padding(Theme.spacing)
         .frame(width: 268, alignment: .leading)
         .presentationCompactAdaptation(.popover)
     }}

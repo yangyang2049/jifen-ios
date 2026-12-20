@@ -906,7 +906,7 @@ private struct OfficialBreakHelpContent: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, Theme.spacing)
                     .padding(.vertical, 10)
                     .background(Theme.backgroundColor, in: RoundedRectangle(cornerRadius: 12))
                     .accessibilityIdentifier("official_break_help_\(gameType.canonicalScoreboardIdentifier)")
@@ -1235,7 +1235,7 @@ struct ToggleRow: View {
                 .labelsHidden()
         }
         .padding(.horizontal, Theme.padding)
-        .padding(.vertical, 12)
+        .padding(.vertical, Theme.spacing)
     }
 }
 
@@ -1260,7 +1260,7 @@ struct InfoRow: View {
                 .font(.system(size: Theme.fontBody2))
         }
         .padding(.horizontal, Theme.padding)
-        .padding(.vertical, 12)
+        .padding(.vertical, Theme.spacing)
     }
 }
 

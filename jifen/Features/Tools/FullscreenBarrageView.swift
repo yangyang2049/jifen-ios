@@ -294,7 +294,7 @@ struct FullscreenBarrageView: View {
                     .focused($messageIsFocused)
                     .textFieldStyle(.plain)
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, Theme.spacing)
                     .frame(height: 44)
                     .frame(maxWidth: .infinity)
                     .background(Color(hex: "374151").opacity(0.95))
@@ -337,7 +337,7 @@ struct FullscreenBarrageView: View {
             }
             .padding(.horizontal, Theme.padding)
             .padding(.top, 14)
-            .padding(.bottom, 12)
+            .padding(.bottom, Theme.spacing)
             .frame(maxWidth: .infinity, alignment: .top)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -578,7 +578,7 @@ private struct BarrageModeButtonStyle: ButtonStyle {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(Theme.actionForeground(on: color))
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, Theme.spacing)
             .frame(height: 44)
             .background(color.opacity(configuration.isPressed ? 0.7 : 0.95))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))

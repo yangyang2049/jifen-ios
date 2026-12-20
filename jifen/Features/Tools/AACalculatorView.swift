@@ -305,7 +305,7 @@ struct AACalculatorView: View {
                         .font(.system(size: 16, weight: .medium))
                         .foregroundColor(.white)
                         .padding(.horizontal, 20)
-                        .padding(.vertical, 12)
+                        .padding(.vertical, Theme.spacing)
                         .background(
                             RoundedRectangle(cornerRadius: 8)
                                 .fill(Color.black.opacity(0.8))

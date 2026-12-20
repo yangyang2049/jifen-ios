@@ -116,7 +116,7 @@ struct FlipCoinView: View {
                                 .accessibilityLabel(NSLocalizedString("clear", comment: "Clear flip coin history"))
                             }
                             .padding(.horizontal, Theme.lg)
-                            .padding(.vertical, 12)
+                            .padding(.vertical, Theme.spacing)
                             .background(
                                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                                     .fill(Theme.appCardBackground)

@@ -285,7 +285,7 @@ struct ScoreboardRecordDetailPage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             primaryActions(record, presentation: presentation)
                 .padding(.horizontal, Theme.padding)
-                .padding(.top, 12)
+                .padding(.top, Theme.spacing)
                 .padding(.bottom, Theme.padding)
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)
@@ -340,7 +340,7 @@ struct ScoreboardRecordDetailPage: View {
                 }
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Theme.accentColor)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, Theme.spacing)
                 .frame(minHeight: ScoreboardConstants.minimumTouchTarget)
                 .contentShape(Rectangle())
             }
@@ -1897,7 +1897,7 @@ private struct RecordDetailShareCardView<Content: View>: View {
                 .padding(.top, 18)
             dashedDivider
                 .padding(.horizontal, 18)
-                .padding(.vertical, 12)
+                .padding(.vertical, Theme.spacing)
             brandFooter
                 .padding(.horizontal, 18)
                 .padding(.bottom, 18)

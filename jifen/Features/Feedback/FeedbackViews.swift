@@ -470,7 +470,7 @@ struct FeedbackListView: View {
         }
         .padding(.horizontal, Theme.padding)
         .frame(height: 40)
-        .padding(.top, 12)
+        .padding(.top, Theme.spacing)
         .onChange(of: filterType) { _, _ in
             AppAnalytics.trackFeedbackAction("filter", contentType: filterType?.rawValue ?? "all")
             Task { await load(reset: true) }
@@ -558,7 +558,7 @@ private struct FeedbackListCard: View {
                 .foregroundColor(Theme.textSecondary)
                 .lineSpacing(6)
                 .lineLimit(3)
-                .padding(.top, 12)
+                .padding(.top, Theme.spacing)
             FeedbackModerationNotice(
                 label: item.visibilityLabel,
                 reason: nil
@@ -582,16 +582,16 @@ private struct FeedbackListCard: View {
                         .foregroundColor(Theme.textSecondary)
                 }
             }
-            .padding(.top, 12)
+            .padding(.top, Theme.spacing)
         }
-        .padding(12)
+        .padding(Theme.spacing)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 20).fill(Theme.appCardBackground))
         .overlay(alignment: .topTrailing) {
             if showsFeedbackStamp(item.statusValue) {
                 FeedbackStatusStampView(status: item.statusValue)
-                    .padding(.top, 12)
-                    .padding(.trailing, 12)
+                    .padding(.top, Theme.spacing)
+                    .padding(.trailing, Theme.spacing)
             }
         }
         .contentShape(Rectangle())
@@ -816,7 +816,7 @@ struct FeedbackDetailView: View {
                     .foregroundColor(Theme.textPrimary)
                     .lineSpacing(10)
                     .textSelection(.enabled)
-                    .padding(.top, 12)
+                    .padding(.top, Theme.spacing)
 
                 FeedbackModerationNotice(
                     label: item.visibilityLabel,
@@ -834,7 +834,7 @@ struct FeedbackDetailView: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, Theme.xs)
                         .background(RoundedRectangle(cornerRadius: 6).fill(feedbackStatusColor(item.statusValue)))
-                        .padding(.top, 12)
+                        .padding(.top, Theme.spacing)
                 }
 
                 Rectangle()
@@ -879,7 +879,7 @@ struct FeedbackDetailView: View {
                     .padding(.trailing, Theme.padding)
             }
         }
-        .padding(.top, 12)
+        .padding(.top, Theme.spacing)
     }
 
     /// 图片九宫格：120 方块、圆角 8，点击进入全屏翻页预览（对齐安卓 FlowRow + 预览弹窗）。
@@ -907,7 +907,7 @@ struct FeedbackDetailView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.top, 12)
+            .padding(.top, Theme.spacing)
         }
     }
 
@@ -921,7 +921,7 @@ struct FeedbackDetailView: View {
             ))
             .font(.system(size: 15, weight: .medium))
             .foregroundColor(Theme.textPrimary)
-            .padding(.bottom, 12)
+            .padding(.bottom, Theme.spacing)
 
             ForEach(comments) { comment in
                 FeedbackCommentRow(
@@ -970,7 +970,7 @@ struct FeedbackDetailView: View {
             .disabled(!canSendComment)
         }
         .padding(.horizontal, Theme.padding)
-        .padding(.top, 12)
+        .padding(.top, Theme.spacing)
         .padding(.bottom, Theme.padding)
         .background(Theme.backgroundColor)
     }
@@ -1100,7 +1100,7 @@ private struct FeedbackCommentRow: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, Theme.spacing)
     }
 }
 
@@ -1136,8 +1136,8 @@ private struct FeedbackImagePreviewPage: View {
                     .padding(10)
                     .background(Circle().fill(Color.black.opacity(0.5)))
             }
-            .padding(.trailing, 12)
-            .padding(.top, 12)
+            .padding(.trailing, Theme.spacing)
+            .padding(.top, Theme.spacing)
             .accessibilityLabel(NSLocalizedString("close", value: "关闭", comment: ""))
         }
         .onAppear { page = startPage }
@@ -1239,7 +1239,7 @@ private struct CreateFeedbackView: View {
                     guideSection
                 }
                 .padding(.horizontal, Theme.padding)
-                .padding(.top, 12)
+                .padding(.top, Theme.spacing)
                 .padding(.bottom, 32)
                 .frame(maxWidth: Theme.focusedContentMaxWidth)
                 .frame(maxWidth: .infinity)
@@ -1328,7 +1328,7 @@ private struct CreateFeedbackView: View {
                 text: $title
             )
             .font(.system(size: 15))
-            .padding(.horizontal, 12)
+            .padding(.horizontal, Theme.spacing)
             .frame(height: 44)
             .background(RoundedRectangle(cornerRadius: 8).fill(Theme.inputFieldBackground))
             .onChange(of: title) { _, value in
@@ -1343,7 +1343,7 @@ private struct CreateFeedbackView: View {
             .font(.system(size: 15))
             .lineSpacing(6)
             .lineLimit(8...14)
-            .padding(12)
+            .padding(Theme.spacing)
             .background(RoundedRectangle(cornerRadius: 8).fill(Theme.inputFieldBackground))
             .onChange(of: content) { _, value in
                 if value.count > 10_000 { content = String(value.prefix(10_000)) }

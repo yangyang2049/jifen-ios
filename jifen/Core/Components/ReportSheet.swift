@@ -97,7 +97,7 @@ struct ReportSheet: View {
                             .textFieldStyle(.plain)
                             .font(.system(size: 14))
                             .lineLimit(3...8)
-                            .padding(12)
+                            .padding(Theme.spacing)
                             .frame(maxWidth: .infinity, minHeight: 90, alignment: .topLeading)
                             .background(Theme.inputFieldBackground, in: RoundedRectangle(cornerRadius: 12))
                             .accessibilityIdentifier(accessibilityPrefix + "_detail")

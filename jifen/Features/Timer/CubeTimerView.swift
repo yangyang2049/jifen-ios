@@ -208,7 +208,7 @@ struct CubeTimerView: View {
             floatingButton(icon: "camera") {
                 prepareScreenshot()
             }
-            .padding(.trailing, 12)
+            .padding(.trailing, Theme.spacing)
             floatingButton(icon: "arrow.counterclockwise") {
                 resetTimer()
             }

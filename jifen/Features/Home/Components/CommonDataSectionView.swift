@@ -70,7 +70,7 @@ struct CommonDataSectionView: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, Theme.compactCardPadding)
-            .padding(.vertical, 12)
+            .padding(.vertical, Theme.spacing)
             .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
             .background(Theme.homeNeutralCardBackground)
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))

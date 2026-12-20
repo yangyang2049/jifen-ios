@@ -127,7 +127,7 @@ struct NineBallRulesView: View {
                         .minimumScaleFactor(0.8)
                 }.frame(maxWidth: .infinity)
             }
-        }.padding(.horizontal, 6).padding(.vertical, 12)
+        }.padding(.horizontal, 6).padding(.vertical, Theme.spacing)
             .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 9))
     }
     private func penaltyDescription(_ rules: NineBallPenaltyRules, goldenNine: Int, normalWin: Int, classic: Bool) -> String {
@@ -148,6 +148,6 @@ struct NineBallRulesView: View {
             Text(left).frame(maxWidth: .infinity, alignment: .leading)
             Text(right).frame(maxWidth: .infinity, alignment: .leading)
         }.font(.system(size: 12, weight: heading ? .semibold : .regular)).foregroundStyle(heading ? Theme.textPrimary : Theme.textSecondary)
-            .fixedSize(horizontal: false, vertical: true).padding(.bottom, 12).overlay(alignment: .bottom) { Divider() }
+            .fixedSize(horizontal: false, vertical: true).padding(.bottom, Theme.spacing).overlay(alignment: .bottom) { Divider() }
     }
 }

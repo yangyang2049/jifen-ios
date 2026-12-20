@@ -444,7 +444,7 @@ private struct ConnectedDisplayCard: View {
             }
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.vertical, Theme.spacing)
         // 父级角色卡是 cardBackground（白色），设备行用 Sheet 内控件统一的灰色做出卡片区分。
         .background(dark ? Color.white.opacity(0.09) : Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }

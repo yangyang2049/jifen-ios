@@ -5,13 +5,17 @@ Subcommands:
   audit              Compare current raw-value counts against the checked-in baseline.
                      Fails when a file exceeds its baseline or a new file introduces raw values.
   baseline           Rewrite scripts/theme_token_baseline.json from the current tree.
-  migrate [paths]    Dry-run same-value padding replacement (4/8/16/24 -> Theme tokens).
+  migrate [paths]    Dry-run same-value padding replacement (4/8/12/16/24 -> Theme tokens).
                      Pass --apply to write files and create a backup; --backup-dir overrides
                      the default artifact location.
   undo <backup-dir>  Restore files from a backup created by `migrate --apply`.
+  report [value]     Print the raw padding literal histogram (count, files); pass a literal
+                     value to list every occurrence path:line for manual off-scale review.
 
 Rules intentionally mirror the HarmonyOS approach: only same-value literals are replaced,
-so rendering is unchanged; off-scale values and dynamic scoreboard palettes are left alone.
+so rendering is unchanged. Base scale is 4/8/12/16/24; off-scale optical corrections such
+as 6/10/14/18 (documented in docs/audits/layout-spacing-2026-10-19/ios.md) and dynamic
+scoreboard palettes are left alone.
 """
 
 from __future__ import annotations
@@ -40,10 +44,11 @@ DEFAULT_MIGRATION_PATHS = [
     "jifen/Features/Account",
 ]
 
-# Same-value tokens only.
+# Same-value tokens only. Base scale: 4/8/12/16/24.
 PADDING_TOKENS = {
     "4": "Theme.xs",
     "8": "Theme.sm",
+    "12": "Theme.spacing",
     "16": "Theme.padding",
     "24": "Theme.lg",
 }
@@ -347,6 +352,32 @@ def cmd_undo(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_report(args: argparse.Namespace) -> int:
+    """Print raw padding literal distribution; list occurrences for one value."""
+    occurrences: dict[str, list[str]] = {}
+    for path in swift_files():
+        text = path.read_text(encoding="utf-8")
+        code = blank_comments_and_strings(text)
+        for m in PADDING_RE.finditer(code):
+            literal = m.group(2)
+            line = text[:m.start()].count("\n") + 1
+            occurrences.setdefault(literal, []).append(f"{rel(path)}:{line}: {m.group(0).strip()}")
+    if args.value is not None:
+        literal = args.value
+        entries = occurrences.get(literal, [])
+        print(f"Raw padding literal {literal}: {len(entries)} occurrence(s)")
+        for entry in entries:
+            print(f"  {entry}")
+        return 0
+    print("Raw padding literal histogram (literal | occurrences | files | token)")
+    for literal in sorted(occurrences, key=float):
+        entries = occurrences[literal]
+        files = {entry.split(":", 1)[0] for entry in entries}
+        token = PADDING_TOKENS.get(literal, "off-scale (keep)")
+        print(f"  {literal:>5} | {len(entries):4d} | {len(files):3d} | {token}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -363,6 +394,10 @@ def main() -> int:
     u = sub.add_parser("undo", help="restore from a migration backup")
     u.add_argument("backup_dir")
     u.set_defaults(func=cmd_undo)
+
+    r = sub.add_parser("report", help="raw padding literal histogram / occurrence list")
+    r.add_argument("value", nargs="?", help="literal value to list (e.g. 10)")
+    r.set_defaults(func=cmd_report)
 
     args = parser.parse_args()
     return args.func(args)

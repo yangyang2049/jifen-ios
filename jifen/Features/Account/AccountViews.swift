@@ -111,7 +111,7 @@ private struct AccountLoginView: View {
         ScrollView {
             VStack(spacing: 16) {
                 AppLogoImage(size: 72)
-                    .padding(.top, 12)
+                    .padding(.top, Theme.spacing)
                 Text(message ?? NSLocalizedString("account_login_subtitle", value: "登录后同步常用数据、反馈和实时比分", comment: ""))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -294,7 +294,7 @@ private struct PasswordLoginView: View {
                 .focused($focusedField, equals: .account)
                 .submitLabel(.next)
                 .onSubmit { focusedField = .password }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, Theme.spacing)
                 .frame(height: 48)
                 .background(RoundedRectangle(cornerRadius: 12).fill(Theme.inputFieldBackground))
                 .accessibilityIdentifier("password_login_account")
@@ -309,7 +309,7 @@ private struct PasswordLoginView: View {
                 .focused($focusedField, equals: .password)
                 .submitLabel(.done)
                 .onSubmit { Task { await submit() } }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, Theme.spacing)
                 .frame(height: 48)
                 .background(RoundedRectangle(cornerRadius: 12).fill(Theme.inputFieldBackground))
                 .accessibilityIdentifier("password_login_password")
@@ -897,7 +897,7 @@ struct AccountDeletionView: View {
             Text(NSLocalizedString("account_deletion_impact_title", value: "注销前请确认", comment: ""))
                 .font(.system(size: 18, weight: .bold))
                 .foregroundColor(Theme.textPrimary)
-                .padding(.bottom, 12)
+                .padding(.bottom, Theme.spacing)
 
             impactRow(NSLocalizedString(
                 "account_deletion_impact_account",
@@ -1072,18 +1072,18 @@ private struct ProfileHeaderCard: View {
                 .font(.system(size: 22, weight: .bold))
                 .foregroundColor(Theme.textPrimary)
                 .lineLimit(1)
-                .padding(.top, 12)
+                .padding(.top, Theme.spacing)
             Text(badgeText)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(isVIP ? Theme.accentForeground : Theme.textSecondary)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, Theme.spacing)
                 .padding(.vertical, 6)
                 .background(
                     Capsule().fill(
                         isVIP ? Theme.accentColor.opacity(0.12) : Theme.controlBackground
                     )
                 )
-                .padding(.top, 12)
+                .padding(.top, Theme.spacing)
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 20)
@@ -1377,7 +1377,7 @@ private struct ProfileInfoRow: View {
             }
         }
         .padding(.horizontal, Theme.padding)
-        .padding(.vertical, 12)
+        .padding(.vertical, Theme.spacing)
         .frame(minHeight: 54)
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
@@ -1411,7 +1411,7 @@ private struct ProfileNicknameRow: View {
                     .opacity(showEdit ? 1 : 0)
             }
             .padding(.horizontal, Theme.padding)
-            .padding(.vertical, 12)
+            .padding(.vertical, Theme.spacing)
             .frame(minHeight: 54)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -1451,7 +1451,7 @@ private struct NicknameEditDialog: View {
                 .font(.system(size: 16))
                 .foregroundColor(Theme.textPrimary)
                 .focused($focused)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, Theme.spacing)
                 .frame(height: 44)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Theme.inputFieldBackground))
                 .submitLabel(.done)

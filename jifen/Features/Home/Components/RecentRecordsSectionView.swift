@@ -36,7 +36,7 @@ struct RecordListRow: View {
             }
         }
         .contentShape(Rectangle())
-        .padding(.vertical, 12)
+        .padding(.vertical, Theme.spacing)
     }
 
     private func recordLabels(_ record: RecordListPresentation) -> some View {

@@ -150,7 +150,7 @@ struct SportsSetupParticipantSection: View {
             Text(NSLocalizedString("vs_separator", value: " vs ", comment: ""))
                 .font(.system(size: 14, weight: .medium))
                 .foregroundColor(Theme.textSecondary)
-                .padding(.top, 12)
+                .padding(.top, Theme.spacing)
 
             VStack(spacing: Theme.sm) {
                 InlineCommonNameTextField(placeholder: defaults[3], text: $draft.team2Player1Name, onChevronTap: { activeNameInputTarget = .team2Player1 })

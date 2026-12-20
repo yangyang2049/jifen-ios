@@ -1647,7 +1647,7 @@ struct HomeTab: View {
                 }
             }
             .foregroundStyle(Theme.textOnPrimary)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, Theme.spacing)
             .frame(height: 30)
             .background(Theme.primary)
             .clipShape(Capsule())

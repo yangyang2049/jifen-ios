@@ -86,7 +86,7 @@ struct NewYearMembershipLabel: View {
             if home {
                 Text(verbatim: price.current).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
                     .lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
-                    .padding(.horizontal, 12).frame(minHeight: 40).background(NewYearLifetimeOffer.red, in: Capsule())
+                    .padding(.horizontal, Theme.spacing).frame(minHeight: 40).background(NewYearLifetimeOffer.red, in: Capsule())
             } else {
                 Text(verbatim: price.current).font(.system(size: 18, weight: .bold)).foregroundStyle(scheme == .dark ? Color.red : NewYearLifetimeOffer.red)
                     .lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
@@ -659,7 +659,7 @@ struct MembershipView: View {
                 }
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+            .padding(.vertical, Theme.spacing)
             .frame(maxWidth: .infinity)
             .background(RoundedRectangle(cornerRadius: 20).fill(isSelected ? accent.opacity(0.12) : Theme.appCardBackground))
             .overlay(

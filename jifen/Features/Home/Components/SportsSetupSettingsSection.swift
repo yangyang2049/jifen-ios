@@ -1000,7 +1000,7 @@ struct SportsSetupSettingsSection: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, Theme.spacing)
                 .padding(.vertical, 10)
                 .frame(width: useTennisWording ? 260 : 244)
                 .presentationCompactAdaptation(.popover)

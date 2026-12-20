@@ -284,7 +284,7 @@ struct PointsTableDetailView: View {
     private var tableCard: some View {
         VStack(spacing: 0) {
             headerRow
-                .padding(.horizontal, 12)
+                .padding(.horizontal, Theme.spacing)
                 .padding(.vertical, 10)
 
             Divider().overlay(Theme.divider)
@@ -292,12 +292,12 @@ struct PointsTableDetailView: View {
             ForEach(Array(displayTeams.enumerated()), id: \.element.id) { index, team in
                 if isEditMode {
                     editRow(team: team)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, Theme.spacing)
                         .padding(.vertical, Theme.sm)
                 } else {
                     let rank = record.standings().first(where: { $0.team.id == team.id })?.rank ?? (index + 1)
                     readOnlyRow(rank: rank, team: team)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, Theme.spacing)
                         .padding(.vertical, 10)
                 }
 

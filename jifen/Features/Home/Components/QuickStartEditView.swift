@@ -155,7 +155,7 @@ struct QuickStartEditView: View {
 
                 footerButtons
                     .padding(.horizontal, 20)
-                    .padding(.top, 12)
+                    .padding(.top, Theme.spacing)
                     .padding(.bottom, 20)
             }
             .background(Theme.dialogSurfaceBackground)

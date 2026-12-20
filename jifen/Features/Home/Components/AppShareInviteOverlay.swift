@@ -55,7 +55,7 @@ struct AppShareInviteOverlay: View {
             .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .onTapGesture {}
             .padding(.horizontal, 20)
-            .padding(.bottom, 12)
+            .padding(.bottom, Theme.spacing)
         }
         .transition(.opacity)
     }

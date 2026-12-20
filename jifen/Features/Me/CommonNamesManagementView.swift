@@ -89,7 +89,7 @@ struct CommonNamesManagementView: View {
                         ) {
                             openAddSheet()
                         }
-                        .padding(.bottom, 12)
+                        .padding(.bottom, Theme.spacing)
                     }
                 }
 
@@ -225,7 +225,7 @@ struct CommonNamesManagementView: View {
             }
         }
         .padding(.horizontal, Theme.pageHorizontalInset)
-        .padding(.bottom, 12)
+        .padding(.bottom, Theme.spacing)
     }
 
     private var emptyState: some View {
@@ -430,8 +430,8 @@ struct CommonNamesManagementView: View {
                     .font(.system(size: 16))
                     .foregroundColor(Theme.textPrimary)
                     .focused($isEditorFocused)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, Theme.spacing)
+                    .padding(.vertical, Theme.spacing)
                     .background(Theme.dialogControlBackground)
                     .cornerRadius(10)
                     Spacer()

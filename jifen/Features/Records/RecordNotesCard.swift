@@ -683,8 +683,8 @@ private struct TextNoteEntryView: View {
             }
         }
         .padding(.horizontal, Theme.padding)
-        .padding(.top, 12)
-        .padding(.bottom, 12)
+        .padding(.top, Theme.spacing)
+        .padding(.bottom, Theme.spacing)
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpenViewer)
     }

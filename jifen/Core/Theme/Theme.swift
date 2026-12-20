@@ -252,6 +252,9 @@ struct Theme {
     static let surface = appCardBackground
 
     // Spacing
+    // 基础刻度：4 / 8 / 12 / 16 / 24（xs / sm / spacing / padding(md) / lg）。
+    // 偏离刻度的 6 / 10 / 14 / 18 等属于用途明确的光学校正，以及弹窗/计分板/空态的
+    // 布局常量，不强行归一；判定见 docs/audits/theme-offscale-padding-2026-12-20.md。
     static let padding: CGFloat = 16
     static let spacing: CGFloat = 12
     
