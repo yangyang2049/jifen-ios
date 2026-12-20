@@ -306,7 +306,7 @@ struct MultiScoreBulkNamesDialog: View {
                 .foregroundColor(Theme.textPrimary)
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 144, maxHeight: 260)
-                .padding(8)
+                .padding(Theme.sm)
                 .background(Theme.dialogControlBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .focused($editorFocused)
@@ -316,7 +316,7 @@ struct MultiScoreBulkNamesDialog: View {
                             .font(.system(size: 15))
                             .foregroundColor(Theme.helperText)
                             .padding(.horizontal, 13)
-                            .padding(.vertical, 16)
+                            .padding(.vertical, Theme.padding)
                             .allowsHitTesting(false)
                     }
                 }

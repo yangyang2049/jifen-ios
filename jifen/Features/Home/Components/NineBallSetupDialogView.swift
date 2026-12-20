@@ -207,7 +207,7 @@ struct NineBallSetupDialogView: View {
                             .frame(width: 44, height: 44)
                     }.buttonStyle(.plain).accessibilityLabel(nineBallText("nine_ball_rules_help", "Format guide"))
                         .accessibilityIdentifier("nine_ball_setup_help")
-                }.padding(.horizontal, 8)
+                }.padding(.horizontal, Theme.sm)
             }.frame(height: SetupDialogHeaderMetrics.height)
         } content: { maxContentHeight in
             ScrollViewReader { scrollProxy in
@@ -254,7 +254,7 @@ struct NineBallSetupDialogView: View {
                                         .font(.system(size: 14, weight: selected ? .medium : .regular))
                                         .foregroundStyle(selected ? Theme.textOnPrimary : Theme.textPrimary)
                                         .lineLimit(2)
-                                        .padding(.horizontal, 8)
+                                        .padding(.horizontal, Theme.sm)
                                         .frame(maxWidth: .infinity, minHeight: 44)
                                         .background(selected ? Theme.primary : Theme.dialogControlBackground,
                                                     in: RoundedRectangle(cornerRadius: 12))
@@ -342,7 +342,7 @@ struct NineBallSetupDialogView: View {
                 .disabled(isSendingSetupToWatch)
                 .padding(.horizontal, 20)
                 .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
-                .padding(.bottom, 16)
+                .padding(.bottom, Theme.padding)
             }
             .task(id: NineBallFieldScrollTarget(fieldID: focusedInput, viewportHeight: maxContentHeight)) {
                 guard let fieldID = focusedInput else { return }
@@ -411,7 +411,7 @@ struct NineBallSetupDialogView: View {
                     }
                 }.font(.system(size: 16))
             }
-            .buttonStyle(.plain).padding(.horizontal, 20).padding(.vertical, 16)
+            .buttonStyle(.plain).padding(.horizontal, 20).padding(.vertical, Theme.padding)
             .alert(
                 NSLocalizedString("linked_score_watch_not_foreground_title", value: "请打开手表 App", comment: ""),
                 isPresented: $showWatchNotForegroundAlert

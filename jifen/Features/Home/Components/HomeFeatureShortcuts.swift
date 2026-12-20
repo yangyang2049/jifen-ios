@@ -87,7 +87,7 @@ struct HomeFeatureShortcuts: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+            .padding(.vertical, Theme.sm)
             .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
             .background(container, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))

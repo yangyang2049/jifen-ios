@@ -111,7 +111,7 @@
 
 ### 5.4 ⚠️ 其余遗留（与上一版一致，未恶化）
 
-- **CC BY-SA**：署名已含创作者 + 许可 + 链接，去掉了强制解包；**原始作品 URI、版权声明行、「是否修改」说明仍缺**，已登记 `TODO.md`。
+- **CC BY-SA**：署名已含创作者 + 许可 + 链接，去掉了强制解包；**原始作品 URI、版权声明行、「是否修改」说明仍缺**，已并入 `TODO.md`「照片主题背景图授权核验」（2026-12-20），此处不再单独跟踪。
 - **多语言**：key 完整但 115 条英文占位；`VIPCommunity.strings` 仅 3 语言（有 `value:` 兜底，显示英文而非空白）。
 - **产品决策**：VIP 入口 `enabled=true` fail-open；照片主题 tab 仅 theme/background，`.styleElementSelectable` 仍落在不渲染的 `templateBody`；`unfinished` 全局阻塞开新局。
 - **`.ddzRetro` 名牌**：主分手动绿、其余走 AUTO 黑底白字，是否统一属设计确认项。

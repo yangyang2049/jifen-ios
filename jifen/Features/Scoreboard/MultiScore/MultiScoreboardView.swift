@@ -650,7 +650,7 @@ struct MultiScoreboardView: View {
                         .font(.system(size: ScoreboardConstants.buttonIconSize))
                         .foregroundColor(.white)
                         .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                        .background(Circle().fill(Color.black.opacity(0.25)))
+                        .background(Circle().fill(appearance.palette.chrome))
                 }
                 .modifier(ScoreboardBackButtonAccessibility(isBack: true))
                 .padding(.leading, ScoreboardConstants.buttonPadding)
@@ -666,7 +666,7 @@ struct MultiScoreboardView: View {
                         .font(.system(size: ScoreboardConstants.buttonIconSize))
                         .foregroundColor(.white)
                         .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                        .background(Circle().fill(Color.black.opacity(0.25)))
+                        .background(Circle().fill(appearance.palette.chrome))
                 }
                 .accessibilityIdentifier("scoreboard_menu_button")
                 .padding(.trailing, ScoreboardConstants.buttonPadding)

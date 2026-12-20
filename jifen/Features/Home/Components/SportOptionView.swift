@@ -25,7 +25,7 @@ struct SportOptionView: View {
                         .multilineTextAlignment(.center)
                         .minimumScaleFactor(0.7)
                 }
-                .padding(.horizontal, 4)
+                .padding(.horizontal, Theme.xs)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .aspectRatio(1, contentMode: .fit)

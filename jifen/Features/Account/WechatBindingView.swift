@@ -21,7 +21,7 @@ struct WechatBindingPromptSheet: View {
                 Text(bindingText("upgrade_title").replacingOccurrences(of: "，", with: "，\n"))
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(Theme.textPrimary)
-                    .padding(.top, 16)
+                    .padding(.top, Theme.padding)
                     .accessibilityIdentifier("wechat_binding_prompt_title")
                 Text(bindingText("upgrade_body"))
                     .font(.system(size: bodySize))
@@ -46,15 +46,15 @@ struct WechatBindingPromptSheet: View {
                         .background(Theme.dialogControlBackground, in: Capsule())
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 16)
+                .padding(.top, Theme.padding)
                 .accessibilityIdentifier("wechat_binding_prompt_later")
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: 440)
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 24)
+            .padding(.horizontal, Theme.lg)
             .padding(.top, 28)
-            .padding(.bottom, 16)
+            .padding(.bottom, Theme.padding)
         }
         .scrollBounceBehavior(.basedOnSize)
         .presentationDetents([.height(400), .large])
@@ -448,7 +448,7 @@ struct WechatBindingSheet: View {
                 Text(bindingText("master_title")).font(.headline)
                 Text(bindingText("master_detail")).font(.footnote).foregroundStyle(.secondary)
             }
-            .padding(.top, 4)
+            .padding(.top, Theme.xs)
             if let accounts = model.accounts {
                 Button { model.masterUserID = accounts.current.id } label: {
                     accountCard(accounts.current, selected: model.masterUserID == accounts.current.id)
@@ -490,7 +490,7 @@ struct WechatBindingSheet: View {
                 Image(systemName: "checkmark.circle.fill").font(.system(size: 48)).foregroundStyle(Theme.accentForeground)
                 Text(bindingText("success_title")).font(.title2.bold())
                 Text(bindingText("success_body")).font(.subheadline).foregroundStyle(.secondary)
-            }.frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.vertical, 16)
+            }.frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.vertical, Theme.padding)
             VStack(spacing: 0) {
                 fact("retained_account", session.user?.uid ?? session.user?.id ?? "—")
                 fact("login_after", AccountLoginMethodText.joined(session.wechatBindingStatus?.providers ?? []))

@@ -59,7 +59,7 @@ training, majong 后面加|
 | 五个主 Tab | 首页、记录、计分、计时、我的 | 同左 | 同左 | 顶层信息架构一致 | ☐ |
 | 二级页 TabBar | 二级页用 SwiftUI `.toolbar(.hidden, for: .tabBar)`；返回根页重新配置 UIKit TabBar | 仅五个根路由渲染 BottomBar，二级路由天然不渲染 | 根 Tabs/侧栏与 router 二级页分离 | iOS 的“返回时恢复显示”是必要的根容器兜底，不是要求每个记分板手工 hide/show；记分板只负责进入二级页，根容器负责恢复 | ☐ |
 | iOS 26 悬浮 TabBar | 明确固定 `.tabBar` 模式并设置 `tabBarMinimizeBehavior = .never` | 不适用 | 不适用 | 当前做法是为 iOS 26 悬浮 TabBar 保持显示；仍需在 SE 2 做横竖屏/键盘/快速退出运行回归 | ☐ |
-| 大屏布局 | iPad 仍为底部 TabBar | `screenWidthDp >= 1024` 切 NavigationRail | 平板横屏/2-in-1 切侧栏 | 属于待定设计差异，不能直接抄某端阈值 | ☐ |
+| 大屏布局 | iPad 仍为底部 TabBar | `screenWidthDp >= 1024` 切 NavigationRail | 平板横屏/2-in-1 切侧栏 | 属于待定设计差异，不能直接抄某端阈值；已并入 `TODO.md` P2「iPad 大屏导航是否切侧栏」（2026-12-20） | → TODO.md |
 | 二级页方向 | 手机计分板横屏；iPad 默认自然方向，可由设置强制横屏 | 平板默认自然方向并提示，可按开关强制 | 平板/2-in-1 默认自然方向并提示，可按开关强制 | 当前策略原则上对齐；发布前需覆盖手机、矮屏、平板、分屏/折叠状态 | ☐ |
 
 ### 导航结论

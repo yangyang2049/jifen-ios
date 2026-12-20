@@ -199,7 +199,7 @@ struct AvatarCropView: View {
             .disabled(isBusy)
             .accessibilityIdentifier("profile_avatar_crop_confirm")
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Theme.lg)
         .padding(.top, 12)
         .padding(.bottom, 20)
     }

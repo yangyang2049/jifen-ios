@@ -135,7 +135,7 @@ struct SportsSetupMatchFeaturesSection: View {
                                             .font(.system(size: 15))
                                             .foregroundStyle(Theme.textPrimary)
                                             .tint(Theme.primary)
-                                            .padding(16)
+                                            .padding(Theme.padding)
                                             .accessibilityIdentifier("setup_announce_server_toggle")
                                         Rectangle()
                                             .fill(Theme.divider)
@@ -146,7 +146,7 @@ struct SportsSetupMatchFeaturesSection: View {
                                             .font(.system(size: 12))
                                             .foregroundStyle(Theme.textSecondary)
                                             .frame(maxWidth: .infinity, alignment: .leading)
-                                            .padding(.horizontal, 16)
+                                            .padding(.horizontal, Theme.padding)
                                             .padding(.top, 10)
                                         voiceLanguageRow(
                                             code: "zh-CN",
@@ -169,7 +169,7 @@ struct SportsSetupMatchFeaturesSection: View {
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                             .padding(10)
                                             .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
-                                            .padding(.horizontal, 16)
+                                            .padding(.horizontal, Theme.padding)
                                             .padding(.top, 10)
                                             .padding(.bottom, 14)
                                         }
@@ -210,7 +210,7 @@ struct SportsSetupMatchFeaturesSection: View {
                         .foregroundStyle(Theme.accentForeground)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.padding)
             .padding(.vertical, 11)
             .contentShape(Rectangle())
         }

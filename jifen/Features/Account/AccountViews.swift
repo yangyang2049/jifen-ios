@@ -190,7 +190,7 @@ private struct AccountLoginView: View {
                     Text(error).font(.footnote).foregroundStyle(Theme.destructiveText).multilineTextAlignment(.center)
                 }
             }
-            .padding(24)
+            .padding(Theme.lg)
             // 整栏宽度按 Apple 登录按钮的内部上限收口，同级按钮与输入框一起等宽
             // （和账号密码登录页同一顺序：先内边距再限宽，两页正文宽度才一致）。
             .frame(maxWidth: Theme.authContentMaxWidth)
@@ -346,7 +346,7 @@ private struct PasswordLoginView: View {
                     Text(error).font(.footnote).foregroundStyle(Theme.destructiveText).multilineTextAlignment(.center)
                 }
             }
-            .padding(24)
+            .padding(Theme.lg)
             // 整栏宽度按 Apple 登录按钮的内部上限收口，同级按钮与输入框一起等宽。
             .frame(maxWidth: Theme.authContentMaxWidth)
             .frame(maxWidth: .infinity)
@@ -453,7 +453,7 @@ private struct LoginAgreementBar: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, Theme.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -595,7 +595,7 @@ private struct AccountProfileView: View {
                 if WechatBindingPolicy.showsEntry(isAuthenticated: session.isAuthenticated,
                     language: Bundle.main.preferredLocalizations.first ?? "en", status: session.wechatBindingStatus) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(bindingText("section")).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+                        Text(bindingText("section")).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, Theme.xs)
                         // 已绑定后仅拦截点击，不整行 disabled：整行禁用会把左侧标签一起压灰。
                         ProfileInfoRow(label: bindingText("bind"),
                             value: bindingText(session.wechatBindingStatus?.wechat.bound == true ? "bound" : "unbound"),
@@ -606,11 +606,11 @@ private struct AccountProfileView: View {
                             .disabled(session.isWorking)
                             .background(Theme.appCardBackground, in: RoundedRectangle(cornerRadius: 20))
                             .accessibilityIdentifier("profile_bind_wechat")
-                        Text(bindingText("entry_detail")).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+                        Text(bindingText("entry_detail")).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, Theme.xs)
                     }
                 }
             }
-            .padding(16)
+            .padding(Theme.padding)
             .frame(maxWidth: Theme.meTabContentMaxWidth)
             .expandedPhonePageContent(existingHorizontalInset: Theme.pageHorizontalInset)
             .frame(maxWidth: .infinity)
@@ -663,7 +663,7 @@ private struct AccountProfileView: View {
                     Text(toastMessage)
                         .font(.system(size: 14))
                         .foregroundColor(.white)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, Theme.padding)
                         .padding(.vertical, 10)
                         .background(Capsule().fill(Color.black.opacity(0.75)))
                         .padding(.bottom, 48)
@@ -831,9 +831,9 @@ struct AccountDeletionView: View {
                         }
 
                         applyButton
-                            .padding(.top, 4)
+                            .padding(.top, Theme.xs)
                     }
-                    .padding(16)
+                    .padding(Theme.padding)
                     .frame(maxWidth: Theme.meTabContentMaxWidth)
                     .expandedPhonePageContent(existingHorizontalInset: Theme.pageHorizontalInset)
                     .frame(maxWidth: .infinity)
@@ -846,7 +846,7 @@ struct AccountDeletionView: View {
                     Text(toastMessage)
                         .font(.system(size: 14))
                         .foregroundColor(.white)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, Theme.padding)
                         .padding(.vertical, 10)
                         .background(Capsule().fill(Color.black.opacity(0.75)))
                         .padding(.bottom, 48)
@@ -954,7 +954,7 @@ struct AccountDeletionView: View {
             .foregroundColor(Theme.textPrimary)
             .lineSpacing(5)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.padding)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
@@ -1376,7 +1376,7 @@ private struct ProfileInfoRow: View {
                     .frame(width: 18)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.padding)
         .padding(.vertical, 12)
         .frame(minHeight: 54)
         .frame(maxWidth: .infinity)
@@ -1410,7 +1410,7 @@ private struct ProfileNicknameRow: View {
                     .frame(width: 18)
                     .opacity(showEdit ? 1 : 0)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.padding)
             .padding(.vertical, 12)
             .frame(minHeight: 54)
             .frame(maxWidth: .infinity)
@@ -1462,13 +1462,13 @@ private struct NicknameEditDialog: View {
                         .font(.system(size: 13))
                         .foregroundColor(Theme.destructiveText)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 8)
+                        .padding(.top, Theme.sm)
                 }
 
                 Spacer()
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 8)
+            .padding(.horizontal, Theme.lg)
+            .padding(.top, Theme.sm)
             .frame(maxWidth: 400)
             .navigationTitle(NSLocalizedString("me_profile_nickname_edit_title", value: "修改昵称", comment: ""))
             .navigationBarTitleDisplayMode(.inline)

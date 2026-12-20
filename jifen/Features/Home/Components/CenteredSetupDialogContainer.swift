@@ -231,7 +231,7 @@ struct CenteredSetupDialogContainer<Content: View>: View {
                     .shadow(color: .black.opacity(0.28), radius: 28, y: 12)
                     .contentShape(Rectangle())
                     .onTapGesture { }
-                    .padding(.vertical, 24)
+                    .padding(.vertical, Theme.lg)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

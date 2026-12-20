@@ -178,7 +178,7 @@ struct QRLoginApprovalView: View {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .fill(Theme.appCardBackground)
                 )
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.padding)
                 .padding(.top, 12)
             }
         }
@@ -196,7 +196,7 @@ struct QRLoginApprovalView: View {
             Text(NSLocalizedString("qr_login_confirm_subtitle", value: "以下设备请求登录你的计分器账号", comment: ""))
                 .font(.system(size: 15))
                 .foregroundStyle(Theme.textSecondary)
-                .padding(.top, 8)
+                .padding(.top, Theme.sm)
             deviceCard(scanResponse, fallbackPlatform: fallbackPlatform)
                 .padding(.top, 22)
             Spacer()
@@ -231,8 +231,8 @@ struct QRLoginApprovalView: View {
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.top, 14)
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 16)
+        .padding(.horizontal, Theme.lg)
+        .padding(.bottom, Theme.padding)
         .expandedPhonePageContent(existingHorizontalInset: 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -272,7 +272,7 @@ struct QRLoginApprovalView: View {
                 .font(.system(size: 20))
                 .foregroundStyle(Color(hex: "22C55E"))
         }
-        .padding(16)
+        .padding(Theme.padding)
         .frame(maxWidth: .infinity)
         .background(Theme.appCardBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }

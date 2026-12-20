@@ -28,12 +28,14 @@
 - **多人板文案改安卓口径**：比分清零 / 结算记分 / 结束记分，UNO 保持原共用文案；`scoreboard_usage_hint_multi_scoreboard` 同步改为分页口径（三套语言）。
 
 ### Changed
+- **设计令牌守门与同值迁移（2026-12-20，内部）**：新增 `scripts/theme_tokens.py`（`audit` / `baseline` / `migrate` / `undo`）与 `scripts/theme_token_baseline.json`，基线棘轮禁止新增裸 padding、Theme 外裸 `Color(hex:)` 与写死 chrome 黑底；首批将 Core/Components、Home、Records、Feedback、Membership、Account 共 36 个文件 180 处等值 padding（4/8/16/24）替换为 `Theme.xs` / `Theme.sm` / `Theme.padding` / `Theme.lg`，裸 padding 1075→895，视觉零变化。
 - **篮球时长仅限赛前设置**：按用户确认的规则，移除误加的计分板内“修改时长”入口、弹窗和专用修改方法；赛前/预约的每节与加时时长配置保留，正常暂停、重置时钟及历史配置兼容保留。
 - **多人计分手势（本端有意差异）**：分页时保留格内上滑加 1 / 下滑减 1，翻页只用水平滑动与底部圆点箭头；分页模式关闭整页左滑撤销（撤销改由菜单提供），3～9 人单页保留原左滑撤销。安卓 3.4 分页模式是关闭格内滑动的，本端按用户要求保留。
 - **多人结果区滚动**：`GameOverDialog` 多人结果超过可视上限时内部滚动，50 人不再撑破弹窗（竖屏同样生效）。
 - **本地化键集补齐**：其余 44 个已提升语言以英文源文案临时回填本轮与上一轮共 32 个键，运行时行为与此前 `value:` 兜底一致，正式翻译仍待既有审校流程。
 
 ### Fixed
+- **计分板 chrome 圆钮在浅色/白底主题下几乎不可见（2026-12-20）**：Rally / Basketball / ShotTraining / NineBallChase / Doudizhu / MultiScoreboard / Tennis 的返回、菜单、编辑、加号、确认等圆形按钮原先写死 `Color.black.opacity(0.25/0.35)`，在 `wrb` 白底主题下对比度极低；现统一改用 `appearance.palette.chrome`（白底主题为 `black 0.72`）。其余 11 处同值写法均为遮罩、徽标、阴影、信号底色等非 chrome 用途，保持不变。iPhone SE2 真机 `wrb` 主题截图验证通过。
 - **足球终场后比赛钟继续走（2026-11-23）**：`FootballViewModel.endGame()` 现在会 `clockSession.pause()`，记分板的 1 秒 tick 在 `gameFinished` 后直接返回。此前终场只弹窗+存盘，比赛钟仍在 `checkClockExpiry()` 里刷新，导致随后（切后台/退出）保存的记录 `elapsedSeconds` 比终场时刻更长、`duration` 也随墙钟继续增长。与鸿蒙 `FootballScoreViewModel` 的 `gameFinished` 门控一致。
 - **多人计分的折叠/大窗安全区**：按扣除顶部安全区的可用高度选择网格，并让首行与后续行共享相同的内容高度，避免竖向内屏首行比分被压至不可读字号；Duo 原生复现、分页/字号及真实开合回归通过。
 - **3.4.1 发版前检查**：修复 10 人 UNO 被多人分页误影响而拆页、无法左滑撤销的问题；修复编辑/复制篮球预约时选择“项目默认”仍恢复旧锁定计时配置的问题；投屏席位号随文字配色适应浅色背景。同步更新多人 50 人与匹克球自定义目标分的旧回归断言。

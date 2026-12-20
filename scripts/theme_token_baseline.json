@@ -1,0 +1,657 @@
+{
+  "jifen/Core/CloudSync/NativeSpecialtyRoomCatalog.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 5
+  },
+  "jifen/Core/Components/AvatarVIPBadge.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 2,
+    "raw_padding": 0
+  },
+  "jifen/Core/Components/CustomDialogs.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 1,
+    "raw_padding": 3
+  },
+  "jifen/Core/Components/MediaVolumeHint.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Core/Components/ReportSheet.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Account/AccountViews.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 2,
+    "raw_padding": 24
+  },
+  "jifen/Features/Account/AvatarCropView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 6
+  },
+  "jifen/Features/Account/QRLoginApprovalView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 1,
+    "raw_padding": 5
+  },
+  "jifen/Features/Account/WechatBindingView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 12
+  },
+  "jifen/Features/Activity/RecentActivityPage.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 2
+  },
+  "jifen/Features/Display/CastConnectionView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 7
+  },
+  "jifen/Features/Display/CloudSyncEntryView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 5,
+    "raw_padding": 14
+  },
+  "jifen/Features/Display/CoScoringRoomViews.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 15,
+    "raw_padding": 43
+  },
+  "jifen/Features/Display/DisplayConnectionIntroCard.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Display/RemoteDisplayView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 5,
+    "raw_padding": 12
+  },
+  "jifen/Features/Display/ScoreboardExternalDisplayView.swift": {
+    "hardcoded_chrome": 1,
+    "raw_hex_color": 6,
+    "raw_padding": 14
+  },
+  "jifen/Features/Feedback/FeedbackViews.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 6,
+    "raw_padding": 38
+  },
+  "jifen/Features/Groups/GroupBilliardsEntryViews.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 2
+  },
+  "jifen/Features/Groups/GroupBilliardsViews.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 5
+  },
+  "jifen/Features/Groups/GroupDetailView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 9
+  },
+  "jifen/Features/Groups/GroupEvidenceReportSheet.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Groups/GroupQRViews.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Groups/GroupSupportViews.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 2
+  },
+  "jifen/Features/Groups/GroupViews.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 4
+  },
+  "jifen/Features/Home/Components/AppShareInviteOverlay.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 4
+  },
+  "jifen/Features/Home/Components/CommonDataSectionView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 1,
+    "raw_padding": 1
+  },
+  "jifen/Features/Home/Components/EightBallRulesHelpView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Home/Components/HomeFeatureShortcuts.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 13,
+    "raw_padding": 1
+  },
+  "jifen/Features/Home/Components/HomeHeaderView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 3
+  },
+  "jifen/Features/Home/Components/MultiScoreSetupControls.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 4
+  },
+  "jifen/Features/Home/Components/NewGameDialogView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Home/Components/NineBallPenaltySettingsView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 8
+  },
+  "jifen/Features/Home/Components/NineBallRulesView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 4
+  },
+  "jifen/Features/Home/Components/NineBallSetupDialogView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 1,
+    "raw_padding": 7
+  },
+  "jifen/Features/Home/Components/ProToolsSectionView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Home/Components/QuickStartEditView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 1,
+    "raw_padding": 4
+  },
+  "jifen/Features/Home/Components/QuickStartGridView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 4,
+    "raw_padding": 2
+  },
+  "jifen/Features/Home/Components/RecentRecordsSectionView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 3
+  },
+  "jifen/Features/Home/Components/SportsSetupCommonNameViews.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Home/Components/SportsSetupDialogView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 4
+  },
+  "jifen/Features/Home/Components/SportsSetupMatchFeatures.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 7
+  },
+  "jifen/Features/Home/Components/SportsSetupParticipantSection.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Home/Components/SportsSetupSettingsSection.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 3
+  },
+  "jifen/Features/Home/Components/UnfinishedGameBarView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 3
+  },
+  "jifen/Features/Home/Components/WatchLinkIntroSheet.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 3,
+    "raw_padding": 4
+  },
+  "jifen/Features/Home/HomeTab.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 5
+  },
+  "jifen/Features/Identity/ParticipantIdentityViews.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 8
+  },
+  "jifen/Features/Me/CommonNamesManagementView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 13
+  },
+  "jifen/Features/Me/CommonPlacesManagementView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 12
+  },
+  "jifen/Features/Me/SettingsView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 9
+  },
+  "jifen/Features/Me/WatchLinkSettingsView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 4
+  },
+  "jifen/Features/Membership/MembershipView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 24
+  },
+  "jifen/Features/Membership/NewYearOfferSheet.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 11
+  },
+  "jifen/Features/Onboarding/FirstRunFlow.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 4
+  },
+  "jifen/Features/Onboarding/FirstRunPolicy.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Onboarding/FirstRunPractice.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 3
+  },
+  "jifen/Features/Records/NineBallChaseRecordViews.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 16,
+    "raw_padding": 11
+  },
+  "jifen/Features/Records/RecordNotesCard.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 13
+  },
+  "jifen/Features/Records/RecordSegmentOverview.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Records/RecordsTab.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Records/ScoreboardRecordDetailPage.swift": {
+    "hardcoded_chrome": 1,
+    "raw_hex_color": 0,
+    "raw_padding": 28
+  },
+  "jifen/Features/Records/ThreePoolRecordDetailSection.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 3,
+    "raw_padding": 10
+  },
+  "jifen/Features/Scan/QRScanSheet.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 3
+  },
+  "jifen/Features/Schedule/CreateBookingPage.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 2
+  },
+  "jifen/Features/Schedule/SchedulePage.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 6
+  },
+  "jifen/Features/Scoreboard/Cards/CardSeriesSupport.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 10
+  },
+  "jifen/Features/Scoreboard/Cards/Doudizhu/DoudizhuScoreboardView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 2
+  },
+  "jifen/Features/Scoreboard/Cards/Guandan/GuandanScoreboardView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Scoreboard/Cards/Shengji/ShengjiScoreboardView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 2
+  },
+  "jifen/Features/Scoreboard/MultiScore/MultiScoreboardStyle.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Scoreboard/MultiScore/MultiScoreboardView.swift": {
+    "hardcoded_chrome": 1,
+    "raw_hex_color": 0,
+    "raw_padding": 9
+  },
+  "jifen/Features/Scoreboard/MultiScore/UnoSeriesSupport.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Scoreboard/ScoreboardTab.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Scoreboard/Shared/GameOverDialog.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 3,
+    "raw_padding": 2
+  },
+  "jifen/Features/Scoreboard/Shared/MenuDialog.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 2,
+    "raw_padding": 4
+  },
+  "jifen/Features/Scoreboard/Shared/ScoreCustomAdjustPanel.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 2,
+    "raw_padding": 4
+  },
+  "jifen/Features/Scoreboard/Shared/ScoreboardAppearance.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 6,
+    "raw_padding": 8
+  },
+  "jifen/Features/Scoreboard/Shared/ScoreboardConstants.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 2,
+    "raw_padding": 0
+  },
+  "jifen/Features/Scoreboard/Shared/ScoreboardKeyPointBadge.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 3,
+    "raw_padding": 0
+  },
+  "jifen/Features/Scoreboard/Shared/ScoreboardLaunchView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 3
+  },
+  "jifen/Features/Scoreboard/Shared/ScoreboardPhotoTheme.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 2,
+    "raw_padding": 8
+  },
+  "jifen/Features/Scoreboard/Shared/ScoreboardStyleEditOverlay.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 26,
+    "raw_padding": 23
+  },
+  "jifen/Features/Scoreboard/Shared/ScoreboardTemplate.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 1,
+    "raw_padding": 8
+  },
+  "jifen/Features/Scoreboard/Shared/ScreenshotSaveCoordinator.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 7
+  },
+  "jifen/Features/Scoreboard/Shared/ServeTriangleIndicator.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 2,
+    "raw_padding": 0
+  },
+  "jifen/Features/Scoreboard/Shared/ThemeFreeBadge.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 1,
+    "raw_padding": 0
+  },
+  "jifen/Features/Scoreboard/Shared/TwoSideScoreboardScaffold.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 4
+  },
+  "jifen/Features/Scoreboard/SimpleScore/SimpleScoreboardView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Scoreboard/Sports/Archery/ArcheryScoreboardView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 5,
+    "raw_padding": 11
+  },
+  "jifen/Features/Scoreboard/Sports/Badminton/BadmintonOpeningCourtDialog.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 20,
+    "raw_padding": 13
+  },
+  "jifen/Features/Scoreboard/Sports/Basketball/BasketballScoreboardView.swift": {
+    "hardcoded_chrome": 1,
+    "raw_hex_color": 12,
+    "raw_padding": 12
+  },
+  "jifen/Features/Scoreboard/Sports/Basketball/ShotTrainingScoreboardView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 1,
+    "raw_padding": 2
+  },
+  "jifen/Features/Scoreboard/Sports/Billiards/BilliardsScoreboardView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 2,
+    "raw_padding": 0
+  },
+  "jifen/Features/Scoreboard/Sports/Billiards/EightBallScoreboardView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Scoreboard/Sports/Billiards/MatchTitleTrialViews.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 4,
+    "raw_padding": 2
+  },
+  "jifen/Features/Scoreboard/Sports/Billiards/NineBallChaseScoreboardView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 18,
+    "raw_padding": 20
+  },
+  "jifen/Features/Scoreboard/Sports/Billiards/NineBallPenaltyPanelView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 19,
+    "raw_padding": 8
+  },
+  "jifen/Features/Scoreboard/Sports/Billiards/NineBallShotBoardView.swift": {
+    "hardcoded_chrome": 1,
+    "raw_hex_color": 21,
+    "raw_padding": 12
+  },
+  "jifen/Features/Scoreboard/Sports/Billiards/NineBallShotPanelView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 16,
+    "raw_padding": 31
+  },
+  "jifen/Features/Scoreboard/Sports/Billiards/SnookerScoreboardView.swift": {
+    "hardcoded_chrome": 1,
+    "raw_hex_color": 10,
+    "raw_padding": 11
+  },
+  "jifen/Features/Scoreboard/Sports/Billiards/ThreePoolBoardView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 37,
+    "raw_padding": 5
+  },
+  "jifen/Features/Scoreboard/Sports/Billiards/ThreePoolPanels.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 2,
+    "raw_padding": 26
+  },
+  "jifen/Features/Scoreboard/Sports/Billiards/ThreePoolPopups.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 5,
+    "raw_padding": 19
+  },
+  "jifen/Features/Scoreboard/Sports/Billiards/ThreePoolScoreboardView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 7
+  },
+  "jifen/Features/Scoreboard/Sports/Boxing/BoxingScoreboardView.swift": {
+    "hardcoded_chrome": 1,
+    "raw_hex_color": 2,
+    "raw_padding": 6
+  },
+  "jifen/Features/Scoreboard/Sports/Football/FootballScoreboardView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 13,
+    "raw_padding": 16
+  },
+  "jifen/Features/Scoreboard/Sports/Rally/RallyScoreboardView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 1,
+    "raw_padding": 14
+  },
+  "jifen/Features/Scoreboard/Sports/Rally/TableTennisCardsDialog.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 1,
+    "raw_padding": 2
+  },
+  "jifen/Features/Scoreboard/Sports/Tennis/TennisScoreboardView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 1,
+    "raw_padding": 3
+  },
+  "jifen/Features/Scoreboard/UsageHintAnimation/ClockHintBoards.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 5,
+    "raw_padding": 0
+  },
+  "jifen/Features/Scoreboard/UsageHintAnimation/HintAnimationPlayerView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 9,
+    "raw_padding": 7
+  },
+  "jifen/Features/Scoreboard/UsageHintAnimation/ScoreboardUsageHintAnimatedDialog.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Shared/InAppWebLink.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 2
+  },
+  "jifen/Features/Timer/CubeTimerView.swift": {
+    "hardcoded_chrome": 1,
+    "raw_hex_color": 3,
+    "raw_padding": 11
+  },
+  "jifen/Features/Timer/DualPlayerTimerView.swift": {
+    "hardcoded_chrome": 3,
+    "raw_hex_color": 13,
+    "raw_padding": 7
+  },
+  "jifen/Features/Timer/DualTimerSetupView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 5
+  },
+  "jifen/Features/Timer/TimeoutCountdownView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 11
+  },
+  "jifen/Features/Timer/TimerTab.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 1
+  },
+  "jifen/Features/Tools/AACalculatorView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 8,
+    "raw_padding": 11
+  },
+  "jifen/Features/Tools/DateTimeToolView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 10,
+    "raw_padding": 4
+  },
+  "jifen/Features/Tools/DiceToolView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 5
+  },
+  "jifen/Features/Tools/FlipCoinView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 3,
+    "raw_padding": 7
+  },
+  "jifen/Features/Tools/FullscreenBarrageView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 16,
+    "raw_padding": 12
+  },
+  "jifen/Features/Tools/PointsTable/PointsTableView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 2,
+    "raw_padding": 13
+  },
+  "jifen/Features/Tools/RandomTeamPairing.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 12,
+    "raw_padding": 0
+  },
+  "jifen/Features/Tools/RandomTeamPairingPanel.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 2
+  },
+  "jifen/Features/Tools/RandomTeamView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 6,
+    "raw_padding": 2
+  },
+  "jifen/Features/Tools/RedYellowCardView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 4,
+    "raw_padding": 3
+  },
+  "jifen/Features/Tools/StopwatchView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 9
+  },
+  "jifen/Features/Tools/TenSecondChallengeView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 4,
+    "raw_padding": 7
+  },
+  "jifen/Features/Tools/WhistleToolView.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 0,
+    "raw_padding": 7
+  }
+}

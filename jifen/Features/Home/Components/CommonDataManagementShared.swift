@@ -49,7 +49,7 @@ struct CommonDataCategoryChip: View {
                 .font(.system(size: Theme.fontBody2, weight: selected ? .semibold : .medium))
                 .foregroundColor(selected ? Theme.textOnPrimary : Theme.textPrimary)
                 .padding(.horizontal, Theme.cardPadding)
-                .padding(.vertical, 8)
+                .padding(.vertical, Theme.sm)
                 .background(selected ? Theme.accentColor : Theme.surface)
                 .overlay(
                     RoundedRectangle(cornerRadius: 16)

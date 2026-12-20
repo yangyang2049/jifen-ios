@@ -718,7 +718,7 @@ struct NineBallChaseRecordSectionView: View {
                     }
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
-                    .padding(.vertical, 4)
+                    .padding(.vertical, Theme.xs)
                     Divider()
                     ForEach(rack.events) { event in
                         shotRow(event, rack: rack)
@@ -791,7 +791,7 @@ struct NineBallChaseRecordSectionView: View {
                     .accessibilityLabel("\(number) \(hit.map { name($0.actor) } ?? "")")
                 }
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, Theme.xs)
         }
     }
 

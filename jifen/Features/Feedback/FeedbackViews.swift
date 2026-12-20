@@ -154,7 +154,7 @@ private struct FeedbackTypeChipView: View {
         Text(type.title)
             .font(.system(size: 11, weight: .medium))
             .foregroundColor(Theme.actionForeground(on: feedbackTypeColor(type)))
-            .padding(.horizontal, 8)
+            .padding(.horizontal, Theme.sm)
             .padding(.vertical, 2)
             .background(RoundedRectangle(cornerRadius: 4).fill(feedbackTypeColor(type)))
     }
@@ -168,7 +168,7 @@ private struct FeedbackPlatformChipView: View {
         Text(feedbackPlatformLabel(platform))
             .font(.system(size: 11, weight: .medium))
             .foregroundColor(Theme.textSecondary)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, Theme.sm)
             .padding(.vertical, 2)
             .background(RoundedRectangle(cornerRadius: 4).fill(Theme.textSecondary.opacity(0.12)))
     }
@@ -208,7 +208,7 @@ private struct FeedbackModerationNotice: View {
                 }
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .padding(.vertical, Theme.sm)
             .background(RoundedRectangle(cornerRadius: 8).fill(Theme.moderationNoticeBackground))
         }
     }
@@ -256,8 +256,8 @@ private struct FeedbackStatusStampView: View {
         Text(feedbackStampLabel(status))
             .font(.system(size: 12, weight: .bold))
             .foregroundColor(Theme.positiveText)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+            .padding(.horizontal, Theme.sm)
+            .padding(.vertical, Theme.xs)
             .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(Theme.positiveText, lineWidth: 2))
             .rotationEffect(.degrees(12))
     }
@@ -281,7 +281,7 @@ private struct FeedbackErrorStateView: View {
                 .foregroundColor(Theme.textSecondary)
                 .multilineTextAlignment(.center)
                 .lineSpacing(4)
-                .padding(.top, 8)
+                .padding(.top, Theme.sm)
             Button(action: retry) {
                 Text(NSLocalizedString("feedback_reload", value: "重新加载", comment: ""))
                     .font(.system(size: 15, weight: .semibold))
@@ -376,8 +376,8 @@ struct FeedbackListView: View {
                                 loadMoreRow
                             }
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 16)
+                        .padding(.horizontal, Theme.padding)
+                        .padding(.bottom, Theme.padding)
                     }
                 }
                 .refreshable { await load(reset: true) }
@@ -463,12 +463,12 @@ struct FeedbackListView: View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundColor(Theme.textSecondary)
                 }
-                .padding(.leading, 8)
+                .padding(.leading, Theme.sm)
                 .frame(height: 32)
                 .contentShape(Rectangle())
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.padding)
         .frame(height: 40)
         .padding(.top, 12)
         .onChange(of: filterType) { _, _ in
@@ -547,7 +547,7 @@ private struct FeedbackListCard: View {
         VStack(alignment: .leading, spacing: 0) {
             if item.isOfficial == true || item.isPinned == true {
                 FeedbackPostBadges(item: item)
-                    .padding(.bottom, 8)
+                    .padding(.bottom, Theme.sm)
             }
             Text(item.title)
                 .font(.system(size: 16, weight: .bold))
@@ -761,8 +761,8 @@ struct FeedbackDetailView: View {
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.destructiveText)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
+                        .padding(.horizontal, Theme.padding)
+                        .padding(.vertical, Theme.sm)
                 }
                 commentsSection(comments)
             }
@@ -807,7 +807,7 @@ struct FeedbackDetailView: View {
                 Text(item.title)
                     .font(.system(size: 20, weight: .bold))
                     .foregroundColor(Theme.textPrimary)
-                    .padding(.top, 16)
+                    .padding(.top, Theme.padding)
 
                 FeedbackLinkifiedText(content: item.content) { url in
                     openFeedbackURL(url, authoredByCurrentUser: isAuthor)
@@ -832,7 +832,7 @@ struct FeedbackDetailView: View {
                         .font(.system(size: 12))
                         .foregroundColor(Theme.actionForeground(on: feedbackStatusColor(item.statusValue)))
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
+                        .padding(.vertical, Theme.xs)
                         .background(RoundedRectangle(cornerRadius: 6).fill(feedbackStatusColor(item.statusValue)))
                         .padding(.top, 12)
                 }
@@ -869,14 +869,14 @@ struct FeedbackDetailView: View {
                             .foregroundColor(Theme.textSecondary)
                     }
                 }
-                .padding(.top, 16)
+                .padding(.top, Theme.padding)
             }
-            .padding(16)
+            .padding(Theme.padding)
 
             if showsFeedbackStamp(item.statusValue) {
                 FeedbackStatusStampView(status: item.statusValue)
-                    .padding(.top, 16)
-                    .padding(.trailing, 16)
+                    .padding(.top, Theme.padding)
+                    .padding(.trailing, Theme.padding)
             }
         }
         .padding(.top, 12)
@@ -935,9 +935,9 @@ struct FeedbackDetailView: View {
                 )
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 24)
+        .padding(.horizontal, Theme.padding)
+        .padding(.top, Theme.sm)
+        .padding(.bottom, Theme.lg)
     }
 
     /// 底部评论输入条：胶囊输入框 + 发送按钮（有内容变绿，对齐安卓）。
@@ -969,9 +969,9 @@ struct FeedbackDetailView: View {
             .buttonStyle(.plain)
             .disabled(!canSendComment)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.padding)
         .padding(.top, 12)
-        .padding(.bottom, 16)
+        .padding(.bottom, Theme.padding)
         .background(Theme.backgroundColor)
     }
 
@@ -1091,7 +1091,7 @@ private struct FeedbackCommentRow: View {
                     .foregroundColor(Theme.textPrimary)
                     .lineSpacing(6)
                     .textSelection(.enabled)
-                    .padding(.top, 4)
+                    .padding(.top, Theme.xs)
                 FeedbackModerationNotice(
                     label: comment.visibilityLabel,
                     reason: comment.moderationReviewReason
@@ -1238,7 +1238,7 @@ private struct CreateFeedbackView: View {
                     imageSection
                     guideSection
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.padding)
                 .padding(.top, 12)
                 .padding(.bottom, 32)
                 .frame(maxWidth: Theme.focusedContentMaxWidth)
@@ -1356,7 +1356,7 @@ private struct CreateFeedbackView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.top, 24)
+        .padding(.top, Theme.lg)
     }
 
     /// 添加图片区：72 方块网格 + 右上角删除（对齐安卓 FlowRow 布局）。
@@ -1396,9 +1396,9 @@ private struct CreateFeedbackView: View {
                         }
                 }
             }
-            .padding(.top, 8)
+            .padding(.top, Theme.sm)
         }
-        .padding(.top, 24)
+        .padding(.top, Theme.lg)
     }
 
     /// 发布须知（对齐安卓：📝 标题 + 要点文案）。
@@ -1415,9 +1415,9 @@ private struct CreateFeedbackView: View {
             .font(.system(size: 13))
             .foregroundColor(Theme.textSecondary)
             .lineSpacing(7)
-            .padding(.top, 8)
+            .padding(.top, Theme.sm)
         }
-        .padding(.top, 24)
+        .padding(.top, Theme.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

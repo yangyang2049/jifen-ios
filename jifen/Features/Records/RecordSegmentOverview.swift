@@ -308,7 +308,7 @@ struct RecordSegmentOverview: View {
                     .frame(minHeight: 36)
             }
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, Theme.sm)
         .padding(.vertical, 5)
         .background(Theme.backgroundColor, in: RoundedRectangle(cornerRadius: 10))
         .accessibilityIdentifier("record_segment_scores")
@@ -339,7 +339,7 @@ struct RecordSegmentOverview: View {
                 }
                 emptyColumns(after: scores, withShootOff: withShootOff)
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, Theme.xs)
             Divider()
             scoreRow(team1, team: .team1, scores: scores, shootOff: withShootOff ? shootOff : nil)
             Divider()
@@ -353,7 +353,7 @@ struct RecordSegmentOverview: View {
             Text(name)
                 .font(.caption)
                 .lineLimit(2)
-                .padding(.trailing, 4)
+                .padding(.trailing, Theme.xs)
                 .frame(width: 62, alignment: .leading)
             ForEach(scores) { score in
                 cell(score, team: team)
@@ -363,7 +363,7 @@ struct RecordSegmentOverview: View {
             }
             emptyColumns(after: scores, withShootOff: shootOff != nil)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Theme.xs)
     }
 
     @ViewBuilder

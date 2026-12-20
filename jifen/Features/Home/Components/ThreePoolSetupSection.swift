@@ -456,7 +456,7 @@ private struct ClearanceStepperRow: View {
                 .accessibilityLabel("\(label) +")
                 .accessibilityIdentifier("\(identifier)_plus")
             }
-            .padding(4)
+            .padding(Theme.xs)
             .background(Theme.dialogControlBackground)
             .clipShape(RoundedRectangle(cornerRadius: Theme.sm))
         }

@@ -47,7 +47,7 @@ struct AppShareInviteOverlay: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("app_share_invite_later")
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, Theme.lg)
             .padding(.top, 10)
             .padding(.bottom, 14)
             .frame(maxWidth: 420)

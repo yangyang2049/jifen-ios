@@ -462,7 +462,7 @@ struct NineBallChaseScoreboardView: View {
                     .font(.system(size: ScoreboardConstants.buttonIconSize))
                     .foregroundColor(.white)
                     .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                    .background(Circle().fill(Color.black.opacity(0.25)))
+                    .background(Circle().fill(appearance.palette.chrome))
             }
             .buttonStyle(.plain)
             .modifier(ScoreboardBackButtonAccessibility(isBack: true))
@@ -478,7 +478,7 @@ struct NineBallChaseScoreboardView: View {
                     .font(.system(size: ScoreboardConstants.buttonIconSize))
                     .foregroundColor(.white)
                     .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                    .background(Circle().fill(Color.black.opacity(0.25)))
+                    .background(Circle().fill(appearance.palette.chrome))
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("scoreboard_menu_button")

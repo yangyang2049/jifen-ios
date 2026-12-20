@@ -302,7 +302,7 @@ struct HomeTab: View {
                                 },
                                 onRooms: { showScoringRoom = true }
                             )
-                            .padding(.bottom, 8)
+                            .padding(.bottom, Theme.sm)
 
                             // Keep the sheet host alive when the Duo switches between Home layouts.
                             WeekendMembershipEntry(
@@ -1364,7 +1364,7 @@ struct HomeTab: View {
                 .accessibilityIdentifier("home_group_join")
             }
         }
-        .padding(16)
+        .padding(Theme.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.cardBackground, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityIdentifier("home_group_empty")
@@ -1397,7 +1397,7 @@ struct HomeTab: View {
                 }
                 Spacer()
                 Image(systemName: "chevron.right").foregroundStyle(.secondary)
-            }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(Theme.padding).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.cardBackground, in: RoundedRectangle(cornerRadius: 16))
         }.buttonStyle(.plain)
             .accessibilityIdentifier(group.map { "home_group_card_\($0.id)" } ?? "home_group_empty")
@@ -1542,7 +1542,7 @@ struct HomeTab: View {
                             .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                    .padding(.top, 4)
+                    .padding(.top, Theme.xs)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(Theme.cardPadding)

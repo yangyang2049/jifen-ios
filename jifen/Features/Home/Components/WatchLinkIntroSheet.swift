@@ -149,9 +149,9 @@ struct WatchLinkIntroSheet: View {
                 }
             }
             .frame(maxWidth: 400)
-            .padding(.horizontal, 24)
-            .padding(.top, 24)
-            .padding(.bottom, 8)
+            .padding(.horizontal, Theme.lg)
+            .padding(.top, Theme.lg)
+            .padding(.bottom, Theme.sm)
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)

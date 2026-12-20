@@ -99,7 +99,7 @@ struct RecordNotesSectionView: View {
                 )
             }
         }
-        .padding(.bottom, 8)
+        .padding(.bottom, Theme.sm)
         .background(Theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
@@ -114,9 +114,9 @@ struct RecordNotesSectionView: View {
                 .foregroundStyle(Theme.textPrimary)
             Spacer()
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 16)
-        .padding(.bottom, 4)
+        .padding(.horizontal, Theme.padding)
+        .padding(.top, Theme.padding)
+        .padding(.bottom, Theme.xs)
     }
 
     // MARK: - 动作（卡片）
@@ -290,10 +290,10 @@ struct RecordNoteSheet: View {
                 Text(toast)
                     .font(.subheadline)
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, Theme.padding)
                     .padding(.vertical, 10)
                     .background(Color.black.opacity(0.75), in: Capsule())
-                    .padding(.bottom, 24)
+                    .padding(.bottom, Theme.lg)
                     .task {
                         try? await Task.sleep(nanoseconds: 1_800_000_000)
                         self.toast = nil
@@ -332,7 +332,7 @@ struct RecordNoteSheet: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
-        .padding(.top, 8)
+        .padding(.top, Theme.sm)
         .padding(.bottom, 28)
         .navigationTitle(NSLocalizedString("record_note_title", value: "笔记", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
@@ -374,7 +374,7 @@ struct RecordNoteSheet: View {
             ))
             .focused($isTextEditorFocused)
             .scrollContentBackground(.hidden)
-            .padding(8)
+            .padding(Theme.sm)
             .frame(height: 176)
             .background(Theme.dialogControlBackground)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -384,14 +384,14 @@ struct RecordNoteSheet: View {
                         .font(.system(size: 15))
                         .foregroundStyle(Theme.textSecondary)
                         .padding(.horizontal, 13)
-                        .padding(.top, 16)
+                        .padding(.top, Theme.padding)
                         .allowsHitTesting(false)
                 }
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
-        .padding(.top, 8)
+        .padding(.top, Theme.sm)
         .padding(.bottom, 28)
         .navigationTitle(editTextTitle)
         .navigationBarTitleDisplayMode(.inline)
@@ -431,7 +431,7 @@ struct RecordNoteSheet: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
-        .padding(.top, 8)
+        .padding(.top, Theme.sm)
         .padding(.bottom, 28)
         .navigationTitle(textTitle)
         .navigationBarTitleDisplayMode(.inline)
@@ -496,7 +496,7 @@ struct RecordNoteSheet: View {
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 20)
-        .padding(.top, 8)
+        .padding(.top, Theme.sm)
         .padding(.bottom, 28)
         .navigationTitle(voiceTitle)
         .navigationBarTitleDisplayMode(.inline)
@@ -682,7 +682,7 @@ private struct TextNoteEntryView: View {
                     .contentShape(Rectangle())
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.padding)
         .padding(.top, 12)
         .padding(.bottom, 12)
         .contentShape(Rectangle())
@@ -747,8 +747,8 @@ private struct VoiceNoteEntryView: View {
                     .contentShape(Rectangle())
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Theme.padding)
+        .padding(.vertical, Theme.sm)
         .task(id: isPlaying) {
             guard isPlaying else {
                 playbackPositionMs = 0

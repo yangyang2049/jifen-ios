@@ -84,12 +84,12 @@ struct NewYearOfferSheet: View {
                     }
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .padding(.top, 4)
+                    .padding(.top, Theme.xs)
                 }
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 22)
-                .padding(.top, 24)
-                .padding(.bottom, 8)
+                .padding(.top, Theme.lg)
+                .padding(.bottom, Theme.sm)
                 .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { height in
                     contentHeight = height
                 }
@@ -144,7 +144,7 @@ struct NewYearOfferSheet: View {
                     .foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.leading)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             Path { path in
                 path.move(to: .zero)
@@ -276,7 +276,7 @@ private struct NewYearBenefitsHeader: View {
                 .accessibilityLabel(Text("back"))
                 .accessibilityIdentifier("new_year_2027_back")
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.padding)
             .padding(.top, 12)
     }
 }

@@ -516,7 +516,7 @@ struct ShotTrainingScoreboardView: View {
                 .font(.system(size: ScoreboardConstants.buttonIconSize))
                 .foregroundStyle(.white)
                 .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                .background(Circle().fill(Color.black.opacity(0.25)))
+                .background(Circle().fill(ScoreboardTheme.defaultTheme.palette.chrome))
         }
         .buttonStyle(.plain)
     }

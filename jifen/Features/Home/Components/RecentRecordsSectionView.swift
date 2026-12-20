@@ -180,7 +180,7 @@ struct RecentRecordsSectionView: View {
                                     .foregroundColor(Theme.homeNeutralCardTextPrimary)
                                     .frame(maxWidth: .infinity, alignment: .center)
                                     .padding(.vertical, Theme.sm)
-                                    .padding(.top, 8)
+                                    .padding(.top, Theme.sm)
                             }
                             .buttonStyle(CardButtonStyle())
                         } else {
@@ -190,7 +190,7 @@ struct RecentRecordsSectionView: View {
                                     .foregroundColor(Theme.homeNeutralCardTextPrimary)
                                     .frame(maxWidth: .infinity, alignment: .center)
                                     .padding(.vertical, Theme.sm)
-                                    .padding(.top, 8)
+                                    .padding(.top, Theme.sm)
                             }
                             .buttonStyle(CardButtonStyle())
                         }

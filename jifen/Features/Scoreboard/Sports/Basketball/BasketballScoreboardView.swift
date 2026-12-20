@@ -532,7 +532,7 @@ struct BasketballScoreboardView: View {
                 .font(.system(size: ScoreboardConstants.buttonIconSize))
                 .foregroundColor((systemName == "checkmark" ? Theme.textOnPrimary : Color.white))
                 .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                .background(Circle().fill(systemName == "checkmark" ? Theme.primary : Color.black.opacity(0.25)))
+                .background(Circle().fill(systemName == "checkmark" ? Theme.primary : appearance.palette.chrome))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(basketballChromeAccessibilityIdentifier(systemName))

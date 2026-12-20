@@ -246,7 +246,7 @@ struct ScoreboardRecordDetailPage: View {
                     }
                 } else {
                     Text(NSLocalizedString("no_actions_recorded", value: "未记录任何操作", comment: ""))
-                        .foregroundStyle(Theme.textSecondary).frame(maxWidth: .infinity).padding(24)
+                        .foregroundStyle(Theme.textSecondary).frame(maxWidth: .infinity).padding(Theme.lg)
                         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
                 }
             }
@@ -272,10 +272,10 @@ struct ScoreboardRecordDetailPage: View {
                 Text(recordNoteToast)
                     .font(.subheadline)
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, Theme.padding)
                     .padding(.vertical, 10)
                     .background(Color.black.opacity(0.75), in: Capsule())
-                    .padding(.bottom, 24)
+                    .padding(.bottom, Theme.lg)
                     .task {
                         try? await Task.sleep(nanoseconds: 1_800_000_000)
                         self.recordNoteToast = nil
@@ -284,9 +284,9 @@ struct ScoreboardRecordDetailPage: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             primaryActions(record, presentation: presentation)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.padding)
                 .padding(.top, 12)
-                .padding(.bottom, 16)
+                .padding(.bottom, Theme.padding)
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)
                 .background(Theme.backgroundColor)
@@ -315,7 +315,7 @@ struct ScoreboardRecordDetailPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
         }
-        .padding(16)
+        .padding(Theme.padding)
         .background(Theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
@@ -453,8 +453,8 @@ struct ScoreboardRecordDetailPage: View {
                 )
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.accentForeground)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
+                .padding(.horizontal, Theme.sm)
+                .padding(.vertical, Theme.xs)
                 .background(Theme.accentColor.opacity(0.12))
                 .clipShape(Capsule())
                 .frame(maxWidth: .infinity)
@@ -782,10 +782,10 @@ struct ScoreboardRecordDetailPage: View {
                     Text("\(entry.element.score)").font(.headline.monospacedDigit())
                 }
                 .foregroundStyle(isWinner ? Theme.positiveText : Theme.textPrimary)
-                .padding(.vertical, 4)
+                .padding(.vertical, Theme.xs)
             }
         }
-        .padding(16).background(Theme.surface).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(Theme.padding).background(Theme.surface).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func trendCard(
@@ -837,7 +837,7 @@ struct ScoreboardRecordDetailPage: View {
                 selectedTrendTabID = tabs.first?.id
             }
         }
-        .padding(16).background(Theme.surface).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(Theme.padding).background(Theme.surface).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var detailModePicker: some View {
@@ -964,7 +964,7 @@ struct ScoreboardRecordDetailPage: View {
                 }
             }
         }
-        .padding(16).background(Theme.surface).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(Theme.padding).background(Theme.surface).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func nineBallReplay(_ replay: NineBallRecordReplay) -> some View {
@@ -1015,7 +1015,7 @@ struct ScoreboardRecordDetailPage: View {
                 }
             }
         }
-        .padding(16)
+        .padding(Theme.padding)
         .background(Theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 16))
     }
@@ -1050,7 +1050,7 @@ struct ScoreboardRecordDetailPage: View {
                     }
                 }
             }
-            .padding(16)
+            .padding(Theme.padding)
             .background(Theme.surface)
             .clipShape(RoundedRectangle(cornerRadius: 16))
         }
@@ -1283,7 +1283,7 @@ struct ScoreboardRecordDetailPage: View {
                 }
             }
         }
-        .padding(16).background(Theme.surface).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(Theme.padding).background(Theme.surface).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func multiScoreTimelineCard(
@@ -1308,7 +1308,7 @@ struct ScoreboardRecordDetailPage: View {
                 .font(.subheadline)
                 .foregroundStyle(Theme.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 8)
+                .padding(.vertical, Theme.sm)
                 .accessibilityIdentifier("multi_score_record_no_actions")
             } else {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
@@ -1319,7 +1319,7 @@ struct ScoreboardRecordDetailPage: View {
                 }
             }
         }
-        .padding(16)
+        .padding(Theme.padding)
         .background(Theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
@@ -1904,7 +1904,7 @@ private struct RecordDetailShareCardView<Content: View>: View {
         }
         .background(Theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .padding(16)
+        .padding(Theme.padding)
         .background(Theme.backgroundColor)
     }
 
@@ -2047,7 +2047,7 @@ struct MarketingTrendScreenshotFixtureView: View {
                         ScoreTrendChart(tab: tab, leftName: record.team1Name, rightName: record.team2Name)
                             .frame(height: 190)
                     }
-                    .padding(16)
+                    .padding(Theme.padding)
                     .frame(width: geometry.size.width - 32, height: 260)
                     .background(Theme.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

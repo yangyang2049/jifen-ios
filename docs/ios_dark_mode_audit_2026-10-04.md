@@ -137,24 +137,13 @@
 | `FeedbackViews` 状态徽章（白字压彩底 ≈2.2:1） | 两模式一致、与安卓对齐，非深色特有 |
 | `ScoreboardStyleEditOverlay.swift:743/1285`、`SnookerScoreboardView:574`、`CubeTimerView:219`、`ScoreboardExternalDisplayView:2255` 的 `black 0.28~0.82` | 语义为**遮罩层**而非 chrome 圆钮，与第 2 项不同类，不可一起替换 |
 
-### 本轮暴露的审计缺口（待定夺）
+### 本轮暴露的审计缺口（已修复）
 
-chrome 圆钮写死 `Color.black.opacity(0.25)` 的实际范围**远大于报告圈定的 2 个文件**，以下同样会在 wrb 主题下让按钮隐身（均为同一 token 的一行替换）：
-
-| 文件 | 行 |
-|---|---|
-| `RallyScoreboardView.swift` | 1714（编辑态三目）、1755（`chromeButton` 默认参数——羽毛球/乒乓/网球/匹克球主计分板） |
-| `BasketballScoreboardView.swift` | 354 |
-| `NineBallChaseScoreboardView.swift` | 243 / 265 / 282 |
-| `DoudizhuScoreboardView.swift` | 493 / 515 / 548 |
-| `MultiScoreboardView.swift` | 394 / 409 |
-| `ShotTrainingScoreboardView.swift` | 457 |
-
-> 其中 `RallyScoreboardView` 覆盖面最大（wrb 是 Rally 家族的可选主题）。本轮未一并改动的原因：一是超出报告圈定范围，二是当前环境无法编译验证，批量改动缺少回归兜底。**建议先按本提交建立可编译基线，再一次性把 `black 0.25` 收口成 `palette.chrome`。**
+chrome 圆钮写死 `Color.black.opacity(0.25)` 的范围大于本报告圈定（Rally / Basketball / NineBallChase / Doudizhu / MultiScoreboard / ShotTraining 等），会在 wrb 主题下让按钮隐身。2026-12-20 已修复：上述页面及 Tennis 的 chrome 圆钮统一改用 `appearance.palette.chrome`（Rally 用 `palette.chrome`，ShotTraining 用 `ScoreboardTheme.defaultTheme.palette.chrome`），见 `TODO.md` 归档「暗色主题 chrome 圆钮收口已完成」；遮罩/徽标/阴影等非 chrome 用色保留。
 
 ### 验证状态
 
 - ✅ 16 个改动文件全部 `swiftc -parse` 通过（0 语法错误）
 - ✅ 旧色值残留自检：`E5E7EB` 仅剩注释；`FEF3C7`/`B45309` 仅剩 Theme token 定义（`HomeUtils` 的 `#B45309` 为象棋渐变，无关）
 - ✅ `BentoCardView` 两处调用均显式传 `gradientColors`，取消默认值无破坏
-- 🔴 **未完成编译验证**：当前会话环境禁止应用限制型 sandbox profile（仅 `(allow default)` 可应用），导致 Swift 宏插件服务器 `swift-plugin-server` 始终返回 malformed response，任何含 `@State`/`@Observable` 的文件都编不过（报错文件包含未触碰的 `PreferencesManager.swift`、`CustomDialogs.swift`，可判定为环境问题而非改动引入）。需在 Xcode 或常规终端环境复验。
+- 🔴 **未完成编译验证**：当前会话环境禁止应用限制型 sandbox profile（仅 `(allow default)` 可应用），导致 Swift 宏插件服务器 `swift-plugin-server` 始终返回 malformed response，任何含 `@State`/`@Observable` 的文件都编不过（报错文件包含未触碰的 `PreferencesManager.swift`、`CustomDialogs.swift`，可判定为环境问题而非改动引入）。需在 Xcode 或常规终端环境复验（2026-12-20 复核：后续版本已在 Xcode 正常构建，不再列为待办）。

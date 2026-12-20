@@ -136,7 +136,7 @@
 2. **`VipCommunityAvailability.enabled` 默认 `true`**：现状是 fail-open——配置未拉到/拉取失败时仍显示入口，点击后由流程回「暂不可用」。改成默认 `false`（fail-closed）会在离网/慢网下让功能入口消失。两者各有取舍，属产品决策，未改。
 3. **§6#7 handoff / 恢复死状态**：本组内每个本地 source 在总览里都渲染了「继续 + 放弃」两个按钮，故「不可放弃」这半条在当前代码上不成立；「`unfinished` 阻塞开新局」是刻意的并发保护，其逃生口依赖记分板自身的恢复流程与「陈旧未完成会话」策略，属恢复会话生命周期的产品决策，超出本次改动集范围。
 4. **§6#14 照片主题下元素选择不可达**：照片主题 tab 只有 theme/background，而 `.styleElementSelectable` 仍落在不渲染的 `templateBody` 上。需要先明确「照片主题可编辑范围」这一设计口径。
-5. **CC BY-SA 署名仍缺原始作品 URI / 版权声明行**：代码侧已做能做的部分，其余需版权方信息；已登记 `TODO.md`。
+5. **CC BY-SA 署名仍缺原始作品 URI / 版权声明行**：代码侧已做能做的部分，其余需版权方信息；已并入 `TODO.md`「照片主题背景图授权核验」（2026-12-20），本报告不再单独跟踪。
 6. **`.ddzRetro` 名牌未纳入复古绿字修复**：`doudizhuSlotTextColors` 只把主分标为手动绿（`4CAF50`，与主题 `foregroundHex` 的 `00FF00` 不同），其余元素走 AUTO → 黑底白字。是否按 `.retro` 一并处理属设计确认项。
 
 > 说明：`docs/audits/self-check-remediation-2026-11-06.md`（本文件）是本次检查产物，是否入库请单独决定。
@@ -213,7 +213,7 @@ xcodebuild test -only-testing:jifenTests -resultBundlePath <batch>/unit-tests-fi
 1. 按 §五 决策 analytics 入库范围与 VIP 入口 fail-open/fail-closed。
 2. 安排 33+97 条英文占位 key 的翻译战役（本次只解决了「缺 key」）。
 3. 明确 `.ddzRetro` 名牌配色口径与照片主题可编辑范围。
-4. 补齐 CC BY-SA 的原始作品 URI / 版权声明行后再发版。
+4. 补齐 CC BY-SA 的原始作品 URI / 版权声明行后再发版（跟踪见 `TODO.md`「照片主题背景图授权核验」）。
 5. 提交前确认并发写入已停止，并重跑 `jifenTests` 全量。
 
 ## 十、二次复核（2026-11-06 14:xx，独立重跑）
@@ -255,5 +255,5 @@ xcodebuild test -only-testing:jifenTests -resultBundlePath <batch>/unit-tests-fi
 ### 10.2 仍未消除的交付风险（与上文一致，未改）
 
 - 44 个语言仍有英文占位译文，需翻译战役。
-- §五 的 4 项产品决策与 CC BY-SA 署名缺口保持原状。
+- §五 的 4 项产品决策与 CC BY-SA 署名缺口保持原状（CC BY-SA 已并入 `TODO.md`「照片主题背景图授权核验」）。
 - `docs/analytics/2026-10/` 已在 `8b908d8e` 入库（22 文件），是否保留/剥离控制台链接仍待决策。

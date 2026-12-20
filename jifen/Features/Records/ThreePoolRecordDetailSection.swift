@@ -357,7 +357,7 @@ struct ThreePoolRecordOverviewSection: View {
         VStack(spacing: 6) {
             content()
         }
-        .padding(8)
+        .padding(Theme.sm)
         .background(Theme.controlBackground)
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
@@ -391,7 +391,7 @@ struct ThreePoolRecordOverviewSection: View {
                                        comment: "Fold/expand racks"))
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.accentForeground)
-                    .padding(.top, 8)
+                    .padding(.top, Theme.sm)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.plain)
@@ -720,8 +720,8 @@ struct ThreePoolRecordTimelineSection: View {
                         Text(NSLocalizedString("rotation_won", value: "胜", comment: "Won badge"))
                             .font(.system(size: 14, weight: .bold))
                             .foregroundStyle(Theme.accentForeground)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, Theme.padding)
+                            .padding(.vertical, Theme.xs)
                             .background(Theme.accentForeground.opacity(0.12))
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                         rotationPlayer(match.names[rack.loser], seat: rack.loser)
@@ -1025,7 +1025,7 @@ struct ThreePoolRecordTimelineSection: View {
                         }
                     }
                 }
-                .padding(.vertical, 8)
+                .padding(.vertical, Theme.sm)
             }
         }
         .padding(.horizontal, 10)

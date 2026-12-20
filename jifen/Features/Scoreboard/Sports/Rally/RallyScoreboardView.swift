@@ -2159,7 +2159,7 @@ struct RallyScoreboardView: View {
                     if !store.collaborativeMode {
                         chromeButton(
                             systemName: isEditMode ? "checkmark" : "pencil",
-                            background: isEditMode ? Color(hex: "00C853") : Color.black.opacity(0.25)
+                            background: isEditMode ? Color(hex: "00C853") : palette.chrome
                         ) {
                             if isEditMode && !isFoosballDoubles {
                                 commitSinglesNamesIfNeeded()
@@ -2195,7 +2195,7 @@ struct RallyScoreboardView: View {
                                     .scaledToFit()
                                     .frame(width: 24, height: 24)
                                     .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                                    .background(Circle().fill(Color.black.opacity(0.25)))
+                                    .background(Circle().fill(palette.chrome))
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(Text(NSLocalizedString("menu_whistle", comment: "Whistle")))
@@ -2227,7 +2227,7 @@ struct RallyScoreboardView: View {
 
     private func chromeButton(
         systemName: String,
-        background: Color = Color.black.opacity(0.25),
+        background: Color? = nil,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: {
@@ -2238,7 +2238,7 @@ struct RallyScoreboardView: View {
                 .font(.system(size: ScoreboardConstants.buttonIconSize))
                 .foregroundColor(.white)
                 .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                .background(Circle().fill(background))
+                .background(Circle().fill(background ?? palette.chrome))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(scoreboardChromeAccessibilityID(systemName))

@@ -150,7 +150,7 @@ struct QuickStartEditView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 8)
+                .padding(.top, Theme.sm)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
                 footerButtons

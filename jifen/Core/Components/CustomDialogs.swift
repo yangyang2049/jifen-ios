@@ -194,7 +194,7 @@ private struct CustomDialogPillButton: View {
                 .foregroundColor(foreground)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.padding)
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, minHeight: minimumHeight)
                 .background(Capsule().fill(background))
@@ -216,7 +216,7 @@ private struct CustomDialogScrim<Content: View>: View {
                 .transition(.opacity)
 
             content()
-                .padding(.horizontal, 24)
+                .padding(.horizontal, Theme.lg)
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
         }
     }
@@ -246,7 +246,7 @@ struct CustomConfirmDialog: View {
                     .foregroundColor(Theme.textSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, Theme.lg)
 
                 Group {
                     if stacksActionsVertically {

@@ -419,7 +419,7 @@ struct SportsSetupDialogView: View {
         }
         .padding(.horizontal, 20)
         .padding(.top, 20)
-        .padding(.bottom, 24)
+        .padding(.bottom, Theme.lg)
         .alert(
             NSLocalizedString(
                 "linked_score_watch_not_foreground_title",
@@ -650,7 +650,7 @@ struct SportsSetupDialogView: View {
                     ))
                     .accessibilityIdentifier("rotation_setup_help")
                 }
-                .padding(.horizontal, 8)
+                .padding(.horizontal, Theme.sm)
             }
             .frame(height: SetupDialogHeaderMetrics.height)
         } else {

@@ -93,7 +93,7 @@ struct NewYearMembershipLabel: View {
                 Image(systemName: "chevron.right").foregroundStyle(Theme.textSecondary).font(.system(size: 14))
             }
         }
-        .frame(minHeight: home ? 68 : 76).padding(.horizontal, 16)
+        .frame(minHeight: home ? 68 : 76).padding(.horizontal, Theme.padding)
         .background(NewYearLifetimeOffer.red.opacity(scheme == .dark ? 0.16 : 0.09))
         .contentShape(Rectangle())
     }
@@ -183,7 +183,7 @@ struct MembershipView: View {
             VStack(spacing: 0) {
                 if isVIP {
                     activeMembershipCard
-                        .padding(.bottom, 24)
+                        .padding(.bottom, Theme.lg)
                     activeBenefitsSection
                 } else {
                     heroHeader(showLogo: showLogo)
@@ -191,7 +191,7 @@ struct MembershipView: View {
                     sectionTitle(
                         NSLocalizedString("vip_features_title", value: "会员专属权益", comment: "")
                     )
-                    .padding(.bottom, 8)
+                    .padding(.bottom, Theme.sm)
                     featureList
                         .padding(.bottom, 10)
                     planCards
@@ -202,7 +202,7 @@ struct MembershipView: View {
                     .font(.system(size: 12))
                     .foregroundColor(Theme.textSecondary)
                     .multilineTextAlignment(.center)
-                    .padding(.top, 16)
+                    .padding(.top, Theme.padding)
                 #endif
                 if VipCommunityAvailability.shared.enabled {
                     VipCommunityEntryBanner(enabled: !isBusy && !showLoginSheet && !showOfferCodeRedemption && agreementPage == nil, locked: !isVIP) {
@@ -213,7 +213,7 @@ struct MembershipView: View {
                 }
             }
             .padding(.horizontal, Theme.pageHorizontalInset)
-            .padding(.top, 8)
+            .padding(.top, Theme.sm)
             .padding(.bottom, isVIP ? 24 : 16)
             .frame(maxWidth: Theme.meTabContentMaxWidth)
             .expandedPhonePageContent(existingHorizontalInset: Theme.pageHorizontalInset)
@@ -375,8 +375,8 @@ struct MembershipView: View {
                 .font(.system(size: 11, weight: .semibold))
         }
         .foregroundColor(Theme.accentForeground)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
+        .padding(.horizontal, Theme.sm)
+        .padding(.vertical, Theme.xs)
         .background(Capsule().fill(Theme.accentColor.opacity(0.12)))
         .fixedSize()
         .accessibilityElement(children: .combine)
@@ -545,7 +545,7 @@ struct MembershipView: View {
                             .foregroundColor(Theme.textSecondary)
                     }
                     .frame(minHeight: 56)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, Theme.padding)
 
                     if index < Self.benefits.count - 1 {
                         Theme.divider
@@ -560,7 +560,7 @@ struct MembershipView: View {
                 .font(.system(size: 12))
                 .foregroundColor(Theme.textSecondary)
                 .multilineTextAlignment(.center)
-                .padding(.top, 4)
+                .padding(.top, Theme.xs)
         }
     }
 
@@ -588,7 +588,7 @@ struct MembershipView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 24)
+            .padding(.vertical, Theme.lg)
         } else {
             VStack(spacing: Theme.usesPadLayout ? 10 : 8) {
                 if let offer = promotion { horizontalPlanCard(offer) }
@@ -606,7 +606,7 @@ struct MembershipView: View {
                     else { horizontalPlanCard(lifetime) }
                 }
             }
-            .padding(.top, 16)
+            .padding(.top, Theme.padding)
         }
     }
 
@@ -764,7 +764,7 @@ struct MembershipView: View {
                     .font(.system(size: 13))
                     .foregroundStyle(messageColor)
                     .multilineTextAlignment(.center)
-                    .padding(.bottom, 8)
+                    .padding(.bottom, Theme.sm)
             }
 
             purchaseButton
@@ -789,7 +789,7 @@ struct MembershipView: View {
                     .foregroundColor(Theme.accentForeground)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.top, 8)
+                .padding(.top, Theme.sm)
             }
 
             Button {
@@ -803,9 +803,9 @@ struct MembershipView: View {
             .disabled(isBusy)
             .padding(.top, 6)
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Theme.lg)
         .padding(.top, 10)
-        .padding(.bottom, 8)
+        .padding(.bottom, Theme.sm)
         .frame(maxWidth: Theme.meTabContentMaxWidth)
         .expandedPhonePageContent(existingHorizontalInset: 24)
         .frame(maxWidth: .infinity)
@@ -954,7 +954,7 @@ struct MembershipView: View {
                     .font(.system(size: 12))
                     .foregroundColor(Theme.destructiveText)
                     .multilineTextAlignment(.trailing)
-                    .padding(.leading, 8)
+                    .padding(.leading, Theme.sm)
             }
         }
     }

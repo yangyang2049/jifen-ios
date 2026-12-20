@@ -98,7 +98,7 @@ struct RecordsTab: View {
                     if !isInitiallyLoading { personalSummary }
                     if groupRecords.error != nil {
                         Button(identityText("group_records_unavailable", "部分小组记录未能加载")) { Task { await groupRecords.refresh() } }
-                            .font(.caption).foregroundStyle(Theme.textSecondary).padding(.bottom, 8)
+                            .font(.caption).foregroundStyle(Theme.textSecondary).padding(.bottom, Theme.sm)
                     }
                 }
                 else {
@@ -319,7 +319,7 @@ struct RecordsTab: View {
             VStack { RollingRecordStatistic(value: personal.count); Text(identityText("records_count", "记录")).font(.caption) }
             Spacer()
             VStack { RollingRecordStatistic(value: projectCount); Text(identityText("projects_count", "项目")).font(.caption) }
-        }.padding(.horizontal, 40).padding(.vertical, 16).background(Theme.appCardBackground)
+        }.padding(.horizontal, 40).padding(.vertical, Theme.padding).background(Theme.appCardBackground)
             .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius)).padding(.horizontal, Theme.pageHorizontalInset)
     }
 
@@ -985,13 +985,13 @@ private struct RecordsPersonalEntry: View {
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption)
                 }
-                .padding(16)
+                .padding(Theme.padding)
                 .background(Theme.appCardBackground)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
             }
             .buttonStyle(.plain)
             .padding(.horizontal, Theme.pageHorizontalInset)
-            .padding(.bottom, 8)
+            .padding(.bottom, Theme.sm)
             .accessibilityIdentifier("personal_records_entry")
         }
     }

@@ -250,7 +250,7 @@ struct SportsSetupParticipantSection: View {
                 .settingsLabelStyle()
             servingSideButton(.right)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Theme.xs)
     }
 
     private var servingSideTitle: String {

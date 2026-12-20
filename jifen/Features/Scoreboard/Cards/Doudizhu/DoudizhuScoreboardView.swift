@@ -544,7 +544,7 @@ struct DoudizhuScoreboardView: View {
                         .foregroundColor((isEditMode ? Theme.textOnPrimary : Color.white))
                         .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
                         .background(
-                            Circle().fill(isEditMode ? Theme.primary : Color.black.opacity(0.25))
+                            Circle().fill(isEditMode ? Theme.primary : appearance.palette.chrome)
                         )
                 }
                 .accessibilityIdentifier("scoreboard_edit_button")
@@ -569,7 +569,7 @@ struct DoudizhuScoreboardView: View {
                         .font(.system(size: ScoreboardConstants.buttonIconSize))
                         .foregroundColor(.white)
                         .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                        .background(Circle().fill(Color.black.opacity(0.25)))
+                        .background(Circle().fill(appearance.palette.chrome))
                 }
                 .modifier(ScoreboardBackButtonAccessibility(isBack: true))
                 .padding(.leading, ScoreboardConstants.buttonPadding)
@@ -582,7 +582,7 @@ struct DoudizhuScoreboardView: View {
                         .font(.system(size: ScoreboardConstants.buttonIconSize, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                        .background(Circle().fill(Color.black.opacity(0.35)))
+                        .background(Circle().fill(appearance.palette.chrome))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(NSLocalizedString("add_score", value: "加分", comment: ""))
@@ -598,7 +598,7 @@ struct DoudizhuScoreboardView: View {
                         .font(.system(size: ScoreboardConstants.buttonIconSize))
                         .foregroundColor(.white)
                         .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                        .background(Circle().fill(Color.black.opacity(0.25)))
+                        .background(Circle().fill(appearance.palette.chrome))
                 }
                 .accessibilityIdentifier("scoreboard_menu_button")
                 .padding(.trailing, ScoreboardConstants.buttonPadding)

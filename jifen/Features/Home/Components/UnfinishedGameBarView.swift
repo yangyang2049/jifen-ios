@@ -413,7 +413,7 @@ struct UnfinishedGameBarView: View {
                             .offset(x: 3, y: 3)
                     }
                 }
-                .padding(.trailing, 16)
+                .padding(.trailing, Theme.padding)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(displayScore)

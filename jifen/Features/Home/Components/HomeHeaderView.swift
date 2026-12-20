@@ -136,11 +136,11 @@ struct HomeSharingActiveHeaderView: View {
 
             if !sharingState.connectedDisplays.isEmpty {
                 Text(connectedDevicesText).font(.headline).foregroundStyle(.white)
-                    .lineLimit(2).padding(.top, 4)
+                    .lineLimit(2).padding(.top, Theme.xs)
             } else if sharingState.shortCodeError {
-                errorContent.padding(.top, 4)
+                errorContent.padding(.top, Theme.xs)
             } else if !spacedCode.isEmpty {
-                codeRow.padding(.top, 4)
+                codeRow.padding(.top, Theme.xs)
             }
         }
     }

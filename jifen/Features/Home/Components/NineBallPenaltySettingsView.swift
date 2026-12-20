@@ -272,7 +272,7 @@ struct NineBallPenaltySettingsDialog: View {
                         .lineLimit(1).minimumScaleFactor(0.75)
                         .foregroundStyle(selected ? Theme.primary : Theme.textPrimary)
                         .frame(maxWidth: .infinity, minHeight: 36)
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, Theme.xs)
                         .background(Theme.dialogControlBackground, in: shape)
                         .overlay(shape.strokeBorder(selected ? Theme.primary : Color.clear, lineWidth: 1))
                 }

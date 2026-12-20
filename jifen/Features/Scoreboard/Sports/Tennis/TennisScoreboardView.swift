@@ -268,7 +268,7 @@ struct TennisScoreboardView: View {
                                         .font(.system(size: ScoreboardConstants.buttonIconSize))
                                         .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
                                         .background(Circle().fill(
-                                            isEditMode ? Color(hex: "00C853") : Color.black.opacity(0.35)
+                                            isEditMode ? Color(hex: "00C853") : appearance.palette.chrome
                                         ))
                                 }
                                 .buttonStyle(.plain)
@@ -374,7 +374,7 @@ struct TennisScoreboardView: View {
                                     .font(.system(size: ScoreboardConstants.buttonIconSize))
                                     .foregroundStyle(.white)
                                     .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                                    .background(Circle().fill(Color.black.opacity(0.35)))
+                                    .background(Circle().fill(appearance.palette.chrome))
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier(ScoreboardConstants.backButtonAccessibilityID)
@@ -390,7 +390,7 @@ struct TennisScoreboardView: View {
                                     .font(.system(size: ScoreboardConstants.buttonIconSize))
                                     .foregroundStyle(.white)
                                     .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                                    .background(Circle().fill(Color.black.opacity(0.35)))
+                                    .background(Circle().fill(appearance.palette.chrome))
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(NSLocalizedString("menu", value: "菜单", comment: "Menu"))

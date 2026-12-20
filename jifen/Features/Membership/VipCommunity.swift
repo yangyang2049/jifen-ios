@@ -179,7 +179,7 @@ struct VipCommunityEntryBanner: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: locked ? "lock" : "chevron.right").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.textSecondary)
             }
-            .padding(16).frame(maxWidth: .infinity)
+            .padding(Theme.padding).frame(maxWidth: .infinity)
             .background(Theme.tintedFill(Theme.accentColor, lightAlpha: 0.08, darkAlpha: 0.12), in: RoundedRectangle(cornerRadius: 16))
             .contentShape(RoundedRectangle(cornerRadius: 16))
         }
@@ -217,7 +217,7 @@ private struct VipCommunitySheet: View {
         ScrollView {
             VStack(spacing: 18) {
                 Text(vipCommunityText("join_title", "Join the VIP community"))
-                    .font(.title3.bold()).multilineTextAlignment(.center).padding(.horizontal, 24)
+                    .font(.title3.bold()).multilineTextAlignment(.center).padding(.horizontal, Theme.lg)
                 Text(vipCommunityText("description", "Share tips, report issues, and suggest improvements."))
                     .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 if let image = qrImage {
@@ -250,14 +250,14 @@ private struct VipCommunitySheet: View {
                     }
                     .font(.subheadline).foregroundStyle(Theme.accentForeground).disabled(saving)
                 }
-            }.padding(24).padding(.top, 16).frame(maxWidth: 440).frame(maxWidth: .infinity)
+            }.padding(Theme.lg).padding(.top, Theme.padding).frame(maxWidth: 440).frame(maxWidth: .infinity)
         }
         .overlay(alignment: .topTrailing) {
             // 与其它弹窗共用关闭控件：13pt 图标 + 32pt 圆底在这类白色面板上偏小，
             // 统一到 ModalCloseButton(.standalone) 的 17pt 图标与 44pt 命中区。
             ModalCloseButton(placement: .standalone) { dismiss() }
                 .accessibilityLabel(vipCommunityText("close", "Close"))
-                .padding(8)
+                .padding(Theme.sm)
         }
         .tint(Theme.accentColor)
         .presentationDetents([.height(540), .large], selection: $detent).presentationDragIndicator(.visible)

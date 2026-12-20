@@ -77,7 +77,7 @@ struct ReportSheet: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
+                        .padding(Theme.padding)
                         .background(Theme.cardBackground, in: RoundedRectangle(cornerRadius: 12))
                         .accessibilityIdentifier(accessibilityPrefix + "_status")
                     }
@@ -114,7 +114,7 @@ struct ReportSheet: View {
                             .accessibilityIdentifier(accessibilityPrefix + "_error")
                     }
                 }
-                .padding(16)
+                .padding(Theme.padding)
                 .frame(maxWidth: 560).frame(maxWidth: .infinity)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                     if abs(contentHeight - height) > 1 { contentHeight = height }
@@ -159,7 +159,7 @@ struct ReportSheet: View {
                 Text(reason.title).font(.system(size: 14)).foregroundStyle(Theme.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, Theme.xs)
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }
@@ -173,7 +173,7 @@ struct ReportSheet: View {
             HStack(spacing: 8) { cancelButton; submitButton }
             VStack(spacing: 10) { submitButton; cancelButton }
         }
-        .padding(16)
+        .padding(Theme.padding)
         .frame(maxWidth: 560).frame(maxWidth: .infinity)
         .background(Theme.backgroundColor)
     }

@@ -23,9 +23,13 @@
 
 ### 下次测试提醒
 
-- [ ] **照片主题背景图授权核验**：乒乓球默认照片的设置页显示 KeepActive.com.au 署名和原图链接，原图页列明 CC BY-SA 4.0。发版前核对裁切、压暗和 App Store 分发时的授权说明。
+- [ ] **照片主题背景图授权核验**：乒乓球默认照片的设置页显示 KeepActive.com.au 署名和原图链接（`ScoreboardStyleEditOverlay.swift`），原图页列明 CC BY-SA 4.0；仍缺**原始作品 URI、版权声明行、「是否修改」说明**（需版权方信息，见 `docs/audits/self-check-remediation-2026-11-06.md`、`docs/audits/uncommitted-review-2026-11-06.md`）。发版前补齐并核对裁切、压暗和 App Store 分发时的授权说明。
 
 - [ ] 〔◐ 代码已上线（3.5；8b908d8e），待用户真机验收〕**[RECORDS-STAT-ROLL] 我的记录顶部统计滚动**（2026-11-04，代码已接入、待用户真机验收）：下次测试 iOS 时主动提醒用户检查记录/项目数字首次 1.2 秒、更新 0.35 秒，覆盖几百/几千、999→1000、筛选减少/归零、快速刷新、减少动态效果及 iPad/大字号；数字最终准确且不裁切。自检补充：隔离 iOS 模拟器 7 组最终显示比对通过（首次、加一、设值、进位、减少、归零、快速改值），真机手感仍待验收。入口 `jifen/Features/Records/RollingRecordStatistic.swift`；跨端范围见 `../jifen-hos/TODO.md` 同标记。
+
+- [ ] **微信授权真机验收**：真机走通微信登录/绑定授权往返，并覆盖取消、拒绝、超时/过期 state、未安装微信提示；当前仅本机/模拟器验证。来源 `docs/audits/scan-parity-followup-2026-10-24.md`（2026-12-20 并入）。
+
+- [ ] **AUDIT_FINDINGS 2026-11-29 遗留实测**：手机↔手表真机互联、系统挂起时续写、生产云同步实测；VoiceOver 与语音报分并发效果（P3-14）；手动计分 `saveManualPayload` 主线程同步写盘（P2-1）与 `identity.json` 全量重写（P2-9）的性能影响；生产代理日志配置与实时 token 保留期限核实（P3-13）。见 `AUDIT_FINDINGS_2026-11-29.md`。
 
 ### P0
 
@@ -39,13 +43,17 @@
 
 - [ ] 〔◐ 部分已上线：会员页 StoreKit 优惠码兑换入口已上线（2026-09-23）；剩余 App Store Connect 配置与 Sandbox 真机端到端验收〕**会员兑换码与赠卡**〔主表 P1〕：✅ 2026-09-23 已按新决策接入 Apple StoreKit 系统优惠码兑换页，会员页右上角提供“兑换”入口；不恢复自建兑换码/礼品卡输入框。兑换交易继续走 Apple JWS 验单，登录态直接上传服务端绑定账号，未登录时先保留本机权益并在登录后补验。剩余仅为 App Store Connect 配置优惠码及 Sandbox 真机端到端验收。
 - [ ] 〔◐ 部分已上线：两队制纠错已上线（2026-08-31）；多人记录纠错待记录云同步同批〕**比赛记录结果纠错（iOS 侧）**〔主表 P1〕：✅ 2026-08-31 已实现两队制纠错：`ScoreboardRecordCorrection.applied`（改最终比分/局分、按 局分>当局分 层级重算胜者、平局清空胜者、首次纠错留痕 `correction`、stateSnapshot/detailedActions 不动）；详情页比分卡「纠错」入口 + sheet（`ScoreboardRecordDetailPage.swift:264-276,345-430`）；测试 `testLegacyRecordDecodesWithoutCorrectionAndCorrectionRoundTrips`、`testScoreCorrectionRewritesWinnerPreservesOriginalValuesAndReplayFields` 通过。多人（participants）记录纠错与 revision 语义仍待记录云同步同批定。
-- [ ] 〔◐ 部分已上线：反馈闭环与账号删除已上线对齐；剩余隐私与 Data Safety 文案覆盖相机权限〕**反馈与合规**：2026-08-31 差异核验完成：反馈闭环（API 全套+列表/创建视图）与账号删除（`/api/account-deletion/request` + 输入「注销账号」确认）两端已对齐；已知文案级差异：鸿蒙删除页含会员警告（`AccountDeletionPage.ets:94-124`）、iOS 为确认 sheet 无此文案。剩余：隐私与 Data Safety 文案覆盖相机权限（扫码登录）；上架材料须与 `DEPLOYMENT_PRE_CHECK` 级别的实机验证一致。
+- [ ] **App Store 公开隐私标签补齐**〔P2-13 遗留，2026-11-29 审计〕：仓库 `PrivacyInfo.xcprivacy` 与官网隐私政策已补姓名、图片、语音与其他用户内容，但 App Store 公开标签仍仅列购买历史、标识符和使用数据；提审前按实际收集的数据补齐其他数据类型披露。见 `AUDIT_FINDINGS_2026-11-29.md` P2-13。
 - [ ] **补一轮 iOS 跨端一致性对照审计**：**当前最大的结构性缺口**。`jifen-android/docs/2026-08-28-cross-platform-diff/` 只覆盖安卓 vs 鸿蒙两端，iOS 未纳入任何一致性基线。建议按同一方法（计分板容器 / 规则与设置 / 记录列表 / 记录详情与分享四线）做一次 iOS 对照，产出同格式差异表并入主表。
 - [ ] **跨端续打 / 胜者失真（blob↔flattened，架构级 🔴）**〔与掼蛋同类，不在 BUG-1 范围，当前无需求·留作 TODO 未来做〕：iOS 续打读取已存记录的 `stateSnapshot` blob（`ReducerScoreboardRecordPersistence.loadResume` `jifen/Features/Scoreboard/Shared/ReducerScoreboardRecordPersistence.swift:182-198`，解码完整引擎 State+undo+intentTimeline+detailedActions）；安卓记录仅摊平 extraData、无 blob → `loadResume` 返回 nil，`isReliableForResume` 闸门（`ScoreboardRecordPresentation.swift:244` = `status==.finished || stateSnapshot!=nil`）对安卓 finished 记录仍放行 → 详情页点「继续比赛」→ `record_unavailable`「无法继续比赛」。`resolvedWinnerIdentity`：guandan 已在 BUG-1 补 `guandanFinalWinner` extraData 回退（✅）；**shengji 仍仅读 blob 无回退（`ScoreboardRecord.swift:479-487`）**，安卓记录胜者走 legacy/比分回退、不可靠。**当前无跨端续打需求**（记录云同步 API 三端均未实现，用户无「iOS 读安卓记录」路径），无需立即复验/立项；留作 TODO，待未来有跨端记录恢复需求时再处理，届时与记录云同步 API 同批处理。**该场景仅在云同步（P0，iOS 未实现）落地后才会真实触达用户，当前为潜伏问题。**
 
 ### P2
 
-- [ ] Theme 逐步替换裸 `padding` / `color` 值；`CHANGELOG.md` 拆条与补全空 bullet。
+- [ ] **iPad 大屏导航是否切侧栏**：当前仍为底部 TabBar，安卓/鸿蒙已按宽度切 NavigationRail/侧栏；属待定设计差异，待产品确认。见 `docs/three_platform_tabs_scoreboards_audit_2026-09-15.md`。
+- [ ] **棋钟跨页面持久化**：`BoardTimerConfig` 当前不落盘，离开页面即丢局；跨页面保留运行中的局需产品明确离开、后台续时、恢复入口与结束规则。见 `AUDIT_FINDINGS_2026-11-29.md` P3-9。
+- [ ] **联动存储回收与手表检查点自愈**：会话日志/墓碑长期增长，回收条件需两端确认协议与离线重放上限（P3-4）；手表本地检查点校验失败只报错，自动重建需手机检查点与未确认操作的处置（P3-5）。见 `AUDIT_FINDINGS_2026-11-29.md`。
+- [ ] **云队伍（独立队伍/队员）待评审事项**：PRD 状态待评审/未实施；新队伍数量/名单人数与免费权益、普通队员是否默认可记分、私人战绩与双方确认榜默认展示、是否首发支持认领身份的受控合并、篮球球员归属优先级。见 `docs/product-design/team-roster-cloud-2026-10-24/PRD.md` P13。
+- [ ] **Theme 裸值收口（按优先级推进）**〔◐ 2026-12-20 进展：已加棘轮守门 `scripts/theme_tokens.py`（audit / baseline / migrate / undo）与 `scripts/theme_token_baseline.json`；首批等值迁移 Core/Components、Home、Records、Feedback、Membership、Account 共 36 文件 180 处（4→`Theme.xs` 29、8→`Theme.sm` 50、16→`Theme.padding` 73、24→`Theme.lg` 28），裸 padding 1075→895（脚本口径），Theme 外 `Color(hex:)` 420、`hardcoded_chrome` 11（均为遮罩/徽标/阴影/信号底色等非 chrome 用色）；iPhone SE2 真机 wrb 主题截图验证通过（2026-12-20）〕：不做一次性全量替换，参考鸿蒙/安卓做法分三步——① 主题正确性已修（chrome 圆钮已全部改用 `palette.chrome`，见归档）；② 新增/改动代码必须用 Theme token，守门脚本已落地（基线棘轮：禁止新增裸色值 / 裸 padding，存量只降不升）；③ 等值机械迁移继续按模块推进（参考鸿蒙 `apply_design_tokens.mjs` 的 dry-run / 备份 / 撤销，本仓已实现 `migrate --apply` 自动备份与 `undo`），剩余 Tools / Timer / Me 等目录及计分板非动态部分；计分板动态色板、投屏动态取色、遮罩层等有意裸值不动。`CHANGELOG.md` 拆条与补全空 bullet 已完成：空 bullet 0 条，「新比赛」条目已拆分；`[Unreleased]` 下 Added/Changed/Fixed/Removed 标题仍有重复，可顺手合并。
 
 ## 归档（不再跟踪，仅留痕）
 
@@ -65,3 +73,5 @@
 | 排球与沙排每局首发规则 | `jifen-ios/docs/p0_volleyball_opening_service_rules_todo.md` 自标「已确认，按产品决定暂缓实现」，决胜局需重新掷币的差异已知但不做；不构成待办 |
 | 报告类历史文档 | `BUGS_AND_OPTIMIZATION_REPORT.md` 转为历史证据，其 P0 两项本轮已复核为不成立（见上），P1/P2 项仍需在动手前逐条验证代码；`QA_FEATURE_VALIDATION_REPORT.md`（预约极端参数崩溃、提醒触发精度、批量常用名称英文名拆分）**本轮未复核**，登记为待办前先验证是否仍成立 |
 | 追分记录明细与措辞对齐已完成（2026-12-17） | `ScoreboardRecordPresentation.swift` 新增 `NineBallRecordReplay`（走势图 + 按局逐杆摘要与净分）并补记录标题逐杆模式后缀（四球/六球/九球）；`ScoreboardRecordDetailPage.swift` 新增 `nineBallReplay` 渲染；`nine_ball_shot_miss` / `nine_ball_shot_summary_miss` 改为「未进换人」，47 语言与 44 目录同步；`localize.py validate --all --require-reviewed --check-resources` 通过 |
+| 反馈与合规（含相机权限文案）已完成（2026-12-20） | 反馈闭环与账号删除已对齐；相机用途已覆盖：`jifen/Resources/{en,zh-Hans,zh-Hant}.lproj/InfoPlist.strings` 的 `NSCameraUsageDescription` 与 FAQ `faq_answer_11`（47 语言）均写明扫码登录与头像拍照用途；官网隐私政策 2026.12.12 版 §2.8 写明摄像头用于扫描登录二维码且画面仅本地处理，各端权限以系统弹窗和应用内说明为准；相机画面不上传，不属于 App Store 隐私标签 / Google Play Data Safety 的收集数据类别 |
+| 暗色主题 chrome 圆钮收口已完成（2026-12-20） | Rally / Basketball / ShotTraining / NineBallChase / Doudizhu / MultiScoreboard / Tennis 的 chrome 圆钮写死 `Color.black.opacity(0.25/0.35)` 已统一改为 `appearance.palette.chrome`（Rally 用 `palette.chrome`，ShotTraining 用 `ScoreboardTheme.defaultTheme.palette.chrome`）；剩余 11 处 `Color.black.opacity(0.25/0.35)` 均为遮罩、徽标、阴影、信号底色等非 chrome 用途；`python3 scripts/theme_tokens.py audit` 守门 `hardcoded_chrome=11`。iPhone SE2 真机（wrb 白底主题）截图验证：返回/菜单/编辑/加号/确认圆钮均清晰可见，迁移模块页面间距正常（批次 `runs/20261220T045625648765Z-se2-theme-tokens`，UI 测试断言因真机无障碍树同步延迟失败但截图正常） |
