@@ -28,7 +28,7 @@ struct DateTimeToolView: View {
                         FlipClockFace(date: context.date, layout: layout)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    .padding(.bottom, 16)
+                    .padding(.bottom, Theme.padding)
                 }
             }
         }
@@ -65,8 +65,8 @@ struct DateTimeToolView: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Theme.padding)
+        .padding(.vertical, Theme.sm)
     }
 
     private func clockToolbarButton(

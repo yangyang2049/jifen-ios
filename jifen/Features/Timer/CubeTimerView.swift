@@ -104,7 +104,7 @@ struct CubeTimerView: View {
                             .foregroundColor(.white.opacity(0.6))
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 32)
-                            .padding(.bottom, 24)
+                            .padding(.bottom, Theme.lg)
                     }
                 }
 
@@ -114,7 +114,7 @@ struct CubeTimerView: View {
                         Text(toastMessage)
                             .font(.system(size: 14, weight: .medium))
                             .foregroundColor(.white)
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal, Theme.padding)
                             .padding(.vertical, 10)
                             .background(Color.black.opacity(0.72))
                             .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -152,7 +152,7 @@ struct CubeTimerView: View {
                         .buttonStyle(.plain)
                         .background(Theme.primary)
                         .clipShape(Capsule())
-                        .padding(.top, 8)
+                        .padding(.top, Theme.sm)
                     }
                     .padding(.horizontal, isTablet ? 36 : 24)
                     .padding(.vertical, isTablet ? 30 : 24)

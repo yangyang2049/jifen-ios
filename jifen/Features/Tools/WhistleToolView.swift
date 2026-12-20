@@ -51,7 +51,7 @@ struct WhistleToolView: View {
                     .foregroundStyle(Theme.textSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 480)
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, Theme.lg)
                     .padding(.vertical, 12)
                     .frame(maxWidth: .infinity)
                     .background(Theme.backgroundColor)
@@ -61,8 +61,8 @@ struct WhistleToolView: View {
         .overlay(alignment: .topLeading) {
             if !DuoToolLayout.isDuo {
                 FloatingBackButton { dismiss() }
-                    .padding(.leading, 16)
-                    .padding(.top, 4)
+                    .padding(.leading, Theme.padding)
+                    .padding(.top, Theme.xs)
             }
         }
     }

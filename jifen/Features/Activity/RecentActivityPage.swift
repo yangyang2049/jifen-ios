@@ -77,7 +77,7 @@ struct RecentActivityPage: View {
                 }
             }
             .padding(.horizontal)
-            .padding(.top, 8)
+            .padding(.top, Theme.sm)
         }
     }
 
@@ -103,7 +103,7 @@ struct RecentActivityPage: View {
                 .foregroundColor(.secondary)
             Spacer()
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, Theme.sm)
         .background(Theme.backgroundColor)
     }
 

@@ -176,8 +176,8 @@ struct PointsTableDetailView: View {
                 }
             }
             .frame(maxWidth: Theme.focusedContentMaxWidth)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 16)
+            .padding(.horizontal, Theme.padding)
+            .padding(.vertical, Theme.padding)
             .frame(maxWidth: .infinity)
         }
         .background(Theme.backgroundColor.ignoresSafeArea())
@@ -293,7 +293,7 @@ struct PointsTableDetailView: View {
                 if isEditMode {
                     editRow(team: team)
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, Theme.sm)
                 } else {
                     let rank = record.standings().first(where: { $0.team.id == team.id })?.rank ?? (index + 1)
                     readOnlyRow(rank: rank, team: team)
@@ -420,7 +420,7 @@ struct PointsTableDetailView: View {
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
-        .padding(.top, 4)
+        .padding(.top, Theme.xs)
     }
 
     private func columnLabel(_ text: String, width: CGFloat) -> some View {

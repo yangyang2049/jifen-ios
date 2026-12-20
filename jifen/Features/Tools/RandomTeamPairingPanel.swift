@@ -288,8 +288,8 @@ struct RandomTeamPairingPanel: View {
                 Text(randomTeamGroupLabel(rowIndex))
                     .font(.system(size: isPad ? 20 : 14, weight: .bold))
                     .foregroundStyle(ink)
-                    .padding(.trailing, 8)
-                    .padding(.bottom, 4)
+                    .padding(.trailing, Theme.sm)
+                    .padding(.bottom, Theme.xs)
             }
         }
         .frame(width: cellWidth, height: cellHeight)

@@ -62,7 +62,7 @@ struct DualTimerSetupView: View {
 
                     feedbackSection
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.padding)
                 .padding(.top, 14)
                 .padding(.bottom, 28)
             }
@@ -250,7 +250,7 @@ struct DualTimerSetupView: View {
             Text(suffix)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundColor(Theme.textSecondary)
-                .padding(.trailing, 8)
+                .padding(.trailing, Theme.sm)
                 .padding(.bottom, 6)
         }
         .frame(maxWidth: .infinity)

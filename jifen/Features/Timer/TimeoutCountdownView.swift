@@ -139,7 +139,7 @@ struct TimeoutCountdownView: View {
                         if shouldShowPresets(compactHeight: compactHeight) {
                             presetArea
                                 .frame(maxWidth: 720)
-                                .padding(.horizontal, 16)
+                                .padding(.horizontal, Theme.padding)
 
                             modePicker
                                 .frame(maxWidth: 360)
@@ -196,7 +196,7 @@ struct TimeoutCountdownView: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.top, 4)
+        .padding(.top, Theme.xs)
     }
 
     private func toolbarCircleButton(systemName: String, action: @escaping () -> Void) -> some View {
@@ -425,7 +425,7 @@ struct TimeoutCountdownView: View {
                     increase: { adjustCustom(minutes: 0, seconds: 1) }
                 )
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, Theme.lg)
         }
         .overlay(alignment: .topTrailing) {
             ModalCloseButton { showsCustomEditor = false }

@@ -116,7 +116,7 @@ struct RandomTeamView: View {
             }
         }
         .frame(maxWidth: isPad ? 520 : 380)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 

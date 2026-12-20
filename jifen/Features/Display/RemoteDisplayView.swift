@@ -232,7 +232,7 @@ struct RemoteDisplayView: View {
             .font(.system(size: 17, weight: .medium))
             .foregroundStyle(.white)
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 24)
+            .padding(.horizontal, Theme.lg)
 
             Button {
                 exitImmediately()
@@ -267,8 +267,8 @@ struct RemoteDisplayView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
                 .background(.black.opacity(0.46), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .padding(.top, 16)
-                .padding(.trailing, 16)
+                .padding(.top, Theme.padding)
+                .padding(.trailing, Theme.padding)
             }
             Spacer()
         }
@@ -307,7 +307,7 @@ struct RemoteDisplayView: View {
                 }
                 .background(.white.opacity(0.14), in: Capsule())
             }
-            .padding(24)
+            .padding(Theme.lg)
         }
     }
 
@@ -395,7 +395,7 @@ struct RemoteDisplayView: View {
             }
             .padding(20)
             .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .padding(.horizontal, 24)
+            .padding(.horizontal, Theme.lg)
             .frame(maxWidth: 360)
         }
     }

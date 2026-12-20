@@ -1140,7 +1140,7 @@ struct BilliardsPillButton: View {
         Button(action: action) {
             Text(text).font(GroupTypography.caption.weight(.semibold))
                 .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
-                .padding(.horizontal, Theme.spacing).padding(.vertical, 8)
+                .padding(.horizontal, Theme.spacing).padding(.vertical, Theme.sm)
                 .frame(minHeight: 34)
                 // 次按钮与危险按钮都不再用灰底：浅色白底 + 1px 描边，深色沿用既有层次。
                 .foregroundStyle(destructive ? Theme.destructiveText : (primary ? Theme.textOnPrimary : Theme.textPrimary))

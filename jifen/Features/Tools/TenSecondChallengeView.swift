@@ -127,7 +127,7 @@ struct TenSecondChallengeView: View {
         .padding(3)
         .background(Theme.controlBackground, in: Capsule())
         .frame(maxWidth: 300)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Theme.lg)
         .opacity(isRunning ? 0.55 : 1.0)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ten_second_target_picker")
@@ -162,7 +162,7 @@ struct TenSecondChallengeView: View {
                             .foregroundColor(resultColor)
                     }
                 }
-                .padding(.top, 8)
+                .padding(.top, Theme.sm)
             }
             
             // Control button

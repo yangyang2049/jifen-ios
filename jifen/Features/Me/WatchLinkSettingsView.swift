@@ -209,7 +209,7 @@ struct WatchLinkSettingsView: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(4)
+        .padding(Theme.xs)
         .background(Theme.controlBackground)
         .clipShape(Capsule())
     }

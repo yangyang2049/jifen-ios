@@ -212,8 +212,8 @@ struct CoScoringRoomHomeView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Theme.pageHorizontalInset)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
+        .padding(.top, Theme.sm)
+        .padding(.bottom, Theme.xs)
         .background(Theme.backgroundColor)
     }
 
@@ -264,11 +264,11 @@ struct CoScoringRoomHomeView: View {
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.destructiveText)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, Theme.xs)
                 }
             }
             .padding(.horizontal, Theme.pageHorizontalInset)
-            .padding(.top, 8)
+            .padding(.top, Theme.sm)
             .padding(.bottom, 40)
             .frame(maxWidth: Theme.secondaryPageContentMaxWidth)
             .frame(maxWidth: .infinity)
@@ -421,7 +421,7 @@ struct CoScoringRoomHomeView: View {
                 .disabled(busy)
             }
         }
-        .padding(16)
+        .padding(Theme.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.tintedFill(Theme.primary, lightAlpha: 0.10, darkAlpha: 0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
@@ -894,7 +894,7 @@ struct CoScoringRoomContent: View {
                 }
             }
             .padding(.horizontal, Theme.pageHorizontalInset)
-            .padding(.top, 8)
+            .padding(.top, Theme.sm)
             .padding(.bottom, 40)
             .frame(maxWidth: Theme.secondaryPageContentMaxWidth)
             .frame(maxWidth: .infinity)
@@ -965,7 +965,7 @@ struct CoScoringRoomContent: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)
         }
-        .padding(16)
+        .padding(Theme.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.tintedFill(Theme.primary, lightAlpha: 0.10, darkAlpha: 0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
@@ -1047,7 +1047,7 @@ struct CoScoringRoomContent: View {
             Text(NSLocalizedString("scoring_room_devices", value: "房间设备", comment: ""))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
-                .padding(.top, 4)
+                .padding(.top, Theme.xs)
 
             VStack(spacing: 0) {
                 let rows = deviceRows
@@ -1192,7 +1192,7 @@ struct CoScoringRoomContent: View {
                 .accessibilityIdentifier("co_score_room_exit")
             }
         }
-        .padding(.top, 4)
+        .padding(.top, Theme.xs)
     }
 
     private func primaryAction(
@@ -1386,7 +1386,7 @@ struct CoScoringRoomContent: View {
             )
             .frame(maxWidth: 368)
             .padding(.horizontal, Theme.pageHorizontalInset)
-            .padding(.top, 8)
+            .padding(.top, Theme.sm)
             .transition(.move(edge: .top).combined(with: .opacity))
         }
     }
@@ -1944,7 +1944,7 @@ private struct CoScoringBoardPanel: View {
                     .frame(maxWidth: .infinity, alignment: .center)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.padding)
         .padding(.bottom, 10)
 
         return GeometryReader { proxy in
@@ -2620,9 +2620,9 @@ private struct CoScoringJoinNoticeCard: View {
                 .opacity(notice.writeAllowed ? 0.5 : 1)
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.top, 4)
-        .padding(.bottom, 8)
+        .padding(.horizontal, Theme.sm)
+        .padding(.top, Theme.xs)
+        .padding(.bottom, Theme.sm)
         .background(landscape ? Theme.scoreboardDialogSurface : Theme.appCardBackground,
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
@@ -2659,7 +2659,7 @@ private struct CoScoringJoinNoticeCard: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(primary ? Color.white : headingColor)
-                .padding(8)
+                .padding(Theme.sm)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(
                     primary ? actionGreen : (landscape ? circleBackground : actionGreen.opacity(0.10)),
@@ -2710,7 +2710,7 @@ struct CoScoringJoinNoticeBanner: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.padding)
         .padding(.top, landscape ? 12 : 8)
         .allowsHitTesting(session.isHost && session.joinBanner != nil)
         .animation(.easeInOut(duration: 0.2), value: session.joinBanner)

@@ -259,7 +259,7 @@ struct CommonPlacesManagementView: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, isEditMode ? 8 : 16)
-                    .padding(.trailing, 8)
+                    .padding(.trailing, Theme.sm)
                     .padding(.vertical, 14)
                     .contentShape(Rectangle())
             }
@@ -275,7 +275,7 @@ struct CommonPlacesManagementView: View {
                         .frame(width: 40, height: 40)
                 }
                 .buttonStyle(.plain)
-                .padding(.trailing, 4)
+                .padding(.trailing, Theme.xs)
             }
         }
         .commonDataListCardStyle()
@@ -291,7 +291,7 @@ struct CommonPlacesManagementView: View {
                             .font(.system(size: 16))
                             .foregroundColor(Theme.textPrimary)
                             .focused($isEditorFocused)
-                            .padding(8)
+                            .padding(Theme.sm)
                             .frame(minHeight: 160)
                             .scrollContentBackground(.hidden)
                             .background(Theme.dialogControlBackground)
@@ -306,13 +306,13 @@ struct CommonPlacesManagementView: View {
                             .font(.system(size: 14))
                             .foregroundColor(Theme.helperText)
                             .padding(.horizontal, 14)
-                            .padding(.vertical, 16)
+                            .padding(.vertical, Theme.padding)
                             .allowsHitTesting(false)
                         }
                     }
                     Spacer()
                 }
-                .padding(16)
+                .padding(Theme.padding)
 
                 // 添加后 sheet 保持打开，Toast 需渲染在 sheet 内才可见
                 // （对齐安卓：系统 Toast 覆盖在弹窗之上）
@@ -321,7 +321,7 @@ struct CommonPlacesManagementView: View {
                         Spacer()
                         ToastView(message: toastMessage)
                             .transition(.opacity)
-                            .padding(.bottom, 16)
+                            .padding(.bottom, Theme.padding)
                     }
                     .allowsHitTesting(false)
                 }
@@ -369,7 +369,7 @@ struct CommonPlacesManagementView: View {
                     .cornerRadius(10)
                     Spacer()
                 }
-                .padding(16)
+                .padding(Theme.padding)
             }
             .navigationTitle(NSLocalizedString("common_places_edit_title", value: "编辑地点", comment: ""))
             .navigationBarTitleDisplayMode(.inline)

@@ -579,7 +579,7 @@ struct SettingsSection<Content: View>: View {
                 Text(title)
                     .font(.system(size: Theme.fontBody2, weight: .regular))
                     .foregroundColor(Theme.textSecondary)
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, Theme.xs)
             }
 
             content
@@ -661,7 +661,7 @@ private struct MeAccountEntryRow: View {
                 .foregroundColor(Theme.textSecondary)
         }
         .padding(.horizontal, Theme.cardPadding)
-        .padding(.vertical, 16)
+        .padding(.vertical, Theme.padding)
         .frame(minHeight: 92)
         .contentShape(Rectangle())
     }
@@ -1234,7 +1234,7 @@ struct ToggleRow: View {
             Toggle("", isOn: $isOn)
                 .labelsHidden()
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.padding)
         .padding(.vertical, 12)
     }
 }
@@ -1259,7 +1259,7 @@ struct InfoRow: View {
                 .foregroundColor(Theme.textSecondary)
                 .font(.system(size: Theme.fontBody2))
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.padding)
         .padding(.vertical, 12)
     }
 }

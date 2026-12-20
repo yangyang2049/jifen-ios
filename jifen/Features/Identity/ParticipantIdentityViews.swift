@@ -54,7 +54,7 @@ struct ParticipantAssociatedNamesSection: View {
                 Spacer()
                 if store.isGuest { Text(identityText("local", "本机")).font(.caption).foregroundStyle(Theme.textSecondary) }
             }
-            .padding(16).commonDataListCardStyle()
+            .padding(Theme.padding).commonDataListCardStyle()
             // 尚未关联任何名称时，卡片里只剩"关联用过的名称"入口，小标题反而多余。
             if !store.aliases.isEmpty {
                 HStack {
@@ -85,14 +85,14 @@ struct ParticipantAssociatedNamesSection: View {
                         } label: {
                             Image(systemName: "ellipsis").frame(width: 44, height: 44)
                         }.accessibilityLabel(alias.name + identityText("manage_alias", "，管理关联"))
-                    }.padding(.leading, 16).padding(.trailing, 4)
+                    }.padding(.leading, Theme.padding).padding(.trailing, Theme.xs)
                     Divider()
                 }
                 NavigationLink {
                     HistoricalParticipantNamesView()
                 } label: {
                     Label(identityText("link_history", "关联用过的名称"), systemImage: "link")
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(Theme.padding)
                 }.foregroundStyle(Theme.accentForeground)
             }.commonDataListCardStyle()
             if store.isGuest && !store.aliases.isEmpty {
@@ -298,7 +298,7 @@ struct PersonalCloudRecordDetailView: View {
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
                 CloudRecordNotesCard(record: current)
                 Text(NSLocalizedString("no_actions_recorded", value: "未记录任何操作", comment: ""))
-                    .foregroundStyle(Theme.textSecondary).frame(maxWidth: .infinity).padding(24)
+                    .foregroundStyle(Theme.textSecondary).frame(maxWidth: .infinity).padding(Theme.lg)
                     .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
             }.padding().frame(maxWidth: 720).frame(maxWidth: .infinity)
         }.background(Theme.backgroundColor)
@@ -339,7 +339,7 @@ struct CloudRecordNotesCard: View {
                         }.buttonStyle(.plain).foregroundStyle(Theme.accentForeground).disabled(downloading != nil)
                     }
                     if let error { Text(error).font(.caption).foregroundStyle(Theme.textSecondary) }
-                }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                }.padding(Theme.padding).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
             }
         }

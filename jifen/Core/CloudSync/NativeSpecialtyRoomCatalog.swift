@@ -224,7 +224,7 @@ struct RoomSeriesChoiceView: View {
                     }
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 16).padding(.vertical, 7)
+                    .padding(.horizontal, Theme.padding).padding(.vertical, 7)
                     .background(.black.opacity(0.55), in: Capsule())
                     .padding(.top, root["settings"]?["showMatchTime"]?.boolValue == true ? 52 : 12)
                     .frame(maxHeight: .infinity, alignment: .top)
@@ -371,7 +371,7 @@ struct NativeSpecialtyRoomBoard: View {
                                             Button("+1") { send(.score(seat:i,delta:1), adapter) } }.buttonStyle(.bordered)
                                     }
                                 }
-                            }.frame(maxWidth: .infinity, minHeight: 112).padding(8)
+                            }.frame(maxWidth: .infinity, minHeight: 112).padding(Theme.sm)
                                 .background((i.isMultiple(of: 2) ? Color.red : .blue).opacity(0.13), in: RoundedRectangle(cornerRadius: 16))
                         }
                     }

@@ -273,8 +273,8 @@ struct DualPlayerTimerView: View {
                     Text(NSLocalizedString("timer_tap_to_switch", value: "点击切换", comment: "First turn tap hint"))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(.white)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
+                        .padding(.horizontal, Theme.padding)
+                        .padding(.vertical, Theme.sm)
                         .background(Color.black.opacity(0.35))
                         .clipShape(Capsule())
                 }
@@ -550,7 +550,7 @@ struct DualPlayerTimerView: View {
                     .accessibilityIdentifier("board_timer_result_exit_button")
                 }
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, Theme.lg)
             .padding(.vertical, 20)
             .background(Color.black.opacity(0.6))
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))

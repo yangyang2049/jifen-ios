@@ -46,8 +46,8 @@ struct RedYellowCardView: View {
                 ) {
                     dismiss()
                 }
-                .padding(.leading, 16)
-                .padding(.top, 4)
+                .padding(.leading, Theme.padding)
+                .padding(.top, Theme.xs)
             }
         }
         .onChange(of: currentIndex) { _, value in

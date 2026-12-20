@@ -31,8 +31,8 @@ struct CastConnectionView: View {
             .pickerStyle(.segmented)
             .padding(.horizontal, Theme.pageHorizontalInset)
             .expandedPhonePageContent(existingHorizontalInset: Theme.pageHorizontalInset)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
+            .padding(.top, Theme.sm)
+            .padding(.bottom, Theme.xs)
 
             switch tab {
             case .cast:
@@ -65,7 +65,7 @@ struct CastConnectionView: View {
                 statusCard
             }
             .padding(.horizontal, Theme.pageHorizontalInset)
-            .padding(.top, 16)
+            .padding(.top, Theme.padding)
             .padding(.bottom, 40)
             .frame(maxWidth: Theme.secondaryPageContentMaxWidth)
             .expandedPhonePageContent(existingHorizontalInset: Theme.pageHorizontalInset)
@@ -188,7 +188,7 @@ struct CastConnectionView: View {
                 Rectangle()
                     .fill(Theme.divider)
                     .frame(height: 1)
-                    .padding(.top, 8)
+                    .padding(.top, Theme.sm)
 
                 HStack(spacing: 10) {
                     ZStack {
@@ -210,7 +210,7 @@ struct CastConnectionView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
-                .padding(.top, 4)
+                .padding(.top, Theme.xs)
 
                 if externalDisplay.status == .dedicated {
                     Text(NSLocalizedString(

@@ -121,7 +121,7 @@ struct QRScanSheet: View {
             }
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Theme.lg)
         .frame(maxWidth: .infinity)
         .padding(.top, 46)
         .padding(.bottom, 30)

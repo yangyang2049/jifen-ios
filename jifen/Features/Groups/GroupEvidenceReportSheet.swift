@@ -86,7 +86,7 @@ struct GroupEvidenceReportSheet: View {
                                         .buttonStyle(.plain)
                                     if !receipt {
                                         Button { images.removeAll { $0.id == item.id } } label: {
-                                            Image(systemName: "xmark.circle.fill").font(.title3).padding(8)
+                                            Image(systemName: "xmark.circle.fill").font(.title3).padding(Theme.sm)
                                         }.accessibilityLabel(groupText("report_remove_image", "Remove image"))
                                     }
                                 }

@@ -85,8 +85,8 @@ struct DiceToolView: View {
                     Spacer()
                     diceCountButton
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
+                .padding(.horizontal, Theme.padding)
+                .padding(.top, Theme.xs)
             }
         }
         .preferredColorScheme(.dark)
@@ -134,7 +134,7 @@ struct DiceToolView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(.white)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.padding)
             .padding(.vertical, 10)
             .background(Color.white.opacity(0.15))
             .clipShape(Capsule())

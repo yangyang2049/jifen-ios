@@ -158,7 +158,7 @@ struct ScoreboardExternalDisplayRootView: View {
             .padding(.horizontal, 22)
             .padding(.vertical, 14)
             .background(.black.opacity(0.72), in: Capsule())
-            .padding(.top, 24)
+            .padding(.top, Theme.lg)
             Spacer()
         }
     }
@@ -1765,7 +1765,7 @@ struct ScoreboardExternalLiveView: View {
                 Button(action: onExit) {
                     Text(NSLocalizedString("display_exit", value: "退出显示", comment: ""))
                         .font(.system(size: 18 * chrome, weight: .semibold))
-                        .padding(.horizontal, 24).padding(.vertical, 12)
+                        .padding(.horizontal, Theme.lg).padding(.vertical, 12)
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("display_result_exit")
@@ -2155,7 +2155,7 @@ private struct DisplayTwoSideSurface: View {
                     .foregroundStyle(Color(hex: side.setsHex ?? side.secondaryHex))
                     .styleElementSelectable(.setScore, slotKey: slot)
                     .lineLimit(1)
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, Theme.xs)
             }
         }
         .padding(.horizontal, max(0, 16 - model.panelEdgeInset) + model.panelEdgeInset * 0)
@@ -2494,7 +2494,7 @@ private struct DisplayDoublesCourtSurface: View {
                         rightName: model.right.topName,
                         rightTextHex: model.right.textHex
                     )
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, Theme.sm)
                         .padding(.vertical, scoreGap)
                         .frame(height: proxy.size.height * nameRowWeight / (nameRowWeight * 2 + scoreSpacerWeight))
                     Color.clear
@@ -2505,7 +2505,7 @@ private struct DisplayDoublesCourtSurface: View {
                         rightName: model.right.bottomName,
                         rightTextHex: model.right.textHex
                     )
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, Theme.sm)
                         .padding(.vertical, scoreGap)
                         .frame(height: proxy.size.height * nameRowWeight / (nameRowWeight * 2 + scoreSpacerWeight))
                 }
@@ -2564,7 +2564,7 @@ private struct DisplayDoublesCourtSurface: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, 8)
+        .padding(.horizontal, Theme.sm)
     }
 
     private func rallyCluster(side: DisplayDoublesSideRenderModel, isLeft: Bool, availableWidth: CGFloat) -> some View {
@@ -2987,7 +2987,7 @@ private struct DisplayMultiGridSurface: View {
                 .font(typographyPreference.font.swiftUIFont(size: max(13, size * 0.45), weight: .medium))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14)
-                .padding(.vertical, 8)
+                .padding(.vertical, Theme.sm)
                 .background(Capsule().fill(Color.black.opacity(0.35)))
                 .padding(.bottom, ScoreboardConstants.buttonPadding)
         }
@@ -3103,14 +3103,14 @@ private struct DisplayMultiGridSurface: View {
                         .foregroundStyle(nameColor.opacity(0.65))
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
-                        .padding(8)
+                        .padding(Theme.sm)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 }
                 if isWinner {
                     Text("★")
                         .font(.system(size: max(scoreFont * 0.28, 18), weight: .bold))
                         .foregroundStyle(Color(hex: "FBBF24"))
-                        .padding(8)
+                        .padding(Theme.sm)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }

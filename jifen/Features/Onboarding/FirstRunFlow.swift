@@ -42,7 +42,7 @@ struct FirstRunFlow: View {
                         case 3: FirstRunPractice(game: picked.first ?? .badminton)
                         default: ready
                         }
-                    }.frame(maxWidth: .infinity).padding(.vertical, 16)
+                    }.frame(maxWidth: .infinity).padding(.vertical, Theme.padding)
                 }
                 Button {
                     VibrationManager.shared.vibrateLight()
@@ -57,7 +57,7 @@ struct FirstRunFlow: View {
                     .opacity(step == 2 && picked.isEmpty ? 0.45 : 1)
                     .accessibilityIdentifier("onboarding_continue")
             }
-            .padding(.horizontal, 20).padding(.bottom, 8).frame(maxWidth: 600)
+            .padding(.horizontal, 20).padding(.bottom, Theme.sm).frame(maxWidth: 600)
             .frame(maxWidth: .infinity).background(Theme.backgroundColor)
         }
         .disabled(saving)

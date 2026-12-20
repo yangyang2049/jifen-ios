@@ -115,7 +115,7 @@ struct FlipCoinView: View {
                                 .contentShape(Rectangle())
                                 .accessibilityLabel(NSLocalizedString("clear", comment: "Clear flip coin history"))
                             }
-                            .padding(.horizontal, 24)
+                            .padding(.horizontal, Theme.lg)
                             .padding(.vertical, 12)
                             .background(
                                 RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -125,7 +125,7 @@ struct FlipCoinView: View {
                                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                                     .stroke(Theme.divider.opacity(0.6), lineWidth: 1)
                             )
-                            .padding(.bottom, 24)
+                            .padding(.bottom, Theme.lg)
                         }
 
                         // Hidden logs section (takes space but invisible initially)
@@ -179,8 +179,8 @@ struct FlipCoinView: View {
         .overlay(alignment: .topLeading) {
             if !DuoToolLayout.isDuo {
                 FloatingBackButton { dismiss() }
-                    .padding(.leading, 16)
-                    .padding(.top, 4)
+                    .padding(.leading, Theme.padding)
+                    .padding(.top, Theme.xs)
             }
         }
         .onAppear {

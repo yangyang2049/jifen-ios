@@ -40,7 +40,7 @@ struct StopwatchView: View {
                         Text(formatStopwatch(max(0, elapsed - lastLap)))
                             .font(.system(size: 17, weight: .medium, design: .monospaced))
                             .foregroundStyle(Theme.textSecondary)
-                            .padding(.top, 8)
+                            .padding(.top, Theme.sm)
                     }
 
                     if !state.lapCumulativeMilliseconds.isEmpty {
@@ -91,7 +91,7 @@ struct StopwatchView: View {
                     }
                     .font(.system(size: 16, weight: .medium, design: .monospaced))
                     .foregroundStyle(toneColor(row.tone))
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, Theme.padding)
                     .padding(.vertical, 11)
 
                     if row.id != lapRows.last?.id {

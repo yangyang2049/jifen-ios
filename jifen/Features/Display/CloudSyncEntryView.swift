@@ -44,14 +44,14 @@ struct CloudSyncEntryPanel: View {
                         .foregroundStyle(Theme.textSecondary)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
-                        .padding(.top, 4)
+                        .padding(.top, Theme.xs)
                     } else {
                         viewerCard
                     }
                 }
             }
             .padding(.horizontal, Theme.pageHorizontalInset)
-            .padding(.top, 16)
+            .padding(.top, Theme.padding)
             .padding(.bottom, 40)
             .frame(maxWidth: Theme.secondaryPageContentMaxWidth)
             .expandedPhonePageContent(existingHorizontalInset: Theme.pageHorizontalInset)
@@ -305,7 +305,7 @@ struct CloudSyncEntryPanel: View {
         .foregroundStyle(Theme.textPrimary)
         .frame(maxWidth: .infinity)
         .frame(height: 56)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.padding)
         // 位于白色角色卡内：用卡内控件统一的 dialogControlBackground（对齐同卡设备行与安卓 elevatedCard 的浅色观感），
         // inputFieldBackground 是页面级输入框 token，直接铺在白卡上会偏深。
         .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -580,7 +580,7 @@ struct CloudSyncRoleCard<Content: View>: View {
                             .foregroundStyle(Theme.textSecondary)
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.padding)
                 .padding(.vertical, 14)
                 .contentShape(Rectangle())
             }
@@ -591,8 +591,8 @@ struct CloudSyncRoleCard<Content: View>: View {
                 VStack(alignment: .leading, spacing: 12) {
                     content()
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 16)
+                .padding(.horizontal, Theme.padding)
+                .padding(.bottom, Theme.padding)
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
@@ -777,7 +777,7 @@ struct RemoteSyncSharingDialog: View {
             }
             .padding(20)
             .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .padding(.horizontal, 24)
+            .padding(.horizontal, Theme.lg)
             .frame(maxWidth: 360)
             .transition(.opacity.combined(with: .scale(0.96)))
         }

@@ -150,7 +150,7 @@ struct FullscreenBarrageView: View {
                             mode: .static
                         )
                     }
-                    .padding(.top, 8)
+                    .padding(.top, Theme.sm)
                 }
                 .frame(maxWidth: 560)
                 .padding(.horizontal, Theme.padding)
@@ -167,7 +167,7 @@ struct FullscreenBarrageView: View {
                     }
                     Spacer()
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.padding)
                 .padding(.top, 8 + DuoToolLayout.extraTopPadding)
                 Spacer()
             }
@@ -335,7 +335,7 @@ struct FullscreenBarrageView: View {
                 .accessibilityLabel(NSLocalizedString("done", comment: ""))
                 .accessibilityIdentifier("barrage_editor_collapse")
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.padding)
             .padding(.top, 14)
             .padding(.bottom, 12)
             .frame(maxWidth: .infinity, alignment: .top)
@@ -371,7 +371,7 @@ struct FullscreenBarrageView: View {
                     }
                 }
                 // Leave room for the selection stroke so it isn't clipped by the scroll view.
-                .padding(.vertical, 4)
+                .padding(.vertical, Theme.xs)
             }
         }
     }

@@ -2,7 +2,7 @@
   "jifen/Core/CloudSync/NativeSpecialtyRoomCatalog.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 5
+    "raw_padding": 3
   },
   "jifen/Core/Components/AvatarVIPBadge.swift": {
     "hardcoded_chrome": 0,
@@ -44,25 +44,20 @@
     "raw_hex_color": 0,
     "raw_padding": 12
   },
-  "jifen/Features/Activity/RecentActivityPage.swift": {
+  "jifen/Features/Display/CastConnectionView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
     "raw_padding": 2
   },
-  "jifen/Features/Display/CastConnectionView.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 7
-  },
   "jifen/Features/Display/CloudSyncEntryView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 5,
-    "raw_padding": 14
+    "raw_padding": 7
   },
   "jifen/Features/Display/CoScoringRoomViews.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 15,
-    "raw_padding": 43
+    "raw_padding": 27
   },
   "jifen/Features/Display/DisplayConnectionIntroCard.swift": {
     "hardcoded_chrome": 0,
@@ -72,12 +67,12 @@
   "jifen/Features/Display/RemoteDisplayView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 5,
-    "raw_padding": 12
+    "raw_padding": 7
   },
   "jifen/Features/Display/ScoreboardExternalDisplayView.swift": {
     "hardcoded_chrome": 1,
     "raw_hex_color": 6,
-    "raw_padding": 14
+    "raw_padding": 5
   },
   "jifen/Features/Feedback/FeedbackViews.swift": {
     "hardcoded_chrome": 0,
@@ -92,17 +87,12 @@
   "jifen/Features/Groups/GroupBilliardsViews.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 5
+    "raw_padding": 4
   },
   "jifen/Features/Groups/GroupDetailView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
     "raw_padding": 9
-  },
-  "jifen/Features/Groups/GroupEvidenceReportSheet.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 1
   },
   "jifen/Features/Groups/GroupQRViews.swift": {
     "hardcoded_chrome": 0,
@@ -232,27 +222,27 @@
   "jifen/Features/Identity/ParticipantIdentityViews.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 8
+    "raw_padding": 2
   },
   "jifen/Features/Me/CommonNamesManagementView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 13
+    "raw_padding": 6
   },
   "jifen/Features/Me/CommonPlacesManagementView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 12
+    "raw_padding": 5
   },
   "jifen/Features/Me/SettingsView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 9
+    "raw_padding": 5
   },
   "jifen/Features/Me/WatchLinkSettingsView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 4
+    "raw_padding": 3
   },
   "jifen/Features/Membership/MembershipView.swift": {
     "hardcoded_chrome": 0,
@@ -267,17 +257,12 @@
   "jifen/Features/Onboarding/FirstRunFlow.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 4
-  },
-  "jifen/Features/Onboarding/FirstRunPolicy.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 1
+    "raw_padding": 2
   },
   "jifen/Features/Onboarding/FirstRunPractice.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 3
+    "raw_padding": 2
   },
   "jifen/Features/Records/NineBallChaseRecordViews.swift": {
     "hardcoded_chrome": 0,
@@ -312,12 +297,12 @@
   "jifen/Features/Scan/QRScanSheet.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 3
+    "raw_padding": 2
   },
   "jifen/Features/Schedule/CreateBookingPage.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 2
+    "raw_padding": 1
   },
   "jifen/Features/Schedule/SchedulePage.swift": {
     "hardcoded_chrome": 0,
@@ -567,22 +552,22 @@
   "jifen/Features/Timer/CubeTimerView.swift": {
     "hardcoded_chrome": 1,
     "raw_hex_color": 3,
-    "raw_padding": 11
+    "raw_padding": 8
   },
   "jifen/Features/Timer/DualPlayerTimerView.swift": {
     "hardcoded_chrome": 3,
     "raw_hex_color": 13,
-    "raw_padding": 7
+    "raw_padding": 4
   },
   "jifen/Features/Timer/DualTimerSetupView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 5
+    "raw_padding": 3
   },
   "jifen/Features/Timer/TimeoutCountdownView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 11
+    "raw_padding": 8
   },
   "jifen/Features/Timer/TimerTab.swift": {
     "hardcoded_chrome": 0,
@@ -592,66 +577,61 @@
   "jifen/Features/Tools/AACalculatorView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 8,
-    "raw_padding": 11
+    "raw_padding": 3
   },
   "jifen/Features/Tools/DateTimeToolView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 10,
-    "raw_padding": 4
+    "raw_padding": 1
   },
   "jifen/Features/Tools/DiceToolView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 5
+    "raw_padding": 2
   },
   "jifen/Features/Tools/FlipCoinView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 3,
-    "raw_padding": 7
+    "raw_padding": 3
   },
   "jifen/Features/Tools/FullscreenBarrageView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 16,
-    "raw_padding": 12
+    "raw_padding": 8
   },
   "jifen/Features/Tools/PointsTable/PointsTableView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 2,
-    "raw_padding": 13
+    "raw_padding": 9
   },
   "jifen/Features/Tools/RandomTeamPairing.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 12,
     "raw_padding": 0
   },
-  "jifen/Features/Tools/RandomTeamPairingPanel.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 2
-  },
   "jifen/Features/Tools/RandomTeamView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 6,
-    "raw_padding": 2
+    "raw_padding": 1
   },
   "jifen/Features/Tools/RedYellowCardView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 4,
-    "raw_padding": 3
+    "raw_padding": 1
   },
   "jifen/Features/Tools/StopwatchView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 9
+    "raw_padding": 7
   },
   "jifen/Features/Tools/TenSecondChallengeView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 4,
-    "raw_padding": 7
+    "raw_padding": 5
   },
   "jifen/Features/Tools/WhistleToolView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 7
+    "raw_padding": 4
   }
 }

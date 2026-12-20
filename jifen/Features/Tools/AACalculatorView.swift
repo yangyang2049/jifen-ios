@@ -60,7 +60,7 @@ struct AACalculatorView: View {
                             .keyboardType(.decimalPad)
                             .font(.system(size: 18))
                             .foregroundColor(Theme.textPrimary)
-                            .padding(16)
+                            .padding(Theme.padding)
                             .background(
                                 RoundedRectangle(cornerRadius: 12)
                                     .fill(fieldBackground)
@@ -192,7 +192,7 @@ struct AACalculatorView: View {
                                     .foregroundColor(Theme.goldText)
                             }
                             .frame(maxWidth: .infinity)
-                            .padding(24)
+                            .padding(Theme.lg)
                             .background(
                                 RoundedRectangle(cornerRadius: 16)
                                     .fill(Color(hex: "4CAF50").opacity(0.1))
@@ -229,7 +229,7 @@ struct AACalculatorView: View {
                                 
                                 Divider()
                                     .overlay(Theme.divider)
-                                    .padding(.vertical, 4)
+                                    .padding(.vertical, Theme.xs)
                                 
                                 HStack {
                                     Text(NSLocalizedString("each_pays", comment: "Each Pays"))
@@ -242,7 +242,7 @@ struct AACalculatorView: View {
                                 }
                             }
                             .frame(maxWidth: .infinity)
-                            .padding(16)
+                            .padding(Theme.padding)
                             .background(
                                 RoundedRectangle(cornerRadius: 12)
                                     .fill(Theme.appCardBackground)
@@ -277,11 +277,11 @@ struct AACalculatorView: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .padding(.top, 16)
+                    .padding(.top, Theme.padding)
                 }
                 .frame(maxWidth: Theme.focusedContentMaxWidth)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 24)
+                .padding(.horizontal, Theme.padding)
+                .padding(.vertical, Theme.lg)
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
@@ -310,7 +310,7 @@ struct AACalculatorView: View {
                             RoundedRectangle(cornerRadius: 8)
                                 .fill(Color.black.opacity(0.8))
                         )
-                        .padding(.horizontal, 24)
+                        .padding(.horizontal, Theme.lg)
                         .padding(.bottom, 50)
                         .transition(.opacity)
                         .animation(.easeInOut, value: showToast)

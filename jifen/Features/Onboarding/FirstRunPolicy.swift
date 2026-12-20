@@ -129,7 +129,7 @@ struct FirstRunMemberWelcome: View {
                         Button { data = nil } label: { Image(systemName: "xmark").frame(width: 36, height: 44) }
                             .accessibilityLabel(Text("close"))
                     }
-                    .padding(.horizontal).padding(.vertical, 4)
+                    .padding(.horizontal).padding(.vertical, Theme.xs)
                     .background(Theme.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
                     .padding(.bottom, Theme.sectionSpacing)
                     .accessibilityIdentifier("onboarding_member_welcome")

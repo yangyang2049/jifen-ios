@@ -146,7 +146,7 @@ struct FirstRunPractice: View {
                         let awarded = index >= 4 ? 1 - side : side
                         $0.score(game, side: awarded, by: [10, 7, 4, 4, 1, 1][index]); $0.active = awarded
                     }
-                }.font(.caption.bold()).padding(4)
+                }.font(.caption.bold()).padding(Theme.xs)
             }
         } else {
             HStack {

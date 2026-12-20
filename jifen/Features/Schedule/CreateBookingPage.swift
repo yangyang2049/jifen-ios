@@ -104,7 +104,7 @@ struct CreateBookingPage: View {
                         if notes.isEmpty {
                             Text(NSLocalizedString("schedule_notes", value: "备注", comment: ""))
                                 .foregroundStyle(Theme.textSecondary)
-                                .padding(.top, 8)
+                                .padding(.top, Theme.sm)
                                 .padding(.leading, 5)
                                 .allowsHitTesting(false)
                         }
