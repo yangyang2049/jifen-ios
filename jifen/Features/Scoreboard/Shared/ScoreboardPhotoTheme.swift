@@ -301,6 +301,9 @@ struct ScoreboardPhotoScene: View {
     let backdrop: ScoreboardBackdrop
     var servingLeft: Bool? = nil
     var servingColor: Color = Color(hex: "30D158")
+    /// 乒乓球双打接发人所在侧（nil = 不显示）；照片主题同样叠在中线侧上角。
+    var receiverLeft: Bool? = nil
+    var receiverColor: Color = Color(hex: "30D158")
     var indicatorStyle: String = "arrow"
     var gameType: String = "pingpong"
     var clock: ScoreboardDisplayClock? = nil
@@ -382,11 +385,20 @@ struct ScoreboardPhotoScene: View {
             let scoreHeight = showsSets ? size.height * 0.60 : size.height - nameHeight
             let dividerHeight = min(1, size.height * 0.01)
             let setsHeight = max(0, size.height - nameHeight - scoreHeight - dividerHeight)
+            let nameFontSize = min(min(52, max(18, size.width * 0.085)), nameHeight * 0.72)
+            let receiverMarkerSize = max(14, (nameFontSize * 0.55).rounded())
             VStack(spacing: 0) {
-                Text(team.name).font(.system(size: min(min(52, max(18, size.width * 0.085)), nameHeight * 0.72), weight: .semibold))
+                Text(team.name).font(.system(size: nameFontSize, weight: .semibold))
                     .foregroundStyle(team.nameColor)
                     .lineLimit(2).minimumScaleFactor(0.5).multilineTextAlignment(.center)
                     .frame(height: nameHeight).frame(maxWidth: .infinity).clipped()
+                    .overlay(alignment: isLeft ? .topTrailing : .topLeading) {
+                        if receiverLeft == isLeft {
+                            ReceiverPaddleIndicator(size: receiverMarkerSize, color: receiverColor)
+                                .offset(x: isLeft ? -6 : 6, y: 2)
+                                .accessibilityIdentifier("scoreboard_photo_receiver_marker_\(isLeft ? "left" : "right")")
+                        }
+                    }
                 Text(team.score).font(.system(size: min(size.width * 0.68, scoreHeight * 0.82), weight: .bold))
                     .foregroundStyle(team.scoreColor)
                     .lineLimit(1).minimumScaleFactor(0.1).frame(height: scoreHeight).frame(maxWidth: .infinity).clipped()
@@ -486,5 +498,10 @@ enum ScoreboardPhotoProjection {
         else if ["team_1", "1", "team1"].contains(server) { logical0 = false }
         else { return nil }
         return logical0 != (state.sportString("team0ScreenSide") == "right")
+    }
+
+    /// 照片主题里接发人所在侧；仅乒乓球双打且满足发球/接发开关与未完赛条件时返回。
+    static func receiverLeft(_ state: ScoreboardDisplayState) -> Bool? {
+        RallyReceiverIndicator.screenTarget(from: state)?.isLeft
     }
 }

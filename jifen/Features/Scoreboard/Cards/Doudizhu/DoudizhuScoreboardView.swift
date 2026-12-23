@@ -16,6 +16,21 @@ private let defaultDoudizhuNames = [
     NSLocalizedString("doudizhu_player_chris", value: "张飞", comment: ""),
     NSLocalizedString("doudizhu_player_david", value: "诸葛亮", comment: "")
 ]
+private let doudizhuSeatAliases: [Set<String>] = ["adam", "bob", "chris", "david"].map { seat in
+    let key = "doudizhu_player_\(seat)"
+    return Set(Bundle.main.localizations.compactMap { language in
+        guard let path = Bundle.main.path(forResource: language, ofType: "lproj"),
+              let bundle = Bundle(path: path) else { return nil }
+        let name = bundle.localizedString(forKey: key, value: nil, table: nil)
+        return name == key ? nil : name
+    })
+}
+
+func restoredDoudizhuName(_ name: String, seat: Int) -> String {
+    guard doudizhuSeatAliases.indices.contains(seat), doudizhuSeatAliases[seat].contains(name) else { return name }
+    return defaultDoudizhuNames[seat]
+}
+
 private var doudizhuTitle: String {
     NSLocalizedString("game_doudizhu", value: "Doudizhu", comment: "")
 }
@@ -73,6 +88,8 @@ struct DoudizhuScoreboardView: View {
     @State private var gameFinished = false
     @State private var showGameOverDialog = false
     @State private var showFinishedRecordDetail = false
+    @State private var showMatchEndDialog = false
+    @State private var suppressExitSnapshot = false
     @State private var showDisplaySettings = false
     @State private var styleEditorEntry = ScoreboardStyleEditorEntry()
     @State private var actions: [String]
@@ -130,7 +147,7 @@ struct DoudizhuScoreboardView: View {
                     DoudizhuPlayerItem(id: $0.offset, name: $0.element, score: 0)
                 }
                 for (index, name) in resumeState.names.prefix(restoredPlayerCount).enumerated() where !name.isEmpty {
-                    initialPlayers[index].name = name
+                    initialPlayers[index].name = restoredDoudizhuName(name, seat: index)
                 }
                 for (index, score) in resumeState.scores.prefix(restoredPlayerCount).enumerated() {
                     initialPlayers[index].score = score
@@ -159,7 +176,7 @@ struct DoudizhuScoreboardView: View {
                     DoudizhuPlayerItem(id: $0.offset, name: $0.element, score: 0)
                 }
                 for (index, restored) in restoredPlayers.prefix(restoredPlayerCount).enumerated() {
-                    if !restored.name.isEmpty { initialPlayers[index].name = restored.name }
+                    if !restored.name.isEmpty { initialPlayers[index].name = restoredDoudizhuName(restored.name, seat: index) }
                     initialPlayers[index].score = restored.score
                 }
             } else if let names = record.extraData?["playerNames"]?.value as? [String] {
@@ -168,7 +185,7 @@ struct DoudizhuScoreboardView: View {
                     DoudizhuPlayerItem(id: $0.offset, name: $0.element, score: 0)
                 }
                 for (index, name) in names.prefix(restoredPlayerCount).enumerated() where !name.isEmpty {
-                    initialPlayers[index].name = name
+                    initialPlayers[index].name = restoredDoudizhuName(name, seat: index)
                 }
                 initialPlayers[0].score = record.team1FinalScore
                 if initialPlayers.count > 1 {
@@ -306,6 +323,7 @@ struct DoudizhuScoreboardView: View {
                         gameType: .doudizhu,
                         multiNames: players.map(\.name),
                         multiScores: players.map(\.score),
+                        shareRecordId: recordID,
                         onNewGame: {
                             startNewMatch()
                         },
@@ -409,7 +427,7 @@ struct DoudizhuScoreboardView: View {
         }
         .onDisappear {
             if room == nil { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
-            saveRecord(finished: gameFinished)
+            if !suppressExitSnapshot { saveRecord(finished: gameFinished) }
         }
         .scoreboardDisplaySettingsOverlay(
             isPresented: $showDisplaySettings,
@@ -431,6 +449,16 @@ struct DoudizhuScoreboardView: View {
                     }
             }
         }
+        .matchEndDialog(
+            isPresented: $showMatchEndDialog,
+            kind: matchEndKind,
+            hasProgress: matchEndHasProgress,
+            canPause: !matchEndLinkedLocked,
+            canDiscard: !matchEndLinkedLocked,
+            message: matchEndLinkedLocked ? NSLocalizedString("match_end_linked", comment: "") : nil,
+            completedRounds: detailedActions.filter { $0.type == .roundFinished }.count,
+            onChoice: handleMatchEndChoice
+        )
         .onChange(of: preferences.scoreboardRevision) { _, _ in
             appearance = .current(styleID: ScoreboardStyleID(gameType: .doudizhu))
             revealImmersiveChrome()
@@ -1177,7 +1205,8 @@ struct DoudizhuScoreboardView: View {
         case "undo":
             undoLast()
         case "endGame":
-            confirmFinish()
+            showMenu = false
+            showMatchEndDialog = true
         case "settleMatch":
             confirmSettle()
         case "reset":
@@ -1282,6 +1311,66 @@ struct DoudizhuScoreboardView: View {
             return
         }
         toastMessage = ScoreboardMenuConfirmAction.settleMatch.localizedToast
+    }
+
+    // MARK: - 统一结束比赛弹窗
+
+    private var matchEndLinkedLocked: Bool { room != nil }
+
+    private var matchEndKind: MatchEndKind {
+        matchEndLinkedLocked ? .referee : MatchEndSession.kind(for: .doudizhu)
+    }
+
+    private var matchEndHasProgress: Bool {
+        actionCount > 0 || gameFinished || players.contains(where: { $0.score != 0 })
+    }
+
+    private func handleMatchEndChoice(_ choice: MatchEndChoice) {
+        switch choice {
+        case .save:
+            // 既有终场保存：按累计唯一领先结算，自然完赛路径不变。
+            markFinished()
+        case .pause:
+            pauseMatchAndExit()
+        case .discard:
+            discardMatchAndExit()
+        case .saveCompleted:
+            break
+        }
+    }
+
+    /// 保存进度并退出：先等待本板最新快照落盘并隐藏首页入口，再退出页面。
+    private func pauseMatchAndExit() {
+        saveRecord(finished: gameFinished)
+        Task { @MainActor in
+            do {
+                guard let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else { return }
+                try await MatchEndSession.pause(sessionID: sessionID)
+                suppressExitSnapshot = true
+                exitBoard()
+            } catch {
+                ScoreboardPersistenceFailureReporter.report(error, context: "Failed to save doudizhu record \(recordID)")
+            }
+        }
+    }
+
+    /// 结束并丢弃：停止快照写回并清除草稿，不生成正式记录。
+    private func discardMatchAndExit() {
+        suppressExitSnapshot = true
+        Task { @MainActor in
+            do {
+                guard let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else { return }
+                try await MatchEndSession.discard(sessionID: sessionID)
+                exitBoard()
+            } catch {
+                suppressExitSnapshot = false
+                ScoreboardPersistenceFailureReporter.report(error, context: "Failed to save doudizhu record \(recordID)")
+            }
+        }
+    }
+
+    private func exitBoard() {
+        performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
     }
 
     private func undoLast() {

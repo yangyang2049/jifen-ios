@@ -538,6 +538,27 @@ final class CoScoringProtocolTests: XCTestCase {
         XCTAssertEqual(session.recovery?.confirmedBlue, 8)
     }
 
+    func testRoomErrorsUseLocalizedKeysInsteadOfServerDiagnostics() throws {
+        for (code, key) in [
+            "ALREADY_STARTED": "scoring_room_already_started",
+            "CO_SCORING_START_IN_PROGRESS": "scoring_room_already_started",
+            "LEAVE_NOT_CONFIRMED": "scoring_room_leave_failed",
+            "END_NOT_CONFIRMED": "co_score_end_failed",
+            "CO_SCORING_RESUME_OFFLINE": "network_request_failed"
+        ] {
+            XCTAssertEqual(CoScoringErrorMapper.messageKey(for: code), key)
+        }
+        XCTAssertEqual(CoScoringErrorMapper.messageKey(for: "Unauthorized"), "group_need_login")
+        XCTAssertEqual(CoScoringErrorMapper.messageKey(for: "CODE_EXPIRED"), "sync_code_expired")
+        XCTAssertEqual(CoScoringErrorMapper.messageKey(for: "CO_SCORING_SLOT_FULL"), "co_score_join_slot_full")
+        XCTAssertEqual(CoScoringErrorMapper.genericMessage(
+            APIClientError.server(status: 500, code: "UNKNOWN", message: "内部诊断", nextAvailableAt: nil)),
+            NSLocalizedString("co_score_request_failed", comment: ""))
+        let payload = try JSONDecoder().decode(APIErrorPayload.self, from:
+            Data(#"{"error":[{"message":"detail"}],"code":"INVALID_REQUEST"}"#.utf8))
+        XCTAssertEqual(payload.error, "INVALID_REQUEST")
+    }
+
     func testRecoveryClearsOnlyOnTerminalServerErrors() {
         XCTAssertTrue(CoScoringErrorMapper.shouldClearRecovery(
             APIClientError.server(status: 410, code: "SESSION_ENDED", message: nil, nextAvailableAt: nil)

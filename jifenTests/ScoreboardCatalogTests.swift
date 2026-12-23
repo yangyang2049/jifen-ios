@@ -96,7 +96,7 @@ final class ScoreboardCatalogTests: XCTestCase {
     func testCommonNamePolicyUsesPlayerNamesForSinglesAndDoublesMembers() {
         let playerGames: [jifen.GameType] = [
             .pingpong, .badminton, .tennis, .pickleball, .foosball,
-            .archery, .basketballTraining, .boxing, .billiards, .snooker, .eightBall, .nineBall,
+            .archery, .basketballTraining, .footballShootingTraining, .boxing, .billiards, .snooker, .eightBall, .nineBall,
             .doudizhu, .uno, .multiScoreboard
         ]
 
@@ -148,8 +148,8 @@ final class ScoreboardCatalogTests: XCTestCase {
         let playerGames: Set<jifen.GameType> = [
             .pingpong, .badminton, .shuttlecock, .squash, .tennis, .softTennis, .padel,
             .checkers, .boxing, .billiards, .snooker, .eightBall, .nineBall,
-            .pickleball, .archery, .basketballTraining, .doudizhu, .uno, .foosball,
-            .multiScoreboard, .stopwatch, .go, .xiangqi, .chess
+            .pickleball, .archery, .basketballTraining, .footballShootingTraining, .doudizhu, .uno, .foosball,
+            .multiScoreboard, .stopwatch, .go, .xiangqi, .chess, .douniu
         ]
         let teamGames: Set<jifen.GameType> = [
             .basketball, .threeBasketball, .football, .football5v5,
@@ -720,13 +720,13 @@ final class ScoreboardCatalogTests: XCTestCase {
     func testVisibleCatalogMatchesReferenceOrder() {
         XCTAssertEqual(GameCatalog.scoreboardItems.map(\.gameType), [
             .badminton, .tennis, .pingpong, .pickleball, .shuttlecock, .squash, .softTennis, .padel,
-            .football, .football5v5, .basketball, .threeBasketball, .basketballTraining,
+            .football, .football5v5, .footballShootingTraining, .basketball, .threeBasketball, .basketballTraining, .douniu,
             .volleyball, .beachVolleyball, .airVolleyball, .archery, .boxing,
             .billiards, .eightBall, .nineBall, .snooker,
             .doudizhu, .guandan, .shengji, .uno,
             .foosball, .simpleScore, .multiScoreboard
         ])
-        XCTAssertEqual(GameCatalog.scoreboardItems.count, 29)
+        XCTAssertEqual(GameCatalog.scoreboardItems.count, 31)
     }
 
     func testBilliardsOrderInScoreTabAndQuickStart() {
@@ -736,6 +736,21 @@ final class ScoreboardCatalogTests: XCTestCase {
             let quickStart = GameCatalog.selectableScoreboardGameTypes(localization: locale)
             XCTAssertEqual(tab.map(\.gameType), expected)
             XCTAssertEqual(quickStart.filter(expected.contains), expected)
+        }
+    }
+
+    func testCardGamesOrderFollowsDisplayLanguage() {
+        let chinese: [jifen.GameType] = [.doudizhu, .guandan, .shengji, .uno]
+        for locale in ["zh-Hans", "zh-Hant-TW"] {
+            XCTAssertEqual(GameCatalog.scoreTabItems(in: .cardGames, localization: locale).map(\.gameType), chinese)
+            let quickStart = GameCatalog.selectableScoreboardGameTypes(localization: locale)
+            XCTAssertEqual(quickStart.filter(chinese.contains), chinese)
+        }
+        let international: [jifen.GameType] = [.uno, .doudizhu, .guandan, .shengji]
+        for locale in ["en", "en-GB", "ja", "ko", "fr-CA"] {
+            XCTAssertEqual(GameCatalog.scoreTabItems(in: .cardGames, localization: locale).map(\.gameType), international)
+            let quickStart = GameCatalog.selectableScoreboardGameTypes(localization: locale)
+            XCTAssertEqual(quickStart.filter(international.contains), international)
         }
     }
 
@@ -756,11 +771,11 @@ final class ScoreboardCatalogTests: XCTestCase {
         )
         XCTAssertEqual(
             GameCatalog.scoreTabItems(in: .football, localization: "en").map(\.gameType),
-            [.football, .football5v5]
+            [.football, .football5v5, .footballShootingTraining]
         )
         XCTAssertEqual(
             GameCatalog.scoreTabItems(in: .basketball, localization: "en").map(\.gameType),
-            [.basketball, .threeBasketball, .basketballTraining]
+            [.basketball, .threeBasketball, .basketballTraining, .douniu]
         )
         XCTAssertEqual(
             GameCatalog.scoreTabItems(in: .volleyball, localization: "en").map(\.gameType),
@@ -804,17 +819,17 @@ final class ScoreboardCatalogTests: XCTestCase {
 
     func testExactScoreboardIdentifiersMatchAndroid31Reference() {
         let expected: Set<String> = [
-            "football", "football_5v5", "basketball", "basketball_training", "three_basketball",
+            "football", "football_5v5", "football_shooting_training", "basketball", "basketball_training", "three_basketball",
             "volleyball", "air_volleyball", "beach_volleyball",
             "pingpong", "pingpong_doubles", "tennis", "tennis_doubles",
             "badminton", "badminton_doubles", "shuttlecock", "squash",
             "soft_tennis", "padel", "pickleball", "pickleball_doubles",
             "archery_dual", "boxing", "billiards", "eight_ball", "nine_ball",
             "snooker", "guandan", "shengji", "uno", "doudizhu", "foosball",
-            "foosball_doubles", "simple_score", "multi_scoreboard"
+            "foosball_doubles", "simple_score", "multi_scoreboard", "douniu"
         ]
 
-        XCTAssertEqual(ScoreCore.GameType.allCases.count, 34)
+        XCTAssertEqual(ScoreCore.GameType.allCases.count, 36)
         XCTAssertEqual(Set(ScoreCore.GameType.allCases.map(\.rawValue)), expected)
     }
 
@@ -1234,6 +1249,26 @@ final class ScoreboardCatalogTests: XCTestCase {
         XCTAssertNil(pending)
     }
 
+    func testNineBallConfirmationExpiresWhenHandoffChangesInSameRack() {
+        let initial = NineBallChaseState.initial(config: .init(handoffDoubleEnabled: true), playerCount: 3)
+        let reducer = NineBallChaseReducer()
+        let active = reducer.reduce(state: initial, intent: .chaseTransfer(
+            player: 0, kind: .handoff, payer: nil, continuePlayer: 1), at: 1).state
+        let context = NineBallTransferContext(state: active)
+        let win = NineBallChaseIntent.chaseTransfer(player: 1, kind: .normalWin, payer: 2, continuePlayer: nil)
+        XCTAssertNotNil(context.validatedIntent(win, in: active))
+        XCTAssertNil(NineBallTransferContext(state: initial).validatedIntent(win, in: active))
+        for change in [
+            NineBallChaseIntent.chaseTransfer(player: 1, kind: .foul, payer: nil, continuePlayer: nil),
+            .chaseTransfer(player: 1, kind: .handoff, payer: nil, continuePlayer: 2)
+        ] {
+            let step = reducer.reduce(state: active, intent: change, at: 2)
+            XCTAssertTrue(step.accepted)
+            XCTAssertEqual(step.state.roundNumber, active.roundNumber)
+            XCTAssertNil(context.validatedIntent(win, in: step.state))
+        }
+    }
+
     func testNineBallSameRackFoulAndHandoffCanQueueFromOneReviewedContext() async {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("nine-ball-same-rack-transfer-\(UUID().uuidString)", isDirectory: true)
@@ -1256,7 +1291,7 @@ final class ScoreboardCatalogTests: XCTestCase {
                 { reviewedContext.validatedIntent(intent, in: $0) },
                 completion: { _, _, next, events in
                     for event in events {
-                        if case .chaseTransferred(_, let kind, _, _, _, _, _, _) = event { acceptedKinds.append(kind) }
+                        if case .chaseTransferred(_, let kind, _, _, _, _, _, _, _) = event { acceptedKinds.append(kind) }
                     }
                     store.updateRecordContext(
                         actionLog: store.recordContext.actionLog + ["accepted"],
@@ -1951,7 +1986,7 @@ final class ScoreboardCatalogTests: XCTestCase {
     func testPhoneModeAuditMatrixIncludesBasketballTraining() {
         let phoneModes = GameCatalog.scoreboardItems.count
             + GameCatalog.scoreboardItems.map(\.gameType).filter(\.supportsSinglesAndDoubles).count
-        XCTAssertEqual(phoneModes, 37)
+        XCTAssertEqual(phoneModes, 39)
         XCTAssertTrue(GameCatalog.scoreboardItems.contains { $0.gameType == .basketballTraining })
     }
 
@@ -2796,6 +2831,85 @@ final class ScoreboardCatalogTests: XCTestCase {
 
         try renderSetupDialog(name: "shot_training_393", size: phoneSize) { maximum in
             ShotTrainingSetupDialogView(maxDialogHeight: maximum)
+        }
+    }
+
+    func testCardGamesOrderCoversAllChineseVariantsAndInternationalLanguages() {
+        let chinese: [jifen.GameType] = [.doudizhu, .guandan, .shengji, .uno]
+        let chineseLocales = [
+            "zh", "zh-Hans", "zh-Hans-CN", "zh-Hans-SG", "zh-CN", "zh_CN",
+            "zh-Hant", "zh-Hant-TW", "zh-Hant-HK", "zh-Hant-MO",
+            "zh-TW", "zh-HK", "zh-MO", "zh_TW", "zh_HK", "zh_MO"
+        ]
+        for locale in chineseLocales {
+            XCTAssertEqual(GameCatalog.cardGameOrder(for: locale), chinese, locale)
+            XCTAssertEqual(
+                GameCatalog.scoreTabItems(in: .cardGames, localization: locale).map(\.gameType),
+                chinese,
+                locale
+            )
+            let quickStart = GameCatalog.selectableScoreboardGameTypes(localization: locale)
+            XCTAssertEqual(quickStart.filter(chinese.contains), chinese, locale)
+            XCTAssertEqual(QuickStartConfig.selectableGameTypes(for: locale).filter(chinese.contains), chinese, locale)
+        }
+
+        let international: [jifen.GameType] = [.uno, .doudizhu, .guandan, .shengji]
+        let internationalLocales = [
+            "en", "en-US", "en-GB", "ja", "ja-JP", "ko", "ko-KR",
+            "fr", "fr-CA", "de", "es-ES", "es-MX", "pt-BR", "pt-PT",
+            "ru", "uk", "ar", "he", "hi", "th", "vi", "id", "ms", "tr"
+        ]
+        for locale in internationalLocales {
+            XCTAssertEqual(GameCatalog.cardGameOrder(for: locale), international, locale)
+            XCTAssertEqual(
+                GameCatalog.scoreTabItems(in: .cardGames, localization: locale).map(\.gameType),
+                international,
+                locale
+            )
+            let quickStart = GameCatalog.selectableScoreboardGameTypes(localization: locale)
+            XCTAssertEqual(quickStart.filter(international.contains), international, locale)
+            XCTAssertEqual(QuickStartConfig.selectableGameTypes(for: locale).filter(international.contains), international, locale)
+        }
+    }
+
+    func testPersistedQuickStartCustomOrderIsPreservedAcrossCatalogOrdering() async throws {
+        let suite = "QuickStartOrderTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let custom = QuickStartConfig(primarySport: .uno, secondarySport: .doudizhu, tertiarySport: .shengji)
+        let manager = QuickStartConfigManager(userDefaults: defaults, localization: "zh-Hans")
+        try await manager.setSports(primary: .uno, secondary: .doudizhu, tertiary: .shengji)
+        let stored = try XCTUnwrap(defaults.data(forKey: "quickStartConfig"))
+        let decoded = try JSONDecoder().decode(QuickStartConfig.self, from: stored)
+        XCTAssertEqual(decoded, custom)
+        XCTAssertEqual(manager.quickStartConfig, custom)
+
+        let reloadedZh = QuickStartConfigManager(userDefaults: defaults, localization: "zh-Hans")
+        XCTAssertEqual(reloadedZh.quickStartConfig, custom)
+        let reloadedEn = QuickStartConfigManager(userDefaults: defaults, localization: "en")
+        XCTAssertEqual(reloadedEn.quickStartConfig, custom, "A persisted custom order must not be reordered by display language")
+
+        let zhDefaults = QuickStartConfig.defaults(for: "zh-Hans")
+        XCTAssertEqual(zhDefaults.primarySport, .basketball)
+        XCTAssertEqual(zhDefaults.secondarySport, .badminton)
+        let enDefaults = QuickStartConfig.defaults(for: "en")
+        XCTAssertEqual(enDefaults.primarySport, .basketball)
+        XCTAssertEqual(enDefaults.secondarySport, .tennis)
+    }
+
+    func testCardGameDefaultSeatsAndVipLabelsStayLocalized() {
+        assertDefaultParticipantPair(.doudizhu, "player1_name", "player2_name")
+        assertDefaultParticipantPair(.uno, "player1_name", "player2_name")
+        assertDefaultParticipantPair(.guandan, "team_a", "team_b")
+        assertDefaultParticipantPair(.shengji, "team_a", "team_b")
+        XCTAssertEqual(restoredDoudizhuName("adam", seat: 0), "adam", "Preserve case-sensitive custom names")
+        XCTAssertEqual(restoredDoudizhuName("Adam", seat: 0), NSLocalizedString("doudizhu_player_adam", comment: ""))
+        XCTAssertEqual(restoredDoudizhuName("custom-seat", seat: 0), "custom-seat")
+        for key in ["nshot_member", "nine_ball_vip_unlimited", "match_trial_upgrade_vip"] {
+            let value = NSLocalizedString(key, comment: "")
+            XCTAssertFalse(value.isEmpty, key)
+            XCTAssertNotEqual(value, key, "Missing localization for \(key)")
         }
     }
 }

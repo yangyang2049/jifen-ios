@@ -249,7 +249,7 @@ enum CoScoringErrorMapper {
 
     static func serverCode(_ error: Error) -> String? {
         if let apiError = error as? APIClientError, case .server(_, let code, _, _) = apiError {
-            return code
+            return code?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         }
         return nil
     }
@@ -261,33 +261,76 @@ enum CoScoringErrorMapper {
         return nil
     }
 
-    static func joinMessage(_ error: Error) -> String {
-        switch serverCode(error) {
-        case "CO_SCORING_SLOT_FULL":
-            return NSLocalizedString("co_score_join_slot_full", value: "该房间的协作计分名额已满", comment: "")
-        case "CO_SCORING_NOT_AVAILABLE":
-            return NSLocalizedString("co_score_join_not_available", value: "该房间未开放协同计分", comment: "")
-        case "DISPLAY_SLOTS_EXHAUSTED", "CONNECTION_LIMIT_REACHED":
-            return NSLocalizedString("sync_join_display_slots_full", value: "该比赛的显示端名额已满", comment: "")
-        case "CODE_EXPIRED":
-            return NSLocalizedString("sync_code_expired", value: "短码已过期，请让分享端重新生成短码", comment: "")
-        case "CODE_EXHAUSTED":
-            return NSLocalizedString("sync_code_exhausted", value: "短码已被使用，请让分享端重新生成短码", comment: "")
-        case "INVALID_CODE":
-            return NSLocalizedString("sync_code_invalid", value: "短码无效", comment: "")
-        default:
-            if let apiError = error as? APIClientError, let message = apiError.errorDescription, !message.isEmpty {
-                return message
-            }
-            return NSLocalizedString("co_score_join_failed", value: "加入房间失败，请检查短码和网络后重试", comment: "")
+    /// Both HTTP and realtime room errors use stable codes; never display a server's raw text.
+    static func messageKey(for code: String?) -> String? {
+        switch code?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
+        case "UNAUTHORIZED", "UNAUTHENTICATED", "HTTP 401": return "group_need_login"
+        case "SESSION_REVOKED", "ACCOUNT_DELETED", "ACCOUNT_MERGED": return "login_expired"
+        case "CO_SCORING_SLOT_FULL", "CO_SCORING_CLOSED_FULL": return "co_score_join_slot_full"
+        case "CO_SCORING_NOT_AVAILABLE", "CO_SCORE_PROJECT_NOT_AVAILABLE": return "co_score_join_not_available"
+        case "DISPLAY_SLOTS_EXHAUSTED", "CONNECTION_LIMIT_REACHED": return "sync_join_display_slots_full"
+        case "CODE_EXPIRED", "SHORT CODE HAS EXPIRED": return "sync_code_expired"
+        case "CODE_EXHAUSTED", "SHORT CODE HAS REACHED MAX USES": return "sync_code_exhausted"
+        case "INVALID_CODE", "SHORT CODE NOT FOUND": return "sync_code_invalid"
+        case "SESSION_ENDED", "NOT_FOUND", "MATCH NOT FOUND", "NO_ACTIVE_ROOM", "NO_ACTIVE_HOST_ROOM":
+            return "co_score_session_ended"
+        case "CO_SCORING_HOST_ACCOUNT", "CO_SCORING_ROOM_ALREADY_ACTIVE", "CO_SCORING_CREATE_IN_PROGRESS", "HOST_MUST_END":
+            return "scoring_room_finish_current_first"
+        case "CO_SCORING_STALE_SEAT", "STALE_GUEST_SEAT": return "scoring_room_permission_stale"
+        case "UNSUPPORTED_PROJECT", "CO_SCORING_PROJECT_NOT_READY", "INVALID_PROJECT_STATE", "PROJECT_CHANGED",
+             "INVALID_CO_SCORING_SETUP", "CO_SCORING_UNSUPPORTED_PLATFORM": return "scoring_room_project_not_ready"
+        case "NOT_ALLOWED": return "co_score_board_not_allowed"
+        case "SCORE_LIMIT_REACHED": return "scoreboard_main_score_overflow"
+        case "OP_ID_CONFLICT": return "co_score_board_resync"
+        case "INVALID_DELTA": return "co_score_request_failed"
+        case "END_PENDING_OPERATIONS": return "co_score_end_pending_network"
+        case "PERMISSION_FAILED": return "scoring_room_permission_failed"
+        case "ALREADY_STARTED", "CO_SCORING_START_IN_PROGRESS": return "scoring_room_already_started"
+        case "LEAVE_FAILED", "LEAVE_NOT_CONFIRMED": return "scoring_room_leave_failed"
+        case "END_FAILED", "END_NOT_CONFIRMED": return "co_score_end_failed"
+        case "SHORT_CODE_FAILED": return "scoring_room_code_refresh_failed"
+        case "RATE_LIMITED", "TOO_MANY_REQUESTS", "HTTP 429": return "group_rate_limited"
+        case "NETWORK_ERROR", "CONNECT_FAILED", "CO_SCORING_RESUME_OFFLINE": return "network_request_failed"
+        default: return nil
         }
     }
 
-    static func genericMessage(_ error: Error) -> String {
-        if let apiError = error as? APIClientError, let message = apiError.errorDescription, !message.isEmpty {
-            return message
+    private static func errorMessageKey(_ error: Error, fallback: String) -> String {
+        if let key = messageKey(for: serverCode(error)) { return key }
+        if let apiError = error as? APIClientError {
+            switch apiError {
+            case .sessionExpired: return "login_expired"
+            case .unauthorized: return "group_need_login"
+            case .server(let status, _, _, _):
+                switch status {
+                case 401: return "group_need_login"
+                case 403: return "co_score_board_not_allowed"
+                case 404, 410: return "co_score_session_ended"
+                case 429: return "group_rate_limited"
+                default: break
+                }
+            default: break
+            }
         }
-        return NSLocalizedString("co_score_request_failed", value: "操作失败，请稍后重试", comment: "")
+        if error is URLError { return "network_request_failed" }
+        return fallback
+    }
+
+    static func localizedMessage(_ error: Error, fallback: String) -> String {
+        NSLocalizedString(errorMessageKey(error, fallback: fallback), comment: "")
+    }
+
+    static func joinMessage(_ error: Error) -> String {
+        localizedMessage(error, fallback: "co_score_join_failed")
+    }
+
+    static func genericMessage(_ error: Error) -> String {
+        localizedMessage(error, fallback: "co_score_request_failed")
+    }
+
+    static func realtimeMessage(_ envelope: WsEnvelope) -> String {
+        let code = envelope.payload?["code"] as? String ?? envelope.errorText
+        return NSLocalizedString(messageKey(for: code) ?? "co_score_request_failed", comment: "")
     }
 
     /// 仅 403/404/410 或明确终态码清除恢复记录；断网、超时、5xx 保留可重试。

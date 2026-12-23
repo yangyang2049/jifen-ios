@@ -6,6 +6,7 @@ public enum ScoreboardKernelKind: String, Codable, Equatable, Sendable {
     case line
     case basketball
     case shotTraining = "shot_training"
+    case footballShootingTraining = "football_shooting_training"
     case eightBall = "eight_ball"
     case nineBall = "nine_ball"
     case snooker
@@ -48,6 +49,12 @@ public enum ScoreboardKernelRegistry {
             family = .s2; kind = .basketball
         case .basketballTraining:
             family = .s2; kind = .shotTraining
+        case .footballShootingTraining:
+            family = .s2; kind = .footballShootingTraining
+        case .douniu:
+            // Douniu uses its own phone reducer; it is never dispatched through
+            // the generic line-score session factory.
+            family = .s1; kind = .line
         case .eightBall:
             family = .s2; kind = .eightBall
         case .nineBall:
@@ -104,7 +111,7 @@ public enum ScoreboardKernelRegistry {
 
     public static func defaultLineRules(for gameType: GameType) -> LineScoreRuleSet? {
         switch gameType {
-        case .football, .football5v5, .billiards: .nonNegative
+        case .football, .football5v5, .billiards, .douniu: .nonNegative
         case .simpleScore: .freeCounter
         default: nil
         }

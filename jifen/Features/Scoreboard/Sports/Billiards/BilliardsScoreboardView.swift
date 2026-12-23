@@ -37,6 +37,9 @@ struct BilliardsScoreboardView: View {
     @State private var viewModel: LineScoreViewModel
     @State private var responsiveScoreFontSize: CGFloat = ScoreboardConstants.baseMainScoreFontSize
     @State private var showGameOverDialog = false
+    @State private var showMatchEndDialog = false
+    @State private var suppressExitSnapshot = false
+    @State private var earlyFinishRequested = false
     @State private var showFinishedRecordDetail = false
     @State private var recordID: String
     @State private var initialParticipantSelections: [String: ParticipantSelection]?
@@ -76,7 +79,11 @@ struct BilliardsScoreboardView: View {
                     scoreTextProvider: { _, team in "\(team.score)" },
                     showEndGame: collaborative == nil,
                     showSettleMatch: collaborative == nil,
-                    showsLocalMutatingChrome: collaborative == nil
+                    showsLocalMutatingChrome: collaborative == nil,
+                    onEndGame: {
+                        guard collaborative == nil else { return }
+                        showMatchEndDialog = true
+                    }
                 ),
                 onBack: {
                     saveGameRecordInRealTime(isGameFinished: viewModel.gameFinished)
@@ -96,6 +103,8 @@ struct BilliardsScoreboardView: View {
                     rightName: viewModel.rightTeam.name,
                     leftScore: viewModel.leftTeam.score,
                     rightScore: viewModel.rightTeam.score,
+                    endedEarly: earlyFinishRequested,
+                    shareRecordId: recordID,
                     onNewGame: {
                         startNewMatch()
                     },
@@ -176,6 +185,15 @@ struct BilliardsScoreboardView: View {
             },
             onLeaveBoard: onNavigationBack
         )
+        .matchEndDialog(
+            isPresented: $showMatchEndDialog,
+            kind: matchEndKind,
+            hasProgress: hasMatchProgress,
+            canPause: !matchEndLinkedLocked,
+            canDiscard: !matchEndLinkedLocked,
+            message: matchEndLinkedLocked ? NSLocalizedString("match_end_linked", comment: "") : nil,
+            onChoice: handleMatchEndChoice
+        )
     }
 
     private var winnerName: String {
@@ -183,6 +201,69 @@ struct BilliardsScoreboardView: View {
         if viewModel.leftTeam.score > viewModel.rightTeam.score { return viewModel.leftTeam.name }
         if viewModel.rightTeam.score > viewModel.leftTeam.score { return viewModel.rightTeam.name }
         return ""
+    }
+
+    private var matchEndLinkedLocked: Bool { collaborative != nil }
+
+    private var matchEndKind: MatchEndKind {
+        matchEndLinkedLocked ? .referee : MatchEndSession.kind(for: .billiards)
+    }
+
+    private var hasMatchProgress: Bool {
+        !controller.getGameActions().isEmpty
+            || viewModel.leftTeam.score != 0
+            || viewModel.rightTeam.score != 0
+            || viewModel.gameFinished
+    }
+
+    private func handleMatchEndChoice(_ choice: MatchEndChoice) {
+        switch choice {
+        case .save:
+            earlyFinishRequested = matchEndKind == .target
+            viewModel.endGame()
+        case .pause:
+            pauseMatchAndExit()
+        case .discard:
+            discardMatchAndExit()
+        case .saveCompleted:
+            break
+        }
+    }
+
+    /// 保存进度并退出：先落盘最新草稿并隐藏首页入口，再退出页面。
+    private func pauseMatchAndExit() {
+        saveGameRecordInRealTime(isGameFinished: false)
+        guard let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else {
+            performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+            return
+        }
+        Task { @MainActor in
+            do {
+                try await MatchEndSession.pause(sessionID: sessionID)
+                suppressExitSnapshot = true
+                performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+            } catch {
+                // 保留在页面，下一次快照写回时重试
+            }
+        }
+    }
+
+    /// 结束并丢弃：停止草稿写回并清除会话，不生成正式记录。
+    private func discardMatchAndExit() {
+        suppressExitSnapshot = true
+        guard let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else {
+            performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+            return
+        }
+        Task { @MainActor in
+            do {
+                try await MatchEndSession.discard(sessionID: sessionID)
+            } catch {
+                suppressExitSnapshot = false
+                return
+            }
+            performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+        }
     }
 
     private func calculateResponsiveScoreFontSize(containerShortSide: CGFloat) -> CGFloat {
@@ -233,12 +314,19 @@ struct BilliardsScoreboardView: View {
     }
 
     private func saveGameRecordInRealTime(isGameFinished: Bool = false) {
-        guard collaborative == nil else { return }
+        guard collaborative == nil, !suppressExitSnapshot else { return }
         let finished = isGameFinished || viewModel.gameFinished
         let hasProgress = !controller.getGameActions().isEmpty
             || viewModel.leftTeam.score != 0
             || viewModel.rightTeam.score != 0
             || finished
+        var extraData: [String: Any] = [
+            "schemaVersion": ScoreboardRecord.currentSchemaVersion,
+            "canonicalGameType": GameType.billiards.canonicalScoreboardIdentifier
+        ]
+        if earlyFinishRequested, finished {
+            extraData[MatchEndSession.endedEarlyKey] = true
+        }
         let resumeState = LineScoreResumeState(
             state: viewModel.sessionState,
             undoHistory: viewModel.resumeHistory,
@@ -252,10 +340,7 @@ struct BilliardsScoreboardView: View {
             team2Name: viewModel.rightTeam.name,
             team1FinalScore: viewModel.leftTeam.score,
             team2FinalScore: viewModel.rightTeam.score,
-            extraData: [
-                "schemaVersion": ScoreboardRecord.currentSchemaVersion,
-                "canonicalGameType": GameType.billiards.canonicalScoreboardIdentifier
-            ],
+            extraData: extraData,
             projectConfiguration: [
                 "minimumScore": 0,
                 "maximumScore": 9_999

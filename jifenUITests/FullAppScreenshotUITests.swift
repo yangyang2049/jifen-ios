@@ -3703,6 +3703,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         defer { app?.terminate() }
         XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
         snap("qa_trio_setup_race")
+        XCTAssertTrue(qaTap("三人"))
         XCTAssertTrue(qaTap("车轮战"))
         snap("qa_trio_setup_rotation")
         XCTAssertTrue(tapStart())
@@ -3783,7 +3784,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         continueAfterFailure = false
         defer { app?.terminate() }
         XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
-        XCTAssertTrue(qaTap("三人特色"))
+        XCTAssertTrue(qaTap("三人"))
         XCTAssertTrue(qaTap("分组五球"))
         snap("qa_trio_setup_five")
         let help = app.buttons["rotation_setup_help"]
@@ -3793,9 +3794,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         snap("qa_trio_five_help")
         app.buttons["rotation_guide_close"].tap()
         scrollUntilExists(identifier: "trio_allocation")
-        let grouping = app.descendants(matching: .any)["trio_allocation"].firstMatch
-        XCTAssertTrue(grouping.isHittable)
-        grouping.tap()
+        XCTAssertTrue(app.buttons["随机分组"].firstMatch.isHittable)
         snap("qa_trio_group_picker")
         XCTAssertTrue(qaTap("随机分组", scroll: false))
         snap("qa_trio_setup_five_random")
@@ -3808,6 +3807,9 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(pick.waitForExistence(timeout: 4))
         snap("qa_trio_pot_popup")
         pick.tap()
+        let confirm = app.buttons["trio_confirm_pick"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 4))
+        confirm.tap()
         RunLoop.current.run(until: Date().addingTimeInterval(1.0))
         snap("qa_trio_five_after_pot")
         // pot remaining four balls to trigger the rack result panel
@@ -3817,6 +3819,9 @@ final class FullAppScreenshotUITests: XCTestCase {
             let nextPick = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'trio_pick_'")).firstMatch
             XCTAssertTrue(nextPick.waitForExistence(timeout: 4))
             nextPick.tap()
+            let nextConfirm = app.buttons["trio_confirm_pick"]
+            XCTAssertTrue(nextConfirm.waitForExistence(timeout: 4))
+            nextConfirm.tap()
             RunLoop.current.run(until: Date().addingTimeInterval(0.9))
         }
         XCTAssertTrue(qaWait("trio_result_log", timeout: 6))
@@ -3854,7 +3859,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         continueAfterFailure = false
         defer { app?.terminate() }
         XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
-        XCTAssertTrue(qaTap("三人特色"))
+        XCTAssertTrue(qaTap("三人"))
         XCTAssertTrue(qaTap("花色计分"))
         snap("qa_trio_setup_suit")
         scrollUntilExists(identifier: "trio_bonus_settings")
@@ -3911,7 +3916,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         continueAfterFailure = false
         defer { app?.terminate() }
         XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
-        XCTAssertTrue(qaTap("三人特色"))
+        XCTAssertTrue(qaTap("三人"))
         XCTAssertTrue(qaTap("花色计分"))
         XCTAssertTrue(tapStart())
         for number in 1...2 {
@@ -3948,7 +3953,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         continueAfterFailure = false
         defer { app?.terminate() }
         XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
-        XCTAssertTrue(qaTap("三人特色"))
+        XCTAssertTrue(qaTap("三人"))
         XCTAssertTrue(qaTap("花色计分"))
         XCTAssertTrue(tapStart())
         XCTAssertTrue(qaWait("trio_foul", timeout: 12))
@@ -3975,7 +3980,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         continueAfterFailure = false
         defer { app?.terminate() }
         XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
-        XCTAssertTrue(qaTap("三人特色"))
+        XCTAssertTrue(qaTap("三人"))
         XCTAssertTrue(qaTap("花色计分"))
         scrollUntilExists(identifier: "trio_bonus_settings")
         snap("qa_trio_suit_setup_bonus_collapsed")
@@ -4167,6 +4172,18 @@ final class FullAppScreenshotUITests: XCTestCase {
         let fallback = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "确认")).firstMatch
         XCTAssertTrue(fallback.waitForExistence(timeout: 2), "Missing transfer confirm button")
         fallback.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    private func qaNineBallConfirmHandoffIfNeeded() {
+        // New folk setups enable handoff doubling by default, so a 2-player handoff
+        // now opens the confirmation dialog instead of applying immediately.
+        let confirm = app.buttons.matching(
+            NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "nine_ball_transfer_dialog", "确认")
+        ).firstMatch
+        if confirm.waitForExistence(timeout: 1.5) {
+            confirm.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        }
     }
 
     private func qaSetNineBallShotTracking(_ enabled: Bool) {
@@ -4813,6 +4830,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         qaNineBallTapPlayerColumn(0, count: 2)
         XCTAssertTrue(qaWait("nine_ball_action_dialog", timeout: 4))
         XCTAssertTrue(qaTapID("nine_ball_action_handoff"))
+        qaNineBallConfirmHandoffIfNeeded()
         RunLoop.current.run(until: Date().addingTimeInterval(0.9))
         snap("qa_nineball_simple_after_handoff")
 
@@ -5228,6 +5246,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         if qaWait("nine_ball_action_dialog", timeout: 4) {
             snap("nr-handover-panel")
             _ = qaTapID("nine_ball_action_handoff")
+            qaNineBallConfirmHandoffIfNeeded()
             RunLoop.current.run(until: Date().addingTimeInterval(0.9))
             snap("nr-after-handover")
         }
@@ -5305,6 +5324,108 @@ final class FullAppScreenshotUITests: XCTestCase {
                 snap("classic-detail-breakdown")
             }
         }
+    }
+
+    // MARK: - C group lifetime membership, daily poster and New Year receipt
+
+    func testCaptureLifetimeMembershipPosterStates() throws {
+        continueAfterFailure = false
+
+        func element(_ identifier: String) -> XCUIElement {
+            app.descendants(matching: .any)[identifier].firstMatch
+        }
+
+        // 1. Lifetime member center panel and daily poster from member center.
+        relaunch(extraArguments: ["-UITestFakeSession", "-UITestFakeLifetimeSession", "-UITestRecordFixtures"])
+        XCTAssertTrue(selectTab("我的"))
+        let membership = element("settings_membership_entry")
+        XCTAssertTrue(membership.waitForExistence(timeout: 12))
+        membership.tap()
+        let panel = element("lifetime_member_panel")
+        XCTAssertTrue(panel.waitForExistence(timeout: 12))
+        snap("c_member_center_lifetime_panel")
+        let memberShare = element("lifetime_member_share")
+        XCTAssertTrue(memberShare.waitForExistence(timeout: 5))
+        if !memberShare.isHittable { app.swipeUp() }
+        memberShare.tap()
+        XCTAssertTrue(element("lifetime_poster_image").waitForExistence(timeout: 15))
+        snap("c_daily_poster_preview_member_center")
+        element("lifetime_poster_back").tap()
+        XCTAssertTrue(panel.waitForExistence(timeout: 8))
+
+        // 2. Card zoom.
+        element("lifetime_card").tap()
+        XCTAssertTrue(element("lifetime_card_zoom").waitForExistence(timeout: 8))
+        snap("c_lifetime_card_zoom")
+        element("lifetime_card_zoom_close").tap()
+
+        // 3. Me tab recommendation entry and daily poster preview with share-link action.
+        relaunch(extraArguments: ["-UITestFakeSession", "-UITestFakeLifetimeSession", "-UITestRecordFixtures"])
+        XCTAssertTrue(selectTab("我的"))
+        let recommend = element("settings_recommend_friends_entry")
+        XCTAssertTrue(recommend.waitForExistence(timeout: 12))
+        snap("c_me_tab_recommend_entry")
+        recommend.tap()
+        XCTAssertTrue(element("lifetime_poster_image").waitForExistence(timeout: 15))
+        snap("c_daily_poster_preview_me_tab")
+        element("lifetime_poster_back").tap()
+
+        // 4. Receipt fixtures (regular and campaign) and the campaign poster preview.
+        relaunch(extraArguments: ["-UITestLifetimePreview", "receipt_regular"], waitForTabBar: false)
+        XCTAssertTrue(element("lifetime_receipt").waitForExistence(timeout: 15))
+        snap("c_receipt_regular")
+        element("lifetime_receipt_poster").tap()
+        XCTAssertTrue(element("lifetime_poster_image").waitForExistence(timeout: 15))
+        snap("c_daily_poster_preview_from_receipt")
+
+        relaunch(extraArguments: ["-UITestLifetimePreview", "receipt_promo"], waitForTabBar: false)
+        XCTAssertTrue(element("lifetime_receipt").waitForExistence(timeout: 15))
+        snap("c_receipt_promo")
+        element("lifetime_receipt_poster").tap()
+        XCTAssertTrue(element("lifetime_poster_image").waitForExistence(timeout: 15))
+        snap("c_promo_poster_preview")
+
+        // 5. Dark-mode panel -> fixed-light overlay -> theme restored after close.
+        relaunch(extraArguments: [
+            "-UITestFakeSession", "-UITestFakeLifetimeSession", "-UITestRecordFixtures",
+            "-jifen-v2.appAppearanceMode", "dark"
+        ])
+        XCTAssertTrue(selectTab("我的"))
+        let darkMembership = element("settings_membership_entry")
+        XCTAssertTrue(darkMembership.waitForExistence(timeout: 12))
+        darkMembership.tap()
+        XCTAssertTrue(element("lifetime_member_panel").waitForExistence(timeout: 12))
+        snap("c_member_center_dark_panel")
+        let darkShare = element("lifetime_member_share")
+        XCTAssertTrue(darkShare.waitForExistence(timeout: 5))
+        if !darkShare.isHittable { app.swipeUp() }
+        darkShare.tap()
+        XCTAssertTrue(element("lifetime_poster_image").waitForExistence(timeout: 15))
+        snap("c_daily_poster_preview_light_in_dark_app")
+        element("lifetime_poster_back").tap()
+        XCTAssertTrue(element("lifetime_member_panel").waitForExistence(timeout: 8))
+        snap("c_member_center_dark_panel_restored")
+    }
+
+    func testCaptureLifetimeHiddenForEnglish() throws {
+        continueAfterFailure = false
+        func element(_ identifier: String) -> XCUIElement {
+            app.descendants(matching: .any)[identifier].firstMatch
+        }
+        // Non-Simplified-Chinese locales keep the existing membership UI: no Me-tab
+        // recommend entry, no lifetime member-center panel, so no new receipt/poster.
+        relaunch(extraArguments: ["-UITestFakeSession", "-UITestFakeLifetimeSession", "-UITestRecordFixtures"],
+                 locale: UITestLocale.en)
+        XCTAssertTrue(selectTab("Me"))
+        let membership = element("settings_membership_entry")
+        XCTAssertTrue(membership.waitForExistence(timeout: 12))
+        XCTAssertFalse(element("settings_recommend_friends_entry").exists)
+        snap("c_me_tab_en_no_recommend_entry")
+        membership.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        XCTAssertFalse(element("lifetime_member_panel").exists)
+        XCTAssertFalse(element("lifetime_card").exists)
+        snap("c_member_center_en_no_lifetime_panel")
     }
 
     private func writeManifest(count: Int) {
@@ -5593,6 +5714,7 @@ extension FullAppScreenshotUITests {
         continueAfterFailure = false
         defer { app?.terminate() }
         XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
+        XCTAssertTrue(qaTap("三人"))
         XCTAssertTrue(qaTap("车轮战"))
         XCTAssertTrue(tapStart())
         XCTAssertTrue(qaTapID("rotation_seat_0", timeout: 12))
@@ -5610,10 +5732,9 @@ extension FullAppScreenshotUITests {
 
     private func qaStartFiveBall(respot: Bool) {
         XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
-        XCTAssertTrue(qaTap("三人特色"))
+        XCTAssertTrue(qaTap("三人"))
         XCTAssertTrue(qaTap("分组五球"))
         scrollUntilExists(identifier: "trio_allocation")
-        XCTAssertTrue(qaTapID("trio_allocation"))
         XCTAssertTrue(qaTap("随机分组", scroll: false))
         if respot {
             scrollUntilExists(identifier: "trio_foul")
@@ -5631,6 +5752,9 @@ extension FullAppScreenshotUITests {
         let pick = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'trio_pick_'")).firstMatch
         XCTAssertTrue(pick.waitForExistence(timeout: 4))
         pick.tap()
+        let confirm = app.buttons["trio_confirm_pick"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 4))
+        confirm.tap()
         RunLoop.current.run(until: Date().addingTimeInterval(0.8))
     }
 
@@ -5645,6 +5769,9 @@ extension FullAppScreenshotUITests {
         XCTAssertTrue(ball.waitForExistence(timeout: 4))
         snap("black_five_choose_return")
         ball.tap()
+        let confirm = app.buttons["trio_confirm_pick"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 4))
+        confirm.tap()
         XCTAssertTrue(ball.waitForNonExistence(timeout: 4))
         snap("black_five_after_return")
     }
@@ -5663,7 +5790,7 @@ extension FullAppScreenshotUITests {
 
     private func qaClearStripes() {
         XCTAssertTrue(openPriorityScoreboardSetup(id: "eight_ball", label: "黑八"))
-        XCTAssertTrue(qaTap("三人特色"))
+        XCTAssertTrue(qaTap("三人"))
         XCTAssertTrue(qaTap("花色计分"))
         XCTAssertTrue(tapStart())
         XCTAssertTrue(qaTapID("trio_pot", timeout: 12))

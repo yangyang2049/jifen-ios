@@ -55,7 +55,19 @@ struct SportsSetupDraft: Equatable {
     var eightBallHandicapMode = "none"
     var eightBallHandicapRacks = 0
     var team3Name = ""
+    var douniuFourthName = ""
+    var douniuMode = "duel"
+    var douniuWheelPlayerCount = 3
+    var douniuTarget = 15
+    var douniuCustomTargetText = ""
+    var douniuScoringSystem = "1_2"
     var billiardsMode = "race"
+    private var namesBeforePair: [String] = []
+    var pairByVisit = false
+    var pairWinnerBreak = false
+    var pairCallBlack = true
+    var pairRandomTeams = false
+    var pairTrackBalls = false
     var billiardsRotationWinnerStays = true
     var billiardsRotationEntrantBreaks = true
     var threeEightFive = true
@@ -110,6 +122,27 @@ extension SportsSetupDraft {
         team1Name = setup?.team1Name ?? modeDefaults.left
         team2Name = setup?.team2Name ?? modeDefaults.right
         team3Name = setup?.team3Name ?? ""
+        if gameType == .douniu {
+            let douniuConfig = DouniuSession.config(from: setup)
+            douniuMode = douniuConfig.mode.rawValue
+            douniuWheelPlayerCount = douniuConfig.mode == .wheel
+                ? DouniuRules.normalizePlayerCount(mode: .wheel, raw: douniuConfig.playerCount)
+                : 3
+            douniuTarget = douniuConfig.target
+            douniuCustomTargetText = DouniuRules.targetPresets(mode: douniuConfig.mode).contains(douniuConfig.target)
+                ? ""
+                : String(douniuConfig.target)
+            douniuScoringSystem = douniuConfig.scoringSystem.rawValue
+            func restoredName(_ value: String?, fallback: String) -> String {
+                let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                return trimmed.isEmpty ? fallback : trimmed
+            }
+            let douniuDefaults = DouniuSession.defaultNames(count: 4)
+            team1Name = restoredName(setup?.team1Name, fallback: douniuDefaults[0])
+            team2Name = restoredName(setup?.team2Name, fallback: douniuDefaults[1])
+            team3Name = restoredName(setup?.team3Name, fallback: douniuDefaults[2])
+            douniuFourthName = restoredName(setup?.team4Name, fallback: douniuDefaults[3])
+        }
         if gameType == .beachVolleyball {
             if let setup {
                 let players = setup.beachVolleyballPlayerNames
@@ -211,9 +244,30 @@ extension SportsSetupDraft {
         eightBallHandicapMode = setup?.eightBallHandicapBeneficiary ?? "none"
         eightBallHandicapRacks = setup?.eightBallHandicapRacks ?? 0
         if gameType == .eightBall {
+            namesBeforePair = []
             let mode = setup?.billiardsMode ?? "race"
-            billiardsMode = ["race", "rotation", "three"].contains(mode) ? mode : "race"
-            if billiardsMode != "race" {
+            billiardsMode = ["race", "rotation", "three", "doubles"].contains(mode) ? mode : "race"
+            if billiardsMode == "doubles" {
+                let pair = setup?.poolDoublesRules
+                let names = pair?.names.count == 4 ? pair!.names : DefaultParticipantNames.doublesMembers
+                team1Player1Name = names[0]
+                team1Player2Name = names[1]
+                team2Player1Name = names[2]
+                team2Player2Name = names[3]
+                team1Name = "\(names[0]) / \(names[1])"
+                team2Name = "\(names[2]) / \(names[3])"
+                if let pair {
+                    pairByVisit = pair.byVisit
+                    pairWinnerBreak = pair.winnerBreak
+                    pairCallBlack = pair.callBlack == true
+                    pairRandomTeams = pair.randomTeams == true
+                    pairTrackBalls = pair.trackBalls == true
+                    selectedMaxSets = pair.target
+                    customMaxSetsText = [1, 3, 5, 7, 9].contains(pair.target) ? "" : String(pair.target)
+                    eightBallHandicapMode = pair.receiving == 0 ? "team1" : (pair.receiving == 1 ? "team2" : "none")
+                    eightBallHandicapRacks = pair.bonus
+                }
+            } else if billiardsMode != "race" {
                 let resolved = resolvedThreePoolNames
                 team1Name = resolved[0]
                 team2Name = resolved[1]
@@ -279,19 +333,81 @@ extension SportsSetupDraft {
     /// 切换黑八玩法模式：进入车轮战/三人特色时把未修改的抢局默认名换成三人默认名，
     /// 回到抢局时把未修改的三人默认名换回两人默认名；用户已填姓名始终保留。
     mutating func setBilliardsMode(_ mode: String) {
-        let normalized = ["race", "rotation", "three"].contains(mode) ? mode : "race"
+        let normalized = ["race", "rotation", "three", "doubles"].contains(mode) ? mode : "race"
         guard normalized != billiardsMode else { return }
-        let wasRace = billiardsMode == "race"
+        let previous = billiardsMode
+        if normalized == "doubles" {
+            namesBeforePair = [team1Name, team2Name, team3Name]
+        } else if previous == "doubles" {
+            // Joined doubles names must never become the names of individual players.
+            let names = namesBeforePair.count == 3 ? namesBeforePair : DefaultParticipantNames.threePoolPlayerNames
+            team1Name = names[0]
+            team2Name = names[1]
+            team3Name = names[2]
+        }
         billiardsMode = normalized
         if normalized == "race" {
             let resolved = Self.resolvedRaceNames([team1Name, team2Name])
             team1Name = resolved[0]
             team2Name = resolved[1]
-        } else if wasRace {
+            if previous == "doubles" {
+                let raceDefaults = DefaultParticipantNames.resolve(for: .eightBall)
+                let four = Self.resolvedPairNames([team1Player1Name, team1Player2Name, team2Player1Name, team2Player2Name])
+                if four == DefaultParticipantNames.doublesMembers {
+                    team1Player1Name = raceDefaults.left
+                    team1Player2Name = ""
+                    team2Player1Name = raceDefaults.right
+                    team2Player2Name = ""
+                }
+            }
+        } else if normalized == "doubles" {
+            let names = Self.resolvedPairNames([team1Player1Name, team1Player2Name, team2Player1Name, team2Player2Name])
+            let raceDefaults = DefaultParticipantNames.resolve(for: .eightBall)
+            let threeDefaults = DefaultParticipantNames.threePoolPlayerNames
+            let untouched = names == DefaultParticipantNames.doublesMembers
+                || [names[0], names[2]] == [raceDefaults.left, raceDefaults.right]
+                || names == [threeDefaults[0], threeDefaults[1], threeDefaults[2], DefaultParticipantNames.numberedPlayer(3)]
+            if untouched {
+                let fresh = (0..<4).map { pairDefaultName(at: $0) }
+                team1Player1Name = fresh[0]
+                team1Player2Name = fresh[1]
+                team2Player1Name = fresh[2]
+                team2Player2Name = fresh[3]
+            }
+            let resolved = resolvedPairNames
+            team1Player1Name = resolved[0]
+            team1Player2Name = resolved[1]
+            team2Player1Name = resolved[2]
+            team2Player2Name = resolved[3]
+            team1Name = "\(resolved[0]) / \(resolved[1])"
+            team2Name = "\(resolved[2]) / \(resolved[3])"
+        } else if previous == "race" || previous == "doubles" {
             let resolved = Self.resolvedThreePoolNames([team1Name, team2Name, team3Name], replacingRaceDefaults: true)
             team1Name = resolved[0]
             team2Name = resolved[1]
             team3Name = resolved[2]
+        }
+    }
+
+    func pairDefaultName(at index: Int) -> String {
+        guard pairRandomTeams else { return DefaultParticipantNames.doublesMembers[index] }
+        // Team order is red A, red B, blue A, blue B. The form uses row-major numbers.
+        return threePoolLocalizedFormat("pair_player_no", "选手 %1$d", arguments: [index % 2 * 2 + index / 2 + 1])
+    }
+
+    var resolvedPairNames: [String] {
+        let raw = [team1Player1Name, team1Player2Name, team2Player1Name, team2Player2Name]
+        return raw.enumerated().map { index, name in
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? pairDefaultName(at: index) : trimmed
+        }
+    }
+
+    private static func resolvedPairNames(_ raw: [String]) -> [String] {
+        let fallbacks = DefaultParticipantNames.doublesMembers
+        return (0..<4).map { index in
+            let trimmed = index < raw.count ? raw[index].trimmingCharacters(in: .whitespacesAndNewlines) : ""
+            return trimmed.isEmpty ? fallbacks[index] : trimmed
         }
     }
 
@@ -427,8 +543,8 @@ extension SportsSetupDraft {
     func frameCountPresets(for gameType: GameType) -> [Int] {
         switch gameType {
         case .eightBall:
-            // 「抢局」档位：数字即先赢几局（引擎 targetPoints 语义）。
-            return [3, 5, 7, 13]
+            // 「抢局」档位：数字即先赢几局（引擎 targetPoints 语义）；2V2 双打对齐鸿蒙 1/3/5/7/9。
+            return billiardsMode == "doubles" ? [1, 3, 5, 7, 9] : [3, 5, 7, 13]
         case .billiards:
             return [1, 3, 5, 7, 9, 11]
         case .snooker:
@@ -536,6 +652,26 @@ extension SportsSetupDraft {
         )
 
         switch gameType {
+        case .douniu:
+            let mode = DouniuRules.normalizeMode(douniuMode)
+            let config = DouniuRules.normalizeConfig(DouniuConfig(
+                mode: mode,
+                playerCount: mode == .wheel ? douniuWheelPlayerCount : 2,
+                target: Int(douniuCustomTargetText.trimmingCharacters(in: .whitespacesAndNewlines)) ?? douniuTarget,
+                scoringSystem: DouniuRules.normalizeScoringSystem(douniuScoringSystem)
+            ))
+            result.douniuMode = config.mode.rawValue
+            result.douniuPlayerCount = config.playerCount
+            result.douniuTarget = config.target
+            result.douniuScoringSystem = config.scoringSystem.rawValue
+            let names = [result.team1Name, result.team2Name, team3Name, douniuFourthName]
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            let fallback = DouniuSession.defaultNames(count: 4)
+            result.team1Name = names[0].isEmpty ? fallback[0] : names[0]
+            result.team2Name = names[1].isEmpty ? fallback[1] : names[1]
+            result.team3Name = names[2].isEmpty ? fallback[2] : names[2]
+            result.team4Name = names[3].isEmpty ? fallback[3] : names[3]
+            result.showMatchTime = showMatchTime
         case .basketball:
             result.basketballMode = "five_v_five"
             result.basketballRuleSet = basketballRuleSet
@@ -665,7 +801,40 @@ extension SportsSetupDraft {
             result.servingSide = servingSide.rawValue
             result.matchTitle = matchTitleEnabled ? ScoreboardMatchTitlePolicy.sanitize(matchTitle) : nil
         case .eightBall:
-            if billiardsMode == "rotation" || billiardsMode == "three" {
+            if billiardsMode == "doubles" {
+                let target = SetupInputCorrection.billiardsTarget(
+                    selectedMaxSets > 0 ? String(selectedMaxSets) : nil,
+                    fallback: Self.defaultMaxSets(for: .eightBall) ?? 5
+                )
+                let names = resolvedPairNames
+                let beneficiaryValid = eightBallHandicapMode == "team1" || eightBallHandicapMode == "team2"
+                let handicap = (!beneficiaryValid || target <= 1)
+                    ? 0
+                    : min(max(eightBallHandicapRacks, 1), target - 1)
+                let beneficiary = handicap > 0 ? eightBallHandicapMode : "none"
+                result.billiardsMode = "doubles"
+                result.isSingles = false
+                result.maxSets = target
+                result.team1Name = "\(names[0]) / \(names[1])"
+                result.team2Name = "\(names[2]) / \(names[3])"
+                result.team1Player1Name = names[0]
+                result.team1Player2Name = names[1]
+                result.team2Player1Name = names[2]
+                result.team2Player2Name = names[3]
+                result.eightBallHandicapRacks = handicap
+                result.eightBallHandicapBeneficiary = beneficiary
+                result.poolDoubles = PairDoublesRulesCodec.makeRules(
+                    names: names,
+                    target: target,
+                    receiving: handicap > 0 ? (eightBallHandicapMode == "team1" ? 0 : 1) : -1,
+                    bonus: handicap,
+                    byVisit: pairByVisit,
+                    winnerBreak: pairWinnerBreak,
+                    randomTeams: pairRandomTeams,
+                    trackBalls: pairTrackBalls,
+                    callBlack: pairCallBlack
+                )
+            } else if billiardsMode == "rotation" || billiardsMode == "three" {
                 result.billiardsMode = billiardsMode
                 let names = resolvedThreePoolNames
                 result.team1Name = names[0]

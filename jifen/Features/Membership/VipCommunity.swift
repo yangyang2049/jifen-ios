@@ -9,6 +9,12 @@ func vipCommunityText(_ key: String, _ fallback: String) -> String {
 }
 @MainActor @Observable final class VipCommunityAvailability {
     static let shared = VipCommunityAvailability()
+    // Use the app's localization, independent of the store country and region format.
+    nonisolated static func supports(_ localization: String?) -> Bool {
+        guard let localization else { return false }
+        return Locale.Language(identifier: localization).languageCode?.identifier == "zh"
+    }
+    static let supportedLanguage = supports(Bundle.main.preferredLocalizations.first)
     var enabled = true
     var isPresenting = false
 }
@@ -96,7 +102,8 @@ struct VipCommunityInvitationModifier: ViewModifier {
             )) { Button(vipCommunityText("ok", "OK"), role: .cancel) { errorMessage = nil } }
     }
     @MainActor private func offer() async {
-        guard pageVisible, active, scenePhase == .active, session.state != .restoring, !session.isWorking,
+        guard VipCommunityAvailability.supportedLanguage,
+              pageVisible, active, scenePhase == .active, session.state != .restoring, !session.isWorking,
               session.isVIP, invitation == nil, !session.presentsWechatUpgradePrompt else { return }
         let manual = manualRequest > lastManualRequest
         guard manual || autoPrompt else { return }

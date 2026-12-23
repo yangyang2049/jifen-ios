@@ -61,6 +61,14 @@ enum CoScoringRoomRecord {
         let players = display.teams.isEmpty ? display.players ?? [] : []
         var extras = stored?.extraData ?? [:]
         extras[ScoreboardRecordConfiguration.Key.scoreCoreGameType] = AnyCodable(sport.rawValue)
+        var configuration: [String: AnyCodable]?
+        if gameType == "nine_ball" {
+            let rules = NineBallRoomRules()
+            guard var state = rules.match(root) else { return nil }
+            state.config.penaltyRules = rules.penaltyRules(root) ?? state.config.penaltyRules
+            extras.merge(state.nineBallRecordExtras.mapValues(AnyCodable.init)) { _, current in current }
+            configuration = state.nineBallRecordConfiguration.mapValues(AnyCodable.init)
+        }
         var seriesScores: [Int]?
         var seriesWinner: ScoreboardWinnerIdentity?
         if RoomCardProgress.read(root) != nil {
@@ -105,7 +113,7 @@ enum CoScoringRoomRecord {
             team2FinalScore: seriesScores?.dropFirst().first ?? second?.score ?? players.dropFirst().first?.score ?? 0,
             team1SetScore: first?.sets, team2SetScore: second?.sets, winnerIdentity: seriesWinner ?? winner,
             detailedActions: steps, totalScoreChanges: steps.filter { $0.type == .scoreChanged }.count,
-            extraData: extras)
+            extraData: extras, projectConfiguration: configuration)
     }
 
     private static func detailedAction(_ row: CoScoreJSON) -> DetailedScoreAction? {

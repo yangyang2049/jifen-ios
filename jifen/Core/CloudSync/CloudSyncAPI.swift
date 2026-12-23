@@ -147,6 +147,8 @@ enum CloudSyncGameTypes {
         "basketball", "three_basketball",
         // 投篮训练只在 iOS 先开（服务端 scoreboardCatalog 同样只给 ios 放行），安卓/鸿蒙下一版跟进。
         "basketball_training",
+        // 足球射门训练：投屏协议对齐鸿蒙 FootballShootingTrainingCloudDisplayState（不开放协作房）。
+        "football_shooting_training",
         "volleyball", "beach_volleyball", "air_volleyball",
         "pingpong", "pingpong_doubles",
         "tennis", "tennis_doubles", "soft_tennis", "padel",
@@ -174,31 +176,10 @@ enum CloudSyncGameTypes {
 
 enum CloudSyncErrorMapper {
     static func joinFailureMessage(_ error: Error) -> String {
-        if let apiError = error as? APIClientError, case .server(_, let code, _, _) = apiError {
-            switch code {
-            case "CODE_EXPIRED":
-                return NSLocalizedString("sync_code_expired", value: "短码已过期，请让分享端重新生成短码", comment: "")
-            case "CODE_EXHAUSTED":
-                return NSLocalizedString("sync_code_exhausted", value: "短码已被使用，请让分享端重新生成短码", comment: "")
-            case "INVALID_CODE":
-                return NSLocalizedString("sync_code_invalid", value: "短码无效", comment: "")
-            case "DISPLAY_SLOTS_EXHAUSTED", "CONNECTION_LIMIT_REACHED":
-                return NSLocalizedString("sync_join_display_slots_full", value: "该比赛的显示端名额已满", comment: "")
-            default:
-                return apiError.localizedDescription
-            }
-        }
-        return NSLocalizedString(
-            "sync_join_display_failed",
-            value: "连接失败，请检查短码和网络后重试",
-            comment: ""
-        )
+        CoScoringErrorMapper.localizedMessage(error, fallback: "sync_join_display_failed")
     }
 
     static func genericFailureMessage(_ error: Error) -> String {
-        if let apiError = error as? APIClientError, let message = apiError.errorDescription, !message.isEmpty {
-            return message
-        }
-        return NSLocalizedString("sync_start_failed", value: "开始同步失败", comment: "")
+        CoScoringErrorMapper.localizedMessage(error, fallback: "sync_start_failed")
     }
 }

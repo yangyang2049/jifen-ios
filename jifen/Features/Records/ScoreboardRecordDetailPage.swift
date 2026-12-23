@@ -54,13 +54,14 @@ struct ScoreboardRecordDetailPage: View {
     @State private var isReadOnlyDraft = false
     @State private var mode: DetailMode = .recap
     @State private var showingDeleteConfirm = false
-    @State private var showingFinishDraftConfirm = false
+    @State private var showingMatchEndDialog = false
     @State private var replaySetupRequest: ReplaySetupRequest?
     @State private var launchRequest: LaunchRequest?
     @State private var explanation: String?
-    @State private var shareFileURL: URL?
-    @State private var showingShareSheet = false
-    @State private var isPreparingShare = false
+    @StateObject private var shareController = RecordShareController()
+    @State private var shareErrorMessage: String?
+    @State private var shareAnchorRect: CGRect = .zero
+    @State private var shareImpression = RecordShareImpression()
     @State private var didTrackRecordView = false
     @State private var selectedTrendTabID: String?
     @State private var selectedDetailSectionID: String?
@@ -86,9 +87,17 @@ struct ScoreboardRecordDetailPage: View {
                     description: Text(NSLocalizedString("record_may_deleted", value: "记录可能已被删除", comment: ""))
                 )
             }
-            if isPreparingShare {
+            if shareController.isSharing {
                 Color.black.opacity(0.35).ignoresSafeArea()
-                    .overlay { ProgressView(NSLocalizedString("share_preparing", value: "正在生成分享图片…", comment: "")).tint(.white).foregroundStyle(.white) }
+                    .overlay {
+                        HStack(spacing: 8) {
+                            ProgressView().tint(.white)
+                            Text(RecordShareStrings.generating)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    .accessibilityIdentifier("record_share_loading")
             }
         }
         .background(Theme.backgroundColor)
@@ -123,32 +132,32 @@ struct ScoreboardRecordDetailPage: View {
             Button(NSLocalizedString("cancel", comment: ""), role: .cancel) {}
             Button(NSLocalizedString("delete", comment: ""), role: .destructive, action: deleteRecord)
         } message: { Text(NSLocalizedString("confirm_delete_record_message", comment: "")) }
-        .alert(
-            NSLocalizedString("record_draft_finish_title", value: "结束比赛", comment: ""),
-            isPresented: $showingFinishDraftConfirm
-        ) {
-            Button(NSLocalizedString("cancel", value: "取消", comment: ""), role: .cancel) {}
-            Button(NSLocalizedString("record_draft_finish", value: "结束", comment: "")) {
-                finishDraft()
-            }
-        } message: {
-            Text(NSLocalizedString(
-                "record_draft_finish_message",
-                value: "结束后将保存为历史记录，无法继续本场。",
-                comment: ""
-            ))
-        }
         .alert(NSLocalizedString("record_unavailable", value: "无法继续", comment: ""), isPresented: Binding(get: { explanation != nil }, set: { if !$0 { explanation = nil } })) {
             Button(NSLocalizedString("confirm", value: "确定", comment: ""), role: .cancel) {}
         } message: { Text(explanation ?? "") }
-        .sheet(isPresented: $showingShareSheet, onDismiss: cleanupShareFile) {
-            if let shareFileURL, canAccessRecord { AnalyticsActivityView(activityItems: [shareFileURL], contentType: "score_record") }
+        .alert(
+            NSLocalizedString("share", value: "分享", comment: ""),
+            isPresented: Binding(get: { shareErrorMessage != nil }, set: { if !$0 { shareErrorMessage = nil } })
+        ) {
+            Button(NSLocalizedString("retry", value: "重试", comment: "")) { prepareShare() }
+            Button(NSLocalizedString("cancel", comment: ""), role: .cancel) { shareErrorMessage = nil }
+        } message: {
+            Text(shareErrorMessage ?? "")
         }
         .sheet(isPresented: $showingScoreCorrection) {
             if let record, canAccessRecord { scoreCorrectionSheet(record) }
         }
         .sheet(isPresented: $showingPlaySegments) {
             if let record, canAccessRecord { playSegmentsSheet(record) }
+        }
+        .matchEndDialog(
+            isPresented: $showingMatchEndDialog,
+            kind: record.map { MatchEndSession.kind(for: $0) } ?? .target,
+            hasProgress: true,
+            canPause: false,
+            canDiscard: true
+        ) { choice in
+            applyDraftMatchEndChoice(choice)
         }
         .overlay {
             // 与首页同款：多人计分贴底，其他项目保留原有居中布局。
@@ -182,10 +191,14 @@ struct ScoreboardRecordDetailPage: View {
         let nineBallRecap = NineBallRecordReplay(record)
         let nineBallView = NineBallChaseRecordViewData.build(record)
         let threePoolModel = ThreePoolRecordModel(record: record)
+        let pairDoublesModel = PoolDoublesRecordModel(record: record)
+        let douniuModel = DouniuSession.recordModel(from: record)
         return ScrollView {
             VStack(spacing: 16) {
                 overviewCard(record)
-                if let threePoolModel {
+                if let douniuModel {
+                    DouniuRecordOverviewSection(model: douniuModel)
+                } else if let threePoolModel {
                     ThreePoolRecordOverviewSection(model: threePoolModel)
                 }
                 playSessionTimeButton(record)
@@ -203,11 +216,21 @@ struct ScoreboardRecordDetailPage: View {
                     onNotesChanged: { loadRecord() },
                     onToast: { recordNoteToast = $0 }
                 ) }
-                if !record.displayParticipants.isEmpty { rankingCard(record) }
-                if threePoolModel != nil || cloudRecord == nil || !record.actions.isEmpty || !(record.detailedActions ?? []).isEmpty || !(record.setResults ?? []).isEmpty {
+                if !record.displayParticipants.isEmpty { rankingCard(record, three: threePoolModel?.three) }
+                if pairDoublesModel != nil || douniuModel != nil || threePoolModel != nil || cloudRecord == nil || !record.actions.isEmpty || !(record.detailedActions ?? []).isEmpty || !(record.setResults ?? []).isEmpty {
                     switch presentation.detailLayout {
                     case .standard:
-                        if let threePoolModel {
+                        if let pairDoublesModel {
+                            detailModePicker
+                            if mode == .recap {
+                                PoolDoublesRecordRecapSection(model: pairDoublesModel)
+                            } else {
+                                PoolDoublesRecordTimelineSection(model: pairDoublesModel)
+                            }
+                        } else if let douniuModel {
+                            detailModePicker
+                            DouniuRecordDetailSection(model: douniuModel, recap: mode == .recap)
+                        } else if let threePoolModel {
                             detailModePicker
                             if mode == .recap {
                                 ThreePoolRecordRecapSection(model: threePoolModel)
@@ -320,10 +343,9 @@ struct ScoreboardRecordDetailPage: View {
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    /// 概览卡内容（与安卓 GameInfoCard 对齐），详情页与分享卡共用。
+    /// 概览卡内容（与安卓 GameInfoCard 对齐），详情页与分享卡共用同一份视图。
     private func overviewContent(_ record: ScoreboardRecord, forShare: Bool = false) -> some View {
-        let segmentUnit = RecordSegmentUnit(record.gameType)
-        return overviewBody(record, segmentUnit: segmentUnit, forShare: forShare)
+        RecordOverviewContentView(record: record, forShare: forShare, showTimeDivider: !forShare)
     }
 
     @ViewBuilder
@@ -411,135 +433,6 @@ struct ScoreboardRecordDetailPage: View {
         return formatter.string(from: Date(timeIntervalSince1970: Double(milliseconds) / 1_000))
     }
 
-    private func overviewBody(_ record: ScoreboardRecord, segmentUnit: RecordSegmentUnit?, forShare: Bool) -> some View {
-        VStack(spacing: 16) {
-            HStack(spacing: 8) {
-                AppCatalogIcon(gameType: record.gameType, size: 28)
-                Text(record.competitionDisplayName)
-                    .font(.headline)
-                    .multilineTextAlignment(.center)
-                if record.status == .draft {
-                    Text(NSLocalizedString(
-                        "record_list_unfinished_label",
-                        value: "未完赛",
-                        comment: "Unfinished draft row label"
-                    ))
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Theme.textSecondary)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Theme.textSecondary.opacity(0.10))
-                    .clipShape(Capsule())
-                }
-                if record.isLegacyNineBallRecord {
-                    Text(NineBallRecordRuleVersionPolicy.legacyLabel)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(Theme.textSecondary)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(Theme.textSecondary.opacity(0.10))
-                        .clipShape(Capsule())
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .center)
-            if record.isSyncedFromWatch {
-                Label(
-                    NSLocalizedString(
-                        "record_detail_synced_from_watch_badge",
-                        value: "手表记录已同步",
-                        comment: ""
-                    ),
-                    systemImage: "applewatch"
-                )
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Theme.accentForeground)
-                .padding(.horizontal, Theme.sm)
-                .padding(.vertical, Theme.xs)
-                .background(Theme.accentColor.opacity(0.12))
-                .clipShape(Capsule())
-                .frame(maxWidth: .infinity)
-            }
-            if let matchTitle = record.configuredMatchTitle {
-                Text(matchTitle)
-                    .font(.title3.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("record_match_title")
-            }
-            if record.gameType != .multiScoreboard, !record.displayParticipants.isEmpty {
-                let participants = Array(record.displayParticipants.prefix(4))
-                HStack(alignment: .center, spacing: 8) {
-                    ForEach(Array(participants.enumerated()), id: \.offset) { index, participant in
-                        if index > 0 {
-                            Text("/").font(.title.bold()).foregroundStyle(Theme.textSecondary)
-                        }
-                        scoreSide(
-                            participant.name,
-                            score: participant.score,
-                            isWinner: record.resolvedWinnerIdentity == .participant(index: index)
-                        )
-                    }
-                }
-            } else if record.gameType != .multiScoreboard || record.displayParticipants.isEmpty {
-                let score = record.primaryScore
-                HStack(alignment: .center, spacing: 12) {
-                    scoreSide(
-                        record.team1Name,
-                        score: score.left,
-                        isWinner: record.resolvedWinnerRecordTeam == .team1
-                    )
-                    Text(":").font(.title.bold()).foregroundStyle(Theme.textSecondary)
-                    scoreSide(
-                        record.team2Name,
-                        score: score.right,
-                        isWinner: record.resolvedWinnerRecordTeam == .team2
-                    )
-                }
-                // Hide score correction until validation and correction history are fully designed.
-            }
-            if let start = record.threeBasketballOvertimeStartScore {
-                Text("\(NSLocalizedString("basketball_enter_overtime", comment: "Overtime")) \(start):\(start)")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.textSecondary)
-            }
-            if let format = recordFormatDescription(record) {
-                Text(format)
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.textSecondary)
-                    .multilineTextAlignment(.center)
-            }
-            if let segmentUnit {
-                let scores = RecordSegmentScore.completed(in: record, unit: segmentUnit)
-                let shootOff = segmentUnit.hasShootOffColumn ? RecordSegmentScore.archeryShootOff(in: record) : nil
-                if !scores.isEmpty || shootOff != nil {
-                    RecordSegmentOverview(scores: scores, unit: segmentUnit, team1: record.team1Name,
-                                          team2: record.team2Name, isShare: forShare, shootOff: shootOff)
-                }
-            }
-            Divider()
-            HStack(spacing: 8) {
-                Label(formattedDate(record.startTime), systemImage: "calendar")
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                Spacer(minLength: 0)
-                if let duration = PlaySessionTimeline.effectiveDuration(for: record) {
-                    Label(formatScoreboardDuration(duration), systemImage: "clock")
-                        .fixedSize(horizontal: true, vertical: false)
-                        .accessibilityLabel("\(NSLocalizedString("record_duration", comment: "")) \(formatScoreboardDuration(duration))")
-                }
-            }
-            .font(.caption).foregroundStyle(Theme.textPrimary.opacity(0.7))
-        }
-    }
-
-    private func scoreSide(_ name: String, score: Int, isWinner: Bool) -> some View {
-        VStack(spacing: 6) {
-            Text(name).font(.subheadline).lineLimit(1)
-            Text("\(score)").font(.system(size: 42, weight: .bold, design: .rounded)).foregroundStyle(isWinner ? Theme.positiveText : Theme.textPrimary)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
     @ViewBuilder
     private func primaryActions(_ record: ScoreboardRecord, presentation: ScoreboardRecordPresentation) -> some View {
         if record.status == .draft {
@@ -554,15 +447,7 @@ struct ScoreboardRecordDetailPage: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(NSLocalizedString("record_note_action", value: "笔记", comment: ""))
-                    Button(action: prepareShare) {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 22, weight: .medium))
-                            .foregroundStyle(Theme.accentForeground)
-                            .frame(width: 48, height: 48)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(NSLocalizedString("share", comment: ""))
+                    shareActionButton(record: record)
                     Button(action: { launchDraft(record) }) {
                         Label(
                             NSLocalizedString("record_draft_continue", value: "继续原场", comment: ""),
@@ -577,7 +462,7 @@ struct ScoreboardRecordDetailPage: View {
                     .buttonStyle(.borderedProminent)
                     .tint(Theme.primary)
                     .foregroundStyle(Theme.textOnPrimary)
-                    Button(action: { showingFinishDraftConfirm = true }) {
+                    Button(action: { showingMatchEndDialog = true }) {
                         Text(NSLocalizedString("record_draft_finish", value: "结束", comment: ""))
                             .font(.system(size: 17, weight: .semibold))
                             .frame(minHeight: 48)
@@ -610,15 +495,7 @@ struct ScoreboardRecordDetailPage: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(NSLocalizedString("record_note_action", value: "笔记", comment: ""))
                 }
-                Button(action: prepareShare) {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 22, weight: .medium))
-                        .foregroundStyle(Theme.accentForeground)
-                        .frame(width: 48, height: 48)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(NSLocalizedString("share", comment: ""))
+                shareActionButton(record: record)
                 if cloudRecord == nil || (cloudRecord?.origin.platform == "ios" && record.groupMatchContext == nil) {
                     Button { handleReplay(record, presentation: presentation) } label: {
                         Label(
@@ -637,6 +514,30 @@ struct ScoreboardRecordDetailPage: View {
         }
     }
 
+    @ViewBuilder
+    private func shareActionButton(record: ScoreboardRecord) -> some View {
+        Button(action: prepareShare) {
+            Image(systemName: "square.and.arrow.up")
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(Theme.accentForeground)
+                .frame(width: 48, height: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(shareController.isSharing)
+        .accessibilityLabel(NSLocalizedString("share", comment: ""))
+        .accessibilityIdentifier("record_detail_share_button")
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: RecordShareAnchorKey.self, value: proxy.frame(in: .global))
+            }
+        )
+        .onPreferenceChange(RecordShareAnchorKey.self) { shareAnchorRect = $0 }
+        .onAppear {
+            shareImpression.visible(source: .recordDetail, gameType: record.gameType)
+        }
+    }
+
     private func launchDraft(_ record: ScoreboardRecord) {
         guard canAccessRecord, !isReadOnlyDraft, let draftSessionId else { return }
         launchRequest = LaunchRequest(
@@ -647,25 +548,50 @@ struct ScoreboardRecordDetailPage: View {
         )
     }
 
-    private func finishDraft() {
+    /// 记录页草稿结束：选择提前结束并保存（正式归档，目标型不判胜者）或结束并丢弃（清草稿）。
+    private func applyDraftMatchEndChoice(_ choice: MatchEndChoice) {
         guard canAccessRecord, !isReadOnlyDraft, let draftSessionId,
               record?.status == .draft else {
             loadRecord()
             return
         }
-        Task { @MainActor in
-            do {
-                let disposition = try await AbandonedResumeSessionCoordinator().abandon(
-                    sessionID: draftSessionId
-                )
-                if disposition.containsHistoricalRecord {
+        switch choice {
+        case .save:
+            Task { @MainActor in
+                do {
+                    guard let draft = ResumeDraftRecordLoader.load(recordID: recordId) else {
+                        throw ResumeSessionLifecycleError.missingEnvelope(draftSessionId)
+                    }
+                    let formal = MatchEndSession.formalizedDraftRecord(draft.record)
+                    let coordinator = FinishedSessionCommitCoordinator()
+                    let commit = try coordinator.commitRecord(formal, sessionId: draftSessionId)
+                    let result = await coordinator.cleanupResume(after: commit)
+                    if let cleanupError = result.cleanupError {
+                        ScoreboardPersistenceFailureReporter.report(
+                            cleanupError,
+                            context: "Failed to clean finished draft resume \(draftSessionId.uuidString)"
+                        )
+                    }
                     ScoreboardRecordsViewModel.shared.refreshRecordsImmediately()
+                    loadRecord()
+                } catch {
+                    explanation = UserFacingError.message(for: error)
+                    loadRecord()
                 }
-                loadRecord()
-            } catch {
-                explanation = UserFacingError.message(for: error)
-                loadRecord()
             }
+        case .discard:
+            Task { @MainActor in
+                do {
+                    try await MatchEndSession.discard(sessionID: draftSessionId)
+                    ScoreboardRecordsViewModel.shared.refreshRecordsImmediately()
+                    dismiss()
+                } catch {
+                    explanation = UserFacingError.message(for: error)
+                    loadRecord()
+                }
+            }
+        case .pause, .saveCompleted:
+            break
         }
     }
 
@@ -760,7 +686,8 @@ struct ScoreboardRecordDetailPage: View {
         }
     }
 
-    private func rankingCard(_ record: ScoreboardRecord) -> some View {
+    private func rankingCard(_ record: ScoreboardRecord, three: ThreeEightMatch?) -> some View {
+        let tiedLeaders = (try? three?.leaders()) ?? []
         let rankedParticipants = record.displayParticipants.enumerated().sorted {
             if $0.element.score != $1.element.score {
                 return $0.element.score > $1.element.score
@@ -772,7 +699,9 @@ struct ScoreboardRecordDetailPage: View {
             ForEach(Array(rankedParticipants.enumerated()), id: \.element.offset) { rank, entry in
                 let isWinner = record.resolvedWinnerIdentity == .participant(index: entry.offset)
                 HStack {
-                    Text("\(rank + 1)").font(.headline).frame(width: 28)
+                    let place = tiedLeaders.count > 1 && tiedLeaders.contains(entry.offset) ? 1 : rank + 1
+                    Text("\(place)").font(.headline).frame(width: 28)
+                        .accessibilityIdentifier("record_place_\(entry.offset)")
                     Text(entry.element.name)
                     if isWinner {
                         Image(systemName: "trophy.fill")
@@ -1466,6 +1395,10 @@ struct ScoreboardRecordDetailPage: View {
            let trainingTitle = ScoreboardRecordActionTitlePolicy.shotTrainingTitle(operationCode: action.operationCode) {
             return trainingTitle
         }
+        if record.gameType == .footballShootingTraining,
+           let shootingTitle = ScoreboardRecordActionTitlePolicy.footballShootingTitle(operationCode: action.operationCode) {
+            return shootingTitle
+        }
         if let title = ScoreboardRecordActionTitlePolicy.tableTennisAdministrativeTitle(
             operationCode: action.operationCode,
             teamName: sideName
@@ -1563,6 +1496,13 @@ struct ScoreboardRecordDetailPage: View {
                     onConfirm: startReplay,
                     onCancel: onCancel
                 )
+            } else if record.gameType == .footballShootingTraining {
+                FootballShootingSetupDialogView(
+                    maxDialogHeight: maxDialogHeight,
+                    initialMode: FootballShootingMode(rawValue: setup.footballShootingTrainingScoringMode ?? "") ?? .penalty,
+                    onConfirm: startReplay,
+                    onCancel: onCancel
+                )
             } else if record.gameType == .nineBall {
                 NineBallSetupDialogView(
                     initialSetup: setup,
@@ -1625,120 +1565,6 @@ struct ScoreboardRecordDetailPage: View {
         }
     }
 
-    private func recordFormatDescription(_ record: ScoreboardRecord) -> String? {
-        switch record.gameType {
-        case .basketball:
-            let data = record.mergedProjectConfiguration
-            let rule = BasketballRuleSet(rawValue: (data["basketballRuleSet"]?.value as? String) ?? "fiba") ?? .fiba
-            let period = BasketballMatchEngine.periodSeconds(rule, customSeconds: (data["basketballPeriodSeconds"]?.value as? Int)) / 60
-            let overtime = rule == .custom ? BasketballMatchEngine.validDuration((data["basketballOvertimeSeconds"]?.value as? Int), fallback: 300) / 60 : 5
-            return BookingBasketballTiming(ruleSet: rule, periodSeconds: period * 60,
-                                           overtimeSeconds: overtime * 60).localizedSummary
-        case .tennis:
-            return tennisFormatDescription(record)
-        case .pingpong, .badminton:
-            return rallyFormatDescription(record)
-        case .pickleball:
-            return pickleballFormatDescription(record)
-        case .archery:
-            // 射箭顶部大数字是累计局分，说明行只写「局分制」。
-            return NSLocalizedString("record_format_archery_set_points", comment: "")
-        case .softTennis:
-            return softTennisFormatDescription(record)
-        default:
-            return nil
-        }
-    }
-
-    /// 软式网球：整场 7 局或 9 局，平分需领先 2 分。
-    private func softTennisFormatDescription(_ record: ScoreboardRecord) -> String {
-        let games = intValue(record.mergedProjectConfiguration["softTennisMatchGames"]) == 9 ? 9 : 7
-        return String(
-            format: NSLocalizedString("record_format_soft_tennis_games", comment: ""), games
-        )
-    }
-
-    /// 网球：赛制从大到小 = 三盘两胜/打满 · 每盘局数 · 抢七/抢十；tiebreak-only 仅显示抢七。
-    private func tennisFormatDescription(_ record: ScoreboardRecord) -> String {
-        let data = record.mergedProjectConfiguration
-        let tieBreakPoints = record.tennisTieBreakPoints == 10 ? 10 : 7
-        if record.isTennisTiebreakOnly {
-            return NSLocalizedString(
-                tieBreakPoints == 10 ? "tennis_scoring_mode_tiebreak_10" : "tennis_scoring_mode_tiebreak_7",
-                comment: ""
-            )
-        }
-        let games = intValue(data["gamesPerSet"]) == 4 ? 4 : 6
-        let gamesLabel = NSLocalizedString(
-            games == 4 ? "tennis_games_per_set_4" : "tennis_games_per_set_6",
-            comment: ""
-        )
-        let tieBreakLabel = NSLocalizedString(
-            tieBreakPoints == 10 ? "tennis_format_tiebreak_10" : "tennis_format_tiebreak_7",
-            comment: ""
-        )
-        return "\(tennisSetsLabel(record)) · \(gamesLabel) · \(tieBreakLabel)"
-    }
-
-    private func tennisSetsLabel(_ record: ScoreboardRecord) -> String {
-        let data = record.mergedProjectConfiguration
-        let maxSets = intValue(data["maxSets"]) ?? 3
-        if stringValue(data["matchCompletionMode"]) == "play_all" {
-            return String.localizedStringWithFormat(NSLocalizedString("record_format_sets_play_all_tennis", comment: ""), maxSets)
-        }
-        switch maxSets {
-        case 1: return NSLocalizedString("tennis_set_option_best_of_1", comment: "")
-        case 3: return NSLocalizedString("tennis_set_option_best_of_3", comment: "")
-        case 5: return NSLocalizedString("tennis_set_option_best_of_5", comment: "")
-        default: return "\(maxSets)"
-        }
-    }
-
-    /// 乒乓球/羽毛球：赛制 = 三局两胜/打满 · 每局分数（从大到小）
-    private func rallyFormatDescription(_ record: ScoreboardRecord) -> String? {
-        let data = record.mergedProjectConfiguration
-        let defaultMaxSets = record.gameType == .pingpong ? 5 : 3
-        let maxSets = intValue(data["maxSets"]) ?? defaultMaxSets
-        let defaultPoints = record.gameType == .pingpong ? 11 : 21
-        let points = intValue(data["pointsPerSet"]) ?? defaultPoints
-        let sets = genericSetsLabel(maxSets: maxSets, completionMode: stringValue(data["matchCompletionMode"]))
-        let pointsLabel = String.localizedStringWithFormat(
-            NSLocalizedString("record_format_points_per_set", comment: ""),
-            points
-        )
-        return "\(sets) · \(pointsLabel)"
-    }
-
-    /// 匹克球：赛制 = 三局两胜/打满 · 目标分（从大到小）
-    private func pickleballFormatDescription(_ record: ScoreboardRecord) -> String? {
-        let data = record.mergedProjectConfiguration
-        let maxSets = intValue(data["maxSets"]) ?? 3
-        let targetScore = intValue(data["targetScore"]) ?? 11
-        let sets = genericSetsLabel(maxSets: maxSets, completionMode: stringValue(data["matchCompletionMode"]))
-        let scoreLabel = String.localizedStringWithFormat(
-            NSLocalizedString("record_format_pickleball_score", comment: ""),
-            targetScore
-        )
-        return "\(sets) · \(scoreLabel)"
-    }
-
-    private func genericSetsLabel(maxSets: Int, completionMode: String?) -> String {
-        if completionMode == "play_all" {
-            return String.localizedStringWithFormat(NSLocalizedString("record_format_sets_play_all", comment: ""), maxSets)
-        }
-        switch maxSets {
-        case 1: return NSLocalizedString("pingpong_set_option_best_of_1", comment: "")
-        case 3: return NSLocalizedString("pingpong_set_option_best_of_3", comment: "")
-        case 5: return NSLocalizedString("pingpong_set_option_best_of_5", comment: "")
-        case 7: return NSLocalizedString("pingpong_set_option_best_of_7", comment: "")
-        default: return "\(maxSets)"
-        }
-    }
-
-    private func intValue(_ value: AnyCodable?) -> Int? { (value?.value as? Int) ?? (value?.value as? Double).map(Int.init) ?? (value?.value as? String).flatMap(Int.init) }
-    private func boolValue(_ value: AnyCodable?) -> Bool? { value?.value as? Bool }
-    private func stringValue(_ value: AnyCodable?) -> String? { value?.value as? String }
-
     private func localizationKey(for gameType: GameType) -> String {
         switch gameType {
         case .doudizhu: return "game_doudizhu"
@@ -1755,11 +1581,11 @@ struct ScoreboardRecordDetailPage: View {
         selectedDetailSectionID = nil
         draftSessionId = nil
         isReadOnlyDraft = false
-        showingFinishDraftConfirm = false
+        showingMatchEndDialog = false
         guard canAccessRecord else {
             record = nil; replaySetupRequest = nil; launchRequest = nil
-            showingShareSheet = false; showingScoreCorrection = false; showingDeleteConfirm = false
-            noteSheetMode = .none; isPreparingShare = false; cleanupShareFile()
+            showingScoreCorrection = false; showingDeleteConfirm = false
+            noteSheetMode = .none; shareErrorMessage = nil
             return
         }
         if let cloudRecord {
@@ -1796,39 +1622,19 @@ struct ScoreboardRecordDetailPage: View {
     }
 
     private func prepareShare() {
-        guard let record, canAccessRecord, !isPreparingShare else { return }
-        isPreparingShare = true
-        // 对齐安卓 shareScoreboardRecord：渲染 GameInfoCard（含品牌页脚）位图。
-        let content = overviewContent(record, forShare: true)
-        let renderer = ImageRenderer(
-            content: RecordDetailShareCardView(content: content)
-                .frame(width: 328)
-                .fixedSize(horizontal: false, vertical: true)
-        )
-        renderer.scale = AppScreen.scale
-        guard let data = renderer.uiImage?.pngData() else { isPreparingShare = false; return }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("share_record_\(UUID().uuidString).png")
-        do {
-            try data.write(to: url, options: .atomic)
-            shareFileURL = url
-            showingShareSheet = true
-        } catch {
-            AppAnalytics.trackShareFailure(contentType: "score_record", errorCategory: "prepare")
-            explanation = UserFacingError.message(for: error)
+        guard let record, canAccessRecord, !shareController.isSharing else { return }
+        shareErrorMessage = nil
+        shareController.share(
+            recordID: record.id,
+            record: record,
+            gameType: record.gameType,
+            source: .recordDetail,
+            anchorRect: shareAnchorRect
+        ) { outcome, message in
+            if outcome == .failed || outcome == .recordNotReady {
+                shareErrorMessage = message
+            }
         }
-        isPreparingShare = false
-    }
-
-    private func cleanupShareFile() {
-        if let shareFileURL { try? FileManager.default.removeItem(at: shareFileURL) }
-        shareFileURL = nil
-    }
-
-    private func formattedDate(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        let sameYear = Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year)
-        formatter.setLocalizedDateFormatFromTemplate(sameYear ? "MMMdHm" : "yMMMdHm")
-        return formatter.string(from: date)
     }
 }
 
@@ -1882,145 +1688,6 @@ private struct ScoreTrendChart: View {
                 context.stroke(segment, with: .color(color), style: .init(lineWidth: 2, lineCap: .round, lineJoin: .round))
             }
             previous = plotted
-        }
-    }
-}
-
-/// 分享卡 = 概览内容 + 虚线分隔 + 品牌页脚（应用图标 + 名称 + 下载二维码），1:1 对齐安卓。
-private struct RecordDetailShareCardView<Content: View>: View {
-    let content: Content
-
-    var body: some View {
-        VStack(spacing: 0) {
-            content
-                .padding(.horizontal, 18)
-                .padding(.top, 18)
-            dashedDivider
-                .padding(.horizontal, 18)
-                .padding(.vertical, Theme.spacing)
-            brandFooter
-                .padding(.horizontal, 18)
-                .padding(.bottom, 18)
-        }
-        .background(Theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .padding(Theme.padding)
-        .background(Theme.backgroundColor)
-    }
-
-    private var dashedDivider: some View {
-        Canvas { context, size in
-            var path = Path()
-            path.move(to: CGPoint(x: 0, y: 0))
-            path.addLine(to: CGPoint(x: size.width, y: 0))
-            context.stroke(
-                path,
-                with: .color(Theme.divider),
-                style: StrokeStyle(lineWidth: 1, dash: [4, 4])
-            )
-        }
-        .frame(height: 1)
-    }
-
-    private var brandFooter: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 10) {
-                appIcon
-                    .resizable()
-                    .frame(width: 36, height: 36)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                Text(appDisplayName)
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            qrImage
-                .resizable()
-                .interpolation(.none)
-                .frame(width: 52, height: 52)
-                .accessibilityHidden(true)
-        }
-        .frame(height: 60)
-    }
-
-    private var appDisplayName: String {
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
-            ?? (Bundle.main.object(forInfoDictionaryKey: kCFBundleNameKey as String) as? String)
-            ?? "iScore"
-    }
-
-    private var appIcon: Image {
-        if let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any],
-           let primary = icons["CFBundlePrimaryIcon"] as? [String: Any],
-           let files = primary["CFBundleIconFiles"] as? [String],
-           let last = files.last,
-           let image = UIImage(named: last) {
-            return Image(uiImage: image)
-        }
-        if let image = UIImage(named: "AppIcon") ?? UIImage(named: "AppIcon60x60") {
-            return Image(uiImage: image)
-        }
-        return Image(systemName: "square.grid.2x2")
-    }
-
-    private var qrImage: Image {
-        if let image = ShareQRCodeRenderer.image(
-            message: "https://jifenqi.com/download",
-            pointSize: 52,
-            displayScale: AppScreen.scale
-        ) {
-            return Image(uiImage: image)
-        }
-        return Image(systemName: "qrcode")
-    }
-}
-
-/// Produces a scan-safe QR bitmap at the exact output scale used by the share card.
-/// Integer-sized modules and a four-module quiet zone avoid interpolation artifacts.
-private enum ShareQRCodeRenderer {
-    private static let context = CIContext()
-    private static let quietZoneModules = 4
-
-    @MainActor
-    static func image(message: String, pointSize: CGFloat, displayScale: CGFloat) -> UIImage? {
-        let filter = CIFilter.qrCodeGenerator()
-        filter.message = Data(message.utf8)
-        filter.correctionLevel = "M"
-        guard let output = filter.outputImage else { return nil }
-
-        let scale = max(1, displayScale)
-        let moduleCount = Int(output.extent.width.rounded())
-        let targetPixels = Int((pointSize * scale).rounded(.down))
-        let totalModules = moduleCount + quietZoneModules * 2
-        let pixelsPerModule = max(1, targetPixels / totalModules)
-        let transformed = output.transformed(
-            by: CGAffineTransform(scaleX: CGFloat(pixelsPerModule), y: CGFloat(pixelsPerModule))
-        )
-        guard let codeImage = context.createCGImage(transformed, from: transformed.extent) else {
-            return nil
-        }
-
-        let codePointSize = CGFloat(moduleCount * pixelsPerModule) / scale
-        let codeOrigin = (pointSize - codePointSize) / 2
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = scale
-        format.opaque = true
-        return UIGraphicsImageRenderer(
-            size: CGSize(width: pointSize, height: pointSize),
-            format: format
-        ).image { rendererContext in
-            UIColor.white.setFill()
-            rendererContext.fill(CGRect(x: 0, y: 0, width: pointSize, height: pointSize))
-            rendererContext.cgContext.interpolationQuality = .none
-            UIImage(cgImage: codeImage, scale: scale, orientation: .up).draw(
-                in: CGRect(
-                    x: codeOrigin,
-                    y: codeOrigin,
-                    width: codePointSize,
-                    height: codePointSize
-                )
-            )
         }
     }
 }

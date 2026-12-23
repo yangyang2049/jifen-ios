@@ -10,6 +10,59 @@ import RecordCore
 import ScoreCore
 import SessionCore
 
+// Local matches and acknowledged room snapshots use the same record schema.
+// Only the current rack keeps a pending handoff. A rematch restores the rules alone.
+extension NineBallChaseState {
+    var nineBallRecordExtras: [String: Any] {
+        [
+            "chaseRuleVersion": ruleVersion,
+            "chaseRoundNumber": roundNumber,
+            "chaseBreakerPlayer": breakerPlayer,
+            "chaseInitialBreakerPlayer": initialBreakerPlayer,
+            "chaseCurrentShooter": currentShooter as Any,
+            "chaseHandoffDoubleEnabled": config.handoffDoubleEnabled as Any,
+            "chasePendingHandoffFrom": pendingHandoffFrom as Any,
+            "chasePendingHandoffTo": pendingHandoffTo as Any,
+            "chasePendingHandoffRound": pendingHandoffRound as Any,
+            "chasePlayerPoints": playerPoints,
+            "chaseSmallGoldAllPay": config.smallGoldAllPay,
+            "chaseGoldRetainsBreak": config.goldRetainsBreak,
+            "chaseFolkBreakRule": config.effectiveFolkBreakRule.rawValue,
+            "chaseRuleFamily": config.ruleFamily.rawValue,
+            "chaseRackFouls": rackFouls,
+            "chasePenaltyRules": config.penaltyRules?.jsonString as Any,
+            "chaseShotBallCount": config.shotBallCount as Any
+        ]
+    }
+
+    var nineBallRecordConfiguration: [String: Any] {
+        [
+            "playerCount": playerCount,
+            "nineBallBigGold": config.bigGold,
+            "nineBallSmallGold": config.smallGold,
+            "nineBallGoldenNine": config.goldenNine,
+            "nineBallNormalWin": config.normalWin,
+            "nineBallBallInHand": config.ballInHand,
+            "nineBallFoul": config.foul,
+            "nineBallRuleVersion": ruleVersion,
+            "nineBallRoundNumber": roundNumber,
+            "nineBallBreakerPlayer": breakerPlayer,
+            "nineBallSmallGoldAllPay": config.smallGoldAllPay,
+            "nineBallGoldRetainsBreak": config.goldRetainsBreak,
+            "nineBallFolkBreakRule": config.effectiveFolkBreakRule.rawValue,
+            "nineBallRuleFamily": config.ruleFamily.rawValue,
+            "nineBallPointScheme": config.pointScheme.rawValue,
+            "nineBallHandoffEnabled": config.handoffEnabled,
+            "nineBallHandoffDoubleEnabled": config.handoffDoubleEnabled as Any,
+            "nineBallThirdFoul": config.thirdFoul,
+            "nineBallBreakRule": config.breakRule.rawValue,
+            "nineBallTotalRacks": config.totalRacks,
+            "nineBallPenaltyRules": config.penaltyRules?.jsonString as Any,
+            "nineBallShotBallCount": config.shotBallCount as Any
+        ]
+    }
+}
+
 enum ScoreboardRecordStatus: String, Codable {
     case draft
     case abandoned
@@ -370,6 +423,11 @@ struct ScoreboardRecordSummary: Codable, Identifiable, Equatable {
     var isDraft: Bool { status == .draft }
     var isResumableDraft: Bool { status == .draft && readOnlyDraft != true }
     var isReadOnlyDraft: Bool { status == .draft && readOnlyDraft == true }
+    /// 提前结束并保存标记，供列表/详情/分享从摘要直接读取。
+    var endedEarly: Bool { ScoreboardRecord.readEndedEarly(extraData) }
+    var winnerSuppressed: Bool {
+        ScoreboardRecord.readBoolFlag(extraData, key: MatchEndSession.winnerSuppressedKey)
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, gameType, timestamp, duration, team1Name, team2Name
@@ -556,6 +614,25 @@ extension ScoreboardRecord {
         return false
     }
 
+    /// 提前结束并保存的正式记录（extraData.endedEarly = true）。旧记录缺省 false。
+    var endedEarly: Bool { Self.readEndedEarly(extraData) }
+
+    /// 草稿正式归档后没有明确胜者时，禁止按分差推断胜者（extraData.winnerSuppressed）。
+    var winnerSuppressed: Bool {
+        Self.readBoolFlag(extraData, key: MatchEndSession.winnerSuppressedKey)
+    }
+
+    static func readEndedEarly(_ extraData: [String: AnyCodable]?) -> Bool {
+        readBoolFlag(extraData, key: MatchEndSession.endedEarlyKey)
+    }
+
+    static func readBoolFlag(_ extraData: [String: AnyCodable]?, key: String) -> Bool {
+        guard let raw = extraData?[key]?.value else { return false }
+        if let value = raw as? Bool { return value }
+        if let number = raw as? NSNumber { return number.boolValue }
+        return false
+    }
+
     var displayParticipants: [ScoreboardRecordParticipant] {
         scoreboardRecordParticipants(gameType: gameType, from: extraData)
     }
@@ -563,6 +640,8 @@ extension ScoreboardRecord {
     /// Schema-v5 winner first, followed by lossless project state and finally
     /// legacy tokens/names. Ambiguous names intentionally resolve to nil.
     var resolvedWinnerIdentity: ScoreboardWinnerIdentity? {
+        // 提前结束只保留比分与流水，不判定比赛胜者。
+        if endedEarly || winnerSuppressed { return nil }
         // In a drawn series the snapshot (or an older saved winner) describes only the last game.
         if (gameType == .guandan || gameType == .shengji), team1FinalScore == team2FinalScore,
            CardSeriesRecordCodec.isDraw(extraData?["cardRounds"]) { return nil }
@@ -759,7 +838,13 @@ extension ScoreboardRecord {
     }
 
     var competitionDisplayName: String {
+        if gameType == .eightBall, let name = PairDoublesRecordSupport.displayName(extraData: extraData) {
+            return name
+        }
         if gameType == .eightBall, let name = ThreePoolRecordDecoder.displayName(extraData: extraData) {
+            return name
+        }
+        if gameType == .douniu, let name = DouniuSession.displayName(for: self) {
             return name
         }
         let name = resolvedScoreCoreGameType?.scoreboardDisplayName ?? gameType.displayName
@@ -832,6 +917,8 @@ extension ScoreboardRecordSummary {
     }
 
     var resolvedWinnerIdentity: ScoreboardWinnerIdentity? {
+        // 提前结束只保留比分与流水，不判定比赛胜者。
+        if endedEarly || winnerSuppressed { return nil }
         // In a drawn series the snapshot (or an older saved winner) describes only the last game.
         if (gameType == .guandan || gameType == .shengji), team1FinalScore == team2FinalScore,
            CardSeriesRecordCodec.isDraw(extraData?["cardRounds"]) { return nil }
@@ -899,8 +986,20 @@ extension ScoreboardRecordSummary {
     }
 
     var competitionDisplayName: String {
+        if gameType == .eightBall, let name = PairDoublesRecordSupport.displayName(extraData: extraData) {
+            return name
+        }
         if gameType == .eightBall, let name = ThreePoolRecordDecoder.displayName(extraData: extraData) {
             return name
+        }
+        if gameType == .douniu {
+            let nested = extraData?["douniu"]?.value as? [String: Any]
+            let mode = (nested?["mode"] as? String) ?? "duel"
+            if mode == "wheel" {
+                let count = (nested?["playerCount"] as? Int) ?? 3
+                return String(format: NSLocalizedString("douniu_record_title_wheel", value: "斗牛 · %d 人车轮战", comment: "Douniu wheel record title"), count)
+            }
+            return NSLocalizedString("douniu_record_title_duel", value: "斗牛 · 1V1", comment: "Douniu duel record title")
         }
         let name = resolvedScoreCoreGameType?.scoreboardDisplayName ?? gameType.displayName
         guard gameType == .nineBall,
@@ -1102,6 +1201,9 @@ enum ScoreboardRecordConfiguration {
         let identity = identity ?? .shared
         let data = record.mergedProjectConfiguration
         var setup = SportsSetupResult(team1Name: record.team1Name, team2Name: record.team2Name)
+        if record.gameType == .douniu, let douniuSetup = DouniuSession.setup(from: record) {
+            return douniuSetup
+        }
         if record.groupMatchContext == nil, identity.canRead(recordKey: record.id) {
             let seats = PersonalRecordAdapter.seats(record, identity: identity)
             let personalSeats = identity.personalSeats(for: record.id, matchingSeatNames: Dictionary(uniqueKeysWithValues: seats.map { ($0.id, $0.name) }))
@@ -1145,6 +1247,8 @@ enum ScoreboardRecordConfiguration {
         setup.team2Player3Name = scoreboardString(data["team2Player3Name"])
         setup.basketballMode = scoreboardString(data["basketballMode"])
         setup.basketballTrainingScoringMode = scoreboardString(data["basketballTrainingScoringMode"])
+        setup.footballShootingTrainingScoringMode = scoreboardString(data["footballShootingTrainingScoringMode"])
+            ?? scoreboardString(data["shootingMode"])
         setup.basketballRuleSet = scoreboardString(data["basketballRuleSet"])
         setup.basketballPeriodSeconds = scoreboardInt(data["basketballPeriodSeconds"])
         setup.basketballOvertimeSeconds = scoreboardInt(data["basketballOvertimeSeconds"])
@@ -1171,7 +1275,21 @@ enum ScoreboardRecordConfiguration {
         setup.maxRounds = scoreboardInt(data["maxRounds"])
         setup.eightBallHandicapRacks = scoreboardInt(data["eightBallHandicapRacks"])
         setup.eightBallHandicapBeneficiary = scoreboardString(data["eightBallHandicapBeneficiary"])
-        if record.gameType == .eightBall, let mode = ThreePoolRecordDecoder.mode(extraData: record.extraData) {
+        if record.gameType == .eightBall, let rules = PairDoublesRecordSupport.restoreMatch(record: record) {
+            let match = rules.match
+            let pairRules = match.rules
+            setup.billiardsMode = "doubles"
+            setup.poolDoubles = pairRules
+            setup.maxSets = pairRules.target
+            setup.team1Player1Name = pairRules.names[0]
+            setup.team1Player2Name = pairRules.names[1]
+            setup.team2Player1Name = pairRules.names[2]
+            setup.team2Player2Name = pairRules.names[3]
+            setup.team1Name = "\(pairRules.names[0]) / \(pairRules.names[1])"
+            setup.team2Name = "\(pairRules.names[2]) / \(pairRules.names[3])"
+            setup.eightBallHandicapRacks = pairRules.bonus
+            setup.eightBallHandicapBeneficiary = pairRules.receiving == 0 ? "team1" : (pairRules.receiving == 1 ? "team2" : "none")
+        } else if record.gameType == .eightBall, let mode = ThreePoolRecordDecoder.mode(extraData: record.extraData) {
             setup.billiardsMode = mode.rawValue
             let threeNames = ThreePoolRecordDecoder.names(extraData: record.extraData)
             if threeNames.count >= 3 {
@@ -1202,7 +1320,8 @@ enum ScoreboardRecordConfiguration {
         setup.nineBallGoldRetainsBreak = scoreboardBool(data["nineBallGoldRetainsBreak"] ?? data["chaseGoldRetainsBreak"])
         setup.nineBallRuleFamily = scoreboardString(data["nineBallRuleFamily"] ?? data["chaseRuleFamily"])
         setup.nineBallPointScheme = scoreboardString(data["nineBallPointScheme"])
-        setup.nineBallHandoffEnabled = scoreboardBool(data["nineBallHandoffEnabled"])
+        setup.nineBallHandoffEnabled = scoreboardBool(data["nineBallHandoffEnabled"] ?? data["chaseHandoffEnabled"])
+        setup.nineBallHandoffDoubleEnabled = scoreboardBool(data["nineBallHandoffDoubleEnabled"] ?? data["chaseHandoffDoubleEnabled"])
         setup.nineBallThirdFoul = scoreboardInt(data["nineBallThirdFoul"])
         setup.nineBallBreakRule = scoreboardString(data["nineBallBreakRule"])
         setup.nineBallTotalRacks = scoreboardInt(data["nineBallTotalRacks"])
@@ -1338,7 +1457,7 @@ private func scoreboardAppGameType(for type: ScoreCore.GameType) -> GameType? {
 
 private func scoreboardRecordParticipants(gameType: GameType, from extraData: [String: AnyCodable]?) -> [ScoreboardRecordParticipant] {
     guard gameType == .multiScoreboard || gameType == .uno || gameType == .doudizhu
-        || gameType == .nineBall || gameType == .eightBall else {
+        || gameType == .nineBall || gameType == .eightBall || gameType == .douniu else {
         return []
     }
     guard let rawPlayers = extraData?["players"]?.value else { return [] }

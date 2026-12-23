@@ -75,6 +75,8 @@ struct TennisScoreboardView: View {
     @State private var showDisplaySettings = false
     @State private var styleEditorEntry = ScoreboardStyleEditorEntry()
     @State private var showGameOverDialog = false
+    @State private var showMatchEndDialog = false
+    @State private var suppressExitSnapshot = false
     @State private var showFinishedRecordDetail = false
     @State private var menuConfirm = ScoreboardMenuConfirmState()
     @State private var appearance = ScoreboardAppearanceSnapshot.current()
@@ -321,6 +323,8 @@ struct TennisScoreboardView: View {
                             : store.state.rightSets,
                         newGameLabel: GroupLocalPersistence.shared.context(sessionID: store.sessionId.uuidString) == nil ? nil : (scoringLocked ? linkedNewGameLabel : groupText("return_group", "Return to group")),
                         newGameDisabled: scoringLocked || isStartingNewMatch,
+                        endedEarly: store.earlyFinishRequested,
+                        shareRecordId: store.sessionId.uuidString,
                         onNewGame: {
                             startNewMatch()
                         },
@@ -422,6 +426,17 @@ struct TennisScoreboardView: View {
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
+            .matchEndDialog(
+                isPresented: $showMatchEndDialog,
+                kind: matchEndKind,
+                hasProgress: store.hasMatchProgress,
+                canPause: !matchEndLinkedLocked,
+                canDiscard: !matchEndLinkedLocked,
+                message: matchEndLinkedLocked ? NSLocalizedString("match_end_linked", comment: "") : nil,
+                setScoreLeft: matchEndScreenSetScores?.left,
+                setScoreRight: matchEndScreenSetScores?.right,
+                onChoice: handleMatchEndChoice
+            )
         }
         .ignoresSafeArea()
         .navigationBarBackButtonHidden(true)
@@ -557,7 +572,7 @@ struct TennisScoreboardView: View {
             cancelTerminalGamePresentation()
             if let watchSessionId {
                 watchLinkService.detachPage(sessionId: watchSessionId)
-            } else {
+            } else if !suppressExitSnapshot {
                 store.persistSnapshot()
             }
         }
@@ -803,14 +818,14 @@ struct TennisScoreboardView: View {
             name: longestName,
             size: size
         )
-        let nameSpacing: CGFloat = Theme.usesPadLayout ? 8 : 4
+        let nameSpacing: CGFloat = Theme.usesPadLayout && size.width >= 360 ? 8 : 4
         let topPadding = ScoreboardLayoutMetrics.nameTopPadding(
             panelHeight: size.height,
             isEditMode: true
         )
-        let scoreboardScreenWidth = max(AppScreen.bounds.width, AppScreen.bounds.height)
+        let scoreboardScreenWidth = size.width * 2
         let namesHeight = ScoreboardLayoutMetrics.doublesEditNamesRegionHeight(
-            isLargeScreen: Theme.usesPadLayout,
+            isLargeScreen: Theme.usesPadLayout && scoreboardScreenWidth >= 720,
             screenWidth: scoreboardScreenWidth
         )
         let hasSecondaryRows = store.state.rules.setScoringMode != .tiebreakOnly
@@ -1025,7 +1040,7 @@ struct TennisScoreboardView: View {
             referenceHeight: panelSize.height
         )
         let mainSize = typography.scoreFontSize
-        let scoreSpacing = typography.mainToSecondarySpacing
+        let scoreSpacing = min(typography.mainToSecondarySpacing, panelSize.width * 0.04)
         let centerLineClearance = ScoreboardLayoutMetrics.tennisCenterLineClearance(
             halfViewportSize: panelSize
         )
@@ -1848,10 +1863,7 @@ struct TennisScoreboardView: View {
             compact: compact,
             layoutKind: isDoubles ? .doublesCourt : .twoSide,
             players: displayPlayers,
-            sportState: [
-                "team0ScreenSide": .string(state.sidesSwapped ? "right" : "left"),
-                "servingSide": .string(state.servingSide == leftSide ? "left" : "right")
-            ],
+            sportState: tennisSyncSportState(state),
             rest: officialBreakSession.state.map(ScoreboardDisplayRest.init)
         )
         compact.externalState?.appearance = .init(
@@ -1982,12 +1994,8 @@ struct TennisScoreboardView: View {
                 toastMessage = ScoreboardMenuConfirmAction.reset.localizedToast
             }
         case "endGame":
-            if menuConfirm.armOrConfirm(.finish) {
-                dispatch(.finish)
-                showMenu = false
-            } else {
-                toastMessage = ScoreboardMenuConfirmAction.finish.localizedToast
-            }
+            showMenu = false
+            showMatchEndDialog = true
         case "voiceAnnouncement":
             guard SportsVoiceSupport.isSupported else { return }
             if !store.voiceAnnouncementEnabled, !ScoreVoiceAnnouncer.shared.prepareToEnable() { return }
@@ -2127,6 +2135,80 @@ struct TennisScoreboardView: View {
             return names[slot]
         }
         return store.state.servingSide == .left ? store.state.leftName : store.state.rightName
+    }
+
+    // MARK: - 统一结束比赛弹窗
+
+    private var matchEndLinkedLocked: Bool {
+        store.roomSend != nil || store.roomHost || watchSessionId != nil || linkScoringLocked
+    }
+
+    private var matchEndKind: MatchEndKind {
+        matchEndLinkedLocked
+            ? .referee
+            : MatchEndSession.kind(for: GameType(scoreCoreGameType: store.gameType) ?? .tennis)
+    }
+
+    /// 目标制带盘分项目（网球/板式网球等）的当前盘分，按屏幕左–右顺序传入，换边后随之适配。
+    private var matchEndScreenSetScores: (left: Int, right: Int)? {
+        guard matchEndKind == .target,
+              store.state.rules.setScoringMode != .tiebreakOnly,
+              store.state.rules.maxSets > 0 else { return nil }
+        let leftSide = logicalSide(forScreen: .left)
+        return (displayedSets(for: leftSide), displayedSets(for: leftSide.opposite))
+    }
+
+    private func handleMatchEndChoice(_ choice: MatchEndChoice) {
+        switch choice {
+        case .save:
+            if matchEndLinkedLocked {
+                store.clearEarlyFinishRequest()
+            } else {
+                store.requestEarlyFinish()
+            }
+            dispatch(.finish)
+        case .pause:
+            pauseMatchAndExit()
+        case .discard:
+            discardMatchAndExit()
+        case .saveCompleted:
+            break
+        }
+    }
+
+    /// 保存进度并退出：先等待本板最新快照落盘并隐藏首页入口，再退出页面。
+    private func pauseMatchAndExit() {
+        showMenu = false
+        store.persistSnapshot { success in
+            guard success else { return }
+            Task { @MainActor in
+                do {
+                    try await MatchEndSession.pause(sessionID: store.sessionId)
+                    suppressExitSnapshot = true
+                    goBack()
+                } catch {
+                    toastMessage = UserFacingError.message(for: error)
+                }
+            }
+        }
+    }
+
+    /// 结束并丢弃：停止快照写回并清除草稿，不生成正式记录。
+    private func discardMatchAndExit() {
+        showMenu = false
+        suppressExitSnapshot = true
+        Task { @MainActor in
+            await store.prepareForDiscard()
+            do {
+                try await MatchEndSession.discard(sessionID: store.sessionId)
+            } catch {
+                suppressExitSnapshot = false
+                store.cancelDiscardPreparation()
+                toastMessage = UserFacingError.message(for: error)
+                return
+            }
+            goBack()
+        }
     }
 
     private func goBack() {

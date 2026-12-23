@@ -139,6 +139,14 @@ struct NineBallRulesView: View {
         } else {
             parts.append("\(NineBallPenaltyStrings.black) \(NineBallPenaltyStrings.disabled)")
         }
+        if !classic {
+            if rules.blackGold {
+                parts.append("\(NineBallPenaltyStrings.gold) \(rules.goldAmount(normalWin: normalWin))")
+                parts.append(NineBallPenaltyStrings.receiverTitle(rules.blackGoldReceiver))
+            } else {
+                parts.append("\(NineBallPenaltyStrings.gold) \(NineBallPenaltyStrings.disabled)")
+            }
+        }
         let presets = NineBallPenaltyPresetStore.shared.load(classic: classic).map(\.name)
         if !presets.isEmpty { parts.append(presets.joined(separator: " / ")) }
         return parts.joined(separator: " · ")

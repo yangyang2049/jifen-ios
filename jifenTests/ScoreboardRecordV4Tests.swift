@@ -443,15 +443,25 @@ final class ScoreboardRecordV4Tests: XCTestCase {
         let record = makeConfigurationRecord(gameType: .nineBall, configuration: [
             "nineBallRuleVersion": AnyCodable(2),
             "nineBallBreakerPlayer": AnyCodable(2),
+            "nineBallHandoffDoubleEnabled": AnyCodable(true),
             "nineBallSmallGoldAllPay": AnyCodable(true),
             "nineBallGoldRetainsBreak": AnyCodable(false),
             "nineBallGoldenNine": AnyCodable(4)
         ])
         let setup = ScoreboardRecordConfiguration.setup(from: record)
         XCTAssertEqual(setup.nineBallBreakerPlayer, 2)
+        XCTAssertEqual(setup.nineBallHandoffDoubleEnabled, true)
         XCTAssertEqual(setup.nineBallSmallGoldAllPay, true)
         XCTAssertEqual(setup.nineBallGoldRetainsBreak, false)
         XCTAssertEqual(setup.nineBallGoldenNine, 4)
+    }
+
+    func testNineBallRestartRespectsDisabledAndLegacyHandoffRules() {
+        let disabled = makeConfigurationRecord(gameType: .nineBall, configuration: [
+            "nineBallRuleVersion": AnyCodable(3), "chaseHandoffDoubleEnabled": AnyCodable(false)
+        ])
+        XCTAssertEqual(ScoreboardRecordConfiguration.setup(from: disabled).nineBallHandoffDoubleEnabled, false)
+        XCTAssertNil(ScoreboardRecordConfiguration.setup(from: makeRecord(gameType: .nineBall)).nineBallHandoffDoubleEnabled)
     }
 
     func testFootballLegacySyntheticSetScoreNeverReplacesRealGoalScore() {
@@ -1075,13 +1085,13 @@ final class ScoreboardRecordV4Tests: XCTestCase {
         await fulfillment(of: [cleanup], timeout: 2)
     }
 
-    func testCatalogDrivenRecordPoliciesCover29PublicEntriesAnd34ExactGameTypes() throws {
+    func testCatalogDrivenRecordPoliciesCover30PublicEntriesAnd35ExactGameTypes() throws {
         let publicGameTypes = GameCatalog.scoreboardItems.map(\.gameType)
-        XCTAssertEqual(publicGameTypes.count, 29)
-        XCTAssertEqual(Set(publicGameTypes).count, 29)
+        XCTAssertEqual(publicGameTypes.count, 31)
+        XCTAssertEqual(Set(publicGameTypes).count, 31)
 
         let exactGameTypes = ScoreCore.GameType.allCases
-        XCTAssertEqual(exactGameTypes.count, 34)
+        XCTAssertEqual(exactGameTypes.count, 36)
         let mappedExactTypes = try exactGameTypes.map { exactType in
             try XCTUnwrap(jifen.GameType(scoreCoreGameType: exactType), "Missing public catalog mapping for \(exactType)")
         }
@@ -1196,7 +1206,7 @@ final class ScoreboardRecordV4Tests: XCTestCase {
     }
 
     func testBasketballDetailsNeverShowScoreTrend() {
-        for gameType in [jifen.GameType.basketball, .threeBasketball, .basketballTraining] {
+        for gameType in [jifen.GameType.basketball, .threeBasketball, .basketballTraining, .douniu] {
             var record = makeRecord(id: "no-trend-\(gameType.rawValue)", gameType: gameType)
             record.detailedActions = [
                 .init(type: .scoreChanged, scores: [1, 0], scoreChange: 1),

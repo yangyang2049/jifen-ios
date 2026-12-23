@@ -514,6 +514,9 @@ struct jifenApp: App {
             DisplaySnapshotFixtureView(name: fixtureName)
         } else if let fixtureName = MarketingScreenshotFixture.requestedName {
             MarketingScreenshotFixtureView(name: fixtureName)
+        } else if let index = arguments.firstIndex(of: "-UITestLifetimePreview"),
+                  arguments.indices.contains(index + 1) {
+            LifetimePreviewFixtureView(kind: arguments[index + 1])
         } else if let index = arguments.firstIndex(of: "-UITestRecordDetail"),
                   arguments.indices.contains(index + 1) {
             RecordsTab(fixtureDetail: .init(
@@ -559,7 +562,9 @@ class ScoreboardAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         WechatDiag.log("app launch")
-        FirebaseApp.configure()
+        if AnalyticsPolicy.shouldConfigureProductionSDK {
+            FirebaseApp.configure()
+        }
         UNUserNotificationCenter.current().delegate = self
         return true
     }

@@ -40,6 +40,10 @@ enum ScoreboardDisplayLayoutKind: String, Codable, Sendable {
     case trainingCounter = "training_counter"
     /// 投篮训练：复刻手机端未中/命中分区（自由模式 3×2 六格 + 中心线分值）。
     case shotTrainingGrid = "shot_training_grid"
+    /// 黑八 2V2 双打专属投屏（两队各两名球员、持杆高亮、自由球与逐杆球号）。
+    case poolDoubles = "pool_doubles"
+    /// 足球射门训练：固定模式未进/进球两区，自由模式四类八格（上未进下进球 / 竖屏左未进右进球）。
+    case footballShootingGrid = "football_shooting_grid"
 }
 
 enum ScoreboardDisplayValue: Codable, Equatable, Sendable {
@@ -275,12 +279,18 @@ extension ScoreboardDisplayLayoutKind {
             return .doublesCourt
         case "uno", "multi_scoreboard":
             return .multiGrid
+        case "douniu":
+            // Douniu renders a dedicated score-colored board over the multi-grid
+            // envelope; older receivers still get a sane multi-grid fallback.
+            return .multiGrid
         case "guandan", "shengji", "doudizhu", "xiangqi", "go", "chess", "checkers":
             return .boardCard
         case "counter":
             return .trainingCounter
         case "basketball_training":
             return .shotTrainingGrid
+        case "football_shooting_training":
+            return .footballShootingGrid
         case "nine_ball" where playerCount > 2:
             return .multiGrid
         default:

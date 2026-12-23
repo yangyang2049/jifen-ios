@@ -61,6 +61,10 @@ public struct ResumeSessionEnvelope: Codable, Equatable, Sendable {
     public let scoreSummary: String
     public let payloadKind: ResumePayloadKind
     public let payload: Data
+    /// Explicit "保存进度并退出" marker. Hidden drafts remain listed in Records
+    /// and resumable, but never own the Home unfinished entry. Optional and
+    /// decoded by the synthesized decoder so older snapshots stay readable.
+    public let hiddenFromHome: Bool?
     /// Unique identity for one durable snapshot write. Timestamps and payloads
     /// can repeat (for example a terminal undo completed in the same
     /// millisecond and restored byte-identical state), so cleanup must not use
@@ -76,6 +80,7 @@ public struct ResumeSessionEnvelope: Codable, Equatable, Sendable {
         scoreSummary: String,
         payloadKind: ResumePayloadKind,
         payload: Data,
+        hiddenFromHome: Bool? = nil,
         snapshotGenerationID: UUID? = UUID()
     ) {
         schemaVersion = Self.currentSchemaVersion
@@ -87,6 +92,7 @@ public struct ResumeSessionEnvelope: Codable, Equatable, Sendable {
         self.scoreSummary = scoreSummary
         self.payloadKind = payloadKind
         self.payload = payload
+        self.hiddenFromHome = hiddenFromHome
         self.snapshotGenerationID = snapshotGenerationID
     }
 }
@@ -106,6 +112,9 @@ public struct ResumeSessionSummary: Codable, Equatable, Identifiable, Sendable {
     public let participants: [SessionParticipant]
     public let status: SessionStatus
     public let updatedAtEpochMilliseconds: Int64
+    /// Mirrors `ResumeSessionEnvelope.hiddenFromHome` so Home can skip paused
+    /// drafts without opening every snapshot. Older indexes decode as nil.
+    public let hiddenFromHome: Bool?
 
     public var id: UUID { sessionId }
 
@@ -116,7 +125,8 @@ public struct ResumeSessionSummary: Codable, Equatable, Identifiable, Sendable {
         snapshotPath: String,
         participants: [SessionParticipant],
         status: SessionStatus,
-        updatedAtEpochMilliseconds: Int64
+        updatedAtEpochMilliseconds: Int64,
+        hiddenFromHome: Bool? = nil
     ) {
         self.sessionId = sessionId
         self.gameType = gameType
@@ -125,6 +135,7 @@ public struct ResumeSessionSummary: Codable, Equatable, Identifiable, Sendable {
         self.participants = participants
         self.status = status
         self.updatedAtEpochMilliseconds = updatedAtEpochMilliseconds
+        self.hiddenFromHome = hiddenFromHome
     }
 }
 
@@ -353,6 +364,8 @@ public actor ResumeSessionRepository {
         rootURL: URL = defaultRootURL(),
         updatedAtEpochMilliseconds: Int64 = Int64(Date().timeIntervalSince1970 * 1_000)
     ) throws {
+        let preservedHidden = (try? loadEnvelope(sessionId: sessionId, rootURL: rootURL))?.hiddenFromHome == true
+        let hiddenFlag: Bool? = preservedHidden ? true : nil
         let envelope = ResumeSessionEnvelope(
             sessionId: sessionId,
             gameType: gameType,
@@ -361,7 +374,8 @@ public actor ResumeSessionRepository {
             participants: participants,
             scoreSummary: scoreSummary,
             payloadKind: .manualState,
-            payload: payload
+            payload: payload,
+            hiddenFromHome: hiddenFlag
         )
         let summary = ResumeSessionSummary(
             sessionId: sessionId,
@@ -370,7 +384,8 @@ public actor ResumeSessionRepository {
             snapshotPath: "sessions/\(sessionId.uuidString).json",
             participants: participants,
             status: .live,
-            updatedAtEpochMilliseconds: updatedAtEpochMilliseconds
+            updatedAtEpochMilliseconds: updatedAtEpochMilliseconds,
+            hiddenFromHome: hiddenFlag
         )
 
         // Bridge the synchronous manual call site to the shared index actor.
@@ -462,6 +477,7 @@ public actor ResumeSessionRepository {
         defer { endSnapshotWrite(sessionId: session.sessionId) }
         let snapshotPath = "sessions/\(session.sessionId.uuidString).json"
         let payload = try JSONEncoder().encode(session)
+        let hiddenFlag = preservedHiddenFromHome(sessionId: session.sessionId)
         let envelope = ResumeSessionEnvelope(
             sessionId: session.sessionId,
             gameType: session.gameType,
@@ -472,7 +488,8 @@ public actor ResumeSessionRepository {
             participants: session.participants,
             scoreSummary: "",
             payloadKind: .scoreSession,
-            payload: payload
+            payload: payload,
+            hiddenFromHome: hiddenFlag
         )
         try await index.saveEnvelope(envelope, summary: .init(
             sessionId: session.sessionId,
@@ -481,7 +498,8 @@ public actor ResumeSessionRepository {
             snapshotPath: snapshotPath,
             participants: session.participants,
             status: session.status,
-            updatedAtEpochMilliseconds: updatedAtEpochMilliseconds
+            updatedAtEpochMilliseconds: updatedAtEpochMilliseconds,
+            hiddenFromHome: hiddenFlag
         ))
         postDidChangeNotification()
     }
@@ -507,6 +525,7 @@ public actor ResumeSessionRepository {
         defer { endSnapshotWrite(sessionId: session.sessionId) }
         let snapshotPath = "sessions/\(session.sessionId.uuidString).json"
         let payload = try JSONEncoder().encode(bundle)
+        let hiddenFlag = preservedHiddenFromHome(sessionId: session.sessionId)
         let envelope = ResumeSessionEnvelope(
             sessionId: session.sessionId,
             gameType: session.gameType,
@@ -517,7 +536,8 @@ public actor ResumeSessionRepository {
             participants: session.participants,
             scoreSummary: "",
             payloadKind: .scoreSessionBundle,
-            payload: payload
+            payload: payload,
+            hiddenFromHome: hiddenFlag
         )
         try await index.saveEnvelope(envelope, summary: .init(
             sessionId: session.sessionId,
@@ -526,7 +546,8 @@ public actor ResumeSessionRepository {
             snapshotPath: snapshotPath,
             participants: session.participants,
             status: session.status,
-            updatedAtEpochMilliseconds: updatedAtEpochMilliseconds
+            updatedAtEpochMilliseconds: updatedAtEpochMilliseconds,
+            hiddenFromHome: hiddenFlag
         ))
         postDidChangeNotification()
     }
@@ -555,6 +576,50 @@ public actor ResumeSessionRepository {
         ).load(), envelope.schemaVersion == ResumeSessionEnvelope.currentSchemaVersion,
               envelope.payloadKind == .scoreSessionBundle else { return nil }
         return try JSONDecoder().decode(type, from: envelope.payload)
+    }
+
+    /// Live saves keep an explicit pause marker until the draft is discarded
+    /// or committed, so playing on and leaving again never re-exposes it on Home.
+    private func preservedHiddenFromHome(sessionId: UUID) -> Bool? {
+        (try? Self.loadEnvelope(sessionId: sessionId, rootURL: rootURL))?.hiddenFromHome == true
+            ? true : nil
+    }
+
+    /// Marks an existing live draft as explicitly paused ("保存进度并退出").
+    /// The snapshot keeps its payload; only the pause marker and snapshot
+    /// generation change, so Records can still resume the same session.
+    @discardableResult
+    public func markHiddenFromHome(sessionId: UUID) async throws -> Bool {
+        guard let envelope = try Self.loadEnvelope(sessionId: sessionId, rootURL: rootURL) else {
+            return false
+        }
+        beginSnapshotWrite(sessionId: sessionId)
+        defer { endSnapshotWrite(sessionId: sessionId) }
+        let existingSummary = try? await index.entries().first { $0.sessionId == sessionId }
+        let updated = ResumeSessionEnvelope(
+            sessionId: envelope.sessionId,
+            gameType: envelope.gameType,
+            startedAtEpochMilliseconds: envelope.startedAtEpochMilliseconds,
+            updatedAtEpochMilliseconds: envelope.updatedAtEpochMilliseconds,
+            participants: envelope.participants,
+            scoreSummary: envelope.scoreSummary,
+            payloadKind: envelope.payloadKind,
+            payload: envelope.payload,
+            hiddenFromHome: true
+        )
+        let summary = ResumeSessionSummary(
+            sessionId: envelope.sessionId,
+            gameType: envelope.gameType,
+            source: existingSummary?.source ?? .phoneLocal,
+            snapshotPath: "sessions/\(envelope.sessionId.uuidString).json",
+            participants: envelope.participants,
+            status: .live,
+            updatedAtEpochMilliseconds: envelope.updatedAtEpochMilliseconds,
+            hiddenFromHome: true
+        )
+        try await index.saveEnvelope(updated, summary: summary)
+        postDidChangeNotification()
+        return true
     }
 
     public func entries() async throws -> [ResumeSessionSummary] {

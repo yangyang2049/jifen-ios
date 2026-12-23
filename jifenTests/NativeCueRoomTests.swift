@@ -270,7 +270,11 @@ final class NativeCueRoomTests: XCTestCase {
         XCTAssertEqual(actions.first?.type, .foul)
         XCTAssertEqual(actions.first?.scoreChange, -12)
         XCTAssertEqual(actions.first?.scores, [-12, 4])
-        XCTAssertEqual(actions.first?.operationPayload, "four-foul")
+        let foul = try XCTUnwrap(actions.first)
+        XCTAssertEqual(foul.nineBallPayload["chasePenaltyName"] as? String, "four-foul")
+        XCTAssertEqual(foul.nineBallDeltas, [-12, 4, 4, 4])
+        XCTAssertEqual(ScoreboardRecordActionTitlePolicy.nineBallOperationTitle(
+            operationCode: foul.operationCode, summary: foul.summary, payload: foul.operationPayload), "four-foul")
         XCTAssertEqual(actions.first?.participants.map(\.score), [-12, 4, 4, 4])
     }
 
@@ -301,6 +305,117 @@ final class NativeCueRoomTests: XCTestCase {
         XCTAssertEqual(rules.project(root)?.scores, [244, 4, 4, 4])
     }
 
+    func testNineBallRoomHandoffDistinguishesDirectAndInterruptedWin() throws {
+        let rules = NineBallRoomRules()
+        let setup = SportsSetupResult(team1Name: "A", team2Name: "B",
+            nineBallNormalWin: 4, nineBallRuleFamily: "folk", nineBallHandoffEnabled: true,
+            nineBallHandoffDoubleEnabled: true, nineBallRuleVersion: 3,
+            playerCount: 3, playerNames: ["A", "B", "C"])
+        let seed = try XCTUnwrap(rules.seed(setup, at: 100))
+        let handoff = try XCTUnwrap(NineBallChaseKind.allCases.firstIndex(of: .handoff))
+        let win = try XCTUnwrap(NineBallChaseKind.allCases.firstIndex(of: .normalWin))
+        let active = try XCTUnwrap(rules.apply(.nineBall(seat: 0, event: handoff, payer: nil, next: 1), to: seed, at: 101))
+        let direct = SpecialtyAction.nineBall(seat: 1, event: win, payer: 2, next: nil)
+        XCTAssertNotEqual(rules.revisionKey(seed, action: direct), rules.revisionKey(active, action: direct))
+        for (action, expected) in [(direct, [-8, 8, 0]),
+            (.nineBall(seat: 1, event: win, payer: 2, next: nil, interrupted: true), [0, 4, -4])] {
+            let final = try XCTUnwrap(rules.apply(action, to: active, at: 102))
+            XCTAssertEqual(rules.project(final)?.scores, expected)
+            XCTAssertFalse(rules.timelineUnreadable(final))
+            XCTAssertEqual(rules.recordActions(final).last?.participants.map(\.score), expected)
+        }
+    }
+
+    func testNineBallRoomRecordRestoresRuleSettingsAndPendingHandoff() throws {
+        let rules = NineBallRoomRules()
+        let setup = SportsSetupResult(team1Name: "A", team2Name: "B",
+            nineBallNormalWin: 4, nineBallRuleFamily: "folk", nineBallHandoffEnabled: true,
+            nineBallHandoffDoubleEnabled: true, nineBallRuleVersion: 3,
+            playerCount: 3, playerNames: ["A", "B", "C"])
+        let seed = try XCTUnwrap(rules.seed(setup, at: 100))
+        let handoff = try XCTUnwrap(NineBallChaseKind.allCases.firstIndex(of: .handoff))
+        let active = try XCTUnwrap(rules.apply(.nineBall(seat: 2, event: handoff, payer: nil, next: 1), to: seed, at: 101))
+        let record = try savedNineBallRoomRecord(active)
+        XCTAssertEqual(record.extraData?["chaseRuleVersion"]?.value as? Int, 3)
+        XCTAssertEqual(record.extraData?["chasePendingHandoffFrom"]?.value as? Int, 2)
+        XCTAssertEqual(record.extraData?["chasePendingHandoffTo"]?.value as? Int, 1)
+        XCTAssertEqual(record.extraData?["chasePendingHandoffRound"]?.value as? Int, 1)
+        XCTAssertEqual(record.projectConfiguration?["nineBallHandoffDoubleEnabled"]?.value as? Bool, true)
+        let again = ScoreboardRecordConfiguration.setup(from: record)
+        XCTAssertEqual(again.nineBallNormalWin, 4)
+        XCTAssertEqual(again.nineBallHandoffDoubleEnabled, true)
+        XCTAssertEqual(again.nineBallHandoffEnabled, true)
+        XCTAssertEqual(again.nineBallRuleVersion, 3)
+        XCTAssertEqual(again.playerCount, 3)
+        let next = try XCTUnwrap(rules.seed(again, at: 200))
+        XCTAssertNil(rules.match(next)?.pendingHandoffFrom)
+        let detail = try XCTUnwrap(NineBallChaseRecordViewData.build(record))
+        XCTAssertEqual(detail.scenario, .folkScore)
+        let event = try XCTUnwrap(detail.racks.first?.events.first)
+        XCTAssertEqual(event.kind, "handoff")
+        XCTAssertEqual(event.actor, 2)
+        XCTAssertEqual(event.to, 1)
+    }
+
+    func testNineBallRoomRecordRetainsOrdinaryAndDoubledTransferDetails() throws {
+        let rules = NineBallRoomRules()
+        let setup = SportsSetupResult(team1Name: "A", team2Name: "B",
+            nineBallNormalWin: 4, nineBallRuleFamily: "folk", nineBallHandoffEnabled: true,
+            nineBallHandoffDoubleEnabled: true, nineBallRuleVersion: 3,
+            playerCount: 3, playerNames: ["A", "B", "C"])
+        let seed = try XCTUnwrap(rules.seed(setup, at: 100))
+        let handoff = try XCTUnwrap(NineBallChaseKind.allCases.firstIndex(of: .handoff))
+        let win = try XCTUnwrap(NineBallChaseKind.allCases.firstIndex(of: .normalWin))
+        let active = try XCTUnwrap(rules.apply(.nineBall(seat: 0, event: handoff, payer: nil, next: 2), to: seed, at: 101))
+        for interrupted in [true, false] {
+            let final = try XCTUnwrap(rules.apply(.nineBall(seat: 2, event: win, payer: 1, next: nil,
+                interrupted: interrupted), to: active, at: 102))
+            let record = try savedNineBallRoomRecord(final)
+            XCTAssertNil(record.extraData?["chasePendingHandoffFrom"]?.value as? Int)
+            let detail = try XCTUnwrap(NineBallChaseRecordViewData.build(record))
+            XCTAssertEqual(detail.racks.map(\.number), [1])
+            let rack = try XCTUnwrap(detail.racks.first)
+            XCTAssertEqual(rack.events.map(\.kind), ["handoff", "normal_win"])
+            let event = try XCTUnwrap(rack.win)
+            XCTAssertEqual(event.actor, 2)
+            XCTAssertEqual(event.doubled, !interrupted)
+            XCTAssertEqual(event.payers, interrupted ? [1] : [0])
+            XCTAssertEqual(event.delta, interrupted ? [0, -4, 4] : [-8, 0, 8])
+            XCTAssertEqual(record.detailedActions?.last?.scoreChange, interrupted ? 4 : 8)
+        }
+    }
+
+    func testLegacyRoomRecordReadsBareCodesAndZeroBasedParticipantSnapshots() throws {
+        let rules = NineBallRoomRules()
+        let seed = try XCTUnwrap(fixture("nineBallTransfer")["seed"]?.objectValue)
+        var record = try savedNineBallRoomRecord(seed)
+        record.extraData = nil
+        record.projectConfiguration = ["playerCount": AnyCodable(3)]
+        let scores = [-4, 0, 4]
+        let participants = scores.enumerated().map {
+            ParticipantScoreSnapshot(id: "player_\($0.offset)", name: "P\($0.offset)", score: $0.element, role: "player")
+        }
+        record.detailedActions = [
+            .init(type: .stateChanged, scores: [0, 0], roundNumber: 1, operationCode: "nine_ball_handoff"),
+            .init(type: .scoreChanged, scores: [-4, 0], roundNumber: 3, scoreChange: 4,
+                  participants: participants, operationCode: "nine_ball_normal_win")
+        ]
+        let detail = try XCTUnwrap(NineBallChaseRecordViewData.build(record))
+        XCTAssertEqual(detail.timeline.map(\.kind), ["handoff", "normal_win"])
+        XCTAssertEqual(detail.timeline.last?.actor, 2)
+        XCTAssertEqual(detail.timeline.last?.payers, [0])
+        XCTAssertEqual(detail.timeline.last?.delta, scores)
+        XCTAssertEqual(ScoreboardRecordActionTitlePolicy.nineBallOperationTitle(
+            operationCode: "nine_ball_foul", summary: nil, payload: "four-foul"), "four-foul")
+    }
+
+    private func savedNineBallRoomRecord(_ root: RoomFields) throws -> ScoreboardRecord {
+        let rules = NineBallRoomRules()
+        let record = try XCTUnwrap(CoScoringRoomRecord.make(id: UUID(), gameType: rules.game,
+            project: .init(codec: rules.codec, payload: .object(root)), end: Date(timeIntervalSince1970: 1)))
+        return try JSONDecoder().decode(ScoreboardRecord.self, from: JSONEncoder().encode(record))
+    }
+
     func testNineBallRoomPenaltyRulesSeedReadWriteAndRecord() throws {
         let rules = NineBallRoomRules()
         let penaltyRules = NineBallPenaltyRules(enabled: true, black: true, link: .win, value: 4, receiver: .all)
@@ -320,6 +435,26 @@ final class NativeCueRoomTests: XCTestCase {
         XCTAssertFalse(rules.canBlackNine(root, player: 1))
         XCTAssertFalse(rules.timelineUnreadable(root))
 
+        // A non-breaker may commit black gold. The point recipient may differ
+        // from the next breaker, even under winner-breaks.
+        let ended = try XCTUnwrap(rules.apply(.nineBallPenalty(
+            seat: 1, amount: 4, receiver: "prev", blackNine: false, name: "黑金", blackGold: true, endRack: true
+        ), to: root, at: 1_796_500_000_010))
+        XCTAssertFalse(rules.timelineUnreadable(ended))
+        XCTAssertEqual(rules.project(ended)?.scores, [4, -4, 0, 0])
+        XCTAssertTrue(rules.canBlackNine(ended, player: 2))
+        XCTAssertFalse(rules.canBlackNine(ended, player: 1))
+        let foul = try XCTUnwrap(rules.recordActions(ended).last)
+        XCTAssertEqual(foul.nineBallPayload["chasePenaltyName"] as? String, "黑金")
+        XCTAssertEqual(foul.nineBallPayload["chaseEndsRound"] as? Bool, true)
+        XCTAssertEqual(foul.nineBallPayload["nextBreaker"] as? Int, 2)
+        XCTAssertNil(rules.apply(.nineBallPenalty(seat: 0, amount: 4, receiver: "next", blackNine: true,
+                                                 name: nil, blackGold: true), to: root, at: 1_796_500_000_011))
+        XCTAssertNil(rules.apply(.nineBallPenalty(seat: 0, amount: 4, receiver: "next", blackNine: false,
+                                                 name: nil, endRack: true), to: root, at: 1_796_500_000_012))
+        XCTAssertNil(rules.apply(.nineBallPenalty(seat: 1, amount: 0, receiver: "next", blackNine: false,
+                                                 name: nil, blackGold: true), to: root, at: 1_796_500_000_013))
+
         XCTAssertNil(rules.apply(.nineBallPenalty(seat: 1, amount: 5, receiver: "all", blackNine: true, name: "黑金九"),
                                  to: root, at: 1_796_500_000_100))
         root = try XCTUnwrap(rules.apply(.nineBallPenalty(seat: 0, amount: 5, receiver: "all", blackNine: true, name: "黑金九"),
@@ -327,18 +462,168 @@ final class NativeCueRoomTests: XCTestCase {
         XCTAssertFalse(rules.timelineUnreadable(root))
         XCTAssertEqual(rules.project(root)?.scores, [-15, 5, 5, 5])
         XCTAssertEqual(rules.recordActions(root).last?.type, .foul)
-        XCTAssertEqual(rules.recordActions(root).last?.operationPayload, "黑金九")
+        XCTAssertEqual(rules.recordActions(root).last?.nineBallPayload["chasePenaltyName"] as? String, "黑金九")
         XCTAssertFalse(rules.canBlackNine(root, player: 0))
 
         root = try XCTUnwrap(rules.apply(.nineBallPenalty(seat: 0, amount: 2, receiver: "next", blackNine: false, name: "延迟"),
                                          to: root, at: 1_796_500_000_102))
         XCTAssertEqual(rules.project(root)?.scores, [-17, 7, 5, 5])
-        XCTAssertEqual(rules.recordActions(root).last?.operationPayload, "延迟")
+        XCTAssertEqual(rules.recordActions(root).last?.nineBallPayload["chasePenaltyName"] as? String, "延迟")
+        let record = try savedNineBallRoomRecord(root)
+        XCTAssertEqual(ScoreboardRecordConfiguration.setup(from: record).nineBallPenaltyRules, penaltyRules)
         XCTAssertEqual(rules.penaltyRules(root), penaltyRules)
         let projectedRules = NineBallPenaltyRules.decode(
             jsonString: rules.project(root)?.sport["chasePenaltyRules"]?.stringValue
         )
         XCTAssertEqual(projectedRules, penaltyRules)
+    }
+
+    func testNineBallRoomCaptureBlocksBlackNineForCurrentRackChaseActionAndResetClearsIt() throws {
+        let rules = NineBallRoomRules()
+        let penaltyRules = NineBallPenaltyRules(enabled: true, black: true, link: .win, value: 4, receiver: .all)
+        let setup = SportsSetupResult(
+            team1Name: "A", team2Name: "B",
+            nineBallBigGold: 10, nineBallSmallGold: 7, nineBallGoldenNine: 4, nineBallNormalWin: 5,
+            nineBallBallInHand: 1, nineBallFoul: 1, nineBallBreakerPlayer: 0,
+            nineBallSmallGoldAllPay: false, nineBallGoldRetainsBreak: true,
+            nineBallFolkBreakRule: "winner", nineBallRuleFamily: "folk", nineBallPointScheme: "14710",
+            nineBallHandoffEnabled: true, nineBallThirdFoul: 2, nineBallBreakRule: "winner", nineBallTotalRacks: 10,
+            nineBallPenaltyRules: penaltyRules,
+            nineBallRuleVersion: 3, playerCount: 4, playerNames: ["A", "B", "C", "D"]
+        )
+        let seed = try XCTUnwrap(rules.seed(setup, at: 1_796_500_000_000))
+        let state = try XCTUnwrap(rules.match(seed))
+        func row(_ code: String, round: Int?) -> CoScoreJSON {
+            var value: RoomFields = ["actionType": .string("SCORE_CHANGE"), "description": .string(code)]
+            if let round { value["roundNumber"] = .n(round) }
+            return .object(value)
+        }
+        // A shot-only row or a breaker edit is not a chase action.
+        let shotOnly = try XCTUnwrap(rules.boardSeed(state, playerNames: ["A", "B", "C", "D"], startedAt: 1_796_500_000_001,
+            actions: [row("nine_ball_shot_pot", round: 1), row("nine_ball_breaker_changed", round: 1)]))
+        XCTAssertTrue(rules.canBlackNine(shotOnly, player: 0))
+        // The last chase action in the current rack keeps black nine blocked after capture.
+        let blocked = try XCTUnwrap(rules.boardSeed(state, playerNames: ["A", "B", "C", "D"], startedAt: 1_796_500_000_002,
+            actions: [row("nine_ball_transfer_foul", round: 1), row("nine_ball_shot_pot", round: 1)]))
+        XCTAssertFalse(rules.canBlackNine(blocked, player: 0))
+        XCTAssertFalse(rules.canBlackNine(blocked, player: 1))
+        XCTAssertEqual(NineBallRoomRules.blockedBlackNineRack([row("nine_ball_transfer_foul", round: 1)], round: 1), 1)
+        // A chase action from an earlier rack (roundNumber differs from the captured rack) does not block it.
+        XCTAssertNil(NineBallRoomRules.blockedBlackNineRack([row("nine_ball_transfer_normal_win", round: 1)], round: 2))
+        let otherRack = try XCTUnwrap(rules.boardSeed(state, playerNames: ["A", "B", "C", "D"], startedAt: 1_796_500_000_003,
+            actions: [row("nine_ball_transfer_normal_win", round: 1), row("nine_ball_penalty_foul", round: 2)]))
+        XCTAssertTrue(rules.canBlackNine(otherRack, player: 0))
+        XCTAssertNil(otherRack["native"]?.objectValue?["labels"]?.objectValue?["blockedBlackNineRack"])
+        XCTAssertFalse(rules.timelineUnreadable(blocked))
+        // Reset drops the captured label with the old rack window.
+        let reset = try XCTUnwrap(rules.apply(.sport("reset", 0, 0), to: blocked, at: 1_796_500_000_005))
+        XCTAssertTrue(rules.canBlackNine(reset, player: 0))
+        XCTAssertNil(reset["native"]?.objectValue?["labels"]?.objectValue?["blockedBlackNineRack"])
+        XCTAssertEqual(rules.project(reset)?.scores, [0, 0, 0, 0])
+    }
+
+    func testNineBallRoomBlackNineIgnoresNonChaseTimelineAndReplaysRackEndingPenalty() throws {
+        let rules = NineBallRoomRules()
+        let penaltyRules = NineBallPenaltyRules(enabled: true, black: true, link: .win, value: 4, receiver: .all)
+        let setup = SportsSetupResult(team1Name: "A", team2Name: "B",
+            nineBallRuleFamily: "folk", nineBallPenaltyRules: penaltyRules,
+            nineBallRuleVersion: 3, playerCount: 4, playerNames: ["A", "B", "C", "D"])
+        let seed = try XCTUnwrap(rules.seed(setup, at: 100))
+        let broke = try XCTUnwrap(rules.apply(.sport("breaker", 1, 0), to: seed, at: 101))
+        // HarmonyOS ignores SetBreaker's generated intent kind and falls back to labels.
+        XCTAssertTrue(rules.canBlackNine(broke, player: 1))
+        let adjusted = try XCTUnwrap(rules.apply(.score(seat: 0, delta: 1), to: broke, at: 102))
+        XCTAssertTrue(rules.canBlackNine(adjusted, player: 1))
+        let ended = try XCTUnwrap(rules.apply(.nineBallPenalty(
+            seat: 1, amount: 4, receiver: "all", blackNine: true, name: "黑九", blackGold: false, endRack: true
+        ), to: adjusted, at: 103))
+        XCTAssertEqual(rules.project(ended)?.scores, [5, -12, 4, 4])
+        XCTAssertTrue(rules.canBlackNine(ended, player: 2))
+        XCTAssertEqual(rules.project(ended)?.sport["chaseRoundNumber"]?.intValue, 2)
+        // Round-trip the room snapshot like a reconnect and replay its record.
+        let data = try JSONEncoder().encode(CoScoreJSON.object(ended))
+        let restored = try XCTUnwrap(try JSONDecoder().decode(CoScoreJSON.self, from: data).objectValue)
+        XCTAssertFalse(rules.timelineUnreadable(restored))
+        XCTAssertTrue(rules.canBlackNine(restored, player: 2))
+        let action = try XCTUnwrap(rules.recordActions(restored).last)
+        XCTAssertEqual(action.nineBallPayload["chasePenaltyName"] as? String, "黑九")
+        XCTAssertEqual(action.nineBallPayload["chaseEndsRound"] as? Bool, true)
+        XCTAssertEqual(action.nineBallPayload["nextBreaker"] as? Int, 2)
+        XCTAssertEqual(action.roundNumber, 1)
+        // A breaker edit after the rack-ending penalty still replays the chase event.
+        let rebroken = try XCTUnwrap(rules.apply(.sport("breaker", 3, 0), to: restored, at: 104))
+        XCTAssertTrue(rules.canBlackNine(rebroken, player: 3))
+        XCTAssertFalse(rules.timelineUnreadable(rebroken))
+        let win = try XCTUnwrap(NineBallChaseKind.allCases.firstIndex(of: .normalWin))
+        let won = try XCTUnwrap(rules.apply(.nineBall(seat: 3, event: win, payer: nil, next: nil), to: rebroken, at: 105))
+        XCTAssertEqual(rules.project(won)?.sport["chaseRoundNumber"]?.intValue, 3)
+        XCTAssertFalse(rules.timelineUnreadable(won))
+    }
+
+    func testNineBallRoomCaptureStripsShotTableAndKeepsPenaltyReplayScoreOnly() throws {
+        let rules = NineBallRoomRules()
+        let penaltyRules = NineBallPenaltyRules(enabled: true, black: true, link: .win, value: 4, receiver: .all)
+        var local = NineBallChaseState.initial(
+            config: NineBallChaseConfig(penaltyRules: penaltyRules, shotBallCount: 9),
+            playerCount: 4, playerNames: ["A", "B", "C", "D"], ruleVersion: 3, breakerPlayer: 0
+        )
+        XCTAssertNotNil(local.table)
+        local.table?.shots = 1
+        let root = try XCTUnwrap(rules.boardSeed(local, playerNames: ["A", "B", "C", "D"],
+            startedAt: 100, actions: []))
+        let matched = try XCTUnwrap(rules.match(root))
+        XCTAssertNil(matched.table)
+        XCTAssertNil(matched.config.shotBallCount)
+        guard let session = root["native"]?["session"] else { return XCTFail("missing session") }
+        XCTAssertNil(session["state"]?["table"])
+        XCTAssertNil(session["replaySeedState"]?["table"])
+
+        // Legacy/peer snapshots carrying a table must still stay score-only.
+        var legacy = root
+        var native = try XCTUnwrap(legacy["native"]?.objectValue)
+        var body = try XCTUnwrap(native["session"]?.objectValue)
+        let table = try XCTUnwrap(RoomSessionEnvelope.encode(NineBallShotTable.start(9)!))
+        for key in ["state", "replaySeedState"] {
+            var state = try XCTUnwrap(body[key]?.objectValue)
+            state["table"] = .object(table)
+            if var config = state["config"]?.objectValue {
+                config["shotBallCount"] = .n(9)
+                state["config"] = .object(config)
+            }
+            body[key] = .object(state)
+        }
+        native["session"] = .object(body)
+        legacy["native"] = .object(native)
+        XCTAssertNil(rules.match(legacy)?.table)
+        XCTAssertFalse(rules.timelineUnreadable(legacy))
+
+        let ended = try XCTUnwrap(rules.apply(.nineBallPenalty(
+            seat: 0, amount: 4, receiver: "all", blackNine: true, name: "黑九", blackGold: false, endRack: true
+        ), to: legacy, at: 101))
+        XCTAssertEqual(rules.project(ended)?.scores, [-12, 4, 4, 4])
+        XCTAssertEqual(rules.project(ended)?.sport["chaseRoundNumber"]?.intValue, 2)
+        XCTAssertFalse(rules.timelineUnreadable(ended))
+        let foul = try XCTUnwrap(rules.recordActions(ended).last)
+        XCTAssertEqual(foul.nineBallPayload["chaseEndsRound"] as? Bool, true)
+        XCTAssertEqual(foul.type, .foul)
+        XCTAssertEqual(foul.operationCode, "nine_ball_foul")
+        XCTAssertNil(ended["native"]?["session"]?["state"]?["table"])
+    }
+
+    func testNineBallRoomPenaltyRejectsTournamentFamilyGoldButKeepsNormalPenalty() throws {
+        let rules = NineBallRoomRules()
+        let penaltyRules = NineBallPenaltyRules(enabled: true, black: true, link: .win, value: 4, receiver: .all)
+        let state = NineBallChaseState.initial(
+            config: NineBallChaseConfig(ruleFamily: .tournament, penaltyRules: penaltyRules),
+            playerCount: 2, playerNames: ["A", "B"], ruleVersion: 2, breakerPlayer: 0
+        )
+        let root = try XCTUnwrap(rules.boardSeed(state, playerNames: ["A", "B"], startedAt: 100, actions: []))
+        XCTAssertNil(rules.apply(.nineBallPenalty(seat: 0, amount: 4, receiver: "next", blackNine: false,
+                                                 name: nil, blackGold: true), to: root, at: 101))
+        let normal = try XCTUnwrap(rules.apply(.nineBallPenalty(seat: 0, amount: 2, receiver: "next",
+                                                               blackNine: false, name: "犯规"),
+                                              to: root, at: 102))
+        XCTAssertEqual(rules.project(normal)?.scores, [-2, 2])
     }
 
     func testUnreadableRoomTimelineBlocksWritesAndKeepsSnapshotReadable() throws {

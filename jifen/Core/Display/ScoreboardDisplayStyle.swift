@@ -27,6 +27,8 @@ struct ScoreboardDisplayStyle: Codable, Equatable, Sendable {
     var nameFontCode: String? = nil
     var serverIndicatorHidden: Bool? = nil
     var serverIndicatorStyle: String? = nil
+    /// 接发人球拍开关；缺失（旧帧）时按显示处理，与鸿蒙 `receiverIndicatorHidden === true` 判隐藏一致。
+    var receiverIndicatorHidden: Bool? = nil
     var styleRevision: Int64 = 0
 
     func color(_ element: String, slot: String) -> String? {
@@ -114,6 +116,7 @@ struct ScoreboardDisplayStyle: Codable, Equatable, Sendable {
         nameFontCode = profile.nameFontCode
         serverIndicatorHidden = profile.serverIndicatorHidden
         serverIndicatorStyle = profile.serverIndicatorStyle == "sport" ? "sport" : "arrow"
+        receiverIndicatorHidden = profile.receiverIndicatorHidden
         self.fontCode = fontCode
         let candidates = (profile.panels?.map(\.slotKey) ?? [.sideLeft, .sideRight])
             + (profile.elements?.flatMap { $0.textColors.map(\.slotKey) } ?? []) + [.sideCenter]

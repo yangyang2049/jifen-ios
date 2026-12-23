@@ -131,7 +131,7 @@ private struct ScoreboardRoomInvitationModifier: ViewModifier {
             .allowsHitTesting(!working && !showingRoom)
             .accessibilityHidden(showingRoom)
             .sheet(isPresented: $login, onDismiss: loginDismissed) {
-                AccountLoginSheet()
+                RoomLoginPrompt()
             }
             .fullScreenCover(isPresented: $showingRoom, onDismiss: roomDismissed) {
                 CoScoringRoomHomeView(initialBoard: board, onExit: closeRoom)

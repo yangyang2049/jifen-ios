@@ -53,8 +53,42 @@ final class BilliardsSessionStore<Reducer: DomainReducer> where Reducer.State: E
     private(set) var state: State
     private(set) var persistenceFailureSignal = 0
     private(set) var hasCommittedFinishedRecord = false
+    /// 统一结束弹窗选择「提前结束并保存」时为 true：终场记录标 endedEarly 且不判胜者。
+    private(set) var earlyFinishRequested = false
+    @ObservationIgnored private var suppressPersistence = false
     var shouldReplaceCommittedFinishedRecord: Bool { recordContext.reopenedResumeID != nil }
     let sessionId: UUID
+
+    /// 存在真实可续赛的进展（操作流水、有效比分）。
+    var hasMatchProgress: Bool {
+        if !recordContext.detailedActions.isEmpty || recordContext.actionCount > 0 { return true }
+        switch state {
+        case let eight as EightBallState:
+            return eight.leftPoints != 0 || eight.rightPoints != 0
+        case let nine as NineBallChaseState:
+            return nine.playerPoints.contains { $0 != 0 }
+        case let snooker as SnookerState:
+            return snooker.leftScore != 0 || snooker.rightScore != 0
+                || snooker.leftFrames != 0 || snooker.rightFrames != 0
+        default:
+            return false
+        }
+    }
+
+    func requestEarlyFinish() { earlyFinishRequested = true }
+    func clearEarlyFinishRequest() { earlyFinishRequested = false }
+
+    /// 结束并丢弃前调用：阻止后续排队写入，并等待在途写入结束。
+    func prepareForDiscard() async {
+        suppressPersistence = true
+        let pending = persistenceTask
+        _ = await pending?.value
+    }
+
+    /// 丢弃草稿失败后恢复持久化，避免后续计分与退出不再落盘。
+    func cancelDiscardPreparation() {
+        suppressPersistence = false
+    }
 
     var finishedCommitCoordinator: FinishedSessionCommitCoordinator {
         let pending = persistenceTask
@@ -451,6 +485,10 @@ final class BilliardsSessionStore<Reducer: DomainReducer> where Reducer.State: E
         machine.setResumeAuxiliaryPayload(recordContext.encoded)
         let bundle = machine.resumeBundle()
         cachedBundle = bundle
+        guard !suppressPersistence else {
+            completion?(true)
+            return
+        }
         guard bundle.currentSession.status == .live, installedLinkedUpdate == nil else {
             completion?(true)
             return

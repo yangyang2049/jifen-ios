@@ -506,7 +506,7 @@ enum AbandonedResumeRecordBuilder {
                 ]
             )
 
-        case .multi, .uno, .doudizhu, .shotTraining:
+        case .multi, .uno, .doudizhu, .shotTraining, .footballShootingTraining:
             throw ResumeSessionLifecycleError.unsupportedPayload(
                 envelope.payloadKind,
                 envelope.gameType

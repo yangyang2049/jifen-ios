@@ -174,4 +174,77 @@ struct NineBallHandoffDoubleTests {
         }
         #expect((doubled ?? false) == false)
     }
+
+    @Test func previewWinPointsReflectsPendingDoubling() {
+        let base = state()
+        #expect(base.previewWinPoints(player: 1, kind: .normalWin) == 4)
+        let pending = handoff(base, from: 0, to: 1)
+        #expect(pending.previewWinPoints(player: 1, kind: .normalWin) == 8)
+        // 非接杆人、已失配的挂起不翻倍。
+        #expect(pending.previewWinPoints(player: 0, kind: .normalWin) == 4)
+        let four = handoff(state(players: 4), from: 0, to: 1)
+        #expect(four.previewWinPoints(player: 1, kind: .goldenNine) == 24)
+        #expect(four.previewWinPoints(player: 1, kind: .smallGold) == 14)
+    }
+
+    @Test func shotTransferPathDirectWinDoublesAndClearsPending() {
+        let s = handoff(state(), from: 0, to: 1)
+        let r = reducer.reduce(state: s, intent: .shotTransfer(
+            player: 1, kind: .normalWin, payer: nil, continuePlayer: nil,
+            shotBalls: nil, joinPrevious: false, penaltyAmount: nil,
+            penaltyReceiver: nil, penaltyName: nil, blackNine: false,
+            overrideShotWin: false, roundNumber: s.roundNumber, breakerPlayer: s.breakerPlayer), at: 2)
+        #expect(r.accepted)
+        guard case let .shotTransferred(_, _, deltas, payer, _, _, _, _, ends, _, doubled)? = r.events.first else {
+            Issue.record("expected shotTransferred event"); return
+        }
+        #expect(doubled == true)
+        #expect(payer == 0)
+        #expect(deltas == [-8, 8, 0, 0])
+        #expect(ends)
+        #expect(r.state.pendingHandoffFrom == nil)
+    }
+
+    @Test func shotTransferPathHandoffReArmsAndInterruptedWinSettlesNormally() {
+        let initial = state(players: 3)
+        let handed = reducer.reduce(state: initial, intent: .shotTransfer(
+            player: 0, kind: .handoff, payer: nil, continuePlayer: 2,
+            shotBalls: nil, joinPrevious: false, penaltyAmount: nil,
+            penaltyReceiver: nil, penaltyName: nil, blackNine: false,
+            overrideShotWin: false, roundNumber: initial.roundNumber, breakerPlayer: initial.breakerPlayer), at: 1)
+        #expect(handed.accepted)
+        #expect(handed.state.pendingHandoffFrom == 0)
+        #expect(handed.state.pendingHandoffTo == 2)
+        let r = reducer.reduce(state: handed.state, intent: .shotTransfer(
+            player: 2, kind: .normalWin, payer: nil, continuePlayer: nil,
+            shotBalls: nil, joinPrevious: false, penaltyAmount: nil,
+            penaltyReceiver: nil, penaltyName: nil, blackNine: false,
+            overrideShotWin: false, roundNumber: handed.state.roundNumber,
+            breakerPlayer: handed.state.breakerPlayer, handoffInterrupted: true), at: 2)
+        #expect(r.accepted)
+        guard case let .shotTransferred(_, _, deltas, _, _, _, _, _, _, _, doubled)? = r.events.first else {
+            Issue.record("expected shotTransferred event"); return
+        }
+        #expect(doubled == false)
+        #expect(deltas == [0, -4, 4, 0])
+        #expect(r.state.pendingHandoffFrom == nil)
+    }
+
+    @Test func newHandoffReplacesOldPayerWithoutCompounding() {
+        let first = handoff(state(players: 4), from: 0, to: 1)
+        let second = handoff(first, from: 1, to: 2)
+        #expect(second.pendingHandoffFrom == 1)
+        let (_, deltas, doubled) = win(second, player: 2, kind: .normalWin)
+        #expect(doubled)
+        #expect(deltas == [0, -8, 8, 0])
+    }
+
+    @Test func setBreakerClearsPendingHandoff() {
+        let s = handoff(state(players: 4), from: 1, to: 2)
+        let r = reducer.reduce(state: s, intent: .setBreaker(player: 3), at: 3)
+        #expect(r.accepted)
+        #expect(r.state.pendingHandoffFrom == nil)
+        #expect(r.state.pendingHandoffTo == nil)
+        #expect(r.state.pendingHandoffRound == nil)
+    }
 }

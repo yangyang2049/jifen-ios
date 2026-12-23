@@ -131,6 +131,17 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
         return ""
     }
 
+    /// 统一结束弹窗选择「提前结束并保存」时为 true：终场记录标 endedEarly 且不判胜者。
+    private(set) var earlyFinishRequested = false
+    var hasMatchProgress: Bool {
+        !(controller?.getGameActions().isEmpty ?? true)
+            || leftTeam.score != 0 || rightTeam.score != 0
+            || (leftTeam.sets ?? 0) != 0 || (rightTeam.sets ?? 0) != 0
+            || gameFinished
+    }
+    func requestEarlyFinish() { earlyFinishRequested = true }
+    func clearEarlyFinishRequest() { earlyFinishRequested = false }
+
     func saveGameRecordInRealTime(recordID: String, isGameFinished: Bool = false) {
         let finished = isGameFinished || gameFinished
         let hasProgress = !(controller?.getGameActions().isEmpty ?? true)
@@ -144,6 +155,17 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
             undoHistory: fullStateHistory,
             intentTimeline: controller?.getGameActions() ?? []
         )
+        let early = earlyFinishRequested && finished && roomAction == nil
+        var extraData: [String: Any] = [
+            "currentRound": currentRound,
+            "maxRounds": maxRounds,
+            "leftSets": leftTeam.sets ?? 0,
+            "rightSets": rightTeam.sets ?? 0
+        ]
+        if early {
+            // 提前结束：不判定胜者，并写入 endedEarly 标记（对齐 applyingEarlyFinish）。
+            extraData[MatchEndSession.endedEarlyKey] = true
+        }
         controller?.saveRealtimeRecord(
             id: recordID,
             hasProgress: hasProgress,
@@ -154,12 +176,8 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
             team2FinalScore: rightTeam.score,
             team1SetScore: leftTeam.sets,
             team2SetScore: rightTeam.sets,
-            extraData: [
-                "currentRound": currentRound,
-                "maxRounds": maxRounds,
-                "leftSets": leftTeam.sets ?? 0,
-                "rightSets": rightTeam.sets ?? 0
-            ],
+            winnerComparison: early ? (left: 0, right: 0) : nil,
+            extraData: extraData,
             projectConfiguration: [
                 ScoreboardRecordConfiguration.Key.scoreCoreGameType: ScoreCore.GameType.boxing.rawValue,
                 "maxRounds": maxRounds
@@ -220,6 +238,7 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
     }
 
     func startNewMatch() {
+        earlyFinishRequested = false
         let result = reduce(.reset)
         apply(result.state)
         fullStateHistory.removeAll()

@@ -276,6 +276,17 @@ enum ScoreboardMenuItemBuilder {
 
 // MARK: - Dialog
 
+func balancedMenuRows<T>(_ items: [T]) -> [[T]] {
+    let count = (items.count + 2) / 3
+    guard count > 0 else { return [] }
+    var start = 0
+    return (0..<count).map { row in
+        let end = start + items.count / count + (row < items.count % count ? 1 : 0)
+        defer { start = end }
+        return Array(items[start..<end])
+    }
+}
+
 struct MenuDialog: View {
     @Environment(\.scoreboardInvitationRequested) private var invitationRequested
 
@@ -289,6 +300,7 @@ struct MenuDialog: View {
     var showExchangeSide: Bool = true
     var resetConfirming: Bool = false
     var items: [ScoreboardMenuItem]? = nil
+    var fixedThreeColumnGrid: Bool = false
     var analyticsGameType: GameType? = nil
     var voiceAnnouncementEnabled: Bool = false
     @AppStorage("pingpongAnnounceServer") private var announceServer = true
@@ -403,7 +415,8 @@ struct MenuDialog: View {
     private var toolsCardHeight: CGFloat { 52 }
     private var topBarPadding: CGFloat { 10 }
     private var gridVerticalPadding: CGFloat { 14 }
-    private var toolsRowGap: CGFloat { 16 }
+    /// 乒乓球双打 5 个工具项（含时间显示）单行紧凑适配；其他项目保持原间距。
+    private var toolsRowGap: CGFloat { fixedThreeColumnGrid ? 8 : 16 }
     private var closeHeaderHeight: CGFloat { 60 }
     private var topBarHeight: CGFloat { syncCardHeight + topBarPadding * 2 }
     private var toolsBarHeight: CGFloat { toolsCardHeight + gridVerticalPadding * 2 }
@@ -701,11 +714,18 @@ struct MenuDialog: View {
         .accessibilityIdentifier(identifier)
     }
 
-    private func matchGrid(items: [ScoreboardMenuItem]) -> some View {
-        VStack(spacing: 8) {
-            let rows = stride(from: 0, to: items.count, by: 3).map { start in
+    private func resolvedMatchRows(_ items: [ScoreboardMenuItem]) -> [[ScoreboardMenuItem]] {
+        if fixedThreeColumnGrid {
+            return stride(from: 0, to: items.count, by: 3).map { start in
                 Array(items[start..<min(start + 3, items.count)])
             }
+        }
+        return balancedMenuRows(items)
+    }
+
+    private func matchGrid(items: [ScoreboardMenuItem]) -> some View {
+        let rows = resolvedMatchRows(items)
+        return VStack(spacing: 8) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: 8) {
                     ForEach(row) { item in
@@ -713,11 +733,12 @@ struct MenuDialog: View {
                             .frame(maxWidth: .infinity)
                             .frame(height: matchCardHeight)
                     }
-                    if row.count < 3 {
+                    if fixedThreeColumnGrid && row.count < 3 {
                         ForEach(0..<(3 - row.count), id: \.self) { _ in
                             Color.clear
                                 .frame(maxWidth: .infinity)
                                 .frame(height: matchCardHeight)
+                                .accessibilityHidden(true)
                         }
                     }
                 }

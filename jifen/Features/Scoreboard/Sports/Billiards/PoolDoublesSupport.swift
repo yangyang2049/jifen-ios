@@ -1,0 +1,302 @@
+import Foundation
+import RecordCore
+import ScoreCore
+import SwiftUI
+
+// MARK: - Localization
+
+/// Shared doubles (2V2) scoreboard translations. Keys mirror the HarmonyOS
+/// `pool_doubles.json` catalog; English strings double as the fallback value.
+func pairText(_ key: String, _ fallback: String) -> String {
+    NSLocalizedString(key, value: fallback, comment: "")
+}
+
+func pairTextFormat(_ key: String, _ fallback: String, _ args: CVarArg...) -> String {
+    let format = NSLocalizedString(key, value: fallback, comment: "")
+        .replacingOccurrences(of: #"%([0-9]+\$)?s"#, with: "%$1@", options: .regularExpression)
+    return String(format: format, arguments: args)
+}
+
+// MARK: - Palette
+
+enum PairDoublesPalette {
+    static let red = Color(hex: "C62D32")
+    static let blue = Color(hex: "077BEB")
+    static let highlight = Color(hex: "FFE56D")
+    static let highlightText = Color(hex: "202126")
+    static let solid = Color(hex: "F7BD20")
+    static let stripe = Color(hex: "EBA017")
+    static let black = Color(hex: "202126")
+    static let green = Color(hex: "30CE5C")
+    static let danger = Color(hex: "FF8C85")
+    static let light = Color(hex: "C7C7CC")
+    static let card = Theme.scoreboardDialogControl
+    static let surface = Theme.scoreboardDialogSurface
+    static let overlay = Color.black.opacity(0.30)
+    static let waiting = Color.white.opacity(0.72)
+
+    static func team(_ side: Int) -> Color { side == 0 ? red : blue }
+}
+
+// MARK: - Derived helpers
+
+enum PairDoublesDerive {
+    /// Seats belonging to a side: red 0/1, blue 2/3.
+    static func memberSeats(side: Int) -> [Int] { [side * 2, side * 2 + 1] }
+
+    /// Current shooter seat; -1 once the match is finished.
+    static func shooter(_ match: PairMatch) -> Int {
+        guard !match.done, match.next.indices.contains(match.side) else { return -1 }
+        return match.next[match.side]
+    }
+
+    /// The opposing team's queued player (waiting mark).
+    static func waitSeat(_ match: PairMatch) -> Int {
+        guard !match.done, match.next.indices.contains(1 - match.side) else { return -1 }
+        return match.next[1 - match.side]
+    }
+
+    /// Seat taking over from a teammate's pot in one-shot-per-visit doubles; -1 otherwise.
+    static func batonSeat(_ match: PairMatch) -> Int {
+        guard !match.done, !match.rules.byVisit else { return -1 }
+        guard let last = match.shots.last(where: { $0.kind != .correct }) else { return -1 }
+        let keepsTurn = last.kind == .pot || last.kind == .solid || last.kind == .stripe || last.kind == .spot
+        guard keepsTurn, (last.seat >> 1) == match.side else { return -1 }
+        let next = shooter(match)
+        guard next >= 0, next != last.seat, (next >> 1) == match.side else { return -1 }
+        return next
+    }
+
+    static func teamName(_ side: Int) -> String {
+        side == 0
+            ? pairText("red_team", "Red team")
+            : pairText("blue_team", "Blue team")
+    }
+
+    static func ballIsSolid(_ number: Int) -> Bool { number < 8 }
+    static func ballIsStripe(_ number: Int) -> Bool { number > 8 }
+
+    /// Suit / open-table label shown on the rail panel.
+    static func groupLabel(_ match: PairMatch) -> String {
+        if match.solid >= 0 {
+            return match.solid == match.side
+                ? pairText("trio_solid", "Solids")
+                : pairText("trio_stripe", "Stripes")
+        }
+        if match.opening {
+            return pairText("rotation_break", "Break")
+        }
+        return pairText("pair_open", "Open table")
+    }
+
+    /// Whether the shooter's group has been cleared (8-ball stage).
+    static func blackStage(_ match: PairMatch) -> Bool {
+        PoolDoubles.groupCleared(match)
+    }
+
+    /// Scoreboard result label for one recorded shot, mirroring PairLog.
+    static func shotLabel(match: PairMatch, shot: PairShot) -> String {
+        if shot.opponentOnly == true {
+            return pairText("pair_opponent", "Opponent balls only")
+        }
+        switch shot.kind {
+        case .win: return pairText("trio_black", "8-ball")
+        case .loss: return pairText("pair_loss", "Loss of rack")
+        case .miss: return pairText("trio_switch", "Switch")
+        case .blackMiss: return pairText("pair_black_miss", "Missed 8, pass play")
+        case .safe: return pairText("pair_safe", "Safety")
+        case .correct:
+            let name = match.rules.names.indices.contains(shot.choice) ? match.rules.names[shot.choice] : ""
+            return name
+        case .spot: return pairText("pair_spot", "Spot the 8 and continue")
+        case .foul:
+            return shot.behind == true
+                ? pairText("pair_behind", "Ball in hand behind the head string")
+                : pairText("pair_free", "Opponent has ball in hand")
+        case .accept: return pairText("pair_accept", "Accept table with ball in hand")
+        case .stay: return pairText("pair_stay", "Play the cue ball from where it lies")
+        case .rerack:
+            if shot.choice == shot.seat {
+                return pairText("pair_repeat", "Original breaker retries with a warning")
+            }
+            let name = match.rules.names.indices.contains(shot.choice) ? match.rules.names[shot.choice] : ""
+            return pairTextFormat("pair_retry", "Opponent breaks · %1$@", name)
+        case .solid: return pairText("trio_solid", "Solids")
+        case .stripe: return pairText("trio_stripe", "Stripes")
+        case .pot: return pairText("trio_pot_number", "Potted")
+        }
+    }
+
+    /// Foul-reason id → localized title (mirrors pairFoulReasonResource).
+    static func reasonText(_ id: String) -> String {
+        switch id {
+        case "noContact": return pairText("pair_no_contact", "No object ball hit")
+        case "wrongFirst": return pairText("pair_wrong_first", "Wrong ball first")
+        case "noRail": return pairText("pair_no_rail", "No pot or rail")
+        case "doubleHit": return pairText("pair_double_hit", "Double hit")
+        case "push": return pairText("pair_push", "Push shot")
+        case "touch": return pairText("pair_touch", "Touched ball")
+        case "moving": return pairText("pair_moving", "Balls still moving")
+        case "feet": return pairText("pair_feet", "Both feet off floor")
+        case "frozen": return pairText("pair_frozen", "Frozen ball foul")
+        case "jumpShot": return pairText("pair_jump_shot", "Illegal jump")
+        case "ballInHand": return pairText("pair_ball_in_hand", "Ball-in-hand foul")
+        case "turnOrder": return pairText("pair_turn_order", "Wrong shooting order")
+        case "timeout": return pairText("pair_timeout", "Shot timeout")
+        default: return pairText("pair_other_reason", "Other foul")
+        }
+    }
+
+    static func reasonGroupResult() -> [String] { PoolDoubles.foulResultReasons }
+    static func reasonGroupAction() -> [String] { PoolDoubles.foulActionReasons }
+    static func reasonGroupMatch() -> [String] { PoolDoubles.foulMatchReasons }
+}
+
+// MARK: - Rules factory
+
+enum PairDoublesRulesFactory {
+    static func fallbackNames() -> [String] {
+        DefaultParticipantNames.doublesMembers
+    }
+
+    static func resolveNames(_ raw: [String]) -> [String] {
+        let fallback = fallbackNames()
+        return (0..<4).map { index in
+            let trimmed = raw.indices.contains(index)
+                ? raw[index].trimmingCharacters(in: .whitespacesAndNewlines)
+                : ""
+            return trimmed.isEmpty ? fallback[index] : trimmed
+        }
+    }
+
+    static func make(
+        names: [String],
+        randomTeams: Bool,
+        trackBalls: Bool,
+        callBlack: Bool,
+        byVisit: Bool,
+        winnerBreak: Bool,
+        target: Int,
+        receiving: Int,
+        bonus: Int
+    ) -> PairRules {
+        PairRules(
+            names: resolveNames(names),
+            randomTeams: randomTeams,
+            trackBalls: trackBalls,
+            callBlack: callBlack,
+            byVisit: byVisit,
+            winnerBreak: winnerBreak,
+            target: target,
+            receiving: receiving,
+            bonus: bonus
+        )
+    }
+
+    /// Copy rules with a new four-seat name list, keeping every other field.
+    static func rules(named names: [String], from rules: PairRules) -> PairRules {
+        PairRules(
+            names: resolveNames(names),
+            randomTeams: rules.randomTeams,
+            trackBalls: rules.trackBalls,
+            callBlack: rules.callBlack,
+            byVisit: rules.byVisit,
+            winnerBreak: rules.winnerBreak,
+            target: rules.target,
+            receiving: rules.receiving,
+            bonus: rules.bonus
+        )
+    }
+}
+
+// MARK: - Record-support wrapper (MainAgent contract: PairDoublesRecordSupport)
+
+/// Thin indirection over the MainAgent-provided persistence / snapshot helper so
+/// the view layer references one stable name regardless of where the support
+/// enum lands. Method signatures match the delivery contract exactly.
+enum PairDoublesRecordCalls {
+    static func makeRecord(
+        match: PairMatch,
+        flipped: Bool,
+        recordID: String,
+        startedAt: Date,
+        endedAt: Date?,
+        note: String?
+    ) -> ScoreboardRecord {
+        PairDoublesRecordSupport.makeRecord(
+            match: match,
+            flipped: flipped,
+            recordID: recordID,
+            startedAt: startedAt,
+            endedAt: endedAt,
+            note: note
+        )
+    }
+
+    static func restore(
+        extraData: [String: AnyCodable]?,
+        stateSnapshot: Data?
+    ) -> (match: PairMatch, flipped: Bool)? {
+        PairDoublesRecordSupport.restoreFromResume(extraData: extraData, stateSnapshot: stateSnapshot)
+    }
+
+    static func syncSnapshot(
+        match: PairMatch,
+        flipped: Bool,
+        startMs: Int64,
+        endMs: Int64?,
+        finished: Bool,
+        themeID: String,
+        fontID: String,
+        scoreMultiplier: Double?,
+        nameMultiplier: Double?,
+        secondaryMultiplier: Double?,
+        revision: UInt64
+    ) -> LocalScoreboardDisplayState {
+        PairDoublesRecordSupport.syncSnapshot(
+            match: match,
+            flipped: flipped,
+            startMs: startMs,
+            endMs: endMs,
+            finished: finished,
+            themeID: themeID,
+            fontID: fontID,
+            scoreMultiplier: scoreMultiplier,
+            nameMultiplier: nameMultiplier,
+            secondaryMultiplier: secondaryMultiplier,
+            revision: revision
+        )
+    }
+
+    @MainActor
+    static func reopenFinished(recordID: String, startedAt: Date, endedAt: Date) -> PairMatch? {
+        PairDoublesRecordSupport.reopenFinished(
+            recordID: recordID,
+            startedAt: startedAt,
+            endedAt: endedAt
+        )
+    }
+
+    @MainActor
+    static func prepareNewRules(_ rules: PairRules) -> PairRules {
+        PairDoublesRecordSupport.prepareNewRules(rules)
+    }
+
+    static func emptyDraftCleanupNeeded(match: PairMatch) -> Bool {
+        PairDoublesRecordSupport.emptyDraftCleanupNeeded(match: match)
+    }
+}
+
+// MARK: - Shared drawing bits
+
+/// Solid / stripe / black number chip used on the board and in log rows.
+struct PairDoublesBallChip: View {
+    let number: Int
+    var diameter: CGFloat = 26
+    var dimmed: Bool = false
+
+    var body: some View {
+        ThreePoolNumberBall(value: dimmed ? -number : number, diameter: diameter, prefix: "pair_ball")
+            .allowsHitTesting(false)
+    }
+}

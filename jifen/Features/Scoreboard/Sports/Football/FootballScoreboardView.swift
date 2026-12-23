@@ -26,6 +26,8 @@ struct FootballScoreboardView: View {
     var isFiveAside = false
     @State private var controller: BaseScoreboardController
     @State private var viewModel: FootballViewModel
+    @State private var showMatchEndDialog = false
+    @State private var suppressExitSnapshot = false
     @State private var showGameOverDialog: Bool = false
     @State private var showFinishedRecordDetail = false
     @State private var recordID: String
@@ -34,7 +36,6 @@ struct FootballScoreboardView: View {
     @State private var registersParticipantOwner: Bool
     @State private var showPostRegulationDialog = false
     @State private var halfToConfirm: Int?
-    @State private var showFinishAtFullTime = false
     @State private var showStoppageSettings = false
     @State private var lastOutcomeSignature: String? = nil
     /// 首次组合时对齐到当前计数，之后只对新鲜的新事件震动一次。
@@ -81,8 +82,14 @@ struct FootballScoreboardView: View {
         _watchSessionId = State(initialValue: initialSetup?.linkedWatchSessionId)
     }
 
+    @State private var viewportWidth: CGFloat = 720
+    private var veryCompactBoard: Bool { viewportWidth < 460 }
+    private var compactBoard: Bool { viewportWidth < 720 }
+    private var wideBoard: Bool { viewportWidth >= 1024 }
+
     var body: some View {
         boardWithLink
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewportWidth = $0 }
         .scoreboardRoomInvitation(
             enabled: collaborative == nil && watchSessionId == nil && !viewModel.gameFinished,
             capture: {
@@ -113,6 +120,7 @@ struct FootballScoreboardView: View {
                 nameType: ScoreboardCommonNamePolicy.nameType(for: .football),
                 contentOverlayProvider: { _, _ in AnyView(footballClockOverlay) },
                 showSettleMatch: true,
+                onEndGame: { showMatchEndDialog = true },
                 extraMenuItemsProvider: {
                     // 对齐安卓 S1DualSideScoreRouteScreen 的足球菜单项。
                     var items: [ScoreboardMenuItem] = []
@@ -236,6 +244,8 @@ struct FootballScoreboardView: View {
                         ? NSLocalizedString("game_over_new_game_on_watch", value: "再来一场\n（请在手表端操作）", comment: "")
                         : nil,
                     newGameDisabled: scoringLocked,
+                    endedEarly: viewModel.earlyFinishRequested,
+                    shareRecordId: recordID,
                     onNewGame: {
                         guard !scoringLocked else { return }
                         startNewMatch()
@@ -302,14 +312,15 @@ struct FootballScoreboardView: View {
         .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
         .animation(.easeInOut(duration: 0.2), value: showPostRegulationDialog)
         .animation(.easeInOut(duration: 0.2), value: halfToConfirm)
-        .alert(NSLocalizedString("menu_end_game", value: "结束比赛", comment: ""), isPresented: $showFinishAtFullTime) {
-            Button(NSLocalizedString("confirm", value: "确认", comment: "")) {
-                guard canFinishAtFullTime && canControlClock else { return }
-                VibrationManager.shared.vibrateHeavy()
-                viewModel.endGame()
-            }
-            Button(NSLocalizedString("cancel", value: "取消", comment: ""), role: .cancel) {}
-        }
+        .matchEndDialog(
+            isPresented: $showMatchEndDialog,
+            kind: matchEndLinkedLocked ? .referee : MatchEndSession.kind(for: isFiveAside ? .football5v5 : .football),
+            hasProgress: viewModel.hasMatchProgress,
+            canPause: !matchEndLinkedLocked,
+            canDiscard: !matchEndLinkedLocked,
+            message: matchEndLinkedLocked ? NSLocalizedString("match_end_linked", comment: "") : nil,
+            onChoice: handleMatchEndChoice
+        )
         .fullScreenCover(isPresented: $showFinishedRecordDetail) {
             NavigationStack {
                 ScoreboardRecordDetailPage(
@@ -342,7 +353,6 @@ struct FootballScoreboardView: View {
         }
         .onChange(of: viewModel.clockRevision) { _, _ in
             if let stage = halfToConfirm, !canSwitchHalf(stage) { halfToConfirm = nil }
-            if !canFinishAtFullTime { showFinishAtFullTime = false }
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         }
     }
@@ -417,7 +427,7 @@ struct FootballScoreboardView: View {
             viewModel.submitLinkedIntent = nil
             if let watchSessionId {
                 watchLinkService.detachPage(sessionId: watchSessionId)
-            } else {
+            } else if !suppressExitSnapshot {
                 viewModel.saveGameRecordInRealTime(recordID: recordID, isGameFinished: viewModel.gameFinished)
             }
         }
@@ -571,7 +581,7 @@ struct FootballScoreboardView: View {
         showGameOverDialog = state.finished
         if stageChanged || state.finished {
             halfToConfirm = nil
-            showFinishAtFullTime = false
+            showMatchEndDialog = false
         }
         if state.finished {
             showPostRegulationDialog = false
@@ -584,8 +594,72 @@ struct FootballScoreboardView: View {
         showToast(NSLocalizedString("scoreboard_save_failed", value: "保存失败，请稍后重试", comment: "Scoreboard persistence failed"))
     }
 
+    // MARK: - 统一结束比赛弹窗
+
+    private var matchEndLinkedLocked: Bool {
+        collaborative != nil || watchSessionId != nil || scoringLocked
+    }
+
+    private func handleMatchEndChoice(_ choice: MatchEndChoice) {
+        switch choice {
+        case .save:
+            guard canControlClock else { return }
+            if matchEndLinkedLocked || completionHintVisible {
+                viewModel.clearEarlyFinishRequest()
+            } else {
+                viewModel.requestEarlyFinish()
+            }
+            VibrationManager.shared.vibrateHeavy()
+            viewModel.endGame()
+        case .pause:
+            pauseMatchAndExit()
+        case .discard:
+            discardMatchAndExit()
+        case .saveCompleted:
+            break
+        }
+    }
+
+    /// 保存进度并退出：先落盘草稿并隐藏首页入口，再退出页面。
+    private func pauseMatchAndExit() {
+        guard watchSessionId == nil, let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else { return }
+        viewModel.saveGameRecordInRealTime(recordID: recordID, isGameFinished: false)
+        Task { @MainActor in
+            do {
+                try await MatchEndSession.pause(sessionID: sessionID)
+                suppressExitSnapshot = true
+                performScoreboardExit(
+                    onNavigationBack: onNavigationBack,
+                    dismiss: dismiss
+                )
+            } catch {
+                showToast(UserFacingError.message(for: error))
+            }
+        }
+    }
+
+    /// 结束并丢弃：阻止退出时写回快照并清除草稿，不生成正式记录。
+    private func discardMatchAndExit() {
+        guard watchSessionId == nil, let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else { return }
+        suppressExitSnapshot = true
+        Task { @MainActor in
+            do {
+                try await MatchEndSession.discard(sessionID: sessionID)
+            } catch {
+                suppressExitSnapshot = false
+                showToast(UserFacingError.message(for: error))
+                return
+            }
+            performScoreboardExit(
+                onNavigationBack: onNavigationBack,
+                dismiss: dismiss
+            )
+        }
+    }
+
     private func startNewMatch() {
         guard !scoringLocked else { return }
+        viewModel.clearEarlyFinishRequest()
         if let watchSessionId {
             do {
                 let current = try watchLinkService.prepareIntentMatch()
@@ -624,6 +698,7 @@ struct FootballScoreboardView: View {
         controller.gameStartTime = record.startTime
         controller.gameActions = record.actions
         controller.gameRecordSaved = false
+        recordID = record.id
 
         if let data = record.stateSnapshot,
            let resumeState = try? JSONDecoder().decode(FootballResumeStateV2.self, from: data) {
@@ -648,7 +723,7 @@ struct FootballScoreboardView: View {
     /// 其余情况显示时钟胶囊（整半场跑满时追加红色完成提示）。
     private var footballClockOverlay: some View {
         VStack {
-            HStack(spacing: 12) {
+            HStack(spacing: veryCompactBoard ? 6 : 12) {
                 Spacer(minLength: 0)
                 if firstHalfEnded {
                     footballBreakCard(
@@ -698,7 +773,7 @@ struct FootballScoreboardView: View {
                 if canFinishAtFullTime {
                     Button(NSLocalizedString("menu_end_game", value: "结束比赛", comment: "")) {
                         VibrationManager.shared.vibrateLight()
-                        showFinishAtFullTime = true
+                        showMatchEndDialog = true
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(Color(hex: "287B53"))
@@ -709,7 +784,7 @@ struct FootballScoreboardView: View {
             }
         }
         .padding(.top, 12)
-        .padding(.horizontal, 72)
+        .padding(.horizontal, compactBoard ? 12 : 72)
         .allowsHitTesting(!showGameOverDialog)
     }
 
@@ -724,7 +799,7 @@ struct FootballScoreboardView: View {
     ) -> some View {
         VStack(spacing: 8) {
             Text(title)
-                .font(.system(size: 14, weight: .heavy))
+                .font(.system(size: wideBoard ? 18 : 14, weight: .heavy))
                 .foregroundColor(titleColor)
             if canControlClock {
                 Button {
@@ -732,17 +807,17 @@ struct FootballScoreboardView: View {
                     action()
                 } label: {
                     Text(buttonTitle)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: wideBoard ? 18 : 14, weight: .semibold))
                         .foregroundColor(Theme.textOnPrimary)
                         .padding(.horizontal, 20)
-                        .frame(height: 36)
+                        .frame(height: wideBoard ? 48 : 36)
                         .background(Capsule().fill(Color(hex: "287B53")))
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .padding(.horizontal, compactBoard ? 10 : 18)
+        .padding(.vertical, compactBoard ? 6 : 12)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(background))
     }
 
@@ -759,12 +834,14 @@ struct FootballScoreboardView: View {
     }
 
     private func footballSignalButton(whistle: Bool) -> some View {
-        Button { playSignal(whistle) } label: {
+        let buttonSize: CGFloat = veryCompactBoard ? 36 : 44
+        let iconSize: CGFloat = veryCompactBoard ? 22 : 26
+        return Button { playSignal(whistle) } label: {
             Image(whistle ? "icon_3d_whistle" : "icon_3d_buzzer")
                 .resizable()
                 .scaledToFit()
-                .frame(width: 26, height: 26)
-                .frame(width: 44, height: 44)
+                .frame(width: iconSize, height: iconSize)
+                .frame(width: buttonSize, height: buttonSize)
                 .background(Color.black.opacity(0.42), in: Circle())
         }
         .buttonStyle(.plain)
@@ -778,35 +855,39 @@ struct FootballScoreboardView: View {
             && !viewModel.gameFinished && canControlClock
         let showPauseSweep = canToggle && !viewModel.clockIsRunning && !viewModel.awaitsKickoff && !reduceMotion
         let capsule = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        return HStack(spacing: 10) {
+        return HStack(spacing: veryCompactBoard ? 6 : 10) {
             Text(clockStageBadge)
-                .font(.system(size: 13, weight: .heavy))
+                .font(.system(size: veryCompactBoard ? 11 : 13, weight: .heavy))
                 .foregroundStyle(.white)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, veryCompactBoard ? 6 : 8)
                 .padding(.vertical, 2)
                 .background(clockStageAccent, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
 
             Text(text)
-                .font(.system(size: 22, weight: .heavy))
+                .font(.system(size: veryCompactBoard ? 18 : 22, weight: .heavy))
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .foregroundStyle(.white)
 
             if !isFiveAside, viewModel.clockStoppageElapsedSeconds > 0 {
                 Text(viewModel.formattedStoppageClock())
-                    .font(.system(size: 16, weight: .heavy))
+                    .font(.system(size: veryCompactBoard ? 13 : 16, weight: .heavy))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .foregroundStyle(Color(hex: "FFD166"))
             }
 
             if canToggle {
                 Image(systemName: viewModel.clockIsRunning ? "pause.fill" : "play.fill")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: veryCompactBoard ? 13 : 15, weight: .bold))
                     .foregroundStyle(.white.opacity(0.85))
-                    .padding(.leading, 2)
+                    .padding(.leading, veryCompactBoard ? 0 : 2)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.horizontal, veryCompactBoard ? 10 : 14)
+        .padding(.vertical, veryCompactBoard ? 6 : 8)
         .background {
             capsule.fill(Color.black.opacity(0.42))
                 .overlay {
@@ -948,6 +1029,7 @@ struct FootballScoreboardView: View {
             onCancel: {
                 showPostRegulationDialog = false
                 VibrationManager.shared.vibrateHeavy()
+                viewModel.clearEarlyFinishRequest()
                 viewModel.endGame()
             },
             onDismiss: {
@@ -960,50 +1042,61 @@ struct FootballScoreboardView: View {
         ZStack {
             Theme.scoreboardDialogScrim.ignoresSafeArea()
                 .onTapGesture { showStoppageSettings = false }
-            VStack(spacing: 20) {
-                HStack {
-                    Text(NSLocalizedString("football_injury_title", value: "伤停补时", comment: ""))
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.leading, 44)
-                    ScoreboardDialogCloseButton(
-                        action: { showStoppageSettings = false },
-                        accessibilityIdentifier: "football_stoppage_close"
-                    )
-                }
-                Text("+\(viewModel.clockStoppageSeconds / 60):\(String(format: "%02d", viewModel.clockStoppageSeconds % 60))")
-                    .font(.system(size: 32, weight: .bold)).monospacedDigit()
-                HStack(spacing: 12) {
-                    ForEach([15, 30, 60, 90], id: \.self) { seconds in
-                        Button {
-                            VibrationManager.shared.vibrateLight()
-                            viewModel.addStoppage(seconds)
-                        } label: {
-                            AddValueLabel(
-                                value: "\(seconds) \(NSLocalizedString("seconds_short", value: "秒", comment: ""))",
-                                numberFontSize: stoppageButtonFontSize
-                            )
-                            .font(.system(size: stoppageButtonFontSize))
-                        }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("football_stoppage_add_\(seconds)")
-                    }
-                }
-                HStack {
-                    Button(NSLocalizedString("football_undo_stoppage", value: "撤销最近一次补时", comment: "")) {
-                        VibrationManager.shared.vibrateLight()
-                        viewModel.undoLastStoppage()
-                    }.disabled(!viewModel.canUndoLastStoppage)
-                        .accessibilityIdentifier("football_stoppage_undo")
-                    Spacer()
-                }
+            ViewThatFits(in: .vertical) {
+                stoppageControls
+                ScrollView { stoppageControls }
             }
-            .padding(24).frame(maxWidth: 440)
+            .frame(maxWidth: 440)
             .foregroundStyle(.white)
             .background(Color(white: 0.16), in: RoundedRectangle(cornerRadius: 20))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("football_stoppage_settings")
         }
+    }
+
+    private var stoppageControls: some View {
+        VStack(spacing: compactBoard ? 12 : 20) {
+            HStack {
+                Text(NSLocalizedString("football_injury_title", value: "伤停补时", comment: ""))
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.leading, 44)
+                ScoreboardDialogCloseButton(
+                    action: { showStoppageSettings = false },
+                    accessibilityIdentifier: "football_stoppage_close"
+                )
+            }
+            Text("+\(viewModel.clockStoppageSeconds / 60):\(String(format: "%02d", viewModel.clockStoppageSeconds % 60))")
+                .font(.system(size: 32, weight: .bold)).monospacedDigit()
+            HStack(spacing: compactBoard ? 6 : 12) {
+                ForEach([15, 30, 60, 90], id: \.self) { seconds in
+                    Button {
+                        VibrationManager.shared.vibrateLight()
+                        viewModel.addStoppage(seconds)
+                    } label: {
+                        AddValueLabel(
+                            value: "\(seconds) \(NSLocalizedString("seconds_short", value: "秒", comment: ""))",
+                            numberFontSize: veryCompactBoard ? min(stoppageButtonFontSize, 14) : stoppageButtonFontSize
+                        )
+                        .font(.system(size: veryCompactBoard ? min(stoppageButtonFontSize, 14) : stoppageButtonFontSize))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("football_stoppage_add_\(seconds)")
+                }
+            }
+            HStack {
+                Button(NSLocalizedString("football_undo_stoppage", value: "撤销最近一次补时", comment: "")) {
+                    VibrationManager.shared.vibrateLight()
+                    viewModel.undoLastStoppage()
+                }.disabled(!viewModel.canUndoLastStoppage)
+                    .accessibilityIdentifier("football_stoppage_undo")
+                Spacer()
+            }
+        }
+        .padding(compactBoard ? 12 : 24)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func switchHalfConfirmDialog(stage: Int) -> some View {

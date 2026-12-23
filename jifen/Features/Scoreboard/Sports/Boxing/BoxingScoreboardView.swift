@@ -23,6 +23,8 @@ struct BoxingScoreboardView: View {
     @State private var scoreboardSize: CGSize = .zero
     @State private var showRoundDialog: Bool = false
     @State private var showGameOverDialog = false
+    @State private var showMatchEndDialog = false
+    @State private var suppressExitSnapshot = false
     @State private var showFinishedRecordDetail = false
     @State private var roundLeftPoints: Int = 10
     @State private var roundRightPoints: Int = 10
@@ -67,6 +69,7 @@ struct BoxingScoreboardView: View {
             showEndGame: true,
             showsUndo: room == nil,
             showsExchangeSides: room == nil,
+            onEndGame: { showMatchEndDialog = true },
             scoringEnabledProvider: { room?.readOnly != true },
             syncSportStateProvider: {
                 [
@@ -131,6 +134,8 @@ struct BoxingScoreboardView: View {
                     rightName: viewModel.rightTeam.name,
                     leftScore: viewModel.leftTeam.score,
                     rightScore: viewModel.rightTeam.score,
+                    endedEarly: viewModel.earlyFinishRequested,
+                    shareRecordId: recordID,
                     onNewGame: {
                         startNewMatch()
                     },
@@ -183,6 +188,15 @@ struct BoxingScoreboardView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
+        .matchEndDialog(
+            isPresented: $showMatchEndDialog,
+            kind: matchEndLinkedLocked ? .referee : MatchEndSession.kind(for: .boxing),
+            hasProgress: viewModel.hasMatchProgress,
+            canPause: !matchEndLinkedLocked,
+            canDiscard: !matchEndLinkedLocked,
+            message: matchEndLinkedLocked ? NSLocalizedString("match_end_linked", comment: "") : nil,
+            onChoice: handleMatchEndChoice
+        )
         .animation(.easeInOut(duration: 0.2), value: showRoundDialog)
         .fullScreenCover(isPresented: $showFinishedRecordDetail) {
             NavigationStack {
@@ -232,7 +246,7 @@ struct BoxingScoreboardView: View {
             )
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active, room == nil {
+            if phase != .active, room == nil, !suppressExitSnapshot {
                 viewModel.saveGameRecordInRealTime(
                     recordID: recordID,
                     isGameFinished: viewModel.gameFinished
@@ -241,10 +255,12 @@ struct BoxingScoreboardView: View {
         }
         .onDisappear {
             guard room == nil else { return }
-            viewModel.saveGameRecordInRealTime(
-                recordID: recordID,
-                isGameFinished: viewModel.gameFinished
-            )
+            if !suppressExitSnapshot {
+                viewModel.saveGameRecordInRealTime(
+                    recordID: recordID,
+                    isGameFinished: viewModel.gameFinished
+                )
+            }
         }
 
     }
@@ -328,6 +344,69 @@ struct BoxingScoreboardView: View {
         return logicalSide == .left ? viewModel.leftTeam.name : viewModel.rightTeam.name
     }
 
+    // MARK: - 统一结束比赛弹窗
+
+    private var matchEndLinkedLocked: Bool {
+        room != nil
+    }
+
+    private func handleMatchEndChoice(_ choice: MatchEndChoice) {
+        switch choice {
+        case .save:
+            if matchEndLinkedLocked {
+                viewModel.clearEarlyFinishRequest()
+            } else {
+                viewModel.requestEarlyFinish()
+            }
+            viewModel.endGame()
+        case .pause:
+            pauseMatchAndExit()
+        case .discard:
+            discardMatchAndExit()
+        case .saveCompleted:
+            break
+        }
+    }
+
+    /// 保存进度并退出：先落盘草稿并隐藏首页入口，再退出页面。
+    private func pauseMatchAndExit() {
+        guard room == nil,
+              let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else { return }
+        viewModel.clearEarlyFinishRequest()
+        viewModel.saveGameRecordInRealTime(recordID: recordID, isGameFinished: false)
+        Task { @MainActor in
+            do {
+                try await MatchEndSession.pause(sessionID: sessionID)
+                suppressExitSnapshot = true
+                performScoreboardExit(
+                    onNavigationBack: onNavigationBack,
+                    dismiss: dismiss
+                )
+            } catch {
+                // 未切换页面，留在本场继续操作。
+            }
+        }
+    }
+
+    /// 结束并丢弃：阻止退出时写回快照并清除草稿，不生成正式记录。
+    private func discardMatchAndExit() {
+        guard room == nil,
+              let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else { return }
+        suppressExitSnapshot = true
+        Task { @MainActor in
+            do {
+                try await MatchEndSession.discard(sessionID: sessionID)
+            } catch {
+                suppressExitSnapshot = false
+                return
+            }
+            performScoreboardExit(
+                onNavigationBack: onNavigationBack,
+                dismiss: dismiss
+            )
+        }
+    }
+
     private func startNewMatch() {
         let previousIdentityRecord = recordID
         viewModel.saveGameRecordInRealTime(recordID: recordID, isGameFinished: true)
@@ -351,6 +430,7 @@ struct BoxingScoreboardView: View {
         controller.gameStartTime = record.startTime
         controller.gameActions = record.actions
         controller.gameRecordSaved = false
+        recordID = record.id
 
         if let data = record.stateSnapshot,
            let resumeState = try? JSONDecoder().decode(BoxingResumeState.self, from: data) {

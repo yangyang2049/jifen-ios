@@ -137,7 +137,7 @@ struct NewYearOfferSheet: View {
         let line = accent.opacity(0.26)
         return HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(NSLocalizedString("membership_lifetime_plan_title", comment: ""))
+                Text(verbatim: price.displayName)
                     .font(.headline)
                 Text(NSLocalizedString("vip_one_time_purchase", comment: ""))
                     .font(.caption)

@@ -191,6 +191,8 @@ struct ScoreboardLaunchView: View {
     /// 三人台球路由在首次进入时锁定：Setup 确认后 onSetupConsumed 会清空父级 setupResult，
     /// 若每次重绘都重新判定，会退回到双人抢局计分板。
     @State private var threePoolRouteEnabled: Bool
+    /// 黑八 2V2 路由同样在首次进入时锁定，避免 onSetupConsumed 后回落到普通黑八。
+    @State private var pairDoublesRouteEnabled: Bool
     @State private var scoreboardSurfaceGeneration = 0
 
     init(
@@ -207,6 +209,7 @@ struct ScoreboardLaunchView: View {
         self.setupResult = setupResult
         _rallySetup = State(initialValue: [.pingpong, .pickleball, .badminton].contains(gameType) ? setupResult : nil)
         _threePoolRouteEnabled = State(initialValue: gameType == .eightBall && ThreePoolRouting.isThreePool(setupResult: setupResult, resumeSessionId: initialResumeSessionId))
+        _pairDoublesRouteEnabled = State(initialValue: gameType == .eightBall && PairDoublesRouting.isPair(setupResult: setupResult, resumeSessionId: initialResumeSessionId))
         self.initialResumeSessionId = initialResumeSessionId
         self.exactScoreCoreGameType = exactScoreCoreGameType
         self.automaticallyShowsUsageHint = automaticallyShowsUsageHint
@@ -329,10 +332,19 @@ struct ScoreboardLaunchView: View {
                 ShotTrainingScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
             case .threeBasketball:
                 BasketballScoreboardView(onNavigationBack: onBack, initialSetup: threeBasketballSetup, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed)
+            case .douniu:
+                DouniuScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
             case .football:
                 FootballScoreboardView(onNavigationBack: onBack, initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed)
             case .football5v5:
                 FootballScoreboardView(onNavigationBack: onBack, initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, isFiveAside: true)
+            case .footballShootingTraining:
+                FootballShootingTrainingScoreboardView(
+                    initialSetup: setupResult,
+                    initialResumeSessionId: initialResumeSessionId,
+                    onSetupConsumed: onSetupConsumed,
+                    onNavigationBack: onBack
+                )
             case .volleyball:
                 RallyScoreboardLaunch(sport: .volleyball, onNavigationBack: onBack, initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed)
             case .beachVolleyball:
@@ -346,7 +358,9 @@ struct ScoreboardLaunchView: View {
             case .billiards:
                 BilliardsScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
             case .eightBall:
-                if threePoolRouteEnabled {
+                if pairDoublesRouteEnabled {
+                    PoolDoublesScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
+                } else if threePoolRouteEnabled {
                     ThreePoolScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
                 } else {
                     EightBallScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)

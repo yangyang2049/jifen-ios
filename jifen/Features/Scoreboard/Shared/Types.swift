@@ -47,8 +47,10 @@ enum GameType: String, Codable, CaseIterable, Sendable {
     case basketball = "basketball"
     case basketballTraining = "basketball_training"
     case threeBasketball = "three_basketball"
+    case douniu
     case football = "football"
     case football5v5 = "football_5v5"
+    case footballShootingTraining = "football_shooting_training"
     case volleyball = "volleyball"
     case beachVolleyball = "beach_volleyball"
     case airVolleyball = "air_volleyball"
@@ -105,8 +107,10 @@ enum GameType: String, Codable, CaseIterable, Sendable {
         case .basketball: return NSLocalizedString("game_basketball", comment: "Basketball")
         case .basketballTraining: return NSLocalizedString("game_basketball_training", value: "投篮训练", comment: "Basketball training")
         case .threeBasketball: return NSLocalizedString("game_three_basketball", value: "三人篮球", comment: "3x3 Basketball")
+        case .douniu: return NSLocalizedString("game_douniu", value: "斗牛", comment: "Douniu")
         case .football: return NSLocalizedString("game_football", comment: "Football")
         case .football5v5: return NSLocalizedString("game_football_5v5", value: "五人制足球", comment: "5×5 Football")
+        case .footballShootingTraining: return NSLocalizedString("game_football_shooting_training", value: "射门训练", comment: "Football shooting training")
         case .volleyball: return NSLocalizedString("game_volleyball", comment: "Volleyball")
         case .beachVolleyball: return NSLocalizedString("game_beach_volleyball", value: "沙滩排球", comment: "Beach Volleyball")
         case .airVolleyball: return NSLocalizedString("game_air_volleyball", value: "气排球", comment: "Air Volleyball")
@@ -134,10 +138,10 @@ enum GameType: String, Codable, CaseIterable, Sendable {
     }
 
     /// 记录详情页标题。牌类（按 GameCatalog 的棋牌分区收口）叫「牌局详情」，
-    /// 投篮训练叫「训练详情」；台球、棋类等其余项目保持「比赛详情」。
+    /// 投篮训练与足球射门训练叫「训练详情」；台球、棋类等其余项目保持「比赛详情」。
     var recordDetailTitle: String {
-        if self == .basketballTraining {
-            return NSLocalizedString("training_detail", value: "训练详情", comment: "Record detail title for shot training")
+        if self == .basketballTraining || self == .footballShootingTraining {
+            return NSLocalizedString("training_detail", value: "训练详情", comment: "Record detail title for training sessions")
         }
         if GameCatalog.section(for: self) == .cardGames {
             return NSLocalizedString("card_round_detail", value: "牌局详情", comment: "Record detail title for card games")
@@ -161,8 +165,10 @@ enum GameType: String, Codable, CaseIterable, Sendable {
         case .basketball: return "🏀"
         case .basketballTraining: return "🏀"
         case .threeBasketball: return "🏀"
+        case .douniu: return "🏀"
         case .football: return "⚽"
         case .football5v5: return "⚽"
+        case .footballShootingTraining: return "⚽"
         case .volleyball: return "🏐"
         case .beachVolleyball, .airVolleyball: return "🏐"
         case .checkers: return "🏁"
@@ -190,8 +196,8 @@ enum GameType: String, Codable, CaseIterable, Sendable {
     /// Counter and stopwatch are tools and do not belong in this list.
     static var scoreboardFilterTypes: [GameType] {
         [
-            .pingpong, .badminton, .shuttlecock, .squash, .tennis, .softTennis, .padel, .pickleball, .football, .football5v5, .basketball, .threeBasketball, .basketballTraining,
-            .volleyball, .beachVolleyball, .airVolleyball, .archery, .boxing,
+            .pingpong, .badminton, .shuttlecock, .squash, .tennis, .softTennis, .padel, .pickleball, .football, .football5v5, .footballShootingTraining, .basketball, .threeBasketball, .basketballTraining,
+            .volleyball, .beachVolleyball, .airVolleyball, .archery, .boxing, .douniu,
             .billiards, .eightBall, .nineBall, .snooker,
             .doudizhu, .guandan, .shengji, .uno, .foosball, .simpleScore, .multiScoreboard,
             .xiangqi, .go, .chess, .checkers
@@ -219,7 +225,9 @@ enum GameType: String, Codable, CaseIterable, Sendable {
         case .basketball: self = .basketball
         case .basketballTraining: self = .basketballTraining
         case .threeBasketball: self = .threeBasketball
+        case .douniu: self = .douniu
         case .football: self = .football
+        case .footballShootingTraining: self = .footballShootingTraining
         case .football5v5: self = .football5v5
         case .volleyball: self = .volleyball
         case .beachVolleyball: self = .beachVolleyball
@@ -533,8 +541,8 @@ enum ScoreboardCommonNamePolicy {
         switch gameType {
         case .pingpong, .badminton, .shuttlecock, .squash, .tennis, .softTennis, .padel,
              .checkers, .boxing, .billiards, .eightBall, .nineBall, .snooker,
-             .pickleball, .archery, .basketballTraining, .doudizhu, .uno, .foosball,
-             .multiScoreboard, .go, .xiangqi, .chess:
+             .pickleball, .archery, .basketballTraining, .footballShootingTraining, .doudizhu, .uno, .foosball,
+             .multiScoreboard, .go, .xiangqi, .chess, .douniu:
             .player
         case .basketball, .threeBasketball, .football, .football5v5,
              .volleyball, .beachVolleyball, .airVolleyball,

@@ -10,6 +10,7 @@ struct NewYearHomePromotion: View {
     @State private var quote: NewYearLifetimeOffer.Quote?
     @State private var checkoutActive = false
     @State private var completed = false
+    @State private var receipt: LifetimeOverlayRequest?
 
     private var eligible: Bool {
         guard session.canReceiveMembershipOffer, !completed else { return false }
@@ -52,6 +53,9 @@ struct NewYearHomePromotion: View {
         .onChange(of: eligible) { _, allowed in
             if !allowed && !checkoutActive { quote = nil }
         }
+        .fullScreenCover(item: $receipt) { item in
+            LifetimeOverlayContent(request: item, onClose: { receipt = nil })
+        }
     }
 
     private func checkout(_ action: NewYearCheckout) async -> String? {
@@ -72,6 +76,18 @@ struct NewYearHomePromotion: View {
         if session.isVIP || (action == .purchase && manager.state == .succeeded) {
             completed = true
             self.quote = nil
+            if action == .purchase, manager.state == .succeeded,
+               quote.product.id == StoreKitPurchaseManager.lifetimeProductID,
+               LifetimeMemberCampaign.presentationEnabled() {
+                let offer = LifetimeReceiptPolicy.allowsPromoPoster(
+                    confirmed: true, displayedPrice: quote.price.current, now: .now
+                )
+                let membership = session.user?.membership
+                let code = (membership?.displayCode ?? membership?.memberNo ?? "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                receipt = LifetimeOverlayRequest(source: "weekend_checkout", offer: offer, code: code,
+                                                 quotedPrice: quote.price.current, quotedRegular: quote.price.regular)
+            }
             return nil
         }
         if manager.state == .cancelled { return nil }

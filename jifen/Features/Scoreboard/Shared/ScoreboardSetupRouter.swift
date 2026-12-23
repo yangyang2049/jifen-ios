@@ -58,6 +58,17 @@ func scoreboardSetupDialog(
             onConfirm: confirmed,
             onCancel: onCancel, memory: memory, isRoomSetup: isRoomSetup
         )
+    case .footballShootingTraining:
+        FootballShootingSetupDialogView(
+            maxDialogHeight: maxDialogHeight,
+            initialMode: FootballShootingMode(
+                rawValue: initialSetup?.footballShootingTrainingScoringMode
+                    ?? memory?.read()?.footballShootingTrainingScoringMode
+                    ?? ""
+            ) ?? .penalty,
+            onConfirm: confirmed,
+            onCancel: onCancel
+        )
     default:
         let defaults = DefaultParticipantNames.resolve(for: gameType)
         if ScoreboardSetupCatalog.casualGames.contains(gameType) {

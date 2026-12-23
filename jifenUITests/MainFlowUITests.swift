@@ -1380,13 +1380,18 @@ final class MainFlowUITests: XCTestCase {
         let setupForm = app.scrollViews.firstMatch
         for _ in 0..<4 where !tracking.isHittable { setupForm.swipeUp() }
         XCTAssertTrue(tracking.isHittable)
-        if (tracking.value as? String == "1") != enabled { tracking.tap() }
+        if (tracking.value as? String == "1") != enabled {
+            // The SwiftUI Toggle's accessibility frame includes the entire quota label.
+            tracking.coordinate(withNormalizedOffset: CGVector(dx: 0.90, dy: 0.5)).tap()
+        }
+        let state = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", enabled ? "1" : "0"), object: tracking)
+        XCTAssertEqual(XCTWaiter.wait(for: [state], timeout: 3), .completed)
         XCTAssertEqual(tracking.value as? String, enabled ? "1" : "0")
     }
 
     func testHomeCastEntryOpensConnectionGuide() {
         let app = launchChineseApp()
-        let castButton = app.buttons["home_cast_button"]
+        let castButton = app.buttons["home_cast_shortcut"]
         XCTAssertTrue(castButton.waitForExistence(timeout: 8))
         castButton.tap()
         XCTAssertTrue(app.descendants(matching: .any)["cast_connection_page"].waitForExistence(timeout: 5))
@@ -1402,18 +1407,21 @@ final class MainFlowUITests: XCTestCase {
         let castToggleFrame = introToggle.frame
         let castOverviewFrame = overview.frame
 
-        func assertIntroAlignment(file: StaticString = #filePath, line: UInt = #line) {
+        func assertIntroAlignment(sync: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
             XCTAssertTrue(introToggle.waitForExistence(timeout: 5), file: file, line: line)
             XCTAssertTrue(overview.exists, file: file, line: line)
             let toggleFrame = introToggle.frame
             let overviewFrame = overview.frame
             let accuracy: CGFloat = 0.25
             XCTAssertEqual(toggleFrame.minX, castToggleFrame.minX, accuracy: accuracy, file: file, line: line)
-            XCTAssertEqual(toggleFrame.minY, castToggleFrame.minY, accuracy: accuracy, file: file, line: line)
+            // Only Cast has the 16:9 illustration and a 16 pt gap before the card.
+            let imageWidth = min(app.frame.width - 32, 448)
+            let offset = sync ? imageWidth * 9 / 16 + 16 : 0
+            XCTAssertEqual(toggleFrame.minY + offset, castToggleFrame.minY, accuracy: accuracy, file: file, line: line)
             XCTAssertEqual(toggleFrame.width, castToggleFrame.width, accuracy: accuracy, file: file, line: line)
             XCTAssertEqual(toggleFrame.height, castToggleFrame.height, accuracy: accuracy, file: file, line: line)
             XCTAssertEqual(overviewFrame.minX, castOverviewFrame.minX, accuracy: accuracy, file: file, line: line)
-            XCTAssertEqual(overviewFrame.minY, castOverviewFrame.minY, accuracy: accuracy, file: file, line: line)
+            XCTAssertEqual(overviewFrame.minY + offset, castOverviewFrame.minY, accuracy: accuracy, file: file, line: line)
         }
 
         introToggle.tap()
@@ -1422,7 +1430,7 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(castDetails.waitForNonExistence(timeout: 5))
 
         tabs.buttons["跨设备同步"].tap()
-        assertIntroAlignment()
+        assertIntroAlignment(sync: true)
 
         introToggle.tap()
         XCTAssertTrue(syncDetails.waitForExistence(timeout: 5))
@@ -2777,12 +2785,11 @@ final class MainFlowUITests: XCTestCase {
     func testThreePoolFirstPotOffersAllGroupsAndCommitsOnlyOnce() {
         let app = launchChineseApp()
         openSetupCatalogCardByScrolling("eight_ball", in: app)
-        app.buttons["三人特色"].tap()
+        app.buttons["三人"].tap()
         app.buttons["分组五球"].tap()
-        let allocation = app.buttons["trio_allocation"]
+        let allocation = app.buttons["首球定组"].firstMatch
         revealSetupControl(allocation, in: app)
         allocation.tap()
-        app.buttons["首球定组"].firstMatch.tap()
         app.buttons["sports_setup_start"].tap()
         let pot = app.buttons["trio_pot"]
         XCTAssertTrue(pot.waitForExistence(timeout: 8))
@@ -2803,6 +2810,7 @@ final class MainFlowUITests: XCTestCase {
         continueAfterFailure = false
         let app = launchChineseApp()
         openSetupCatalogCardByScrolling("eight_ball", in: app)
+        app.buttons["三人"].tap()
         app.buttons["车轮战"].tap()
         app.buttons["sports_setup_start"].tap()
         let seat = app.descendants(matching: .any)["rotation_seat_0"].firstMatch
@@ -2826,7 +2834,7 @@ final class MainFlowUITests: XCTestCase {
         continueAfterFailure = false
         let app = launchChineseApp()
         openSetupCatalogCardByScrolling("eight_ball", in: app)
-        app.buttons["三人特色"].tap()
+        app.buttons["三人"].tap()
         app.buttons["花色计分"].tap()
         app.buttons["sports_setup_start"].tap()
         let pot = app.buttons["trio_pot"]
@@ -2839,6 +2847,9 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["trio_foul_one"].isHittable)
         app.buttons["trio_foul_one"].tap()
         XCTAssertTrue(app.buttons["trio_foul_one"].isSelected)
+        XCTAssertTrue(app.buttons["trio_foul_two"].isHittable)
+        app.buttons["trio_foul_two"].tap()
+        XCTAssertTrue(app.buttons["trio_foul_two"].isSelected)
         attach(XCUIScreen.main.screenshot(), name: "three-pool-foul")
         cancel.tap()
         XCTAssertTrue(pot.isHittable)
@@ -2883,8 +2894,9 @@ final class MainFlowUITests: XCTestCase {
     func testEightBallRaceHelpStaysBesideCenteredLabel() {
         let app = launchChineseApp()
         openSetupCatalogCardByScrolling("eight_ball", in: app)
-        XCTAssertTrue(app.buttons["车轮战"].exists)
-        XCTAssertTrue(app.buttons["三人特色"].exists)
+        XCTAssertFalse(app.buttons["车轮战"].exists)
+        XCTAssertTrue(app.buttons["2V2"].exists)
+        XCTAssertTrue(app.buttons["三人"].exists)
         let help = app.buttons["eight_ball_race_help"]
         revealSetupControl(help, in: app)
         let window = app.windows.firstMatch.frame
@@ -3924,11 +3936,14 @@ final class MainFlowUITests: XCTestCase {
         let finish = app.buttons["scoreboard_menu_action_finish"]
         XCTAssertTrue(finish.waitForExistence(timeout: 3), "Finish menu item is missing")
         finish.tap()
+        let matchEndDialog = app.descendants(matching: .any)["scoreboard_match_end_dialog"]
         XCTAssertTrue(
-            finish.waitForExistence(timeout: 2),
-            "First finish tap must keep the menu open for the second confirmation"
+            matchEndDialog.waitForExistence(timeout: 3),
+            "Finish tap must present the unified match-end dialog"
         )
-        finish.tap()
+        let saveAndEnd = app.buttons["scoreboard_match_end_save"]
+        XCTAssertTrue(saveAndEnd.waitForExistence(timeout: 3), "Save-and-end option is missing")
+        saveAndEnd.tap()
 
         let dialog = app.descendants(matching: .any)["game_over_dialog"]
         XCTAssertTrue(dialog.waitForExistence(timeout: 5), "Game over dialog did not appear")

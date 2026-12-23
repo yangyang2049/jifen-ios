@@ -1496,8 +1496,7 @@ final class CoScoringSession: ObservableObject {
             self?.endFromServer()
         }))
         wsHandlerIDs.append((.error, ws.on(.error) { [weak self] envelope in
-            guard let self, let text = envelope.errorText, !text.isEmpty else { return }
-            self.errorMessage = text
+            self?.errorMessage = CoScoringErrorMapper.realtimeMessage(envelope)
         }))
     }
 

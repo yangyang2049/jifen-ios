@@ -13,6 +13,7 @@ enum AnalyticsEvent: String, CaseIterable {
     case login
     case authResult = "auth_result"
     case scoreboardOpen = "scoreboard_open"
+    case startGame = "start_game"
     case scoreSetupConfirm = "score_setup_confirm"
     case matchStart = "match_start"
     case matchFinish = "match_finish"
@@ -71,6 +72,7 @@ enum AnalyticsParameter: String, CaseIterable {
     case lapCount = "lap_count"
     case displayMode = "display_mode"
     case sourceSurface = "source_surface"
+    case sourcePage = "source_page"
     case method
     case sessionState = "session_state"
     case errorCategory = "error_category"
@@ -112,7 +114,9 @@ enum AnalyticsScreen: String, CaseIterable {
     case football5v5Scoreboard = "football_5v5_scoreboard"
     case basketballScoreboard = "basketball_scoreboard"
     case shotTrainingScoreboard = "shot_training_scoreboard"
+    case footballShootingTrainingScoreboard = "football_shooting_training_scoreboard"
     case threeBasketballScoreboard = "three_basketball_scoreboard"
+    case douniuScoreboard = "douniu_scoreboard"
     case badmintonScoreboard = "badminton_scoreboard"
     case badmintonDoublesScoreboard = "badminton_doubles_scoreboard"
     case shuttlecockScoreboard = "shuttlecock_scoreboard"
@@ -359,14 +363,152 @@ enum AnalyticsNormalizer {
     }
 }
 
+// MARK: - Distribution and initialization policy
+// Mirrors Harmony shared/src/main/ets/analyticsPolicy.ts. Only the production
+// App Store distribution uses the production analytics key. Debug builds,
+// simulators and test distributions without a separate analytics configuration
+// must not report to production.
+
+enum AnalyticsDistribution: Equatable {
+    case debug
+    case simulator
+    case appStore
+    case testFlight
+    case development
+}
+
+enum AnalyticsBlockReason: String, Equatable {
+    case debugBuild = "debug_build"
+    case simulator
+    case nonAppStoreDistribution = "non_app_store_distribution"
+    case testDistributionWithoutInternalConfig = "test_distribution_without_internal_config"
+    case analyticsNotConfigured = "analytics_not_configured"
+}
+
+struct AnalyticsDestination: Equatable {
+    let appKey: String?
+    let channel: String
+    let blockReason: AnalyticsBlockReason?
+
+    var isEnabled: Bool { appKey != nil && blockReason == nil }
+}
+
+enum AnalyticsPolicy {
+    /// Equivalent to Harmony's empty INTERNAL_APP_KEY: a test distribution is
+    /// allowed only when a dedicated analytics key (different from production)
+    /// is configured. No separate key is configured for iOS today.
+    static let internalAppKey: String? = nil
+    static let productionChannel = "ios"
+    static let internalChannelPrefix = "internal_"
+
+    #if DEBUG
+    static let isDebugBuild = true
+    #else
+    static let isDebugBuild = false
+    #endif
+
+    static var isSimulator: Bool {
+        #if targetEnvironment(simulator)
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    static let productionAppKey: String? = {
+        guard let url = Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist"),
+              let data = try? Data(contentsOf: url),
+              let plist = try? PropertyListSerialization.propertyList(
+                  from: data,
+                  options: [],
+                  format: nil
+              ) as? [String: Any],
+              let key = plist["GOOGLE_APP_ID"] as? String else { return nil }
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }()
+
+    static func distribution(
+        isDebugBuild: Bool,
+        isSimulator: Bool,
+        receiptFileName: String?
+    ) -> AnalyticsDistribution {
+        if isDebugBuild { return .debug }
+        if isSimulator { return .simulator }
+        switch receiptFileName {
+        case "receipt": return .appStore
+        case "sandboxReceipt": return .testFlight
+        default: return .development
+        }
+    }
+
+    static func destination(
+        isDebugBuild: Bool = AnalyticsPolicy.isDebugBuild,
+        isSimulator: Bool = AnalyticsPolicy.isSimulator,
+        receiptFileName: String? = Bundle.main.appStoreReceiptURL?.lastPathComponent,
+        productionAppKey: String? = AnalyticsPolicy.productionAppKey,
+        internalAppKey: String? = AnalyticsPolicy.internalAppKey,
+        channel: String = AnalyticsPolicy.productionChannel
+    ) -> AnalyticsDestination {
+        let distribution = distribution(
+            isDebugBuild: isDebugBuild,
+            isSimulator: isSimulator,
+            receiptFileName: receiptFileName
+        )
+        switch distribution {
+        case .debug:
+            return AnalyticsDestination(appKey: nil, channel: channel, blockReason: .debugBuild)
+        case .simulator:
+            return AnalyticsDestination(appKey: nil, channel: channel, blockReason: .simulator)
+        case .appStore:
+            guard let trimmedProduction = productionAppKey?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !trimmedProduction.isEmpty else {
+                return AnalyticsDestination(appKey: nil, channel: channel, blockReason: .analyticsNotConfigured)
+            }
+            return AnalyticsDestination(appKey: trimmedProduction, channel: channel, blockReason: nil)
+        case .testFlight:
+            let trimmedProduction = productionAppKey?.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let trimmedInternal = internalAppKey?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !trimmedInternal.isEmpty,
+                  trimmedInternal != trimmedProduction else {
+                return AnalyticsDestination(
+                    appKey: nil,
+                    channel: channel,
+                    blockReason: .testDistributionWithoutInternalConfig
+                )
+            }
+            return AnalyticsDestination(
+                appKey: trimmedInternal,
+                channel: internalChannelPrefix + channel,
+                blockReason: nil
+            )
+        case .development:
+            return AnalyticsDestination(appKey: nil, channel: channel, blockReason: .nonAppStoreDistribution)
+        }
+    }
+
+    // FirebaseApp.configure() reads the bundled production plist. A separate
+    // internal analytics key must never enable that default configuration.
+    static func defaultFirebaseAllowed(for target: AnalyticsDestination) -> Bool {
+        target.isEnabled && target.channel == productionChannel
+    }
+
+    static var productionDestination: AnalyticsDestination { destination() }
+    static var shouldConfigureProductionSDK: Bool { defaultFirebaseAllowed(for: productionDestination) }
+}
+
 enum AppAnalytics {
     private nonisolated(unsafe) static var sink: AnalyticsSink = FirebaseAnalyticsSink()
-    private nonisolated(unsafe) static var collectionAllowed: () -> Bool = { true }
+    private nonisolated(unsafe) static var collectionAllowed: () -> Bool = { AnalyticsPolicy.shouldConfigureProductionSDK }
     private nonisolated(unsafe) static var pendingEndReasons: [String: AnalyticsEndReason] = [:]
     private static let lock = NSLock()
 
     static func track(_ event: AnalyticsEvent, parameters: AnalyticsParameters = [:]) {
-        guard let eventID = AnalyticsNormalizer.eventID(event.rawValue) else { return }
+        trackRaw(event.rawValue, parameters: parameters)
+    }
+
+    static func trackRaw(_ eventName: String, parameters: AnalyticsParameters = [:]) {
+        guard let eventID = AnalyticsNormalizer.eventID(eventName) else { return }
         let attributes = AnalyticsNormalizer.attributes(parameters)
         lock.lock()
         let currentSink = sink
@@ -387,6 +529,33 @@ enum AppAnalytics {
         ]
         if let entryPoint { parameters[.entryPoint] = .string(entryPoint.rawValue) }
         track(.selectContent, parameters: parameters)
+    }
+
+    static let eightBallStartMetric = "start_game_eight_ball"
+    static let nineBallStartMetric = "start_game_nine_ball"
+
+    /// Harmony `gameStartMetric`: only eight-ball and nine-ball have an
+    /// independent start metric; every other game keeps the generic event.
+    static func startMetric(for gameType: GameType) -> String? {
+        switch gameType {
+        case .eightBall: return eightBallStartMetric
+        case .nineBall: return nineBallStartMetric
+        default: return nil
+        }
+    }
+
+    static func trackStartGame(
+        gameType: GameType,
+        entryPoint: AnalyticsEntryPoint? = nil
+    ) {
+        var parameters: AnalyticsParameters = [
+            .gameType: .string(gameType.analyticsIdentifier)
+        ]
+        if let entryPoint { parameters[.entryPoint] = .string(entryPoint.rawValue) }
+        track(.startGame, parameters: parameters)
+        if let metric = startMetric(for: gameType) {
+            trackRaw(metric)
+        }
     }
 
     static func trackScoreboardAction(
@@ -468,6 +637,13 @@ enum AppAnalytics {
         // StoreKit 2 purchases are not observed through the legacy automatic
         // StoreKit 1 path. This Firebase API emits the standard in_app_purchase
         // event and includes its own transaction de-duplication identifier.
+        // It bypasses AppAnalytics.track, so it must honor the same distribution
+        // and collection gates explicitly.
+        guard AnalyticsPolicy.shouldConfigureProductionSDK else { return }
+        lock.lock()
+        let isAllowed = collectionAllowed()
+        lock.unlock()
+        guard isAllowed else { return }
         Analytics.logTransaction(transaction)
     }
 
@@ -556,7 +732,7 @@ enum AppAnalytics {
     static func restoreProductionSink() {
         lock.lock()
         sink = FirebaseAnalyticsSink()
-        collectionAllowed = { true }
+        collectionAllowed = { AnalyticsPolicy.shouldConfigureProductionSDK }
         pendingEndReasons.removeAll()
         lock.unlock()
     }
@@ -598,18 +774,180 @@ final class MatchAnalyticsContext {
             .sourceSurface: .string(sourceSurface.rawValue),
             .sessionState: .string(isResume ? AnalyticsSessionState.resumed.rawValue : AnalyticsSessionState.new.rawValue)
         ])
+        if !isResume {
+            AppAnalytics.trackStartGame(gameType: gameType, entryPoint: entryPoint)
+        }
+    }
+}
+
+// MARK: - Record share funnel
+// Contract shared with Harmony d0535efd / Android RecordShareAnalytics.kt.
+
+enum RecordShareSource: String, Equatable {
+    case gameOver = "game_over"
+    case recordDetail = "record_detail"
+}
+
+enum RecordShareAction: String, Equatable {
+    case entryView = "entry_view"
+    case click
+    case sharePanel = "share_panel"
+    case recordNotReady = "record_not_ready"
+    case cancelled
+    case failed
+}
+
+enum RecordShareOutcome: Equatable {
+    case shared
+    case cancelled
+    case recordNotReady
+    case failed
+
+    var action: RecordShareAction {
+        switch self {
+        case .shared: return .sharePanel
+        case .cancelled: return .cancelled
+        case .recordNotReady: return .recordNotReady
+        case .failed: return .failed
+        }
+    }
+}
+
+extension AppAnalytics {
+    /// Training scoreboards keep their original share entry and never emit the
+    /// new record-share funnel events.
+    static func tracksRecordShare(gameType: GameType?) -> Bool {
+        guard let gameType else { return true }
+        return gameType != .basketballTraining && gameType != .footballShootingTraining
+    }
+
+    static func trackRecordShare(
+        source: RecordShareSource,
+        action: RecordShareAction,
+        gameType: GameType? = nil
+    ) {
+        guard tracksRecordShare(gameType: gameType) else { return }
+        track(.selectContent, parameters: [
+            .sourcePage: .string(source.rawValue),
+            .contentType: .string("record_share"),
+            .result: .string(action.rawValue)
+        ])
+    }
+
+    /// Mirrors Harmony shareScoreboardRecord: `click` is sent before preparing
+    /// the export, and the result is mapped so opening the system panel is
+    /// reported as `share_panel`, never as a completed forward.
+    @discardableResult
+    static func trackRecordShareLaunch(
+        source: RecordShareSource,
+        gameType: GameType? = nil,
+        perform: () async throws -> RecordShareOutcome
+    ) async rethrows -> RecordShareOutcome {
+        guard tracksRecordShare(gameType: gameType) else {
+            return try await perform()
+        }
+        trackRecordShare(source: source, action: .click, gameType: gameType)
+        do {
+            let outcome = try await perform()
+            trackRecordShare(source: source, action: outcome.action, gameType: gameType)
+            return outcome
+        } catch let error as CancellationError {
+            trackRecordShare(source: source, action: .cancelled, gameType: gameType)
+            throw error
+        } catch {
+            trackRecordShare(source: source, action: .failed, gameType: gameType)
+            throw error
+        }
+    }
+}
+
+/// Keeps one entry_view per share surface across rotation, loading state changes
+/// and returning from the system share panel.
+final class RecordShareImpression {
+    private let lock = NSLock()
+    private var seen = false
+
+    var hasReported: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return seen
+    }
+
+    func visible(source: RecordShareSource, gameType: GameType? = nil) {
+        guard AppAnalytics.tracksRecordShare(gameType: gameType) else { return }
+        lock.lock()
+        if seen {
+            lock.unlock()
+            return
+        }
+        seen = true
+        lock.unlock()
+        AppAnalytics.trackRecordShare(source: source, action: .entryView, gameType: gameType)
+    }
+}
+
+// MARK: - Share QR code channels and targets
+
+enum ShareQRCodeChannel: String, CaseIterable {
+    case matchCard = "match_card"
+    case vipDaily = "vip_daily"
+    case vipNewYear = "vip_ny2027"
+}
+
+enum RecordShareQRCodePolicy {
+    static let utmSource = "ios"
+    static let utmMedium = "qr"
+
+    static func isSimplifiedChinese(localization: String) -> Bool {
+        let locale = Locale(identifier: localization)
+        guard locale.language.languageCode?.identifier == "zh" else { return false }
+        return !ChineseScript.isTraditional(locale: locale)
+    }
+
+    static func host(channel: ShareQRCodeChannel, simplifiedChinese: Bool) -> String {
+        switch channel {
+        case .matchCard:
+            return simplifiedChinese ? "jifenqi.com" : "iscoreboard.live"
+        case .vipDaily, .vipNewYear:
+            return "jifenqi.com"
+        }
+    }
+
+    static func link(channel: ShareQRCodeChannel, localization: String) -> String {
+        let host = host(
+            channel: channel,
+            simplifiedChinese: isSimplifiedChinese(localization: localization)
+        )
+        return "https://\(host)/download?utm_source=\(utmSource)&utm_medium=\(utmMedium)&utm_campaign=\(channel.rawValue)"
+    }
+
+    static func matchCardURL(localization: String = Bundle.main.preferredLocalizations.first ?? "en") -> String {
+        link(channel: .matchCard, localization: localization)
+    }
+
+    static func dailyPosterURL(localization: String = Bundle.main.preferredLocalizations.first ?? "en") -> String {
+        link(channel: .vipDaily, localization: localization)
+    }
+
+    static func newYearPosterURL(localization: String = Bundle.main.preferredLocalizations.first ?? "en") -> String {
+        link(channel: .vipNewYear, localization: localization)
     }
 }
 
 extension View {
+    @ViewBuilder
     func appAnalyticsScreen(
         _ screen: AnalyticsScreen,
         screenClass: String? = nil
     ) -> some View {
-        analyticsScreen(
-            name: screen.rawValue,
-            class: screenClass ?? screen.analyticsScreenClass
-        )
+        if AnalyticsPolicy.shouldConfigureProductionSDK {
+            analyticsScreen(
+                name: screen.rawValue,
+                class: screenClass ?? screen.analyticsScreenClass
+            )
+        } else {
+            self
+        }
     }
 }
 
@@ -706,6 +1044,7 @@ extension AnalyticsScreen {
         case .homeTab, .recordsTab, .scoreTab, .timerTab, .meTab:
             return "tab"
         case .footballScoreboard, .football5v5Scoreboard, .basketballScoreboard, .shotTrainingScoreboard,
+             .footballShootingTrainingScoreboard, .douniuScoreboard,
              .threeBasketballScoreboard, .badmintonScoreboard, .badmintonDoublesScoreboard,
              .shuttlecockScoreboard, .squashScoreboard, .pingpongScoreboard,
              .pingpongDoublesScoreboard, .tennisScoreboard, .tennisDoublesScoreboard,
@@ -745,7 +1084,9 @@ extension AnalyticsScreen {
         case .football5v5: return .football5v5Scoreboard
         case .basketball: return setup?.basketballMode == "three_x_three" ? .threeBasketballScoreboard : .basketballScoreboard
         case .basketballTraining: return .shotTrainingScoreboard
+        case .footballShootingTraining: return .footballShootingTrainingScoreboard
         case .threeBasketball: return .threeBasketballScoreboard
+        case .douniu: return .douniuScoreboard
         case .badminton: return setup?.isSingles == false ? .badmintonDoublesScoreboard : .badmintonScoreboard
         case .shuttlecock: return .shuttlecockScoreboard
         case .squash: return .squashScoreboard

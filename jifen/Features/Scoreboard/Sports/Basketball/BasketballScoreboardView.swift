@@ -76,6 +76,8 @@ struct BasketballScoreboardView: View {
     @State private var showToast: Bool
     @State private var toastMessage: String
     @State private var showGameOverDialog = false
+    @State private var showMatchEndDialog = false
+    @State private var suppressExitSnapshot = false
     @State private var showFinishedRecordDetail = false
     @State private var isEditMode = false
     @State private var timeoutPlayPulseGeneration = 0
@@ -284,6 +286,8 @@ struct BasketballScoreboardView: View {
                     leftScore: store.state.leftScore,
                     rightScore: store.state.rightScore,
                     newGameDisabled: isStartingNewMatch,
+                    endedEarly: store.earlyFinishRequested,
+                    shareRecordId: store.sessionId.uuidString,
                     onNewGame: {
                         startNewMatch()
                     },
@@ -306,6 +310,15 @@ struct BasketballScoreboardView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
+        .matchEndDialog(
+            isPresented: $showMatchEndDialog,
+            kind: matchEndLinkedLocked ? .referee : MatchEndSession.kind(for: appGameType),
+            hasProgress: store.hasMatchProgress,
+            canPause: !matchEndLinkedLocked,
+            canDiscard: !matchEndLinkedLocked,
+            message: matchEndLinkedLocked ? NSLocalizedString("match_end_linked", comment: "") : nil,
+            onChoice: handleMatchEndChoice
+        )
         .ignoresSafeArea()
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
@@ -422,7 +435,9 @@ struct BasketballScoreboardView: View {
             soundManager.stopIfPlaying(["whistle", "buzzer"])
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
             store.stopClock()
-            store.persistSnapshot()
+            if !suppressExitSnapshot {
+                store.persistSnapshot()
+            }
         }
         .overlay {
             MenuDialog(
@@ -786,13 +801,8 @@ struct BasketballScoreboardView: View {
                 showConfirmToast(.reset)
             }
         case "endGame":
-            if menuConfirm.armOrConfirm(.finish) {
-                store.send(.finish)
-                showGameOverDialog = true
-                showMenu = false
-            } else {
-                showConfirmToast(.finish)
-            }
+            showMenu = false
+            showMatchEndDialog = true
         case "displaySettings":
             showMenu = false
             if isEditMode { commitBasketballEdits() }
@@ -967,6 +977,69 @@ struct BasketballScoreboardView: View {
         }
         exitConfirmDeadline = nil
         back()
+    }
+
+    // MARK: - 统一结束比赛弹窗
+
+    private var matchEndLinkedLocked: Bool {
+        collaborative != nil || store.collaborativeMode
+    }
+
+    private func handleMatchEndChoice(_ choice: MatchEndChoice) {
+        switch choice {
+        case .save:
+            if matchEndLinkedLocked {
+                store.clearEarlyFinishRequest()
+            } else {
+                store.requestEarlyFinish()
+            }
+            store.send(.finish)
+            showGameOverDialog = true
+        case .pause:
+            pauseMatchAndExit()
+        case .discard:
+            discardMatchAndExit()
+        case .saveCompleted:
+            break
+        }
+    }
+
+    /// 保存进度并退出：先等待本板最新快照落盘并隐藏首页入口，再退出页面。
+    private func pauseMatchAndExit() {
+        showMenu = false
+        store.persistSnapshot { success in
+            guard success else { return }
+            Task { @MainActor in
+                do {
+                    try await MatchEndSession.pause(sessionID: store.sessionId)
+                    suppressExitSnapshot = true
+                    back()
+                } catch {
+                    showToastMessage(UserFacingError.message(for: error))
+                }
+            }
+        }
+    }
+
+    /// 结束并丢弃：停止快照写回并清除草稿，不生成正式记录。
+    private func discardMatchAndExit() {
+        showMenu = false
+        suppressExitSnapshot = true
+        Task { @MainActor in
+            await store.prepareForDiscard()
+            do {
+                try await MatchEndSession.discard(sessionID: store.sessionId)
+            } catch {
+                suppressExitSnapshot = false
+                store.cancelDiscardPreparation()
+                showToastMessage(UserFacingError.message(for: error))
+                return
+            }
+            performScoreboardExit(
+                onNavigationBack: onNavigationBack,
+                dismiss: dismiss
+            )
+        }
     }
 
     private func back() {

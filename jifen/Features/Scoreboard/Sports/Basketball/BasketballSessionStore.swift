@@ -17,6 +17,32 @@ final class BasketballSessionStore {
     private var recordContext: ScoreSessionRecordContext
     @ObservationIgnored private var persistenceTask: Task<Void, Never>?
     private var hasPersistedFinishedRecord = false
+    /// 统一结束弹窗选择「提前结束并保存」时为 true：终场记录标 endedEarly 且不判胜者。
+    private(set) var earlyFinishRequested = false
+    @ObservationIgnored private var suppressPersistence = false
+    /// 是否存在真实进展（得分、计时、节次、暂停或操作流水）。
+    var hasMatchProgress: Bool {
+        !recordContext.detailedActions.isEmpty
+            || state.leftScore > 0 || state.rightScore > 0
+            || state.currentPeriod > 1 || state.periodEnded
+            || state.overtimeStartScore > 0
+            || state.timeoutActiveSide != nil
+            || state.shotTimeElapsedMs > 0
+            || basketballClockStarted
+    }
+    func requestEarlyFinish() { earlyFinishRequested = true }
+    func clearEarlyFinishRequest() { earlyFinishRequested = false }
+    /// 结束并丢弃前调用：阻止后续排队写入，并等待在途写入结束。
+    func prepareForDiscard() async {
+        suppressPersistence = true
+        let pending = persistenceTask
+        _ = await pending?.value
+    }
+
+    /// 丢弃草稿失败后恢复持久化，避免后续计分与退出不再落盘。
+    func cancelDiscardPreparation() {
+        suppressPersistence = false
+    }
     private var gameClockAnchor: ContinuousClock.Instant?
     private var timeoutClockAnchor: ContinuousClock.Instant?
 
@@ -598,7 +624,7 @@ final class BasketballSessionStore {
         forceFailurePresentation: Bool = false
     ) {
         // 协同房间的真相在服务端；本机不生成草稿或重复记录。
-        if collaborativeMode { completion?(true); return }
+        if collaborativeMode || suppressPersistence { completion?(true); return }
         let context = recordContext
         machine.setResumeAuxiliaryPayload(context.encoded)
         let bundle = machine.resumeBundle()
@@ -607,6 +633,10 @@ final class BasketballSessionStore {
         persistenceTask = Task {
             defer { ScoreSessionPersistenceSupport.finishQueuedWrite() }
             _ = await pending?.value
+            guard !self.suppressPersistence else {
+                completion?(true)
+                return
+            }
             guard !CoScoringDraftHandoff.blocksLocalWrites(sessionId) else {
                 completion?(true)
                 return
@@ -694,7 +724,9 @@ final class BasketballSessionStore {
             stateSnapshot: snapshot,
             status: .finished
         )
-        return record
+        return earlyFinishRequested
+            ? MatchEndSession.finalizedRecordForSave(record, early: true)
+            : record
     }
 }
 private extension BasketballMatchIntent {

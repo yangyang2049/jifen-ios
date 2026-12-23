@@ -19,6 +19,8 @@ struct UnfinishedGameSummary: Sendable {
     let linkedSetupResult: SportsSetupResult?
     /// Last real progress time used by the ten-day Home visibility window.
     let lastProgressAt: TimeInterval
+    /// 显式「保存进度并退出」的草稿不占首页入口，但仍保留在记录页可续赛。
+    let hiddenFromHome: Bool
 
     var recordIdentifier: String {
         switch source {
@@ -41,6 +43,7 @@ struct UnfinishedGameSummary: Sendable {
         matchTitle = Self.matchTitle(participants: entry.participants, gameType: entry.gameType)
         linkStatusText = nil
         linkedSetupResult = nil
+        hiddenFromHome = entry.hiddenFromHome == true
 
         let url = ResumeSessionRepository.defaultRootURL().appendingPathComponent(entry.snapshotPath)
         guard let envelopeData = try? Data(contentsOf: url),
@@ -133,6 +136,7 @@ struct UnfinishedGameSummary: Sendable {
         gameType = appGameType
         exactScoreCoreGameType = descriptor.gameType
         lastProgressAt = Date().timeIntervalSince1970
+        hiddenFromHome = false
         let names = descriptor.setup.participantNames
 
         switch descriptor.snapshot {
@@ -514,7 +518,7 @@ struct UnfinishedGameDiscardToast: View {
 extension GameType {
     var isSportsResumeIcon: Bool {
         switch self {
-        case .football, .football5v5, .basketball, .basketballTraining, .threeBasketball,
+        case .football, .football5v5, .basketball, .basketballTraining, .threeBasketball, .douniu,
              .volleyball, .airVolleyball, .beachVolleyball,
              .pingpong, .tennis, .shuttlecock, .squash, .softTennis, .padel,
              .badminton, .boxing, .billiards, .eightBall, .nineBall, .snooker,

@@ -11,15 +11,24 @@ enum ScoreboardExternalTemplate: String, Equatable {
     case cardTwoSeat
     case trainingCounter
     case shotTrainingGrid
+    case poolDoubles
+    /// 足球射门训练：固定模式未进/进球两区，自由模式四类八格。
+    case footballShootingGrid
 
     static func resolve(state: ScoreboardDisplayState) -> Self {
+        // 黑八 2V2 以 pairNames 四人为准识别，旧接收端降级 layoutKind 时也能回落到专属版式。
+        if state.gameType == "eight_ball", PoolDoublesDisplayProjection.read(from: state) != nil {
+            return .poolDoubles
+        }
         switch state.layoutKind {
         case .twoSide: return .twoSide
+        case .poolDoubles: return .poolDoubles
         case .doublesCourt: return .doublesCourt
         case .teamCourt: return .teamCourt
         case .multiGrid: return .multiGrid
         case .trainingCounter: return .trainingCounter
         case .shotTrainingGrid: return .shotTrainingGrid
+        case .footballShootingGrid: return .footballShootingGrid
         case .boardCard:
             switch state.gameType {
             case "guandan", "shengji": return .cardTwoTeam
@@ -639,7 +648,7 @@ struct ScoreboardExternalLiveView: View {
                         bottomReserve: twoSideModel?.contentBottomInset ?? 0
                     )
                 }
-                if state.result?.ended == true, template != .shotTrainingGrid {
+                if state.result?.ended == true, template != .shotTrainingGrid, template != .footballShootingGrid {
                     resultOverlay(viewport: proxy.size)
                 }
             }
@@ -662,6 +671,11 @@ struct ScoreboardExternalLiveView: View {
             backdrop: state.appearance.style?.backdrop ?? ScoreboardBackdrop(),
             servingLeft: ScoreboardPhotoProjection.servingLeft(state),
             servingColor: Color(hex: ScoreboardDisplayStyle.renderHex(state.appearance.style?.serverIndicatorColor ?? "#30D158")),
+            receiverLeft: ScoreboardPhotoProjection.receiverLeft(state),
+            receiverColor: Color(hex: RallyReceiverIndicator.colorHex(
+                serverIndicatorStyle: state.appearance.style?.serverIndicatorStyle,
+                serverIndicatorColorHex: ScoreboardDisplayStyle.renderHex(state.appearance.style?.serverIndicatorColor ?? "#30D158")
+            )),
             indicatorStyle: state.appearance.style?.serverIndicatorStyle ?? "arrow", gameType: state.gameType, clock: state.clock?.visible == true ? state.clock : nil)
     }
 
@@ -759,7 +773,13 @@ struct ScoreboardExternalLiveView: View {
         case .teamCourt:
             teamCourtSurface(viewport: viewport)
         case .multiGrid:
-            if state.gameType == "eight_ball", let players = state.players, players.count == 3,
+            if state.gameType == "douniu" {
+                DouniuProjectionView(
+                    model: DouniuDisplayProjection.model(from: state),
+                    projection: projection
+                )
+                .allowsHitTesting(false)
+            } else if state.gameType == "eight_ball", let players = state.players, players.count == 3,
                let rack = state.sportInt("rotationRack"),
                let bench = state.sportInt("rotationBench"), players.indices.contains(bench),
                let breaker = state.sportInt("rotationBreaker"), players.indices.contains(breaker),
@@ -787,6 +807,13 @@ struct ScoreboardExternalLiveView: View {
             DisplayMultiGridSurface(state: state, viewport: viewport, cardStyle: true, projection: projection)
         case .shotTrainingGrid:
             DisplayShotTrainingSurface(state: state, viewport: viewport)
+        case .poolDoubles:
+            if let model = PoolDoublesDisplayProjection.read(from: state) {
+                PoolDoublesProjectionView(model: model)
+                    .allowsHitTesting(false)
+            }
+        case .footballShootingGrid:
+            DisplayFootballShootingSurface(state: state, viewport: viewport)
         }
     }
 
@@ -1289,6 +1316,15 @@ struct ScoreboardExternalLiveView: View {
                     )
                 }
             }
+        case "football_shooting_training":
+            // 旧接收端把未知 layoutKind 降级成 two_side 时的兜底副文案：固定模式给类别与命中率，自由模式给总进球率。
+            let mode = FootballShootingMode(rawValue: state.sportString("shootingMode") ?? "") ?? .penalty
+            let counts = FootballShootingSportState.counts { state.sportInt($0) }
+            if let category = mode.fixedCategory {
+                secondaryText = "\(FootballShootingModeDisplay.label(for: mode)) · \(counts.categoryPercentage(category))%"
+            } else {
+                secondaryText = "\(FootballShootingModeDisplay.label(for: .free)) · \(counts.percentage)%"
+            }
         case "eight_ball":
             let handicap = sportNumber("eightBallHandicapRacks")
             if handicap > 0 {
@@ -1521,6 +1557,9 @@ struct ScoreboardExternalLiveView: View {
             }
         }
 
+        // 接发人标记（对齐鸿蒙 DisplayState.receiverSlotIndex + receiverIndicatorHidden）。
+        let receiverTarget = RallyReceiverIndicator.screenTarget(from: state)
+
         return DisplayDoublesRenderModel(
             left: left,
             right: right,
@@ -1528,6 +1567,9 @@ struct ScoreboardExternalLiveView: View {
             serverVisible: serverVisible,
             serverPointLeft: serverPointLeft,
             serverTopRow: serverTopRow,
+            receiverVisible: receiverTarget != nil,
+            receiverLeft: receiverTarget?.isLeft ?? true,
+            receiverTopRow: receiverTarget?.topRow ?? true,
             scoreFontSize: scoreFontSize,
             scoreLineHeight: max(scoreFontSize * 1.02, scoreFontSize),
             nameFontSize: nameFontSize,
@@ -2449,6 +2491,9 @@ private struct DisplayDoublesRenderModel {
     var serverVisible: Bool
     var serverPointLeft: Bool
     var serverTopRow: Bool
+    var receiverVisible: Bool = false
+    var receiverLeft: Bool = true
+    var receiverTopRow: Bool = true
     var scoreFontSize: CGFloat
     var scoreLineHeight: CGFloat
     var nameFontSize: CGFloat
@@ -2492,7 +2537,9 @@ private struct DisplayDoublesCourtSurface: View {
                         leftName: model.left.topName,
                         leftTextHex: model.left.textHex,
                         rightName: model.right.topName,
-                        rightTextHex: model.right.textHex
+                        rightTextHex: model.right.textHex,
+                        receiverOnLeft: model.receiverVisible && model.receiverLeft && model.receiverTopRow,
+                        receiverOnRight: model.receiverVisible && !model.receiverLeft && model.receiverTopRow
                     )
                         .padding(.horizontal, Theme.sm)
                         .padding(.vertical, scoreGap)
@@ -2503,7 +2550,9 @@ private struct DisplayDoublesCourtSurface: View {
                         leftName: model.left.bottomName,
                         leftTextHex: model.left.textHex,
                         rightName: model.right.bottomName,
-                        rightTextHex: model.right.textHex
+                        rightTextHex: model.right.textHex,
+                        receiverOnLeft: model.receiverVisible && model.receiverLeft && !model.receiverTopRow,
+                        receiverOnRight: model.receiverVisible && !model.receiverLeft && !model.receiverTopRow
                     )
                         .padding(.horizontal, Theme.sm)
                         .padding(.vertical, scoreGap)
@@ -2526,25 +2575,45 @@ private struct DisplayDoublesCourtSurface: View {
         leftName: String,
         leftTextHex: String,
         rightName: String,
-        rightTextHex: String
+        rightTextHex: String,
+        receiverOnLeft: Bool,
+        receiverOnRight: Bool
     ) -> some View {
         HStack(spacing: 0) {
-            doublesPlayerName(leftName, textHex: leftTextHex, slot: .sideLeft)
+            doublesPlayerName(leftName, textHex: leftTextHex, slot: .sideLeft, showsReceiver: receiverOnLeft)
                 .padding(.trailing, model.nameCenterGutter)
-            doublesPlayerName(rightName, textHex: rightTextHex, slot: .sideRight)
+            doublesPlayerName(rightName, textHex: rightTextHex, slot: .sideRight, showsReceiver: receiverOnRight)
                 .padding(.leading, model.nameCenterGutter)
         }
     }
 
-    private func doublesPlayerName(_ name: String, textHex: String, slot: ScoreboardStyleSlotKeyV2) -> some View {
-        Text(name)
+    private var receiverMarkerColor: Color {
+        Color(hex: RallyReceiverIndicator.colorHex(
+            serverIndicatorStyle: state.appearance.style?.serverIndicatorStyle,
+            serverIndicatorColorHex: ScoreboardDisplayStyle.renderHex(state.appearance.style?.serverIndicatorColor ?? "#30D158")
+        ))
+    }
+
+    private func doublesPlayerName(_ name: String, textHex: String, slot: ScoreboardStyleSlotKeyV2, showsReceiver: Bool) -> some View {
+        // 对齐鸿蒙 DoublesCourtScoreboardView.buildPlayerNameCell：接发拍叠在整格姓名单元
+        // 靠中线一侧的上角，向下偏移一个姓名行高；不是贴在姓名 Text 自身边框上。
+        ZStack(alignment: slot == .sideLeft ? Alignment.topTrailing : Alignment.topLeading) {
+            Text(name)
                 .font(ScoreboardNameFont.font(code: state.appearance.style?.nameFontCode, inherited: ScoreboardFont(displayCode: state.appearance.fontCode) ?? .default, size: model.nameFontSize))
                 .foregroundStyle(Color(hex: textHex))
                 .styleElementSelectable(.playerName, slotKey: slot)
                 .lineLimit(model.nameMaxLines)
                 .minimumScaleFactor(0.5)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+
+            if showsReceiver {
+                ReceiverPaddleIndicator(size: max(14, (model.nameFontSize * 0.62).rounded()), color: receiverMarkerColor)
+                    .offset(x: slot == .sideLeft ? -6 : 6, y: model.nameFontSize)
+                    .accessibilityIdentifier("external_display_receiver_marker_\(slot == .sideLeft ? "left" : "right")")
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// 比分簇（对齐安卓 DoublesRallyScoreCluster / DoublesTennisScoreCluster）。

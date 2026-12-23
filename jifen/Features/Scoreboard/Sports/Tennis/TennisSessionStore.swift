@@ -23,6 +23,31 @@ final class TennisSessionStore {
     private var scoreInputFrozen: Bool
     private var lastPersistenceErrorPresentationAt: Date?
     private var hasPersistedFinishedRecord = false
+    /// 统一结束弹窗选择「提前结束并保存」时为 true：终场记录标 endedEarly 且不判胜者。
+    private(set) var earlyFinishRequested = false
+    @ObservationIgnored private var suppressPersistence = false
+    /// 是否存在真实进展（分数、局分、盘分、操作流水或官方暂停）。
+    var hasMatchProgress: Bool {
+        !detailedActions.isEmpty
+            || state.leftPoints > 0 || state.rightPoints > 0
+            || state.leftGames > 0 || state.rightGames > 0
+            || state.leftSets > 0 || state.rightSets > 0
+            || state.officialBreakState != nil
+    }
+    func requestEarlyFinish() { earlyFinishRequested = true }
+    func clearEarlyFinishRequest() { earlyFinishRequested = false }
+    /// 结束并丢弃前调用：阻止后续排队写入，并等待在途写入结束。
+    func prepareForDiscard() async {
+        suppressPersistence = true
+        persistenceGeneration &+= 1
+        let pending = persistenceTask
+        _ = await pending?.value
+    }
+
+    /// 丢弃草稿失败后恢复持久化，避免后续计分与退出不再落盘。
+    func cancelDiscardPreparation() {
+        suppressPersistence = false
+    }
     private var reopenedResumeID: UUID?
     @ObservationIgnored var isManagedByLink = false {
         didSet {
@@ -531,7 +556,7 @@ final class TennisSessionStore {
         completion: ((Bool) -> Void)? = nil,
         forceFailurePresentation: Bool = false
     ) {
-        guard !isManagedByLink else {
+        guard !isManagedByLink, !suppressPersistence else {
             completion?(true)
             return
         }
@@ -624,7 +649,9 @@ final class TennisSessionStore {
             stateSnapshot: snapshot,
             status: .finished
         )
-        return record
+        return earlyFinishRequested
+            ? MatchEndSession.finalizedRecordForSave(record, early: true)
+            : record
     }
 
     private func reportPersistenceFailure(_ error: Error, forcePresentation: Bool = false) {

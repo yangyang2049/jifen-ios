@@ -212,6 +212,28 @@ public enum ScoreboardSessionFactory {
         )
     }
 
+    /// 足球射门训练：独立 reducer（点球/任意球/禁区内/禁区外/自由），与投篮训练互不共用状态。
+    public static func footballShootingTraining(
+        mode: FootballShootingMode,
+        at epochMilliseconds: Int64
+    ) -> ScoreSessionCore<FootballShootingTrainingReducer> {
+        let descriptor = ScoreboardKernelRegistry.descriptor(for: .footballShootingTraining)
+        let session = ScoreSession<FootballShootingTrainingState, FootballShootingTrainingEvent>(
+            gameType: descriptor.gameType,
+            ruleFamily: descriptor.ruleFamily,
+            reducerType: descriptor.reducerType,
+            state: FootballShootingTrainingState(
+                mode: mode,
+                startTime: Date(timeIntervalSince1970: Double(epochMilliseconds) / 1_000)
+            )
+        )
+        return ScoreSessionCore(
+            seedSession: session,
+            reducer: FootballShootingTrainingReducer(),
+            shouldFinish: { _, state in state.finished }
+        )
+    }
+
     public static func eightBall(
         leftName: String,
         rightName: String,

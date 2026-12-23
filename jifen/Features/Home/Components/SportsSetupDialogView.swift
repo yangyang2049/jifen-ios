@@ -179,7 +179,9 @@ struct SportsSetupDialogView: View {
                     VStack(spacing: 20) {
                         groupSelection?.projectRow
                         if showParticipants {
-                        if allowsThreePlayerModes {
+                        if gameType == .douniu {
+                            DouniuSetupSection(draft: $draft)
+                        } else if allowsThreePlayerModes {
                             ThreePoolSetupSection(draft: $draft)
                         } else {
                             SportsSetupParticipantSection(
@@ -547,6 +549,10 @@ struct SportsSetupDialogView: View {
 
     private var isStartBlockedByGroup: Bool { groupSelection?.ready(groupSeatIndices) == false }
 
+    private var isPairMode: Bool {
+        allowsThreePlayerModes && draft.billiardsMode == "doubles"
+    }
+
     private var isThreePoolMode: Bool {
         allowsThreePlayerModes
             && (draft.billiardsMode == "rotation" || draft.billiardsMode == "three")
@@ -692,6 +698,7 @@ struct SportsSetupDialogView: View {
     private var canStartOnWatch: Bool {
         groupSelection == nil
             && !isThreePoolMode
+            && !isPairMode
             && AppFeatureFlags.watchLinkEntryEnabled
             && AppFeatureFlags.isWatchLinkSupportedOnCurrentDevice
             && supportsWatchProject

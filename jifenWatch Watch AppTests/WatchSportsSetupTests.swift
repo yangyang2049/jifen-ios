@@ -1413,7 +1413,7 @@ final class WatchSportsSetupTests: XCTestCase {
         XCTAssertEqual(actions[1].setNumber, 1)
     }
 
-    func testSpecializedProjectorsKeepMissFoulAndParticipantIdentity() {
+    func testSpecializedProjectorsKeepMissFoulAndParticipantIdentity() throws {
         let archery = ScoreActionProjector.archery(
             events: [
                 .arrowScored(side: .right, points: 0, leftArrowSum: 9, rightArrowSum: 0),
@@ -1437,8 +1437,14 @@ final class WatchSportsSetupTests: XCTestCase {
             timestamp: Date()
         )
         XCTAssertEqual(nineBall.first?.type, .foul)
-        XCTAssertEqual(nineBall.first?.roundNumber, 3)
-        XCTAssertEqual(nineBall.first?.participants[2].name, "丙")
+        let foul = try XCTUnwrap(nineBall.first)
+        XCTAssertEqual(foul.roundNumber, seed.roundNumber)
+        let data = try XCTUnwrap(foul.operationPayload?.data(using: .utf8))
+        let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let actor = try XCTUnwrap(fields["actor"] as? Int)
+        XCTAssertEqual(actor, 2)
+        XCTAssertEqual(foul.participants[actor].name, "丙")
+        XCTAssertEqual(fields["chaseEventKind"] as? String, "foul")
         XCTAssertLessThan(nineBall.first?.scoreChange ?? 0, 0)
     }
 

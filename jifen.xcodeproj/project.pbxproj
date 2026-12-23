@@ -76,6 +76,7 @@
 		E391361A55CF44D0A49CFB33 /* BadmintonOpeningCourtTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E391361A55CF44D0A49CFB32 /* BadmintonOpeningCourtTests.swift */; };
 		E925086AC2DF541DDDFC17C9 /* PickleballTargetScoreSetupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43CCE66F82DF4346759C6C83 /* PickleballTargetScoreSetupTests.swift */; };
 		F10000000000000000000002 /* FullAppScreenshotUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* FullAppScreenshotUITests.swift */; };
+		F100000000000000000000A2 /* QA37AGroupAUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F100000000000000000000A1 /* QA37AGroupAUITests.swift */; };
 		F10000000000000000000004 /* UITestScreenshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000003 /* UITestScreenshotStore.swift */; };
 		F20000000000000000000002 /* ScoreboardCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000001 /* ScoreboardCatalogTests.swift */; };
 		F30000000000000000000002 /* RandomTeamAssignmentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000001 /* RandomTeamAssignmentTests.swift */; };
@@ -88,8 +89,20 @@
 		F60000000000000000000002 /* AppReviewPromptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000001 /* AppReviewPromptTests.swift */; };
 		F70000000000000000000002 /* ScreenshotSaveCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F70000000000000000000001 /* ScreenshotSaveCoordinatorTests.swift */; };
 		F80000000000000000000002 /* AppAnalyticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F80000000000000000000001 /* AppAnalyticsTests.swift */; };
+		BB0000000000000000000002 /* RecordShareTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000001 /* RecordShareTests.swift */; };
+		BB0000000000000000000004 /* RecordShareFlowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000003 /* RecordShareFlowUITests.swift */; };
 		F8A5B36AA1FD4D438E85097C /* GroupPushAPNsProbeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28F3A5C0DD0A45F09AFA5204 /* GroupPushAPNsProbeTests.swift */; };
 		F90000000000000000000002 /* LocalizationIntegrityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000001 /* LocalizationIntegrityTests.swift */; };
+		AD2612210000000000000002 /* AccountDeletionRenewalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD2612210000000000000001 /* AccountDeletionRenewalTests.swift */; };
+		96CA3A2268BD2F9CD762DEA7 /* PingPongDoublesReceiverIndicatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E030E252E28806DB70E3473 /* PingPongDoublesReceiverIndicatorTests.swift */; };
+		25958B7134B8D106C8BED610 /* MatchEndBallSportsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E35B4174AC45A7C4DE6AC6 /* MatchEndBallSportsTests.swift */; };
+		A9B75F61A222C164B802F15E /* MatchEndSimpleMultiTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48AC09108AFF1E0BF233B823 /* MatchEndSimpleMultiTests.swift */; };
+		EF17DB54426709C48D686418 /* PoolDoublesRecordSupportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A8824B40730A85A3E87016E /* PoolDoublesRecordSupportTests.swift */; };
+		36E7FE2D7B8C2EBB29EC072E /* MatchEndSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 360E7D68B185A0135FA3D63E /* MatchEndSessionTests.swift */; };
+		CDBEA5DAB6A4BD9E4FE4BD27 /* MatchEndCardsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74F33DDB8A45BA205F719ACA /* MatchEndCardsTests.swift */; };
+		A78D209F6CDF2245B7747C68 /* MatchEndBilliardsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CC429CF77F31C56406C0CE1 /* MatchEndBilliardsTests.swift */; };
+		D00D00000000000000000002 /* DouniuRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00D00000000000000000001 /* DouniuRulesTests.swift */; };
+		D00D00000000000000000004 /* DouniuSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00D00000000000000000003 /* DouniuSessionTests.swift */; };
 		FA0000000000000000000002 /* ScoreboardStyleV2ModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000001 /* ScoreboardStyleV2ModelTests.swift */; };
 		FA1000000000000000000002 /* RemodelFocusUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1000000000000000000001 /* RemodelFocusUITests.swift */; };
 		FA2000000000000000000002 /* ScoreboardStyleEditorControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2000000000000000000001 /* ScoreboardStyleEditorControllerTests.swift */; };
@@ -221,6 +234,7 @@
 		E391361A55CF44D0A49CFB32 /* BadmintonOpeningCourtTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BadmintonOpeningCourtTests.swift; sourceTree = "<group>"; };
 		E90000000000000000000001 /* jifenWatch Watch AppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "jifenWatch Watch AppUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		F10000000000000000000001 /* FullAppScreenshotUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FullAppScreenshotUITests.swift; sourceTree = "<group>"; };
+		F100000000000000000000A1 /* QA37AGroupAUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QA37AGroupAUITests.swift; sourceTree = "<group>"; };
 		F10000000000000000000003 /* UITestScreenshotStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UITestScreenshotStore.swift; sourceTree = "<group>"; };
 		F20000000000000000000001 /* ScoreboardCatalogTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoreboardCatalogTests.swift; sourceTree = "<group>"; };
 		F30000000000000000000001 /* RandomTeamAssignmentTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RandomTeamAssignmentTests.swift; sourceTree = "<group>"; };
@@ -232,7 +246,19 @@
 		F60000000000000000000001 /* AppReviewPromptTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppReviewPromptTests.swift; sourceTree = "<group>"; };
 		F70000000000000000000001 /* ScreenshotSaveCoordinatorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenshotSaveCoordinatorTests.swift; sourceTree = "<group>"; };
 		F80000000000000000000001 /* AppAnalyticsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppAnalyticsTests.swift; sourceTree = "<group>"; };
+		BB0000000000000000000001 /* RecordShareTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordShareTests.swift; sourceTree = "<group>"; };
+		BB0000000000000000000003 /* RecordShareFlowUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordShareFlowUITests.swift; sourceTree = "<group>"; };
 		F90000000000000000000001 /* LocalizationIntegrityTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocalizationIntegrityTests.swift; sourceTree = "<group>"; };
+		AD2612210000000000000001 /* AccountDeletionRenewalTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccountDeletionRenewalTests.swift; sourceTree = "<group>"; };
+		4E030E252E28806DB70E3473 /* PingPongDoublesReceiverIndicatorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PingPongDoublesReceiverIndicatorTests.swift; sourceTree = "<group>"; };
+		C4E35B4174AC45A7C4DE6AC6 /* MatchEndBallSportsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MatchEndBallSportsTests.swift; sourceTree = "<group>"; };
+		48AC09108AFF1E0BF233B823 /* MatchEndSimpleMultiTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MatchEndSimpleMultiTests.swift; sourceTree = "<group>"; };
+		0A8824B40730A85A3E87016E /* PoolDoublesRecordSupportTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PoolDoublesRecordSupportTests.swift; sourceTree = "<group>"; };
+		360E7D68B185A0135FA3D63E /* MatchEndSessionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MatchEndSessionTests.swift; sourceTree = "<group>"; };
+		74F33DDB8A45BA205F719ACA /* MatchEndCardsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MatchEndCardsTests.swift; sourceTree = "<group>"; };
+		3CC429CF77F31C56406C0CE1 /* MatchEndBilliardsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MatchEndBilliardsTests.swift; sourceTree = "<group>"; };
+		D00D00000000000000000001 /* DouniuRulesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DouniuRulesTests.swift; sourceTree = "<group>"; };
+		D00D00000000000000000003 /* DouniuSessionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DouniuSessionTests.swift; sourceTree = "<group>"; };
 		FA0000000000000000000001 /* ScoreboardStyleV2ModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoreboardStyleV2ModelTests.swift; sourceTree = "<group>"; };
 		FA1000000000000000000001 /* RemodelFocusUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RemodelFocusUITests.swift; sourceTree = "<group>"; };
 		FA2000000000000000000001 /* ScoreboardStyleEditorControllerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoreboardStyleEditorControllerTests.swift; sourceTree = "<group>"; };
@@ -434,7 +460,18 @@
 				FEE320261003000000000001 /* FeedbackLanguageTests.swift */,
 				F70000000000000000000001 /* ScreenshotSaveCoordinatorTests.swift */,
 				F80000000000000000000001 /* AppAnalyticsTests.swift */,
+				BB0000000000000000000001 /* RecordShareTests.swift */,
 				F90000000000000000000001 /* LocalizationIntegrityTests.swift */,
+				AD2612210000000000000001 /* AccountDeletionRenewalTests.swift */,
+				4E030E252E28806DB70E3473 /* PingPongDoublesReceiverIndicatorTests.swift */,
+				C4E35B4174AC45A7C4DE6AC6 /* MatchEndBallSportsTests.swift */,
+				48AC09108AFF1E0BF233B823 /* MatchEndSimpleMultiTests.swift */,
+				0A8824B40730A85A3E87016E /* PoolDoublesRecordSupportTests.swift */,
+				360E7D68B185A0135FA3D63E /* MatchEndSessionTests.swift */,
+				74F33DDB8A45BA205F719ACA /* MatchEndCardsTests.swift */,
+				3CC429CF77F31C56406C0CE1 /* MatchEndBilliardsTests.swift */,
+				D00D00000000000000000001 /* DouniuRulesTests.swift */,
+				D00D00000000000000000003 /* DouniuSessionTests.swift */,
 				FF3000000000000000000001 /* OpenSourceLicensesTests.swift */,
 				AA1000000000000000000001 /* Support/LocalizationTestSupport.swift */,
 				FC1000000000000000000001 /* ScoreboardUsageHintTests.swift */,
@@ -475,10 +512,12 @@
 				DF4CE2EEF5E63287FE52FB39 /* GroupBilliardsUITests.swift */,
 				D670D0020000000000000001 /* DuoToolsWalkthroughUITests.swift */,
 				E20000000000000000000001 /* RecordRecapUITests.swift */,
+				BB0000000000000000000003 /* RecordShareFlowUITests.swift */,
 				BC2026102500000000000003 /* ParticipantIdentityUITests.swift */,
 				AAF62EF83E413A0609FABE6B /* MainFlowUITests.swift */,
 				FA1000000000000000000001 /* RemodelFocusUITests.swift */,
 				F10000000000000000000001 /* FullAppScreenshotUITests.swift */,
+				F100000000000000000000A1 /* QA37AGroupAUITests.swift */,
 				F10000000000000000000003 /* UITestScreenshotStore.swift */,
 				FB2000000000000000000001 /* Support/UITestLocale.swift */,
 				FB3000000000000000000001 /* ZhHantSmokeUITests.swift */,
@@ -831,10 +870,12 @@
 				0F42FD18EEB118C9F7272AB9 /* GroupBilliardsUITests.swift in Sources */,
 				D670D0020000000000000002 /* DuoToolsWalkthroughUITests.swift in Sources */,
 				E20000000000000000000002 /* RecordRecapUITests.swift in Sources */,
+				BB0000000000000000000004 /* RecordShareFlowUITests.swift in Sources */,
 				BC2026102500000000000004 /* ParticipantIdentityUITests.swift in Sources */,
 				A9C0600ED82342CDBF1AAF6E /* MainFlowUITests.swift in Sources */,
 				FA1000000000000000000002 /* RemodelFocusUITests.swift in Sources */,
 				F10000000000000000000002 /* FullAppScreenshotUITests.swift in Sources */,
+				F100000000000000000000A2 /* QA37AGroupAUITests.swift in Sources */,
 				F10000000000000000000004 /* UITestScreenshotStore.swift in Sources */,
 				FB2000000000000000000002 /* Support/UITestLocale.swift in Sources */,
 				FB3000000000000000000002 /* ZhHantSmokeUITests.swift in Sources */,
@@ -905,7 +946,18 @@
 				FEE320261003000000000002 /* FeedbackLanguageTests.swift in Sources */,
 				F70000000000000000000002 /* ScreenshotSaveCoordinatorTests.swift in Sources */,
 				F80000000000000000000002 /* AppAnalyticsTests.swift in Sources */,
+				BB0000000000000000000002 /* RecordShareTests.swift in Sources */,
 				F90000000000000000000002 /* LocalizationIntegrityTests.swift in Sources */,
+				AD2612210000000000000002 /* AccountDeletionRenewalTests.swift in Sources */,
+				96CA3A2268BD2F9CD762DEA7 /* PingPongDoublesReceiverIndicatorTests.swift in Sources */,
+				25958B7134B8D106C8BED610 /* MatchEndBallSportsTests.swift in Sources */,
+				A9B75F61A222C164B802F15E /* MatchEndSimpleMultiTests.swift in Sources */,
+				EF17DB54426709C48D686418 /* PoolDoublesRecordSupportTests.swift in Sources */,
+				36E7FE2D7B8C2EBB29EC072E /* MatchEndSessionTests.swift in Sources */,
+				CDBEA5DAB6A4BD9E4FE4BD27 /* MatchEndCardsTests.swift in Sources */,
+				A78D209F6CDF2245B7747C68 /* MatchEndBilliardsTests.swift in Sources */,
+				D00D00000000000000000002 /* DouniuRulesTests.swift in Sources */,
+				D00D00000000000000000004 /* DouniuSessionTests.swift in Sources */,
 				FF3000000000000000000002 /* OpenSourceLicensesTests.swift in Sources */,
 				AA1000000000000000000002 /* Support/LocalizationTestSupport.swift in Sources */,
 				FC1000000000000000000002 /* ScoreboardUsageHintTests.swift in Sources */,
@@ -1129,7 +1181,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = jifen/Config/JifenDebug.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 100;
+				CURRENT_PROJECT_VERSION = 103;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = X9VDZZL3C3;
 				ENABLE_APP_SANDBOX = YES;
@@ -1157,7 +1209,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.7;
-				MARKETING_VERSION = 3.6;
+				MARKETING_VERSION = 3.6.1;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -1188,7 +1240,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = jifen/Config/JifenAppStore.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 100;
+				CURRENT_PROJECT_VERSION = 103;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = X9VDZZL3C3;
 				ENABLE_APP_SANDBOX = YES;
@@ -1216,7 +1268,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.7;
-				MARKETING_VERSION = 3.6;
+				MARKETING_VERSION = 3.6.1;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -1245,7 +1297,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 100;
+				CURRENT_PROJECT_VERSION = 103;
 				DEVELOPMENT_TEAM = X9VDZZL3C3;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1257,7 +1309,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 3.6;
+				MARKETING_VERSION = 3.6.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.douhua.jifen.ios.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -1279,7 +1331,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 100;
+				CURRENT_PROJECT_VERSION = 103;
 				DEVELOPMENT_TEAM = X9VDZZL3C3;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1291,7 +1343,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 3.6;
+				MARKETING_VERSION = 3.6.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.douhua.jifen.ios.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;

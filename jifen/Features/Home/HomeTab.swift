@@ -866,6 +866,9 @@ struct HomeTab: View {
                 let entries = try await repository.liveEntries()
                 guard resumeLoadGeneration == generation, recordIdentity.state.activeLibraryId == libraryId, !Task.isCancelled else { return }
                 let visibleEntries = entries.filter { entry in
+                    // 「保存进度并退出」的草稿不在首页显示，也不参与候选排序；
+                    // 记录页仍从 ResumeDraftRecordLoader 展示并可续赛。
+                    guard entry.hiddenFromHome != true else { return false }
                     let key = PersonalRecordAccessPolicy.resumeRecordKey(entry.sessionId)
                     try? recordIdentity.registerLegacyResumeIfNeeded(recordKey: key, expectedLibraryId: libraryId)
                     return PersonalRecordAccessPolicy.allowsNativeRecord(key)
@@ -882,6 +885,7 @@ struct HomeTab: View {
                     let reloaded = try await repository.liveEntries()
                     guard resumeLoadGeneration == generation, recordIdentity.state.activeLibraryId == libraryId, !Task.isCancelled else { return }
                     let retriedEntries = reloaded.filter { entry in
+                        guard entry.hiddenFromHome != true else { return false }
                         let key = PersonalRecordAccessPolicy.resumeRecordKey(entry.sessionId)
                         try? recordIdentity.registerLegacyResumeIfNeeded(recordKey: key, expectedLibraryId: libraryId)
                         return PersonalRecordAccessPolicy.allowsNativeRecord(key)
@@ -953,6 +957,7 @@ struct HomeTab: View {
         _ summary: UnfinishedGameSummary,
         now: Date = Date()
     ) -> Bool {
+        if summary.hiddenFromHome { return false }
         guard case .resume = summary.source else { return true }
         return HomeUnfinishedRules.isShownOnHome(
             recordID: summary.recordIdentifier,

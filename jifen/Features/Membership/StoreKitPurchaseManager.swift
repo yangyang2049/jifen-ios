@@ -126,16 +126,12 @@ final class PurchaseTransactionGate {
 final class StoreKitPurchaseManager: PurchaseProviding {
     static let shared = StoreKitPurchaseManager()
 
-    // App Store Connect 实际创建的内购商品：终身会员（非消耗型）+
-    // 包月/包年（自动续订订阅，"iscoreboard" 订阅组）。
     static let monthlyProductID = "iscoreboard_monthly_vip"
-    static let yearlyProductID = "iscoreboard_yearly_vip"
     static let lifetimeProductID = "iscoreboard_lifetime_vip"
-    static let productIDs = [
-        monthlyProductID,
-        yearlyProductID,
-        lifetimeProductID
-    ]
+    static let productIDs = [monthlyProductID, lifetimeProductID]
+
+    // 年卡停售后仍需识别未过期交易、恢复购买和补验。
+    static let entitlementProductIDs = Set(productIDs + ["iscoreboard_yearly_vip"])
 
     private(set) var products: [Product] = []
     private(set) var productStorefront: String?
@@ -157,6 +153,8 @@ final class StoreKitPurchaseManager: PurchaseProviding {
     }
     /// 本地权益到期时间；nil 表示永久有效（终身买断）。
     private(set) var localEntitlementExpirationDate: Date?
+    /// 本机 Apple ID 当前权益的续费事实（月卡 / 旧年卡 / 终身 / 已取消 / 未知），供注销页只读展示。
+    private(set) var localRenewalFacts = LocalStoreRenewalFacts()
 
     private let client: APIClient
     private let tokenStore: AuthTokenStore
@@ -221,6 +219,10 @@ final class StoreKitPurchaseManager: PurchaseProviding {
     }
 
     func purchase(_ quote: Product, quotedStorefront: String?) async {
+        guard Self.productIDs.contains(quote.id) else {
+            fail(NSLocalizedString("membership_load_empty", value: "暂时无法购买，请稍后再试", comment: ""))
+            return
+        }
         // Never replace an expired promotion or a cached paywall price with a different charge.
         let account = SessionStore.shared.user?.id
         state = .purchasing(quote.id)
@@ -394,12 +396,13 @@ final class StoreKitPurchaseManager: PurchaseProviding {
     /// 从 StoreKit currentEntitlements 重算未登录状态下的本地会员权益。
     func refreshLocalEntitlement() async {
         var expirations: [Date?] = []
+        var renewalItems: [LocalStoreEntitlementItem] = []
         var latestAccessExpiration: Date?
         var needsStatusRetry = false
         let now = Date()
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result,
-                  Self.productIDs.contains(transaction.productID)
+                  Self.entitlementProductIDs.contains(transaction.productID)
             else { continue }
             // currentEntitlements itself is authoritative and also includes
             // subscriptions in billing grace period. Their transaction expiry
@@ -407,6 +410,11 @@ final class StoreKitPurchaseManager: PurchaseProviding {
             // applying any date-based cache guard.
             guard let expiration = transaction.expirationDate else {
                 expirations.append(nil)
+                renewalItems.append(LocalStoreEntitlementItem(
+                    productID: transaction.productID,
+                    accessExpiration: nil,
+                    autoRenew: nil
+                ))
                 continue
             }
             let accessExpiration = await effectiveAccessExpirationDate(
@@ -414,6 +422,12 @@ final class StoreKitPurchaseManager: PurchaseProviding {
                 transactionExpiration: expiration
             )
             expirations.append(accessExpiration)
+            let autoRenewState = await localAutoRenewState(for: transaction)
+            renewalItems.append(LocalStoreEntitlementItem(
+                productID: transaction.productID,
+                accessExpiration: accessExpiration,
+                autoRenew: autoRenewState
+            ))
             if accessExpiration > now {
                 if latestAccessExpiration == nil || accessExpiration > latestAccessExpiration! {
                     latestAccessExpiration = accessExpiration
@@ -429,6 +443,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
         let permanent = snapshot.isActive && snapshot.expirationDate == nil
         hasLocalEntitlementSnapshot = snapshot.isActive
         localEntitlementExpirationDate = snapshot.expirationDate
+        localRenewalFacts = LocalStoreRenewalFacts.combine(renewalItems, now: now)
         localEntitlementAccessExpirationDate = (permanent || needsStatusRetry)
             ? nil
             : latestAccessExpiration
@@ -453,6 +468,15 @@ final class StoreKitPurchaseManager: PurchaseProviding {
         )
     }
 
+    /// StoreKit 2 `renewalInfo.willAutoRenew`：仅返回明确布尔值，读取失败为 nil（未知）。
+    private func localAutoRenewState(for transaction: Transaction) async -> Bool? {
+        guard let status = await transaction.subscriptionStatus,
+              case .verified(let renewalInfo) = status.renewalInfo
+        else { return nil }
+        if status.state == .revoked { return false }
+        return renewalInfo.willAutoRenew
+    }
+
     private func scheduleEntitlementRefresh(at expirationDate: Date?) {
         entitlementExpirationTask?.cancel()
         entitlementExpirationTask = nil
@@ -469,6 +493,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
             // Revoke the cached snapshot before asking StoreKit again, so even
             // a delayed StoreKit sequence cannot expose expired UI state.
             self.hasLocalEntitlementSnapshot = false
+            self.localRenewalFacts = LocalStoreRenewalFacts()
             await self.refreshLocalEntitlement()
         }
     }
@@ -483,7 +508,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
             if SessionStore.shared.isAuthenticated {
                 for await result in Transaction.currentEntitlements {
                     guard case .verified(let transaction) = result,
-                          Self.productIDs.contains(transaction.productID)
+                          Self.entitlementProductIDs.contains(transaction.productID)
                     else { continue }
                     try await acknowledgeAndFinish(
                         transaction,
@@ -496,7 +521,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
                 // Transaction.unfinished，但仍需保存其 JWS，供登录后关联业务账号。
                 for await result in Transaction.currentEntitlements {
                     guard case .verified(let transaction) = result,
-                          Self.productIDs.contains(transaction.productID)
+                          Self.entitlementProductIDs.contains(transaction.productID)
                     else { continue }
                     try await storePendingJWS(result.jwsRepresentation)
                     // 对仍未 finish 的有效交易也及时结束；对已结束交易重复调用是幂等的。
@@ -580,7 +605,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
         var didProcess = false
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result,
-                  Self.productIDs.contains(transaction.productID)
+                  Self.entitlementProductIDs.contains(transaction.productID)
             else { continue }
             do {
                 try await acknowledgeAndFinish(
@@ -603,7 +628,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
         _ transaction: Transaction,
         signedTransactionInfo: String
     ) async throws {
-        guard Self.productIDs.contains(transaction.productID) else { return }
+        guard Self.entitlementProductIDs.contains(transaction.productID) else { return }
         try await transactionGate.perform(transactionID: transaction.id) { [self] in
             try await performAcknowledgement(
                 transaction,
@@ -657,7 +682,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
         // persisted, so retry from currentEntitlements rather than unfinished.
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result,
-                  Self.productIDs.contains(transaction.productID)
+                  Self.entitlementProductIDs.contains(transaction.productID)
             else { continue }
             do {
                 try await acknowledgeAndFinish(
@@ -695,7 +720,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
         var attempted = Set<String>()
         for await result in Transaction.unfinished {
             guard case .verified(let transaction) = result,
-                  Self.productIDs.contains(transaction.productID)
+                  Self.entitlementProductIDs.contains(transaction.productID)
             else { continue }
             let value = result.jwsRepresentation
             guard remaining.contains(value) else { continue }
@@ -724,7 +749,7 @@ final class StoreKitPurchaseManager: PurchaseProviding {
         // StoreKit source for those transactions, including lifetime access.
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result,
-                  Self.productIDs.contains(transaction.productID)
+                  Self.entitlementProductIDs.contains(transaction.productID)
             else { continue }
             let value = result.jwsRepresentation
             guard attempted.insert(value).inserted else { continue }

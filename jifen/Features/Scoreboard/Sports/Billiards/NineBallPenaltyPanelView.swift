@@ -16,6 +16,7 @@ enum NineBallPenaltyAmountPolicy {
 struct NineBallPenaltyPanelView: View {
     enum Kind: Hashable {
         case black
+        case gold
         case normal
         case custom
         case saved(Int)
@@ -33,6 +34,8 @@ struct NineBallPenaltyPanelView: View {
     let foul: Int
     let playerCount: Int
     let shot: Bool
+    let allowRackEnd: Bool
+    let roomPenalty: Bool
     @State private var joinPrevious: Bool
     @State private var endRack = true
     private struct Draft {
@@ -44,13 +47,15 @@ struct NineBallPenaltyPanelView: View {
     }
     @State private var previous: Draft?
     private var gold: Bool {
-        shot && state.canBlackGold(player: player, join: joinPrevious)
+        kind == .gold || (shot && state.canBlackGold(player: player, join: joinPrevious))
     }
     private var specialAvailable: Bool {
         gold || (canBlack && (!shot || state.table?.shots == (joinPrevious ? 1 : 0)))
     }
     private var specialTitle: String { gold ? NineBallPenaltyStrings.gold : NineBallPenaltyStrings.black }
-    private var ends: Bool { shot && kind == .black && endRack }
+    private var isSpecial: Bool { kind == .black || kind == .gold }
+    private var canEndRack: Bool { allowRackEnd && (shot || roomPenalty) && isSpecial }
+    private var ends: Bool { canEndRack && endRack }
     private var needsBall: Bool { kind == .reason("npen_reason_offtable") && balls.isEmpty }
     private var canApply: Bool { !needsBall && !amountText.isEmpty && preview.accepted }
     let onApply: (Int, NineBallPenaltyReceiver, Bool, String, [Int], Bool, Bool, Bool) -> Bool
@@ -78,6 +83,8 @@ struct NineBallPenaltyPanelView: View {
         normalWin: Int,
         foul: Int,
         shot: Bool = false,
+        allowRackEnd: Bool = true,
+        roomPenalty: Bool = false,
         joinPrevious: Bool = false,
         initialBalls: [Int] = [],
         editingWhite: Bool = false,
@@ -96,6 +103,8 @@ struct NineBallPenaltyPanelView: View {
         self.foul = foul
         self.playerCount = state.playerCount
         self.shot = shot
+        self.roomPenalty = roomPenalty
+        self.allowRackEnd = allowRackEnd && !classic
         _joinPrevious = State(initialValue: joinPrevious)
         self.onApply = onApply
         self.onClose = onClose
@@ -126,7 +135,7 @@ struct NineBallPenaltyPanelView: View {
 
     private var name: String {
         switch kind {
-        case .black: specialTitle
+        case .black, .gold: specialTitle
         case .normal: NineBallPenaltyStrings.normal
         case .custom: label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? NineBallPenaltyStrings.title : label.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -211,7 +220,7 @@ struct NineBallPenaltyPanelView: View {
         kind = next
         message = nil
         switch next {
-        case .black:
+        case .black, .gold:
             label = ""
             reasonLabel = ""
             if shot && !balls.contains(9) { balls.append(9) }
@@ -312,7 +321,7 @@ struct NineBallPenaltyPanelView: View {
         if ends {
             return String(format: nineBallText("nine_shot_log_next_breaker", "Next break: %@"), playerName(next))
         }
-        return kind == .black || balls.contains(9) ? "\(NineBallPenaltyStrings.spot) · \(base)" : base
+        return isSpecial || balls.contains(9) ? "\(NineBallPenaltyStrings.spot) · \(base)" : base
     }
 
     private func chip(_ id: Kind, title: String) -> some View {
@@ -370,6 +379,7 @@ struct NineBallPenaltyPanelView: View {
     private func idIdentifier(_ id: Kind) -> String {
         switch id {
         case .black: "black"
+        case .gold: "gold"
         case .normal: "normal"
         case .custom: "custom"
         case .saved(let index): "saved_\(index)"
@@ -413,7 +423,7 @@ struct NineBallPenaltyPanelView: View {
         } else {
             customItem = nil
         }
-        guard onApply(amount, target, kind == .black && !gold, name, balls, kind == .black && gold, ends, joinPrevious) else {
+        guard onApply(amount, target, kind == .black && !gold, name, balls, isSpecial && gold, ends, joinPrevious) else {
             message = NineBallPenaltyStrings.invalid
             return
         }
@@ -435,7 +445,10 @@ struct NineBallPenaltyPanelView: View {
     private var roomChipsSection: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                if specialAvailable { chip(.black, title: specialTitle) }
+                if canBlack { chip(.black, title: NineBallPenaltyStrings.black) }
+                if roomPenalty && !classic && !state.isTournament && rules.blackGold {
+                    chip(.gold, title: NineBallPenaltyStrings.gold)
+                }
                 chip(.custom, title: NineBallPenaltyStrings.custom)
                 ForEach(displayedSaved, id: \.index) { entry in
                     savedChip(entry.index, entry.item)
@@ -609,7 +622,7 @@ struct NineBallPenaltyPanelView: View {
 
     @ViewBuilder
     private var valuesSection: some View {
-        if shot && kind == .black {
+        if canEndRack {
             Toggle(specialTitle + " · " + nineBallText("npen_end_rack", "End rack after penalty"), isOn: $endRack)
                 .font(.system(size: 14, weight: .medium)).foregroundStyle(Color(hex: "FFE08A"))
                 .tint(Theme.primary).accessibilityIdentifier("nine_ball_penalty_end_rack")

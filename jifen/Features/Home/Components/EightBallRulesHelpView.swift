@@ -14,7 +14,7 @@ struct EightBallRulesHelpView: View {
 
     private var sections: [String] {
         if raceOnly { return ["race"] }
-        let all = ["race", "rotation", "three"]
+        let all = ["race", "rotation", "three", "doubles"]
         return [mode] + all.filter { $0 != mode }
     }
 
@@ -56,9 +56,25 @@ struct EightBallRulesHelpView: View {
             raceGuide
         case "rotation":
             rotationGuide
+        case "doubles":
+            doublesGuide
         default:
             threeGuide
         }
+    }
+
+    // MARK: - 黑八 2V2
+
+    private var doublesGuide: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            heading(text("pair_title", "2V2"))
+            paragraph(text("pair_guide", "一人一杆，进球后换队友。一人一轮，进球后继续击球。两种玩法未进都换队，球权回来时由队友接打。"))
+            subtitle(text("pair_rule", "双打规则"))
+            paragraph(text("pair_help", "开球进球不定组，下一次合法进球时选全色或花色。开球犯规通常给对方线后自由球。打黑八前请确认已清完本组。"))
+            paragraph(text("pair_call_black_hint", "开启后，清完本方花色球，在击打黑八前先指定袋口。黑八入袋时需确认是否打进指定袋，进错袋本局判负。"))
+            paragraph(text("pair_tips", "黄色标出持杆人。点比分记进球，下滑记未进换手。可在右下角菜单撤销或更正持杆人。"))
+        }
+        .accessibilityIdentifier("pool_help_doubles")
     }
 
     // MARK: - 抢局
@@ -125,7 +141,7 @@ struct EightBallRulesHelpView: View {
 
     private var threeGuide: some View {
         VStack(alignment: .leading, spacing: 12) {
-            heading(text("trio_mode_title", "三人特色"))
+            heading(text("trio_mode_title", "三人"))
             if five {
                 fiveGuide
                 Divider()
@@ -173,8 +189,8 @@ struct EightBallRulesHelpView: View {
             rule(text("pool_help_penalty", "扣分"), text(
                 deductMiss ? "pool_help_miss_cost" : "pool_help_miss_free",
                 deductMiss
-                    ? "未进扣 1 分。普通犯规和自由球都可选不扣分或扣 1 分，分别记住上次选择。"
-                    : "未进不扣分。普通犯规和自由球都可选不扣分或扣 1 分，分别记住上次选择。"
+                    ? "未进球扣 1 分。普通犯规和自由球都可选不扣分、扣 1 分或扣 2 分，分别记住上次选择。"
+                    : "未进球不扣分。普通犯规和自由球都可选不扣分、扣 1 分或扣 2 分，分别记住上次选择。"
             ))
             rule(text("trio_black", "黑八"), text(
                 "pool_help_black",

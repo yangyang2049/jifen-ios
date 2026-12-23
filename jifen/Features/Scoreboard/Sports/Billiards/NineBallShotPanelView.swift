@@ -98,6 +98,11 @@ extension DetailedScoreAction {
         NineBallActionPayload.ints(nineBallPayload["chasePlayerDeltas"])
     }
 
+    /// C+ 让杆翻倍结算标记（旧记录缺字段按 false）。
+    var nineBallHandoffDoubled: Bool {
+        nineBallPayload["chaseHandoffDoubled"] as? Bool == true
+    }
+
     var nineBallJoinedPotObject: [String: Any]? {
         nineBallPayload["chaseJoinedPot"] as? [String: Any]
     }
@@ -530,6 +535,20 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.55)
+                    if turn && state.hasPendingHandoff(for: index) {
+                        Text("×2")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(Color(hex: "F5C451"))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .stroke(Color(hex: "F5C451").opacity(0.85), lineWidth: 1)
+                            )
+                            .fixedSize()
+                            .accessibilityLabel(nineBallText("nine_ball_handoff_double_enabled", "让杆翻倍"))
+                            .accessibilityIdentifier("nine_ball_handoff_badge_\(index)")
+                    }
                 }
                 .frame(height: 34)
                 Text("\(state.playerPoints[index])")
@@ -601,9 +620,10 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
                 let deltas = action.nineBallDeltas ?? []
                 let points = deltas.indices.contains(winnerIndex)
                     ? deltas[winnerIndex] : (action.scoreChange ?? 0)
+                let doubledSuffix = action.nineBallHandoffDoubled ? " · ×2" : ""
                 VStack(spacing: 5) {
                     if landscape { Spacer(minLength: 0) }
-                    Text("\(winner) · \(kind) \(signed(points))")
+                    Text("\(winner) · \(kind) \(signed(points))\(doubledSuffix)")
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(points < 0 ? foulForeground : mint)
                         .lineLimit(1)
@@ -1190,7 +1210,8 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             confirmationKindOptions(confirmation)
-            if playerCount > 2 {
+            // The handoff formula already identifies the only payer and total.
+            if playerCount > 2 && shotHandoffDoubleInfo(result) == nil {
                 paymentBlock(confirmation, result: result)
                     .padding(.top, 4)
             }
@@ -1305,16 +1326,14 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
     }
 
     private func winPoints(_ kind: NineBallShotKind) -> Int {
-        let base: Int
+        let chaseKind: NineBallChaseKind
         switch kind {
-        case .bigGold: base = state.config.bigGold
-        case .smallGold: base = state.config.smallGold
-        case .goldenNine: base = state.config.goldenNine
-        default: base = state.config.normalWin
+        case .bigGold: chaseKind = .bigGold
+        case .smallGold: chaseKind = .smallGold
+        case .goldenNine: chaseKind = .goldenNine
+        default: chaseKind = .normalWin
         }
-        let allPay = kind == .bigGold || kind == .goldenNine
-            || (kind == .smallGold && state.config.smallGoldAllPay)
-        return base * (allPay ? max(1, playerCount - 1) : 1)
+        return state.previewWinPoints(player: player, kind: chaseKind)
     }
 
     @ViewBuilder

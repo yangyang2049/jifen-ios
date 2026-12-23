@@ -223,8 +223,27 @@ struct ThreePoolNumberPopup: View {
     let title: String
     let options: [Int]
     let prefix: String
+    var multiple: Bool = true
     let onCancel: () -> Void
-    let onPick: (Int) -> Void
+    let onConfirm: ([Int]) -> Void
+    @State private var selected: [Int] = []
+
+    private func toggle(_ value: Int) {
+        if !multiple {
+            selected = selected.contains(value) ? [] : [value]
+            return
+        }
+        if selected.contains(value) {
+            selected.removeAll { $0 == value }
+        } else {
+            selected.append(value)
+        }
+    }
+
+    private func confirm() {
+        guard !selected.isEmpty else { return }
+        onConfirm(selected)
+    }
 
     var body: some View {
         ThreePoolPopupBackdrop(onTapOutside: onCancel, maxWidth: 340) {
@@ -244,18 +263,23 @@ struct ThreePoolNumberPopup: View {
                 .frame(maxWidth: .infinity)
                 HStack(spacing: 6) {
                     ForEach(options, id: \.self) { value in
-                        Button { onPick(value) } label: {
-                            ThreePoolNumberBall(value: value, diameter: 52, prefix: prefix)
+                        Button { toggle(value) } label: {
+                            ThreePoolNumberBall(value: value, diameter: 52, selected: selected.contains(value), prefix: prefix)
                                 .allowsHitTesting(false)
                                 .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("\(prefix)_\(value)")
+                        .accessibilityAddTraits(selected.contains(value) ? .isSelected : [])
                     }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
-                ThreePoolPopupButton(label: poolText("cancel", "取消"), action: onCancel)
+                HStack(spacing: 10) {
+                    ThreePoolPopupButton(label: poolText("cancel", "取消"), id: "trio_cancel", action: onCancel)
+                    ThreePoolPopupButton(label: poolText("confirm", "确认"), primary: true,
+                                         enabled: !selected.isEmpty, id: "trio_confirm_pick", action: confirm)
+                }
             }
         }
     }
@@ -388,8 +412,8 @@ private struct ThreePoolFoulTypeCard: View {
 }
 
 private struct ThreePoolFoulDeductBar: View {
-    let deducted: Bool
-    let onSelect: (Bool) -> Void
+    let deducted: Int
+    let onSelect: (Int) -> Void
 
     var body: some View {
         HStack(spacing: 10) {
@@ -399,8 +423,9 @@ private struct ThreePoolFoulDeductBar: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             HStack(spacing: 2) {
-                segment(poolText("trio_foul_zero", "不扣分"), selected: !deducted, id: "trio_foul_zero") { onSelect(false) }
-                segment(poolText("trio_foul_one", "扣 1 分"), selected: deducted, id: "trio_foul_one") { onSelect(true) }
+                segment(poolText("trio_foul_zero", "不扣分"), selected: deducted == 0, id: "trio_foul_zero") { onSelect(0) }
+                segment(poolText("trio_foul_one", "扣 1 分"), selected: deducted == 1, id: "trio_foul_one") { onSelect(1) }
+                segment(poolText("trio_foul_two", "扣 2 分"), selected: deducted == 2, id: "trio_foul_two") { onSelect(2) }
             }
             .padding(2)
             .background(ThreePoolPalette.surface)
@@ -420,12 +445,12 @@ private struct ThreePoolFoulDeductBar: View {
         } label: {
             Text(title)
                 .font(.system(size: 13, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? ThreePoolPalette.green : Color(hex: "AEAEB2"))
+                .foregroundStyle(selected ? Color.white : Color(hex: "AEAEB2"))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 6)
                 .frame(height: 28)
-                .background(selected ? ThreePoolPalette.selectionFill : Color.clear)
+                .background(selected ? ThreePoolPalette.green : Color.clear)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -443,17 +468,17 @@ struct ThreePoolFoulPopup: View {
     let active: Int
     let isFive: Bool
     let hint: String
-    let initialDeductFoul: Bool
-    let initialDeductFreeBall: Bool
+    let initialDeductFoul: Int
+    let initialDeductFreeBall: Int
     let onCancel: () -> Void
-    let onConfirm: (_ deduct: Bool, _ freeSuit: Int?) -> Void
+    let onConfirm: (_ deduct: Int, _ freeSuit: Int?) -> Void
 
     @State private var freeBall = false
     @State private var suit: Int = -1
-    @State private var localDeductFoul: Bool
-    @State private var localDeductFreeBall: Bool
+    @State private var localDeductFoul: Int
+    @State private var localDeductFreeBall: Int
 
-    init(names: [String], active: Int, isFive: Bool, hint: String, initialDeductFoul: Bool, initialDeductFreeBall: Bool, onCancel: @escaping () -> Void, onConfirm: @escaping (Bool, Int?) -> Void) {
+    init(names: [String], active: Int, isFive: Bool, hint: String, initialDeductFoul: Int, initialDeductFreeBall: Int, onCancel: @escaping () -> Void, onConfirm: @escaping (Int, Int?) -> Void) {
         self.names = names
         self.active = active
         self.isFive = isFive
@@ -467,7 +492,7 @@ struct ThreePoolFoulPopup: View {
     }
 
     private var nextSeat: Int { (active + 1) % 3 }
-    private var deducted: Bool { freeBall ? localDeductFreeBall : localDeductFoul }
+    private var deducted: Int { freeBall ? localDeductFreeBall : localDeductFoul }
 
     var body: some View {
         ThreePoolPopupBackdrop(onTapOutside: onCancel) {
@@ -556,7 +581,7 @@ struct ThreePoolFoulPopup: View {
         }
     }
 
-    private func selectDeduction(_ value: Bool) {
+    private func selectDeduction(_ value: Int) {
         if freeBall {
             localDeductFreeBall = value
         } else {

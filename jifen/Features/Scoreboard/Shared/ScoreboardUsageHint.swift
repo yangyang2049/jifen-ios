@@ -97,6 +97,8 @@ struct ScoreboardUsageHintDescriptor: Equatable, Hashable, Identifiable {
         case .football5v5: "scoreboard_usage_hint_football_5v5"
         case .basketball: "scoreboard_usage_hint_basketball"
         case .basketballTraining: "scoreboard_usage_hint_basketball_training"
+        case .footballShootingTraining: "scoreboard_usage_hint_football_shooting_training"
+        case .douniu: "scoreboard_usage_hint_douniu"
         case .threeBasketball: "scoreboard_usage_hint_three_basketball"
         case .volleyball: "scoreboard_usage_hint_volleyball"
         case .airVolleyball: "scoreboard_usage_hint_air_volleyball"
@@ -139,7 +141,7 @@ struct ScoreboardUsageHintDescriptor: Equatable, Hashable, Identifiable {
     var hintLineLocalizationKeys: [String] {
         var keys = [localizationKey]
         // These boards have action panels rather than tap-to-increment score areas.
-        if poolGuide != nil || [.nineBall, .snooker, .basketballTraining].contains(gameType) { return keys }
+        if poolGuide != nil || [.nineBall, .snooker, .basketballTraining, .footballShootingTraining, .douniu].contains(gameType) { return keys }
         let preferences = PreferencesManager.shared
         if preferences.scoreboardDoubleTapSubtractEnabled,
            ScoreboardUsageHintHelper.supportsDoubleTapSubtract(gameType) {

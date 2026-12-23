@@ -416,6 +416,17 @@ final class LocalizationIntegrityTests: XCTestCase {
         }
     }
 
+    func testMembershipHintHasOneInlineSignInAction() throws {
+        for locale in LocalizationTestSupport.promotedLocales {
+            let strings = try LocalizationTestSupport.valuesByKey(relativePath: LocalizationTestSupport.localizablePaths[locale]!)
+            let hint = try XCTUnwrap(strings["vip_optional_sign_in_hint"])
+            let text = try AttributedString(markdown: hint, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+            let actions = text.runs.filter { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true }
+            XCTAssertEqual(actions.count, 1, locale)
+            XCTAssertEqual(String(text.characters), hint.replacingOccurrences(of: "**", with: ""), locale)
+        }
+    }
+
     func testMembershipAgreementFragmentsKeepWordBoundaries() throws {
         // These links are concatenated directly in MembershipView. Chinese,
         // Japanese and Thai do not require spaces between the linked phrases;

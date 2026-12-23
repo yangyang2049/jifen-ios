@@ -63,6 +63,8 @@ struct ShengjiScoreboardView: View {
     @State private var scoreboardEditing = false
     @State private var showGameOverDialog = false
     @State private var showPersistenceError = false
+    @State private var showMatchEndDialog = false
+    @State private var suppressExitSnapshot = false
     @State private var completedRounds: [CardRound] = []
     @State private var pendingPassWinner: MatchSide?
     @State private var showSeriesRoundDialog = false
@@ -161,6 +163,15 @@ struct ShengjiScoreboardView: View {
         .fullScreenCover(isPresented: $showFinishedRecordDetail) {
             finishedRecordDetailPage
         }
+        .matchEndDialog(
+            isPresented: $showMatchEndDialog,
+            kind: matchEndKind,
+            hasProgress: matchEndHasProgress,
+            canPause: !matchEndLinkedLocked,
+            canDiscard: !matchEndLinkedLocked,
+            message: matchEndLinkedLocked ? NSLocalizedString("match_end_linked", comment: "") : nil,
+            onChoice: handleMatchEndChoice
+        )
         .registerParticipantSetupOnAppear(recordID: recordID, selections: registersParticipantOwner ? [:] : nil)
         .onAppear {
             onSetupConsumed?()
@@ -190,7 +201,7 @@ struct ShengjiScoreboardView: View {
         .onChange(of: matchClockSession?.isVisible) { _, _ in _ = saveRecord() }
         .onDisappear {
             if room == nil { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
-            saveRecord()
+            if !suppressExitSnapshot { saveRecord() }
         }
         .alert(
             NSLocalizedString("common_places_save_failed", value: "保存失败", comment: ""),
@@ -251,6 +262,7 @@ struct ShengjiScoreboardView: View {
                     leftScoreText: leftScoreText,
                     rightScoreText: rightScoreText,
                     winnerIndices: winnerIndices,
+                    shareRecordId: recordID,
                     onNewGame: {
                         startNewMatch()
                     },
@@ -685,9 +697,66 @@ struct ShengjiScoreboardView: View {
     private func finishMatch() {
         guard !seriesFinalized else { return }
         guard !state.finished else { return }
-        pendingPassWinner = nil
-        seriesDialogPassed = false
-        showSeriesRoundDialog = true
+        showMatchEndDialog = true
+    }
+
+    // MARK: - 统一结束比赛弹窗
+
+    private var matchEndLinkedLocked: Bool { room != nil }
+
+    private var matchEndKind: MatchEndKind {
+        matchEndLinkedLocked ? .referee : MatchEndSession.kind(for: .shengji)
+    }
+
+    private var matchEndHasProgress: Bool {
+        actionCount > 0 || !completedRounds.isEmpty || state.dealer != nil
+            || state.leftIndex != 0 || state.rightIndex != 0
+    }
+
+    private func handleMatchEndChoice(_ choice: MatchEndChoice) {
+        switch choice {
+        case .save:
+            // 既有系列赛结算：沿用局末确认弹窗，自然完赛路径不变。
+            pendingPassWinner = nil
+            seriesDialogPassed = false
+            showSeriesRoundDialog = true
+        case .pause:
+            pauseMatchAndExit()
+        case .discard:
+            discardMatchAndExit()
+        case .saveCompleted:
+            break
+        }
+    }
+
+    /// 保存进度并退出：先等待本板最新快照落盘并隐藏首页入口，再退出页面。
+    private func pauseMatchAndExit() {
+        guard saveRecord() else { return }
+        Task { @MainActor in
+            do {
+                guard let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else { return }
+                try await MatchEndSession.pause(sessionID: sessionID)
+                suppressExitSnapshot = true
+                exit()
+            } catch {
+                showPersistenceError = true
+            }
+        }
+    }
+
+    /// 结束并丢弃：停止快照写回并清除草稿，不生成正式记录。
+    private func discardMatchAndExit() {
+        suppressExitSnapshot = true
+        Task { @MainActor in
+            do {
+                guard let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else { return }
+                try await MatchEndSession.discard(sessionID: sessionID)
+                performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+            } catch {
+                suppressExitSnapshot = false
+                showPersistenceError = true
+            }
+        }
     }
     private func applyEdit(left: String, right: String, leftScore: String, rightScore: String) {
         guard room == nil else { return }
@@ -744,7 +813,7 @@ struct ShengjiScoreboardView: View {
         ))
     }
     private func exit() {
-        saveRecord()
+        if !suppressExitSnapshot { saveRecord() }
         performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
     }
     private func registerSync() {

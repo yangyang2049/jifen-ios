@@ -160,6 +160,10 @@ struct GameOverDialog: View {
     var newGameDisabled: Bool = false
     var statusTitle: String? = nil
     var gameLabel: String? = nil
+    /// 提前结束并保存：标题显示「提前结束」，结果区不标亮任何一方为胜者。
+    var endedEarly: Bool = false
+    /// 已保存记录标识；非训练项目传入后结算框直接分享战绩卡（与记录详情同图）。
+    var shareRecordId: String? = nil
 
     let onNewGame: () -> Void
     let onRecords: () -> Void
@@ -167,6 +171,15 @@ struct GameOverDialog: View {
     let onExit: () -> Void
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @StateObject private var shareController = RecordShareController()
+    @State private var shareImpression = RecordShareImpression()
+    @State private var shareErrorMessage: String?
+    @State private var shareAnchorRect: CGRect = .zero
+
+    /// 投篮与足球射门训练保留原分享入口，不突出、不引导、不计入新漏斗。
+    private var highlightsShare: Bool {
+        gameType != .basketballTraining && gameType != .footballShootingTraining
+    }
 
     private let dialogBackground = Theme.scoreboardDialogSurface
     private let cardBackground = Theme.scoreboardDialogControl
@@ -192,7 +205,7 @@ struct GameOverDialog: View {
     }
 
     private var isDraw: Bool {
-        resolvedWinnerIndices.isEmpty && hasComparableResult
+        !endedEarly && resolvedWinnerIndices.isEmpty && hasComparableResult
     }
 
     private var hasComparableResult: Bool {
@@ -202,7 +215,8 @@ struct GameOverDialog: View {
     }
 
     private var resolvedWinnerIndices: Set<Int> {
-        GameOverWinnerResolver.indices(
+        if endedEarly { return [] }
+        return GameOverWinnerResolver.indices(
             explicit: winnerIndices,
             multiScores: multiNames.count == multiScores.count ? multiScores : [],
             leftScore: resolvedLeftScore,
@@ -246,9 +260,11 @@ struct GameOverDialog: View {
 
             ZStack(alignment: .topTrailing) {
                 VStack(spacing: 0) {
-                    Text(statusTitle ?? (isDraw
-                         ? NSLocalizedString("game_over_draw", value: "比赛平局", comment: "")
-                         : NSLocalizedString("game_over_title", value: "比赛结束", comment: "")))
+                    Text(statusTitle ?? (endedEarly
+                         ? NSLocalizedString("match_end_early_label", value: "提前结束", comment: "")
+                         : (isDraw
+                            ? NSLocalizedString("game_over_draw", value: "比赛平局", comment: "")
+                            : NSLocalizedString("game_over_title", value: "比赛结束", comment: ""))))
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(primaryText)
                         .padding(.top, usesTabletSpacing ? 28 : 16)
@@ -288,20 +304,24 @@ struct GameOverDialog: View {
 
                         HStack(spacing: usesTabletSpacing ? 12 : 8) {
                             secondaryButton(
-                                title: NSLocalizedString("game_over_records", value: "查看记录", comment: ""),
+                                title: RecordShareStrings.recordsButtonTitle(highlightedShare: highlightsShare),
                                 identifier: "game_over_action_records",
                                 action: trackRecords
                             )
-                            secondaryButton(
-                                title: NSLocalizedString("share", value: "分享", comment: ""),
-                                identifier: "game_over_action_share",
-                                action: trackShare
-                            )
+                            shareButton
                             secondaryButton(
                                 title: NSLocalizedString("exit", value: "退出", comment: ""),
                                 identifier: "game_over_action_exit",
                                 action: trackExit
                             )
+                        }
+                        if let shareErrorMessage {
+                            Text(shareErrorMessage)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(Color(hex: "FF6961"))
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: .infinity)
+                                .accessibilityIdentifier("game_over_share_error")
                         }
                     }
                     .padding(.horizontal, usesTabletSpacing ? 28 : 20)
@@ -321,6 +341,7 @@ struct GameOverDialog: View {
     }
 
     private func trackNewGame() {
+        shareErrorMessage = nil
         AppAnalytics.track(.scoreboardAction, parameters: [
             .gameType: .string(gameType.analyticsIdentifier),
             .actionName: .string("play_again"),
@@ -345,7 +366,80 @@ struct GameOverDialog: View {
             .actionName: .string("share"),
             .result: .string(AnalyticsResult.requested.rawValue)
         ])
-        onShare()
+        handleShare()
+    }
+
+    private func handleShare() {
+        guard !shareController.isSharing else { return }
+        shareErrorMessage = nil
+        guard highlightsShare else {
+            // 投篮训练、足球射门训练保留原分享入口，不突出、不计入新漏斗。
+            onShare()
+            return
+        }
+        // 记录 ID 为空或记录尚未落盘时由 controller 返回 record_not_ready 并提示重试。
+        shareController.share(
+            recordID: shareRecordId,
+            gameType: gameType,
+            source: .gameOver,
+            anchorRect: shareAnchorRect
+        ) { outcome, message in
+            if outcome == .failed || outcome == .recordNotReady {
+                shareErrorMessage = message
+            }
+        }
+    }
+
+    private var shareButton: some View {
+        Button(action: trackShare) {
+            Group {
+                if shareController.isSharing {
+                    HStack(spacing: 6) {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(highlightsShare ? Color(hex: "A2EDBB") : primaryText)
+                        Text(RecordShareStrings.generating)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                } else {
+                    // 窄屏优先保留文字：宽度不足时自动退回纯文字。
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 4) {
+                            if highlightsShare {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.system(size: 15, weight: .semibold))
+                            }
+                            Text(RecordShareStrings.shareButtonTitle(highlightedShare: highlightsShare))
+                                .lineLimit(1)
+                        }
+                        Text(RecordShareStrings.shareButtonTitle(highlightedShare: highlightsShare))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                }
+            }
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(highlightsShare ? Color(hex: "A2EDBB") : primaryText)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(height: usesTabletSpacing ? 46 : ScoreboardConstants.minimumTouchTarget)
+        .background(highlightsShare ? Color(hex: "244936") : cardBackground)
+        .clipShape(Capsule())
+        .disabled(shareController.isSharing)
+        .accessibilityIdentifier("game_over_action_share")
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: RecordShareAnchorKey.self, value: proxy.frame(in: .global))
+            }
+        )
+        .onPreferenceChange(RecordShareAnchorKey.self) { shareAnchorRect = $0 }
+        .onAppear {
+            guard highlightsShare else { return }
+            shareImpression.visible(source: .gameOver, gameType: gameType)
+        }
     }
 
     private func trackExit() {

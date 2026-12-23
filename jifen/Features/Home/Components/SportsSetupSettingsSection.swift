@@ -17,6 +17,7 @@ struct SportsSetupSettingsSection: View {
     /// 匹克球「计分方式」的呈现：本机 Setup 用开关，小组活动开赛按定稿用两枚并列选项。
     var pickleballScoringControl: PickleballScoringControl = .toggle
     var onCustomFieldFocus: (String?) -> Void = { _ in }
+    @State private var pairBonusText = ""
     @State private var completionModeExpanded = false
     @State private var requestedCustomField: CustomField?
     @State private var customFieldSelections: [CustomField: TextSelection] = [:]
@@ -31,6 +32,7 @@ struct SportsSetupSettingsSection: View {
 
     private enum CustomField: String, Hashable {
         case sets
+        case pairBonus
         case points
         case foosballScoreCap
         case pickleballTarget
@@ -44,6 +46,22 @@ struct SportsSetupSettingsSection: View {
             // 「比赛功能」区：对齐安卓功能卡片矩阵，所有计分项目统一渲染。
             if showsMatchFeatures {
                 SportsSetupMatchFeaturesSection(gameType: gameType, draft: $draft)
+            }
+            if gameType == .eightBall, draft.billiardsMode == "doubles" {
+                Toggle(isOn: $draft.pairCallBlack) {
+                    HStack(spacing: 5) {
+                        Text(NSLocalizedString("pair_call_black", comment: ""))
+                            .font(.system(size: 14))
+                        SystemHelpButton(
+                            title: NSLocalizedString("pair_call_black", comment: ""),
+                            message: NSLocalizedString("pair_call_black_hint", comment: ""),
+                            iconFontSize: 14,
+                            accessibilityIdentifier: "pair_call_black_help"
+                        )
+                    }
+                }
+                .tint(Theme.primary)
+                .accessibilityIdentifier("pair_call_black")
             }
         }
         .onChange(of: focusedCustomField) { oldField, newField in
@@ -86,6 +104,7 @@ struct SportsSetupSettingsSection: View {
     private func customFieldText(_ field: CustomField) -> String {
         switch field {
         case .sets: draft.customMaxSetsText
+        case .pairBonus: pairBonusText
         case .points: draft.customPointsText
         case .foosballScoreCap: draft.customFoosballScoreCapText
         case .pickleballTarget: draft.customPickleballTargetText
@@ -567,9 +586,10 @@ struct SportsSetupSettingsSection: View {
 
     @ViewBuilder
     private func buildEightBallSettings() -> some View {
-        if draft.billiardsMode != "race" {
+        if draft.billiardsMode != "race" && draft.billiardsMode != "doubles" {
             EmptyView()
         } else {
+            let isPair = draft.billiardsMode == "doubles"
         // 反馈 cmwwtql5d0dlxv5idphmd6zqg：档位按台球口语叫「抢局」，数字即 race-to 目标
         // （引擎 finished = points >= targetPoints，本来就是先赢 N 局获胜）。
         // 档位只显示纯数字，几局几胜/让局上限等解释收进问号说明，外文界面无需翻译「抢」字。
@@ -591,7 +611,7 @@ struct SportsSetupSettingsSection: View {
             }
             .frame(maxWidth: .infinity)
             customNumberChipGrid(
-                presets: [3, 5, 7, 13],
+                presets: isPair ? [1, 3, 5, 7, 9] : [3, 5, 7, 13],
                 selection: $draft.selectedMaxSets,
                 text: $draft.customMaxSetsText,
                 maxValue: 99,
@@ -616,9 +636,13 @@ struct SportsSetupSettingsSection: View {
                 chipRow(options: ["team2", "none", "team1"], selection: $draft.eightBallHandicapMode) { value in
                     switch value {
                     case "team2":
-                        return NSLocalizedString("eight_ball_left_lets_right", value: "左让右", comment: "")
+                        return isPair
+                            ? NSLocalizedString("pair_red_gives", value: "红让蓝", comment: "")
+                            : NSLocalizedString("eight_ball_left_lets_right", value: "左让右", comment: "")
                     case "team1":
-                        return NSLocalizedString("eight_ball_right_lets_left", value: "右让左", comment: "")
+                        return isPair
+                            ? NSLocalizedString("pair_blue_gives", value: "蓝让红", comment: "")
+                            : NSLocalizedString("eight_ball_right_lets_left", value: "右让左", comment: "")
                     default:
                         return NSLocalizedString("eight_ball_handicap_none", value: "不让", comment: "Start without a handicap")
                     }
@@ -627,18 +651,66 @@ struct SportsSetupSettingsSection: View {
                 if draft.eightBallHandicapMode != "none" {
                     Text(NSLocalizedString("billiards_group_handicap", value: "让局数", comment: ""))
                         .settingsLabelStyle()
-                    SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
-                        ForEach(Array(1..<draft.selectedMaxSets), id: \.self) { racks in
-                            numberChip(racks, selection: $draft.eightBallHandicapRacks)
+                    if isPair {
+                        customNumberChipGrid(
+                            presets: Array(1...min(5, draft.selectedMaxSets - 1)),
+                            selection: $draft.eightBallHandicapRacks,
+                            text: $pairBonusText,
+                            maxValue: draft.selectedMaxSets - 1,
+                            minimumValue: 1,
+                            field: .pairBonus
+                        )
+                        .onChange(of: draft.selectedMaxSets, initial: true) { _, target in
+                            let racks = max(1, min(draft.eightBallHandicapRacks, target - 1))
+                            draft.eightBallHandicapRacks = racks
+                            pairBonusText = racks > 5 ? String(racks) : ""
                         }
-                    }
-                    .onAppear {
-                        draft.eightBallHandicapRacks = min(max(1, draft.eightBallHandicapRacks), draft.selectedMaxSets - 1)
+                    } else {
+                        SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
+                            ForEach(Array(1..<draft.selectedMaxSets), id: \.self) { racks in
+                                numberChip(racks, selection: $draft.eightBallHandicapRacks)
+                            }
+                        }
+                        .onAppear {
+                            draft.eightBallHandicapRacks = min(max(1, draft.eightBallHandicapRacks), draft.selectedMaxSets - 1)
+                        }
                     }
                 }
             }
         }
+        if isPair {
+            PairTrackingSetupRow(draft: $draft)
+            if draft.selectedMaxSets > 1 {
+                pairBreakOrder
+            }
         }
+        }
+    }
+
+    private var pairBreakOrder: some View {
+        let alternate = NSLocalizedString("nine_ball_alternate_breaks", comment: "")
+        let winner = NSLocalizedString("nine_ball_winner_breaks", comment: "")
+        return Menu {
+            Picker(NSLocalizedString("nine_ball_break_order", comment: ""), selection: $draft.pairWinnerBreak) {
+                Text(alternate).tag(false)
+                Text(winner).tag(true)
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(NSLocalizedString("nine_ball_break_order", comment: ""))
+                Spacer(minLength: 8)
+                Text(draft.pairWinnerBreak ? winner : alternate)
+                    .multilineTextAlignment(.trailing)
+                    .lineLimit(2)
+                Image(systemName: "chevron.forward").foregroundStyle(Theme.textSecondary)
+            }
+            .font(.system(size: 14))
+            .foregroundStyle(Theme.textPrimary)
+            .frame(minHeight: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("pair_break_order")
     }
 
     @ViewBuilder
@@ -824,8 +896,9 @@ struct SportsSetupSettingsSection: View {
                     guard requestedCustomField == field else { return }
                     let limit = String(maxValue).count
                     let sanitized = normalizedDecimalDigits(rawValue, limit: limit)
-                    text.wrappedValue = sanitized
-                    selection.wrappedValue = max(minimumValue, min(maxValue, Int(sanitized) ?? 0))
+                    let value = max(minimumValue, min(maxValue, Int(sanitized) ?? 0))
+                    text.wrappedValue = field == .pairBonus && !sanitized.isEmpty ? String(value) : sanitized
+                    selection.wrappedValue = value
                 }
             ), selection: customTextSelection(field))
             .keyboardType(.numberPad)

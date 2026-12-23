@@ -287,7 +287,14 @@ public struct RallyDoublesDisplayState: Equatable, Sendable {
             let swapped = team0 ? rotation.team0PartnersSwapped : rotation.team1PartnersSwapped
             if appliesCourtOrder, swapped { swap(&topIndex, &bottomIndex) }
             if mirrorsPickleballRightCourt, screenSide == .right { swap(&topIndex, &bottomIndex) }
-        case .pingPong, .foosball:
+        case .pingPong:
+            // 与鸿蒙 logicalSlotToScreenRow / 安卓 resolveScreenDoublesNames 对齐：
+            // 屏幕右侧队伍上下镜像（靠中网为下排），保证开局发球人/接发人斜对角。
+            // 协同房间与编辑场景通过 mirrorsPickleballRightCourt=false 保持名册顺序。
+            if mirrorsPickleballRightCourt, screenSide == .right {
+                swap(&topIndex, &bottomIndex)
+            }
+        case .foosball:
             break
         }
 

@@ -311,6 +311,10 @@ struct NineBallChaseRecordViewData {
             return String(code[range.upperBound...])
         }
         if code == "nine_ball_breaker_changed" || code == "nine_ball_set_breaker" { return "set_breaker" }
+        // Older room actions used a bare kind and often had no JSON payload.
+        if code.hasPrefix("nine_ball_") {
+            return NineBallChaseKind(rawValue: String(code.dropFirst("nine_ball_".count)))?.rawValue
+        }
         return nil
     }
 
@@ -320,12 +324,18 @@ struct NineBallChaseRecordViewData {
     ) -> NineChaseEvent {
         let cup = scenario == .tournament
         let legacy = scenario == .legacy
-        let actor = seat(action.nineBallActor, count: count)
+        // Old room records used the actor's one-based seat as the round number.
+        let oldRoomAction = payload["actor"] == nil && action.operationCode == "nine_ball_\(kind)"
+            && NineBallChaseKind(rawValue: kind) != nil && action.participants.first?.id == "player_0"
+        let actor = seat(oldRoomAction ? action.roundNumber.map { $0 - 1 } : action.nineBallActor, count: count)
         let win = winKinds.contains(kind)
         var delta = (action.nineBallDeltas ?? (payload["deltas"] as? [Int]))
             .map { Array($0.prefix(count)) } ?? []
         if delta.count != count { delta = [] }
         let saved = snapshotScores(action, count: count)
+        if oldRoomAction, delta.isEmpty, saved.count == count, previous.count == count {
+            delta = zip(saved, previous).map { $0 - $1 }
+        }
         if delta.isEmpty && ["pot", "miss", "correct", "handoff"].contains(kind) {
             delta = Array(repeating: 0, count: count)
         }
@@ -430,9 +440,10 @@ struct NineBallChaseRecordViewData {
     private static func snapshotScores(_ action: DetailedScoreAction, count: Int) -> [Int] {
         if action.scores.count == count { return action.scores }
         if action.scores.count > count { return Array(action.scores.prefix(count)) }
+        let base = action.participants.contains { $0.id == "player_0" } ? 0 : 1
         var values: [Int] = []
         for index in 0..<count {
-            if let participant = action.participants.first(where: { $0.id == "player_\(index + 1)" }) {
+            if let participant = action.participants.first(where: { $0.id == "player_\(index + base)" }) {
                 values.append(participant.score)
             }
         }

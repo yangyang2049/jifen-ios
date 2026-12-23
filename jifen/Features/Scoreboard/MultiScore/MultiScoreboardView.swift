@@ -103,6 +103,11 @@ struct MultiScoreboardView: View {
     @State private var gameFinished = false
     @State private var finishedAt: Date?
     @State private var showGameOverDialog = false
+    @State private var showMatchEndDialog = false
+    /// 结束并丢弃后阻断退出路径回写草稿，避免清掉的快照被重新落盘。
+    @State private var exitingAfterDiscard = false
+    /// 结束比赛异步处理中，避免菜单返回 / 重复点击并发写快照。
+    @State private var matchEndBusy = false
     @State private var finishedWinnerName = ""
     @State private var showMenu = false
     @State private var playerEditIndex: Int? = nil
@@ -474,6 +479,17 @@ struct MultiScoreboardView: View {
             },
             onLeaveBoard: onNavigationBack
         )
+        .matchEndDialog(
+            isPresented: $showMatchEndDialog,
+            kind: MatchEndSession.kind(for: gameType),
+            hasProgress: multiScoreHasProgress,
+            canPause: room == nil,
+            canDiscard: room == nil,
+            message: room != nil
+                ? NSLocalizedString("match_end_linked", comment: "") : nil
+        ) { choice in
+            applyMatchEndChoice(choice)
+        }
     }
 
     // MARK: - Grid
@@ -1011,6 +1027,7 @@ struct MultiScoreboardView: View {
                 gameLabel: series.games.count > 1 && hasWins
                     ? NSLocalizedString("uno_series_result", value: "UNO · 胜局", comment: "")
                     : nil,
+                shareRecordId: recordId,
                 onNewGame: {
                     startNewMatch()
                 },
@@ -1038,6 +1055,7 @@ struct MultiScoreboardView: View {
                 gameType: gameType,
                 multiNames: players.map(\.name),
                 multiScores: players.map(\.score),
+                shareRecordId: recordId,
                 onNewGame: {
                     startNewMatch()
                 },
@@ -1155,29 +1173,35 @@ struct MultiScoreboardView: View {
     }
 
     private func handleEndGameAttempt() {
-        if menuConfirm.armOrConfirm(.finish) {
-            showMenu = false
-            if gameType == .uno, room == nil {
-                openUnoSeriesDialog(initialAward: false)
-            } else {
+        // 协作房沿用既有终场上报路径；本地板统一接入结束比赛弹窗。
+        if room != nil {
+            if menuConfirm.armOrConfirm(.finish) {
+                showMenu = false
                 markFinished()
+            } else {
+                showTransientToast(ScoreboardMenuConfirmAction.finish.localizedToast)
             }
             return
         }
-        showTransientToast(ScoreboardMenuConfirmAction.finish.localizedToast)
+        guard !matchEndBusy else { return }
+        showMenu = false
+        showMatchEndDialog = true
     }
 
     private func handleSettleAttempt() {
-        if menuConfirm.armOrConfirm(.settleMatch) {
-            showMenu = false
-            if gameType == .uno, room == nil {
-                openUnoSeriesDialog(initialAward: true)
-            } else {
+        // 协作房沿用既有结算上报路径；本地板并入结束比赛弹窗。
+        if room != nil {
+            if menuConfirm.armOrConfirm(.settleMatch) {
+                showMenu = false
                 markFinished(manual: false)
+            } else {
+                showTransientToast(ScoreboardMenuConfirmAction.settleMatch.localizedToast)
             }
             return
         }
-        showTransientToast(ScoreboardMenuConfirmAction.settleMatch.localizedToast)
+        guard !matchEndBusy else { return }
+        showMenu = false
+        showMatchEndDialog = true
     }
 
     private func handleResetAttempt() {
@@ -1188,6 +1212,66 @@ struct MultiScoreboardView: View {
             return
         }
         showTransientToast(ScoreboardMenuConfirmAction.reset.localizedToast)
+    }
+
+    /// 本板真实进展：撤销历史 / 比分 / 流水 / 已完赛。无进展时结束只退出，不落库。
+    private var multiScoreHasProgress: Bool {
+        !history.isEmpty
+            || players.contains { $0.score != 0 }
+            || !actions.isEmpty
+            || gameFinished
+    }
+
+    private func applyMatchEndChoice(_ choice: MatchEndChoice) {
+        guard !matchEndBusy, room == nil else { return }
+        switch choice {
+        case .save:
+            // 既有终场保存：普通多人板按累计唯一领先结算；UNO 走既有系列赛结算弹窗。
+            if gameType == .uno {
+                openUnoSeriesDialog(initialAward: false)
+            } else {
+                markFinished(manual: true)
+            }
+        case .pause:
+            Task { @MainActor in
+                matchEndBusy = true
+                defer { matchEndBusy = false }
+                persistRecord(finished: false)
+                guard let sessionID = ManualResumeSessionStore.sessionID(for: recordId) else {
+                    performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+                    return
+                }
+                do {
+                    try await MatchEndSession.pause(sessionID: sessionID)
+                } catch {
+                    ScoreboardPersistenceFailureReporter.report(
+                        error, context: "Failed to pause multi scoreboard \(recordId)"
+                    )
+                    return
+                }
+                performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+            }
+        case .discard:
+            Task { @MainActor in
+                matchEndBusy = true
+                exitingAfterDiscard = true
+                defer { matchEndBusy = false }
+                if let sessionID = ManualResumeSessionStore.sessionID(for: recordId) {
+                    do {
+                        try await MatchEndSession.discard(sessionID: sessionID)
+                    } catch {
+                        exitingAfterDiscard = false
+                        ScoreboardPersistenceFailureReporter.report(
+                            error, context: "Failed to discard multi scoreboard \(recordId)"
+                        )
+                        return
+                    }
+                }
+                performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+            }
+        case .saveCompleted:
+            break
+        }
     }
 
     private func showTransientToast(_ message: String) {
@@ -2246,7 +2330,8 @@ struct MultiScoreboardView: View {
     }
 
     private func persistRecord(finished: Bool) {
-        guard room == nil else { return }
+        // 结束并丢弃后退出路径不再回写快照；协作房由房间检查点持有权威记录。
+        guard !exitingAfterDiscard, room == nil else { return }
         let hasProgress = !history.isEmpty
             || players.contains { $0.score != 0 }
             || !actions.isEmpty

@@ -109,6 +109,15 @@ final class SessionStore {
 
     var isAuthenticated: Bool { state == .authenticated && user != nil }
 
+    /// UI 测试假登录态没有真实 token，只读查询应跳过网络请求。
+    var isSimulatedUITestSession: Bool {
+        #if DEBUG
+        uiTestFakeSessionActive
+        #else
+        false
+        #endif
+    }
+
     /// Only this flow's source session may await a confirmation receipt after
     /// atomic token expiry. A replacement session keeps normal expiry handling.
     private var wechatBindingContext: WechatBindingSessionContext?
@@ -157,6 +166,16 @@ final class SessionStore {
             )
             if ProcessInfo.processInfo.arguments.contains("-UITestFakeSessionReview") {
                 stub.avatarVisibility = "OWNER_PREVIEW"
+            }
+            if ProcessInfo.processInfo.arguments.contains("-UITestFakeLifetimeSession") {
+                stub.role = "VIP"
+                stub.plan = "VIP"
+                stub.membership = AppMembership(
+                    memberNo: "JF2027", displayCode: "JF2027-0001", numberLabel: "会员编号",
+                    tier: "LIFETIME", billingCycle: "lifetime", purchaseChannel: "app_store",
+                    purchasedAt: "2026-12-20T00:00:00Z", status: "active", expiresAt: nil,
+                    identitySummary: "", autoRenew: nil
+                )
             }
             if WechatBindingFixture.enabled {
                 stub.uid = "10482"; stub.name = "杨同学"

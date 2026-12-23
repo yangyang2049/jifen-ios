@@ -430,6 +430,8 @@ nonisolated struct ScoreboardStyleProfileV2: Codable, Equatable, Sendable {
     var nameFontCode: String? = nil
     var serverIndicatorHidden: Bool = false
     var serverIndicatorStyle: String? = "arrow"
+    /// 乒乓球双打接发人球拍标记开关（对齐鸿蒙 `receiverIndicatorHidden`，默认显示）。
+    var receiverIndicatorHidden: Bool = false
     var backdrop: ScoreboardBackdrop? = nil
 
     static func `default`(
@@ -668,7 +670,7 @@ nonisolated struct ScoreboardStyleProfileV2: Codable, Equatable, Sendable {
         case themeCode, team0Hex, team1Hex, centerHex
         case team0TextHex, team1TextHex, centerTextHex
         case foregroundHex, backgroundHex, autoContrast
-        case panels, elements, nameFontCode, serverIndicatorHidden, serverIndicatorStyle, backdrop
+        case panels, elements, nameFontCode, serverIndicatorHidden, serverIndicatorStyle, receiverIndicatorHidden, backdrop
         case serverIndicatorColorHex = "serverIndicatorColor"
     }
 
@@ -690,6 +692,7 @@ nonisolated struct ScoreboardStyleProfileV2: Codable, Equatable, Sendable {
         nameFontCode = try values.decodeIfPresent(String.self, forKey: .nameFontCode)
         serverIndicatorHidden = try values.decodeIfPresent(Bool.self, forKey: .serverIndicatorHidden) ?? false
         serverIndicatorStyle = try values.decodeIfPresent(String.self, forKey: .serverIndicatorStyle) == "sport" ? "sport" : "arrow"
+        receiverIndicatorHidden = try values.decodeIfPresent(Bool.self, forKey: .receiverIndicatorHidden) ?? false
         backdrop = try values.decodeIfPresent(ScoreboardBackdrop.self, forKey: .backdrop)?.normalized()
     }
 
@@ -1157,6 +1160,8 @@ nonisolated struct ScoreboardStyleEditCapabilities: Sendable, Equatable {
     var elementKeys: [ScoreboardStyleElementKeyV2]
     var slotKeys: [ScoreboardStyleSlotKeyV2]
     var supportsServerIndicator: Bool
+    /// 乒乓球双打接发人球拍标记（对齐鸿蒙 supportsReceiverIndicator）。
+    var supportsReceiverIndicator: Bool = false
     var supportsTheme: Bool
     var supportsFont: Bool
     /// 跨槽位全局元素（如斯诺克 matchTitle），取色/传播时同时写左右。
@@ -1174,6 +1179,7 @@ nonisolated struct ScoreboardStyleEditCapabilities: Sendable, Equatable {
         elementKeys: [ScoreboardStyleElementKeyV2],
         slotKeys: [ScoreboardStyleSlotKeyV2] = [.sideLeft, .sideRight],
         supportsServerIndicator: Bool = true,
+        supportsReceiverIndicator: Bool = false,
         supportsTheme: Bool = true,
         supportsFont: Bool = true,
         globalElementKeys: Set<ScoreboardStyleElementKeyV2> = []
@@ -1182,6 +1188,7 @@ nonisolated struct ScoreboardStyleEditCapabilities: Sendable, Equatable {
             elementKeys: elementKeys,
             slotKeys: slotKeys,
             supportsServerIndicator: supportsServerIndicator,
+            supportsReceiverIndicator: supportsReceiverIndicator,
             supportsTheme: supportsTheme,
             supportsFont: supportsFont,
             globalElementKeys: globalElementKeys
@@ -1220,6 +1227,11 @@ nonisolated enum ScoreboardStyleV2Registry {
         ] {
             map[identifier] = .capabilities(elementKeys: doubles)
         }
+        // 只有乒乓球双打画接发人球拍；其余双打不声明该能力（与鸿蒙能力表一致）。
+        map["pingpong_doubles"] = .capabilities(
+            elementKeys: doubles,
+            supportsReceiverIndicator: true
+        )
         map["soft_tennis"] = .capabilities(elementKeys: flexibleSinglesAndDoubles)
         map["tennis"] = .capabilities(elementKeys: tennis)
         map["archery_dual"] = .capabilities(elementKeys: setBased)
@@ -1460,7 +1472,7 @@ nonisolated struct ScoreboardStyleID: RawRepresentable, Hashable, Codable, Senda
     /// participate in scoreboard typography storage.
     static let registeredEntryGameTypes: [GameType] = [
         .pingpong, .badminton, .shuttlecock, .squash, .tennis, .softTennis, .padel, .basketball, .threeBasketball, .basketballTraining,
-        .football, .football5v5, .volleyball, .beachVolleyball, .airVolleyball,
+        .football, .football5v5, .footballShootingTraining, .volleyball, .beachVolleyball, .airVolleyball,
         .archery, .boxing, .billiards, .eightBall, .nineBall, .snooker,
         .pickleball, .guandan, .doudizhu, .shengji, .uno, .foosball,
         .simpleScore, .multiScoreboard

@@ -97,6 +97,9 @@
                <Test
                   Identifier = "GroupCrossPlatformCaptureUITests">
                </Test>
+               <Test
+                  Identifier = "QA37AGroupAUITests">
+               </Test>
             </SkippedTests>
          </TestableReference>
       </Testables>

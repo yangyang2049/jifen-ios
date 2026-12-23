@@ -797,11 +797,19 @@ private extension String {
 struct AccountDeletionView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var purchaseManager = StoreKitPurchaseManager.shared
     @State private var loading = true
     @State private var submitting = false
     @State private var showConfirm = false
     @State private var errorMessage: String?
     @State private var toastMessage: String?
+    @State private var renewalDecision: AccountDeletionRenewalDecision?
+    @State private var renewalChecking = true
+    @State private var hasLoadedOnce = false
+    @State private var renewalManageHintVisible = false
+    @State private var renewalManageFailed = false
+    @State private var renewalGuideFailed = false
 
     /// 安卓 ToolWhistleRed
     private let whistleRed = Color(hex: "FF3B30")
@@ -818,7 +826,13 @@ struct AccountDeletionView: View {
                     VStack(spacing: 14) {
                         impactCard
 
-                        if session.user?.isVIP == true {
+                        if renewalChecking && hasActiveMembership {
+                            renewalCheckingCard
+                        } else if let renewalDecision, renewalDecision.showNotice {
+                            renewalCard(renewalDecision)
+                        }
+
+                        if hasActiveMembership {
                             membershipWarningCard
                         }
 
@@ -859,9 +873,12 @@ struct AccountDeletionView: View {
         .toolbar(.hidden, for: .tabBar)
         .appAnalyticsScreen(.accountDeletionPage)
         .task {
-            await session.reloadProfile()
-            loading = false
-            if session.user == nil { dismiss() }
+            await loadPage()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // 从订阅管理页/官方指引返回后仅刷新只读状态，不自动弹确认框、不自动提交注销。
+            guard phase == .active, hasLoadedOnce, !submitting, !renewalChecking else { return }
+            Task { await refreshRenewalDecision(showChecking: false, reloadProfile: true) }
         }
         .alert(
             NSLocalizedString("account_deletion_confirm_title", value: "确认注销账号？", comment: ""),
@@ -878,18 +895,80 @@ struct AccountDeletionView: View {
 
     private var isVIP: Bool { session.user?.isVIP == true }
 
+    private var hasActiveMembership: Bool {
+        isVIP || purchaseManager.hasLocalEntitlement
+    }
+
+    private var membershipWarningText: String {
+        NSLocalizedString(
+            "account_deletion_membership_warning_general",
+            value: "当前账号存在有效会员权益。注销账号将一并删除该会员权益，且不可人工恢复。",
+            comment: ""
+        )
+    }
+
     private var confirmMessage: String {
         let base = NSLocalizedString(
             "account_deletion_confirm_message",
             value: "注销后，你的账号和账号相关数据将被删除或匿名化处理，此操作无法恢复。",
             comment: ""
         )
-        guard isVIP else { return base }
-        return base + "\n\n" + NSLocalizedString(
-            "account_deletion_membership_warning",
-            value: "当前账号存在有效会员权益（包括月卡、年卡或永久会员）。注销账号将一并删除该会员权益，且不可人工恢复。",
-            comment: ""
+        var parts = [base]
+        if hasActiveMembership { parts.append(membershipWarningText) }
+        let reminder = renewalDecision?.dialogReminder ?? (hasActiveMembership ? .unknown : .none)
+        switch reminder {
+        case .on:
+            parts.append(NSLocalizedString(
+                "account_deletion_renewal_confirm_on",
+                value: "注销不会自动取消自动续费，请先取消自动续费后再注销账号。",
+                comment: ""
+            ))
+        case .unknown:
+            parts.append(NSLocalizedString(
+                "account_deletion_renewal_confirm_unknown",
+                value: "如已开通自动续费，注销后仍可能被扣费，请先在原购买渠道取消。",
+                comment: ""
+            ))
+        case .none:
+            break
+        }
+        return parts.joined(separator: "\n\n")
+    }
+
+    private func loadPage() async {
+        await session.reloadProfile()
+        loading = false
+        guard session.user != nil else {
+            renewalChecking = false
+            dismiss()
+            return
+        }
+        hasLoadedOnce = true
+        // 页面先展示「正在检查自动续费状态…」，不阻塞注销页渲染。
+        await refreshRenewalDecision(showChecking: true, reloadProfile: false)
+    }
+
+    private func refreshRenewalDecision(showChecking: Bool, reloadProfile: Bool) async {
+        if showChecking { renewalChecking = true }
+        if reloadProfile { _ = await session.reloadProfile() }
+        guard let user = session.user, !submitting else {
+            renewalChecking = false
+            return
+        }
+        let lookup = await AccountSubscriptionStatusLookup.fetch()
+        guard session.user?.id == user.id, !submitting else {
+            renewalChecking = false
+            return
+        }
+        let facts = AccountDeletionRenewalFacts(
+            membership: AccountDeletionRenewalPolicy.membershipSource(from: user, profileUnavailable: false),
+            lookup: lookup,
+            localStore: purchaseManager.localRenewalFacts
         )
+        renewalDecision = AccountDeletionRenewalPolicy.evaluate(facts)
+        renewalManageFailed = false
+        renewalGuideFailed = false
+        renewalChecking = false
     }
 
     private var impactCard: some View {
@@ -940,16 +1019,259 @@ struct AccountDeletionView: View {
         .padding(.vertical, 5)
     }
 
+    private var renewalCheckingCard: some View {
+        HStack(spacing: 10) {
+            ProgressView()
+                .tint(Theme.accentForeground)
+            Text(NSLocalizedString("account_deletion_renewal_checking", value: "正在检查自动续费状态…", comment: ""))
+                .font(.system(size: 14))
+                .foregroundColor(Theme.textSecondary)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.padding)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.appCardBackground))
+    }
+
+    private func renewalAccentColor(_ decision: AccountDeletionRenewalDecision) -> Color {
+        switch decision.kind {
+        case .autoRenewOn: return whistleRed
+        case .unknown: return Color.orange
+        case .autoRenewOff, .lifetimeNoRenewal, .noMembership: return Theme.accentForeground
+        }
+    }
+
+    private func renewalTitle(_ decision: AccountDeletionRenewalDecision) -> String {
+        switch decision.kind {
+        case .autoRenewOn:
+            return NSLocalizedString("account_deletion_renewal_on_title", value: "自动续费仍在生效", comment: "")
+        case .unknown:
+            return NSLocalizedString("account_deletion_renewal_unknown_title", value: "取消自动续费提醒", comment: "")
+        case .autoRenewOff:
+            return NSLocalizedString("account_deletion_renewal_off_title", value: "自动续费已关闭", comment: "")
+        case .lifetimeNoRenewal:
+            return NSLocalizedString("account_deletion_renewal_lifetime_title", value: "终身会员无需取消续费", comment: "")
+        case .noMembership:
+            return ""
+        }
+    }
+
+    private func renewalMessage(_ decision: AccountDeletionRenewalDecision) -> String {
+        switch decision.kind {
+        case .autoRenewOn:
+            return NSLocalizedString(
+                "account_deletion_renewal_on_message",
+                value: "当前账号已开通自动续费。注销账号不会自动取消订阅，注销后仍可能被扣费，请先在原购买渠道取消自动续费。",
+                comment: ""
+            )
+        case .unknown:
+            return NSLocalizedString(
+                "account_deletion_renewal_unknown_message",
+                value: "注销账号不会自动取消订阅。如已开通自动续费，注销后仍可能被扣费，请先在原购买渠道取消自动续费。",
+                comment: ""
+            )
+        case .autoRenewOff:
+            if let date = decision.expiresAt {
+                let text = DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .none)
+                return String(
+                    format: NSLocalizedString(
+                        "account_deletion_renewal_off_message_with_date",
+                        value: "当前订阅已关闭自动续费，会员权益可使用至 %@，到期后不会自动扣费。注销账号后，未到期的会员权益仍将无法恢复。",
+                        comment: ""
+                    ),
+                    text
+                )
+            }
+            return NSLocalizedString(
+                "account_deletion_renewal_off_message_no_date",
+                value: "当前订阅已关闭自动续费，到期后不会自动扣费。注销账号后，未到期的会员权益仍将无法恢复。",
+                comment: ""
+            )
+        case .lifetimeNoRenewal:
+            return NSLocalizedString(
+                "account_deletion_renewal_lifetime_message",
+                value: "当前为终身会员，不存在自动续费，无需取消。注销账号后，终身会员权益将一并删除且无法恢复。",
+                comment: ""
+            )
+        case .noMembership:
+            return ""
+        }
+    }
+
+    private func renewalIsActionRelevant(_ decision: AccountDeletionRenewalDecision) -> Bool {
+        decision.kind == .autoRenewOn || decision.kind == .unknown
+    }
+
+    private func renewalGuideText(_ channel: AccountRenewalChannel) -> String {
+        switch channel {
+        case .appleIAP:
+            return NSLocalizedString(
+                "account_deletion_renewal_apple_guide",
+                value: "取消方式：打开 设置 > 你的姓名 > 订阅，选择对应服务并点击取消订阅。",
+                comment: ""
+            )
+        case .huaweiIAP:
+            return NSLocalizedString(
+                "account_deletion_renewal_huawei_guide",
+                value: "取消方式：打开 设置 > 华为帐号 > 付款与账单 > 自动续费，选择并取消对应服务。",
+                comment: ""
+            )
+        case .wechat:
+            return NSLocalizedString(
+                "account_deletion_renewal_wechat_guide",
+                value: "取消方式：打开微信 我 > 服务 > 钱包 > 支付设置 > 自动续费，选择并关闭对应服务。",
+                comment: ""
+            )
+        case .googlePlay:
+            return NSLocalizedString(
+                "account_deletion_renewal_google_play_guide",
+                value: "取消方式：打开 Google Play 商店 > 个人资料图标 > 付款和订阅 > 订阅，选择对应服务并取消订阅。",
+                comment: ""
+            )
+        case .other, .unknown:
+            return NSLocalizedString(
+                "account_deletion_renewal_other_guide",
+                value: "取消方式：请前往原购买渠道取消自动续费（如 App Store：设置 > 你的姓名 > 订阅；微信：我 > 服务 > 钱包 > 支付设置 > 自动续费；支付宝：我的 > 设置 > 支付设置 > 自动续费/免密支付）。",
+                comment: ""
+            )
+        }
+    }
+
+    private func renewalCard(_ decision: AccountDeletionRenewalDecision) -> some View {
+        let accent = renewalAccentColor(decision)
+        let guideLanguage = AccountSubscriptionManagementLinks.preferredLanguageCode()
+        let hasGuideURL = AccountSubscriptionManagementLinks.guideURL(for: decision.channel, language: guideLanguage) != nil
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(renewalTitle(decision))
+                .font(.system(size: 15, weight: .bold))
+                .foregroundColor(accent)
+            Text(renewalMessage(decision))
+                .font(.system(size: 14))
+                .foregroundColor(Theme.textPrimary)
+                .lineSpacing(5)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if decision.multipleSubscriptions {
+                Text(NSLocalizedString(
+                    "account_deletion_renewal_multi_channel_note",
+                    value: "如在多个渠道开通过自动续费，请分别在各自渠道取消。",
+                    comment: ""
+                ))
+                .font(.system(size: 13))
+                .foregroundColor(Theme.textSecondary)
+                .lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if renewalIsActionRelevant(decision) {
+                if decision.showManageAction {
+                    Button {
+                        Task { await openSubscriptionManagement() }
+                    } label: {
+                        Text(NSLocalizedString("account_deletion_renewal_manage_action", value: "管理订阅", comment: ""))
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(Theme.actionForeground(on: accent))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 44)
+                            .background(Capsule().fill(accent))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Text(renewalGuideText(decision.channel))
+                    .font(.system(size: 13))
+                    .foregroundColor(Theme.textSecondary)
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if renewalManageHintVisible && decision.showManageAction {
+                    Text(NSLocalizedString(
+                        "account_deletion_renewal_manage_hint",
+                        value: "请在订阅管理页面内确认或取消自动续费；返回本页不会自动注销账号。",
+                        comment: ""
+                    ))
+                    .font(.system(size: 12))
+                    .foregroundColor(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                if renewalManageFailed && decision.showManageAction {
+                    Text(NSLocalizedString(
+                        "account_deletion_renewal_manage_failed",
+                        value: "无法打开订阅管理页面，请按下方指引在原渠道取消。",
+                        comment: ""
+                    ))
+                    .font(.system(size: 12))
+                    .foregroundColor(whistleRed)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if decision.showSupportLink && hasGuideURL {
+                    Button {
+                        Task { await openCancellationGuide(decision.channel) }
+                    } label: {
+                        Text(NSLocalizedString("account_deletion_renewal_guide_link", value: "查看官方取消指引", comment: ""))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(accent)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 38)
+                            .background(Capsule().strokeBorder(accent.opacity(0.6), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+                if renewalGuideFailed {
+                    Text(NSLocalizedString(
+                        "account_deletion_renewal_guide_failed",
+                        value: "无法打开取消指引，请按上方步骤手动取消。",
+                        comment: ""
+                    ))
+                    .font(.system(size: 12))
+                    .foregroundColor(whistleRed)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(.horizontal, Theme.padding)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(accent.opacity(0.10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(accent.opacity(0.28), lineWidth: 1)
+                )
+        )
+    }
+
+    private func openSubscriptionManagement() async {
+        renewalManageFailed = false
+        renewalGuideFailed = false
+        let opened = await SubscriptionManagementLauncher.openManageSubscriptions()
+        if opened {
+            renewalManageHintVisible = true
+        } else {
+            renewalManageFailed = true
+        }
+    }
+
+    private func openCancellationGuide(_ channel: AccountRenewalChannel) async {
+        renewalGuideFailed = false
+        let language = AccountSubscriptionManagementLinks.preferredLanguageCode()
+        guard let url = AccountSubscriptionManagementLinks.guideURL(for: channel, language: language) else {
+            renewalGuideFailed = true
+            return
+        }
+        let opened = await SubscriptionManagementLauncher.open(url)
+        if !opened { renewalGuideFailed = true }
+    }
+
     private var membershipWarningCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(NSLocalizedString("account_deletion_membership_warning_title", value: "会员权益提醒", comment: ""))
                 .font(.system(size: 14, weight: .bold))
                 .foregroundColor(whistleRed)
-            Text(NSLocalizedString(
-                "account_deletion_membership_warning",
-                value: "当前账号存在有效会员权益（包括月卡、年卡或永久会员）。注销账号将一并删除该会员权益，且不可人工恢复。",
-                comment: ""
-            ))
+            Text(membershipWarningText)
             .font(.system(size: 14))
             .foregroundColor(Theme.textPrimary)
             .lineSpacing(5)

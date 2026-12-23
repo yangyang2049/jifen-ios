@@ -629,6 +629,13 @@ struct WatchRecordDetailView: View {
     }
 
     private func actionActorName(_ action: DetailedScoreAction, record: WatchScoreboardRecord) -> String? {
+        // Older nine-ball actions stored the seat in roundNumber instead of the rack.
+        if action.operationCode?.hasPrefix("nine_ball_") == true,
+           let raw = action.operationPayload,
+           let fields = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
+           let actor = fields["actor"] as? Int, action.participants.indices.contains(actor) {
+            return action.participants[actor].name
+        }
         if let index = action.roundNumber.map({ $0 - 1 }),
            action.operationCode?.hasPrefix("nine_ball_") == true,
            action.participants.indices.contains(index) {

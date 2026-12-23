@@ -37,7 +37,7 @@ enum WatchDefaultTeamNames {
              .volleyball, .beachVolleyball, .airVolleyball,
              .guandan, .shengji:
             return localizedPair("team_a", "Team A", "team_b", "Team B")
-        case .football, .football5v5:
+        case .football, .football5v5, .footballShootingTraining:
             return localizedPair("team_home", "Home", "team_away", "Away")
         case .archeryDual:
             return localizedPair("archer_a", "Archer A", "archer_b", "Archer B")
@@ -55,7 +55,7 @@ enum WatchDefaultTeamNames {
             )
         case .boxing, .simpleScore:
             return localizedPair("watch_team_red", "Red", "watch_team_blue", "Blue")
-        case .nineBall, .doudizhu, .uno, .multiScoreboard:
+        case .douniu, .nineBall, .doudizhu, .uno, .multiScoreboard:
             return numberedPlayerPair()
         }
     }

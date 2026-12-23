@@ -183,7 +183,11 @@ struct QuickStartConfig: Codable, Equatable {
     /// Quick-start customization follows the shared catalog and excludes the
     /// standalone stopwatch, matching the new-game picker contract.
     static var selectableGameTypes: [GameType] {
-        GameCatalog.quickStartSelectableGameTypes.filter { $0 != .stopwatch }
+        selectableGameTypes(for: Bundle.main.preferredLocalizations.first ?? "en")
+    }
+
+    static func selectableGameTypes(for localization: String) -> [GameType] {
+        GameCatalog.quickStartSelectableGameTypes(for: localization).filter { $0 != .stopwatch }
     }
 
     /// Product defaults follow the displayed language, never the device's region.
@@ -248,6 +252,8 @@ struct SportsSetupResult: Codable, Hashable {
     var team2Player3Name: String? = nil
     var basketballMode: String? = nil // "five_v_five" or "three_x_three"
     var basketballTrainingScoringMode: String? = nil // "fixed_1/2/3" or "free"
+    /// 足球射门训练模式：penalty / free_kick / inside / outside / free。
+    var footballShootingTrainingScoringMode: String? = nil
     var basketballRuleSet: String? = nil // fiba / nba / custom
     var basketballPeriodSeconds: Int? = nil
     var basketballOvertimeSeconds: Int? = nil
@@ -263,8 +269,10 @@ struct SportsSetupResult: Codable, Hashable {
     var maxRounds: Int? = nil
     var eightBallHandicapRacks: Int? = nil
     var eightBallHandicapBeneficiary: String? = nil // "team1", "team2", or "none"
-    /// 黑八玩法：nil/"race" 为双人抢局，rotation 为三人车轮战，three 为三人黑八。
+    /// 黑八玩法：nil/"race" 为双人抢局，rotation 为三人车轮战，three 为三人黑八，doubles 为黑八 2V2。
     var billiardsMode: String? = nil
+    /// 黑八 2V2 双打规则（仅 billiardsMode == "doubles" 时有值）。
+    var poolDoubles: PairRules? = nil
     var billiardsRotationRulesJSON: String? = nil
     var threeEightRulesJSON: String? = nil
     var nineBallBigGold: Int? = nil
@@ -306,6 +314,11 @@ struct SportsSetupResult: Codable, Hashable {
     var ruleProfileVersion: Int? = nil
     var footballHalfLengthSeconds: Int? = nil
     var showMatchTime: Bool? = nil
+    /// 斗牛：1V1（duel）或 3/4 人车轮战（wheel）、目标分与 1/2、2/3 分制。
+    var douniuMode: String? = nil
+    var douniuPlayerCount: Int? = nil
+    var douniuTarget: Int? = nil
+    var douniuScoringSystem: String? = nil
     /// Confirmed doubles court placement before a match is sent to Watch.
     var doublesOpeningCourt: BadmintonOpeningCourt? = nil
 }
@@ -405,6 +418,31 @@ extension SportsSetupResult {
 }
 
 extension SportsSetupResult {
+    /// 黑八 2V2 规则：优先读取显式 poolDoubles，其次由旧版重复字段兜底还原。
+    var poolDoublesRules: PairRules? {
+        if let poolDoubles { return poolDoubles }
+        guard billiardsMode == "doubles" else { return nil }
+        let raw = [team1Player1Name, team1Player2Name, team2Player1Name, team2Player2Name]
+        let fallbacks = DefaultParticipantNames.doublesMembers
+        let names = raw.enumerated().map { index, value -> String in
+            let trimmed = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? fallbacks[index] : trimmed
+        }
+        let target = max(1, maxSets ?? 5)
+        let bonus = min(max(0, eightBallHandicapRacks ?? 0), target - 1)
+        let receiving: Int
+        if bonus > 0, eightBallHandicapBeneficiary == "team1" {
+            receiving = 0
+        } else if bonus > 0, eightBallHandicapBeneficiary == "team2" {
+            receiving = 1
+        } else {
+            receiving = -1
+        }
+        return PairRules(names: names, randomTeams: false, trackBalls: false, callBlack: true,
+                         byVisit: false, winnerBreak: false, target: target,
+                         receiving: receiving, bonus: bonus)
+    }
+
     var pingPongRules: RallyRuleSet {
         var rules = RallyRuleSet.pingPong(
             maxSets: maxSets.flatMap { $0 > 0 ? $0 : nil } ?? 5,

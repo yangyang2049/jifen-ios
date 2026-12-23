@@ -95,6 +95,12 @@ enum ThreePoolRulesCodec {
     /// Some earlier builds re-encoded Foundation's boxed zero/one as booleans.
     private static func repairNumericFields(_ fields: [String: Any], fields numericKeys: [String]) -> [String: Any] {
         var result = fields
+        if let batch = fields["threeBalls"] as? [Any] {
+            result["threeBalls"] = batch.map { value -> Any in
+                if let flag = value as? Bool { return flag ? 1 : 0 }
+                return value
+            }
+        }
         for key in numericKeys {
             if let value = result[key] as? Bool { result[key] = value ? 1 : 0 }
         }
@@ -183,9 +189,11 @@ enum ThreePoolRecordDecoder {
 
     static func mode(extraData: [String: AnyCodable]?) -> ThreePoolMode? {
         guard let extraData else { return nil }
+        // 黑八 2V2 双打不是三人玩法，避免被降级成 race 抢占路由/回放。
+        if extraData["poolDoubles"] != nil { return nil }
         if extraData["threeEight"] != nil { return .three }
         if extraData["billiardsRotation"] != nil { return .rotation }
-        if let raw = extraData["billiardsMode"]?.value as? String, raw != "race" {
+        if let raw = extraData["billiardsMode"]?.value as? String, raw != "race", raw != "doubles" {
             return ThreePoolMode(raw: raw)
         }
         return nil

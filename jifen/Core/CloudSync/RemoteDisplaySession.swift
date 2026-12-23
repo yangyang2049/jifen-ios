@@ -122,7 +122,7 @@ final class RemoteDisplaySession: ObservableObject {
         }))
         wsHandlerIDs.append((.error, ws.on(.error) { [weak self] envelope in
             guard let self else { return }
-            self.errorMessage = envelope.errorText
+            self.errorMessage = CoScoringErrorMapper.realtimeMessage(envelope)
         }))
     }
 

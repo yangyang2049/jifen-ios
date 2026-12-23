@@ -31,6 +31,18 @@ class FootballViewModel: LineScoreViewModel {
     private var confirmedLinkedState: FootballMatchState?
     private var linkedDisplayEpochMilliseconds: Int64 = 0
     private var finishedViaLink = false
+    /// 统一结束弹窗选择「提前结束并保存」时为 true：终场记录标 endedEarly 且不判胜者。
+    private(set) var earlyFinishRequested = false
+    var hasMatchProgress: Bool {
+        !(controller?.getGameActions().isEmpty ?? true)
+            || leftTeam.score != 0
+            || rightTeam.score != 0
+            || standaloneState.timer.stage != 1
+            || clockDisplayElapsedMilliseconds > 0
+            || standaloneState.timer.stoppageSeconds.contains(where: { $0 > 0 })
+    }
+    func requestEarlyFinish() { earlyFinishRequested = true }
+    func clearEarlyFinishRequest() { earlyFinishRequested = false }
 
     init(
         controller: BaseScoreboardController? = nil,
@@ -415,6 +427,7 @@ class FootballViewModel: LineScoreViewModel {
     }
 
     override func reset() {
+        earlyFinishRequested = false
         guard submitLinkedIntent == nil else { return }
         super.reset()
     }
@@ -473,6 +486,7 @@ class FootballViewModel: LineScoreViewModel {
             elapsedSubsecondMilliseconds: gameType == .football5v5 ? settled.elapsedSubsecondMilliseconds : nil
         )
 
+        let early = earlyFinishRequested && finished && submitLinkedIntent == nil && !finishedViaLink
         controller?.saveRealtimeRecord(
             id: recordID,
             hasProgress: true,
@@ -485,7 +499,9 @@ class FootballViewModel: LineScoreViewModel {
             // synthetic 1:1 made a genuine 2:0 result render and share as 1:1.
             team1SetScore: nil,
             team2SetScore: nil,
-            extraData: [:],
+            // 提前结束：不判定胜者，并写入 endedEarly 标记（对齐 applyingEarlyFinish）。
+            winnerComparison: early ? (left: 0, right: 0) : nil,
+            extraData: early ? [MatchEndSession.endedEarlyKey: true] : [:],
             projectConfiguration: [
                 ScoreboardRecordConfiguration.Key.scoreCoreGameType: gameType.rawValue,
                 "minimumScore": LineScoreRuleSet.nonNegative.minimum,

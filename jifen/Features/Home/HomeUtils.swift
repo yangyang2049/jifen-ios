@@ -46,6 +46,7 @@ private let QUICK_START_GRADIENTS: [GameType: [Color]] = [
     .padel: [Color(hex: "#8556D9"), Color(hex: "#8556D9")],
     .basketball: [Color(hex: "#DE5416"), Color(hex: "#DE5416")],
     .basketballTraining: [Color(hex: "#C16C18"), Color(hex: "#C16C18")],
+    .footballShootingTraining: [Color(hex: "#388E3C"), Color(hex: "#388E3C")],
     .threeBasketball: [Color(hex: "#DE5416"), Color(hex: "#DE5416")],
     .football: [Color(hex: "#388E3C"), Color(hex: "#388E3C")],
     .football5v5: [Color(hex: "#388E3C"), Color(hex: "#388E3C")],

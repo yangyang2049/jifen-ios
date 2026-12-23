@@ -116,9 +116,11 @@ enum GameCatalog {
         ScoreboardCatalogItem(gameType: .padel, emoji: "🎾", section: .racketSports),
         ScoreboardCatalogItem(gameType: .football, emoji: "⚽", section: .football),
         ScoreboardCatalogItem(gameType: .football5v5, emoji: "⚽", section: .football),
+        ScoreboardCatalogItem(gameType: .footballShootingTraining, emoji: "⚽", section: .football),
         ScoreboardCatalogItem(gameType: .basketball, emoji: "🏀", section: .basketball),
         ScoreboardCatalogItem(gameType: .threeBasketball, emoji: "🏀", section: .basketball),
         ScoreboardCatalogItem(gameType: .basketballTraining, emoji: "🏀", section: .basketball),
+        ScoreboardCatalogItem(gameType: .douniu, emoji: "🏀", section: .basketball),
         ScoreboardCatalogItem(gameType: .volleyball, emoji: "🏐", section: .volleyball),
         ScoreboardCatalogItem(gameType: .beachVolleyball, emoji: "🏐", section: .volleyball),
         ScoreboardCatalogItem(gameType: .airVolleyball, emoji: "🏐", section: .volleyball),
@@ -164,6 +166,14 @@ enum GameCatalog {
             : [.tennis, .pickleball, .badminton, .pingpong]
     }
 
+    /// 棋牌分区：中文（含简繁及港澳台地区变体）斗地主 → 掼蛋 → 升级 → UNO，其余语言 UNO 置顶后再按 斗地主 → 掼蛋 → 升级。
+    static func cardGameOrder(for localization: String) -> [GameType] {
+        let language = Locale(identifier: localization).language.languageCode?.identifier
+        return language == "zh"
+            ? [.doudizhu, .guandan, .shengji, .uno]
+            : [.uno, .doudizhu, .guandan, .shengji]
+    }
+
     private static func prioritizing(
         _ leadingTypes: [GameType],
         in items: [ScoreboardCatalogItem]
@@ -186,7 +196,7 @@ enum GameCatalog {
         case .otherSports:
             return prioritizing([.archery, .boxing, .foosball], in: items)
         case .cardGames:
-            return prioritizing([.uno], in: items)
+            return prioritizing(cardGameOrder(for: localization), in: items)
         default:
             return items
         }
@@ -199,8 +209,8 @@ enum GameCatalog {
         guard let firstCard = ordered.firstIndex(where: { $0.section == .cardGames }) else {
             return ordered.map(\.gameType)
         }
-        // Quick start keeps catalog order and promotes UNO within the card section.
-        let tail = prioritizing([.uno], in: Array(ordered[firstCard...]))
+        // Quick start orders the card section by display language: zh keeps 斗地主 → 掼蛋 → 升级 → UNO, others put UNO first.
+        let tail = prioritizing(cardGameOrder(for: localization), in: Array(ordered[firstCard...]))
         return (ordered[..<firstCard] + tail).map(\.gameType)
     }
 
@@ -247,7 +257,11 @@ enum GameCatalog {
     static let scoreboardGameTypes: [GameType] = scoreboardItems.map(\.gameType)
     static let timerSelectableGameTypes: [GameType] = timerAllItems.compactMap(\.mappedGameType)
     static var quickStartSelectableGameTypes: [GameType] {
-        unique(selectableScoreboardGameTypes + timerSelectableGameTypes)
+        quickStartSelectableGameTypes(for: uiLocalization)
+    }
+
+    static func quickStartSelectableGameTypes(for localization: String) -> [GameType] {
+        unique(selectableScoreboardGameTypes(localization: localization) + timerSelectableGameTypes)
     }
     /// 新比赛弹窗展示的项目（不含秒表，秒表仅在计时 Tab 中使用）
     static var newGameDialogGameTypes: [GameType] {

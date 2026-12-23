@@ -7,7 +7,13 @@ public enum GameType: String, Codable, CaseIterable, Sendable {
     /// Manual shot-training scoreboard. It participates in persistence and
     /// routing identity, but does not use the two-side basketball reducer.
     case basketballTraining = "basketball_training"
+    /// 足球射门训练：独立的手动计分页（点球/任意球/禁区内/禁区外/自由），
+    /// 不参与投篮训练 reducer、手表联动与协作房间。
+    case footballShootingTraining = "football_shooting_training"
     case threeBasketball = "three_basketball"
+    /// Dedicated 1V1 / 3-4 player winner-stays shooting game. It has its own
+    /// phone reducer/session and is intentionally not a Watch sport.
+    case douniu
     case volleyball
     case airVolleyball = "air_volleyball"
     case beachVolleyball = "beach_volleyball"

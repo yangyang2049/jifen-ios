@@ -293,11 +293,12 @@ final class ScoreboardDisplayTests: XCTestCase {
         XCTAssertEqual(ScoreboardDisplayLayoutKind.resolve(gameID: "xiangqi"), .boardCard)
         XCTAssertEqual(ScoreboardDisplayLayoutKind.resolve(gameID: "counter"), .trainingCounter)
         XCTAssertEqual(ScoreboardDisplayLayoutKind.resolve(gameID: "nine_ball", playerCount: 4), .multiGrid)
+        XCTAssertEqual(ScoreboardDisplayLayoutKind.resolve(gameID: "football_shooting_training"), .footballShootingGrid)
     }
 
     func testAllThirtyFourExactScoreboardTypesBuildRoundTripAndPublish() throws {
         let exactTypes = ScoreCore.GameType.allCases
-        XCTAssertEqual(exactTypes.count, 34)
+        XCTAssertEqual(exactTypes.count, 36)
         XCTAssertEqual(Set(exactTypes.map(\.rawValue)), expectedExactGameIDs)
 
         let outputs = ScoreboardDisplayOutputs.shared
@@ -359,6 +360,11 @@ final class ScoreboardDisplayTests: XCTestCase {
         XCTAssertEqual(shotTraining.layoutKind, .shotTrainingGrid)
         XCTAssertEqual(shotTraining.orientation, .landscape)
         XCTAssertEqual(ScoreboardExternalTemplate.resolve(state: shotTraining), .shotTrainingGrid)
+
+        // 足球射门训练同理由 gameID 直接落到专属八格/分区版式。
+        let footballShooting = fixture(gameID: "football_shooting_training", score: 1)
+        XCTAssertEqual(footballShooting.layoutKind, .footballShootingGrid)
+        XCTAssertEqual(ScoreboardExternalTemplate.resolve(state: footballShooting), .footballShootingGrid)
     }
 
     func testClockAndOfficialBreakProjectLocally() {
@@ -1879,14 +1885,14 @@ final class ScoreboardDisplayTests: XCTestCase {
 
     private var expectedExactGameIDs: Set<String> {
         [
-            "football", "football_5v5", "basketball", "basketball_training", "three_basketball",
+            "football", "football_5v5", "football_shooting_training", "basketball", "basketball_training", "three_basketball",
             "volleyball", "air_volleyball", "beach_volleyball",
             "pingpong", "pingpong_doubles", "tennis", "tennis_doubles",
             "badminton", "badminton_doubles", "shuttlecock", "squash",
             "soft_tennis", "padel", "pickleball", "pickleball_doubles",
             "archery_dual", "boxing", "billiards", "eight_ball", "nine_ball",
             "snooker", "guandan", "shengji", "uno", "doudizhu", "foosball",
-            "foosball_doubles", "simple_score", "multi_scoreboard"
+            "foosball_doubles", "simple_score", "multi_scoreboard", "douniu"
         ]
     }
 
@@ -1895,12 +1901,14 @@ final class ScoreboardDisplayTests: XCTestCase {
         case .pingpongDoubles, .tennisDoubles, .badmintonDoubles,
              .pickleballDoubles, .foosballDoubles, .padel:
             .doublesCourt
-        case .uno, .multiScoreboard:
+        case .uno, .multiScoreboard, .douniu:
             .multiGrid
         case .guandan, .shengji, .doudizhu:
             .boardCard
         case .basketballTraining:
             .shotTrainingGrid
+        case .footballShootingTraining:
+            .footballShootingGrid
         default:
             .twoSide
         }

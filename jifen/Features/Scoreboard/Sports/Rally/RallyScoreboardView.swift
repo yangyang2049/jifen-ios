@@ -406,6 +406,8 @@ struct RallyScoreboardView: View {
     @State private var flashActive = false
     @State private var flashTask: Task<Void, Never>?
     @State private var showGameOverDialog = false
+    @State private var showMatchEndDialog = false
+    @State private var suppressExitSnapshot = false
     @State private var showFinishedRecordDetail = false
     @State private var didSpeakOpeningAnnouncement = false
     @State private var openingAnnouncementTask: Task<Void, Never>?
@@ -609,6 +611,23 @@ struct RallyScoreboardView: View {
     }
     private var openingCourtNames: [String] { store.state.doubles?.playerNames ?? [] }
     private var palette: ScoreboardPalette { appearance.palette }
+
+    /// 乒乓球双打接发人球拍标记：发球指示可见是总开关，完赛/终局过渡隐藏，自身开关再控制。
+    private var receiverIndicatorVisible: Bool {
+        RallyReceiverIndicator.isVisible(
+            gameType: ScoreboardStyleID(scoreCoreGameType: gameType).rawValue,
+            ended: store.state.finished || terminalSetPresentation != nil,
+            serverIndicatorHidden: appearance.styleProfileV2.serverIndicatorHidden,
+            receiverIndicatorHidden: appearance.styleProfileV2.receiverIndicatorHidden
+        )
+    }
+
+    private var receiverIndicatorColor: Color {
+        if appearance.styleProfileV2.serverIndicatorStyle == "sport" {
+            return Color(hex: RallyReceiverIndicator.colorHex(serverIndicatorStyle: "sport", serverIndicatorColorHex: nil))
+        }
+        return appearance.serverIndicatorColor
+    }
     private var activeUsageHintCoordinator: ScoreboardUsageHintCoordinator? {
         usageHintCoordinator ?? usageHintCoordinatorOverride
     }
@@ -715,6 +734,7 @@ struct RallyScoreboardView: View {
                     onUsageHint: { activeUsageHintCoordinator?.presentFromMenu() },
                     showEndGame: !isSpecialtyRallyRoom,
                     items: menuItems,
+                    fixedThreeColumnGrid: gameType == .pingpongDoubles,
                     analyticsGameType: GameType(scoreCoreGameType: store.gameType) ?? .simpleScore,
                     voiceAnnouncementEnabled: voiceAnnouncementEnabled
                 )
@@ -778,6 +798,8 @@ struct RallyScoreboardView: View {
                         rightScore: displayScores.right,
                         newGameLabel: GroupLocalPersistence.shared.context(sessionID: store.sessionId.uuidString) == nil ? nil : (scoringLocked ? linkedNewGameLabel : groupText("return_group", "Return to group")),
                         newGameDisabled: scoringLocked || isStartingNewMatch,
+                        endedEarly: store.earlyFinishRequested,
+                        shareRecordId: store.sessionId.uuidString,
                         onNewGame: {
                             startNewMatch()
                         },
@@ -837,6 +859,17 @@ struct RallyScoreboardView: View {
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
+            .matchEndDialog(
+                isPresented: $showMatchEndDialog,
+                kind: matchEndKind,
+                hasProgress: matchEndHasProgress,
+                canPause: !matchEndLinkedLocked,
+                canDiscard: !matchEndLinkedLocked,
+                message: matchEndLinkedLocked ? NSLocalizedString("match_end_linked", comment: "") : nil,
+                setScoreLeft: matchEndScreenSetScores?.left,
+                setScoreRight: matchEndScreenSetScores?.right,
+                onChoice: handleMatchEndChoice
+            )
         }
         .ignoresSafeArea()
         .navigationBarBackButtonHidden(true)
@@ -980,7 +1013,7 @@ struct RallyScoreboardView: View {
             if !store.collaborativeMode { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
             if let watchSessionId {
                 watchLinkService.detachPage(sessionId: watchSessionId)
-            } else if !openingCourtLocked {
+            } else if !openingCourtLocked, !suppressExitSnapshot {
                 // 未确认的站位不写草稿：不留 0:0 空记录。
                 store.persistSnapshot()
             }
@@ -1269,10 +1302,19 @@ struct RallyScoreboardView: View {
                 setsColor: Color(hex: appearance.styleProfileV2.resolvedElementTextHex(doubles ? .setGameScore : .setScore, slotKey: slot)),
                 markers: pingPongMarkerStatus(forScreen: screenSide), badgeKind: store.state.finished ? nil : badge)
         }
+        let receiverLeft: Bool? = {
+            guard receiverIndicatorVisible, gameType == .pingpongDoubles,
+                  let doubles = store.state.doubles else { return nil }
+            let receiverSide: MatchSide = isTeam0DoublesSlot(doubles.receiverSlotIndex) ? .left : .right
+            return logicalSide(forScreen: .left) == receiverSide
+        }()
         return ScoreboardPhotoScene(left: team(.left), right: team(.right), title: photoTitle,
             backdrop: appearance.styleProfileV2.backdrop ?? ScoreboardBackdrop(),
             servingLeft: appearance.styleProfileV2.serverIndicatorHidden || store.state.finished ? nil : logicalSide(forScreen: .left) == store.state.servingSide,
-            servingColor: appearance.serverIndicatorColor, indicatorStyle: appearance.styleProfileV2.serverIndicatorStyle ?? "arrow", gameType: ScoreboardStyleID(scoreCoreGameType: gameType).rawValue, clock: displayState?.clock.flatMap { $0.visible ? $0 : nil },
+            servingColor: appearance.serverIndicatorColor,
+            receiverLeft: receiverLeft,
+            receiverColor: receiverIndicatorColor,
+            indicatorStyle: appearance.styleProfileV2.serverIndicatorStyle ?? "arrow", gameType: ScoreboardStyleID(scoreCoreGameType: gameType).rawValue, clock: displayState?.clock.flatMap { $0.visible ? $0 : nil },
             onTap: { screenLeft in handlePanelTap(logicalSide(forScreen: screenLeft ? .left : .right)) },
             onSubtract: { screenLeft in
                 guard !scoringLocked, !store.state.finished else { return }
@@ -1604,9 +1646,9 @@ struct RallyScoreboardView: View {
         let editTopInset = isEditMode
             ? ScoreboardLayoutMetrics.nameTopPadding(panelHeight: size.height, isEditMode: true)
             : 0
-        let scoreboardScreenWidth = max(AppScreen.bounds.width, AppScreen.bounds.height)
+        let scoreboardScreenWidth = size.width * 2
         let editNamesHeight = ScoreboardLayoutMetrics.doublesEditNamesRegionHeight(
-            isLargeScreen: Theme.usesPadLayout,
+            isLargeScreen: Theme.usesPadLayout && scoreboardScreenWidth >= 720,
             screenWidth: scoreboardScreenWidth
         )
         let editFieldHeight = ScoreboardLayoutMetrics.scoreboardNameEditorHeight(
@@ -1618,6 +1660,10 @@ struct RallyScoreboardView: View {
         let (topName, bottomName) = doublesCornerNames(screenSide: screenSide)
         let topSlot = doublesTopSlot(screenSide: screenSide)
         let bottomSlot = doublesBottomSlot(screenSide: screenSide)
+        let receiverMarkerSize = max(
+            18,
+            (ScoreboardLayoutMetrics.serveIndicatorSize(halfViewportSize: size) * 0.62).rounded()
+        )
 
         return ZStack {
             color
@@ -1628,13 +1674,17 @@ struct RallyScoreboardView: View {
                             name: topName,
                             slot: topSlot,
                             fontSize: doublesNameFontSize(panelSize: size),
-                            height: editFieldHeight
+                            height: editFieldHeight,
+                            screenSide: screenSide,
+                            receiverMarkerSize: receiverMarkerSize
                         )
                         doublesNameCell(
                             name: bottomName,
                             slot: bottomSlot,
                             fontSize: doublesNameFontSize(panelSize: size),
-                            height: editFieldHeight
+                            height: editFieldHeight,
+                            screenSide: screenSide,
+                            receiverMarkerSize: receiverMarkerSize
                         )
                     }
                     .padding(.horizontal, Theme.usesPadLayout ? 12 : 8)
@@ -1656,14 +1706,18 @@ struct RallyScoreboardView: View {
                         name: topName,
                         slot: topSlot,
                         fontSize: doublesNameFontSize(panelSize: size),
-                        height: size.height / 3
+                        height: size.height / 3,
+                        screenSide: screenSide,
+                        receiverMarkerSize: receiverMarkerSize
                     )
                     Spacer(minLength: 0)
                     doublesNameCell(
                         name: bottomName,
                         slot: bottomSlot,
                         fontSize: doublesNameFontSize(panelSize: size),
-                        height: size.height / 3
+                        height: size.height / 3,
+                        screenSide: screenSide,
+                        receiverMarkerSize: receiverMarkerSize
                     )
                 }
                 doublesPlayScoreRow(
@@ -1832,10 +1886,19 @@ struct RallyScoreboardView: View {
         .frame(height: height)
     }
 
-    private func doublesNameCell(name: String, slot: Int, fontSize: CGFloat, height: CGFloat) -> some View {
+    private func doublesNameCell(
+        name: String,
+        slot: Int,
+        fontSize: CGFloat,
+        height: CGFloat,
+        screenSide: MatchSide,
+        receiverMarkerSize: CGFloat
+    ) -> some View {
         let doubles = store.state.doubles
         let isServer = doubles?.serverSlotIndex == slot
         let isReceiver = doubles?.receiverSlotIndex == slot
+        let showsReceiverMarker = isReceiver && !isEditMode && receiverIndicatorVisible
+        let receiverMarkerTopOffset = max(0, (height * 0.5 - fontSize * 0.43).rounded())
         let nameColor: Color = {
             if isServer { return palette.foreground }
             if isReceiver { return palette.secondary }
@@ -1875,23 +1938,32 @@ struct RallyScoreboardView: View {
                 Text(name)
                     .font(appearance.nameFont(size: fontSize, weight: .bold))
                     .foregroundStyle(nameColor)
+                    .truncationMode(.tail)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, showsReceiverMarker ? 8 + receiverMarkerSize : 8)
             }
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
+        .overlay(alignment: screenSide == .left ? Alignment.topTrailing : Alignment.topLeading) {
+            if showsReceiverMarker {
+                ReceiverPaddleIndicator(size: receiverMarkerSize, color: receiverIndicatorColor)
+                    .offset(x: screenSide == .left ? -6 : 6, y: receiverMarkerTopOffset)
+                    .accessibilityIdentifier("rally_doubles_receiver_marker_\(slot)")
+            }
+        }
     }
 
     private func doublesNameFontSize(panelSize: CGSize) -> CGFloat {
         let longestName = store.state.doubles?.playerNames.max(by: { $0.count < $1.count }) ?? ""
-        return resolvedTypography(
+        let measured = resolvedTypography(
             name: longestName,
             score: "",
             secondary: "",
             size: panelSize
         ).nameFontSize
+        return panelSize.width < 360 ? min(measured, max(14, panelSize.width * 0.12)) : measured
     }
 
     private func doublesTopSlot(screenSide: MatchSide) -> Int {
@@ -2046,7 +2118,9 @@ struct RallyScoreboardView: View {
     private func handlePointWon(_ side: MatchSide) {
         guard !openingCourtLocked else { return }
         guard !scoringLocked else {
-            showToast(NSLocalizedString("linked_score_watch_control_readonly_toast", value: "手表计分中，手机暂不能计分", comment: ""))
+            if linkScoringLocked {
+                showToast(NSLocalizedString("linked_score_watch_control_readonly_toast", value: "手表计分中，手机暂不能计分", comment: ""))
+            }
             return
         }
         // 仅羽毛球/匹克球双打有位置轮转，发球方得分时高亮该队两人以提示换位；
@@ -2296,6 +2370,21 @@ struct RallyScoreboardView: View {
                 )
             )
         }
+        if gameType == .pingpongDoubles {
+            let receiverShown = !appearance.styleProfileV2.serverIndicatorHidden
+                && !appearance.styleProfileV2.receiverIndicatorHidden
+            extras.append(
+                ScoreboardMenuItem(
+                    title: NSLocalizedString("scoreboard_style_receiver_indicator", value: "接发人标记", comment: ""),
+                    action: "toggleReceiverIndicator",
+                    group: .match,
+                    iconAsset: receiverShown ? "ic_pingpong_paddle_menu_active" : "ic_pingpong_paddle_menu",
+                    keepDialogOpen: true,
+                    sortOrder: 40,
+                    placeAtEnd: true
+                )
+            )
+        }
         if [.pingpong, .pingpongDoubles].contains(gameType) {
             extras.append(contentsOf: pingPongAdministrativeMenuItems)
         }
@@ -2349,12 +2438,8 @@ struct RallyScoreboardView: View {
                 showToast(ScoreboardMenuConfirmAction.reset.localizedToast)
             }
         case "endGame":
-            if menuConfirm.armOrConfirm(.finish) {
-                finishMatch()
-                showMenu = false
-            } else {
-                showToast(ScoreboardMenuConfirmAction.finish.localizedToast)
-            }
+            showMenu = false
+            showMatchEndDialog = true
         case "settleMatch":
             if menuConfirm.armOrConfirm(.settleMatch) {
                 finishMatch()
@@ -2415,6 +2500,16 @@ struct RallyScoreboardView: View {
             showToast(NSLocalizedString(
                 session.isVisible ? "scoreboard_match_time_shown_toast" : "scoreboard_match_time_hidden_toast",
                 value: session.isVisible ? "已显示比赛时间" : "已隐藏比赛时间",
+                comment: ""
+            ))
+        case "toggleReceiverIndicator":
+            guard gameType == .pingpongDoubles else { break }
+            var profile = appearance.styleProfileV2
+            profile.receiverIndicatorHidden.toggle()
+            preferences.setScoreboardStyleProfileV2(profile, for: ScoreboardStyleID(scoreCoreGameType: gameType))
+            showToast(NSLocalizedString(
+                profile.receiverIndicatorHidden ? "receiver_indicator_hidden_toast" : "receiver_indicator_shown_toast",
+                value: profile.receiverIndicatorHidden ? "已隐藏接发人标记" : "已显示接发人标记",
                 comment: ""
             ))
         case "resync":
@@ -2479,6 +2574,10 @@ struct RallyScoreboardView: View {
         _ = action
         officialBreakSession = OfficialBreakSession()
         store.setScoreInputFrozen(false)
+        if terminalSetPresentation != nil {
+            cancelTerminalSetPresentation()
+            publishCurrentRallyState()
+        }
         sendScoreboardIntent(.setOfficialBreakState(nil))
     }
 
@@ -3120,11 +3219,20 @@ struct RallyScoreboardView: View {
                     let rightNames = doublesCornerNames(screenSide: .right)
                     let servingIsLeft = store.state.servingSide == leftSide
                     let serverIsTop = doublesServerIsTopRow(doubles)
+                    // 乒乓球双打：order 与逻辑槽位一致（0/2=team_0，1/3=team_1），
+                    // 鸿蒙/安卓投屏端按 players.order == receiverSlotIndex 定位接发人；
+                    // 其余项目保持既有视觉顺序，避免影响发球/换边表现。
+                    let leftSlots = doublesDisplaySlots(screenSide: .left)
+                    let rightSlots = doublesDisplaySlots(screenSide: .right)
+                    let topLeftOrder = gameType == .pingpongDoubles ? leftSlots.top : 0
+                    let topRightOrder = gameType == .pingpongDoubles ? rightSlots.top : 1
+                    let bottomLeftOrder = gameType == .pingpongDoubles ? leftSlots.bottom : 2
+                    let bottomRightOrder = gameType == .pingpongDoubles ? rightSlots.bottom : 3
                     displayPlayers = [
-                        .init(id: "left_top", name: leftNames.0, teamID: "team_0", slot: "top", order: 0, isServer: servingIsLeft && serverIsTop),
-                        .init(id: "right_top", name: rightNames.0, teamID: "team_1", slot: "top", order: 1, isServer: !servingIsLeft && serverIsTop),
-                        .init(id: "left_bottom", name: leftNames.1, teamID: "team_0", slot: "bottom", order: 2, isServer: servingIsLeft && !serverIsTop),
-                        .init(id: "right_bottom", name: rightNames.1, teamID: "team_1", slot: "bottom", order: 3, isServer: !servingIsLeft && !serverIsTop)
+                        .init(id: "left_top", name: leftNames.0, teamID: "team_0", slot: "top", order: topLeftOrder, isServer: servingIsLeft && serverIsTop),
+                        .init(id: "right_top", name: rightNames.0, teamID: "team_1", slot: "top", order: topRightOrder, isServer: !servingIsLeft && serverIsTop),
+                        .init(id: "left_bottom", name: leftNames.1, teamID: "team_0", slot: "bottom", order: bottomLeftOrder, isServer: servingIsLeft && !serverIsTop),
+                        .init(id: "right_bottom", name: rightNames.1, teamID: "team_1", slot: "bottom", order: bottomRightOrder, isServer: !servingIsLeft && !serverIsTop)
                     ]
                 }
                 var sportState: [String: ScoreboardDisplayValue] = [
@@ -3133,6 +3241,9 @@ struct RallyScoreboardView: View {
                     "servingTeam": .string(store.state.servingSide == .left ? "team_0" : "team_1"),
                     "resultScoreLevel": .string(store.state.rules.maxSets == 1 ? "score" : "sets")
                 ]
+                if gameType == .pingpongDoubles, let doubles = store.state.doubles {
+                    sportState["receiverSlotIndex"] = .integer(doubles.receiverSlotIndex)
+                }
                 if [.pingpong, .pingpongDoubles].contains(gameType) {
                     let team0Status = store.state.pingPongAdministrativeStatus(for: .left)
                     let team1Status = store.state.pingPongAdministrativeStatus(for: .right)
@@ -3250,8 +3361,88 @@ struct RallyScoreboardView: View {
         }
     }
 
-    private func finishMatch() {
+    private func finishMatch(early: Bool = false) {
+        if early {
+            store.requestEarlyFinish()
+        } else {
+            store.clearEarlyFinishRequest()
+        }
         dispatch(.finish)
+    }
+
+    // MARK: - 统一结束比赛弹窗
+
+    private var matchEndLinkedLocked: Bool {
+        store.collaborativeMode || watchSessionId != nil || linkScoringLocked
+    }
+
+    private var matchEndKind: MatchEndKind {
+        matchEndLinkedLocked ? .referee : MatchEndSession.kind(for: appGameType)
+    }
+
+    private var matchEndHasProgress: Bool {
+        store.hasMatchProgress
+    }
+
+    /// 目标制带局分项目（羽毛球/乒乓球/匹克球/排球等）的当前局分，按屏幕左–右顺序传入，换边后随之适配。
+    private var matchEndScreenSetScores: (left: Int, right: Int)? {
+        guard matchEndKind == .target, store.state.rules.maxSets > 0 else { return nil }
+        let leftSide = logicalSide(forScreen: .left)
+        return (displayedSets(for: leftSide), displayedSets(for: leftSide.opposite))
+    }
+
+    private func handleMatchEndChoice(_ choice: MatchEndChoice) {
+        switch choice {
+        case .save:
+            finishMatch(early: !matchEndLinkedLocked)
+        case .pause:
+            pauseMatchAndExit()
+        case .discard:
+            discardMatchAndExit()
+        case .saveCompleted:
+            break
+        }
+    }
+
+    /// 保存进度并退出：先等待本板最新快照落盘并隐藏首页入口，再退出页面。
+    private func pauseMatchAndExit() {
+        showMenu = false
+        store.persistSnapshot { success in
+            guard success else { return }
+            Task { @MainActor in
+                do {
+                    try await MatchEndSession.pause(sessionID: store.sessionId)
+                    suppressExitSnapshot = true
+                    if let id = watchSessionId {
+                        watchLinkService.leaveSessionIfMatchFinished(id)
+                    }
+                    performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+                } catch {
+                    showToast(UserFacingError.message(for: error))
+                }
+            }
+        }
+    }
+
+    /// 结束并丢弃：停止快照写回并清除草稿，不生成正式记录。
+    private func discardMatchAndExit() {
+        showMenu = false
+        suppressExitSnapshot = true
+        Task { @MainActor in
+            await store.prepareForDiscard()
+            do {
+                try await MatchEndSession.discard(sessionID: store.sessionId)
+            } catch {
+                suppressExitSnapshot = false
+                store.cancelDiscardPreparation()
+                showToast(UserFacingError.message(for: error))
+                return
+            }
+            if let id = watchSessionId {
+                watchLinkService.leaveSessionIfMatchFinished(id)
+            }
+            performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+        }
     }
 
     private func adjustPointsInEdit(side: MatchSide, delta: Int) {

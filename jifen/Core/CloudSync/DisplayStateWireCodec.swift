@@ -443,6 +443,7 @@ enum DisplayStateWireCodec {
             style.nameFontCode = ScoreboardNameFont.normalized(raw["nameFontCode"] as? String)
             // 缺失的可选字段保持缺失：编码侧对 nil 不写 key，填默认值会让往返结果不再 Equatable 相等。
             style.serverIndicatorHidden = raw["serverIndicatorHidden"] as? Bool
+            style.receiverIndicatorHidden = raw["receiverIndicatorHidden"] as? Bool
             if let indicatorStyle = raw["serverIndicatorStyle"] as? String {
                 style.serverIndicatorStyle = indicatorStyle == "sport" ? "sport" : "arrow"
             }
@@ -575,9 +576,13 @@ enum DisplayStateWireCodec {
         "pickleball_doubles": ["pickleballTeam0PartnersSwapped", "pickleballTeam1PartnersSwapped"],
         "snooker": ["snookerLeftBreak", "snookerRightBreak", "snookerMaxFrames"],
         "boxing": ["boxingCurrentRound", "boxingMaxRounds"],
-        "eight_ball": ["eightBallTargetRacks", "eightBallHandicapRacks", "eightBallHandicapBeneficiary"],
+        "eight_ball": ["eightBallTargetRacks", "eightBallHandicapRacks", "eightBallHandicapBeneficiary",
+                       "pairNames", "pairFlipped", "pairTarget", "pairRack", "pairShooter", "pairWaiting",
+                       "pairSolid", "pairTrackBalls", "pairPotted", "pairOpening", "pairFree", "pairBehind",
+                       "pairStart", "pairEnd", "pairWinner"],
         "nine_ball": ["chasePlayerCount", "chasePlayerNames", "chasePlayerCounts", "chaseLeftCounts", "chaseRightCounts", "chasePoints",
                       "chaseRuleVersion", "chaseRoundNumber", "chaseBreakerPlayer", "chaseCurrentShooter", "chasePlayerPoints",
+                      "chaseHandoffDoubleEnabled", "chasePendingHandoffFrom", "chasePendingHandoffTo", "chasePendingHandoffRound",
                       "chaseSmallGoldAllPay", "chaseGoldRetainsBreak", "chaseFolkBreakRule", "chaseRuleFamily", "chasePointScheme", "chaseBreakRule", "chaseHandoffEnabled", "chaseTotalRacks", "chaseRackFouls", "chasePenaltyRules"],
         "archery_dual": ["archeryCurrentShooter", "archeryArrowsLeftThisSet", "archeryArrowsRightThisSet",
                          "archeryArrowsPerSet"],
@@ -590,6 +595,13 @@ enum DisplayStateWireCodec {
         "basketball_training": ["trainingMode", "trainingPoints",
                                 "trainingOneMade", "trainingOneMiss", "trainingTwoMade", "trainingTwoMiss",
                                 "trainingThreeMade", "trainingThreeMiss"],
+        "football_shooting_training": ["shootingMode",
+                                       "shootingPenaltyMade", "shootingPenaltyMiss",
+                                       "shootingFreeKickMade", "shootingFreeKickMiss",
+                                       "shootingInsideMade", "shootingInsideMiss",
+                                       "shootingOutsideMade", "shootingOutsideMiss"],
+        "douniu": ["douniuMode", "douniuTarget", "douniuAttacker", "douniuDefender", "douniuQueue",
+                   "douniuBallCount", "douniuStart", "douniuEnd", "douniuWinner", "douniuShowTime"],
         "multi_scoreboard": ["multiScoreMode", "multiScoreCurrentRound", "multiScoreRoundDeltas"],
         "uno": ["unoRoundCount", "unoTargetScore", "unoGameWins"],
         "guandan": ["guandanRedRank", "guandanBlueRank", "guandanLeftAFailCount", "guandanRightAFailCount",

@@ -4,6 +4,7 @@ import SwiftUI
 /// A quote stays tied to the storefront that provided it, even when two stores use the same currency.
 struct NewYearOfferPrice: Equatable {
     let storefront: String
+    let displayName: String
     let current: String
     let regular: String
     let window: Range<Date>
@@ -70,7 +71,7 @@ enum NewYearLifetimeOffer {
               MembershipStoreQuote.isValid(product, storefront: storefront),
               priceEligible(productID: product.id, storefront: storefront,
                             currencyCode: product.priceFormatStyle.currencyCode, price: product.price) else { return nil }
-        return NewYearOfferPrice(storefront: storefront, current: product.displayPrice,
+        return NewYearOfferPrice(storefront: storefront, displayName: product.displayName, current: product.displayPrice,
                                  regular: rate.regular.formatted(product.priceFormatStyle), window: rate.window)
     }
 

@@ -1192,7 +1192,8 @@ struct ThreeLogPanel: View {
         let black = atBlack ? poolString("trio_black", "黑八") + " " : ""
         if kind == .foul, let free = shot.threeFreeSuit, free == 0 || free == 1 {
             let next = poolString(free == 0 ? "trio_solid" : "trio_stripe", free == 0 ? "全色" : "花色")
-            let penalty = poolString(shot.scoreChange == -1 ? "trio_foul_minus" : "trio_foul", shot.scoreChange == -1 ? "犯规 −1" : "犯规")
+            let change = shot.scoreChange ?? 0
+            let penalty = poolString("trio_foul", "犯规") + (change < 0 ? " " + signedValue(change) : "")
             return black + penalty + "\n" + poolString("trio_free_ball", "自由球") + " → " + next
         }
         let label: String
@@ -1211,7 +1212,8 @@ struct ThreeLogPanel: View {
         if match.rules.isRanked, kind == .pot, values.indices.contains(shooter), values[shooter] == 5 {
             let rank = values.filter { $0 == 5 }.count
             let delta = rank == 1 ? match.rules.firstPoints : 1
-            return poolFormat("trio_place", "第 %1$d 名", rank) + " +\(delta)"
+            let balls = shot.threeBalls.map { $0.map(String.init).joined(separator: " → ") + " " } ?? ""
+            return balls + poolFormat("trio_place", "第 %1$d 名", rank) + " +\(delta)"
         }
         let bonus = threeShotClearance(shot, rules: match.rules)
         if bonus > 0 {
@@ -1227,7 +1229,9 @@ struct ThreeLogPanel: View {
             score = change != 0 ? " " + signedValue(change) : ""
         }
         var prefix = ""
-        if let ball = shot.threeBall {
+        if let batch = shot.threeBalls, !batch.isEmpty {
+            prefix = batch.map(String.init).joined(separator: " → ") + " "
+        } else if let ball = shot.threeBall {
             prefix = poolFormat("trio_numbered_ball", "Ball %1$d", ball) + " "
         } else if let group = shot.threeGroup, ThreePoolPalette.bands.indices.contains(group) {
             prefix = ThreePoolPalette.bands[group] + " "

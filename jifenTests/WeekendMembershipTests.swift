@@ -1,5 +1,7 @@
+import CoreImage
 import Foundation
 import StoreKit
+import UIKit
 #if targetEnvironment(simulator)
 import StoreKitTest
 #endif
@@ -39,7 +41,7 @@ final class WeekendMembershipTests: XCTestCase {
         XCTAssertFalse(NewYearLifetimeOffer.isWithinWindow(at: end, storefront: "CHN"))
         let window = try XCTUnwrap(NewYearLifetimeOffer.rates["CHN"]).window
         XCTAssertEqual(window, start..<end)
-        let quote = NewYearOfferPrice(storefront: "CHN", current: "¥20", regular: "¥48", window: window)
+        let quote = NewYearOfferPrice(storefront: "CHN", displayName: "Lifetime", current: "¥20", regular: "¥48", window: window)
         XCTAssertTrue(quote.remaining(at: start, locale: Locale(identifier: "en")).contains("10 days"))
         XCTAssertEqual(quote.remaining(at: lastDay, locale: .current), NSLocalizedString("new_year_last_day", comment: ""))
         let lifetime = StoreKitPurchaseManager.lifetimeProductID
@@ -189,7 +191,13 @@ final class WeekendMembershipTests: XCTestCase {
         defer { store.resetToDefaultState() }
         let products = try await Product.products(for: [sku])
         let product = try XCTUnwrap(products.first)
-        let country = await Storefront.current?.countryCode
+        // The simulator may briefly report the previous SKTestSession's storefront on launch.
+        var country = await Storefront.current?.countryCode
+        for _ in 0..<30 {
+            if country == storefront { break }
+            try await Task.sleep(for: .milliseconds(100))
+            country = await Storefront.current?.countryCode
+        }
         XCTAssertEqual(country, storefront)
         XCTAssertEqual(product.priceFormatStyle.currencyCode, rate.currency)
         XCTAssertEqual(product.price, rate.offer)
@@ -200,6 +208,7 @@ final class WeekendMembershipTests: XCTestCase {
         let quote = try XCTUnwrap(NewYearLifetimeOffer.price(
             for: product, storefront: country, at: try date("2026-12-26T00:00:00Z")
         ))
+        XCTAssertEqual(quote.displayName, product.displayName)
         XCTAssertEqual(quote.current, product.displayPrice)
         XCTAssertEqual(quote.regular, rate.regular.formatted(product.priceFormatStyle))
         XCTAssertNotEqual(quote.current, quote.regular)
@@ -272,5 +281,263 @@ final class WeekendMembershipTests: XCTestCase {
         for key in [nil, "", "appl_", "appl_***", "sk_example123", "$(JIFEN_REVENUECAT_SDK_KEY)"] {
             XCTAssertNil(Configuration(key: key, allowsTestStore: true))
         }
+    }
+}
+
+@MainActor
+final class LifetimePosterTests: XCTestCase {
+    private final class RecordingSink: AnalyticsSink {
+        private(set) var events: [(name: String, attributes: [String: Any])] = []
+        func track(event: String, attributes: [String: Any]) {
+            events.append((event, attributes))
+        }
+    }
+
+    override func tearDown() {
+        AppAnalytics.restoreProductionSink()
+        super.tearDown()
+    }
+
+    private func date(_ value: String) throws -> Date {
+        try XCTUnwrap(ISO8601DateFormatter().date(from: value))
+    }
+
+    func testBeijingCampaignWindowLastDaysAndOtherTimeZones() throws {
+        let before = try date("2026-12-24T15:59:59Z")
+        let start = try date("2026-12-24T16:00:00Z") // 2026-12-25 00:00 +08
+        let lastThree = try date("2026-12-31T16:00:00Z") // 2027-01-01 00:00 +08
+        let tonight = try date("2027-01-02T16:00:00Z") // 2027-01-03 00:00 +08
+        let end = try date("2027-01-03T16:00:00Z") // 2027-01-04 00:00 +08
+        XCTAssertFalse(LifetimeMemberCampaign.isNewYearWindow(before))
+        XCTAssertTrue(LifetimeMemberCampaign.isNewYearWindow(start))
+        XCTAssertTrue(LifetimeMemberCampaign.isNewYearWindow(lastThree))
+        XCTAssertTrue(LifetimeMemberCampaign.isNewYearWindow(tonight))
+        XCTAssertFalse(LifetimeMemberCampaign.isNewYearWindow(end))
+        XCTAssertEqual(LifetimeMemberCampaign.daysRemaining(lastThree), 3)
+        XCTAssertEqual(LifetimeMemberCampaign.daysRemaining(tonight), 1)
+        XCTAssertEqual(LifetimeMemberCampaign.bannerDeadline(days: 3), "仅剩 3 天")
+        XCTAssertEqual(LifetimeMemberCampaign.bannerDeadline(days: 1), "今晚结束")
+        XCTAssertEqual(LifetimeMemberCampaign.bannerDeadline(days: 4), "1 月 3 日结束")
+        // 2026-12-24 07:59:59 in UTC-8 is 15:59:59Z, before Beijing midnight; one second
+        // later the same west-coast clock date is already 12-25 in Beijing.
+        let westCoastBefore = try date("2026-12-24T07:59:59-08:00")
+        XCTAssertFalse(LifetimeMemberCampaign.isNewYearWindow(westCoastBefore))
+        XCTAssertTrue(LifetimeMemberCampaign.isNewYearWindow(try date("2026-12-24T08:00:00-08:00")))
+        XCTAssertEqual(LifetimeMemberCampaign.daysRemaining(try date("2026-12-25T00:00:00+08:00")), 10)
+    }
+
+    func testSimplifiedChinesePresentationGate() {
+        for language in ["zh", "zh-Hans", "zh_CN", "zh-CN", "zh-SG"] {
+            XCTAssertTrue(LifetimeMemberCampaign.supportsPresentation(language: language), language)
+        }
+        for language in ["zh-Hant", "zh_TW", "zh-HK", "zh-MO", "zh-Hant-TW", "en", "ja", "fr-CA"] {
+            XCTAssertFalse(LifetimeMemberCampaign.supportsPresentation(language: language), language)
+        }
+    }
+
+    func testReceiptOnlyForConfirmedNewLifetimePurchase() {
+        XCTAssertTrue(LifetimeReceiptPolicy.shouldShowReceipt(
+            outcome: .purchased(productID: StoreKitPurchaseManager.lifetimeProductID, isNewOrder: true),
+            presentationEnabled: true
+        ))
+        for outcome in [
+            LifetimePurchaseOutcome.purchased(productID: StoreKitPurchaseManager.lifetimeProductID, isNewOrder: false),
+            .purchased(productID: StoreKitPurchaseManager.monthlyProductID, isNewOrder: true),
+            .restored, .alreadyMember, .cancelled, .pending, .failed
+        ] {
+            XCTAssertFalse(LifetimeReceiptPolicy.shouldShowReceipt(outcome: outcome, presentationEnabled: true), "\(outcome)")
+        }
+        XCTAssertFalse(LifetimeReceiptPolicy.shouldShowReceipt(
+            outcome: .purchased(productID: StoreKitPurchaseManager.lifetimeProductID, isNewOrder: true),
+            presentationEnabled: false
+        ))
+        XCTAssertTrue(LifetimeMemberCampaign.isNewYearReceiptShare(source: "vip_checkout", offer: true, now: LifetimeMemberCampaign.newYearStart))
+        XCTAssertTrue(LifetimeMemberCampaign.isNewYearReceiptShare(source: "guide_checkout", offer: true, now: LifetimeMemberCampaign.newYearStart))
+        XCTAssertTrue(LifetimeMemberCampaign.isNewYearReceiptShare(source: "weekend_checkout", offer: true, now: LifetimeMemberCampaign.newYearStart))
+        for source in ["member_center", "me_tab", "card"] {
+            XCTAssertFalse(LifetimeMemberCampaign.isNewYearReceiptShare(source: source, offer: true, now: LifetimeMemberCampaign.newYearStart))
+        }
+        XCTAssertFalse(LifetimeMemberCampaign.isNewYearReceiptShare(source: "vip_checkout", offer: false, now: LifetimeMemberCampaign.newYearStart))
+        XCTAssertFalse(LifetimeMemberCampaign.isNewYearReceiptShare(source: "vip_checkout", offer: true, now: LifetimeMemberCampaign.newYearEnd))
+    }
+
+    func testPromoPosterUsesConfirmedQuotePriceAndExpiresForReconfirmation() throws {
+        let now = try date("2026-12-26T00:00:00Z")
+        // iOS's shipped App Store quote is ¥20.00 while the HarmonyOS artwork bakes in
+        // ¥20.27. The poster repaints the price row from the quote, so any positive
+        // display price is allowed and never the legacy artwork number.
+        XCTAssertEqual(LifetimeMemberCampaign.newYearArtworkPrice, "¥20.27")
+        XCTAssertTrue(LifetimeMemberCampaign.hasNewYearDiscount(price: "¥20.00"))
+        XCTAssertTrue(LifetimeMemberCampaign.hasNewYearDiscount(price: "¥20.27"))
+        XCTAssertFalse(LifetimeMemberCampaign.hasNewYearDiscount(price: "¥48"))
+        XCTAssertEqual(LifetimeMemberCampaign.displayAmount("¥20.00"), 20)
+        XCTAssertEqual(LifetimeMemberCampaign.displayAmount("$19.99"), 19.99)
+        XCTAssertEqual(LifetimeMemberCampaign.displayAmount("¥2,980"), 2980)
+        XCTAssertEqual(LifetimeMemberCampaign.displayAmount("$1,234.56"), 1234.56)
+        XCTAssertNil(LifetimeMemberCampaign.displayAmount(""))
+        XCTAssertNil(LifetimeMemberCampaign.displayAmount("¥0.00"))
+        XCTAssertTrue(LifetimeReceiptPolicy.allowsPromoPoster(confirmed: true, displayedPrice: "¥20.00", now: now))
+        XCTAssertTrue(LifetimeReceiptPolicy.allowsPromoPoster(confirmed: true, displayedPrice: "¥20.27", now: now))
+        XCTAssertFalse(LifetimeReceiptPolicy.allowsPromoPoster(confirmed: true, displayedPrice: "", now: now))
+        XCTAssertFalse(LifetimeReceiptPolicy.allowsPromoPoster(confirmed: false, displayedPrice: "¥20.00", now: now))
+        XCTAssertFalse(LifetimeReceiptPolicy.allowsPromoPoster(confirmed: true, displayedPrice: "¥20.00", now: LifetimeMemberCampaign.newYearEnd))
+        let validUntil = try XCTUnwrap(LifetimeReceiptPolicy.promoValidity(confirmedAt: now, now: now))
+        XCTAssertEqual(validUntil.timeIntervalSince(now), 60, accuracy: 0.001)
+        XCTAssertFalse(LifetimeReceiptPolicy.isQuoteExpired(validUntil: validUntil, now: now.addingTimeInterval(59)))
+        XCTAssertTrue(LifetimeReceiptPolicy.isQuoteExpired(validUntil: validUntil, now: now.addingTimeInterval(60)))
+        XCTAssertTrue(LifetimeReceiptPolicy.isQuoteExpired(validUntil: nil, now: now))
+        XCTAssertNil(LifetimeReceiptPolicy.promoValidity(confirmedAt: LifetimeMemberCampaign.newYearEnd, now: LifetimeMemberCampaign.newYearEnd))
+        let nearEnd = LifetimeMemberCampaign.newYearEnd.addingTimeInterval(-10)
+        XCTAssertEqual(try XCTUnwrap(LifetimeReceiptPolicy.promoValidity(confirmedAt: nearEnd, now: nearEnd)),
+                       LifetimeMemberCampaign.newYearEnd)
+        XCTAssertEqual(LifetimeSaveDecision.resolve(status: .allowed), .save)
+        XCTAssertEqual(LifetimeSaveDecision.resolve(status: .notDetermined), .requestPermission)
+        XCTAssertEqual(LifetimeSaveDecision.resolve(status: .denied), .permissionDenied)
+    }
+
+    func testShippedPriceConfigurationStillRejectsOldAnomaly() throws {
+        let rate = try XCTUnwrap(NewYearLifetimeOffer.rates["CHN"])
+        XCTAssertEqual(rate.offer, 20)
+        XCTAssertEqual(rate.regular, 48)
+        let sku = StoreKitPurchaseManager.lifetimeProductID
+        XCTAssertTrue(NewYearLifetimeOffer.priceEligible(productID: sku, storefront: "CHN", currencyCode: "CNY", price: 20))
+        XCTAssertFalse(NewYearLifetimeOffer.priceEligible(productID: sku, storefront: "CHN", currencyCode: "CNY", price: 20.27))
+        let now = try date("2026-12-26T00:00:00Z")
+        // The quote eligibility still rejects the old 20.27 anomaly, while the promo
+        // poster accepts the real ¥20.00 quote because its price row is repainted.
+        XCTAssertTrue(LifetimeReceiptPolicy.allowsPromoPoster(confirmed: true, displayedPrice: "¥20.00", now: now))
+    }
+
+    func testDailyPosterProjectRankingCompletionHeadlineAndScores() {
+        let ranked = LifetimePosterPolicy.projects(games: [.pingpong, .badminton, .pingpong, .tennis])
+        XCTAssertEqual(ranked.map(\.game), [.pingpong, .badminton])
+        XCTAssertEqual(ranked.map(\.count), [2, 1])
+        // Equal frequency prefers the most recent appearance.
+        XCTAssertEqual(LifetimePosterPolicy.projects(games: [.tennis, .pingpong]).map(\.game), [.tennis, .pingpong])
+        // Singles and doubles share one artwork; the most played variant supplies the score.
+        let grouped = LifetimePosterPolicy.projects(games: [.billiards, .eightBall, .eightBall])
+        XCTAssertEqual(grouped.count, 1)
+        XCTAssertEqual(grouped[0].game, .eightBall)
+        XCTAssertEqual(grouped[0].count, 3)
+        // Completion fills empty slots from home/default with two different icons.
+        let completed = LifetimePosterPolicy.complete(ranked: [], home: [.pingpong, .pingpong])
+        XCTAssertEqual(completed.count, 2)
+        XCTAssertNotEqual(completed[0].assetName, completed[1].assetName)
+        XCTAssertEqual(completed[0].game, .pingpong)
+        XCTAssertEqual(completed[1].game, .basketball)
+        XCTAssertEqual(LifetimePosterPolicy.complete(ranked: ranked, home: [.pingpong]).count, 2)
+        XCTAssertEqual(LifetimePosterPolicy.headline(picks: ranked), "记录每一场精彩对决")
+        XCTAssertEqual(LifetimePosterPolicy.headline(picks: completed), "记录每一场精彩对决")
+        let cardHistory = [LifetimePosterProject(game: .guandan, assetName: "icon_3d_playing_cards", count: 2, first: 0)]
+        XCTAssertEqual(LifetimePosterPolicy.headline(picks: cardHistory), "打球、打牌，都能记分")
+        let historyPlusCardFallback = [
+            LifetimePosterProject(game: .football, assetName: "icon_3d_football", count: 1, first: 0),
+            LifetimePosterProject(game: .guandan, assetName: "icon_3d_playing_cards", count: 0, first: 1)
+        ]
+        XCTAssertEqual(LifetimePosterPolicy.headline(picks: historyPlusCardFallback), "记录每一场精彩对决")
+        XCTAssertEqual(LifetimePosterPolicy.sampleScore(for: .basketball), ["86", "82"])
+        XCTAssertEqual(LifetimePosterPolicy.sampleScore(for: .football), ["3", "2"])
+        XCTAssertEqual(LifetimePosterPolicy.sampleScore(for: .tennis), ["6", "4"])
+        XCTAssertEqual(LifetimePosterPolicy.sampleScore(for: .nineBall), ["9", "6"])
+        XCTAssertEqual(LifetimePosterPolicy.sampleScore(for: .guandan), ["K", "9"])
+        XCTAssertEqual(LifetimePosterPolicy.sampleScore(for: .badminton), ["21", "18"])
+        let records = [
+            ScoreboardRecordSummary(id: "old", gameType: .pingpong, timestamp: 1, team1Name: "A", team2Name: "B", team1FinalScore: 1, team2FinalScore: 0),
+            ScoreboardRecordSummary(id: "new", gameType: .badminton, timestamp: 3, team1Name: "A", team2Name: "B", team1FinalScore: 1, team2FinalScore: 0),
+            ScoreboardRecordSummary(id: "mid", gameType: .badminton, timestamp: 2, team1Name: "A", team2Name: "B", team1FinalScore: 1, team2FinalScore: 0)
+        ]
+        XCTAssertEqual(LifetimePosterPolicy.recentGames(from: records), [.badminton, .badminton, .pingpong])
+        let config = QuickStartConfig(primarySport: .tennis, secondarySport: .volleyball, tertiarySport: .basketball)
+        let picks = LifetimePosterPolicy.picks(records: [], config: config, isWide: false)
+        XCTAssertEqual(picks.map(\.game), [.tennis, .volleyball])
+    }
+
+    func testPosterQRLinksDecodeForDailyAndPromoExports() throws {
+        XCTAssertEqual(LifetimePosterPolicy.posterQRURL(promo: false),
+                       "https://jifenqi.com/download?utm_source=ios&utm_medium=qr&utm_campaign=vip_daily")
+        XCTAssertEqual(LifetimePosterPolicy.posterQRURL(promo: true),
+                       "https://jifenqi.com/download?utm_source=ios&utm_medium=qr&utm_campaign=vip_ny2027")
+        let picks = [
+            LifetimePosterProject(game: .basketball, assetName: "icon_3d_basketball", count: 2, first: 0),
+            LifetimePosterProject(game: .badminton, assetName: "icon_3d_badminton", count: 1, first: 1)
+        ]
+        let daily = try XCTUnwrap(LifetimePosterRenderer.renderDaily(picks: picks))
+        let promo = try XCTUnwrap(LifetimePosterRenderer.renderNewYear(price: "¥20.00", regular: "¥48.00"))
+        XCTAssertEqual(daily.size, CGSize(width: 1240, height: 1804))
+        XCTAssertEqual(promo.size, CGSize(width: 1240, height: 1788))
+        // The repainted price row follows the quote, not the baked-in HarmonyOS ¥20.27.
+        let otherPrice = try XCTUnwrap(LifetimePosterRenderer.renderNewYear(price: "¥10.00", regular: "¥48.00"))
+        XCTAssertNotEqual(promo.pngData(), otherPrice.pngData())
+        if let raw = UIImage(named: "vip_new_year_poster") {
+            XCTAssertNotEqual(promo.pngData(), raw.pngData())
+            let rendered = try XCTUnwrap(promo.cgImage)
+            let original = try XCTUnwrap(raw.cgImage)
+            let region = CGRect(x: 300, y: 1070, width: 640, height: 140)
+            XCTAssertNotEqual(pixelBytes(rendered, region: region), pixelBytes(original, region: region))
+        }
+        for (image, promo, expected) in [
+            (daily, false, LifetimePosterPolicy.posterQRURL(promo: false)),
+            (promo, true, LifetimePosterPolicy.posterQRURL(promo: true))
+        ] {
+            for width: CGFloat in [720, 1080, 1240] {
+                let data = try XCTUnwrap(LifetimePosterRenderer.jpeg(image, width: width, quality: 0.8))
+                let compressed = try XCTUnwrap(UIImage(data: data))
+                let decoded = try decodeQR(compressed)
+                XCTAssertEqual(decoded, expected, "promo=\(promo) width=\(width)")
+                XCTAssertFalse(decoded?.contains("ui-test") == true)
+                XCTAssertFalse(decoded?.contains("JF2027") == true)
+            }
+        }
+        // Retry/render failure policy: missing picks still renders the template with defaults.
+        let fallback = try XCTUnwrap(LifetimePosterRenderer.renderDaily(picks: []))
+        XCTAssertEqual(fallback.size, CGSize(width: 1240, height: 1804))
+    }
+
+    func testLifetimeShareAnalyticsContractAndImpressionDedup() {
+        let sink = RecordingSink()
+        AppAnalytics.installSinkForTesting(sink)
+        LifetimeShareAnalytics.track(source: "member_center", promo: false, result: .entryView)
+        LifetimeShareAnalytics.track(source: "weekend_checkout", promo: true, result: .receiptView)
+        LifetimeShareAnalytics.track(source: "vip_checkout", promo: false, result: .posterView)
+        LifetimeShareAnalytics.track(source: "vip_checkout", promo: false, result: .saved)
+        LifetimeShareAnalytics.track(source: "vip_checkout", promo: false, result: .sharePanel)
+        LifetimeShareAnalytics.track(source: "vip_checkout", promo: false, result: .saveFailed)
+        LifetimeShareAnalytics.track(source: "vip_checkout", promo: false, result: .shareFailed)
+        XCTAssertEqual(sink.events.count, 7)
+        for event in sink.events {
+            XCTAssertEqual(event.name, "select_content")
+            XCTAssertEqual(event.attributes["content_type"] as? String, "lifetime_share")
+            XCTAssertNotNil(event.attributes["source_page"])
+            XCTAssertNotNil(event.attributes["item_id"])
+            XCTAssertNotNil(event.attributes["result"])
+            XCTAssertEqual(event.attributes.count, 4)
+        }
+        XCTAssertEqual(sink.events[0].attributes["item_id"] as? String, "daily")
+        XCTAssertEqual(sink.events[1].attributes["item_id"] as? String, "new-year-2027")
+        XCTAssertEqual(sink.events[1].attributes["source_page"] as? String, "weekend_checkout")
+        let impression = LifetimeShareImpression()
+        XCTAssertTrue(impression.consume("entry"))
+        XCTAssertFalse(impression.consume("entry"))
+        XCTAssertTrue(impression.consume("poster"))
+    }
+
+    private func pixelBytes(_ image: CGImage, region: CGRect) -> Data? {
+        guard let cropped = image.cropping(to: region) else { return nil }
+        let width = cropped.width
+        let height = cropped.height
+        var buffer = [UInt8](repeating: 0, count: width * height * 4)
+        guard let context = CGContext(data: &buffer, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.draw(cropped, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return Data(buffer)
+    }
+
+    private func decodeQR(_ image: UIImage) throws -> String? {
+        guard let cgImage = image.cgImage else { return nil }
+        let detector = try XCTUnwrap(CIDetector(ofType: CIDetectorTypeQRCode, context: nil,
+                                                options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]))
+        let features = detector.features(in: CIImage(cgImage: cgImage))
+        return features.compactMap { ($0 as? CIQRCodeFeature)?.messageString }.first
     }
 }

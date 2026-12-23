@@ -18,7 +18,7 @@ extension NineBallChaseReducer {
 
         // C+ 民间追分让杆翻倍：仅当接杆人仍处于同一轮、同一连续击球访问，且
         // 本次是直接获胜（未中途换手）时，由让杆人按普胜/小金单份或全付总额独付双倍。
-        let doublingAllowed = state.ruleVersion >= 2 && !state.isTournament
+        let doublingAllowed = state.ruleVersion >= 2 && state.config.ruleFamily == .folk
             && state.config.handoffDoubleEnabled == true && state.config.handoffEnabled
         let pendingFrom = state.pendingHandoffFrom
         let doubled = doublingAllowed && kind.endsRack && !handoffInterrupted
@@ -338,7 +338,7 @@ extension NineBallChaseReducer {
         if chaseKind != .handoff && !(minimumValue...99).contains(value) { return reject("Invalid point value") }
 
         // C+ 让杆翻倍（逐杆路径）：只有真正的获胜结算且接杆访问未中断才翻倍。
-        let doublingAllowed = state.ruleVersion >= 2 && !state.isTournament
+        let doublingAllowed = state.ruleVersion >= 2 && state.config.ruleFamily == .folk
             && state.config.handoffDoubleEnabled == true && state.config.handoffEnabled
         let pendingFrom = state.pendingHandoffFrom
         let doubled = doublingAllowed && chaseKind.endsRack && !handoffInterrupted
@@ -488,7 +488,7 @@ extension NineBallChaseReducer {
 public extension NineBallChaseState {
     /// 民间追分让杆翻倍总开关（旧配置缺字段为 false）。
     var isHandoffDoubleEnabled: Bool {
-        ruleVersion >= 2 && !isTournament
+        ruleVersion >= 2 && config.ruleFamily == .folk
             && config.handoffDoubleEnabled == true && config.handoffEnabled
     }
 
@@ -506,6 +506,31 @@ public extension NineBallChaseState {
     var activeHandoffPayer: Int? {
         guard let to = currentShooter, hasPendingHandoff(for: to) else { return nil }
         return pendingHandoffFrom
+    }
+
+    /// 面板按钮上的获胜预览分：接杆人有效挂起时显示翻倍后的实得总额，
+    /// 否则显示常规应付总额（与鸿蒙 `previewWinPoints` 同口径）。
+    func previewWinPoints(player: Int, kind: NineBallChaseKind) -> Int {
+        guard kind.endsRack, (0..<playerCount).contains(player) else { return 0 }
+        let base: Int
+        switch kind {
+        case .bigGold: base = config.bigGold
+        case .smallGold: base = config.smallGold
+        case .goldenNine: base = config.goldenNine
+        case .normalWin: base = config.normalWin
+        default: return 0
+        }
+        let allPay = kind == .bigGold || kind == .goldenNine
+            || (kind == .smallGold && config.smallGoldAllPay)
+        let regular = base * (allPay ? max(1, playerCount - 1) : 1)
+        guard hasPendingHandoff(for: player) else { return regular }
+        let preview = previewChaseTransfer(player: player, kind: kind)
+        if preview.accepted,
+           case .chaseTransferred(_, _, let deltas, _, _, _, _, _, let doubled)? = preview.events.first,
+           doubled == true, deltas.indices.contains(player), deltas[player] > 0 {
+            return deltas[player]
+        }
+        return regular
     }
 
     /// 不提交地预览一次只记分转账，供确认弹窗展示翻倍结果。

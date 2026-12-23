@@ -7,14 +7,18 @@ import SwiftUI
 struct ThreePoolSetupSection: View {
     @Binding var draft: SportsSetupDraft
     @State private var showBonus = false
+    @State private var showAllocationHelp = false
+    @State private var lastThreeMode = "rotation"
+    private var inThree: Bool { mode == "rotation" || mode == "three" }
     @State private var activeNameIndex: Int?
+    @State private var showingPairRules = false
 
     private var mode: String { draft.billiardsMode }
 
     var body: some View {
         VStack(spacing: 16) {
             modeSegment
-            if mode == "three" { familySegment }
+            if inThree { familySegment }
             if mode != "race" { namesSection }
             if mode == "rotation" { rotationRulesSection }
             else if mode == "three" { threeRulesSection }
@@ -25,7 +29,11 @@ struct ThreePoolSetupSection: View {
         )) {
             if let index = activeNameIndex {
                 CommonNameSelectorDialog(nameType: .player) { name in
-                    threePoolNameBinding(index).wrappedValue = name
+                    if index >= 100 {
+                        doublesNameBinding(index - 100).wrappedValue = name
+                    } else {
+                        threePoolNameBinding(index).wrappedValue = name
+                    }
                     activeNameIndex = nil
                 }
             }
@@ -37,20 +45,21 @@ struct ThreePoolSetupSection: View {
     private var modeSegment: some View {
         segmentedControl([
             ("race", NSLocalizedString("eight_ball_mode_race", value: "抢局", comment: "Eight-ball race label")),
-            ("rotation", NSLocalizedString("rotation_title_short", value: "车轮战", comment: "Rotation mode label")),
-            ("three", NSLocalizedString("trio_mode_title", value: "三人特色", comment: "Three-player pool mode label"))
-        ], selected: mode) { value in
-            draft.setBilliardsMode(value)
+            ("three", NSLocalizedString("trio_mode_title", value: "三人", comment: "Three-player pool mode label")),
+            ("doubles", NSLocalizedString("pair_title", value: "2V2", comment: "Doubles mode label"))
+        ], selected: inThree ? "three" : mode, primary: true) { value in
+            if inThree { lastThreeMode = mode }
+            draft.setBilliardsMode(value == "three" ? lastThreeMode : value)
         }
     }
 
-    /// 对齐安卓 `FormSegmentedControl`：整条胶囊轨道 + 选中段绿色填充，段与段之间无间隙。
     private func segmentedControl(
         _ options: [(id: String, title: String)],
         selected: String,
+        primary: Bool = false,
         onSelect: @escaping (String) -> Void
     ) -> some View {
-        HStack(spacing: 0) {
+        HStack(spacing: primary ? 0 : 8) {
             ForEach(options, id: \.id) { option in
                 let isSelected = option.id == selected
                 Button {
@@ -63,24 +72,27 @@ struct ThreePoolSetupSection: View {
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity)
                         .frame(height: 40)
-                        .background(isSelected ? Theme.primary : Color.clear)
+                        .background(isSelected ? Theme.primary : Theme.dialogControlBackground)
+                        .clipShape(RoundedRectangle(cornerRadius: primary ? 20 : 10))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .background(Theme.dialogControlBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(primary ? 4 : 0)
+        .background(primary ? Theme.dialogControlBackground : Color.clear, in: Capsule())
     }
 
     /// 三人特色下的计分族切换：分组五球 / 花色计分。
     private var familySegment: some View {
         segmentedControl([
+            ("rotation", NSLocalizedString("rotation_title_short", value: "车轮战", comment: "Rotation mode label")),
             ("five", NSLocalizedString("trio_five", value: "分组五球", comment: "Five-ball group rule")),
             ("suit", NSLocalizedString("trio_suits", value: "花色计分", comment: "Suit scoring rule"))
-        ], selected: draft.threeEightFive ? "five" : "suit") { value in
-            draft.threeEightFive = value == "five"
+        ], selected: mode == "rotation" ? "rotation" : (draft.threeEightFive ? "five" : "suit")) { value in
+            draft.setBilliardsMode(value == "rotation" ? "rotation" : "three")
+            if value != "rotation" { draft.threeEightFive = value == "five" }
             showBonus = false
         }
     }
@@ -99,6 +111,8 @@ struct ThreePoolSetupSection: View {
                     .foregroundColor(Theme.textSecondary)
                 nameField(defaults.right, text: $draft.team2Name)
             }
+        } else if mode == "doubles" {
+            doublesNamesSection
         } else {
             VStack(spacing: 8) {
                 ForEach(0..<threeDefaults.count, id: \.self) { index in
@@ -110,6 +124,144 @@ struct ThreePoolSetupSection: View {
                     )
                 }
             }
+        }
+    }
+
+    // MARK: - 黑八 2V2 双打
+
+    private var doublesNamesSection: some View {
+        VStack(spacing: 10) {
+            Button { showingPairRules.toggle() } label: {
+                HStack(spacing: 5) {
+                    Text(pairRuleTitle(visit: draft.pairByVisit))
+                    Image(systemName: "chevron.down").font(.caption)
+                }
+                .font(.system(size: 15))
+                .foregroundStyle(Theme.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("pair_rule_button")
+            .popover(isPresented: $showingPairRules, arrowEdge: .top) {
+                ScrollView {
+                    VStack(spacing: 6) {
+                        pairRuleOption(visit: false)
+                        pairRuleOption(visit: true)
+                    }
+                    .padding(8)
+                }
+                .frame(width: 280, height: 206)
+                .presentationCompactAdaptation(.popover)
+            }
+            HStack(spacing: 8) {
+                groupingButton(random: false)
+                groupingButton(random: true)
+            }
+            if draft.pairRandomTeams {
+                Text(NSLocalizedString("pair_draw_hint", value: "先填写四人姓名，进入计分页后抽签分组", comment: "Random grouping hint"))
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            } else {
+                HStack(spacing: 12) {
+                    teamHeading(NSLocalizedString("red_team", value: "红队", comment: ""), color: Color(hex: "C62828"))
+                    teamHeading(NSLocalizedString("blue_team", value: "蓝队", comment: ""), color: Color(hex: "007AFF"))
+                }
+            }
+            VStack(spacing: 8) {
+                ForEach(0..<2, id: \.self) { row in
+                    HStack(spacing: 12) {
+                        doublesNameField(row)
+                        doublesNameField(row + 2)
+                    }
+                }
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func doublesNameField(_ index: Int) -> some View {
+        InlineCommonNameTextField(
+            placeholder: doublesPlaceholder(index),
+            text: doublesNameBinding(index),
+            onChevronTap: { activeNameIndex = 100 + index }
+        )
+        .frame(maxWidth: .infinity)
+    }
+
+    private func groupingButton(random: Bool) -> some View {
+        let selected = draft.pairRandomTeams == random
+        return Button {
+            guard !selected else { return }
+            // The model stores teammates together. The two-column form numbers seats by row.
+            for index in 0..<4 {
+                let field = doublesNameBinding(index)
+                if field.wrappedValue == doublesPlaceholder(index) {
+                    field.wrappedValue = ""
+                }
+            }
+            draft.pairRandomTeams = random
+        } label: {
+            Text(random ? NSLocalizedString("pair_random", comment: "") : NSLocalizedString("pair_manual", comment: ""))
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(selected ? .white : Theme.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(selected ? Theme.primary : Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(random ? "pair_random" : "pair_manual")
+    }
+
+    private func pairRuleTitle(visit: Bool) -> String {
+        visit ? NSLocalizedString("pair_visit", comment: "") : NSLocalizedString("pair_shot", comment: "")
+    }
+
+    private func pairRuleOption(visit: Bool) -> some View {
+        let selected = draft.pairByVisit == visit
+        return Button {
+            draft.pairByVisit = visit
+            showingPairRules = false
+        } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(pairRuleTitle(visit: visit))
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(selected ? Color.white : Theme.textPrimary)
+                Text(visit ? NSLocalizedString("pair_visit_description", comment: "") : NSLocalizedString("pair_shot_description", comment: ""))
+                    .font(.system(size: 13))
+                    .foregroundStyle(selected ? Color.white : Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(selected ? Theme.primary : Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(visit ? "pair_by_visit" : "pair_by_shot")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func teamHeading(_ title: String, color: Color) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 9, height: 9)
+            Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.textPrimary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func doublesPlaceholder(_ index: Int) -> String {
+        draft.pairDefaultName(at: index)
+    }
+
+    private func doublesNameBinding(_ index: Int) -> Binding<String> {
+        switch index {
+        case 0: return $draft.team1Player1Name
+        case 1: return $draft.team1Player2Name
+        case 2: return $draft.team2Player1Name
+        default: return $draft.team2Player2Name
         }
     }
 
@@ -233,24 +385,29 @@ struct ThreePoolSetupSection: View {
         draft.threeEightAssignBySeat = value == "seat"
     }
 
-    private var allocationBinding: Binding<String> {
-        Binding(
-            get: { allocation },
-            set: { selectAllocation($0) }
-        )
-    }
-
     private var fiveGroupingRow: some View {
-        menuRow(
-            NSLocalizedString("trio_allocation", value: "分组方式", comment: "Grouping title"),
-            selection: allocationBinding,
-            options: [
-                ("random", NSLocalizedString("trio_random", value: "随机分组", comment: "Random draw")),
-                ("firstPot", NSLocalizedString("trio_first_pot", value: "首球定组", comment: "First pot sets group")),
-                ("seat", NSLocalizedString("trio_seat", value: "按顺序分组", comment: "Group by seat"))
-            ],
-            identifier: "trio_allocation"
-        )
+        let title = NSLocalizedString("trio_allocation", value: "分组方式", comment: "Grouping title")
+        return VStack(spacing: 8) {
+            Button { showAllocationHelp = true } label: {
+                Label(title, systemImage: "questionmark.circle")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(minHeight: 32)
+            }
+            .buttonStyle(.plain)
+            .alert(title, isPresented: $showAllocationHelp) {
+                Button(NSLocalizedString("ok", comment: ""), role: .cancel) {}
+            } message: {
+                Text(NSLocalizedString("trio_allocation_help", comment: "Five-ball group options"))
+            }
+            segmentedControl([
+                ("random", NSLocalizedString("trio_random", comment: "Random draw")),
+                ("firstPot", NSLocalizedString("trio_first_pot", comment: "First pot sets group")),
+                ("seat", NSLocalizedString("trio_seat", comment: "Group by seat"))
+            ], selected: allocation, onSelect: selectAllocation)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("trio_allocation")
     }
 
     /// 名次积分：2 / 1 / 0 或 3 / 1 / 0。
@@ -479,5 +636,66 @@ private struct ClearanceStepperRow: View {
         }
         .buttonStyle(.plain)
         .disabled(isDisabled)
+    }
+}
+
+struct PairTrackingSetupRow: View {
+    @Binding var draft: SportsSetupDraft
+
+    private var doublesTrackAvailable: Bool {
+        PairDoublesShotAccess.canUse()
+    }
+
+    private var doublesTrackHint: String? {
+        if SessionStore.shared.isVIP { return nil }
+        let left = PairDoublesShotAccess.remaining()
+        if left <= 0 {
+            return NSLocalizedString(
+                "nine_shot_log_trial_message",
+                value: "开通会员可继续使用逐杆记录。只记分仍可免费开赛。",
+                comment: "Shot tracking trial exhausted"
+            )
+        }
+        return String(
+            format: NSLocalizedString("pair_track_trial_left", value: "免费体验剩余 %d 次", comment: "Shot tracking free trials left"),
+            left
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle(isOn: $draft.pairTrackBalls) {
+                HStack(spacing: 6) {
+                    Text(NSLocalizedString("nine_ball_shot_mode", value: "逐杆记录", comment: ""))
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(Theme.textPrimary)
+                    Text(NSLocalizedString("nshot_member", value: "VIP", comment: ""))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color(hex: "765117"))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Color(hex: "FFE3A2"), in: Capsule())
+                }
+            }
+            .tint(Theme.primary)
+            .disabled(!doublesTrackAvailable)
+            .accessibilityIdentifier("pair_track_balls")
+            Text(NSLocalizedString("pair_track_hint", value: "选择球号，一杆可记多球", comment: ""))
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+            if let hint = doublesTrackHint {
+                Text(hint)
+                    .font(.system(size: 12))
+                    .foregroundStyle(doublesTrackAvailable ? Theme.accentForeground : Theme.textSecondary)
+                    .accessibilityIdentifier("pair_track_quota_hint")
+                if draft.pairTrackBalls && PairDoublesShotAccess.remaining() == 1 {
+                    Text(NSLocalizedString("nshot_trial_final_start", comment: ""))
+                        .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 7).padding(.bottom, 10)
+        .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 16))
+        .onAppear { if !doublesTrackAvailable { draft.pairTrackBalls = false } }
     }
 }

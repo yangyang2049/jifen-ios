@@ -35,6 +35,8 @@ struct ArcheryScoreboardView: View {
     @State private var viewModel = ArcheryViewModel()
     @State private var responsiveScoreFontSize: CGFloat = 120
     @State private var showGameOverDialog = false
+    @State private var showMatchEndDialog = false
+    @State private var suppressExitSnapshot = false
     @State private var showFinishedRecordDetail = false
     @State private var recordID: String
     @State private var initialParticipantSelections: [String: ParticipantSelection]?
@@ -115,8 +117,7 @@ struct ArcheryScoreboardView: View {
                     showEndGame: true,
                     showsUndo: room == nil,
                     onEndGame: {
-                        guard !scoringLocked else { return }
-                        viewModel.endGame()
+                        showMatchEndDialog = true
                     },
                     extraMenuItemsProvider: {
                         if room != nil { return [] }
@@ -196,6 +197,8 @@ struct ArcheryScoreboardView: View {
                         comment: ""
                     ) : nil,
                     newGameDisabled: scoringLocked,
+                    endedEarly: viewModel.earlyFinishRequested,
+                    shareRecordId: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId) ?? recordID,
                     onNewGame: {
                         guard !scoringLocked else { return }
                         startNewMatch()
@@ -221,6 +224,15 @@ struct ArcheryScoreboardView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
+        .matchEndDialog(
+            isPresented: $showMatchEndDialog,
+            kind: matchEndLinkedLocked ? .referee : MatchEndSession.kind(for: .archery),
+            hasProgress: viewModel.hasMatchProgress,
+            canPause: !matchEndLinkedLocked,
+            canDiscard: !matchEndLinkedLocked,
+            message: matchEndLinkedLocked ? NSLocalizedString("match_end_linked", comment: "") : nil,
+            onChoice: handleMatchEndChoice
+        )
         .animation(.easeInOut(duration: 0.2), value: showArrowPicker)
         .animation(.easeInOut(duration: 0.2), value: showSetEndOverlay)
         .animation(.easeInOut(duration: 0.2), value: showClosestToCenter)
@@ -347,7 +359,9 @@ struct ArcheryScoreboardView: View {
                 clearSetEndPresentation()
                 watchLinkService.detachPage(sessionId: watchSessionId)
             }
-            saveGameRecordInRealTime(isGameFinished: viewModel.gameFinished)
+            if !suppressExitSnapshot {
+                saveGameRecordInRealTime(isGameFinished: viewModel.gameFinished)
+            }
         }
         .scoreboardRoomInvitation(
             enabled: room == nil && watchSessionId == nil && !viewModel.match.finished,
@@ -651,6 +665,70 @@ struct ArcheryScoreboardView: View {
         return min(240, max(base, base + (containerWidth - 400) * 0.15))
     }
 
+    // MARK: - 统一结束比赛弹窗
+
+    private var matchEndLinkedLocked: Bool {
+        scoringLocked || room != nil
+    }
+
+    private func handleMatchEndChoice(_ choice: MatchEndChoice) {
+        switch choice {
+        case .save:
+            if matchEndLinkedLocked {
+                viewModel.clearEarlyFinishRequest()
+            } else {
+                viewModel.requestEarlyFinish()
+            }
+            viewModel.endGame()
+        case .pause:
+            pauseMatchAndExit()
+        case .discard:
+            discardMatchAndExit()
+        case .saveCompleted:
+            break
+        }
+    }
+
+    /// 保存进度并退出：先落盘草稿并隐藏首页入口，再退出页面。
+    private func pauseMatchAndExit() {
+        guard room == nil, watchSessionId == nil,
+              let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else { return }
+        viewModel.clearEarlyFinishRequest()
+        saveGameRecordInRealTime(isGameFinished: false)
+        Task { @MainActor in
+            do {
+                try await MatchEndSession.pause(sessionID: sessionID)
+                suppressExitSnapshot = true
+                performScoreboardExit(
+                    onNavigationBack: onNavigationBack,
+                    dismiss: dismiss
+                )
+            } catch {
+                showToast(UserFacingError.message(for: error))
+            }
+        }
+    }
+
+    /// 结束并丢弃：阻止退出时写回快照并清除草稿，不生成正式记录。
+    private func discardMatchAndExit() {
+        guard room == nil, watchSessionId == nil,
+              let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else { return }
+        suppressExitSnapshot = true
+        Task { @MainActor in
+            do {
+                try await MatchEndSession.discard(sessionID: sessionID)
+            } catch {
+                suppressExitSnapshot = false
+                showToast(UserFacingError.message(for: error))
+                return
+            }
+            performScoreboardExit(
+                onNavigationBack: onNavigationBack,
+                dismiss: dismiss
+            )
+        }
+    }
+
     private func startNewMatch() {
         if let watchSessionId {
             do {
@@ -674,6 +752,7 @@ struct ArcheryScoreboardView: View {
         showArrowPicker = false
         clearSetEndPresentation()
         showGameOverDialog = false
+        viewModel.clearEarlyFinishRequest()
     }
 
     private func restoreResumeIfNeeded() {
@@ -741,6 +820,24 @@ struct ArcheryScoreboardView: View {
             detailedActions: viewModel.detailedActions,
             recordUndoCheckpoints: viewModel.recordUndoCheckpoints
         )
+        let early = viewModel.earlyFinishRequested && finished && room == nil && watchSessionId == nil
+        var extraData: [String: Any] = [
+            "currentSet": viewModel.currentSet,
+            "arrowsPerSet": viewModel.arrowsPerSet,
+            "arrowsLeftThisSet": viewModel.arrowsLeftThisSet,
+            "arrowsRightThisSet": viewModel.arrowsRightThisSet,
+            "currentShooterIsLeft": viewModel.currentShooterIsLeft,
+            "openingShooterIsLeft": viewModel.openingShooterIsLeft,
+            "sidesSwapped": viewModel.match.sidesSwapped,
+            "leftRingScore": viewModel.leftTeam.score,
+            "rightRingScore": viewModel.rightTeam.score,
+            "leftSets": viewModel.leftTeam.sets ?? 0,
+            "rightSets": viewModel.rightTeam.sets ?? 0
+        ]
+        if early {
+            // 提前结束：不判定胜者，并写入 endedEarly 标记（对齐 applyingEarlyFinish）。
+            extraData[MatchEndSession.endedEarlyKey] = true
+        }
         controller.saveRealtimeRecord(
             id: recordID,
             hasProgress: hasProgress,
@@ -751,19 +848,8 @@ struct ArcheryScoreboardView: View {
             team2FinalScore: viewModel.rightTeam.sets ?? 0,
             team1SetScore: viewModel.leftTeam.sets,
             team2SetScore: viewModel.rightTeam.sets,
-            extraData: [
-                "currentSet": viewModel.currentSet,
-                "arrowsPerSet": viewModel.arrowsPerSet,
-                "arrowsLeftThisSet": viewModel.arrowsLeftThisSet,
-                "arrowsRightThisSet": viewModel.arrowsRightThisSet,
-                "currentShooterIsLeft": viewModel.currentShooterIsLeft,
-                "openingShooterIsLeft": viewModel.openingShooterIsLeft,
-                "sidesSwapped": viewModel.match.sidesSwapped,
-                "leftRingScore": viewModel.leftTeam.score,
-                "rightRingScore": viewModel.rightTeam.score,
-                "leftSets": viewModel.leftTeam.sets ?? 0,
-                "rightSets": viewModel.rightTeam.sets ?? 0
-            ],
+            winnerComparison: early ? (left: 0, right: 0) : nil,
+            extraData: extraData,
             detailedActions: viewModel.detailedActions,
             projectConfiguration: [
                 ScoreboardRecordConfiguration.Key.scoreCoreGameType: ScoreCore.GameType.archeryDual.rawValue,
@@ -793,6 +879,16 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
     private(set) var recordUndoCheckpoints: [ArcheryRecordUndoCheckpoint] = []
     private(set) var persistenceRevision = 0
     var mutationLocked = false
+    /// 统一结束弹窗选择「提前结束并保存」时为 true：终场记录标 endedEarly 且不判胜者。
+    private(set) var earlyFinishRequested = false
+    var hasMatchProgress: Bool {
+        !detailedActions.isEmpty
+            || leftTeam.score != 0 || rightTeam.score != 0
+            || (leftTeam.sets ?? 0) != 0 || (rightTeam.sets ?? 0) != 0
+            || match.finished
+    }
+    func requestEarlyFinish() { earlyFinishRequested = true }
+    func clearEarlyFinishRequest() { earlyFinishRequested = false }
     override var recordsUndoActionInternally: Bool { true }
     override var recordsExchangeActionInternally: Bool { true }
     override var recordsResetActionInternally: Bool { true }
@@ -879,6 +975,7 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
             at: Int64(Date().timeIntervalSince1970 * 1_000)
         ).state
         sessionStore = ArcherySessionStore(state: reset)
+        earlyFinishRequested = false
         lastEvents.removeAll()
         detailedActions.removeAll()
         recordUndoCheckpoints.removeAll()

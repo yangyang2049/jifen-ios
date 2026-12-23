@@ -14,6 +14,7 @@ enum NineBallShotAccess {
         if defaults.object(forKey: "remaining") != nil { return min(3, max(0, defaults.integer(forKey: "remaining"))) }
         return 3
     }
+    static var hasUsedTracking: Bool { defaults.bool(forKey: "used") }
     static func lastSize() -> Int {
         let size = defaults.integer(forKey: "size")
         return [4, 6, 9].contains(size) ? size : 9
@@ -117,6 +118,8 @@ struct NineBallSetupDialogView: View {
     @State private var folk = NineBallSetupFamily.folk.preset()
     @State private var tournament = NineBallChaseConfig(ruleFamily: .tournament)
     @State private var showPenaltySettings = false
+    @State private var sampleBall = 9
+    @State private var lastShotSize = NineBallShotAccess.lastSize()
     @State private var shotTrialRemaining = NineBallShotAccess.remaining()
     @State private var showShotTrialUpgrade = false
     @State private var playerCount = 2
@@ -280,65 +283,23 @@ struct NineBallSetupDialogView: View {
                     if allowsShotTracking {
                         shotSettingCard
                     }
-                    if !family.isClassic {
-                        if choosesBreakerInSetup {
-                            HStack {
-                                Text(nineBallText("nine_ball_first_breaker", "First break"))
-                                Spacer()
-                                Picker("", selection: breaker) {
-                                    ForEach(0..<count, id: \.self) { Text(resolvedName($0)).tag($0) }
-                                }.pickerStyle(.menu).tint(Theme.accentForeground)
-                            }
-                        }
-                        if family == .tournament {
-                            tournamentRacksBlock
-                            HStack {
-                                Text(nineBallText("nine_ball_break_rule", "Break order")); Spacer()
-                                Picker("", selection: $tournament.breakRule) {
-                                    Text(nineBallText("nine_ball_winner_breaks", "Winner breaks")).tag(NineBallBreakRule.winner)
-                                    Text(nineBallText("nine_ball_alternate_breaks", "Alternate breaks")).tag(NineBallBreakRule.alternate)
-                                }.pickerStyle(.menu).tint(Theme.accentForeground)
-                            }
-                        } else if isFolk {
-                            NineBallFolkBreakPicker(selection: $folk.effectiveFolkBreakRule)
-                            Toggle(nineBallText("nine_ball_handoff_enabled", "Allow handoff"), isOn: $folk.handoffEnabled)
-                            if folk.handoffEnabled && groupSelection == nil {
-                                HStack(spacing: 6) {
-                                    Text(nineBallText("nine_ball_handoff_double_enabled", "让杆翻倍"))
-                                        .font(.system(size: 13))
-                                        .foregroundStyle(Theme.textSecondary)
-                                    Button {
-                                        focusedInput = nil
-                                        showHandoffDoubleHelp = true
-                                    } label: {
-                                        Image(systemName: "questionmark.circle")
-                                            .font(.system(size: 13))
-                                            .foregroundStyle(Theme.textSecondary.opacity(0.8))
-                                            .frame(width: 24, height: 24)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityIdentifier("nine_ball_handoff_double_help")
-                                    .popover(isPresented: $showHandoffDoubleHelp) {
-                                        nineBallHandoffDoubleHelpPopover
-                                    }
-                                    Spacer()
-                                    Toggle("", isOn: Binding(
-                                        get: { folk.handoffDoubleEnabled ?? false },
-                                        set: { folk.handoffDoubleEnabled = $0 }
-                                    ))
-                                    .labelsHidden()
-                                    .accessibilityIdentifier("nine_ball_handoff_double_toggle")
-                                }
-                                .padding(.leading, 16)
-                            }
+                    if family == .tournament {
+                        openingBreakerRow
+                        tournamentRacksBlock
+                        HStack {
+                            Text(nineBallText("nine_ball_break_rule", "Break order")); Spacer()
+                            Picker("", selection: $tournament.breakRule) {
+                                Text(nineBallText("nine_ball_winner_breaks", "Winner breaks")).tag(NineBallBreakRule.winner)
+                                Text(nineBallText("nine_ball_alternate_breaks", "Alternate breaks")).tag(NineBallBreakRule.alternate)
+                            }.pickerStyle(.menu).tint(Theme.accentForeground)
                         }
                     }
                     VStack(spacing: 0) {
                         Divider()
                         HStack(spacing: 12) {
-                            Text(family.isClassic
-                                 ? nineBallText("nine_ball_chase_points", "Event points")
-                                 : nineBallText("nine_ball_points_break", "Points & break"))
+                            Text(isFolk
+                                 ? nineBallText("nine_ball_points_break", "Points & break")
+                                 : nineBallText("nine_ball_chase_points", "Event points"))
                                 .font(.system(size: 14)).foregroundStyle(Theme.textPrimary)
                             Spacer(minLength: 4)
                             if modified {
@@ -357,9 +318,9 @@ struct NineBallSetupDialogView: View {
                         if expanded {
                             adjustments.padding(.top, 2)
                         } else {
-                            Text(family.summaryFields.map { "\($0.title) \(config[keyPath: $0.keyPath])" }.joined(separator: " · "))
+                            Text(pointSummary)
                                 .font(.system(size: 13))
-                                .foregroundStyle(Theme.textPrimary.opacity(0.78))
+                                .foregroundStyle(Theme.textSecondary)
                                 .multilineTextAlignment(.center)
                                 .lineLimit(2)
                                 .minimumScaleFactor(0.8)
@@ -504,6 +465,13 @@ struct NineBallSetupDialogView: View {
         .sheet(isPresented: $showShotTrialUpgrade) {
             MembershipView()
         }
+        .onChange(of: SessionStore.shared.isVIP) { _, vip in
+            if vip && showShotTrialUpgrade {
+                folk.shotBallCount = lastShotSize
+            } else if !vip && NineBallShotAccess.remaining() == 0 {
+                folk.shotBallCount = nil
+            }
+        }
         .onAppear { shotTrialRemaining = NineBallShotAccess.remaining() }
         .onChange(of: family) { _, _ in shotTrialRemaining = NineBallShotAccess.remaining() }
         .sheet(isPresented: Binding(get: { activeNameIndex != nil }, set: { if !$0 { activeNameIndex = nil } })) {
@@ -546,6 +514,71 @@ struct NineBallSetupDialogView: View {
         .accessibilityIdentifier("nine_ball_setup_start")
     }
 
+    private var pointSummary: AttributedString {
+        var summary = AttributedString()
+        for (index, field) in family.summaryFields.enumerated() {
+            if index > 0 { summary.append(AttributedString(" · ")) }
+            summary.append(AttributedString(field.title + "\u{00a0}"))
+            let raw = pointDrafts[draftKey(field)] ?? String(config[keyPath: field.keyPath])
+            let number = Int(raw).flatMap { (1...99).contains($0) ? String($0) : nil }
+            var value = AttributedString(number ?? "—")
+            value.font = Font.system(size: 13, weight: .bold)
+            summary.append(value)
+        }
+        return summary
+    }
+
+    @ViewBuilder
+    private var openingBreakerRow: some View {
+        if choosesBreakerInSetup {
+            HStack {
+                Text(nineBallText("nine_ball_first_breaker", "First break"))
+                Spacer()
+                Picker("", selection: breaker) {
+                    ForEach(0..<count, id: \.self) { Text(resolvedName($0)).tag($0) }
+                }.pickerStyle(.menu).tint(Theme.accentForeground)
+            }
+        }
+    }
+
+    private var folkBreakSettings: some View {
+        VStack(spacing: 10) {
+            Divider()
+            openingBreakerRow
+            NineBallFolkBreakPicker(selection: $folk.effectiveFolkBreakRule)
+            Toggle(nineBallText("nine_ball_handoff_enabled", "Allow handoff"), isOn: $folk.handoffEnabled)
+            if folk.handoffEnabled && groupSelection == nil {
+                HStack(spacing: 6) {
+                    Text(nineBallText("nine_ball_handoff_double_enabled", "让杆翻倍"))
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.textSecondary)
+                    Button {
+                        focusedInput = nil
+                        showHandoffDoubleHelp = true
+                    } label: {
+                        Image(systemName: "questionmark.circle")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.textSecondary.opacity(0.8))
+                            .frame(width: 24, height: 24)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("nine_ball_handoff_double_help")
+                    .popover(isPresented: $showHandoffDoubleHelp) {
+                        nineBallHandoffDoubleHelpPopover
+                    }
+                    Spacer()
+                    Toggle("", isOn: Binding(
+                        get: { folk.handoffDoubleEnabled ?? false },
+                        set: { folk.handoffDoubleEnabled = $0 }
+                    ))
+                    .labelsHidden()
+                    .accessibilityIdentifier("nine_ball_handoff_double_toggle")
+                }
+                .padding(.leading, 16)
+            }
+        }
+    }
+
     private var adjustments: some View {
         VStack(spacing: 10) {
             if isFolk {
@@ -575,6 +608,7 @@ struct NineBallSetupDialogView: View {
                     showPenaltySettings = true
                 }
             }
+            if isFolk { folkBreakSettings }
         }.font(.system(size: 14)).foregroundStyle(Theme.textPrimary).tint(Theme.primary)
     }
 
@@ -617,67 +651,127 @@ struct NineBallSetupDialogView: View {
         let vip = SessionStore.shared.isVIP
         let remaining = shotTrialRemaining
         let enabled = folk.shotBallCount != nil
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(nineBallText("nine_ball_shot_mode", "Shot tracking"))
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(Theme.textPrimary)
-                        SnookerTitleMembershipBadge()
-                    }
+        return VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: Binding(get: { enabled }, set: { on in
+                sampleBall = 9
+                if !on {
+                    lastShotSize = folk.shotBallCount ?? lastShotSize
+                    folk.shotBallCount = nil
+                } else if vip || remaining > 0 {
+                    folk.shotBallCount = lastShotSize
+                } else {
+                    showShotTrialUpgrade = true
+                }
+            })) {
+                NineBallWrappingLayout(spacing: 6) {
+                    Text(nineBallText("nine_ball_shot_mode", "Shot tracking"))
+                        .font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.textPrimary)
+                    Text(nineBallText("nshot_member", "VIP"))
+                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(hex: "765117"))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Color(hex: "FFE3A2"), in: Capsule())
                     if !vip {
-                        Text(remaining > 0
-                             ? String(format: nineBallText("nine_shot_log_remaining", "免费试用（剩余 %d 次）"), remaining)
-                             : nineBallText("nine_shot_log_trial_message", "开通会员可继续使用逐杆记录。只记分仍可免费开赛。"))
-                            .font(.system(size: 11))
-                            .foregroundStyle(remaining > 0 ? Theme.textSecondary : Color(hex: "FF9F93"))
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.8)
+                        Text(SnookerTitleQuota.text(remaining: remaining))
+                            .font(.system(size: 13))
+                            .foregroundStyle(remaining == 0 ? Theme.textSecondary : remaining == 1 ? Color.orange : Theme.accentForeground)
                     }
                 }
-                Spacer(minLength: 4)
-                Toggle("", isOn: Binding(get: { enabled }, set: { on in
-                    guard on else { folk.shotBallCount = nil; return }
-                    guard vip || remaining > 0 else {
-                        showShotTrialUpgrade = true
-                        return
-                    }
-                    folk.shotBallCount = NineBallShotAccess.lastSize()
-                }))
-                .labelsHidden()
-                .tint(Theme.primary)
-                .disabled(!vip && remaining == 0 && !enabled)
-                .accessibilityIdentifier("nine_ball_shot_enabled")
+            }
+            .tint(Theme.primary)
+            .frame(minHeight: 40)
+            .accessibilityIdentifier("nine_ball_shot_enabled")
+            if !vip && remaining == 3 && !NineBallShotAccess.hasUsedTracking {
+                shotExample
             }
             if enabled {
-                HStack(spacing: 8) {
+                HStack(spacing: 0) {
                     ForEach([4, 6, 9], id: \.self) { option in
                         let selected = folk.shotBallCount == option
                         Button {
+                            sampleBall = 9
+                            lastShotSize = option
                             folk.shotBallCount = option
                         } label: {
                             Text(shotSizeTitle(option))
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(selected ? .white : Theme.textPrimary)
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(selected ? Color.white : Theme.textSecondary)
                                 .frame(maxWidth: .infinity, minHeight: 34)
-                                .background(selected ? Theme.primary : Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .background(selected ? Theme.primary : Color.clear, in: Capsule())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                         .accessibilityIdentifier("nine_ball_shot_size_\(option)")
                     }
                 }
-                Text(nineBallText("nine_shot_example_title", "示例：开球进 1 号、9 号可选双金；碰 9 后接力在逐杆面板确认。"))
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                .padding(3)
+                .background(Theme.dialogSurfaceBackground, in: Capsule())
+                if !vip && remaining == 1 {
+                    Text(nineBallText("nshot_trial_final_start", "This match will use your last free trial."))
+                        .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                }
+            } else if !vip && remaining == 0 {
+                Text(nineBallText("nine_shot_log_trial_message", "Get VIP to keep logging shots. Scorekeeping is still free."))
+                    .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
             }
         }
-        .padding(.horizontal, Theme.spacing)
-        .padding(.vertical, 10)
-        .background(Theme.dialogControlBackground.opacity(0.7), in: RoundedRectangle(cornerRadius: 14))
+        .padding(.horizontal, 12)
+        .padding(.top, 7).padding(.bottom, 10)
+        .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nine_ball_shot_setting")
+    }
+
+    private func sampleOwnerDot(_ number: Int) -> some View {
+        Circle().fill(Color(hex: number <= 2 ? "ED4751" : "1875EA")).frame(width: 7, height: 7)
+    }
+
+    private var shotExample: some View {
+        let balls = NineBallShotRules.numbers(size: folk.shotBallCount ?? 9)
+        let selected = balls.contains(sampleBall) ? sampleBall : 9
+        // The opener pots 1 and 2, then misses on shot 3.
+        let index = balls.firstIndex(of: selected) ?? 0
+        let shot = index < 2 ? index + 1 : index + 2
+        let owner = resolvedName(selected <= 2 ? 0 : 1)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(nineBallText("nshot_trial_hint", "Tap a ball to see who pocketed it and on which shot."))
+                .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+            GeometryReader { proxy in
+                let diameter = min(25, max(14, floor(proxy.size.width / CGFloat(balls.count)) - 3))
+                HStack(spacing: 0) {
+                    ForEach(balls, id: \.self) { ball in
+                        Button { sampleBall = ball } label: {
+                            VStack(spacing: 4) {
+                                ThreePoolNumberBall(value: ball, diameter: diameter, prefix: "nine_sample_ball")
+                                    .allowsHitTesting(false)
+                                    .overlay(Circle().stroke(Color.black.opacity(ball == 9 ? 0.32 : 0), lineWidth: 0.8))
+                                sampleOwnerDot(ball)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .background(ball == selected ? Theme.primary.opacity(0.18) : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 9))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(String(format: nineBallText("trio_numbered_ball", "Ball %1$d"), ball))
+                        .accessibilityValue(resolvedName(ball <= 2 ? 0 : 1))
+                        .accessibilityAddTraits(selected == ball ? .isSelected : [])
+                        .accessibilityIdentifier("nine_sample_\(ball)")
+                    }
+                }
+            }.frame(height: 46)
+            HStack(spacing: 5) {
+                sampleOwnerDot(selected)
+                Text(owner).lineLimit(1)
+                Text(String(format: nineBallText("nshot_trial_event", "· Shot %1$d · Ball %2$d pocketed"), shot, selected))
+                    .layoutPriority(1).lineLimit(2).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                Text(nineBallText("nshot_sample", "Example")).font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .font(.system(size: 13)).foregroundStyle(Theme.textPrimary)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("nine_sample_event")
+        }
     }
 
     private func pointRow(_ field: NineBallPointField) -> some View {

@@ -53,6 +53,8 @@ struct SnookerScoreboardView: View {
     @State private var watchSessionId: UUID?
     @State private var linkedActionNotice: String?
     @State private var manualFinishRequested = false
+    @State private var showMatchEndDialog = false
+    @State private var suppressExitSnapshot = false
     @State private var scoreboardEditing = false
     @State private var isStartingNewMatch = false
     @State private var terminalFrameHold = ScoreboardTerminalHold<SnookerState>()
@@ -287,7 +289,7 @@ struct SnookerScoreboardView: View {
             if room == nil { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
             let skipSave = watchSessionId != nil
             if let watchSessionId { watchLinkService.detachPage(sessionId: watchSessionId) }
-            if !skipSave {
+            if !skipSave, !suppressExitSnapshot {
                 sessionStore.flush {
                     _ = saveRecord()
                 }
@@ -329,6 +331,17 @@ struct SnookerScoreboardView: View {
             },
             onLeaveBoard: onNavigationBack
         )
+        .matchEndDialog(
+            isPresented: $showMatchEndDialog,
+            kind: matchEndKind,
+            hasProgress: sessionStore.hasMatchProgress,
+            canPause: !matchEndLinkedLocked,
+            canDiscard: !matchEndLinkedLocked,
+            message: matchEndLinkedLocked ? NSLocalizedString("match_end_linked", comment: "") : nil,
+            setScoreLeft: state.maxFrames > 1 ? snookerValue(onScreen: .left, left: state.leftFrames, right: state.rightFrames) : nil,
+            setScoreRight: state.maxFrames > 1 ? snookerValue(onScreen: .right, left: state.leftFrames, right: state.rightFrames) : nil,
+            onChoice: handleMatchEndChoice
+        )
     }
 
     private var snookerContent: some View {
@@ -350,6 +363,8 @@ struct SnookerScoreboardView: View {
                     rightScore: state.maxFrames > 1 ? state.rightFrames : state.rightScore,
                     newGameLabel: restartNewGameLabel,
                     newGameDisabled: scoringLocked || isStartingNewMatch,
+                    endedEarly: sessionStore.earlyFinishRequested,
+                    shareRecordId: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId) ?? recordID,
                     onNewGame: {
                         startNewMatch()
                     },
@@ -431,8 +446,7 @@ struct SnookerScoreboardView: View {
                 // 局末直接结束比赛，不必先进入下一局（对齐安卓 89e979c0）。
                 Button {
                     VibrationManager.shared.vibrateHeavy()
-                    manualFinishRequested = true
-                    send(.finishMatch)
+                    showMatchEndDialog = true
                 } label: {
                     Text(NSLocalizedString("menu_end_game", value: "结束比赛", comment: ""))
                         .font(.subheadline.weight(.semibold))
@@ -489,8 +503,7 @@ struct SnookerScoreboardView: View {
             showEndGame: true,
             onEndGame: {
                 guard !scoringLocked else { return }
-                manualFinishRequested = true
-                send(.finishMatch)
+                showMatchEndDialog = true
             },
             onEditCommit: { left, right, leftScore, rightScore in
                 guard !scoringLocked else { return }
@@ -1229,6 +1242,74 @@ struct SnookerScoreboardView: View {
         )
     }
 
+    // MARK: - 统一结束比赛弹窗
+
+    private var matchEndLinkedLocked: Bool {
+        room != nil || watchSessionId != nil || linkScoringLocked
+    }
+
+    private var matchEndKind: MatchEndKind {
+        matchEndLinkedLocked ? .referee : MatchEndSession.kind(for: .snooker)
+    }
+
+    private func handleMatchEndChoice(_ choice: MatchEndChoice) {
+        switch choice {
+        case .save:
+            if matchEndLinkedLocked {
+                sessionStore.clearEarlyFinishRequest()
+            } else {
+                sessionStore.requestEarlyFinish()
+            }
+            manualFinishRequested = true
+            send(.finishMatch)
+        case .pause:
+            pauseMatchAndExit()
+        case .discard:
+            discardMatchAndExit()
+        case .saveCompleted:
+            break
+        }
+    }
+
+    /// 保存进度并退出：先等待本板最新快照落盘并隐藏首页入口，再退出页面。
+    private func pauseMatchAndExit() {
+        sessionStore.persistSnapshot { success in
+            guard success else { return }
+            Task { @MainActor in
+                do {
+                    try await MatchEndSession.pause(sessionID: sessionStore.sessionId)
+                    suppressExitSnapshot = true
+                    performScoreboardExit(
+                        onNavigationBack: onNavigationBack,
+                        dismiss: dismiss
+                    )
+                } catch {
+                    showPersistenceError = true
+                }
+            }
+        }
+    }
+
+    /// 结束并丢弃：停止快照写回并清除草稿，不生成正式记录。
+    private func discardMatchAndExit() {
+        suppressExitSnapshot = true
+        Task { @MainActor in
+            await sessionStore.prepareForDiscard()
+            do {
+                try await MatchEndSession.discard(sessionID: sessionStore.sessionId)
+            } catch {
+                suppressExitSnapshot = false
+                sessionStore.cancelDiscardPreparation()
+                showPersistenceError = true
+                return
+            }
+            performScoreboardExit(
+                onNavigationBack: onNavigationBack,
+                dismiss: dismiss
+            )
+        }
+    }
+
     private func projectAcceptedSnookerIntent(
         _ intent: SnookerIntent,
         previous: SnookerState,
@@ -1356,7 +1437,7 @@ struct SnookerScoreboardView: View {
         if let id = watchSessionId {
             watchLinkService.leaveSessionIfMatchFinished(id)
         }
-        let skipSave = watchSessionId != nil
+        let skipSave = watchSessionId != nil || suppressExitSnapshot
         sessionStore.flush {
             if !skipSave { _ = saveRecord() }
             performScoreboardExit(
@@ -1714,6 +1795,7 @@ struct SnookerScoreboardView: View {
         if titleAccess != MatchTitleAccessState.none.rawValue {
             projectConfiguration["snookerTitleAccess"] = AnyCodable(titleAccess)
         }
+        let earlyFinish = sessionStore.earlyFinishRequested && state.finished && watchSessionId == nil && room == nil
         let success = ReducerScoreboardRecordPersistence.saveRecord(
             id: recordID, gameType: .snooker, startedAt: startedAt,
             leftName: leftName, rightName: rightName,
@@ -1721,6 +1803,7 @@ struct SnookerScoreboardView: View {
             leftSets: state.leftFrames, rightSets: state.rightFrames,
             actionCount: actionCount, actions: actionLog, detailedActions: detailedActions, undoStates: sessionStore.undoStates, finished: state.finished, snapshot: state,
             sessionSnapshotData: sessionStore.encodedResumeBundle,
+            extra: earlyFinish ? [MatchEndSession.endedEarlyKey: true] : [:],
             projectConfiguration: projectConfiguration,
             finishedSessionId: sessionStore.sessionId,
             finishedCommitCoordinator: sessionStore.finishedCommitCoordinator,

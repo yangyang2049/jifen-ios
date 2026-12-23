@@ -27,10 +27,11 @@ nonisolated struct APIErrorPayload: Decodable, Sendable {
     var nextAvailableAt: String? = nil
     var currentResultId: String? = nil
     var details: PrivateSyncRecoveryDetails? = nil
-    private enum CodingKeys: String, CodingKey { case error, message, nextAvailableAt, currentResultId, details }
+    private enum CodingKeys: String, CodingKey { case error, code, message, nextAvailableAt, currentResultId, details }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        error = try c.decodeIfPresent(String.self, forKey: .error)
+        error = (try? c.decode(String.self, forKey: .code))
+            ?? (try? c.decode(String.self, forKey: .error))
         message = try c.decodeIfPresent(String.self, forKey: .message)
         nextAvailableAt = try c.decodeIfPresent(String.self, forKey: .nextAvailableAt)
         currentResultId = try c.decodeIfPresent(String.self, forKey: .currentResultId)
@@ -395,7 +396,7 @@ actor APIClient {
     private func validAuthSnapshot(expectedRevision: UInt64?) async throws -> AuthSessionSnapshot {
         let snapshot = await tokenStore.authSnapshot()
         if let expectedRevision, expectedRevision != snapshot.revision { throw CancellationError() }
-        guard let token = snapshot.token else { throw APIClientError.sessionExpired }
+        guard let token = snapshot.token else { throw APIClientError.unauthorized }
         let expiry = snapshot.expiresAt ?? jwtExpiration(token)
         if let expiry, expiry.timeIntervalSinceNow < 5 * 60 {
             return try await refresh(existing: snapshot)

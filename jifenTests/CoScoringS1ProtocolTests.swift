@@ -531,8 +531,8 @@ final class CoScoringS1ProtocolTests: XCTestCase {
             let decoded = try XCTUnwrap(CoScoreS1WireCodec.decode(
                 CoScoreS1WireCodec.encode(checkpoint), gameType: gameType))
             let doubles = try rallyDoubles(of: decoded)
-            let left = RallyDoublesDisplayState.resolve(doubles: doubles, logicalSide: .left, screenSide: .left)
-            let right = RallyDoublesDisplayState.resolve(doubles: doubles, logicalSide: .right, screenSide: .right)
+            let left = RallyDoublesDisplayState.resolve(doubles: doubles, logicalSide: .left, screenSide: .left, mirrorsPickleballRightCourt: false)
+            let right = RallyDoublesDisplayState.resolve(doubles: doubles, logicalSide: .right, screenSide: .right, mirrorsPickleballRightCourt: false)
             XCTAssertEqual(doubles.playerNames[left.topPlayerIndex], "Red A")
             XCTAssertEqual(doubles.playerNames[left.bottomPlayerIndex], "Red B")
             XCTAssertEqual(doubles.playerNames[right.topPlayerIndex], "Blue A")

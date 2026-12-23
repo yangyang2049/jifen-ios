@@ -140,11 +140,15 @@ public enum ThreeShot: String, Codable, Equatable, Sendable, CaseIterable {
 }
 
 public struct ThreeFoulOptions: Equatable, Sendable {
-    public var deduct: Bool
+    public var deduct: Int
     /// 普通犯规不传，传入时为自由球接手人选定的花色。
     public var freeSuit: Int?
 
     public init(deduct: Bool, freeSuit: Int? = nil) {
+        self.init(deduct: deduct ? 1 : 0, freeSuit: freeSuit)
+    }
+
+    public init(deduct: Int, freeSuit: Int? = nil) {
         self.deduct = deduct
         self.freeSuit = freeSuit
     }
@@ -196,6 +200,7 @@ public struct ThreeAction: Codable, Equatable, Sendable {
     public var team2Score: Int
     public var team3Score: Int
     public var threeBall: Int?
+    public var threeBalls: [Int]?
     public var threeShot: ThreeShot?
     public var threeGroup: Int?
     public var threeSuit: Int?
@@ -215,6 +220,7 @@ public struct ThreeAction: Codable, Equatable, Sendable {
         team2Score: Int,
         team3Score: Int,
         threeBall: Int? = nil,
+        threeBalls: [Int]? = nil,
         threeShot: ThreeShot? = nil,
         threeGroup: Int? = nil,
         threeSuit: Int? = nil,
@@ -233,6 +239,7 @@ public struct ThreeAction: Codable, Equatable, Sendable {
         self.team2Score = team2Score
         self.team3Score = team3Score
         self.threeBall = threeBall
+        self.threeBalls = threeBalls
         self.threeShot = threeShot
         self.threeGroup = threeGroup
         self.threeSuit = threeSuit
@@ -584,12 +591,20 @@ public struct ThreeRack: Equatable, Sendable {
         return seatBalls(seat).contains(delta > 0 ? num : -num)
     }
 
+    private func validBatch(_ batch: [Int], seat: Int, kind: ThreeShot?, ball: Int?) -> Bool {
+        kind == .pot && ball == nil && !balls.isEmpty && (2...5).contains(batch.count)
+            && Set(batch).count == batch.count && batch.allSatisfy { validBall(seat: seat, num: $0, delta: 1) }
+    }
+
     private mutating func replay(_ shot: ThreeAction) throws {
         guard let id = ThreeSeats.seat(fromTeamType: shot.team) else {
             throw ThreePoolError.missingShooter
         }
         if places.contains(id) || places.count >= 2 {
             throw ThreePoolError.inconsistentRack
+        }
+        if let batch = shot.threeBalls, !validBatch(batch, seat: id, kind: shot.threeShot, ball: shot.threeBall) {
+            throw ThreePoolError.inconsistentFiveBallShot
         }
         guard let kind = shot.threeShot else {
             if !balls.isEmpty { throw ThreePoolError.inconsistentFiveBallShot }
@@ -599,7 +614,7 @@ public struct ThreeRack: Equatable, Sendable {
             let sunk = seatBalls(id).filter { $0 < 0 }.count
             let delta: Int
             if kind == .pot {
-                delta = 1
+                delta = shot.threeBalls?.count ?? 1
             } else if kind == .foul && rules.returnBall && sunk > 0 {
                 delta = -1
             } else {
@@ -610,11 +625,15 @@ public struct ThreeRack: Equatable, Sendable {
                 || (kind != .transfer && active != id)
                 || !allowedKinds.contains(kind)
                 || shot.threeGroup != nil
-                || !validBall(seat: id, num: shot.threeBall, delta: delta)
+                || (shot.threeBalls == nil && !validBall(seat: id, num: shot.threeBall, delta: delta))
                 || shot.scoreChange != delta {
                 throw ThreePoolError.inconsistentFiveBallShot
             }
-            if delta != 0, let ball = shot.threeBall {
+            if let batch = shot.threeBalls {
+                for index in balls.indices where batch.contains(balls[index]) {
+                    balls[index] = -balls[index]
+                }
+            } else if delta != 0, let ball = shot.threeBall {
                 let target = ball * delta
                 guard let index = balls.firstIndex(of: target) else {
                     throw ThreePoolError.inconsistentFiveBallShot
@@ -825,11 +844,12 @@ public struct ThreeRack: Equatable, Sendable {
         time: Int64,
         clearance: Int = 0,
         foul: ThreeFoulOptions? = nil,
-        ball: Int? = nil
+        ball: Int? = nil,
+        batch: [Int]? = nil
     ) -> ThreeAction? {
         guard !done, ThreeSeats.isSeat(id), !places.contains(id) else { return nil }
         if let foul {
-            if rules.five || kind != .foul || (foul.freeSuit != nil && foul.freeSuit != 0 && foul.freeSuit != 1) {
+            if rules.five || kind != .foul || !(0...2).contains(foul.deduct) || (foul.freeSuit != nil && foul.freeSuit != 0 && foul.freeSuit != 1) {
                 return nil
             }
         }
@@ -858,17 +878,19 @@ public struct ThreeRack: Equatable, Sendable {
             } else if kind == .miss {
                 delta = !rules.five && rules.deductMiss ? -1 : 0
             } else if kind == .foul {
-                let deduct = rules.five
-                    ? (rules.returnBall && scores[id] > 0)
-                    : (foul?.deduct == true)
-                delta = deduct ? -1 : 0
+                delta = rules.five
+                    ? (rules.returnBall && scores[id] > 0 ? -1 : 0)
+                    : -(foul?.deduct ?? 0)
             } else if black && (kind == .priorityEight ? canRecordPriorityEight : canRecordEight) {
                 delta = (kind == .priorityEight ? 2 : 1) + clearance
             } else {
                 return nil
             }
         }
-        if !balls.isEmpty {
+        if let batch {
+            guard group == nil, validBatch(batch, seat: id, kind: kind, ball: ball) else { return nil }
+            delta = batch.count
+        } else if !balls.isEmpty {
             if group != nil || !validBall(seat: id, num: ball, delta: delta) {
                 return nil
             }
@@ -888,6 +910,7 @@ public struct ThreeRack: Equatable, Sendable {
             team2Score: after[1],
             team3Score: after[2],
             threeBall: ball,
+            threeBalls: batch,
             threeShot: kind
         )
         if kind == .pot && rules.five && groups[id] == nil, let group {
@@ -1060,7 +1083,8 @@ public struct ThreeEightMatch: Codable, Equatable, Sendable {
         now: Int64,
         clearance: Int = 0,
         foul: ThreeFoulOptions? = nil,
-        ball: Int? = nil
+        ball: Int? = nil,
+        batch: [Int]? = nil
     ) throws -> ThreeEightMatch {
         if end != nil { return self }
         let current = try currentRack()
@@ -1072,7 +1096,8 @@ public struct ThreeEightMatch: Codable, Equatable, Sendable {
             time: now,
             clearance: clearance,
             foul: foul,
-            ball: ball
+            ball: ball,
+            batch: batch
         ) else { return self }
         var next = self
         next.shots.append(shot)

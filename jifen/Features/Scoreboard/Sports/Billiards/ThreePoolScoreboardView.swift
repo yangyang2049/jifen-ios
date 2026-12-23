@@ -30,15 +30,16 @@ struct ThreePoolScoreboardView: View {
     @State private var recordID: String
     @State private var startedAt: Date
     @State private var finishedAt: Date?
+    @State private var showMatchEndDialog = false
+    @State private var suppressExitSnapshot = false
+    @State private var earlyFinishRequested = false
     @State private var restoredFromResume = false
 
     @State private var panel: Panel = .none
     @State private var choice: Choice = .none
     @State private var targetSeat = 0
-    @State private var deductFoul = false
-    @State private var deductFreeBall = false
-    @State private var favoriteFoulDeduct = false
-    @State private var favoriteFreeDeduct = false
+    @State private var favoriteFoulDeduct = 0
+    @State private var favoriteFreeDeduct = 0
 
     @State private var drawAt: Int64 = 0
     @State private var dealing = false
@@ -294,7 +295,7 @@ struct ThreePoolScoreboardView: View {
                         ThreeResultPanel(
                             match: initialThree,
                             onRecords: { panel = .log },
-                            onFinish: { finish() },
+                            onFinish: { showMatchEndDialog = true },
                             onUndo: { undoLast() },
                             onAdvance: { advanceThreeFromResult() },
                             onChooseNext: { seat in chooseNextBreaker(seat) }
@@ -305,7 +306,7 @@ struct ThreePoolScoreboardView: View {
                             keep: $rotationKeep,
                             onRecords: { panel = .log },
                             onUndo: { undoLast() },
-                            onFinish: { finish() },
+                            onFinish: { showMatchEndDialog = true },
                             onAdvance: advanceRotationFromResult
                         )
                     }
@@ -360,6 +361,14 @@ struct ThreePoolScoreboardView: View {
             cancelDraw()
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
         }
+        .matchEndDialog(
+            isPresented: $showMatchEndDialog,
+            kind: matchEndKind,
+            hasProgress: ThreePoolDraftPolicy.hasProgress(mode: mode, rotation: rotation, three: three),
+            canPause: true,
+            canDiscard: true,
+            onChoice: handleMatchEndChoice
+        )
     }
 
     // MARK: - Board
@@ -434,7 +443,7 @@ struct ThreePoolScoreboardView: View {
                 stripeLabel: NSLocalizedString("trio_stripe", value: "花色", comment: ""),
                 shootingBlackLabel: NSLocalizedString("trio_shooting_black", value: "打黑八", comment: ""),
                 placeLabel: NSLocalizedString("trio_place", value: "第 %1$d 名", comment: ""),
-                onNumber: { number in pickNumber(number) },
+                onNumber: { number in pickNumbers([number]) },
                 onSeat: handleSeat,
                 onRecords: { panel = .log },
                 onBack: handleBack,
@@ -591,8 +600,9 @@ struct ThreePoolScoreboardView: View {
                     title: NSLocalizedString(respot ? "trio_return_number" : "trio_pick_number", value: respot ? "选择退回的球" : "选择进球", comment: ""),
                     options: options,
                     prefix: respot ? "trio_respot" : "trio_pick",
+                    multiple: !respot,
                     onCancel: { choice = .none },
-                    onPick: { pickNumber($0) }
+                    onConfirm: { pickNumbers($0) }
                 )
             case .group:
                 let existing = (rack?.groups ?? [nil, nil, nil]).compactMap { $0 }
@@ -716,10 +726,17 @@ struct ThreePoolScoreboardView: View {
         shoot(match, kind: .pot)
     }
 
-    private func pickNumber(_ number: Int) {
-        guard mode == .three, let match = three, !dealing, panel == .none else { return }
-        let kind: ThreeShot = choice == .respot ? .foul : .pot
-        shoot(match, kind: kind, ball: number)
+    private func pickNumbers(_ numbers: [Int]) {
+        guard mode == .three, let match = three, !dealing, panel == .none, !numbers.isEmpty else { return }
+        let respot = choice == .respot
+        let kind: ThreeShot = respot ? .foul : .pot
+        let picks = respot ? Array(numbers.prefix(1)) : numbers
+        let now = nowMs()
+        guard let next = try? match.shoot(
+            kind: kind, now: now, ball: picks.count == 1 ? picks.first : nil,
+            batch: picks.count > 1 ? picks : nil
+        ), next != match else { return }
+        applyThree(next, allowDraw: false)
     }
 
     private func openFoul() {
@@ -737,7 +754,7 @@ struct ThreePoolScoreboardView: View {
         choice = .foul
     }
 
-    private func confirmFoul(_ match: ThreeEightMatch, deduct: Bool, freeSuit: Int?) {
+    private func confirmFoul(_ match: ThreeEightMatch, deduct: Int, freeSuit: Int?) {
         guard choice == .foul, mode == .three, !match.rules.five else { return }
         guard let next = try? match.shoot(
             kind: .foul,
@@ -821,6 +838,66 @@ struct ThreePoolScoreboardView: View {
         VibrationManager.shared.vibrateHeavy()
         saveRecord(finished: true)
         LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+    }
+
+    // MARK: - 统一结束比赛弹窗
+
+    private var matchEndKind: MatchEndKind {
+        switch mode {
+        case .rotation, .three: return .free
+        case .race: return .target
+        }
+    }
+
+    private func handleMatchEndChoice(_ choice: MatchEndChoice) {
+        switch choice {
+        case .save:
+            earlyFinishRequested = matchEndKind == .target
+            finish()
+        case .pause:
+            pauseMatchAndExit()
+        case .discard:
+            discardMatchAndExit()
+        case .saveCompleted:
+            break
+        }
+    }
+
+    /// 保存进度并退出：先落盘最新草稿并隐藏首页入口，再退出页面。
+    private func pauseMatchAndExit() {
+        persistRecord(finished: false)
+        guard let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else {
+            performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+            return
+        }
+        Task { @MainActor in
+            do {
+                try await MatchEndSession.pause(sessionID: sessionID)
+                suppressExitSnapshot = true
+                performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+            } catch {
+                showPersistenceError = true
+            }
+        }
+    }
+
+    /// 结束并丢弃：停止草稿写回并清除会话，不生成正式记录。
+    private func discardMatchAndExit() {
+        suppressExitSnapshot = true
+        guard let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else {
+            performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+            return
+        }
+        Task { @MainActor in
+            do {
+                try await MatchEndSession.discard(sessionID: sessionID)
+            } catch {
+                suppressExitSnapshot = false
+                showPersistenceError = true
+                return
+            }
+            performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+        }
     }
 
     private func startNewMatch() {
@@ -927,7 +1004,7 @@ struct ThreePoolScoreboardView: View {
     private func beginDraw(_ next: ThreeEightMatch, first: Bool) {
         cancelDraw()
         let now = nowMs()
-        let lead: Int64 = first ? 1500 : 500
+        let lead: Int64 = first ? 800 : 500
         let start = now + lead
         drawAt = start
         var updated = next
@@ -1043,7 +1120,7 @@ struct ThreePoolScoreboardView: View {
         case "records":
             panel = .log
         case "finish":
-            if canFinish { panel = .finish } else { exitScoreboard() }
+            if canFinish { showMatchEndDialog = true } else { exitScoreboard() }
         case "edit":
             panel = .edit
         case "cast":
@@ -1088,10 +1165,8 @@ struct ThreePoolScoreboardView: View {
     }
 
     private func loadFoulPreferences() {
-        favoriteFoulDeduct = UserDefaults.standard.bool(forKey: Self.foulDeductKey)
-        favoriteFreeDeduct = UserDefaults.standard.bool(forKey: Self.freeDeductKey)
-        deductFoul = favoriteFoulDeduct
-        deductFreeBall = favoriteFreeDeduct
+        favoriteFoulDeduct = min(2, max(0, UserDefaults.standard.integer(forKey: Self.foulDeductKey)))
+        favoriteFreeDeduct = min(2, max(0, UserDefaults.standard.integer(forKey: Self.freeDeductKey)))
     }
 
     private func nowMs() -> Int64 {
@@ -1134,11 +1209,13 @@ struct ThreePoolScoreboardView: View {
     // MARK: - Exit & persistence
 
     private func exitScoreboard() {
-        persistRecord(finished: isEnded)
-        if !isEnded,
-           !ThreePoolDraftPolicy.hasProgress(mode: mode, rotation: rotation, three: three),
-           let sessionID = ManualResumeSessionStore.sessionID(for: recordID) {
-            Task { try? await ResumeSessionRepository().remove(sessionId: sessionID) }
+        if !suppressExitSnapshot {
+            persistRecord(finished: isEnded)
+            if !isEnded,
+               !ThreePoolDraftPolicy.hasProgress(mode: mode, rotation: rotation, three: three),
+               let sessionID = ManualResumeSessionStore.sessionID(for: recordID) {
+                Task { try? await ResumeSessionRepository().remove(sessionId: sessionID) }
+            }
         }
         performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
     }
@@ -1151,7 +1228,9 @@ struct ThreePoolScoreboardView: View {
         let hasProgress = ThreePoolDraftPolicy.hasProgress(mode: mode, rotation: rotation, three: three)
         let isFinished = finished || finishedAt != nil
         guard hasProgress || isFinished else { return }
-        guard let record = makeRecord(finished: isFinished) else { return }
+        guard let rawRecord = makeRecord(finished: isFinished) else { return }
+        let early = earlyFinishRequested && isFinished
+        let record = MatchEndSession.finalizedRecordForSave(rawRecord, early: early)
         do {
             try ScoreboardLifecyclePersistence.save(record, finished: isFinished)
             if isFinished {

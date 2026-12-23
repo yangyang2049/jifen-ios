@@ -338,7 +338,10 @@ enum PersonalCloudRecordDecoder {
 
 enum PersonalRecordAdapter {
     static func supportsPerson(_ game: GameType) -> Bool {
-        ScoreboardCommonNamePolicy.nameType(for: game) == .player && game != .basketballTraining && game != .stopwatch
+        ScoreboardCommonNamePolicy.nameType(for: game) == .player
+            && game != .basketballTraining
+            && game != .footballShootingTraining
+            && game != .stopwatch
     }
 
     /// Record-only seat metadata can be built once with the list summaries.

@@ -80,6 +80,7 @@ struct SettingsView: View {
     @State private var isClearingData = false
     @State private var toastMessage: String?
     @State private var soundEffectsEnabled = PreferencesManager.shared.soundEnabled
+    @State private var showDailyPoster = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -131,6 +132,14 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $showAccountLoginSheet) {
                 AccountLoginSheet()
+            }
+            .fullScreenCover(isPresented: $showDailyPoster) {
+                LifetimeOverlayContent(
+                    request: LifetimeOverlayRequest(source: "me_tab", offer: false, code: "", onShareLink: {
+                        try await shareAppLink()
+                    }),
+                    onClose: { showDailyPoster = false }
+                )
             }
             .alert(
                 NSLocalizedString("clear_data_confirm_title", value: "清除全部数据？", comment: ""),
@@ -200,13 +209,57 @@ struct SettingsView: View {
                                 : NSLocalizedString("membership_title", value: "会员", comment: ""),
                             subtitle: session.isVIP
                                 ? NSLocalizedString("membership_entry_summary_active", value: "VIP 已开通", comment: "")
-                                : NSLocalizedString("membership_entry_summary", value: "月卡、年卡或终身 VIP", comment: "")
+                                : NSLocalizedString("membership_entry_summary", value: "月卡或终身 VIP", comment: "")
                         )
                     }
                 }
                 .accessibilityIdentifier("settings_membership_entry")
+                if LifetimeMemberCampaign.presentationEnabled() {
+                    settingsRowDivider
+                    Button {
+                        showDailyPoster = true
+                    } label: {
+                        HStack(spacing: Theme.sm) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(NSLocalizedString("me_recommend_friends_title", value: "推荐给球友", comment: ""))
+                                    .font(.system(size: 16, weight: .medium))
+                                    .foregroundColor(Theme.textPrimary)
+                                Text(NSLocalizedString("me_recommend_friends_subtitle", value: "分享海报，邀请球友一起记分", comment: ""))
+                                    .font(.system(size: 14))
+                                    .foregroundColor(Theme.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 10)
+                            HStack(spacing: 4) {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.system(size: 14, weight: .medium))
+                                Text(NSLocalizedString("me_recommend_friends_action", value: "去分享", comment: ""))
+                                    .font(.system(size: 14, weight: .medium))
+                                    .lineLimit(1)
+                            }
+                            .foregroundColor(Theme.accentForeground)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 32)
+                            .background(Theme.accentColor.opacity(0.12), in: Capsule())
+                        }
+                        .padding(.horizontal, Theme.cardPadding)
+                        .frame(minHeight: 80)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("settings_recommend_friends_entry")
+                }
             }
         }
+    }
+
+    private func shareAppLink() async throws {
+        let text = NSLocalizedString(
+            "settings_share_app_message",
+            value: "打球、训练或朋友聚会，用全能计分器轻松记分。支持乒乓球、羽毛球、网球、篮球和多种游戏，比分清楚，还能回看记录。",
+            comment: ""
+        )
+        try await LifetimeSystemShare.presentLink(url: AppSupportURLs.shareApp, text: text)
     }
 
     @ViewBuilder
@@ -1194,7 +1247,7 @@ private struct AboutUsView: View {
     }
 
     private var isChineseLocale: Bool {
-        Locale.current.language.languageCode?.identifier.hasPrefix("zh") == true
+        Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true
     }
 
     private var companyDisplayName: String {

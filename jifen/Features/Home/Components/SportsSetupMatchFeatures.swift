@@ -52,6 +52,8 @@ enum SportsSetupMatchFeature: Equatable, CaseIterable {
             return [.autoChangeSides, .voiceAnnouncement]
         case .volleyball, .beachVolleyball, .airVolleyball:
             return [.autoChangeSides, .showMatchTime, .voiceAnnouncement]
+        case .douniu:
+            return [.showMatchTime]
         default:
             return []
         }

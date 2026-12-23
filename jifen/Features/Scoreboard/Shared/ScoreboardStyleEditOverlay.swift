@@ -893,6 +893,7 @@ struct ScoreboardStyleEditOverlayView: View {
                         next.backdrop = draft.backdrop ?? ScoreboardBackdrop()
                         next.nameFontCode = draft.nameFontCode; next.serverIndicatorHidden = draft.serverIndicatorHidden; next.serverIndicatorStyle = draft.serverIndicatorStyle
                         next.serverIndicatorColorHex = draft.serverIndicatorColorHex
+                        next.receiverIndicatorHidden = draft.receiverIndicatorHidden
                         controller.updateDraft(next)
                     } label: {
                         VStack(spacing: 5) {
@@ -1012,12 +1013,47 @@ struct ScoreboardStyleEditOverlayView: View {
         }.tint(StyleEditPalette.accentGreen)
     }
 
+    /// 乒乓球双打接发人球拍开关：样式和颜色跟随发球指示，只给独立显示/隐藏。
+    @ViewBuilder
+    private func receiverIndicatorToggle(showsHint: Bool) -> some View {
+        let previewColor = Color(hex: RallyReceiverIndicator.colorHex(
+            serverIndicatorStyle: draft.serverIndicatorStyle,
+            serverIndicatorColorHex: draft.serverIndicatorColorHex
+        ))
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: Binding(get: { !draft.receiverIndicatorHidden }, set: { value in
+                var next = draft; next.receiverIndicatorHidden = !value; controller.updateDraft(next)
+            })) {
+                HStack(spacing: 6) {
+                    ReceiverPaddleIndicator(size: 18, color: previewColor, off: draft.receiverIndicatorHidden)
+                        .opacity(draft.serverIndicatorHidden ? 0.4 : 1)
+                    Text(NSLocalizedString("scoreboard_style_receiver_indicator", value: "接发人标记", comment: ""))
+                }
+            }
+            .tint(StyleEditPalette.accentGreen)
+            .accessibilityIdentifier("scoreboard_style_receiver_visible")
+            if showsHint {
+                Text(NSLocalizedString(
+                    "scoreboard_style_receiver_hint",
+                    value: "以球拍图标标记接发人，样式和颜色跟随发球指示，暂不支持单独调整",
+                    comment: ""
+                ))
+                .font(.system(size: 12))
+                .foregroundStyle(.white.opacity(0.58))
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     /// 背景图主题的发球指示栏：箭头/项目图标 + 可见性 + 颜色，与自由编辑里的同一组设置。
     private var photoServerPanel: some View {
         VStack(alignment: .leading, spacing: 12) {
             Toggle(String(localized: "style_workbench_server_visible"), isOn: Binding(get: { !draft.serverIndicatorHidden }, set: { value in
                 var next = draft; next.serverIndicatorHidden = !value; controller.updateDraft(next)
             })).tint(StyleEditPalette.accentGreen).accessibilityIdentifier("scoreboard_style_server_visible")
+            if capabilities.supportsReceiverIndicator {
+                receiverIndicatorToggle(showsHint: false)
+            }
             // 「样式」「颜色」两段各一个标题，栏名不再重复。
             serverStyleChoices
             Divider().overlay(Color.white.opacity(0.10))
@@ -1160,6 +1196,9 @@ struct ScoreboardStyleEditOverlayView: View {
                 Toggle(String(localized: "style_workbench_server_visible"), isOn: Binding(get: { !draft.serverIndicatorHidden }, set: { value in
                     var next = draft; next.serverIndicatorHidden = !value; controller.updateDraft(next)
                 })).tint(StyleEditPalette.accentGreen).accessibilityIdentifier("scoreboard_style_server_visible")
+                if capabilities.supportsReceiverIndicator {
+                    receiverIndicatorToggle(showsHint: true)
+                }
                 serverIndicatorPanel
             } else {
                 // 字号是左右通用设置，排在「左侧 / 右侧」之前（与 Android / 鸿蒙一致）；
@@ -1391,6 +1430,7 @@ struct ScoreboardStyleEditOverlayView: View {
         themed.serverIndicatorColorHex = draft.serverIndicatorColorHex
         themed.serverIndicatorHidden = draft.serverIndicatorHidden
         themed.serverIndicatorStyle = draft.serverIndicatorStyle
+        themed.receiverIndicatorHidden = draft.receiverIndicatorHidden
         themed.nameFontCode = draft.nameFontCode
         themed.backdrop = draft.backdrop
         controller.updateDraft(themed)

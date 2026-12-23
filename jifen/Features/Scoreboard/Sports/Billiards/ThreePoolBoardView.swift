@@ -230,6 +230,7 @@ struct ThreePoolNumberBall: View {
     let value: Int
     let diameter: CGFloat
     var interactive: Bool = false
+    var selected: Bool = false
     var ownerLabel: String = ""
     var ownerColor: Color = .clear
     var prefix: String = "trio_ball"
@@ -265,7 +266,7 @@ struct ThreePoolNumberBall: View {
             }
             .frame(width: diameter, height: diameter)
             .clipShape(Circle())
-            .overlay(Circle().stroke(Color.white.opacity(0.33), lineWidth: 1))
+            .overlay(Circle().stroke(selected ? ThreePoolPalette.green : Color.white.opacity(0.33), lineWidth: selected ? 3 : 1))
             .saturation(isPotted ? 0.46 : 1)
             .brightness(isPotted ? -0.15 : 0)
 

@@ -323,11 +323,27 @@ final class LocalScoreboardDisplayStateTests: XCTestCase {
         )
     }
 
+    func testDraftDefaultsFollowLanguageOnlyInOriginalSeat() {
+        let current = NSLocalizedString("doudizhu_player_adam", comment: "")
+        XCTAssertEqual(restoredDoudizhuName("刘备", seat: 0), current)
+        XCTAssertEqual(restoredDoudizhuName("Adam", seat: 0), current)
+        XCTAssertEqual(restoredDoudizhuName("Adam", seat: 1), "Adam")
+        XCTAssertEqual(restoredDoudizhuName("Adam 2", seat: 0), "Adam 2")
+    }
+
+    func testBalancedMenuRowsKeepOrder() {
+        for count in 0...16 {
+            let rows = balancedMenuRows(Array(0..<count))
+            XCTAssertEqual(rows.flatMap { $0 }, Array(0..<count))
+            XCTAssertTrue(rows.allSatisfy { $0.count <= 3 && (count == 1 || $0.count >= 2) })
+        }
+    }
+
     func testResponsiveInlineGapAndServeIndicatorStayWithinBounds() {
         XCTAssertEqual(ScoreboardLayoutMetrics.inlineMainToSecondarySpacing(halfViewportWidth: 320), 32)
         XCTAssertEqual(ScoreboardLayoutMetrics.inlineMainToSecondarySpacing(halfViewportWidth: 600), 60)
         XCTAssertEqual(ScoreboardLayoutMetrics.inlineMainToSecondarySpacing(halfViewportWidth: 1_000), 72)
-        XCTAssertEqual(ScoreboardLayoutMetrics.doublesSecondaryColumnWidth(halfViewportWidth: 320), 96)
+        XCTAssertEqual(ScoreboardLayoutMetrics.doublesSecondaryColumnWidth(halfViewportWidth: 320), 85)
         XCTAssertEqual(ScoreboardLayoutMetrics.doublesSecondaryColumnWidth(halfViewportWidth: 600), 120)
         XCTAssertEqual(ScoreboardLayoutMetrics.doublesSecondaryColumnWidth(halfViewportWidth: 1_000), 180)
         XCTAssertEqual(ScoreboardLayoutMetrics.doublesSecondaryScoreFontSize(regularSize: 100), 118)
@@ -514,8 +530,8 @@ final class LocalScoreboardDisplayStateTests: XCTestCase {
         let entryStyles = Set(
             ScoreboardStyleID.registeredEntryGameTypes.map(ScoreboardStyleID.init(gameType:))
         )
-        XCTAssertEqual(ScoreboardStyleID.registeredEntryGameTypes.count, 29)
-        XCTAssertEqual(entryStyles.count, 29)
+        XCTAssertEqual(ScoreboardStyleID.registeredEntryGameTypes.count, 30)
+        XCTAssertEqual(entryStyles.count, 30)
         XCTAssertTrue(entryStyles.isSubset(of: ScoreboardStyleID.registeredScoreboardStyles))
         for gameType in ScoreCore.GameType.allCases {
             XCTAssertTrue(
@@ -1108,5 +1124,275 @@ final class LocalScoreboardDisplayStateTests: XCTestCase {
         XCTAssertEqual(portraitFullBleed.bottom, 34)
         XCTAssertEqual(portraitFullBleed.leading, 0)
         XCTAssertEqual(portraitFullBleed.trailing, 0)
+    }
+
+    func testTennisEnrichedDisplayStatePreservesTiebreakDeuceAdvantageAndNormalizedDoublesSwap() {
+        let tiebreakCompact = LocalScoreboardDisplayState(
+            gameID: "tennis",
+            title: "",
+            leftName: "Alpha",
+            rightName: "Beta",
+            leftScore: "7",
+            rightScore: "5",
+            themeID: "default",
+            fontID: "default",
+            finished: false,
+            revision: 1,
+            leftSets: 1,
+            rightSets: 1,
+            leftGames: 6,
+            rightGames: 6
+        )
+        let tiebreakState = ScoreboardDisplayState.enriched(
+            compact: tiebreakCompact,
+            layoutKind: .twoSide,
+            sportState: [
+                "team0ScreenSide": .string("left"),
+                "servingTeam": .string("team_0"),
+                "servingSide": .string("left"),
+                "tennisIsTieBreak": .boolean(true),
+                "tennisTiebreakOnly": .boolean(false),
+                "tennisIsDeuce": .boolean(false),
+                "tennisAdvantage": .string("none"),
+                "tennisDeuceMode": .string("advantage"),
+                "resultScoreLevel": .string("sets")
+            ]
+        )
+        XCTAssertEqual(tiebreakState.teams.first(where: { $0.id == "team_0" })?.score, 7)
+        XCTAssertEqual(tiebreakState.teams.first(where: { $0.id == "team_1" })?.score, 5)
+        XCTAssertEqual(tiebreakState.sportBoolValue("tennisIsTieBreak"), true)
+        XCTAssertEqual(tiebreakState.sportString("resultScoreLevel"), "sets")
+
+        // 换边后双打球员的 teamID 应在 enriched 边界完成逻辑归一化，并正确呈现占先侧。
+        let swappedDoublesCompact = LocalScoreboardDisplayState(
+            gameID: "tennis_doubles",
+            title: "",
+            leftName: "B1 / B2",
+            rightName: "A1 / A2",
+            leftScore: "40",
+            rightScore: "Ad",
+            themeID: "default",
+            fontID: "default",
+            finished: false,
+            revision: 2,
+            leftSets: 0,
+            rightSets: 1,
+            leftGames: 3,
+            rightGames: 4
+        )
+        let swappedDoublesPlayers: [ScoreboardDisplayPlayer] = [
+            ScoreboardDisplayPlayer(id: "left_top", name: "B1", teamID: "team_0", slot: "top", order: 0, isServer: false),
+            ScoreboardDisplayPlayer(id: "right_top", name: "A2", teamID: "team_1", slot: "top", order: 1, isServer: true),
+            ScoreboardDisplayPlayer(id: "left_bottom", name: "B2", teamID: "team_0", slot: "bottom", order: 2, isServer: false),
+            ScoreboardDisplayPlayer(id: "right_bottom", name: "A1", teamID: "team_1", slot: "bottom", order: 3, isServer: false)
+        ]
+        let swappedState = ScoreboardDisplayState.enriched(
+            compact: swappedDoublesCompact,
+            layoutKind: .doublesCourt,
+            players: swappedDoublesPlayers,
+            sportState: [
+                "team0ScreenSide": .string("right"),
+                "servingTeam": .string("team_0"),
+                "servingSide": .string("right"),
+                "tennisIsTieBreak": .boolean(false),
+                "tennisIsDeuce": .boolean(true),
+                "tennisAdvantage": .string("team_0"),
+                "tennisDeuceMode": .string("advantage"),
+                "competitionFormat": .string("doubles")
+            ]
+        )
+        XCTAssertEqual(ScoreboardExternalTemplate.resolve(state: swappedState), .doublesCourt)
+        XCTAssertEqual(swappedState.players?.first(where: { $0.id == "left_top" })?.teamID, "team_1")
+        XCTAssertEqual(swappedState.players?.first(where: { $0.id == "right_top" })?.teamID, "team_0")
+        XCTAssertEqual(swappedState.sportBoolValue("tennisIsDeuce"), true)
+        XCTAssertEqual(swappedState.sportString("tennisAdvantage"), "team_0")
+    }
+
+    func testFootballShootingExternalDisplayStateResolvesGridTemplateAndFourShotsFiftyPercent() {
+        let compact = LocalScoreboardDisplayState(
+            gameID: FootballShootingSportState.gameType,
+            title: "",
+            leftName: "未进",
+            rightName: "进球",
+            leftScore: "2",
+            rightScore: "2",
+            themeID: "default",
+            fontID: "default",
+            finished: false,
+            revision: 4
+        )
+        let state = ScoreboardDisplayState.enriched(
+            compact: compact,
+            layoutKind: .footballShootingGrid,
+            sportState: [
+                FootballShootingSportState.mode: .string(FootballShootingMode.free.rawValue),
+                FootballShootingSportState.penaltyMade: .integer(1),
+                FootballShootingSportState.penaltyMiss: .integer(1),
+                FootballShootingSportState.freeKickMade: .integer(1),
+                FootballShootingSportState.freeKickMiss: .integer(0),
+                FootballShootingSportState.insideMade: .integer(0),
+                FootballShootingSportState.insideMiss: .integer(1),
+                FootballShootingSportState.outsideMade: .integer(0),
+                FootballShootingSportState.outsideMiss: .integer(0),
+                FootballShootingSportState.resultScoreLevel: .string("score")
+            ]
+        )
+        XCTAssertEqual(ScoreboardExternalTemplate.resolve(state: state), .footballShootingGrid)
+        let surface = DisplayFootballShootingSurface(state: state, viewport: CGSize(width: 1280, height: 720))
+        XCTAssertEqual(surface.mode, .free)
+        XCTAssertEqual(surface.counts.totalShots, 4)
+        XCTAssertEqual(surface.counts.totalMade, 2)
+        XCTAssertEqual(surface.counts.totalMiss, 2)
+        XCTAssertEqual(surface.counts.percentage, 50)
+        XCTAssertEqual(surface.modeTitle, "")
+    }
+
+    func testPoolDoublesDisplayProjectionReadsLongNamesAndBallGroups() {
+        let longNames = [
+            "超长选手名字甲队一号测试",
+            "超长选手名字甲队二号测试",
+            "超长选手名字乙队一号测试",
+            "超长选手名字乙队二号测试"
+        ]
+        let compact = LocalScoreboardDisplayState(
+            gameID: "eight_ball",
+            title: "",
+            leftName: "\(longNames[0]) / \(longNames[1])",
+            rightName: "\(longNames[2]) / \(longNames[3])",
+            leftScore: "3",
+            rightScore: "2",
+            themeID: "default",
+            fontID: "default",
+            finished: false,
+            revision: 7
+        )
+        let state = ScoreboardDisplayState.enriched(
+            compact: compact,
+            layoutKind: .poolDoubles,
+            sportState: [
+                "pairNames": .strings(longNames),
+                "pairFlipped": .boolean(false),
+                "pairTarget": .integer(5),
+                "pairRack": .integer(6),
+                "pairShooter": .integer(1),
+                "pairWaiting": .integer(2),
+                "pairSolid": .integer(0),
+                "pairTrackBalls": .boolean(true),
+                "pairPotted": .integers([1, 2, 3, 9]),
+                "pairOpening": .boolean(false),
+                "pairFree": .boolean(true),
+                "pairBehind": .boolean(false),
+                "pairStart": .integer(1_000),
+                "pairEnd": .integer(-1),
+                "pairWinner": .integer(-1)
+            ]
+        )
+        XCTAssertEqual(ScoreboardExternalTemplate.resolve(state: state), .poolDoubles)
+        let projection = PoolDoublesDisplayProjection.read(from: state)
+        XCTAssertEqual(projection?.names, longNames)
+        XCTAssertEqual(projection?.scores, [3, 2])
+        XCTAssertEqual(projection?.solid, 0)
+        XCTAssertEqual(projection?.trackBalls, true)
+        XCTAssertEqual(projection?.potted, [1, 2, 3, 9])
+        XCTAssertEqual(projection?.shooter, 1)
+        XCTAssertEqual(projection?.waiting, 2)
+    }
+
+    func testDouniuProjectionModelReflectsWheelSeatsAndRematchReset() {
+        var state = DouniuRules.createState(
+            config: DouniuConfig(mode: .wheel, playerCount: 4, target: 7, scoringSystem: .oneTwo),
+            names: ["甲", "乙", "丙", "丁"],
+            now: 10_000,
+            id: "dn_wheel"
+        )
+        XCTAssertEqual(state.defenderId, 2)
+        XCTAssertEqual(state.queue, [3, 4])
+        state = DouniuRules.score(state: state, actorId: 1, valueIndex: 1, now: 12_000)!
+
+        let compact = LocalScoreboardDisplayState(
+            gameID: "douniu",
+            title: DouniuDisplayProjection.title(for: state),
+            leftName: "甲",
+            rightName: "乙",
+            leftScore: "2",
+            rightScore: "0",
+            themeID: "default",
+            fontID: "default",
+            finished: false,
+            revision: 1
+        )
+        let displayState = ScoreboardDisplayState.enriched(
+            compact: compact,
+            layoutKind: .multiGrid,
+            players: DouniuDisplayProjection.displayPlayers(from: state),
+            sportState: DouniuDisplayProjection.sportFields(from: state, showMatchTime: true)
+        )
+        let model = DouniuDisplayProjection.model(from: displayState)
+        XCTAssertTrue(model.wheel)
+        XCTAssertEqual(model.attacker, 1)
+        XCTAssertEqual(model.defender, 3)
+        XCTAssertEqual(model.queue, [4, 2])
+        XCTAssertEqual(model.scores, [2, 0, 0, 0])
+        XCTAssertEqual(model.start, 10_000)
+        XCTAssertEqual(model.end, -1)
+
+        // 再来一局重置计时与比分，投屏模型同步归零并重新计时。
+        let rematch = DouniuRules.createState(
+            config: state.config,
+            names: ["甲", "乙", "丙", "丁"],
+            now: 50_000,
+            id: "dn_wheel_2"
+        )
+        let rematchDisplay = ScoreboardDisplayState.enriched(
+            compact: compact,
+            layoutKind: .multiGrid,
+            players: DouniuDisplayProjection.displayPlayers(from: rematch),
+            sportState: DouniuDisplayProjection.sportFields(from: rematch, showMatchTime: true)
+        )
+        let rematchModel = DouniuDisplayProjection.model(from: rematchDisplay)
+        XCTAssertEqual(rematchModel.scores, [0, 0, 0, 0])
+        XCTAssertEqual(rematchModel.defender, 2)
+        XCTAssertEqual(rematchModel.queue, [3, 4])
+        XCTAssertEqual(rematchModel.start, 50_000)
+        XCTAssertEqual(rematchModel.end, -1)
+        XCTAssertEqual(rematchModel.winner, 0)
+    }
+
+    func testBasketballProjectionSportStateCoversTimeoutStoppedPeriodAndOvertime() {
+        let compact = LocalScoreboardDisplayState(
+            gameID: "basketball",
+            title: "",
+            leftName: "主队",
+            rightName: "客队",
+            leftScore: "88",
+            rightScore: "88",
+            themeID: "default",
+            fontID: "default",
+            finished: false,
+            revision: 9
+        )
+        let state = ScoreboardDisplayState.enriched(
+            compact: compact,
+            layoutKind: .twoSide,
+            sportState: [
+                "basketballCurrentPeriod": .integer(5),
+                "basketballIsOT": .boolean(true),
+                "basketballGameTime": .integer(300),
+                "basketballShotTime": .integer(24),
+                "basketballGameRunning": .boolean(false),
+                "basketballShotRunning": .boolean(false),
+                "basketballClockStarted": .boolean(true),
+                "basketballClockRevision": .integer(12),
+                "basketballTimeoutActive": .boolean(true),
+                "basketballLeftFouls": .integer(4),
+                "basketballRightFouls": .integer(3)
+            ]
+        )
+        XCTAssertEqual(ScoreboardExternalTemplate.resolve(state: state), .twoSide)
+        XCTAssertEqual(state.sportInt("basketballCurrentPeriod"), 5)
+        XCTAssertEqual(state.sportBoolValue("basketballIsOT"), true)
+        XCTAssertEqual(state.sportBoolValue("basketballTimeoutActive"), true)
+        XCTAssertEqual(state.sportBoolValue("basketballGameRunning"), false)
+        XCTAssertEqual(state.sportBoolValue("basketballClockStarted"), true)
     }
 }

@@ -59,6 +59,8 @@ struct ShotTrainingScoreboardView: View {
     @State private var recordID: String
     @State private var registersParticipantOwner: Bool
     @State private var showGameOver: Bool
+    @State private var showMatchEndDialog = false
+    @State private var suppressExitSnapshot = false
     @State private var finalizedRecordID: String?
     @State private var preferLandscape = false
     @State private var showMenu: Bool
@@ -238,6 +240,15 @@ struct ShotTrainingScoreboardView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: showGameOver)
+        .matchEndDialog(
+            isPresented: $showMatchEndDialog,
+            kind: matchEndLinkedLocked ? .referee : MatchEndSession.kind(for: .basketballTraining),
+            hasProgress: counts.attempts > 0,
+            canPause: !matchEndLinkedLocked,
+            canDiscard: !matchEndLinkedLocked,
+            message: matchEndLinkedLocked ? NSLocalizedString("match_end_linked", comment: "") : nil,
+            onChoice: handleMatchEndChoice
+        )
         .registerParticipantSetupOnAppear(recordID: recordID, selections: registersParticipantOwner ? [:] : nil)
         .keepsScreenAwake(PreferencesManager.shared.keepScoreboardScreenOn)
         .onAppear {
@@ -259,12 +270,14 @@ struct ShotTrainingScoreboardView: View {
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { saveRecord(finished: gameFinished) }
+            if phase != .active, !suppressExitSnapshot { saveRecord(finished: gameFinished) }
         }
         .onDisappear {
             clearEntrySidePromptTimer()
             if let watchSessionId { watchLinkService.detachPage(sessionId: watchSessionId) }
-            saveRecord(finished: gameFinished)
+            if !suppressExitSnapshot {
+                saveRecord(finished: gameFinished)
+            }
             if room == nil { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
         }
         .fullScreenCover(isPresented: $showFinishedRecordDetail) {
@@ -566,7 +579,7 @@ struct ShotTrainingScoreboardView: View {
             )
         ]
         let availableItems = scoringLocked || room != nil
-            ? items.filter { !["undo", "reset", "finish"].contains($0.action) }
+            ? items.filter { !["undo", "reset"].contains($0.action) }
             : items
         guard room == nil else { return availableItems }
         return availableItems + WatchLinkMenuSupport.extraItems(
@@ -599,12 +612,8 @@ struct ShotTrainingScoreboardView: View {
                 showToastMessage(ScoreboardMenuConfirmAction.reset.localizedToast)
             }
         case "finish":
-            if menuConfirm.armOrConfirm(.finish) {
-                showMenu = false
-                finishTraining()
-            } else {
-                showToastMessage(ScoreboardMenuConfirmAction.finish.localizedToast)
-            }
+            showMenu = false
+            showMatchEndDialog = true
         default:
             // 截图与使用说明由 MenuDialog 自身消费。
             break
@@ -747,6 +756,58 @@ struct ShotTrainingScoreboardView: View {
 
     private func togglePreferredOrientation() {
         preferLandscape.toggle()
+    }
+
+    // MARK: - 统一结束比赛弹窗
+
+    private var matchEndLinkedLocked: Bool {
+        scoringLocked || room != nil
+    }
+
+    private func handleMatchEndChoice(_ choice: MatchEndChoice) {
+        switch choice {
+        case .save:
+            finishTraining()
+        case .pause:
+            pauseTrainingAndExit()
+        case .discard:
+            discardTrainingAndExit()
+        case .saveCompleted:
+            break
+        }
+    }
+
+    /// 保存进度并退出：先落盘草稿并隐藏首页入口，再退出页面。
+    private func pauseTrainingAndExit() {
+        guard watchSessionId == nil, room == nil,
+              let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else { return }
+        guard saveRecord(finished: false) else { return }
+        Task { @MainActor in
+            do {
+                try await MatchEndSession.pause(sessionID: sessionID)
+                suppressExitSnapshot = true
+                performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+            } catch {
+                showToastMessage(UserFacingError.message(for: error))
+            }
+        }
+    }
+
+    /// 结束并丢弃：阻止退出时写回快照并清除草稿，不生成正式记录。
+    private func discardTrainingAndExit() {
+        guard watchSessionId == nil, room == nil,
+              let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else { return }
+        suppressExitSnapshot = true
+        Task { @MainActor in
+            do {
+                try await MatchEndSession.discard(sessionID: sessionID)
+            } catch {
+                suppressExitSnapshot = false
+                showToastMessage(UserFacingError.message(for: error))
+                return
+            }
+            performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+        }
     }
 
     private func finishTraining() {

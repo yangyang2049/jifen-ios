@@ -361,7 +361,7 @@ final class RemoteSyncController: ObservableObject {
     private func registerWsHandlers() {
         let ws = MatchWebSocketManager.shared
         wsHandlerIDs.append((.error, ws.on(.error) { [weak self] envelope in
-            self?.state.errorMessage = envelope.errorText
+            self?.state.errorMessage = CoScoringErrorMapper.realtimeMessage(envelope)
         }))
         wsHandlerIDs.append((.sessionEnded, ws.on(.sessionEnded) { [weak self] _ in
             guard let self, CloudSyncSession.shared.isSessionController(self) else {

@@ -2,6 +2,23 @@ import XCTest
 @testable import jifen
 
 final class GuestMembershipEntitlementTests: XCTestCase {
+    func testCommunityFollowsAppLanguageRegardlessOfRegion() {
+        for language in ["zh-Hans", "zh-Hant", "zh-Hant-HK", "zh-SG"] {
+            XCTAssertTrue(VipCommunityAvailability.supports(language), language)
+        }
+        for language in ["en-CN", "en-US", "ja", "es", "fr", "Base"] {
+            XCTAssertFalse(VipCommunityAvailability.supports(language), language)
+        }
+        XCTAssertFalse(VipCommunityAvailability.supports(nil))
+    }
+
+    @MainActor
+    func testAnnualMembershipCanBeRestoredButIsNotForSale() {
+        XCTAssertEqual(StoreKitPurchaseManager.productIDs, ["iscoreboard_monthly_vip", "iscoreboard_lifetime_vip"])
+        XCTAssertEqual(StoreKitPurchaseManager.entitlementProductIDs,
+                       Set(StoreKitPurchaseManager.productIDs + ["iscoreboard_yearly_vip"]))
+    }
+
     func testGuestMonthlyAndYearlyEntitlementsKeepVerifiedExpiryOffline() {
         let expiry = Date(timeIntervalSince1970: 2_000_000_000)
         let snapshot = LocalStoreEntitlementPolicy.combined([expiry])

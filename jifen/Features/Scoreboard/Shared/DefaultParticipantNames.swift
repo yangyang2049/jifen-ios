@@ -43,6 +43,8 @@ enum DefaultParticipantNames {
             return localizedPair("team_a", "Team A", "team_b", "Team B")
         case .basketballTraining:
             return localizedPair("shot_training_miss", "Miss", "shot_training_made", "Made")
+        case .footballShootingTraining:
+            return localizedPair("football_shooting_miss", "Missed", "football_shooting_made", "Goal")
         case .football, .football5v5:
             return localizedPair("team_home", "Home", "team_away", "Away")
         case .archery:
@@ -52,7 +54,7 @@ enum DefaultParticipantNames {
             return localizedPair("player_a", "Player A", "player_b", "Player B")
         case .boxing, .simpleScore, .counter:
             return localizedPair("scoreboard_team_red", "Red", "scoreboard_team_blue", "Blue")
-        case .nineBall, .doudizhu, .uno, .multiScoreboard:
+        case .nineBall, .doudizhu, .uno, .multiScoreboard, .douniu:
             return localizedPair("player1_name", "Player 1", "player2_name", "Player 2")
         case .go:
             return localizedPair("timer_black_player", "Black", "timer_white_player", "White")

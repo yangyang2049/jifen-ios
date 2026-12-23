@@ -29,16 +29,16 @@ struct NineBallRoomRules: SpecialtyRules {
         guard let env = envelope(root), let state = Self.decode(env.state),
               (0..<state.playerCount).contains(player) else { return false }
         let rules = penaltyRules(root)
-        if state.isTournament || rules?.black == false { return false }
+        if state.isTournament || state.config.ruleFamily == .tournament || rules?.black == false { return false }
         if state.ruleVersion <= 1 { return true }
         if player != state.breakerPlayer { return false }
         let timeline = env.body["intentTimeline"]?.arrayValue ?? []
         for row in timeline.reversed() {
-            guard let intent = row["intent"]?.objectValue else { continue }
-            let kind = intent["eventKind"]?.stringValue ?? intent["kind"]?.stringValue
-            if let kind, !kind.isEmpty {
-                return ["normal_win", "small_gold", "big_gold", "golden_nine"].contains(kind)
-            }
+            // Only chase intents carry eventKind; SetBreaker/DeltaTotal keep the
+            // generated intent kind and must not masquerade as the last chase event.
+            guard let intent = row["intent"]?.objectValue,
+                  let kind = intent["eventKind"]?.stringValue, !kind.isEmpty else { continue }
+            return intent["endRack"]?.boolValue == true || ["normal_win", "small_gold", "big_gold", "golden_nine"].contains(kind)
         }
         return env.settings["blockedBlackNineRack"]?.roomInt != state.roundNumber
     }
@@ -61,6 +61,19 @@ struct NineBallRoomRules: SpecialtyRules {
         return ["native": .object(native), "names": .array(names.map(CoScoreJSON.string))]
     }
 
+    static func blockedBlackNineRack(_ actions: [CoScoreJSON], round: Int) -> Int? {
+        guard let last = actions.last(where: { isChaseActionCode($0["description"]?.stringValue) }),
+              last["roundNumber"]?.roomInt == round else { return nil }
+        return round
+    }
+
+    static func isChaseActionCode(_ code: String?) -> Bool {
+        guard let code else { return false }
+        if code == "nine_ball_penalty_foul" { return true }
+        if code.hasPrefix("nine_ball_transfer_") || code.hasPrefix("nine_ball_tournament_") { return true }
+        return code.hasPrefix("nine_ball_") && code.contains("_actor_")
+    }
+
     private static func storePenaltyRules(_ rules: NineBallPenaltyRules?, in labels: inout RoomFields) {
         guard let rules, let encoded = RoomSessionEnvelope.encode(rules.normalized) else { return }
         labels["penaltyRules"] = .object(encoded)
@@ -70,6 +83,7 @@ struct NineBallRoomRules: SpecialtyRules {
                    actions: [CoScoreJSON]) -> RoomFields? {
         var value = value
         value.config.shotBallCount = nil
+        value.table = nil
         guard let state = Self.encode(value) else { return nil }
         let names = (0..<4).map { index in
             let name = playerNames.indices.contains(index) ? String(playerNames[index].prefix(128)) : ""
@@ -78,6 +92,11 @@ struct NineBallRoomRules: SpecialtyRules {
         var labels = RoomSessionEnvelope.cueLabels(names[0], names[1])
         labels["startedAt"] = .n(startedAt)
         labels["baseActions"] = .array(actions)
+        // Mirror HarmonyOS captureSpecialtyRoom: a local chase action already
+        // used this rack, so black nine stays blocked until the rack advances.
+        if let blocked = Self.blockedBlackNineRack(actions, round: value.roundNumber) {
+            labels["blockedBlackNineRack"] = .n(blocked)
+        }
         Self.storePenaltyRules(value.config.penaltyRules, in: &labels)
         let native = RoomSessionEnvelope(game: game, codec: codec, schema: 46, family: "S2_DUAL_SIDE_EVENT",
             reducer: "s2/nine_ball_chase", bodyKey: "session", settingsKey: "labels", state: state, settings: labels)
@@ -88,7 +107,13 @@ struct NineBallRoomRules: SpecialtyRules {
         guard let env = envelope(root), let v = Self.decode(env.state) else { return nil }
         switch action {
         case .nineBall where v.ruleVersion > 1, .nineBallPenalty, .sport("breaker", _, _):
-            return .array([.n(v.roundNumber), .n(v.breakerPlayer), env.settings["resetRevision"] ?? .null])
+            var key: [CoScoreJSON] = [.n(v.roundNumber), .n(v.breakerPlayer), env.settings["resetRevision"] ?? .null]
+            if case .nineBall(_, let index, _, _, _) = action,
+               NineBallChaseKind.allCases.indices.contains(index), NineBallChaseKind.allCases[index].endsRack,
+               let payer = v.activeHandoffPayer, let recipient = v.currentShooter {
+                key += [.n(payer), .n(recipient)]
+            }
+            return .array(key)
         default:
             return env.settings["resetRevision"]
         }
@@ -147,6 +172,7 @@ struct NineBallRoomRules: SpecialtyRules {
         case .sport("reset", _, _):
             guard let next = Self.replay(env.state, ["kind": .string("ResetScores")], at) else { return nil }
             env.resetCue(next, at: at)
+            env.settings.removeValue(forKey: "blockedBlackNineRack")
             result.removeValue(forKey: "earlyFinishManually")
         case .sport("finish", _, _), .sport("settle_match", _, _):
             let manualEnd: Bool
@@ -165,8 +191,9 @@ struct NineBallRoomRules: SpecialtyRules {
             names[seat] = .string(name)
             result["names"] = .array(names)
         default:
-            if case .nineBallPenalty(let seat, _, _, let blackNine, _) = action {
+            if case .nineBallPenalty(let seat, _, _, let blackNine, _, let gold, _) = action {
                 guard !before.isTournament,
+                      !gold || (before.config.ruleFamily != .tournament && penaltyRules(root)?.blackGold != false),
                       !blackNine || canBlackNine(root, player: seat) else { return nil }
             }
             guard let wire = Self.makeIntent(action, before: before), let next = Self.replay(env.state, wire, at),
@@ -176,7 +203,8 @@ struct NineBallRoomRules: SpecialtyRules {
         return result
     }
 
-    static func action(_ intent: NineBallChaseIntent, in state: NineBallChaseState, penaltyName: String? = nil) -> SpecialtyAction? {
+    static func action(_ intent: NineBallChaseIntent, in state: NineBallChaseState, penaltyName: String? = nil,
+                       blackGold: Bool = false, endRack: Bool = false) -> SpecialtyAction? {
         func event(_ seat: Int, _ kind: NineBallChaseKind, payer: Int? = nil, next: Int? = nil,
                    interrupted: Bool = false) -> SpecialtyAction? {
             guard let index = NineBallChaseKind.allCases.firstIndex(of: kind) else { return nil }
@@ -198,7 +226,8 @@ struct NineBallRoomRules: SpecialtyRules {
             return .sport("breaker", seat, 0)
         case .setBreaker(let seat): return .sport("breaker", seat, 0)
         case .penaltyFoul(let seat, let amount, let receiver, let blackNine):
-            return .nineBallPenalty(seat: seat, amount: amount, receiver: receiver.rawValue, blackNine: blackNine, name: penaltyName)
+            return .nineBallPenalty(seat: seat, amount: amount, receiver: receiver.rawValue, blackNine: blackNine,
+                                    name: penaltyName, blackGold: blackGold, endRack: endRack)
         case .deltaTotal(let seat, let delta): return .score(seat: seat, delta: delta)
         case .resetScores: return .sport("reset", 0, 0)
         case .finishMatch: return .sport("finish", 0, 0)
@@ -208,7 +237,7 @@ struct NineBallRoomRules: SpecialtyRules {
 
     private static func makeIntent(_ action: SpecialtyAction, before: NineBallChaseState) -> RoomFields? {
         switch action {
-        case .nineBallPenalty(let seat, let amount, let receiverRaw, let blackNine, let name):
+        case .nineBallPenalty(let seat, let amount, let receiverRaw, let blackNine, let name, let gold, let endRack):
             guard (0..<before.playerCount).contains(seat), (1...99).contains(amount), !before.isTournament,
                   let receiver = NineBallPenaltyReceiver(rawValue: receiverRaw),
                   receiver != .opposite || before.playerCount == 4,
@@ -222,6 +251,8 @@ struct NineBallRoomRules: SpecialtyRules {
                 "penaltyAmount": .n(amount), "penaltyReceiver": .string(receiver.rawValue),
                 "blackNine": .bool(blackNine)
             ]
+            if gold { row["blackGold"] = .bool(true) }
+            if endRack { row["endRack"] = .bool(true) }
             if let name, !name.isEmpty { row["penaltyName"] = .string(String(name.prefix(64))) }
             return row
         case .nineBall(let seat, let index, let payer, let next, let interrupted):
@@ -282,6 +313,13 @@ struct NineBallRoomRules: SpecialtyRules {
         let penaltyAmount = wire["penaltyAmount"]?.roomInt
         let penaltyReceiver = wire["penaltyReceiver"]?.stringValue.flatMap(NineBallPenaltyReceiver.init(rawValue:))
         let blackNine = wire["blackNine"]?.boolValue ?? false
+        let blackGold = wire["blackGold"]?.boolValue == true
+        let endRack = wire["endRack"]?.boolValue == true
+        if blackGold || endRack {
+            guard state.usesRackRules, !state.isTournament, state.table == nil,
+                  wire["kind"]?.stringValue == "ChaseTransfer", kind == .foul,
+                  penaltyAmount != nil, blackNine != blackGold else { return nil }
+        }
         func penaltyCommand(_ kind: NineBallChaseKind?) -> NineBallChaseIntent? {
             guard let penaltyAmount, kind == .foul, let penaltyReceiver else { return nil }
             return .penaltyFoul(player: player, amount: penaltyAmount, receiver: penaltyReceiver, blackNine: blackNine)
@@ -323,11 +361,29 @@ struct NineBallRoomRules: SpecialtyRules {
         default: return nil
         }
         let reduced = NineBallChaseReducer().reduce(state: state, intent: command, at: Int64(at))
-        return reduced.accepted ? reduced : nil
+        guard reduced.accepted else { return nil }
+        guard endRack else { return reduced }
+        // A rack-ending foul always passes the break clockwise, regardless of
+        // who received the penalty or the winner-breaks setting.
+        var next = reduced.state
+        guard next.roundNumber < 999_999 else { return nil }
+        next.roundNumber += 1
+        next.breakerPlayer = (player + 1) % state.playerCount
+        next.currentShooter = next.breakerPlayer
+        guard case let .chaseTransferred(actor, event, deltas, payer, shooter, round, breaker, _, _) = reduced.events.first else {
+            return nil
+        }
+        return .init(state: next, events: [
+            .chaseTransferred(player: actor, kind: event, deltas: deltas, payer: payer,
+                              continuePlayer: shooter, roundBefore: round, breakerBefore: breaker,
+                              nextBreaker: next.breakerPlayer)
+        ])
     }
 
     private static func decode(_ raw: RoomFields) -> NineBallChaseState? {
         var fields = raw
+        // Co-scoring rooms are score-only, matching HarmonyOS state shape.
+        fields.removeValue(forKey: "table")
         let version = fields["ruleVersion"]?.roomInt ?? 1
         guard (1...3).contains(version), let left = fields["leftPoints"]?.roomInt, let right = fields["rightPoints"]?.roomInt,
               let leftCounts = fields["leftCounts"], let rightCounts = fields["rightCounts"] else { return nil }

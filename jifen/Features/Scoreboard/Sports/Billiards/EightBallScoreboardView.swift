@@ -29,6 +29,8 @@ struct EightBallScoreboardView: View {
     @State private var showPersistenceError = false
     @State private var watchSessionId: UUID?
     @State private var manualFinishRequested = false
+    @State private var showMatchEndDialog = false
+    @State private var suppressExitSnapshot = false
     @State private var isStartingNewMatch = false
     @State private var scoreboardEditing = false
     @State private var overflowToastMessage: String?
@@ -202,7 +204,7 @@ struct EightBallScoreboardView: View {
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
             let skipSave = watchSessionId != nil
             if let watchSessionId { watchLinkService.detachPage(sessionId: watchSessionId) }
-            if !skipSave {
+            if !skipSave, !suppressExitSnapshot {
                 sessionStore.flush {
                     _ = saveRecord()
                 }
@@ -243,6 +245,8 @@ struct EightBallScoreboardView: View {
                     rightScore: state.rightPoints,
                     newGameLabel: scoringLocked ? TwoSideScoreboardText.linkedNewGameOnWatch : nil,
                     newGameDisabled: scoringLocked || isStartingNewMatch,
+                    endedEarly: sessionStore.earlyFinishRequested,
+                    shareRecordId: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId) ?? recordID,
                     onNewGame: {
                         startNewMatch()
                     },
@@ -267,6 +271,15 @@ struct EightBallScoreboardView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
+        .matchEndDialog(
+            isPresented: $showMatchEndDialog,
+            kind: matchEndKind,
+            hasProgress: sessionStore.hasMatchProgress,
+            canPause: !matchEndLinkedLocked,
+            canDiscard: !matchEndLinkedLocked,
+            message: matchEndLinkedLocked ? NSLocalizedString("match_end_linked", comment: "") : nil,
+            onChoice: handleMatchEndChoice
+        )
     }
 
     private var finishedRecordDetailPage: some View {
@@ -317,7 +330,7 @@ struct EightBallScoreboardView: View {
             onExchange: { guard !scoringLocked else { return }; send(.exchangeSides) },
             onBack: exit,
             showEndGame: true,
-            onEndGame: { guard !scoringLocked else { return }; markFinished() },
+            onEndGame: { guard !scoringLocked else { return }; showMatchEndDialog = true },
             onEditCommit: { left, right, leftScore, rightScore in
                 guard !scoringLocked else { return }
                 applyEditNames(left: left, right: right)
@@ -525,6 +538,73 @@ struct EightBallScoreboardView: View {
         manualFinishRequested = true
         send(.finishMatch)
     }
+
+    // MARK: - 统一结束比赛弹窗
+
+    private var matchEndLinkedLocked: Bool {
+        room != nil || watchSessionId != nil || scoringLocked
+    }
+
+    private var matchEndKind: MatchEndKind {
+        matchEndLinkedLocked ? .referee : MatchEndSession.kind(for: .eightBall)
+    }
+
+    private func handleMatchEndChoice(_ choice: MatchEndChoice) {
+        switch choice {
+        case .save:
+            if matchEndLinkedLocked {
+                sessionStore.clearEarlyFinishRequest()
+            } else {
+                sessionStore.requestEarlyFinish()
+            }
+            markFinished()
+        case .pause:
+            pauseMatchAndExit()
+        case .discard:
+            discardMatchAndExit()
+        case .saveCompleted:
+            break
+        }
+    }
+
+    /// 保存进度并退出：先等待本板最新快照落盘并隐藏首页入口，再退出页面。
+    private func pauseMatchAndExit() {
+        sessionStore.persistSnapshot { success in
+            guard success else { return }
+            Task { @MainActor in
+                do {
+                    try await MatchEndSession.pause(sessionID: sessionStore.sessionId)
+                    suppressExitSnapshot = true
+                    performScoreboardExit(
+                        onNavigationBack: onNavigationBack,
+                        dismiss: dismiss
+                    )
+                } catch {
+                    showToastMessage(UserFacingError.message(for: error))
+                }
+            }
+        }
+    }
+
+    /// 结束并丢弃：停止快照写回并清除草稿，不生成正式记录。
+    private func discardMatchAndExit() {
+        suppressExitSnapshot = true
+        Task { @MainActor in
+            await sessionStore.prepareForDiscard()
+            do {
+                try await MatchEndSession.discard(sessionID: sessionStore.sessionId)
+            } catch {
+                suppressExitSnapshot = false
+                sessionStore.cancelDiscardPreparation()
+                showToastMessage(UserFacingError.message(for: error))
+                return
+            }
+            performScoreboardExit(
+                onNavigationBack: onNavigationBack,
+                dismiss: dismiss
+            )
+        }
+    }
     private func applyEditNames(left: String, right: String) {
         guard !scoringLocked else { return }
         if linkedMatch != nil {
@@ -662,7 +742,7 @@ struct EightBallScoreboardView: View {
         if let id = watchSessionId {
             watchLinkService.leaveSessionIfMatchFinished(id)
         }
-        let skipSave = watchSessionId != nil
+        let skipSave = watchSessionId != nil || suppressExitSnapshot
         sessionStore.flush {
             if !skipSave { _ = saveRecord() }
             performScoreboardExit(
@@ -791,12 +871,14 @@ struct EightBallScoreboardView: View {
         if state.finished, sessionStore.hasCommittedFinishedRecord {
             return true
         }
+        let earlyFinish = sessionStore.earlyFinishRequested && state.finished && watchSessionId == nil && room == nil
         let success = ReducerScoreboardRecordPersistence.saveRecord(
             id: recordID, gameType: .eightBall, startedAt: startedAt,
             leftName: leftName, rightName: rightName,
             left: state.leftPoints, right: state.rightPoints,
             actionCount: actionCount, actions: actionLog, detailedActions: detailedActions, undoStates: sessionStore.undoStates, finished: state.finished, snapshot: state,
             sessionSnapshotData: sessionStore.encodedResumeBundle,
+            extra: earlyFinish ? [MatchEndSession.endedEarlyKey: true] : [:],
             projectConfiguration: [
                 "maxSets": state.targetPoints,
                 "eightBallHandicapRacks": state.handicapRacks,

@@ -17,7 +17,7 @@ enum SpecialtyAction: Hashable {
     case guandanCorrection(red: String, blue: String, redRank: String, blueRank: String)
     case boxing(left: Int, right: Int)
     case nineBall(seat: Int, event: Int, payer: Int?, next: Int?, interrupted: Bool = false)
-    case nineBallPenalty(seat: Int, amount: Int, receiver: String, blackNine: Bool, name: String?)
+    case nineBallPenalty(seat: Int, amount: Int, receiver: String, blackNine: Bool, name: String?, blackGold: Bool = false, endRack: Bool = false)
     case sport(String, Int, Int)
 }
 

@@ -141,7 +141,7 @@ struct CoScoringRoomHomeView: View {
             endedNotice = .ended
         }
         .sheet(isPresented: $showLoginSheet, onDismiss: consumePendingAction) {
-            AccountLoginSheet()
+            RoomLoginPrompt()
         }
         .fullScreenCover(isPresented: $showDisplay) {
             if let displaySession {
@@ -2950,5 +2950,24 @@ struct CoScoringConfirmDialog: View {
             .padding(.horizontal, 32)
             .frame(maxWidth: 360)
         }
+    }
+}
+
+/// Keep the hint visible above the login sheet, including when presented from a board.
+struct RoomLoginPrompt: View {
+    @State private var showingHint = true
+
+    var body: some View {
+        AccountLoginSheet()
+            .overlay(alignment: .top) {
+                if showingHint {
+                    ToastView(message: NSLocalizedString("group_need_login", comment: ""))
+                        .allowsHitTesting(false)
+                }
+            }
+            .task {
+                try? await Task.sleep(for: .seconds(2))
+                showingHint = false
+            }
     }
 }

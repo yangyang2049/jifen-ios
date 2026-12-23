@@ -474,6 +474,14 @@ final class ScoreboardRecordFileStore {
         decoder.dateDecodingStrategy = .iso8601
     }
 
+    /// 两份记录编码后逐字节一致，用于跳过重复的完赛保存（不重复写盘/入队/通知）。
+    func encodedRecordsEqual(_ lhs: ScoreboardRecord, _ rhs: ScoreboardRecord) -> Bool {
+        guard let left = try? encoder.encode(lhs), let right = try? encoder.encode(rhs) else {
+            return false
+        }
+        return left == right
+    }
+
     /// 测试注入点：按阶段模拟一次索引写盘或正文删除失败，便于确定性回归。
     enum SimulatedFailure: Equatable {
         case indexInvalidation
@@ -970,6 +978,18 @@ final class ScoreboardRecordManager {
         }
 
         let previousRecord = store.loadRecord(id: record.id)
+        if let previousRecord,
+           previousRecord.status == .finished,
+           store.encodedRecordsEqual(previousRecord, record) {
+            DraftRecordNoteStore.consumeNote(for: record.id)
+            if cleanupResumeAfterWrite,
+               let sessionId = ManualResumeSessionStore.sessionID(for: record.id) {
+                Task {
+                    await FinishedResumeSessionCleanup.shared.remove(sessionId: sessionId)
+                }
+            }
+            return
+        }
 
         var derivedIndexFailure: Error?
         do {

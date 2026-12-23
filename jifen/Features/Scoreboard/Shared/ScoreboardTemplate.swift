@@ -28,20 +28,15 @@ struct ScoreboardNameEditorField: View {
         max(AppScreen.bounds.width, AppScreen.bounds.height)
     }
 
-    private var preferredWidth: CGFloat {
-        ScoreboardLayoutMetrics.scoreboardNameEditorWidth(screenWidth: screenWidth)
-    }
-
     private var fieldHeight: CGFloat {
         ScoreboardLayoutMetrics.scoreboardNameEditorHeight(screenWidth: screenWidth)
     }
 
-    private var fieldFontSize: CGFloat {
-        ScoreboardLayoutMetrics.scoreboardNameEditorFontSize(screenWidth: screenWidth)
-    }
-
     var body: some View {
         GeometryReader { proxy in
+            let width = min(screenWidth, proxy.size.width * 2)
+            let preferredWidth = ScoreboardLayoutMetrics.scoreboardNameEditorWidth(screenWidth: width)
+            let fieldFontSize = ScoreboardLayoutMetrics.scoreboardNameEditorFontSize(screenWidth: width)
             HStack(spacing: 4) {
                 TextField(placeholder, text: $text)
                     .font(scoreboardFont.swiftUIFont(size: fieldFontSize, weight: .bold))

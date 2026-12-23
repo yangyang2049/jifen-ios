@@ -480,6 +480,8 @@ struct GuandanScoreboardView: View {
     @State private var pendingEditWrapSide: GuandanSide?
     @State private var scoreboardEditing = false
     @State private var editDraft: GuandanRankEditDraft?
+    @State private var showMatchEndDialog = false
+    @State private var suppressExitSnapshot = false
     @State private var typographyPreference = PreferencesManager.shared.scoreboardTypography(
         for: ScoreboardStyleID(gameType: .guandan)
     )
@@ -728,6 +730,7 @@ struct GuandanScoreboardView: View {
                     leftScoreText: hasSeriesScore ? String(finalWins.left) : state.displayRank(for: .red),
                     rightScoreText: hasSeriesScore ? String(finalWins.right) : state.displayRank(for: .blue),
                     winnerIndices: winnerIndices,
+                    shareRecordId: recordID,
                     onNewGame: {
                         startNewMatch()
                     },
@@ -764,6 +767,15 @@ struct GuandanScoreboardView: View {
                     }
             }
         }
+        .matchEndDialog(
+            isPresented: $showMatchEndDialog,
+            kind: matchEndKind,
+            hasProgress: matchEndHasProgress,
+            canPause: !matchEndLinkedLocked,
+            canDiscard: !matchEndLinkedLocked,
+            message: matchEndLinkedLocked ? NSLocalizedString("match_end_linked", comment: "") : nil,
+            onChoice: handleMatchEndChoice
+        )
         .registerParticipantSetupOnAppear(recordID: recordID, selections: registersParticipantOwner ? [:] : nil)
         .onAppear {
             if room == nil, state.phase == .notStarted {
@@ -817,7 +829,7 @@ struct GuandanScoreboardView: View {
             scoreboardEditing = false
             pendingEditWrapSide = nil
             if room == nil { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
-            saveRecord()
+            if !suppressExitSnapshot { saveRecord() }
         }
         .alert(
             NSLocalizedString("guandan_edit_level_wrap_confirm_title", value: "级牌回到 2？", comment: ""),
@@ -1229,9 +1241,73 @@ struct GuandanScoreboardView: View {
     private func finishMatch() {
         guard !seriesFinalized else { return }
         guard state.phase != .finished else { return }
-        pendingPassWinner = nil
-        seriesDialogPassed = false
-        showSeriesRoundDialog = true
+        showMatchEndDialog = true
+    }
+
+    // MARK: - 统一结束比赛弹窗
+
+    private var matchEndLinkedLocked: Bool { room != nil }
+
+    private var matchEndKind: MatchEndKind {
+        matchEndLinkedLocked ? .referee : MatchEndSession.kind(for: .guandan)
+    }
+
+    private var matchEndHasProgress: Bool {
+        actionCount > 0 || !completedRounds.isEmpty
+    }
+
+    private func handleMatchEndChoice(_ choice: MatchEndChoice) {
+        switch choice {
+        case .save:
+            // 既有系列赛结算：沿用局末确认弹窗，自然完赛路径不变。
+            pendingPassWinner = nil
+            seriesDialogPassed = false
+            showSeriesRoundDialog = true
+        case .pause:
+            pauseMatchAndExit()
+        case .discard:
+            discardMatchAndExit()
+        case .saveCompleted:
+            break
+        }
+    }
+
+    /// 保存进度并退出：先等待本板最新快照落盘并隐藏首页入口，再退出页面。
+    private func pauseMatchAndExit() {
+        saveRecord()
+        Task { @MainActor in
+            do {
+                guard let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else { return }
+                try await MatchEndSession.pause(sessionID: sessionID)
+                suppressExitSnapshot = true
+                exitBoard()
+            } catch {
+                showPersistenceFailure(error)
+            }
+        }
+    }
+
+    /// 结束并丢弃：停止快照写回并清除草稿，不生成正式记录。
+    private func discardMatchAndExit() {
+        suppressExitSnapshot = true
+        Task { @MainActor in
+            do {
+                guard let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else { return }
+                try await MatchEndSession.discard(sessionID: sessionID)
+                exitBoard()
+            } catch {
+                suppressExitSnapshot = false
+                showPersistenceFailure(error)
+            }
+        }
+    }
+
+    private func exitBoard() {
+        performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+    }
+
+    private func showPersistenceFailure(_ error: Error) {
+        ScoreboardPersistenceFailureReporter.report(error, context: "Failed to save guandan record \(recordID)")
     }
 
     private func applyEdit(left: String, right: String, leftScore: String, rightScore: String) {
@@ -1301,7 +1377,7 @@ struct GuandanScoreboardView: View {
 
     private func saveRecord() {
         guard room == nil else { return }
-        guard actionCount > 0 || state.phase != .notStarted else { return }
+        guard actionCount > 0 || !completedRounds.isEmpty else { return }
         let finished = state.phase == .finished && seriesFinalized
         let end = (finished ? detailedActions.matchFinishedAt : nil) ?? Date()
         let savedRounds = seriesRounds(award: seriesFinalized ? seriesAwardByRank : false)

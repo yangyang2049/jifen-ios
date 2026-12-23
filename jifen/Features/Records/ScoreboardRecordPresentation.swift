@@ -151,6 +151,9 @@ enum ScoreboardRecordActionTitlePolicy {
     static func nineBallOperationTitle(operationCode: String?, summary: String?, payload: String? = nil) -> String? {
         if operationCode == "nine_ball_foul",
            let penalty = payload?.trimmingCharacters(in: .whitespacesAndNewlines), !penalty.isEmpty {
+            if let fields = try? JSONSerialization.jsonObject(with: Data(penalty.utf8)) as? [String: Any] {
+                return fields["chasePenaltyName"] as? String
+            }
             return penalty
         }
         guard operationCode?.hasPrefix("nine_ball_transfer_") == true || operationCode?.hasPrefix("nine_ball_tournament_") == true
@@ -236,6 +239,52 @@ enum ScoreboardRecordActionTitlePolicy {
                 comment: "Shot training record action: points and outcome"
             ),
             points,
+            outcome
+        )
+    }
+
+    /// 足球射门训练动作用跨端机器 token（`football_shooting_start` /
+    /// `football_shooting_<类别>_<made|miss>` / `football_shooting_rate_<n>`）表达，与鸿蒙
+    /// `footballShootingTrainingTokens.ts` 同口径；这里只负责把 token 解析成本地化文案。
+    static func footballShootingTitle(operationCode: String?) -> String? {
+        guard FootballShootingTokens.isToken(operationCode) else { return nil }
+        if operationCode == FootballShootingTokens.startToken {
+            return NSLocalizedString("game_started", comment: "")
+        }
+        if let rate = FootballShootingTokens.parseRate(operationCode) {
+            return String.localizedStringWithFormat(
+                NSLocalizedString(
+                    "record_football_shooting_end_rate",
+                    value: "训练结束 · 进球率 %1$d%%",
+                    comment: "Football shooting training finished record action"
+                ),
+                rate
+            )
+        }
+        guard let shot = FootballShootingTokens.parseShot(operationCode) else { return nil }
+        let category: String
+        switch shot.category {
+        case .penalty:
+            category = NSLocalizedString("football_shooting_mode_penalty", value: "点球", comment: "Football shooting mode")
+        case .freeKick:
+            category = NSLocalizedString("football_shooting_mode_free_kick", value: "任意球", comment: "Football shooting mode")
+        case .inside:
+            category = NSLocalizedString("football_shooting_mode_inside", value: "禁区内", comment: "Football shooting mode")
+        case .outside:
+            category = NSLocalizedString("football_shooting_mode_outside", value: "禁区外", comment: "Football shooting mode")
+        }
+        let outcome = NSLocalizedString(
+            shot.made ? "football_shooting_made" : "football_shooting_miss",
+            value: shot.made ? "进球" : "未进",
+            comment: "Football shooting outcome label"
+        )
+        return String.localizedStringWithFormat(
+            NSLocalizedString(
+                "record_football_shooting_shot",
+                value: "%1$@ · %2$@",
+                comment: "Football shooting record action: category and outcome"
+            ),
+            category,
             outcome
         )
     }
@@ -393,7 +442,7 @@ struct ScoreboardRecordProjectPolicy: Equatable {
             return .init(trendAllowed: true, trendExcludesMultiParticipant: true, trendRequiresNonNegativeScores: true, recapKind: .sets)
         case .basketball:
             return .init(trendAllowed: false, trendExcludesMultiParticipant: false, trendRequiresNonNegativeScores: false, recapKind: .periods)
-        case .basketballTraining, .threeBasketball:
+        case .basketballTraining, .footballShootingTraining, .threeBasketball, .douniu:
             return .init(trendAllowed: false, trendExcludesMultiParticipant: false, trendRequiresNonNegativeScores: false, recapKind: .events)
         case .billiards, .nineBall, .simpleScore:
             return .init(trendAllowed: true, trendExcludesMultiParticipant: true, trendRequiresNonNegativeScores: true, recapKind: .events)

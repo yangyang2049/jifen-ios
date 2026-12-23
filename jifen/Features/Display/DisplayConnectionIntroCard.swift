@@ -39,6 +39,7 @@ struct DisplayConnectionIntroCard<Details: View>: View {
                         .foregroundStyle(Theme.accentForeground)
                         .accessibilityHidden(true)
                 }
+                .frame(minHeight: 22)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

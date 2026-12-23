@@ -24,6 +24,11 @@ struct SimpleScoreboardView: View {
     @State private var customAdjustEnabled: Bool
     @State private var adjustTargetIsLeft: Bool?
     @State private var showGameOverDialog = false
+    @State private var showMatchEndDialog = false
+    /// 结束并丢弃后阻断退出路径回写草稿，避免清掉的快照被重新落盘。
+    @State private var exitingAfterDiscard = false
+    /// 结束比赛异步处理中，避免菜单返回 / 重复点击并发写快照。
+    @State private var matchEndBusy = false
     @State private var showFinishedRecordDetail = false
     /// 菜单开关类操作（时间显示）不收起菜单，用一次性 toast 反馈当前状态。
     @State private var matchTimeToast: String?
@@ -75,6 +80,12 @@ struct SimpleScoreboardView: View {
                     showEndGame: collaborative == nil,
                     showSettleMatch: collaborative == nil,
                     showsLocalMutatingChrome: collaborative == nil,
+                    showsUndo: true,
+                    showsExchangeSides: true,
+                    onEndGame: {
+                        guard !matchEndBusy else { return }
+                        showMatchEndDialog = true
+                    },
                     extraMenuItemsProvider: { [matchClockSession] in
                         // 对齐安卓 S1DualSideScoreRouteScreen supportsMatchTime：简单计分提供
                         // "显示/隐藏比赛时间"菜单项。
@@ -140,6 +151,7 @@ struct SimpleScoreboardView: View {
                     rightName: viewModel.rightTeam.name,
                     leftScore: viewModel.leftTeam.score,
                     rightScore: viewModel.rightTeam.score,
+                    shareRecordId: recordID,
                     onNewGame: {
                         startNewMatch()
                     },
@@ -236,6 +248,17 @@ struct SimpleScoreboardView: View {
             },
             onLeaveBoard: onNavigationBack
         )
+        .matchEndDialog(
+            isPresented: $showMatchEndDialog,
+            kind: collaborative == nil ? MatchEndSession.kind(for: .simpleScore) : .referee,
+            hasProgress: simpleScoreHasProgress,
+            canPause: collaborative == nil,
+            canDiscard: collaborative == nil,
+            message: collaborative != nil
+                ? NSLocalizedString("match_end_linked", comment: "") : nil
+        ) { choice in
+            applyMatchEndChoice(choice)
+        }
     }
 
     private var winnerName: String {
@@ -243,6 +266,69 @@ struct SimpleScoreboardView: View {
         if viewModel.leftTeam.score > viewModel.rightTeam.score { return viewModel.leftTeam.name }
         if viewModel.rightTeam.score > viewModel.leftTeam.score { return viewModel.rightTeam.name }
         return ""
+    }
+
+    /// 本板真实进展：流水 / 比分 / 已完赛。无进展时结束只退出，不落库。
+    private var simpleScoreHasProgress: Bool {
+        !controller.getGameActions().isEmpty
+            || viewModel.leftTeam.score != 0
+            || viewModel.rightTeam.score != 0
+            || viewModel.gameFinished
+    }
+
+    private func applyMatchEndChoice(_ choice: MatchEndChoice) {
+        guard !matchEndBusy else { return }
+        // 协作房 / 联动板：仅走既有终场确认，不新增本地草稿或暂停/丢弃逻辑。
+        guard collaborative == nil else {
+            if choice == .save { viewModel.endGame() }
+            return
+        }
+        switch choice {
+        case .save:
+            // 既有终场保存：标记完赛并落盘，自然完赛结果弹窗保持不变；
+            // 累计唯一领先者由持久化路径结算，平局不判胜。
+            saveGameRecordInRealTime(isGameFinished: true)
+            viewModel.endGame()
+        case .pause:
+            Task { @MainActor in
+                matchEndBusy = true
+                defer { matchEndBusy = false }
+                saveGameRecordInRealTime(isGameFinished: viewModel.gameFinished)
+                guard let sessionID = ManualResumeSessionStore.sessionID(for: recordID) else {
+                    performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+                    return
+                }
+                do {
+                    try await MatchEndSession.pause(sessionID: sessionID)
+                } catch {
+                    ScoreboardPersistenceFailureReporter.report(
+                        error, context: "Failed to pause simple scoreboard \(recordID)"
+                    )
+                    return
+                }
+                performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+            }
+        case .discard:
+            Task { @MainActor in
+                matchEndBusy = true
+                exitingAfterDiscard = true
+                defer { matchEndBusy = false }
+                if let sessionID = ManualResumeSessionStore.sessionID(for: recordID) {
+                    do {
+                        try await MatchEndSession.discard(sessionID: sessionID)
+                    } catch {
+                        exitingAfterDiscard = false
+                        ScoreboardPersistenceFailureReporter.report(
+                            error, context: "Failed to discard simple scoreboard \(recordID)"
+                        )
+                        return
+                    }
+                }
+                performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+            }
+        case .saveCompleted:
+            break
+        }
     }
 
     private func calculateResponsiveScoreFontSize(containerShortSide: CGFloat) -> CGFloat {
@@ -305,6 +391,7 @@ struct SimpleScoreboardView: View {
         controller.gameStartTime = record.startTime
         controller.gameActions = record.actions
         controller.gameRecordSaved = false
+        recordID = record.id
 
         if let data = record.stateSnapshot,
            let resumeState = try? JSONDecoder().decode(LineScoreResumeState.self, from: data) {
@@ -327,9 +414,8 @@ struct SimpleScoreboardView: View {
     }
 
     private func saveGameRecordInRealTime(isGameFinished: Bool = false) {
-        // Collaborative sessions own the authoritative record; local writes
-        // would duplicate every score event and fight the room checkpoint.
-        guard collaborative == nil else { return }
+        // 结束并丢弃后退出路径不再回写快照；协作房由房间检查点持有权威记录。
+        guard !exitingAfterDiscard, collaborative == nil else { return }
         let finished = isGameFinished || viewModel.gameFinished
         let hasProgress = !controller.getGameActions().isEmpty
             || viewModel.leftTeam.score != 0

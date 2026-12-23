@@ -1,15 +1,8 @@
 import StoreKit
 import SwiftUI
 
-// 未开通：Hero 头部 → 权益列表 → 方案卡 → 底部购买栏。
-// 已开通：会员摘要卡 → 已解锁权益列表。
-/// 方案类型（对齐鸿蒙 VipPage：月/年并排一行，终身独占一行）。
-enum MembershipPlanKind {
-    case monthly
-    case yearly
-    case lifetime
-}
-
+// 未开通时权益列表可滚动，方案卡和购买操作固定在底部。
+// 已开通时只展示会员摘要和已解锁权益。
 nonisolated enum MembershipSummarySource: Equatable, Sendable {
     case server
     case localStore
@@ -114,7 +107,7 @@ struct MembershipView: View {
     /// 只有刚在本页购买成功后才允许自动弹出会员群邀请，对齐安卓 32b733ce。
     @State private var communityPromptAfterPurchase = false
     @State private var agreementPage: MembershipAgreementPage?
-    @State private var rating: AppStoreRating?
+    @State private var receipt: LifetimeOverlayRequest?
 
     var body: some View {
         GeometryReader { viewport in
@@ -123,12 +116,18 @@ struct MembershipView: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     // 商品读取完成后再显示开通栏，避免 Loading 期间出现不可用的购买按钮。
                     if !isVIP && !manager.products.isEmpty {
-                        purchaseBottomBar
+                        if viewport.size.height < 460 {
+                            ScrollView { purchaseBottomBar }
+                                .frame(maxHeight: viewport.size.height * 0.75)
+                                .background(Theme.backgroundColor)
+                        } else {
+                            purchaseBottomBar
+                        }
                     }
                 }
         }
         .background(Theme.backgroundColor.ignoresSafeArea())
-        .navigationTitle(NSLocalizedString("membership_title", value: "会员", comment: ""))
+        .navigationTitle((showsLifetimePanel ? NSLocalizedString("lifetime_member_center_title", value: "会员中心", comment: "") : NSLocalizedString("membership_title", value: "会员", comment: "")))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -164,13 +163,18 @@ struct MembershipView: View {
         })
         .task {
             await session.reloadProfile()
-            if !isVIP { rating = await AppStoreRatingService.shared.rating() }
         }
         .navigationDestination(item: $agreementPage) { page in
             MembershipAgreementWebPage(page: page)
         }
         .sheet(isPresented: $showLoginSheet) {
             AccountLoginSheet()
+        }
+        .fullScreenCover(item: $receipt) { item in
+            LifetimeOverlayContent(request: item, onClose: {
+                receipt = nil
+                item.onDone?()
+            })
         }
         .vipCommunityInvitation(active: !isBusy && !showLoginSheet && !showOfferCodeRedemption && agreementPage == nil,
                                 manualRequest: communityRequest,
@@ -182,19 +186,23 @@ struct MembershipView: View {
         ScrollView {
             VStack(spacing: 0) {
                 if isVIP {
-                    activeMembershipCard
-                        .padding(.bottom, Theme.lg)
+                    if showsLifetimePanel {
+                        LifetimeMemberPanel(code: membershipCode)
+                            .padding(.bottom, Theme.sm)
+                    } else {
+                        activeMembershipCard
+                            .padding(.bottom, Theme.lg)
+                    }
                     activeBenefitsSection
                 } else {
                     heroHeader(showLogo: showLogo)
-                        .padding(.bottom, 18)
+                        .padding(.bottom, showLogo ? 18 : Theme.spacing)
                     sectionTitle(
                         NSLocalizedString("vip_features_title", value: "会员专属权益", comment: "")
                     )
                     .padding(.bottom, Theme.sm)
-                    featureList
-                        .padding(.bottom, 10)
-                    planCards
+                    featureList(compact: !showLogo)
+                    if manager.products.isEmpty { storeStatus }
                 }
 
                 #if STAGING
@@ -204,7 +212,7 @@ struct MembershipView: View {
                     .multilineTextAlignment(.center)
                     .padding(.top, Theme.padding)
                 #endif
-                if VipCommunityAvailability.shared.enabled {
+                if VipCommunityAvailability.supportedLanguage && VipCommunityAvailability.shared.enabled {
                     VipCommunityEntryBanner(enabled: !isBusy && !showLoginSheet && !showOfferCodeRedemption && agreementPage == nil, locked: !isVIP) {
                         if isVIP { communityRequest += 1 }
                     }
@@ -214,7 +222,7 @@ struct MembershipView: View {
             }
             .padding(.horizontal, Theme.pageHorizontalInset)
             .padding(.top, Theme.sm)
-            .padding(.bottom, isVIP ? 24 : 16)
+            .padding(.bottom, isVIP ? 24 : 36)
             .frame(maxWidth: Theme.meTabContentMaxWidth)
             .expandedPhonePageContent(existingHorizontalInset: Theme.pageHorizontalInset)
             .frame(maxWidth: .infinity)
@@ -223,45 +231,30 @@ struct MembershipView: View {
 
     private var isVIP: Bool { session.isVIP }
 
+    private var isLifetimeVip: Bool {
+        if activeServerMembership?.isLifetime == true { return true }
+        return manager.hasLocalEntitlement && manager.localEntitlementExpirationDate == nil
+    }
+
+    private var showsLifetimePanel: Bool {
+        isLifetimeVip && LifetimeMemberCampaign.presentationEnabled()
+    }
+
+    private var membershipCode: String {
+        activeServerMembership?.displayCode.nilIfBlank ?? activeServerMembership?.memberNo.nilIfBlank ?? ""
+    }
+
     private var promotion: Product? {
         manager.products.first { NewYearLifetimeOffer.price(for: $0, storefront: manager.productStorefront) != nil }
     }
 
-    /// 非促销商品按 月 → 年 → 终身 排序。
-    private var orderedProducts: [Product] {
-        manager.products.sorted {
-            planOrder($0.id) < planOrder($1.id)
-        }
-    }
-
-    private func planOrder(_ id: String) -> Int {
-        switch id {
-        case StoreKitPurchaseManager.monthlyProductID: return 0
-        case StoreKitPurchaseManager.yearlyProductID: return 1
-        default: return 2
-        }
-    }
-
-    private func planKind(for id: String) -> MembershipPlanKind {
-        switch id {
-        case StoreKitPurchaseManager.monthlyProductID: return .monthly
-        case StoreKitPurchaseManager.yearlyProductID: return .yearly
-        default: return .lifetime
-        }
-    }
-
-    private func productForPlan(_ kind: MembershipPlanKind) -> Product? {
-        orderedProducts.first { planKind(for: $0.id) == kind }
-    }
-
     private var selectedProduct: Product? {
-        orderedProducts.first { $0.id == selectedProductID } ?? orderedProducts.first
+        manager.products.first { $0.id == selectedProductID } ?? manager.products.first
     }
 
-    /// 当前选中的是否为自动续订商品（月卡/年卡），决定协议行是否包含自动续费条款。
+    /// 仅月卡需要自动续订协议。
     private var isSubscriptionSelected: Bool {
-        guard let id = selectedProduct?.id else { return false }
-        return planKind(for: id) != .lifetime
+        selectedProduct?.id == StoreKitPurchaseManager.monthlyProductID
     }
 
     // MARK: - Hero（对齐安卓 MembershipHeroHeader）
@@ -276,40 +269,7 @@ struct MembershipView: View {
                 .foregroundColor(Theme.textPrimary)
                 .multilineTextAlignment(.center)
                 .padding(.top, showLogo ? 8 : 0)
-            if !isVIP, let rating {
-                membershipRatingBadge(rating)
-                    .padding(.top, 10)
-            }
         }
-        .frame(maxWidth: .infinity)
-    }
-
-    // MARK: - App Store 评分徽章（对齐安卓 StoreRatingBadge：分数 + 星级）
-
-    private func membershipRatingBadge(_ rating: AppStoreRating) -> some View {
-        let filled = AppStoreRatingPolicy.filledStarCount(for: rating.averageRating)
-        let score = AppStoreRatingPolicy.formattedScore(rating.averageRating)
-        return HStack(spacing: 6) {
-            Text(score)
-                .font(.system(size: 18, weight: .heavy))
-                .foregroundColor(Theme.textPrimary)
-            HStack(spacing: 2) {
-                ForEach(0..<5, id: \.self) { index in
-                    Image(systemName: index < filled ? "star.fill" : "star")
-                        .font(.system(size: 12))
-                        .foregroundColor(index < filled ? Theme.goldText : Color.secondary.opacity(0.3))
-                }
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(
-            Text(
-                String(
-                    format: NSLocalizedString("membership_rating_accessibility", value: "应用评分 %@，%d 星", comment: ""),
-                    score, filled
-                )
-            )
-        )
     }
 
     // MARK: - 已开通会员摘要
@@ -486,8 +446,8 @@ struct MembershipView: View {
         ("vip_feature_cast", "专业投屏体验", "play.tv")
     ]
 
-    private var featureList: some View {
-        let maxWidth: CGFloat = Locale.current.language.languageCode?.identifier == "zh" ? 170 : 250
+    private func featureList(compact: Bool) -> some View {
+        let maxWidth: CGFloat = Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true ? 170 : 250
         return HStack {
             VStack(spacing: 0) {
                 ForEach(Self.benefits, id: \.0) { key, fallback, symbol in
@@ -502,7 +462,7 @@ struct MembershipView: View {
                             .foregroundColor(Theme.textPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.vertical, 6)
+                    .padding(.vertical, compact ? Theme.xs : 6)
                 }
             }
             .frame(maxWidth: maxWidth)
@@ -564,195 +524,99 @@ struct MembershipView: View {
         }
     }
 
-    // MARK: - 方案卡（对齐安卓 AccountMembershipScreens.kt）：
-    // 跨年特惠使用置顶横卡。常规套餐在手机上逐行展示，平板上包月与包年并排。
-    @ViewBuilder
+    // 商品尚未就绪时，重试入口随权益列表滚动。
+    private var storeStatus: some View {
+        VStack(spacing: Theme.spacing) {
+            if manager.didLoadProducts {
+                Text(NSLocalizedString("membership_store_unavailable", value: "Apple 内购暂不可用", comment: ""))
+                    .font(.system(size: 14))
+                    .foregroundColor(Theme.textSecondary)
+                Button(NSLocalizedString("retry", value: "重试", comment: "")) {
+                    Task { await manager.loadProducts() }
+                }
+                .disabled(isBusy)
+            } else {
+                ProgressView().controlSize(.large)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Theme.lg)
+    }
+
     private var planCards: some View {
-        if manager.products.isEmpty {
-            VStack(spacing: 12) {
-                if manager.didLoadProducts {
-                    Text(NSLocalizedString("membership_store_unavailable", value: "Apple 内购暂不可用", comment: ""))
-                        .font(.system(size: 14))
-                        .foregroundColor(Theme.textSecondary)
-                    Button(NSLocalizedString("retry", value: "重试", comment: "")) {
-                        Task { await manager.loadProducts() }
-                    }
-                    .disabled(isBusy)
-                } else {
-                    // 商品读取中：只显示一个大号加载指示，不暴露读取来源。
-                    ProgressView()
-                        .controlSize(.large)
-                        .scaleEffect(1.5)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 48)
-                }
+        let promo = promotion
+        return HStack(alignment: .top, spacing: Theme.sm) {
+            ForEach(manager.products) { product in
+                planCard(product, hasPromotion: promo != nil)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, Theme.lg)
-        } else {
-            VStack(spacing: Theme.usesPadLayout ? 10 : 8) {
-                if let offer = promotion { horizontalPlanCard(offer) }
-                if Theme.usesPadLayout {
-                    HStack(spacing: 10) {
-                        if let monthly = productForPlan(.monthly) { planCard(monthly) }
-                        if let yearly = productForPlan(.yearly) { planCard(yearly) }
-                    }
-                } else {
-                    if let monthly = productForPlan(.monthly) { horizontalPlanCard(monthly) }
-                    if let yearly = productForPlan(.yearly) { horizontalPlanCard(yearly) }
-                }
-                if promotion == nil, let lifetime = productForPlan(.lifetime) {
-                    if Theme.usesPadLayout { planCard(lifetime) }
-                    else { horizontalPlanCard(lifetime) }
-                }
-            }
-            .padding(.top, Theme.padding)
         }
+        .padding(.top, 10)
     }
 
-    /// 手机端横向方案卡（对齐安卓 MembershipPlanCardHorizontal）：
-    /// 左侧标题/副标题、右侧价格，终身在价格下方显示徽标。
-    private func horizontalPlanCard(_ product: Product) -> some View {
-        let isSelected = selectedProduct?.id == product.id
-        let offerPrice = NewYearLifetimeOffer.price(for: product, storefront: manager.productStorefront)
-        let promo = offerPrice != nil
-        let accent = promo ? NewYearLifetimeOffer.red : Theme.accentColor
-        let plan = planInfo(for: product.id)
+    private func planCard(_ product: Product, hasPromotion: Bool) -> some View {
+        let selected = selectedProduct?.id == product.id
+        let lifetime = product.id == StoreKitPurchaseManager.lifetimeProductID
+        let offer = NewYearLifetimeOffer.price(for: product, storefront: manager.productStorefront)
+        let accent = offer == nil ? Theme.accentColor : NewYearLifetimeOffer.red
+        let detail = lifetime
+            ? NSLocalizedString("vip_one_time_purchase", value: "一次购买，终身有效", comment: "")
+            : NSLocalizedString("membership_monthly_subtitle", value: "自动续订，可随时取消", comment: "")
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         return Button {
+            guard !selected else { return }
             VibrationManager.shared.vibrateLight()
+            agreementHint = false
             withAnimation(.easeInOut(duration: 0.15)) { selectedProductID = product.id }
         } label: {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    let title = Text(plan.title).font(.system(size: 16, weight: .bold))
-                        .foregroundColor(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
-                    if promo {
-                        let badge = Text(NSLocalizedString("new_year_offer", comment: ""))
-                            .font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                            .padding(.horizontal, 7).padding(.vertical, 3).background(accent, in: Capsule())
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 6) { title; badge }.fixedSize()
-                            VStack(alignment: .leading, spacing: 4) { title; badge }
-                        }
-                    } else {
-                        title
-                    }
-                    Text(plan.subtitle)
-                        .font(.system(size: 11))
-                        .foregroundColor(isSelected && !promo ? Theme.accentForeground : Theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 3) {
+                Text(verbatim: product.displayName)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1).minimumScaleFactor(0.72)
+                Text(verbatim: product.displayPrice)
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(offer != nil ? NewYearLifetimeOffer.red : (selected ? Theme.accentForeground : Theme.textPrimary))
+                    .lineLimit(1).minimumScaleFactor(0.58)
+                if hasPromotion {
+                    Text(verbatim: offer?.regular ?? " ")
+                        .font(.system(size: 11)).strikethrough()
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1).minimumScaleFactor(0.65)
+                        .accessibilityHidden(offer == nil)
                 }
-                Spacer(minLength: 10)
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(product.displayPrice)
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundColor(promo ? accent : (isSelected ? Theme.accentForeground : Theme.textPrimary))
-                        .fixedSize()
-                    if let offerPrice {
-                        Text(verbatim: offerPrice.regular).strikethrough()
-                            .font(.system(size: 12)).foregroundColor(Theme.textSecondary)
-                    } else if planKind(for: product.id) == .lifetime {
-                        Text(plan.badge)
-                            .font(.system(size: 10))
-                            .foregroundColor(Theme.accentForeground)
-                    }
+                Text(detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(2, reservesSpace: true)
+                    .minimumScaleFactor(0.85)
+            }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, Theme.sm)
+            .padding(.top, 14)
+            .padding(.bottom, Theme.sm)
+            .frame(maxWidth: .infinity)
+            .background(selected ? accent.opacity(0.10) : Theme.appCardBackground, in: shape)
+            .overlay(shape.strokeBorder(selected ? accent : Theme.divider, lineWidth: selected ? 2 : 1))
+            .overlay(alignment: .top) {
+                if lifetime && (offer != nil || manager.products.count > 1) {
+                    Text(offer == nil
+                         ? NSLocalizedString("membership_recommended_badge", value: "推荐", comment: "")
+                         : NSLocalizedString("new_year_offer", comment: ""))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                        .padding(.horizontal, 10)
+                        .frame(height: 18)
+                        .background(accent, in: Capsule())
+                        .offset(y: -9)
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, Theme.spacing)
-            .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 20).fill(isSelected ? accent.opacity(0.12) : Theme.appCardBackground))
-            .overlay(
-                RoundedRectangle(cornerRadius: 20)
-                    .strokeBorder(isSelected ? accent : Theme.divider, lineWidth: isSelected ? 2 : 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 20))
-            .contentShape(Rectangle())
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
+        .disabled(isBusy)
         .accessibilityIdentifier("membership_plan_\(product.id)")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private func planCard(_ product: Product) -> some View {
-        let isSelected = selectedProduct?.id == product.id
-        let plan = planInfo(for: product.id)
-        return Button {
-            VibrationManager.shared.vibrateLight()
-            withAnimation(.easeInOut(duration: 0.15)) { selectedProductID = product.id }
-        } label: {
-            ZStack(alignment: .topTrailing) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(plan.title)
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(Theme.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(plan.subtitle)
-                        .font(.system(size: 12))
-                        .foregroundColor(isSelected ? Theme.accentForeground : Theme.textSecondary)
-                        .padding(.top, 6)
-                    Spacer(minLength: 0)
-                    Text(product.displayPrice)
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundColor(isSelected ? Theme.accentForeground : Theme.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-
-                if !plan.badge.isEmpty && promotion == nil {
-                    Text(plan.badge)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(Theme.textOnPrimary)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                        .background(
-                            UnevenRoundedRectangle(
-                                topLeadingRadius: 0,
-                                bottomLeadingRadius: 14,
-                                bottomTrailingRadius: 0,
-                                topTrailingRadius: 20
-                            )
-                            .fill(Theme.accentColor)
-                        )
-                }
-            }
-            .frame(height: 128)
-            .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 20).fill(isSelected ? Theme.accentColor.opacity(0.12) : Theme.appCardBackground))
-            .overlay(
-                RoundedRectangle(cornerRadius: 20)
-                    .strokeBorder(isSelected ? Theme.accentColor : Theme.divider, lineWidth: isSelected ? 2 : 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 20))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("membership_plan_\(product.id)")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private func planInfo(for id: String) -> (title: String, subtitle: String, badge: String) {
-        switch planKind(for: id) {
-        case .monthly:
-            return (
-                NSLocalizedString("membership_monthly_plan_title", value: "月卡会员", comment: ""),
-                NSLocalizedString("membership_monthly_subtitle", value: "自动续订，可随时取消", comment: ""),
-                ""
-            )
-        case .yearly:
-            return (
-                NSLocalizedString("membership_yearly_plan_title", value: "年卡会员", comment: ""),
-                NSLocalizedString("membership_yearly_subtitle", value: "自动续订，可随时取消", comment: ""),
-                NSLocalizedString("membership_yearly_badge", value: "推荐", comment: "")
-            )
-        case .lifetime:
-            return (
-                NSLocalizedString("membership_lifetime_plan_title", value: "终身会员", comment: ""),
-                NSLocalizedString("vip_one_time_purchase", value: "一次性购买，永久有效", comment: ""),
-                NSLocalizedString("membership_lifetime_badge", value: "终身", comment: "")
-            )
-        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     // MARK: - 底部购买栏（对齐安卓 MembershipPurchaseBottomBar）
@@ -767,6 +631,9 @@ struct MembershipView: View {
                     .padding(.bottom, Theme.sm)
             }
 
+            planCards
+                .padding(.bottom, Theme.spacing)
+
             purchaseButton
 
             agreementRow
@@ -774,22 +641,20 @@ struct MembershipView: View {
 
             // 登录完全可选（Guideline 5.1.1(v)）：只说明登录带来的跨设备同步能力，不阻断购买。
             if !session.isAuthenticated {
-                HStack(spacing: 6) {
-                    Text(NSLocalizedString(
-                        "vip_optional_sign_in_hint",
-                        value: "登录后可在你的其他设备上同步会员权益",
-                        comment: ""
-                    ))
-                    .font(.system(size: 12))
-                    .foregroundColor(Theme.textSecondary)
-                    Button(NSLocalizedString("account_login_title", value: "登录", comment: "")) {
-                        showLoginSheet = true
-                    }
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Theme.accentForeground)
+                Button {
+                    showLoginSheet = true
+                } label: {
+                    Text(signInHint)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, Theme.sm)
+                        .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.top, Theme.sm)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("membership_sign_in")
             }
 
             Button {
@@ -825,6 +690,19 @@ struct MembershipView: View {
         }
     }
 
+    private var signInHint: AttributedString {
+        // Mark the action in the translated sentence, including languages where it comes last.
+        let hint = NSLocalizedString("vip_optional_sign_in_hint", value: "**登录**后可在你的其他设备上同步会员权益",
+                                     comment: "Emphasize the sign-in action with ** in its natural position.")
+        guard var text = try? AttributedString(markdown: hint, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) else {
+            return AttributedString(hint.replacingOccurrences(of: "**", with: ""))
+        }
+        for run in text.runs where run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true {
+            text[run.range].foregroundColor = Theme.accentForeground
+        }
+        return text
+    }
+
     private var purchaseButton: some View {
         Button {
             VibrationManager.shared.vibrateLight()
@@ -852,7 +730,7 @@ struct MembershipView: View {
     }
 
     /// 协议行（对齐安卓/鸿蒙 VipPage）：
-    /// 月卡/年卡 → 已阅读并同意《自动续费服务条款》《会员协议》；终身 → 已阅读并同意《会员协议》。
+    /// 月卡 → 已阅读并同意《自动续费服务条款》《会员协议》；终身 → 已阅读并同意《会员协议》。
     /// 安卓未登录购买会强制登录、并在登录页同意《用户协议》；iOS 未登录可直接购买（Guideline 5.1.1(v)），
     /// 故未登录时在最前面补充《用户协议》勾选项。
     private var agreementRow: some View {
@@ -948,13 +826,12 @@ struct MembershipView: View {
                 })
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .trailing) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if agreementHint {
                 Text(agreementHintText)
                     .font(.system(size: 12))
                     .foregroundColor(Theme.destructiveText)
-                    .multilineTextAlignment(.trailing)
-                    .padding(.leading, Theme.sm)
+                    .multilineTextAlignment(.center)
             }
         }
     }
@@ -995,14 +872,37 @@ struct MembershipView: View {
         }
         agreementHint = false
         if onVerifiedPurchase != nil { FirstRunPolicy.startPurchase(product.id) }
+        let productID = product.id
+        let displayedPrice = product.displayPrice
+        let wasVIP = isVIP
+        let campaignQuote = NewYearLifetimeOffer.price(for: product, storefront: manager.productStorefront)
+        let promoConfirmed = campaignQuote != nil
         await manager.purchase(product, quotedStorefront: manager.productStorefront)
         if onVerifiedPurchase != nil, manager.state != .pending, manager.state != .succeeded {
             UserDefaults.standard.removeObject(forKey: FirstRunPolicy.pendingPurchaseKey)
         }
         if manager.state == .succeeded {
-            if let onVerifiedPurchase { onVerifiedPurchase() }
-            else { communityPromptAfterPurchase = true }
+            let outcome = LifetimePurchaseOutcome.purchased(productID: productID, isNewOrder: !wasVIP)
+            if LifetimeReceiptPolicy.shouldShowReceipt(outcome: outcome,
+                                                       presentationEnabled: LifetimeMemberCampaign.presentationEnabled()) {
+                let offer = LifetimeReceiptPolicy.allowsPromoPoster(
+                    confirmed: promoConfirmed, displayedPrice: displayedPrice, now: .now
+                )
+                let source = onVerifiedPurchase != nil ? "guide_checkout" : "vip_checkout"
+                receipt = LifetimeOverlayRequest(source: source, offer: offer, code: membershipCode,
+                                                 quotedPrice: displayedPrice, quotedRegular: campaignQuote?.regular,
+                                                 onDone: {
+                    finishSuccessfulPurchase()
+                })
+                return
+            }
+            finishSuccessfulPurchase()
         }
+    }
+
+    private func finishSuccessfulPurchase() {
+        if let onVerifiedPurchase { onVerifiedPurchase() }
+        else if VipCommunityAvailability.supportedLanguage { communityPromptAfterPurchase = true }
     }
 
     private var canStartPurchase: Bool {

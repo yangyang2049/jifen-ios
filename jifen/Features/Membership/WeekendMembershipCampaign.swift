@@ -149,6 +149,7 @@ struct WeekendMembershipEntry: View {
     @State private var showTermsReminder = false
     @State private var isRestoring = false
     @State private var restoreMessage: String?
+    @State private var receipt: LifetimeOverlayRequest?
     #if DEBUG
     @State private var previewOffering: Offering?
     @State private var previewMessage: String?
@@ -319,6 +320,9 @@ struct WeekendMembershipEntry: View {
                 )
             ) { Button(NSLocalizedString("confirm", value: "确定", comment: ""), role: .cancel) {} }
         }
+        .fullScreenCover(item: $receipt) { item in
+            LifetimeOverlayContent(request: item, onClose: { receipt = nil })
+        }
     }
 
     private func present(_ offering: Offering) {
@@ -389,6 +393,17 @@ struct WeekendMembershipEntry: View {
         await manager.purchase(product)
         switch manager.state {
         case .succeeded:
+            if LifetimeMemberCampaign.presentationEnabled() {
+                let membership = session.user?.membership
+                let code = (membership?.displayCode ?? membership?.memberNo ?? "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let request = LifetimeOverlayRequest(source: "weekend_checkout", offer: false, code: code)
+                presentedPaywall = nil
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    receipt = request
+                }
+            }
             return (false, nil)
         case .cancelled:
             return (true, nil)

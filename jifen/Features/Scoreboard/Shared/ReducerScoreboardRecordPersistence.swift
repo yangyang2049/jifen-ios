@@ -269,8 +269,10 @@ enum ReducerScoreboardRecordPersistence {
             return true
         }
         let end = (finished ? detailedActions?.matchFinishedAt : nil) ?? Date()
-        let resolvedWinnerIdentity: ScoreboardWinnerIdentity? = winnerIdentity
-            ?? (finished && left != right ? .team(left > right ? .team0 : .team1) : nil)
+        let isEndedEarly = (extra[MatchEndSession.endedEarlyKey] as? Bool) == true
+        let resolvedWinnerIdentity: ScoreboardWinnerIdentity? = isEndedEarly
+            ? nil
+            : (winnerIdentity ?? (finished && left != right ? .team(left > right ? .team0 : .team1) : nil))
         let winner = resolvedWinnerIdentity?.legacyToken
         let snapshotData: Data
         do {

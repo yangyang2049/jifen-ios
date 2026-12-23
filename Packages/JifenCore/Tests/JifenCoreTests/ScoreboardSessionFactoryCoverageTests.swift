@@ -13,7 +13,7 @@ import Testing
         .foosball, .foosballDoubles
     ]
     let tennisTypes: [GameType] = [.tennis, .tennisDoubles, .softTennis, .padel]
-    let lineTypes: [GameType] = [.billiards, .simpleScore]
+    let lineTypes: [GameType] = [.billiards, .simpleScore, .douniu]
     var constructedTypes = Set<GameType>()
 
     for gameType in rallyTypes {
@@ -102,6 +102,7 @@ import Testing
     let guandan = await ScoreboardSessionFactory.guandan(redName: "A", blueName: "B").snapshot()
     let shengji = await ScoreboardSessionFactory.shengji(leftName: "A", rightName: "B").snapshot()
     let training = await ScoreboardSessionFactory.shotTraining(mode: .free, at: 1_000).snapshot()
+    let footballShooting = await ScoreboardSessionFactory.footballShootingTraining(mode: .freeKick, at: 1_000).snapshot()
 
     guard let nineBallCore = ScoreboardSessionFactory.nineBall(playerNames: ["A", "B"]),
           let doudizhuCore = ScoreboardSessionFactory.doudizhu(playerNames: ["A", "B", "C"]),
@@ -126,7 +127,8 @@ import Testing
         (doudizhu.gameType, doudizhu.reducerType),
         (multi.gameType, multi.reducerType),
         (uno.gameType, uno.reducerType),
-        (training.gameType, training.reducerType)
+        (training.gameType, training.reducerType),
+        (footballShooting.gameType, footballShooting.reducerType)
     ]
     for (gameType, reducerType) in fixedSessions {
         #expect(reducerType == ScoreboardKernelRegistry.descriptor(for: gameType).reducerType)

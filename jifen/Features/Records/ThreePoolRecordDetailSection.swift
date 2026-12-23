@@ -110,9 +110,8 @@ enum ThreePoolRecordShotLabel {
         if shot.threeShot == .foul, let freeSuit = shot.threeFreeSuit, freeSuit == 0 || freeSuit == 1 {
             let next = Self.localized(freeSuit == 0 ? "trio_solid" : "trio_stripe",
                                       value: freeSuit == 0 ? "全色" : "花色")
-            let penalty = (shot.scoreChange ?? 0) == -1
-                ? Self.localized("trio_foul_minus", value: "犯规 −1")
-                : Self.localized("trio_foul", value: "犯规")
+            let change = shot.scoreChange ?? 0
+            let penalty = Self.localized("trio_foul", value: "犯规") + (change < 0 ? " \(change)" : "")
             return black + penalty + "\n" +
                 Self.localized("trio_free_ball", value: "自由球") + " → " + next
         }
@@ -132,7 +131,9 @@ enum ThreePoolRecordShotLabel {
         }
 
         let group: String
-        if let ball = shot.threeBall {
+        if let batch = shot.threeBalls, !batch.isEmpty {
+            group = batch.map(String.init).joined(separator: "→") + "\n"
+        } else if let ball = shot.threeBall {
             group = String(
                 format: Self.localized("trio_numbered_ball", value: "%1$d 号球"), ball
             ) + " "
@@ -210,7 +211,8 @@ struct ThreePoolRecordOverviewSection: View {
             .joined(separator: NSLocalizedString("trio_name_sep", value: "、", comment: "Name separator"))
         let key = leaders.count > 1 ? "rotation_leaders" : "rotation_wins"
         let fallback = leaders.count > 1 ? "%1$s 并列第一" : "%1$s 获胜"
-        return String(format: NSLocalizedString(key, value: fallback, comment: ""), names)
+        // 本地化目录使用 %1$s 占位符，需经 threePoolLocalizedFormat 转成 %@ 再格式化。
+        return threePoolLocalizedFormat(key, fallback, arguments: [names])
     }
 
     private func rotationDescription(_ match: RotationMatch) -> String {
@@ -832,7 +834,7 @@ struct ThreePoolRecordTimelineSection: View {
             .joined(separator: NSLocalizedString("trio_name_sep", value: "、", comment: "Name separator"))
         let key = winners.count > 1 ? "rotation_leaders" : "rotation_wins"
         let fallback = winners.count > 1 ? "%1$s 并列第一" : "%1$s 获胜"
-        return String(format: NSLocalizedString(key, value: fallback, comment: ""), joined)
+        return threePoolLocalizedFormat(key, fallback, arguments: [joined])
     }
 
     private func threeRackScore(_ rack: ThreeRack, seat: Int) -> String {
@@ -980,7 +982,7 @@ struct ThreePoolRecordTimelineSection: View {
                 let atBlack = blackShots.contains(shot)
                 let label = ThreePoolRecordShotLabel.label(shot: shot, atBlack: atBlack)
                 let lines = label.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-                let outcome = lines.first ?? ""
+                let outcome = shot.threeBalls == nil ? (lines.first ?? "") : label
                 let award = awardText(rack: rack, shot: shot, lines: lines)
                 if index == 0 || rack.shots[index - 1].team != shot.team {
                     Divider()
@@ -1004,7 +1006,8 @@ struct ThreePoolRecordTimelineSection: View {
                         Text(outcome)
                             .font(.system(size: 13))
                             .foregroundStyle(Theme.textPrimary)
-                            .lineLimit(1)
+                            .lineLimit(shot.threeBalls == nil ? 1 : 2)
+                            .minimumScaleFactor(0.7)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Text(shot.rackValues.map(String.init).joined(separator: " : "))
                             .font(.system(size: 13))
@@ -1042,7 +1045,7 @@ struct ThreePoolRecordTimelineSection: View {
             return String(format: NSLocalizedString("pool_detail_place", value: "第 %1$d 名 · +%2$d 分", comment: "Place and points"),
                           place, rack.points[seat])
         }
-        return lines.count > 1 ? lines[1] : ""
+        return shot.threeBalls == nil && lines.count > 1 ? lines[1] : ""
     }
 
     private func ledgerHeader(_ text: String, width: CGFloat? = nil, flex: CGFloat? = nil,

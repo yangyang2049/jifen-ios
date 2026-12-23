@@ -140,6 +140,69 @@ final class ThreePoolTests: XCTestCase {
         XCTAssertFalse(String(decoding: try JSONEncoder().encode(match.actions()), as: UTF8.self).contains("rotationRematch"))
     }
 
+    func testOneStrokeMultiBallAndUndo() throws {
+        let m = ThreeEightMatch(id: "batch", start: 0, names: ["A", "B", "C"], rules: .standard, draws: [Array(1...15)])
+        for invalid in [[], [1], [1, 1], [1, 6], [0, 2]] {
+            XCTAssertEqual(try m.shoot(kind: .pot, now: 1, batch: invalid), m)
+        }
+        let next = try m.shoot(kind: .pot, now: 1, batch: [1, 3, 5])
+        XCTAssertEqual(next.shots.count, 1)
+        XCTAssertEqual(try next.currentRack().scores, [3, 0, 0])
+        XCTAssertEqual(try next.shoot(kind: .pot, now: 2, batch: [1, 2]), next)
+        XCTAssertEqual(try next.undo().currentRack().scores, [0, 0, 0])
+        XCTAssertEqual(try next.shoot(kind: .pot, now: 2, batch: [2, 4]).currentRack().scores, [5, 0, 0])
+        let data = try JSONEncoder().encode(next.shots)
+        XCTAssertEqual(try JSONDecoder().decode([ThreeAction].self, from: data), next.shots)
+    }
+
+    func testOneStrokeMultiBallPreservesNonAscendingOrderAcrossCodableAndRestore() throws {
+        let draw = Array(1...15)
+        let match = ThreeEightMatch(id: "batch-order", start: 0, names: ["A", "B", "C"], rules: .standard, draws: [draw])
+        let after = try match.shoot(kind: .pot, now: 10, batch: [5, 2, 1])
+        XCTAssertEqual(after.shots.last?.threeBalls, [5, 2, 1])
+        XCTAssertEqual(try after.currentRack().scores, [3, 0, 0])
+
+        let encoded = try JSONEncoder().encode(after.shots)
+        let decoded = try JSONDecoder().decode([ThreeAction].self, from: encoded)
+        XCTAssertEqual(decoded.last?.threeBalls, [5, 2, 1])
+
+        let restored = try XCTUnwrap(ThreeEightMatch.restore(
+            id: after.id, start: 0, names: after.names, endTime: nil, finished: false,
+            rules: after.rules, shots: decoded, number: 1, breaker: 0, chosenNext: nil,
+            draws: after.draws, drawDelayMs: nil
+        ))
+        XCTAssertEqual(restored.shots.last?.threeBalls, [5, 2, 1])
+        XCTAssertEqual(try restored.currentRack().scores, [3, 0, 0])
+        XCTAssertEqual(try restored.undo().currentRack().scores, [0, 0, 0])
+    }
+
+    func testLegacyFiveBallActionWithoutThreeBallsRestoresCleanly() throws {
+        let legacyJSON = Data(#"[{"timestamp":1,"actionType":"SCORE_CHANGE","team":"TEAM1","scoreChange":1,"rotationBreaker":"TEAM1","roundNumber":1,"team1Score":1,"team2Score":0,"team3Score":0,"threeBall":3,"threeShot":"POT"}]"#.utf8)
+        let actions = try JSONDecoder().decode([ThreeAction].self, from: legacyJSON)
+        XCTAssertNil(actions.first?.threeBalls)
+        XCTAssertEqual(actions.first?.threeBall, 3)
+
+        let draw = Array(1...15)
+        let restored = try XCTUnwrap(ThreeEightMatch.restore(
+            id: "legacy-five", start: 0, names: ["A", "B", "C"], endTime: nil, finished: false,
+            rules: .standard, shots: actions, number: 1, breaker: 0, chosenNext: nil,
+            draws: [draw], drawDelayMs: nil
+        ))
+        XCTAssertEqual(try restored.currentRack().scores, [1, 0, 0])
+    }
+
+    func testSuitFoulDeductionRange() throws {
+        let m = ThreeEightMatch(id: "foul", start: 0, names: ["A", "B", "C"], rules: ThreeEightRules(five: false, randomGroups: false))
+        for amount in -1...3 {
+            let next = try m.shoot(kind: .foul, now: 1, foul: ThreeFoulOptions(deduct: amount))
+            if (0...2).contains(amount) {
+                XCTAssertEqual(try next.currentRack().scores, [-amount, 0, 0])
+            } else {
+                XCTAssertEqual(next, m)
+            }
+        }
+    }
+
     func testFiveBallRandomRackFlow() throws {
         let draw = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
         var match = ThreeEightMatch(id: "t1", start: 0, names: ["A", "B", "C"], rules: .standard, draws: [draw])

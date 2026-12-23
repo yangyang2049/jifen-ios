@@ -11,6 +11,8 @@ nonisolated struct AppMembership: Codable, Equatable, Sendable {
     var status: String
     var expiresAt: String?
     var identitySummary: String
+    /// 服务端返回的自动续费事实（可选，旧接口缺省为 nil，不代表已关闭）。
+    var autoRenew: Bool? = nil
 
     var isActive: Bool { status == "active" }
     var isLifetime: Bool {

@@ -1,4 +1,6 @@
 import XCTest
+import CoreImage
+import UIKit
 @testable import jifen
 
 @MainActor
@@ -94,6 +96,8 @@ final class AppAnalyticsTests: XCTestCase {
         XCTAssertEqual(AnalyticsScreen.scoreboard(for: .softTennis, setup: nil), .softTennisScoreboard)
         XCTAssertEqual(AnalyticsScreen.scoreboard(for: .padel, setup: nil), .padelScoreboard)
         XCTAssertEqual(AnalyticsScreen.scoreboard(for: .counter, setup: nil), .counterScoreboard)
+        XCTAssertEqual(AnalyticsScreen.scoreboard(for: .footballShootingTraining, setup: nil), .footballShootingTrainingScoreboard)
+        XCTAssertEqual(AnalyticsScreen.scoreboard(for: .douniu, setup: nil), .douniuScoreboard)
     }
 
     func testMatchLaunchContextEmitsScoreboardOpenOnlyOnce() {
@@ -238,5 +242,349 @@ final class AppAnalyticsTests: XCTestCase {
 
         let finish = sink.events.first { $0.name == AnalyticsEvent.matchFinish.rawValue }
         XCTAssertEqual(finish?.attributes["end_reason"] as? String, "manual_finish")
+    }
+
+    // MARK: - Distribution isolation
+
+    func testAnalyticsPolicyBlocksDebugSimulatorAndUnconfiguredTestDistributions() {
+        let debug = AnalyticsPolicy.destination(
+            isDebugBuild: true,
+            isSimulator: false,
+            receiptFileName: "receipt",
+            productionAppKey: "production-key",
+            internalAppKey: nil
+        )
+        XCTAssertFalse(debug.isEnabled)
+        XCTAssertEqual(debug.blockReason, .debugBuild)
+
+        let simulator = AnalyticsPolicy.destination(
+            isDebugBuild: false,
+            isSimulator: true,
+            receiptFileName: "receipt",
+            productionAppKey: "production-key",
+            internalAppKey: nil
+        )
+        XCTAssertFalse(simulator.isEnabled)
+        XCTAssertEqual(simulator.blockReason, .simulator)
+
+        let appStore = AnalyticsPolicy.destination(
+            isDebugBuild: false,
+            isSimulator: false,
+            receiptFileName: "receipt",
+            productionAppKey: "production-key",
+            internalAppKey: nil
+        )
+        XCTAssertTrue(appStore.isEnabled)
+        XCTAssertEqual(appStore.appKey, "production-key")
+        XCTAssertEqual(appStore.channel, "ios")
+        XCTAssertNil(appStore.blockReason)
+
+        let missingConfig = AnalyticsPolicy.destination(
+            isDebugBuild: false,
+            isSimulator: false,
+            receiptFileName: "receipt",
+            productionAppKey: nil,
+            internalAppKey: nil
+        )
+        XCTAssertFalse(missingConfig.isEnabled)
+        XCTAssertEqual(missingConfig.blockReason, .analyticsNotConfigured)
+
+        let testFlight = AnalyticsPolicy.destination(
+            isDebugBuild: false,
+            isSimulator: false,
+            receiptFileName: "sandboxReceipt",
+            productionAppKey: "production-key",
+            internalAppKey: nil
+        )
+        XCTAssertFalse(testFlight.isEnabled)
+        XCTAssertEqual(testFlight.blockReason, .testDistributionWithoutInternalConfig)
+
+        let sharedKey = AnalyticsPolicy.destination(
+            isDebugBuild: false,
+            isSimulator: false,
+            receiptFileName: "sandboxReceipt",
+            productionAppKey: "production-key",
+            internalAppKey: "production-key"
+        )
+        XCTAssertFalse(sharedKey.isEnabled, "A test distribution must never reuse the production key")
+
+        let internalTest = AnalyticsPolicy.destination(
+            isDebugBuild: false,
+            isSimulator: false,
+            receiptFileName: "sandboxReceipt",
+            productionAppKey: "production-key",
+            internalAppKey: "internal-key"
+        )
+        XCTAssertTrue(internalTest.isEnabled)
+        XCTAssertEqual(internalTest.appKey, "internal-key")
+        XCTAssertEqual(internalTest.channel, "internal_ios")
+        XCTAssertFalse(AnalyticsPolicy.defaultFirebaseAllowed(for: internalTest))
+        XCTAssertTrue(AnalyticsPolicy.defaultFirebaseAllowed(for: AnalyticsPolicy.destination(
+            isDebugBuild: false, isSimulator: false, receiptFileName: "receipt",
+            productionAppKey: "production-key", internalAppKey: "internal-key"
+        )))
+
+        let development = AnalyticsPolicy.destination(
+            isDebugBuild: false,
+            isSimulator: false,
+            receiptFileName: nil,
+            productionAppKey: "production-key",
+            internalAppKey: "internal-key"
+        )
+        XCTAssertFalse(development.isEnabled)
+        XCTAssertEqual(development.blockReason, .nonAppStoreDistribution)
+
+        let blankProduction = AnalyticsPolicy.destination(
+            isDebugBuild: false,
+            isSimulator: false,
+            receiptFileName: "receipt",
+            productionAppKey: "   ",
+            internalAppKey: nil
+        )
+        XCTAssertFalse(blankProduction.isEnabled)
+        XCTAssertEqual(blankProduction.blockReason, .analyticsNotConfigured)
+
+        let blankInternal = AnalyticsPolicy.destination(
+            isDebugBuild: false,
+            isSimulator: false,
+            receiptFileName: "sandboxReceipt",
+            productionAppKey: "production-key",
+            internalAppKey: " \n "
+        )
+        XCTAssertFalse(blankInternal.isEnabled)
+        XCTAssertEqual(blankInternal.blockReason, .testDistributionWithoutInternalConfig)
+
+        let paddedSharedKey = AnalyticsPolicy.destination(
+            isDebugBuild: false,
+            isSimulator: false,
+            receiptFileName: "sandboxReceipt",
+            productionAppKey: "production-key",
+            internalAppKey: " production-key "
+        )
+        XCTAssertFalse(paddedSharedKey.isEnabled, "Whitespace-padded production key must still be rejected on TestFlight")
+        XCTAssertEqual(paddedSharedKey.blockReason, .testDistributionWithoutInternalConfig)
+
+        let unknownReceipt = AnalyticsPolicy.destination(
+            isDebugBuild: false,
+            isSimulator: false,
+            receiptFileName: "enterpriseReceipt",
+            productionAppKey: "production-key",
+            internalAppKey: "internal-key"
+        )
+        XCTAssertFalse(unknownReceipt.isEnabled)
+        XCTAssertEqual(unknownReceipt.blockReason, .nonAppStoreDistribution)
+
+        XCTAssertFalse(
+            AnalyticsPolicy.shouldConfigureProductionSDK,
+            "Debug/simulator test host must not configure production Firebase"
+        )
+    }
+
+    // MARK: - Start game events
+
+    func testStartGameEmitsGenericAndIndependentMetricsOnceAndSkipsResume() {
+        for (gameType, metric) in [
+            (jifen.GameType.eightBall, "start_game_eight_ball"),
+            (jifen.GameType.nineBall, "start_game_nine_ball")
+        ] {
+            let sink = RecordingSink()
+            AppAnalytics.installSinkForTesting(sink)
+            let context = MatchAnalyticsContext(
+                gameType: gameType,
+                setup: nil,
+                entryPoint: .homeNewGame
+            )
+            context.trackLaunch(isResume: false)
+            context.trackLaunch(isResume: false)
+
+            XCTAssertEqual(sink.events.map(\.name), [
+                "scoreboard_open",
+                "start_game",
+                metric
+            ])
+            XCTAssertEqual(sink.events.filter { $0.name == "start_game" }.count, 1)
+            XCTAssertEqual(sink.events.first { $0.name == "start_game" }?.attributes["game_type"] as? String, gameType.analyticsIdentifier)
+            XCTAssertEqual(sink.events.first { $0.name == "start_game" }?.attributes["entry_point"] as? String, "home_new_game")
+            XCTAssertEqual(sink.events.first { $0.name == metric }?.attributes.count, 0)
+        }
+
+        let footballSink = RecordingSink()
+        AppAnalytics.installSinkForTesting(footballSink)
+        let football = MatchAnalyticsContext(gameType: .football, setup: nil, entryPoint: .scoreTab)
+        football.trackLaunch(isResume: false)
+        XCTAssertEqual(footballSink.events.map(\.name), ["scoreboard_open", "start_game"])
+        XCTAssertEqual(footballSink.events.last?.attributes["game_type"] as? String, "football")
+
+        let resumeSink = RecordingSink()
+        AppAnalytics.installSinkForTesting(resumeSink)
+        let resumed = MatchAnalyticsContext(gameType: .nineBall, setup: nil, entryPoint: .unfinishedBar)
+        resumed.trackLaunch(isResume: true)
+        resumed.trackLaunch(isResume: true)
+        XCTAssertEqual(resumeSink.events.map(\.name), ["scoreboard_open"])
+        XCTAssertEqual(resumeSink.events.first?.attributes["session_state"] as? String, "resumed")
+        XCTAssertNil(resumeSink.events.first { $0.name == "start_game" })
+    }
+
+    func testBlockedCollectionGateSuppressesStartGameAndShareFunnelButKeepsActions() async {
+        let sink = RecordingSink()
+        AppAnalytics.installSinkForTesting(sink, collectionAllowed: false)
+
+        let context = MatchAnalyticsContext(gameType: .eightBall, setup: nil, entryPoint: .homeNewGame)
+        context.trackLaunch(isResume: false)
+        context.trackLaunch(isResume: false)
+
+        let impression = RecordShareImpression()
+        impression.visible(source: .gameOver, gameType: .eightBall)
+        impression.visible(source: .gameOver, gameType: .eightBall)
+
+        let outcome = await AppAnalytics.trackRecordShareLaunch(source: .gameOver, gameType: .eightBall) {
+            .shared
+        }
+
+        XCTAssertEqual(outcome, .shared)
+        XCTAssertTrue(sink.events.isEmpty, "Blocked collection must drop start_game and share funnel events")
+    }
+
+    // MARK: - Record share funnel
+
+    func testRecordShareImpressionDeduplicatesAndExcludesTraining() {
+        let sink = RecordingSink()
+        AppAnalytics.installSinkForTesting(sink)
+        let impression = RecordShareImpression()
+        impression.visible(source: .gameOver, gameType: .basketball)
+        impression.visible(source: .gameOver, gameType: .basketball)
+        XCTAssertTrue(impression.hasReported)
+        XCTAssertEqual(sink.events.map(\.name), ["select_content"])
+        let attributes = sink.events[0].attributes
+        XCTAssertEqual(attributes["source_page"] as? String, "game_over")
+        XCTAssertEqual(attributes["content_type"] as? String, "record_share")
+        XCTAssertEqual(attributes["result"] as? String, "entry_view")
+
+        for gameType in [jifen.GameType.basketballTraining, .footballShootingTraining] {
+            XCTAssertFalse(AppAnalytics.tracksRecordShare(gameType: gameType))
+            let trainingSink = RecordingSink()
+            AppAnalytics.installSinkForTesting(trainingSink)
+            let trainingImpression = RecordShareImpression()
+            trainingImpression.visible(source: .recordDetail, gameType: gameType)
+            trainingImpression.visible(source: .gameOver, gameType: gameType)
+            AppAnalytics.trackRecordShare(source: .gameOver, action: .click, gameType: gameType)
+            XCTAssertFalse(trainingImpression.hasReported)
+            XCTAssertTrue(trainingSink.events.isEmpty)
+        }
+    }
+
+    func testRecordShareLaunchMapsOutcomesAndCancellation() async throws {
+        let cases: [(RecordShareOutcome, String)] = [
+            (.shared, "share_panel"),
+            (.cancelled, "cancelled"),
+            (.recordNotReady, "record_not_ready"),
+            (.failed, "failed")
+        ]
+        for (outcome, expectedAction) in cases {
+            let sink = RecordingSink()
+            AppAnalytics.installSinkForTesting(sink)
+            let actual = try await AppAnalytics.trackRecordShareLaunch(
+                source: .recordDetail,
+                gameType: .basketball
+            ) { outcome }
+            XCTAssertEqual(actual, outcome)
+            XCTAssertEqual(sink.events.map { $0.attributes["result"] as? String }, [
+                "click",
+                expectedAction
+            ])
+            XCTAssertEqual(sink.events.first?.attributes["source_page"] as? String, "record_detail")
+            XCTAssertEqual(sink.events.first?.attributes["content_type"] as? String, "record_share")
+        }
+
+        let cancelSink = RecordingSink()
+        AppAnalytics.installSinkForTesting(cancelSink)
+        do {
+            _ = try await AppAnalytics.trackRecordShareLaunch(
+                source: .gameOver,
+                gameType: .nineBall
+            ) {
+                throw CancellationError()
+            }
+            XCTFail("Cancellation must propagate")
+        } catch is CancellationError {
+            XCTAssertEqual(cancelSink.events.map { $0.attributes["result"] as? String }, [
+                "click",
+                "cancelled"
+            ])
+        }
+
+        let trainingSink = RecordingSink()
+        AppAnalytics.installSinkForTesting(trainingSink)
+        let outcome = try await AppAnalytics.trackRecordShareLaunch(
+            source: .gameOver,
+            gameType: .footballShootingTraining
+        ) { .shared }
+        XCTAssertEqual(outcome, .shared)
+        XCTAssertTrue(trainingSink.events.isEmpty)
+    }
+
+    // MARK: - Share QR channels
+
+    func testShareQRCodePolicyChannelsAndHosts() {
+        for localization in ["zh-Hans", "zh-Hans-CN", "zh-CN", "zh_CN"] {
+            XCTAssertEqual(
+                RecordShareQRCodePolicy.matchCardURL(localization: localization),
+                "https://jifenqi.com/download?utm_source=ios&utm_medium=qr&utm_campaign=match_card",
+                localization
+            )
+        }
+        for localization in ["zh-Hant", "zh-Hant-TW", "zh-TW", "zh-HK", "zh-MO", "en", "ja", "fr-CA", "ar"] {
+            XCTAssertEqual(
+                RecordShareQRCodePolicy.matchCardURL(localization: localization),
+                "https://iscoreboard.live/download?utm_source=ios&utm_medium=qr&utm_campaign=match_card",
+                localization
+            )
+        }
+        for localization in ["zh-Hans", "zh-Hant", "en"] {
+            XCTAssertEqual(
+                RecordShareQRCodePolicy.dailyPosterURL(localization: localization),
+                "https://jifenqi.com/download?utm_source=ios&utm_medium=qr&utm_campaign=vip_daily"
+            )
+            XCTAssertEqual(
+                RecordShareQRCodePolicy.newYearPosterURL(localization: localization),
+                "https://jifenqi.com/download?utm_source=ios&utm_medium=qr&utm_campaign=vip_ny2027"
+            )
+        }
+    }
+
+    func testShareQRCodeRendererDecodesToChannelTargetWithoutIdentity() {
+        let cases: [(String, String)] = [
+            (RecordShareQRCodePolicy.matchCardURL(localization: "zh-Hans"), "https://jifenqi.com/download?utm_source=ios&utm_medium=qr&utm_campaign=match_card"),
+            (RecordShareQRCodePolicy.matchCardURL(localization: "en"), "https://iscoreboard.live/download?utm_source=ios&utm_medium=qr&utm_campaign=match_card"),
+            (RecordShareQRCodePolicy.matchCardURL(localization: "zh-Hant"), "https://iscoreboard.live/download?utm_source=ios&utm_medium=qr&utm_campaign=match_card"),
+            (RecordShareQRCodePolicy.dailyPosterURL(), "https://jifenqi.com/download?utm_source=ios&utm_medium=qr&utm_campaign=vip_daily"),
+            (RecordShareQRCodePolicy.newYearPosterURL(), "https://jifenqi.com/download?utm_source=ios&utm_medium=qr&utm_campaign=vip_ny2027")
+        ]
+        for (message, expected) in cases {
+            for (pointSize, scale) in [(CGFloat(52), CGFloat(3)), (CGFloat(180), CGFloat(2))] {
+                guard let image = ShareQRCodeRenderer.image(
+                    message: message,
+                    pointSize: pointSize,
+                    displayScale: scale
+                ) else {
+                    XCTFail("QR render failed for \(expected)")
+                    continue
+                }
+                let decoded = Self.decodeQR(image)
+                XCTAssertEqual(decoded, [expected], "\(expected) @ \(pointSize)x\(scale)")
+                XCTAssertFalse(decoded.contains { $0.localizedCaseInsensitiveContains("record_id") })
+            }
+        }
+    }
+
+    private static func decodeQR(_ image: UIImage) -> [String] {
+        guard let ciImage = CIImage(image: image),
+              let detector = CIDetector(
+                  ofType: CIDetectorTypeQRCode,
+                  context: nil,
+                  options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]
+              ) else { return [] }
+        return (detector.features(in: ciImage) as? [CIQRCodeFeature])?
+            .compactMap(\.messageString) ?? []
     }
 }

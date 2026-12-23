@@ -61,7 +61,7 @@ struct CloudSyncEntryPanel: View {
             if session.isActive { expandedRole = .scorer }
         }
         .sheet(isPresented: $showLoginSheet, onDismiss: consumePendingAction) {
-            AccountLoginSheet()
+            RoomLoginPrompt()
         }
         .fullScreenCover(isPresented: Binding(
             get: { joinedSession != nil },
