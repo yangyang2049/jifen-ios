@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d ऑफ़लाइन स्कोर शामिल नहीं किए गए";
 "linked_score_reconnect_to_continue" = "स्कोर दर्ज करना जारी रखने के लिए iPhone से फिर कनेक्ट करें।";
 "linked_score_reset_unavailable" = "दोनों डिवाइस पर स्कोर दर्ज करते समय नया मैच शुरू करने से पहले मौजूदा मैच खत्म करें।";
+
+"tennis_games_per_set_label" = "प्रति सेट गेम";
+
+"tennis_set_count_label" = "सेट";

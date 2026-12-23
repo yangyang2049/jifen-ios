@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d offline bodů se nezapočítalo";
 "linked_score_reconnect_to_continue" = "Znovu připojte iPhone a pokračujte ve skórování.";
 "linked_score_reset_unavailable" = "Při sdíleném počítání skóre nejprve ukončete aktuální zápas a pak začněte nový.";
+
+"tennis_games_per_set_label" = "Gamy v setu";
+
+"tennis_set_count_label" = "Sety";

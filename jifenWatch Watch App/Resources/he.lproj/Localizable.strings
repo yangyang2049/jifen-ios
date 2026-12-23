@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d ניקוד לא מקוון לא נכלל";
 "linked_score_reconnect_to_continue" = "יש להתחבר מחדש ל-iPhone כדי להמשיך לרשום ניקוד.";
 "linked_score_reset_unavailable" = "במהלך רישום ניקוד משותף, יש לסיים את המשחק הנוכחי לפני שמתחילים משחק חדש.";
+
+"tennis_games_per_set_label" = "משחקונים בכל מערכה";
+
+"tennis_set_count_label" = "סטים";

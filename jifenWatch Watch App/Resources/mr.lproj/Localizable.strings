@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d ऑफलाइन स्कोअर वगळले";
 "linked_score_reconnect_to_continue" = "स्कोअर नोंदवणे सुरू ठेवण्यासाठी iPhone शी पुन्हा कनेक्ट करा.";
 "linked_score_reset_unavailable" = "दोन्ही डिव्हाइसवर स्कोअर नोंदवत असताना नवीन सामना सुरू करण्यापूर्वी चालू सामना संपवा.";
+
+"tennis_games_per_set_label" = "प्रत्येक सेटमधील गेम";
+
+"tennis_set_count_label" = "सेट";

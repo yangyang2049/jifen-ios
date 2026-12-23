@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d offline pont kihagyva";
 "linked_score_reconnect_to_continue" = "Csatlakoztasd újra az iPhone-t a pontrögzítés folytatásához.";
 "linked_score_reset_unavailable" = "Közös pontszámlálás közben fejezd be az aktuális mérkőzést, mielőtt újat kezdesz.";
+
+"tennis_games_per_set_label" = "Játékok játszmánként";
+
+"tennis_set_count_label" = "Játszmák";

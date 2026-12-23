@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d offline scores uitgesloten";
 "linked_score_reconnect_to_continue" = "Maak opnieuw verbinding met je iPhone om door te gaan met scoren.";
 "linked_score_reset_unavailable" = "Als je de score gezamenlijk bijhoudt, rond dan de huidige wedstrijd af voordat je een nieuwe begint.";
+
+"tennis_games_per_set_label" = "Spellen per set";
+
+"tennis_set_count_label" = "Sets";

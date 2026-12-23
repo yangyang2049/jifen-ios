@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d offline-point udeladt";
 "linked_score_reconnect_to_continue" = "Opret forbindelse til din iPhone igen for at fortsætte med at registrere point.";
 "linked_score_reset_unavailable" = "Når pointtællingen er delt, skal du afslutte den aktuelle kamp, før du starter en ny.";
+
+"tennis_games_per_set_label" = "Partier pr. sæt";
+
+"tennis_set_count_label" = "Sæt";

@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d πόντοι εκτός σύνδεσης εξαιρέθηκαν";
 "linked_score_reconnect_to_continue" = "Επανασυνδέστε το iPhone σας για να συνεχίσετε να καταγράφετε το σκορ.";
 "linked_score_reset_unavailable" = "Όσο καταγράφετε το σκορ από κοινού, ολοκληρώστε τον τρέχοντα αγώνα πριν ξεκινήσετε νέο.";
+
+"tennis_games_per_set_label" = "Γκέιμ ανά σετ";
+
+"tennis_set_count_label" = "Σετ";

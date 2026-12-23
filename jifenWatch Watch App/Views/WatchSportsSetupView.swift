@@ -250,11 +250,16 @@ struct WatchSportsSetupView: View {
             }
         case .tennis, .tennisDoubles:
             integerSection(
-                title: NSLocalizedString("watch_setup_sets", value: "局数", comment: ""),
+                title: NSLocalizedString("tennis_set_count_label", value: "盘数", comment: ""),
                 values: [1, 3, 5],
                 selection: $draft.maxSets,
                 customRange: WatchSportsSetupDraft.customRuleRange,
                 requiresOdd: true
+            )
+            integerSection(
+                title: NSLocalizedString("tennis_games_per_set_label", value: "每盘局数", comment: ""),
+                values: [4, 6],
+                selection: $draft.tennisGamesPerSet
             )
             stringSection(
                 title: NSLocalizedString("watch_setup_tennis_deuce", value: "平分规则", comment: ""),

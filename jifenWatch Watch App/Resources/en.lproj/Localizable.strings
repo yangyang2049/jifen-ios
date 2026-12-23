@@ -167,6 +167,8 @@
 "watch_setup_start" = "Start";
 "watch_setup_sets" = "Sets";
 "watch_setup_points_per_set" = "Points per Set";
+"tennis_games_per_set_label" = "Games per set";
+"tennis_set_count_label" = "Set Count";
 "watch_setup_tennis_deuce" = "Deuce Rule";
 "watch_setup_tennis_advantage" = "Advantage";
 "watch_setup_tennis_no_ad" = "No-ad";

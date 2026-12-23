@@ -144,6 +144,38 @@ struct M2V5FidelityTests {
         #expect(projection.team1SetScore == nil, "抢七局模式 v5 局分为 nil")
         #expect(projection.team2SetScore == nil)
         #expect(projection.team1FinalScore == 5)
+        #expect(projection.projectConfiguration["gamesPerSet"] == nil, "抢七局模式不写每盘局数，对齐手机记录配置")
+    }
+
+    @Test func regularTennisProjectionPersistsGamesPerSet() {
+        let rules = TennisRuleSet(maxSets: 3, gamesPerSet: 4, autoChangeSides: false)
+        for doublesNames in [nil, ["A1", "B1", "A2", "B2"]] {
+            let state = TennisMatchState(
+                leftName: "L", rightName: "R", rules: rules, doublesPlayerNames: doublesNames
+            )
+            let projection = MatchRecordProjector.project(
+                snapshot: .tennis(state),
+                gameType: doublesNames == nil ? .tennis : .tennisDoubles,
+                winnerSide: nil,
+                participantNames: []
+            )
+            #expect(projection.projectConfiguration["gamesPerSet"] == "4")
+            #expect(projection.projectConfiguration["maxSets"] == "3")
+            #expect(projection.projectConfiguration["isDoubles"] == String(doublesNames != nil))
+        }
+
+        let sixGameState = TennisMatchState(
+            leftName: "L", rightName: "R",
+            rules: TennisRuleSet(maxSets: 5, gamesPerSet: 6, autoChangeSides: false)
+        )
+        let record = MatchRecordProjector.canonicalRecord(
+            id: "watch-tennis-six-games", kind: .sport(.tennis), source: .watchLocal,
+            snapshot: .tennis(sixGameState), gameType: .tennis, winnerSide: nil,
+            startEpochMilliseconds: 1_000, endEpochMilliseconds: 2_000,
+            durationSeconds: 1, participantNames: [], detailedActions: [], totalScoreChanges: 0
+        )
+        #expect(record.projectConfiguration["gamesPerSet"] == "6", "手表完赛记录必须携带每盘局数，手机摄取后不丢 4/6 局制")
+        #expect(record.projectConfiguration["maxSets"] == "5")
     }
 
     @Test func eightBallAndNineBallHaveNilSetScores() {

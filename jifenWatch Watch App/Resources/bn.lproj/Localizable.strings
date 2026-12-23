@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d অফলাইন স্কোর বাদ দেওয়া হয়েছে";
 "linked_score_reconnect_to_continue" = "স্কোর চালিয়ে যেতে iPhone-এর সাথে আবার সংযোগ করুন।";
 "linked_score_reset_unavailable" = "দুই ডিভাইসে স্কোর রাখার সময় নতুন ম্যাচ শুরুর আগে চলতি ম্যাচটি শেষ করুন।";
+
+"tennis_games_per_set_label" = "প্রতি সেটে গেম";
+
+"tennis_set_count_label" = "সেট";

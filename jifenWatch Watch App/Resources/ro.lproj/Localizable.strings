@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d scoruri offline excluse";
 "linked_score_reconnect_to_continue" = "Reconectează iPhone-ul pentru a continua să înregistrezi scorul.";
 "linked_score_reset_unavailable" = "Când înregistrezi scorul pe ambele dispozitive, încheie meciul în curs înainte de a începe altul.";
+
+"tennis_games_per_set_label" = "Game-uri pe set";
+
+"tennis_set_count_label" = "Seturi";

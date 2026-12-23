@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d điểm ngoại tuyến bị loại";
 "linked_score_reconnect_to_continue" = "Kết nối lại iPhone để tiếp tục ghi điểm.";
 "linked_score_reset_unavailable" = "Khi đang ghi điểm đồng bộ, hãy kết thúc trận hiện tại trước khi bắt đầu trận mới.";
+
+"tennis_games_per_set_label" = "Game mỗi set";
+
+"tennis_set_count_label" = "Set";

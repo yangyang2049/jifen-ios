@@ -1,5 +1,7 @@
 {
   "Localizable": {
+    "tennis_set_count_label": "tennis_set_count_label",
+    "tennis_games_per_set_label": "tennis_games_per_set_label",
     "archer_a": "archer_a",
     "archer_b": "archer_b",
     "archery_repeat_shoot_off": "archery_repeat_shoot_off",

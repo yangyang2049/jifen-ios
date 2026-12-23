@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d skor offline dikecualikan";
 "linked_score_reconnect_to_continue" = "Sambungkan ulang iPhone untuk melanjutkan pencatatan skor.";
 "linked_score_reset_unavailable" = "Saat mencatat skor bersama, akhiri pertandingan saat ini sebelum memulai pertandingan baru.";
+
+"tennis_games_per_set_label" = "Gim per set";
+
+"tennis_set_count_label" = "Set";

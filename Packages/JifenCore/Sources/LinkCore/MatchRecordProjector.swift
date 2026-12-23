@@ -122,6 +122,20 @@ public enum MatchRecordProjector {
             let isTiebreakOnly = state.rules.setScoringMode == .tiebreakOnly
             let fallbackLeft = isTiebreakOnly ? state.leftPoints : state.leftSets
             let fallbackRight = isTiebreakOnly ? state.rightPoints : state.rightSets
+            var configuration: [String: String] = [
+                "scoreCoreGameType": gameType.rawValue,
+                "isSingles": String(state.doublesPlayerNames == nil),
+                "isDoubles": String(state.doublesPlayerNames != nil),
+                "maxSets": String(state.rules.maxSets),
+                "tieBreakPoints": String(state.rules.tieBreakPoints),
+                "setScoringMode": state.rules.setScoringMode.rawValue,
+                "usesNoAdScoring": String(state.rules.usesNoAdScoring)
+            ]
+            // 与手机 ScoreboardRecordConfiguration.tennis 同口径：传统盘制记录
+            // 每盘局数，手表独立/联动完赛同步到手机后编辑、分享仍保留 4/6 局制。
+            if !isTiebreakOnly {
+                configuration["gamesPerSet"] = String(state.rules.gamesPerSet)
+            }
             return SnapshotProjection(
                 team1Name: state.leftName,
                 team2Name: state.rightName,
@@ -136,15 +150,7 @@ public enum MatchRecordProjector {
                 participants: state.doublesPlayerNames?.map {
                     RecordParticipantScore(name: $0, score: 0)
                 },
-                projectConfiguration: [
-                    "scoreCoreGameType": gameType.rawValue,
-                    "isSingles": String(state.doublesPlayerNames == nil),
-                    "isDoubles": String(state.doublesPlayerNames != nil),
-                    "maxSets": String(state.rules.maxSets),
-                    "tieBreakPoints": String(state.rules.tieBreakPoints),
-                    "setScoringMode": state.rules.setScoringMode.rawValue,
-                    "usesNoAdScoring": String(state.rules.usesNoAdScoring)
-                ]
+                projectConfiguration: configuration
             )
         case .archery(let state):
             return SnapshotProjection(

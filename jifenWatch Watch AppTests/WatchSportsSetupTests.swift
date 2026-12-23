@@ -1158,11 +1158,21 @@ final class WatchSportsSetupTests: XCTestCase {
         XCTAssertEqual(pickleballState?.rules.useRallyScoring, true)
 
         var tennis = WatchSportsSetupDraft(sport: .tennis, preferences: preferences)
+        XCTAssertEqual(tennis.tennisGamesPerSet, 6)
+        tennis.maxSets = 3
+        tennis.tennisGamesPerSet = 4
         tennis.tennisDeuceMode = "no_ad"
         let tennisState = WatchSetupPayloadMapper.tennisState(
             for: WatchScoreboardLaunchConfig(draft: tennis)
         )
         XCTAssertEqual(tennisState?.rules.usesNoAdScoring, true)
+        XCTAssertEqual(tennisState?.rules.gamesPerSet, 4)
+        XCTAssertEqual(tennisState?.rules.maxSets, 3)
+        tennis.persistRules(to: preferences)
+        let doubles = WatchSportsSetupDraft(sport: .tennisDoubles, preferences: preferences)
+        XCTAssertEqual(WatchSetupPayloadMapper.tennisState(
+            for: WatchScoreboardLaunchConfig(draft: doubles)
+        )?.rules.gamesPerSet, 4)
 
         var eightBall = WatchSportsSetupDraft(sport: .eightBall, preferences: preferences)
         eightBall.eightBallTargetRacks = 7
@@ -1173,6 +1183,55 @@ final class WatchSportsSetupTests: XCTestCase {
         )
         XCTAssertEqual(eightBallState?.targetPoints, 7)
         XCTAssertEqual(eightBallState?.rightPoints, 2)
+    }
+
+    func testTennisGamesPerSetPersistsInSetupAndFinishedRecord() throws {
+        preferences.setInt(2, forKey: "watchTennisGamesPerSet")
+        XCTAssertEqual(
+            WatchSportsSetupDraft(sport: .tennis, preferences: preferences).tennisGamesPerSet,
+            6,
+            "非法存量偏好必须回退 6 局"
+        )
+
+        var singles = WatchSportsSetupDraft(sport: .tennis, preferences: preferences)
+        singles.maxSets = 3
+        singles.tennisGamesPerSet = 4
+        singles.persistRules(to: preferences)
+        XCTAssertEqual(preferences.int(forKey: "watchTennisGamesPerSet", defaultValue: 6), 4)
+        XCTAssertEqual(
+            WatchSportsSetupDraft(sport: .tennisDoubles, preferences: preferences).tennisGamesPerSet,
+            4
+        )
+
+        let singlesState = try XCTUnwrap(WatchSetupPayloadMapper.tennisState(
+            for: WatchScoreboardLaunchConfig(draft: singles)
+        ))
+        let singlesRecord = try XCTUnwrap(WatchScoreboardRecord(
+            localSnapshot: .tennis(singlesState), gameType: .tennis,
+            id: "w_tennis_singles_4", startTime: Date(timeIntervalSince1970: 1_000),
+            endTime: Date(timeIntervalSince1970: 2_000),
+            detailedActions: [], totalScoreChanges: 0
+        ))
+        XCTAssertEqual(singlesRecord.projectConfiguration?["gamesPerSet"], "4")
+        XCTAssertEqual(singlesRecord.projectConfiguration?["maxSets"], "3")
+        XCTAssertEqual(singlesRecord.projectConfiguration?["isDoubles"], "false")
+
+        var doubles = WatchSportsSetupDraft(sport: .tennisDoubles, preferences: preferences)
+        doubles.maxSets = 5
+        doubles.tennisGamesPerSet = 6
+        doubles.tennisDeuceMode = "no_ad"
+        let doublesState = try XCTUnwrap(WatchSetupPayloadMapper.tennisState(
+            for: WatchScoreboardLaunchConfig(draft: doubles)
+        ))
+        let doublesRecord = try XCTUnwrap(WatchScoreboardRecord(
+            localSnapshot: .tennis(doublesState), gameType: .tennisDoubles,
+            id: "w_tennis_doubles_6", startTime: Date(timeIntervalSince1970: 1_000),
+            endTime: Date(timeIntervalSince1970: 2_000),
+            detailedActions: [], totalScoreChanges: 0
+        ))
+        XCTAssertEqual(doublesRecord.projectConfiguration?["gamesPerSet"], "6")
+        XCTAssertEqual(doublesRecord.projectConfiguration?["maxSets"], "5")
+        XCTAssertEqual(doublesRecord.projectConfiguration?["isDoubles"], "true")
     }
 
     func testDoublesRecordListGroupsPartnersByTeam() {

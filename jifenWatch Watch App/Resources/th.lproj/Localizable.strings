@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "ไม่นับคะแนนออฟไลน์ %d รายการ";
 "linked_score_reconnect_to_continue" = "เชื่อมต่อ iPhone อีกครั้งเพื่อบันทึกคะแนนต่อ";
 "linked_score_reset_unavailable" = "ขณะบันทึกคะแนนร่วมกัน ให้จบการแข่งขันปัจจุบันก่อนเริ่มการแข่งขันใหม่";
+
+"tennis_games_per_set_label" = "เกมต่อเซต";
+
+"tennis_set_count_label" = "เซต";

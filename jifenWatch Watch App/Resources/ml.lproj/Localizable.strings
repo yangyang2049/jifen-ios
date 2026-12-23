@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d ഓഫ്‌ലൈൻ സ്‌കോർ ഒഴിവാക്കി";
 "linked_score_reconnect_to_continue" = "സ്‌കോർ തുടരാൻ iPhone-മായി വീണ്ടും ബന്ധിപ്പിക്കുക.";
 "linked_score_reset_unavailable" = "രണ്ട് ഉപകരണങ്ങളിലും സ്‌കോർ രേഖപ്പെടുത്തുമ്പോൾ പുതിയ മത്സരം തുടങ്ങുന്നതിന് മുമ്പ് ഇപ്പോഴത്തെ മത്സരം അവസാനിപ്പിക്കുക.";
+
+"tennis_games_per_set_label" = "ഓരോ സെറ്റിലെയും ഗെയിമുകൾ";
+
+"tennis_set_count_label" = "സെറ്റുകൾ";

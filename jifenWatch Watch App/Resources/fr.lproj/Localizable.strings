@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d scores hors ligne exclus";
 "linked_score_reconnect_to_continue" = "Reconnectez votre iPhone pour continuer à noter les points.";
 "linked_score_reset_unavailable" = "Pendant le suivi partagé du score, terminez la partie en cours avant d’en commencer une autre.";
+
+"tennis_games_per_set_label" = "Jeux par set";
+
+"tennis_set_count_label" = "Sets";

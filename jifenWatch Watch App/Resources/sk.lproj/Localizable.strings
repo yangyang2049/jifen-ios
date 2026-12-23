@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d offline bodov sa nezarátalo";
 "linked_score_reconnect_to_continue" = "Znovu pripojte iPhone, aby ste mohli pokračovať v zapisovaní skóre.";
 "linked_score_reset_unavailable" = "Pri spoločnom počítaní skóre najprv ukončite aktuálny zápas a až potom začnite nový.";
+
+"tennis_games_per_set_label" = "Gemy v sete";
+
+"tennis_set_count_label" = "Sety";

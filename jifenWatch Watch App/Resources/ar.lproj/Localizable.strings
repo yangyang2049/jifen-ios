@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d نتيجة دون اتصال لم تُحتسب";
 "linked_score_reconnect_to_continue" = "أعد الاتصال بـ iPhone لمتابعة تسجيل النقاط.";
 "linked_score_reset_unavailable" = "أنهِ المباراة الحالية قبل أن تبدأ مباراة جديدة أثناء تسجيل النقاط المشترك.";
+
+"tennis_games_per_set_label" = "الأشواط في المجموعة";
+
+"tennis_set_count_label" = "المجموعات";

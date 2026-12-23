@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d çevrimdışı skor hariç tutuldu";
 "linked_score_reconnect_to_continue" = "Skor girmeye devam etmek için iPhone'a yeniden bağlanın.";
 "linked_score_reset_unavailable" = "Birlikte skor tutarken yeni bir maça başlamadan önce devam eden maçı bitirin.";
+
+"tennis_games_per_set_label" = "Set başına oyun";
+
+"tennis_set_count_label" = "Setler";

@@ -167,6 +167,8 @@
 "watch_setup_start" = "开始";
 "watch_setup_sets" = "局数";
 "watch_setup_points_per_set" = "每局分数";
+"tennis_games_per_set_label" = "每盘局数";
+"tennis_set_count_label" = "盘数";
 "watch_setup_tennis_deuce" = "平分规则";
 "watch_setup_tennis_advantage" = "占先";
 "watch_setup_tennis_no_ad" = "无占先";

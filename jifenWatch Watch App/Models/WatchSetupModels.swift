@@ -94,6 +94,7 @@ struct WatchSportsSetupDraft: Hashable {
     var playerNames: [String]
     var maxSets: Int
     var pointsPerSet: Int
+    var tennisGamesPerSet = 6
     var tennisDeuceMode: String
     var pickleballTargetScore: Int
     var pickleballUseRallyScoring: Bool
@@ -192,6 +193,7 @@ struct WatchSportsSetupDraft: Hashable {
             maxSets = savedRule("watchFoosballSetupMaxSets", defaultValue: 3, requiresOdd: true)
             pointsPerSet = savedRule("watchFoosballSetupPointsPerSet", defaultValue: 5)
         case .tennis, .tennisDoubles:
+            tennisGamesPerSet = preferences.int(forKey: "watchTennisGamesPerSet", defaultValue: 6) == 4 ? 4 : 6
             maxSets = savedRule("watchTennisSetupMaxSets", defaultValue: 3, requiresOdd: true)
             pointsPerSet = 0
             let stored = preferences.string(
@@ -326,6 +328,7 @@ struct WatchSportsSetupDraft: Hashable {
             preferences.setInt(maxSets, forKey: "watchFoosballSetupMaxSets")
             preferences.setInt(pointsPerSet, forKey: "watchFoosballSetupPointsPerSet")
         case .tennis, .tennisDoubles:
+            preferences.setInt(tennisGamesPerSet, forKey: "watchTennisGamesPerSet")
             preferences.setInt(maxSets, forKey: "watchTennisSetupMaxSets")
             preferences.setString(tennisDeuceMode, forKey: "watchTennisSetupDeuceMode")
         case .pickleball, .pickleballDoubles:
@@ -358,6 +361,7 @@ struct WatchScoreboardLaunchConfig: Hashable {
     let playerNames: [String]
     let maxSets: Int
     let pointsPerSet: Int
+    let tennisGamesPerSet: Int
     let tennisDeuceMode: String
     let pickleballTargetScore: Int
     let pickleballUseRallyScoring: Bool
@@ -377,6 +381,7 @@ struct WatchScoreboardLaunchConfig: Hashable {
         playerNames = draft.enteredPlayerNames
         maxSets = draft.maxSets
         pointsPerSet = draft.pointsPerSet
+        tennisGamesPerSet = draft.tennisGamesPerSet
         tennisDeuceMode = draft.tennisDeuceMode
         pickleballTargetScore = draft.pickleballTargetScore
         pickleballUseRallyScoring = draft.pickleballUseRallyScoring
@@ -512,6 +517,7 @@ enum WatchSetupPayloadMapper {
         let teamNames = resolvedTeamNames(names, sport: config.sport)
         let rules = TennisRuleSet(
             maxSets: config.maxSets,
+            gamesPerSet: config.tennisGamesPerSet,
             usesNoAdScoring: config.tennisDeuceMode == "no_ad",
             autoChangeSides: false
         )

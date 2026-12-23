@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d offline-poäng exkluderades";
 "linked_score_reconnect_to_continue" = "Anslut iPhone igen för att fortsätta registrera poäng.";
 "linked_score_reset_unavailable" = "När poängräkningen är delad ska du avsluta den pågående matchen innan du startar en ny.";
+
+"tennis_games_per_set_label" = "Game per set";
+
+"tennis_set_count_label" = "Set";

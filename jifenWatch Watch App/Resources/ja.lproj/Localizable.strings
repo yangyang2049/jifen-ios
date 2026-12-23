@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d件のオフライン得点を除外";
 "linked_score_reconnect_to_continue" = "得点を続けるにはiPhoneに再接続してください。";
 "linked_score_reset_unavailable" = "連携中に新しい試合を始めるには、先に現在の試合を終了してください。";
+
+"tennis_games_per_set_label" = "1セットのゲーム数";
+
+"tennis_set_count_label" = "セット";

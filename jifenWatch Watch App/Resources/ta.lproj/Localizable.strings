@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d ஆஃப்லைன் ஸ்கோர்கள் சேர்க்கப்படவில்லை";
 "linked_score_reconnect_to_continue" = "ஸ்கோர் பதிவைத் தொடர iPhone-ஐ மீண்டும் இணைக்கவும்.";
 "linked_score_reset_unavailable" = "இரு சாதனங்களிலும் புள்ளிகளைப் பதிவு செய்யும்போது, புதிய போட்டியைத் தொடங்குவதற்கு முன் நடப்புப் போட்டியை முடிக்கவும்.";
+
+"tennis_games_per_set_label" = "ஒவ்வொரு செட்டிலும் கேம்கள்";
+
+"tennis_set_count_label" = "செட்";

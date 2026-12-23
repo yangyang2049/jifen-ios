@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d Offline-Punkte ausgeschlossen";
 "linked_score_reconnect_to_continue" = "Verbinde dein iPhone erneut, um weiter Punkte einzutragen.";
 "linked_score_reset_unavailable" = "Beende bei gemeinsamer Punktezählung zuerst das laufende Spiel, bevor du ein neues startest.";
+
+"tennis_games_per_set_label" = "Spiele pro Satz";
+
+"tennis_set_count_label" = "Sätze";

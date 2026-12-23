@@ -1428,18 +1428,23 @@ def command_sync_watch(args: argparse.Namespace) -> int:
         path = REPO_ROOT / "jifenWatch Watch App" / "Resources" / (locale + ".lproj") / "Localizable.strings"
         content = path.read_text(encoding="utf-8")
         replacements = []
-        for _, _, match in strings_assignments(path, content):
-            key = decode_apple_string(match.group("key")[1:-1])
-            if key not in shared:
-                continue
-            identity = ("Localizable", shared[key])
+        assignments = {
+            decode_apple_string(match.group("key")[1:-1]): match
+            for _, _, match in strings_assignments(path, content)
+        }
+        for key, phone_key in shared.items():
+            identity = ("Localizable", phone_key)
             row = catalog.get(identity, {})
             if (row.get("status") not in REVIEW_STATES or not row.get("final")
                     or row.get("source_hash") != source[identity].source_hash):
-                raise ValueError("missing or stale review: %s/%s" % (locale, shared[key]))
-            if row["final"] != decode_apple_string(match.group("value")[1:-1]):
-                start, end = match.span("value")
-                replacements.append((start, end, '"' + encode_apple_string(row["final"]) + '"'))
+                raise ValueError("missing or stale review: %s/%s" % (locale, phone_key))
+            match = assignments.get(key)
+            value = '"' + encode_apple_string(row["final"]) + '"'
+            if match is None:
+                replacements.append((len(content), len(content), '\n"%s" = %s;\n' % (key, value)))
+            elif row["final"] != decode_apple_string(match.group("value")[1:-1]):
+                replacements.append((*match.span("value"), value))
+        replacements.sort()
         if replacements:
             for start, end, value in reversed(replacements):
                 content = content[:start] + value + content[end:]

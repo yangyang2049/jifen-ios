@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d punktów offline nie zaliczono";
 "linked_score_reconnect_to_continue" = "Połącz ponownie iPhona, aby kontynuować zapisywanie punktów.";
 "linked_score_reset_unavailable" = "Podczas wspólnego liczenia punktów zakończ bieżący mecz, zanim rozpoczniesz nowy.";
+
+"tennis_games_per_set_label" = "Gemy w secie";
+
+"tennis_set_count_label" = "Sety";

@@ -425,3 +425,7 @@
 "linked_score_excluded_operations" = "%d točk brez povezave se ne šteje";
 "linked_score_reconnect_to_continue" = "Znova povežite iPhone, da boste lahko nadaljevali z beleženjem rezultata.";
 "linked_score_reset_unavailable" = "Med skupnim beleženjem rezultata končajte trenutno tekmo, preden začnete novo.";
+
+"tennis_games_per_set_label" = "Igre na niz";
+
+"tennis_set_count_label" = "Nizi";
