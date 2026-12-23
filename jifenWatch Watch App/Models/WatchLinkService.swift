@@ -102,6 +102,7 @@ final class WatchLinkService {
     let transport: any WatchLinkTransport
     let contextStore: any LinkDataStore
     let outboxStore: any LinkDataStore
+    let standaloneRecords: WatchRecordManager
     let clock: any LinkClock
     let recordSink: any WatchLinkRecordSink
     let intentStore: FileLinkDataStore
@@ -135,6 +136,7 @@ final class WatchLinkService {
     var activeSetup: LinkedScoreboardSetup?
     var mergedDetailedActions: [DetailedScoreAction] = []
     var ackRetryTask: Task<Void, Never>?
+    @ObservationIgnored var recordRetryTask: Task<Void, Never>?
     let pendingWatchRecordsKey = "watch_pending_record_transfers_v1"
     var pendingWatchRecords: [WatchRecordTransferPayload] = []
     var lastQueuedCommonNameMutationIDs: [UUID] = []
@@ -150,17 +152,23 @@ final class WatchLinkService {
     var pendingSessionEnds: [LinkPendingSessionEnd] = []
     var pendingSessionEndInFlight: Set<UUID> = []
 
+    convenience init() {
+        self.init(transport: WatchConnectivityTransport(), recoveryStore: .shared)
+    }
+
     init(
-        transport: any WatchLinkTransport = WatchConnectivityTransport(),
+        transport: any WatchLinkTransport,
         contextStore: any LinkDataStore = WatchStorageContainer.shared.linkDataStore,
         outboxStore: any LinkDataStore = WatchStorageContainer.shared.linkDataStore,
         clock: any LinkClock = SystemLinkClock(),
         recordSink: (any WatchLinkRecordSink)? = nil,
-        intentStore: FileLinkDataStore? = nil
+        intentStore: FileLinkDataStore? = nil,
+        recoveryStore: WatchRecordManager? = nil
     ) {
         self.transport = transport
         self.contextStore = contextStore
         self.outboxStore = outboxStore
+        self.standaloneRecords = recoveryStore ?? .shared
         self.intentStore = intentStore ?? (contextStore as? FileLinkDataStore) ?? WatchStorageContainer.shared.linkDataStore
         self.clock = clock
         self.recordSink = recordSink ?? DefaultWatchLinkRecordSink()
@@ -189,6 +197,14 @@ final class WatchLinkService {
         if let data = outboxStore.data(forKey: pendingWatchRecordsKey),
            let payloads = try? JSONDecoder().decode([WatchRecordTransferPayload].self, from: data) {
             pendingWatchRecords = payloads
+        }
+
+        if let recoveryStore {
+            let recovered = recoveryStore.reconciledTransfers(pendingWatchRecords)
+            if recovered != pendingWatchRecords {
+                pendingWatchRecords = recovered
+                persistPendingWatchRecords()
+            }
         }
 
         transport.onReceive = { [weak self] data in
@@ -224,7 +240,11 @@ final class WatchLinkService {
                 self.connectivityStatus = status
                 if !status.isReachable || !status.isActivated { self.intentSync.invalidatePeerCapabilities() }
                 guard status.isActivated else { return }
-                self.flushPendingWatchRecords()
+                if becameActivated || becameReachable {
+                    self.retryStandaloneRecords()
+                } else {
+                    self.flushPendingWatchRecords()
+                }
                 self.flushPendingCommonNameMutations(force: false)
                 if becameReachable || becameActivated {
                     self.retryRemoteSessionEnds()
@@ -238,7 +258,7 @@ final class WatchLinkService {
                 }
             }
         }
-        WatchRecordManager.shared.recordTransferHandler = { [weak self] payload in
+        standaloneRecords.recordTransferHandler = { [weak self] payload in
             #if DEBUG
             print("[WatchLink] recordTransferHandler fired for \(payload.id)")
             #endif
@@ -254,8 +274,17 @@ final class WatchLinkService {
                 self?.clearPendingWatchRecords(ids: ids)
             }
         }
+        standaloneRecords.recordDeletionHandler = { [weak self] ids in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                // A record can be saved again before this callback reaches the main actor.
+                let deleted = ids.filter { self.standaloneRecords.syncState(for: $0) != .pending }
+                self.discardPendingWatchRecords(ids: deleted)
+            }
+        }
         transport.activate()
         connectivityStatus = transport.status
+        retryStandaloneRecords()
         scheduleRetryIfNeeded()
         if connectivityStatus.isActivated {
             retryStagedSetup()
@@ -303,27 +332,34 @@ final class WatchLinkService {
         for payload in pendingWatchRecords {
             deliverStandaloneRecord(payload)
         }
-        let datas = pendingWatchRecords
-            .compactMap { try? JSONEncoder().encode($0) }
-            .filter { !$0.isEmpty && $0.count <= LinkFinishedRouting.realtimeBudgetBytes }
-        #if DEBUG
-        print("[WatchLink] respondToCatchUpRequest pending=\(pendingWatchRecords.count) fastPath=\(datas.count)")
-        #endif
-        guard !datas.isEmpty else { return }
-        transport.sendPendingWatchRecords(datas)
+        flushPendingWatchRecords()
     }
 
     /// Phone confirmed it ingested these ids; drop them from the local queue.
+    /// Only ids that are actually queued can transition to synced: a stale or
+    /// out-of-order ACK must never mark a never-queued/overwritten record sent.
     func clearPendingWatchRecords(ids: [String]) {
-        WatchRecordManager.shared.markSynced(ids: ids)
+        let requested = Set(ids)
+        let confirmed = Set(pendingWatchRecords.map(\.id).filter { requested.contains($0) })
+        guard !confirmed.isEmpty else {
+            #if DEBUG
+            print("[WatchLink] clearPendingWatchRecords ignored unqueued ids=\(ids)")
+            #endif
+            return
+        }
+        standaloneRecords.markSynced(ids: Array(confirmed))
         #if DEBUG
-        print("[WatchLink] clearPendingWatchRecords ids=\(ids)")
+        print("[WatchLink] clearPendingWatchRecords ids=\(Array(confirmed))")
         #endif
-        let set = Set(ids)
-        let before = pendingWatchRecords.count
-        pendingWatchRecords.removeAll { set.contains($0.id) }
-        guard pendingWatchRecords.count != before else { return }
+        pendingWatchRecords.removeAll { confirmed.contains($0.id) }
+        stopRecordRetryIfEmpty()
         persistPendingWatchRecords()
+    }
+
+    func stopRecordRetryIfEmpty() {
+        guard pendingWatchRecords.isEmpty else { return }
+        recordRetryTask?.cancel()
+        recordRetryTask = nil
     }
 
 }

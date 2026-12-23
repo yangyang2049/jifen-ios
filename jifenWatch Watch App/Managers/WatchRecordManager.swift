@@ -50,6 +50,7 @@ struct WatchRecordFileEntry: Codable {
 final class WatchRecordManager {
     static let shared = WatchRecordManager()
     static let didSyncRecords = Notification.Name("WatchRecordManager.didSyncRecords")
+    var recordDeletionHandler: ((Set<String>) -> Void)?
 
     private let maxRecords = 500
     /// Injected by Watch app so save can auto-transfer to phone without creating a second WCSession.
@@ -91,9 +92,11 @@ final class WatchRecordManager {
         source: WatchRecordSource = .standalone,
         transferToPhone: Bool = true
     ) -> Bool {
+        let payload = transferToPhone && WatchPreferences.shared.recordAutoSyncEnabled
+            ? transferPayload(for: record) : nil
         let (persisted, inserted) = queue.sync {
             let wasSaved = loadIndexLocked().contains { $0.summary.id == record.id }
-            let persisted = saveRecordLocked(record)
+            let persisted = saveRecordLocked(record, syncState: payload == nil ? nil : .pending)
             let inserted = persisted && !wasSaved && cachedIndex?.contains { $0.summary.id == record.id } == true
             return (persisted, inserted)
         }
@@ -102,9 +105,7 @@ final class WatchRecordManager {
             WatchTelemetry.sessionSaved(gameType: record.gameType, source: source)
         }
 
-        if transferToPhone, WatchPreferences.shared.recordAutoSyncEnabled,
-           let payload = transferPayload(for: record) {
-            setSyncState(.pending, for: record.id)
+        if let payload {
             #if DEBUG
             print("[WatchRecord] autoTransferToPhone triggered: record=\(record.id) gameType=\(record.gameType.rawValue)")
             print("[WatchRecord] recordTransferHandler is nil? \(recordTransferHandler == nil)")
@@ -112,6 +113,32 @@ final class WatchRecordManager {
             recordTransferHandler?(payload)
         }
         return true
+    }
+
+    // Recover the gap between committing the record file and committing the link outbox.
+    func missingTransfers(excluding queued: Set<String>) -> [WatchRecordTransferPayload] {
+        queue.sync {
+            loadIndexLocked().compactMap { entry in
+                guard entry.syncState == .pending, !queued.contains(entry.summary.id),
+                      let file = loadRecordFile(recordID: entry.summary.id),
+                      file.syncState == .pending else { return nil }
+                return transferPayload(for: file.record)
+            }
+        }
+    }
+
+    /// Prefer the committed record if an update landed before its outbox write.
+    /// Keep an existing payload when a pending file is temporarily unreadable.
+    func reconciledTransfers(_ queued: [WatchRecordTransferPayload]) -> [WatchRecordTransferPayload] {
+        queue.sync {
+            let fallback = Dictionary(queued.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+            return loadIndexLocked().compactMap { entry in
+                guard entry.syncState == .pending else { return nil }
+                guard let file = loadRecordFile(recordID: entry.summary.id) else { return fallback[entry.summary.id] }
+                guard file.syncState == .pending else { return nil }
+                return transferPayload(for: file.record)
+            }
+        }
     }
 
     // MARK: - Sync state
@@ -206,7 +233,7 @@ final class WatchRecordManager {
 
     @discardableResult
     func deleteRecord(id: String) -> Bool {
-        queue.sync {
+        let deleted = queue.sync { () -> Bool in
             var entries = loadIndexLocked()
             let recordFileURL = Self.recordFileURL(directory: recordsDirectory, id: id)
             let indexHit = entries.contains { $0.summary.id == id }
@@ -233,31 +260,39 @@ final class WatchRecordManager {
             writeIndexLocked(entries)
             return true
         }
+        if deleted {
+            recordDeletionHandler?([id])
+        }
+        return deleted
     }
 
     @discardableResult
     func clearAllRecords() -> Bool {
-        queue.sync {
+        let cleared = queue.sync { () -> Set<String>? in
+            let ids = Set(loadIndexLocked().map { $0.summary.id })
             do {
-                let items = (try? FileManager.default.contentsOfDirectory(
+                let items = try FileManager.default.contentsOfDirectory(
                     at: recordsDirectory,
                     includingPropertiesForKeys: nil
-                )) ?? []
+                )
                 for item in items {
                     try FileManager.default.removeItem(at: item)
                 }
                 cachedIndex = []
                 cachedRecords = []
-                return true
+                return ids
             } catch {
                 #if DEBUG
                 print("[WatchRecordManager] Failed to clear records: \(error)")
                 #endif
                 cachedIndex = nil
                 cachedRecords = nil
-                return false
+                return nil
             }
         }
+        guard let cleared else { return false }
+        recordDeletionHandler?(cleared)
+        return true
     }
 
     // MARK: - Index + single-record files
@@ -286,14 +321,14 @@ final class WatchRecordManager {
         WatchRecordFileIdentity(url: Self.recordFileURL(directory: recordsDirectory, id: id))
     }
 
-    private func saveRecordLocked(_ record: WatchScoreboardRecord) -> Bool {
+    private func saveRecordLocked(_ record: WatchScoreboardRecord, syncState: WatchRecordSyncState?) -> Bool {
         var entries = loadIndexLocked()
-        guard writeRecordFileLocked(record, syncState: nil) else { return false }
+        guard writeRecordFileLocked(record, syncState: syncState) else { return false }
         cachedRecords = nil
         entries.removeAll { $0.summary.id == record.id }
         entries.append(WatchRecordIndexEntry(
             summary: WatchScoreboardRecordSummary(from: record),
-            syncState: nil,
+            syncState: syncState,
             fileIdentity: fileIdentity(for: record.id)
         ))
         entries.sort(by: Self.newestFirst)

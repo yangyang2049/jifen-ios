@@ -22,6 +22,7 @@ extension WatchLinkService {
             pendingWatchRecords.append(payload)
         }
         persistPendingWatchRecords()
+        scheduleRecordRetry()
         deliverStandaloneRecord(payload)
         flushPendingWatchRecords()
     }
@@ -30,23 +31,56 @@ extension WatchLinkService {
     /// 以手机 clearPendingWatchRecords 业务 ACK 为唯一出队依据。
     /// 独立开局可能从未握手：文件能力来自配对传输层（首发协议配对即同版本），
     /// 不依赖活跃比赛。常规保存、激活重试与手机拉取共用该口径。
+    func retryStandaloneRecords() {
+        guard !pendingWatchRecords.isEmpty else { return }
+        scheduleRecordRetry()
+        guard transport.status.isActivated else { return }
+        respondToCatchUpRequest()
+    }
+
+    // While watchOS gives us runtime, retry unacknowledged records with bounded backoff.
+    // Activation and reconnect also retry immediately, independently of this task.
+    func scheduleRecordRetry() {
+        guard recordRetryTask == nil else { return }
+        recordRetryTask = Task { @MainActor [weak self] in
+            var delay: UInt64 = 30
+            while !Task.isCancelled {
+                do { try await Task.sleep(nanoseconds: delay * 1_000_000_000) }
+                catch { return }
+                guard let self, !Task.isCancelled else { return }
+                self.persistPendingWatchRecords()
+                self.retryStandaloneRecords()
+                delay = min(delay * 2, 900)
+            }
+        }
+    }
+
     func deliverStandaloneRecord(_ payload: WatchRecordTransferPayload) {
-        guard let data = try? JSONEncoder().encode(payload), !data.isEmpty else {
+        guard transport.status.isActivated else { return }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let data = try? encoder.encode(payload), !data.isEmpty else {
             lastLinkErrorMessage = "standalone record encode failed"
             return
         }
-        switch LinkFinishedRouting.chooseDurableChannel(
-            frameByteCount: data.count,
-            peerSupportsFileTransfer: transport.supportsFileTransfer
-        ) {
-        case .userInfo:
-            try? transport.transferWatchRecord(data)
-        case .file:
-            try? transport.transferFileData(data, metadata: [
-                WatchConnectivityTransport.transferFileKindKey: WatchTransferFileKind.watchRecord.rawValue
-            ])
-        case .hold:
-            break // 保留队列；重连后重试会再次选通道
+        do {
+            switch LinkFinishedRouting.chooseDurableChannel(
+                frameByteCount: data.count,
+                peerSupportsFileTransfer: transport.supportsFileTransfer
+            ) {
+            case .userInfo:
+                try transport.transferWatchRecord(data)
+            case .file:
+                try transport.transferFileData(data, metadata: [
+                    WatchConnectivityTransport.transferFileKindKey: WatchTransferFileKind.watchRecord.rawValue,
+                    WatchRecordTransferMetadata.recordIDKey: payload.id
+                ])
+            case .hold:
+                break // 保留队列；重连后重试会再次选通道
+            }
+        } catch {
+            // The persisted outbox remains authoritative until phone ingest ACK.
+            lastLinkErrorMessage = error.localizedDescription
         }
     }
 
@@ -74,7 +108,19 @@ extension WatchLinkService {
         #if DEBUG
         print("[WatchLink] pushed \(datas.count) pending records to phone (awaiting confirm)")
         #endif
+        guard !datas.isEmpty else { return }
         transport.sendPendingWatchRecords(datas)
+    }
+
+    /// User deleted specific records on the Watch: drop their unsent payloads
+    /// so retries cannot resurrect deleted records on the phone.
+    func discardPendingWatchRecords(ids: Set<String>) {
+        guard !ids.isEmpty, !pendingWatchRecords.isEmpty else { return }
+        let before = pendingWatchRecords.count
+        pendingWatchRecords.removeAll { ids.contains($0.id) }
+        guard pendingWatchRecords.count != before else { return }
+        stopRecordRetryIfEmpty()
+        persistPendingWatchRecords()
     }
 
     func persistPendingWatchRecords() {

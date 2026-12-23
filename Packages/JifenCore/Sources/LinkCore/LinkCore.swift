@@ -1371,6 +1371,47 @@ public enum WatchConnectivityTransportError: Error, Equatable, Sendable {
     case payloadUnsupportedTypes
 }
 
+/// Shared metadata keys for standalone watch-record file transfers.
+public enum WatchRecordTransferMetadata {
+    /// Identifies the watch record a file transfer belongs to so retries can be
+    /// de-duplicated without relying on the staging file's random URL.
+    public static let recordIDKey = "jifen.record.id"
+}
+
+/// Pure identity rules for suppressing duplicate transfers that are still
+/// outstanding in `WCSession`. Kept outside the WatchConnectivity guard so the
+/// rules are directly testable on macOS.
+public enum WatchRecordTransferDedupe {
+    public struct OutstandingFile: Equatable, Sendable {
+        public let recordID: String?
+        public let data: Data?
+
+        public init(recordID: String?, data: Data?) {
+            self.recordID = recordID
+            self.data = data
+        }
+    }
+
+    public static func containsUserInfo(
+        data: Data,
+        transfers: [[String: Any]],
+        key: String
+    ) -> Bool {
+        transfers.contains { ($0[key] as? Data) == data }
+    }
+
+    /// A file transfer only suppresses a retry when both the record identity
+    /// and the exact payload bytes match. Re-saving the same record with newer
+    /// content must not be swallowed by an older outstanding transfer.
+    public static func containsFile(
+        recordID: String,
+        data: Data,
+        outstanding: [OutstandingFile]
+    ) -> Bool {
+        outstanding.contains { $0.recordID == recordID && $0.data == data }
+    }
+}
+
 #if canImport(WatchConnectivity)
 
 public struct WatchConnectivityStatus: Equatable, Sendable {
@@ -1780,6 +1821,11 @@ public final class WatchConnectivityTransport: NSObject, @unchecked Sendable, Wa
             throw WatchConnectivityTransportError.sessionNotActivated
         }
         try Self.ensureUserInfoPayloadFits(key: Self.watchRecordUserInfoKey, data: data)
+        guard !WatchRecordTransferDedupe.containsUserInfo(
+            data: data,
+            transfers: session.outstandingUserInfoTransfers.map(\.userInfo),
+            key: Self.watchRecordUserInfoKey
+        ) else { return }
         session.transferUserInfo([Self.watchRecordUserInfoKey: data])
     }
 
@@ -1792,6 +1838,23 @@ public final class WatchConnectivityTransport: NSObject, @unchecked Sendable, Wa
         }
         guard !data.isEmpty else {
             throw WatchConnectivityTransportError.payloadTooLarge(0)
+        }
+        if let recordID = metadata[WatchRecordTransferMetadata.recordIDKey] as? String {
+            let matchingOutstanding = session.outstandingFileTransfers
+                .filter {
+                    ($0.file.metadata?[WatchRecordTransferMetadata.recordIDKey] as? String) == recordID
+                }
+                .map { transfer in
+                    WatchRecordTransferDedupe.OutstandingFile(
+                        recordID: recordID,
+                        data: try? Data(contentsOf: transfer.file.fileURL)
+                    )
+                }
+            guard !WatchRecordTransferDedupe.containsFile(
+                recordID: recordID,
+                data: data,
+                outstanding: matchingOutstanding
+            ) else { return }
         }
         let url = try LinkTemporaryTransferFile.makeURL()
         try data.write(to: url, options: .atomic)

@@ -1176,6 +1176,68 @@ final class WatchLinkServiceTests: XCTestCase {
         XCTAssertTrue(restored.intentSync.hasPendingOperations(for: handle))
     }
 
+    func testStandaloneLargeFileRetriesOnActivationWithoutReachability() async throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let transport = WatchLinkTestTransport()
+        transport.setReachable(false, activated: false)
+        let watch = makeService(directory: directory, transport: transport)
+        let payload = WatchRecordTransferPayload(
+            id: UUID().uuidString, kind: .sport(.tennis), source: .watchLocal,
+            startEpochMilliseconds: 1_000, endEpochMilliseconds: 2_000, durationSeconds: 1,
+            team1Name: "A", team2Name: "B", team1FinalScore: 1, team2FinalScore: 0,
+            projectConfiguration: ["padding": String(repeating: "x", count: 100_000)]
+        )
+        watch.transferFinishedRecord(payload)
+        XCTAssertTrue(transport.recordFiles.isEmpty)
+        transport.setReachable(false)
+        await waitFor { !transport.recordFiles.isEmpty }
+        let file = try XCTUnwrap(transport.recordFiles.first)
+        XCTAssertEqual(try JSONDecoder().decode(WatchRecordTransferPayload.self, from: file), payload)
+        XCTAssertTrue(transport.standaloneRecords.isEmpty)
+        watch.clearPendingWatchRecords(ids: ["other"])
+        XCTAssertEqual(watch.pendingWatchRecords, [payload])
+        watch.clearPendingWatchRecords(ids: [payload.id])
+        XCTAssertNil(watch.recordRetryTask)
+    }
+
+    func testStandaloneRecoversMissingOutboxAndRetriesFailedDelivery() async throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let records = WatchRecordManager(directoryURL: directory.appendingPathComponent("records"))
+        let prefs = WatchPreferences.shared
+        let previous = prefs.recordAutoSyncEnabled
+        defer { prefs.recordAutoSyncEnabled = previous }
+        prefs.recordAutoSyncEnabled = true
+        let payload = WatchRecordTransferPayload(
+            id: UUID().uuidString, kind: .sport(.tennis), source: .watchLocal,
+            startEpochMilliseconds: 1_000, endEpochMilliseconds: 2_000, durationSeconds: 1,
+            team1Name: "A", team2Name: "B", team1FinalScore: 1, team2FinalScore: 0
+        )
+        XCTAssertTrue(records.saveRecord(try XCTUnwrap(WatchScoreboardRecord(canonical: payload))))
+        records.invalidateCache()
+        XCTAssertEqual(records.syncState(for: payload.id), .pending)
+        XCTAssertTrue(records.missingTransfers(excluding: [payload.id]).isEmpty)
+        let transport = WatchLinkTestTransport()
+        transport.setReachable(false)
+        transport.failNextRecord()
+        let store = FileLinkDataStore(directoryURL: directory)
+        let watch = WatchLinkService(
+            transport: transport, contextStore: store, outboxStore: store, recoveryStore: records
+        )
+        XCTAssertEqual(watch.pendingWatchRecords, [payload])
+        XCTAssertTrue(transport.standaloneRecords.isEmpty)
+        XCTAssertNotNil(watch.lastLinkErrorMessage)
+        watch.retryStandaloneRecords()
+        XCTAssertEqual(transport.standaloneRecords.count, 1)
+        XCTAssertEqual(watch.pendingWatchRecords, [payload])
+        transport.deliverStandaloneRecordAcknowledgement([payload.id])
+        await waitFor { watch.pendingWatchRecords.isEmpty }
+        XCTAssertTrue(watch.pendingWatchRecords.isEmpty)
+        XCTAssertEqual(records.syncState(for: payload.id), .sent)
+        XCTAssertTrue(records.missingTransfers(excluding: []).isEmpty)
+    }
+
     func testStandaloneRecordTransferAndAcknowledgementDoNotRequireLinkedSession() async throws {
         let directory = makeResumeStoreDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -1200,10 +1262,139 @@ final class WatchLinkServiceTests: XCTestCase {
         transport.setReachable(false)
         let watch = makeService(directory: directory, transport: transport)
         XCTAssertEqual(watch.pendingWatchRecords, [payload])
+        XCTAssertEqual(transport.standaloneRecords.count, 1, "Restart must resubmit even while unreachable")
+        XCTAssertNotNil(watch.recordRetryTask)
         transport.deliverStandaloneRecordAcknowledgement([payload.id])
         await waitFor { watch.pendingWatchRecords.isEmpty }
         XCTAssertTrue(watch.pendingWatchRecords.isEmpty)
+        XCTAssertNil(watch.recordRetryTask)
         XCTAssertNil(watch.activeHandle)
+    }
+
+    func testStandaloneAcknowledgementForUnqueuedRecordDoesNotMarkSynced() async throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let records = WatchRecordManager(directoryURL: directory.appendingPathComponent("records"))
+        let store = FileLinkDataStore(directoryURL: directory)
+        let watch = WatchLinkService(
+            transport: WatchLinkTestTransport(), contextStore: store, outboxStore: store, recoveryStore: records
+        )
+        let payload = makeStandalonePayload()
+        XCTAssertTrue(records.saveRecord(try XCTUnwrap(WatchScoreboardRecord(canonical: payload)), transferToPhone: false))
+        XCTAssertNil(records.syncState(for: payload.id))
+
+        watch.clearPendingWatchRecords(ids: [payload.id])
+
+        XCTAssertTrue(watch.pendingWatchRecords.isEmpty)
+        XCTAssertNil(records.syncState(for: payload.id), "ACK for an unqueued record must not mark it sent")
+    }
+
+    func testDeletingPendingRecordDropsOutboxEntryAndCancelsRetry() async throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let prefs = WatchPreferences.shared
+        let previous = prefs.recordAutoSyncEnabled
+        defer { prefs.recordAutoSyncEnabled = previous }
+        prefs.recordAutoSyncEnabled = true
+        let records = WatchRecordManager(directoryURL: directory.appendingPathComponent("records"))
+        let store = FileLinkDataStore(directoryURL: directory)
+        let transport = WatchLinkTestTransport()
+        transport.setReachable(false)
+        let watch = WatchLinkService(
+            transport: transport, contextStore: store, outboxStore: store, recoveryStore: records
+        )
+        let payload = makeStandalonePayload()
+        XCTAssertTrue(records.saveRecord(try XCTUnwrap(WatchScoreboardRecord(canonical: payload))))
+        XCTAssertEqual(watch.pendingWatchRecords, [payload])
+        XCTAssertEqual(records.syncState(for: payload.id), .pending)
+        XCTAssertNotNil(watch.recordRetryTask)
+
+        XCTAssertTrue(records.deleteRecord(id: payload.id))
+        await waitFor { watch.pendingWatchRecords.isEmpty }
+
+        XCTAssertTrue(watch.pendingWatchRecords.isEmpty)
+        XCTAssertNil(watch.recordRetryTask)
+        XCTAssertNil(store.data(forKey: watch.pendingWatchRecordsKey))
+
+        let restarted = WatchLinkService(
+            transport: WatchLinkTestTransport(), contextStore: store, outboxStore: store, recoveryStore: records
+        )
+        XCTAssertTrue(restarted.pendingWatchRecords.isEmpty, "Deleted record must not be resurrected from the outbox")
+    }
+
+    func testClearingAllRecordsDropsPendingOutboxEntries() async throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let prefs = WatchPreferences.shared
+        let previous = prefs.recordAutoSyncEnabled
+        defer { prefs.recordAutoSyncEnabled = previous }
+        prefs.recordAutoSyncEnabled = true
+        let records = WatchRecordManager(directoryURL: directory.appendingPathComponent("records"))
+        let store = FileLinkDataStore(directoryURL: directory)
+        let transport = WatchLinkTestTransport()
+        transport.setReachable(false)
+        let watch = WatchLinkService(
+            transport: transport, contextStore: store, outboxStore: store, recoveryStore: records
+        )
+        let first = makeStandalonePayload()
+        let second = makeStandalonePayload()
+        for payload in [first, second] {
+            XCTAssertTrue(records.saveRecord(try XCTUnwrap(WatchScoreboardRecord(canonical: payload))))
+        }
+        XCTAssertEqual(Set(watch.pendingWatchRecords.map(\.id)), Set([first.id, second.id]))
+        XCTAssertNotNil(watch.recordRetryTask)
+
+        XCTAssertTrue(records.clearAllRecords())
+        await waitFor { watch.pendingWatchRecords.isEmpty }
+
+        XCTAssertTrue(watch.pendingWatchRecords.isEmpty)
+        XCTAssertNil(watch.recordRetryTask)
+        XCTAssertNil(store.data(forKey: watch.pendingWatchRecordsKey))
+    }
+
+    func testOutboxRecoveryDropsDeletedAndSentPayloadsButRecoversPending() async throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let prefs = WatchPreferences.shared
+        let previous = prefs.recordAutoSyncEnabled
+        defer { prefs.recordAutoSyncEnabled = previous }
+        prefs.recordAutoSyncEnabled = true
+        let records = WatchRecordManager(directoryURL: directory.appendingPathComponent("records"))
+        let pending = makeStandalonePayload()
+        let sent = makeStandalonePayload()
+        let deleted = makeStandalonePayload()
+        for payload in [pending, sent, deleted] {
+            XCTAssertTrue(records.saveRecord(try XCTUnwrap(WatchScoreboardRecord(canonical: payload))))
+        }
+        records.markSynced(ids: [sent.id])
+        XCTAssertTrue(records.deleteRecord(id: deleted.id))
+
+        let store = FileLinkDataStore(directoryURL: directory)
+        try store.setOrThrow(
+            try JSONEncoder().encode([sent, deleted, makeStandalonePayload(id: pending.id, padding: 128)]),
+            forKey: "watch_pending_record_transfers_v1"
+        )
+        let transport = WatchLinkTestTransport()
+        transport.setReachable(false)
+        let watch = WatchLinkService(
+            transport: transport, contextStore: store, outboxStore: store, recoveryStore: records
+        )
+
+        XCTAssertEqual(watch.pendingWatchRecords, [pending])
+        XCTAssertEqual(records.syncState(for: pending.id), .pending)
+        let persisted = try XCTUnwrap(store.data(forKey: "watch_pending_record_transfers_v1"))
+        XCTAssertEqual(try JSONDecoder().decode([WatchRecordTransferPayload].self, from: persisted), [pending])
+    }
+
+    private func makeStandalonePayload(
+        id: String = UUID().uuidString, padding: Int = 0
+    ) -> WatchRecordTransferPayload {
+        WatchRecordTransferPayload(
+            id: id, kind: .sport(.tennis), source: .watchLocal,
+            startEpochMilliseconds: 1_000, endEpochMilliseconds: 2_000, durationSeconds: 1,
+            team1Name: "A", team2Name: "B", team1FinalScore: 1, team2FinalScore: 0,
+            projectConfiguration: padding > 0 ? ["padding": String(repeating: "x", count: padding)] : [:]
+        )
     }
 
     func testCheckpointRecoveryUndoPreventsDuplicateOfflineSubmit() async throws {
@@ -1484,6 +1675,11 @@ private final class WatchLinkTestTransport: @unchecked Sendable, WatchLinkTransp
     var receivedApplicationContext: [String: Any] { lock.withLock { storedContext } }
     var isReachable: Bool { status.isReachable }
     var realtimeMessages: [Data] { lock.withLock { realtime } }
+    var recordFiles: [Data] {
+        lock.withLock {
+            files.filter { $0.metadata[WatchRecordTransferMetadata.recordIDKey] != nil }.map(\.data)
+        }
+    }
     var standaloneRecords: [Data] { lock.withLock { records } }
 
     var onReceive: (@Sendable (Data) -> Void)?
@@ -1499,15 +1695,15 @@ private final class WatchLinkTestTransport: @unchecked Sendable, WatchLinkTransp
     var onReceivedFile: (@Sendable (Data, [String: Any]) -> Void)?
     let supportsFileTransfer = true
 
-    private static func status(reachable: Bool) -> WatchConnectivityStatus {
+    private static func status(reachable: Bool, activated: Bool = true) -> WatchConnectivityStatus {
         WatchConnectivityStatus(
-            isSupported: true, isActivated: true, isPaired: true,
+            isSupported: true, isActivated: activated, isPaired: true,
             isWatchAppInstalled: true, isReachable: reachable
         )
     }
 
-    func setReachable(_ reachable: Bool) {
-        let next = Self.status(reachable: reachable)
+    func setReachable(_ reachable: Bool, activated: Bool = true) {
+        let next = Self.status(reachable: reachable, activated: activated)
         lock.withLock { storedStatus = next }
         onStatusChange?(next)
     }
@@ -1567,8 +1763,17 @@ private final class WatchLinkTestTransport: @unchecked Sendable, WatchLinkTransp
         lock.withLock { storedContext.merge(context) { _, latest in latest } }
     }
 
+    private var failRecordOnce = false
+    func failNextRecord() { lock.withLock { failRecordOnce = true } }
+
     func transferWatchRecord(_ data: Data) throws {
-        lock.withLock { records.append(data) }
+        try lock.withLock {
+            if failRecordOnce {
+                failRecordOnce = false
+                throw WatchConnectivityTransportError.sessionNotActivated
+            }
+            records.append(data)
+        }
     }
 
     func transferFileData(_ data: Data, metadata: [String: Any]) throws {
