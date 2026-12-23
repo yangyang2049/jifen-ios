@@ -14,4 +14,11 @@ nonisolated enum OnboardingPurchaseFlowPolicy {
         guard entitlementActive else { return .completePaid }
         return .promptSignInLink
     }
+
+    /// 恢复购买后的去向：没有恢复出本机权益时留在方案页（返回 nil）；
+    /// 恢复成功后与购买成功共用同一决策，游客必须先提示登录绑定而不是“跳过”。
+    static func restoreOutcome(isAuthenticated: Bool, entitlementActive: Bool) -> Outcome? {
+        guard entitlementActive else { return nil }
+        return decide(isAuthenticated: isAuthenticated, entitlementActive: true)
+    }
 }

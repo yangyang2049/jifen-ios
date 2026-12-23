@@ -425,6 +425,7 @@ struct jifenApp: App {
         #if DEBUG
         PreferencesManager.shared.resetIPadOrientationPreferencesForUITestsIfRequested()
         #endif
+        FirstRunPolicy.prepare()
         AppReviewPrompt.recordLaunchIfAllowed()
         WeekendMembershipCampaign.recordLaunch()
         // v1 intentionally does NOT present the First Launch Legal Screen (code removed).
@@ -535,8 +536,10 @@ struct jifenApp: App {
     private var legalGatedContent: some View {
         // v1: the First Launch Legal Screen is intentionally not shown (see init).
         // Re-add the consent gate below if App Store review later requires it.
-        ContentView()
-            .requestsReviewOnEligibleLaunch(suppressed: watchLinkIntro.hasLaunchPriority)
+        FirstRunRoot {
+            ContentView()
+                .requestsReviewOnEligibleLaunch(suppressed: watchLinkIntro.hasLaunchPriority || FirstRunPolicy.finishedThisLaunch)
+        }
     }
 
     private func alertUnlessWatchLinkIntro(_ alert: Binding<Bool>) -> Binding<Bool> {

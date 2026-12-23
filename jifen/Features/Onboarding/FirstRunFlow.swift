@@ -1,82 +1,108 @@
+import LinkCore
 import SwiftUI
 
 struct FirstRunFlow: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var showBinding = false
+    @State private var showLogin = false
     @AppStorage(FirstRunPolicy.stateKey) private var launchState = ""
     @State private var step = 1
     @State private var picked: [GameType] = []
     @State private var saving = false
     @State private var saveError = false
-    @State private var benefitCount = 0
     @State private var entered = Date()
     private let games = FirstRunPolicy.catalog
 
+    @Environment(PhoneWatchLinkService.self) private var link
+    @Environment(SessionStore.self) private var session
+    @State private var match = PracticeMatch(.badminton)
+    @State private var history: [PracticeMatch] = []
+    private var game: GameType { picked.first ?? .badminton }
+
+    // Other catalogs still contain English placeholders for the four guest_purchase keys.
+    private var hasGuestCopy: Bool {
+        let language = Bundle.main.preferredLocalizations.first ?? "en"
+        return language == "en" || language.hasPrefix("zh")
+    }
+
+    private var watch: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-UITestFirstRunWatch") {
+            return AppFeatureFlags.isWatchLinkSupportedProject(game)
+        }
+        #endif
+        let status = link.connectivityStatus
+        return AppFeatureFlags.watchLinkEntryEnabled && AppFeatureFlags.isWatchLinkSupportedOnCurrentDevice
+            && AppFeatureFlags.isWatchLinkSupportedProject(game)
+            && status.isActivated && status.isPaired
+    }
+
     var body: some View {
         NavigationStack {
-            VStack(spacing: 14) {
-                HStack {
+            if step == 3 {
+                MembershipView(onVerifiedPurchase: purchased, onClose: { finish("skip") },
+                               onboardingBoard: PracticeDevices(match: match, game: game, watch: watch),
+                               onBack: { move(2, "back") })
+            } else {
+                VStack(spacing: 10) {
+                    HStack {
+                        Button {
+                            VibrationManager.shared.vibrateLight()
+                            move(1, "back")
+                        } label: {
+                            Image(systemName: "chevron.backward").frame(width: 52, height: 44)
+                        }.opacity(step == 1 ? 0 : 1).disabled(step == 1).accessibilityLabel(Text("back"))
+                        Spacer()
+                        FirstRunProgress(step: step)
+                        Spacer()
+                        Button("onboarding_skip") {
+                            VibrationManager.shared.vibrateLight()
+                            finish("skip")
+                        }.frame(minWidth: 52, minHeight: 44).accessibilityIdentifier("onboarding_skip")
+                    }
+                    ScrollView {
+                        if step == 1 { picker }
+                        else {
+                            FirstRunPractice(game: game, match: $match, history: $history, watch: watch,
+                                             installed: link.connectivityStatus.isWatchAppInstalled)
+                        }
+                    }.id(step)
                     Button {
                         VibrationManager.shared.vibrateLight()
-                        move(step - 1, "back")
+                        if step == 2 && session.isVIP { finish("member") }
+                        else { move(step + 1, "continue") }
                     } label: {
-                        Image(systemName: "chevron.backward").frame(width: 42, height: 44)
-                    }.opacity(step > 1 ? 1 : 0).disabled(step == 1).accessibilityLabel(Text("back"))
-                    HStack(spacing: 4) {
-                        ForEach(1...4, id: \.self) { segment in
-                            Capsule().fill(segment <= step ? Theme.accentColor : Color.secondary.opacity(0.2))
-                                .frame(maxWidth: 34, maxHeight: 4)
-                        }
-                    }.accessibilityHidden(true)
-                    Spacer()
-                    Button("onboarding_skip") {
-                        VibrationManager.shared.vibrateLight()
-                        finish("skip")
-                    }
-                        .accessibilityIdentifier("onboarding_skip")
+                        Text("continue").font(.headline).foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .background(Theme.accentColor, in: RoundedRectangle(cornerRadius: 14))
+                    }.buttonStyle(.plain).disabled(picked.isEmpty).opacity(picked.isEmpty ? 0.45 : 1)
+                        .accessibilityIdentifier("onboarding_continue")
                 }
-                ScrollView {
-                    VStack(spacing: 20) {
-                        switch step {
-                        case 1: welcome
-                        case 2: picker
-                        case 3: FirstRunPractice(game: picked.first ?? .badminton)
-                        default: ready
-                        }
-                    }.frame(maxWidth: .infinity).padding(.vertical, Theme.padding)
+                .padding(.horizontal, 20).padding(.bottom, Theme.sm).frame(maxWidth: 600)
+                .frame(maxWidth: .infinity).background(Theme.backgroundColor)
+                .onChange(of: game) { _, newGame in
+                    match = PracticeMatch(newGame)
+                    history = []
                 }
-                Button {
-                    VibrationManager.shared.vibrateLight()
-                    if step < 4 { move(step + 1, "continue") }
-                    else { finish("free_home") }
-                } label: {
-                    Text(step == 1 ? "start" : step == 4 ? "tab_home" : "continue")
-                        .font(.headline).frame(maxWidth: .infinity, minHeight: 50)
-                        .foregroundStyle(.white)
-                        .background(Theme.accentColor, in: RoundedRectangle(cornerRadius: 14))
-                }.buttonStyle(.plain).disabled(step == 2 && picked.isEmpty)
-                    .opacity(step == 2 && picked.isEmpty ? 0.45 : 1)
-                    .accessibilityIdentifier("onboarding_continue")
             }
-            .padding(.horizontal, 20).padding(.bottom, Theme.sm).frame(maxWidth: 600)
-            .frame(maxWidth: .infinity).background(Theme.backgroundColor)
         }
         .disabled(saving)
-        .task { track("view") }
+        .task {
+            track("view")
+            await StoreKitPurchaseManager.shared.refreshLocalEntitlement()
+        }
+        .alert(Text(LocalizedStringKey(hasGuestCopy ? "guest_purchase_success" : "membership_title")), isPresented: $showBinding) {
+            Button(hasGuestCopy ? "guest_purchase_bind" : "account_login_title") { showLogin = true }
+            Button(hasGuestCopy ? "guest_purchase_later" : "continue", role: .cancel) { finish("paid") }
+        } message: { Text(LocalizedStringKey(hasGuestCopy ? "guest_purchase_success_message" : "membership_purchase_success_signed_out")) }
+        .sheet(isPresented: $showLogin, onDismiss: { finish("paid") }) { AccountLoginSheet() }
         .alert(Text("scoreboard_save_failed"), isPresented: $saveError) { Button("confirm") {} }
     }
 
-    private var welcome: some View {
-        VStack(spacing: 22) {
-            Image("AppLogo").resizable().scaledToFit().frame(width: 88, height: 88)
-                .clipShape(RoundedRectangle(cornerRadius: 22))
-            Text("app_name").font(.largeTitle.bold())
-            Text("onboarding_intro").foregroundStyle(.secondary).multilineTextAlignment(.center)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96))], spacing: 12) {
-                ForEach(Array(games.prefix(12)), id: \.self) { game in
-                    VStack(spacing: 6) { AppCatalogIcon(gameType: game, size: 32); Text(game.displayName).font(.caption) }
-                        .frame(maxWidth: .infinity, minHeight: 58)
-                }
-            }
+    private func purchased() {
+        switch OnboardingPurchaseFlowPolicy.decide(isAuthenticated: session.isAuthenticated,
+                                                   entitlementActive: StoreKitPurchaseManager.shared.hasLocalEntitlement) {
+        case .completePaid: finish("paid")
+        case .promptSignInLink: showBinding = true
         }
     }
 
@@ -84,7 +110,7 @@ struct FirstRunFlow: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("onboarding_pick").font(.title.bold())
             Text("onboarding_quick_picks").font(.subheadline).foregroundStyle(.secondary)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100))], spacing: 10) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 92))], spacing: 10) {
                 ForEach(games, id: \.self) { game in
                     let index = picked.firstIndex(of: game)
                     Button {
@@ -93,10 +119,10 @@ struct FirstRunFlow: View {
                         track(index == nil ? "sport_select" : "sport_remove", game: game)
                     } label: {
                         VStack(spacing: 6) {
-                            AppCatalogIcon(gameType: game, size: 30)
+                            AppCatalogIcon(gameType: game, size: 46)
                             Text(game.displayName).font(.footnote.weight(.medium)).lineLimit(2)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 66)
+                        .frame(maxWidth: .infinity, minHeight: 92)
                         .background(index == nil ? Color.secondary.opacity(0.08) : Theme.accentColor.opacity(0.15),
                                     in: RoundedRectangle(cornerRadius: 12))
                         .overlay(alignment: .topTrailing) {
@@ -105,31 +131,6 @@ struct FirstRunFlow: View {
                     }.buttonStyle(.plain).accessibilityAddTraits(index == nil ? [] : .isSelected)
                         .accessibilityIdentifier("onboarding_sport_" + game.rawValue)
                 }
-            }
-        }
-    }
-
-    private let benefits = [("tv", "display_connection_tab_cast"), ("person.2", "co_score_home_entry"),
-                            ("chart.bar", "vip_feature_stats"), ("eye.slash", "vip_feature_no_ads"),
-                            ("paintpalette", "vip_feature_themes"), ("icloud", "vip_feature_cloud")]
-    private var ready: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("onboarding_ready").font(.title.bold())
-            Text(picked.map(\.displayName).joined(separator: " · ")).foregroundStyle(.secondary)
-            ForEach(benefits.indices, id: \.self) { index in
-                Label(LocalizedStringKey(benefits[index].1), systemImage: benefits[index].0)
-                    .font(.headline).padding().frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
-                    .opacity(index < benefitCount ? 1 : 0).offset(y: index < benefitCount ? 0 : 12)
-            }
-        }
-        .task {
-            if reduceMotion { benefitCount = benefits.count; return }
-            benefitCount = 0
-            for index in benefits.indices {
-                if index > 0 { try? await Task.sleep(for: .milliseconds(140)) }
-                guard !Task.isCancelled else { return }
-                withAnimation(.easeOut(duration: 0.35)) { benefitCount = index + 1 }
             }
         }
     }
@@ -163,8 +164,21 @@ struct FirstRunFlow: View {
                     defaults.set(picked.map(\.rawValue), forKey: FirstRunPolicy.sportsKey)
                 }
                 track(reason)
+                FirstRunPolicy.finishedThisLaunch = true
                 launchState = "completed"
             } catch { saving = false; saveError = true }
         }
+    }
+}
+
+struct FirstRunProgress: View {
+    let step: Int
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(1...3, id: \.self) { n in
+                Capsule().fill(n <= step ? Theme.accentColor : Color.secondary.opacity(0.2))
+                    .frame(width: 23, height: 4)
+            }
+        }.accessibilityHidden(true)
     }
 }

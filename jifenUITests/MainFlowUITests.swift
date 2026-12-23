@@ -4304,10 +4304,44 @@ final class WebViewResilienceUITests: XCTestCase {
 
 @MainActor
 final class FirstRunScoreboardUITests: XCTestCase {
-    func testCleanInstallBypassesOnboardingToHome() {
+    func testWatchPracticeKeepsPhoneAndWatchInSync() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestFirstRun", "-UITestFirstRunWatch", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let sport = app.buttons["onboarding_sport_badminton"]
+        XCTAssertTrue(sport.waitForExistence(timeout: 15))
+        sport.tap()
+        app.buttons["onboarding_continue"].tap()
+        let watch = app.buttons["onboarding_watch_side_0"]
+        let phone = app.buttons["onboarding_demo_side_0"]
+        XCTAssertTrue(watch.waitForExistence(timeout: 5))
+        let initial = phone.label
+        watch.tap()
+        XCTAssertNotEqual(initial, phone.label)
+        XCTAssertEqual(phone.label, watch.label)
+        app.buttons["onboarding_skip"].tap()
+        XCTAssertTrue(app.buttons["home_quick_start_primary"].waitForExistence(timeout: 12))
+    }
+
+    func testFirstRunPracticeUndoAndSkipToHome() {
         let app = XCUIApplication()
         app.launchArguments = ["-UITestFirstRun", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
+        let sport = app.buttons["onboarding_sport_badminton"]
+        XCTAssertTrue(sport.waitForExistence(timeout: 15))
+        sport.tap()
+        app.buttons["onboarding_continue"].tap()
+        let panel = app.buttons["onboarding_demo_side_0"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        let original = panel.label
+        panel.tap()
+        XCTAssertNotEqual(panel.label, original)
+        app.buttons["onboarding_demo_undo"].tap()
+        XCTAssertEqual(panel.label, original)
+        app.buttons["onboarding_continue"].tap()
+        let skip = app.buttons["onboarding_continue_free"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        skip.tap()
         XCTAssertTrue(app.buttons["home_quick_start_primary"].waitForExistence(timeout: 12))
         XCTAssertFalse(app.buttons["onboarding_continue"].exists)
         XCTAssertFalse(app.buttons["onboarding_skip"].exists)

@@ -94,8 +94,10 @@ struct NewYearMembershipLabel: View {
 
 struct MembershipView: View {
     var onVerifiedPurchase: (() -> Void)? = nil
-    /// 新手引导方案页的关闭入口；传入后在导航栏右上角固定显示“关闭”，无需等待即可退出。
+    /// 新手引导方案页的关闭入口；传入后在导航栏右上角固定显示“跳过”，无需等待即可退出。
     var onClose: (() -> Void)? = nil
+    var onboardingBoard: PracticeDevices? = nil
+    var onBack: (() -> Void)? = nil
     @Environment(SessionStore.self) private var session
     @State private var manager = StoreKitPurchaseManager.shared
     @State private var acceptedTerms = false
@@ -108,11 +110,15 @@ struct MembershipView: View {
     @State private var communityPromptAfterPurchase = false
     @State private var agreementPage: MembershipAgreementPage?
     @State private var receipt: LifetimeOverlayRequest?
+    @State private var restoringOnboarding = false
 
     var body: some View {
         GeometryReader { viewport in
             // Measure before the purchase inset so loading products cannot toggle the logo.
-            membershipScrollContent(showLogo: viewport.size.height >= 700)
+            if let onboardingBoard {
+                onboardingContent(onboardingBoard)
+            } else {
+                membershipScrollContent(showLogo: viewport.size.height >= 700)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     // 商品读取完成后再显示开通栏，避免 Loading 期间出现不可用的购买按钮。
                     if !isVIP && !manager.products.isEmpty {
@@ -125,12 +131,24 @@ struct MembershipView: View {
                         }
                     }
                 }
+            }
         }
         .background(Theme.backgroundColor.ignoresSafeArea())
-        .navigationTitle((showsLifetimePanel ? NSLocalizedString("lifetime_member_center_title", value: "会员中心", comment: "") : NSLocalizedString("membership_title", value: "会员", comment: "")))
+        .navigationTitle(onboardingBoard != nil ? "" : (showsLifetimePanel ? NSLocalizedString("lifetime_member_center_title", value: "会员中心", comment: "") : NSLocalizedString("membership_title", value: "会员", comment: "")))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if let onBack {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        VibrationManager.shared.vibrateLight()
+                        onBack()
+                    } label: { Image(systemName: "chevron.backward") }
+                    .accessibilityLabel(Text("back")).disabled(isPurchasing)
+                }
+                ToolbarItem(placement: .principal) { FirstRunProgress(step: 3) }
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
+                if onboardingBoard == nil {
                 Button {
                     manager.offerCodeRedemptionWillPresent()
                     showOfferCodeRedemption = true
@@ -140,9 +158,10 @@ struct MembershipView: View {
                 .disabled(isBusy)
                 .accessibilityIdentifier("membership_redeem_offer_code")
 
+                }
                 if let onClose {
-                    Button(action: onClose) {
-                        Text(NSLocalizedString("close", value: "关闭", comment: ""))
+                    Button { VibrationManager.shared.vibrateLight(); onClose() } label: {
+                        Text("onboarding_skip")
                             .fontWeight(.semibold)
                     }
                     .disabled(isPurchasing)
@@ -170,16 +189,111 @@ struct MembershipView: View {
         .sheet(isPresented: $showLoginSheet) {
             AccountLoginSheet()
         }
-        .fullScreenCover(item: $receipt) { item in
-            LifetimeOverlayContent(request: item, onClose: {
-                receipt = nil
-                item.onDone?()
-            })
+        .fullScreenCover(item: $receipt, onDismiss: finishSuccessfulPurchase) { item in
+            LifetimeOverlayContent(request: item, onClose: { receipt = nil })
         }
         .vipCommunityInvitation(active: !isBusy && !showLoginSheet && !showOfferCodeRedemption && agreementPage == nil,
                                 manualRequest: communityRequest,
                                 autoPrompt: communityPromptAfterPurchase,
                                 onAutoPromptHandled: { communityPromptAfterPurchase = false })
+    }
+
+    private func onboardingContent(_ board: PracticeDevices) -> some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                board
+                Text("vip_features_title").font(.title2.bold()).multilineTextAlignment(.center)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 12)], spacing: 10) {
+                    ForEach(Self.benefits, id: \.0) { key, _, _ in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Image(systemName: "checkmark").foregroundStyle(Theme.accentForeground)
+                            Text(LocalizedStringKey(key)).fixedSize(horizontal: false, vertical: true)
+                        }.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }.padding(.vertical, 4)
+                if !isVIP {
+                    if manager.products.isEmpty { storeStatus }
+                    ForEach(manager.products) { product in
+                        onboardingPlan(product)
+                    }
+                    if let offer = selectedProduct.flatMap({ NewYearLifetimeOffer.price(for: $0, storefront: manager.productStorefront) }) {
+                        Text(offer.remaining(at: Date(), locale: .current)).font(.caption).foregroundStyle(NewYearLifetimeOffer.red)
+                    }
+                    if let message = manager.message { Text(message).font(.footnote).foregroundStyle(messageColor) }
+                    if !manager.products.isEmpty {
+                        purchaseButton
+                        agreementRow
+                    }
+                    Button("membership_restore") {
+                        restoringOnboarding = true
+                    }.disabled(isBusy).font(.footnote).frame(minHeight: 44)
+                }
+            }.padding(.horizontal, 20).padding(.vertical, 8)
+                .frame(maxWidth: 520).frame(maxWidth: .infinity)
+        }
+        .task(id: restoringOnboarding) {
+            guard restoringOnboarding else { return }
+            defer { restoringOnboarding = false }
+            await manager.restorePurchases()
+            guard !Task.isCancelled, manager.state == .succeeded,
+                  OnboardingPurchaseFlowPolicy.restoreOutcome(
+                      isAuthenticated: session.isAuthenticated,
+                      entitlementActive: isVIP
+                  ) != nil else { return }
+            // 恢复出的权益与购买成功走同一条去向：游客先提示登录绑定，已登录直接完成引导。
+            onVerifiedPurchase?()
+        }
+        .onChange(of: isVIP, initial: true) { _, active in
+            if active && !restoringOnboarding && !isBusy && manager.state != .succeeded { onClose?() }
+        }
+    }
+
+    private func onboardingPlan(_ product: Product) -> some View {
+        let selected = selectedProduct?.id == product.id
+        let lifetime = product.id == StoreKitPurchaseManager.lifetimeProductID
+        let offer = NewYearLifetimeOffer.price(for: product, storefront: manager.productStorefront)
+        let accent = offer == nil ? Theme.accentColor : NewYearLifetimeOffer.red
+        let shape = RoundedRectangle(cornerRadius: 16)
+        return Button {
+            guard !selected else { return }
+            VibrationManager.shared.vibrateLight()
+            agreementHint = false
+            selectedProductID = product.id
+        } label: {
+            HStack(spacing: 9) {
+                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(selected ? accent : Theme.textSecondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: product.displayName).font(.subheadline.bold())
+                    Text(lifetime ? "vip_one_time_purchase" : "membership_monthly_subtitle")
+                        .font(.caption).foregroundStyle(Theme.textSecondary)
+                }.fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 2) {
+                    if let offer {
+                        Text(verbatim: offer.regular).font(.caption).strikethrough().foregroundStyle(Theme.textSecondary)
+                    }
+                    Text(verbatim: product.displayPrice).font(.title3.bold())
+                        .foregroundStyle(offer == nil ? Theme.textPrimary : NewYearLifetimeOffer.red)
+                }.lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
+            }
+            .multilineTextAlignment(.leading).foregroundStyle(Theme.textPrimary)
+            .padding(.horizontal, 12).padding(.bottom, 10).padding(.top, lifetime ? 21 : 10)
+            .background(selected ? accent.opacity(0.08) : Theme.appCardBackground, in: shape)
+            .overlay(shape.strokeBorder(selected ? accent : Theme.divider, lineWidth: selected ? 2 : 1))
+            .overlay(alignment: .topTrailing) {
+                if lifetime {
+                    HStack(spacing: 4) {
+                        if offer != nil { Text("new_year_offer") }
+                        Text("membership_recommended_badge")
+                    }.font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.65)
+                        .padding(.horizontal, 10).frame(height: 19).foregroundStyle(.white)
+                        .background(accent, in: Capsule())
+                }
+            }
+        }.buttonStyle(.plain).disabled(isBusy)
+            .accessibilityIdentifier("membership_plan_\(product.id)")
+            .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func membershipScrollContent(showLogo: Bool) -> some View {
@@ -716,7 +830,11 @@ struct MembershipView: View {
                     if let product = selectedProduct, let price = NewYearLifetimeOffer.price(for: product, storefront: manager.productStorefront) {
                         Text(verbatim: price.buyLabel).minimumScaleFactor(0.75)
                     } else {
-                        Text(NSLocalizedString("vip_buy_now", value: "立即开通", comment: ""))
+                        if onboardingBoard != nil, let product = selectedProduct {
+                            Text(verbatim: product.displayName + " · " + product.displayPrice).minimumScaleFactor(0.65)
+                        } else {
+                            Text(NSLocalizedString("vip_buy_now", value: "立即开通", comment: ""))
+                        }
                     }
                 }
             }
@@ -890,10 +1008,7 @@ struct MembershipView: View {
                 )
                 let source = onVerifiedPurchase != nil ? "guide_checkout" : "vip_checkout"
                 receipt = LifetimeOverlayRequest(source: source, offer: offer, code: membershipCode,
-                                                 quotedPrice: displayedPrice, quotedRegular: campaignQuote?.regular,
-                                                 onDone: {
-                    finishSuccessfulPurchase()
-                })
+                                                 quotedPrice: displayedPrice, quotedRegular: campaignQuote?.regular)
                 return
             }
             finishSuccessfulPurchase()

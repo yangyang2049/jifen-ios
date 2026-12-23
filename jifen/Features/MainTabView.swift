@@ -165,7 +165,7 @@ struct MainTabView: View {
     }
 
     private var allowsWeekendMembershipPresentation: Bool {
-        selectedTab == 0 && selectedGame == nil && watchLinkService?.activeSessionId == nil
+        !FirstRunPolicy.finishedThisLaunch && selectedTab == 0 && selectedGame == nil && watchLinkService?.activeSessionId == nil
             && !appSharePresentationActive
             && watchLinkIntro?.reservesLaunchPresentation != true
             && !session.presentsWechatUpgradePrompt && !previewsWechatBindingPrompt

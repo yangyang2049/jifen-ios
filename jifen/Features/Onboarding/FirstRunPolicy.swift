@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 
 enum FirstRunPolicy {
+    @MainActor static var finishedThisLaunch = false
     static let stateKey = "onboarding_v4_state"
     static let sportsKey = "onboarding_preferred_sports"
     static let welcomeKey = "onboarding_member_welcome"
@@ -23,13 +24,7 @@ enum FirstRunPolicy {
     }
 
     static var catalog: [GameType] {
-        let supported = Set(GameCatalog.newGameDialogGameTypes)
-        let chinese = (Bundle.main.preferredLocalizations.first ?? "en").hasPrefix("zh")
-        let games: [GameType] = [.badminton, .tennis, .pingpong, .pickleball, .basketball, .threeBasketball,
-            .football, .football5v5, .volleyball, .airVolleyball, .beachVolleyball, .billiards, .eightBall,
-            .snooker, .nineBall, .uno, .guandan, .doudizhu, .shengji, .squash, .padel, .softTennis,
-            .shuttlecock, .foosball, .boxing, .archery, .xiangqi, .go, .chess, .checkers]
-        return games.filter { supported.contains($0) && (chinese || ($0 != .shuttlecock && $0 != .airVolleyball)) }
+        GameCatalog.newGameDialogGameTypes
     }
 
     static func slots(for selected: [GameType], base: QuickStartConfig) -> [GameType] {
