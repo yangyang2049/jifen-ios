@@ -13,6 +13,7 @@ final class BasketballSessionStore {
 
     @ObservationIgnored private var machine: ScoreSessionMachine<BasketballMatchReducer>
     private let resumeRepository: ResumeSessionRepository
+    @ObservationIgnored private var clockEnabled = false
     private var clockTask: Task<Void, Never>?
     private var recordContext: ScoreSessionRecordContext
     @ObservationIgnored private var persistenceTask: Task<Void, Never>?
@@ -240,6 +241,7 @@ final class BasketballSessionStore {
         gameClockAnchor = checkpoint.state.gameRunning ? ContinuousClock.now : nil
         timeoutClockAnchor = checkpoint.state.timeoutActiveSide != nil ? ContinuousClock.now - Duration.milliseconds(remainder) : nil
         recordContext.presentationFlags[Self.clockStartedFlag] = checkpoint.clockStarted
+        updateClockTaskState()
     }
 
     func makeFreshMatchStore() -> BasketballSessionStore {
@@ -368,23 +370,46 @@ final class BasketballSessionStore {
         completion?(true)
     }
 
+    var needsLiveClockTick: Bool {
+        (state.timeoutActiveSide != nil && state.timeoutRemainingSeconds > 0)
+            || (state.gameRunning && !state.finished && !state.periodEnded)
+    }
+
+    var isClockLoopRunning: Bool { clockTask != nil }
+
     func startClock() {
-        guard clockTask == nil else { return }
+        clockEnabled = true
         synchronizeClockAnchors()
+        refreshClockFromAnchor(force: true)
+        updateClockTaskState()
+    }
+
+    func stopClock() {
+        clockEnabled = false
+        refreshClockFromAnchor()
+        clockTask?.cancel()
+        clockTask = nil
+    }
+
+    private func updateClockTaskState() {
+        guard clockEnabled, needsLiveClockTick else {
+            clockTask?.cancel()
+            clockTask = nil
+            return
+        }
+        guard clockTask == nil else { return }
         clockTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(50))
                 guard !Task.isCancelled else { return }
                 guard let self else { return }
                 self.refreshClockFromAnchor(force: false)
+                if !self.clockEnabled || !self.needsLiveClockTick {
+                    self.clockTask = nil
+                    return
+                }
             }
         }
-    }
-
-    func stopClock() {
-        refreshClockFromAnchor()
-        clockTask?.cancel()
-        clockTask = nil
     }
 
     /// A normal foul creates a dead ball in Android 3.1: both clocks stop,
@@ -491,6 +516,7 @@ final class BasketballSessionStore {
             timeoutClockAnchor = nil
             gameClockAnchor = state.gameRunning ? (gameClockAnchor ?? now) : nil
         }
+        updateClockTaskState()
     }
 
     private func synchronizeParticipants(for state: BasketballMatchState) {

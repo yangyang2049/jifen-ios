@@ -144,22 +144,76 @@ private struct ScoreboardMatchTimeDisplay: View {
 /// Single scoreboard launch route shared by Home, Scoreboard and record replay.
 private struct IPadForcedLandscapeSurface: ViewModifier {
     let isEnabled: Bool
+    let forcePortrait: Bool
 
     func body(content: Content) -> some View {
         GeometryReader { proxy in
-            let rotatesContent = isEnabled && proxy.size.height > proxy.size.width
+            let rotatesContent = (isEnabled && proxy.size.height > proxy.size.width)
+                || (forcePortrait && proxy.size.width > proxy.size.height)
             let contentSize = rotatesContent
                 ? CGSize(width: proxy.size.height, height: proxy.size.width)
                 : proxy.size
 
             content
                 .frame(width: contentSize.width, height: contentSize.height)
-                .rotationEffect(.degrees(rotatesContent ? 90 : 0))
+                .rotationEffect(.degrees(rotatesContent ? (forcePortrait ? -90 : 90) : 0))
                 .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("scoreboard_orientation_surface")
-                .accessibilityValue(rotatesContent ? "content_rotated_landscape" : "window_orientation")
+                .accessibilityValue(rotatesContent ? (forcePortrait ? "content_rotated_portrait" : "content_rotated_landscape") : "window_orientation")
         }
+    }
+}
+
+/// Validate the complete draft before mounting a writable board. A failed
+/// load must never create an empty board that can overwrite the same ID.
+enum ManualGameRestore {
+    case fresh, failed, singles
+    case douniu(ManualScoreboardResumeState, DouniuState)
+    case doubles(ManualScoreboardResumeState, PairMatch, Bool)
+    case trio(ManualScoreboardResumeState, ThreePoolResumeState)
+
+    static func load(_ game: GameType, id: String?) -> Self {
+        guard let id, game == .eightBall || game == .douniu else { return .fresh }
+        guard let key = ManualResumeSessionStore.sessionID(for: id) else { return .failed }
+        if let saved = ManualResumeSessionStore.load(recordID: id) {
+            guard saved.gameType == game, ManualResumeSessionStore.sessionID(for: saved.recordId) == key else { return .failed }
+            return resolve(saved)
+        }
+        if game == .eightBall, BilliardsSessionStore<EightBallReducer>.decodeResumeBundle(sessionId: key) != nil {
+            return .singles
+        }
+        return .failed
+    }
+
+    static func resolve(_ saved: ManualScoreboardResumeState) -> Self {
+        let scores = [saved.team1FinalScore, saved.team2FinalScore]
+        if saved.gameType == .douniu {
+            let nested = saved.extraData?["douniu"]?.value as? [String: Any]
+            let candidates = [DouniuRules.parseState(data: saved.stateSnapshot),
+                              DouniuRules.parseState(nested?["snapshot"] as? String)]
+            for var state in candidates.compactMap({ $0 }) {
+                guard !state.finished, state.id.isEmpty || state.id == saved.recordId,
+                      state.players.prefix(2).map(\.score) == scores,
+                      state.players.reduce(0, { $0 + $1.makes }) == saved.totalScoreChanges,
+                      (nested?["totalBalls"] as? Int ?? state.events.count) == state.events.count else { continue }
+                state.id = saved.recordId
+                return .douniu(saved, state)
+            }
+            return .failed
+        }
+        guard saved.gameType == .eightBall else { return .failed }
+        if let trio = ThreePoolResumeState.validated(saved) {
+            return .trio(saved, trio)
+        }
+        // The independent shot log can recover a stale serialized match.
+        for snapshot in [saved.stateSnapshot, nil] {
+            if let pair = PairDoublesRecordSupport.restoreFromResume(extraData: saved.extraData, stateSnapshot: snapshot),
+               !pair.match.done, pair.match.score == scores, pair.match.shots.count == saved.totalScoreChanges {
+                return .doubles(saved, pair.match, pair.flipped)
+            }
+        }
+        return .failed
     }
 }
 
@@ -180,6 +234,7 @@ struct ScoreboardLaunchView: View {
     @State private var usageHintCoordinator: ScoreboardUsageHintCoordinator?
     @State private var manuallyPresentedUsageHint = false
     @State private var iPadLandscapeHintIsPresented = false
+    @AppStorage("douniu.preferLandscape") private var douniuLandscape = false
     @State private var forceIPadLandscape: Bool
     @State private var iPadOrientationOwnerID = UUID()
     @State private var matchClockSession: ScoreboardMatchClockSession?
@@ -190,6 +245,7 @@ struct ScoreboardLaunchView: View {
     @State private var rallySetup: SportsSetupResult?
     /// 三人台球路由在首次进入时锁定：Setup 确认后 onSetupConsumed 会清空父级 setupResult，
     /// 若每次重绘都重新判定，会退回到双人抢局计分板。
+    @State private var restore: ManualGameRestore
     @State private var threePoolRouteEnabled: Bool
     /// 黑八 2V2 路由同样在首次进入时锁定，避免 onSetupConsumed 后回落到普通黑八。
     @State private var pairDoublesRouteEnabled: Bool
@@ -208,8 +264,9 @@ struct ScoreboardLaunchView: View {
         self.gameType = gameType
         self.setupResult = setupResult
         _rallySetup = State(initialValue: [.pingpong, .pickleball, .badminton].contains(gameType) ? setupResult : nil)
-        _threePoolRouteEnabled = State(initialValue: gameType == .eightBall && ThreePoolRouting.isThreePool(setupResult: setupResult, resumeSessionId: initialResumeSessionId))
-        _pairDoublesRouteEnabled = State(initialValue: gameType == .eightBall && PairDoublesRouting.isPair(setupResult: setupResult, resumeSessionId: initialResumeSessionId))
+        _restore = State(initialValue: ManualGameRestore.load(gameType, id: initialResumeSessionId))
+        _threePoolRouteEnabled = State(initialValue: gameType == .eightBall && ThreePoolRouting.isThreePool(setupResult: setupResult, resumeSessionId: nil))
+        _pairDoublesRouteEnabled = State(initialValue: gameType == .eightBall && PairDoublesRouting.isPair(setupResult: setupResult, resumeSessionId: nil))
         self.initialResumeSessionId = initialResumeSessionId
         self.exactScoreCoreGameType = exactScoreCoreGameType
         self.automaticallyShowsUsageHint = automaticallyShowsUsageHint
@@ -332,8 +389,8 @@ struct ScoreboardLaunchView: View {
                 ShotTrainingScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
             case .threeBasketball:
                 BasketballScoreboardView(onNavigationBack: onBack, initialSetup: threeBasketballSetup, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed)
-            case .douniu:
-                DouniuScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
+            case .douniu, .eightBall:
+                manualGameBoard
             case .football:
                 FootballScoreboardView(onNavigationBack: onBack, initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed)
             case .football5v5:
@@ -357,14 +414,6 @@ struct ScoreboardLaunchView: View {
                 BoxingScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
             case .billiards:
                 BilliardsScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
-            case .eightBall:
-                if pairDoublesRouteEnabled {
-                    PoolDoublesScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
-                } else if threePoolRouteEnabled {
-                    ThreePoolScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
-                } else {
-                    EightBallScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
-                }
             case .nineBall:
                 NineBallChaseScoreboardView(
                     initialSetup: setupResult,
@@ -456,7 +505,7 @@ struct ScoreboardLaunchView: View {
             }
         }
         .onAppear {
-            if Theme.usesPadLayout {
+            if Theme.usesPadLayout && gameType != .douniu {
                 OrientationLock.shared.beginScoreboardOrientation(
                     ownerID: iPadOrientationOwnerID,
                     orientation: forceIPadLandscape ? .landscape : nil
@@ -480,7 +529,7 @@ struct ScoreboardLaunchView: View {
         }
         .onDisappear {
             // Central fallback for scoreboards with custom chrome or game-over exits.
-            if Theme.usesPadLayout {
+            if Theme.usesPadLayout && gameType != .douniu {
                 OrientationLock.shared.endScoreboardOrientation(ownerID: iPadOrientationOwnerID)
             }
             LocalScoreboardSyncCoordinator.shared.unregisterGenericMatchClock(
@@ -491,8 +540,10 @@ struct ScoreboardLaunchView: View {
         // requests. Rotate and swap the scoreboard surface in a portrait window
         // so the user's explicit landscape preference remains effective there.
         .modifier(IPadForcedLandscapeSurface(
-            isEnabled: Theme.usesPadLayout && forceIPadLandscape
+            isEnabled: Theme.usesPadLayout && (gameType == .douniu ? douniuLandscape : forceIPadLandscape),
+            forcePortrait: Theme.usesPadLayout && gameType == .douniu && !douniuLandscape
         ))
+        .keepsScreenAwake(PreferencesManager.shared.keepScoreboardScreenOn)
         .appAnalyticsScreen(analyticsContext.screen)
     }
 
@@ -504,12 +555,38 @@ struct ScoreboardLaunchView: View {
         iPadLandscapeHintIsPresented || usageHintIsPresented
     }
 
+    @ViewBuilder private var manualGameBoard: some View {
+        switch restore {
+        case .failed:
+            VStack(spacing: 18) {
+                Text(String(format: NSLocalizedString("resume_load_failed_format", comment: ""), gameType.displayName))
+                    .multilineTextAlignment(.center)
+                Button(NSLocalizedString("retry", comment: "")) {
+                    restore = ManualGameRestore.load(gameType, id: initialResumeSessionId)
+                }.accessibilityIdentifier("manual_resume_retry")
+                Button(NSLocalizedString("back", comment: ""), action: onBack)
+            }.padding()
+        case .douniu,
+             .fresh where gameType == .douniu:
+            DouniuScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, restore: restore, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
+        case .doubles,
+             .fresh where pairDoublesRouteEnabled:
+            PoolDoublesScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, restore: restore, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
+        case .trio,
+             .fresh where threePoolRouteEnabled:
+            ThreePoolScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, restore: restore, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
+        default:
+            EightBallScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
+        }
+    }
+
     private func dismissUsageHint() {
         usageHintCoordinator?.dismissAndMarkShown()
         manuallyPresentedUsageHint = false
     }
 
     private func presentIPadLandscapeHintIfNeeded() {
+        guard gameType != .douniu else { return }
         let preferences = PreferencesManager.shared
         iPadLandscapeHintIsPresented = ScoreboardOrientationPolicy.shouldShowIPadLandscapeHint(
             usesPadLayout: Theme.usesPadLayout,

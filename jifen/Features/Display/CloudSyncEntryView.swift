@@ -651,10 +651,12 @@ struct CloudSyncScoreboardSharingEntry: View {
                     onForceSync: {
                         Task {
                             let connected = await session.controller?.ensureConnected() ?? false
-                            LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+                            let synced = connected
+                                ? await LocalScoreboardSyncCoordinator.shared.forceSyncCloudDisplay()
+                                : false
                             showToast(NSLocalizedString(
-                                connected ? "sync_force_sync_done" : "sync_start_failed",
-                                value: connected ? "已强制同步大屏" : "开始同步失败",
+                                synced ? "sync_force_sync_done" : "sync_start_failed",
+                                value: synced ? "已强制同步大屏" : "开始同步失败",
                                 comment: ""
                             ))
                         }

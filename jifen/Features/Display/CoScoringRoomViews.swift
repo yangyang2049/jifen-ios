@@ -1854,6 +1854,7 @@ struct CoScoringBoardView: View {
         .preferredColorScheme(.dark)
         .statusBarHidden(true)
         .lockOrientation(.landscape)
+        .keepsScreenAwake(PreferencesManager.shared.keepScoreboardScreenOn)
         .overlay(alignment: .bottomLeading) {
             if session.isActive {
                 Button(action: onExit) {

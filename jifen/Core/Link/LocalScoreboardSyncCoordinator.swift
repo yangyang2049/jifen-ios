@@ -112,13 +112,27 @@ final class LocalScoreboardSyncCoordinator: ObservableObject {
 
     @Published private(set) var displayState: LocalScoreboardDisplayState?
 
+    private struct CloudAttachAttemptKey: Equatable {
+        let controllerID: ObjectIdentifier
+        let ownerID: String
+        let gameType: String
+    }
+
     private var snapshotProvider: (() -> LocalScoreboardDisplayState)?
     private var revision: UInt64 = 0
     private var externalOwnerID: String?
     private var externalLeaseID: UInt64?
     private var genericMatchClockOwnerID: String?
     private var genericMatchClockProvider: (() -> ScoreboardDisplayClock?)?
-    private var cloudAttachTask: Task<Void, Never>?
+    private var cloudAttachTask: Task<Bool, Never>?
+    /// 记录最近一次自动云绑定的 (controller, ownerID, gameType)，防止失败写 errorMessage 后
+    /// 经由 objectWillChange 形成无界重发循环；显式重试、新会话或切页时重置。
+    private var attemptedCloudAttachKey: CloudAttachAttemptKey?
+    private var localPreviewConsumers: Set<UUID> = []
+    /// 独立跟踪外接屏 `.dedicated` 状态，避免在 `@Published` 的 willSet 回调里读到旧值。
+    private var externalDisplayDedicated = false
+    private var wasDisplayConsumerActive = false
+    private var consumerObservers = Set<AnyCancellable>()
 
     private static let genericMatchClockGameIDs: Set<String> = [
         "pingpong",
@@ -130,7 +144,125 @@ final class LocalScoreboardSyncCoordinator: ObservableObject {
         "simple_score"
     ]
 
-    private init() {}
+    /// 仅在存在外接屏、云端分享或本地样式预览消费者时才构建并派发投屏快照。
+    var hasActiveDisplayConsumer: Bool {
+        externalDisplayDedicated
+            || CloudSyncSession.shared.isSharingActive()
+            || !localPreviewConsumers.isEmpty
+    }
+
+    private init() {
+        externalDisplayDedicated = ExternalDisplayCoordinator.shared.status == .dedicated
+        wasDisplayConsumerActive = hasActiveDisplayConsumer
+        ExternalDisplayCoordinator.shared.$status
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] newStatus in
+                self?.handleExternalDisplayStatusChanged(newStatus)
+            }
+            .store(in: &consumerObservers)
+        CloudSyncSession.shared.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.reconcileDisplayConsumerState()
+            }
+            .store(in: &consumerObservers)
+    }
+
+    func beginLocalPreviewConsumer(id: UUID) {
+        let inserted = localPreviewConsumers.insert(id).inserted
+        if inserted || externalLeaseID == nil {
+            reconcileDisplayConsumerState()
+        }
+    }
+
+    func endLocalPreviewConsumer(id: UUID) {
+        guard localPreviewConsumers.remove(id) != nil else { return }
+        reconcileDisplayConsumerState()
+    }
+
+    private func handleExternalDisplayStatusChanged(_ newStatus: ExternalDisplayStatus) {
+        externalDisplayDedicated = (newStatus == .dedicated)
+        reconcileDisplayConsumerState()
+    }
+
+    /// 强制同步入口：
+    /// - 已处于 `.inGame`：沿用原逻辑直接推送一帧最新快照；
+    /// - 仍停留在 `.sharing`（例如中途开分享或此前绑定失败）：复用在途绑定或显式重试绑定，
+    ///   等绑定确认后再返回结果；绑定成功后由 `markInGame` 发唯一首帧，避免重复绑定或重复发首帧。
+    func forceSyncCloudDisplay() async -> Bool {
+        guard snapshotProvider != nil, let ownerID = externalOwnerID else { return true }
+        guard CloudSyncSession.shared.isSharingActive() else { return false }
+        if CloudSyncSession.shared.state?.phase == .inGame {
+            publishSnapshot()
+            return true
+        }
+        guard CloudSyncSession.shared.state?.phase == .sharing else { return false }
+        if let existingTask = cloudAttachTask {
+            return await existingTask.value
+        }
+        attemptedCloudAttachKey = nil
+        let gameType: String? = {
+            if let existing = displayState?.externalState?.gameType
+                ?? ScoreboardDisplayOutputs.shared.displayState?.gameType {
+                return existing
+            }
+            guard let compact = snapshotProvider?() else { return nil }
+            return decoratedExternalState(for: compact).gameType
+        }()
+        guard let gameType,
+              let task = attachCloudSyncIfSharing(gameType: gameType, ownerID: ownerID) else {
+            return false
+        }
+        return await task.value
+    }
+
+    private func reconcileDisplayConsumerState() {
+        let active = hasActiveDisplayConsumer
+        let becameActive = active && !wasDisplayConsumerActive
+        wasDisplayConsumerActive = active
+        if !CloudSyncSession.shared.isSharingActive() {
+            attemptedCloudAttachKey = nil
+        }
+        guard snapshotProvider != nil else { return }
+        if active {
+            if becameActive || externalLeaseID == nil {
+                publishSnapshot(syncInitialImmediately: externalLeaseID == nil)
+            }
+            // 中途开启云分享（或本地预览已开时再开启云分享）：若仍在 sharing 阶段则自动绑定一次。
+            if CloudSyncSession.shared.isSharingActive(),
+               CloudSyncSession.shared.state?.phase == .sharing,
+               cloudAttachTask == nil,
+               let ownerID = externalOwnerID,
+               let controller = CloudSyncSession.shared.controller {
+                let gameType = displayState?.externalState?.gameType
+                    ?? ScoreboardDisplayOutputs.shared.displayState?.gameType
+                if let gameType {
+                    let key = CloudAttachAttemptKey(
+                        controllerID: ObjectIdentifier(controller),
+                        ownerID: ownerID,
+                        gameType: gameType
+                    )
+                    if attemptedCloudAttachKey != key {
+                        attachCloudSyncIfSharing(gameType: gameType, ownerID: ownerID)
+                    }
+                }
+            }
+        } else {
+            cloudAttachTask?.cancel()
+            cloudAttachTask = nil
+            attemptedCloudAttachKey = nil
+            releaseExternalLease()
+            displayState = nil
+        }
+    }
+
+    private func releaseExternalLease() {
+        if let externalOwnerID, let externalLeaseID {
+            ScoreboardDisplayOutputs.shared.release(ownerID: externalOwnerID, leaseID: externalLeaseID)
+        }
+        externalLeaseID = nil
+    }
 
     func registerHost(
         snapshot: @escaping () -> LocalScoreboardDisplayState,
@@ -138,20 +270,24 @@ final class LocalScoreboardSyncCoordinator: ObservableObject {
     ) {
         cloudAttachTask?.cancel()
         cloudAttachTask = nil
-        if let externalOwnerID, let externalLeaseID {
-            ScoreboardDisplayOutputs.shared.release(ownerID: externalOwnerID, leaseID: externalLeaseID)
-        }
+        attemptedCloudAttachKey = nil
+        releaseExternalLease()
         snapshotProvider = snapshot
         // The callback stays in the source-compatible API because every
         // scoreboard already provides one. The offline release has no remote
         // controller transport, so intents are never delivered here.
         _ = handleIntent
         let ownerID = "local-scoreboard-\(UUID().uuidString)"
+        externalOwnerID = ownerID
+        wasDisplayConsumerActive = hasActiveDisplayConsumer
+        guard hasActiveDisplayConsumer else {
+            displayState = nil
+            return
+        }
         var initial = snapshot()
         initial.revision = revision
         let initialExternalState = decoratedExternalState(for: initial)
         initial.externalState = initialExternalState
-        externalOwnerID = ownerID
         externalLeaseID = ScoreboardDisplayOutputs.shared.bind(
             ownerID: ownerID,
             initial: initialExternalState
@@ -161,21 +297,35 @@ final class LocalScoreboardSyncCoordinator: ObservableObject {
     }
 
     /// 云同步分享中进入记分页：绑定项目并进入 IN_GAME（对齐安卓 ScoreboardDisplayEffects）。
-    private func attachCloudSyncIfSharing(gameType: String, ownerID: String) {
-        guard CloudSyncSession.shared.isSharingActive() else { return }
-        guard CloudSyncSession.shared.canAttach(gameType: gameType) else { return }
-        guard let controller = CloudSyncSession.shared.controller else { return }
-        cloudAttachTask = Task { @MainActor [weak self, weak controller] in
-            guard let self, let controller else { return }
-            guard await controller.updateMatchGameType(gameType, requestSnapshot: false) else { return }
+    @discardableResult
+    private func attachCloudSyncIfSharing(gameType: String, ownerID: String) -> Task<Bool, Never>? {
+        guard CloudSyncSession.shared.isSharingActive() else { return nil }
+        guard CloudSyncSession.shared.canAttach(gameType: gameType) else { return nil }
+        guard let controller = CloudSyncSession.shared.controller else { return nil }
+        attemptedCloudAttachKey = CloudAttachAttemptKey(
+            controllerID: ObjectIdentifier(controller),
+            ownerID: ownerID,
+            gameType: gameType
+        )
+        let task = Task<Bool, Never> { @MainActor [weak self, weak controller] in
+            guard let self, let controller else { return false }
+            defer {
+                if self.externalOwnerID == ownerID {
+                    self.cloudAttachTask = nil
+                }
+            }
+            guard await controller.updateMatchGameType(gameType, requestSnapshot: false) else { return false }
             guard !Task.isCancelled,
                   self.externalOwnerID == ownerID,
                   self.snapshotProvider != nil,
                   CloudSyncSession.shared.isSessionController(controller),
-                  CloudSyncSession.shared.canAttach(gameType: gameType) else { return }
+                  CloudSyncSession.shared.canAttach(gameType: gameType) else { return false }
             // markInGame requests exactly one fresh, fully decorated snapshot.
             CloudSyncSession.shared.markInGame(gameType: gameType)
+            return true
         }
+        cloudAttachTask = task
+        return task
     }
 
     /// Adds the launch-scoped, count-up match clock to supported generic
@@ -200,32 +350,42 @@ final class LocalScoreboardSyncCoordinator: ObservableObject {
     func unregisterHost() {
         cloudAttachTask?.cancel()
         cloudAttachTask = nil
+        attemptedCloudAttachKey = nil
         if CloudSyncSession.shared.state?.phase == .inGame {
             CloudSyncSession.shared.markSharing()
         }
-        if let externalOwnerID, let externalLeaseID {
-            ScoreboardDisplayOutputs.shared.release(ownerID: externalOwnerID, leaseID: externalLeaseID)
-        }
+        releaseExternalLease()
         externalOwnerID = nil
-        externalLeaseID = nil
         snapshotProvider = nil
         displayState = nil
     }
 
     func publishSnapshot() {
-        guard var state = snapshotProvider?() else { return }
+        publishSnapshot(syncInitialImmediately: false)
+    }
+
+    private func publishSnapshot(syncInitialImmediately: Bool) {
+        guard hasActiveDisplayConsumer, var state = snapshotProvider?() else { return }
         revision += 1
         state.revision = revision
         let externalState = decoratedExternalState(for: state)
         state.externalState = externalState
         displayState = state
-        if let externalOwnerID, let externalLeaseID {
-            ScoreboardDisplayOutputs.shared.publish(
-                ownerID: externalOwnerID,
-                leaseID: externalLeaseID,
-                state: externalState,
-                priority: state.finished ? .urgent : .normal
-            )
+        if let externalOwnerID {
+            if let externalLeaseID, !syncInitialImmediately {
+                ScoreboardDisplayOutputs.shared.publish(
+                    ownerID: externalOwnerID,
+                    leaseID: externalLeaseID,
+                    state: externalState,
+                    priority: state.finished ? .urgent : .normal
+                )
+            } else {
+                releaseExternalLease()
+                externalLeaseID = ScoreboardDisplayOutputs.shared.bind(
+                    ownerID: externalOwnerID,
+                    initial: externalState
+                )
+            }
         }
         // 云同步第二路分发（本地投屏与云端共用同一 DisplayState 组装）。
         CloudSyncSession.shared.publish(externalState)

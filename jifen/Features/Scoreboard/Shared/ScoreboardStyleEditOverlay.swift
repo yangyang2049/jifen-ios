@@ -220,6 +220,7 @@ struct ScoreboardStyleEditOverlayView: View {
     private var isLargeLayout: Bool { Theme.usesPadLayout }
 
     @ObservedObject private var displayOutputs = ScoreboardDisplayOutputs.shared
+    @State private var previewConsumerID = UUID()
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var photoLoadTask: Task<Void, Never>?
     @State private var imageBusy = false
@@ -338,6 +339,12 @@ struct ScoreboardStyleEditOverlayView: View {
         .accessibilityIdentifier("scoreboard_style_editor")
         .ignoresSafeArea(.all, edges: fullPreview ? .all : [])
         .preferredColorScheme(.dark)
+        .onAppear {
+            LocalScoreboardSyncCoordinator.shared.beginLocalPreviewConsumer(id: previewConsumerID)
+        }
+        .onDisappear {
+            LocalScoreboardSyncCoordinator.shared.endLocalPreviewConsumer(id: previewConsumerID)
+        }
         .task { recentColors = PreferencesManager.shared.scoreboardRecentStyleColors }
         .task(id: workbenchTab) {
             pickHintVisible = workbenchTab == "free"

@@ -1,4 +1,3 @@
-import Combine
 import SwiftUI
 
 /// 斗牛计分板（布局与交互对齐鸿蒙 DouniuBoardView.ets）。
@@ -46,8 +45,7 @@ struct DouniuBoardView: View {
 
     // MARK: - Clock
 
-    @State private var clockNow: Int64 = Int64(Date().timeIntervalSince1970 * 1_000)
-    private let timer = Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()
+    @Environment(\.scenePhase) private var scenePhase
 
     private var mode: DouniuMode { state.config.mode }
 
@@ -129,6 +127,7 @@ struct DouniuBoardView: View {
                 seatsLayout(landscape: landscape, width: width, height: height, scale: scale, control: control)
 
                 topCapsule(control: control, gap: gap)
+                    .padding(.horizontal, gap + touch)
 
                 if !hintText.isEmpty {
                     hintOverlay(control: control)
@@ -140,11 +139,8 @@ struct DouniuBoardView: View {
             .background(Color.black.ignoresSafeArea())
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("douniu_board")
-            .onReceive(timer) { date in
-                clockNow = Int64(date.timeIntervalSince1970 * 1_000)
-            }
         }
-        .ignoresSafeArea()
+        .ignoresSafeArea(.container, edges: .horizontal)
         .background(Color.black.ignoresSafeArea())
     }
 
@@ -212,7 +208,7 @@ struct DouniuBoardView: View {
                 .foregroundStyle(Color.white)
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, Theme.sm)
                 .frame(height: 64 * scale)
                 .padding(.top, 26 * control)
 
@@ -235,6 +231,8 @@ struct DouniuBoardView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             actionBar(playerId: playerId, acting: acting, control: control)
+                .padding(.horizontal, mode == .duel && !landscape
+                         ? 60 * control : 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(hex: DouniuRules.colorHex(for: playerId)))
@@ -252,7 +250,7 @@ struct DouniuBoardView: View {
         return Text(label.uppercased())
             .font(.system(size: 12 * control, weight: .bold))
             .foregroundStyle(Color.white)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, Theme.sm)
             .padding(.vertical, 3)
             .background(Color.black.opacity(0.22))
             .clipShape(Capsule())
@@ -354,7 +352,7 @@ struct DouniuBoardView: View {
                     .foregroundStyle(Color.white)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, Theme.sm)
             .padding(.top, 6 * control)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -387,12 +385,22 @@ struct DouniuBoardView: View {
                     .lineLimit(1)
             }
             if showMatchTime {
-                Text(clockText())
-                    .font(.system(size: 15 * control, weight: .medium).monospacedDigit())
-                    .foregroundStyle(Color.white)
-                    .fixedSize()
+                if state.endedAt > 0 || state.finished || scenePhase != .active {
+                    Text(clockText(at: Int64(Date().timeIntervalSince1970 * 1_000)))
+                        .font(.system(size: 15 * control, weight: .medium).monospacedDigit())
+                        .foregroundStyle(Color.white)
+                        .fixedSize()
+                } else {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text(clockText(at: Int64(context.date.timeIntervalSince1970 * 1_000)))
+                            .font(.system(size: 15 * control, weight: .medium).monospacedDigit())
+                            .foregroundStyle(Color.white)
+                            .fixedSize()
+                    }
+                }
             }
         }
+        .minimumScaleFactor(0.75)
         .padding(.horizontal, gap * 0.8)
         .padding(.vertical, gap * 0.5)
         .background(Color.black.opacity(0.30))
@@ -499,9 +507,9 @@ struct DouniuBoardView: View {
 
     // MARK: - Match time
 
-    private func clockText() -> String {
+    private func clockText(at currentMs: Int64) -> String {
         guard state.startedAt > 0 else { return "00:00" }
-        let anchor = state.endedAt > 0 ? state.endedAt : clockNow
+        let anchor = state.endedAt > 0 ? state.endedAt : currentMs
         let elapsed = max(0, anchor - state.startedAt) / 1000
         let hours = elapsed / 3600
         let minutes = (elapsed % 3600) / 60

@@ -563,9 +563,11 @@ final class ScoreboardDisplayTests: XCTestCase {
         let coordinator = LocalScoreboardSyncCoordinator.shared
         let outputs = ScoreboardDisplayOutputs.shared
         let ownerID = "generic-match-clock-test"
+        let consumerID = UUID()
         let startedAt = Date(timeIntervalSince1970: 123_456)
         let session = ScoreboardMatchClockSession(isVisible: false, startedAt: startedAt)
 
+        coordinator.beginLocalPreviewConsumer(id: consumerID)
         coordinator.registerGenericMatchClock(ownerID: ownerID) {
             session.externalDisplayClock
         }
@@ -585,6 +587,7 @@ final class ScoreboardDisplayTests: XCTestCase {
         defer {
             coordinator.unregisterHost()
             coordinator.unregisterGenericMatchClock(ownerID: ownerID)
+            coordinator.endLocalPreviewConsumer(id: consumerID)
         }
 
         XCTAssertEqual(outputs.displayState?.clock?.elapsedMilliseconds, 0)
@@ -1587,6 +1590,49 @@ final class ScoreboardDisplayTests: XCTestCase {
     }
 
     /// 投篮训练显示端：wire 保留模式与 1/2/3 分项计数，横屏单版式确实画出未中红/命中绿两块分区。
+    func testFixedTrainingDisplaysCenterBothScores() throws {
+        for game in ["basketball_training", "football_shooting_training"] {
+            let basketball = game == "basketball_training"
+            var state = fixture(gameID: game, leftName: basketball ? "未中" : "未进",
+                                rightName: basketball ? "命中" : "进球", leftScore: "8", rightScore: "12", revision: 1)
+            state.sportState = basketball
+                ? ["trainingMode": .string("fixed_2"), "trainingPoints": .integer(2)]
+                : [FootballShootingSportState.mode: .string(FootballShootingMode.penalty.rawValue),
+                   FootballShootingSportState.penaltyMiss: .integer(8), FootballShootingSportState.penaltyMade: .integer(12)]
+            for size in [CGSize(width: 780, height: 360), CGSize(width: 1280, height: 720)] {
+                let renderer = ImageRenderer(content: ScoreboardExternalLiveView(state: state,
+                    projection: .synchronizedDisplay).frame(width: size.width, height: size.height))
+                renderer.scale = 1
+                let image = try XCTUnwrap(renderer.uiImage)
+                let cg = try XCTUnwrap(image.cgImage)
+                let w = cg.width, h = cg.height
+                let ctx = try XCTUnwrap(CGContext(data: nil, width: w, height: h, bitsPerComponent: 8,
+                    bytesPerRow: 4 * w, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                ctx.draw(cg, in: CGRect(origin: .zero, size: size))
+                let pixels = try XCTUnwrap(ctx.data).assumingMemoryBound(to: UInt8.self)
+                // 只取两侧主分的实白像素，排除半透明标签和中线的标题、统计条。
+                for center in [w / 4, w * 3 / 4] {
+                    let rows = (0..<h).filter { y in
+                        ((center - w / 9)..<(center + w / 9)).contains { x in
+                            let i = (y * w + x) * 4
+                            return pixels[i] > 245 && pixels[i + 1] > 245 && pixels[i + 2] > 245
+                        }
+                    }
+                    let first = try XCTUnwrap(rows.first)
+                    let last = try XCTUnwrap(rows.last)
+                    XCTAssertGreaterThan(last - first, h / 10)
+                    XCTAssertEqual(Double(first + last + 1) / 2, Double(h) / 2, accuracy: Double(h) * 0.035,
+                                   "\(game) \(size) x=\(center)")
+                }
+                let attachment = XCTAttachment(image: image)
+                attachment.name = "\(game)_center_\(cg.width)"
+                attachment.lifetime = .keepAlways
+                add(attachment)
+            }
+        }
+    }
+
     func testShotTrainingDisplayProjectsZonePaletteAndCounts() throws {
         for (mode, isFree) in [("fixed_2", false), ("free", true)] {
             var state = fixture(

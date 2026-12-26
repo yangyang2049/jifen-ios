@@ -107,8 +107,15 @@ final class CoScoringSession: ObservableObject {
         let onSnapshotConflict: (CoScoreSnapshot) -> Void
         let onWriteRejected: (String?) -> Void
         var onPermissionChanged: ((Bool) -> Void)? = nil
+        var pendingPreview: (() -> String?)? = nil
         let drainPending: (TimeInterval) async -> Bool
         let detach: () -> Void
+    }
+
+    private struct PendingReviewHandoff {
+        let accountId: String?
+        let matchId: String
+        let preview: String
     }
 
     private struct ProjectBridgeBinding {
@@ -157,6 +164,8 @@ final class CoScoringSession: ObservableObject {
     /// account, room, role, seat, protocol and game generation of this session.
     private var projectBridge: ProjectBridgeBinding?
     private var lastProjectFrame: AcceptedProjectFrame?
+    /// 同房间、同账号换项目时把旧桥未确认计分预览交接给新计分板，核对后或离房/切号时清除。
+    private var carriedPendingReview: PendingReviewHandoff?
 
     init(defaults: UserDefaults, currentAccount: @escaping () -> String?,
          createWaitingRoom: @escaping (String) async throws -> CloudMatch = {
@@ -922,6 +931,9 @@ final class CoScoringSession: ObservableObject {
     }
 
     private func setRoom(_ value: RoomState?, hostRecordID: UUID? = nil, hostBoardRecordID: String? = nil) {
+        if value == nil || room?.matchId != value?.matchId {
+            carriedPendingReview = nil
+        }
         boundAccountId = value == nil ? nil : recoveryAccountId
         // A changed room, role, seat or protocol is a fresh write authorization.
         invalidateProjectBridge()
@@ -942,6 +954,7 @@ final class CoScoringSession: ObservableObject {
     }
 
     private func teardown() {
+        carriedPendingReview = nil
         permissionGeneration += 1
         inviteRefreshTask?.cancel()
         inviteRefreshTask = nil
@@ -1016,6 +1029,20 @@ final class CoScoringSession: ObservableObject {
 
     func isActiveProjectBridge(_ bridge: UUID) -> Bool {
         projectBridge?.id == bridge
+    }
+
+    func currentCarriedPendingReview(for matchId: String) -> String? {
+        guard let carriedPendingReview,
+              carriedPendingReview.matchId == matchId,
+              carriedPendingReview.accountId == (boundAccountId ?? recoveryAccountId) else {
+            return nil
+        }
+        return carriedPendingReview.preview
+    }
+
+    func clearCarriedPendingReview(for matchId: String? = nil) {
+        if let matchId, carriedPendingReview?.matchId != matchId { return }
+        carriedPendingReview = nil
     }
 
     private func invalidateProjectBridge() {
@@ -1402,6 +1429,7 @@ final class CoScoringSession: ObservableObject {
     }
 
     private func abandonForAccountChange() {
+        carriedPendingReview = nil
         permissionGeneration += 1
         inviteRefreshTask?.cancel()
         inviteRefreshTask = nil
@@ -1518,7 +1546,16 @@ final class CoScoringSession: ObservableObject {
         // The active bridge settles confirmations first, then sees the same
         // authoritative snapshot through this single guarded callback.
         rememberProjectFrame()
-        if let frame = lastProjectFrame { onSnapshotUpdated?(frame.snapshot) }
+        guard let frame = lastProjectFrame else { return }
+        // 延迟到达的旧版本确认帧不会回退 session.snapshot，但必须把原始 ackOpId 与 revision
+        // 透传给桥接器以结清队头，避免高版本比分被本机队列重复叠加。
+        if incoming.revision < frame.snapshot.revision, incoming.ackOpId != nil {
+            var delayedAck = incoming
+            delayedAck.projectStartRevision = incoming.projectStartRevision ?? frame.projectStartRevision
+            onSnapshotUpdated?(delayedAck)
+        } else {
+            onSnapshotUpdated?(frame.snapshot)
+        }
     }
 
     #if DEBUG
@@ -1552,6 +1589,9 @@ final class CoScoringSession: ObservableObject {
     }
 
     func debugBindRoom(_ roomState: RoomState, snapshot incoming: CoScoreSnapshot, subscribed: Bool = true) {
+        if room?.matchId != roomState.matchId {
+            carriedPendingReview = nil
+        }
         room = roomState
         boundAccountId = recoveryAccountId
         snapshot = incoming
@@ -1609,16 +1649,28 @@ final class CoScoringSession: ObservableObject {
         let newProject = incoming.projectStartRevision ?? oldProject
         if newProject < oldProject { return false }
         if let current, incoming.revision < current.revision {
-            return newProject == oldProject && incoming.ackOpId != nil
+            guard newProject == oldProject, incoming.ackOpId != nil else { return false }
+            reconcilePendingWithAcknowledgement(incoming)
+            return true
         }
         let changedProject = newProject > oldProject
         if changedProject {
+            let carried = projectBridge?.callbacks.pendingPreview?()
             if let identity = currentPendingIdentity() {
                 pendingJournal.clear(for: identity, matchId: incoming.matchId)
             }
             if current?.started == true { retainHostProject(current, finishRoom: false) }
             invalidateProjectBridge()
             lastProjectFrame = nil
+            if let carried, !carried.isEmpty {
+                carriedPendingReview = PendingReviewHandoff(
+                    accountId: boundAccountId ?? recoveryAccountId,
+                    matchId: incoming.matchId,
+                    preview: carried
+                )
+            } else {
+                carriedPendingReview = nil
+            }
         }
         var confirmed = incoming
         confirmed.projectStartRevision = incoming.projectStartRevision ?? current?.projectStartRevision

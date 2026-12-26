@@ -176,7 +176,10 @@ class PreferencesManager {
     #endif
 
     var keepScoreboardScreenOn: Bool {
-        get { defaults.bool(forKey: Key.keepScreenOn, defaultValue: true) }
+        get {
+            _ = scoreboardRevision
+            return defaults.bool(forKey: Key.keepScreenOn, defaultValue: true)
+        }
         set {
             defaults.set(newValue, forKey: Key.keepScreenOn)
             notifyScoreboardPreferencesChanged()

@@ -117,6 +117,7 @@
 		FC90000000000000000000002 /* NetworkResilienceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC90000000000000000000001 /* NetworkResilienceTests.swift */; };
 		FD2000000000000000000002 /* SportsSetupDraftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD2000000000000000000001 /* SportsSetupDraftTests.swift */; };
 		FE1000000000000000000002 /* ScoreboardDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE1000000000000000000001 /* ScoreboardDisplayTests.swift */; };
+		FE9000000000000000000002 /* ScoreboardPowerAndBridgeP0Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE9000000000000000000001 /* ScoreboardPowerAndBridgeP0Tests.swift */; };
 		FE2000000000000000000002 /* MatchTitleAccessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE2000000000000000000001 /* MatchTitleAccessTests.swift */; };
 		FEE320261003000000000002 /* FeedbackLanguageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEE320261003000000000001 /* FeedbackLanguageTests.swift */; };
 		FF1000000000000000000002 /* ResumeSessionLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF1000000000000000000001 /* ResumeSessionLifecycleTests.swift */; };
@@ -275,6 +276,7 @@
 		FC90000000000000000000001 /* NetworkResilienceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NetworkResilienceTests.swift; sourceTree = "<group>"; };
 		FD2000000000000000000001 /* SportsSetupDraftTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SportsSetupDraftTests.swift; sourceTree = "<group>"; };
 		FE1000000000000000000001 /* ScoreboardDisplayTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoreboardDisplayTests.swift; sourceTree = "<group>"; };
+		FE9000000000000000000001 /* ScoreboardPowerAndBridgeP0Tests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoreboardPowerAndBridgeP0Tests.swift; sourceTree = "<group>"; };
 		FE2000000000000000000001 /* MatchTitleAccessTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MatchTitleAccessTests.swift; sourceTree = "<group>"; };
 		FEE320261003000000000001 /* FeedbackLanguageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackLanguageTests.swift; sourceTree = "<group>"; };
 		FF1000000000000000000001 /* ResumeSessionLifecycleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ResumeSessionLifecycleTests.swift; sourceTree = "<group>"; };
@@ -488,6 +490,7 @@
 				BC2026102500000000000005 /* PersonalRecordAccessPolicyTests.swift */,
 				BC2026102500000000000001 /* PersonalRecordsTransportTests.swift */,
 				FE1000000000000000000001 /* ScoreboardDisplayTests.swift */,
+				FE9000000000000000000001 /* ScoreboardPowerAndBridgeP0Tests.swift */,
 				FE2000000000000000000001 /* MatchTitleAccessTests.swift */,
 				FF1000000000000000000001 /* ResumeSessionLifecycleTests.swift */,
 				FF2000000000000000000001 /* ActionForegroundTests.swift */,
@@ -977,6 +980,7 @@
 				BC2026102500000000000006 /* PersonalRecordAccessPolicyTests.swift in Sources */,
 				BC2026102500000000000002 /* PersonalRecordsTransportTests.swift in Sources */,
 				FE1000000000000000000002 /* ScoreboardDisplayTests.swift in Sources */,
+				FE9000000000000000000002 /* ScoreboardPowerAndBridgeP0Tests.swift in Sources */,
 				FE2000000000000000000002 /* MatchTitleAccessTests.swift in Sources */,
 				FF1000000000000000000002 /* ResumeSessionLifecycleTests.swift in Sources */,
 				FF2000000000000000000002 /* ActionForegroundTests.swift in Sources */,
