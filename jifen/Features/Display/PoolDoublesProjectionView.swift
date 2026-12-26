@@ -238,9 +238,12 @@ struct PoolDoublesProjectionView: View {
         return VStack(spacing: unit * 0.012) {
             HStack(spacing: unit * 0.012) {
                 if !model.trackBalls && model.solid >= 0 {
-                    PoolDoublesProjectionBall(
+                    BilliardsNumberBall(
                         value: model.solid == side ? 1 : 9,
-                        diameter: sampleBallSize)
+                        diameter: sampleBallSize,
+                        pottedBadgeStyle: .projectionStroke,
+                        simpleAccessibilityLabel: true
+                    )
                 }
                 Text(groupText(side))
                     .font(.system(size: groupTextSize, weight: .medium))
@@ -255,7 +258,12 @@ struct PoolDoublesProjectionView: View {
             if model.trackBalls && model.solid >= 0 {
                 HStack(spacing: ballSize * 0.10) {
                     ForEach(ballValues(side), id: \.self) { ball in
-                        PoolDoublesProjectionBall(value: ball, diameter: ballSize)
+                        BilliardsNumberBall(
+                            value: ball,
+                            diameter: ballSize,
+                            pottedBadgeStyle: .projectionStroke,
+                            simpleAccessibilityLabel: true
+                        )
                             .overlay(
                                 Circle()
                                     .stroke(Color(hex: "FFE56D"),
@@ -364,80 +372,5 @@ struct PoolDoublesProjectionView: View {
         let endMs = model.end >= 0 ? model.end : Int64(now.timeIntervalSince1970 * 1000)
         let elapsedMs = max(0, endMs - model.start)
         return ScoreboardMatchClockSession.formatElapsed(Double(elapsedMs) / 1000)
-    }
-}
-
-// MARK: - 数字球（风格对齐 ThreePoolBoardView）
-
-private struct PoolDoublesProjectionBall: View {
-    let value: Int
-    let diameter: CGFloat
-
-    private static let palette: [Color] = [
-        Color(hex: "FFBC12"), Color(hex: "2255BB"), Color(hex: "ED3228"), Color(hex: "803DB6"),
-        Color(hex: "FF7620"), Color(hex: "078454"), Color(hex: "911E2D"), Color(hex: "121318")
-    ]
-
-    private var absolute: Int { abs(value) }
-    private var isStripe: Bool { absolute > 8 }
-    private var color: Color { Self.palette[(absolute - 1) % 8] }
-    private var isPotted: Bool { value < 0 }
-
-    var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            ZStack {
-                if isStripe {
-                    ZStack {
-                        Color.white
-                        color.frame(height: diameter * 0.65)
-                    }
-                } else {
-                    color
-                }
-                Circle()
-                    .fill(Color.white)
-                    .frame(width: diameter * 0.66, height: diameter * 0.66)
-                Text("\(absolute)")
-                    .font(.system(size: diameter * 0.43, weight: .bold))
-                    .foregroundStyle(Color(hex: "15171A"))
-                Capsule()
-                    .fill(Color.white.opacity(0.55))
-                    .frame(width: diameter * 0.28, height: diameter * 0.1)
-                    .rotationEffect(.degrees(-22))
-                    .offset(x: -diameter * 0.16, y: -diameter * 0.32)
-            }
-            .frame(width: diameter, height: diameter)
-            .clipShape(Circle())
-            .overlay(Circle().stroke(Color.white.opacity(0.33), lineWidth: 1))
-            .saturation(isPotted ? 0.46 : 1)
-            .brightness(isPotted ? -0.15 : 0)
-
-            if isPotted {
-                // 对齐鸿蒙 ic_pool_potted_check.svg：绿勾 + 半透明黑描边，压在球右下角且不被球裁切。
-                let checkSize = diameter * 0.49
-                ZStack {
-                    PoolDoublesPottedCheck()
-                        .stroke(Color.black.opacity(0.35),
-                                style: StrokeStyle(lineWidth: checkSize * 6.4 / 24, lineCap: .round, lineJoin: .round))
-                    PoolDoublesPottedCheck()
-                        .stroke(Color(hex: "35F18F"),
-                                style: StrokeStyle(lineWidth: checkSize * 4.8 / 24, lineCap: .round, lineJoin: .round))
-                }
-                .frame(width: checkSize, height: checkSize)
-            }
-        }
-        .frame(width: diameter, height: diameter)
-        .accessibilityLabel("\(absolute)")
-    }
-}
-
-private struct PoolDoublesPottedCheck: Shape {
-    func path(in rect: CGRect) -> Path {
-        let scale = min(rect.width, rect.height) / 24
-        var path = Path()
-        path.move(to: CGPoint(x: 4 * scale, y: 12.6 * scale))
-        path.addLine(to: CGPoint(x: 9.2 * scale, y: 17.6 * scale))
-        path.addLine(to: CGPoint(x: 20 * scale, y: 6.5 * scale))
-        return path
     }
 }

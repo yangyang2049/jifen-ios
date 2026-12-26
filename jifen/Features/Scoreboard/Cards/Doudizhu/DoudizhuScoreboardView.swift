@@ -71,7 +71,7 @@ struct DoudizhuScoreboardView: View {
     @State private var isEditMode = false
     @State private var editNames: [String]
     @State private var menuConfirm = ScoreboardMenuConfirmState()
-    @State private var exitClickTime: TimeInterval = 0
+    @State private var exitGuard = ScoreboardDoubleBackExitGuard()
     @State private var toastMessage: String? = nil
     @State private var showScorePanel = false
     @State private var roomRoundFrame: CoScoreProjectState?
@@ -94,17 +94,23 @@ struct DoudizhuScoreboardView: View {
     @State private var styleEditorEntry = ScoreboardStyleEditorEntry()
     @State private var actions: [String]
     @State private var detailedActions: [DetailedScoreAction]
-    @State private var chromeVisible = true
-    @State private var immersiveGeneration = 0
+    @State private var immersiveChrome = ScoreboardImmersiveChromeController()
 
     private let commonNamesManager = CommonNamesManager.shared
     private let baseScoreOptions = [1, 2, 3]
     private let multiplierPowers = [0, 1, 2, 3, 4, 5]
     private let reducer = DoudizhuScoreReducer()
 
+    private var isImmersiveBlocked: Bool {
+        showMenu || showDisplaySettings || isEditMode || showScorePanel || styleEditorEntry.isEditing
+    }
+
     private var shouldShowChrome: Bool {
-        !styleEditorEntry.isEditing
-            && (!appearance.immersiveMode || chromeVisible || isEditMode || showMenu || showDisplaySettings || showScorePanel)
+        immersiveChrome.shouldShowChrome(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isEditMode || showMenu || showDisplaySettings || showScorePanel,
+            hiddenByStyleEditor: styleEditorEntry.isEditing
+        )
     }
 
     init(
@@ -291,7 +297,7 @@ struct DoudizhuScoreboardView: View {
                     bottomControls
                 }
 
-                if appearance.immersiveMode && !chromeVisible && !isEditMode && !showScorePanel {
+                if appearance.immersiveMode && !immersiveChrome.chromeVisible && !isEditMode && !showScorePanel {
                     ImmersiveCornerRevealZones(onReveal: revealImmersiveChrome)
                 }
 
@@ -439,16 +445,7 @@ struct DoudizhuScoreboardView: View {
             typographySession: typographySession,
             onEditingChange: { _ in updateImmersiveForBlocking() }
         )
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            NavigationStack {
-                ScoreboardRecordDetailPage(recordId: recordID)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ModalCloseButton { showFinishedRecordDetail = false }
-                        }
-                    }
-            }
-        }
+        .scoreboardRecordDetailCover(isPresented: $showFinishedRecordDetail, recordID: recordID)
         .matchEndDialog(
             isPresented: $showMatchEndDialog,
             kind: matchEndKind,
@@ -1567,9 +1564,7 @@ struct DoudizhuScoreboardView: View {
             return
         }
 
-        let currentTime = Date().timeIntervalSince1970 * 1000
-        if currentTime - exitClickTime < 2000 && exitClickTime > 0 {
-            exitClickTime = 0
+        if exitGuard.armOrConfirm() {
             toastMessage = nil
             saveRecord(finished: gameFinished)
             performScoreboardExit(
@@ -1579,49 +1574,33 @@ struct DoudizhuScoreboardView: View {
             return
         }
 
-        exitClickTime = currentTime
-        toastMessage = NSLocalizedString("press_again_to_exit", comment: "Press again to exit")
+        let prompt = ScoreboardDoubleBackExitGuard.localizedPrompt
+        toastMessage = prompt
         revealImmersiveChrome()
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            if Date().timeIntervalSince1970 * 1000 - exitClickTime >= 2000 {
+            if !exitGuard.isArmed(), toastMessage == prompt {
                 toastMessage = nil
-                exitClickTime = 0
             }
         }
     }
 
     private func revealImmersiveChrome() {
-        chromeVisible = true
-        immersiveGeneration += 1
-        guard appearance.immersiveMode, !isEditMode, !showMenu, !showDisplaySettings, !showScorePanel else { return }
-        let hideDelay: TimeInterval
-        let nowMs = Date().timeIntervalSince1970 * 1000
-        if exitClickTime > 0, nowMs - exitClickTime < 2000 {
-            hideDelay = max((2000 - (nowMs - exitClickTime)) / 1000, 0) + 0.05
-        } else {
-            hideDelay = 1.5
-        }
-        let generation = immersiveGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + hideDelay) {
-            guard generation == immersiveGeneration,
-                  appearance.immersiveMode,
-                  !isEditMode,
-                  !showMenu,
-                  !showDisplaySettings,
-                  !showScorePanel,
-                  !styleEditorEntry.isEditing else { return }
-            let now = Date().timeIntervalSince1970 * 1000
-            if exitClickTime > 0, now - exitClickTime < 2000 { return }
-            chromeVisible = false
+        immersiveChrome.reveal(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isImmersiveBlocked,
+            exitDeadline: exitGuard.deadline
+        ) {
+            !appearance.immersiveMode || isImmersiveBlocked || exitGuard.isArmed()
         }
     }
 
     private func updateImmersiveForBlocking() {
-        if showMenu || showDisplaySettings || isEditMode || showScorePanel || styleEditorEntry.isEditing || !appearance.immersiveMode {
-            immersiveGeneration += 1
-            chromeVisible = true
-        } else {
-            revealImmersiveChrome()
+        immersiveChrome.updateForBlocking(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isImmersiveBlocked,
+            exitDeadline: exitGuard.deadline
+        ) {
+            !appearance.immersiveMode || isImmersiveBlocked || exitGuard.isArmed()
         }
     }
 }

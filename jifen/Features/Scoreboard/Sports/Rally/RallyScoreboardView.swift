@@ -351,14 +351,6 @@ private struct TableTennisPauseDialog: View {
     }
 }
 
-/// 只观测投屏输出的薄壳：照片主题场景用它取 matchTitle / clock，
-/// 这样投屏状态变化只重算这一层，不牵动整个记分板。
-private struct RallyPhotoDisplayObserver<Content: View>: View {
-    @ObservedObject private var outputs = ScoreboardDisplayOutputs.shared
-    @ViewBuilder var content: (ScoreboardDisplayState?) -> Content
-    var body: some View { content(outputs.displayState) }
-}
-
 struct RallyScoreboardView: View {
     @Environment(\.scoreboardEditAboveMenu) private var editAboveMenu
     @Environment(\.dismiss) private var dismiss
@@ -393,9 +385,8 @@ struct RallyScoreboardView: View {
     @State private var photoTitle = ""
     @State private var photoTitleDraft = ""
     @State private var showMenu = false
-    @State private var chromeVisible = true
-    @State private var immersiveGeneration = 0
-    @State private var exitConfirmDeadline: Date?
+    @State private var immersiveChrome = ScoreboardImmersiveChromeController()
+    @State private var exitGuard = ScoreboardDoubleBackExitGuard()
     @State private var isEditMode = false
     @State private var editLeftName = ""
     @State private var editRightName = ""
@@ -422,9 +413,7 @@ struct RallyScoreboardView: View {
     @State private var badmintonMisconductSide: MatchSide?
     @State private var badmintonMisconductKind: BadmintonMisconductKind?
     @State private var showBadmintonDisqualifyConfirmation = false
-    @State private var pendingTapSide: MatchSide?
-    @State private var pendingTapAt: Date = .distantPast
-    @State private var tapGeneration = 0
+    @State private var doubleTapController = ScoreboardDoubleTapSubtractController<MatchSide>()
     /// 非 nil 表示站位确认弹窗正在显示；值就是尚未确认的预览。
     @State private var openingCourt: BadmintonOpeningCourt?
     @State private var nextGameAlternate = false
@@ -524,8 +513,6 @@ struct RallyScoreboardView: View {
         ))
     }
 
-    private let doubleTapWindow: TimeInterval = 0.24
-
     /// 对齐安卓 S1DualSideScoreRouteScreen：只有「单击 = 1 分」的 Rally 项目才把双击映射成减 1 分，
     /// 其余项目双击等价于两次加分。判定复用使用说明的双击减分清单（两者在 Rally 承载的项目上一致）。
     private var onePointDoubleTapEnabled: Bool {
@@ -545,36 +532,19 @@ struct RallyScoreboardView: View {
     /// 异侧点击则先把挂起的这一次结算掉，再为新的半区重新挂起。
     private func handlePanelTap(_ side: MatchSide) {
         guard !isStyleEditing, !isEditMode, !openingCourtLocked, !store.state.finished else { return }
-        guard onePointDoubleTapEnabled else {
-            cancelPendingTap()
-            handlePointWon(side)
-            return
-        }
-        let now = Date()
-        if let pendingSide = pendingTapSide {
-            if pendingSide == side, now.timeIntervalSince(pendingTapAt) <= doubleTapWindow {
-                cancelPendingTap()
+        doubleTapController.handleTap(
+            side: side,
+            enabled: onePointDoubleTapEnabled,
+            onCommit: { target in commitPointWon(target) },
+            onSubtract: { target in
                 VibrationManager.shared.vibrateLight()
-                dispatch(.adjustPoints(side: side, delta: -1))
-                return
+                dispatch(.adjustPoints(side: target, delta: -1))
             }
-            cancelPendingTap()
-            handlePointWon(pendingSide)
-        }
-        pendingTapSide = side
-        pendingTapAt = now
-        tapGeneration += 1
-        let generation = tapGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + doubleTapWindow) {
-            guard generation == tapGeneration, pendingTapSide == side else { return }
-            pendingTapSide = nil
-            commitPointWon(side)
-        }
+        )
     }
 
     private func cancelPendingTap() {
-        tapGeneration += 1
-        pendingTapSide = nil
+        doubleTapController.cancel()
     }
 
     private func isScoreTouchAllowed(location: CGPoint, panelSize: CGSize) -> Bool {
@@ -664,7 +634,7 @@ struct RallyScoreboardView: View {
 
                 if appearance.styleProfileV2.isPhotoTheme, !isEditMode,
                    RallyDisplayProjectionResolver.teamCourtRoster(gameType: gameType, state: store.state) == nil {
-                    RallyPhotoDisplayObserver { photoScene($0) }
+                    photoScene(clock: matchClockSession.flatMap { $0.isVisible ? $0.externalDisplayClock : nil })
                         .allowsHitTesting(!openingCourtLocked)
                         .accessibilityHidden(openingCourtLocked)
                 } else {
@@ -720,7 +690,7 @@ struct RallyScoreboardView: View {
                     chromeOverlay
                 }
 
-                if appearance.immersiveMode && !chromeVisible && !isEditMode {
+                if appearance.immersiveMode && !immersiveChrome.chromeVisible && !isEditMode {
                     ImmersiveCornerRevealZones(onReveal: revealImmersiveChrome)
                 }
 
@@ -878,19 +848,11 @@ struct RallyScoreboardView: View {
         .modifier(VoiceMediaVolumeHint(
             isEnabled: voiceAnnouncementEnabled && SportsVoiceSupport.isSupported && !store.state.finished
         ))
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            NavigationStack {
-                ScoreboardRecordDetailPage(
-                    recordId: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId)
-                        ?? detachedLinkedFinishedRecordID ?? store.sessionId.uuidString
-                )
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ModalCloseButton { showFinishedRecordDetail = false }
-                        }
-                    }
-            }
-        }
+        .scoreboardRecordDetailCover(
+            isPresented: $showFinishedRecordDetail,
+            recordID: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId)
+                ?? detachedLinkedFinishedRecordID ?? store.sessionId.uuidString
+        )
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.55)
                 .onEnded { _ in
@@ -1260,30 +1222,26 @@ struct RallyScoreboardView: View {
                     handlePanelTap(side)
                 }
         )
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 50)
-                .onEnded { value in
-                    guard !isStyleEditing, !isEditMode, !openingCourtLocked else { return }
-                    cancelPendingTap()
-                    if value.translation.width < -50 && abs(value.translation.height) < 50 {
-                        performUndo()
-                    } else if value.translation.height < -50 && abs(value.translation.width) < 50 {
-                        guard !store.state.finished else { return }
-                        handlePointWon(side)
-                    } else if value.translation.height > 50 && abs(value.translation.width) < 50 {
-                        guard !store.state.finished else { return }
-                        let points = side == .left ? store.state.leftPoints : store.state.rightPoints
-                        guard points > 0 else { return }
-                        VibrationManager.shared.vibrateLight()
-                        dispatch(.adjustPoints(side: side, delta: -1))
-                    }
-                }
+        .scoreboardPanelSwipeGesture(
+            enabled: !isStyleEditing && !isEditMode && !openingCourtLocked,
+            onSwipeStart: { cancelPendingTap() },
+            onUndo: { performUndo() },
+            onSwipeUp: {
+                guard !store.state.finished else { return }
+                handlePointWon(side)
+            },
+            onSwipeDown: {
+                guard !store.state.finished else { return }
+                let points = side == .left ? store.state.leftPoints : store.state.rightPoints
+                guard points > 0 else { return }
+                VibrationManager.shared.vibrateLight()
+                dispatch(.adjustPoints(side: side, delta: -1))
+            }
         )
     }
 
-    /// 照片主题场景需要的投屏输出（抬头/时钟）单独观测：
-    /// 之前由记分板本体 `@ObservedObject` 持全局单例，任何投屏状态变化都会重算整页。
-    private func photoScene(_ displayState: ScoreboardDisplayState?) -> some View {
+    /// 照片主题场景直接使用当前比赛计时会话，不再依赖全局投屏输出单例。
+    private func photoScene(clock: ScoreboardDisplayClock?) -> some View {
         func team(_ screenSide: MatchSide) -> ScoreboardPhotoScene.Team {
             let side = logicalSide(forScreen: screenSide)
             let left = side == .left
@@ -1314,7 +1272,7 @@ struct RallyScoreboardView: View {
             servingColor: appearance.serverIndicatorColor,
             receiverLeft: receiverLeft,
             receiverColor: receiverIndicatorColor,
-            indicatorStyle: appearance.styleProfileV2.serverIndicatorStyle ?? "arrow", gameType: ScoreboardStyleID(scoreCoreGameType: gameType).rawValue, clock: displayState?.clock.flatMap { $0.visible ? $0 : nil },
+            indicatorStyle: appearance.styleProfileV2.serverIndicatorStyle ?? "arrow", gameType: ScoreboardStyleID(scoreCoreGameType: gameType).rawValue, clock: clock,
             onTap: { screenLeft in handlePanelTap(logicalSide(forScreen: screenLeft ? .left : .right)) },
             onSubtract: { screenLeft in
                 guard !scoringLocked, !store.state.finished else { return }
@@ -1349,26 +1307,21 @@ struct RallyScoreboardView: View {
                     handlePanelTap(side)
                 }
         )
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 50)
-                .onEnded { value in
-                    guard !isStyleEditing, !isEditMode, !openingCourtLocked else { return }
-                    cancelPendingTap()
-                    if value.translation.width < -50 && abs(value.translation.height) < 50 {
-                        performUndo()
-                    } else if value.translation.height < -50 && abs(value.translation.width) < 50 {
-                        // 对齐安卓上滑加分（scoreboardPanelSwipeGestures onAdd）；
-                        // 滑动与点击互斥，先清掉挂起的单击再立即结算。
-                        guard !store.state.finished else { return }
-                        handlePointWon(side)
-                    } else if value.translation.height > 50 && abs(value.translation.width) < 50 {
-                        guard !store.state.finished else { return }
-                        let points = side == .left ? store.state.leftPoints : store.state.rightPoints
-                        guard points > 0 else { return }
-                        VibrationManager.shared.vibrateLight()
-                        dispatch(.adjustPoints(side: side, delta: -1))
-                    }
-                }
+        .scoreboardPanelSwipeGesture(
+            enabled: !isStyleEditing && !isEditMode && !openingCourtLocked,
+            onSwipeStart: { cancelPendingTap() },
+            onUndo: { performUndo() },
+            onSwipeUp: {
+                guard !store.state.finished else { return }
+                handlePointWon(side)
+            },
+            onSwipeDown: {
+                guard !store.state.finished else { return }
+                let points = side == .left ? store.state.leftPoints : store.state.rightPoints
+                guard points > 0 else { return }
+                VibrationManager.shared.vibrateLight()
+                dispatch(.adjustPoints(side: side, delta: -1))
+            }
         )
     }
 
@@ -1518,26 +1471,21 @@ struct RallyScoreboardView: View {
                     handlePanelTap(side)
                 }
         )
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 50)
-                .onEnded { value in
-                    guard !isStyleEditing, !isEditMode, !openingCourtLocked else { return }
-                    cancelPendingTap()
-                    if value.translation.width < -50 && abs(value.translation.height) < 50 {
-                        performUndo()
-                    } else if value.translation.height < -50 && abs(value.translation.width) < 50 {
-                        // 对齐安卓上滑加分（scoreboardPanelSwipeGestures onAdd）；
-                        // 滑动与点击互斥，先清掉挂起的单击再立即结算。
-                        guard !store.state.finished else { return }
-                        handlePointWon(side)
-                    } else if value.translation.height > 50 && abs(value.translation.width) < 50 {
-                        guard !store.state.finished else { return }
-                        let points = side == .left ? store.state.leftPoints : store.state.rightPoints
-                        guard points > 0 else { return }
-                        VibrationManager.shared.vibrateLight()
-                        dispatch(.adjustPoints(side: side, delta: -1))
-                    }
-                }
+        .scoreboardPanelSwipeGesture(
+            enabled: !isStyleEditing && !isEditMode && !openingCourtLocked,
+            onSwipeStart: { cancelPendingTap() },
+            onUndo: { performUndo() },
+            onSwipeUp: {
+                guard !store.state.finished else { return }
+                handlePointWon(side)
+            },
+            onSwipeDown: {
+                guard !store.state.finished else { return }
+                let points = side == .left ? store.state.leftPoints : store.state.rightPoints
+                guard points > 0 else { return }
+                VibrationManager.shared.vibrateLight()
+                dispatch(.adjustPoints(side: side, delta: -1))
+            }
         )
     }
 
@@ -1738,26 +1686,21 @@ struct RallyScoreboardView: View {
                     handlePanelTap(side)
                 }
         )
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 50)
-                .onEnded { value in
-                    guard !isStyleEditing, !isEditMode, !openingCourtLocked else { return }
-                    cancelPendingTap()
-                    if value.translation.width < -50 && abs(value.translation.height) < 50 {
-                        performUndo()
-                    } else if value.translation.height < -50 && abs(value.translation.width) < 50 {
-                        // 对齐安卓上滑加分（scoreboardPanelSwipeGestures onAdd）；
-                        // 滑动与点击互斥，先清掉挂起的单击再立即结算。
-                        guard !store.state.finished else { return }
-                        handlePointWon(side)
-                    } else if value.translation.height > 50 && abs(value.translation.width) < 50 {
-                        guard !store.state.finished else { return }
-                        let points = side == .left ? store.state.leftPoints : store.state.rightPoints
-                        guard points > 0 else { return }
-                        VibrationManager.shared.vibrateLight()
-                        dispatch(.adjustPoints(side: side, delta: -1))
-                    }
-                }
+        .scoreboardPanelSwipeGesture(
+            enabled: !isStyleEditing && !isEditMode && !openingCourtLocked,
+            onSwipeStart: { cancelPendingTap() },
+            onUndo: { performUndo() },
+            onSwipeUp: {
+                guard !store.state.finished else { return }
+                handlePointWon(side)
+            },
+            onSwipeDown: {
+                guard !store.state.finished else { return }
+                let points = side == .left ? store.state.leftPoints : store.state.rightPoints
+                guard points > 0 else { return }
+                VibrationManager.shared.vibrateLight()
+                dispatch(.adjustPoints(side: side, delta: -1))
+            }
         )
     }
 
@@ -3117,44 +3060,37 @@ struct RallyScoreboardView: View {
 
     private var isStyleEditing: Bool { styleEditorEntry.isEditing }
 
+    private var isImmersiveBlocked: Bool {
+        showMenu || showDisplaySettings || showPingPongPauseDialog || showPingPongCardsDialog
+            || showPingPongPenaltyConfirmation || isEditMode || isStyleEditing
+    }
+
     private var shouldShowChrome: Bool {
         !openingCourtLocked
-            && !isStyleEditing
-            && (!appearance.immersiveMode || chromeVisible || isEditMode || showDisplaySettings || showMenu)
+            && immersiveChrome.shouldShowChrome(
+                immersiveMode: appearance.immersiveMode,
+                blocked: isEditMode || showDisplaySettings || showMenu,
+                hiddenByStyleEditor: isStyleEditing
+            )
     }
 
     private func revealImmersiveChrome() {
-        chromeVisible = true
-        immersiveGeneration += 1
-        guard appearance.immersiveMode, !isEditMode, !showDisplaySettings, !showMenu,
-              !showPingPongPauseDialog, !showPingPongCardsDialog, !showPingPongPenaltyConfirmation,
-              !isStyleEditing else { return }
-        let hideDelay: TimeInterval
-        if let exitConfirmDeadline, Date() <= exitConfirmDeadline {
-            hideDelay = max(exitConfirmDeadline.timeIntervalSinceNow, 0) + 0.05
-        } else {
-            hideDelay = 1.5
-        }
-        let generation = immersiveGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + hideDelay) {
-            guard generation == immersiveGeneration,
-                  appearance.immersiveMode,
-                  !isEditMode,
-                  !showDisplaySettings,
-                  !showMenu,
-                  !isStyleEditing else { return }
-            if let exitConfirmDeadline, Date() <= exitConfirmDeadline { return }
-            chromeVisible = false
+        immersiveChrome.reveal(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isImmersiveBlocked,
+            exitDeadline: exitGuard.deadline
+        ) {
+            !appearance.immersiveMode || isImmersiveBlocked || exitGuard.isArmed()
         }
     }
 
     private func updateImmersiveForBlocking() {
-        if showMenu || showDisplaySettings || showPingPongPauseDialog || showPingPongCardsDialog ||
-            showPingPongPenaltyConfirmation || isEditMode || isStyleEditing || !appearance.immersiveMode {
-            immersiveGeneration += 1
-            chromeVisible = true
-        } else {
-            revealImmersiveChrome()
+        immersiveChrome.updateForBlocking(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isImmersiveBlocked,
+            exitDeadline: exitGuard.deadline
+        ) {
+            !appearance.immersiveMode || isImmersiveBlocked || exitGuard.isArmed()
         }
     }
 
@@ -3337,10 +3273,8 @@ struct RallyScoreboardView: View {
             onNavigationBack?()
             return
         }
-        let now = Date()
-        if exitConfirmDeadline.map({ now <= $0 }) != true {
-            exitConfirmDeadline = now.addingTimeInterval(2)
-            showToast(NSLocalizedString("press_again_to_exit", value: "再按一次退出", comment: ""))
+        if !exitGuard.armOrConfirm() {
+            showToast(ScoreboardDoubleBackExitGuard.localizedPrompt)
             VibrationManager.shared.vibrateHeavy()
             revealImmersiveChrome()
             return

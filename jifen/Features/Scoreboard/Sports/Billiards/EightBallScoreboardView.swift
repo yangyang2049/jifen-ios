@@ -34,6 +34,9 @@ struct EightBallScoreboardView: View {
     @State private var isStartingNewMatch = false
     @State private var scoreboardEditing = false
     @State private var overflowToastMessage: String?
+    @State private var introducedRecord: String?
+    @State private var handicapIntro: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var typographyPreference = PreferencesManager.shared.scoreboardTypography(
         for: ScoreboardStyleID(gameType: .eightBall)
     )
@@ -57,19 +60,23 @@ struct EightBallScoreboardView: View {
         let target: Int
         let handicap: Int
         let beneficiary: MatchSide?
-        if case let .some(.eightBall(targetRacks, handicapRacks, projectedBeneficiary)) = initialSetup?.billiardsConfiguration(for: .eightBall) {
+        let ballHandicap: EightBallBallHandicap?
+        if case let .some(.eightBall(targetRacks, handicapRacks, projectedBeneficiary, ball)) = initialSetup?.billiardsConfiguration(for: .eightBall) {
             target = targetRacks
             handicap = handicapRacks
             beneficiary = projectedBeneficiary
+            ballHandicap = ball
         } else {
             target = 9
             handicap = 0
             beneficiary = nil
+            ballHandicap = nil
         }
         var initial = EightBallState.initial(
             targetPoints: target,
             handicapRacks: handicap,
-            handicapBeneficiary: beneficiary
+            handicapBeneficiary: beneficiary,
+            ballHandicap: ballHandicap
         )
         var start = Date()
         var id = UUID().uuidString
@@ -141,9 +148,10 @@ struct EightBallScoreboardView: View {
 
     var body: some View {
         eightBallContent
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            finishedRecordDetailPage
-        }
+        .scoreboardRecordDetailCover(
+            isPresented: $showFinishedRecordDetail,
+            recordID: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId) ?? recordID
+        )
         .registerParticipantSetupOnAppear(recordID: recordID, selections: initialParticipantSelections)
         .onAppear {
             onSetupConsumed?()
@@ -152,6 +160,20 @@ struct EightBallScoreboardView: View {
                let update = watchLinkService.attachPage(sessionId: watchSessionId) {
                 applyAuthoritativeEightBall(update)
             }
+        }
+        .task(id: recordID) {
+            handicapIntro = nil
+            guard introducedRecord != recordID, initialResumeSessionId == nil || introducedRecord != nil else {
+                introducedRecord = recordID
+                return
+            }
+            introducedRecord = recordID
+            guard state.handicapRacks > 0, let side = state.handicapBeneficiary, !state.finished else { return }
+            let name = side == .left ? leftName : rightName
+            let label = String(format: NSLocalizedString("eight_ball_handicap_racks_format", comment: ""), state.handicapRacks)
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.38)) { handicapIntro = name + "  " + label }
+            do { try await Task.sleep(for: .milliseconds(2100)) } catch { return }
+            withAnimation(reduceMotion ? nil : .easeIn(duration: 0.48)) { handicapIntro = nil }
         }
         .observeSpecialtyRoom(room) { root in
             let rules = CueRoomRules(game: "eight_ball")
@@ -261,6 +283,17 @@ struct EightBallScoreboardView: View {
                 )
             }
 
+            if let handicapIntro, !state.finished {
+                Text(handicapIntro)
+                    .font(.headline).foregroundStyle(.white)
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                    .padding(.horizontal, 20).padding(.vertical, 12)
+                    .background(.black.opacity(0.68), in: Capsule())
+                    .padding(.horizontal, 24)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 16)))
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("eight_ball_handicap_intro")
+            }
             if let overflowToastMessage {
                 VStack {
                     Spacer()
@@ -280,17 +313,6 @@ struct EightBallScoreboardView: View {
             message: matchEndLinkedLocked ? NSLocalizedString("match_end_linked", comment: "") : nil,
             onChoice: handleMatchEndChoice
         )
-    }
-
-    private var finishedRecordDetailPage: some View {
-        NavigationStack {
-            ScoreboardRecordDetailPage(recordId: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId) ?? recordID)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        ModalCloseButton { showFinishedRecordDetail = false }
-                    }
-                }
-        }
     }
 
     private var eightBallScaffold: some View {
@@ -384,6 +406,16 @@ struct EightBallScoreboardView: View {
                                 .accessibilityHidden(!isBeneficiary)
                                 .accessibilityIdentifier(isLeft ? "eight_ball_left_handicap" : "eight_ball_right_handicap")
                         }
+                        if let ball = state.ballHandicap {
+                            let ballIsBeneficiary = ball.beneficiary.matchSide == screenSide(isLeft ? .left : .right)
+                            Text(EightBallBallHandicapPresenter.badge(config: ball))
+                                .font(typographyPreference.font.swiftUIFont(size: 14, weight: .medium))
+                                .foregroundStyle(ScoreboardAppearanceSnapshot.current().theme.palette.foreground.opacity(0.6))
+                                .lineLimit(1)
+                                .opacity(ballIsBeneficiary ? 1 : 0)
+                                .accessibilityHidden(!ballIsBeneficiary)
+                                .accessibilityIdentifier(isLeft ? "eight_ball_left_ball_handicap" : "eight_ball_right_ball_handicap")
+                        }
                     }
                 )
             },
@@ -439,14 +471,16 @@ struct EightBallScoreboardView: View {
         preference: ScoreboardTypographyPreference,
         containerSize: CGSize
     ) -> some View {
+        let target = String(format: NSLocalizedString("eight_ball_target_format", comment: ""), state.targetPoints)
         let fontSize = twoSideSecondarySize(
-            text: "\(state.targetPoints)",
+            text: target,
             preference: preference,
             containerSize: containerSize,
             baseScale: 0.32
         )
         return HStack(spacing: 8) {
-            Text("\(state.targetPoints)")
+            Text(target).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 10)
+                .accessibilityValue(String(state.targetPoints))
                 .accessibilityIdentifier("eight_ball_target")
         }
             .font(preference.font.swiftUIFont(size: fontSize, weight: .bold))
@@ -807,7 +841,8 @@ struct EightBallScoreboardView: View {
             let freshState = EightBallState.initial(
                 targetPoints: state.targetPoints,
                 handicapRacks: state.handicapRacks,
-                handicapBeneficiary: state.handicapBeneficiary
+                handicapBeneficiary: state.handicapBeneficiary,
+                ballHandicap: state.ballHandicap
             )
             let freshStore = BilliardsSessionStore(
                 gameType: .eightBall,
@@ -859,7 +894,11 @@ struct EightBallScoreboardView: View {
                 "eightBallHandicapRacks": .integer(state.handicapRacks),
                 "eightBallHandicapBeneficiary": .string(
                     state.handicapBeneficiary == .left ? "team_0" : (state.handicapBeneficiary == .right ? "team_1" : "none")
-                )
+                ),
+                "eightBallBallHandicapBeneficiary": .string(state.ballHandicap?.beneficiary.rawValue ?? "none"),
+                "eightBallBallHandicapMethod": .string(state.ballHandicap?.method.rawValue ?? ""),
+                "eightBallBallHandicapCount": .integer(state.ballHandicap?.count ?? 0),
+                "eightBallBallHandicapPicker": .string(state.ballHandicap?.picker?.rawValue ?? "")
             ]
         )
         return snapshot
@@ -882,7 +921,11 @@ struct EightBallScoreboardView: View {
             projectConfiguration: [
                 "maxSets": state.targetPoints,
                 "eightBallHandicapRacks": state.handicapRacks,
-                "eightBallHandicapBeneficiary": state.handicapBeneficiary == .left ? "team1" : (state.handicapBeneficiary == .right ? "team2" : "none")
+                "eightBallHandicapBeneficiary": state.handicapBeneficiary == .left ? "team1" : (state.handicapBeneficiary == .right ? "team2" : "none"),
+                "eightBallBallHandicapBeneficiary": state.ballHandicap?.beneficiary.rawValue ?? "none",
+                "eightBallBallHandicapMethod": state.ballHandicap?.method.rawValue ?? "",
+                "eightBallBallHandicapCount": state.ballHandicap?.count ?? 0,
+                "eightBallBallHandicapPicker": state.ballHandicap?.picker?.rawValue ?? ""
             ],
             finishedSessionId: sessionStore.sessionId,
             finishedCommitCoordinator: sessionStore.finishedCommitCoordinator,

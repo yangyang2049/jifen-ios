@@ -89,29 +89,15 @@ struct SimpleScoreboardView: View {
                     extraMenuItemsProvider: { [matchClockSession] in
                         // 对齐安卓 S1DualSideScoreRouteScreen supportsMatchTime：简单计分提供
                         // "显示/隐藏比赛时间"菜单项。
-                        let visible = matchClockSession?.isVisible
-                            ?? PreferencesManager.shared.scoreboardMatchTimeVisible(for: .simpleScore)
-                        return [
-                            ScoreboardMenuItem(
-                                // 开关类卡片恒定文案，状态交给颜色（对齐安卓 contentColor / 鸿蒙 activeColor）。
-                                title: NSLocalizedString("scoreboard_match_time_menu", value: "时间显示", comment: ""),
-                                action: "toggleMatchTime",
-                                group: .tools,
-                                icon: "clock",
-                                keepDialogOpen: true,
-                                activeColor: visible ? Theme.primary : nil
-                            )
-                        ]
+                        [ScoreboardMatchClockSupport.menuItem(for: .simpleScore, session: matchClockSession)]
                     },
                     onMenuAction: { [matchClockSession] action in
-                        guard action == "toggleMatchTime", let session = matchClockSession else { return }
-                        // 菜单保持打开（keepDialogOpen）：就地切换 + toast 提示当前状态。
-                        session.isVisible.toggle()
-                        PreferencesManager.shared.setScoreboardMatchTimeVisible(
-                            session.isVisible,
-                            for: .simpleScore
-                        )
-                        showMatchTimeToast(session.isVisible)
+                        guard action == ScoreboardMatchClockSupport.toggleActionID,
+                              let visible = ScoreboardMatchClockSupport.toggle(
+                                  session: matchClockSession,
+                                  for: .simpleScore
+                              ) else { return }
+                        showMatchTimeToast(visible)
                     },
                     onScorePanelTap: (collaborative == nil && customAdjustEnabled)
                         ? { isLeft in
@@ -176,16 +162,7 @@ struct SimpleScoreboardView: View {
         }
         .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
         .animation(.easeInOut(duration: 0.2), value: adjustTargetIsLeft)
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            NavigationStack {
-                ScoreboardRecordDetailPage(recordId: recordID)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ModalCloseButton { showFinishedRecordDetail = false }
-                        }
-                    }
-            }
-        }
+        .scoreboardRecordDetailCover(isPresented: $showFinishedRecordDetail, recordID: recordID)
         .navigationTitle(NSLocalizedString("game_simple_score", comment: "Simple Score"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
@@ -354,11 +331,7 @@ struct SimpleScoreboardView: View {
 
     /// 菜单保持打开，用 toast 说明时间显示已被切换。
     private func showMatchTimeToast(_ visible: Bool) {
-        let message = NSLocalizedString(
-            visible ? "scoreboard_match_time_shown_toast" : "scoreboard_match_time_hidden_toast",
-            value: visible ? "已显示比赛时间" : "已隐藏比赛时间",
-            comment: ""
-        )
+        let message = ScoreboardMatchClockSupport.localizedToast(visible: visible)
         matchTimeToast = message
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
             if matchTimeToast == message { matchTimeToast = nil }
@@ -366,19 +339,11 @@ struct SimpleScoreboardView: View {
     }
 
     private func bindMatchClock() {
-        guard let matchClockSession else { return }
-        var visible = initialSetup?.showMatchTime ?? matchClockSession.isVisible
-        if let recordId = initialResumeSessionId,
-           let record = ManualResumeSessionStore.load(recordID: recordId),
-           let restored = scoreboardBool(
-               record.projectConfiguration?["showMatchTime"]
-                   ?? record.extraData?["showMatchTime"]
-           ) {
-            visible = restored
-        }
-        matchClockSession.bind(
+        ScoreboardMatchClockSupport.bind(
+            session: matchClockSession,
             startedAt: controller.gameStartTime,
-            isVisible: visible
+            initialSetup: initialSetup,
+            initialResumeSessionId: initialResumeSessionId
         )
     }
 

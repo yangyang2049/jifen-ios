@@ -83,9 +83,8 @@ struct TennisScoreboardView: View {
     @State private var typographySession: ScoreboardTypographySession
     @State private var preferences = PreferencesManager.shared
     @State private var toastMessage: String?
-    @State private var chromeVisible = true
-    @State private var immersiveGeneration = 0
-    @State private var exitConfirmDeadline: Date?
+    @State private var immersiveChrome = ScoreboardImmersiveChromeController()
+    @State private var exitGuard = ScoreboardDoubleBackExitGuard()
     @State private var isEditMode = false
     @State private var editLeftName = ""
     @State private var editRightName = ""
@@ -98,11 +97,7 @@ struct TennisScoreboardView: View {
     @State private var didSpeakOpeningAnnouncement = false
     @State private var openingAnnouncementTask: Task<Void, Never>?
     @State private var officialBreakSession = OfficialBreakSession()
-    @State private var pendingTapSide: MatchSide?
-    @State private var pendingTapAt: Date = .distantPast
-    @State private var tapGeneration = 0
-
-    private let doubleTapWindow: TimeInterval = 0.24
+    @State private var doubleTapController = ScoreboardDoubleTapSubtractController<MatchSide>()
 
     /// 对齐安卓 TennisScoreScreen：网球/网球双打走 240ms 挂起窗口，双击 = 减 1 分；
     /// 软式网球与板式网球不在清单内，双击等价于两次加分。
@@ -410,7 +405,7 @@ struct TennisScoreboardView: View {
                     .allowsHitTesting(!showMenu)
                 }
                 if appearance.immersiveMode,
-                   !chromeVisible,
+                   !immersiveChrome.chromeVisible,
                    !isEditMode,
                    !showGameOverDialog {
                     ImmersiveCornerRevealZones(onReveal: revealImmersiveChrome)
@@ -542,19 +537,11 @@ struct TennisScoreboardView: View {
             typographySession: typographySession,
             onEditingChange: { _ in updateImmersiveForBlocking() }
         )
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            NavigationStack {
-                ScoreboardRecordDetailPage(
-                    recordId: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId)
-                        ?? detachedLinkedFinishedRecordID ?? store.sessionId.uuidString
-                )
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ModalCloseButton { showFinishedRecordDetail = false }
-                        }
-                    }
-            }
-        }
+        .scoreboardRecordDetailCover(
+            isPresented: $showFinishedRecordDetail,
+            recordID: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId)
+                ?? detachedLinkedFinishedRecordID ?? store.sessionId.uuidString
+        )
         .onChange(of: store.persistenceFailureSignal) { _, signal in
             guard signal > 0 else { return }
             toastMessage = NSLocalizedString(
@@ -1304,45 +1291,35 @@ struct TennisScoreboardView: View {
 
     private var isStyleEditing: Bool { styleEditorEntry.isEditing }
 
+    private var isImmersiveBlocked: Bool {
+        showMenu || showDisplaySettings || isEditMode || showGameOverDialog || isStyleEditing
+    }
+
     private var shouldShowChrome: Bool {
-        !isStyleEditing && (!appearance.immersiveMode || chromeVisible || isEditMode || showDisplaySettings || showMenu)
+        immersiveChrome.shouldShowChrome(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isEditMode || showDisplaySettings || showMenu,
+            hiddenByStyleEditor: isStyleEditing
+        )
     }
 
     private func revealImmersiveChrome() {
-        chromeVisible = true
-        immersiveGeneration += 1
-        guard appearance.immersiveMode,
-              !isEditMode,
-              !showDisplaySettings,
-              !showMenu,
-              !showGameOverDialog,
-              !isStyleEditing else { return }
-        let hideDelay: TimeInterval
-        if let exitConfirmDeadline, Date() <= exitConfirmDeadline {
-            hideDelay = max(exitConfirmDeadline.timeIntervalSinceNow, 0) + 0.05
-        } else {
-            hideDelay = 1.5
-        }
-        let generation = immersiveGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + hideDelay) {
-            guard generation == immersiveGeneration,
-                  appearance.immersiveMode,
-                  !isEditMode,
-                  !showDisplaySettings,
-                  !showMenu,
-                  !showGameOverDialog,
-                  !isStyleEditing else { return }
-            if let exitConfirmDeadline, Date() <= exitConfirmDeadline { return }
-            chromeVisible = false
+        immersiveChrome.reveal(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isImmersiveBlocked,
+            exitDeadline: exitGuard.deadline
+        ) {
+            !appearance.immersiveMode || isImmersiveBlocked || exitGuard.isArmed()
         }
     }
 
     private func updateImmersiveForBlocking() {
-        if showMenu || showDisplaySettings || isEditMode || showGameOverDialog || isStyleEditing || !appearance.immersiveMode {
-            immersiveGeneration += 1
-            chromeVisible = true
-        } else {
-            revealImmersiveChrome()
+        immersiveChrome.updateForBlocking(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isImmersiveBlocked,
+            exitDeadline: exitGuard.deadline
+        ) {
+            !appearance.immersiveMode || isImmersiveBlocked || exitGuard.isArmed()
         }
     }
 
@@ -1447,36 +1424,19 @@ struct TennisScoreboardView: View {
     /// 异侧点击则先把挂起的这一次结算掉，再为新的半区重新挂起。
     private func handlePanelTap(_ side: MatchSide) {
         guard !isStyleEditing, !isEditMode, !store.state.finished else { return }
-        guard onePointDoubleTapEnabled else {
-            cancelPendingTap()
-            handlePointWon(side)
-            return
-        }
-        let now = Date()
-        if let pendingSide = pendingTapSide {
-            if pendingSide == side, now.timeIntervalSince(pendingTapAt) <= doubleTapWindow {
-                cancelPendingTap()
+        doubleTapController.handleTap(
+            side: side,
+            enabled: onePointDoubleTapEnabled,
+            onCommit: { target in commitPointWon(target) },
+            onSubtract: { target in
                 VibrationManager.shared.vibrateLight()
-                dispatch(.adjustPoints(side: side, delta: -1))
-                return
+                dispatch(.adjustPoints(side: target, delta: -1))
             }
-            cancelPendingTap()
-            handlePointWon(pendingSide)
-        }
-        pendingTapSide = side
-        pendingTapAt = now
-        tapGeneration += 1
-        let generation = tapGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + doubleTapWindow) {
-            guard generation == tapGeneration, pendingTapSide == side else { return }
-            pendingTapSide = nil
-            commitPointWon(side)
-        }
+        )
     }
 
     private func cancelPendingTap() {
-        tapGeneration += 1
-        pendingTapSide = nil
+        doubleTapController.cancel()
     }
 
     private func isScoreTouchAllowed(location: CGPoint, panelSize: CGSize) -> Bool {
@@ -2229,10 +2189,8 @@ struct TennisScoreboardView: View {
             onNavigationBack?()
             return
         }
-        let now = Date()
-        if exitConfirmDeadline.map({ now <= $0 }) != true {
-            exitConfirmDeadline = now.addingTimeInterval(2)
-            showToast(NSLocalizedString("press_again_to_exit", value: "再按一次退出", comment: ""))
+        if !exitGuard.armOrConfirm() {
+            showToast(ScoreboardDoubleBackExitGuard.localizedPrompt)
             VibrationManager.shared.vibrateHeavy()
             revealImmersiveChrome()
             return

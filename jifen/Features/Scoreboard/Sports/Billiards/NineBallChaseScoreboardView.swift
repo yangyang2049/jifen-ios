@@ -155,11 +155,10 @@ struct NineBallChaseScoreboardView: View {
     @State private var showBreakerIntro = false
     @State private var showOpeningBreakerDialog = false
     @State private var openingBreakerEligible = false
-    @State private var exitConfirmDeadline: Date?
+    @State private var exitGuard = ScoreboardDoubleBackExitGuard()
     @State private var showToast: Bool
     @State private var toastMessage: String
-    @State private var chromeVisible = true
-    @State private var immersiveGeneration = 0
+    @State private var immersiveChrome = ScoreboardImmersiveChromeController()
     @State private var watchSessionId: UUID?
     @State private var manualFinishRequested = false
     @State private var isStartingNewMatch = false
@@ -288,14 +287,16 @@ struct NineBallChaseScoreboardView: View {
         !windowIsLandscape && shotTable != nil
     }
 
+    private var isImmersiveBlocked: Bool {
+        showDisplaySettings || showMenu || showEditPanel || hasChaseDialog
+    }
+
     private var shouldShowChrome: Bool {
         hasPortraitShotNavigation
-            || !appearance.immersiveMode
-            || chromeVisible
-            || showDisplaySettings
-            || showMenu
-            || showEditPanel
-            || hasChaseDialog
+            || immersiveChrome.shouldShowChrome(
+                immersiveMode: appearance.immersiveMode,
+                blocked: isImmersiveBlocked
+            )
     }
 
     private var nineBallMenuItems: [ScoreboardMenuItem] {
@@ -926,16 +927,10 @@ struct NineBallChaseScoreboardView: View {
             session: typographySession,
             metrics: ScoreboardTypographyProfile.nineBall.adjustableMetrics
         )
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            NavigationStack {
-                ScoreboardRecordDetailPage(recordId: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId) ?? recordID)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ModalCloseButton { showFinishedRecordDetail = false }
-                        }
-                    }
-            }
-        }
+        .scoreboardRecordDetailCover(
+            isPresented: $showFinishedRecordDetail,
+            recordID: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId) ?? recordID
+        )
         .scoreboardRoomInvitation(
             enabled: watchSessionId == nil && !state.finished,
             capture: {
@@ -2285,29 +2280,33 @@ struct NineBallChaseScoreboardView: View {
         showNineBallToast(ScoreboardMenuConfirmAction.reset.localizedToast)
     }
     private func confirmFinish() {
+        guard room != nil else {
+            showMenu = false
+            showMatchEndDialog = true
+            return
+        }
         if menuConfirm.armOrConfirm(.finish) {
-            if room != nil {
-                markFinished()
-            } else {
-                showMatchEndDialog = true
-            }
+            markFinished()
             showMenu = false
             return
         }
         showNineBallToast(ScoreboardMenuConfirmAction.finish.localizedToast)
     }
+
     private func confirmSettle() {
+        guard let room else {
+            showMenu = false
+            showMatchEndDialog = true
+            return
+        }
         if menuConfirm.armOrConfirm(.settleMatch) {
-            if let room {
-                room.submitSpecialty(.sport("settle_match", 0, 0))
-            } else {
-                showMatchEndDialog = true
-            }
+            room.submitSpecialty(.sport("settle_match", 0, 0))
             showMenu = false
             return
         }
         showNineBallToast(ScoreboardMenuConfirmAction.settleMatch.localizedToast)
     }
+
     /// 逐杆面板「结束本场」确认后结算（对齐安卓 settleMatch(manualEnd = false)）：
     /// 已完成的一局按自然完赛落库，不置 manualFinishRequested。
     private func finishFromCompletedRack() {
@@ -2467,10 +2466,8 @@ struct NineBallChaseScoreboardView: View {
             exit()
             return
         }
-        let now = Date()
-        if exitConfirmDeadline.map({ now <= $0 }) != true {
-            exitConfirmDeadline = now.addingTimeInterval(2)
-            toastMessage = NSLocalizedString("press_again_to_exit", value: "再按一次退出", comment: "")
+        if !exitGuard.armOrConfirm() {
+            toastMessage = ScoreboardDoubleBackExitGuard.localizedPrompt
             showToast = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                 showToast = false
@@ -2479,47 +2476,26 @@ struct NineBallChaseScoreboardView: View {
             revealImmersiveChrome()
             return
         }
-        exitConfirmDeadline = nil
         exit()
     }
 
     private func revealImmersiveChrome() {
-        chromeVisible = true
-        immersiveGeneration += 1
-        guard appearance.immersiveMode,
-              !showDisplaySettings,
-              !showMenu,
-              !showEditPanel,
-              !hasChaseDialog else { return }
-        let hideDelay: TimeInterval
-        if let exitConfirmDeadline, Date() <= exitConfirmDeadline {
-            hideDelay = max(exitConfirmDeadline.timeIntervalSinceNow, 0) + 0.05
-        } else {
-            hideDelay = 1.5
-        }
-        let generation = immersiveGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + hideDelay) {
-            guard generation == immersiveGeneration,
-                  appearance.immersiveMode,
-                  !showDisplaySettings,
-                  !showMenu,
-                  !showEditPanel,
-                  !hasChaseDialog else { return }
-            if let exitConfirmDeadline, Date() <= exitConfirmDeadline { return }
-            chromeVisible = false
+        immersiveChrome.reveal(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isImmersiveBlocked,
+            exitDeadline: exitGuard.deadline
+        ) {
+            !appearance.immersiveMode || isImmersiveBlocked || exitGuard.isArmed()
         }
     }
 
     private func updateImmersiveForBlocking() {
-        if showMenu
-            || showDisplaySettings
-            || showEditPanel
-            || hasChaseDialog
-            || !appearance.immersiveMode {
-            immersiveGeneration += 1
-            chromeVisible = true
-        } else {
-            revealImmersiveChrome()
+        immersiveChrome.updateForBlocking(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isImmersiveBlocked,
+            exitDeadline: exitGuard.deadline
+        ) {
+            !appearance.immersiveMode || isImmersiveBlocked || exitGuard.isArmed()
         }
     }
 
@@ -2813,190 +2789,6 @@ struct NineBallChaseScoreboardView: View {
             showNineBallToast(NSLocalizedString("scoreboard_save_failed", value: "保存失败，请稍后重试", comment: ""))
         }
         return success
-    }
-}
-
-struct NineBallOpeningBreakerDialog: View {
-    let names: [String]
-    let breaker: Int
-    let onCancel: (() -> Void)?
-    let choose: (Int) -> Void
-    @State private var selected: Int
-    @State private var result: Int?
-    @State private var highlighted: Int?
-    @State private var task: Task<Void, Never>?
-
-    private let breakerGreen = Color(hex: "2F8542")
-
-    init(names: [String], breaker: Int, onCancel: (() -> Void)? = nil, choose: @escaping (Int) -> Void) {
-        self.names = names
-        self.breaker = breaker
-        self.onCancel = onCancel
-        self.choose = choose
-        _selected = State(initialValue: min(max(0, breaker), max(0, names.count - 1)))
-    }
-
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.55)
-                .ignoresSafeArea()
-            Group {
-                if let result {
-                    resultContent(result)
-                } else {
-                    choicesContent
-                }
-            }
-            .padding(names.count == 3 ? 16 : 20)
-            .frame(maxWidth: 340)
-            .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                if let onCancel, result == nil, highlighted == nil {
-                    ScoreboardDialogCloseButton(action: onCancel, accessibilityIdentifier: "nine_opening_breaker_close")
-                        .padding(4)
-                }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("nine_opening_breaker_dialog")
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onDisappear {
-            task?.cancel()
-            task = nil
-        }
-    }
-
-    private var choicesContent: some View {
-        VStack(spacing: 14) {
-            Text(NSLocalizedString("nine_ball_opening_breaker_title", value: "首局谁开球？", comment: ""))
-                .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: names.count == 3 ? 1 : 2),
-                spacing: 8
-            ) {
-                ForEach(Array(names.enumerated()), id: \.offset) { index, name in
-                    Button {
-                        guard highlighted == nil else { return }
-                            VibrationManager.shared.vibrateSelection()
-                        selected = index
-                    } label: {
-                        Text(name)
-                            .font(.system(size: 15))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .padding(.horizontal, 10)
-                            .background(
-                                highlighted == index ? breakerGreen : Color.white.opacity(0.1),
-                                in: RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            )
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .strokeBorder(
-                                        highlighted == nil && index == selected
-                                            ? Color(hex: "83DA98") : Color.clear,
-                                        lineWidth: 1
-                                    )
-                            }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(name)
-                    .accessibilityAddTraits(index == (highlighted ?? selected) ? .isSelected : [])
-                    .accessibilityIdentifier("nine_opening_breaker_\(index)")
-                }
-            }
-            .frame(maxWidth: .infinity)
-            HStack(spacing: 8) {
-                Button(action: drawBreaker) {
-                    Text(NSLocalizedString("nine_ball_opening_breaker_random", value: "随机选一人", comment: ""))
-                        .font(.system(size: 15))
-                        .foregroundStyle(.white)
-                        .lineLimit(1).minimumScaleFactor(0.65)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Color.white.opacity(0.1), in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .disabled(highlighted != nil)
-                .accessibilityIdentifier("nine_opening_breaker_random")
-
-                Button(action: confirm) {
-                    Text(NSLocalizedString("ok", value: "确定", comment: ""))
-                        .font(.system(size: 15))
-                        .foregroundStyle(.white)
-                        .lineLimit(1).minimumScaleFactor(0.65)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(breakerGreen, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .disabled(highlighted != nil)
-                .accessibilityIdentifier("nine_opening_breaker_confirm")
-            }
-        }
-    }
-
-    private func resultContent(_ player: Int) -> some View {
-        VStack(spacing: 14) {
-            Text(names[safe: player] ?? "")
-                .font(.system(size: 32, weight: .bold))
-                .foregroundStyle(.white)
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-            HStack(spacing: 8) {
-                Image("ic_snooker_cue")
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 26, height: 26)
-                Text(NSLocalizedString("nine_ball_opening_breaker_break", value: "开球", comment: ""))
-                    .font(.system(size: 20, weight: .medium))
-            }
-            .foregroundStyle(Color(hex: "83DA98"))
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("nine_opening_breaker_result")
-    }
-
-    private func drawBreaker() {
-        guard result == nil, highlighted == nil, names.count >= 2 else { return }
-            VibrationManager.shared.vibrateMedium()
-        let order = names.count == 4 ? [0, 1, 3, 2] : Array(names.indices)
-        let winnerIndex = Int.random(in: 0..<order.count)
-        let winner = order[winnerIndex]
-        task?.cancel()
-        task = Task { @MainActor in
-            for step in 0...10 {
-                guard !Task.isCancelled else { return }
-                let remaining = 10 - step
-                highlighted = order[(winnerIndex + order.count - remaining % order.count) % order.count]
-                if remaining == 0 {
-                    try? await Task.sleep(nanoseconds: 160_000_000)
-                    break
-                }
-                try? await Task.sleep(nanoseconds: UInt64(65 + step * 10) * 1_000_000)
-            }
-            guard !Task.isCancelled else { return }
-            result = winner
-            try? await Task.sleep(nanoseconds: 900_000_000)
-            guard !Task.isCancelled else { return }
-            choose(winner)
-        }
-    }
-
-    private func confirm() {
-        guard result == nil, highlighted == nil else { return }
-            VibrationManager.shared.vibrateMedium()
-        let player = selected
-        result = player
-        task?.cancel()
-        task = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 900_000_000)
-            guard !Task.isCancelled else { return }
-            choose(player)
-        }
     }
 }
 

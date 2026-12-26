@@ -27,10 +27,7 @@ enum ThreePoolPalette {
         Color(hex: "29BE80")
     ]
     static let bands = ["1–5", "6–10", "11–15"]
-    static let ballColors: [Color] = [
-        Color(hex: "FFBC12"), Color(hex: "2255BB"), Color(hex: "ED3228"), Color(hex: "803DB6"),
-        Color(hex: "FF7620"), Color(hex: "078454"), Color(hex: "911E2D"), Color(hex: "121318")
-    ]
+    static var ballColors: [Color] { BilliardsBallPalette.ballColors }
 
     static func seatDot(_ seat: Int) -> Color {
         seatDots.indices.contains(seat) ? seatDots[seat] : seatDots[0]
@@ -41,8 +38,7 @@ enum ThreePoolPalette {
     }
 
     static func ballColor(_ value: Int) -> Color {
-        let index = (max(1, abs(value)) - 1) % 8
-        return ballColors[index]
+        BilliardsBallPalette.ballColor(value)
     }
 }
 
@@ -80,77 +76,6 @@ enum ThreePoolDrawTimeline {
 }
 
 // MARK: - Reusable controls
-
-struct ThreePoolWeightedRow<Content: View>: View {
-    let weights: [CGFloat]
-    var spacing: CGFloat = 0
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        ThreePoolWeightedRowLayout(weights: weights, spacing: spacing) {
-            content()
-        }
-    }
-}
-
-private struct ThreePoolWeightedRowLayout: Layout {
-    let weights: [CGFloat]
-    var spacing: CGFloat = 0
-
-    private func columnWidths(total: CGFloat, subviews: Subviews) -> [CGFloat] {
-        let gaps = spacing * CGFloat(max(0, subviews.count - 1))
-        var widths = [CGFloat](repeating: 0, count: subviews.count)
-        var fixedTotal: CGFloat = 0
-        var weightTotal: CGFloat = 0
-        for index in subviews.indices {
-            let weight = index < weights.count ? weights[index] : 1
-            if weight > 0 {
-                weightTotal += weight
-            } else {
-                widths[index] = subviews[index].sizeThatFits(.unspecified).width
-                fixedTotal += widths[index]
-            }
-        }
-        let available = max(0, total - gaps - fixedTotal)
-        guard weightTotal > 0 else { return widths }
-        for index in subviews.indices {
-            let weight = index < weights.count ? weights[index] : 1
-            if weight > 0 {
-                widths[index] = available * weight / weightTotal
-            }
-        }
-        return widths
-    }
-
-    private func columnHeights(widths: [CGFloat], subviews: Subviews) -> [CGFloat] {
-        subviews.indices.map { index in
-            subviews[index].sizeThatFits(ProposedViewSize(width: widths[index], height: nil)).height
-        }
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let idealWidth = subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width }
-            + spacing * CGFloat(max(0, subviews.count - 1))
-        let total = proposal.width ?? idealWidth
-        let widths = columnWidths(total: total, subviews: subviews)
-        let height = columnHeights(widths: widths, subviews: subviews).max() ?? 0
-        return CGSize(width: total, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let widths = columnWidths(total: bounds.width, subviews: subviews)
-        let heights = columnHeights(widths: widths, subviews: subviews)
-        var x = bounds.minX
-        for index in subviews.indices {
-            subviews[index].place(
-                at: CGPoint(x: x, y: bounds.midY),
-                anchor: .leading,
-                proposal: ProposedViewSize(width: widths[index], height: heights[index])
-            )
-            x += widths[index] + spacing
-        }
-    }
-}
 
 struct ThreePoolActionButton: View {
     enum Kind { case normal, primary, undo }
@@ -223,81 +148,6 @@ struct ThreePoolNextArrows: View {
             try? await Task.sleep(for: .milliseconds(280))
             pulse = false
         }
-    }
-}
-
-struct ThreePoolNumberBall: View {
-    let value: Int
-    let diameter: CGFloat
-    var interactive: Bool = false
-    var selected: Bool = false
-    var ownerLabel: String = ""
-    var ownerColor: Color = .clear
-    var prefix: String = "trio_ball"
-    var onPick: ((Int) -> Void)? = nil
-
-    private var absoluteValue: Int { abs(value) }
-    private var isStripe: Bool { absoluteValue > 8 }
-    private var color: Color { ThreePoolPalette.ballColor(absoluteValue) }
-    private var isPotted: Bool { value < 0 }
-
-    var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            ZStack {
-                if isStripe {
-                    ZStack {
-                        Color.white
-                        color.frame(height: diameter * 0.65)
-                    }
-                } else {
-                    color
-                }
-                Circle()
-                    .fill(Color.white)
-                    .frame(width: diameter * 0.66, height: diameter * 0.66)
-                Text("\(absoluteValue)")
-                    .font(.system(size: diameter * 0.43, weight: .bold))
-                    .foregroundStyle(Color(hex: "15171A"))
-                Capsule()
-                    .fill(Color.white.opacity(0.55))
-                    .frame(width: diameter * 0.28, height: diameter * 0.1)
-                    .rotationEffect(.degrees(-22))
-                    .offset(x: -diameter * 0.16, y: -diameter * 0.32)
-            }
-            .frame(width: diameter, height: diameter)
-            .clipShape(Circle())
-            .overlay(Circle().stroke(selected ? ThreePoolPalette.green : Color.white.opacity(0.33), lineWidth: selected ? 3 : 1))
-            .saturation(isPotted ? 0.46 : 1)
-            .brightness(isPotted ? -0.15 : 0)
-
-            if isPotted && !ownerLabel.isEmpty {
-                Text(ownerLabel)
-                    .font(.system(size: diameter * 0.295, weight: .bold))
-                    .foregroundStyle(Color.white)
-                    .lineLimit(1)
-                    .frame(width: diameter * 0.53, height: diameter * 0.53)
-                    .background(ownerColor)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(Color(hex: "141719"), lineWidth: 1))
-                    .offset(x: diameter * 0.09, y: diameter * 0.09)
-            } else if isPotted {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: diameter * 0.45, weight: .bold))
-                    .foregroundStyle(Color.white, ThreePoolPalette.green)
-                    .offset(x: diameter * 0.06, y: diameter * 0.06)
-            }
-        }
-        .frame(width: diameter, height: diameter)
-        .contentShape(Circle())
-        .onTapGesture {
-            if interactive && value > 0 { onPick?(value) }
-        }
-        .accessibilityLabel(
-            String(format: NSLocalizedString("trio_numbered_ball", value: "Ball %1$d", comment: ""), absoluteValue)
-            + (isPotted ? " " + NSLocalizedString("trio_potted", value: "Potted", comment: "") : "")
-            + (ownerLabel.isEmpty ? "" : " " + ownerLabel)
-        )
-        .accessibilityIdentifier("\(prefix)_\(absoluteValue)")
     }
 }
 
@@ -624,12 +474,13 @@ struct ThreePoolBoardView<BoardTools: View>: View {
     let onTopRight: () -> Void
     @ViewBuilder let boardTools: () -> BoardTools
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var boardScale: CGFloat = 1
     @State private var boardWidth: CGFloat = 0
     @State private var drawMs: Int = ThreePoolDrawTimeline.durationMs
-    @State private var clockNow: Int64 = Int64(Date().timeIntervalSince1970 * 1_000)
 
-    private let timer = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
+    private var isBoardActive: Bool { !controls || scenePhase == .active }
+    private var drawTaskID: String { "\(drawAt)-\(isBoardActive)" }
 
     var body: some View {
         GeometryReader { proxy in
@@ -679,21 +530,20 @@ struct ThreePoolBoardView<BoardTools: View>: View {
                 boardScale = scale
                 boardWidth = width
                 syncDraw()
-                clockNow = nowMs()
             }
             .onChange(of: width) { _, newValue in boardWidth = newValue }
             .onChange(of: scale) { _, newValue in boardScale = newValue }
-            .onChange(of: drawAt) { _, _ in syncDraw() }
-            .onReceive(timer) { date in
-                clockNow = Int64(date.timeIntervalSince1970 * 1_000)
-                if drawAt > 0 {
-                    let elapsed = clockNow < drawAt ? -1 : ThreePoolDrawTimeline.elapsed(start: drawAt, now: clockNow)
-                    if elapsed != drawMs {
-                        if elapsed >= ThreePoolDrawTimeline.durationMs {
-                            drawMs = ThreePoolDrawTimeline.durationMs
-                        } else if drawMs != elapsed {
-                            drawMs = elapsed
-                        }
+            .task(id: drawTaskID) {
+                syncDraw()
+                guard isBoardActive, drawAt > 0, drawMs < ThreePoolDrawTimeline.durationMs else { return }
+                while !Task.isCancelled && drawMs < ThreePoolDrawTimeline.durationMs {
+                    try? await Task.sleep(for: .milliseconds(16))
+                    guard !Task.isCancelled else { return }
+                    let now = nowMs()
+                    let elapsed = now < drawAt ? -1 : ThreePoolDrawTimeline.elapsed(start: drawAt, now: now)
+                    let clamped = elapsed >= ThreePoolDrawTimeline.durationMs ? ThreePoolDrawTimeline.durationMs : elapsed
+                    if clamped != drawMs {
+                        drawMs = clamped
                     }
                 }
             }
@@ -768,11 +618,11 @@ struct ThreePoolBoardView<BoardTools: View>: View {
         return group >= 0 && group < ThreePoolPalette.bands.count ? ThreePoolPalette.bands[group] : waitingLabel
     }
 
-    private func clockText() -> String {
+    private func clockText(at currentMs: Int64) -> String {
         let drawing = drawAt > 0 && drawMs < ThreePoolDrawTimeline.durationMs
         let now: Int64 = drawing
             ? drawAt + Int64(ThreePoolDrawTimeline.durationMs)
-            : (endMs >= 0 ? endMs : clockNow)
+            : (endMs >= 0 ? endMs : currentMs)
         let elapsed = max(Int64(0), now - startMs)
         let total = Int(elapsed / 1000)
         return String(format: "%02d:%02d:%02d", total / 3600, (total / 60) % 60, total % 60)
@@ -960,10 +810,20 @@ struct ThreePoolBoardView<BoardTools: View>: View {
                     .padding(.vertical, 2 * scale)
                     .background(ThreePoolPalette.rematchFill, in: Capsule())
             }
-            Text(clockText())
-                .font(.system(size: 15 * scale, weight: .medium).monospacedDigit())
-                .foregroundStyle(Color.white)
-                .fixedSize()
+            let drawing = drawAt > 0 && drawMs < ThreePoolDrawTimeline.durationMs
+            if endMs < 0 && !drawing && isBoardActive {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(clockText(at: Int64(context.date.timeIntervalSince1970 * 1_000)))
+                        .font(.system(size: 15 * scale, weight: .medium).monospacedDigit())
+                        .foregroundStyle(Color.white)
+                        .fixedSize()
+                }
+            } else {
+                Text(clockText(at: nowMs()))
+                    .font(.system(size: 15 * scale, weight: .medium).monospacedDigit())
+                    .foregroundStyle(Color.white)
+                    .fixedSize()
+            }
         }
         .padding(.horizontal, compact ? gap * 0.8 : gap)
         .padding(.vertical, gap * 0.5)

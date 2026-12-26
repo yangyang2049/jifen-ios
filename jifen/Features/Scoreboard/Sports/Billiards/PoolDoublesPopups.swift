@@ -1,105 +1,40 @@
 import ScoreCore
 import SwiftUI
 
-// MARK: - Shared popup scaffolding
+// MARK: - Shared popup scaffolding (backed by BilliardsDialogScaffold)
+
+typealias PairDoublesPopupButton = BilliardsPopupButton
 
 struct PairDoublesBackdrop<Content: View, Actions: View>: View {
     let onTapOutside: () -> Void
     let maxWidth: CGFloat
     let scrollable: Bool
-    let content: Content
-    let actions: Actions
+    let content: () -> Content
+    let actions: () -> Actions
 
     init(
         onTapOutside: @escaping () -> Void,
         maxWidth: CGFloat = 360,
         scrollable: Bool = false,
-        @ViewBuilder content: () -> Content,
-        @ViewBuilder actions: () -> Actions = { EmptyView() }
+        @ViewBuilder content: @escaping () -> Content,
+        @ViewBuilder actions: @escaping () -> Actions = { EmptyView() }
     ) {
         self.onTapOutside = onTapOutside
         self.maxWidth = maxWidth
         self.scrollable = scrollable
-        self.content = content()
-        self.actions = actions()
+        self.content = content
+        self.actions = actions
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            let inset: CGFloat = proxy.size.height < 300 ? 8 : 16
-            let hasActions = Actions.self != EmptyView.self
-            ZStack {
-                Color.black.opacity(0.45)
-                    .ignoresSafeArea()
-                    .onTapGesture(perform: onTapOutside)
-                VStack(spacing: hasActions ? inset : 0) {
-                    AdaptiveSetupDialogScrollView(
-                        maxHeight: max(44, proxy.size.height - 2 * inset - (hasActions ? 74 : 12)),
-                        bottomClearance: 0
-                    ) {
-                        content
-                    }
-                    actions
-                }
-                .fixedSize(horizontal: false, vertical: scrollable ? false : true)
-                .padding(.vertical, inset)
-                .padding(.horizontal, 16)
-                .frame(maxWidth: maxWidth)
-                .background(PairDoublesPalette.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .padding(.horizontal, 16)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-}
-
-struct PairDoublesPopupButton: View {
-    let label: String
-    var primary: Bool = false
-    var enabled: Bool = true
-    var id: String = ""
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(label)
-                .font(.system(size: 16, weight: primary ? .bold : .medium))
-                .foregroundStyle(primary ? Color.white : Color.white.opacity(0.9))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity)
-                .frame(height: 46)
-                .background(primary ? PairDoublesPalette.green : PairDoublesPalette.card)
-                .clipShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.45)
-        .accessibilityIdentifier(id)
-    }
-}
-
-private struct PairDoublesPopupHeader: View {
-    let title: String
-    let onCancel: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(title)
-                .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(Color.white)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            Button(action: onCancel) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(PairDoublesPalette.light)
-                    .frame(width: 36, height: 36)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
+        BilliardsPopupBackdrop(
+            onTapOutside: onTapOutside,
+            maxWidth: maxWidth,
+            scrollable: scrollable,
+            surfaceColor: PairDoublesPalette.surface,
+            content: content,
+            actions: actions
+        )
     }
 }
 
@@ -115,25 +50,19 @@ struct PairDoublesConfirmPopup: View {
     let onConfirm: () -> Void
 
     var body: some View {
-        PairDoublesBackdrop(onTapOutside: onCancel) {
-            VStack(spacing: 14) {
-                Text(title)
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(Color.white)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                Text(message)
-                    .font(.system(size: 14))
-                    .foregroundStyle(PairDoublesPalette.light)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .center)
-                HStack(spacing: 10) {
-                    PairDoublesPopupButton(label: cancelLabel, id: "pair_confirm_cancel", action: onCancel)
-                    PairDoublesPopupButton(label: confirmLabel, primary: true, id: confirmID, action: onConfirm)
-                }
-            }
-        }
+        BilliardsConfirmPopup(
+            title: title,
+            message: message,
+            confirmLabel: confirmLabel,
+            cancelLabel: cancelLabel,
+            cancelID: "pair_confirm_cancel",
+            confirmID: confirmID,
+            maxWidth: 360,
+            messageMinHeight: 64,
+            messageColor: PairDoublesPalette.light,
+            onCancel: onCancel,
+            onConfirm: onConfirm
+        )
     }
 }
 
@@ -144,60 +73,22 @@ struct PairDoublesEditNamesPopup: View {
     let onCancel: () -> Void
     let onSave: ([String]) -> Void
 
-    @State private var drafts: [String]
-
-    init(names: [String], onCancel: @escaping () -> Void, onSave: @escaping ([String]) -> Void) {
-        self.names = names
-        self.onCancel = onCancel
-        self.onSave = onSave
-        _drafts = State(initialValue: Array(names.prefix(4)))
-    }
-
     var body: some View {
-        PairDoublesBackdrop(onTapOutside: onCancel) {
-            VStack(spacing: 10) {
-                PairDoublesPopupHeader(title: pairText("rotation_edit", "Edit names"), onCancel: onCancel)
-                ForEach(0..<4, id: \.self) { seat in
-                    HStack(spacing: 8) {
-                        Circle()
-                            .fill(PairDoublesPalette.team(seat >> 1))
-                            .frame(width: 9, height: 9)
-                        TextField(
-                            "",
-                            text: bindingForSeat(seat),
-                            prompt: Text(pairTextFormat("pair_player_no", "Player %1$d", seat + 1))
-                                .foregroundStyle(PairDoublesPalette.light.opacity(0.6))
-                        )
-                        .font(.system(size: 15))
-                        .foregroundStyle(Color.white)
-                        .submitLabel(.done)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .padding(.horizontal, 12)
-                        .frame(height: 42)
-                        .background(PairDoublesPalette.card)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .accessibilityIdentifier("pair_name_field_\(seat)")
-                    }
-                }
-            }
-        } actions: {
-            HStack(spacing: 10) {
-                PairDoublesPopupButton(label: pairText("cancel", "Cancel"), id: "pair_names_cancel", action: onCancel)
-                PairDoublesPopupButton(label: pairText("save", "Save"), primary: true, id: "pair_names_save") {
-                    onSave(drafts)
-                }
-            }
-        }
-    }
-
-    private func bindingForSeat(_ seat: Int) -> Binding<String> {
-        Binding(
-            get: { drafts.indices.contains(seat) ? drafts[seat] : "" },
-            set: { value in
-                while drafts.count < 4 { drafts.append("") }
-                drafts[seat] = value
-            }
+        BilliardsEditNamesPopup(
+            seatCount: 4,
+            names: names,
+            title: pairText("rotation_edit", "Edit names"),
+            cancelLabel: pairText("cancel", "Cancel"),
+            saveLabel: pairText("save", "Save"),
+            fieldIDPrefix: "pair_name_field",
+            cancelID: "pair_names_cancel",
+            saveID: "pair_names_save",
+            maxWidth: 360,
+            placeholderColor: PairDoublesPalette.light,
+            seatDotColor: { PairDoublesPalette.team($0 >> 1) },
+            placeholderForSeat: { pairTextFormat("pair_player_no", "Player %1$d", $0 + 1) },
+            onCancel: onCancel,
+            onSave: onSave
         )
     }
 }
@@ -205,107 +96,63 @@ struct PairDoublesEditNamesPopup: View {
 // MARK: - Foul reason picker
 
 struct PairDoublesFoulReasonPopup: View {
-    let initialReasons: [String]
-    let hasObjectEvent: Bool
-    let hasBallEvent: Bool
-    let onCancel: () -> Void
-    let onConfirm: ([String]) -> Void
+    let facts: PairFoulDraft
+    let cancel: () -> Void
+    let confirm: ([String]) -> Void
+    @State private var pending: [String]
 
-    @State private var draft: [String]
-
-    init(
-        initialReasons: [String],
-        hasObjectEvent: Bool,
-        hasBallEvent: Bool,
-        onCancel: @escaping () -> Void,
-        onConfirm: @escaping ([String]) -> Void
-    ) {
-        self.initialReasons = initialReasons
-        self.hasObjectEvent = hasObjectEvent
-        self.hasBallEvent = hasBallEvent
-        self.onCancel = onCancel
-        self.onConfirm = onConfirm
-        _draft = State(initialValue: initialReasons)
-    }
-
-    private func available(_ id: String) -> Bool {
-        PoolDoubles.foulReasonAvailable(id: id, hasObjectEvent: hasObjectEvent, hasBallEvent: hasBallEvent)
+    init(facts: PairFoulDraft, cancel: @escaping () -> Void, confirm: @escaping ([String]) -> Void) {
+        self.facts = facts
+        self.cancel = cancel
+        self.confirm = confirm
+        _pending = State(initialValue: facts.reasons)
     }
 
     var body: some View {
-        PairDoublesBackdrop(onTapOutside: onCancel, maxWidth: 470) {
-            VStack(spacing: 10) {
-                Text(pairText("pair_foul_reasons", "Other fouls"))
-                    .font(.system(size: 19, weight: .bold))
-                    .foregroundStyle(Color.white)
-                    .multilineTextAlignment(.center)
-
-                reasonGroup(title: pairText("pair_reason_result", "Shot result"), ids: PairDoublesDerive.reasonGroupResult())
-                reasonGroup(title: pairText("pair_reason_action", "Shot technique"), ids: PairDoublesDerive.reasonGroupAction())
-                reasonGroup(title: pairText("pair_reason_match", "Match rules"), ids: PairDoublesDerive.reasonGroupMatch())
-            }
-        } actions: {
-            HStack(spacing: 10) {
-                PairDoublesPopupButton(label: pairText("cancel", "Cancel"), id: "pair_reason_cancel", action: onCancel)
-                PairDoublesPopupButton(label: pairText("ok", "OK"), primary: true, id: "pair_reason_confirm") {
-                    onConfirm(draft)
+        GeometryReader { proxy in
+            let wide = proxy.size.width > proxy.size.height
+            let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 8)) : AnyLayout(VStackLayout(spacing: 10))
+            PairDoublesBackdrop(onTapOutside: cancel, maxWidth: 760, scrollable: true) {
+                VStack(spacing: 10) {
+                    Text(pairText("pair_foul_reasons", "Other fouls")).font(.headline)
+                    layout {
+                        group("pair_reason_result", PairDoublesDerive.reasonGroupResult(), columns: wide ? 1 : 2)
+                        group("pair_reason_action", PairDoublesDerive.reasonGroupAction(), columns: 2)
+                        group("pair_reason_match", PairDoublesDerive.reasonGroupMatch(), columns: wide ? 1 : 2)
+                    }
+                }
+            } actions: {
+                HStack(spacing: 10) {
+                    PairDoublesPopupButton(label: pairText("cancel", "Cancel"), id: "pair_reason_cancel", action: cancel)
+                    PairDoublesPopupButton(label: pairText("ok", "OK"), primary: true, id: "pair_reason_confirm") {
+                        confirm(pending)
+                    }
                 }
             }
         }
+        .foregroundStyle(.white)
     }
 
-    private func reasonGroup(title: String, ids: [String]) -> some View {
+    private func group(_ title: String, _ ids: [String], columns: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.system(size: 13))
-                .foregroundStyle(PairDoublesPalette.light)
-            FlexibleWrap {
+            Text(pairText(title, title)).font(.system(size: 13)).foregroundStyle(PairDoublesPalette.light)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columns), spacing: 6) {
                 ForEach(ids, id: \.self) { id in
-                    reasonChip(id: id)
+                    let selected = pending.contains(id)
+                    Button { pending = PoolDoubles.toggleFoulReason(pending, id: id) } label: {
+                        Text(PairDoublesDerive.reasonText(id)).font(.system(size: 13))
+                            .lineLimit(2).minimumScaleFactor(0.7).padding(.horizontal, 3)
+                            .frame(maxWidth: .infinity, minHeight: 39)
+                            .foregroundStyle(selected ? Color(hex: "8DF0B4") : .white)
+                            .background(selected ? Color(hex: "193F32") : PairDoublesPalette.card, in: RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? PairDoublesPalette.green : .clear))
+                    }
+                    .buttonStyle(.plain).disabled(!facts.allows(id)).opacity(facts.allows(id) ? 1 : 0.4)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("pair_reason_\(id)")
                 }
             }
-        }
-    }
-
-    private func reasonChip(id: String) -> some View {
-        let selected = draft.contains(id)
-        let enabled = available(id)
-        return Button {
-            draft = PoolDoubles.toggleFoulReason(draft, id: id)
-            VibrationManager.shared.vibrateLight()
-        } label: {
-            Text(PairDoublesDerive.reasonText(id))
-                .font(.system(size: 13))
-                .foregroundStyle(selected ? Color(hex: "8DF0B4") : Color.white)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 38)
-                .padding(.horizontal, 8)
-                .background(selected ? Color(hex: "193F32") : PairDoublesPalette.card)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(selected ? Color(hex: "8DF0B4") : Color.clear, lineWidth: 1)
-                )
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.4)
-        .accessibilityIdentifier("pair_reason_\(id)")
-    }
-}
-
-/// Lightweight wrapping flow layout for reason chips.
-private struct FlexibleWrap<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            // The two-column wrap keeps the dialog compact on phones.
-            let columns = [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)]
-            LazyVGrid(columns: columns, spacing: 6) {
-                content()
-            }
-        }
+        }.frame(maxWidth: .infinity)
     }
 }
 
@@ -428,69 +275,15 @@ struct PairDoublesBreakerPickerPopup: View {
     let onChoose: (Int) -> Void
     let onCancel: () -> Void
 
-    @State private var selected: Int = 0
-
-    private func name(_ seat: Int) -> String {
-        names.indices.contains(seat) ? names[seat] : ""
-    }
-
     var body: some View {
-        PairDoublesBackdrop(onTapOutside: onCancel, maxWidth: 384) {
-            VStack(spacing: 12) {
-                Text(pairText("nine_ball_opening_breaker_title", "首局谁开球？"))
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(Color.white)
-                HStack(alignment: .top, spacing: 10) {
-                    teamColumn(side: 0)
-                    teamColumn(side: 1)
-                }
-                HStack(spacing: 10) {
-                    PairDoublesPopupButton(
-                        label: pairText("nine_ball_opening_breaker_random", "随机选一人"),
-                        id: "pair_breaker_random"
-                    ) {
-                        selected = pairOpeningBreakerSeats.randomElement() ?? 0
-                    }
-                    PairDoublesPopupButton(
-                        label: pairText("ok", "确定"),
-                        primary: true,
-                        id: "pair_breaker_confirm"
-                    ) {
-                        onChoose(selected)
-                    }
-                }
-            }
+        NineBallOpeningBreakerDialog(
+            names: pairOpeningBreakerSeats.map { names.indices.contains($0) ? names[$0] : "" },
+            breaker: 0,
+            showTeams: true,
+            onCancel: onCancel
+        ) { index in
+            onChoose(pairOpeningBreakerSeats[index])
         }
-    }
-
-    private func teamColumn(side: Int) -> some View {
-        VStack(spacing: 8) {
-            Text(PairDoublesDerive.teamName(side))
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(side == 0 ? Color(hex: "FF8989") : Color(hex: "81C5FF"))
-            ForEach(PairDoublesDerive.memberSeats(side: side), id: \.self) { seat in
-                let isSelected = selected == seat
-                Button {
-                    selected = seat
-                } label: {
-                    Text(name(seat))
-                        .font(.system(size: 15, weight: isSelected ? .semibold : .medium))
-                        .foregroundStyle(Color.white)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, minHeight: 46)
-                        .background(PairDoublesPalette.card)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .stroke(isSelected ? Color(hex: "30CE5C") : Color.clear, lineWidth: 2)
-                        )
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("pair_breaker_seat_\(seat)")
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 
@@ -505,11 +298,14 @@ struct PairDoublesTeamsDrawPopup: View {
     @State private var red: [Int] = [0, 1]
     @State private var blue: [Int] = [2, 3]
     @State private var previousKey: String?
+    @State private var phases = [0, 0, 0, 0]
+    @State private var revealTask: Task<Void, Never>?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Stage { case idle, revealing, drawn }
 
     var body: some View {
-        PairDoublesBackdrop(onTapOutside: stage == .revealing ? {} : onCancel) {
+        PairDoublesBackdrop(onTapOutside: stage == .revealing ? {} : onCancel, maxWidth: 440) {
             VStack(spacing: 16) {
                 Text(headerTitle)
                     .font(.system(size: 18, weight: .bold))
@@ -519,35 +315,47 @@ struct PairDoublesTeamsDrawPopup: View {
                 HStack(spacing: 36) {
                     VStack(spacing: 8) {
                         heading(side: 0)
-                        card(red[0], side: 0)
-                        card(red[1], side: 0)
+                        card(red[0], slot: 0)
+                        card(red[1], slot: 2)
                     }
                     .frame(maxWidth: .infinity)
                     VStack(spacing: 8) {
                         heading(side: 1)
-                        card(blue[0], side: 1)
-                        card(blue[1], side: 1)
+                        card(blue[0], slot: 1)
+                        card(blue[1], slot: 3)
                     }
                     .frame(maxWidth: .infinity)
+                }
+                .overlay {
+                    if stage == .idle {
+                        Image(systemName: "arrow.left.arrow.right").font(.title3).foregroundStyle(.white)
+                    } else {
+                        Text(verbatim: "VS").font(.system(size: 16, weight: .bold)).italic()
+                            .foregroundStyle(Color(hex: "A3A6AE")).offset(y: 14)
+                    }
                 }
             }
         } actions: {
             HStack(spacing: 10) {
                 if stage == .idle {
                     PairDoublesPopupButton(label: pairText("back", "Back"), id: "pair_teams_cancel", action: onCancel)
-                    PairDoublesPopupButton(label: pairText("pair_h_draw", "Draw teams"), primary: true, id: "pair_teams_draw") {
+                    PairDoublesPopupButton(label: pairText("pair_h_draw", "Draw teams"), primary: true, showsSwap: true, id: "pair_teams_draw") {
                         shuffle()
                     }
                 } else {
-                    PairDoublesPopupButton(label: pairText("pair_h_redraw", "Redraw"), id: "pair_teams_redraw") {
+                    PairDoublesPopupButton(label: pairText("pair_h_redraw", "Redraw"), showsSwap: true, id: "pair_teams_redraw") {
                         shuffle()
                     }
                     PairDoublesPopupButton(label: pairText("pair_h_confirm_teams", "Confirm teams"), primary: true, id: "pair_teams_confirm") {
+                        guard stage == .drawn else { return }
                         onConfirm(red, blue)
                     }
                 }
             }
+            .disabled(stage == .revealing)
+            .opacity(stage == .revealing ? 0.48 : 1)
         }
+        .onDisappear { revealTask?.cancel() }
     }
 
     private var headerTitle: String {
@@ -567,22 +375,42 @@ struct PairDoublesTeamsDrawPopup: View {
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(side == 0 ? Color(hex: "FF9690") : Color(hex: "8FC9FF"))
         }
+        .frame(height: 24)
+        .opacity(stage == .idle ? 0 : 1)
     }
 
-    private func card(_ seat: Int, side: Int) -> some View {
+    private func card(_ seat: Int, slot: Int) -> some View {
+        let left = slot.isMultiple(of: 2)
+        let phase = phases[slot]
+        let folded = stage == .revealing && phase == 0 && !reduceMotion
+        let scale: CGFloat = phase == 1 && !reduceMotion ? 1.045 : 1
         let name = names.indices.contains(seat) ? names[seat] : ""
         return Text(name)
             .font(.system(size: 15, weight: .bold))
             .foregroundStyle(Color.white)
             .lineLimit(1)
-            .opacity(stage == .idle || stage == .drawn ? 1 : 0)
+            .opacity(stage == .idle || phase > 0 ? 1 : 0)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background(PairDoublesPalette.team(side))
+            .padding(.horizontal, 8)
+            .background(Color(hex: phase == 0 ? "414145" : (left ? "C62D32" : "077BEB")))
             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-            .accessibilityIdentifier("pair_teams_card_\(seat)")
+            .scaleEffect(x: folded ? 0.04 : scale, y: folded ? 0.82 : scale)
+            .rotation3DEffect(.degrees(folded ? (left ? 86 : -86) : 0), axis: (0, 1, 0))
+            .offset(x: folded ? (left ? 46 : -46) : 0, y: folded ? (slot < 2 ? 20 : -20) : 0)
+            .animation(revealAnimation(phase: phase, slot: slot), value: phase)
+            .accessibilityIdentifier("pair_teams_card_\(slot)")
+    }
+
+    private func revealAnimation(phase: Int, slot: Int) -> Animation? {
+        guard phase != 0 else { return nil }
+        let curve: Animation = phase == 1
+            ? .timingCurve(0.18, 0.75, 0.28, 1, duration: 0.4)
+            : .easeOut(duration: 0.14)
+        return curve.delay(Double(slot) * 0.085)
     }
 
     private func shuffle() {
+        guard stage != .revealing else { return }
         let allPairs: [[Int]] = [[0, 1], [0, 2], [0, 3]]
         let previous = previousKey
         var pool = allPairs.filter { pair in
@@ -596,10 +424,22 @@ struct PairDoublesTeamsDrawPopup: View {
         let flip = Bool.random()
         let redPick = flip ? Array(other) : picked
         let bluePick = flip ? picked : Array(other)
-        red = redPick.reversed()
-        blue = bluePick.reversed()
+        red = redPick.shuffled()
+        blue = bluePick.shuffled()
         previousKey = Self.teamKey(picked, other)
-        stage = .drawn
+        stage = .revealing
+        phases = [0, 0, 0, 0]
+        revealTask?.cancel()
+        revealTask = Task { @MainActor in
+            do {
+                try await Task.sleep(for: .milliseconds(30))
+                phases = [1, 1, 1, 1]
+                try await Task.sleep(for: .milliseconds(780))
+                phases = [2, 2, 2, 2]
+                try await Task.sleep(for: .milliseconds(300))
+                stage = .drawn
+            } catch { return }
+        }
     }
 
     private static func teamKey(_ a: [Int], _ b: [Int]) -> String {

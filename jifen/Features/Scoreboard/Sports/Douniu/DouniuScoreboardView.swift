@@ -21,6 +21,7 @@ struct DouniuScoreboardView: View {
 
     @Environment(\.dismiss) private var dismiss
 
+    @AppStorage("douniu.preferLandscape") private var preferLandscape = false
     @State private var state: DouniuState
     @State private var recordID: String
     @State private var showMatchTime: Bool
@@ -29,8 +30,6 @@ struct DouniuScoreboardView: View {
     @State private var panel: Panel = .none
     @State private var hintText = ""
     @State private var hintTask: Task<Void, Never>?
-    @State private var toastMessage: String?
-    @State private var toastTask: Task<Void, Never>?
     @State private var showFinishedRecordDetail = false
     @State private var showPersistenceError = false
     @State private var appearance = ScoreboardAppearanceSnapshot.current(styleID: ScoreboardStyleID(gameType: .douniu))
@@ -39,6 +38,7 @@ struct DouniuScoreboardView: View {
     init(
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
+        restore: ManualGameRestore? = nil,
         onSetupConsumed: (() -> Void)? = nil,
         onNavigationBack: (() -> Void)? = nil
     ) {
@@ -57,21 +57,11 @@ struct DouniuScoreboardView: View {
         var resolvedStart = now
         var resolvedShowTime = initialSetup?.showMatchTime ?? false
 
-        if let resumeId = initialResumeSessionId,
-           let resume = ManualResumeSessionStore.load(recordID: resumeId) {
+        if case let .douniu(resume, restored) = restore ?? ManualGameRestore.load(.douniu, id: initialResumeSessionId) {
             resolvedRecordID = resume.recordId
             resolvedStart = resume.startTime
             resolvedShowTime = (resume.extraData?["showMatchTime"]?.value as? Bool) ?? false
-            if let restored = DouniuRules.parseState(data: resume.stateSnapshot) {
-                var bound = restored
-                if bound.id.isEmpty { bound.id = resume.recordId }
-                resolvedState = bound
-            } else if let nested = resume.extraData?["douniu"]?.value as? [String: Any],
-                      let restored = DouniuRules.parseState(nested["snapshot"] as? String) {
-                var bound = restored
-                if bound.id.isEmpty { bound.id = resume.recordId }
-                resolvedState = bound
-            }
+            resolvedState = restored
         }
 
         if resolvedState == nil {
@@ -93,6 +83,8 @@ struct DouniuScoreboardView: View {
             ? Date(timeIntervalSince1970: TimeInterval(max(initialState.endedAt, initialState.lastActionAt)) / 1_000)
             : nil)
     }
+
+    @State private var hasSavedOpening = false
 
     // MARK: - Derived state
 
@@ -140,32 +132,12 @@ struct DouniuScoreboardView: View {
 
             overlays
 
-            if let toastMessage, panel == .none {
-                Text(toastMessage)
-                    .accessibilityIdentifier("douniu_toast")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(Color.white)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 9)
-                    .background(Color.black.opacity(0.82), in: Capsule())
-                    .padding(.top, 6)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .allowsHitTesting(false)
-            }
         }
         .preferredColorScheme(.dark)
+        .keepsScreenAwake(PreferencesManager.shared.keepScoreboardScreenOn)
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            NavigationStack {
-                ScoreboardRecordDetailPage(recordId: recordID)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ModalCloseButton { showFinishedRecordDetail = false }
-                        }
-                    }
-            }
-        }
+        .scoreboardRecordDetailCover(isPresented: $showFinishedRecordDetail, recordID: recordID)
         .alert(
             NSLocalizedString("common_places_save_failed", value: "保存失败", comment: ""),
             isPresented: $showPersistenceError
@@ -173,16 +145,19 @@ struct DouniuScoreboardView: View {
             Button(NSLocalizedString("common_ok", value: "好", comment: ""), role: .cancel) {}
         }
         .onAppear {
+            if !hasSavedOpening {
+                hasSavedOpening = initialResumeSessionId != nil || persistRecord(finished: false)
+            }
             onSetupConsumed?()
             registerScoreboardSync()
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
         }
         .onDisappear {
             hintTask?.cancel()
-            toastTask?.cancel()
+            hintText = ""
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
         }
-        .lockOrientation(.landscape)
+        .lockOrientation(preferLandscape ? .landscape : .portrait, overridesIPadPreference: true)
     }
 
     @ViewBuilder
@@ -274,7 +249,7 @@ struct DouniuScoreboardView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("douniu_cast_close")
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.padding)
                 CastConnectionView()
             }
         }
@@ -339,12 +314,22 @@ struct DouniuScoreboardView: View {
 
     private func undoLast() {
         guard let next = DouniuRules.undo(state: state) else { return }
+        let draft = DouniuSession.makeRecord(state: next, showMatchTime: showMatchTime)
+        do {
+            if state.finished, let finished = ScoreboardRecordManager.shared.loadRecord(id: recordID) {
+                try ScoreboardLifecyclePersistence.reopen(draft, replacing: finished)
+            } else {
+                try ScoreboardLifecyclePersistence.save(draft, finished: false)
+            }
+        } catch {
+            reportPersistenceFailure(error)
+            return
+        }
         panel = .none
         state = next
         finishedAt = nil
         VibrationManager.shared.vibrateLight()
         publishSnapshot()
-        persistRecord(finished: false)
         showHint(NSLocalizedString("douniu_undo_hint", value: "已撤销", comment: "Douniu undo hint"))
     }
 
@@ -398,6 +383,7 @@ struct DouniuScoreboardView: View {
                 ScoreboardRecordsViewModel.shared.refreshRecords()
             } catch {
                 reportPersistenceFailure(error)
+                return
             }
         }
         startNewMatch()
@@ -413,6 +399,13 @@ struct DouniuScoreboardView: View {
             now: Int64(now.timeIntervalSince1970 * 1_000),
             id: newID
         )
+        do {
+            try ScoreboardLifecyclePersistence.save(
+                DouniuSession.makeRecord(state: next, showMatchTime: showMatchTime), finished: false)
+        } catch {
+            reportPersistenceFailure(error)
+            return
+        }
         recordID = newID
         startedAt = now
         finishedAt = nil
@@ -443,7 +436,7 @@ struct DouniuScoreboardView: View {
 
     private func exitScoreboard() {
         let isFinished = state.finished
-        persistRecord(finished: isFinished)
+        if isFinished || hasProgress { guard persistRecord(finished: isFinished) else { return } }
         if !isFinished, !hasProgress,
            let sessionID = ManualResumeSessionStore.sessionID(for: recordID) {
             Task { try? await MatchEndSession.discard(sessionID: sessionID) }
@@ -463,16 +456,6 @@ struct DouniuScoreboardView: View {
         }
     }
 
-    private func toast(_ message: String) {
-        toastTask?.cancel()
-        toastMessage = message
-        toastTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(1800))
-            guard !Task.isCancelled else { return }
-            if toastMessage == message { toastMessage = nil }
-        }
-    }
-
     // MARK: - Menu
 
     private func menuItems() -> [ScoreboardMenuItem] {
@@ -483,6 +466,12 @@ struct DouniuScoreboardView: View {
                 group: .match,
                 icon: "arrow.uturn.backward",
                 enabled: canUndo
+            ),
+            ScoreboardMenuItem(
+                title: NSLocalizedString("scoreboard_rotate_orientation", value: "旋转方向", comment: ""),
+                action: "layout",
+                group: .match,
+                icon: "rotate.left"
             ),
             ScoreboardMenuItem(
                 title: NSLocalizedString("douniu_records_panel_title", value: "本场记录", comment: "Douniu match log"),
@@ -532,6 +521,8 @@ struct DouniuScoreboardView: View {
         switch action {
         case "undo":
             undoLast()
+        case "layout":
+            preferLandscape.toggle()
         case "records":
             panel = .log
         case "restart":
@@ -560,7 +551,6 @@ struct DouniuScoreboardView: View {
     private func persistRecord(finished: Bool) -> Bool {
         guard !leavingSession else { return false }
         let isFinished = finished || state.finished
-        guard hasProgress || isFinished else { return false }
         let record = DouniuSession.makeRecord(state: state, showMatchTime: showMatchTime, endDate: finishedAt)
         do {
             try ScoreboardLifecyclePersistence.save(record, finished: isFinished)
@@ -698,12 +688,7 @@ private struct DouniuLogPanel: View {
             }
             .frame(maxHeight: 560)
         }
-        .padding(16)
-        .frame(maxWidth: 620)
-        .background(Theme.scoreboardDialogSurface)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .padding(20)
-        .accessibilityElement(children: .contain)
+        .douniuPanel(maxWidth: 620, inset: Theme.padding)
         .accessibilityIdentifier("douniu_log_panel")
     }
 }
@@ -737,31 +722,74 @@ private struct DouniuResultPanel: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
-            HStack {
-                Text(NSLocalizedString("douniu_result_title", value: "比赛结束", comment: "Douniu match over"))
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(Color.white)
-                Spacer()
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .bold))
+        GeometryReader { proxy in
+            let split = proxy.size.width > proxy.size.height && proxy.size.width >= 490
+            Group {
+                if split {
+                    HStack(spacing: 20) {
+                        statistics(compact: true)
+                        VStack(spacing: 8) {
+                            againButton
+                            detailButton
+                            undoButton
+                            popupButton(NSLocalizedString("exit", value: "退出", comment: ""),
+                                        id: "douniu_result_close", primary: false, action: onClose)
+                        }
+                        .frame(width: min(176, proxy.size.width * 0.29))
+                    }
+                    .douniuPanel(maxWidth: 620, inset: 14)
+                } else {
+                    VStack(spacing: 12) {
+                        HStack {
+                            Text(NSLocalizedString("douniu_result_title", value: "比赛结束", comment: "Douniu match over"))
+                                .font(.system(size: 20, weight: .bold))
+                            Spacer()
+                            Button(action: onClose) {
+                                Text(NSLocalizedString("exit", value: "退出", comment: ""))
+                                    .font(.system(size: 16))
+                                    .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("douniu_result_close")
+                        }
                         .foregroundStyle(Color.white)
-                        .frame(width: 40, height: 40)
+                        statistics(compact: false)
+                        HStack(spacing: 10) {
+                            undoButton
+                            detailButton
+                        }
+                        againButton
+                    }
+                    .douniuPanel(maxWidth: 420)
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("douniu_result_close")
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityIdentifier("douniu_result_panel")
+        }
+    }
+
+    private func statistics(compact: Bool) -> some View {
+        ViewThatFits(in: .vertical) {
+            ranking(compact: compact).fixedSize(horizontal: false, vertical: true)
+            ScrollView { ranking(compact: compact) }
+        }
+    }
+
+    private func ranking(compact: Bool) -> some View {
+        VStack(spacing: compact ? 8 : 14) {
             Text(title)
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Theme.accentForeground)
+                .foregroundStyle(Theme.primary)
                 .multilineTextAlignment(.center)
-            VStack(spacing: 8) {
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+            VStack(spacing: compact ? 4 : 8) {
                 ForEach(players) { player in
                     HStack(spacing: 10) {
                         Text("\(player.rank)")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Theme.textSecondary)
+                            .foregroundStyle(Color.white.opacity(0.72))
                             .frame(width: 22)
                         Circle()
                             .fill(Color(hex: player.color))
@@ -781,46 +809,31 @@ private struct DouniuResultPanel: View {
                             .monospacedDigit()
                             .foregroundStyle(Color.white)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, Theme.spacing)
+                    .padding(.vertical, compact ? 4 : Theme.sm)
                     .background(Color.white.opacity(0.08))
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
             }
-            HStack(spacing: 10) {
-                popupButton(
-                    NSLocalizedString("douniu_view_record", value: "查看记录", comment: "Douniu view record"),
-                    id: "douniu_result_detail",
-                    primary: false,
-                    action: onDetail
-                )
-                popupButton(
-                    NSLocalizedString("douniu_again", value: "再来一场", comment: "Douniu play again"),
-                    id: "douniu_result_again",
-                    primary: true,
-                    action: onAgain
-                )
-            }
-            if canUndo {
-                Button(action: onUndo) {
-                    Text(NSLocalizedString("undo", value: "撤销", comment: ""))
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.85))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 40)
-                        .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("douniu_result_undo")
-            }
         }
-        .padding(20)
-        .frame(maxWidth: 420)
-        .background(Theme.scoreboardDialogSurface)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .padding(20)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("douniu_result_panel")
+    }
+
+    @ViewBuilder
+    private var undoButton: some View {
+        if canUndo {
+            popupButton(NSLocalizedString("undo", value: "撤销", comment: ""),
+                        id: "douniu_result_undo", primary: false, action: onUndo)
+        }
+    }
+
+    private var detailButton: some View {
+        popupButton(NSLocalizedString("douniu_view_record", value: "查看记录", comment: "Douniu view record"),
+                    id: "douniu_result_detail", primary: false, action: onDetail)
+    }
+
+    private var againButton: some View {
+        popupButton(NSLocalizedString("douniu_again", value: "再来一场", comment: "Douniu play again"),
+                    id: "douniu_result_again", primary: true, action: onAgain)
     }
 
     private func popupButton(_ title: String, id: String, primary: Bool, action: @escaping () -> Void) -> some View {
@@ -885,12 +898,7 @@ private struct DouniuConfirmPopup: View {
                 .accessibilityIdentifier(confirmID)
             }
         }
-        .padding(20)
-        .frame(maxWidth: 360)
-        .background(Theme.scoreboardDialogSurface)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .padding(20)
-        .accessibilityElement(children: .contain)
+        .douniuPanel(maxWidth: 360)
         .accessibilityIdentifier("douniu_confirm_popup")
     }
 }
@@ -966,12 +974,7 @@ private struct DouniuEditNamesPopup: View {
                 .accessibilityIdentifier("douniu_edit_save")
             }
         }
-        .padding(20)
-        .frame(maxWidth: 360)
-        .background(Theme.scoreboardDialogSurface)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .padding(20)
-        .accessibilityElement(children: .contain)
+        .douniuPanel(maxWidth: 360)
         .accessibilityIdentifier("douniu_edit_popup")
     }
 }
@@ -1045,12 +1048,7 @@ private struct DouniuRulesPopup: View {
             }
             .frame(maxHeight: 420)
         }
-        .padding(20)
-        .frame(maxWidth: 460)
-        .background(Theme.scoreboardDialogSurface)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .padding(20)
-        .accessibilityElement(children: .contain)
+        .douniuPanel(maxWidth: 460)
         .accessibilityIdentifier("douniu_rules_popup")
     }
 
@@ -1080,9 +1078,20 @@ private struct DouniuRulesPopup: View {
                 .foregroundStyle(Color.white.opacity(0.76))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(12)
+        .padding(Theme.spacing)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.white.opacity(0.07))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
+private extension View {
+    func douniuPanel(maxWidth: CGFloat, inset: CGFloat = 20) -> some View {
+        padding(inset)
+            .frame(maxWidth: maxWidth)
+            .background(Theme.scoreboardDialogSurface)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(20)
+            .accessibilityElement(children: .contain)
     }
 }

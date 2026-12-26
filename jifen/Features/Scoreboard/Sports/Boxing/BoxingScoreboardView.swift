@@ -198,16 +198,7 @@ struct BoxingScoreboardView: View {
             onChoice: handleMatchEndChoice
         )
         .animation(.easeInOut(duration: 0.2), value: showRoundDialog)
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            NavigationStack {
-                ScoreboardRecordDetailPage(recordId: recordID)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ModalCloseButton { showFinishedRecordDetail = false }
-                        }
-                    }
-            }
-        }
+        .scoreboardRecordDetailCover(isPresented: $showFinishedRecordDetail, recordID: recordID)
         .navigationTitle(NSLocalizedString("game_boxing", comment: "Boxing"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
@@ -452,7 +443,7 @@ struct BoxingScoreboardView: View {
     }
 }
 
-private struct BoxingRoundDialog: View {
+struct BoxingRoundDialog: View {
     let leftTeamName: String
     let rightTeamName: String
     @Binding var leftScore: Int

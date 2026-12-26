@@ -60,6 +60,7 @@ struct ThreePoolScoreboardView: View {
     init(
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
+        restore: ManualGameRestore? = nil,
         onSetupConsumed: (() -> Void)? = nil,
         onNavigationBack: (() -> Void)? = nil
     ) {
@@ -83,29 +84,16 @@ struct ThreePoolScoreboardView: View {
         var restoredThree: ThreeEightMatch?
         var resumedSession = false
 
-        if let resumeId = initialResumeSessionId, let state = ManualResumeSessionStore.load(recordID: resumeId) {
+        if case let .trio(state, resume) = restore ?? ManualGameRestore.load(.eightBall, id: initialResumeSessionId) {
             resumedSession = true
             resolvedRecordID = state.recordId
             resolvedStart = state.startTime
-            if let data = state.stateSnapshot,
-               let resume = try? JSONDecoder().decode(ThreePoolResumeState.self, from: data) {
-                resolvedMode = ThreePoolMode(raw: resume.mode)
-                resolvedNames = resume.names.count >= 3 ? resume.names : fallbackNames
-                restoredRotation = resume.rotation
-                restoredThree = resume.three
-                if let rules = resume.rotation?.rules { rotationRules = rules }
-                if let rules = resume.three?.rules { threeRules = rules }
-            } else if let decodedMode = ThreePoolRecordDecoder.mode(extraData: state.extraData) {
-                resolvedMode = decodedMode
-                let storedNames = ThreePoolRecordDecoder.names(extraData: state.extraData)
-                if storedNames.count >= 3 { resolvedNames = storedNames }
-                if let rules = ThreePoolRecordDecoder.rotationRules(extraData: state.extraData) {
-                    rotationRules = rules
-                }
-                if let rules = ThreePoolRecordDecoder.threeEightRules(extraData: state.extraData) {
-                    threeRules = rules
-                }
-            }
+            resolvedMode = ThreePoolMode(raw: resume.mode)
+            resolvedNames = resume.names
+            restoredRotation = resume.rotation
+            restoredThree = resume.three
+            if let rules = resume.rotation?.rules { rotationRules = rules }
+            if let rules = resume.three?.rules { threeRules = rules }
         }
 
         let startMs = Int64(resolvedStart.timeIntervalSince1970 * 1_000)
@@ -330,18 +318,10 @@ struct ThreePoolScoreboardView: View {
         }
         .preferredColorScheme(.dark)
         .lockOrientation(.landscape)
+        .keepsScreenAwake(PreferencesManager.shared.keepScoreboardScreenOn)
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            NavigationStack {
-                ScoreboardRecordDetailPage(recordId: recordID)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ModalCloseButton { showFinishedRecordDetail = false }
-                        }
-                    }
-            }
-        }
+        .scoreboardRecordDetailCover(isPresented: $showFinishedRecordDetail, recordID: recordID)
         .alert(
             NSLocalizedString("common_places_save_failed", value: "保存失败", comment: ""),
             isPresented: $showPersistenceError
@@ -469,13 +449,7 @@ struct ThreePoolScoreboardView: View {
     }
 
     private func dimmedOverlay<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        ZStack {
-            Color.black.opacity(0.58).ignoresSafeArea()
-            content()
-                .padding(.horizontal, 18)
-                .padding(.vertical, 8)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        BilliardsDimmedOverlay(opacity: 0.58, horizontalPadding: 18, verticalPadding: 8, content: content)
     }
 
     // MARK: - Three tools
@@ -1132,29 +1106,10 @@ struct ThreePoolScoreboardView: View {
 
     @ViewBuilder
     private var castOverlay: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            VStack(spacing: 0) {
-                HStack {
-                    Text(NSLocalizedString("display_connection_tab_cast", value: "投屏", comment: ""))
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(Color.white)
-                    Spacer()
-                    Button {
-                        panel = .none
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(Color.white)
-                            .frame(width: 40, height: 40)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("cast_close")
-                }
-                .padding(.horizontal, 16)
-                CastConnectionView()
-            }
-        }
+        BilliardsCastOverlay(
+            title: NSLocalizedString("display_connection_tab_cast", value: "投屏", comment: ""),
+            onClose: { panel = .none }
+        )
     }
 
     private func toast(_ message: String) {

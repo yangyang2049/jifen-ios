@@ -778,15 +778,10 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
     }
 
     /// In portrait the actions have their own row above the corner controls.
-    private var footerMaxWidth: CGFloat {
-        if portraitLayout { return !complete && !hasSelection && !handoffEnabled ? 220 : 316 }
-        if complete { return 300 }
-        if hasSelection { return 320 }
-        return handoffEnabled ? 300 : 220
-    }
+    private var footerSpacing: CGFloat { portraitLayout ? 10 : 6 }
 
     private var footer: some View {
-        WeightedActionRow(weights: footerWeights, spacing: portraitLayout ? 10 : 6) {
+        BilliardsShotActionRow(weights: footerWeights, spacing: footerSpacing) {
             if complete {
                 shotButton(nineBallText("undo", "撤销"), id: "nine_shot_undo",
                            foreground: .white, background: tile) {
@@ -844,7 +839,7 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
                 }
             }
         }
-        .frame(maxWidth: footerMaxWidth)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, horizontalSafeInset + (portraitLayout ? ScoreboardConstants.buttonPadding : 0))
         .padding(.top, 8)
         .padding(.bottom, portraitLayout ? 14 : max(8, bottomSafeInset))
@@ -853,13 +848,9 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
     }
 
     private var footerWeights: [CGFloat] {
-        if portraitLayout {
-            if complete { return [0.68, 1, 1] }
-            if hasSelection { return whitePicked ? [1.25, 1] : [1, 1.25, 1] }
-        }
-        if complete { return [0.55, 1, 1] }
-        if hasSelection { return whitePicked ? [1, 1] : [1, 1, 1] }
-        return handoffEnabled ? [1, 1.7, 1] : [1, 1.7]
+        if complete { return [1, 1.5, 1.5] }
+        if hasSelection { return whitePicked ? [2, 1] : [1, 2, 1] }
+        return handoffEnabled ? [1, 2, 1] : [1, 2]
     }
 
     private func shotButton(
@@ -1555,33 +1546,5 @@ private struct Triangle: Shape {
         path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
         path.closeSubpath()
         return path
-    }
-}
-/// Lay out action buttons proportionally, matching Compose `Row(weight)`.
-private struct WeightedActionRow: Layout {
-    let weights: [CGFloat]
-    var spacing: CGFloat = 6
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width }
-        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 44
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let total = max(1, weights.prefix(subviews.count).reduce(0, +))
-        let gaps = spacing * CGFloat(max(0, subviews.count - 1))
-        let available = max(0, bounds.width - gaps)
-        var x = bounds.minX
-        for (index, view) in subviews.enumerated() {
-            let weight = index < weights.count ? weights[index] : 1
-            let width = available * weight / total
-            view.place(
-                at: CGPoint(x: x, y: bounds.minY),
-                anchor: .topLeading,
-                proposal: ProposedViewSize(width: width, height: bounds.height)
-            )
-            x += width + spacing
-        }
     }
 }

@@ -9,123 +9,9 @@ private func poolTextFormat(_ key: String, _ fallback: String, _ args: CVarArg..
     threePoolLocalizedFormat(key, fallback, arguments: args)
 }
 
-private struct ThreePoolPopupBackdrop<Content: View, Actions: View>: View {
-    let onTapOutside: () -> Void
-    let maxWidth: CGFloat
-    let content: Content
-    let actions: Actions
-
-    init(
-        onTapOutside: @escaping () -> Void,
-        maxWidth: CGFloat = 340,
-        @ViewBuilder content: () -> Content,
-        @ViewBuilder actions: () -> Actions = { EmptyView() }
-    ) {
-        self.onTapOutside = onTapOutside
-        self.maxWidth = maxWidth
-        self.content = content()
-        self.actions = actions()
-    }
-
-    var body: some View {
-        GeometryReader { proxy in
-            let inset: CGFloat = proxy.size.height < 300 ? 8 : 16
-            let hasActions = Actions.self != EmptyView.self
-            let footerHeight: CGFloat = hasActions ? 46 + inset : 0
-            ZStack {
-                Color.black.opacity(0.45)
-                    .ignoresSafeArea()
-                    .onTapGesture(perform: onTapOutside)
-                VStack(spacing: hasActions ? inset : 0) {
-                    AdaptiveSetupDialogScrollView(
-                        maxHeight: max(44, proxy.size.height - 2 * inset - footerHeight - 12),
-                        bottomClearance: 0
-                    ) {
-                        content
-                    }
-                    .scrollDismissesKeyboard(.interactively)
-                    actions
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, inset)
-                .padding(.horizontal, 16)
-                .frame(maxWidth: maxWidth)
-                .background(ThreePoolPalette.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .padding(.horizontal, 16)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-}
-
-private struct ThreePoolPopupButton: View {
-    let label: String
-    var primary: Bool = false
-    var enabled: Bool = true
-    var id: String = ""
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(label)
-                .font(.system(size: 16, weight: primary ? .bold : .medium))
-                .foregroundStyle(primary ? Color.white : Color.white.opacity(0.9))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity)
-                .frame(height: 46)
-                .background(primary ? ThreePoolPalette.green : ThreePoolPalette.inset)
-                .clipShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.45)
-        .accessibilityIdentifier(id)
-    }
-}
-
-private struct ThreePoolPopupHeader: View {
-    let title: String
-    let onCancel: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(title)
-                .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(Color.white)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            Button(action: onCancel) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(ThreePoolPalette.light)
-                    .frame(width: 36, height: 36)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-    }
-}
-
-private struct ThreePoolSuitBallIcon: View {
-    let stripe: Bool
-    let diameter: CGFloat
-
-    var body: some View {
-        ZStack(alignment: .top) {
-            if stripe {
-                Color.white
-                Color(hex: "EBA017").frame(height: diameter * 0.5)
-            } else {
-                Color(hex: "EBA017")
-            }
-        }
-        .frame(width: diameter, height: diameter)
-        .clipShape(Circle())
-        .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1))
-    }
-}
+private typealias ThreePoolPopupBackdrop = BilliardsPopupBackdrop
+private typealias ThreePoolPopupButton = BilliardsPopupButton
+private typealias ThreePoolPopupHeader = BilliardsPopupHeader
 
 private struct ThreePoolSuitOption: View {
     let title: String
@@ -773,69 +659,22 @@ struct ThreePoolEditNamesPopup: View {
     let onCancel: () -> Void
     let onSave: ([String]) -> Void
 
-    @State private var drafts: [String]
-
-    init(names: [String], onCancel: @escaping () -> Void, onSave: @escaping ([String]) -> Void) {
-        self.names = names
-        self.onCancel = onCancel
-        self.onSave = onSave
-        _drafts = State(initialValue: Array(names.prefix(3)))
-    }
-
     var body: some View {
-        ThreePoolPopupBackdrop(onTapOutside: onCancel) {
-            VStack(spacing: 10) {
-                HStack {
-                    Text(poolText("rotation_edit", "修改名称"))
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(Color.white)
-                    Spacer()
-                    Button(action: onCancel) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(Color.white)
-                            .frame(width: 34, height: 34)
-                    }
-                    .buttonStyle(.plain)
-                }
-                ForEach(0..<3, id: \.self) { seat in
-                    HStack(spacing: 8) {
-                        Circle().fill(ThreePoolPalette.seatDot(seat)).frame(width: 9, height: 9)
-                        TextField(
-                            "",
-                            text: bindingForSeat(seat),
-                            prompt: Text(poolTextFormat("trio_player_n", "玩家 %1$d", seat + 1)).foregroundStyle(ThreePoolPalette.light.opacity(0.6))
-                        )
-                        .font(.system(size: 15))
-                        .foregroundStyle(Color.white)
-                        .submitLabel(.done)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .padding(.horizontal, 12)
-                        .frame(height: 42)
-                        .background(ThreePoolPalette.inset)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .accessibilityIdentifier("trio_name_field_\(seat)")
-                    }
-                }
-            }
-        } actions: {
-            HStack(spacing: 10) {
-                ThreePoolPopupButton(label: poolText("cancel", "取消"), id: "trio_names_cancel", action: onCancel)
-                ThreePoolPopupButton(label: poolText("save", "保存"), primary: true, id: "trio_names_save") {
-                    onSave(drafts)
-                }
-            }
-        }
-    }
-
-    private func bindingForSeat(_ seat: Int) -> Binding<String> {
-        Binding(
-            get: { drafts.indices.contains(seat) ? drafts[seat] : "" },
-            set: { value in
-                while drafts.count < 3 { drafts.append("") }
-                drafts[seat] = value
-            }
+        BilliardsEditNamesPopup(
+            seatCount: 3,
+            names: names,
+            title: poolText("rotation_edit", "修改名称"),
+            cancelLabel: poolText("cancel", "取消"),
+            saveLabel: poolText("save", "保存"),
+            fieldIDPrefix: "trio_name_field",
+            cancelID: "trio_names_cancel",
+            saveID: "trio_names_save",
+            maxWidth: 340,
+            placeholderColor: ThreePoolPalette.light,
+            seatDotColor: { ThreePoolPalette.seatDot($0) },
+            placeholderForSeat: { poolTextFormat("trio_player_n", "玩家 %1$d", $0 + 1) },
+            onCancel: onCancel,
+            onSave: onSave
         )
     }
 }
@@ -852,24 +691,18 @@ struct ThreePoolConfirmPopup: View {
     let onConfirm: () -> Void
 
     var body: some View {
-        ThreePoolPopupBackdrop(onTapOutside: onCancel) {
-            VStack(spacing: 14) {
-                Text(title)
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(Color.white)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                Text(message)
-                    .font(.system(size: 14))
-                    .foregroundStyle(ThreePoolPalette.light)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: 72, alignment: .center)
-                HStack(spacing: 10) {
-                    ThreePoolPopupButton(label: cancelLabel, id: "trio_confirm_cancel", action: onCancel)
-                    ThreePoolPopupButton(label: confirmLabel, primary: true, id: confirmID, action: onConfirm)
-                }
-            }
-        }
+        BilliardsConfirmPopup(
+            title: title,
+            message: message,
+            confirmLabel: confirmLabel,
+            cancelLabel: cancelLabel,
+            cancelID: "trio_confirm_cancel",
+            confirmID: confirmID,
+            maxWidth: 340,
+            messageMinHeight: 72,
+            messageColor: ThreePoolPalette.light,
+            onCancel: onCancel,
+            onConfirm: onConfirm
+        )
     }
 }

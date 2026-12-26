@@ -889,6 +889,7 @@ final class MainFlowUITests: XCTestCase {
     private func checkSnookerFrameResult(appearance: String) {
         continueAfterFailure = false
         let app = launchLocalizedApp(language: "zh-Hans", locale: "zh_CN", appearance: appearance)
+        defer { app.terminate() }
         openSetupCatalogCardByScrolling("snooker", in: app)
         let threeFrames = app.buttons["3"].firstMatch
         revealSetupControl(threeFrames, in: app)
@@ -908,8 +909,80 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["snooker_next_frame_button"].exists)
         attach(XCUIScreen.main.screenshot(), name: "snooker-frame-\(appearance)")
         end.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["game_over_dialog"].waitForExistence(timeout: 5))
+        let matchEndDialog = app.descendants(matching: .any)["scoreboard_match_end_dialog"].firstMatch
+        XCTAssertTrue(matchEndDialog.waitForExistence(timeout: 5), app.debugDescription)
+        let saveEnd = app.buttons["scoreboard_match_end_save"].firstMatch
+        XCTAssertTrue(saveEnd.waitForExistence(timeout: 5) && saveEnd.isEnabled && saveEnd.isHittable, app.debugDescription)
+        saveEnd.tap()
+        let gameOver = app.descendants(matching: .any)["game_over_dialog"].firstMatch
+        XCTAssertTrue(gameOver.waitForExistence(timeout: 5), app.debugDescription)
+        let records = app.buttons["game_over_action_records"].firstMatch
+        XCTAssertTrue(records.waitForExistence(timeout: 5) && records.isHittable, app.debugDescription)
+        records.tap()
+        let closeRecord = app.buttons["modal_close_button"].firstMatch
+        XCTAssertTrue(closeRecord.waitForExistence(timeout: 6) && closeRecord.isHittable, app.debugDescription)
+        closeRecord.tap()
+        XCTAssertTrue(gameOver.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(records.waitForExistence(timeout: 5) && records.isHittable, app.debugDescription)
     }
+
+    func testThreePoolLandscapeEditNamesKeepsFocusOnFirstTap() {
+        continueAfterFailure = false
+        let app = launchChineseApp()
+        defer {
+            XCUIDevice.shared.orientation = .portrait
+            app.terminate()
+        }
+        openSetupCatalogCardByScrolling("eight_ball", in: app)
+        let trioMode = app.buttons["三人"].firstMatch
+        XCTAssertTrue(trioMode.waitForExistence(timeout: 5) && trioMode.wait(for: \.isHittable, toEqual: true, timeout: 2))
+        trioMode.tap()
+        let fiveBall = app.buttons["分组五球"].firstMatch
+        XCTAssertTrue(fiveBall.waitForExistence(timeout: 5) && fiveBall.wait(for: \.isHittable, toEqual: true, timeout: 2))
+        fiveBall.tap()
+        let start = app.buttons["sports_setup_start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5) && start.wait(for: \.isHittable, toEqual: true, timeout: 2))
+        start.tap()
+
+        XCUIDevice.shared.orientation = .landscapeRight
+        // Wait for the five-ball deal animation (3.16s) to finish before opening the menu.
+        let potAction = app.buttons["trio_pot"].firstMatch
+        XCTAssertTrue(potAction.waitForExistence(timeout: 10) && potAction.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        let menu = app.buttons["scoreboard_menu_button"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5) && menu.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        menu.tap()
+
+        let editNames = app.buttons["scoreboard_menu_action_edit"].firstMatch
+        XCTAssertTrue(editNames.waitForExistence(timeout: 5) && editNames.wait(for: \.isHittable, toEqual: true, timeout: 2))
+        editNames.tap()
+
+        let firstField = app.textFields["trio_name_field_0"].firstMatch
+        XCTAssertTrue(firstField.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["trio_name_field_2"].firstMatch.exists)
+
+        // Single tap must retain keyboard focus across keyboard avoidance without a second tap.
+        firstField.tap()
+        firstField.typeText("77")
+
+        let save = app.buttons["trio_names_save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 3) && save.isHittable, app.debugDescription)
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+
+        XCTAssertTrue(menu.waitForExistence(timeout: 5) && menu.wait(for: \.isHittable, toEqual: true, timeout: 2))
+        menu.tap()
+        XCTAssertTrue(editNames.waitForExistence(timeout: 5) && editNames.wait(for: \.isHittable, toEqual: true, timeout: 2))
+        editNames.tap()
+
+        XCTAssertTrue(firstField.waitForExistence(timeout: 5))
+        XCTAssertTrue((firstField.value as? String ?? "").contains("77"), "Expected saved suffix 77, got \(String(describing: firstField.value))")
+
+        let cancel = app.buttons["trio_names_cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 3) && cancel.isHittable)
+        cancel.tap()
+        XCTAssertTrue(firstField.waitForNonExistence(timeout: 5))
+    }
+
 
     func testNineBallLandscapeDialogsKeepActionsInsideWindow() {
         let app = launchChineseApp(arguments: ["-nineBall14710BreakerIntroSeen", "NO"])

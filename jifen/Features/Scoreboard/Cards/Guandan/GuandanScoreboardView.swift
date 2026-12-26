@@ -757,16 +757,7 @@ struct GuandanScoreboardView: View {
         }
         .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
         .cloudSyncSharingEntryOverlay()
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            NavigationStack {
-                ScoreboardRecordDetailPage(recordId: recordID)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ModalCloseButton { showFinishedRecordDetail = false }
-                        }
-                    }
-            }
-        }
+        .scoreboardRecordDetailCover(isPresented: $showFinishedRecordDetail, recordID: recordID)
         .matchEndDialog(
             isPresented: $showMatchEndDialog,
             kind: matchEndKind,
@@ -1066,50 +1057,30 @@ struct GuandanScoreboardView: View {
     }
 
     private func bindMatchClock() {
-        guard let matchClockSession else { return }
-        var visible = initialSetup?.showMatchTime ?? matchClockSession.isVisible
-        if let recordId = initialResumeSessionId,
-           let record = ManualResumeSessionStore.load(recordID: recordId),
-           let restored = scoreboardBool(
-               record.projectConfiguration?["showMatchTime"]
-                   ?? record.extraData?["showMatchTime"]
-           ) {
-            visible = restored
-        }
-        matchClockSession.bind(startedAt: gameStartAt, isVisible: visible)
+        ScoreboardMatchClockSupport.bind(
+            session: matchClockSession,
+            startedAt: gameStartAt,
+            initialSetup: initialSetup,
+            initialResumeSessionId: initialResumeSessionId
+        )
     }
 
     /// 对齐安卓 GuandanScoreboardScreen 的 toggleMatchTime 菜单项。
     private var guandanMatchClockMenuItems: [ScoreboardMenuItem] {
-        let visible = matchClockSession?.isVisible
-            ?? PreferencesManager.shared.scoreboardMatchTimeVisible(for: .guandan)
-        return [
-            ScoreboardMenuItem(
-                // 开关类卡片恒定文案，状态交给颜色（对齐安卓 contentColor / 鸿蒙 activeColor）。
-                title: NSLocalizedString("scoreboard_match_time_menu", value: "时间显示", comment: ""),
-                action: "toggleMatchTime",
-                group: .tools,
-                icon: "clock",
-                keepDialogOpen: true,
-                activeColor: visible ? Theme.primary : nil
-            )
-        ]
+        [ScoreboardMatchClockSupport.menuItem(for: .guandan, session: matchClockSession)]
     }
 
     private func toggleMatchClockVisibility() {
-        guard let session = matchClockSession else { return }
-        session.isVisible.toggle()
-        PreferencesManager.shared.setScoreboardMatchTimeVisible(session.isVisible, for: .guandan)
-        showMatchTimeToast(session.isVisible)
+        guard let visible = ScoreboardMatchClockSupport.toggle(
+            session: matchClockSession,
+            for: .guandan
+        ) else { return }
+        showMatchTimeToast(visible)
     }
 
     /// 菜单保持打开，用 toast 说明时间显示已被切换。
     private func showMatchTimeToast(_ visible: Bool) {
-        let message = NSLocalizedString(
-            visible ? "scoreboard_match_time_shown_toast" : "scoreboard_match_time_hidden_toast",
-            value: visible ? "已显示比赛时间" : "已隐藏比赛时间",
-            comment: ""
-        )
+        let message = ScoreboardMatchClockSupport.localizedToast(visible: visible)
         matchTimeToast = message
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
             if matchTimeToast == message { matchTimeToast = nil }

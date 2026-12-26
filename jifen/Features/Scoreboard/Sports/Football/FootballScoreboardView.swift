@@ -321,32 +321,28 @@ struct FootballScoreboardView: View {
             message: matchEndLinkedLocked ? NSLocalizedString("match_end_linked", comment: "") : nil,
             onChoice: handleMatchEndChoice
         )
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            NavigationStack {
-                ScoreboardRecordDetailPage(
-                    recordId: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId)
-                        ?? detachedLinkedFinishedRecordID ?? recordID
-                )
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ModalCloseButton { showFinishedRecordDetail = false }
-                        }
-                    }
-            }
-        }
+        .scoreboardRecordDetailCover(
+            isPresented: $showFinishedRecordDetail,
+            recordID: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId)
+                ?? detachedLinkedFinishedRecordID ?? recordID
+        )
         .navigationTitle(isFiveAside ? GameType.football5v5.displayName : NSLocalizedString("game_football", comment: "Football"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
         .navigationBarHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .lockOrientation(.landscape)
-        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
-            // 终场后比赛钟已在 endGame() 冻结，不再刷新与广播。
-            guard !viewModel.gameFinished else { return }
-            // 先处理时钟到期（并记录一次性触觉事件），再统一发布一次快照，确保广播的是到期后的最新状态。
-            viewModel.tickClock()
-            LocalScoreboardSyncCoordinator.shared.publishSnapshot()
-            refreshFootballOutcomePrompt()
+        .task(id: footballClockLoopActive) {
+            // 仅在前台且比赛钟运行中按秒结算与同步；暂停、终场或退后台时不空转也不广播快照。
+            guard footballClockLoopActive else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, footballClockLoopActive else { break }
+                // 先处理时钟到期（并记录一次性触觉事件），再统一发布一次快照，确保广播的是到期后的最新状态。
+                viewModel.tickClock()
+                LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+                refreshFootballOutcomePrompt()
+            }
         }
         .onChange(of: viewModel.clockFeedback) { _, feedback in
             respondToClockFeedback(feedback)
@@ -419,7 +415,13 @@ struct FootballScoreboardView: View {
             viewModel.continueStandaloneFromLink(actions: update?.detailedActions ?? lastLinkedDetailedActions)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active, watchSessionId == nil {
+            if phase == .active {
+                if !viewModel.gameFinished {
+                    viewModel.tickClock()
+                    LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+                    refreshFootballOutcomePrompt()
+                }
+            } else if watchSessionId == nil {
                 viewModel.saveGameRecordInRealTime(recordID: recordID, isGameFinished: viewModel.gameFinished)
             }
         }
@@ -821,10 +823,14 @@ struct FootballScoreboardView: View {
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(background))
     }
 
-    /// 计时条保持固定，手动停表时在胶囊背景内循环扫光。
+    private var footballClockLoopActive: Bool {
+        scenePhase == .active && viewModel.clockIsRunning && !viewModel.gameFinished
+    }
+
+    /// 计时条保持固定，手动停表时在胶囊背景内短促扫光提示。
     @ViewBuilder
     private var footballClockCapsule: some View {
-        if isFiveAside && viewModel.clockIsRunning && !viewModel.gameFinished {
+        if isFiveAside && footballClockLoopActive {
             TimelineView(.periodic(from: .now, by: 0.1)) { _ in
                 clockCapsule(text: viewModel.formattedClock())
             }
@@ -1123,18 +1129,33 @@ struct FootballScoreboardView: View {
 }
 
 private struct FootballPauseSweep: View {
-    @State private var start = Date.now
+    @State private var sweepPhase: CGFloat = -1
+    @State private var sweeping = false
     private let duration: TimeInterval = 1.35
 
     var body: some View {
         GeometryReader { geometry in
-            TimelineView(.animation) { timeline in
-                let elapsed = max(0, timeline.date.timeIntervalSince(start))
-                let phase = elapsed.truncatingRemainder(dividingBy: duration) / duration
-                LinearGradient(colors: [.clear, Theme.primary.opacity(0.52), .clear],
-                               startPoint: .leading, endPoint: .trailing)
-                    .offset(x: geometry.size.width * CGFloat(2 * phase - 1))
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Theme.primary.opacity(0.42), lineWidth: 1)
+                if sweeping {
+                    LinearGradient(colors: [.clear, Theme.primary.opacity(0.52), .clear],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .offset(x: geometry.size.width * sweepPhase)
+                }
             }
+        }
+        .task {
+            sweeping = true
+            for _ in 0..<2 {
+                guard !Task.isCancelled else { return }
+                sweepPhase = -1
+                withAnimation(.linear(duration: duration)) {
+                    sweepPhase = 1
+                }
+                try? await Task.sleep(for: .milliseconds(Int(duration * 1_000)))
+            }
+            sweeping = false
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

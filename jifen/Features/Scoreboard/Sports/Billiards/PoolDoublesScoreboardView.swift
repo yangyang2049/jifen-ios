@@ -8,6 +8,7 @@ import SwiftUI
 /// (`PairMatch` / `PoolDoubles`) 提供，持久化与投屏快照由 `PairDoublesRecordSupport` 落地。
 struct PoolDoublesScoreboardView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     let initialSetup: SportsSetupResult?
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)?
@@ -51,6 +52,7 @@ struct PoolDoublesScoreboardView: View {
     init(
         initialSetup: SportsSetupResult? = nil,
         initialResumeSessionId: String? = nil,
+        restore: ManualGameRestore? = nil,
         onSetupConsumed: (() -> Void)? = nil,
         onNavigationBack: (() -> Void)? = nil
     ) {
@@ -71,20 +73,14 @@ struct PoolDoublesScoreboardView: View {
         var restoredFlipped = false
         var resumed = false
 
-        if let resumeId = initialResumeSessionId, let state = ManualResumeSessionStore.load(recordID: resumeId) {
+        if case let .doubles(state, match, flipped) = restore ?? ManualGameRestore.load(.eightBall, id: initialResumeSessionId) {
             resumed = true
             resolvedRecordID = state.recordId
             resolvedStart = state.startTime
-            if let restored = PairDoublesRecordCalls.restore(
-                extraData: state.extraData,
-                stateSnapshot: state.stateSnapshot
-            ) {
-                restoredMatch = restored.match
-                restoredFlipped = restored.flipped
-                resolvedRules = restored.match.rules
-            }
+            restoredMatch = match
+            restoredFlipped = flipped
+            resolvedRules = match.rules
         }
-
         let startMatch = restoredMatch ?? PoolDoubles.start(rules: resolvedRules, first: 0)
 
         _match = State(initialValue: startMatch)
@@ -103,7 +99,19 @@ struct PoolDoublesScoreboardView: View {
     private var canFinish: Bool { hasPlay && !isEnded }
     private var shooter: Int { PairDoublesDerive.shooter(match) }
     private var waitSeat: Int { PairDoublesDerive.waitSeat(match) }
-    private var batonSeat: Int { PairDoublesDerive.batonSeat(match) }
+    @State private var suitRevealShot: Int?
+    @State private var batonSeat = -1
+    @State private var batonTask: Task<Void, Never>?
+
+    private func updateBaton(_ seat: Int = -1) {
+        batonTask?.cancel()
+        batonSeat = seat
+        guard seat >= 0 else { return }
+        batonTask = Task { @MainActor in
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            batonSeat = -1
+        }
+    }
 
     private var targetLabel: String {
         pairTextFormat("pair_target", "Race to %1$d", max(1, match.rules.target))
@@ -136,11 +144,7 @@ struct PoolDoublesScoreboardView: View {
         return pairText("trio_pot_number", "Potted")
     }
 
-    private var missLabel: String {
-        match.rules.trackBalls
-            ? pairText("pair_h_miss", "Miss")
-            : pairText("trio_switch", "Switch")
-    }
+    private var missLabel: String { pairText("trio_miss", "Miss") }
 
     private var foulLabel: String { pairText("trio_foul", "Foul") }
 
@@ -162,6 +166,7 @@ struct PoolDoublesScoreboardView: View {
                 batonSeat: batonSeat,
                 statusLabel: statusLabel,
                 pendingTeams: panel == .teams,
+                revealShot: boardBlocked ? nil : suitRevealShot,
                 raceLabel: targetLabel,
                 timeLabel: timeLabel,
                 potLabel: potLabel,
@@ -180,6 +185,9 @@ struct PoolDoublesScoreboardView: View {
                 onFoul: openFoul,
                 onBlack: openBlack
             )
+            .onChange(of: boardBlocked) { _, blocked in
+                if blocked { suitRevealShot = nil }
+            }
             .allowsHitTesting(!boardBlocked)
             .accessibilityHidden(boardBlocked)
 
@@ -251,27 +259,10 @@ struct PoolDoublesScoreboardView: View {
             }
 
             if panel == .cast {
-                ZStack {
-                    Color.black.ignoresSafeArea()
-                    VStack(spacing: 0) {
-                        HStack {
-                            Text(pairText("display_connection_tab_cast", "Cast"))
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(Color.white)
-                            Spacer()
-                            Button { panel = .none } label: {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 15, weight: .bold))
-                                    .foregroundStyle(Color.white)
-                                    .frame(width: 40, height: 40)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("cast_close")
-                        }
-                        .padding(.horizontal, 16)
-                        CastConnectionView()
-                    }
-                }
+                BilliardsCastOverlay(
+                    title: pairText("display_connection_tab_cast", "Cast"),
+                    onClose: { panel = .none }
+                )
             }
 
             pickerOverlay
@@ -290,18 +281,10 @@ struct PoolDoublesScoreboardView: View {
         }
         .preferredColorScheme(.dark)
         .lockOrientation(.landscape)
+        .keepsScreenAwake(PreferencesManager.shared.keepScoreboardScreenOn)
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            NavigationStack {
-                ScoreboardRecordDetailPage(recordId: recordID)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ModalCloseButton { showFinishedRecordDetail = false }
-                        }
-                    }
-            }
-        }
+        .scoreboardRecordDetailCover(isPresented: $showFinishedRecordDetail, recordID: recordID)
         .alert(
             pairText("common_places_save_failed", "Save failed"),
             isPresented: $showPersistenceError
@@ -317,7 +300,25 @@ struct PoolDoublesScoreboardView: View {
                 panel = match.rules.randomTeams ? .teams : .breaker
             }
         }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                startClock()
+            } else {
+                stopClock()
+            }
+        }
+        .onChange(of: finishedAt) { _, ended in
+            if let ended {
+                stopClock()
+                seconds = max(0, Int(ended.timeIntervalSince(startedAt)))
+            } else if scenePhase == .active {
+                startClock()
+            }
+        }
         .onDisappear {
+            stopClock()
+            suitRevealShot = nil
+            updateBaton()
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
         }
     }
@@ -342,10 +343,7 @@ struct PoolDoublesScoreboardView: View {
 
     @ViewBuilder
     private func dimmedOverlay<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        ZStack {
-            Color.black.opacity(0.45).ignoresSafeArea()
-            content()
-        }
+        BilliardsDimmedOverlay(opacity: 0.45, content: content)
     }
 
     // MARK: - Picker overlays
@@ -373,14 +371,11 @@ struct PoolDoublesScoreboardView: View {
             PairDoublesFoulDetailPopup(
                 initialDetail: foulDraft, initialBalls: foulBalls,
                 match: match,
-                onDry: {
-                    if match.warned { propose(loss: true) } else { picker = .dry }
-                },
-                potted: Set(match.potted),
+                flipped: flipped,
                 onCancel: closePicker,
-                onConfirm: { detail, balls in
+                onConfirm: { detail, balls, choice in
                     if case let .kind(kind) = PoolDoubles.detailedKind(match, balls: balls, detail: detail) {
-                        play(kind, balls: balls, detail: detail)
+                        play(kind, choice: choice, balls: balls, detail: detail)
                     }
                 }
             )
@@ -712,7 +707,9 @@ struct PoolDoublesScoreboardView: View {
         let before = candidate.shots.count
         PoolDoubles.play(&candidate, kind: kind, choice: choice, balls: balls, detail: detail)
         guard candidate.shots.count > before else { return }
+        suitRevealShot = match.solid < 0 && candidate.solid >= 0 && !candidate.done ? candidate.shots.count : nil
         match = candidate
+        updateBaton(kind == .correct ? -1 : PairDoublesDerive.batonSeat(candidate))
         panel = .none
         picker = .none
         decisionCalledPocket = nil
@@ -777,6 +774,8 @@ struct PoolDoublesScoreboardView: View {
     }
 
     private func startNewMatch() {
+        suitRevealShot = nil
+        updateBaton()
         VibrationManager.shared.vibrateMedium()
         let now = Date()
         recordID = ScoreboardRecordIdentity.next(prefix: GameType.eightBall.canonicalScoreboardIdentifier)
@@ -794,13 +793,15 @@ struct PoolDoublesScoreboardView: View {
     // MARK: - Undo / finish / exit
 
     private func undoLast() {
+        suitRevealShot = nil
         guard !match.shots.isEmpty else { return }
         if isEnded {
-            Task { await reopenResult() }
+            reopenResult()
             return
         }
         VibrationManager.shared.vibrateLight()
         let current = match
+        updateBaton()
         match = PoolDoubles.replay(
             rules: current.rules,
             first: current.first,
@@ -811,25 +812,18 @@ struct PoolDoublesScoreboardView: View {
     }
 
     @MainActor
-    private func reopenResult() async {
+    private func reopenResult() {
         guard let end = finishedAt else { return }
-        do {
-            if let restored = await PairDoublesRecordCalls.reopenFinished(
-                recordID: recordID,
-                startedAt: startedAt,
-                endedAt: end
-            ) {
-                match = restored
-                finishedAt = nil
-                panel = .none
-                persistRecord(finished: false)
-                publishSnapshot()
-                return
-            }
-        } catch {
-            ScoreboardPersistenceFailureReporter.report(error, context: "Failed to reopen doubles record \(recordID)")
+        guard let restored = PairDoublesRecordCalls.reopenFinished(
+            recordID: recordID, startedAt: startedAt, endedAt: end
+        ) else {
+            toast(pairText("save_failed", "Save failed"))
+            return
         }
-        toast(pairText("save_failed", "Save failed"))
+        match = restored
+        finishedAt = nil
+        panel = .none
+        publishSnapshot()
     }
 
     @State private var leavingSession = false
@@ -863,6 +857,8 @@ struct PoolDoublesScoreboardView: View {
     }
 
     private func finish() {
+        suitRevealShot = nil
+        updateBaton()
         let now = Date()
         finishedAt = now
         panel = .none
@@ -960,13 +956,21 @@ struct PoolDoublesScoreboardView: View {
     // MARK: - Clock
 
     private func startClock() {
+        stopClock()
         let origin = startedAt
-        seconds = max(0, Int(Date().timeIntervalSince(origin)))
+        let anchor = finishedAt ?? Date()
+        seconds = max(0, Int(anchor.timeIntervalSince(origin)))
+        guard finishedAt == nil, scenePhase == .active else { return }
         clockCancellable = Timer.publish(every: 1, on: .main, in: .common)
             .autoconnect()
             .sink { _ in
                 seconds = max(0, Int(Date().timeIntervalSince(origin)))
             }
+    }
+
+    private func stopClock() {
+        clockCancellable?.cancel()
+        clockCancellable = nil
     }
 
     private func toast(_ message: String) {

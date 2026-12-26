@@ -117,7 +117,7 @@ struct MultiScoreboardView: View {
     @State private var suppressedTapIndex: Int? = nil
     @State private var suppressedTapUntil: Date = .distantPast
     @State private var menuConfirm = ScoreboardMenuConfirmState()
-    @State private var exitClickTime: TimeInterval = 0
+    @State private var exitGuard = ScoreboardDoubleBackExitGuard()
     @State private var toastMessage: String? = nil
     @State private var showUnoRoundPanel = false
     @State private var showFinishedRecordDetail = false
@@ -141,8 +141,7 @@ struct MultiScoreboardView: View {
     @State private var preferences = PreferencesManager.shared
     @State private var showDisplaySettings = false
     @State private var styleEditorEntry = ScoreboardStyleEditorEntry()
-    @State private var chromeVisible = true
-    @State private var immersiveGeneration = 0
+    @State private var immersiveChrome = ScoreboardImmersiveChromeController()
     @State private var resumeSaveGeneration = 0
     @State private var pendingTapIndex: Int?
     @State private var pendingTapAt: Date = .distantPast
@@ -455,16 +454,7 @@ struct MultiScoreboardView: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            NavigationStack {
-                ScoreboardRecordDetailPage(recordId: recordId)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ModalCloseButton { showFinishedRecordDetail = false }
-                        }
-                    }
-            }
-        }
+        .scoreboardRecordDetailCover(isPresented: $showFinishedRecordDetail, recordID: recordId)
         .scoreboardRoomInvitation(
             enabled: !gameFinished,
             capture: {
@@ -2033,30 +2023,25 @@ struct MultiScoreboardView: View {
 
     // MARK: - Appearance / sync
 
+    private var isImmersiveBlocked: Bool {
+        showMenu || showDisplaySettings || showUnoRoundPanel || playerEditIndex != nil || styleEditorEntry.isEditing
+    }
+
     private var shouldShowChrome: Bool {
-        !styleEditorEntry.isEditing
-            && (!appearance.immersiveMode || chromeVisible || showMenu || showDisplaySettings || showUnoRoundPanel || playerEditIndex != nil)
+        immersiveChrome.shouldShowChrome(
+            immersiveMode: appearance.immersiveMode,
+            blocked: showMenu || showDisplaySettings || showUnoRoundPanel || playerEditIndex != nil,
+            hiddenByStyleEditor: styleEditorEntry.isEditing
+        )
     }
 
     private func revealImmersiveChrome() {
-        chromeVisible = true
-        immersiveGeneration += 1
-        guard appearance.immersiveMode,
-              !showMenu,
-              !showDisplaySettings,
-              !showUnoRoundPanel,
-              playerEditIndex == nil,
-              !styleEditorEntry.isEditing else { return }
-        let generation = immersiveGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            guard generation == immersiveGeneration,
-                  appearance.immersiveMode,
-                  !showMenu,
-                  !showDisplaySettings,
-                  !showUnoRoundPanel,
-                  playerEditIndex == nil,
-                  !styleEditorEntry.isEditing else { return }
-            chromeVisible = false
+        immersiveChrome.reveal(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isImmersiveBlocked,
+            exitDeadline: exitGuard.deadline
+        ) {
+            !appearance.immersiveMode || isImmersiveBlocked || exitGuard.isArmed()
         }
     }
 
@@ -2486,9 +2471,7 @@ struct MultiScoreboardView: View {
             return
         }
 
-        let currentTime = Date().timeIntervalSince1970 * 1000
-        if currentTime - exitClickTime < 2000 && exitClickTime > 0 {
-            exitClickTime = 0
+        if exitGuard.armOrConfirm() {
             toastMessage = nil
             cancelPlayerEdit()
             persistRecord(finished: gameFinished)
@@ -2499,12 +2482,11 @@ struct MultiScoreboardView: View {
             return
         }
 
-        exitClickTime = currentTime
-        toastMessage = NSLocalizedString("press_again_to_exit", comment: "Press again to exit")
+        let prompt = ScoreboardDoubleBackExitGuard.localizedPrompt
+        toastMessage = prompt
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            if Date().timeIntervalSince1970 * 1000 - exitClickTime >= 2000 {
+            if !exitGuard.isArmed(), toastMessage == prompt {
                 toastMessage = nil
-                exitClickTime = 0
             }
         }
     }

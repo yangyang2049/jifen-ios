@@ -92,14 +92,13 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     @State private var styleEditorEntry = ScoreboardStyleEditorEntry()
     @State private var showMenu: Bool
     @State private var menuConfirm = ScoreboardMenuConfirmState()
-    @State private var chromeVisible = true
-    @State private var immersiveGeneration = 0
+    @State private var immersiveChrome = ScoreboardImmersiveChromeController()
     @State private var isEditMode = false
     @State private var editLeftName = ""
     @State private var editRightName = ""
     @State private var editLeftScore = ""
     @State private var editRightScore = ""
-    @State private var exitConfirmDeadline: Date?
+    @State private var exitGuard = ScoreboardDoubleBackExitGuard()
     @State private var showToast: Bool
     @State private var toastMessage: String
 
@@ -189,10 +188,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     }
 
     // 双击减分挂起窗口（对齐安卓 ScoreboardDoubleTapSubtractHandler 240ms）。
-    @State private var pendingTapIsLeft: Bool?
-    @State private var pendingTapAt: Date = .distantPast
-    @State private var tapGeneration = 0
-    private let doubleTapWindow: TimeInterval = 0.24
+    @State private var doubleTapController = ScoreboardDoubleTapSubtractController<Bool>()
 
     private var isStyleEditing: Bool { styleEditorEntry.isEditing }
 
@@ -212,7 +208,11 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     }
 
     private var shouldShowChrome: Bool {
-        !isStyleEditing && (!appearance.immersiveMode || chromeVisible || showDisplaySettings || showMenu)
+        immersiveChrome.shouldShowChrome(
+            immersiveMode: appearance.immersiveMode,
+            blocked: showDisplaySettings || showMenu,
+            hiddenByStyleEditor: isStyleEditing
+        )
     }
 
     private func isScoreTouchAllowed(location: CGPoint, panelSize: CGSize) -> Bool {
@@ -229,31 +229,15 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     private func handlePanelTap(isLeft: Bool) {
         guard !isStyleEditing else { return }
         guard !isEditMode, !finished else { return }
-        guard doubleTapSubtractEnabled else {
-            cancelPendingTap()
-            commitPanelAction(isLeft)
-            return
-        }
-        let now = Date()
-        if let pendingIsLeft = pendingTapIsLeft {
-            if pendingIsLeft == isLeft, now.timeIntervalSince(pendingTapAt) <= doubleTapWindow {
-                cancelPendingTap()
+        doubleTapController.handleTap(
+            side: isLeft,
+            enabled: doubleTapSubtractEnabled,
+            onCommit: { side in commitPanelAction(side) },
+            onSubtract: { side in
                 VibrationManager.shared.vibrateLight()
-                onDoubleTapSubtract?(isLeft)
-                return
+                onDoubleTapSubtract?(side)
             }
-            cancelPendingTap()
-            commitPanelAction(pendingIsLeft)
-        }
-        pendingTapIsLeft = isLeft
-        pendingTapAt = now
-        tapGeneration += 1
-        let generation = tapGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + doubleTapWindow) {
-            guard generation == tapGeneration, pendingTapIsLeft == isLeft else { return }
-            pendingTapIsLeft = nil
-            commitPanelAction(isLeft)
-        }
+        )
     }
 
     private func commitPanelAction(_ isLeft: Bool) {
@@ -268,8 +252,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     }
 
     private func cancelPendingTap() {
-        tapGeneration += 1
-        pendingTapIsLeft = nil
+        doubleTapController.cancel()
     }
 
     private var resolvedNameType: NameType {
@@ -350,7 +333,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                     chromeOverlay
                 }
 
-                if appearance.immersiveMode && !chromeVisible {
+                if appearance.immersiveMode && !immersiveChrome.chromeVisible {
                     ImmersiveCornerRevealZones(onReveal: revealImmersiveChrome)
                 }
             }
@@ -512,34 +495,27 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
         }
     }
 
+    private var isImmersiveBlocked: Bool {
+        showDisplaySettings || showMenu || isStyleEditing
+    }
+
     private func revealImmersiveChrome() {
-        chromeVisible = true
-        immersiveGeneration += 1
-        guard appearance.immersiveMode, !showDisplaySettings, !showMenu, !isStyleEditing else { return }
-        let hideDelay: TimeInterval
-        if let exitConfirmDeadline, Date() <= exitConfirmDeadline {
-            hideDelay = max(exitConfirmDeadline.timeIntervalSinceNow, 0) + 0.05
-        } else {
-            hideDelay = 1.5
-        }
-        let generation = immersiveGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + hideDelay) {
-            guard generation == immersiveGeneration,
-                  appearance.immersiveMode,
-                  !showDisplaySettings,
-                  !showMenu,
-                  !isStyleEditing else { return }
-            if let exitConfirmDeadline, Date() <= exitConfirmDeadline { return }
-            chromeVisible = false
+        immersiveChrome.reveal(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isImmersiveBlocked,
+            exitDeadline: exitGuard.deadline
+        ) {
+            !appearance.immersiveMode || isImmersiveBlocked || exitGuard.isArmed()
         }
     }
 
     private func updateImmersiveForBlocking() {
-        if showMenu || showDisplaySettings || isStyleEditing || !appearance.immersiveMode {
-            immersiveGeneration += 1
-            chromeVisible = true
-        } else {
-            revealImmersiveChrome()
+        immersiveChrome.updateForBlocking(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isImmersiveBlocked,
+            exitDeadline: exitGuard.deadline
+        ) {
+            !appearance.immersiveMode || isImmersiveBlocked || exitGuard.isArmed()
         }
     }
 
@@ -583,15 +559,12 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
             onBack()
             return
         }
-        let now = Date()
-        if exitConfirmDeadline.map({ now <= $0 }) != true {
-            exitConfirmDeadline = now.addingTimeInterval(2)
-            showToastMessage(NSLocalizedString("press_again_to_exit", value: "再按一次退出", comment: ""))
+        if !exitGuard.armOrConfirm() {
+            showToastMessage(ScoreboardDoubleBackExitGuard.localizedPrompt)
             VibrationManager.shared.vibrateHeavy()
             revealImmersiveChrome()
             return
         }
-        exitConfirmDeadline = nil
         OrientationLock.shared.unlockBeforeScoreboardExit(then: onBack)
     }
 

@@ -46,6 +46,7 @@ struct SnookerScoreboardView: View {
     @State private var showSettlePanel = false
     @State private var showRecordPanel = false
     @State private var foulSwitchTurn = true
+    @State private var foulReds = 0
     @State private var settleWinner: MatchSide = .left
     @State private var showGameOverDialog = false
     @State private var showFinishedRecordDetail = false
@@ -200,9 +201,10 @@ struct SnookerScoreboardView: View {
 
     var body: some View {
         snookerContent
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            finishedRecordDetailPage
-        }
+        .scoreboardRecordDetailCover(
+            isPresented: $showFinishedRecordDetail,
+            recordID: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId) ?? recordID
+        )
         .registerParticipantSetupOnAppear(recordID: recordID, selections: initialParticipantSelections)
         .onAppear {
             onSetupConsumed?()
@@ -468,17 +470,6 @@ struct SnookerScoreboardView: View {
         }
     }
 
-    private var finishedRecordDetailPage: some View {
-        NavigationStack {
-            ScoreboardRecordDetailPage(recordId: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId) ?? recordID)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        ModalCloseButton { showFinishedRecordDetail = false }
-                    }
-                }
-        }
-    }
-
     private var snookerScaffold: some View {
         let undoAction: (() -> Bool)? = { undo() }
         return TwoSideScoreboardScaffold(
@@ -730,7 +721,7 @@ struct SnookerScoreboardView: View {
     private func commitMatchTitle() {
         let normalized = ScoreboardMatchTitlePolicy.sanitize(matchTitleDraft)
         guard normalized != matchTitle else { return }
-        if let room {
+        if room != nil {
             commitRoomTitle(normalized)
             return
         }
@@ -912,6 +903,7 @@ struct SnookerScoreboardView: View {
                 guard !scoringLocked else { return }
                 VibrationManager.shared.vibrateLight()
                 foulSwitchTurn = true
+                foulReds = 0
                 showFoulPanel = true
             } label: {
                 Text(NSLocalizedString("snooker_foul_button", value: "犯规", comment: ""))
@@ -968,8 +960,7 @@ struct SnookerScoreboardView: View {
                 phonePreferredWidth: 320,
                 padPreferredWidth: 420
             )
-            // 正方形口径：边长 = (面板宽 - 左右 padding 32 - 行内 gap 24) / 4，同 HarmonyOS 端
-            let foulCell = (panelWidth - 56) / 4
+            let compact = proxy.size.height < 430
             let extra = displayedState.nextBallStage == .color
             let special = extra ? "extraRed" : "free"
             let specialPoints = (1...6).first { displayedState.canPot($0, special: special) }
@@ -980,66 +971,79 @@ struct SnookerScoreboardView: View {
                     .contentShape(Rectangle())
                     .onTapGesture { dismissFoulPanel() }
 
-                VStack(spacing: 12) {
-                    Text(NSLocalizedString("snooker_foul_row_title", value: "犯规罚分", comment: ""))
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 42)
-
-                    Text(snookerFoulCurrentSideText)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.82))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 28)
-                        .padding(.horizontal, 10)
-
-                    HStack(spacing: 8) {
-                        snookerFoulTurnButton(
-                            NSLocalizedString("snooker_foul_switch_turn", value: "换手", comment: ""),
-                            switchTurn: true
-                        )
-                        snookerFoulTurnButton(
-                            NSLocalizedString("snooker_foul_continue", value: "犯规方继续", comment: ""),
-                            switchTurn: false
-                        )
-                    }
-
-                    HStack(spacing: 8) {
-                        ForEach(displayedState.nextBallStage == .black ? [7] : [4, 5, 6, 7], id: \.self) { points in
-                            snookerFoulPointButton(points)
+                VStack(spacing: 0) {
+                    Text(compact ? snookerFoulCurrentSideText : NSLocalizedString("snooker_foul_row_title", comment: ""))
+                        .font(.system(size: 17, weight: .medium)).foregroundStyle(.white)
+                        .lineLimit(1).minimumScaleFactor(0.65)
+                        .padding(.horizontal, 46).frame(maxWidth: .infinity).frame(height: 54)
+                    BilliardsPanelContent(maxHeight: max(100, proxy.size.height - 86)) {
+                        VStack(spacing: compact ? 2 : 12) {
+                            if !compact {
+                                Text(snookerFoulCurrentSideText)
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(.white.opacity(0.82))
+                                    .lineLimit(1).minimumScaleFactor(0.75).frame(height: 28)
+                            }
+                            HStack(spacing: 0) {
+                                snookerFoulTurnButton(
+                                    NSLocalizedString("snooker_foul_switch_turn", value: "换手", comment: ""),
+                                    switchTurn: true
+                                )
+                                snookerFoulTurnButton(
+                                    NSLocalizedString("snooker_foul_continue", value: "犯规方继续", comment: ""),
+                                    switchTurn: false
+                                )
+                            }
+                            .padding(4)
+                            .background(Color.white.opacity(0.11), in: RoundedRectangle(cornerRadius: 14))
+                            HStack(spacing: 8) {
+                                ForEach(displayedState.nextBallStage == .black ? [7] : [4, 5, 6, 7], id: \.self) { points in
+                                    snookerFoulPointButton(points)
+                                }
+                            }
+                            .frame(height: 56)
+                            if displayedState.redBallsRemaining > 0 {
+                                HStack(spacing: 8) {
+                                    Circle().fill(.red).frame(width: 12, height: 12)
+                                    Text(NSLocalizedString("snooker_foul_reds", comment: ""))
+                                        .font(.system(size: 14)).lineLimit(2).minimumScaleFactor(0.75)
+                                    Spacer(minLength: 0)
+                                    redStep(-1)
+                                    Text(String(foulReds)).bold().monospacedDigit().frame(width: 28)
+                                        .accessibilityIdentifier("snooker_foul_reds")
+                                    redStep(1)
+                                }
+                                .frame(minHeight: 48).foregroundStyle(.white)
+                            }
+                            if let points = specialPoints {
+                                Button {
+                                    guard !scoringLocked else { return }
+                                    dismissFoulPanel()
+                                    VibrationManager.shared.vibrateLight()
+                                    send(.potBallAsSide(side: displayedState.striker, points: points, special: special))
+                                } label: {
+                                    let title = extra
+                                        ? NSLocalizedString("snooker_extra_red", comment: "")
+                                        : NSLocalizedString("snooker_free_ball", comment: "")
+                                    Text("\(title) +\(points)")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.7)
+                                        .frame(maxWidth: .infinity, minHeight: 36)
+                                        .foregroundStyle(.white)
+                                        .background(Capsule().fill(Color.white.opacity(0.14)))
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(foulReds > 0)
+                                .opacity(foulReds > 0 ? 0.4 : 1)
+                                .accessibilityIdentifier("snooker_special_pot")
+                            }
                         }
-                        .frame(height: foulCell)
-                    }
-                    .frame(height: foulCell)
-                    if let points = specialPoints {
-                        Button {
-                            guard !scoringLocked else { return }
-                            dismissFoulPanel()
-                            VibrationManager.shared.vibrateLight()
-                            send(.potBallAsSide(side: displayedState.striker, points: points, special: special))
-                        } label: {
-                            let title = extra
-                                ? NSLocalizedString("snooker_extra_red", comment: "")
-                                : NSLocalizedString("snooker_free_ball", comment: "")
-                            Text("\(title) +\(points)")
-                                .font(.system(size: 14, weight: .medium))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                                .frame(maxWidth: .infinity, minHeight: 36)
-                                .foregroundStyle(.white)
-                                .background(Capsule().fill(Color.white.opacity(0.14)))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("snooker_special_pot")
+                        .padding(.horizontal, 16)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 14)
-                .padding(.bottom, 18)
-                .frame(width: panelWidth, height: 182 + foulCell + (specialPoints == nil ? 0 : 48))
+                .padding(.bottom, 12)
+                .frame(width: panelWidth)
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(Theme.scoreboardDialogSurface)
@@ -1059,11 +1063,22 @@ struct SnookerScoreboardView: View {
         .ignoresSafeArea()
     }
 
+    private func redStep(_ delta: Int) -> some View {
+        let enabled = (0...displayedState.redBallsRemaining).contains(foulReds + delta)
+        return Button {
+            foulReds += delta
+        } label: {
+            Image(systemName: delta > 0 ? "plus" : "minus")
+                .font(.system(size: 18, weight: .semibold))
+                .frame(width: 40, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(!enabled).opacity(enabled ? 1 : 0.35)
+        .accessibilityIdentifier(delta > 0 ? "snooker_red_increment" : "snooker_red_decrement")
+    }
+
     private var snookerFoulCurrentSideText: String {
-        String(
-            format: NSLocalizedString("snooker_foul_current_side", value: "当前方：%@", comment: ""),
-            state.striker == .left ? leftName : rightName
-        )
+        let name = state.striker == .left ? leftName : rightName
+        return name + " " + NSLocalizedString("snooker_foul_button", comment: "")
     }
 
     private func snookerFoulTurnButton(_ title: String, switchTurn: Bool) -> some View {
@@ -1079,7 +1094,7 @@ struct SnookerScoreboardView: View {
                 .frame(height: ScoreboardConstants.minimumTouchTarget)
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.white.opacity(selected ? 0.2 : 0.08))
+                        .fill(selected ? Theme.primary : Color.clear)
                 )
         }
         .buttonStyle(.plain)
@@ -1093,26 +1108,22 @@ struct SnookerScoreboardView: View {
                 scoringLocked: scoringLocked
             ) else { return }
             VibrationManager.shared.vibrateLight()
-            send(.foul(pointsToOpponent: points, switchTurn: foulSwitchTurn))
+            send(.foul(pointsToOpponent: points, switchTurn: foulSwitchTurn, redsPocketed: foulReds == 0 ? nil : foulReds))
             dismissFoulPanel()
         } label: {
-            // F 方案名带卡：上名下分、无框，靠填充分层（同 HarmonyOS 端）
-            VStack(spacing: 0) {
-                Text(snookerFoulBallLabel(points))
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 22)
-                    .background(Color(hex: "D64F4F").opacity(0.75))
-                AddValueLabel(value: "\(points)", numberFontSize: 18)
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(spacing: 3) {
+                Text("+\(points)").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                HStack(spacing: 3) {
+                    ForEach(points == 4 ? [1, 2, 3, 4] : [points], id: \.self) { ball in
+                        let colors: [Color] = [.red, .yellow, .green, .brown, .blue, .pink, .black]
+                        Circle().fill(colors[ball - 1]).frame(width: 6, height: 6)
+                            .overlay(Circle().stroke(.white.opacity(0.24), lineWidth: 0.5))
+                    }
+                }
             }
-            .frame(maxWidth: .infinity)
-            .frame(maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("+\(points) \(snookerFoulBallLabel(points))")
             .background(Color(hex: "D64F4F").opacity(0.45))
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -1327,7 +1338,9 @@ struct SnookerScoreboardView: View {
             setScores: [next.leftFrames, next.rightFrames]
         ))
         appendSnookerAction(intent, previousState: previous)
-        if next.leftFrames != previous.leftFrames || next.rightFrames != previous.rightFrames {
+        if case .settleFrame = intent {
+            // The manual settlement already captured the previous frame score.
+        } else if next.leftFrames != previous.leftFrames || next.rightFrames != previous.rightFrames {
             let winner: MatchSide = next.leftFrames > previous.leftFrames ? .left : .right
             detailedActions.append(snookerDetailedAction(
                 type: .setFinished,
@@ -1600,11 +1613,11 @@ struct SnookerScoreboardView: View {
             team = side == .left ? .team1 : .team2
             delta = points
             code = "snooker_pot_\(points)"
-        case .foul(let rawPoints, let switchTurn):
+        case .foul(let rawPoints, let switchTurn, _):
             let points = previousState.foulPoints(rawPoints)
             type = .foul; team = snookerFoulRecordTeam(fouler: previousState.striker); delta = points
             code = "snooker_foul_\(points)_\(switchTurn ? "switch" : "continue")"
-        case .foulFromSide(let side, let rawPoints, let switchTurn):
+        case .foulFromSide(let side, let rawPoints, let switchTurn, _):
             let points = previousState.foulPoints(rawPoints)
             type = .foul; team = snookerFoulRecordTeam(fouler: side); delta = points
             code = "snooker_foul_\(points)_\(switchTurn ? "switch" : "continue")"

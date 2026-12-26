@@ -296,7 +296,7 @@ struct PairDoublesBallChip: View {
     var dimmed: Bool = false
 
     var body: some View {
-        ThreePoolNumberBall(value: dimmed ? -number : number, diameter: diameter, prefix: "pair_ball")
+        BilliardsNumberBall(value: dimmed ? -number : number, diameter: diameter, prefix: "pair_ball")
             .allowsHitTesting(false)
     }
 }

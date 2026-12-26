@@ -14,25 +14,6 @@ nonisolated struct ShotTrainingResumeState: Codable, Equatable {
     var earlierCounts: ShotTrainingCounts? = nil
 }
 
-/// 投篮训练配色唯一口径（对齐鸿蒙端 ShotTrainingScoreboard 常量）：页面底色 + 未中红、命中绿。
-/// 手机端与投屏/跨设备显示端共用，只暴露十六进制，避免调用方受主线程隔离的 Color 初始化影响。
-nonisolated enum ShotTrainingZonePalette {
-    static let pageHex = "#0B0B0D"
-    static let missHex = "#B93B3B"
-    static let madeHex = "#2F9E4F"
-    /// 自由模式入场提示层用半透明叠在分区上，色值与分区实色区分开。
-    static let entryPromptMissHex = "#7E1818"
-    static let entryPromptMadeHex = "#18712B"
-
-    static func hex(made: Bool) -> String {
-        made ? madeHex : missHex
-    }
-
-    static func entryPromptHex(made: Bool) -> String {
-        made ? entryPromptMadeHex : entryPromptMissHex
-    }
-}
-
 /// 手机端投篮训练记分页，1:1 对齐鸿蒙端 `ShotTrainingScoreboard.ets`。
 /// 分区满屏铺满，没有标题栏和统计条：固定分值横屏「未中在左 / 命中在右」、竖屏上下；
 /// 自由模式正好镜像（横屏上下、竖屏左右），每侧再切成 1/2/3 三格，
@@ -60,17 +41,16 @@ struct ShotTrainingScoreboardView: View {
     @State private var registersParticipantOwner: Bool
     @State private var showGameOver: Bool
     @State private var showMatchEndDialog = false
+    @State private var showFinishHint = false
     @State private var suppressExitSnapshot = false
     @State private var finalizedRecordID: String?
     @State private var preferLandscape = false
     @State private var showMenu: Bool
-    @State private var showEntrySidePrompt = false
-    @State private var showToast: Bool
-    @State private var toastMessage: String
-    @State private var exitConfirmDeadline: Date?
+    @State private var entrySidePrompt = TrainingTimedFlagController()
+    @State private var toastPresenter: ScoreboardToastPresenter
+    @State private var exitGuard = ScoreboardDoubleBackExitGuard()
     @State private var showFinishedRecordDetail = false
     @State private var menuConfirm = ScoreboardMenuConfirmState()
-    @State private var entrySidePromptWork: DispatchWorkItem?
 
     init(
         initialSetup: SportsSetupResult? = nil,
@@ -87,8 +67,7 @@ struct ShotTrainingScoreboardView: View {
         self.onNavigationBack = onNavigationBack
         self.room = room
         _showMenu = State(initialValue: initialShowMenu)
-        _showToast = State(initialValue: initialToastMessage != nil)
-        _toastMessage = State(initialValue: initialToastMessage ?? "")
+        _toastPresenter = State(initialValue: ScoreboardToastPresenter(initialMessage: initialToastMessage))
 
         var restoredMode = ShotTrainingMode(rawValue: initialSetup?.basketballTrainingScoringMode ?? "") ?? .fixed1
         var restoredShots: [ShotTrainingShot] = []
@@ -187,59 +166,70 @@ struct ShotTrainingScoreboardView: View {
     }
 
     private var board: some View {
-        GeometryReader { proxy in
-            let isLandscape = proxy.size.width > proxy.size.height
-            ZStack {
-                Color(hex: ShotTrainingZonePalette.pageHex)
-
+        TrainingScoreboardShell(
+            gameType: .basketballTraining,
+            isFreeMode: mode == .free,
+            gameFinished: gameFinished,
+            preferLandscape: preferLandscape,
+            missLabel: zoneLabel(made: false),
+            madeLabel: zoneLabel(made: true),
+            showEntrySidePrompt: entrySidePrompt.isVisible,
+            showMenu: $showMenu,
+            menuItems: menuItems,
+            onCloseMenu: {
+                menuConfirm.clear()
+                showMenu = false
+            },
+            onMenuAction: handleMenuAction,
+            toastMessage: toastPresenter.message,
+            undoSwipeEnabled: room == nil,
+            onUndoSwipe: { undoLastShot() },
+            onBack: requestBack,
+            onOpenMenu: {
+                VibrationManager.shared.vibrateMedium()
+                showMenu = true
+            },
+            showGameOver: showGameOver,
+            showFinishedRecordDetail: $showFinishedRecordDetail,
+            finishedRecordID: currentFinishedRecordID ?? recordID,
+            scoringContent: { isLandscape in
                 scoringArea(isLandscape: isLandscape)
-
-                if mode == .free {
-                    freeCenterLabels(isLandscape: isLandscape)
-                        .allowsHitTesting(false)
+            },
+            centerOverlay: { isLandscape in
+                freeCenterLabels(isLandscape: isLandscape)
+            },
+            bottomCenterChrome: { _, _ in
+                Spacer()
+                if room == nil && !scoringLocked {
+                    TrainingQuickFinishButton(label: NSLocalizedString("shot_training_finish", value: "结束训练", comment: "")) {
+                        showFinishHint = false
+                        showMatchEndDialog = true
+                    }
+                    .overlay(alignment: .bottom) {
+                        if showFinishHint && !showMenu && counts.attempts == 0 {
+                            Text(NSLocalizedString("training_quick_finish_hint", comment: ""))
+                                .font(.system(size: 13))
+                                .foregroundStyle(.white)
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: 230)
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .background(Color.black.opacity(0.92), in: RoundedRectangle(cornerRadius: 16))
+                                .fixedSize()
+                                .offset(y: -56)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .task(id: recordID) {
+                        showFinishHint = counts.attempts == 0
+                        do { try await Task.sleep(for: .seconds(3)) } catch { return }
+                        showFinishHint = false
+                    }
+                    Spacer()
                 }
-
-                if mode == .free, showEntrySidePrompt, !gameFinished, !showMenu {
-                    entrySidePromptOverlay(isLandscape: isLandscape)
-                        .allowsHitTesting(false)
-                }
-
-                if !gameFinished {
-                    floatingChrome
-                }
-
-                if showGameOver {
-                    gameOverDialog
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .simultaneousGesture(undoSwipeGesture)
-        }
-        .ignoresSafeArea()
-        .toolbar(.hidden, for: .navigationBar)
-        .navigationBarBackButtonHidden(true)
-        .lockOrientation(preferLandscape ? .landscape : .portrait)
-        .overlay {
-            MenuDialog(
-                isVisible: showMenu,
-                onClose: {
-                    menuConfirm.clear()
-                    showMenu = false
-                },
-                onMenuItemClick: handleMenuAction,
-                showEndGame: false,
-                items: menuItems,
-                analyticsGameType: .basketballTraining
-            )
-        }
-        .overlay {
-            if showToast {
-                ToastView(message: toastMessage)
-                    .allowsHitTesting(false)
-            }
-        }
-        .animation(.easeInOut(duration: 0.2), value: showGameOver)
+            },
+            extraChrome: { EmptyView() },
+            gameOverOverlay: { gameOverDialog }
+        )
         .matchEndDialog(
             isPresented: $showMatchEndDialog,
             kind: matchEndLinkedLocked ? .referee : MatchEndSession.kind(for: .basketballTraining),
@@ -250,7 +240,6 @@ struct ShotTrainingScoreboardView: View {
             onChoice: handleMatchEndChoice
         )
         .registerParticipantSetupOnAppear(recordID: recordID, selections: registersParticipantOwner ? [:] : nil)
-        .keepsScreenAwake(PreferencesManager.shared.keepScoreboardScreenOn)
         .onAppear {
             if let watchSessionId,
                let state = watchLinkService.attachPage(sessionId: watchSessionId)?.snapshot.basketballTrainingState {
@@ -273,22 +262,13 @@ struct ShotTrainingScoreboardView: View {
             if phase != .active, !suppressExitSnapshot { saveRecord(finished: gameFinished) }
         }
         .onDisappear {
-            clearEntrySidePromptTimer()
+            entrySidePrompt.hide()
+            toastPresenter.clear()
             if let watchSessionId { watchLinkService.detachPage(sessionId: watchSessionId) }
             if !suppressExitSnapshot {
                 saveRecord(finished: gameFinished)
             }
             if room == nil { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
-        }
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            NavigationStack {
-                ScoreboardRecordDetailPage(recordId: currentFinishedRecordID ?? recordID)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ModalCloseButton { showFinishedRecordDetail = false }
-                        }
-                    }
-            }
         }
     }
 
@@ -320,45 +300,18 @@ struct ShotTrainingScoreboardView: View {
         }
     }
 
-    /// 固定模式：数字与命中状态整体居中，不叠加分值徽标或说明。
-    /// 大分数走普通记分板同一套 `ScoreboardTypographyResolver`（羽毛球等两端面板的 .twoSide 曲线），
-    /// 随分区实测高度放大、按宽度收口；「未中/命中」小标签维持固定字号。
     private func fixedZone(made: Bool, isLandscape: Bool) -> some View {
-        GeometryReader { proxy in
-            let count = counts.count(points: mode.fixedPoints ?? 1, made: made)
-            let labelHeight = (isLandscape ? 20 : 24) * 1.3 + 10
-            let scoreSize = ScoreboardTypographyResolver.resolve(
-                ScoreboardTypographyLayoutContext(
-                    profile: .twoSide,
-                    containerSize: proxy.size,
-                    nameText: "",
-                    scoreText: "\(count)",
-                    preference: .default(font: .default),
-                    horizontalPadding: 20,
-                    reservedHeight: labelHeight,
-                    isLargeScreen: Theme.usesPadLayout
-                )
-            ).scoreFontSize
-            VStack(spacing: 10) {
-                Text("\(count)")
-                    .font(.system(size: scoreSize, weight: .heavy))
-                    .monospacedDigit()
-                    .accessibilityIdentifier(made ? "shot_training_made_count" : "shot_training_miss_count")
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .foregroundStyle(.white)
-                Text(zoneLabel(made: made))
-                    .font(.system(size: isLandscape ? 20 : 24, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.68))
-            }
-            .frame(width: proxy.size.width, height: proxy.size.height)
-        }
-        .background(Color(hex: ShotTrainingZonePalette.hex(made: made)))
-        .contentShape(Rectangle())
-        .onTapGesture {
-            record(points: mode.fixedPoints ?? 1, made: made)
-        }
-        .simultaneousGesture(zoneSwipeGesture(points: mode.fixedPoints ?? 1, made: made))
+        let fixedPoints = mode.fixedPoints ?? 1
+        return TrainingFixedZonePanel(
+            count: counts.count(points: fixedPoints, made: made),
+            label: zoneLabel(made: made),
+            made: made,
+            isLandscape: isLandscape,
+            countAccessibilityID: made ? "shot_training_made_count" : "shot_training_miss_count",
+            onTap: { record(points: fixedPoints, made: made) },
+            onSwipeUp: { record(points: fixedPoints, made: made) },
+            onSwipeDown: { undoLastShot(made: made, points: fixedPoints) }
+        )
     }
 
     /// 自由模式一侧：横屏 1/2/3 三列、竖屏 1/2/3 三行，整侧共用红/绿底色，格间 1vp 分隔线。
@@ -423,7 +376,10 @@ struct ShotTrainingScoreboardView: View {
         .onTapGesture {
             record(points: points, made: made)
         }
-        .simultaneousGesture(zoneSwipeGesture(points: points, made: made))
+        .trainingZoneSwipeGesture(
+            onSwipeUp: { record(points: points, made: made) },
+            onSwipeDown: { undoLastShot(made: made, points: points) }
+        )
     }
 
     /// 自由模式 1/2/3 分徽标压在两块色区的中心线上；纯展示层不拦截整格点击。
@@ -461,31 +417,6 @@ struct ShotTrainingScoreboardView: View {
             .background(Color.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 16))
     }
 
-    /// 与鸿蒙/手表端一致：自由模式入场 2 秒内半透明覆盖两侧分区含义，提示层不拦截整格点击。
-    @ViewBuilder
-    private func entrySidePromptOverlay(isLandscape: Bool) -> some View {
-        if isLandscape {
-            VStack(spacing: 0) {
-                entrySidePromptPanel(made: false, isLandscape: true)
-                entrySidePromptPanel(made: true, isLandscape: true)
-            }
-        } else {
-            HStack(spacing: 0) {
-                entrySidePromptPanel(made: false, isLandscape: false)
-                entrySidePromptPanel(made: true, isLandscape: false)
-            }
-        }
-    }
-
-    private func entrySidePromptPanel(made: Bool, isLandscape: Bool) -> some View {
-        Text(zoneLabel(made: made))
-            .font(.system(size: isLandscape ? 26 : 30, weight: .bold))
-            .foregroundStyle(.white)
-            .lineLimit(1)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(hex: ShotTrainingZonePalette.entryPromptHex(made: made)).opacity(0.70))
-    }
-
     private static func freePointTitle(points: Int) -> String {
         switch points {
         case 1:
@@ -503,88 +434,20 @@ struct ShotTrainingScoreboardView: View {
             : NSLocalizedString("shot_training_miss", value: "未中", comment: "")
     }
 
-    // MARK: - Floating chrome + operation menu
-
-    /// 页面上只有底部两颗浮动圆钮：左返回、右打开操作菜单。
-    private var floatingChrome: some View {
-        VStack {
-            Spacer()
-            HStack {
-                chromeButton(systemName: "chevron.left", action: requestBack)
-                    .modifier(ScoreboardBackButtonAccessibility(isBack: true))
-                Spacer()
-                chromeButton(systemName: "line.3.horizontal") {
-                    VibrationManager.shared.vibrateMedium()
-                    showMenu = true
-                }
-                .accessibilityIdentifier("scoreboard_menu_button")
-            }
-        }
-        .padding(ScoreboardConstants.buttonPadding)
-    }
-
-    private func chromeButton(systemName: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: ScoreboardConstants.buttonIconSize))
-                .foregroundStyle(.white)
-                .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                .background(Circle().fill(ScoreboardTheme.defaultTheme.palette.chrome))
-        }
-        .buttonStyle(.plain)
-    }
+    // MARK: - Operation menu
 
     private var menuItems: [ScoreboardMenuItem] {
-        let items = [
-            ScoreboardMenuItem(
-                title: NSLocalizedString("menu_undo", comment: "Undo"),
-                action: "undo",
-                group: .match,
-                icon: "arrow.uturn.backward"
-            ),
-            ScoreboardMenuItem(
-                title: NSLocalizedString("scoreboard_rotate_orientation", value: "旋转方向", comment: ""),
-                action: "layout",
-                group: .match,
-                icon: "rotate.left"
-            ),
-            ScoreboardMenuItem(
-                title: NSLocalizedString("menu_reset", comment: "Reset"),
-                action: "reset",
-                group: .match,
-                icon: "arrow.counterclockwise",
-                keepDialogOpen: true,
-                confirming: menuConfirm.resetConfirming
-            ),
-            ScoreboardMenuItem(
-                title: NSLocalizedString("shot_training_finish", value: "结束训练", comment: ""),
-                action: "finish",
-                group: .match,
-                icon: "flag.checkered",
-                keepDialogOpen: true,
-                confirming: menuConfirm.finishConfirming
-            ),
-            ScoreboardMenuItem(
-                title: NSLocalizedString("menu_screenshot", comment: "Screenshot"),
-                action: "screenshot",
-                group: .tools,
-                icon: "camera.fill"
-            ),
-            ScoreboardMenuItem(
-                title: NSLocalizedString("scoreboard_usage_hint_menu", value: "使用说明", comment: ""),
-                action: "usageHint",
-                group: .tools,
-                icon: "info.circle",
-                keepDialogOpen: true
+        let extra = room == nil
+            ? WatchLinkMenuSupport.extraItems(
+                entryEnabled: AppFeatureFlags.watchLinkEntryEnabled,
+                sessionId: watchSessionId
             )
-        ]
-        let availableItems = scoringLocked || room != nil
-            ? items.filter { !["undo", "reset"].contains($0.action) }
-            : items
-        guard room == nil else { return availableItems }
-        return availableItems + WatchLinkMenuSupport.extraItems(
-            entryEnabled: AppFeatureFlags.watchLinkEntryEnabled,
-            sessionId: watchSessionId
+            : []
+        return TrainingMenuBuilder.items(
+            finishTitle: NSLocalizedString("shot_training_finish", value: "结束训练", comment: ""),
+            hideMutatingItems: scoringLocked || room != nil,
+            menuConfirm: menuConfirm,
+            extraItems: extra
         )
     }
 
@@ -618,17 +481,6 @@ struct ShotTrainingScoreboardView: View {
             // 截图与使用说明由 MenuDialog 自身消费。
             break
         }
-    }
-
-    /// 鸿蒙端 PanGesture(direction: Left, distance: 50) → 撤销上一次记录。
-    private var undoSwipeGesture: some Gesture {
-        DragGesture(minimumDistance: 50)
-            .onEnded { value in
-                guard room == nil, !showMenu, !gameFinished,
-                      value.translation.width < -50,
-                      abs(value.translation.width) > abs(value.translation.height) else { return }
-                undoLastShot()
-            }
     }
 
     // MARK: - Training summary
@@ -674,23 +526,9 @@ struct ShotTrainingScoreboardView: View {
 
     // MARK: - Scoring actions
 
-    /// 分区手势，对齐其他记分板的上滑加分/下滑减分（scoreboardPanelSwipeGestures）：
-    /// 上滑记一次出手（等同点按），下滑撤销该分区最近一次出手。
-    private func zoneSwipeGesture(points: @autoclosure @escaping () -> Int, made: Bool) -> some Gesture {
-        DragGesture(minimumDistance: 50)
-            .onEnded { value in
-                guard abs(value.translation.height) > 50,
-                      abs(value.translation.width) < 50 else { return }
-                if value.translation.height < 0 {
-                    record(points: points(), made: made)
-                } else {
-                    undoLastShot(made: made, points: points())
-                }
-            }
-    }
-
     private func record(points: Int, made: Bool) {
         guard !gameFinished, !scoringLocked else { return }
+        showFinishHint = false
         hideEntrySidePrompt()
         if let room {
             guard room.submitSpecialty(.shot(points: points, made: made)) else { return }
@@ -734,24 +572,11 @@ struct ShotTrainingScoreboardView: View {
 
     private func openEntrySidePrompt() {
         guard mode == .free, shots.isEmpty, !gameFinished else { return }
-        clearEntrySidePromptTimer()
-        showEntrySidePrompt = true
-        let work = DispatchWorkItem {
-            entrySidePromptWork = nil
-            showEntrySidePrompt = false
-        }
-        entrySidePromptWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.entrySidePromptDuration, execute: work)
-    }
-
-    private func clearEntrySidePromptTimer() {
-        entrySidePromptWork?.cancel()
-        entrySidePromptWork = nil
+        entrySidePrompt.show(duration: Self.entrySidePromptDuration)
     }
 
     private func hideEntrySidePrompt() {
-        clearEntrySidePromptTimer()
-        showEntrySidePrompt = false
+        entrySidePrompt.hide()
     }
 
     private func togglePreferredOrientation() {
@@ -856,18 +681,11 @@ struct ShotTrainingScoreboardView: View {
             performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
             return
         }
-        let now = Date()
-        if exitConfirmDeadline.map({ now <= $0 }) != true {
-            exitConfirmDeadline = now.addingTimeInterval(2)
-            showToastMessage(NSLocalizedString(
-                "press_again_to_exit",
-                value: "再按一次退出",
-                comment: ""
-            ))
+        guard exitGuard.armOrConfirm() else {
+            showToastMessage(ScoreboardDoubleBackExitGuard.localizedPrompt)
             return
         }
 
-        exitConfirmDeadline = nil
         if !saveRecord(finished: gameFinished) { return }
         if gameFinished, let watchSessionId {
             watchLinkService.leaveSessionIfMatchFinished(watchSessionId)
@@ -876,11 +694,7 @@ struct ShotTrainingScoreboardView: View {
     }
 
     private func showToastMessage(_ message: String) {
-        toastMessage = message
-        showToast = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            showToast = false
-        }
+        toastPresenter.show(message)
     }
 
     // MARK: - Projection / cross-device display

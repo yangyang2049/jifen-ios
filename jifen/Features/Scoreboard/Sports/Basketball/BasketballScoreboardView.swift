@@ -2,6 +2,12 @@ import SwiftUI
 import ScoreCore
 import UIKit
 
+extension BasketballGameMode {
+    var shotResetOptions: [Int] {
+        self == .threeXThree ? [12] : [14, 24]
+    }
+}
+
 enum BasketballMenuItemPolicy {
     static let autoBuzzerActionID = "basketballAutoBuzzer"
 
@@ -49,6 +55,7 @@ struct BasketballScoreboardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scoreboardEditAboveMenu) private var editAboveMenu
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     var onNavigationBack: (() -> Void)? = nil
     var initialSetup: SportsSetupResult? = nil
@@ -70,9 +77,8 @@ struct BasketballScoreboardView: View {
     @State private var styleEditorEntry = ScoreboardStyleEditorEntry()
     @State private var showMenu: Bool
     @State private var menuConfirm = ScoreboardMenuConfirmState()
-    @State private var chromeVisible = true
-    @State private var immersiveGeneration = 0
-    @State private var exitConfirmDeadline: Date?
+    @State private var immersiveChrome = ScoreboardImmersiveChromeController()
+    @State private var exitGuard = ScoreboardDoubleBackExitGuard()
     @State private var showToast: Bool
     @State private var toastMessage: String
     @State private var showGameOverDialog = false
@@ -273,7 +279,7 @@ struct BasketballScoreboardView: View {
                 chromeOverlay
             }
 
-            if appearance.immersiveMode && !chromeVisible && !isEditMode {
+            if appearance.immersiveMode && !immersiveChrome.chromeVisible && !isEditMode {
                 ImmersiveCornerRevealZones(onReveal: revealImmersiveChrome)
             }
 
@@ -371,16 +377,10 @@ struct BasketballScoreboardView: View {
                 showSignalButtonHints = false
             }
         }
-        .fullScreenCover(isPresented: $showFinishedRecordDetail) {
-            NavigationStack {
-                ScoreboardRecordDetailPage(recordId: store.sessionId.uuidString)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ModalCloseButton { showFinishedRecordDetail = false }
-                        }
-                    }
-            }
-        }
+        .scoreboardRecordDetailCover(
+            isPresented: $showFinishedRecordDetail,
+            recordID: store.sessionId.uuidString
+        )
         .onChange(of: store.mainClockExpirationCount) { previous, current in
             guard current > previous, autoBuzzerEnabled else { return }
             if soundManager.playSound("buzzer") == .started {
@@ -430,6 +430,16 @@ struct BasketballScoreboardView: View {
         }
         .onChange(of: typographySession.effectivePreference) { _, _ in
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                store.startClock()
+            } else {
+                store.stopClock()
+                if !suppressExitSnapshot {
+                    store.persistSnapshot()
+                }
+            }
         }
         .onDisappear {
             soundManager.stopIfPlaying(["whistle", "buzzer"])
@@ -746,30 +756,25 @@ struct BasketballScoreboardView: View {
         typographySession.effectivePreference
     }
 
+    private var isImmersiveBlocked: Bool {
+        isEditMode || showDisplaySettings || showMenu || styleEditorEntry.isEditing
+    }
+
     private var shouldShowChrome: Bool {
-        !styleEditorEntry.isEditing && (!appearance.immersiveMode || chromeVisible || isEditMode || showDisplaySettings || showMenu)
+        immersiveChrome.shouldShowChrome(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isEditMode || showDisplaySettings || showMenu,
+            hiddenByStyleEditor: styleEditorEntry.isEditing
+        )
     }
 
     private func revealImmersiveChrome() {
-        chromeVisible = true
-        immersiveGeneration += 1
-        guard appearance.immersiveMode, !isEditMode, !showDisplaySettings, !showMenu, !styleEditorEntry.isEditing else { return }
-        let hideDelay: TimeInterval
-        if let exitConfirmDeadline, Date() <= exitConfirmDeadline {
-            hideDelay = max(exitConfirmDeadline.timeIntervalSinceNow, 0) + 0.05
-        } else {
-            hideDelay = 1.5
-        }
-        let generation = immersiveGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + hideDelay) {
-            guard generation == immersiveGeneration,
-                  appearance.immersiveMode,
-                  !isEditMode,
-                  !showDisplaySettings,
-                  !styleEditorEntry.isEditing,
-                  !showMenu else { return }
-            if let exitConfirmDeadline, Date() <= exitConfirmDeadline { return }
-            chromeVisible = false
+        immersiveChrome.reveal(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isImmersiveBlocked,
+            exitDeadline: exitGuard.deadline
+        ) {
+            !appearance.immersiveMode || isImmersiveBlocked || exitGuard.isArmed()
         }
     }
 
@@ -967,15 +972,12 @@ struct BasketballScoreboardView: View {
             onNavigationBack?()
             return
         }
-        let now = Date()
-        if exitConfirmDeadline.map({ now <= $0 }) != true {
-            exitConfirmDeadline = now.addingTimeInterval(2)
-            showToastMessage(NSLocalizedString("press_again_to_exit", value: "再按一次退出", comment: ""))
+        if !exitGuard.armOrConfirm() {
+            showToastMessage(ScoreboardDoubleBackExitGuard.localizedPrompt)
             VibrationManager.shared.vibrateHeavy()
             revealImmersiveChrome()
             return
         }
-        exitConfirmDeadline = nil
         back()
     }
 
@@ -1287,7 +1289,6 @@ enum BasketballTeamPanelStatsLayout {
 
 private struct BasketballTeamPanel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ObservedObject private var coScoringSession = CoScoringSession.shared
 
     let name: String
     let score: Int
@@ -1695,7 +1696,6 @@ private struct SignalHintPointer: Shape {
 
 private struct BasketballCenterPanel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ObservedObject private var coScoringSession = CoScoringSession.shared
 
     let state: BasketballMatchState
     let clockStarted: Bool
@@ -2031,7 +2031,7 @@ private struct BasketballCenterPanel: View {
     }
 
     private var shotOptions: [Int] {
-        state.gameMode == .threeXThree ? [12] : [14, 24]
+        state.gameMode.shotResetOptions
     }
 
     private var shotButtonWidth: CGFloat {
@@ -2041,8 +2041,8 @@ private struct BasketballCenterPanel: View {
         return shotOptions.count == 1 ? 72 : 52
     }
 
-    /// Matches Android and HarmonyOS: when the game clock is stopped, the play
-    /// control gently breathes from 1.0x to 1.12x over 900ms to invite a tap.
+    /// Matches HarmonyOS power optimization: when the game clock stops, briefly
+    /// invite a tap with 3 gentle pulses instead of running an infinite animation.
     private func updateClockControlPulse() {
         guard !state.gameRunning, !reduceMotion else {
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
@@ -2052,7 +2052,7 @@ private struct BasketballCenterPanel: View {
         }
 
         clockControlPulseScale = 1
-        withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
+        withAnimation(.easeInOut(duration: 0.9).repeatCount(3, autoreverses: true)) {
             clockControlPulseScale = 1.12
         }
     }

@@ -136,23 +136,18 @@ struct ScoreboardTemplate: View {
     }
     @State private var showMenu: Bool
     @State private var isEditMode: Bool = false
-    @State private var showToast: Bool = false
-    @State private var toastMessage: String = ""
+    @State private var toastPresenter = ScoreboardToastPresenter()
     @State private var hideButtonsForScreenshot: Bool = false
     @State private var menuConfirm = ScoreboardMenuConfirmState()
-    @State private var pendingTapSide: Bool?
-    @State private var pendingTapAt: Date = .distantPast
-    @State private var tapGeneration = 0
+    @State private var doubleTapSubtract = ScoreboardDoubleTapSubtractController<Bool>()
     @State private var appearance = ScoreboardAppearanceSnapshot.current()
     @State private var preferences = PreferencesManager.shared
-    @State private var chromeButtonsVisible = true
-    @State private var immersiveGeneration = 0
+    @State private var immersiveChrome = ScoreboardImmersiveChromeController()
     @State private var showDisplaySettings = false
     @State private var styleEditorUiState = ScoreboardStyleEditorUiState()
     @State private var styleEditorController: ScoreboardStyleEditorController?
     @State private var photoTitle = ""
     @State private var photoTitleDraft = ""
-    private let doubleTapWindow: TimeInterval = 0.24
     private var scoringEnabled: Bool { config.scoringEnabledProvider?() ?? true }
 
     private var doubleTapSubtractEnabled: Bool {
@@ -279,37 +274,31 @@ struct ScoreboardTemplate: View {
                         .contentShape(Rectangle())
                         .allowsHitTesting(!isEditMode || true) // Allow hit testing for buttons in edit mode
                         .gesture(scoreTapGesture(isLeft: leftLogicalIsLeft, panelSize: panelSize))
-                        .simultaneousGesture(
-                            DragGesture(minimumDistance: 50)
-                                .onEnded { value in
-                                    // Swipe left to undo
-                                    if config.showsUndo, scoringEnabled,
-                                       value.translation.width < -50 && abs(value.translation.height) < 50 {
-                                        if !isEditMode {
-                                            let success = config.viewModel.undo()
-                                            if success {
-                                                config.controller.performVibration(type: .light)
-                                                showToastMessage(NSLocalizedString("undone", value: "已撤销", comment: "Undo done"))
-                                            } else {
-                                                showToastMessage(NSLocalizedString("no_undo_available", value: "没有可撤销的操作", comment: ""))
-                                            }
-                                        }
-                                    } else if scoringEnabled,
-                                              supportsPanelSwipeScoring,
-                                              !isEditMode,
-                                              abs(value.translation.height) > 50 && abs(value.translation.width) < 50 {
-                                        pendingTapSide = nil
-                                        tapGeneration += 1
-                                        if value.translation.height < 0 {
-                                            VibrationManager.shared.vibrateLight()
-                                            config.viewModel.addScore(isLeft: leftLogicalIsLeft, points: 1)
-                                        } else {
-                                            VibrationManager.shared.vibrateLight()
-                                            config.viewModel.subtractScore(isLeft: leftLogicalIsLeft, points: 1)
-                                        }
-                                        LocalScoreboardSyncCoordinator.shared.publishSnapshot()
-                                    }
+                        .scoreboardPanelSwipeGesture(
+                            enabled: scoringEnabled && !isEditMode,
+                            onUndo: {
+                                guard config.showsUndo else { return }
+                                if config.viewModel.undo() {
+                                    config.controller.performVibration(type: .light)
+                                    showToastMessage(NSLocalizedString("undone", value: "已撤销", comment: "Undo done"))
+                                } else {
+                                    showToastMessage(NSLocalizedString("no_undo_available", value: "没有可撤销的操作", comment: ""))
                                 }
+                            },
+                            onSwipeUp: {
+                                guard supportsPanelSwipeScoring else { return }
+                                cancelPendingTap()
+                                VibrationManager.shared.vibrateLight()
+                                config.viewModel.addScore(isLeft: leftLogicalIsLeft, points: 1)
+                                LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+                            },
+                            onSwipeDown: {
+                                guard supportsPanelSwipeScoring else { return }
+                                cancelPendingTap()
+                                VibrationManager.shared.vibrateLight()
+                                config.viewModel.subtractScore(isLeft: leftLogicalIsLeft, points: 1)
+                                LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+                            }
                         )
                         
                         // Right team
@@ -367,37 +356,31 @@ struct ScoreboardTemplate: View {
                         .contentShape(Rectangle())
                         .allowsHitTesting(!isEditMode || true) // Allow hit testing for buttons in edit mode
                         .gesture(scoreTapGesture(isLeft: rightLogicalIsLeft, panelSize: panelSize))
-                        .simultaneousGesture(
-                            DragGesture(minimumDistance: 50)
-                                .onEnded { value in
-                                    // Swipe left to undo
-                                    if config.showsUndo, scoringEnabled,
-                                       value.translation.width < -50 && abs(value.translation.height) < 50 {
-                                        if !isEditMode {
-                                            let success = config.viewModel.undo()
-                                            if success {
-                                                config.controller.performVibration(type: .light)
-                                                showToastMessage(NSLocalizedString("undone", value: "已撤销", comment: "Undo done"))
-                                            } else {
-                                                showToastMessage(NSLocalizedString("no_undo_available", value: "没有可撤销的操作", comment: ""))
-                                            }
-                                        }
-                                    } else if scoringEnabled,
-                                              supportsPanelSwipeScoring,
-                                              !isEditMode,
-                                              abs(value.translation.height) > 50 && abs(value.translation.width) < 50 {
-                                        pendingTapSide = nil
-                                        tapGeneration += 1
-                                        if value.translation.height < 0 {
-                                            VibrationManager.shared.vibrateLight()
-                                            config.viewModel.addScore(isLeft: rightLogicalIsLeft, points: 1)
-                                        } else {
-                                            VibrationManager.shared.vibrateLight()
-                                            config.viewModel.subtractScore(isLeft: rightLogicalIsLeft, points: 1)
-                                        }
-                                        LocalScoreboardSyncCoordinator.shared.publishSnapshot()
-                                    }
+                        .scoreboardPanelSwipeGesture(
+                            enabled: scoringEnabled && !isEditMode,
+                            onUndo: {
+                                guard config.showsUndo else { return }
+                                if config.viewModel.undo() {
+                                    config.controller.performVibration(type: .light)
+                                    showToastMessage(NSLocalizedString("undone", value: "已撤销", comment: "Undo done"))
+                                } else {
+                                    showToastMessage(NSLocalizedString("no_undo_available", value: "没有可撤销的操作", comment: ""))
                                 }
+                            },
+                            onSwipeUp: {
+                                guard supportsPanelSwipeScoring else { return }
+                                cancelPendingTap()
+                                VibrationManager.shared.vibrateLight()
+                                config.viewModel.addScore(isLeft: rightLogicalIsLeft, points: 1)
+                                LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+                            },
+                            onSwipeDown: {
+                                guard supportsPanelSwipeScoring else { return }
+                                cancelPendingTap()
+                                VibrationManager.shared.vibrateLight()
+                                config.viewModel.subtractScore(isLeft: rightLogicalIsLeft, points: 1)
+                                LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+                            }
                         )
                     }
                 }
@@ -471,11 +454,7 @@ struct ScoreboardTemplate: View {
                                 } else if config.controller.handleExitClick() {
                                     performBack()
                                 } else {
-                                    toastMessage = NSLocalizedString("press_again_to_exit", comment: "Press again to exit")
-                                    showToast = true
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                                        showToast = false
-                                    }
+                                    showToastMessage(ScoreboardDoubleBackExitGuard.localizedPrompt)
                                     revealImmersiveChrome()
                                 }
                             }) {
@@ -571,7 +550,7 @@ struct ScoreboardTemplate: View {
                 )
                 
                 // Toast message
-                if showToast {
+                if let toastMessage = toastPresenter.message {
                     ToastView(message: toastMessage)
                         .allowsHitTesting(false)
                 }
@@ -649,7 +628,8 @@ struct ScoreboardTemplate: View {
         }
         .onDisappear {
             cancelPendingTap()
-            immersiveGeneration += 1
+            immersiveChrome.cancel()
+            toastPresenter.clear()
             if !isCoScoringBoard { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
         }
         .scoreboardDisplaySettingsOverlay(
@@ -795,11 +775,7 @@ struct ScoreboardTemplate: View {
     }
     
     private func showToastMessage(_ message: String) {
-        toastMessage = message
-        showToast = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            showToast = false
-        }
+        toastPresenter.show(message)
     }
 
     // MARK: - Score Display Helper
@@ -832,11 +808,15 @@ struct ScoreboardTemplate: View {
     }
 
     private var shouldShowChromeButtons: Bool {
-        !isStyleEditing && !hideButtonsForScreenshot && (!appearance.immersiveMode || isEditMode || chromeButtonsVisible)
+        !hideButtonsForScreenshot && immersiveChrome.shouldShowChrome(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isEditMode,
+            hiddenByStyleEditor: isStyleEditing
+        )
     }
 
     private var shouldShowImmersiveRevealZones: Bool {
-        appearance.immersiveMode && !isStyleEditing && !isEditMode && !showMenu && !showDisplaySettings && !chromeButtonsVisible
+        appearance.immersiveMode && !isStyleEditing && !isEditMode && !showMenu && !showDisplaySettings && !immersiveChrome.chromeVisible
     }
 
     private var typographyPreference: ScoreboardTypographyPreference {
@@ -916,50 +896,28 @@ struct ScoreboardTemplate: View {
             return
         }
         guard config.gameType != .boxing else { return }
-        guard doubleTapSubtractEnabled else {
-            cancelPendingTap()
-            VibrationManager.shared.vibrateLight()
-            config.viewModel.addScore(isLeft: isLeft, points: 1)
-            LocalScoreboardSyncCoordinator.shared.publishSnapshot()
-            revealImmersiveChrome()
-            return
-        }
-        let now = Date()
-        if pendingTapSide == isLeft, now.timeIntervalSince(pendingTapAt) <= doubleTapWindow {
-            cancelPendingTap()
-            VibrationManager.shared.vibrateLight()
-            config.viewModel.subtractScore(isLeft: isLeft, points: 1)
-            LocalScoreboardSyncCoordinator.shared.publishSnapshot()
-            revealImmersiveChrome()
-            return
-        }
-
-        if let previousSide = pendingTapSide, previousSide != isLeft {
-            VibrationManager.shared.vibrateLight()
-            config.viewModel.addScore(isLeft: previousSide, points: 1)
-            LocalScoreboardSyncCoordinator.shared.publishSnapshot()
-        }
-
-        pendingTapSide = isLeft
-        pendingTapAt = now
-        tapGeneration += 1
-        let generation = tapGeneration
         revealImmersiveChrome()
-        DispatchQueue.main.asyncAfter(deadline: .now() + doubleTapWindow) {
-            guard generation == tapGeneration, pendingTapSide == isLeft else { return }
-            pendingTapSide = nil
-            guard !isStyleEditing, scoringEnabled, !isEditMode,
-                  !showMenu, !showDisplaySettings,
-                  !config.viewModel.gameFinished, doubleTapSubtractEnabled else { return }
-            VibrationManager.shared.vibrateLight()
-            config.viewModel.addScore(isLeft: isLeft, points: 1)
-            LocalScoreboardSyncCoordinator.shared.publishSnapshot()
-        }
+        doubleTapSubtract.handleTap(
+            side: isLeft,
+            enabled: doubleTapSubtractEnabled,
+            onCommit: { committedSide in
+                guard !isStyleEditing, scoringEnabled, !isEditMode,
+                      !showMenu, !showDisplaySettings,
+                      !config.viewModel.gameFinished else { return }
+                VibrationManager.shared.vibrateLight()
+                config.viewModel.addScore(isLeft: committedSide, points: 1)
+                LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+            },
+            onSubtract: { subtractedSide in
+                VibrationManager.shared.vibrateLight()
+                config.viewModel.subtractScore(isLeft: subtractedSide, points: 1)
+                LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+            }
+        )
     }
 
     private func cancelPendingTap() {
-        tapGeneration += 1
-        pendingTapSide = nil
+        doubleTapSubtract.cancel()
     }
 
     /// 对齐安卓 scoreboardPanelSwipeGestures：仅单次 1 分的面板类运动支持上滑加分/下滑减分。
@@ -1059,35 +1017,29 @@ struct ScoreboardTemplate: View {
     }
 
     private func updateImmersiveChromeForBlockingState() {
-        if isEditMode || showMenu || showDisplaySettings || !appearance.immersiveMode {
-            immersiveGeneration += 1
-            chromeButtonsVisible = true
-        } else {
-            revealImmersiveChrome()
-        }
+        let exitDeadline = config.controller.exitConfirmRemainingSeconds.map { Date().addingTimeInterval($0) }
+        immersiveChrome.updateForBlocking(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isEditMode || showMenu || showDisplaySettings,
+            exitDeadline: exitDeadline,
+            shouldKeepVisible: {
+                !appearance.immersiveMode || isEditMode || showMenu || showDisplaySettings
+                    || config.controller.exitConfirmRemainingSeconds != nil
+            }
+        )
     }
 
     private func revealImmersiveChrome() {
-        chromeButtonsVisible = true
-        immersiveGeneration += 1
-        guard appearance.immersiveMode, !isEditMode, !showMenu, !showDisplaySettings else { return }
-        let hideDelay: TimeInterval
-        if let remaining = config.controller.exitConfirmRemainingSeconds {
-            hideDelay = remaining + 0.05
-        } else {
-            hideDelay = 1.5
-        }
-        let generation = immersiveGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + hideDelay) {
-            guard generation == immersiveGeneration,
-                  appearance.immersiveMode,
-                  !isEditMode,
-                  !showMenu,
-                  !showDisplaySettings,
-                  true else { return }
-            if config.controller.exitConfirmRemainingSeconds != nil { return }
-            chromeButtonsVisible = false
-        }
+        let exitDeadline = config.controller.exitConfirmRemainingSeconds.map { Date().addingTimeInterval($0) }
+        immersiveChrome.reveal(
+            immersiveMode: appearance.immersiveMode,
+            blocked: isEditMode || showMenu || showDisplaySettings,
+            exitDeadline: exitDeadline,
+            shouldKeepVisible: {
+                !appearance.immersiveMode || isEditMode || showMenu || showDisplaySettings
+                    || config.controller.exitConfirmRemainingSeconds != nil
+            }
+        )
     }
 
     private func performBack() {
