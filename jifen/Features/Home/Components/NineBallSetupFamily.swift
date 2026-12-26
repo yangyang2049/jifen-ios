@@ -31,6 +31,21 @@ enum NineBallSetupFamily: String, CaseIterable, Identifiable {
         }
     }
 
+    func restoringPreset(_ current: NineBallChaseConfig) -> NineBallChaseConfig {
+        let defaults = preset(scheme: current.pointScheme)
+        if self == .tournament {
+            var result = current
+            for field in pointFields {
+                result[keyPath: field.keyPath] = defaults[keyPath: field.keyPath]
+            }
+            return result
+        }
+        var result = defaults
+        result.shotBallCount = current.shotBallCount
+        if self == .folk { result.ballInHand = current.ballInHand }
+        return result
+    }
+
     /// Compact summary order used above the point editor and in the guide.
     var summaryFields: [NineBallPointField] {
         switch self {

@@ -1046,3 +1046,27 @@ private struct CounterReducer: DomainReducer {
     #expect(session.state.firstBreaker == .right)
     #expect(session.state.maxFrames == 3)
 }
+
+@Test func snookerFoulRedsAreOneReplayableStroke() throws {
+    let reducer = SnookerReducer()
+    let start = SnookerState.initial()
+    let foul = SnookerIntent.foul(pointsToOpponent: 5, switchTurn: false, redsPocketed: 2)
+    let replay = try JSONDecoder().decode(SnookerIntent.self, from: JSONEncoder().encode(foul))
+    let next = reducer.reduce(state: start, intent: replay, at: 1).state
+    #expect(next.leftScore == 0 && next.rightScore == 5)
+    #expect(next.redBallsRemaining == 13 && next.striker == .left)
+    let last = reducer.reduce(state: next, intent: .foulFromSide(side: .left, pointsToOpponent: 7, switchTurn: true, redsPocketed: 13), at: 2).state
+    #expect(last.nextBallStage == .yellow && last.redBallsRemaining == 0)
+    #expect(last.striker == .right && last.rightScore == 12)
+    for count in [-1, 14] {
+        let invalid = SnookerIntent.foul(pointsToOpponent: 4, switchTurn: true, redsPocketed: count)
+        #expect(reducer.reduce(state: next, intent: invalid, at: 3).state == next)
+    }
+}
+
+@Test func snookerLegacyFoulKeepsRedCount() throws {
+    let old = Data(#"{"foul":{"pointsToOpponent":4,"switchTurn":true}}"#.utf8)
+    let intent = try JSONDecoder().decode(SnookerIntent.self, from: old)
+    let result = SnookerReducer().reduce(state: .initial(), intent: intent, at: 1)
+    #expect(result.state.redBallsRemaining == 15 && result.state.rightScore == 4)
+}

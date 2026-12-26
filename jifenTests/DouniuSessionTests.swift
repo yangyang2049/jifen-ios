@@ -5,6 +5,46 @@ import XCTest
 @testable import jifen
 
 final class DouniuSessionTests: XCTestCase {
+    func testOpeningAndRematchSurviveSerializedResume() throws {
+        for state in [duelState(id: UUID().uuidString), wheelState(count: 4, id: UUID().uuidString)] {
+            let record = DouniuSession.makeRecord(state: state, showMatchTime: true)
+            let saved = ManualScoreboardResumeState(record: record, scoreCoreGameType: .douniu)
+            let decoded = try JSONDecoder().decode(ManualScoreboardResumeState.self, from: JSONEncoder().encode(saved))
+            guard case let .douniu(_, restored) = ManualGameRestore.resolve(decoded) else { return XCTFail("missing opening") }
+            XCTAssertEqual(restored, state)
+        }
+    }
+
+    func testMissOnlyProgressSurvivesStaleSnapshotAndCorruptionFailsClosed() throws {
+        let opening = wheelState(count: 4)
+        let current = try XCTUnwrap(DouniuRules.miss(state: opening, actorId: opening.attackerId, now: 6000))
+        let record = DouniuSession.makeRecord(state: current, showMatchTime: false)
+        var saved = ManualScoreboardResumeState(record: record, scoreCoreGameType: .douniu)
+        saved.stateSnapshot = try JSONEncoder().encode(opening)
+        guard case let .douniu(_, restored) = ManualGameRestore.resolve(saved) else { return XCTFail("no fallback") }
+        XCTAssertEqual(restored.events, current.events)
+        saved.extraData = nil
+        saved.stateSnapshot = Data([0])
+        guard case .failed = ManualGameRestore.resolve(saved) else { return XCTFail("invalid draft") }
+    }
+
+    func testSetupModeSwitchKeepsWheelRosterAndCustomTarget() {
+        var draft = SportsSetupDraft()
+        draft.selectDouniuMode(.wheel)
+        XCTAssertEqual(draft.douniuTarget, 7)
+        draft.douniuWheelPlayerCount = 4
+        draft.douniuFourthName = "D"
+        draft.selectDouniuMode(.duel)
+        XCTAssertEqual(draft.douniuTarget, 15)
+        XCTAssertEqual(draft.makeResult(gameType: .douniu, usesDoublesPlayerInputs: false).douniuPlayerCount, 2)
+        draft.douniuCustomTargetText = "18"
+        draft.selectDouniuMode(.wheel)
+        let result = draft.makeResult(gameType: .douniu, usesDoublesPlayerInputs: false)
+        XCTAssertEqual(result.douniuTarget, 18)
+        XCTAssertEqual(result.douniuPlayerCount, 4)
+        XCTAssertEqual(result.team4Name, "D")
+    }
+
     // MARK: Helpers
 
     private func duelState(

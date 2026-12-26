@@ -111,6 +111,11 @@ struct MembershipView: View {
     @State private var agreementPage: MembershipAgreementPage?
     @State private var receipt: LifetimeOverlayRequest?
     @State private var restoringOnboarding = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var revealStep = 0
+    @State private var retriedEmptyQuote = false
+
+    private var plansStep: Int { 4 + Self.benefits.count }
 
     var body: some View {
         GeometryReader { viewport in
@@ -201,17 +206,26 @@ struct MembershipView: View {
     private func onboardingContent(_ board: PracticeDevices) -> some View {
         ScrollView {
             VStack(spacing: 12) {
-                board
+                board.membershipPreview(showWatch: revealStep >= 2)
+                    .opacity(revealStep >= 1 ? 1 : 0)
+                    .scaleEffect(revealStep >= 1 ? 1 : 0.89)
+                    .offset(y: revealStep >= 1 ? 0 : 14)
                 Text("vip_features_title").font(.title2.bold()).multilineTextAlignment(.center)
+                    .opacity(revealStep >= 3 ? 1 : 0)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 12)], spacing: 10) {
-                    ForEach(Self.benefits, id: \.0) { key, _, _ in
+                    ForEach(Self.benefits.indices, id: \.self) { index in
+                        let key = Self.benefits[index].0
+                        let revealed = revealStep >= 4 + index
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Image(systemName: "checkmark").foregroundStyle(Theme.accentForeground)
                             Text(LocalizedStringKey(key)).fixedSize(horizontal: false, vertical: true)
                         }.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+                            .opacity(revealed ? 1 : 0)
+                            .offset(y: revealed ? 0 : 8)
+                            .accessibilityHidden(!revealed)
                     }
                 }.padding(.vertical, 4)
-                if !isVIP {
+                if !isVIP && revealStep >= plansStep {
                     if manager.products.isEmpty { storeStatus }
                     ForEach(manager.products) { product in
                         onboardingPlan(product)
@@ -219,7 +233,10 @@ struct MembershipView: View {
                     if let offer = selectedProduct.flatMap({ NewYearLifetimeOffer.price(for: $0, storefront: manager.productStorefront) }) {
                         Text(offer.remaining(at: Date(), locale: .current)).font(.caption).foregroundStyle(NewYearLifetimeOffer.red)
                     }
-                    if let message = manager.message { Text(message).font(.footnote).foregroundStyle(messageColor) }
+                    if let message = manager.message,
+                       !manager.products.isEmpty || message != NSLocalizedString("membership_store_unavailable", comment: "") {
+                        Text(message).font(.footnote).foregroundStyle(messageColor)
+                    }
                     if !manager.products.isEmpty {
                         purchaseButton
                         agreementRow
@@ -227,9 +244,36 @@ struct MembershipView: View {
                     Button("membership_restore") {
                         restoringOnboarding = true
                     }.disabled(isBusy).font(.footnote).frame(minHeight: 44)
+                        .accessibilityIdentifier("onboarding_restore")
                 }
             }.padding(.horizontal, 20).padding(.vertical, 8)
                 .frame(maxWidth: 520).frame(maxWidth: .infinity)
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: manager.products.isEmpty)
+        .task(id: revealStep >= plansStep) {
+            guard revealStep >= plansStep, !retriedEmptyQuote, !isVIP, !restoringOnboarding,
+                  manager.didLoadProducts, manager.products.isEmpty, manager.state == .idle else { return }
+            retriedEmptyQuote = true
+            await manager.loadProducts()
+        }
+        .task(id: reduceMotion) {
+            guard !reduceMotion else { revealStep = plansStep; return }
+            guard revealStep < plansStep else { return }
+            for step in (revealStep + 1)...plansStep {
+                let delay: Int
+                switch step {
+                case 1: delay = 90
+                case 2: delay = board.watch ? 430 : 0
+                case 3: delay = 330
+                case plansStep: delay = 260
+                default: delay = 135
+                }
+                do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
+                guard !Task.isCancelled else { return }
+                withAnimation(step <= 2 ? .spring(duration: 0.46, bounce: 0.15) : .easeOut(duration: 0.27)) {
+                    revealStep = step
+                }
+            }
         }
         .task(id: restoringOnboarding) {
             guard restoringOnboarding else { return }

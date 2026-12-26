@@ -4304,7 +4304,187 @@ final class WebViewResilienceUITests: XCTestCase {
 
 @MainActor
 final class FirstRunScoreboardUITests: XCTestCase {
-    func testWatchPracticeKeepsPhoneAndWatchInSync() {
+    private func revealPracticeSport(_ sport: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<5 {
+            if sport.exists && sport.isHittable { return }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.34))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertTrue(sport.isHittable)
+    }
+
+    func testPracticePickleballServeThenScore() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestFirstRun", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let sport = app.buttons["onboarding_sport_pickleball"]
+        XCTAssertTrue(sport.waitForExistence(timeout: 15))
+        sport.tap()
+        app.buttons["onboarding_continue"].tap()
+        let blue = app.buttons["onboarding_demo_side_1"]
+        XCTAssertTrue(blue.waitForExistence(timeout: 5))
+        let original = blue.label
+        blue.tap()
+        XCTAssertEqual(blue.label, original)
+        XCTAssertTrue(app.staticTexts["onboarding_demo_hint"].label.contains("交换发球"))
+        blue.tap()
+        XCTAssertNotEqual(blue.label, original)
+        app.buttons["onboarding_demo_undo"].tap()
+        XCTAssertEqual(blue.label, original)
+        XCTAssertTrue(app.staticTexts["onboarding_demo_hint"].label.contains("交换发球"))
+    }
+
+    func testPracticeUnoShowsTwoPairs() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestFirstRun", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        XCTAssertTrue(app.buttons["onboarding_sport_pingpong"].waitForExistence(timeout: 15))
+        let sport = app.buttons["onboarding_sport_uno"]
+        revealPracticeSport(sport, in: app)
+        sport.tap()
+        app.buttons["onboarding_continue"].tap()
+        let left = app.buttons["onboarding_demo_side_0"]
+        let right = app.buttons["onboarding_demo_side_1"]
+        XCTAssertTrue(left.waitForExistence(timeout: 5))
+        XCTAssertTrue(left.label.contains("玩家 1 / 玩家 2"))
+        XCTAssertTrue(right.label.contains("玩家 3 / 玩家 4"))
+        XCTAssertFalse(app.buttons["onboarding_demo_side_2"].exists)
+        let original = right.label
+        right.tap()
+        XCTAssertNotEqual(right.label, original)
+        app.buttons["onboarding_demo_undo"].tap()
+        XCTAssertEqual(right.label, original)
+    }
+
+    func testPracticeShuttlecockScoring() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestFirstRun", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let sport = app.buttons["onboarding_sport_shuttlecock"]
+        XCTAssertTrue(app.buttons["onboarding_sport_pingpong"].waitForExistence(timeout: 15))
+        revealPracticeSport(sport, in: app)
+        sport.tap()
+        app.buttons["onboarding_continue"].tap()
+        let blue = app.buttons["onboarding_demo_side_1"]
+        XCTAssertTrue(blue.waitForExistence(timeout: 5))
+        let original = blue.label
+        blue.tap()
+        XCTAssertNotEqual(blue.label, original)
+        app.buttons["onboarding_demo_undo"].tap()
+        XCTAssertEqual(blue.label, original)
+    }
+
+    func testPracticeNineBallEvents() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestFirstRun", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let sport = app.buttons["onboarding_sport_nine_ball"]
+        XCTAssertTrue(sport.waitForExistence(timeout: 15))
+        sport.tap()
+        app.buttons["onboarding_continue"].tap()
+        let gold = app.buttons["onboarding_nine_0_0"]
+        XCTAssertTrue(gold.waitForExistence(timeout: 5))
+        gold.tap()
+        XCTAssertEqual(app.staticTexts["onboarding_event_score_0"].label, "15")
+        app.buttons["onboarding_nine_0_5"].tap()
+        XCTAssertEqual(app.staticTexts["onboarding_event_score_1"].label, "5")
+        app.buttons["onboarding_demo_undo"].tap()
+        XCTAssertEqual(app.staticTexts["onboarding_event_score_1"].label, "4")
+    }
+
+    func testPracticeThreeBasketballShotClock() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestFirstRun", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let sport = app.buttons["onboarding_sport_three_basketball"]
+        XCTAssertTrue(app.buttons["onboarding_sport_pingpong"].waitForExistence(timeout: 15))
+        revealPracticeSport(sport, in: app)
+        sport.tap()
+        app.buttons["onboarding_continue"].tap()
+        let reset = app.buttons["basketball_shot_reset_12"]
+        XCTAssertTrue(reset.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["basketball_shot_reset_14"].exists)
+        XCTAssertFalse(app.buttons["basketball_shot_reset_24"].exists)
+        app.buttons["onboarding_basketball_pause"].tap()
+        reset.tap()
+        XCTAssertEqual(app.staticTexts["onboarding_basketball_shot_clock"].label, "12″")
+        app.buttons["onboarding_demo_0_2"].tap()
+        XCTAssertEqual(app.staticTexts["onboarding_basketball_score_0"].label, "10")
+    }
+
+    func testPracticeBasketballButtonsAndUndo() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestFirstRun", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let sport = app.buttons["onboarding_sport_basketball"]
+        XCTAssertTrue(sport.waitForExistence(timeout: 15))
+        sport.tap()
+        app.buttons["onboarding_continue"].tap()
+        let left = app.staticTexts["onboarding_basketball_score_0"]
+        let right = app.staticTexts["onboarding_basketball_score_1"]
+        let three = app.buttons["onboarding_demo_0_3"]
+        XCTAssertTrue(three.waitForExistence(timeout: 5))
+        XCTAssertLessThan(three.frame.midX, left.frame.minX)
+        XCTAssertLessThan(abs(three.frame.midY - left.frame.midY), 52)
+        let clock = app.staticTexts["onboarding_basketball_shot_clock"]
+        app.buttons["onboarding_basketball_pause"].tap()
+        XCTAssertFalse(app.buttons["basketball_shot_reset_12"].exists)
+        for seconds in [14, 24, 14] {
+            app.buttons["basketball_shot_reset_\(seconds)"].tap()
+            XCTAssertEqual(clock.label, "\(seconds)″")
+        }
+        three.tap()
+        XCTAssertEqual(clock.label, "24″")
+        XCTAssertEqual(left.label, "45")
+        app.buttons["onboarding_demo_1_2"].tap()
+        XCTAssertEqual(right.label, "40")
+        app.buttons["onboarding_demo_undo"].tap()
+        XCTAssertEqual(right.label, "38")
+        XCTAssertEqual(left.label, "45")
+    }
+
+    func testChineseFirstRowAndPracticeHints() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestFirstRun", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let first = app.buttons["onboarding_sport_pingpong"]
+        XCTAssertTrue(first.waitForExistence(timeout: 15))
+        let second = app.buttons["onboarding_sport_badminton"]
+        let third = app.buttons["onboarding_sport_basketball"]
+        XCTAssertLessThan(first.frame.midX, second.frame.midX)
+        XCTAssertLessThan(second.frame.midX, third.frame.midX)
+        XCTAssertEqual(first.frame.midY, third.frame.midY, accuracy: 2)
+        first.tap()
+        app.buttons["onboarding_continue"].tap()
+        let hint = app.staticTexts["onboarding_demo_hint"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 5))
+        let panel = app.buttons["onboarding_demo_side_0"]
+        XCTAssertLessThan(hint.frame.maxY, panel.frame.minY)
+        let blue = app.buttons["onboarding_demo_side_1"]
+        let originalBlue = blue.label
+        let original = panel.label
+        panel.tap()
+        XCTAssertTrue(app.staticTexts["onboarding_demo_undo_hint"].waitForExistence(timeout: 3))
+        XCTAssertNotEqual(panel.label, original)
+        app.buttons["onboarding_demo_side_1"].swipeLeft()
+        XCTAssertTrue(hint.waitForExistence(timeout: 3))
+        XCTAssertEqual(panel.label, original)
+        XCTAssertEqual(blue.label, originalBlue)
+    }
+
+    func testUnsupportedPracticeSportOmitsWatchEvenWhenConnected() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestFirstRun", "-UITestFirstRunWatch", "-UITestPreviewFinalPage",
+                               "-UITestPreviewSport", "basketball"]
+        app.launch()
+        let preview = app.descendants(matching: .any)
+        XCTAssertTrue(preview["onboarding_preview_phone"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["onboarding_restore"].waitForExistence(timeout: 8))
+        XCTAssertFalse(preview["onboarding_preview_watch"].exists)
+    }
+
+    func testWatchAppearsOnlyOnMembershipPage() {
         let app = XCUIApplication()
         app.launchArguments = ["-UITestFirstRun", "-UITestFirstRunWatch", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
@@ -4312,14 +4492,18 @@ final class FirstRunScoreboardUITests: XCTestCase {
         XCTAssertTrue(sport.waitForExistence(timeout: 15))
         sport.tap()
         app.buttons["onboarding_continue"].tap()
-        let watch = app.buttons["onboarding_watch_side_0"]
         let phone = app.buttons["onboarding_demo_side_0"]
-        XCTAssertTrue(watch.waitForExistence(timeout: 5))
+        XCTAssertTrue(phone.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["onboarding_watch_side_0"].exists)
         let initial = phone.label
-        watch.tap()
+        phone.tap()
         XCTAssertNotEqual(initial, phone.label)
-        XCTAssertEqual(phone.label, watch.label)
-        app.buttons["onboarding_skip"].tap()
+        app.buttons["onboarding_continue"].tap()
+        let preview = app.descendants(matching: .any)
+        XCTAssertTrue(preview["onboarding_preview_phone"].waitForExistence(timeout: 5))
+        XCTAssertTrue(preview["onboarding_preview_watch"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["onboarding_restore"].waitForExistence(timeout: 6))
+        app.buttons["onboarding_continue_free"].tap()
         XCTAssertTrue(app.buttons["home_quick_start_primary"].waitForExistence(timeout: 12))
     }
 

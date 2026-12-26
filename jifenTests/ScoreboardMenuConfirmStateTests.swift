@@ -180,6 +180,13 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
         XCTAssertEqual(Array(ordered.suffix(2)).map(\.action), ["frameRecord", "settleFrame"])
     }
 
+    func testNineBallActionsFollowCommonControls() {
+        let actions = ["scoreboardEdit", "undo", "nineBallBreaker", "reset", "endGame"]
+        let items = actions.map { ScoreboardMenuItem(title: $0, action: $0, group: .match) }
+        XCTAssertEqual(ScoreboardMenuItemBuilder.orderedMatchItems(items).map(\.action),
+                       ["undo", "reset", "endGame", "scoreboardEdit", "nineBallBreaker"])
+    }
+
     func testAndroid31MatchOrderingSupportsSortedAndTrailingActions() {
         let items = ScoreboardMenuItemBuilder.defaultItems(
             showEndGame: true,
@@ -206,6 +213,8 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
             ordered.firstIndex { $0.action == "reset" }!,
             ordered.firstIndex { $0.action == "endGame" }!
         )
+        XCTAssertLessThan(ordered.firstIndex { $0.action == "endGame" }!,
+                          ordered.firstIndex { $0.action == "pause" }!)
         XCTAssertEqual(ordered.last?.action, "extra")
     }
 

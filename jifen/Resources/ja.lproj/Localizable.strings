@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "試合開始リマインダー";
 "snooker_current_frame_short" = "フレーム %d/%d";
 "snooker_free_ball" = "フリーボール";
+"snooker_foul_reds" = "ポケットに入った赤球の数";
 "snooker_extra_red" = "同じショットで赤を追加";
 "snooker_foul_button" = "ファウル";
 "snooker_record_pot" = "ポット";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "得点設定をリセット";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "追いかけ";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "試合記録を作成中です。しばらくしてからもう一度お試しください。";
 "record_share_download_hint" = "スキャンしてダウンロード";
 "scoreboard_share_failed" = "シェアに失敗しました。もう一度お試しください。";
+"onboarding_hint_score" = "赤側をタップして加点";
+"onboarding_hint_swipe_undo" = "左にスワイプして元に戻す";
+"onboarding_hint_button" = "下のボタンをタップして得点を記録";
+"douniu_add_fourth_player" = "4人目を追加";

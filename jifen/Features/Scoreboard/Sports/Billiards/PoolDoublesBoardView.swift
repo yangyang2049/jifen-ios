@@ -12,6 +12,9 @@ struct PairDoublesBoardView: View {
     let batonSeat: Int
     let statusLabel: String
     let pendingTeams: Bool
+    let revealShot: Int?
+    @State private var revealStart: Date?
+    @Namespace private var cue
     let raceLabel: String
     let timeLabel: String
     let potLabel: String
@@ -73,10 +76,14 @@ struct PairDoublesBoardView: View {
                         VStack(spacing: 0) {
                             PairPlayerStrip(match: match, side: side, shooter: shooter,
                                 waitSeat: waitSeat, batonSeat: batonSeat, pending: pendingTeams,
-                                wide: wide, height: header)
+                                wide: wide, height: header, cue: reduceMotion ? nil : cue)
                             Color.clear.frame(height: short ? 38 : 46)
                             score(side)
+                                .opacity(revealStart != nil && !match.rules.trackBalls ? 0 : 1)
+                                .anchorPreference(key: SuitTargets.self, value: .bounds) { [16 + side: $0] }
                             group(side, wide: wide, width: proxy.size.width / 2)
+                                .opacity(revealStart == nil ? 1 : 0)
+                                .anchorPreference(key: SuitTargets.self, value: .bounds) { [18 + side: $0] }
                         }
                         .padding(.bottom, foot)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -123,10 +130,25 @@ struct PairDoublesBoardView: View {
                 }
                 .padding(.top, header + 5)
             }
+            .animation(reduceMotion ? nil : .timingCurve(0.18, 0.77, 0.22, 1, duration: batonSeat >= 0 ? 0.33 : 0.46), value: shooter)
+            .overlayPreferenceValue(SuitTargets.self) { targets in
+                if let revealStart {
+                    PairSuitAnimation(start: revealStart, match: match, targets: targets)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .task(id: revealShot) {
+                revealStart = nil
+                guard let revealShot, revealShot == match.shots.count, !reduceMotion else { return }
+                revealStart = Date()
+                do { try await Task.sleep(for: .milliseconds(match.rules.trackBalls ? 1380 : 1840)) }
+                catch { return }
+                revealStart = nil
+            }
             .foregroundStyle(.white)
             .task(id: match.shots.count) {
                 showTurn = !match.shots.isEmpty
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                try? await Task.sleep(for: .seconds(batonSeat >= 0 ? 3 : 5))
                 if !Task.isCancelled { withAnimation(.easeOut(duration: 0.15)) { showTurn = false } }
             }
             .onChange(of: match.side) { _, side in
@@ -180,6 +202,7 @@ struct PairDoublesBoardView: View {
                             let number = index == 7 ? 8 : first + index
                             ThreePoolNumberBall(value: match.potted.contains(number) ? -number : number,
                                 diameter: size, prefix: "pair_rack_\(side)")
+                                .anchorPreference(key: SuitTargets.self, value: .bounds) { [side * 8 + index: $0] }
                                 .overlay(Circle().stroke(index == 7 && cleared ? PairDoublesPalette.highlight : Color.clear, lineWidth: 2))
                         }
                     }
@@ -190,7 +213,7 @@ struct PairDoublesBoardView: View {
         } else {
             HStack(spacing: 6) {
                 if match.solid >= 0 {
-                    ThreePoolNumberBall(value: solid ? 1 : 9, diameter: 24)
+                    ThreePoolSuitBallIcon(stripe: !solid, diameter: 24)
                     Text(solid ? pairText("trio_solid", "Solids") : pairText("trio_stripe", "Stripes"))
                 } else {
                     Text(match.opening && shooter >= 0 && match.side == side ?
@@ -275,6 +298,7 @@ struct PairPlayerStrip: View {
     let pending: Bool
     let wide: Bool
     let height: CGFloat
+    var cue: Namespace.ID? = nil
 
     var body: some View {
         let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
@@ -298,8 +322,22 @@ struct PairPlayerStrip: View {
         let name = match.rules.names.indices.contains(seat) ? match.rules.names[seat] : ""
         return HStack(spacing: 4) {
             if active {
-                Image("ic_snooker_cue").renderingMode(.template)
+                let icon = Image("ic_snooker_cue").renderingMode(.template)
                     .resizable().frame(width: 20, height: 20)
+                if let cue {
+                    icon.matchedGeometryEffect(id: "shooter", in: cue)
+                } else {
+                    icon
+                }
+            }
+            if seat == batonSeat {
+                Text(pairText("pair_h_mate", "Next"))
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(PairDoublesPalette.highlight)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .padding(.horizontal, 6).frame(height: 23)
+                    .background(Color.black.opacity(0.8), in: Capsule())
+                    .accessibilityIdentifier("pair_baton_hint")
             }
             Text(name).font(.system(size: wide && height > 44 ? 25 : 19, weight: .bold))
                 .lineLimit(1).minimumScaleFactor(0.65)
@@ -318,16 +356,106 @@ struct PairPlayerStrip: View {
         .accessibilityValue(seat == waitSeat ? pairText("pair_h_waiting", "Next up") : "")
         .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityIdentifier("pair_player_\(seat)")
-        .overlay(alignment: .bottom) {
-            if seat == batonSeat {
-                Text(pairText("pair_h_mate", "Next"))
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.black).lineLimit(1).minimumScaleFactor(0.7)
-                    .padding(.horizontal, 9).frame(height: 23)
-                    .background(PairDoublesPalette.highlight, in: UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10))
-                    .offset(x: seat.isMultiple(of: 2) ? 30 : -30, y: 22)
-                    .accessibilityIdentifier("pair_baton_hint")
+
+    }
+}
+
+// Slots 0–15 are rack balls, 16–17 the scores and 18–19 the suit labels.
+private struct SuitTargets: PreferenceKey {
+    static let defaultValue: [Int: Anchor<CGRect>] = [:]
+    static func reduce(value: inout [Int: Anchor<CGRect>], nextValue: () -> [Int: Anchor<CGRect>]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
+private struct PairSuitAnimation: View {
+    let start: Date
+    let match: PairMatch
+    let targets: [Int: Anchor<CGRect>]
+
+    var body: some View {
+        GeometryReader { proxy in
+            if match.rules.trackBalls {
+                TimelineView(.animation) { tick in
+                    let ms = tick.date.timeIntervalSince(start) * 1000
+                    ForEach(0..<16, id: \.self) { slot in
+                        if let anchor = targets[slot] {
+                            ball(slot, ms: ms, size: proxy.size, target: proxy[anchor])
+                        }
+                    }
+                }
+            } else {
+                ForEach(0..<2, id: \.self) { side in
+                    if let score = targets[16 + side], let label = targets[18 + side] {
+                        PairSuitCard(side: side, solid: match.solid == side, width: proxy.size.width,
+                                     score: proxy[score], label: proxy[label])
+                    }
+                }
             }
+        }
+    }
+
+    private func ball(_ slot: Int, ms: Double, size: CGSize, target: CGRect) -> some View {
+        let scale = min(size.width / 800, size.height / 360, 1.4)
+        let diameter = 25 * scale
+        let x = size.width / 2 + (CGFloat(slot % 4) - 1.5) * (diameter + 2)
+        let y = size.height / 2 + (CGFloat(slot / 4) - 1.5) * (diameter + 2)
+        let t = min(1, max(0, (ms - 160 - Double(slot * 19)) / 820))
+        let ease = 1 - pow(1 - t, 3)
+        let arc = sin(.pi * t) * CGFloat(36 + slot % 4 * 12) * scale
+        let value = slot % 8 == 7 ? 8 : (match.solid == slot / 8 ? 1 : 9) + slot % 8
+        return ThreePoolNumberBall(value: value, diameter: diameter + (target.width - diameter) * ease)
+            .rotationEffect(.radians((1 - t) * (slot.isMultiple(of: 2) ? 2 : -2)))
+            .opacity(min(1, ms / 120) * (match.potted.contains(value) ? 0.65 : 1))
+            .position(x: x + (target.midX - x) * ease, y: y + (target.midY - y) * t * t - arc)
+    }
+}
+
+private struct PairSuitCard: View {
+    let side: Int
+    let solid: Bool
+    let width: CGFloat
+    let score: CGRect
+    let label: CGRect
+    @State private var phase = 0
+
+    var body: some View {
+        let narrow = width < 480
+        let layout = narrow ? AnyLayout(VStackLayout(spacing: 7)) : AnyLayout(HStackLayout(spacing: 16))
+        let range = solid ? pairText("pair_h_range_solid", "1–7") : pairText("pair_h_range_stripe", "9–15")
+        let colors = side == 0 ? ["882022", "66181D"] : ["0853A6", "06356F"]
+        let scale: CGFloat = phase == 0 ? 0.66 : (phase == 1 ? 1.045 : 1)
+        layout {
+            ThreePoolSuitBallIcon(stripe: !solid, diameter: narrow ? 56 : 66)
+            VStack(spacing: 3) {
+                Text(pairTextFormat("pair_h_suit_caption", "%1$@ · %2$@", PairDoublesDerive.teamName(side), range))
+                    .font(.system(size: narrow ? 14 : 15)).opacity(0.8)
+                Text(solid ? pairText("trio_solid", "Solids") : pairText("trio_stripe", "Stripes"))
+                    .font(.system(size: narrow ? 24 : 30, weight: .bold))
+            }
+            .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .padding(.horizontal, 8)
+        .frame(width: narrow ? min(153, width / 2 - 12) : 204, height: narrow ? 146 : 106)
+        .background(LinearGradient(colors: colors.map { Color(hex: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 22))
+        .shadow(color: .black.opacity(0.2), radius: 24, y: 10)
+        .rotation3DEffect(.degrees(phase == 0 ? (side == 0 ? 89 : -89) : 0), axis: (0, 1, 0))
+        .scaleEffect(x: phase >= 3 ? 0.39 : scale, y: phase >= 3 ? 0.33 : scale)
+        .opacity(phase == 0 || phase == 4 ? 0 : 1)
+        .position(x: phase >= 3 ? label.midX : score.midX + (phase == 0 ? (width / 2 - score.midX) / 2 : 0),
+                  y: phase >= 3 ? label.midY : score.midY + (phase == 0 ? 10 : 0))
+        .task {
+            do {
+                try await Task.sleep(for: .milliseconds(380 + side * 90))
+                withAnimation(.timingCurve(0.2, 0.78, 0.3, 1, duration: 0.44)) { phase = 1 }
+                try await Task.sleep(for: .milliseconds(440))
+                withAnimation(.easeOut(duration: 0.14)) { phase = 2 }
+                try await Task.sleep(for: .milliseconds(540 - side * 90))
+                withAnimation(.timingCurve(0.48, 0.03, 0.68, 1, duration: 0.36)) { phase = 3 }
+                try await Task.sleep(for: .milliseconds(340))
+                withAnimation(.linear(duration: 0.1)) { phase = 4 }
+            } catch { return }
         }
     }
 }

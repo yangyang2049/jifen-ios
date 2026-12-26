@@ -747,6 +747,18 @@ extension ScoreboardRecord {
         return result
     }
 
+    /// 黑八双人抢局让球配置；旧记录缺失/非法按关闭处理。
+    var eightBallBallHandicap: EightBallBallHandicap? {
+        guard gameType == .eightBall else { return nil }
+        let data = mergedProjectConfiguration
+        return EightBallBallHandicapNormalizer.normalize(
+            beneficiaryRaw: scoreboardString(data["eightBallBallHandicapBeneficiary"]),
+            methodRaw: scoreboardString(data["eightBallBallHandicapMethod"]),
+            count: scoreboardInt(data["eightBallBallHandicapCount"]),
+            pickerRaw: scoreboardString(data["eightBallBallHandicapPicker"])
+        )
+    }
+
     var threeBasketballOvertimeStartScore: Int? {
         guard gameType == .threeBasketball, status == .finished else { return nil }
         let data = mergedProjectConfiguration
@@ -1275,6 +1287,12 @@ enum ScoreboardRecordConfiguration {
         setup.maxRounds = scoreboardInt(data["maxRounds"])
         setup.eightBallHandicapRacks = scoreboardInt(data["eightBallHandicapRacks"])
         setup.eightBallHandicapBeneficiary = scoreboardString(data["eightBallHandicapBeneficiary"])
+        setup.eightBallBallHandicap = EightBallBallHandicapNormalizer.normalize(
+            beneficiaryRaw: scoreboardString(data["eightBallBallHandicapBeneficiary"]),
+            methodRaw: scoreboardString(data["eightBallBallHandicapMethod"]),
+            count: scoreboardInt(data["eightBallBallHandicapCount"]),
+            pickerRaw: scoreboardString(data["eightBallBallHandicapPicker"])
+        )
         if record.gameType == .eightBall, let rules = PairDoublesRecordSupport.restoreMatch(record: record) {
             let match = rules.match
             let pairRules = match.rules
@@ -1289,8 +1307,10 @@ enum ScoreboardRecordConfiguration {
             setup.team2Name = "\(pairRules.names[2]) / \(pairRules.names[3])"
             setup.eightBallHandicapRacks = pairRules.bonus
             setup.eightBallHandicapBeneficiary = pairRules.receiving == 0 ? "team1" : (pairRules.receiving == 1 ? "team2" : "none")
+            setup.eightBallBallHandicap = nil
         } else if record.gameType == .eightBall, let mode = ThreePoolRecordDecoder.mode(extraData: record.extraData) {
             setup.billiardsMode = mode.rawValue
+            setup.eightBallBallHandicap = nil
             let threeNames = ThreePoolRecordDecoder.names(extraData: record.extraData)
             if threeNames.count >= 3 {
                 setup.team3Name = threeNames[2]

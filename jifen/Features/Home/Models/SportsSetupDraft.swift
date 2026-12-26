@@ -54,6 +54,11 @@ struct SportsSetupDraft: Equatable {
     var foosballScoreCap: Int?
     var eightBallHandicapMode = "none"
     var eightBallHandicapRacks = 0
+    // 黑八双人抢局「让球」表单状态（独立于让局）。beneficiary: none/team1/team2；method: front/back/front_back。
+    var eightBallBallHandicapBeneficiary = "none"
+    var eightBallBallHandicapMethod = "back"
+    var eightBallBallHandicapCount = 1
+    var eightBallBallHandicapPicker = "beneficiary"
     var team3Name = ""
     var douniuFourthName = ""
     var douniuMode = "duel"
@@ -243,8 +248,15 @@ extension SportsSetupDraft {
         customFoosballScoreCapText = foosballScoreCap.map { [8, 10].contains($0) ? "" : String($0) } ?? ""
         eightBallHandicapMode = setup?.eightBallHandicapBeneficiary ?? "none"
         eightBallHandicapRacks = setup?.eightBallHandicapRacks ?? 0
+        if let ball = setup?.eightBallBallHandicap {
+            eightBallBallHandicapBeneficiary = ball.beneficiary.rawValue
+            eightBallBallHandicapMethod = ball.method.rawValue
+            eightBallBallHandicapCount = ball.count
+            eightBallBallHandicapPicker = ball.picker?.rawValue ?? "beneficiary"
+        }
         if gameType == .eightBall {
             namesBeforePair = []
+            pairTrackBalls = PairDoublesShotAccess.defaultTracking
             let mode = setup?.billiardsMode ?? "race"
             billiardsMode = ["race", "rotation", "three", "doubles"].contains(mode) ? mode : "race"
             if billiardsMode == "doubles" {
@@ -267,7 +279,11 @@ extension SportsSetupDraft {
                     eightBallHandicapMode = pair.receiving == 0 ? "team1" : (pair.receiving == 1 ? "team2" : "none")
                     eightBallHandicapRacks = pair.bonus
                 }
+                // 双打不适用让球，清空隐藏值避免串场。
+                eightBallBallHandicapBeneficiary = "none"
             } else if billiardsMode != "race" {
+                // 三人车轮战/三人黑八不适用让球。
+                eightBallBallHandicapBeneficiary = "none"
                 let resolved = resolvedThreePoolNames
                 team1Name = resolved[0]
                 team2Name = resolved[1]
@@ -328,6 +344,14 @@ extension SportsSetupDraft {
         selectedMaxSets = sets
         customMaxSetsText = ""
         syncPickleballTargetForSets(gameType: gameType)
+    }
+
+    mutating func selectDouniuMode(_ mode: DouniuMode) {
+        guard douniuMode != mode.rawValue else { return }
+        douniuMode = mode.rawValue
+        if douniuCustomTargetText.isEmpty {
+            douniuTarget = DouniuRules.defaultTarget(mode: mode)
+        }
     }
 
     /// 切换黑八玩法模式：进入车轮战/三人特色时把未修改的抢局默认名换成三人默认名，
@@ -876,6 +900,13 @@ extension SportsSetupDraft {
                     : min(max(eightBallHandicapRacks, 1), target - 1)
                 result.eightBallHandicapRacks = handicap
                 result.eightBallHandicapBeneficiary = handicap > 0 ? eightBallHandicapMode : "none"
+                // 让球：独立于让局，仅本机普通黑八抢局；归一化非法/缺失即按关闭处理。
+                result.eightBallBallHandicap = EightBallBallHandicapNormalizer.normalize(
+                    beneficiaryRaw: eightBallBallHandicapBeneficiary,
+                    methodRaw: eightBallBallHandicapMethod,
+                    count: eightBallBallHandicapCount,
+                    pickerRaw: eightBallBallHandicapPicker
+                )
             }
         case .archery:
             result.servingSide = servingSide.rawValue

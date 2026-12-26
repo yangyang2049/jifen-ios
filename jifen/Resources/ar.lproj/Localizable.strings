@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "تذكير المباراة";
 "snooker_current_frame_short" = "الشوط %d/%d";
 "snooker_free_ball" = "كرة حرة";
+"snooker_foul_reds" = "الكرات الحمراء المُدخلة";
 "snooker_extra_red" = "حمراء إضافية في نفس الضربة";
 "snooker_foul_button" = "خطأ";
 "snooker_record_pot" = "إسقاط كرة";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "إعادة ضبط النقاط";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "مطاردة النقاط";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "جارٍ إعداد سجل المباراة. حاول مجددًا بعد قليل.";
 "record_share_download_hint" = "امسح الرمز للتنزيل";
 "scoreboard_share_failed" = "فشلت المشاركة. حاول مرة أخرى.";
+"onboarding_hint_score" = "اضغط على الجانب الأحمر لتسجيل نقطة";
+"onboarding_hint_swipe_undo" = "اسحب لليسار للتراجع";
+"onboarding_hint_button" = "اضغط على زر أدناه لتسجيل النقاط";
+"douniu_add_fourth_player" = "إضافة لاعب رابع";

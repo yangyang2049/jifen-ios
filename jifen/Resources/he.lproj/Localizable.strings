@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "תזכורת להתאמה";
 "snooker_current_frame_short" = "משחקון %d/%d";
 "snooker_free_ball" = "כדור חופשי";
+"snooker_foul_reds" = "כדורים אדומים שהוכנסו";
 "snooker_extra_red" = "אדום נוסף באותה מכה";
 "snooker_foul_button" = "עבירה";
 "snooker_record_pot" = "הכנסת כדור";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "איפוס ניקוד";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "מרדף נקודות";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "רישום המשחק בהכנה. נסו שוב בעוד רגע.";
 "record_share_download_hint" = "סרקו להורדה";
 "scoreboard_share_failed" = "השיתוף נכשל. נסו שוב.";
+"onboarding_hint_score" = "הקישו על הצד האדום כדי להוסיף נקודה";
+"onboarding_hint_swipe_undo" = "החליקו שמאלה לביטול";
+"onboarding_hint_button" = "הקישו על כפתור למטה כדי להוסיף נקודות";
+"douniu_add_fourth_player" = "הוספת שחקן רביעי";

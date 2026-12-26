@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "Mérkőzés-emlékeztető";
 "snooker_current_frame_short" = "%d/%d. frém";
 "snooker_free_ball" = "Szabad golyó";
+"snooker_foul_reds" = "Eltett piros golyók";
 "snooker_extra_red" = "További piros egy lökésből";
 "snooker_foul_button" = "Szabálytalanság";
 "snooker_record_pot" = "Belökés";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "Pontértékek visszaállítása";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "Pontvadászat";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "A mérkőzés adatlapja készül. Próbáld újra hamarosan.";
 "record_share_download_hint" = "Olvasd be a letöltéshez";
 "scoreboard_share_failed" = "A megosztás nem sikerült. Próbáld újra.";
+"onboarding_hint_score" = "Pontért koppints a piros oldalra";
+"onboarding_hint_swipe_undo" = "Visszavonáshoz húzd balra";
+"onboarding_hint_button" = "Pontozáshoz koppints egy lenti gombra";
+"douniu_add_fourth_player" = "4. játékos hozzáadása";

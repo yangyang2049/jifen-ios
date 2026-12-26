@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "મેચ રીમાઇન્ડર";
 "snooker_current_frame_short" = "ફ્રેમ %d/%d";
 "snooker_free_ball" = "ફ્રી બોલ";
+"snooker_foul_reds" = "ખિસ્સામાં ગયેલા લાલ બોલ";
 "snooker_extra_red" = "એક જ શૉટમાં વધારાનો લાલ બોલ";
 "snooker_foul_button" = "ફાઉલ";
 "snooker_record_pot" = "પોટ";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "પૉઇન્ટ રીસેટ કરો";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "પોઈન્ટ ચેઝ";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "મૅચનો રેકોર્ડ બની રહ્યો છે. થોડી વાર પછી ફરી પ્રયાસ કરો.";
 "record_share_download_hint" = "ડાઉનલોડ કરવા સ્કૅન કરો";
 "scoreboard_share_failed" = "શેર કરવામાં નિષ્ફળતા. ફરી પ્રયાસ કરો.";
+"onboarding_hint_score" = "સ્કોર કરવા લાલ બાજુ ટૅપ કરો";
+"onboarding_hint_swipe_undo" = "પૂર્વવત્ કરવા ડાબે સ્વાઇપ કરો";
+"onboarding_hint_button" = "સ્કોર કરવા નીચેનું બટન ટૅપ કરો";
+"douniu_add_fourth_player" = "ચોથો ખેલાડી ઉમેરો";

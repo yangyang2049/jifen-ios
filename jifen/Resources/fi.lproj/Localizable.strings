@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "Ottelumuistutus";
 "snooker_current_frame_short" = "Freimi %d/%d";
 "snooker_free_ball" = "Vapaapallo";
+"snooker_foul_reds" = "Pussitetut punaiset";
 "snooker_extra_red" = "Lisäpunainen samalla lyönnillä";
 "snooker_foul_button" = "Virhe";
 "snooker_record_pot" = "Pussitus";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "Palauta pisteet";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "Pistejahti";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "Ottelutietoja luodaan. Yritä hetken kuluttua uudelleen.";
 "record_share_download_hint" = "Lataa skannaamalla";
 "scoreboard_share_failed" = "Jakaminen epäonnistui. Yritä uudelleen.";
+"onboarding_hint_score" = "Lisää piste napauttamalla punaista puolta";
+"onboarding_hint_swipe_undo" = "Kumoa pyyhkäisemällä vasemmalle";
+"onboarding_hint_button" = "Lisää pisteitä alla olevilla painikkeilla";
+"douniu_add_fourth_player" = "Lisää 4. pelaaja";

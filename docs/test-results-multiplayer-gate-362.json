@@ -1,0 +1,486 @@
+{
+  "schema": 1,
+  "product": "jifen-ios",
+  "generatedAt": "2026-12-24T08:37:44Z",
+  "version": {
+    "name": "全能计分器 iOS",
+    "marketingVersion": "3.6.2",
+    "build": "362"
+  },
+  "revision": {
+    "head": "9f7af3a0e",
+    "headFull": "9f7af3a0eb88d7d7e4fd558b0fa7bdf368c077d2",
+    "dirty": true,
+    "dirtyFiles": 312,
+    "fingerprint": "0eaa172384705f18"
+  },
+  "device": {
+    "udid": "D249CFF9-CE64-4C32-BE37-08F7FAA68BBF",
+    "name": "iOS 361 Integration",
+    "os": "iOS 27-2",
+    "model": "iPhone Simulator",
+    "kind": "simulator"
+  },
+  "plan": "acceptance",
+  "selectedSteps": [
+    "multi_player_release"
+  ],
+  "scope": "subset",
+  "releasePlan": [
+    "core",
+    "build",
+    "unit_app",
+    "ui_full",
+    "visual_full",
+    "multi_player_release",
+    "ui_room_external"
+  ],
+  "jobs": 1,
+  "rerunOf": null,
+  "batch": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T083403391969Z-ios-multiplayer-gate-362",
+  "summary": {
+    "planned": 1,
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "notRun": 0,
+    "reused": 0,
+    "totalDurationSeconds": 221.505,
+    "gatePassed": true,
+    "subsetPassed": true,
+    "scope": "subset",
+    "gateReasons": [],
+    "releaseGatePassed": false,
+    "releaseGateReasons": [
+      "scope_not_full_release:subset"
+    ],
+    "durationSeconds": 221.505
+  },
+  "steps": [
+    {
+      "id": "core",
+      "layer": "L1/L2/L6",
+      "description": "JifenCore 全量单测（含 rally-v1 550 条、随机压力、撤销/恢复、结束保护、放弃）",
+      "kind": "swift-test",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "build",
+      "layer": "L3",
+      "description": "jifen 主 App 模拟器构建",
+      "kind": "xcodebuild-build",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "unit_critical",
+      "layer": "L2/L5",
+      "description": "关键 App 单测：Rally 会话、CoScoring 协议/日志、本地双设备房间",
+      "kind": "xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "unit_extended",
+      "layer": "L3/L5",
+      "description": "扩展集成单测：升级迁移/恢复、记录分享、手表交接、会员权益与广告门控、API 会话隔离",
+      "kind": "xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "ui_language_orientation",
+      "layer": "L3/L4",
+      "description": "语言与横屏 UI：繁中烟测、横屏小组总览与二维码",
+      "kind": "xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "integration_local",
+      "layer": "L5",
+      "description": "独立双设备本地房间（XCTest，无云/无账号）",
+      "kind": "xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "ui_smoke",
+      "layer": "L3/L4",
+      "description": "记录分享 UI 流程（2 条 RecordShareFlowUITests）",
+      "kind": "xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "ui_minor_sports",
+      "layer": "L3/L4",
+      "description": "缺口项目 UI 冒烟：斗牛、网球双打、羽毛球双打、桌上足球双打目录→设置→计分板",
+      "kind": "xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "unit_app",
+      "layer": "L1-L3/L6",
+      "description": "jifenTests 全量单测",
+      "kind": "xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "ui_full",
+      "layer": "L3/L4",
+      "description": "默认方案全部非跳过 UI 测试（MainFlow 等）",
+      "kind": "xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "visual_smoke",
+      "layer": "L4",
+      "description": "VisualAudit 截图巡检抽检（乒乓球终局保持/下一局），同场景结果缓存复用",
+      "kind": "xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "visual_full",
+      "layer": "L4",
+      "description": "VisualAudit 全量截图巡检",
+      "kind": "xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "multi_player_release",
+      "layer": "L3/L4",
+      "description": "项目多人计分发布门禁（verify_multi_score_release.py：首触/翻页/双击退出 3 例）",
+      "kind": "multi-score-release",
+      "status": "passed",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": 0,
+      "durationSeconds": 221.505,
+      "counts": {
+        "planned": 3,
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 3
+      },
+      "command": [
+        "/Users/yangyang/Library/Application Support/DoubaoWork/sandbox_runtime/bases/f27a92aaf7a85bf32aea1edc5fb4222a/bin/python3",
+        "/Users/yangyang/Desktop/jifenqi/jifen-ios/scripts/verify_multi_score_release.py",
+        "--simulator",
+        "D249CFF9-CE64-4C32-BE37-08F7FAA68BBF",
+        "--derived-data",
+        "/Users/yangyang/Library/Developer/Xcode/DerivedData/jifen-egwftqixeblfcjgeickwopmwemnl"
+      ],
+      "log": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T083403391969Z-ios-multiplayer-gate-362/multi_player_release.log",
+      "report": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T083403391969Z-ios-multiplayer-gate-362/multi_player_release.log",
+      "gate": {
+        "ok": true,
+        "reasons": []
+      },
+      "innerBatch": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T083403440380Z-multi-score-release"
+    },
+    {
+      "id": "ui_room_external",
+      "layer": "L5",
+      "description": "真实后端 + 账号的双机 CoScoring UI 套件（隔离房间环境）",
+      "kind": "external-xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": true,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    }
+  ],
+  "gaps": [
+    {
+      "id": "ui_room_external",
+      "status": "not_run",
+      "reason": "需要隔离后端的 E2E_BASE_URL 与双账号；当前无隔离房间服务"
+    },
+    {
+      "id": "real_device_watch_handoff",
+      "status": "not_run",
+      "reason": "iPhone SE 2 真机已完成构建/覆盖安装（保留数据）/启动首页，未在真机自动导航或跑测试；未连接 Apple Watch；模拟器结果不冒充真机"
+    },
+    {
+      "id": "collab_cast_member_ads",
+      "status": "not_run",
+      "reason": "投屏/手表/会员广告需隔离账号与后端正向数据；本轮以本地房间与单测覆盖为主"
+    }
+  ],
+  "artifacts": {
+    "batch": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T083403391969Z-ios-multiplayer-gate-362",
+    "logs": [
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T083403391969Z-ios-multiplayer-gate-362/multi_player_release.log"
+    ],
+    "reports": [
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T083403391969Z-ios-multiplayer-gate-362/multi_player_release.log"
+    ],
+    "retention": "位于仓库外 ~/Library/Developer/jifen-ios-test-artifacts/runs/，按 AGENTS.md 14 天保留；报告引用路径随批次过期。"
+  }
+}

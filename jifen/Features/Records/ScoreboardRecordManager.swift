@@ -271,13 +271,21 @@ private actor FinishedResumeSessionCleanup {
     static let shared = FinishedResumeSessionCleanup()
 
     private let repository = ResumeSessionRepository()
-    private var pendingSessionIDs: Set<UUID> = []
 
-    func remove(sessionId: UUID) async {
-        guard pendingSessionIDs.insert(sessionId).inserted else { return }
-        defer { pendingSessionIDs.remove(sessionId) }
+    // Capture the generation synchronously, before a terminal undo can
+    // write another draft with the same stable match ID.
+    nonisolated static func schedule(sessionId: UUID) {
         do {
-            try await repository.remove(sessionId: sessionId)
+            guard let token = try ResumeSessionRepository.cleanupToken(sessionId: sessionId) else { return }
+            Task { await shared.remove(sessionId: sessionId, token: token) }
+        } catch {
+            ScoreboardPersistenceFailureReporter.report(error, context: "read finished resume generation")
+        }
+    }
+
+    private func remove(sessionId: UUID, token: ResumeSessionCleanupToken) async {
+        do {
+            _ = try await repository.remove(sessionId: sessionId, ifUnchanged: token)
         } catch {
             ScoreboardPersistenceFailureReporter.report(
                 error,
@@ -377,6 +385,20 @@ enum ScoreboardLifecyclePersistence {
             normalized.winnerIdentity = nil
         }
         return normalized
+    }
+
+    @MainActor
+    static func reopen(_ draft: ScoreboardRecord, replacing finished: ScoreboardRecord) throws {
+        guard draft.id == finished.id, draft.gameType == finished.gameType,
+              draft.status == .draft, finished.status == .finished,
+              let id = ManualResumeSessionStore.sessionID(for: draft.id),
+              !CoScoringDraftHandoff.blocksLocalWrites(id) else { throw CocoaError(.fileWriteUnknown) }
+        try save(draft, finished: false)
+        // Never remove the last good copy if writing or decoding the draft failed.
+        guard let saved = ManualResumeSessionStore.load(recordID: draft.id),
+              saved.recordId == draft.id, saved.stateSnapshot == draft.stateSnapshot,
+              ScoreboardRecordManager.shared.deleteRecord(draft.id) else { throw CocoaError(.fileWriteUnknown) }
+        ScoreboardRecordsViewModel.shared.refreshRecords()
     }
 
     static func save(_ record: ScoreboardRecord, finished: Bool, fromCoScoringRoom: Bool = false) throws {
@@ -984,9 +1006,7 @@ final class ScoreboardRecordManager {
             DraftRecordNoteStore.consumeNote(for: record.id)
             if cleanupResumeAfterWrite,
                let sessionId = ManualResumeSessionStore.sessionID(for: record.id) {
-                Task {
-                    await FinishedResumeSessionCleanup.shared.remove(sessionId: sessionId)
-                }
+                FinishedResumeSessionCleanup.schedule(sessionId: sessionId)
             }
             return
         }
@@ -1032,9 +1052,7 @@ final class ScoreboardRecordManager {
         }
         if cleanupResumeAfterWrite,
            let sessionId = ManualResumeSessionStore.sessionID(for: record.id) {
-            Task {
-                await FinishedResumeSessionCleanup.shared.remove(sessionId: sessionId)
-            }
+            FinishedResumeSessionCleanup.schedule(sessionId: sessionId)
         }
         notifyRecordsChanged()
     }

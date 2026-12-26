@@ -24,16 +24,30 @@ struct FirstRunFlow: View {
         return language == "en" || language.hasPrefix("zh")
     }
 
+    init() {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-UITestPreviewFinalPage") {
+            _step = State(initialValue: 3)
+            let requested = UserDefaults.standard.string(forKey: "UITestPreviewSport")
+            let selected = FirstRunPolicy.catalog.first { $0.rawValue == requested } ?? .badminton
+            _picked = State(initialValue: [selected])
+            _match = State(initialValue: PracticeMatch(selected))
+        }
+        #endif
+    }
+
     private var watch: Bool {
+        guard AppFeatureFlags.isWatchLinkSupportedOnCurrentDevice,
+              AppFeatureFlags.isWatchLinkSupportedProject(game) else { return false }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-UITestFirstRunWatch") {
-            return AppFeatureFlags.isWatchLinkSupportedProject(game)
+            return true
         }
         #endif
         let status = link.connectivityStatus
-        return AppFeatureFlags.watchLinkEntryEnabled && AppFeatureFlags.isWatchLinkSupportedOnCurrentDevice
-            && AppFeatureFlags.isWatchLinkSupportedProject(game)
-            && status.isActivated && status.isPaired
+        return AppFeatureFlags.watchLinkEntryEnabled
+            && status.isSupported && status.isActivated && status.isPaired
+            && status.isWatchAppInstalled && status.isReachable
     }
 
     var body: some View {
@@ -62,8 +76,7 @@ struct FirstRunFlow: View {
                     ScrollView {
                         if step == 1 { picker }
                         else {
-                            FirstRunPractice(game: game, match: $match, history: $history, watch: watch,
-                                             installed: link.connectivityStatus.isWatchAppInstalled)
+                            FirstRunPractice(game: game, match: $match, history: $history)
                         }
                     }.id(step)
                     Button {

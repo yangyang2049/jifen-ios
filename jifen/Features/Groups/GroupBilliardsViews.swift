@@ -1312,7 +1312,7 @@ struct GroupBilliardsResultDetail: View {
             }.padding(Theme.padding).frame(maxWidth: 720).frame(maxWidth: .infinity)
         }
         .background(Theme.backgroundColor)
-        .navigationTitle(groupText("match_detail", "Match details")).navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.inline)
         .groupAccountBoundary()
         .refreshable { await reload() }
         .navigationDestination(isPresented: Binding(get: { entry != nil }, set: { if !$0 { entry = nil } })) {

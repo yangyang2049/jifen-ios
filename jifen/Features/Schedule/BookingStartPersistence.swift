@@ -318,21 +318,25 @@ enum BookingStartPersistence {
         let target: Int
         let handicap: Int
         let beneficiary: MatchSide?
-        if case let .some(.eightBall(targetRacks, handicapRacks, projectedBeneficiary)) =
+        let ballHandicap: EightBallBallHandicap?
+        if case let .some(.eightBall(targetRacks, handicapRacks, projectedBeneficiary, ball)) =
             setup.billiardsConfiguration(for: .eightBall) {
             target = targetRacks
             handicap = handicapRacks
             beneficiary = projectedBeneficiary
+            ballHandicap = ball
         } else {
             target = 9
             handicap = 0
             beneficiary = nil
+            ballHandicap = nil
         }
         let id = UUID().uuidString
         let state = EightBallState.initial(
             targetPoints: target,
             handicapRacks: handicap,
-            handicapBeneficiary: beneficiary
+            handicapBeneficiary: beneficiary,
+            ballHandicap: ballHandicap
         )
         let store = BilliardsSessionStore(
             gameType: ScoreCore.GameType.eightBall,

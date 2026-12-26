@@ -372,6 +372,19 @@ final class RecordShareTests: XCTestCase {
         )
         result.append(("pooldoubles", pairRecord))
 
+        for game in [jifen.GameType.multiScoreboard, .uno] {
+            var multi = ScoreboardRecord(
+                id: "share-\(game.rawValue)", gameType: game, startTime: start,
+                endTime: start.addingTimeInterval(600), duration: 600,
+                team1Name: "A", team2Name: "B", team1FinalScore: 10, team2FinalScore: 20,
+                winner: nil, totalScoreChanges: 6, status: .finished
+            )
+            let players: [[String: Any]] = (1...6).map { ["name": "P\($0)", "finalScore": $0 * 10] }
+            multi.extraData = ["players": AnyCodable(players)]
+            XCTAssertEqual(multi.displayParticipants.count, 6)
+            result.append((game == .uno ? "uno" : "multi", multi))
+        }
+
         result.append(("longnames", ScoreboardRecord(
             id: "b-longnames", gameType: .basketball, startTime: start,
             endTime: start.addingTimeInterval(600), duration: 600,

@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "Podsjetnik za utakmicu";
 "snooker_current_frame_short" = "Partija %d/%d";
 "snooker_free_ball" = "Slobodna kugla";
+"snooker_foul_reds" = "Ubačene crvene kugle";
 "snooker_extra_red" = "Još jedna crvena u istom udarcu";
 "snooker_foul_button" = "Prekršaj";
 "snooker_record_pot" = "Ubačena kugla";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "Vrati bodove";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "Lov na bodove";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "Zapis utakmice se izrađuje. Pokušajte ponovno za trenutak.";
 "record_share_download_hint" = "Skenirajte za preuzimanje";
 "scoreboard_share_failed" = "Dijeljenje nije uspjelo. Pokušajte ponovo.";
+"onboarding_hint_score" = "Dodirnite crvenu stranu za bod";
+"onboarding_hint_swipe_undo" = "Povucite ulijevo za poništavanje";
+"onboarding_hint_button" = "Dodirnite gumb ispod za bodove";
+"douniu_add_fourth_player" = "Dodaj 4. igrača";

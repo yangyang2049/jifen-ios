@@ -525,7 +525,7 @@ struct GroupResultDetailView: View {
                 }
             }.padding().frame(maxWidth: 680).expandedPhonePageContent(existingHorizontalInset: Theme.padding).frame(maxWidth: .infinity)
         }.accessibilityIdentifier("group_result_detail")
-            .background(Theme.backgroundColor).navigationTitle(groupText("match_detail", "Match details"))
+            .background(Theme.backgroundColor).navigationBarTitleDisplayMode(.inline)
             .groupAccountBoundary().task {
                 if store.cache.details[current.groupId] == nil { await store.loadDetail(current.groupId) }
                 await reload()

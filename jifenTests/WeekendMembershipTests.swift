@@ -408,6 +408,14 @@ final class LifetimePosterTests: XCTestCase {
         XCTAssertTrue(LifetimeReceiptPolicy.allowsPromoPoster(confirmed: true, displayedPrice: "¥20.00", now: now))
     }
 
+    func testDailyPosterBeforeHistoryLoads() async {
+        let sample = ScoreboardRecordSummary(id: "cold", gameType: .tennis, timestamp: 1,
+                                            team1Name: "A", team2Name: "B", team1FinalScore: 1, team2FinalScore: 0)
+        let model = ScoreboardRecordsViewModel(summaryLoader: { [sample] }, notificationCenter: NotificationCenter())
+        let rows = await model.finishedSummariesForPoster()
+        XCTAssertEqual(LifetimePosterPolicy.recentGames(from: rows), [.tennis])
+    }
+
     func testDailyPosterProjectRankingCompletionHeadlineAndScores() {
         let ranked = LifetimePosterPolicy.projects(games: [.pingpong, .badminton, .pingpong, .tennis])
         XCTAssertEqual(ranked.map(\.game), [.pingpong, .badminton])
@@ -447,6 +455,8 @@ final class LifetimePosterTests: XCTestCase {
             ScoreboardRecordSummary(id: "mid", gameType: .badminton, timestamp: 2, team1Name: "A", team2Name: "B", team1FinalScore: 1, team2FinalScore: 0)
         ]
         XCTAssertEqual(LifetimePosterPolicy.recentGames(from: records), [.badminton, .badminton, .pingpong])
+        let tied = ScoreboardRecordSummary(id: "z", gameType: .tennis, timestamp: 3, team1Name: "A", team2Name: "B", team1FinalScore: 1, team2FinalScore: 0)
+        XCTAssertEqual(LifetimePosterPolicy.recentGames(from: records + [tied], limit: 1), [.tennis])
         let config = QuickStartConfig(primarySport: .tennis, secondarySport: .volleyball, tertiarySport: .basketball)
         let picks = LifetimePosterPolicy.picks(records: [], config: config, isWide: false)
         XCTAssertEqual(picks.map(\.game), [.tennis, .volleyball])
@@ -463,6 +473,13 @@ final class LifetimePosterTests: XCTestCase {
         ]
         let daily = try XCTUnwrap(LifetimePosterRenderer.renderDaily(picks: picks))
         let promo = try XCTUnwrap(LifetimePosterRenderer.renderNewYear(price: "¥20.00", regular: "¥48.00"))
+        if let directory = ProcessInfo.processInfo.environment["JIFEN_B_SHARE_EXPORT_DIR"], !directory.isEmpty {
+            let root = URL(fileURLWithPath: directory, isDirectory: true)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            for (name, image) in [("daily", daily), ("new-year", promo)] {
+                try XCTUnwrap(image.pngData()).write(to: root.appendingPathComponent("poster-\(name).png"))
+            }
+        }
         XCTAssertEqual(daily.size, CGSize(width: 1240, height: 1804))
         XCTAssertEqual(promo.size, CGSize(width: 1240, height: 1788))
         // The repainted price row follows the quote, not the baked-in HarmonyOS ¥20.27.

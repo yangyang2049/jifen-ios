@@ -528,7 +528,7 @@ public enum ScoreActionProjector {
     ) -> [DetailedScoreAction] {
         let actor: MatchSide? = switch intent {
         case .confirmStriker(let side), .potBallAsSide(let side, _, _),
-             .foulFromSide(let side, _, _), .missFromPanel(let side),
+             .foulFromSide(let side, _, _, _), .missFromPanel(let side),
              .handoverFromPanel(let side): side
         case .potBall, .foul, .miss, .handover: state.striker
         case .settleFrame(let winner): winner
@@ -543,7 +543,7 @@ public enum ScoreActionProjector {
                               roundNumber: state.currentFrame, timestamp: timestamp)
             case .foul(let points):
                 let code: String = switch intent {
-                case .foulFromSide(_, _, let switchTurn), .foul(_, let switchTurn):
+                case .foulFromSide(_, _, let switchTurn, _), .foul(_, let switchTurn, _):
                     switchTurn ? "snooker_foul" : "snooker_foul_continue"
                 default:
                     "snooker_foul"

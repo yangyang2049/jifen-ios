@@ -128,6 +128,58 @@ struct ThreePoolResumeState: Codable {
     var three: ThreeEightMatch?
 }
 
+extension ThreePoolResumeState {
+    // Rebuild from independently stored actions when the snapshot is missing
+    // or belongs to an earlier rack. Never synthesize an empty match.
+    static func validated(_ saved: ManualScoreboardResumeState) -> ThreePoolResumeState? {
+        let extra = saved.extraData
+        let scores = [saved.team1FinalScore, saved.team2FinalScore]
+        let actions = ThreePoolRulesCodec.fromExtraData([ThreeAction].self, extra: extra, key: "threePoolActions")
+        let snapshot = saved.stateSnapshot.flatMap { try? JSONDecoder().decode(Self.self, from: $0) }
+        let mode = ThreePoolRecordDecoder.mode(extraData: extra) ?? ThreePoolMode(raw: snapshot?.mode)
+        let storedNames = ThreePoolRecordDecoder.names(extraData: extra)
+        let names = storedNames.count == 3 ? storedNames : snapshot?.names ?? []
+        guard names.count == 3 else { return nil }
+        let start = Int64(saved.startTime.timeIntervalSince1970 * 1000)
+        switch mode {
+        case .rotation:
+            let current = snapshot?.rotation
+            if let current, current.id == saved.recordId, current.end == nil, current.names == names,
+               current.racks.count == saved.totalScoreChanges, current.racks.allSatisfy({
+                   $0.scores.count == 3 && (0..<3).contains($0.winner) && (0..<3).contains($0.loser)
+               }), Array(current.scores.prefix(2)) == scores,
+               actions == nil || actions == current.actions() {
+                return Self(mode: mode.rawValue, names: names, rotation: current)
+            }
+            guard let actions, actions.count == saved.totalScoreChanges,
+                  let match = ThreePoolRotation.restore(id: saved.recordId, start: start, names: names,
+                    endTime: nil, finished: false, rules: ThreePoolRecordDecoder.rotationRules(extraData: extra),
+                    awaitingNextRack: extra?["rotationAwaitingNextRack"]?.value as? Bool ?? false, actions: actions),
+                  match.racks.count == actions.count, Array(match.scores.prefix(2)) == scores else { return nil }
+            return Self(mode: mode.rawValue, names: names, rotation: match)
+        case .three:
+            let current = snapshot?.three
+            let useCurrent = current?.id == saved.recordId && current?.end == nil &&
+                current?.names == names && current?.shots.count == saved.totalScoreChanges &&
+                (actions == nil || actions == current?.shots)
+            let shots = useCurrent ? current?.shots : actions
+            guard let shots, shots.count == saved.totalScoreChanges,
+                  let match = ThreeEightMatch.restore(id: saved.recordId, start: start, names: names,
+                    endTime: nil, finished: false,
+                    rules: useCurrent ? current?.rules : ThreePoolRecordDecoder.threeEightRules(extraData: extra),
+                    shots: shots, number: useCurrent ? current?.number : extra?["threeRack"]?.value as? Int,
+                    breaker: useCurrent ? current?.breaker : extra?["threeBreaker"]?.value as? Int,
+                    chosenNext: useCurrent ? current?.chosenNext : extra?["threeNextBreaker"]?.value as? Int,
+                    draws: useCurrent ? current?.draws : ThreePoolRulesCodec.fromExtraData([[Int]].self, extra: extra, key: "threeDraws"),
+                    drawDelayMs: useCurrent ? current?.drawDelayMs : extra?["threeDrawDelayMs"]?.value as? Int64),
+                  match.shots.count == shots.count,
+                  let totals = try? match.totals(), Array(totals.prefix(2)) == scores else { return nil }
+            return Self(mode: mode.rawValue, names: names, three: match)
+        case .race: return nil
+        }
+    }
+}
+
 extension SportsSetupResult {
     var threePoolMode: ThreePoolMode {
         ThreePoolMode(raw: billiardsMode)

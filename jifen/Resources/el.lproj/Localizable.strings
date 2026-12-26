@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "Υπενθύμιση αγώνα";
 "snooker_current_frame_short" = "Φρέιμ %d/%d";
 "snooker_free_ball" = "Ελεύθερη μπάλα";
+"snooker_foul_reds" = "Κόκκινες μπάλες σε τσέπη";
 "snooker_extra_red" = "Επιπλέον κόκκινη στην ίδια στεκιά";
 "snooker_foul_button" = "Φάουλ";
 "snooker_record_pot" = "Μπάλα στην τρύπα";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "Επαναφορά πόντων";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "Μπιλιάρδο με πόντους";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "Η καταγραφή αγώνα δημιουργείται. Δοκιμάστε ξανά σε λίγο.";
 "record_share_download_hint" = "Σάρωση για λήψη";
 "scoreboard_share_failed" = "Η κοινοποίηση απέτυχε. Δοκιμάστε ξανά.";
+"onboarding_hint_score" = "Πάτησε στην κόκκινη πλευρά για πόντο";
+"onboarding_hint_swipe_undo" = "Σύρε αριστερά για αναίρεση";
+"onboarding_hint_button" = "Πάτησε ένα κουμπί παρακάτω για σκορ";
+"douniu_add_fourth_player" = "Προσθήκη 4ου παίκτη";

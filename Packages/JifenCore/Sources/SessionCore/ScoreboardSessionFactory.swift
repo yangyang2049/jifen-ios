@@ -239,13 +239,15 @@ public enum ScoreboardSessionFactory {
         rightName: String,
         targetPoints: Int = 9,
         handicapRacks: Int = 0,
-        handicapBeneficiary: MatchSide? = nil
+        handicapBeneficiary: MatchSide? = nil,
+        ballHandicap: EightBallBallHandicap? = nil
     ) -> ScoreSessionCore<EightBallReducer> {
         let descriptor = ScoreboardKernelRegistry.descriptor(for: .eightBall)
         let state = EightBallState.initial(
             targetPoints: targetPoints,
             handicapRacks: handicapRacks,
-            handicapBeneficiary: handicapBeneficiary
+            handicapBeneficiary: handicapBeneficiary,
+            ballHandicap: ballHandicap
         )
         let session = ScoreSession<EightBallState, EightBallEvent>(
             gameType: .eightBall,

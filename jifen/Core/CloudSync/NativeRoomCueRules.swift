@@ -111,7 +111,7 @@ struct CueRoomRules: SpecialtyRules {
     func seed(_ setup: SportsSetupResult, at: Int) -> RoomFields? {
         let state: RoomFields?
         if isEightBall {
-            guard case .eightBall(let target, let handicap, let beneficiary)? = setup.billiardsConfiguration(for: .eightBall) else { return nil }
+            guard case .eightBall(let target, let handicap, let beneficiary, _)? = setup.billiardsConfiguration(for: .eightBall) else { return nil }
             state = Self.encodeEight(.initial(targetPoints: target, handicapRacks: handicap, handicapBeneficiary: beneficiary))
         } else {
             guard case .snooker(let frames, let firstBreaker)? = setup.billiardsConfiguration(for: .snooker) else { return nil }
@@ -400,13 +400,17 @@ struct CueRoomRules: SpecialtyRules {
             var fields: RoomFields = ["scoringIsLeft": .bool(side == .left), "points": .n(points)]
             if let special { fields["special"] = .string(special) }
             return shot("PotBallAsSide", fields)
-        case .foulFromSide(let side, let points, let switchTurn):
-            return shot("FoulFromSide", ["foulerIsLeft": .bool(side == .left), "pointsToOpponent": .n(points), "switchTurn": .bool(switchTurn)])
+        case .foulFromSide(let side, let points, let switchTurn, let reds):
+            var fields: RoomFields = ["foulerIsLeft": .bool(side == .left), "pointsToOpponent": .n(points), "switchTurn": .bool(switchTurn)]
+            if let reds, reds != 0 { fields["redsPocketed"] = .n(reds) }
+            return shot("FoulFromSide", fields)
         case .missFromPanel(let side): return shot("MissFromPanel", ["panelLeft": .bool(side == .left)])
         case .handoverFromPanel(let side): return shot("HandoverFromPanel", ["panelLeft": .bool(side == .left)])
         case .potBall(let points): return shot("PotBall", ["points": .n(points)])
-        case .foul(let points, let switchTurn):
-            return shot("Foul", ["pointsToOpponent": .n(points), "switchTurn": .bool(switchTurn)])
+        case .foul(let points, let switchTurn, let reds):
+            var fields: RoomFields = ["pointsToOpponent": .n(points), "switchTurn": .bool(switchTurn)]
+            if let reds, reds != 0 { fields["redsPocketed"] = .n(reds) }
+            return shot("Foul", fields)
         case .miss: return shot("Miss")
         case .handover: return shot("Handover")
         case .settleFrame(let winner): return shot("SettleFrame", ["winnerIsLeft": .bool(winner == .left)])
@@ -426,6 +430,8 @@ struct CueRoomRules: SpecialtyRules {
         guard let state = decodeSnooker(raw) else { return nil }
         let intent: SnookerIntent
         let points = wire["points"]?.roomInt ?? 0
+        let reds = wire["redsPocketed"]?.roomInt
+        if wire["redsPocketed"] != nil && reds == nil { return nil }
         let penalty = wire["pointsToOpponent"]?.roomInt ?? 4
         let switchTurn = wire["switchTurn"]?.boolValue ?? true
         let striker: MatchSide = wire["strikerIsLeft"]?.boolValue == false ? .right : .left
@@ -442,8 +448,8 @@ struct CueRoomRules: SpecialtyRules {
         case "PotBallAsSide":
             intent = .potBallAsSide(side: wire["scoringIsLeft"]?.boolValue == false ? .right : .left,
                                     points: points, special: wire["special"]?.stringValue)
-        case "Foul": intent = .foul(pointsToOpponent: penalty, switchTurn: switchTurn)
-        case "FoulFromSide": intent = .foulFromSide(side: wire["foulerIsLeft"]?.boolValue == false ? .right : .left, pointsToOpponent: penalty, switchTurn: switchTurn)
+        case "Foul": intent = .foul(pointsToOpponent: penalty, switchTurn: switchTurn, redsPocketed: reds)
+        case "FoulFromSide": intent = .foulFromSide(side: wire["foulerIsLeft"]?.boolValue == false ? .right : .left, pointsToOpponent: penalty, switchTurn: switchTurn, redsPocketed: reds)
         case "Miss": intent = .miss
         case "MissFromPanel": intent = .missFromPanel(wire["panelLeft"]?.boolValue == false ? .right : .left)
         case "Handover": intent = .handover

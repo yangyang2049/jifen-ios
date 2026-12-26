@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "การแจ้งเตือนการแข่งขัน";
 "snooker_current_frame_short" = "เฟรม %d/%d";
 "snooker_free_ball" = "ฟรีบอล";
+"snooker_foul_reds" = "จำนวนลูกแดงที่ลงหลุม";
 "snooker_extra_red" = "แดงเพิ่มในช็อตเดียวกัน";
 "snooker_foul_button" = "ฟาวล์";
 "snooker_record_pot" = "แทงลงหลุม";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "รีเซ็ตค่าคะแนน";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "ไล่แต้ม";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "กำลังสร้างบันทึกการแข่งขัน โปรดลองอีกครั้งในอีกสักครู่";
 "record_share_download_hint" = "สแกนเพื่อดาวน์โหลด";
 "scoreboard_share_failed" = "แชร์ไม่สำเร็จ โปรดลองอีกครั้ง";
+"onboarding_hint_score" = "แตะฝั่งสีแดงเพื่อเพิ่มคะแนน";
+"onboarding_hint_swipe_undo" = "ปัดไปทางซ้ายเพื่อเลิกทำ";
+"onboarding_hint_button" = "แตะปุ่มด้านล่างเพื่อเพิ่มคะแนน";
+"douniu_add_fourth_player" = "เพิ่มผู้เล่นคนที่ 4";

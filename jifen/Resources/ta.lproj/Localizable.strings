@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "போட்டி நினைவூட்டல்";
 "snooker_current_frame_short" = "ஃப்ரேம் %d/%d";
 "snooker_free_ball" = "ஃப்ரீ பால்";
+"snooker_foul_reds" = "பாக்கெட்டில் விழுந்த சிவப்புப் பந்துகள்";
 "snooker_extra_red" = "ஒரே அடியில் கூடுதல் சிவப்புப் பந்து";
 "snooker_foul_button" = "ஃபவுல்";
 "snooker_record_pot" = "பாட்";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "புள்ளிகளை மீட்டமை";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "புள்ளி சேஸ்";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "போட்டிப் பதிவு உருவாகிறது. சிறிது நேரம் கழித்து மீண்டும் முயலவும்.";
 "record_share_download_hint" = "பதிவிறக்க ஸ்கேன் செய்யவும்";
 "scoreboard_share_failed" = "பகிர்தல் தோல்வி. மீண்டும் முயற்சிக்கவும்.";
+"onboarding_hint_score" = "புள்ளி சேர்க்கச் சிவப்புப் பக்கத்தைத் தட்டவும்";
+"onboarding_hint_swipe_undo" = "செயல்தவிர்க்க இடதுபுறம் ஸ்வைப் செய்யவும்";
+"onboarding_hint_button" = "புள்ளி சேர்க்கக் கீழுள்ள பொத்தானைத் தட்டவும்";
+"douniu_add_fourth_player" = "நான்காவது வீரரைச் சேர்";

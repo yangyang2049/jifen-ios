@@ -32,7 +32,8 @@ struct GroupExistingUploadResultView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
-        }.expandedPhonePageContent(existingHorizontalInset: Theme.padding).background(Theme.backgroundColor).navigationTitle(groupText("match_detail", "Match details")).groupAccountBoundary().task {
+        }.expandedPhonePageContent(existingHorizontalInset: Theme.padding).background(Theme.backgroundColor)
+        .navigationBarTitleDisplayMode(.inline).groupAccountBoundary().task {
             let store = GroupStore.shared; let revision = store.identityRevision
             let canApply = { !Task.isCancelled && store.matchesIdentity(upload.accountID, revision: revision) }
             defer { if canApply() { loaded = true } }

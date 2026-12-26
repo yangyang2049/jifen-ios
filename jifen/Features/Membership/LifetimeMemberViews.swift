@@ -316,8 +316,8 @@ struct LifetimeOverlayContent: View {
 
     // MARK: - Poster generation
 
-    private func currentPicks() -> [LifetimePosterProject] {
-        let records = ScoreboardRecordsViewModel.shared.records
+    private func currentPicks() async -> [LifetimePosterProject] {
+        let records = await ScoreboardRecordsViewModel.shared.finishedSummariesForPoster()
         let config = QuickStartConfigManager.shared.quickStartConfig
         return LifetimePosterPolicy.picks(records: records, config: config,
                                           isWide: horizontalSizeClass == .regular)
@@ -330,8 +330,9 @@ struct LifetimeOverlayContent: View {
 
     private func preparePoster() {
         guard !rendering else { return }
-        if let posterImage, !promo { return }
-        if let posterImage, promo, let validUntil, clock() < validUntil { return }
+        if posterImage != nil, !promo { return }
+        if posterImage != nil, promo, let validUntil, clock() < validUntil { return }
+        if promo { posterImage = nil }
         rendering = true
         failed = false
         generation += 1
@@ -351,9 +352,10 @@ struct LifetimeOverlayContent: View {
                 promoQuote = quote
                 price = quote.price
                 regular = quote.regular
-                if posterImage != nil { return }
             }
-            let image = LifetimePosterRenderer.render(promo: promoSnapshot, picks: currentPicks(),
+            let picks = promoSnapshot ? [] : await currentPicks()
+            guard gen == generation, promoSnapshot == promo else { return }
+            let image = LifetimePosterRenderer.render(promo: promoSnapshot, picks: picks,
                                                       price: price, regular: regular)
             guard gen == generation, promoSnapshot == promo else { return }
             if let image {
@@ -407,6 +409,12 @@ struct LifetimeOverlayContent: View {
                 if access == .notDetermined { access = await service.requestAuthorization() }
                 guard LifetimeSaveDecision.resolve(status: access) == .save else {
                     showToast(NSLocalizedString("lifetime_poster_no_permission_toast", value: "未获得保存授权，请重试", comment: ""))
+                    return
+                }
+                guard gen == generation, mode == .poster else { return }
+                if promoSnapshot && LifetimeReceiptPolicy.isQuoteExpired(validUntil: validUntil, now: clock()) {
+                    preparePoster()
+                    showToast(NSLocalizedString("lifetime_poster_requote_toast", value: "正在重新确认优惠价，确认后请再次操作", comment: ""))
                     return
                 }
                 try await service.save(image)
@@ -652,7 +660,12 @@ struct LifetimeOverlayContent: View {
     }
 
     private func posterContent(size: CGSize, wide: Bool) -> some View {
-        let maxWidth: CGFloat = wide ? max(210, (size.height - 185) / 1.46) : 360
+        let artwork = promo ? LifetimePosterRenderer.promoSize : LifetimePosterRenderer.dailySize
+        let aspect = artwork.width / artwork.height
+        // Reserve the header, actions, scroll padding, spacing and caption/link.
+        let availableHeight = size.height - 56 - 76 - 24 - 12 - (request.onShareLink == nil ? 18 : 40)
+        let fittingWidth = max(210, availableHeight * aspect)
+        let maxWidth = min(size.width - 40, wide ? fittingWidth : min(360, fittingWidth))
         return ZStack {
             if rendering {
                 ProgressView().controlSize(.large)
@@ -677,9 +690,8 @@ struct LifetimeOverlayContent: View {
                 .accessibilityIdentifier("lifetime_poster_retry")
             }
         }
-        .frame(maxWidth: maxWidth)
+        .frame(width: maxWidth, height: maxWidth / aspect)
         .frame(maxWidth: .infinity)
-        .aspectRatio(promo ? 1240 / 1788 : 1240 / 1804, contentMode: .fit)
         .padding(.horizontal, 20)
     }
 

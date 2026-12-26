@@ -165,8 +165,8 @@ struct PairHistoryRow: View {
             if let detail = shot.detail { detailViews(detail: detail) }
             if let balls = shot.balls, !balls.isEmpty { ballRows(balls) }
         }
-        .frame(minHeight: 38)
-        .padding(.vertical, 4)
+        .padding(.vertical, 5)
+        .frame(minHeight: live ? 38 : 44)
     }
 
     private func ballRows(_ balls: [Int]) -> some View {
@@ -174,7 +174,8 @@ struct PairHistoryRow: View {
             ForEach(Array(stride(from: 0, to: balls.count, by: 7)), id: \.self) { start in
                 HStack(spacing: 4) {
                     ForEach(start..<min(start + 7, balls.count), id: \.self) { index in
-                        PairDoublesBallChip(number: balls[index], diameter: 20)
+                        PairDoublesBallChip(number: balls[index], diameter: 23)
+                            .overlay(Circle().strokeBorder(live ? Color.clear : Theme.textPrimary.opacity(0.22), lineWidth: 1))
                     }
                 }
             }

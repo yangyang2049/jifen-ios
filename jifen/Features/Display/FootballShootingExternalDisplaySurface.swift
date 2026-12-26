@@ -83,25 +83,12 @@ struct DisplayFootballShootingSurface: View {
     func fixedPanel(made: Bool) -> some View {
         let category = mode.fixedCategory ?? .penalty
         let count = counts.count(category: category, made: made)
-        let scoreText = sideScore(made: made, fallbackCount: count)
-        let label = sideLabel(made: made)
-
-        return ZStack {
-            Color(hex: made ? "#2F9E4F" : "#B93B3B")
-            VStack(spacing: 8 * chrome) {
-                Text(scoreText)
-                    .font(.system(size: scoreFontSize, weight: .black, design: .rounded))
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.3)
-                    .lineLimit(1)
-                    .padding(.horizontal, 12 * chrome)
-                Text(label)
-                    .font(.system(size: labelFontSize, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
-            }
-            .foregroundStyle(.white)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        return FixedTrainingDisplayPanel(
+            score: sideScore(made: made, fallbackCount: count),
+            label: sideLabel(made: made),
+            color: Color(hex: made ? "#2F9E4F" : "#B93B3B"),
+            scoreFontSize: scoreFontSize, labelFontSize: labelFontSize, chrome: chrome
+        )
     }
 
     /// 左未进 visualIndex 0 / 右进球 visualIndex 1；展示分为 0 时回退该类别计数。

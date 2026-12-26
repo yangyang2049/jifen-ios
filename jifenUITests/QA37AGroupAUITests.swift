@@ -296,11 +296,33 @@ final class QA37AGroupAUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", verdict)).firstMatch.waitForExistence(timeout: 3), "记录详情页并列第一文案应正确渲染选手名而非 %1$s 乱码")
     }
 
+    func testTrainingFinishControls() {
+        for sport in ["football_shooting_training", "basketball_training"] {
+            defer { closeApp() }
+            _ = launch()
+            let tab = app.tabBars.buttons["计分"]
+            XCTAssertTrue(tab.waitForExistence(timeout: 12))
+            tab.tap()
+            tapID("scoreboard_catalog_\(sport)", scroll: true)
+            let start = app.buttons["开始"].firstMatch
+            XCTAssertTrue(start.wait(for: \.isHittable, toEqual: true, timeout: 6))
+            start.tap()
+            let stop = app.buttons["training_quick_finish"]
+            XCTAssertTrue(stop.waitForExistence(timeout: 8))
+            shot("\(sport)_stop")
+            stop.tap()
+            XCTAssertTrue(waitID("scoreboard_match_end_dialog"))
+            shot("\(sport)_confirm")
+        }
+    }
+
     // MARK: - 黑八 2V2
 
     private func openDoublesSetup(_ extra: [String] = []) {
         openEightBallSetup(extra)
-        XCTAssertTrue(tapLabel("2V2", scroll: false), "黑八设置应有 2V2")
+        let doubles = app.segmentedControls.buttons["2V2"].firstMatch
+        XCTAssertTrue(doubles.wait(for: \.isHittable, toEqual: true, timeout: 5), "黑八设置应有 2V2")
+        doubles.tap()
         usleep(500_000)
     }
 
@@ -310,12 +332,20 @@ final class QA37AGroupAUITests: XCTestCase {
         usleep(400_000)
     }
 
+    private func waitForBreakerResult() {
+        let result = app.descendants(matching: .any)["pair_breaker_result"].firstMatch
+        let deadline = Date().addingTimeInterval(4)
+        while !result.exists && Date() < deadline { usleep(60_000) }
+        XCTAssertTrue(result.exists)
+    }
+
     private func chooseBasicBreaker(seat: Int = 0) {
         XCTAssertTrue(app.staticTexts["首局谁开球？"].firstMatch.waitForExistence(timeout: 5), "首局开球弹窗标题")
-        XCTAssertTrue(app.buttons["pair_breaker_random"].exists, "首局开球弹窗应有随机选一人")
+        XCTAssertTrue(app.buttons["pair_breaker_random"].exists, "首局开球弹窗应有「随机」按钮")
         tapID("pair_breaker_seat_\(seat)")
         tapID("pair_breaker_confirm")
-        usleep(700_000)
+        waitForBreakerResult()
+        XCTAssertTrue(app.descendants(matching: .any)["pair_breaker_result"].waitForNonExistence(timeout: 3))
     }
 
     func test37ADoublesManualPerShotAndRecap() {
@@ -354,11 +384,12 @@ final class QA37AGroupAUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label == %@", "进球")).firstMatch.tap()
         usleep(900_000)
         shot("qa37a_dbl_after_pot_baton")
-        XCTAssertTrue(app.staticTexts["pair_baton_hint"].waitForExistence(timeout: 3), "一人一杆进球后应显示队友接杆")
-        XCTAssertTrue(app.staticTexts["红A进球 · 红B接杆"].firstMatch.waitForExistence(timeout: 3), "顶栏应显示红A进球·红B接杆")
+        XCTAssertTrue(app.staticTexts["pair_baton_hint"].exists, "一人一杆进球后应显示队友接杆")
+        XCTAssertTrue(app.staticTexts["红A进球 · 红B接杆"].firstMatch.exists, "顶栏应显示红A进球·红B接杆")
         XCTAssertEqual(app.staticTexts["pair_score_0"].label, "0")
 
-        app.buttons.matching(NSPredicate(format: "label == %@", "未进换手")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["pair_baton_hint"].waitForNonExistence(timeout: 3.5))
+        app.buttons.matching(NSPredicate(format: "label == %@", "未进球")).firstMatch.tap()
         usleep(800_000)
         shot("qa37a_dbl_after_miss")
         XCTAssertFalse(app.staticTexts["pair_baton_hint"].exists, "未进换手后不应显示队友接杆")
@@ -416,6 +447,27 @@ final class QA37AGroupAUITests: XCTestCase {
         shot("qa37a_dbl_after_exit")
     }
 
+    func test37ADoublesDrawAnimation() {
+        defer { closeApp() }
+        openDoublesSetup(["-UITestPairDoublesShotQuotaReset"])
+        XCTAssertTrue(tapLabel("随机分组", scroll: false))
+        setSwitch("pair_track_balls", on: true)
+        startMatch()
+        tapID("pair_teams_draw")
+        let confirm = app.buttons["pair_teams_confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 4))
+        XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: true, timeout: 3))
+        shot("pair_drawn")
+        tapID("pair_teams_redraw")
+        XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: true, timeout: 3))
+        tapID("pair_teams_confirm")
+        tapID("pair_breaker_random")
+        waitForBreakerResult()
+        shot("pair_draw_result")
+        XCTAssertTrue(app.buttons["未进球"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["黑八"].exists)
+    }
+
     func test37ADoublesRandomVisitTrackResume() {
         defer { closeApp() }
         openDoublesSetup(["-UITestPairDoublesShotQuotaReset"])
@@ -446,7 +498,7 @@ final class QA37AGroupAUITests: XCTestCase {
         shot("qa37a_dbl_teams_draw_idle")
         XCTAssertTrue(app.buttons["pair_teams_draw"].waitForExistence(timeout: 5), "随机分组应先抽签")
         tapID("pair_teams_draw")
-        usleep(800_000)
+        XCTAssertTrue(app.buttons["pair_teams_confirm"].wait(for: \.isEnabled, toEqual: true, timeout: 3))
         shot("qa37a_dbl_teams_drawn")
         XCTAssertTrue(app.buttons["pair_teams_confirm"].waitForExistence(timeout: 4))
         tapID("pair_teams_confirm")
@@ -486,6 +538,35 @@ final class QA37AGroupAUITests: XCTestCase {
             shot("qa37a_dbl_track_foul_options")
             XCTAssertTrue(waitID("pair_foul_confirm", timeout: 5), "逐杆记录下犯规应进入确认犯规面板")
             shot("qa37a_dbl_track_foul_detail_popup")
+            let free = app.buttons["pair_penalty_free"]
+            let loss = app.buttons["pair_penalty_loss"]
+            XCTAssertTrue(free.isSelected && !loss.isSelected)
+            XCTAssertEqual(free.frame.maxX, loss.frame.minX, accuracy: 0.5)
+            XCTAssertEqual(free.frame.width, loss.frame.width, accuracy: 0.5)
+            XCTAssertEqual(free.frame.midY, loss.frame.midY, accuracy: 0.5)
+            tapID("pair_penalty_loss")
+            XCTAssertTrue(loss.isSelected && !free.isSelected)
+            shot("qa37a_dbl_ruling_loss")
+            tapID("pair_penalty_free")
+            XCTAssertTrue(free.isSelected && !loss.isSelected)
+            tapID("pair_reason_open")
+            XCTAssertTrue(waitID("pair_reason_push"))
+            XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pair_reason_' AND identifier != 'pair_reason_open' AND identifier != 'pair_reason_cancel' AND identifier != 'pair_reason_confirm'")).count, 14)
+            tapID("pair_reason_push")
+            XCTAssertTrue(app.buttons["pair_reason_push"].isSelected)
+            tapID("pair_reason_cancel")
+            XCTAssertEqual(app.buttons["pair_reason_open"].value as? String, "0")
+            tapID("pair_reason_open")
+            XCTAssertFalse(app.buttons["pair_reason_push"].isSelected)
+            tapID("pair_reason_push")
+            shot("qa37a_dbl_foul_reasons")
+            tapID("pair_reason_confirm")
+            XCTAssertTrue(waitID("pair_foul_confirm"))
+            XCTAssertEqual(app.buttons["pair_reason_open"].value as? String, "1")
+            shot("qa37a_dbl_foul_return")
+            tapID("pair_reason_open")
+            XCTAssertTrue(app.buttons["pair_reason_push"].isSelected)
+            tapID("pair_reason_cancel")
             tapID("pair_foul_confirm")
             usleep(900_000)
             shot("qa37a_dbl_track_after_foul")

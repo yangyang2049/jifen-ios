@@ -38,6 +38,7 @@ struct SportsSetupSettingsSection: View {
         case pickleballTarget
         case basketballPeriod
         case basketballOvertime
+        case douniuTarget
     }
 
     var body: some View {
@@ -110,6 +111,7 @@ struct SportsSetupSettingsSection: View {
         case .pickleballTarget: draft.customPickleballTargetText
         case .basketballPeriod: draft.basketballPeriodText
         case .basketballOvertime: draft.basketballOvertimeText
+        case .douniuTarget: draft.douniuCustomTargetText
         }
     }
 
@@ -134,6 +136,7 @@ struct SportsSetupSettingsSection: View {
     
     private func shouldShowSettings() -> Bool {
         return gameType == .basketball ||
+               gameType == .douniu ||
                gameType == .boxing ||
                gameType == .pingpong ||
                gameType == .tennis ||
@@ -158,6 +161,8 @@ struct SportsSetupSettingsSection: View {
             VStack(alignment: .leading, spacing: 16) {
                 if gameType == .basketball {
                     buildBasketballSettings()
+                } else if gameType == .douniu {
+                    buildDouniuSettings()
                 } else if gameType == .boxing {
                     buildBoxingSettings()
                 } else if gameType == .pingpong {
@@ -452,6 +457,29 @@ struct SportsSetupSettingsSection: View {
     }
 
     @ViewBuilder
+    private func buildDouniuSettings() -> some View {
+        VStack(spacing: 8) {
+            Text(NSLocalizedString("douniu_target_label", comment: "")).settingsLabelStyle()
+            customNumberChipGrid(
+                presets: DouniuRules.targetPresets(mode: DouniuRules.normalizeMode(draft.douniuMode)),
+                selection: $draft.douniuTarget,
+                text: $draft.douniuCustomTargetText,
+                maxValue: 999,
+                minimumValue: 1,
+                field: .douniuTarget
+            )
+        }
+        VStack(spacing: 8) {
+            Text(NSLocalizedString("douniu_scoring_label", comment: "")).settingsLabelStyle()
+            Picker("", selection: $draft.douniuScoringSystem) {
+                Text(NSLocalizedString("douniu_scoring_1_2", comment: "")).tag(DouniuScoringSystem.oneTwo.rawValue)
+                Text(NSLocalizedString("douniu_scoring_2_3", comment: "")).tag(DouniuScoringSystem.twoThree.rawValue)
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+
+    @ViewBuilder
     private func buildPointsPerSetSection() -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(NSLocalizedString("points_per_set", value: "每局分数", comment: "Points per set"))
@@ -678,6 +706,9 @@ struct SportsSetupSettingsSection: View {
                 }
             }
         }
+        if !isPair {
+            buildEightBallBallHandicapSettings()
+        }
         if isPair {
             PairTrackingSetupRow(draft: $draft)
             if draft.selectedMaxSets > 1 {
@@ -685,6 +716,92 @@ struct SportsSetupSettingsSection: View {
             }
         }
         }
+    }
+
+    @ViewBuilder
+    private func buildEightBallBallHandicapSettings() -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(NSLocalizedString("eight_ball_ball_handicap", value: "让球", comment: "Eight-ball ball handicap label"))
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.textSecondary)
+            // 方向三项等宽一行：team2 = 左让右（右方被让），team1 = 右让左（左方被让）。
+            chipRow(options: ["team2", "none", "team1"], selection: $draft.eightBallBallHandicapBeneficiary) { value in
+                switch value {
+                case "team2":
+                    return NSLocalizedString("eight_ball_ball_handicap_left_lets_right", value: "左让右", comment: "")
+                case "team1":
+                    return NSLocalizedString("eight_ball_ball_handicap_right_lets_left", value: "右让左", comment: "")
+                default:
+                    return NSLocalizedString("eight_ball_handicap_none", value: "不让", comment: "Start without a handicap")
+                }
+            }
+            .environment(\.layoutDirection, .leftToRight)
+
+            if draft.eightBallBallHandicapBeneficiary != "none" {
+                Text(NSLocalizedString("eight_ball_ball_handicap_method", value: "让球方式", comment: "")).settingsLabelStyle()
+                chipRow(options: ["front", "back", "front_back"], selection: $draft.eightBallBallHandicapMethod) { value in
+                    switch value {
+                    case "front":
+                        return NSLocalizedString("eight_ball_ball_handicap_method_front", value: "前让", comment: "")
+                    case "back":
+                        return NSLocalizedString("eight_ball_ball_handicap_method_back", value: "后让", comment: "")
+                    default:
+                        return NSLocalizedString("eight_ball_ball_handicap_method_front_back", value: "前一后一", comment: "")
+                    }
+                }
+                .environment(\.layoutDirection, .leftToRight)
+
+                if draft.eightBallBallHandicapMethod != "front_back" {
+                    Text(NSLocalizedString("eight_ball_ball_handicap_count", value: "让球数", comment: "")).settingsLabelStyle()
+                    SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
+                        ForEach([1, 2, 3], id: \.self) { count in
+                            numberChip(count, selection: $draft.eightBallBallHandicapCount)
+                        }
+                    }
+                }
+
+                if draft.eightBallBallHandicapMethod != "back" {
+                    Text(NSLocalizedString("eight_ball_ball_handicap_picker", value: "谁挑球", comment: "")).settingsLabelStyle()
+                    let names = EightBallBallHandicapPresenter.resolveRoleNames(
+                        beneficiary: draft.eightBallBallHandicapBeneficiary == "team1" ? .team1 : .team2,
+                        team1Name: draft.team1Name,
+                        team2Name: draft.team2Name
+                    )
+                    chipRow(options: ["beneficiary", "giver"], selection: $draft.eightBallBallHandicapPicker) { value in
+                        value == "giver"
+                            ? String(format: NSLocalizedString("eight_ball_ball_handicap_picker_giver", value: "让球方（%1$@）", comment: ""), names.giver)
+                            : String(format: NSLocalizedString("eight_ball_ball_handicap_picker_beneficiary", value: "被让方（%1$@）", comment: ""), names.beneficiary)
+                    }
+                    .environment(\.layoutDirection, .leftToRight)
+                }
+
+                if let preview = eightBallBallHandicapPreviewText {
+                    Text(preview)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    /// 当前表单态归一化后的让球配置；未开启或非法时为 nil。
+    private var eightBallBallHandicapConfig: EightBallBallHandicap? {
+        EightBallBallHandicapNormalizer.normalize(
+            beneficiaryRaw: draft.eightBallBallHandicapBeneficiary,
+            methodRaw: draft.eightBallBallHandicapMethod,
+            count: draft.eightBallBallHandicapCount,
+            pickerRaw: draft.eightBallBallHandicapPicker
+        )
+    }
+
+    private var eightBallBallHandicapPreviewText: String? {
+        guard let config = eightBallBallHandicapConfig else { return nil }
+        return EightBallBallHandicapPresenter.preview(
+            config: config,
+            team1Name: draft.team1Name,
+            team2Name: draft.team2Name
+        )
     }
 
     private var pairBreakOrder: some View {
@@ -897,8 +1014,10 @@ struct SportsSetupSettingsSection: View {
                     let limit = String(maxValue).count
                     let sanitized = normalizedDecimalDigits(rawValue, limit: limit)
                     let value = max(minimumValue, min(maxValue, Int(sanitized) ?? 0))
-                    text.wrappedValue = field == .pairBonus && !sanitized.isEmpty ? String(value) : sanitized
-                    selection.wrappedValue = value
+                    text.wrappedValue = (field == .pairBonus || field == .douniuTarget) && !sanitized.isEmpty ? String(value) : sanitized
+                    selection.wrappedValue = field == .douniuTarget && sanitized.isEmpty
+                        ? DouniuRules.defaultTarget(mode: DouniuRules.normalizeMode(draft.douniuMode))
+                        : value
                 }
             ), selection: customTextSelection(field))
             .keyboardType(.numberPad)

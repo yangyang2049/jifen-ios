@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "मॅच रिमाइंडर";
 "snooker_current_frame_short" = "फ्रेम %d/%d";
 "snooker_free_ball" = "फ्री बॉल";
+"snooker_foul_reds" = "पॉकेटमध्ये गेलेले लाल चेंडू";
 "snooker_extra_red" = "एकाच शॉटमध्ये अतिरिक्त लाल चेंडू";
 "snooker_foul_button" = "फाऊल";
 "snooker_record_pot" = "पॉट";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "गुण रीसेट करा";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "पॉइंट चेज";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "सामन्याची नोंद तयार होत आहे. थोड्या वेळाने पुन्हा प्रयत्न करा.";
 "record_share_download_hint" = "डाउनलोडसाठी स्कॅन करा";
 "scoreboard_share_failed" = "शेअर अयशस्वी. पुन्हा प्रयत्न करा.";
+"onboarding_hint_score" = "गुण जोडण्यासाठी लाल बाजूवर टॅप करा";
+"onboarding_hint_swipe_undo" = "पूर्ववत करण्यासाठी डावीकडे स्वाइप करा";
+"onboarding_hint_button" = "गुण जोडण्यासाठी खालील बटण दाबा";
+"douniu_add_fourth_player" = "चौथा खेळाडू जोडा";

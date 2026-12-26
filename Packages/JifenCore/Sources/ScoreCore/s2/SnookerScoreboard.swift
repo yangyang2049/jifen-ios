@@ -159,11 +159,11 @@ public struct SnookerState: Codable, Equatable, Sendable {
 public enum SnookerIntent: Codable, Equatable, Sendable {
     case confirmStriker(MatchSide)
     case potBallAsSide(side: MatchSide, points: Int, special: String? = nil)
-    case foulFromSide(side: MatchSide, pointsToOpponent: Int, switchTurn: Bool)
+    case foulFromSide(side: MatchSide, pointsToOpponent: Int, switchTurn: Bool, redsPocketed: Int? = nil)
     case missFromPanel(MatchSide)
     case handoverFromPanel(MatchSide)
     case potBall(points: Int)
-    case foul(pointsToOpponent: Int, switchTurn: Bool)
+    case foul(pointsToOpponent: Int, switchTurn: Bool, redsPocketed: Int? = nil)
     case miss
     case handover
     case settleFrame(winner: MatchSide)
@@ -220,10 +220,10 @@ public struct SnookerReducer: DomainReducer {
             return pot(state: state, side: side, points: points, special: special)
         case .potBall(let points):
             return pot(state: state, side: state.striker, points: points)
-        case .foulFromSide(let side, let points, let switchTurn):
-            return foul(state: state, fouler: side, points: points, switchTurn: switchTurn)
-        case .foul(let points, let switchTurn):
-            return foul(state: state, fouler: state.striker, points: points, switchTurn: switchTurn)
+        case .foulFromSide(let side, let points, let switchTurn, let reds):
+            return foul(state: state, fouler: side, points: points, switchTurn: switchTurn, reds: reds ?? 0)
+        case .foul(let points, let switchTurn, let reds):
+            return foul(state: state, fouler: state.striker, points: points, switchTurn: switchTurn, reds: reds ?? 0)
         case .missFromPanel(let side), .handoverFromPanel(let side):
             return changeTurn(state: state, to: side.opposite)
         case .miss, .handover:
@@ -299,13 +299,17 @@ public struct SnookerReducer: DomainReducer {
         return .init(state: autoSettled.state, events: [.potted(points)] + autoSettled.events)
     }
 
-    private func foul(state: SnookerState, fouler: MatchSide, points: Int, switchTurn: Bool) -> ReduceResult<SnookerState, SnookerEvent> {
+    private func foul(state: SnookerState, fouler: MatchSide, points: Int, switchTurn: Bool, reds: Int) -> ReduceResult<SnookerState, SnookerEvent> {
+        guard reds >= 0, reds <= state.redBallsRemaining else {
+            return .rejected(state: state, reason: "Invalid number of reds pocketed")
+        }
         let gift = state.foulPoints(points)
         var next = state
         let opponent = fouler.opposite
         if opponent == .left { next.leftScore += gift } else { next.rightScore += gift }
         next.leftBreak = 0
         next.rightBreak = 0
+        next.redBallsRemaining -= reds
         next.striker = switchTurn ? opponent : fouler
         normalizeStageAfterMiss(&next)
         var events: [SnookerEvent] = [.foul(gift)]

@@ -12,10 +12,12 @@ public struct EightBallState: Codable, Equatable, Sendable {
     public var handicapRacks: Int
     public var handicapBeneficiary: MatchSide?
     public var sidesSwapped: Bool
+    /// 让球配置（独立于让局）；只影响展示，不改局分/起始分/完赛判定。旧档缺失为 nil。
+    public var ballHandicap: EightBallBallHandicap?
 
     private enum CodingKeys: String, CodingKey {
         case leftPoints, rightPoints, leftCounts, rightCounts, targetPoints, finished
-        case handicapRacks, handicapBeneficiary, sidesSwapped
+        case handicapRacks, handicapBeneficiary, sidesSwapped, ballHandicap
     }
 
     public init(
@@ -27,7 +29,8 @@ public struct EightBallState: Codable, Equatable, Sendable {
         finished: Bool,
         handicapRacks: Int,
         handicapBeneficiary: MatchSide?,
-        sidesSwapped: Bool = false
+        sidesSwapped: Bool = false,
+        ballHandicap: EightBallBallHandicap? = nil
     ) {
         self.leftPoints = leftPoints
         self.rightPoints = rightPoints
@@ -38,6 +41,7 @@ public struct EightBallState: Codable, Equatable, Sendable {
         self.handicapRacks = handicapRacks
         self.handicapBeneficiary = handicapBeneficiary
         self.sidesSwapped = sidesSwapped
+        self.ballHandicap = ballHandicap
     }
 
     public init(from decoder: Decoder) throws {
@@ -51,11 +55,17 @@ public struct EightBallState: Codable, Equatable, Sendable {
             finished: try container.decode(Bool.self, forKey: .finished),
             handicapRacks: try container.decodeIfPresent(Int.self, forKey: .handicapRacks) ?? 0,
             handicapBeneficiary: try container.decodeIfPresent(MatchSide.self, forKey: .handicapBeneficiary),
-            sidesSwapped: try container.decodeIfPresent(Bool.self, forKey: .sidesSwapped) ?? false
+            sidesSwapped: try container.decodeIfPresent(Bool.self, forKey: .sidesSwapped) ?? false,
+            ballHandicap: try container.decodeIfPresent(EightBallBallHandicap.self, forKey: .ballHandicap)
         )
     }
 
-    public static func initial(targetPoints: Int = 9, handicapRacks: Int = 0, handicapBeneficiary: MatchSide? = nil) -> Self {
+    public static func initial(
+        targetPoints: Int = 9,
+        handicapRacks: Int = 0,
+        handicapBeneficiary: MatchSide? = nil,
+        ballHandicap: EightBallBallHandicap? = nil
+    ) -> Self {
         let target = min(99, max(1, targetPoints))
         let handicap = min(max(0, handicapRacks), max(0, target - 1))
         return .init(
@@ -67,7 +77,8 @@ public struct EightBallState: Codable, Equatable, Sendable {
             finished: false,
             handicapRacks: handicap,
             handicapBeneficiary: handicapBeneficiary,
-            sidesSwapped: false
+            sidesSwapped: false,
+            ballHandicap: ballHandicap
         )
     }
 
@@ -141,7 +152,7 @@ public struct EightBallReducer: DomainReducer {
             next.sidesSwapped.toggle()
             return .init(state: next, events: [.sidesExchanged])
         case .reset:
-            return .init(state: .initial(targetPoints: state.targetPoints, handicapRacks: state.handicapRacks, handicapBeneficiary: state.handicapBeneficiary), events: [.reset])
+            return .init(state: .initial(targetPoints: state.targetPoints, handicapRacks: state.handicapRacks, handicapBeneficiary: state.handicapBeneficiary, ballHandicap: state.ballHandicap), events: [.reset])
         case .finishMatch:
             next.finished = true
             return .init(state: next, events: [.matchFinished])

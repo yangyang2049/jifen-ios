@@ -1,9 +1,6 @@
 import XCTest
 
-/// B 组（iOS37 赛后分享与记录详情）专项 UI 验收：
-/// - 记录详情分享入口调起系统分享面板、取消后停留并可再次调起；
-/// - 乒乓自然完赛：结算框突出分享、简中「看记录」「分享战绩」，分享取消后结算框仍在，
-///   看记录往返后仍在，退出后记录数恰好 +1。
+/// 记录详情重复分享与乒乓球自然完赛往返。
 final class RecordShareFlowUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -28,13 +25,6 @@ final class RecordShareFlowUITests: XCTestCase {
         }
         // iPad/紧凑高度下系统面板可下拉关闭
         app.swipeDown(velocity: .fast)
-    }
-
-    private func attach(_ name: String, app: XCUIApplication) {
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = name
-        shot.lifetime = .keepAlways
-        add(shot)
     }
 
     private func tapCatalogCard(_ identifier: String, tab: String, in app: XCUIApplication) {
@@ -66,11 +56,9 @@ final class RecordShareFlowUITests: XCTestCase {
         let share = app.buttons["record_detail_share_button"]
         XCTAssertTrue(share.waitForExistence(timeout: 10), "Record detail share button missing")
         XCTAssertEqual(share.label, "分享")
-        attach("record-detail-share-entry", app: app)
 
         share.tap()
         XCTAssertTrue(waitForShareSheet(in: app), "Share sheet did not present from record detail")
-        attach("record-detail-share-sheet", app: app)
         closeShareSheet(in: app)
         XCTAssertTrue(share.waitForExistence(timeout: 6), "Record detail disappeared after cancelling share")
 
@@ -109,7 +97,6 @@ final class RecordShareFlowUITests: XCTestCase {
 
         let left = app.staticTexts["rally_score_left"]
         XCTAssertTrue(left.waitForExistence(timeout: 10), "Ping-pong scoreboard did not open")
-        attach("pingpong-before-finish", app: app)
 
         // 5 局 3 胜，每局 11 分：连点左方 3 局 11:0 自然完赛。
         // 每局结束后官方休息倒计时会盖住计分区域，需要点「继续」并等下一局比分归零后再继续计分。
@@ -169,11 +156,9 @@ final class RecordShareFlowUITests: XCTestCase {
         XCTAssertTrue(records.exists)
         XCTAssertEqual(share.label, "分享战绩", "Simplified Chinese game over must highlight share copy")
         XCTAssertEqual(records.label, "看记录", "Simplified Chinese game over must use short records copy")
-        attach("game-over-highlighted-share", app: app)
 
         share.tap()
         XCTAssertTrue(waitForShareSheet(in: app), "Share sheet did not present from game over dialog")
-        attach("game-over-share-sheet", app: app)
         closeShareSheet(in: app)
 
         XCTAssertTrue(dialog.waitForExistence(timeout: 6), "Share must not dismiss the game over dialog")
@@ -183,7 +168,6 @@ final class RecordShareFlowUITests: XCTestCase {
         records.tap()
         let recordClose = app.buttons["modal_close_button"]
         XCTAssertTrue(recordClose.waitForExistence(timeout: 8), "Record detail did not open from game over")
-        attach("game-over-records-detail", app: app)
         recordClose.tap()
         XCTAssertTrue(dialog.waitForExistence(timeout: 6), "Records must not dismiss the game over dialog")
         XCTAssertTrue(app.buttons["game_over_action_new_game"].isHittable)
@@ -194,11 +178,13 @@ final class RecordShareFlowUITests: XCTestCase {
 
         // 记录数恰好 +1
         let tabAfter = app.tabBars.buttons["记录"]
-        if tabAfter.waitForExistence(timeout: 6) {
-            tabAfter.tap()
-            RunLoop.current.run(until: Date().addingTimeInterval(1.0))
-            let recordsAfter = app.buttons.matching(identifier: "record_row_pingpong").count
-            XCTAssertEqual(recordsAfter, recordsBefore + 1, "Natural finish must add exactly one ping-pong record")
-        }
+        XCTAssertTrue(tabAfter.waitForExistence(timeout: 6))
+        tabAfter.tap()
+        let rows = app.buttons.matching(identifier: "record_row_pingpong")
+        let updated = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in rows.count == recordsBefore + 1 }, object: app
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 8), .completed,
+                       "Natural finish must add exactly one ping-pong record")
     }
 }

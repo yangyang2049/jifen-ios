@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "Kamppåmindelse";
 "snooker_current_frame_short" = "Frame %d/%d";
 "snooker_free_ball" = "Fri kugle";
+"snooker_foul_reds" = "Røde kugler i hul";
 "snooker_extra_red" = "Ekstra rød i samme stød";
 "snooker_foul_button" = "Forseelse";
 "snooker_record_pot" = "Pot";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "Nulstil point";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "Pointjagt";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "Kampoversigten oprettes. Prøv igen om lidt.";
 "record_share_download_hint" = "Scan for at hente";
 "scoreboard_share_failed" = "Deling mislykkedes. Prøv igen.";
+"onboarding_hint_score" = "Tryk på den røde side for at score";
+"onboarding_hint_swipe_undo" = "Skub til venstre for at fortryde";
+"onboarding_hint_button" = "Tryk på en knap nedenfor for at score";
+"douniu_add_fourth_player" = "Tilføj 4. spiller";

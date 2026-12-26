@@ -84,6 +84,17 @@ final class ScoreboardRecordsViewModel {
         requestLoad()
     }
 
+    /// Read just the finished index if a poster opens before history is ready.
+    func finishedSummariesForPoster() async -> [ScoreboardRecordSummary] {
+        if hasLoaded && !isLoading { return records }
+        let loader = summaryLoader
+        return await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: loader())
+            }
+        }
+    }
+
     func refreshRecords() {
         let now = Date().timeIntervalSince1970
 

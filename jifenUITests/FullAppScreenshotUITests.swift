@@ -4199,8 +4199,15 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(tracking.waitForExistence(timeout: 4) || any.waitForExistence(timeout: 2), "Missing nine_ball_shot_enabled switch")
         let target = tracking.isHittable ? tracking : any
         XCTAssertTrue(target.isHittable, "nine_ball_shot_enabled not hittable")
-        if (target.value as? String == "1") != enabled { target.tap() }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        if (target.value as? String == "1") != enabled {
+            // Hit the switch itself, clear of the wrapping trial label.
+            let x = max(0.5, 1 - 24 / max(1, target.frame.width))
+            target.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
+            let deadline = Date().addingTimeInterval(3)
+            while Date() < deadline, (target.value as? String) != (enabled ? "1" : "0") {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            }
+        }
         XCTAssertEqual(target.value as? String, enabled ? "1" : "0")
     }
 
@@ -4280,13 +4287,9 @@ final class FullAppScreenshotUITests: XCTestCase {
         }
         XCTAssertTrue(finish.waitForExistence(timeout: 3), "Missing endGame menu item")
         finish.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        XCTAssertTrue(qaWait("scoreboard_match_end_dialog"))
         UITestScreenshotStore.capture(app, name: confirmName, testCase: self, settleNanoseconds: 50_000_000)
-        if finish.exists { finish.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
-        for _ in 0..<3 where !qaWait("game_over_dialog", timeout: 0.8) {
-            if finish.exists { finish.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-        }
+        XCTAssertTrue(qaTapID("scoreboard_match_end_save"))
         XCTAssertTrue(qaWait("game_over_dialog", timeout: 5), "Game over dialog did not appear")
     }
 
@@ -4391,7 +4394,7 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(lastBall.waitForExistence(timeout: 3))
         let viewport = app.scrollViews.containing(.button, identifier: "nine_ball_penalty_pot_9").firstMatch
         XCTAssertTrue(viewport.frame.contains(lastBall.frame), "9 号球未完整显示在罚分面板内")
-        XCTAssertTrue(app.textFields["nine_ball_penalty_name"].firstMatch.isHittable)
+        XCTAssertFalse(app.textFields["nine_ball_penalty_name"].firstMatch.exists)
         // Tapping the screen coordinate prevents XCTest from scrolling a clipped target into view.
         let point = app.coordinate(withNormalizedOffset: .zero).withOffset(
             CGVector(dx: lastBall.frame.midX - app.frame.minX, dy: lastBall.frame.midY - app.frame.minY)
@@ -4401,6 +4404,11 @@ final class FullAppScreenshotUITests: XCTestCase {
         if let capture { snap(capture) }
         point.tap()
         XCTAssertFalse(lastBall.isSelected, "9 号球未取消选中")
+        let toggle = app.buttons["nine_ball_penalty_reasons_toggle"]
+        if toggle.exists { toggle.tap() }
+        XCTAssertTrue(qaTapID("nine_ball_penalty_chip_custom"))
+        let name = app.textFields["nine_ball_penalty_name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 3) && name.isHittable)
     }
 
     private func qaCheckFoulReasons(capture: String) {
@@ -5077,7 +5085,7 @@ final class FullAppScreenshotUITests: XCTestCase {
             let c = app.buttons[id].firstMatch
             if c.exists { print("DIAG V3 opener close[\(id)] frame=\(c.frame) hittable=\(c.isHittable) label=\(c.label)") }
         }
-        let openerButtons = app.buttons.matching(NSPredicate(format: "label IN %@", ["玩家一", "玩家二", "随机选一人", "确定"]))
+        let openerButtons = app.buttons.matching(NSPredicate(format: "label IN %@", ["玩家一", "玩家二", "随机", "确定"]))
         var openerLabels: [String] = []
         for i in 0..<openerButtons.count { openerLabels.append(openerButtons.element(boundBy: i).label) }
         print("DIAG V3 opener buttons=\(openerLabels)")
@@ -5615,6 +5623,8 @@ extension FullAppScreenshotUITests {
         XCTAssertFalse(app.descendants(matching: .any)["game_over_dialog"].firstMatch.exists)
         center.tap()
         center.tap()
+        XCTAssertTrue(qaWait("scoreboard_match_end_dialog"))
+        XCTAssertTrue(qaTapID("scoreboard_match_end_save"))
         XCTAssertTrue(qaWait("game_over_dialog"))
         snap(prefix + "_result")
     }
@@ -5682,9 +5692,26 @@ extension FullAppScreenshotUITests {
             XCTAssertTrue(app.windows.firstMatch.frame.contains(button.frame))
         }
         snap("snooker_pool_foul")
+        XCTAssertTrue(qaTapID("snooker_red_increment"))
+        XCTAssertEqual(app.staticTexts["snooker_foul_reds"].label, "1")
+        XCTAssertFalse(app.buttons["snooker_special_pot"].exists, "连续得分期间没有自由球")
+        XCTAssertTrue(qaTapID("snooker_red_decrement"))
+        XCTAssertFalse(app.buttons["snooker_red_decrement"].isEnabled)
+        XCTAssertTrue(qaTapID("snooker_red_increment"))
+        snap("snooker_pool_foul_red")
         XCTAssertTrue(qaTapID("snooker_foul_5"))
         qaCueScore("right", 5)
+        XCTAssertTrue(app.buttons["snooker_ball_1"].label.contains("13"))
         snap("snooker_pool_after_foul")
+        XCTAssertTrue(qaTapID("snooker_foul_button"))
+        let special = app.buttons["snooker_special_pot"]
+        XCTAssertTrue(special.waitForExistence(timeout: 3) && special.isEnabled)
+        XCTAssertEqual(app.staticTexts["snooker_foul_reds"].label, "0")
+        XCTAssertTrue(qaTapID("snooker_red_increment"))
+        XCTAssertFalse(special.isEnabled)
+        snap("snooker_pool_free_blocked")
+        XCTAssertTrue(qaTapID("snooker_foul_close"))
+        qaCueScore("right", 5)
         qaCueFinish(action: "endGame", prefix: "snooker_pool_early")
     }
 }
@@ -5700,7 +5727,7 @@ extension FullAppScreenshotUITests {
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(qaWait("eight_ball_target", timeout: 12))
         let badge = app.descendants(matching: .any)["eight_ball_target"].firstMatch
-        guard let target = Int(badge.label), target > 0 else { return XCTFail("抢局目标无效") }
+        guard let raw = badge.value as? String, let target = Int(raw), target > 0 else { return XCTFail("抢局目标无效") }
         for rack in 1...target {
             if rack == target { snap("black_race_match_point") }
             gestureSurface.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
@@ -5723,9 +5750,9 @@ extension FullAppScreenshotUITests {
         XCTAssertTrue(openPriorityScoreboardMenu())
         snap("black_rotation_menu")
         XCTAssertTrue(qaTapID("scoreboard_menu_action_finish"))
-        XCTAssertTrue(qaWait("trio_finish_confirm"))
+        XCTAssertTrue(qaWait("scoreboard_match_end_dialog"))
         snap("black_rotation_early_confirm")
-        XCTAssertTrue(qaTapID("trio_finish_confirm"))
+        XCTAssertTrue(qaTapID("scoreboard_match_end_save"))
         XCTAssertTrue(qaWait("rotation_details"))
         snap("black_rotation_early_summary")
     }

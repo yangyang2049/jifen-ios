@@ -103,6 +103,20 @@ struct CommonNameSelectorDialog: View {
 }
 
 extension View {
+    func playerNamePicker(index: Binding<Int?>, field: @escaping (Int) -> Binding<String>) -> some View {
+        sheet(isPresented: Binding(
+            get: { index.wrappedValue != nil },
+            set: { if !$0 { index.wrappedValue = nil } }
+        )) {
+            if let seat = index.wrappedValue {
+                CommonNameSelectorDialog(nameType: .player) { name in
+                    field(seat).wrappedValue = name
+                    index.wrappedValue = nil
+                }
+            }
+        }
+    }
+
     /// Setup 对话框区块小标题：14pt、常规字重、次要色，包含换行文字的居中对齐。
     func settingsLabelStyle() -> some View {
         font(.system(size: 14, weight: .regular))

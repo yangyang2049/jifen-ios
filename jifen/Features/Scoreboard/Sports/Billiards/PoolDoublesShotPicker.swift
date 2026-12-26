@@ -9,243 +9,351 @@ struct PairDoublesShotSubmission {
     let detail: PairShotDetail?
 }
 
-// MARK: - Ball grid
-
-private let pairSelectableBalls: [Int] = Array(1...7) + Array(9...15)
-
-struct PairDoublesBallGrid: View {
-    @Binding var selection: Set<Int>
-    let potted: Set<Int>
-    let disabled: Bool
-    var prefix = "pair_pick_ball"
+private struct PairPickerScore: View {
+    let match: PairMatch
+    let flipped: Bool
+    let short: Bool
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 6)], spacing: 6) {
-            ForEach(pairSelectableBalls, id: \.self) { number in
-                let selected = selection.contains(number)
-                let dimmed = potted.contains(number)
-                Button {
-                    toggle(number)
-                } label: {
-                    PairDoublesBallChip(number: number, diameter: 30, dimmed: dimmed)
-                        .overlay(
-                            Circle()
-                                .stroke(selected ? Color(hex: "8DF0B4") : Color.clear, lineWidth: 2)
-                        )
-                        .opacity(disabled ? 0.5 : 1)
+        HStack(spacing: 0) {
+            ForEach(flipped ? [1, 0] : [0, 1], id: \.self) { side in
+                VStack(spacing: 0) {
+                    PairPlayerStrip(match: match, side: side, shooter: PairDoublesDerive.shooter(match),
+                        waitSeat: PairDoublesDerive.waitSeat(match), batonSeat: -1, pending: false,
+                        wide: true, height: short ? 42 : 54)
+                    Text(String(match.score.indices.contains(side) ? match.score[side] : 0))
+                        .font(.system(size: 140, weight: .bold)).lineLimit(1).minimumScaleFactor(0.15)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .buttonStyle(.plain)
-                .disabled(disabled || potted.contains(number))
-                .accessibilityIdentifier("\(prefix)_\(number)")
+                .background(PairDoublesPalette.team(side))
             }
-        }
-    }
-
-    private func toggle(_ number: Int) {
-        if selection.contains(number) {
-            selection.remove(number)
-        } else {
-            selection.insert(number)
         }
     }
 }
 
-// MARK: - Foul detail editor
+// MARK: - Tracked fouls
+
+struct PairFoulDraft {
+    var balls: Set<Int> = []
+    var off: Set<Int> = []
+    var white = PairBallEvent.onTable
+    var black = PairBallEvent.onTable
+    var reasons: [String] = []
+    var wrongPocket = false
+    var decision: PairBreakDecision?
+    var breaker = -1
+
+    var hasObject: Bool { !balls.isEmpty || !off.isEmpty || black != .onTable }
+    var hasFacts: Bool { hasObject || white != .onTable }
+    var canSelectDry: Bool { !hasFacts && reasons.allSatisfy { $0 == "noContact" || $0 == "noRail" } }
+    func allows(_ id: String) -> Bool {
+        PoolDoubles.foulReasonAvailable(id: id, hasObjectEvent: hasObject, hasBallEvent: hasFacts)
+    }
+    mutating func revise() {
+        reasons = reasons.filter { allows($0) }
+        if decision == .stay && (white != .onTable || black != .pocketed) { decision = nil }
+        if black != .pocketed { wrongPocket = false }
+    }
+    mutating func pick(_ n: Int, offTable: Bool) {
+        let selected = (offTable ? off : balls).contains(n)
+        off.remove(n)
+        balls.remove(n)
+        if !selected {
+            if offTable { off.insert(n) } else { balls.insert(n) }
+        }
+        revise()
+    }
+    var detail: PairShotDetail {
+        PairShotDetail(white: white, black: black, off: off.sorted(), foul: true, reasons: reasons,
+                       calledPocket: wrongPocket ? false : nil, breakDecision: decision)
+    }
+}
 
 struct PairDoublesFoulDetailPopup: View {
     let match: PairMatch
-    let onDry: () -> Void
-    private var hasObjectEvent: Bool { !balls.isEmpty || !offBalls.isEmpty || black != .onTable }
-    private var hasBallEvent: Bool { hasObjectEvent || white != .onTable }
-    @State private var playFromSpot = false
-    private var canStay: Bool { match.opening && black == .pocketed && white == .onTable }
-    private var losesRack: Bool { !match.opening && black != .onTable }
-    private var validReasons: [String] {
-        reasons.filter { PoolDoubles.foulReasonAvailable(id: $0, hasObjectEvent: hasObjectEvent, hasBallEvent: hasBallEvent) }
-    }
-    private var foulDetail: PairShotDetail {
-        PairShotDetail(white: white, black: black, off: offBalls.sorted(), foul: true,
-                       reasons: validReasons, calledPocket: nil, breakDecision: canStay && playFromSpot ? .stay : nil)
-    }
-
-    let potted: Set<Int>
+    let flipped: Bool
     let onCancel: () -> Void
-    let onConfirm: (PairShotDetail, [Int]) -> Void
+    let onConfirm: (PairShotDetail, [Int], Int) -> Void
+    @State private var draft: PairFoulDraft
+    @State private var loss: Bool
+    @State private var dry = false
+    @State private var offMode = false
+    @State private var extra = false
+    @State private var showReasons = false
 
-    @State private var balls: Set<Int> = []
-    @State private var offBalls: Set<Int> = []
-    @State private var white: PairBallEvent = .onTable
-    @State private var black: PairBallEvent = .onTable
-    @State private var reasons: [String] = []
-
-    init(
-        initialDetail: PairShotDetail?,
-        initialBalls: [Int] = [],
-        match: PairMatch,
-        onDry: @escaping () -> Void,
-        potted: Set<Int> = [],
-        onCancel: @escaping () -> Void,
-        onConfirm: @escaping (PairShotDetail, [Int]) -> Void
-    ) {
+    init(initialDetail: PairShotDetail?, initialBalls: [Int] = [], match: PairMatch, flipped: Bool = false,
+         onCancel: @escaping () -> Void, onConfirm: @escaping (PairShotDetail, [Int], Int) -> Void) {
         self.match = match
-        self.onDry = onDry
-        self.potted = potted
+        self.flipped = flipped
         self.onCancel = onCancel
         self.onConfirm = onConfirm
-        _balls = State(initialValue: Set(initialBalls))
-        _white = State(initialValue: initialDetail?.white ?? .onTable)
-        _black = State(initialValue: initialDetail?.black ?? .onTable)
-        _offBalls = State(initialValue: Set(initialDetail?.off ?? []))
-        _reasons = State(initialValue: initialDetail?.reasons ?? [])
+        var facts = PairFoulDraft(balls: Set(initialBalls), off: Set(initialDetail?.off ?? []),
+                                  white: initialDetail?.white ?? .onTable, black: initialDetail?.black ?? .onTable,
+                                  reasons: initialDetail?.reasons ?? [])
+        facts.revise()
+        _draft = State(initialValue: facts)
+        _loss = State(initialValue: !match.opening && facts.black != .onTable)
     }
 
-    private var selectedBalls: [Int] { balls.sorted() }
+    private var losing: Bool { loss || (dry && match.warned) }
+    private var firstSeat: Int { 2 * PoolDoubles.nextBreakSide(match, won: 1 - match.side) }
+    private var choice: Int { losing && draft.breaker < 0 ? firstSeat : draft.breaker }
+    private var canConfirm: Bool { !loss || draft.black != .onTable }
+    private let green = Color(hex: "198452")
+    private let panelBackground = Color(hex: "28282A")
 
     var body: some View {
-        PairDoublesBackdrop(onTapOutside: onCancel, maxWidth: 590, scrollable: true) {
-            VStack(spacing: 12) {
-                Text(pairText("pair_confirm_foul", "Confirm foul"))
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(Color.white)
-
-                HStack(alignment: .top, spacing: 24) {
-                    eventRow(
-                        title: pairText("pair_cue", "Cue ball"),
-                        event: $white,
-                        pocketed: pairText("pair_cue_pocket", "Cue ball pocketed"),
-                        off: pairText("pair_cue_off", "Cue ball off table")
-                    )
-                    eventRow(
-                        title: pairText("pair_black", "8-ball"),
-                        event: $black,
-                        pocketed: pairText("pair_black_pocket", "8-ball pocketed"),
-                        off: pairText("pair_black_off", "8-ball off table")
-                    )
+        GeometryReader { proxy in
+            let wide = proxy.size.width > proxy.size.height
+            let short = proxy.size.height < 390
+            VStack(spacing: 0) {
+                PairPickerScore(match: match, flipped: flipped, short: short)
+                rulings(short: short)
+                BilliardsPanelContent(maxHeight: max(108, proxy.size.height - (wide ? 190 : 270))) {
+                    VStack(spacing: 6) {
+                        if dry { dryOptions }
+                        else if loss && !extra { lossOptions }
+                        else { ballGrid(wide: wide) }
+                        if losing && !extra && match.score[1 - match.side] + 1 < match.rules.target {
+                            nextBreaker
+                        }
+                    }.padding(.horizontal, 10).padding(.vertical, 7)
                 }
-
-                if match.opening && !hasBallEvent {
-                    Button(pairText("pair_dry", "Illegal dry break"), action: onDry)
-                        .foregroundStyle(.white).padding(10)
-                        .background(PairDoublesPalette.card, in: Capsule())
-                        .accessibilityIdentifier("pair_dry")
-                }
-                if canStay {
-                    Toggle(pairText("pair_stay", "Play from current position"), isOn: $playFromSpot)
-                        .tint(PairDoublesPalette.green)
-                }
-                Text(pairText("pair_this_shot", "Balls pocketed"))
-                    .font(.system(size: 13))
-                    .foregroundStyle(PairDoublesPalette.light)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                PairDoublesBallGrid(selection: $balls, potted: potted.union(offBalls), disabled: false)
-
-                Text(pairText("pair_off_mode", "Off table"))
-                    .font(.system(size: 13))
-                    .foregroundStyle(PairDoublesPalette.light)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                PairDoublesBallGrid(selection: $offBalls, potted: potted.union(balls), disabled: false, prefix: "pair_off_ball")
-
-                reasonSection
+                footer(wide: wide).padding(.horizontal, 10).padding(.bottom, 6)
             }
-        } actions: {
-            HStack(spacing: 10) {
-                PairDoublesPopupButton(label: pairText("cancel", "Cancel"), id: "pair_foul_cancel", action: onCancel)
-                PairDoublesPopupButton(label: losesRack ? pairText("pair_confirm_loss", "Confirm loss") : pairText("pair_confirm_foul", "Confirm foul"), primary: true, id: "pair_foul_confirm") {
-                    onConfirm(foulDetail, selectedBalls)
+            .foregroundStyle(.white).background(panelBackground.ignoresSafeArea())
+            .accessibilityHidden(showReasons)
+            if showReasons {
+                PairDoublesFoulReasonPopup(facts: draft, cancel: { showReasons = false }) {
+                    draft.reasons = $0
+                    showReasons = false
                 }
             }
         }
     }
 
-    private func eventRow(
-        title: String,
-        event: Binding<PairBallEvent>,
-        pocketed: String,
-        off: String
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private func option(_ title: String, _ selected: Bool, _ id: String, danger: Bool = false,
+                        action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 13, weight: .medium)).lineLimit(2).minimumScaleFactor(0.72)
+                .padding(.horizontal, 3).frame(maxWidth: .infinity, minHeight: 40)
+                .background(selected ? (danger ? Color(hex: "853733") : green) : PairDoublesPalette.card,
+                            in: RoundedRectangle(cornerRadius: 9))
+        }.buttonStyle(.plain).accessibilityIdentifier(id).accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func ruling(_ short: Bool, _ title: String, _ selected: Bool, _ id: String,
+                        action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             Text(title)
-                .font(.system(size: 13))
-                .foregroundStyle(PairDoublesPalette.light)
-            HStack(spacing: 6) {
-                eventChip(title: pairText("pair_pocket_mode", "Pot"), selected: event.wrappedValue == .pocketed) {
-                    event.wrappedValue = .pocketed
+                .font(.system(size: short ? 13 : 14, weight: .medium))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .lineLimit(2).minimumScaleFactor(0.72)
+                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity)
+                .frame(height: short ? 36 : 44)
+                .background(selected ? green : PairDoublesPalette.card)
+                .overlay(alignment: .bottom) {
+                    if selected {
+                        Path { path in
+                            path.move(to: CGPoint(x: 0, y: 9))
+                            path.addLine(to: CGPoint(x: 9, y: 0))
+                            path.addLine(to: CGPoint(x: 18, y: 9))
+                            path.closeSubpath()
+                        }
+                        .fill(panelBackground)
+                        .frame(width: 18, height: 9)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
                 }
-                eventChip(title: pairText("pair_off_mode", "Off table"), selected: event.wrappedValue == .offTable) {
-                    event.wrappedValue = .offTable
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func rulings(short: Bool) -> some View {
+        HStack(spacing: 0) {
+            if match.opening && draft.black == .pocketed {
+                ruling(short, pairText("pair_behind", "Behind the line"), draft.decision != .stay, "pair_penalty_free") { draft.decision = nil }
+                ruling(short, pairText("pair_stay", "Play from spot"), draft.decision == .stay, "pair_break_stay") { draft.decision = .stay }
+                    .disabled(draft.white != .onTable).opacity(draft.white == .onTable ? 1 : 0.45)
+            } else {
+                ruling(short, pairText(match.opening ? "pair_behind" : "pair_free", "Ball in hand"), !dry && !loss, "pair_penalty_free") {
+                    dry = false
+                    loss = false
+                    extra = false
+                    draft.decision = nil
+                    draft.breaker = -1
+                    if !match.opening { draft.black = .onTable }
+                    draft.revise()
                 }
-                if event.wrappedValue != .onTable {
-                    eventChip(title: pairText("reset", "Reset"), selected: false) {
-                        event.wrappedValue = .onTable
+                if match.opening {
+                    ruling(short, pairText("pair_break_violation", "Illegal break"), dry, "pair_break_dry") {
+                        dry = true
+                        draft.decision = match.warned ? .loss : .accept
+                        draft.breaker = -1
+                    }.disabled(!draft.canSelectDry).opacity(draft.canSelectDry ? 1 : 0.45)
+                } else {
+                    ruling(short, pairText("pair_loss", "Loss of rack"), loss, "pair_penalty_loss") { loss = true; extra = false }
+                }
+            }
+        }
+    }
+
+    private var dryOptions: some View {
+        VStack(spacing: 5) {
+            Text(pairText("pair_dry", "Illegal break")).font(.caption)
+            if match.warned {
+                Text(pairText("pair_loss", "Loss of rack")).foregroundStyle(PairDoublesPalette.danger)
+            } else {
+                HStack {
+                    option(pairText("pair_accept", "Accept"), draft.decision == .accept, "pair_accept") {
+                        draft.decision = .accept; draft.breaker = -1
+                    }
+                    option(pairText("pair_repeat", "Retry"), draft.breaker == match.breaker, "pair_repeat") {
+                        draft.decision = .rerack; draft.breaker = match.breaker
+                    }
+                }
+                HStack {
+                    ForEach([2 * (1 - match.side), 2 * (1 - match.side) + 1], id: \.self) { seat in
+                        option(pairTextFormat("pair_retry", "Retry · %@", match.rules.names[seat]), draft.breaker == seat, "pair_retry_\(seat)") {
+                            draft.decision = .rerack; draft.breaker = seat
+                        }
                     }
                 }
             }
-            if event.wrappedValue == .pocketed {
-                Text(pocketed).font(.system(size: 12)).foregroundStyle(PairDoublesPalette.danger)
-            }
-            if event.wrappedValue == .offTable {
-                Text(off).font(.system(size: 12)).foregroundStyle(Color(hex: "FFD18A"))
-            }
         }
     }
 
-    private func eventChip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(selected ? PairDoublesPalette.highlightText : Color.white)
-                .padding(.horizontal, 10)
-                .frame(height: 36)
-                .background(selected ? PairDoublesPalette.highlight : PairDoublesPalette.card)
-                .clipShape(Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var reasonSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(pairText("pair_foul_reasons", "Other fouls"))
-                .font(.system(size: 13))
-                .foregroundStyle(PairDoublesPalette.light)
-            reasonGroup(title: pairText("pair_reason_result", "Shot result"), ids: PairDoublesDerive.reasonGroupResult())
-            reasonGroup(title: pairText("pair_reason_action", "Shot technique"), ids: PairDoublesDerive.reasonGroupAction())
-            reasonGroup(title: pairText("pair_reason_match", "Match rules"), ids: PairDoublesDerive.reasonGroupMatch())
-        }
-    }
-
-    private func reasonGroup(title: String, ids: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 12)).foregroundStyle(PairDoublesPalette.light)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
-                ForEach(ids, id: \.self) { id in
-                    reasonChip(id: id)
+    private var lossOptions: some View {
+        HStack {
+            special(white: false, event: .pocketed)
+            special(white: false, event: .offTable)
+            if match.rules.callBlack && PoolDoubles.groupCleared(match) {
+                option(pairText("pair_wrong_pocket_hint", "Wrong pocket"), draft.wrongPocket, "pair_loss_wrong_pocket", danger: true) {
+                    draft.black = .pocketed; draft.wrongPocket = true; draft.revise()
                 }
             }
         }
     }
 
-    private func reasonChip(id: String) -> some View {
-        let selected = validReasons.contains(id)
-        let enabled = PoolDoubles.foulReasonAvailable(
-            id: id,
-            hasObjectEvent: hasObjectEvent,
-            hasBallEvent: hasBallEvent
-        )
-        return Button {
-            reasons = PoolDoubles.toggleFoulReason(reasons, id: id)
-        } label: {
-            Text(PairDoublesDerive.reasonText(id))
-                .font(.system(size: 12))
-                .foregroundStyle(selected ? Color(hex: "8DF0B4") : Color.white)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 34)
-                .background(selected ? Color(hex: "193F32") : PairDoublesPalette.card)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    private var nextBreaker: some View {
+        HStack {
+            Text(pairText("pair_next_shooter", "Next breaker")).font(.caption)
+            ForEach([firstSeat, firstSeat + 1], id: \.self) { seat in
+                option(match.rules.names[seat], choice == seat, "pair_next_\(seat)") { draft.breaker = seat }
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.4)
-        .accessibilityIdentifier("pair_reason_\(id)")
+    }
+
+    private func special(white: Bool, event: PairBallEvent) -> some View {
+        let key = (white ? "pair_cue_" : "pair_black_") + (event == .pocketed ? "pocket" : "off")
+        let selected = white ? draft.white == event : draft.black == event && !draft.wrongPocket
+        return option(pairText(key, key), selected, key, danger: !white && loss) {
+            if white { draft.white = selected ? .onTable : event }
+            else {
+                draft.black = selected ? .onTable : event
+                draft.wrongPocket = false
+                draft.breaker = -1
+            }
+            draft.revise()
+        }
+    }
+
+    private func ballGrid(wide: Bool) -> some View {
+        let layout = wide ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 6))
+        let tabs = wide ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))
+        return layout {
+            tabs {
+                option(pairText("pair_pocket_mode", "Pocket"), !offMode, "pair_pocket_mode") { offMode = false }
+                option(pairText("pair_off_mode", "Off table"), offMode, "pair_off_mode") { offMode = true }
+            }.frame(width: wide ? 54 : nil)
+            VStack(spacing: 5) {
+                ballRow(1)
+                ballRow(9)
+            }
+            VStack(spacing: 4) {
+                HStack(spacing: 4) {
+                    special(white: true, event: .pocketed)
+                    special(white: true, event: .offTable)
+                }
+                if match.opening {
+                    HStack(spacing: 4) {
+                        special(white: false, event: .pocketed)
+                        special(white: false, event: .offTable)
+                    }
+                }
+            }.frame(width: wide ? 158 : nil)
+        }
+    }
+
+    private func ballRow(_ start: Int) -> some View {
+        HStack(spacing: 2) {
+            ForEach(start..<(start + 7), id: \.self) { n in
+                let selected = draft.balls.contains(n) || draft.off.contains(n)
+                Button { draft.pick(n, offTable: offMode) } label: {
+                    ThreePoolNumberBall(value: match.potted.contains(n) ? -n : n, diameter: 34)
+                        .overlay(Circle().stroke(draft.off.contains(n) ? PairDoublesPalette.danger : PairDoublesPalette.green, lineWidth: selected ? 3 : 0))
+                        .frame(maxWidth: .infinity, minHeight: 40).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).disabled(match.potted.contains(n))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier(offMode ? "pair_off_ball_\(n)" : "pair_pick_ball_\(n)")
+            }
+        }
+    }
+
+    private var quickReasons: some View {
+        HStack(spacing: 4) {
+            ForEach(PoolDoubles.foulResultReasons, id: \.self) { id in
+                let key = id == "noContact" ? "pair_quick_no_contact" : id == "noRail" ? "pair_quick_no_rail" : "pair_wrong_first"
+                option(pairText(key, id), draft.reasons.contains(id), "pair_quick_\(id)") {
+                    draft.reasons = PoolDoubles.toggleFoulReason(draft.reasons, id: id)
+                }.disabled(!draft.allows(id)).opacity(draft.allows(id) ? 1 : 0.4)
+            }
+        }
+    }
+
+    private func footer(wide: Bool) -> some View {
+        let quick = !match.opening && !loss && !dry
+        let title = !canConfirm ? "pair_choose_loss" : losing ? "pair_confirm_loss" : "pair_confirm_foul"
+        let count = draft.reasons.filter { !quick || !PoolDoubles.foulResultReasons.contains($0) }.count
+        return VStack(spacing: 6) {
+            if quick && !wide { quickReasons }
+            HStack(spacing: 8) {
+                if quick && wide { quickReasons.frame(maxWidth: 244) }
+                if loss {
+                    option(pairText("pair_extra_balls", "Other balls"), extra, "pair_extra_balls") { extra.toggle() }
+                }
+                PairDoublesPopupButton(label: pairText("cancel", "Cancel"), id: "pair_foul_cancel", action: onCancel)
+                    .frame(maxWidth: quick && wide ? 106 : 240)
+                HStack(spacing: 0) {
+                    Button { onConfirm(draft.detail, draft.balls.sorted(), choice) } label: {
+                        Text(pairText(title, "Confirm")).font(.system(size: 15, weight: .bold))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                    }.disabled(!canConfirm).accessibilityIdentifier("pair_foul_confirm")
+                    if !loss && !dry {
+                        Divider().overlay(Color.white.opacity(0.4))
+                        Button { showReasons = true } label: {
+                            HStack(spacing: 4) {
+                                Text(pairText("pair_other_short", "Other") + (count > 0 ? " (\(count))" : ""))
+                                Image(systemName: "chevron.up")
+                            }.font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.65)
+                                .frame(width: 76, height: 44).contentShape(Rectangle())
+                        }.accessibilityLabel(pairText("pair_foul_reasons", "Other fouls"))
+                            .accessibilityValue(String(count))
+                            .accessibilityIdentifier("pair_reason_open")
+                    }
+                }
+                .buttonStyle(.plain).foregroundStyle(.white).frame(height: 46)
+                .background(losing ? Color(hex: "BF3838") : green, in: Capsule()).opacity(canConfirm ? 1 : 0.55)
+            }
+        }
     }
 }
 
@@ -492,30 +600,21 @@ struct PairDoublesTrackPickerPopup: View {
         GeometryReader { proxy in
             let short = proxy.size.height < 390
             VStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    ForEach(flipped ? [1, 0] : [0, 1], id: \.self) { side in
-                        VStack(spacing: 0) {
-                            PairPlayerStrip(match: match, side: side, shooter: PairDoublesDerive.shooter(match),
-                                waitSeat: PairDoublesDerive.waitSeat(match), batonSeat: -1, pending: false,
-                                wide: true, height: short ? 42 : 54)
-                            Text(String(match.score.indices.contains(side) ? match.score[side] : 0))
-                                .font(.system(size: 140, weight: .bold)).lineLimit(1).minimumScaleFactor(0.15)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        }
-                        .background(PairDoublesPalette.team(side))
-                    }
+                PairPickerScore(match: match, flipped: flipped, short: short)
+                BilliardsPanelContent(maxHeight: max(126, proxy.size.height - 146)) {
+                    choices
+                        .padding(.horizontal, 16)
+                        .padding(.top, 10)
                 }
-                AdaptiveSetupDialogScrollView(maxHeight: max(126, proxy.size.height - 146), bottomClearance: 0) {
-                    choices.padding(.horizontal, 16)
-                }
-                HStack(spacing: 10) {
+                BilliardsShotActionRow(weights: [1, 2, 1], spacing: 10) {
                     PairDoublesPopupButton(label: pairText("cancel", "Cancel"), id: "pair_pot_cancel", action: onCancel)
                     PairDoublesPopupButton(label: confirmTitle, primary: true, enabled: canConfirm, id: "pair_pot_confirm", action: confirm)
                     PairDoublesPopupButton(label: pairText("trio_foul", "Foul"), id: "pair_edit_foul") {
                         onFoul(detail, balls.sorted())
                     }
                 }
-                .frame(maxWidth: 510)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 12)
                 .padding(.vertical, 6)
             }
             .foregroundStyle(.white)

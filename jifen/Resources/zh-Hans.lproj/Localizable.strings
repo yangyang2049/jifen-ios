@@ -935,6 +935,34 @@
 "eight_ball_handicap_none" = "不让";
 "eight_ball_left_lets_right" = "左让右";
 "eight_ball_right_lets_left" = "右让左";
+"eight_ball_ball_handicap" = "让球";
+"eight_ball_ball_handicap_left_lets_right" = "左让右";
+"eight_ball_ball_handicap_right_lets_left" = "右让左";
+"eight_ball_ball_handicap_method" = "让球方式";
+"eight_ball_ball_handicap_method_front" = "前让";
+"eight_ball_ball_handicap_method_back" = "后让";
+"eight_ball_ball_handicap_method_front_back" = "前一后一";
+"eight_ball_ball_handicap_count" = "让球数";
+"eight_ball_ball_handicap_picker" = "谁挑球";
+"eight_ball_ball_handicap_picker_beneficiary" = "被让方（%1$@）";
+"eight_ball_ball_handicap_picker_giver" = "让球方（%1$@）";
+"eight_ball_ball_handicap_side_left" = "左方";
+"eight_ball_ball_handicap_side_right" = "右方";
+"eight_ball_ball_handicap_num_1" = "一";
+"eight_ball_ball_handicap_num_2" = "二";
+"eight_ball_ball_handicap_num_3" = "三";
+"eight_ball_ball_handicap_badge_front" = "前%1$@";
+"eight_ball_ball_handicap_badge_back" = "后%1$@";
+"eight_ball_ball_handicap_badge_front_back" = "前一后一";
+"eight_ball_ball_handicap_name" = "%1$@ 让 %2$@";
+"eight_ball_ball_handicap_detail_front" = "前%1$@ · %2$@挑";
+"eight_ball_ball_handicap_detail_back" = "后%1$@";
+"eight_ball_ball_handicap_detail_front_back" = "前一后一 · %1$@挑";
+"eight_ball_ball_handicap_preview_front_beneficiary" = "定色后，%1$@从自己的花色中挑出 %2$d 颗拿走，清完其余球再打黑八。";
+"eight_ball_ball_handicap_preview_front_giver" = "定色后，%1$@从%2$@的花色中挑出 %3$d 颗拿走，%2$@清完其余球再打黑八。";
+"eight_ball_ball_handicap_preview_back" = "%1$@的花色剩 %2$d 颗时，拿走余球，再打黑八。";
+"eight_ball_ball_handicap_preview_front_back_beneficiary" = "定色后，%1$@从自己的花色中挑出 1 颗拿走，剩最后一颗时再拿走，随后打黑八。";
+"eight_ball_ball_handicap_preview_front_back_giver" = "定色后，%1$@从%2$@的花色中挑出 1 颗拿走，剩最后一颗时再拿走，随后打黑八。";
 "uno_target_score" = "目标分";
 "uno_round_total_format" = "本局 %d 分";
 "uno_target_badge" = "目标 %d";
@@ -1126,8 +1154,8 @@
 "snooker_foul_label_5" = "蓝";
 "snooker_foul_label_6" = "粉";
 "snooker_foul_label_7" = "黑";
-"snooker_foul_switch_turn" = "换手";
-"snooker_foul_continue" = "犯规方继续";
+"snooker_foul_switch_turn" = "交换球权";
+"snooker_foul_continue" = "继续击球";
 
 /* 本地化专项补齐 */
 "aa_enter_valid_amount" = "请输入有效的金额";
@@ -1167,6 +1195,7 @@
 "schedule_notification_title" = "约球提醒";
 "snooker_current_frame_short" = "第 %d/%d 局";
 "snooker_free_ball" = "自由球";
+"snooker_foul_reds" = "红球落袋数量";
 "snooker_extra_red" = "同杆多进红球";
 "snooker_foul_button" = "犯规";
 "snooker_record_pot" = "进球";
@@ -2612,7 +2641,7 @@
 "nine_ball_handoff_summary_format" = "%1$@让杆，%2$@继续击球";
 "nine_ball_breaker_changed_format" = "本局改为%@开球";
 "nine_ball_opening_breaker_title" = "首局谁开球？";
-"nine_ball_opening_breaker_random" = "随机选一人";
+"nine_ball_opening_breaker_random" = "随机";
 "nine_ball_opening_breaker_break" = "开球";
 "nine_ball_state_changed_retry" = "对局已更新，请重新选择";
 "nine_ball_penalty_title" = "罚分";
@@ -2699,6 +2728,7 @@
 "nine_ball_point_scheme" = "分值方案";
 "nine_ball_points_break" = "分值与开球";
 "nine_ball_racks_hint" = "按总局数累计积分，非抢局制；平分则加赛。";
+"nine_ball_restore_points" = "恢复分值";
 "nine_ball_restore_preset" = "恢复预设";
 "nine_ball_rules_help" = "赛制说明";
 "nine_ball_rules_title" = "追分";
@@ -3141,7 +3171,7 @@
 "eight_ball_team1_gets" = "红方受让";
 "eight_ball_team2_gets" = "蓝方受让";
 "eight_ball_handicap_racks_format" = "受让 %d 局";
-"eight_ball_target_format" = "抢 %d";
+"eight_ball_target_format" = "先到 %d";
 "eight_ball_tap_rack" = "点击比分区记一局";
 "eight_ball_handicap_summary" = "让局 %d";
 "uno_number_points" = "数字分";
@@ -4217,7 +4247,7 @@
 "douniu_rules_wheel" = "只有进攻方可以出手：命中则留场，防守方下场、轮休首位补位；未进则与防守方交换攻防，轮休顺序不变。";
 "douniu_scoring_1_2" = "1/2 分制";
 "douniu_scoring_2_3" = "2/3 分制";
-"douniu_scoring_label" = "分制";
+"douniu_scoring_label" = "分值";
 "douniu_setup_summary_duel" = "1V1 · 先到 %1$d 分 · 每次命中 %2$@";
 "douniu_setup_summary_wheel" = "%1$d 人车轮战 · 先到 %2$d 分 · 每次命中 %3$@ · 进球留场，未进换防";
 "douniu_stat_makes" = "进球";
@@ -4276,3 +4306,7 @@
 "record_share_not_ready" = "比赛记录正在生成，请稍后重试";
 "record_share_download_hint" = "扫码下载，下次一起记分";
 "scoreboard_share_failed" = "分享失败";
+"onboarding_hint_score" = "点一下红方，试试加分";
+"onboarding_hint_swipe_undo" = "试试向左滑动撤销";
+"onboarding_hint_button" = "点击下方按钮试试计分";
+"douniu_add_fourth_player" = "添加第四人";

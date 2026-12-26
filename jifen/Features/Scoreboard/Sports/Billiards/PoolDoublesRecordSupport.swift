@@ -53,6 +53,11 @@ struct PairDoublesResumeState: Codable {
 /// 新开赛时按会员/免费次数决定逐杆记录是否生效；与九球配额相互独立。
 enum PairDoublesShotAccess {
     private static let key = "pairDoublesShotRemaining"
+    private static let enabledKey = "pairDoublesShotEnabled"
+
+    static var defaultTracking: Bool {
+        remaining() > 0 && (store.object(forKey: enabledKey) as? Bool ?? true)
+    }
     private static let freeTrials = 3
 
     /// 正式运行时为 UserDefaults.standard；UI 测试（-UITest*）下改用 AppTestRuntime 的隔离 suite，
@@ -67,6 +72,7 @@ enum PairDoublesShotAccess {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-UITestPairDoublesShotQuotaReset") {
             store.removeObject(forKey: key)
+            store.removeObject(forKey: enabledKey)
         } else if let idx = args.firstIndex(of: "-UITestPairDoublesShotQuotaSet"), idx + 1 < args.count, let n = Int(args[idx + 1]) {
             store.set(n, forKey: key)
         } else {
@@ -92,6 +98,8 @@ enum PairDoublesShotAccess {
 
     @MainActor
     static func start(trackBalls: Bool) -> Bool {
+        guard !trackBalls || canUse() else { return false }
+        store.set(trackBalls, forKey: enabledKey)
         guard trackBalls else { return false }
         if SessionStore.shared.isVIP { return true }
         let remaining = remaining()
@@ -219,20 +227,21 @@ enum PairDoublesRecordSupport {
         stateSnapshot: Data?
     ) -> (match: PairMatch, flipped: Bool)? {
         if let state = PairDoublesRulesCodec.decode(PairDoublesResumeState.self, from: stateSnapshot),
-           state.rules.names.count == 4 {
+           state.rules.names.count == 4, state.rules.target > 0,
+           (0..<4).contains(state.first), state.first == state.match.first,
+           state.rules == state.match.rules {
             let replayed = PoolDoubles.replay(rules: state.rules, first: state.first, shots: state.match.shots)
-            if replayed.shots.count == state.match.shots.count {
+            if replayed == state.match {
                 return (replayed, state.flipped)
             }
-            return (state.match, state.flipped)
         }
         guard let extraData,
               let rules = ThreePoolRulesCodec.fromExtraData(PairRules.self, extra: extraData, key: "poolDoubles"),
-              rules.names.count == 4,
+              rules.names.count == 4, rules.target > 0,
               let first = extraData["poolFirst"]?.value as? Int, (0...3).contains(first) else {
             return nil
         }
-        let shots = ThreePoolRulesCodec.fromExtraData([PairShot].self, extra: extraData, key: "poolShots") ?? []
+        guard let shots = ThreePoolRulesCodec.fromExtraData([PairShot].self, extra: extraData, key: "poolShots") else { return nil }
         let match = PoolDoubles.replay(rules: rules, first: first, shots: shots)
         let valid = match.shots.count == shots.count && zip(match.shots, shots).allSatisfy {
             $0.seat == $1.seat && $0.rack == $1.rack && $0.stroke == $1.stroke
@@ -254,7 +263,7 @@ enum PairDoublesRecordSupport {
     @MainActor
     static func prepareNewRules(_ rules: PairRules) -> PairRules {
         var next = rules
-        next.trackBalls = rules.trackBalls && PairDoublesShotAccess.start(trackBalls: true)
+        next.trackBalls = PairDoublesShotAccess.start(trackBalls: rules.trackBalls)
         return next
     }
 
@@ -291,13 +300,11 @@ enum PairDoublesRecordSupport {
         draft.voiceNote = finished.voiceNote
         draft.syncMetadata = finished.syncMetadata
         do {
-            try ScoreboardLifecyclePersistence.save(draft, finished: false)
+            try ScoreboardLifecyclePersistence.reopen(draft, replacing: finished)
         } catch {
             ScoreboardPersistenceFailureReporter.report(error, context: "Failed to reopen pair doubles draft \(recordID)")
             return nil
         }
-        _ = manager.deleteRecord(recordID)
-        ScoreboardRecordsViewModel.shared.refreshRecords()
         return before
     }
 

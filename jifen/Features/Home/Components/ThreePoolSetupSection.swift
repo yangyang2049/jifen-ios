@@ -23,43 +23,36 @@ struct ThreePoolSetupSection: View {
             if mode == "rotation" { rotationRulesSection }
             else if mode == "three" { threeRulesSection }
         }
-        .sheet(isPresented: Binding(
-            get: { activeNameIndex != nil },
-            set: { if !$0 { activeNameIndex = nil } }
-        )) {
-            if let index = activeNameIndex {
-                CommonNameSelectorDialog(nameType: .player) { name in
-                    if index >= 100 {
-                        doublesNameBinding(index - 100).wrappedValue = name
-                    } else {
-                        threePoolNameBinding(index).wrappedValue = name
-                    }
-                    activeNameIndex = nil
-                }
-            }
+        .playerNamePicker(index: $activeNameIndex) { index in
+            index >= 100 ? doublesNameBinding(index - 100) : threePoolNameBinding(index)
         }
     }
 
     // MARK: - 玩法模式
 
     private var modeSegment: some View {
-        segmentedControl([
-            ("race", NSLocalizedString("eight_ball_mode_race", value: "抢局", comment: "Eight-ball race label")),
-            ("three", NSLocalizedString("trio_mode_title", value: "三人", comment: "Three-player pool mode label")),
-            ("doubles", NSLocalizedString("pair_title", value: "2V2", comment: "Doubles mode label"))
-        ], selected: inThree ? "three" : mode, primary: true) { value in
-            if inThree { lastThreeMode = mode }
-            draft.setBilliardsMode(value == "three" ? lastThreeMode : value)
+        Picker(selection: Binding<String>(
+            get: { inThree ? "three" : mode },
+            set: { value in
+                if inThree { lastThreeMode = mode }
+                draft.setBilliardsMode(value == "three" ? lastThreeMode : value)
+            }
+        )) {
+            Text(NSLocalizedString("eight_ball_mode_race", value: "抢局", comment: "Eight-ball race label")).tag("race")
+            Text(NSLocalizedString("trio_mode_title", value: "三人", comment: "Three-player pool mode label")).tag("three")
+            Text(NSLocalizedString("pair_title", value: "2V2", comment: "Doubles mode label")).tag("doubles")
+        } label: {
+            EmptyView()
         }
+        .pickerStyle(.segmented)
     }
 
     private func segmentedControl(
         _ options: [(id: String, title: String)],
         selected: String,
-        primary: Bool = false,
         onSelect: @escaping (String) -> Void
     ) -> some View {
-        HStack(spacing: primary ? 0 : 8) {
+        HStack(spacing: 8) {
             ForEach(options, id: \.id) { option in
                 let isSelected = option.id == selected
                 Button {
@@ -73,15 +66,13 @@ struct ThreePoolSetupSection: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 40)
                         .background(isSelected ? Theme.primary : Theme.dialogControlBackground)
-                        .clipShape(RoundedRectangle(cornerRadius: primary ? 20 : 10))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .padding(primary ? 4 : 0)
-        .background(primary ? Theme.dialogControlBackground : Color.clear, in: Capsule())
     }
 
     /// 三人特色下的计分族切换：分组五球 / 花色计分。
@@ -149,7 +140,7 @@ struct ThreePoolSetupSection: View {
                         pairRuleOption(visit: false)
                         pairRuleOption(visit: true)
                     }
-                    .padding(8)
+                    .padding(Theme.sm)
                 }
                 .frame(width: 280, height: 206)
                 .presentationCompactAdaptation(.popover)
@@ -236,7 +227,7 @@ struct ThreePoolSetupSection: View {
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
+            .padding(Theme.spacing)
             .background(selected ? Theme.primary : Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
@@ -693,7 +684,7 @@ struct PairTrackingSetupRow: View {
                 }
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Theme.spacing)
         .padding(.top, 7).padding(.bottom, 10)
         .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 16))
         .onAppear { if !doublesTrackAvailable { draft.pairTrackBalls = false } }

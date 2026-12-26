@@ -156,7 +156,7 @@ struct DouniuRecordOverviewSection: View {
                     .foregroundStyle(Color.white.opacity(0.82))
             }
         }
-        .padding(12)
+        .padding(Theme.spacing)
         .frame(minWidth: 112, maxWidth: expands ? .infinity : 180, alignment: .leading)
         .background(color.opacity(0.92))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -183,6 +183,11 @@ struct DouniuRecordOverviewSection: View {
             format: NSLocalizedString("douniu_target_capsule", value: "先到 %d 分", comment: "Douniu target capsule"),
             model.config.target
         )
+        if forShare {
+            let suffix = model.config.mode == .wheel
+                ? " · " + NSLocalizedString("douniu_rule_wheel_suffix", value: "进球留场", comment: "Douniu wheel rule suffix") : ""
+            return "\(target) · \(scoring)\(suffix)"
+        }
         if model.config.mode == .wheel {
             let base = String(
                 format: NSLocalizedString("douniu_record_title_wheel", value: "斗牛 · %d 人车轮战", comment: "Douniu wheel record title"),
@@ -385,7 +390,7 @@ struct DouniuRecordDetailSection: View {
             Circle()
                 .fill(color)
                 .frame(width: 9, height: 9)
-                .padding(.top, 4)
+                .padding(.top, Theme.xs)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(title)

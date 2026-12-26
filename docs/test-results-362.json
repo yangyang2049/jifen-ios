@@ -1,0 +1,587 @@
+{
+  "schema": 1,
+  "product": "jifen-ios",
+  "generatedAt": "2026-12-24T08:22:21Z",
+  "version": {
+    "name": "全能计分器 iOS",
+    "marketingVersion": "3.6.2",
+    "build": "362"
+  },
+  "revision": {
+    "head": "9f7af3a0e",
+    "headFull": "9f7af3a0eb88d7d7e4fd558b0fa7bdf368c077d2",
+    "dirty": true,
+    "dirtyFiles": 311,
+    "fingerprint": "25de18ada6cdaa0c"
+  },
+  "device": {
+    "udid": "D249CFF9-CE64-4C32-BE37-08F7FAA68BBF",
+    "name": "iOS 361 Integration",
+    "os": "iOS 27-2",
+    "model": "iPhone Simulator",
+    "kind": "simulator"
+  },
+  "plan": "acceptance",
+  "selectedSteps": [
+    "core",
+    "build",
+    "unit_critical",
+    "unit_extended",
+    "integration_local",
+    "ui_smoke",
+    "ui_language_orientation",
+    "ui_minor_sports"
+  ],
+  "jobs": 2,
+  "rerunOf": "docs/test-results-362.json",
+  "batch": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T081804465854Z-ios-acceptance",
+  "summary": {
+    "planned": 8,
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "notRun": 0,
+    "reused": 0,
+    "totalDurationSeconds": 814.446,
+    "gatePassed": true,
+    "durationSeconds": 256.882
+  },
+  "steps": [
+    {
+      "id": "core",
+      "layer": "L1/L2/L6",
+      "description": "JifenCore 全量单测（含 rally-v1 550 条、随机压力、撤销/恢复、结束保护、放弃）",
+      "kind": "swift-test",
+      "status": "passed",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": 0,
+      "durationSeconds": 8.236,
+      "counts": {
+        "planned": 549,
+        "passed": 549,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 549
+      },
+      "command": [
+        "swift",
+        "test",
+        "--package-path",
+        "Packages/JifenCore"
+      ],
+      "log": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/core.log",
+      "report": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/core.log",
+      "gate": {
+        "ok": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "build",
+      "layer": "L3",
+      "description": "jifen 主 App 模拟器构建",
+      "kind": "xcodebuild-build",
+      "status": "passed",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": 0,
+      "durationSeconds": 21.85,
+      "counts": {
+        "planned": 1,
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 1
+      },
+      "command": [
+        "xcodebuild",
+        "-project",
+        "jifen.xcodeproj",
+        "-scheme",
+        "jifen",
+        "-destination",
+        "platform=iOS Simulator,id=D249CFF9-CE64-4C32-BE37-08F7FAA68BBF",
+        "-derivedDataPath",
+        "/Users/yangyang/Library/Developer/Xcode/DerivedData/jifen-egwftqixeblfcjgeickwopmwemnl",
+        "build"
+      ],
+      "log": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/build.log",
+      "report": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/build.log",
+      "gate": {
+        "ok": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "unit_critical",
+      "layer": "L2/L5",
+      "description": "关键 App 单测：Rally 会话、CoScoring 协议/日志、本地双设备房间",
+      "kind": "xcodebuild-test",
+      "status": "passed",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": 0,
+      "durationSeconds": 42.795,
+      "counts": {
+        "planned": 117,
+        "passed": 117,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 117
+      },
+      "command": [
+        "xcodebuild",
+        "-project",
+        "jifen.xcodeproj",
+        "-scheme",
+        "jifen",
+        "-destination",
+        "platform=iOS Simulator,id=D249CFF9-CE64-4C32-BE37-08F7FAA68BBF",
+        "-derivedDataPath",
+        "/Users/yangyang/Library/Developer/Xcode/DerivedData/jifen-egwftqixeblfcjgeickwopmwemnl",
+        "-parallel-testing-enabled",
+        "NO",
+        "-only-testing:jifenTests/LocalDualDeviceRoomTests",
+        "-only-testing:jifenTests/RallySessionStoreTests",
+        "-only-testing:jifenTests/CoScoringProtocolTests",
+        "-only-testing:jifenTests/CoScoringPendingJournalTests",
+        "-only-testing:jifenTests/CoScoringS1ProtocolTests",
+        "-resultBundlePath",
+        "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/unit_critical.xcresult",
+        "test"
+      ],
+      "log": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/unit_critical.log",
+      "report": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/unit_critical.xcresult",
+      "gate": {
+        "ok": true,
+        "reasons": []
+      },
+      "expectedTests": [
+        "LocalDualDeviceRoomTests/testTwoIndependentDevicesJoinScoreAuthorizeRevokeAndFinish()",
+        "LocalDualDeviceRoomTests/testPingPongDeuceWinnerAndOutOfOrderCommitAreCorrectAcrossTwoDevices()",
+        "LocalDualDeviceRoomTests/testLocalRoomPingPongDoublesRotatesServerAndSurvivesRestart()"
+      ]
+    },
+    {
+      "id": "unit_extended",
+      "layer": "L3/L5",
+      "description": "扩展集成单测：升级迁移/恢复、记录分享、手表交接、会员权益与广告门控、API 会话隔离",
+      "kind": "xcodebuild-test",
+      "status": "passed",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": 0,
+      "durationSeconds": 78.558,
+      "counts": {
+        "planned": 302,
+        "passed": 302,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 302
+      },
+      "command": [
+        "xcodebuild",
+        "-project",
+        "jifen.xcodeproj",
+        "-scheme",
+        "jifen",
+        "-destination",
+        "platform=iOS Simulator,id=D249CFF9-CE64-4C32-BE37-08F7FAA68BBF",
+        "-derivedDataPath",
+        "/Users/yangyang/Library/Developer/Xcode/DerivedData/jifen-egwftqixeblfcjgeickwopmwemnl",
+        "-parallel-testing-enabled",
+        "NO",
+        "-only-testing:jifenTests/ResumeSessionLifecycleTests",
+        "-only-testing:jifenTests/ScoreboardRecordV4Tests",
+        "-only-testing:jifenTests/LocalizationIntegrityTests",
+        "-only-testing:jifenTests/RecordShareTests",
+        "-only-testing:jifenTests/PhoneWatchLinkServiceTests",
+        "-only-testing:jifenTests/AccountDeletionRenewalTests",
+        "-only-testing:jifenTests/APIClientSessionIsolationTests",
+        "-only-testing:jifenTests/GuestMembershipEntitlementTests",
+        "-only-testing:jifenTests/WeekendMembershipTests",
+        "-resultBundlePath",
+        "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/unit_extended.xcresult",
+        "test"
+      ],
+      "log": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/unit_extended.log",
+      "report": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/unit_extended.xcresult",
+      "gate": {
+        "ok": true,
+        "reasons": []
+      },
+      "expectedTests": []
+    },
+    {
+      "id": "ui_language_orientation",
+      "layer": "L3/L4",
+      "description": "语言与横屏 UI：繁中烟测、横屏小组总览与二维码",
+      "kind": "xcodebuild-test",
+      "status": "passed",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": 0,
+      "durationSeconds": 99.531,
+      "counts": {
+        "planned": 4,
+        "passed": 4,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 4
+      },
+      "command": [
+        "xcodebuild",
+        "-project",
+        "jifen.xcodeproj",
+        "-scheme",
+        "jifen",
+        "-destination",
+        "platform=iOS Simulator,id=D249CFF9-CE64-4C32-BE37-08F7FAA68BBF",
+        "-derivedDataPath",
+        "/Users/yangyang/Library/Developer/Xcode/DerivedData/jifen-egwftqixeblfcjgeickwopmwemnl",
+        "-parallel-testing-enabled",
+        "NO",
+        "-only-testing:jifenUITests/ZhHantSmokeUITests",
+        "-only-testing:jifenUITests/GroupRedesignUITests/testLandscapeOverviewAndQR",
+        "-resultBundlePath",
+        "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T081804465854Z-ios-acceptance/ui_language_orientation.xcresult",
+        "test"
+      ],
+      "log": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T081804465854Z-ios-acceptance/ui_language_orientation.log",
+      "report": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T081804465854Z-ios-acceptance/ui_language_orientation.xcresult",
+      "gate": {
+        "ok": true,
+        "reasons": []
+      },
+      "expectedTests": [
+        "ZhHantSmokeUITests/testTabBarRendersTraditionalWithoutSimplifiedLeak()",
+        "GroupRedesignUITests/testLandscapeOverviewAndQR()"
+      ]
+    },
+    {
+      "id": "integration_local",
+      "layer": "L5",
+      "description": "独立双设备本地房间（XCTest，无云/无账号）",
+      "kind": "xcodebuild-test",
+      "status": "passed",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": 0,
+      "durationSeconds": 67.326,
+      "counts": {
+        "planned": 3,
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 3
+      },
+      "command": [
+        "xcodebuild",
+        "-project",
+        "jifen.xcodeproj",
+        "-scheme",
+        "jifen",
+        "-destination",
+        "platform=iOS Simulator,id=D249CFF9-CE64-4C32-BE37-08F7FAA68BBF",
+        "-derivedDataPath",
+        "/Users/yangyang/Library/Developer/Xcode/DerivedData/jifen-egwftqixeblfcjgeickwopmwemnl",
+        "-parallel-testing-enabled",
+        "NO",
+        "-only-testing:jifenTests/LocalDualDeviceRoomTests",
+        "-resultBundlePath",
+        "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/integration_local.xcresult",
+        "test"
+      ],
+      "log": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/integration_local.log",
+      "report": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/integration_local.xcresult",
+      "gate": {
+        "ok": true,
+        "reasons": []
+      },
+      "expectedTests": [
+        "LocalDualDeviceRoomTests/testTwoIndependentDevicesJoinScoreAuthorizeRevokeAndFinish()",
+        "LocalDualDeviceRoomTests/testPingPongDeuceWinnerAndOutOfOrderCommitAreCorrectAcrossTwoDevices()",
+        "LocalDualDeviceRoomTests/testLocalRoomPingPongDoublesRotatesServerAndSurvivesRestart()"
+      ]
+    },
+    {
+      "id": "ui_smoke",
+      "layer": "L3/L4",
+      "description": "记录分享 UI 流程（2 条 RecordShareFlowUITests）",
+      "kind": "xcodebuild-test",
+      "status": "passed",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": 0,
+      "durationSeconds": 256.88,
+      "counts": {
+        "planned": 2,
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 2
+      },
+      "command": [
+        "xcodebuild",
+        "-project",
+        "jifen.xcodeproj",
+        "-scheme",
+        "jifen",
+        "-destination",
+        "platform=iOS Simulator,id=D249CFF9-CE64-4C32-BE37-08F7FAA68BBF",
+        "-derivedDataPath",
+        "/Users/yangyang/Library/Developer/Xcode/DerivedData/jifen-egwftqixeblfcjgeickwopmwemnl",
+        "-parallel-testing-enabled",
+        "NO",
+        "-only-testing:jifenUITests/RecordShareFlowUITests",
+        "-resultBundlePath",
+        "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T081804465854Z-ios-acceptance/ui_smoke.xcresult",
+        "test"
+      ],
+      "log": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T081804465854Z-ios-acceptance/ui_smoke.log",
+      "report": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T081804465854Z-ios-acceptance/ui_smoke.xcresult",
+      "gate": {
+        "ok": true,
+        "reasons": []
+      },
+      "expectedTests": [
+        "RecordShareFlowUITests/testPingPongNaturalFinishHighlightsShareAndSurvivesRoundTrips()",
+        "RecordShareFlowUITests/testRecordDetailShareCardPresentsSystemSheetAndKeepsPage()"
+      ]
+    },
+    {
+      "id": "ui_minor_sports",
+      "layer": "L3/L4",
+      "description": "缺口项目 UI 冒烟：斗牛、网球双打、羽毛球双打、桌上足球双打目录→设置→计分板",
+      "kind": "xcodebuild-test",
+      "status": "passed",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": 0,
+      "durationSeconds": 239.27,
+      "counts": {
+        "planned": 1,
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 1
+      },
+      "command": [
+        "xcodebuild",
+        "-project",
+        "jifen.xcodeproj",
+        "-scheme",
+        "jifen",
+        "-destination",
+        "platform=iOS Simulator,id=D249CFF9-CE64-4C32-BE37-08F7FAA68BBF",
+        "-derivedDataPath",
+        "/Users/yangyang/Library/Developer/Xcode/DerivedData/jifen-egwftqixeblfcjgeickwopmwemnl",
+        "-parallel-testing-enabled",
+        "NO",
+        "-only-testing:jifenUITests/MinorSportsFlowUITests",
+        "-resultBundlePath",
+        "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/ui_minor_sports.xcresult",
+        "test"
+      ],
+      "log": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/ui_minor_sports.log",
+      "report": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/ui_minor_sports.xcresult",
+      "gate": {
+        "ok": true,
+        "reasons": []
+      },
+      "expectedTests": [
+        "MinorSportsFlowUITests/testMissingProjectsOpenSetupAndScoreboard()"
+      ]
+    },
+    {
+      "id": "unit_app",
+      "layer": "L1-L3/L6",
+      "description": "jifenTests 全量单测",
+      "kind": "xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "ui_full",
+      "layer": "L3/L4",
+      "description": "默认方案全部非跳过 UI 测试（MainFlow 等）",
+      "kind": "xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "visual_smoke",
+      "layer": "L4",
+      "description": "VisualAudit 截图巡检抽检（乒乓球终局保持/下一局），同场景结果缓存复用",
+      "kind": "xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "visual_full",
+      "layer": "L4",
+      "description": "VisualAudit 全量截图巡检",
+      "kind": "xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": false,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    },
+    {
+      "id": "ui_room_external",
+      "layer": "L5",
+      "description": "真实后端 + 账号的双机 CoScoring UI 套件（隔离房间环境）",
+      "kind": "external-xcodebuild-test",
+      "status": "not_run",
+      "required": true,
+      "external": true,
+      "reused": false,
+      "exitCode": null,
+      "durationSeconds": 0.0,
+      "counts": {
+        "planned": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "executed": 0
+      },
+      "command": [],
+      "log": null,
+      "report": null,
+      "gate": {
+        "ok": false,
+        "reasons": [
+          "not_in_plan"
+        ]
+      }
+    }
+  ],
+  "gaps": [
+    {
+      "id": "ui_room_external",
+      "status": "not_run",
+      "reason": "需要隔离后端的 E2E_BASE_URL 与双账号；当前无隔离房间服务"
+    },
+    {
+      "id": "real_device_watch_handoff",
+      "status": "not_run",
+      "reason": "iPhone SE 2 真机已完成构建/覆盖安装（保留数据）/启动首页，未在真机自动导航或跑测试；未连接 Apple Watch；模拟器结果不冒充真机"
+    },
+    {
+      "id": "collab_cast_member_ads",
+      "status": "not_run",
+      "reason": "投屏/手表/会员广告需隔离账号与后端正向数据；本轮以本地房间与单测覆盖为主"
+    }
+  ],
+  "artifacts": {
+    "batch": "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3",
+    "logs": [
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/core.log",
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/build.log",
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/unit_critical.log",
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/unit_extended.log",
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/ui_language_orientation.log",
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/integration_local.log",
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/ui_smoke.log",
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/ui_minor_sports.log"
+    ],
+    "reports": [
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/core.log",
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/build.log",
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/unit_critical.xcresult",
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/unit_extended.xcresult",
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/ui_language_orientation.xcresult",
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/integration_local.xcresult",
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/ui_smoke.xcresult",
+      "/Users/yangyang/Library/Developer/jifen-ios-test-artifacts/runs/20261224T080732473117Z-ios-362-acceptance-r3/ui_minor_sports.xcresult"
+    ],
+    "retention": "位于仓库外 ~/Library/Developer/jifen-ios-test-artifacts/runs/，按 AGENTS.md 14 天保留；报告引用路径随批次过期。"
+  }
+}

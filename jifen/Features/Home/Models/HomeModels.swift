@@ -269,6 +269,8 @@ struct SportsSetupResult: Codable, Hashable {
     var maxRounds: Int? = nil
     var eightBallHandicapRacks: Int? = nil
     var eightBallHandicapBeneficiary: String? = nil // "team1", "team2", or "none"
+    /// 黑八双人抢局「让球」独立配置；仅本机普通黑八 + 抢局生效，其余模式为 nil。
+    var eightBallBallHandicap: EightBallBallHandicap? = nil
     /// 黑八玩法：nil/"race" 为双人抢局，rotation 为三人车轮战，three 为三人黑八，doubles 为黑八 2V2。
     var billiardsMode: String? = nil
     /// 黑八 2V2 双打规则（仅 billiardsMode == "doubles" 时有值）。
@@ -349,7 +351,7 @@ enum ScoreboardMatchTitlePolicy {
 /// payload for existing records and navigation state.
 enum BilliardsSetupConfiguration: Codable, Equatable {
     case billiards
-    case eightBall(targetRacks: Int, handicapRacks: Int, beneficiary: MatchSide?)
+    case eightBall(targetRacks: Int, handicapRacks: Int, beneficiary: MatchSide?, ballHandicap: EightBallBallHandicap?)
     case nineBall(playerNames: [String], points: NineBallChaseConfig)
     case snooker(maxFrames: Int, firstBreaker: MatchSide)
 }
@@ -367,7 +369,8 @@ extension SportsSetupResult {
             return .eightBall(
                 targetRacks: target,
                 handicapRacks: beneficiary == nil ? 0 : handicap,
-                beneficiary: beneficiary
+                beneficiary: beneficiary,
+                ballHandicap: eightBallBallHandicap
             )
         case .nineBall:
             let candidates = playerNames ?? [team1Name, team2Name, team3Name, team4Name].compactMap { $0 }

@@ -101,7 +101,6 @@ struct ScoreboardRecordDetailPage: View {
             }
         }
         .background(Theme.backgroundColor)
-        .navigationTitle(canAccessRecord ? record?.gameType.recordDetailTitle ?? GameType.defaultRecordDetailTitle : GameType.defaultRecordDetailTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {

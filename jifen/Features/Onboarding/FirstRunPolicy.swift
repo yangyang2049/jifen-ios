@@ -24,7 +24,22 @@ enum FirstRunPolicy {
     }
 
     static var catalog: [GameType] {
-        GameCatalog.newGameDialogGameTypes
+        orderedGames(GameCatalog.newGameDialogGameTypes, localization: Bundle.main.preferredLocalizations.first ?? "en")
+    }
+
+    static func orderedGames(_ available: [GameType], localization: String) -> [GameType] {
+        let visible = available.filter { $0 != .basketballTraining }
+        guard Locale(identifier: localization).language.languageCode?.identifier == "zh" else { return visible }
+        let featured: [GameType] = [
+            .pingpong, .badminton, .basketball,
+            .tennis, .pickleball, .football,
+            .volleyball, .eightBall, .nineBall, .billiards
+        ]
+        let later: [GameType] = [.shuttlecock, .squash, .softTennis, .padel]
+        var ordered = featured.filter(visible.contains) + visible.filter { !featured.contains($0) && !later.contains($0) }
+        let insertion = ordered.firstIndex(of: .multiScoreboard).map { $0 + 1 } ?? ordered.endIndex
+        ordered.insert(contentsOf: later.filter(visible.contains), at: insertion)
+        return ordered
     }
 
     static func slots(for selected: [GameType], base: QuickStartConfig) -> [GameType] {

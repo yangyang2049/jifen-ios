@@ -44,6 +44,23 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(restart.basketballOvertimeSeconds, 180)
     }
 
+    func testNineBallPointResetDoesNotChangeBreakRulesOrTracking() {
+        let family = NineBallSetupFamily.tournament
+        var config = family.preset()
+        config.totalRacks = 17
+        config.breakRule = .alternate
+        let original = config
+        config.bigGold += 1
+        config.thirdFoul += 2
+        XCTAssertEqual(family.restoringPreset(config), original)
+        var folk = NineBallSetupFamily.folk.preset()
+        folk.shotBallCount = 9
+        folk.ballInHand = 17
+        let reset = NineBallSetupFamily.folk.restoringPreset(folk)
+        XCTAssertEqual(reset.shotBallCount, 9)
+        XCTAssertEqual(reset.ballInHand, 17)
+    }
+
     func testNineBallTournamentSetupRoundTripKeepsRulesAndForcesSingles() throws {
         let original = SportsSetupResult(team1Name: "A", team2Name: "B", nineBallSmallGold: 9,
             nineBallBreakerPlayer: 1, nineBallRuleFamily: "tournament", nineBallPointScheme: "14710",

@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "Připomenutí zápasu";
 "snooker_current_frame_short" = "Frame %d/%d";
 "snooker_free_ball" = "Volná koule";
+"snooker_foul_reds" = "Potopené červené koule";
 "snooker_extra_red" = "Další červená ve stejném úderu";
 "snooker_foul_button" = "Faul";
 "snooker_record_pot" = "Potopení koule";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "Obnovit body";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "Bodová honička";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "Záznam zápasu se vytváří. Zkuste to za chvíli znovu.";
 "record_share_download_hint" = "Stáhněte naskenováním";
 "scoreboard_share_failed" = "Sdílení se nezdařilo. Zkuste to znovu.";
+"onboarding_hint_score" = "Klepnutím na červenou stranu přidáte bod";
+"onboarding_hint_swipe_undo" = "Přejetím doleva vrátíte akci";
+"onboarding_hint_button" = "Bod přidáte tlačítkem dole";
+"douniu_add_fourth_player" = "Přidat 4. hráče";

@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "Matchpåminnelse";
 "snooker_current_frame_short" = "Frame %d/%d";
 "snooker_free_ball" = "Fri boll";
+"snooker_foul_reds" = "Sänkta röda bollar";
 "snooker_extra_red" = "Extra röd i samma stöt";
 "snooker_foul_button" = "Fel";
 "snooker_record_pot" = "Potta";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "Återställ poäng";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "Poängjakt";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "Matchprotokollet skapas. Försök igen om en stund.";
 "record_share_download_hint" = "Skanna för att ladda ned";
 "scoreboard_share_failed" = "Delningen misslyckades. Försök igen.";
+"onboarding_hint_score" = "Tryck på den röda sidan för att få poäng";
+"onboarding_hint_swipe_undo" = "Svep åt vänster för att ångra";
+"onboarding_hint_button" = "Tryck på en knapp nedan för att få poäng";
+"douniu_add_fourth_player" = "Lägg till spelare 4";

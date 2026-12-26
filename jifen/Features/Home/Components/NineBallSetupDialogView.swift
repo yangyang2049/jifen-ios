@@ -185,15 +185,19 @@ struct NineBallSetupDialogView: View {
         groupSelection == nil ? NineBallSetupFamily.allCases : [.folk, .tournament]
     }
     private var modified: Bool {
-        config != family.preset(scheme: config.pointScheme)
-            || (choosesBreakerInSetup && breaker.wrappedValue != 0) || !inputsValid
+        config != family.restoringPreset(config)
+            || (family == .folk && choosesBreakerInSetup && breaker.wrappedValue != 0)
+            || !pointInputsValid
     }
     private var canStart: Bool { inputsValid && groupSelection?.ready(Array(0..<count)) != false }
-    private var inputsValid: Bool {
+    private var pointInputsValid: Bool {
         fields.allSatisfy { field in
             let value = pointDrafts[draftKey(field)] ?? String(config[keyPath: field.keyPath])
             return Int(value).map { (1...99).contains($0) } ?? false
-        } && (family != .tournament || !customRacksActive || Int(customRacksText).map { (1...99).contains($0) } ?? false)
+        }
+    }
+    private var inputsValid: Bool {
+        pointInputsValid && (family != .tournament || !customRacksActive || Int(customRacksText).map { (1...99).contains($0) } ?? false)
     }
     private func draftKey(_ field: NineBallPointField) -> String { family.rawValue + field.rawValue }
     var body: some View {
@@ -303,7 +307,8 @@ struct NineBallSetupDialogView: View {
                                 .font(.system(size: 14)).foregroundStyle(Theme.textPrimary)
                             Spacer(minLength: 4)
                             if modified {
-                                Button(nineBallText("nine_ball_restore_preset", "Restore preset"), action: restore)
+                                Button(family == .tournament ? nineBallText("nine_ball_restore_points", "Reset points")
+                                       : nineBallText("nine_ball_restore_preset", "Restore preset"), action: restore)
                                     .font(.system(size: 11)).foregroundStyle(Theme.accentForeground)
                                     .accessibilityIdentifier("nine_ball_restore_preset")
                             }
@@ -807,13 +812,9 @@ struct NineBallSetupDialogView: View {
     private func restore() {
         numericRevision += 1
         focusedInput = nil
-        configBinding.wrappedValue = family.preset(scheme: config.pointScheme)
+        configBinding.wrappedValue = family.restoringPreset(config)
         pointDrafts = pointDrafts.filter { !$0.key.hasPrefix(family.rawValue) }
-        breaker.wrappedValue = 0
-        if family == .tournament {
-            customRacksActive = false
-            customRacksText = ""
-        }
+        if family == .folk { breaker.wrappedValue = 0 }
         error = ""
     }
     private func playerLabel(_ index: Int) -> String {

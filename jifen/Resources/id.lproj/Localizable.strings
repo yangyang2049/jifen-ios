@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "Pengingat Pertandingan";
 "snooker_current_frame_short" = "Frame %d/%d";
 "snooker_free_ball" = "Bola bebas";
+"snooker_foul_reds" = "Bola merah masuk";
 "snooker_extra_red" = "Merah tambahan dalam satu pukulan";
 "snooker_foul_button" = "Pelanggaran";
 "snooker_record_pot" = "Bola Masuk";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "Atur ulang poin";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "Kejar poin";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "Catatan pertandingan sedang dibuat. Coba lagi sebentar lagi.";
 "record_share_download_hint" = "Pindai untuk mengunduh";
 "scoreboard_share_failed" = "Gagal membagikan. Coba lagi.";
+"onboarding_hint_score" = "Ketuk sisi merah untuk menambah skor";
+"onboarding_hint_swipe_undo" = "Geser ke kiri untuk membatalkan";
+"onboarding_hint_button" = "Ketuk tombol di bawah untuk menambah skor";
+"douniu_add_fourth_player" = "Tambah pemain ke-4";

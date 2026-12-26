@@ -720,7 +720,7 @@ final class ScoreboardCatalogTests: XCTestCase {
     func testVisibleCatalogMatchesReferenceOrder() {
         XCTAssertEqual(GameCatalog.scoreboardItems.map(\.gameType), [
             .badminton, .tennis, .pingpong, .pickleball, .shuttlecock, .squash, .softTennis, .padel,
-            .football, .football5v5, .footballShootingTraining, .basketball, .threeBasketball, .basketballTraining, .douniu,
+            .football, .football5v5, .footballShootingTraining, .basketball, .threeBasketball, .douniu, .basketballTraining,
             .volleyball, .beachVolleyball, .airVolleyball, .archery, .boxing,
             .billiards, .eightBall, .nineBall, .snooker,
             .doudizhu, .guandan, .shengji, .uno,
@@ -775,7 +775,7 @@ final class ScoreboardCatalogTests: XCTestCase {
         )
         XCTAssertEqual(
             GameCatalog.scoreTabItems(in: .basketball, localization: "en").map(\.gameType),
-            [.basketball, .threeBasketball, .basketballTraining, .douniu]
+            [.basketball, .threeBasketball, .douniu, .basketballTraining]
         )
         XCTAssertEqual(
             GameCatalog.scoreTabItems(in: .volleyball, localization: "en").map(\.gameType),
@@ -2103,12 +2103,13 @@ final class ScoreboardCatalogTests: XCTestCase {
             eightBallHandicapRacks: 9,
             eightBallHandicapBeneficiary: "team2"
         )
-        guard case let .eightBall(target, handicap, beneficiary) = eight.billiardsConfiguration(for: .eightBall) else {
+        guard case let .eightBall(target, handicap, beneficiary, ballHandicap) = eight.billiardsConfiguration(for: .eightBall) else {
             return XCTFail("missing eight-ball projection")
         }
         XCTAssertEqual(target, 5)
         XCTAssertEqual(handicap, 4)
         XCTAssertEqual(beneficiary, .right)
+        XCTAssertNil(ballHandicap)
 
         let nine = SportsSetupResult(
             team1Name: "A", team2Name: "B", team3Name: "C",
@@ -2626,28 +2627,22 @@ final class ScoreboardCatalogTests: XCTestCase {
         XCTAssertEqual(manager.getNames(type: .player), [])
     }
 
-    func testRecordDetailTitlesFollowGameCategory() {
-        let matchTitle = jifen.GameType.defaultRecordDetailTitle
-        XCTAssertEqual(matchTitle, NSLocalizedString("match_detail", value: "比赛详情", comment: ""))
-
-        let cardTitle = NSLocalizedString("card_round_detail", value: "牌局详情", comment: "")
-        for gameType in [jifen.GameType.doudizhu, .guandan, .shengji, .uno] {
-            XCTAssertEqual(gameType.recordDetailTitle, cardTitle, "\(gameType) belongs to the card section")
-            XCTAssertNotEqual(gameType.recordDetailTitle, matchTitle)
-        }
-
-        XCTAssertEqual(
-            jifen.GameType.basketballTraining.recordDetailTitle,
-            NSLocalizedString("training_detail", value: "训练详情", comment: "")
-        )
-
-        // 台球与棋类按产品口径保持「比赛详情」。
-        for gameType in [
-            jifen.GameType.billiards, .snooker, .eightBall, .nineBall,
-            .go, .xiangqi, .chess, .checkers,
+    func testRecordDetailAndShareCardsShowProjectName() {
+        let projects: [jifen.GameType] = [
+            .doudizhu, .guandan, .shengji, .uno, .basketballTraining, .footballShootingTraining,
+            .billiards, .snooker, .eightBall, .nineBall, .go, .xiangqi, .chess, .checkers,
             .basketball, .tennis, .boxing, .multiScoreboard, .simpleScore
-        ] {
-            XCTAssertEqual(gameType.recordDetailTitle, matchTitle, "\(gameType) keeps the match wording")
+        ]
+        for gameType in projects {
+            let record = ScoreboardRecord(
+                id: gameType.rawValue, gameType: gameType, startTime: Date(),
+                team1Name: "A", team2Name: "B", team1FinalScore: 1, team2FinalScore: 0,
+                totalScoreChanges: 1
+            )
+            for forShare in [false, true] {
+                let card = RecordOverviewContentView(record: record, forShare: forShare)
+                XCTAssertEqual(card.overviewTitle, gameType.displayName, "\(gameType), forShare=\(forShare)")
+            }
         }
     }
 

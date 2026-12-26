@@ -66,6 +66,22 @@ final class NativeCueRoomTests: XCTestCase {
         XCTAssertEqual(session["state"]?["sidesSwapped"]?.boolValue, true)
     }
 
+    func testSnookerFoulRedCountRoundTripsAndRejectsInvalidWire() throws {
+        let rules = CueRoomRules(game: "snooker")
+        let seed = rules.boardSeed(SnookerState.initial(maxFrames: 5), left: "A", right: "B",
+                                   title: nil, startedAt: 100, actions: [])
+        let intent = SnookerIntent.foul(pointsToOpponent: 5, switchTurn: false, redsPocketed: 2)
+        let action = try XCTUnwrap(CueRoomRules.snookerAction(intent))
+        let next = try XCTUnwrap(rules.apply(action, to: seed, at: 200))
+        let projected = try XCTUnwrap(rules.project(next))
+        XCTAssertEqual(projected.scores, [0, 5])
+        XCTAssertEqual(projected.sport["redBallsRemaining"]?.intValue, 13)
+        for count in [CoScoreJSON.number(1.5), .n(-1), .n(16), .string("3")] {
+            XCTAssertNil(rules.apply(.snooker(.object(["kind": .string("Foul"), "pointsToOpponent": .n(5),
+                "redsPocketed": count])), to: seed, at: 300))
+        }
+    }
+
     func testSnookerTurnFoulFrameAndResetMatchAndroid() throws {
         let rules = CueRoomRules(game: "snooker")
         let snapshot = try compare("snooker", rules: rules,

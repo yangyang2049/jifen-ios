@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "Peringatan Perlawanan";
 "snooker_current_frame_short" = "Frame %d/%d";
 "snooker_free_ball" = "Bola bebas";
+"snooker_foul_reds" = "Bola merah dimasukkan";
 "snooker_extra_red" = "Merah tambahan dalam satu pukulan";
 "snooker_foul_button" = "Foul";
 "snooker_record_pot" = "Bola Masuk";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "Tetapkan semula mata";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "Kejar mata";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "Rekod perlawanan sedang dijana. Cuba lagi sebentar nanti.";
 "record_share_download_hint" = "Imbas untuk memuat turun";
 "scoreboard_share_failed" = "Gagal berkongsi. Cuba lagi.";
+"onboarding_hint_score" = "Ketik bahagian merah untuk menambah mata";
+"onboarding_hint_swipe_undo" = "Leret ke kiri untuk buat asal";
+"onboarding_hint_button" = "Ketik butang di bawah untuk menambah mata";
+"douniu_add_fourth_player" = "Tambah pemain ke-4";

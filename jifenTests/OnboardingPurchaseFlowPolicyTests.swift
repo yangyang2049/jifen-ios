@@ -50,6 +50,21 @@ final class OnboardingPurchaseFlowPolicyTests: XCTestCase {
 
 extension OnboardingPurchaseFlowPolicyTests {
     @MainActor
+    func testPickerOrdersChineseSportsAndOmitsBasketballTraining() {
+        let games = GameCatalog.newGameDialogGameTypes
+        let featured: [GameType] = [.pingpong, .badminton, .basketball, .tennis, .pickleball,
+                                    .football, .volleyball, .eightBall, .nineBall, .billiards]
+        for language in ["zh-Hans", "zh-Hant"] {
+            let ordered = FirstRunPolicy.orderedGames(games, localization: language)
+            XCTAssertEqual(Array(ordered.prefix(featured.count)), featured)
+            XCTAssertEqual(Set(ordered), Set(games).subtracting([.basketballTraining]))
+            XCTAssertEqual(ordered.count, Set(ordered).count)
+            let tail = ordered.drop(while: { $0 != .multiScoreboard }).prefix(5)
+            XCTAssertEqual(Array(tail), [.multiScoreboard, .shuttlecock, .squash, .softTennis, .padel])
+        }
+        XCTAssertEqual(FirstRunPolicy.orderedGames(games, localization: "en"), games.filter { $0 != .basketballTraining })
+    }
+
     func testPracticeRestartsWithOppositeOpeningServer() {
         for game in [GameType.pingpong, .volleyball, .airVolleyball, .beachVolleyball] {
             var match = PracticeMatch(game)
@@ -76,6 +91,45 @@ extension OnboardingPurchaseFlowPolicyTests {
         XCTAssertEqual(match.scores, [6, 0])
         match.score(.softTennis, side: 0)
         XCTAssertEqual(match.sets, [4, 3])
+    }
+
+    func testPracticeBoardSpecificScoring() {
+        var shots = PracticeMatch(.footballShootingTraining)
+        XCTAssertEqual(shots.scores, [3, 7])
+        shots.score(.footballShootingTraining, side: 1)
+        XCTAssertEqual(shots.scores, [3, 8])
+        var duel = PracticeMatch(.douniu)
+        for _ in 0..<5 { duel.score(.douniu, side: 0, by: 2) }
+        duel.score(.douniu, side: 1)
+        XCTAssertEqual(duel.scores, [15, 4])
+
+        var tennis = PracticeMatch(.tennis)
+        XCTAssertEqual(tennis.active, 1)
+        for _ in 0..<3 { tennis.score(.tennis, side: 0) }
+        XCTAssertEqual(tennis.sets, [3, 1])
+        XCTAssertEqual(tennis.active, 0)
+        let previous = tennis
+        tennis.score(.pickleball, side: 0)
+        XCTAssertEqual(previous, tennis)
+    }
+
+    func testPracticeDealerAndLevelSettlement() {
+        var tiers = PracticeMatch(.shengji)
+        tiers.score(.shengji, side: 0, by: 0)
+        XCTAssertEqual(tiers.dealer, 0)
+        tiers.score(.shengji, side: 1, by: 0)
+        XCTAssertEqual(tiers.dealer, 1)
+        XCTAssertEqual(tiers.scores, [0, 0])
+        tiers.score(.shengji, side: 1, by: 3)
+        XCTAssertEqual(tiers.scores, [0, 3])
+
+        var cards = PracticeMatch(.guandan)
+        cards.score(.guandan, side: 0, by: 3)
+        XCTAssertEqual(cards.scores, [3, 0])
+        var race = PracticeMatch(.eightBall)
+        for _ in 0..<6 { race.score(.eightBall, side: 0) }
+        race.score(.eightBall, side: 1)
+        XCTAssertEqual(race.scores, [5, 1])
     }
 
     func testPracticeScoringFamilies() {
@@ -110,19 +164,51 @@ extension OnboardingPurchaseFlowPolicyTests {
             XCTAssertEqual(state, before)
             state.score(game, side: 0)
             XCTAssertEqual(state.active, 1)
-            XCTAssertEqual(state.scores[0], before.scores[0] - 2)
+            XCTAssertEqual(state.scores[0], before.scores[0] + (game == .go ? 0 : 10))
         }
         var archery = PracticeMatch(.archery)
         archery.score(.archery, side: 0, by: 10)
         archery.score(.archery, side: 1, by: 7)
-        XCTAssertEqual(archery.sets, [4, 1])
+        XCTAssertEqual(archery.sets, [4, 0])
         XCTAssertEqual(archery.scores, [0, 0])
         var cards = PracticeMatch(.doudizhu)
         cards.score(.doudizhu, side: 2)
         XCTAssertEqual(cards.scores, [10, 0, 50])
         var uno = PracticeMatch(.uno)
-        uno.score(.uno, side: 3)
-        XCTAssertEqual(uno.scores, [15, 30, 45, 30])
+        uno.score(.uno, side: 1)
+        XCTAssertEqual(uno.scores, [45, 75])
+    }
+
+    @MainActor
+    func testOnboardingWatchSupportMatchesLinkedSports() {
+        let supported: Set<GameType> = [.pingpong, .badminton, .pickleball, .shuttlecock, .volleyball,
+                                        .beachVolleyball, .airVolleyball, .squash, .foosball, .tennis,
+                                        .archery, .eightBall, .nineBall, .snooker, .football, .football5v5]
+        for game in FirstRunPolicy.catalog {
+            XCTAssertEqual(AppFeatureFlags.isWatchLinkSupportedProject(game), supported.contains(game), game.rawValue)
+        }
+    }
+
+    func testPracticePickleballOnlyScoresOnServe() {
+        var game = PracticeMatch(.pickleball)
+        game.score(.pickleball, side: 1)
+        XCTAssertEqual(game.scores, [6, 4])
+        XCTAssertTrue(game.serveChanged)
+        XCTAssertEqual(game.active, 1)
+        game.score(.pickleball, side: 1)
+        XCTAssertEqual(game.scores, [6, 5])
+        XCTAssertFalse(game.serveChanged)
+        game.score(.pickleball, side: 0)
+        XCTAssertEqual(game.scores, [6, 5])
+        XCTAssertEqual(game.active, 0)
+        game.score(.pickleball, side: 0)
+        XCTAssertEqual(game.scores, [7, 5])
+        game.scores = [8, 10]
+        game.score(.pickleball, side: 1)
+        XCTAssertEqual(game.scores, [8, 10])
+        game.score(.pickleball, side: 1)
+        XCTAssertEqual(game.scores, [0, 0])
+        XCTAssertEqual(game.active, 0)
     }
 
     @MainActor

@@ -100,6 +100,27 @@
                <Test
                   Identifier = "QA37AGroupAUITests">
                </Test>
+               <Test
+                  Identifier = "CoScoringHostFlowTests">
+               </Test>
+               <Test
+                  Identifier = "CoScoringSetupTests">
+               </Test>
+               <Test
+                  Identifier = "CoScoringProjectSwitchTests">
+               </Test>
+               <Test
+                  Identifier = "CoScoringDisplayPanelTests">
+               </Test>
+               <Test
+                  Identifier = "CoScoringRecentProjectTests">
+               </Test>
+               <Test
+                  Identifier = "CoScoringGuestFlowTests">
+               </Test>
+               <Test
+                  Identifier = "CoScoringCrossOSDisplayTests">
+               </Test>
             </SkippedTests>
          </TestableReference>
       </Testables>

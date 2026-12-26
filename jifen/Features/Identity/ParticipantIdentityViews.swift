@@ -269,12 +269,12 @@ struct PersonalCloudRecordDetailView: View {
                     TimerRecordDetailPage(cloudRecord: current, decodedRecord: decoded)
                 } else {
                     summaryContent
-                        .navigationTitle(identityText("record_detail", "记录详情"))
                 }
             } else {
                 ContentUnavailableView(identityText("record_unavailable", "记录不可用"), systemImage: "doc.questionmark")
             }
         }
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
     }
 

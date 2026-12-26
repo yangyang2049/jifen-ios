@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "మ్యాచ్ రిమైండర్";
 "snooker_current_frame_short" = "ఫ్రేమ్ %d/%d";
 "snooker_free_ball" = "ఫ్రీ బాల్";
+"snooker_foul_reds" = "పాకెట్‌లో పడిన ఎరుపు బంతులు";
 "snooker_extra_red" = "అదే షాట్‌లో అదనపు ఎర్ర బంతి";
 "snooker_foul_button" = "ఫౌల్";
 "snooker_record_pot" = "పాట్";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "పాయింట్‌లను రీసెట్ చేయండి";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "పాయింట్ ఛేజ్";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "మ్యాచ్ రికార్డు రూపొందుతోంది. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.";
 "record_share_download_hint" = "డౌన్‌లోడ్ కోసం స్కాన్ చేయండి";
 "scoreboard_share_failed" = "షేర్ చేయడం విఫలమైంది. మళ్లీ ప్రయత్నించండి.";
+"onboarding_hint_score" = "స్కోర్ చేయడానికి ఎరుపు వైపు నొక్కండి";
+"onboarding_hint_swipe_undo" = "చర్యను రద్దు చేయడానికి ఎడమకు స్వైప్ చేయండి";
+"onboarding_hint_button" = "స్కోర్ చేయడానికి కింది బటన్‌ను నొక్కండి";
+"douniu_add_fourth_player" = "నాలుగో ఆటగాడిని జోడించండి";

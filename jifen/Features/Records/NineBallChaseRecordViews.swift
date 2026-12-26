@@ -786,11 +786,7 @@ struct NineBallChaseRecordSectionView: View {
                     let via = hit != nil && !(hit?.balls.contains(number) ?? false)
                     VStack(spacing: 2) {
                         ZStack(alignment: .bottomTrailing) {
-                            Text("\(number)")
-                                .font(.system(size: 15, weight: .bold).monospacedDigit())
-                                .foregroundStyle(number == 9 ? .white : .black)
-                                .frame(width: 32, height: 32)
-                                .background(ballColor(number), in: Circle())
+                            ballBadge(number, size: 32)
                                 .opacity(owner == nil && hit == nil ? 0.45 : 1)
                             if let owner, (0..<viewData.players.count).contains(owner) {
                                 Text("\(owner + 1)")
@@ -837,6 +833,7 @@ struct NineBallChaseRecordSectionView: View {
             }
         }
         .padding(.vertical, 6)
+        .frame(minHeight: 44)
         .overlay(alignment: .bottom) { Divider() }
     }
 
@@ -1117,11 +1114,9 @@ struct NineBallChaseRecordSectionView: View {
     }
 
     private func ballBadge(_ number: Int, size: CGFloat) -> some View {
-        Text("\(number)")
-            .font(.system(size: size * 0.45, weight: .bold).monospacedDigit())
-            .foregroundStyle(number == 9 ? .white : .black)
-            .frame(width: size, height: size)
-            .background(ballColor(number), in: Circle())
+        ThreePoolNumberBall(value: number, diameter: size, prefix: "nine_record_ball")
+            .overlay(Circle().strokeBorder(Theme.textPrimary.opacity(0.22), lineWidth: 1))
+            .allowsHitTesting(false)
     }
 
     private func name(_ index: Int) -> String {
@@ -1183,20 +1178,7 @@ struct NineBallChaseRecordSectionView: View {
         }
     }
 
-    private func ballColor(_ number: Int) -> Color {
-        switch number % 10 {
-        case 1: Color(hex: "F2C230")
-        case 2: Color(hex: "2367C9")
-        case 3: Color(hex: "D9382E")
-        case 4: Color(hex: "7A3DB8")
-        case 5: Color(hex: "E8762C")
-        case 6: Color(hex: "2E9B57")
-        case 7: Color(hex: "8E2D38")
-        case 8: Color(hex: "1A1E22")
-        case 9: Color(hex: "F2C230")
-        default: Color(hex: "F2C230")
-        }
-    }
+
 }
 
 private extension View {

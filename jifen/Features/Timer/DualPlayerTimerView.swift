@@ -28,6 +28,53 @@ private struct PlayerClockState {
     var delayRemaining: Double
 }
 
+struct BoardTimerRoleIcon: View {
+    let gameType: GameType
+    let playerID: Int
+
+    var body: some View {
+        Group {
+            switch gameType {
+            case .go:
+                if playerID == 1 {
+                    Circle()
+                        .fill(Color.black)
+                        .overlay(Circle().stroke(Color.white.opacity(0.3), lineWidth: 1))
+                } else {
+                    Circle()
+                        .fill(Color.white)
+                        .overlay(Circle().stroke(Color.black.opacity(0.35), lineWidth: 1))
+                }
+            case .xiangqi:
+                ZStack {
+                    Circle().fill(Color(hex: "F7E5C9"))
+                    Text(playerID == 1 ? NSLocalizedString("timer_role_red", value: "帅", comment: "") : NSLocalizedString("timer_role_black", value: "将", comment: ""))
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundColor(playerID == 1 ? Color(hex: "A11F24") : Color(hex: "2C2C2E"))
+                }
+            case .chess:
+                ZStack {
+                    Circle().fill(playerID == 1 ? Color.white : Color.black)
+                    Text(playerID == 1 ? "♔" : "♚")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundColor(playerID == 1 ? .black : .white)
+                }
+            case .checkers:
+                Circle()
+                    .fill(playerID == 1 ? Color(hex: "C0392B") : Color(hex: "2C2723"))
+                    .overlay(
+                        Circle()
+                            .stroke(Color.white.opacity(playerID == 1 ? 0.35 : 0.25), lineWidth: 3)
+                            .padding(5)
+                    )
+            default:
+                Circle().fill(Color.white)
+            }
+        }
+        .frame(width: 34, height: 34)
+    }
+}
+
 struct DualPlayerTimerView: View {
     let gameType: GameType
     let config: BoardTimerConfig
@@ -256,7 +303,7 @@ struct DualPlayerTimerView: View {
             }
             .padding(.vertical, 20)
 
-            roleIcon(for: playerID)
+            BoardTimerRoleIcon(gameType: gameType, playerID: playerID)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: iconAlignment(for: playerID))
                 .padding(20)
                 .padding(.top, geo.safeAreaInsets.top)
@@ -350,48 +397,6 @@ struct DualPlayerTimerView: View {
         } else {
             Color.clear.frame(width: 40, height: 40)
         }
-    }
-
-    private func roleIcon(for playerID: Int) -> some View {
-        Group {
-            switch gameType {
-            case .go:
-                if playerID == 1 {
-                    Circle()
-                        .fill(Color.black)
-                        .overlay(Circle().stroke(Color.white.opacity(0.3), lineWidth: 1))
-                } else {
-                    Circle()
-                        .fill(Color.white)
-                        .overlay(Circle().stroke(Color.black.opacity(0.35), lineWidth: 1))
-                }
-            case .xiangqi:
-                ZStack {
-                    Circle().fill(Color(hex: "F7E5C9"))
-                    Text(playerID == 1 ? NSLocalizedString("timer_role_red", value: "帅", comment: "") : NSLocalizedString("timer_role_black", value: "将", comment: ""))
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundColor(playerID == 1 ? Color(hex: "A11F24") : Color(hex: "2C2C2E"))
-                }
-            case .chess:
-                ZStack {
-                    Circle().fill(playerID == 1 ? Color.white : Color.black)
-                    Text(playerID == 1 ? "♔" : "♚")
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundColor(playerID == 1 ? .black : .white)
-                }
-            case .checkers:
-                Circle()
-                    .fill(playerID == 1 ? Color(hex: "C0392B") : Color(hex: "2C2723"))
-                    .overlay(
-                        Circle()
-                            .stroke(Color.white.opacity(playerID == 1 ? 0.35 : 0.25), lineWidth: 3)
-                            .padding(5)
-                    )
-            default:
-                Circle().fill(Color.white)
-            }
-        }
-        .frame(width: 34, height: 34)
     }
 
     // MARK: - Floating Controls

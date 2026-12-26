@@ -45,12 +45,15 @@ nonisolated enum ScoreboardExternalSecondaryRowPolicy {
         secondaryText: String,
         gameType: String,
         eightBallHandicapRacks: Int,
-        eightBallHandicapBeneficiary: String?
+        eightBallHandicapBeneficiary: String?,
+        eightBallBallHandicapMethod: String? = nil
     ) -> Bool {
         if !secondaryText.isEmpty { return true }
-        return gameType == "eight_ball"
-            && eightBallHandicapRacks > 0
+        guard gameType == "eight_ball" else { return false }
+        let hasRackHandicap = eightBallHandicapRacks > 0
             && ["team1", "team2", "team_0", "team_1"].contains(eightBallHandicapBeneficiary ?? "")
+        let hasBallHandicap = !(eightBallBallHandicapMethod ?? "").isEmpty
+        return hasRackHandicap || hasBallHandicap
     }
 }
 
@@ -1327,6 +1330,7 @@ struct ScoreboardExternalLiveView: View {
             }
         case "eight_ball":
             let handicap = sportNumber("eightBallHandicapRacks")
+            var secondaryParts: [String] = []
             if handicap > 0 {
                 let beneficiary = state.sportString("eightBallHandicapBeneficiary")
                 let belongsToSide: Bool = {
@@ -1336,8 +1340,21 @@ struct ScoreboardExternalLiveView: View {
                     default: return false
                     }
                 }()
-                secondaryText = belongsToSide ? "+\(handicap)" : ""
+                if belongsToSide { secondaryParts.append("+\(handicap)") }
             }
+            let ballConfig = EightBallBallHandicapNormalizer.normalize([
+                "beneficiary": state.sportString("eightBallBallHandicapBeneficiary") ?? "",
+                "method": state.sportString("eightBallBallHandicapMethod") ?? "",
+                "count": sportNumber("eightBallBallHandicapCount"),
+                "picker": state.sportString("eightBallBallHandicapPicker") ?? ""
+            ])
+            if let ball = ballConfig {
+                let ballBelongs = (ball.beneficiary == .team1) == isLogicalTeam0
+                if ballBelongs {
+                    secondaryParts.append(EightBallBallHandicapPresenter.badge(config: ball))
+                }
+            }
+            secondaryText = secondaryParts.joined(separator: " · ")
         default:
             break
         }
@@ -1391,7 +1408,8 @@ struct ScoreboardExternalLiveView: View {
                 secondaryText: secondaryText,
                 gameType: gameType,
                 eightBallHandicapRacks: sportNumber("eightBallHandicapRacks"),
-                eightBallHandicapBeneficiary: state.sportString("eightBallHandicapBeneficiary")
+                eightBallHandicapBeneficiary: state.sportString("eightBallHandicapBeneficiary"),
+                eightBallBallHandicapMethod: state.sportString("eightBallBallHandicapMethod")
             ),
             showSets: showSets,
             showGames: showGames,
@@ -3325,6 +3343,40 @@ private struct MultiScoreDisplayPageIndicatorView: View {
     }
 }
 
+/// 固定训练的上下标签等高，数字中心始终与整个色块中心重合。
+struct FixedTrainingDisplayPanel: View {
+    let score: String
+    let label: String
+    let color: Color
+    let scoreFontSize: CGFloat
+    let labelFontSize: CGFloat
+    let chrome: CGFloat
+
+    private var caption: some View {
+        Text(label)
+            .font(.system(size: labelFontSize, weight: .semibold))
+            .foregroundStyle(.white.opacity(0.85))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+    }
+
+    var body: some View {
+        VStack(spacing: 8 * chrome) {
+            caption.hidden().accessibilityHidden(true)
+            Text(score)
+                .font(.system(size: scoreFontSize, weight: .black, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .minimumScaleFactor(0.3)
+                .lineLimit(1)
+                .padding(.horizontal, 12 * chrome)
+            caption
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(color)
+    }
+}
+
 /// 投篮训练显示端版式：复刻手机端分区，且显示端只有横屏一套版式。
 /// 固定分值 = 未中在左 / 命中在右；自由模式 = 未中在上 / 命中在下，每侧从左到右 1/2/3 列，
 /// 分值徽标骑在中心线上只显示数字。team_0 恒为未中、team_1 恒为命中（发布端不做屏幕侧翻转）。
@@ -3372,22 +3424,12 @@ private struct DisplayShotTrainingSurface: View {
     }
 
     private func fixedPanel(made: Bool) -> some View {
-        ZStack {
-            Color(hex: ShotTrainingZonePalette.hex(made: made))
-            VStack(spacing: 8 * chrome) {
-                Text(state.displayScore(forVisualIndex: made ? 1 : 0))
-                    .font(.system(size: scoreFontSize, weight: .black, design: .rounded))
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.3)
-                    .lineLimit(1)
-                    .padding(.horizontal, 12 * chrome)
-                Text(zoneName(made: made))
-                    .font(.system(size: labelFontSize, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
-            }
-            .foregroundStyle(.white)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        FixedTrainingDisplayPanel(
+            score: state.displayScore(forVisualIndex: made ? 1 : 0),
+            label: zoneName(made: made),
+            color: Color(hex: ShotTrainingZonePalette.hex(made: made)),
+            scoreFontSize: scoreFontSize, labelFontSize: labelFontSize, chrome: chrome
+        )
     }
 
     private func freeZone(made: Bool) -> some View {

@@ -1,10 +1,191 @@
 import RecordCore
+import PersistenceCore
 import ScoreCore
 import XCTest
 @testable import jifen
 
 @MainActor
 final class PoolDoublesRecordSupportTests: XCTestCase {
+    func testTrackedFoulMovesBallAndDropsIncompatibleReasons() {
+        var draft = PairFoulDraft(reasons: ["noContact", "noRail", "push"])
+        draft.pick(3, offTable: false)
+        XCTAssertEqual(draft.reasons, ["push"])
+        draft.pick(3, offTable: true)
+        XCTAssertTrue(draft.balls.isEmpty)
+        XCTAssertEqual(draft.detail.off, [3])
+        XCTAssertFalse(draft.canSelectDry)
+        draft.pick(3, offTable: true)
+        XCTAssertFalse(draft.canSelectDry)
+        draft.reasons = ["noRail"]
+        XCTAssertTrue(draft.canSelectDry)
+    }
+
+    func testFoulReasonCancelAndConfirmDoNotCommitStroke() {
+        var match = PoolDoubles.start(rules: rules(), first: 0)
+        var draft = PairFoulDraft(reasons: ["wrongFirst"])
+        let pending = PoolDoubles.toggleFoulReason(draft.reasons, id: "noContact")
+        XCTAssertEqual(draft.reasons, ["wrongFirst"])
+        XCTAssertEqual(pending, ["noContact"])
+        draft.reasons = pending
+        XCTAssertTrue(match.shots.isEmpty)
+        PoolDoubles.play(&match, kind: .foul, detail: draft.detail)
+        XCTAssertEqual(match.shots.count, 1)
+        XCTAssertEqual(match.shots.first?.detail?.reasons, ["noContact"])
+        XCTAssertEqual(Set(PoolDoubles.foulReasons).count, 14)
+    }
+
+    func testFoulBreakStayClearsOnScratchAndLossUsesChosenBreaker() {
+        var draft = PairFoulDraft(black: .pocketed, decision: .stay)
+        draft.white = .pocketed
+        draft.revise()
+        XCTAssertNil(draft.decision)
+        var match = PoolDoubles.start(rules: rules(), first: 0)
+        PoolDoubles.play(&match, kind: .foul, detail: draft.detail)
+        let seat = 2 * PoolDoubles.nextBreakSide(match, won: 1 - match.side) + 1
+        PoolDoubles.play(&match, kind: .loss, choice: seat, detail: PairFoulDraft(black: .offTable).detail)
+        XCTAssertEqual(match.breaker, seat)
+        XCTAssertEqual(match.shots.count, 2)
+    }
+
+    func testStalePairSnapshotUsesCompleteShotLogAndRejectsMissingData() throws {
+        var match = PoolDoubles.start(rules: rules(), first: 1)
+        let stale = PairDoublesResumeState(rules: match.rules, first: 1, flipped: false, match: match)
+        PoolDoubles.play(&match, kind: .miss, time: 1234)
+        let record = PairDoublesRecordSupport.makeRecord(match: match, flipped: true, recordID: UUID().uuidString,
+            startedAt: Date(), endedAt: nil, note: nil)
+        var saved = ManualScoreboardResumeState(record: record, scoreCoreGameType: .eightBall)
+        saved.stateSnapshot = try JSONEncoder().encode(stale)
+        let decoded = try JSONDecoder().decode(ManualScoreboardResumeState.self, from: JSONEncoder().encode(saved))
+        guard case let .doubles(_, restored, flipped) = ManualGameRestore.resolve(decoded) else { return XCTFail("missing stroke") }
+        XCTAssertEqual(restored, match)
+        XCTAssertTrue(flipped)
+        saved.extraData = nil
+        guard case .failed = ManualGameRestore.resolve(saved) else { return XCTFail("stale draft accepted") }
+        saved.stateSnapshot = record.stateSnapshot
+        guard case .doubles = ManualGameRestore.resolve(saved) else { return XCTFail("retry failed") }
+    }
+
+    func testTrioMissingMatchRejectsAndValidRetryRestores() throws {
+        let names = ["A", "B", "C"]
+        let id = UUID().uuidString
+        let record = PairDoublesRecordSupport.makeRecord(match: PoolDoubles.start(rules: PairRules(names: names + ["D"]), first: 0),
+            flipped: false, recordID: id, startedAt: Date(), endedAt: nil, note: nil)
+        var saved = ManualScoreboardResumeState(record: record, scoreCoreGameType: .eightBall)
+        saved.extraData = nil
+        var snapshot = ThreePoolResumeState(mode: "rotation", names: names)
+        saved.stateSnapshot = try JSONEncoder().encode(snapshot)
+        guard case .failed = ManualGameRestore.resolve(saved) else { return XCTFail("missing rotation") }
+        snapshot.rotation = RotationMatch(id: id, start: 1, names: names)
+        saved.stateSnapshot = try JSONEncoder().encode(snapshot)
+        guard case .trio = ManualGameRestore.resolve(saved) else { return XCTFail("retry failed") }
+        saved.team1FinalScore = 2
+        guard case .failed = ManualGameRestore.resolve(saved) else { return XCTFail("inconsistent score") }
+    }
+
+    func testEarlierFinishCleanupCannotRemoveReopenedManualDraft() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let id = UUID()
+        let repo = ResumeSessionRepository(rootURL: root)
+        for game in [ScoreCore.GameType.douniu, .eightBall] {
+            func save(_ value: String) throws {
+                try ResumeSessionRepository.saveManualPayload(sessionId: id, gameType: game,
+                    startedAtEpochMilliseconds: 1, participants: [], scoreSummary: value,
+                    payload: Data(value.utf8), rootURL: root)
+            }
+            try save("first")
+            let token = try XCTUnwrap(ResumeSessionRepository.cleanupToken(sessionId: id, rootURL: root))
+            try save("undo")
+            let removed = try await repo.remove(sessionId: id, ifUnchanged: token)
+            XCTAssertFalse(removed)
+            XCTAssertEqual(try ResumeSessionRepository.loadManualPayload(sessionId: id, rootURL: root), Data("undo".utf8))
+        }
+    }
+
+    func testTerminalUndoReopensBothManualGamesWithoutStaleCleanup() async throws {
+        XCTAssertEqual(AppTestRuntime.mode, .hostedUnitTests)
+        guard AppTestRuntime.mode == .hostedUnitTests else { return }
+        let manager = ScoreboardRecordManager.shared
+        let repo = ResumeSessionRepository()
+        let pairID = UUID()
+        var rule = rules()
+        rule.target = 1
+        rule.bonus = 0
+        var pair = PoolDoubles.start(rules: rule, first: 0)
+        let start = Date()
+        func pairRecord(_ ended: Date?) -> ScoreboardRecord {
+            PairDoublesRecordSupport.makeRecord(match: pair, flipped: false, recordID: pairID.uuidString,
+                startedAt: start, endedAt: ended, note: nil)
+        }
+        PoolDoubles.play(&pair, kind: .miss, time: 1)
+        let earlier = pair
+        try ScoreboardLifecyclePersistence.save(pairRecord(nil), finished: false)
+        PoolDoubles.play(&pair, kind: .win, time: 2)
+        XCTAssertTrue(pair.done)
+        let end = Date()
+        try ScoreboardLifecyclePersistence.save(pairRecord(end), finished: true)
+        XCTAssertEqual(PairDoublesRecordSupport.reopenFinished(recordID: pairID.uuidString, startedAt: start, endedAt: end), earlier)
+        XCTAssertNil(manager.loadRecord(id: pairID.uuidString))
+
+        let wheelID = UUID()
+        let now = Int64(start.timeIntervalSince1970 * 1000)
+        let opening = DouniuRules.createState(config: DouniuConfig(target: 2), names: ["A", "B"], now: now, id: wheelID.uuidString)
+        let point = try XCTUnwrap(DouniuRules.score(state: opening, actorId: 1, valueIndex: 0, now: now + 1))
+        let live = DouniuSession.makeRecord(state: point, showMatchTime: true)
+        try ScoreboardLifecyclePersistence.save(live, finished: false)
+        let terminal = try XCTUnwrap(DouniuRules.score(state: point, actorId: 1, valueIndex: 0, now: now + 2))
+        XCTAssertTrue(terminal.finished)
+        let finished = DouniuSession.makeRecord(state: terminal, showMatchTime: true)
+        try ScoreboardLifecyclePersistence.save(finished, finished: true)
+        let undone = try XCTUnwrap(DouniuRules.undo(state: terminal))
+        try ScoreboardLifecyclePersistence.reopen(DouniuSession.makeRecord(state: undone, showMatchTime: true), replacing: finished)
+        XCTAssertNil(manager.loadRecord(id: wheelID.uuidString))
+        try await Task.sleep(for: .milliseconds(200))
+        if case let .doubles(_, restored, _) = ManualGameRestore.load(.eightBall, id: pairID.uuidString) {
+            XCTAssertEqual(restored, earlier)
+        } else { XCTFail("lost reopened pair") }
+        if case let .douniu(_, restored) = ManualGameRestore.load(.douniu, id: wheelID.uuidString) {
+            XCTAssertEqual(restored.events, point.events)
+        } else { XCTFail("lost reopened duel") }
+        try await repo.remove(sessionId: pairID)
+        try await repo.remove(sessionId: wheelID)
+    }
+
+    func testRotationCorruptSnapshotRecoversFromIndependentLog() throws {
+        let id = UUID().uuidString
+        let names = ["A", "B", "C"]
+        let rotation = RotationMatch(id: id, start: 1, names: names).win(seat: 0, now: 100)
+        let record = ScoreboardRecord(id: id, gameType: .eightBall, startTime: Date(), endTime: nil,
+            team1Name: "A", team2Name: "B", team1FinalScore: 1, team2FinalScore: 0, actions: [],
+            totalScoreChanges: 1, extraData: [
+                "billiardsRotation": try XCTUnwrap(ThreePoolRulesCodec.anyCodable(rotation.rules)),
+                "threePoolActions": try XCTUnwrap(ThreePoolRulesCodec.anyCodable(rotation.actions())),
+                "players": AnyCodable(names.map { ["name": $0] }),
+                "rotationAwaitingNextRack": AnyCodable(true)
+            ], stateSnapshot: Data([0]), status: .draft)
+        let saved = ManualScoreboardResumeState(record: record, scoreCoreGameType: .eightBall)
+        let decoded = try JSONDecoder().decode(ManualScoreboardResumeState.self, from: JSONEncoder().encode(saved))
+        guard case let .trio(_, restored) = ManualGameRestore.resolve(decoded) else { return XCTFail("recovery failed") }
+        XCTAssertEqual(restored.rotation?.racks, rotation.racks)
+    }
+
+    func testShotActionRowReservesFullButtonWidthsAndGaps() {
+        XCTAssertEqual(BilliardsShotActionRow.idealWidth(weights: [1, 2, 1], spacing: 10), 500)
+        XCTAssertEqual(BilliardsShotActionRow.idealWidth(weights: [1, 2], spacing: 6), 366)
+    }
+
+    func testRandomDrawPreservesNeutralNamesAndCustomEntries() {
+        var draft = SportsSetupDraft()
+        draft.setBilliardsMode("doubles")
+        draft.pairRandomTeams = true
+        draft.team2Player1Name = " Alex "
+        let names = draft.resolvedPairNames
+        XCTAssertEqual(Set(names).count, 4)
+        XCTAssertEqual(names[2], "Alex")
+        let result = draft.makeResult(gameType: .eightBall, usesDoublesPlayerInputs: true)
+        XCTAssertEqual(result.poolDoublesRules?.names, names)
+    }
+
     func testPairSetupKeepsIndividualNamesAcrossModeChanges() {
         var draft = SportsSetupDraft()
         draft.setBilliardsMode("three")

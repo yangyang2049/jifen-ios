@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "경기 알림";
 "snooker_current_frame_short" = "프레임 %d/%d";
 "snooker_free_ball" = "프리 볼";
+"snooker_foul_reds" = "포켓에 들어간 빨간 공 수";
 "snooker_extra_red" = "같은 샷에서 빨간 공 추가";
 "snooker_foul_button" = "파울";
 "snooker_record_pot" = "포팅";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "점수 설정 초기화";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "추격 점수";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "경기 기록을 생성하고 있습니다. 잠시 후 다시 시도하세요.";
 "record_share_download_hint" = "스캔하여 다운로드";
 "scoreboard_share_failed" = "공유하지 못했습니다. 다시 시도해 주세요.";
+"onboarding_hint_score" = "빨간 쪽을 눌러 점수를 올려 보세요";
+"onboarding_hint_swipe_undo" = "왼쪽으로 쓸어넘겨 실행 취소";
+"onboarding_hint_button" = "아래 버튼을 눌러 점수를 기록하세요";
+"douniu_add_fourth_player" = "네 번째 선수 추가";

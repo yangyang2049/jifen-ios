@@ -137,23 +137,6 @@ enum GameType: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// 记录详情页标题。牌类（按 GameCatalog 的棋牌分区收口）叫「牌局详情」，
-    /// 投篮训练与足球射门训练叫「训练详情」；台球、棋类等其余项目保持「比赛详情」。
-    var recordDetailTitle: String {
-        if self == .basketballTraining || self == .footballShootingTraining {
-            return NSLocalizedString("training_detail", value: "训练详情", comment: "Record detail title for training sessions")
-        }
-        if GameCatalog.section(for: self) == .cardGames {
-            return NSLocalizedString("card_round_detail", value: "牌局详情", comment: "Record detail title for card games")
-        }
-        return Self.defaultRecordDetailTitle
-    }
-
-    /// 记录尚未加载出来时的占位标题。
-    static var defaultRecordDetailTitle: String {
-        NSLocalizedString("match_detail", value: "比赛详情", comment: "Record detail title for matches")
-    }
-
     var icon: String {
         switch self {
         case .pingpong: return "🏓"

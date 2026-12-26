@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "ಪಂದ್ಯದ ಜ್ಞಾಪನೆ";
 "snooker_current_frame_short" = "ಫ್ರೇಮ್ %d/%d";
 "snooker_free_ball" = "ಫ್ರೀ ಬಾಲ್";
+"snooker_foul_reds" = "ಪಾಕೆಟ್ ಆದ ಕೆಂಪು ಚೆಂಡುಗಳು";
 "snooker_extra_red" = "ಒಂದೇ ಶಾಟ್‌ನಲ್ಲಿ ಹೆಚ್ಚುವರಿ ಕೆಂಪು ಚೆಂಡು";
 "snooker_foul_button" = "ಫೌಲ್";
 "snooker_record_pot" = "ಪಾಟ್";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "ಅಂಕಗಳನ್ನು ಮರುಹೊಂದಿಸಿ";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "ಪಾಯಿಂಟ್ ಚೇಸ್";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "ಪಂದ್ಯದ ದಾಖಲೆ ರಚಿಸಲಾಗುತ್ತಿದೆ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.";
 "record_share_download_hint" = "ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ";
 "scoreboard_share_failed" = "ಹಂಚಿಕೆ ವಿಫಲವಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.";
+"onboarding_hint_score" = "ಅಂಕ ಸೇರಿಸಲು ಕೆಂಪು ಭಾಗವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ";
+"onboarding_hint_swipe_undo" = "ರದ್ದುಮಾಡಲು ಎಡಕ್ಕೆ ಸ್ವೈಪ್ ಮಾಡಿ";
+"onboarding_hint_button" = "ಅಂಕ ಸೇರಿಸಲು ಕೆಳಗಿನ ಬಟನ್ ಟ್ಯಾಪ್ ಮಾಡಿ";
+"douniu_add_fourth_player" = "ನಾಲ್ಕನೇ ಆಟಗಾರರನ್ನು ಸೇರಿಸಿ";

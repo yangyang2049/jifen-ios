@@ -294,7 +294,7 @@ nonisolated enum LifetimePosterPolicy {
     static func recentGames(from records: [ScoreboardRecordSummary], limit: Int = 30) -> [GameType] {
         records
             .filter { !$0.isDraft }
-            .sorted { $0.timestamp > $1.timestamp }
+            .sorted { $0.timestamp == $1.timestamp ? $0.id > $1.id : $0.timestamp > $1.timestamp }
             .prefix(limit)
             .map(\.gameType)
     }

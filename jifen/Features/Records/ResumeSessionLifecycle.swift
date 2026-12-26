@@ -278,7 +278,11 @@ enum AbandonedResumeRecordBuilder {
                     ScoreboardRecordConfiguration.Key.scoreCoreGameType: AnyCodable(envelope.gameType.rawValue),
                     "targetScore": AnyCodable(state.targetPoints),
                     "eightBallHandicapRacks": AnyCodable(state.handicapRacks),
-                    "eightBallHandicapBeneficiary": AnyCodable(state.handicapBeneficiary?.rawValue ?? "")
+                    "eightBallHandicapBeneficiary": AnyCodable(state.handicapBeneficiary?.rawValue ?? ""),
+                    "eightBallBallHandicapBeneficiary": AnyCodable(state.ballHandicap?.beneficiary.rawValue ?? "none"),
+                    "eightBallBallHandicapMethod": AnyCodable(state.ballHandicap?.method.rawValue ?? ""),
+                    "eightBallBallHandicapCount": AnyCodable(state.ballHandicap?.count ?? 0),
+                    "eightBallBallHandicapPicker": AnyCodable(state.ballHandicap?.picker?.rawValue ?? "")
                 ]
             )
 

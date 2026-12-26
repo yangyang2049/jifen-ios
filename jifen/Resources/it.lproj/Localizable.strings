@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "Promemoria partita";
 "snooker_current_frame_short" = "Frame %d/%d";
 "snooker_free_ball" = "Bilia libera";
+"snooker_foul_reds" = "Rosse imbucate";
 "snooker_extra_red" = "Altra rossa nello stesso tiro";
 "snooker_foul_button" = "Fallo";
 "snooker_record_pot" = "Imbucata";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "Ripristina punti";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "Biliardo a punti";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "Il resoconto della partita è in preparazione. Riprova tra poco.";
 "record_share_download_hint" = "Scansiona per scaricare";
 "scoreboard_share_failed" = "Condivisione non riuscita. Riprova.";
+"onboarding_hint_score" = "Tocca il lato rosso per segnare";
+"onboarding_hint_swipe_undo" = "Scorri a sinistra per annullare";
+"onboarding_hint_button" = "Tocca un pulsante sotto per segnare";
+"douniu_add_fourth_player" = "Aggiungi 4° giocatore";

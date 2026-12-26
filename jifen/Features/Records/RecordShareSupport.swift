@@ -71,6 +71,10 @@ enum RecordShareStrings {
 
 // MARK: - Overview content shared by the detail page and the share card
 
+private enum ScoreCenter: AlignmentID {
+    static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
+}
+
 struct RecordOverviewContentView: View {
     let record: ScoreboardRecord
     var forShare: Bool = false
@@ -79,11 +83,19 @@ struct RecordOverviewContentView: View {
     /// 分享卡底部的品牌页脚已带虚线分隔，不再重复一条实线。
     var showTimeDivider: Bool = true
 
+    var overviewTitle: String {
+        if forShare, record.gameType == .eightBall,
+           PairDoublesRecordSupport.displayName(extraData: record.extraData) != nil {
+            return record.gameType.displayName + " · " + NSLocalizedString("pair_title", comment: "Doubles mode label")
+        }
+        return record.competitionDisplayName
+    }
+
     var body: some View {
         VStack(spacing: 16) {
             HStack(spacing: 8) {
                 AppCatalogIcon(gameType: record.gameType, size: 28)
-                Text(record.competitionDisplayName)
+                Text(overviewTitle)
                     .font(.headline)
                     .multilineTextAlignment(.center)
                 if record.status == .draft {
@@ -156,6 +168,17 @@ struct RecordOverviewContentView: View {
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
             }
+            if let ball = record.eightBallBallHandicap {
+                Text(EightBallBallHandicapPresenter.tagText(
+                    config: ball,
+                    team1Name: record.team1Name,
+                    team2Name: record.team2Name
+                ))
+                .font(.subheadline)
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("record_eight_ball_ball_handicap")
+            }
             if let format = RecordOverviewFormatText.description(record) {
                 Text(format)
                     .font(.subheadline)
@@ -190,9 +213,28 @@ struct RecordOverviewContentView: View {
 
     @ViewBuilder
     private var scoreBlock: some View {
-        if record.gameType != .multiScoreboard, !record.displayParticipants.isEmpty {
+        let players = record.displayParticipants
+        if forShare, !players.isEmpty, record.gameType == .multiScoreboard || (record.gameType == .uno && players.count > 2) {
+            let columns = players.count <= 4 ? 2 : 3
+            let winner = record.resolvedWinnerIdentity
+            Grid(horizontalSpacing: 8, verticalSpacing: 12) {
+                ForEach(0..<((players.count + columns - 1) / columns), id: \.self) { row in
+                    GridRow {
+                        ForEach(0..<columns, id: \.self) { column in
+                            let index = row * columns + column
+                            if players.indices.contains(index) {
+                                scoreSide(players[index].name, score: players[index].score,
+                                          isWinner: winner == .participant(index: index))
+                            } else {
+                                Color.clear.gridCellUnsizedAxes(.vertical)
+                            }
+                        }
+                    }
+                }
+            }
+        } else if record.gameType != .multiScoreboard, !players.isEmpty {
             let participants = Array(record.displayParticipants.prefix(4))
-            HStack(alignment: .center, spacing: 8) {
+            HStack(alignment: VerticalAlignment(ScoreCenter.self), spacing: 8) {
                 ForEach(Array(participants.enumerated()), id: \.offset) { index, participant in
                     if index > 0 {
                         Text("/").font(.title.bold()).foregroundStyle(Theme.textSecondary)
@@ -206,7 +248,7 @@ struct RecordOverviewContentView: View {
             }
         } else if record.gameType != .multiScoreboard || record.displayParticipants.isEmpty {
             let score = record.primaryScore
-            HStack(alignment: .center, spacing: 12) {
+            HStack(alignment: VerticalAlignment(ScoreCenter.self), spacing: 12) {
                 scoreSide(
                     record.team1Name,
                     score: score.left,
@@ -224,8 +266,10 @@ struct RecordOverviewContentView: View {
 
     private func scoreSide(_ name: String, score: Int, isWinner: Bool) -> some View {
         VStack(spacing: 6) {
-            Text(name).font(.subheadline).lineLimit(1)
-            Text("\(score)").font(.system(size: 42, weight: .bold, design: .rounded)).foregroundStyle(isWinner ? Theme.positiveText : Theme.textPrimary)
+            Text(name).font(.subheadline).lineLimit(forShare ? 2 : 1)
+                .multilineTextAlignment(.center).minimumScaleFactor(0.8)
+            Text("\(score)").lineLimit(1).minimumScaleFactor(0.5).font(.system(size: forShare && record.displayParticipants.count >= 4 ? 34 : 42, weight: .bold, design: .rounded)).foregroundStyle(isWinner ? Theme.positiveText : Theme.textPrimary)
+                .alignmentGuide(VerticalAlignment(ScoreCenter.self)) { $0[VerticalAlignment.center] }
         }
         .frame(maxWidth: .infinity)
     }

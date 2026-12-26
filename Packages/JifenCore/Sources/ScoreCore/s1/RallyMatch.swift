@@ -1048,9 +1048,9 @@ public struct RallyMatchReducer: DomainReducer {
         if effectiveWinByTwo(in: state, setNumber: setNumber) {
             guard abs(state.leftPoints - state.rightPoints) >= 2 else { return nil }
         }
-        if state.leftPoints >= target { return .left }
-        if state.rightPoints >= target { return .right }
-        return nil
+        guard max(state.leftPoints, state.rightPoints) >= target else { return nil }
+        if state.leftPoints == state.rightPoints { return nil }
+        return state.leftPoints > state.rightPoints ? .left : .right
     }
 
     private func effectivePointCap(in state: RallyMatchState, setNumber: Int) -> Int? {

@@ -1167,6 +1167,7 @@
 "schedule_notification_title" = "Recordatori de partida";
 "snooker_current_frame_short" = "Partida %d/%d";
 "snooker_free_ball" = "Bola lliure";
+"snooker_foul_reds" = "Vermelles embocades";
 "snooker_extra_red" = "Vermella extra al mateix cop";
 "snooker_foul_button" = "Falta";
 "snooker_record_pot" = "Bola embocada";
@@ -2700,6 +2701,7 @@
 "nine_ball_point_scheme" = "Point scheme";
 "nine_ball_points_break" = "Points & break";
 "nine_ball_racks_hint" = "Total racks, not a race to wins. Ties go to extra racks.";
+"nine_ball_restore_points" = "Restableix els punts";
 "nine_ball_restore_preset" = "Restore preset";
 "nine_ball_rules_help" = "Format guide";
 "nine_ball_rules_title" = "Billar per punts";
@@ -4274,3 +4276,7 @@
 "record_share_not_ready" = "S'està generant el registre del partit. Torna-ho a provar d'aquí a poc.";
 "record_share_download_hint" = "Escaneja per baixar";
 "scoreboard_share_failed" = "No s'ha pogut compartir. Torna-ho a provar.";
+"onboarding_hint_score" = "Toca el costat vermell per puntuar";
+"onboarding_hint_swipe_undo" = "Llisca cap a l’esquerra per desfer";
+"onboarding_hint_button" = "Toca un botó de sota per puntuar";
+"douniu_add_fourth_player" = "Afegeix el quart jugador";

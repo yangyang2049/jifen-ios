@@ -245,8 +245,9 @@ enum ScoreboardMenuItemBuilder {
     }
 
     static func orderedMatchItems(_ items: [ScoreboardMenuItem]) -> [ScoreboardMenuItem] {
-        // Android 3.1: undo is fixed first; regular actions are sorted; settlement
-        // follows them; explicit trailing actions (football clock decisions) are last.
+        // Keep common controls ahead of sport-specific actions, even when
+        // a screen inserts its edit action before the default items.
+        let common = [ScoreboardMenuActionID.exchangeSide.rawValue, "layout", "reset", "restart", "endGame", "finish"]
         let undoItems = items.filter { $0.action == "undo" }
         let trailingItems = items.filter(\.placeAtEnd)
         let settlementItems = items.filter {
@@ -257,6 +258,9 @@ enum ScoreboardMenuItemBuilder {
                 && !item.placeAtEnd
                 && !item.action.lowercased().hasPrefix("settle")
         }.sorted { lhs, rhs in
+            let lhsCommon = common.contains(lhs.element.action)
+            let rhsCommon = common.contains(rhs.element.action)
+            if lhsCommon != rhsCommon { return lhsCommon }
             let lhsOrder = lhs.element.action == "frameRecord" && lhs.element.sortOrder == 0
                 ? 200
                 : lhs.element.sortOrder
