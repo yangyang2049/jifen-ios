@@ -983,6 +983,70 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(firstField.waitForNonExistence(timeout: 5))
     }
 
+    func testPoolDoublesMenuOpensEditNamesAndPersistsOnFirstTap() {
+        continueAfterFailure = false
+        let app = launchChineseApp()
+        defer {
+            XCUIDevice.shared.orientation = .portrait
+            app.terminate()
+        }
+        openSetupCatalogCardByScrolling("eight_ball", in: app)
+        let doublesMode = app.buttons["2V2"].firstMatch
+        XCTAssertTrue(doublesMode.waitForExistence(timeout: 5) && doublesMode.wait(for: \.isHittable, toEqual: true, timeout: 2))
+        doublesMode.tap()
+        let start = app.buttons["sports_setup_start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5) && start.wait(for: \.isHittable, toEqual: true, timeout: 2))
+        start.tap()
+
+        XCUIDevice.shared.orientation = .landscapeRight
+        if app.buttons["pair_teams_draw"].firstMatch.waitForExistence(timeout: 3) {
+            let draw = app.buttons["pair_teams_draw"].firstMatch
+            draw.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let confirmTeams = app.buttons["pair_teams_confirm"].firstMatch
+            XCTAssertTrue(confirmTeams.waitForExistence(timeout: 6))
+            XCTAssertTrue(confirmTeams.wait(for: \.isEnabled, toEqual: true, timeout: 8))
+            confirmTeams.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        let seat0 = app.buttons["pair_breaker_seat_0"].firstMatch
+        XCTAssertTrue(seat0.waitForExistence(timeout: 8))
+        seat0.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let confirmBreaker = app.buttons["pair_breaker_confirm"].firstMatch
+        XCTAssertTrue(confirmBreaker.waitForExistence(timeout: 5))
+        confirmBreaker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+
+        let menu = app.buttons["scoreboard_menu_button"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 8) && menu.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        menu.tap()
+
+        let editNames = app.buttons["scoreboard_menu_action_edit"].firstMatch
+        XCTAssertTrue(editNames.waitForExistence(timeout: 5) && editNames.wait(for: \.isHittable, toEqual: true, timeout: 2), app.debugDescription)
+        editNames.tap()
+
+        let firstField = app.textFields["pair_name_field_0"].firstMatch
+        XCTAssertTrue(firstField.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["pair_name_field_3"].firstMatch.exists)
+
+        firstField.tap()
+        firstField.typeText("88")
+
+        let save = app.buttons["pair_names_save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 3) && save.isHittable, app.debugDescription)
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+
+        XCTAssertTrue(menu.waitForExistence(timeout: 5) && menu.wait(for: \.isHittable, toEqual: true, timeout: 2))
+        menu.tap()
+        XCTAssertTrue(editNames.waitForExistence(timeout: 5) && editNames.wait(for: \.isHittable, toEqual: true, timeout: 2))
+        editNames.tap()
+
+        XCTAssertTrue(firstField.waitForExistence(timeout: 5))
+        XCTAssertTrue((firstField.value as? String ?? "").contains("88"), "Expected saved suffix 88, got \(String(describing: firstField.value))")
+
+        let cancel = app.buttons["pair_names_cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 3) && cancel.isHittable)
+        cancel.tap()
+        XCTAssertTrue(firstField.waitForNonExistence(timeout: 5))
+    }
 
     func testNineBallLandscapeDialogsKeepActionsInsideWindow() {
         let app = launchChineseApp(arguments: ["-nineBall14710BreakerIntroSeen", "NO"])

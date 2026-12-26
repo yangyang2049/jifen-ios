@@ -46,17 +46,19 @@ struct BilliardsPopupBackdrop<Content: View, Actions: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let inset: CGFloat = proxy.size.height < 300 ? 8 : 16
+            let compact = proxy.size.height < 300
+            let inset: CGFloat = compact ? 8 : 16
             let hasActions = Actions.self != EmptyView.self
             let footerHeight: CGFloat = hasActions ? 46 + inset : 0
+            let verticalMargin: CGFloat = compact ? 4 : 12
             ZStack {
                 Color.black.opacity(0.45)
                     .ignoresSafeArea()
                     .onTapGesture(perform: onTapOutside)
                 VStack(spacing: hasActions ? inset : 0) {
                     AdaptiveSetupDialogScrollView(
-                        maxHeight: max(44, proxy.size.height - 2 * inset - footerHeight - 12),
-                        bottomClearance: 0
+                        maxHeight: max(44, proxy.size.height - 2 * inset - footerHeight - verticalMargin),
+                        bottomClearance: compact && hasActions ? 8 : 0
                     ) {
                         content
                     }

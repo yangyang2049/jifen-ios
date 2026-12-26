@@ -569,6 +569,12 @@ struct PoolDoublesScoreboardView: View {
                 icon: "xmark.circle"
             ),
             ScoreboardMenuItem(
+                title: pairText("rotation_edit", "Edit names"),
+                action: "edit",
+                group: .tools,
+                icon: "square.and.pencil"
+            ),
+            ScoreboardMenuItem(
                 title: pairText("pair_correct", "Correct shooter"),
                 action: "correct",
                 group: .tools,
@@ -603,6 +609,8 @@ struct PoolDoublesScoreboardView: View {
             panel = .log
         case "finish":
             panel = .finish
+        case "edit":
+            panel = .edit
         case "correct":
             picker = .correct
         case "swap":
