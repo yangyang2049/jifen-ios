@@ -900,6 +900,41 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(preset.effectiveFolkBreakRule, .winner)
         XCTAssertEqual(preset.bigGold, 7)
         XCTAssertEqual(preset.goldenNine, 3)
+        XCTAssertEqual(preset.handoffDoubleEnabled, false)
+        XCTAssertEqual(NineBallSetupFamily.folk.preset().handoffDoubleEnabled, false)
+    }
+
+    func testNineBallHandoffDoubleDefaultsOffAndPreservesExplicitEnabled() throws {
+        XCTAssertEqual(NineBallSetupFamily.folk.preset().handoffDoubleEnabled, false)
+        let explicit = SportsSetupResult(
+            team1Name: "甲",
+            team2Name: "乙",
+            nineBallRuleFamily: "folk",
+            nineBallHandoffEnabled: true,
+            nineBallHandoffDoubleEnabled: true,
+            nineBallRuleVersion: 3
+        )
+        let decoded = try JSONDecoder().decode(SportsSetupResult.self, from: JSONEncoder().encode(explicit))
+        guard case let .nineBall(_, config) = decoded.billiardsConfiguration(for: .nineBall) else {
+            return XCTFail("Expected nine-ball configuration")
+        }
+        XCTAssertEqual(config.handoffDoubleEnabled, true)
+
+        let legacyRecord = ScoreboardRecord(
+            id: UUID().uuidString,
+            gameType: .nineBall,
+            startTime: Date(),
+            team1Name: "甲",
+            team2Name: "乙",
+            team1FinalScore: 10,
+            team2FinalScore: -10,
+            totalScoreChanges: 2,
+            extraData: [
+                "nineBallRuleVersion": AnyCodable(3),
+                "nineBallHandoffDoubleEnabled": AnyCodable(true)
+            ]
+        )
+        XCTAssertEqual(ScoreboardRecordConfiguration.setup(from: legacyRecord).nineBallHandoffDoubleEnabled, true)
     }
 
     func testNineBallPenaltyAmountAllowsZeroOnlyInShotMode() {
