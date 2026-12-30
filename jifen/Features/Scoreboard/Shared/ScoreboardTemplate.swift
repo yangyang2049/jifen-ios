@@ -1106,6 +1106,7 @@ private struct ScoreboardOrientationLockModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .modifier(ScoreboardEntrySurface(orientation: resolvedOrientation))
             .onAppear {
                 OrientationLock.shared.beginScoreboardOrientation(
                     ownerID: ownerID,

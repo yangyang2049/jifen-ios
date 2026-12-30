@@ -1549,6 +1549,78 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         XCTAssertFalse(PlaySessionTimeline.validSegments(in: undone).isEmpty)
     }
 
+    func testScoreboardEntryTransitionPolicyRespectsOrientationDeviceAndReduceMotion() {
+        let portrait = CGSize(width: 390, height: 844)
+        let landscape = CGSize(width: 844, height: 390)
+
+        // Phone entering landscape scoreboard from portrait -> shows transition.
+        XCTAssertTrue(ScoreboardEntryTransitionPolicy.shouldShowTransition(
+            usesPadLayout: false,
+            targetOrientation: .landscape,
+            currentInterfaceOrientation: .portrait,
+            viewportSize: portrait,
+            reduceMotion: false,
+            animationsEnabled: true
+        ))
+        XCTAssertFalse(ScoreboardEntryTransitionPolicy.isOrientationReady(
+            targetOrientation: .landscape,
+            viewportSize: portrait
+        ))
+        XCTAssertTrue(ScoreboardEntryTransitionPolicy.isOrientationReady(
+            targetOrientation: .landscape,
+            viewportSize: landscape
+        ))
+
+        // Already landscape -> does not show.
+        XCTAssertFalse(ScoreboardEntryTransitionPolicy.shouldShowTransition(
+            usesPadLayout: false,
+            targetOrientation: .landscape,
+            currentInterfaceOrientation: .landscapeLeft,
+            viewportSize: landscape,
+            reduceMotion: false,
+            animationsEnabled: true
+        ))
+
+        // iPad, Reduce Motion, animations disabled, or portrait-only board -> does not show.
+        XCTAssertFalse(ScoreboardEntryTransitionPolicy.shouldShowTransition(
+            usesPadLayout: true,
+            targetOrientation: .landscape,
+            currentInterfaceOrientation: .portrait,
+            viewportSize: portrait,
+            reduceMotion: false,
+            animationsEnabled: true
+        ))
+        XCTAssertFalse(ScoreboardEntryTransitionPolicy.shouldShowTransition(
+            usesPadLayout: false,
+            targetOrientation: .landscape,
+            currentInterfaceOrientation: .portrait,
+            viewportSize: portrait,
+            reduceMotion: true,
+            animationsEnabled: true
+        ))
+        XCTAssertFalse(ScoreboardEntryTransitionPolicy.shouldShowTransition(
+            usesPadLayout: false,
+            targetOrientation: .landscape,
+            currentInterfaceOrientation: .portrait,
+            viewportSize: portrait,
+            reduceMotion: false,
+            animationsEnabled: false
+        ))
+        XCTAssertFalse(ScoreboardEntryTransitionPolicy.shouldShowTransition(
+            usesPadLayout: false,
+            targetOrientation: .portrait,
+            currentInterfaceOrientation: .portrait,
+            viewportSize: portrait,
+            reduceMotion: false,
+            animationsEnabled: true
+        ))
+
+        // Reuses existing 3D icon asset naming.
+        XCTAssertEqual(ScoreboardEntryTransitionPolicy.iconAssetName(for: .badminton), "icon_3d_badminton")
+        XCTAssertEqual(ScoreboardEntryTransitionPolicy.iconAssetName(for: .nineBall), "icon_3d_nine_ball")
+        XCTAssertGreaterThan(ScoreboardEntryTransitionPolicy.fallbackTimeoutMs, 0)
+    }
+
     private var participants: [SessionParticipant] {
         [
             .init(id: TeamID.team0.rawValue, name: "A", role: "team"),

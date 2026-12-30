@@ -1,5 +1,164 @@
 import Observation
 import SwiftUI
+import UIKit
+
+extension EnvironmentValues {
+    @Entry var scoreboardEntryGameType: GameType? = nil
+}
+
+/// Pure policy governing the iPhone portrait-to-landscape scoreboard entry transition.
+enum ScoreboardEntryTransitionPolicy {
+    static let fallbackTimeoutMs: Int = 1_200
+    static let readyDismissDelayMs: Int = 80
+
+    static func requestsLandscapeOnly(_ orientation: UIInterfaceOrientationMask?) -> Bool {
+        guard let orientation else { return false }
+        return orientation.contains(.landscape) && !orientation.contains(.portrait)
+    }
+
+    static func isOrientationReady(
+        targetOrientation: UIInterfaceOrientationMask?,
+        viewportSize: CGSize
+    ) -> Bool {
+        guard requestsLandscapeOnly(targetOrientation) else { return true }
+        return viewportSize.width > 0
+            && viewportSize.height > 0
+            && viewportSize.width > viewportSize.height
+    }
+
+    static func shouldShowTransition(
+        usesPadLayout: Bool,
+        targetOrientation: UIInterfaceOrientationMask?,
+        currentInterfaceOrientation: UIInterfaceOrientation?,
+        viewportSize: CGSize,
+        reduceMotion: Bool,
+        animationsEnabled: Bool = UIView.areAnimationsEnabled
+    ) -> Bool {
+        guard !usesPadLayout,
+              !reduceMotion,
+              animationsEnabled,
+              requestsLandscapeOnly(targetOrientation) else {
+            return false
+        }
+        if viewportSize.width > 0 && viewportSize.height > 0 {
+            return viewportSize.height > viewportSize.width
+        }
+        return currentInterfaceOrientation?.isPortrait == true
+    }
+
+    static func iconAssetName(for gameType: GameType?) -> String? {
+        gameType.map(AppCatalogIconAssets.game)
+    }
+}
+
+private struct ScoreboardPortraitToLandscapeTransitionOverlay: View {
+    let gameType: GameType
+
+    var body: some View {
+        ZStack {
+            Theme.backgroundColor.ignoresSafeArea()
+            VStack(spacing: 14) {
+                AppCatalogIcon(gameType: gameType, size: 96, artworkSize: 96)
+                    .shadow(color: Color.black.opacity(0.24), radius: 14, y: 6)
+                Text(gameType.displayName)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+            }
+            .padding(24)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .accessibilityIdentifier("scoreboard_entry_rotation_transition")
+    }
+}
+
+struct ScoreboardEntrySurface: ViewModifier {
+    let orientation: UIInterfaceOrientationMask?
+    @Environment(\.scoreboardEntryGameType) private var entryGameType
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var viewport: CGSize = .zero
+    @State private var hasEvaluatedTransition = false
+    @State private var showEntryTransition = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if showEntryTransition, let entryGameType {
+                    ScoreboardPortraitToLandscapeTransitionOverlay(gameType: entryGameType)
+                        .transition(.opacity)
+                        .zIndex(9_500)
+                }
+            }
+            .onAppear {
+                evaluateInitialTransitionIfNeeded(viewportSize: viewport)
+            }
+            .onChange(of: reduceMotion) { _, reduced in
+                if reduced && showEntryTransition {
+                    showEntryTransition = false
+                }
+            }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                if !hasEvaluatedTransition { viewport = size }
+                if !hasEvaluatedTransition, size.width > 0, size.height > 0 {
+                    evaluateInitialTransitionIfNeeded(viewportSize: size)
+                }
+                if showEntryTransition,
+                   ScoreboardEntryTransitionPolicy.isOrientationReady(
+                       targetOrientation: orientation,
+                       viewportSize: size
+                   ) {
+                    dismissEntryTransitionAfterSettle()
+                }
+            }
+            .task(id: showEntryTransition) {
+                guard showEntryTransition else { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(ScoreboardEntryTransitionPolicy.fallbackTimeoutMs))
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, showEntryTransition else { return }
+                dismissEntryTransition(animated: !reduceMotion && UIView.areAnimationsEnabled)
+            }
+    }
+
+    private func evaluateInitialTransitionIfNeeded(viewportSize: CGSize) {
+        guard !hasEvaluatedTransition else { return }
+        let currentInterface = OrientationLock.shared.currentInterfaceOrientation
+        if viewportSize == .zero && currentInterface == nil { return }
+        hasEvaluatedTransition = true
+        if ScoreboardEntryTransitionPolicy.shouldShowTransition(
+            usesPadLayout: Theme.usesPadLayout,
+            targetOrientation: orientation,
+            currentInterfaceOrientation: currentInterface,
+            viewportSize: viewportSize,
+            reduceMotion: reduceMotion
+        ) {
+            showEntryTransition = true
+        }
+    }
+
+    private func dismissEntryTransitionAfterSettle() {
+        let shouldAnimate = !reduceMotion && UIView.areAnimationsEnabled
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(ScoreboardEntryTransitionPolicy.readyDismissDelayMs))
+            dismissEntryTransition(animated: shouldAnimate)
+        }
+    }
+
+    private func dismissEntryTransition(animated: Bool) {
+        guard showEntryTransition else { return }
+        if animated {
+            withAnimation(.easeOut(duration: 0.22)) {
+                showEntryTransition = false
+            }
+        } else {
+            showEntryTransition = false
+        }
+    }
+}
 
 /// 沉浸式模式下四角透明热区，轻触唤出工具栏。
 struct ImmersiveCornerRevealZones: View {

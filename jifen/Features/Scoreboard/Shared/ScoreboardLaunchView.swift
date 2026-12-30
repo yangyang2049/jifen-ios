@@ -447,6 +447,7 @@ struct ScoreboardLaunchView: View {
                     .foregroundStyle(Theme.textPrimary)
             }
         }
+        .environment(\.scoreboardEntryGameType, gameType)
         .environment(\.scoreboardUsageHintCoordinator, usageHintCoordinator)
         .environment(\.scoreboardUsageHintPresenter, {
             manuallyPresentedUsageHint = true
