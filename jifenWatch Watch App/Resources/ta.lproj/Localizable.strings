@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "ஒவ்வொரு செட்டிலும் கேம்கள்";
 
 "tennis_set_count_label" = "செட்";
+
+"eight_ball_ball_handicap_detail_back" = "இறுதியில் %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "தொடக்கத்தில் %1$@ · தேர்வு செய்பவர் %2$@";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · தேர்வு செய்பவர் %1$@";
+
+"douniu_finish_action" = "முந்தைய முடிவு";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "வென்றவர் தொடர்வார்";
+
+"douniu_player_count" = "வீரர்கள்";
+
+"douniu_players_3" = "3 வீரர்கள்";
+
+"douniu_players_4" = "4 வீரர்கள்";
+
+"douniu_result_early" = "முன்கூட்டியே முடிந்தது";
+
+"douniu_result_win" = "%@ வென்றார்";
+
+"douniu_role_attack" = "தாக்குதல்";
+
+"douniu_role_bench" = "காத்திருப்பு";
+
+"douniu_role_defense" = "தடுப்பு";
+
+"douniu_scoring_1_2" = "1/2 புள்ளி";
+
+"douniu_scoring_2_3" = "2/3 புள்ளி";
+
+"douniu_scoring_label" = "மதிப்பெண்கள்";
+
+"douniu_target_capsule" = "இலக்கு %d";
+
+"douniu_target_label" = "இலக்கு";
+
+"football_shooting_finish" = "பயிற்சியை முடிக்கவும்";
+
+"football_shooting_made" = "கோல்";
+
+"football_shooting_miss" = "தவறியது";
+
+"football_shooting_mode_free" = "விருப்பத் தேர்வு";
+
+"football_shooting_mode_free_kick" = "ஃப்ரீ கிக்";
+
+"football_shooting_mode_inside" = "பெனால்டி பகுதிக்குள்";
+
+"football_shooting_mode_label" = "பயிற்சி முறை";
+
+"football_shooting_mode_outside" = "பெனால்டி பகுதிக்கு வெளியே";
+
+"football_shooting_mode_penalty" = "பெனால்டி கிக்";
+
+"football_shooting_summary_title" = "பயிற்சி முடிந்தது";
+
+"game_douniu" = "கூடைப்பந்து மோதல்";
+
+"game_football_shooting_training" = "கால்பந்து கோல் பயிற்சி";

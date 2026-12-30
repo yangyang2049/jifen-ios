@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Jocs per set";
 
 "tennis_set_count_label" = "Sets";
+
+"eight_ball_ball_handicap_detail_back" = "Al final %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "A l’inici %1$@ · Tria %2$@";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · Tria %1$@";
+
+"douniu_finish_action" = "Finalitza abans";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Qui guanya es queda";
+
+"douniu_player_count" = "Jugadors";
+
+"douniu_players_3" = "3 jugadors";
+
+"douniu_players_4" = "4 jugadors";
+
+"douniu_result_early" = "Final anticipat";
+
+"douniu_result_win" = "%@ Guanya";
+
+"douniu_role_attack" = "Atac";
+
+"douniu_role_bench" = "Banqueta";
+
+"douniu_role_defense" = "Defensa";
+
+"douniu_scoring_1_2" = "1/2 punts";
+
+"douniu_scoring_2_3" = "2/3 punts";
+
+"douniu_scoring_label" = "Puntuació";
+
+"douniu_target_capsule" = "Objectiu %d";
+
+"douniu_target_label" = "Objectiu";
+
+"football_shooting_finish" = "Finalitza l’entrenament";
+
+"football_shooting_made" = "Gol";
+
+"football_shooting_miss" = "Errada";
+
+"football_shooting_mode_free" = "Lliure";
+
+"football_shooting_mode_free_kick" = "Tir lliure";
+
+"football_shooting_mode_inside" = "Dins l’àrea";
+
+"football_shooting_mode_label" = "Mode d' entrenament";
+
+"football_shooting_mode_outside" = "Fora de l’àrea";
+
+"football_shooting_mode_penalty" = "Penal";
+
+"football_shooting_summary_title" = "L' entrenament ha acabat";
+
+"game_douniu" = "Duel de bàsquet";
+
+"game_football_shooting_training" = "Entrenament de xuts";

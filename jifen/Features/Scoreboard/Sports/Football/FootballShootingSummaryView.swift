@@ -120,7 +120,7 @@ struct FootballShootingSummaryView: View {
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
+        .padding(.vertical, Theme.spacing)
         .background(background, in: RoundedRectangle(cornerRadius: 12))
     }
 
@@ -155,7 +155,7 @@ struct FootballShootingSummaryView: View {
                     .foregroundStyle(.white.opacity(0.6))
                     .frame(maxWidth: .infinity)
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, Theme.sm)
             .overlay(Rectangle().fill(.white.opacity(0.08)).frame(height: 1), alignment: .bottom)
 
             ForEach(FootballShootingCategory.fixedOrder, id: \.self) { category in
@@ -181,7 +181,7 @@ struct FootballShootingSummaryView: View {
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                 }
-                .padding(.vertical, 8)
+                .padding(.vertical, Theme.sm)
                 .overlay(Rectangle().fill(.white.opacity(0.08)).frame(height: 1), alignment: .bottom)
             }
         }

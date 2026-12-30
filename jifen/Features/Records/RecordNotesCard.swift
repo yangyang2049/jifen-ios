@@ -32,6 +32,92 @@ private let playbackWaveMultipliers: [CGFloat] = [0.72, 0.9, 1.08, 0.82, 1.16, 0
 
 private let whistleRed = Color(red: 1, green: 0x3B / 255, blue: 0x30 / 255)
 
+/// 两个入口都等录音真正开始后才切换界面。等待权限或音频会话时退出也要取消。
+private struct VoiceRecordingRequest: ViewModifier {
+    @Environment(\.scenePhase) private var scenePhase
+    @Binding var requested: Bool
+    @Binding var sheetMode: RecordNoteSheetMode
+    let origin: RecordNoteSheetMode
+    let recordId: String
+    let onNotesChanged: () -> Void
+    let onToast: (String) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: requested) {
+                guard requested else { return }
+                let audio = RecordNoteAudioManager.shared
+                guard !audio.isRecording, sheetMode == origin else { requested = false; return }
+                let granted = await AVCaptureDevice.requestAccess(for: .audio)
+                guard !Task.isCancelled, requested, sheetMode == origin else { return }
+                guard granted else {
+                    requested = false
+                    onToast(NSLocalizedString("record_note_microphone_denied", value: "未获得麦克风权限，无法录制语音笔记", comment: ""))
+                    return
+                }
+                let accepted = audio.startRecording(recordId: recordId, onStarted: {
+                    guard requested, sheetMode == origin else {
+                        audio.cancelRecording(for: recordId)
+                        return
+                    }
+                    requested = false
+                    sheetMode = .recordVoice
+                }) { result in
+                    requested = false
+                    if sheetMode == origin || sheetMode == .recordVoice {
+                        handleRecordingFinished(result)
+                    }
+                }
+                if !accepted { requested = false }
+            }
+            .onChange(of: sheetMode) { _, mode in
+                if mode != origin { cancelPending() }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { cancelPending() }
+            }
+            .onDisappear { cancelPending() }
+    }
+
+    private func cancelPending() {
+        guard requested else { return }
+        requested = false
+        RecordNoteAudioManager.shared.cancelRecording(for: recordId)
+    }
+
+    private func handleRecordingFinished(_ result: RecordNoteRecordingResult) {
+        if result.success {
+            onToast(NSLocalizedString("record_note_voice_saved", value: "语音笔记已保存", comment: ""))
+            sheetMode = .none
+            onNotesChanged()
+            return
+        }
+        if result.reason == "cancelled" {
+            sheetMode = .none
+            return
+        }
+        switch result.reason {
+        case "permission_denied":
+            onToast(NSLocalizedString("record_note_microphone_denied", value: "未获得麦克风权限，无法录制语音笔记", comment: ""))
+        case "too_short":
+            onToast(NSLocalizedString("record_note_voice_too_short", value: "录音不足 2 秒，未保存", comment: ""))
+        case "record_unavailable":
+            onToast(NSLocalizedString("record_note_record_unavailable", value: "比赛记录不存在，无法保存笔记", comment: ""))
+        case "interrupted":
+            onToast(NSLocalizedString("record_note_voice_interrupted", value: "录音被系统中断，本次未保存", comment: ""))
+        case "file_create_failed":
+            onToast(NSLocalizedString("record_note_voice_file_create_failed", value: "无法创建录音文件，请检查存储空间后重试", comment: ""))
+        case "file_failed":
+            onToast(NSLocalizedString("record_note_voice_file_failed", value: "录音文件无效，原语音未修改", comment: ""))
+        case "save_failed":
+            onToast(NSLocalizedString("record_note_voice_save_failed", value: "录音已完成，但保存失败，原语音未修改", comment: ""))
+        default:
+            onToast(NSLocalizedString("record_note_voice_failed", value: "录音失败，原语音未修改", comment: ""))
+        }
+        sheetMode = .none
+    }
+}
+
 struct RecordNotesSectionView: View {
     let recordId: String
     let note: String?
@@ -42,6 +128,7 @@ struct RecordNotesSectionView: View {
     let onToast: (String) -> Void
 
     @State private var confirmDelete: RecordNoteDeleteKind?
+    @State private var requestingVoice = false
 
     var body: some View {
         Group {
@@ -63,6 +150,10 @@ struct RecordNotesSectionView: View {
                  ? NSLocalizedString("record_note_delete_voice_confirm", value: "确定删除这条语音笔记吗？删除后不可恢复。", comment: "")
                  : NSLocalizedString("record_note_delete_text_confirm", value: "确定删除这条文字笔记吗？删除后不可恢复。", comment: ""))
         }
+        .modifier(VoiceRecordingRequest(
+            requested: $requestingVoice, sheetMode: $sheetMode, origin: .none,
+            recordId: recordId, onNotesChanged: onNotesChanged, onToast: onToast
+        ))
         .onDisappear {
             RecordNoteAudioManager.shared.stopPlayback()
         }
@@ -84,8 +175,8 @@ struct RecordNotesSectionView: View {
             if let voiceNote {
                 VoiceNoteEntryView(
                     voiceNote: voiceNote,
-                    isRecordingBlocked: RecordNoteAudioManager.shared.isRecording,
-                    onRequestVoice: { requestVoiceRecording() },
+                    isRecordingBlocked: requestingVoice || RecordNoteAudioManager.shared.isRecording,
+                    onRequestVoice: { requestingVoice = true },
                     onDeleteVoice: { confirmDelete = .voice },
                     onVoiceUnavailable: { handleVoiceUnavailable() }
                 )
@@ -121,75 +212,6 @@ struct RecordNotesSectionView: View {
 
     // MARK: - 动作（卡片）
 
-    /// 卡片上的"重新录制"入口：申请权限并开始录音，录音界面由详情页顶层 sheet 呈现。
-    private func requestVoiceRecording() {
-        guard sheetMode == .none else { return }
-        Task {
-            let granted = await requestMicrophonePermission()
-            await MainActor.run {
-                if granted {
-                    startNoteRecording()
-                } else {
-                    onToast(NSLocalizedString(
-                        "record_note_microphone_denied",
-                        value: "未获得麦克风权限，无法录制语音笔记",
-                        comment: ""
-                    ))
-                }
-            }
-        }
-    }
-
-    private func requestMicrophonePermission() async -> Bool {
-        if AVCaptureDevice.authorizationStatus(for: .audio) == .authorized { return true }
-        return await withCheckedContinuation { continuation in
-            AVCaptureDevice.requestAccess(for: .audio) { granted in
-                continuation.resume(returning: granted)
-            }
-        }
-    }
-
-    private func startNoteRecording() {
-        let started = RecordNoteAudioManager.shared.startRecording(recordId: recordId) { result in
-            handleRecordingFinished(result)
-        }
-        if started {
-            sheetMode = .recordVoice
-        }
-    }
-
-    private func handleRecordingFinished(_ result: RecordNoteRecordingResult) {
-        if result.success {
-            onToast(NSLocalizedString("record_note_voice_saved", value: "语音笔记已保存", comment: ""))
-            sheetMode = .none
-            onNotesChanged()
-            return
-        }
-        if result.reason == "cancelled" {
-            sheetMode = .none
-            return
-        }
-        switch result.reason {
-        case "permission_denied":
-            onToast(NSLocalizedString("record_note_microphone_denied", value: "未获得麦克风权限，无法录制语音笔记", comment: ""))
-        case "too_short":
-            onToast(NSLocalizedString("record_note_voice_too_short", value: "录音不足 2 秒，未保存", comment: ""))
-        case "record_unavailable":
-            onToast(NSLocalizedString("record_note_record_unavailable", value: "比赛记录不存在，无法保存笔记", comment: ""))
-        case "interrupted":
-            onToast(NSLocalizedString("record_note_voice_interrupted", value: "录音被系统中断，本次未保存", comment: ""))
-        case "file_create_failed":
-            onToast(NSLocalizedString("record_note_voice_file_create_failed", value: "无法创建录音文件，请检查存储空间后重试", comment: ""))
-        case "file_failed":
-            onToast(NSLocalizedString("record_note_voice_file_failed", value: "录音文件无效，原语音未修改", comment: ""))
-        case "save_failed":
-            onToast(NSLocalizedString("record_note_voice_save_failed", value: "录音已完成，但保存失败，原语音未修改", comment: ""))
-        default:
-            onToast(NSLocalizedString("record_note_voice_failed", value: "录音失败，原语音未修改", comment: ""))
-        }
-        sheetMode = .none
-    }
-
     private func deleteText() {
         do {
             try ScoreboardRecordManager.shared.updateRecordNote(id: recordId, note: nil)
@@ -219,6 +241,7 @@ struct RecordNotesSectionView: View {
 // MARK: - 笔记弹层（挂在详情页顶层，避免依赖笔记卡片的存在）
 
 struct RecordNoteSheet: View {
+    @Environment(\.scenePhase) private var scenePhase
     let recordId: String
     let note: String?
     @Binding var sheetMode: RecordNoteSheetMode
@@ -228,6 +251,7 @@ struct RecordNoteSheet: View {
     @State private var textDraft = ""
     @State private var isSaving = false
     @State private var confirmDelete: RecordNoteDeleteKind?
+    @State private var requestingVoice = false
     @State private var toast: String?
 
     @State private var recordingSeconds = 0
@@ -283,6 +307,10 @@ struct RecordNoteSheet: View {
                 }
             }
         }
+        .modifier(VoiceRecordingRequest(
+            requested: $requestingVoice, sheetMode: $sheetMode, origin: .menu,
+            recordId: recordId, onNotesChanged: onNotesChanged, onToast: onToast
+        ))
         .presentationDetents(sheetDetents)
         .presentationDragIndicator(.visible)
         .overlay(alignment: .bottom) {
@@ -328,9 +356,10 @@ struct RecordNoteSheet: View {
     private var menuSheet: some View {
         VStack(spacing: 16) {
             Button { sheetMode = .editText } label: { menuRow(icon: "square.and.pencil", title: textTitle, hint: textHint) }
-            Button { requestVoiceRecording() } label: { menuRow(icon: "mic.fill", title: voiceTitle, hint: voiceHint) }
+            Button { requestingVoice = true } label: { menuRow(icon: "mic.fill", title: voiceTitle, hint: voiceHint) }
             Spacer(minLength: 0)
         }
+        .disabled(requestingVoice)
         .padding(.horizontal, 20)
         .padding(.top, Theme.sm)
         .padding(.bottom, 28)
@@ -476,7 +505,7 @@ struct RecordNoteSheet: View {
             .frame(maxWidth: .infinity, minHeight: 104, alignment: .center)
             HStack {
                 recordingControl(icon: "xmark", label: NSLocalizedString("cancel", value: "取消", comment: ""), background: Color.primary.opacity(0.08)) {
-                    RecordNoteAudioManager.shared.cancelRecording()
+                    RecordNoteAudioManager.shared.cancelRecording(for: recordId)
                     sheetMode = .none
                 }
                 Spacer()
@@ -501,6 +530,14 @@ struct RecordNoteSheet: View {
         .navigationTitle(voiceTitle)
         .navigationBarTitleDisplayMode(.inline)
         .interactiveDismissDisabled()
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .background {
+                RecordNoteAudioManager.shared.cancelRecording(for: recordId)
+            }
+        }
+        .onDisappear {
+            RecordNoteAudioManager.shared.cancelRecording(for: recordId)
+        }
         .task(id: "clock") {
             while !Task.isCancelled {
                 recordingSeconds = min(RecordNoteAudioManager.shared.currentRecordingDurationMs() / 1000, 60)
@@ -540,79 +577,6 @@ struct RecordNoteSheet: View {
     }
 
     // MARK: - 动作（弹层）
-
-    private func requestVoiceRecording() {
-        guard !RecordNoteAudioManager.shared.isRecording else { return }
-        Task {
-            let granted = await requestMicrophonePermission()
-            await MainActor.run {
-                if granted {
-                    startNoteRecording()
-                } else {
-                    onToast(NSLocalizedString(
-                        "record_note_microphone_denied",
-                        value: "未获得麦克风权限，无法录制语音笔记",
-                        comment: ""
-                    ))
-                }
-            }
-        }
-    }
-
-    private func requestMicrophonePermission() async -> Bool {
-        if AVCaptureDevice.authorizationStatus(for: .audio) == .authorized { return true }
-        return await withCheckedContinuation { continuation in
-            AVCaptureDevice.requestAccess(for: .audio) { granted in
-                continuation.resume(returning: granted)
-            }
-        }
-    }
-
-    private func startNoteRecording() {
-        let started = RecordNoteAudioManager.shared.startRecording(recordId: recordId) { result in
-            handleRecordingFinished(result)
-        }
-        if started {
-            recordingSeconds = 0
-            recordingWave = recordingWaveInitial
-            smoothedAmplitude = 0
-            recordingPeak = 0
-            sheetMode = .recordVoice
-        }
-    }
-
-    private func handleRecordingFinished(_ result: RecordNoteRecordingResult) {
-        if result.success {
-            onToast(NSLocalizedString("record_note_voice_saved", value: "语音笔记已保存", comment: ""))
-            sheetMode = .none
-            onNotesChanged()
-            return
-        }
-        if result.reason == "cancelled" {
-            recordingSeconds = 0
-            sheetMode = .none
-            return
-        }
-        switch result.reason {
-        case "permission_denied":
-            onToast(NSLocalizedString("record_note_microphone_denied", value: "未获得麦克风权限，无法录制语音笔记", comment: ""))
-        case "too_short":
-            onToast(NSLocalizedString("record_note_voice_too_short", value: "录音不足 2 秒，未保存", comment: ""))
-        case "record_unavailable":
-            onToast(NSLocalizedString("record_note_record_unavailable", value: "比赛记录不存在，无法保存笔记", comment: ""))
-        case "interrupted":
-            onToast(NSLocalizedString("record_note_voice_interrupted", value: "录音被系统中断，本次未保存", comment: ""))
-        case "file_create_failed":
-            onToast(NSLocalizedString("record_note_voice_file_create_failed", value: "无法创建录音文件，请检查存储空间后重试", comment: ""))
-        case "file_failed":
-            onToast(NSLocalizedString("record_note_voice_file_failed", value: "录音文件无效，原语音未修改", comment: ""))
-        case "save_failed":
-            onToast(NSLocalizedString("record_note_voice_save_failed", value: "录音已完成，但保存失败，原语音未修改", comment: ""))
-        default:
-            onToast(NSLocalizedString("record_note_voice_failed", value: "录音失败，原语音未修改", comment: ""))
-        }
-        sheetMode = .none
-    }
 
     private func saveText() {
         guard canSaveText else { return }
@@ -771,12 +735,8 @@ private struct VoiceNoteEntryView: View {
     private func togglePlayback() {
         if RecordNoteAudioManager.shared.isRecording { return }
         RecordNoteAudioManager.shared.togglePlayback(relativePath: voiceNote.relativePath) { playing, failure in
-            DispatchQueue.main.async {
-                isPlaying = playing
-                if failure == "missing_file" {
-                    onVoiceUnavailable()
-                }
-            }
+            isPlaying = playing
+            if failure == "missing_file" { onVoiceUnavailable() }
         }
     }
 

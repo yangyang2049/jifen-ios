@@ -12,10 +12,14 @@ enum CommonNamesError: Error {
 }
 
 class CommonNamesManager {
-    static let shared = CommonNamesManager()
+    static let shared = CommonNamesManager(userDefaults: AppTestRuntime.persistenceDefaults)
 
     private let userDefaults: UserDefaults
     private let teamsKey = "commonTeamNames"
+    private(set) var rosterOwnerID: String?
+    private var rosterKey: String {
+        rosterOwnerID.map { "jifen-v3.accountTeamRosters." + $0 } ?? "jifen-v3.guestTeamRosters"
+    }
     private let playersKey = "commonPlayerNames"
     private static let revisionKey = "commonNamesSyncRevisionV2"
     private static let processedWatchMutationIDsKey = "processedWatchCommonNameMutationIDsV1"
@@ -92,28 +96,123 @@ class CommonNamesManager {
         return userDefaults.stringArray(forKey: key) ?? []
     }
 
+    /// Names remain the watch-compatible [String]. Roster identities and clocks
+    /// live separately and are never included in a watch snapshot.
+    func teamEntries() -> [SavedTeamEntry] {
+        let previous = storedEntries()
+        let teams = reconciledEntries(previous, names: getNames(type: .team))
+        if teams != previous { storeEntries(teams) }
+        return teams
+    }
+
+    func saveRoster(_ players: [TeamPlayer], for team: SavedTeamEntry) throws {
+        var teams = teamEntries()
+        guard team.playersOwnerId == rosterOwnerID,
+              let index = teams.firstIndex(of: team) else { throw CommonNamesError.nameNotFound }
+        let normalized = TeamRosterRules.normalizePlayers(players)
+        guard normalized.count == players.count else { throw CommonNamesError.duplicateName }
+        guard normalized != team.players else { return }
+        teams[index].players = normalized
+        teams[index].playersUpdatedAt = nextRosterStamp(after: team.playersUpdatedAt)
+        storeEntries(teams)
+        incrementRevisionAndNotify()
+    }
+
+    func selectRosterOwner(_ owner: String?, adoptGuest: Bool = false) {
+        guard owner != rosterOwnerID else { return }
+        let guest = adoptGuest && rosterOwnerID == nil && owner != nil ? teamEntries() : []
+        rosterOwnerID = owner
+        if !guest.isEmpty {
+            storeEntries(reconciledEntries(guest, names: getNames(type: .team)))
+            userDefaults.removeObject(forKey: "jifen-v3.guestTeamRosters")
+        }
+        NotificationCenter.default.post(name: .commonNamesDidChange, object: nil)
+    }
+
+    /// A switch discards the previous user's public name list. Keep only this
+    /// user's *unacknowledged* roster edits for upload. Restoring a full cached
+    /// list would recreate teams that were deleted on another device.
+    func replaceTeamsForAccount(_ owner: String, restoringPending: Bool) {
+        rosterOwnerID = owner
+        let acknowledged = userDefaults.dictionary(forKey: rosterKey + ".ack") ?? [:]
+        let pending = restoringPending ? storedEntries().filter { team in
+            let synced = (acknowledged[team.id] as? NSNumber)?.int64Value ?? 0
+            return team.playersUpdatedAt > synced
+        } : []
+        saveNames(pending.map(\.name), type: .team, previousTeams: pending)
+    }
+
+    func acknowledgeRosters(_ stamps: [String: Int64]) {
+        var acknowledged: [String: Int64] = [:]
+        for team in storedEntries() {
+            let stamp = stamps[normalizedKey(team.name)] ?? 0
+            if stamp > 0 && stamp == team.playersUpdatedAt {
+                acknowledged[team.id] = stamp
+            }
+        }
+        userDefaults.set(acknowledged, forKey: rosterKey + ".ack")
+    }
+
+    private func storedEntries() -> [SavedTeamEntry] {
+        guard let data = userDefaults.data(forKey: rosterKey),
+              let teams = try? JSONDecoder().decode([SavedTeamEntry].self, from: data) else { return [] }
+        return teams.filter { $0.playersOwnerId == rosterOwnerID }
+    }
+
+    private func storeEntries(_ teams: [SavedTeamEntry]) {
+        if let data = try? JSONEncoder().encode(teams) {
+            userDefaults.set(data, forKey: rosterKey)
+        }
+    }
+
+    private func reconciledEntries(_ previous: [SavedTeamEntry], names: [String]) -> [SavedTeamEntry] {
+        var byName = Dictionary(previous.map { (normalizedKey($0.name), $0) }, uniquingKeysWith: { first, _ in first })
+        return names.map { name in
+            var team = byName.removeValue(forKey: normalizedKey(name)) ?? SavedTeamEntry(id: UUID().uuidString, name: name)
+            team.name = name
+            team.playersOwnerId = rosterOwnerID
+            return team
+        }
+    }
+
+    private func nextRosterStamp(after stamp: Int64) -> Int64 {
+        max(Int64(Date().timeIntervalSince1970 * 1000), stamp == .max ? stamp : stamp + 1)
+    }
+
+    private func renameRoster(in teams: inout [SavedTeamEntry], from old: String, to name: String) {
+        guard let index = teams.firstIndex(where: { normalizedKey($0.name) == normalizedKey(old) }) else { return }
+        teams[index].name = name
+        if normalizedKey(old) != normalizedKey(name) {
+            // This is a new server key. Explicitly transfer even an empty roster.
+            teams[index].playersUpdatedAt = nextRosterStamp(after: teams[index].playersUpdatedAt)
+        }
+    }
+
+    @discardableResult
+    func addTeam(_ name: String, players: [TeamPlayer]) throws -> SavedTeamEntry {
+        let normalized = TeamRosterRules.normalizePlayers(players)
+        guard normalized.count == players.count else { throw CommonNamesError.duplicateName }
+        let teamName = try insertName(name, type: .team, players: normalized)
+        guard let entry = teamEntries().first(where: { $0.name == teamName }) else { throw CommonNamesError.nameNotFound }
+        return entry
+    }
+
     @discardableResult
     func addName(_ name: String, type: NameType) throws -> String {
-        let normalized = normalizeName(name)
-        guard !normalized.isEmpty else {
-            throw CommonNamesError.emptyName
-        }
-        if isPresetName(normalized) {
-            throw CommonNamesError.duplicateName
-        }
+        try insertName(name, type: type, players: [])
+    }
 
+    private func insertName(_ name: String, type: NameType, players: [TeamPlayer]) throws -> String {
+        let normalized = normalizeName(name)
+        guard !normalized.isEmpty else { throw CommonNamesError.emptyName }
         var names = getNames(type: type)
         let key = normalizedKey(normalized)
-        guard !names.contains(where: { normalizedKey($0) == key }) else {
+        guard !isPresetName(normalized), !names.contains(where: { normalizedKey($0) == key }) else {
             throw CommonNamesError.duplicateName
         }
-
         names.insert(normalized, at: 0)
-        if names.count > maxNames(for: type) {
-            names = Array(names.prefix(maxNames(for: type)))
-        }
-
-        saveNames(names, type: type)
+        let roster = ResolvedRoster(players: players, playersUpdatedAt: nextRosterStamp(after: 0))
+        saveNames(names, type: type, rosters: players.isEmpty ? [:] : [key: roster])
         return normalized
     }
 
@@ -139,7 +238,13 @@ class CommonNamesManager {
         }
 
         names[index] = normalizedNew
-        saveNames(names, type: type)
+        if type == .team {
+            var teams = teamEntries()
+            renameRoster(in: &teams, from: oldName, to: normalizedNew)
+            saveNames(names, type: type, previousTeams: teams)
+        } else {
+            saveNames(names, type: type)
+        }
     }
 
     func addNamesBatch(_ namesInput: [String], type: NameType) -> (added: Int, skipped: Int) {
@@ -197,6 +302,8 @@ class CommonNamesManager {
 
     func applyWatchMutations(_ mutations: [CommonNameMutation]) -> CommonNameMutationAcknowledgement {
         var teams = getNames(type: .team)
+        var entries = teamEntries()
+        var removedAt: [String: Int64] = [:]
         var players = getNames(type: .player)
         var processed = Set(userDefaults.stringArray(forKey: Self.processedWatchMutationIDsKey) ?? [])
         var processedOrder = userDefaults.stringArray(forKey: Self.processedWatchMutationIDsKey) ?? []
@@ -217,6 +324,24 @@ class CommonNamesManager {
             switch mutation.nameType {
             case .team:
                 status = apply(mutation, to: &teams)
+                if status == .applied {
+                    switch mutation.kind {
+                    case .rename:
+                        if let old = mutation.originalName, let new = mutation.newName {
+                            renameRoster(in: &entries, from: old, to: normalizeWatchMutationName(new))
+                        }
+                    case .delete:
+                        let key = normalizedKey(mutation.originalName ?? "")
+                        if let index = entries.firstIndex(where: { normalizedKey($0.name) == key }) {
+                            removedAt[key] = nextRosterStamp(after: entries.remove(at: index).playersUpdatedAt)
+                        }
+                    case .add:
+                        let name = normalizeWatchMutationName(mutation.newName ?? "")
+                        entries.append(SavedTeamEntry(id: UUID().uuidString, name: name,
+                                                      playersUpdatedAt: removedAt[normalizedKey(name)] ?? 0,
+                                                      playersOwnerId: rosterOwnerID))
+                    }
+                }
             case .player:
                 status = apply(mutation, to: &players)
             }
@@ -238,7 +363,9 @@ class CommonNamesManager {
         userDefaults.set(processedResults, forKey: Self.processedWatchMutationResultsKey)
 
         if didChange {
-            userDefaults.set(Array(teams.prefix(maxNames(for: .team))), forKey: teamsKey)
+            let retained = Array(teams.prefix(maxNames(for: .team)))
+            userDefaults.set(retained, forKey: teamsKey)
+            storeEntries(reconciledEntries(entries, names: retained))
             userDefaults.set(Array(players.prefix(maxNames(for: .player))), forKey: playersKey)
             incrementRevisionAndNotify()
         }
@@ -295,15 +422,28 @@ class CommonNamesManager {
         }
     }
 
-    private func saveNames(_ names: [String], type: NameType) {
+    private func saveNames(
+        _ names: [String], type: NameType,
+        rosters: [String: ResolvedRoster] = [:], previousTeams: [SavedTeamEntry]? = nil
+    ) {
         let key = (type == .team) ? teamsKey : playersKey
-        userDefaults.set(Array(names.prefix(maxNames(for: type))), forKey: key)
+        let retained = Array(names.prefix(maxNames(for: type)))
+        if type == .team {
+            var teams = reconciledEntries(previousTeams ?? storedEntries(), names: retained)
+            for index in teams.indices {
+                guard let roster = rosters[normalizedKey(teams[index].name)] else { continue }
+                teams[index].players = roster.players ?? []
+                teams[index].playersUpdatedAt = roster.playersUpdatedAt ?? 0
+            }
+            storeEntries(teams)
+        }
+        userDefaults.set(retained, forKey: key)
         incrementRevisionAndNotify()
     }
 
     /// Replaces the canonical list returned by the backend. The same write
     /// path increments the Watch revision so phone, cloud and Watch converge.
-    func replaceNamesFromCloud(_ names: [String], type: NameType) {
+    func replaceNamesFromCloud(_ names: [String], type: NameType, rosters: [String: ResolvedRoster] = [:]) {
         let normalized = names
             .map(normalizeName)
             .filter { !$0.isEmpty && !isPresetName($0) }
@@ -311,7 +451,7 @@ class CommonNamesManager {
         let deduplicated = normalized.filter {
             seen.insert(normalizedKey($0)).inserted
         }
-        saveNames(deduplicated, type: type)
+        saveNames(deduplicated, type: type, rosters: rosters)
     }
 
     private func incrementRevisionAndNotify() {

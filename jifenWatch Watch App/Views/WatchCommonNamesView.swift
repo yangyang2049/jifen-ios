@@ -181,7 +181,7 @@ struct WatchCommonNamesView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 36)
                 .background(selectedType == type ? WatchTheme.accent : WatchTheme.listItemBackground)
-                .clipShape(Capsule())
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -221,7 +221,7 @@ struct WatchCommonNamesView: View {
         .padding(.trailing, 8)
         .frame(height: 48)
         .background(WatchTheme.listItemBackground)
-        .clipShape(Capsule())
+        .clipShape(RoundedRectangle(cornerRadius: WatchMetrics.pillRadius, style: .continuous))
     }
 
     private func actionMenu(for name: String) -> some View {

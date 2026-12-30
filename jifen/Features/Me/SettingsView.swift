@@ -238,7 +238,7 @@ struct SettingsView: View {
                                     .lineLimit(1)
                             }
                             .foregroundColor(Theme.accentForeground)
-                            .padding(.horizontal, 12)
+                            .padding(.horizontal, Theme.spacing)
                             .frame(minHeight: 32)
                             .background(Theme.accentColor.opacity(0.12), in: Capsule())
                         }
@@ -348,7 +348,7 @@ struct SettingsView: View {
                     helpTitle: NSLocalizedString("sound_effects_help_title", value: "音效", comment: ""),
                     helpMessage: NSLocalizedString(
                         "sound_effects_help_message",
-                        value: "控制掷骰子、抛硬币、倒计时结束等工具音效，关闭后这些音效将静音。",
+                        value: "控制掷骰子、抛硬币、哨声、蜂鸣、倒计时和休息到点等工具与计分板音效，关闭后这些音效将静音。",
                         comment: ""
                     )
                 )
@@ -760,6 +760,7 @@ private struct ScoreboardSettingsView: View {
     @State private var keepScreenOn = PreferencesManager.shared.keepScoreboardScreenOn
     @State private var officialBreaksEnabled = PreferencesManager.shared.officialBreaksEnabled
     @State private var vibrationEnabled = PreferencesManager.shared.vibrationEnabled
+    @State private var immersive = PreferencesManager.shared.scoreboardImmersiveEnabled
     @State private var touchGuard = PreferencesManager.shared.scoreboardTouchGuardEnabled
     @State private var doubleTapSubtract = PreferencesManager.shared.scoreboardDoubleTapSubtractEnabled
 
@@ -780,6 +781,13 @@ private struct ScoreboardSettingsView: View {
                             title: NSLocalizedString("scoreboard_keep_screen_on", value: "屏幕常亮", comment: ""),
                             isOn: $keepScreenOn,
                             toggleAccessibilityIdentifier: "scoreboard_keep_screen_on_toggle"
+                        )
+                        Divider().overlay(Theme.divider)
+                        ScoreboardToggleSettingRow(
+                            title: NSLocalizedString("scoreboard_immersive_mode", comment: ""),
+                            isOn: $immersive,
+                            toggleAccessibilityIdentifier: "scoreboard_immersive_toggle",
+                            help: .immersive
                         )
                         Divider().overlay(Theme.divider)
                         ScoreboardToggleSettingRow(
@@ -820,7 +828,7 @@ private struct ScoreboardSettingsView: View {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Theme.pageHorizontalInset)
             .padding(.top, Theme.lg)
-            .padding(.bottom, Theme.lg + 72)
+            .padding(.bottom, Theme.lg + Theme.Inset.controls)
         }
         .background(Theme.backgroundColor)
         .navigationTitle(NSLocalizedString("scoreboard_settings_title", value: "计分设置", comment: ""))
@@ -842,6 +850,10 @@ private struct ScoreboardSettingsView: View {
         .onChange(of: vibrationEnabled) { _, value in
             PreferencesManager.shared.vibrationEnabled = value
             trackSetting("vibration", value)
+        }
+        .onChange(of: immersive) { _, value in
+            PreferencesManager.shared.scoreboardImmersiveEnabled = value
+            trackSetting("scoreboard_immersive_mode", value)
         }
         .onChange(of: touchGuard) { _, value in
             PreferencesManager.shared.scoreboardTouchGuardEnabled = value
@@ -866,12 +878,14 @@ private struct ScoreboardSettingsView: View {
 }
 
 private enum ScoreboardSettingHelp {
+    case immersive
     case touchGuard
     case doubleTapSubtract
     case officialBreak
 
     var title: String {
         switch self {
+        case .immersive: return NSLocalizedString("scoreboard_immersive_mode", comment: "")
         case .touchGuard: return NSLocalizedString("scoreboard_touch_guard_help_title", value: "触摸防误触", comment: "")
         case .doubleTapSubtract: return NSLocalizedString("scoreboard_double_tap_help_title", value: "双击减分", comment: "")
         case .officialBreak: return NSLocalizedString("scoreboard_official_break_help_title", value: "局中/局间官方休息", comment: "")
@@ -880,6 +894,7 @@ private enum ScoreboardSettingHelp {
 
     var message: String {
         switch self {
+        case .immersive: return NSLocalizedString("scoreboard_immersive_help_message", comment: "")
         case .touchGuard:
             return NSLocalizedString("scoreboard_touch_guard_help_message", value: "仅点击比分数字附近时才会计分，减少握持和擦拭屏幕时的误触。", comment: "")
         case .doubleTapSubtract:
@@ -915,6 +930,8 @@ private struct ScoreboardToggleSettingRow: View {
             Spacer()
             Toggle("", isOn: $isOn)
                 .labelsHidden()
+                .fixedSize()
+                .trailingSwitchClearance()
                 .accessibilityIdentifier(toggleAccessibilityIdentifier)
         }
         .padding(.horizontal, Theme.md)
@@ -960,7 +977,7 @@ private struct OfficialBreakHelpContent: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(.horizontal, Theme.spacing)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, Theme.Inset.control)
                     .background(Theme.backgroundColor, in: RoundedRectangle(cornerRadius: 12))
                     .accessibilityIdentifier("official_break_help_\(gameType.canonicalScoreboardIdentifier)")
                 }
@@ -1011,6 +1028,8 @@ private struct MeSoundToggleRow: View {
             Spacer()
             Toggle("", isOn: $isOn)
                 .labelsHidden()
+                .fixedSize()
+                .trailingSwitchClearance()
                 .accessibilityIdentifier(toggleAccessibilityIdentifier)
         }
         .padding(.horizontal, Theme.cardPadding)
@@ -1174,7 +1193,7 @@ private struct AboutUsView: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundColor(Theme.textPrimary)
                         .multilineTextAlignment(.center)
-                        .padding(.top, 40)
+                        .padding(.top, Theme.Inset.widePanel)
                         .padding(.bottom, Theme.lg)
                 }
                 .frame(maxWidth: Theme.meTabContentMaxWidth)
@@ -1286,6 +1305,8 @@ struct ToggleRow: View {
 
             Toggle("", isOn: $isOn)
                 .labelsHidden()
+                .fixedSize()
+                .trailingSwitchClearance()
         }
         .padding(.horizontal, Theme.padding)
         .padding(.vertical, Theme.spacing)

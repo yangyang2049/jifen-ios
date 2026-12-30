@@ -67,7 +67,7 @@ struct LifetimeMemberPanel: View {
                 }
                 .accessibilityIdentifier("lifetime_card")
                 .accessibilityAddTraits(.isButton)
-                .padding(.bottom, 18)
+                .padding(.bottom, Theme.Inset.large)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(NSLocalizedString("lifetime_member_recommend_title", value: "推荐全能计分器", comment: ""))
@@ -82,20 +82,20 @@ struct LifetimeMemberPanel: View {
                     Text(NSLocalizedString("lifetime_member_share_app", value: "分享应用", comment: ""))
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, Theme.Inset.large)
                         .frame(minHeight: 40)
                         .background(Color(red: 0x20 / 255, green: 0x85 / 255, blue: 0x58 / 255), in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("lifetime_member_share")
-                .padding(.top, 10)
+                .padding(.top, Theme.Inset.control)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
+            .padding(Theme.Inset.block)
             .background(Theme.dialogSurfaceBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .frame(maxWidth: .infinity)
-        .padding(.bottom, 12)
+        .padding(.bottom, Theme.spacing)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("lifetime_member_panel")
         .onAppear {
@@ -236,11 +236,11 @@ struct LifetimeOverlayContent: View {
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 10)
+                            .padding(.horizontal, Theme.Inset.block)
+                            .padding(.vertical, Theme.Inset.control)
                             .background(Color.black.opacity(0.78), in: Capsule())
-                            .padding(.horizontal, 24)
-                            .padding(.bottom, 88)
+                            .padding(.horizontal, Theme.lg)
+                            .padding(.bottom, Theme.Inset.bottomActions)
                             .accessibilityIdentifier("lifetime_toast")
                     }
                     .allowsHitTesting(false)
@@ -486,7 +486,7 @@ struct LifetimeOverlayContent: View {
                 .accessibilityIdentifier("lifetime_receipt_close")
             }
             .frame(height: 48)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, Theme.Inset.control)
 
             ScrollView {
                 VStack(spacing: 0) {
@@ -497,7 +497,7 @@ struct LifetimeOverlayContent: View {
                             .font(.system(size: 24, weight: .bold))
                             .foregroundStyle(.white)
                     }
-                    .padding(.top, 34)
+                    .padding(.top, Theme.Inset.hero)
 
                     VStack(spacing: 9) {
                         Text(NSLocalizedString("lifetime_receipt_title", value: "终身会员已开通", comment: ""))
@@ -508,8 +508,8 @@ struct LifetimeOverlayContent: View {
                             .foregroundStyle(Color(red: 0x73 / 255, green: 0x74 / 255, blue: 0x7D / 255))
                     }
                     .multilineTextAlignment(.center)
-                    .padding(.top, 19)
-                    .padding(.bottom, 28)
+                    .padding(.top, Theme.Inset.header)
+                    .padding(.bottom, Theme.Inset.panel)
 
                     LifetimeCardView(code: request.code)
                         .frame(width: 274)
@@ -527,7 +527,7 @@ struct LifetimeOverlayContent: View {
                                 .foregroundColor(Color(red: 0xC2 / 255, green: 0x2F / 255, blue: 0x29 / 255))
                                 .fontWeight(.semibold))
                                 .font(.system(size: 13))
-                                .padding(.bottom, 10)
+                                .padding(.bottom, Theme.Inset.control)
                             primaryButton(NSLocalizedString("lifetime_receipt_share_promo", value: "分享优惠给球友", comment: "")) { openPoster() }
                                 .accessibilityIdentifier("lifetime_receipt_poster")
                             secondaryButton(NSLocalizedString("lifetime_receipt_start", value: "开始使用", comment: "")) { close() }
@@ -539,11 +539,11 @@ struct LifetimeOverlayContent: View {
                                 .accessibilityIdentifier("lifetime_receipt_poster")
                         }
                     }
-                    .padding(.bottom, 12)
+                    .padding(.bottom, Theme.spacing)
                 }
                 .frame(maxWidth: 360)
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, Theme.Inset.block)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
@@ -596,7 +596,7 @@ struct LifetimeOverlayContent: View {
                 Color.clear.frame(width: 40, height: 44)
             }
             .frame(height: 56)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, Theme.spacing)
 
             ScrollView {
                 VStack(spacing: 12) {
@@ -607,7 +607,7 @@ struct LifetimeOverlayContent: View {
                                 .font(.system(size: 14))
                                 .foregroundStyle(Color(red: 0x20 / 255, green: 0x85 / 255, blue: 0x58 / 255))
                                 .frame(minHeight: 40)
-                                .padding(.horizontal, 16)
+                                .padding(.horizontal, Theme.padding)
                         }
                         .buttonStyle(.plain)
                         .disabled(busy)
@@ -619,7 +619,7 @@ struct LifetimeOverlayContent: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
+                .padding(.vertical, Theme.spacing)
             }
             .scrollBounceBehavior(.basedOnSize)
 
@@ -651,9 +651,9 @@ struct LifetimeOverlayContent: View {
                 .opacity(posterImage == nil || busy || rendering ? 0.5 : 1)
             }
             .frame(height: 48)
-            .padding(.horizontal, 20)
-            .padding(.top, 10)
-            .padding(.bottom, 18)
+            .padding(.horizontal, Theme.Inset.block)
+            .padding(.top, Theme.Inset.control)
+            .padding(.bottom, Theme.Inset.large)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("lifetime_poster_preview")
@@ -682,7 +682,7 @@ struct LifetimeOverlayContent: View {
                     Text(NSLocalizedString("lifetime_poster_failed_retry", value: "海报生成失败，点击重试", comment: ""))
                         .font(.system(size: 14))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, Theme.Inset.large)
                         .frame(minHeight: 44)
                         .background(Color(red: 0x20 / 255, green: 0x85 / 255, blue: 0x58 / 255), in: Capsule())
                 }
@@ -692,7 +692,7 @@ struct LifetimeOverlayContent: View {
         }
         .frame(width: maxWidth, height: maxWidth / aspect)
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Theme.Inset.block)
     }
 
     // MARK: - Zoomed card
@@ -714,7 +714,7 @@ struct LifetimeOverlayContent: View {
                 .accessibilityIdentifier("lifetime_card_zoom_close")
             }
             .frame(height: 48)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, Theme.Inset.control)
 
             GeometryReader { geo in
                 LifetimeCardView(code: request.code)
@@ -723,7 +723,7 @@ struct LifetimeOverlayContent: View {
                     .onTapGesture { back() }
                     .accessibilityIdentifier("lifetime_card_zoom")
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Theme.Inset.block)
         }
     }
 }

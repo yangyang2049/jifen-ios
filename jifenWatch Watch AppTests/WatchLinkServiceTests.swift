@@ -930,6 +930,28 @@ final class WatchLinkServiceTests: XCTestCase {
         XCTAssertEqual(restored.activeHandle, handle)
     }
 
+    func testLinkedArcheryMixedAndTeamSetupRotateEachSidesRoster() throws {
+        for format in [CompetitionFormat.mixedDoubles, .team] {
+            let directory = makeResumeStoreDirectory()
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let watch = makeService(directory: directory, transport: WatchLinkTestTransport())
+            let players = format == .team ? ["A", "B", "C", "X", "Y", "Z"] : ["A", "B", "X", "Y"]
+            let state = ArcheryMatchState(leftName: "Red", rightName: "Blue", archers: players, rules: .forFormat(format))
+            let setup = phoneFrame(.setupRequest, handle: LinkedMatchHandle(sessionId: UUID()), revision: 0,
+                                   payload: LinkedScoreboardSetup(gameType: .archeryDual, maxSets: 1, initialSnapshot: .archery(state)))
+            try open(setup, on: watch)
+            let order = format == .team ? ["A", "X", "B", "Y", "C", "Z"] : ["A", "X", "B", "Y"]
+            for (offset, name) in (order + order).enumerated() {
+                let current = try XCTUnwrap(watch.intentSync.update?.displayedSnapshot.archeryState)
+                XCTAssertEqual(current.activeArcher, name)
+                XCTAssertEqual(current.rules.normalArrowsPerSet, order.count)
+                try watch.intentSync.submit(.archery(.recordArrow(side: nil, value: 8)),
+                                            handle: setup.handle, createdAtEpochMilliseconds: 2000 + Int64(offset))
+            }
+            XCTAssertTrue(watch.intentSync.update?.displayedSnapshot.archeryState?.setCompletionPending == true)
+        }
+    }
+
     func testReplacementRetriesFailedRetirementAndRejectsOldSetupAfterRestart() throws {
         let directory = makeResumeStoreDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

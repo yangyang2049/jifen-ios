@@ -336,8 +336,8 @@ final class GroupRedesignUITests: XCTestCase {
         let common = app.buttons["group_temporary_common_names"]
         if !common.isHittable { app.swipeUp() }
         common.tap()
-        XCTAssertTrue(app.navigationBars["常用名称"].waitForExistence(timeout: 5))
-        app.navigationBars["常用名称"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["选择选手"].waitForExistence(timeout: 5))
+        app.navigationBars["选择选手"].buttons.firstMatch.tap()
         XCTAssertTrue((names.value as? String)?.contains("Test Beta") == true)
         capture(app, "group-roster-match-original-batch-form")
         app.buttons["modal_close_button"].tap()
@@ -1727,8 +1727,8 @@ final class GroupCrossPlatformCaptureUITests: XCTestCase {
         case "dialog-temporary-member", "dialog-common-name-import":
             try tap("group_add_temporary", app); try require("group_temporary_names", app)
             if scene == "dialog-common-name-import" {
-                try tap("常用名称", app); try require("林丹", app); try require("谌龙", app)
-                let back = app.navigationBars["常用名称"].buttons["BackButton"]
+                try tap("group_temporary_common_names", app); try require("林丹", app); try require("谌龙", app)
+                let back = app.navigationBars["选择选手"].buttons["BackButton"]
                 guard back.exists && back.isHittable else { throw CaptureError.missing("native back to temporary-member sheet") }
                 back.tap(); try require("group_temporary_names", app)
                 try tap("group_temporary_common_names", app); try require("林丹", app)

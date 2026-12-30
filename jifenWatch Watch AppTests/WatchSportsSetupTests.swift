@@ -889,7 +889,7 @@ final class WatchSportsSetupTests: XCTestCase {
 
         let eightBall = WatchSportsSetupDraft(sport: .eightBall, preferences: preferences)
         XCTAssertEqual(eightBall.eightBallTargetRacks, 3)
-        XCTAssertEqual(WatchSportsSetupDraft.eightBallRackOptions, [1, 3, 5, 7])
+        XCTAssertEqual(WatchSportsSetupDraft.eightBallRackOptions, [1, 3, 5, 7, 9])
         XCTAssertEqual(eightBall.eightBallHandicapBeneficiary, .none)
 
         let snooker = WatchSportsSetupDraft(sport: .snooker, preferences: preferences)
@@ -1090,6 +1090,70 @@ final class WatchSportsSetupTests: XCTestCase {
         draft.eightBallHandicapRacks = 0
         draft.normalizeEightBallHandicap()
         XCTAssertEqual(draft.eightBallHandicapRacks, 1)
+    }
+
+    func testStandaloneCourtPracticeRotatesUndoesAndSavesAllSeats() throws {
+        XCTAssertEqual(WatchCatalogIconAssets.homeItem(.douniu), "icon_3d_basketball")
+        let config = DouniuConfig(mode: .wheel, playerCount: 4, target: 5, scoringSystem: .oneTwo)
+        let start = DouniuRules.createState(config: config, names: ["A","B","C","D"], now: 100, id: "w_1")
+        let miss = try XCTUnwrap(DouniuRules.miss(state: start, actorId: 1, now: 200))
+        XCTAssertNotEqual(miss.attackerId, 1)
+        XCTAssertEqual(DouniuRules.undo(state: miss)?.queue, start.queue)
+        let goal = try XCTUnwrap(DouniuRules.score(state: miss, actorId: miss.attackerId, valueIndex: 1, now: 300))
+        let end = try XCTUnwrap(DouniuRules.finishEarly(state: goal, now: 400))
+        let draft = WatchPracticeDraft.court(end)
+        let copy = try JSONDecoder().decode(WatchPracticeDraft.self, from: JSONEncoder().encode(draft))
+        let record = try XCTUnwrap(copy.record(at: 450))
+        XCTAssertEqual(record.participants?.count, 4)
+        XCTAssertNil(record.winnerIdentity)
+        XCTAssertEqual(DouniuRules.parseState(record.projectConfiguration?["douniuSnapshot"])?.events, end.events)
+    }
+
+    func testStandaloneShootingPracticeKeepsCategoriesAndUndo() throws {
+        XCTAssertEqual(WatchCatalogIconAssets.homeItem(.footballShootingTraining), "icon_3d_football")
+        let reducer = FootballShootingTrainingReducer()
+        var state = FootballShootingTrainingState(mode: .free, startTime: Date(timeIntervalSince1970: 1))
+        for category in FootballShootingCategory.fixedOrder {
+            state = reducer.reduce(state: state, intent: .recordShot(category: category, made: category != .outside), at: 2000).state
+        }
+        state = reducer.reduce(state: state, intent: .undoLastShot, at: 3000).state
+        XCTAssertNil(WatchPracticeDraft.shooting(id: "w_2", state: state).record(at: 3100))
+        state = reducer.reduce(state: state, intent: .finish, at: 4000).state
+        let finishedDraft = WatchPracticeDraft.shooting(id: "w_2", state: state, endedAt: 4000)
+        let decodedDraft = try JSONDecoder().decode(WatchPracticeDraft.self, from: JSONEncoder().encode(finishedDraft))
+        let record = try XCTUnwrap(decodedDraft.record(at: 99_000))
+        XCTAssertEqual(record.canonical.endEpochMilliseconds, 4000)
+        XCTAssertEqual(record.canonical.durationSeconds, 3, accuracy: 0.001)
+        XCTAssertEqual(record.team2FinalScore, 3)
+        XCTAssertEqual(record.team1FinalScore, 0)
+        let data = try XCTUnwrap(record.projectConfiguration?["shootingSnapshot"]?.data(using: .utf8))
+        XCTAssertEqual(try JSONDecoder().decode(FootballShootingTrainingState.self, from: data), state)
+
+        let subMillisecondStart = Date(timeIntervalSince1970: 10.1237)
+        var fastState = FootballShootingTrainingState(mode: .penalty, startTime: subMillisecondStart)
+        fastState = reducer.reduce(state: fastState, intent: .recordShot(category: .penalty, made: true), at: 10_123).state
+        fastState = reducer.reduce(state: fastState, intent: .finish, at: 10_123).state
+        let fastRecord = try XCTUnwrap(WatchPracticeDraft.shooting(id: "w_3", state: fastState, endedAt: 10_123).record(at: 10_123))
+        XCTAssertGreaterThanOrEqual(Double(fastRecord.canonical.endEpochMilliseconds) / 1_000, subMillisecondStart.timeIntervalSince1970)
+    }
+
+    func testLinkedBallHandicapIsMetadataAndStaysWithLogicalSide() throws {
+        for method in EightBallBallHandicapMethod.allCases {
+            let ball = EightBallBallHandicap(beneficiary: .team2, method: method,
+                count: method == .frontBack ? 1 : 2, picker: method == .back ? nil : .giver)
+            var state = EightBallState.initial(targetPoints: 5, handicapRacks: 1,
+                handicapBeneficiary: .left, ballHandicap: ball)
+            state.sidesSwapped = true
+            let copy = try JSONDecoder().decode(EightBallState.self, from: JSONEncoder().encode(state))
+            XCTAssertEqual(copy.ballHandicap, ball)
+            XCTAssertEqual(copy.leftPoints, 1)
+            XCTAssertEqual(copy.rightPoints, 0)
+            XCTAssertNil(WatchEightBallScorePresentation.ballLabel(state: copy, side: .left, left: "Ada", right: "Bo"))
+            let badge = try XCTUnwrap(WatchEightBallScorePresentation.ballLabel(
+                state: copy, side: .right, left: "Ada", right: "Bo"))
+            XCTAssertEqual(badge.contains("Ada"), method != .back)
+            XCTAssertFalse(badge.contains("Bo"))
+        }
     }
 
     func testEightBallPresentationIncludesHandicapInDisplayedRacks() throws {

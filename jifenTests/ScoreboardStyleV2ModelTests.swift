@@ -601,6 +601,22 @@ extension ScoreboardStyleV2ModelTests {
         XCTAssertEqual(presentDecoded.appearance.style?.serverIndicatorStyle, "sport")
     }
 
+    func testShuttlecockPhotoProjectionRequiresARealServer() {
+        var state = photoState()
+        state.gameType = "shuttlecock"
+        XCTAssertEqual(ScoreboardPhotoProjection.servingLeft(state), false)
+        state.sportState?["servingTeam"] = .string("blue")
+        XCTAssertEqual(ScoreboardPhotoProjection.servingLeft(state), true)
+        state.sportState?["servingTeam"] = nil
+        XCTAssertNil(ScoreboardPhotoProjection.servingLeft(state))
+        state.sportState?["servingSide"] = .string("not-a-side")
+        XCTAssertNil(ScoreboardPhotoProjection.servingLeft(state))
+        state.sportState?["servingSide"] = .string("left")
+        XCTAssertEqual(ScoreboardPhotoProjection.servingLeft(state), true)
+        state.appearance.style?.serverIndicatorHidden = true
+        XCTAssertNil(ScoreboardPhotoProjection.servingLeft(state))
+    }
+
     func testPhotoProjectionMapsSwappedLogicalTeamsPlayersCardsAndServe() {
         for doubles in [false, true] {
             let state = photoState(doubles: doubles)

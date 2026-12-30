@@ -15,7 +15,7 @@ extension ShotTrainingMode {
 
 struct ShotTrainingSetupDialogView: View {
     @Environment(PhoneWatchLinkService.self) private var watchLinkService
-    var maxDialogHeight: CGFloat = 680
+    var maxDialogHeight: CGFloat = SetupTokens.maxHeight
     var initialMode: ShotTrainingMode = .fixed1
     let allowsStartOnWatch: Bool
     var onConfirm: ((SportsSetupResult) -> Void)?
@@ -34,7 +34,7 @@ struct ShotTrainingSetupDialogView: View {
     }
 
     init(
-        maxDialogHeight: CGFloat = 680,
+        maxDialogHeight: CGFloat = SetupTokens.maxHeight,
         initialMode: ShotTrainingMode = .fixed1,
         allowsStartOnWatch: Bool = false,
         onConfirm: ((SportsSetupResult) -> Void)? = nil,
@@ -57,18 +57,17 @@ struct ShotTrainingSetupDialogView: View {
         } content: { _ in
             VStack(alignment: .leading, spacing: Theme.md) {
                 // 鸿蒙端 ShotTrainingLaunchDialog：四个模式一行等宽胶囊。
-                HStack(spacing: 6) {
+                HStack(spacing: SetupTokens.small) {
                     ForEach(ShotTrainingMode.allCases) { option in
                         Button {
                             mode = option
                         } label: {
                             Text(option.title)
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(mode == option ? Theme.textOnPrimary : Theme.textPrimary)
+                                .setupChoiceText(selected: mode == option)
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 40)
+                                .frame(height: SetupDialogFieldMetrics.choiceHeight)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 10)
+                                    RoundedRectangle(cornerRadius: SetupTokens.choiceRadius)
                                         .fill(mode == option ? Theme.primary : Theme.dialogControlBackground)
                                 )
                         }
@@ -80,11 +79,10 @@ struct ShotTrainingSetupDialogView: View {
                     value: "自由模式，每次出手可选择 1、2 或 3 分。",
                     comment: ""
                 ))
-                .font(.system(size: 14))
-                .foregroundStyle(Theme.textSecondary)
+                .setupFieldLabel()
                 if let watchStartError {
                     Text(watchStartError)
-                        .font(.footnote)
+                        .font(SetupTokens.systemDetail)
                         .foregroundStyle(Theme.destructiveText)
                 }
             }
@@ -96,9 +94,9 @@ struct ShotTrainingSetupDialogView: View {
             HStack(spacing: Theme.md) {
                 Button(action: cancel) {
                     Text(NSLocalizedString("cancel", value: "取消", comment: ""))
-                        .font(.system(size: 16))
+                        .font(SetupDialogActionMetrics.cancelFont)
                         .foregroundStyle(Theme.textPrimary)
-                        .frame(width: 100, height: 44)
+                        .frame(width: SetupTokens.cancelWidth, height: SetupDialogActionMetrics.height)
                         .background(Theme.dialogControlBackground, in: Capsule())
                         .contentShape(Capsule())
                 }
@@ -109,10 +107,10 @@ struct ShotTrainingSetupDialogView: View {
                         onConfirm?(setupResult)
                     } label: {
                         Text(NSLocalizedString("start_game", value: "开始", comment: ""))
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .font(SetupDialogActionMetrics.confirmFont)
+                            .foregroundStyle(Theme.textOnPrimary)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 44)
+                            .frame(height: SetupDialogActionMetrics.height)
                             .background(Theme.primary)
                     }
                     .buttonStyle(.plain)
@@ -121,15 +119,15 @@ struct ShotTrainingSetupDialogView: View {
                         Button(action: startOnWatch) {
                             Group {
                                 if watchStartTask != nil {
-                                    ProgressView().tint(.white)
+                                    ProgressView().tint(Theme.textOnPrimary)
                                 } else {
                                     Image(systemName: "applewatch")
-                                        .font(.system(size: 20, weight: .semibold))
-                                        .foregroundStyle(.white)
+                                        .font(SetupTokens.largeTitle)
+                                        .foregroundStyle(Theme.textOnPrimary)
                                 }
                             }
-                            .frame(width: 50, height: 44)
-                            .background(Theme.primary.opacity(0.78))
+                            .frame(width: SetupTokens.toolWidth, height: SetupDialogFieldMetrics.numberSize)
+                            .background(SetupTokens.startFill)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("sports_setup_watch_start")

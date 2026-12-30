@@ -76,17 +76,18 @@ final class RemodelFocusUITests: XCTestCase {
         let menu = app.descendants(matching: .any)["scoreboard_menu_button"]
         XCTAssertTrue(menu.waitForExistence(timeout: 3))
         let edit = app.buttons["tennis_scoreboard_edit_button"]
-        XCTAssertTrue(edit.exists)
+        XCTAssertFalse(edit.exists)
         let dialog = app.descendants(matching: .any)["scoreboard_menu_dialog"]
         XCTAssertFalse(dialog.exists)
         menu.tap()
         XCTAssertTrue(dialog.waitForExistence(timeout: 3))
         let undo = app.descendants(matching: .any)["scoreboard_menu_action_undo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["scoreboard_menu_action_edit"].exists)
         undo.tap()
         app.descendants(matching: .any)["scoreboard_menu_close_button"].tap()
         XCTAssertTrue(dialog.waitForNonExistence(timeout: 3))
-        XCTAssertTrue(edit.exists)
+        XCTAssertFalse(edit.exists)
         let clearedScore = expectation(
             for: NSPredicate(format: "exists == false"),
             evaluatedWith: pointScore
@@ -232,6 +233,54 @@ final class RemodelFocusUITests: XCTestCase {
                 evaluatedWith: back
             )
             wait(for: [dismissed], timeout: 5)
+        }
+    }
+
+    func testMahjongCatalogAndPanels() {
+        let app = launchChineseApp()
+        XCTAssertTrue(selectTab("计分", in: app))
+        for mode in ["sichuan", "normal"] {
+            let card = app.descendants(matching: .any)["scoreboard_catalog_mahjong_" + mode].firstMatch
+            for _ in 0..<9 {
+                if card.exists && card.isHittable { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(card.waitForExistence(timeout: 3))
+            XCTAssertFalse(app.descendants(matching: .any)["scoreboard_catalog_mahjong_room"].firstMatch.exists)
+            card.tap()
+            let page = app.webViews.firstMatch
+            XCTAssertTrue(page.waitForExistence(timeout: 5))
+            let primary = page.buttons["开始计分"]
+            XCTAssertTrue(primary.waitForExistence(timeout: 7))
+            let base = mode == "normal" ? "1" : "2"
+            XCTAssertEqual(page.textFields["底分"].value as? String, base)
+            page.buttons["麻将房间"].tap()
+            XCTAssertTrue(page.buttons["创建房间"].waitForExistence(timeout: 3))
+            XCTAssertEqual(page.textFields["底分"].value as? String, base)
+            page.buttons["输码加入"].tap()
+            XCTAssertTrue(page.buttons["扫码加入"].waitForExistence(timeout: 3))
+            page.buttons["返回"].tap()
+            page.buttons["取消"].tap()
+            XCTAssertTrue(primary.waitForExistence(timeout: 3))
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "Mahjong-" + mode
+            shot.lifetime = .keepAlways
+            add(shot)
+            XCTAssertFalse(page.buttons["继续单机记分"].exists, "Use a test simulator without a live table")
+            primary.tap()
+            XCTAssertTrue(page.buttons["记一手"].waitForExistence(timeout: 4))
+            page.buttons["记一手"].tap()
+            page.buttons["确认记入"].tap()
+            XCTAssertTrue(page.buttons.matching(NSPredicate(format: "label CONTAINS %@", "自摸")).firstMatch.waitForExistence(timeout: 3))
+            page.buttons["撤销"].tap()
+            page.buttons["确认"].tap()
+            page.buttons["更多"].tap()
+            page.buttons["结束整桌"].tap()
+            page.buttons["确认"].tap()
+            XCTAssertTrue(page.staticTexts["本桌结算"].waitForExistence(timeout: 3))
+            page.buttons["返回"].tap()
+            page.buttons["取消"].tap()
+            XCTAssertTrue(page.waitForNonExistence(timeout: 4))
         }
     }
 

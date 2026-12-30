@@ -131,6 +131,80 @@ final class CoScoringS1ProtocolTests: XCTestCase {
         XCTAssertTrue(roundTripState.finished)
     }
 
+    func testVolleyballDisplayKeepsScoresAndPanelColorsWithTeamsAfterSideChange() throws {
+        for game in [ScoreCore.GameType.volleyball, .airVolleyball] {
+            let store = RallySessionStore(leftName: "Red", rightName: "Blue", gameType: game,
+                                          rules: game == .volleyball ? .volleyball() : .airVolleyball())
+            store.send(.pointWon(.left))
+            store.send(.pointWon(.right))
+            store.send(.pointWon(.left))
+            func snapshot() throws -> ScoreboardDisplayState {
+                let invite = try XCTUnwrap(CoScoringBoardInvitation.rally(store, showMatchTime: false))
+                let checkpoint = try XCTUnwrap(CoScoreS1WireCodec.decode(invite.project, gameType: game))
+                return CoScoreS1Display.displayState(checkpoint: checkpoint, updatedAt: 2_000)
+            }
+            let before = try snapshot()
+            XCTAssertEqual(before.displayScore(forVisualIndex: 0), "2")
+            XCTAssertEqual(before.displayScore(forVisualIndex: 1), "1")
+            store.send(.exchangeSides)
+            store.changeTimeout(.start, team: .team1, at: 1_000)
+            let paused = try snapshot()
+            XCTAssertEqual(paused.rest?.subjectName, "Blue")
+            XCTAssertEqual(paused.appearance.leftPanelHex, before.appearance.rightPanelHex)
+            XCTAssertEqual(paused.appearance.rightPanelHex, before.appearance.leftPanelHex)
+            let wire = try XCTUnwrap(DisplayStateWireCodec.encode(paused, atWallClockMilliseconds: 32_000))
+            let expired = try XCTUnwrap(DisplayStateWireCodec.decode(wire))
+            store.changeTimeout(.resume, team: .team1)
+            let resumed = try snapshot()
+            XCTAssertNil(resumed.rest)
+            for frame in [paused, expired, resumed] {
+                XCTAssertEqual(frame.sportString("team0ScreenSide"), "right")
+                XCTAssertEqual(frame.displayScore(forVisualIndex: 0), "1")
+                XCTAssertEqual(frame.displayScore(forVisualIndex: 1), "2")
+            }
+            var compact = resumed
+            compact.sportState?["leftDisplayScore"] = .string("01")
+            compact.sportState?["rightDisplayScore"] = .string("02")
+            XCTAssertEqual(compact.displayScore(forVisualIndex: 0), "01")
+            XCTAssertEqual(compact.displayScore(forVisualIndex: 1), "02")
+        }
+    }
+
+    func testVolleyballRoomTimeoutRoundTripBlocksScoringAndKeepsZeroOnDisplays() throws {
+        for game in [ScoreCore.GameType.volleyball, .airVolleyball] {
+            let store = RallySessionStore(leftName: "A", rightName: "B", gameType: game,
+                                          rules: game == .volleyball ? .volleyball() : .airVolleyball())
+            store.send(.exchangeSides)
+            store.changeTimeout(.deduct, team: .team1, at: 500)
+            let invitation = try XCTUnwrap(CoScoringBoardInvitation.rally(store, showMatchTime: false))
+            let base = try XCTUnwrap(CoScoreS1WireCodec.decode(invitation.project, gameType: game))
+            let request = store.volleyballTimeouts.intent(.start, team: .team1, set: 1, at: 1_000)
+            let next = try XCTUnwrap(CoScoringS1Bridge.apply(.volleyballTimeout(request), to: base))
+            let encoded = CoScoreS1WireCodec.encode(next)
+            let restored = try XCTUnwrap(CoScoreS1WireCodec.decode(encoded, gameType: game))
+            let ledger = VolleyballTimeouts(restored.settings.volleyballTimeouts ?? [])
+            XCTAssertEqual(ledger.remaining(.team1, in: 1), 0)
+            XCTAssertEqual(restored.intentTimeline, base.intentTimeline)
+            XCTAssertNil(CoScoringS1Bridge.apply(.rally(.pointWon(.left)), to: restored))
+            XCTAssertNil(CoScoringS1Bridge.apply(.volleyballTimeout(request), to: restored))
+            let display = CoScoreS1Display.displayState(checkpoint: restored, updatedAt: 4_000)
+            XCTAssertEqual(display.rest?.subjectName, "B")
+            let wire = try XCTUnwrap(DisplayStateWireCodec.encode(display, atWallClockMilliseconds: 7_245))
+            let rest = try XCTUnwrap(wire["rest"] as? [String: Any])
+            XCTAssertEqual(rest["remainingMs"] as? Int64, 23_755)
+            XCTAssertEqual(rest["endsAt"] as? Int64, 31_000)
+            XCTAssertEqual(rest["sport"] as? String, game.rawValue)
+            let expired = try XCTUnwrap(DisplayStateWireCodec.encode(display, atWallClockMilliseconds: 32_000))
+            let projection = try XCTUnwrap(DisplayStateWireCodec.decode(expired)?.rest)
+            XCTAssertEqual(projection.projectedRemainingSeconds(atWallClockMilliseconds: 32_000), 0)
+            XCTAssertEqual(projection.subjectName, "B")
+            let resume = ledger.intent(.resume, team: .team1, set: 1, at: 33_000)
+            let ended = try XCTUnwrap(CoScoringS1Bridge.apply(.volleyballTimeout(resume), to: restored))
+            XCTAssertNil(CoScoreS1Display.displayState(checkpoint: ended, updatedAt: 33_000).rest)
+            XCTAssertNotNil(CoScoringS1Bridge.apply(.rally(.pointWon(.left)), to: ended))
+        }
+    }
+
     func testSwappedSidesStillScoreTheLogicalLeftTeam() throws {
         let project = try fixture(
             "android-s1-rally-v1",
@@ -348,6 +422,25 @@ final class CoScoringS1ProtocolTests: XCTestCase {
         }
     }
 
+    func testFootballProjectionUsesExtraHalfDurationAndInjuryTarget() throws {
+        let setup = SportsSetupResult(team1Name: "Red", team2Name: "Blue")
+        var checkpoint = try XCTUnwrap(CoScoreS1CheckpointFactory.line(from: setup, gameType: .football, now: 1_000))
+        var fields = try XCTUnwrap(checkpoint.settings.footballClock?.objectValue)
+        fields["currentHalf"] = .number(4)
+        fields["elapsedSeconds"] = .number(540)
+        fields["extraTimeHalfLengthSeconds"] = .number(480)
+        fields["extraTimeSecondHalfInjurySeconds"] = .number(90)
+        checkpoint.settings.footballClock = .object(fields)
+        let projected = CoScoreS1Display.displayState(checkpoint: checkpoint, updatedAt: 2_000)
+        let clock = try XCTUnwrap(projected.clock)
+        XCTAssertEqual(clock.footballHalfLengthMs, 480_000)
+        XCTAssertEqual(clock.footballInjuryTargetMs, 90_000)
+        let values = try XCTUnwrap(clock.footballPresentation(projectedMs: clock.elapsedMilliseconds, countsDown: false))
+        XCTAssertEqual(values.stage, "ET2")
+        XCTAssertEqual(values.main, "08:00")
+        XCTAssertEqual(values.injury, "+01:00")
+    }
+
     func testFootballClockTransitionsMatchAndroidWire() throws {
         let data = Data(try fixtureText("android-project-room-transitions").utf8)
         let rows = try XCTUnwrap(JSONDecoder().decode(CoScoreJSON.self, from: data)["football"]?.arrayValue)
@@ -451,6 +544,8 @@ final class CoScoringS1ProtocolTests: XCTestCase {
         for root in [initial, changed] {
             let players = try XCTUnwrap(rules.displayPlayers(root))
             let server = try XCTUnwrap(players.first { $0.isServer == true })
+            let frame = try XCTUnwrap(rules.project(root))
+            XCTAssertEqual(frame.sport["serverSlotIndex"]?.intValue, server.order)
             XCTAssertEqual(server.id, "player_3")
             XCTAssertEqual(server.name, "D")
             XCTAssertEqual(server.teamID, "team_1")

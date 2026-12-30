@@ -3,6 +3,8 @@ import SwiftUI
 import UIKit
 
 extension EnvironmentValues {
+    @Entry var scoreboardEntryReady = true
+    @Entry var scoreboardEntryHintPending = false
     @Entry var scoreboardEntryGameType: GameType? = nil
 }
 
@@ -65,7 +67,7 @@ private struct ScoreboardPortraitToLandscapeTransitionOverlay: View {
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
             }
-            .padding(24)
+            .padding(Theme.lg)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
@@ -74,16 +76,20 @@ private struct ScoreboardPortraitToLandscapeTransitionOverlay: View {
     }
 }
 
+/// Observe the board, not its toolbar. Reopening a menu or editing a score must not
+/// start another entry delay. A resize cancels the pending wait during rotation.
 struct ScoreboardEntrySurface: ViewModifier {
     let orientation: UIInterfaceOrientationMask?
     @Environment(\.scoreboardEntryGameType) private var entryGameType
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var viewport: CGSize = .zero
+    @State private var ready = false
     @State private var hasEvaluatedTransition = false
     @State private var showEntryTransition = false
 
     func body(content: Content) -> some View {
         content
+            .environment(\.scoreboardEntryReady, ready)
             .overlay {
                 if showEntryTransition, let entryGameType {
                     ScoreboardPortraitToLandscapeTransitionOverlay(gameType: entryGameType)
@@ -100,7 +106,7 @@ struct ScoreboardEntrySurface: ViewModifier {
                 }
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
-                if !hasEvaluatedTransition { viewport = size }
+                if !ready { viewport = size }
                 if !hasEvaluatedTransition, size.width > 0, size.height > 0 {
                     evaluateInitialTransitionIfNeeded(viewportSize: size)
                 }
@@ -121,6 +127,16 @@ struct ScoreboardEntrySurface: ViewModifier {
                 }
                 guard !Task.isCancelled, showEntryTransition else { return }
                 dismissEntryTransition(animated: !reduceMotion && UIView.areAnimationsEnabled)
+            }
+            .task(id: viewport) {
+                guard !ready, viewport.width > 0, viewport.height > 0 else { return }
+                let wide = viewport.width > viewport.height
+                let awaitingRotation = (orientation == .landscape && !wide) || (orientation == .portrait && wide)
+                // The navigation transition can defer the rotation request. Keep a fallback
+                // for constrained windows where the system declines the requested orientation.
+                do { try await Task.sleep(for: .milliseconds(awaitingRotation ? 1500 : 450)) }
+                catch { return }
+                if !Task.isCancelled { ready = true }
             }
     }
 
@@ -160,6 +176,77 @@ struct ScoreboardEntrySurface: ViewModifier {
     }
 }
 
+private struct ScoreboardEntryControls: ViewModifier {
+    @Environment(\.scoreboardEntryReady) private var ready
+    let opening: Bool
+    let reservesSpace: Bool
+    @State private var dismissing = false
+
+    func body(content: Content) -> some View {
+        if ready && !opening && !dismissing {
+            content.transition(.identity)
+        } else {
+            // A floating rail must be absent even from accessibility queries. Inline
+            // rails keep a hidden placeholder so the seats above them don't jump.
+            Group {
+                if reservesSpace {
+                    content.hidden().accessibilityHidden(true)
+                } else {
+                    Color.clear.frame(width: 0, height: 0)
+                }
+            }
+            .allowsHitTesting(false)
+            .task(id: opening) {
+                if opening {
+                    dismissing = true
+                } else if dismissing {
+                    do { try await Task.sleep(for: .milliseconds(280)) } catch { return }
+                    if !Task.isCancelled { dismissing = false }
+                }
+            }
+        }
+    }
+}
+
+extension View {
+    func scoreboardEntryControls(opening: Bool = false, reservesSpace: Bool = false) -> some View {
+        modifier(ScoreboardEntryControls(opening: opening, reservesSpace: reservesSpace))
+    }
+}
+
+/// 双侧计分板和篮球共用的返回、菜单、编辑与完成按钮。
+struct ScoreboardChromeButton: View {
+    let systemName: String
+    let chrome: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: ScoreboardConstants.buttonIconSize))
+                .foregroundStyle(.white)
+                .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
+                .background(Circle().fill(systemName == "checkmark" ? Theme.primary : chrome))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+        .modifier(ScoreboardBackButtonAccessibility(isBack: systemName == "chevron.left"))
+    }
+
+    private var identifier: String {
+        switch systemName {
+        case "chevron.left":
+            return ScoreboardConstants.backButtonAccessibilityID
+        case "line.3.horizontal":
+            return "scoreboard_menu_button"
+        case "pencil", "checkmark":
+            return "scoreboard_edit_button"
+        default:
+            return "scoreboard_chrome_\(systemName.replacingOccurrences(of: ".", with: "_"))"
+        }
+    }
+}
+
 /// 沉浸式模式下四角透明热区，轻触唤出工具栏。
 struct ImmersiveCornerRevealZones: View {
     let onReveal: () -> Void
@@ -177,7 +264,7 @@ struct ImmersiveCornerRevealZones: View {
                 revealButton
             }
         }
-        .padding(2)
+        .padding(Theme.Inset.tight)
     }
 
     private var revealButton: some View {
@@ -466,5 +553,26 @@ extension View {
                 onSwipeDown: onSwipeDown
             )
         )
+    }
+}
+
+/// Editing replaces the lower-right menu with one always-visible commit button.
+struct ScoreboardEditDoneButton: View {
+    var identifier = "scoreboard_edit_button"
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "checkmark")
+                .font(.system(size: ScoreboardConstants.buttonIconSize))
+                .foregroundStyle(Color.white)
+                .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
+                .background(Circle().fill(Theme.primary))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+        .accessibilityLabel(NSLocalizedString("done", value: "完成", comment: ""))
+        .padding([.bottom, .trailing], ScoreboardConstants.buttonPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
     }
 }

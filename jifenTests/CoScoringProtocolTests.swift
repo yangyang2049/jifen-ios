@@ -371,6 +371,43 @@ final class CoScoringProtocolTests: XCTestCase {
         )
     }
 
+    func testRoomRoleRequestRoutesOnlyOneActionAndKeepsBothSeatsForConfirmation() throws {
+        let writer = CoScoreDevice(role: .guest, name: "A", connected: true, writeAllowed: true, seatId: "a")
+        let guest = CoScoreDevice(role: .guest, name: "B", connected: true, writeAllowed: false, seatId: "b")
+        var applications: [(String, Bool, String?)] = []
+        var confirmations: [CoScoringWriterChange] = []
+        func request(_ devices: [CoScoreDevice], seat: String, allow: Bool) {
+            CoScoringWriterChange.request(devices: devices, seatId: seat, writeAllowed: allow) {
+                applications.append(($0, $1, $2))
+            } confirm: {
+                confirmations.append($0)
+            }
+        }
+
+        request([writer, guest], seat: "a", allow: true)
+        request([writer, guest], seat: "gone", allow: true)
+        XCTAssertTrue(applications.isEmpty)
+        XCTAssertTrue(confirmations.isEmpty)
+        request([writer, guest], seat: "b", allow: true)
+        XCTAssertTrue(applications.isEmpty)
+        XCTAssertEqual(confirmations, [
+            CoScoringWriterChange(targetSeatId: "b", currentWriterSeatId: "a", targetName: "B", currentWriterName: "A")
+        ])
+
+        request([writer, guest], seat: "a", allow: false)
+        request([guest], seat: "b", allow: true)
+        XCTAssertEqual(confirmations.count, 1)
+        XCTAssertEqual(applications.count, 2)
+        let revoke = try XCTUnwrap(applications.first)
+        let grant = try XCTUnwrap(applications.last)
+        XCTAssertEqual(revoke.0, "a")
+        XCTAssertFalse(revoke.1)
+        XCTAssertEqual(revoke.2, "a")
+        XCTAssertEqual(grant.0, "b")
+        XCTAssertTrue(grant.1)
+        XCTAssertNil(grant.2)
+    }
+
     func testRoomCodeCopyUsesExactlySixDigits() {
         XCTAssertEqual(CoScoreRoomCode.sixDigits("123456"), "123456")
         XCTAssertEqual(CoScoreRoomCode.sixDigits(" 12 34 56 "), "123456")

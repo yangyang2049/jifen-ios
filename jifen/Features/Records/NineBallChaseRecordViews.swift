@@ -37,6 +37,10 @@ struct NineChaseEvent: Identifiable, Hashable {
     let amount: Int?
     /// C+ 让杆后接杆人直接获胜，本笔按翻倍结算。
     var doubled: Bool = false
+    /// 民间指定球奖励球号（来自 `chaseReward.balls`），仅用于展示，不参与 delta 重算。
+    var rewardBalls: [Int] = []
+    /// 该事件给 actor 的奖励净增分（`chaseReward.deltas[actor]`）；胜局/进球事件的 delta 已包含该奖励。
+    var rewardPoints: Int = 0
 }
 
 struct NineChaseRackView: Identifiable {
@@ -69,6 +73,10 @@ struct NineBallChaseRecordViewData {
     let wins: [NineChaseStat]
     let stats: [NineChaseStat]
     let trend: [[Int]]
+    /// 民间指定球规则（仅民间追分场景）；旧记录缺少 `chaseFolkRules` 时为 nil。
+    let folk: NineBallFolkRules?
+    /// 当前球局规模下配置了分值的奖励球号（`folk.rewardNumbers(size:)`）。
+    let folkBalls: [Int]
 
     static let winKinds: Set<String> = ["big_gold", "small_gold", "golden_nine", "normal_win"]
     static let shotEventKinds: Set<String> = ["pot", "miss", "foul"]
@@ -85,6 +93,8 @@ struct NineBallChaseRecordViewData {
         let shotSize = record.extraData?["chaseShotBallCount"]?.value as? Int
             ?? record.projectConfiguration?["nineBallShotBallCount"]?.value as? Int
             ?? 9
+        let folk = Self.folkRules(from: record, scenario: scenario)
+        let folkBalls = folk?.rewardNumbers(size: NineBallShotRules.normalizedSize(shotSize)) ?? []
         let total = cup ? max(1, record.extraData?["chaseTotalRacks"]?.value as? Int
             ?? record.projectConfiguration?["nineBallTotalRacks"]?.value as? Int ?? 0) : 0
         let numbers = scenario == .folkShots
@@ -233,8 +243,26 @@ struct NineBallChaseRecordViewData {
         }
         return NineBallChaseRecordViewData(
             scenario: scenario, players: players, numbers: numbers, racks: racks,
-            timeline: timeline, wins: wins, stats: stats, trend: trend
+            timeline: timeline, wins: wins, stats: stats, trend: trend,
+            folk: folk, folkBalls: folkBalls
         )
+    }
+
+    /// 民间指定球规则只属于民间追分（逐杆 / 只记分）场景；锦标赛与旧版记录不解析。
+    /// 优先读取 extraData.chaseFolkRules，回退 projectConfiguration.nineBallFolkRules；
+    /// 旧记录缺字段或 JSON 非法时返回 nil，不影响复盘其余内容。
+    private static func folkRules(
+        from record: ScoreboardRecord, scenario: NineChaseScenario
+    ) -> NineBallFolkRules? {
+        guard scenario == .folkShots || scenario == .folkScore else { return nil }
+        let extra = record.extraData?["chaseFolkRules"]?.value
+        let config = record.projectConfiguration?["nineBallFolkRules"]?.value
+        if let json = (extra as? String) ?? (config as? String),
+           let rules = NineBallFolkRules.decode(jsonString: json) {
+            return rules
+        }
+        // 兼容以字典 / 模型对象形式落盘的记录（如云同步解码后）。
+        return NineBallFolkRules.decode(any: extra) ?? NineBallFolkRules.decode(any: config)
     }
 
     private static func scenario(of record: ScoreboardRecord, actions: [DetailedScoreAction]) -> NineChaseScenario {
@@ -300,6 +328,7 @@ struct NineBallChaseRecordViewData {
         if let kind = action.nineBallEventKind, !kind.isEmpty { return kind }
         if let kind = NineBallActionPayload.string(payload["chaseEventKind"]), !kind.isEmpty { return kind }
         let code = action.operationCode ?? ""
+        if code == "nine_ball_reward" { return "reward" }
         if code == "nine_ball_penalty_foul" { return "foul" }
         if let range = code.range(of: "nine_ball_transfer_") {
             return String(code[range.upperBound...])
@@ -398,6 +427,17 @@ struct NineBallChaseRecordViewData {
         }
         let doubled = payload["chaseHandoffDoubled"] as? Bool == true
         let endsRound = payload["chaseEndsRound"] as? Bool == true
+        // 民间指定球奖励：胜局/进球/让杆事件的 delta 已合并奖励，这里只取展示明细，不再重复加分。
+        let rewardPayload = payload["chaseReward"] as? [String: Any]
+        let rewardBalls = NineBallActionPayload.ints(rewardPayload?["balls"])?
+            .filter { (1...9).contains($0) }
+            .reduce(into: [Int]()) { result, ball in
+                if !result.contains(ball) { result.append(ball) }
+            } ?? []
+        let rewardDeltas = NineBallActionPayload.ints(rewardPayload?["deltas"]) ?? []
+        let rewardPoints = actor >= 0 && rewardDeltas.indices.contains(actor)
+            ? rewardDeltas[actor]
+            : 0
         let balls = (action.nineBallShotBalls ?? [])
             .filter { (1...9).contains($0) && !(kind == "foul" && !endsRound && $0 == 9) }
             .reduce(into: [Int]()) { result, ball in if !result.contains(ball) { result.append(ball) } }
@@ -427,7 +467,7 @@ struct NineBallChaseRecordViewData {
             endsRound: endsRound, actor: actor, to: continuePlayer, shot: shotIndex, balls: balls,
             origin: origin, manual: win && shotIndex == 0 && balls.isEmpty,
             delta: delta, after: after, payers: payers, receiver: receiver, amount: amount,
-            doubled: doubled
+            doubled: doubled, rewardBalls: rewardBalls, rewardPoints: rewardPoints
         )
     }
 
@@ -477,7 +517,7 @@ private extension NineChaseEvent {
             id: id, time: time, kind: kind, penaltyName: penaltyName, endsRound: endsRound, actor: actor, to: to,
             shot: shot, balls: balls, origin: origin, manual: manual, delta: delta,
             after: after, payers: payers, receiver: receiver, amount: amount,
-            doubled: doubled
+            doubled: doubled, rewardBalls: rewardBalls, rewardPoints: rewardPoints
         )
     }
 }
@@ -515,6 +555,9 @@ struct NineBallChaseRecordSectionView: View {
 
     private var recapBody: some View {
         VStack(spacing: 12) {
+            if let folk = viewData.folk, folk.enabled || folk.hasLimit {
+                folkSummaryCard(folk)
+            }
             if viewData.trend.count > 1 {
                 trendCard
             }
@@ -548,6 +591,74 @@ struct NineBallChaseRecordSectionView: View {
                 .cardStyle()
             }
         }
+    }
+
+    /// 民间指定球得分 + 结束条件摘要，口径对齐鸿蒙 `NineChaseRecordSection.review`。
+    private func folkSummaryCard(_ rules: NineBallFolkRules) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if rules.enabled {
+                summaryLine(
+                    nineBallText("nine_ball_folk_rewards", "指定球得分"),
+                    folkRewardSummaryValue(rules)
+                )
+            }
+            summaryLine(
+                nineBallText("nine_ball_folk_end", "结束条件"),
+                folkLimitSummaryValue(rules)
+            )
+        }
+        .cardStyle()
+    }
+
+    private func folkRewardSummaryValue(_ rules: NineBallFolkRules) -> String {
+        let detail = viewData.folkBalls
+            .map { "\($0) +\(rules.point(for: $0))" }
+            .joined(separator: "、")
+        var parts: [String] = []
+        if detail.isEmpty {
+            parts.append(nineBallText("nine_ball_folk_none", "未选择奖励球"))
+        } else {
+            parts.append(detail)
+            // 两人局的付款方恒为上家，鸿蒙仅在 3 人及以上展示支付方式。
+            if viewData.players.count > 2 {
+                parts.append(rules.allPay
+                    ? nineBallText("nine_ball_folk_payer_all", "全员付")
+                    : nineBallText("nine_ball_folk_payer_prev", "上家付"))
+            }
+            // 开球进球是否计分只在逐杆模式下有意义；只记分模式由快捷说明覆盖。
+            if viewData.scenario == .folkShots {
+                parts.append(rules.opening
+                    ? nineBallText("nine_ball_folk_rules_opening", "开球打进指定球也有奖励。")
+                    : nineBallText("nine_ball_folk_rules_no_opening", "开球打进指定球不奖励。"))
+            }
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func folkLimitSummaryValue(_ rules: NineBallFolkRules) -> String {
+        var parts: [String] = []
+        if rules.target > 0 {
+            parts.append(String(
+                format: nineBallText("nine_ball_folk_target_format", "目标 %d 分"),
+                rules.target
+            ))
+        }
+        if rules.rackLimit > 0 {
+            parts.append(String(
+                format: nineBallText("nine_ball_folk_racks_format", "%d 局"),
+                rules.rackLimit
+            ))
+        }
+        if rules.timeLimitMinutes > 0 {
+            parts.append(String(
+                format: nineBallText("nine_ball_folk_time_format", "%d 分钟"),
+                rules.timeLimitMinutes
+            ))
+        }
+        if parts.isEmpty {
+            return nineBallText("nine_ball_folk_limit_free", "全部不限")
+        }
+        return parts.joined(separator: " · ")
     }
 
     private var rackNetCard: some View {
@@ -891,6 +1002,14 @@ struct NineBallChaseRecordSectionView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(valueColor(-amount))
                 }
+                if event.rewardPoints != 0 {
+                    Text(String(
+                        format: nineBallText("nine_ball_folk_added_format", "奖励 +%d"),
+                        event.rewardPoints
+                    ))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.textSecondary)
+                }
                 if rack.win?.id == event.id && event.kind != "foul" {
                     if let amount = event.amount, amount != 0 {
                         Text("\(name(event.receiver >= 0 ? event.receiver : event.actor)) \(signed(amount))")
@@ -936,9 +1055,37 @@ struct NineBallChaseRecordSectionView: View {
             if !detail.isEmpty {
                 Text(detail).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
             }
+            rewardBreakdown(event)
             handoffFormulaLabel(event)
         }
         .padding(.vertical, 3)
+    }
+
+    /// 带 `chaseReward` 的事件在结算金额之外展示奖励球与“奖励 +N”；
+    /// 奖励已包含在事件 delta / amount 内，这里仅做拆分说明，不重复计分。
+    @ViewBuilder
+    private func rewardBreakdown(_ event: NineChaseEvent) -> some View {
+        if event.rewardPoints != 0 || !event.rewardBalls.isEmpty {
+            HStack(spacing: 4) {
+                if event.rewardPoints != 0, let amount = event.amount, amount > event.rewardPoints {
+                    Text(signed(amount - event.rewardPoints))
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                ForEach(event.rewardBalls, id: \.self) { ball in
+                    ballBadge(ball, size: 15)
+                }
+                if event.rewardPoints != 0 {
+                    Text(String(
+                        format: nineBallText("nine_ball_folk_added_format", "奖励 +%d"),
+                        event.rewardPoints
+                    ))
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+                }
+                Spacer(minLength: 0)
+            }
+        }
     }
 
     /// C+ 让杆翻倍算式（记录详情/流水共用）。
@@ -999,6 +1146,7 @@ struct NineBallChaseRecordSectionView: View {
             } else if event.kind == "handoff" {
                 Text("→ \(name(event.to))").font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
             }
+            rewardBreakdown(event)
             handoffFormulaLabel(event)
         }
         .padding(.vertical, 3)
@@ -1018,6 +1166,7 @@ struct NineBallChaseRecordSectionView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
             }
+            rewardBreakdown(win)
             handoffFormulaLabel(win)
         }
     }
@@ -1163,6 +1312,7 @@ struct NineBallChaseRecordSectionView: View {
         case "golden_nine": nineBallText("nine_ball_event_golden_nine", "黄金九")
         case "correct": nineBallText("nine_shot_log_correct", "更正")
         case "handoff": nineBallText("nine_ball_event_handoff", "让杆")
+        case "reward": nineBallText("nine_ball_folk_rewards", "指定球得分")
         case "miss": nineBallText("nine_shot_log_miss", "未进")
         case "set_breaker": nineBallText("nine_ball_current_breaker", "本局开球人")
         default: nineBallText("nrec_adjust", "调整")

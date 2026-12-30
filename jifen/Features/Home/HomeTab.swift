@@ -184,8 +184,11 @@ struct HomeTab: View {
     /// 首页球局卡「一键开赛」防重复点击（对齐鸿蒙 ScheduleEntrySection 的 Block 命中）。
     @State private var startingBookingID: String?
     @State private var unfinishedRecord: UnfinishedGameSummary?
+    @State private var rankPreview: UnfinishedGameSummary?
+    @State private var checkingRankPreview = false
     @State private var showNewGameDialog = false
     @State private var showQuickStartEditSheet = false
+    @State private var mahjongEntry: MahjongEntry?
     @State private var pendingUnfinishedClose: PendingUnfinishedClose?
     @State private var showDiscardConfirmationToast = false
     @State private var discardConfirmationToken = UUID()
@@ -244,7 +247,8 @@ struct HomeTab: View {
         case groupJoin
         case groupDetail(groupID: String)
         case groupNotices
-        case commonNames
+        case commonPlayers
+        case commonTeams
         case commonPlaces
         case bookingDetail(bookingId: String)
         case cast
@@ -252,7 +256,8 @@ struct HomeTab: View {
 
     /// iPad 上以对话框（form sheet）呈现的首页页面（对齐安卓平板端 Dialog 形态）。
     enum HomeFormSheetDestination: String, Identifiable {
-        case commonNames
+        case commonPlayers
+        case commonTeams
         case commonPlaces
         case cast
 
@@ -285,7 +290,7 @@ struct HomeTab: View {
                         }
                     )
                     NewYearHomePromotion(
-                        homeAvailable: canPresentHomeCampaign && !showAppShareInvite,
+                        homeAvailable: canPresentHomeCampaign && RankCardLaunch.shared.target == nil && rankPreview == nil && !showAppShareInvite,
                         isPresenting: $weekendMembershipPresented
                     )
 
@@ -358,14 +363,31 @@ struct HomeTab: View {
                                 itemID: gameType.analyticsIdentifier,
                                 entryPoint: .homeNewGame
                             )
-                            // 所有计分项目均先展示 setup（至少输入名字）
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                                pendingScoreboardSetupItem = ScoreboardSetupItem(gameType: gameType)
+                            if gameType == .mahjong {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                                    mahjongEntry = .normal
+                                }
+                            } else {
+                                // 所有计分项目均先展示 setup（至少输入名字）
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                                    pendingScoreboardSetupItem = ScoreboardSetupItem(gameType: gameType)
+                                }
                             }
                         }
                     },
                     onTimerGameSelected: { gameType in
                         onNavigateToTab?(3, gameType)
+                    },
+                    onMahjongSelected: { entry in
+                        pendingScoreboardEntryPoint = .homeNewGame
+                        AppAnalytics.trackContentSelection(
+                            contentType: "scoreboard",
+                            itemID: GameType.mahjong.analyticsIdentifier,
+                            entryPoint: .homeNewGame
+                        )
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                            mahjongEntry = entry
+                        }
                     }
                 )
             }
@@ -389,6 +411,12 @@ struct HomeTab: View {
                         onCancel: dismiss
                     )
                 }
+            }
+            .fullScreenCover(isPresented: Binding(
+                get: { rankPreview != nil },
+                set: { if !$0 { rankPreview = nil } }
+            )) {
+                rankPreviewOverlay
             }
             .sheet(isPresented: $showCreateBookingSheet) {
                 CreateBookingPage {
@@ -475,8 +503,11 @@ struct HomeTab: View {
                         }
                     )
                     .toolbar(.hidden, for: .tabBar)
-                case .commonNames:
-                    CommonNamesManagementView()
+                case .commonPlayers:
+                    CommonNamesManagementView(selectedType: .player)
+                        .toolbar(.hidden, for: .tabBar)
+                case .commonTeams:
+                    CommonNamesManagementView(selectedType: .team)
                         .toolbar(.hidden, for: .tabBar)
                 case .commonPlaces:
                     CommonPlacesManagementView()
@@ -512,8 +543,7 @@ struct HomeTab: View {
                     .toolbar(.hidden, for: .tabBar)
                 }
             }
-            // Own the invitation's visibility inside the active navigation stack.
-            .toolbar(groupInvitation == nil ? .automatic : .hidden, for: .tabBar)
+            .toolbar(groupInvitation == nil && pendingScoreboardSetupItem == nil ? .automatic : .hidden, for: .tabBar)
         }
         .sheet(item: $homeSheet) { destination in
             HomeFormSheet(destination: destination)
@@ -523,6 +553,11 @@ struct HomeTab: View {
         }) { AccountLoginSheet() }
         .fullScreenCover(isPresented: $showScoringRoom) {
             CoScoringRoomHomeView()
+        }
+        .fullScreenCover(item: $mahjongEntry) { entry in
+            MahjongBoard(entry: entry) {
+                mahjongEntry = nil
+            }
         }
         .sheet(isPresented: $showHomeQRScan, onDismiss: {
             guard let number = pendingGroupNumber else { return }
@@ -551,10 +586,13 @@ struct HomeTab: View {
         }
         .onChange(of: groupInvitation) { _, invitation in
             guard invitation != nil else { return }
+            rankPreview = nil
+            RankCardLaunch.shared.cancel()
             homeSheet = nil
             showNewGameDialog = false
             showCreateBookingSheet = false
             showQuickStartEditSheet = false
+            mahjongEntry = nil
         }
 
         // 会员群邀请只在会员中心出现（购买后自动一次 + 常驻入口），首页不再主动弹，对齐安卓 32b733ce。
@@ -587,7 +625,12 @@ struct HomeTab: View {
             Task { await groups.refresh() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await groups.refresh() } }
+            if phase == .active {
+                Task { await groups.refresh() }
+                if RankCardLaunch.shared.target != nil { loadUnfinishedRecord() }
+            } else if phase == .background {
+                RankCardLaunch.shared.cancel()
+            }
         }
         .task(id: canPresentAppSharePrompt) { await scheduleAppShareInvite() }
         .onAppear {
@@ -629,6 +672,8 @@ struct HomeTab: View {
         }
         .onChange(of: recordIdentity.state.activeLibraryId) { _, _ in
             unfinishedRecord = nil
+            rankPreview = nil
+            RankCardLaunch.shared.cancel()
             resetDiscardConfirmation()
             loadUnfinishedRecord()
         }
@@ -660,6 +705,7 @@ struct HomeTab: View {
             loadUnfinishedRecord()
         }
         .onChange(of: watchLinkService.resumeStateToken) { _, _ in
+            if watchLinkService.linkedResumeDescriptor != nil { rankPreview = nil }
             loadUnfinishedRecord()
         }
         .onChange(of: unfinishedRecord?.recordIdentifier) { _, _ in
@@ -803,6 +849,7 @@ struct HomeTab: View {
             // When a linked descriptor exists we must resolve it here and return.
             // It also invalidates any older local scan so that scan can never
             // clear a newer Watch result after one of its awaits returns.
+            RankCardLaunch.shared.cancel()
             resumeLoadTask = nil
             unfinishedRecord = UnfinishedGameSummary(linked: linked)
             resumeLoadErrorMessage = nil
@@ -903,6 +950,7 @@ struct HomeTab: View {
 
                 guard resumeLoadGeneration == generation, !Task.isCancelled else { return }
                 if let linked = watchLinkService.linkedResumeDescriptor {
+                    RankCardLaunch.shared.cancel()
                     unfinishedRecord = UnfinishedGameSummary(linked: linked)
                     resumeLoadErrorMessage = nil
                     return
@@ -920,8 +968,14 @@ struct HomeTab: View {
                         comment: ""
                     )
                     : nil
+                if scenePhase == .active, RankCardLaunch.shared.target != nil {
+                    handleRankLaunch(candidate, blocked: outcome.hasUnreadableEntry || outcome.shouldReload ||
+                        outcome.isCancelled || candidate?.recordIdentifier != shownCandidate?.recordIdentifier ||
+                        recordIdentity.state.activeLibraryId != libraryId)
+                }
             } catch {
                 guard resumeLoadGeneration == generation, !Task.isCancelled else { return }
+                RankCardLaunch.shared.cancel()
                 if let linked = watchLinkService.linkedResumeDescriptor {
                     unfinishedRecord = UnfinishedGameSummary(linked: linked)
                     resumeLoadErrorMessage = nil
@@ -983,6 +1037,64 @@ struct HomeTab: View {
         case .linked:
             // 手表联动描述符来自本机当前会话，可直接续赛。
             return true
+        }
+    }
+
+    private var rankLaunchAllowed: Bool {
+        canPresentHomeCampaign && !showScoringRoom && !showAppShareInvite && !weekendMembershipPresented
+            && !FirstRunPolicy.finishedThisLaunch && watchLinkService.linkedResumeDescriptor == nil
+            && !CoScoringSession.shared.isActive && CoScoringSession.shared.recovery == nil
+            && !CoScoringSession.shared.isBusy && startingBookingID == nil
+    }
+
+    private func handleRankLaunch(_ candidate: UnfinishedGameSummary?, blocked: Bool) {
+        let selection = UserDefaults.standard.string(forKey: RankCardLaunch.key)
+        switch RankCardLaunch.shared.consume(current: selection, unfinished: candidate?.gameType,
+                                            blocked: blocked || !rankLaunchAllowed) {
+        case .home: break
+        case .start(let game): startRankGame(game)
+        case .preview:
+            guard let candidate, candidate.rankPanels.count == 2, case .resume(let id) = candidate.source,
+                  canAccessUnfinishedRecord(candidate), !Self.isActiveGroupSession(id) else { return }
+            rankPreview = candidate
+        }
+    }
+
+    private func startRankGame(_ game: GameType) {
+        let names = DefaultParticipantNames.resolve(for: game)
+        var setup = SportsSetupResult(team1Name: names.left, team2Name: names.right)
+        setup.showMatchTime = PreferencesManager.shared.scoreboardMatchTimeVisible(for: game)
+        path.append(NavigationDestination.scoreboard(.init(
+            gameType: game, recordId: nil, setupResult: setup, analyticsEntryPoint: .rankDirectStart
+        )))
+    }
+
+    @ViewBuilder private var rankPreviewOverlay: some View {
+        if let preview = rankPreview {
+            RankCardPreview(summary: preview, resume: { confirmRankPreview(preview, resume: true) },
+                            start: { confirmRankPreview(preview, resume: false) },
+                            cancel: { rankPreview = nil })
+                .disabled(checkingRankPreview)
+                .interactiveDismissDisabled()
+        }
+    }
+
+    private func confirmRankPreview(_ preview: UnfinishedGameSummary, resume: Bool) {
+        guard !checkingRankPreview else { return }
+        checkingRankPreview = true
+        let library = recordIdentity.state.activeLibraryId
+        Task { @MainActor in
+            defer { checkingRankPreview = false }
+            loadUnfinishedRecord()
+            await resumeLoadTask?.value
+            guard rankPreview?.recordIdentifier == preview.recordIdentifier else { return }
+            rankPreview = nil
+            guard rankLaunchAllowed, resumeLoadTask == nil, recordIdentity.state.activeLibraryId == library,
+                  let current = unfinishedRecord, current.recordIdentifier == preview.recordIdentifier,
+                  current.gameType == preview.gameType, current.lastProgressAt == preview.lastProgressAt,
+                  current.scoreText == preview.scoreText, canAccessUnfinishedRecord(current),
+                  UserDefaults.standard.string(forKey: RankCardLaunch.key) == preview.gameType.rawValue else { return }
+            if resume { continueUnfinishedGame() } else { startRankGame(preview.gameType) }
         }
     }
 
@@ -1220,7 +1332,7 @@ struct HomeTab: View {
 
                 VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
                     buildGroupsSection()
-                    buildCommonDataSection()
+                    buildCommonDataSection(width: columnWidth, edge: 0)
                     buildScheduleSection()
                     buildRecentRecordsSection()
                 }
@@ -1231,7 +1343,7 @@ struct HomeTab: View {
                 buildQuickStartSection()
                 buildGroupsSection()
                 buildScheduleSection()
-                buildCommonDataSection()
+                buildCommonDataSection(width: contentWidth, edge: 16)
                 ProToolsSectionView(
                     isPad: usesExpandedLayout,
                     isWide: false,
@@ -1263,7 +1375,7 @@ struct HomeTab: View {
     }
 
     private var canPresentWeekendMembership: Bool {
-        canPresentHomeCampaign && !NewYearLifetimeOffer.isWithinWindow(at: Date(), storefront: "CHN")
+        rankPreview == nil && RankCardLaunch.shared.target == nil && canPresentHomeCampaign && !NewYearLifetimeOffer.isWithinWindow(at: Date(), storefront: "CHN")
     }
 
     private var canPresentHomeCampaign: Bool {
@@ -1272,7 +1384,7 @@ struct HomeTab: View {
             && homeSheet == nil && groupInvitation == nil && groupPush.destination == nil
             && groupReminders.destination == nil && !showNewGameDialog && !showQuickStartEditSheet
             && !showCreateBookingSheet && !showGroupNoticeLogin && !showHomeQRScan
-            && pendingScoreboardSetupItem == nil && resumeLoadErrorMessage == nil
+            && mahjongEntry == nil && pendingScoreboardSetupItem == nil && resumeLoadErrorMessage == nil
     }
 
     @ViewBuilder
@@ -1409,14 +1521,22 @@ struct HomeTab: View {
     }
 
     @ViewBuilder
-    private func buildCommonDataSection() -> some View {
+    private func buildCommonDataSection(width: CGFloat, edge: CGFloat) -> some View {
         CommonDataSectionView(
-            onNamesTapped: {
+            contentWidth: width, edge: edge,
+            onPlayersTapped: {
                 // 宽窗口使用 form sheet，保留当前弹层直到用户关闭。
                 if usesExpandedLayout {
-                    homeSheet = .commonNames
+                    homeSheet = .commonPlayers
                 } else {
-                    path.append(NavigationDestination.commonNames)
+                    path.append(NavigationDestination.commonPlayers)
+                }
+            },
+            onTeamsTapped: {
+                if usesExpandedLayout {
+                    homeSheet = .commonTeams
+                } else {
+                    path.append(NavigationDestination.commonTeams)
                 }
             },
             onPlacesTapped: {
@@ -1455,7 +1575,11 @@ struct HomeTab: View {
                         itemID: gameType.analyticsIdentifier,
                         entryPoint: .homeQuickStartPrimary
                     )
-                    pendingScoreboardSetupItem = ScoreboardSetupItem(gameType: gameType)
+                    if gameType == .mahjong {
+                        mahjongEntry = .normal
+                    } else {
+                        pendingScoreboardSetupItem = ScoreboardSetupItem(gameType: gameType)
+                    }
                 }
             },
             onSecondaryClick: { gameType in
@@ -1468,7 +1592,11 @@ struct HomeTab: View {
                         itemID: gameType.analyticsIdentifier,
                         entryPoint: .homeQuickStartSecondary
                     )
-                    pendingScoreboardSetupItem = ScoreboardSetupItem(gameType: gameType)
+                    if gameType == .mahjong {
+                        mahjongEntry = .normal
+                    } else {
+                        pendingScoreboardSetupItem = ScoreboardSetupItem(gameType: gameType)
+                    }
                 }
             },
             onTertiaryClick: { gameType in
@@ -1484,7 +1612,11 @@ struct HomeTab: View {
                         itemID: gameType.analyticsIdentifier,
                         entryPoint: .homeQuickStartSecondary
                     )
-                    pendingScoreboardSetupItem = ScoreboardSetupItem(gameType: gameType)
+                    if gameType == .mahjong {
+                        mahjongEntry = .normal
+                    } else {
+                        pendingScoreboardSetupItem = ScoreboardSetupItem(gameType: gameType)
+                    }
                 }
             },
             onNewGameClick: {
@@ -1702,8 +1834,10 @@ private struct HomeFormSheet: View {
     @ViewBuilder
     private var destinationContent: some View {
         switch destination {
-        case .commonNames:
-            CommonNamesManagementView()
+        case .commonPlayers:
+            CommonNamesManagementView(selectedType: .player)
+        case .commonTeams:
+            CommonNamesManagementView(selectedType: .team)
         case .commonPlaces:
             CommonPlacesManagementView()
         case .cast:

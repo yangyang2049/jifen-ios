@@ -87,7 +87,12 @@ struct NativeRoomCourtRules: SpecialtyRules {
                 }
             }
         } else {
-            metadata["servingTeam"] = .string(side == 0 ? "team_0" : "team_1")
+            if let serving = s["servingSide"]?.stringValue, serving == "LEFT" || serving == "RIGHT" {
+                metadata["servingTeam"] = .string(side == 0 ? "team_0" : "team_1")
+                if pickle && doubles, let isTop = s["doublesServerIsTop"]?.boolValue {
+                    metadata["serverSlotIndex"] = .integer((isTop ? 0 : 2) + side)
+                }
+            }
             if pickle { metadata["serverNumber"] = .integer(s["serverNumber"]?.roomInt ?? 1) }
             for (i,name) in [left,right].enumerated() {
                 controls.append(.init(label: name + " +1", action: .sport("rally", i, 1)))

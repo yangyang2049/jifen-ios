@@ -119,7 +119,7 @@ struct WatchRecordListView: View {
         .frame(height: WatchMetrics.pillHeight)
         .frame(maxWidth: .infinity)
         .background(WatchTheme.listItemBackground)
-        .cornerRadius(30)
+        .clipShape(RoundedRectangle(cornerRadius: WatchMetrics.pillRadius, style: .continuous))
     }
 
     private func recordDisplayText(_ record: WatchScoreboardRecordSummary) -> String {

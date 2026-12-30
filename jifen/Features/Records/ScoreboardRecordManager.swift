@@ -397,7 +397,7 @@ enum ScoreboardLifecyclePersistence {
         // Never remove the last good copy if writing or decoding the draft failed.
         guard let saved = ManualResumeSessionStore.load(recordID: draft.id),
               saved.recordId == draft.id, saved.stateSnapshot == draft.stateSnapshot,
-              ScoreboardRecordManager.shared.deleteRecord(draft.id) else { throw CocoaError(.fileWriteUnknown) }
+              ScoreboardRecordManager.shared.deleteRecord(draft.id, reopeningDraft: true) else { throw CocoaError(.fileWriteUnknown) }
         ScoreboardRecordsViewModel.shared.refreshRecords()
     }
 
@@ -987,6 +987,9 @@ final class ScoreboardRecordManager {
         if record.winner == nil {
             record.winner = record.winnerIdentity?.legacyToken
         }
+        if record.voiceNote == nil {
+            record.voiceNote = DraftRecordNoteStore.voiceNote(for: record.id)
+        }
         if record.note == nil,
            let pendingDraftNote = DraftRecordNoteStore.note(for: record.id) {
             record.note = pendingDraftNote
@@ -1004,6 +1007,7 @@ final class ScoreboardRecordManager {
            previousRecord.status == .finished,
            store.encodedRecordsEqual(previousRecord, record) {
             DraftRecordNoteStore.consumeNote(for: record.id)
+            _ = try? DraftRecordNoteStore.setVoiceNote(nil, for: record.id)
             if cleanupResumeAfterWrite,
                let sessionId = ManualResumeSessionStore.sessionID(for: record.id) {
                 FinishedResumeSessionCleanup.schedule(sessionId: sessionId)
@@ -1030,6 +1034,7 @@ final class ScoreboardRecordManager {
             )
         }
         DraftRecordNoteStore.consumeNote(for: record.id)
+        _ = try? DraftRecordNoteStore.setVoiceNote(nil, for: record.id)
         do {
             try GroupLocalPersistence.shared.enqueue(record)
             try GroupBilliardsPersistence.shared.enqueue(record)
@@ -1120,7 +1125,8 @@ final class ScoreboardRecordManager {
     }
 
     static func deleteVoiceNoteFile(_ relativePath: String?) {
-        guard let relativePath, !relativePath.isEmpty else { return }
+        guard let relativePath, !relativePath.isEmpty, !relativePath.contains("/"),
+              relativePath.hasSuffix(".m4a") else { return }
         try? FileManager.default.removeItem(at: voiceNoteFileURL(relativePath))
     }
 
@@ -1147,11 +1153,14 @@ final class ScoreboardRecordManager {
         guard ScoreboardRecordVoiceNoteLimits.isDurationValid(durationMs) else {
             throw RecordNoteError.invalidVoiceNote
         }
-        guard tempRelativePath.hasPrefix("temp_"), tempRelativePath.hasSuffix(".m4a") else {
+        guard tempRelativePath.hasPrefix("temp_"), !tempRelativePath.contains("/"), tempRelativePath.hasSuffix(".m4a") else {
             throw RecordNoteError.invalidVoiceNote
         }
-        guard var record = store.loadRecord(id: id) else {
-            throw RecordNoteError.recordMissing
+        let record = store.loadRecord(id: id)
+        if record == nil {
+            guard let draft = ResumeDraftRecordLoader.load(recordID: id), !draft.readOnly else {
+                throw RecordNoteError.recordMissing
+            }
         }
         let tempURL = Self.voiceNoteFileURL(tempRelativePath)
         let attributes = try? FileManager.default.attributesOfItem(atPath: tempURL.path)
@@ -1164,14 +1173,21 @@ final class ScoreboardRecordManager {
             ? "voice_" + tempRelativePath.dropFirst(5)
             : tempRelativePath
         let finalURL = Self.voiceNoteFileURL(finalRelativePath)
-        let previousPath = record.voiceNote?.relativePath
+        let previousPath = record?.voiceNote?.relativePath
         if FileManager.default.fileExists(atPath: finalURL.path) {
             try? FileManager.default.removeItem(at: finalURL)
         }
         try FileManager.default.moveItem(at: tempURL, to: finalURL)
-        record.voiceNote = ScoreboardRecordVoiceNote(relativePath: finalRelativePath, durationMs: durationMs)
+        let note = ScoreboardRecordVoiceNote(relativePath: finalRelativePath, durationMs: durationMs)
         do {
-            try saveScoreboardRecord(record, cleanupResumeAfterWrite: false)
+            if var historical = record {
+                historical.voiceNote = note
+                try saveScoreboardRecord(historical, cleanupResumeAfterWrite: false)
+            } else {
+                let old = try DraftRecordNoteStore.setVoiceNote(note, for: id)
+                Self.deleteVoiceNoteFile(old?.relativePath)
+                notifyRecordsChanged()
+            }
         } catch {
             Self.deleteVoiceNoteFile(finalRelativePath)
             throw error
@@ -1181,13 +1197,29 @@ final class ScoreboardRecordManager {
         }
     }
 
+    func discardDraftAnnotations(id: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        DraftRecordNoteStore.consumeNote(for: id)
+        if let old = try? DraftRecordNoteStore.setVoiceNote(nil, for: id),
+           old.relativePath != store.loadRecord(id: id)?.voiceNote?.relativePath {
+            Self.deleteVoiceNoteFile(old.relativePath)
+        }
+    }
+
     /// 删除语音笔记：清空记录字段并移除音频文件。
     func deleteRecordVoiceNote(id: String) throws {
         lock.lock()
         defer { lock.unlock() }
         migrateIfNeeded()
         guard var record = store.loadRecord(id: id) else {
-            throw RecordNoteError.recordMissing
+            guard let draft = ResumeDraftRecordLoader.load(recordID: id), !draft.readOnly else {
+                throw RecordNoteError.recordMissing
+            }
+            let old = try DraftRecordNoteStore.setVoiceNote(nil, for: id)
+            Self.deleteVoiceNoteFile(old?.relativePath)
+            notifyRecordsChanged()
+            return
         }
         let previousPath = record.voiceNote?.relativePath
         record.voiceNote = nil
@@ -1199,7 +1231,8 @@ final class ScoreboardRecordManager {
     static func cleanupOrphanVoiceNoteFiles(referencedPaths: Set<String>) {
         let fileManager = FileManager.default
         guard let files = try? fileManager.contentsOfDirectory(atPath: voiceNotesDirectoryURL.path) else { return }
-        for file in files where file.hasSuffix(".m4a") {
+        guard let drafts = try? DraftRecordNoteStore.voicePaths() else { return }
+        for file in files where file.hasSuffix(".m4a") && !drafts.contains(file) {
             if file.hasPrefix("temp_") || !referencedPaths.contains(file) {
                 try? fileManager.removeItem(at: voiceNotesDirectoryURL.appendingPathComponent(file))
             }
@@ -1238,18 +1271,30 @@ final class ScoreboardRecordManager {
     }
 
     @MainActor
-    func deleteRecord(_ id: String) -> Bool {
+    func deleteRecord(_ id: String, reopeningDraft: Bool = false) -> Bool {
         lock.lock()
         defer { lock.unlock() }
         migrateIfNeeded()
-        let previousPath = store.loadRecord(id: id)?.voiceNote?.relativePath
-        guard store.delete(id: id) else { return false }
+        let recording = store.loadRecord(id: id)?.voiceNote
+        // On a return to scoring, transfer the annotation before removing the
+        // historical row. If removal fails, leave the original recording intact.
+        var previousDraft: ScoreboardRecordVoiceNote?
+        if reopeningDraft, let recording {
+            do { previousDraft = try DraftRecordNoteStore.setVoiceNote(recording, for: id) }
+            catch { return false }
+        }
+        guard store.delete(id: id) else {
+            if reopeningDraft, recording != nil {
+                _ = try? DraftRecordNoteStore.setVoiceNote(previousDraft, for: id)
+            }
+            return false
+        }
         if id.hasPrefix("w_") {
             // 升级前导入的手表记录删除时同步写入去重账本，防止在途重投复活记录。
             _ = store.markWatchRecordIngested(id: id)
         }
         PersonalRecordsCloudSync.shared.markDeleted(recordKey: id)
-        Self.deleteVoiceNoteFile(previousPath)
+        if !reopeningDraft { Self.deleteVoiceNoteFile(recording?.relativePath) }
         AppAnalytics.track(.recordAction, parameters: [
             .actionName: .string("delete"),
             .recordType: .string("scoreboard"),
@@ -1272,7 +1317,7 @@ final class ScoreboardRecordManager {
         // The empty store now has a migration marker. Keep the legacy copy
         // until that marker is durable so a failed reset cannot lose it.
         defaults.removeObject(forKey: recordsKey)
-        // 空引用集 = 全量移除音频，连带清掉从未被记录引用的 temp_ 残留。
+        // 清理历史录音，保留仍被草稿引用的文件。
         Self.cleanupOrphanVoiceNoteFiles(referencedPaths: [])
         if hadRecords {
             AppAnalytics.track(.recordAction, parameters: [

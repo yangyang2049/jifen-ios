@@ -370,7 +370,7 @@ struct FootballShootingTrainingScoreboardView: View {
                         Rectangle()
                             .fill(.white.opacity(0.18))
                             .frame(width: 1)
-                            .padding(.vertical, 18)
+                            .padding(.vertical, Theme.Inset.large)
                             .position(x: proxy.size.width * CGFloat(column) / CGFloat(columns),
                                       y: proxy.size.height / 2)
                     }
@@ -394,9 +394,9 @@ struct FootballShootingTrainingScoreboardView: View {
         Text(FootballShootingModeDisplay.label(for: mode(for: category)))
             .font(.system(size: 15, weight: .bold))
             .lineLimit(1)
-            .foregroundStyle(Color(hex: "242428"))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
+            .foregroundStyle(Theme.Chrome.trainingLabel)
+            .padding(.horizontal, Theme.Inset.control)
+            .padding(.vertical, Theme.Inset.compact)
             .background(Color.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 16))
     }
 
@@ -441,7 +441,7 @@ struct FootballShootingTrainingScoreboardView: View {
             }
         }
         .frame(height: ScoreboardConstants.buttonSize)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Theme.Inset.field)
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .frame(maxWidth: compact ? nil : availableWidth)
@@ -483,13 +483,13 @@ struct FootballShootingTrainingScoreboardView: View {
                 Text(NSLocalizedString("training_quick_finish_hint", value: "点右上角结束本次训练", comment: ""))
                     .font(.system(size: 13))
                     .foregroundStyle(.white.opacity(0.85))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, Theme.spacing)
+                    .padding(.vertical, Theme.sm)
                     .background(Color.black.opacity(0.92), in: RoundedRectangle(cornerRadius: 16))
                     .allowsHitTesting(false)
             }
             .padding(.trailing, ScoreboardConstants.buttonPadding)
-            .padding(.top, quickFinishTopPadding + 48 + 8)
+            .padding(.top, quickFinishTopPadding + Theme.Inset.footer + Theme.sm)
             Spacer()
         }
     }
@@ -753,22 +753,44 @@ struct FootballShootingTrainingScoreboardView: View {
         guard currentCounts.totalShots > 0 || !isFinished else { return false }
         if isFinished, finalizedRecordID != nil { return true }
 
+        do {
+            let record = try FootballShootingRecordBuilder.make(
+                recordID: recordID, gameStartTime: gameStartTime, end: end,
+                mode: mode, shots: shots, earlierCounts: earlierCounts, isFinished: isFinished
+            )
+            try ScoreboardLifecyclePersistence.save(record, finished: isFinished)
+            if isFinished {
+                finalizedRecordID = recordID
+                ScoreboardRecordsViewModel.shared.refreshRecords()
+            }
+            return true
+        } catch {
+            ScoreboardPersistenceFailureReporter.report(
+                error,
+                context: "Failed to save football shooting \(recordID)"
+            )
+            return false
+        }
+    }
+}
+
+/// Both iPhone play and standalone Watch transfers use the same replay and summary format.
+@MainActor
+enum FootballShootingRecordBuilder {
+    static func make(
+        recordID: String, gameStartTime: Date, end: Date, mode: FootballShootingMode,
+        shots: [FootballShootingShot], earlierCounts: FootballShootingTrainingCounts, isFinished: Bool
+    ) throws -> ScoreboardRecord {
+        let missLabel = NSLocalizedString("football_shooting_miss", value: "未进", comment: "")
+        let madeLabel = NSLocalizedString("football_shooting_made", value: "进球", comment: "")
+        let currentCounts = FootballShootingTrainingCounts.build(from: shots, earlier: earlierCounts)
         let snapshot = FootballShootingResumeState(
             mode: mode,
             shots: shots,
             finished: isFinished,
             earlierCounts: earlierCounts
         )
-        let snapshotData: Data
-        do {
-            snapshotData = try JSONEncoder().encode(snapshot)
-        } catch {
-            ScoreboardPersistenceFailureReporter.report(
-                error,
-                context: "Failed to encode football shooting \(recordID)"
-            )
-            return false
-        }
+        let snapshotData = try JSONEncoder().encode(snapshot)
 
         var runningMiss = earlierCounts.totalMiss
         var runningMade = earlierCounts.totalMade
@@ -815,7 +837,7 @@ struct FootballShootingTrainingScoreboardView: View {
             "footballShootingTrainingCounts": .init(countsDictionary)
         ]
 
-        let record = ScoreboardRecord(
+        return ScoreboardRecord(
             id: recordID,
             gameType: .footballShootingTraining,
             startTime: gameStartTime,
@@ -832,20 +854,5 @@ struct FootballShootingTrainingScoreboardView: View {
             stateSnapshot: snapshotData,
             status: isFinished ? .finished : .draft
         )
-
-        do {
-            try ScoreboardLifecyclePersistence.save(record, finished: isFinished)
-            if isFinished {
-                finalizedRecordID = recordID
-                ScoreboardRecordsViewModel.shared.refreshRecords()
-            }
-            return true
-        } catch {
-            ScoreboardPersistenceFailureReporter.report(
-                error,
-                context: "Failed to save football shooting \(recordID)"
-            )
-            return false
-        }
     }
 }

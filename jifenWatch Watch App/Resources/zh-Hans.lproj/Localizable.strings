@@ -213,7 +213,7 @@
 "watch_common_names_error_duplicate" = "该名称已存在或属于默认名称";
 "watch_common_names_error_missing" = "原名称已不存在，请刷新后重试";
 "watch_common_names_error_generic" = "保存失败，请重试";
-"watch_common_names_sync_now" = "同步赛果";
+"watch_common_names_sync_now" = "立即同步";
 "watch_common_names_actions" = "名称操作";
 "watch_common_names_sync_requested" = "已发起同步";
 "watch_common_names_sync_queued" = "手机未连接，连接后自动同步";
@@ -427,3 +427,36 @@
 "linked_score_excluded_operations" = "有 %d 笔离线操作未纳入本场成绩";
 "linked_score_reconnect_to_continue" = "请重新连接 iPhone 后继续计分。";
 "linked_score_reset_unavailable" = "联动计分期间请先结束本场，再开始新一局。";
+
+"eight_ball_ball_handicap_detail_front" = "前%1$@ · %2$@挑";
+"eight_ball_ball_handicap_detail_back" = "后%1$@";
+"eight_ball_ball_handicap_detail_front_back" = "前一后一 · %1$@挑";
+
+"game_douniu" = "斗牛";
+"game_football_shooting_training" = "射门训练";
+"douniu_mode_wheel" = "车轮战";
+"douniu_mode_duel" = "1V1";
+"douniu_players_3" = "3 人";
+"douniu_players_4" = "4 人";
+"douniu_player_count" = "参赛人数";
+"douniu_target_label" = "目标分";
+"douniu_target_capsule" = "目标 %d 分";
+"douniu_scoring_1_2" = "1/2 分制";
+"douniu_scoring_2_3" = "2/3 分制";
+"douniu_scoring_label" = "分值";
+"douniu_role_attack" = "进攻";
+"douniu_role_defense" = "防守";
+"douniu_role_bench" = "轮休";
+"douniu_finish_action" = "提前结束";
+"douniu_result_early" = "提前结束";
+"douniu_result_win" = "%@ 获胜";
+"football_shooting_mode_penalty" = "点球";
+"football_shooting_mode_free_kick" = "任意球";
+"football_shooting_mode_inside" = "禁区内";
+"football_shooting_mode_outside" = "禁区外";
+"football_shooting_mode_free" = "自由";
+"football_shooting_miss" = "未进";
+"football_shooting_made" = "进球";
+"football_shooting_summary_title" = "训练结束";
+"football_shooting_mode_label" = "训练模式";
+"football_shooting_finish" = "结束训练";

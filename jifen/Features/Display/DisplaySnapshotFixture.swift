@@ -169,9 +169,50 @@ enum DisplaySnapshotFixture {
         )
     }
 
+    private static func footballBoard(five: Bool = false, large: Bool = false, clock: Bool = true) -> ScoreboardDisplayState {
+        var board = rallyState(layout: .twoSide, teams: [
+            .init(id: "team_0", name: large ? "星火青少年足球队" : "星火队", score: 3, order: 0),
+            .init(id: "team_1", name: large ? "海风青少年足球队" : "海风队", score: 1, order: 1)
+        ], sportState: [
+            "team0ScreenSide": .string(five ? "right" : "left"),
+            "footballTeam0Goals": .stringRows([["78′ 张三", ""], ["52′ 李四", "助攻 王五"], ["16′ 赵六", ""]]),
+            "footballTeam1Goals": .stringRows([["56′ 乌龙球 陈明", ""]])
+        ])
+        board.gameType = five ? "football_5v5" : "football"
+        board.orientation = .landscape
+        if clock {
+            board.clock = .init(elapsedMilliseconds: 1080000, isRunning: false, anchorWallClockMilliseconds: 1,
+                                footballHalf: 1, footballHalfLengthMs: 1200000)
+        }
+        if large { board.appearance.fontSizeMultipliers = ["mainScore": 1.6, "teamName": 1.45] }
+        return board
+    }
+
+    private static func cardBoard(doublesMode: Bool, large: Bool = false) -> ScoreboardDisplayState {
+        let point = ScoreboardDisplayKeyPoint(kind: "game", side: "left")
+        var board = doublesMode ? doubles(leftScore: 20, servingSide: "left", keyPoint: point)
+                                : singles(leftScore: 10, leftTimeoutUsed: true, keyPoint: point)
+        board.gameType = doublesMode ? "badminton_doubles" : "pingpong"
+        board.orientation = .landscape
+        board.sportState?["tableTennisTeam0Yellow"] = .boolean(true)
+        board.sportState?["tableTennisTeam0RedCount"] = .integer(2)
+        board.sportState?["badmintonTeam0YellowCount"] = .integer(2)
+        board.sportState?["badmintonTeam0RedCount"] = .integer(2)
+        board.sportState?["badmintonTeam1YellowCount"] = .integer(1)
+        if large { board.appearance.fontSizeMultipliers = ["mainScore": 1.6] }
+        return board
+    }
+
     // MARK: - Fixture registry
 
     private static let fixtures: [String: () -> ScoreboardDisplayState] = [
+        "football_goals": { footballBoard() },
+        "football_no_clock": { footballBoard(clock: false) },
+        "football_large": { footballBoard(large: true) },
+        "futsal_swap": { footballBoard(five: true) },
+        "pingpong_cards": { cardBoard(doublesMode: false) },
+        "pingpong_large": { cardBoard(doublesMode: false, large: true) },
+        "badminton_cards": { cardBoard(doublesMode: true) },
         // 单打：5 局 3 胜，1-1 局，当前局 7:5
         "pingpong_live": {
             singles()
@@ -223,8 +264,11 @@ struct DisplaySnapshotFixtureView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if let state = DisplaySnapshotFixture.state(named: name) {
-                ScoreboardExternalLiveView(state: state, projection: .synchronizedDisplay)
+                ScoreboardExternalLiveView(state: state, projection: name == "pingpong_large" ? .localProjection : .synchronizedDisplay)
                     .id("\(state.gameType)-\(state.layoutKind.rawValue)")
+                    .onAppear {
+                        if state.orientation == .landscape { OrientationLock.shared.lock(.landscapeRight) }
+                    }
             } else {
                 VStack(spacing: 8) {
                     Text("Unknown fixture")

@@ -88,10 +88,10 @@ final class GroupMatchSetupRulesTests: XCTestCase {
         }
     }
 
-    /// 乒乓球：沿用本机 Setup 的分数档（5/7/9/11），不封顶。
+    /// 乒乓球：沿用本机 Setup 的分数档（含旧值 5 和 21 分制），不封顶。
     func testTableTennisUsesTheSetupPointTiers() {
         let base = defaults(.tableTennis)
-        for points in [5, 7, 9, 11, 15] {
+        for points in [5, 7, 9, 11, 15, 21] {
             var seeded = draft(.tableTennis)
             seeded.selectedPointsPerSet = points
             seeded.customPointsText = ""

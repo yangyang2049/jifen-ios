@@ -36,7 +36,7 @@ struct AdaptiveSetupDialogScrollView<Content: View>: View {
 
     init(
         maxHeight: CGFloat,
-        bottomClearance: CGFloat = 12,
+        bottomClearance: CGFloat = Theme.spacing,
         @ViewBuilder content: () -> Content
     ) {
         self.maxHeight = maxHeight
@@ -52,7 +52,7 @@ struct AdaptiveSetupDialogScrollView<Content: View>: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .background {
                     GeometryReader { proxy in
-                        Color.clear.preference(
+                        Theme.transparent.preference(
                             key: SetupDialogContentHeightPreferenceKey.self,
                             value: proxy.size.height
                         )
@@ -82,7 +82,7 @@ struct AdaptiveSetupDialogLayout<Header: View, DialogContent: View, Actions: Vie
 
     init(
         maxHeight: CGFloat,
-        initialActionsHeight: CGFloat = 88,
+        initialActionsHeight: CGFloat = SetupTokens.actionsEstimate,
         @ViewBuilder header: () -> Header,
         @ViewBuilder content: @escaping (CGFloat) -> DialogContent,
         @ViewBuilder actions: () -> Actions
@@ -103,7 +103,7 @@ struct AdaptiveSetupDialogLayout<Header: View, DialogContent: View, Actions: Vie
             header
                 .background {
                     GeometryReader { proxy in
-                        Color.clear.preference(
+                        Theme.transparent.preference(
                             key: SetupDialogHeaderHeightPreferenceKey.self,
                             value: proxy.size.height
                         )
@@ -115,7 +115,7 @@ struct AdaptiveSetupDialogLayout<Header: View, DialogContent: View, Actions: Vie
             actions
                 .background {
                     GeometryReader { proxy in
-                        Color.clear.preference(
+                        Theme.transparent.preference(
                             key: SetupDialogActionsHeightPreferenceKey.self,
                             value: proxy.size.height
                         )
@@ -150,14 +150,60 @@ struct AdaptiveSetupDialogLayout<Header: View, DialogContent: View, Actions: Vie
 enum SetupDialogHeaderMetrics {
     /// 与 AdaptiveSetupDialogLayout 的默认标题高度保持一致，放大图标时不抬高整个弹窗。
     static let height: CGFloat = 56
-    static let titleFontSize: CGFloat = 20
+    static let titleFontSize: CGFloat = Theme.fontH4
     /// 3D 图标自带约 20%~31% 透明留白：布局占位 24pt、实际绘制 30pt，
     /// 把透明边距吃进标题栏原有留白里，让视觉大小与 20pt 标题协调。
-    static let iconSize: CGFloat = 24
+    static let iconSize: CGFloat = Theme.lg
     static let iconArtworkSize: CGFloat = 30
     static let iconTitleSpacing: CGFloat = 7
     /// 标题栏内部已有约 16pt 底部留白，内容区顶部收紧至 4pt，收掉多余空白并避免拉高弹窗。
     static let contentTopPadding: CGFloat = Theme.xs
+}
+
+/// Setup 标题下的设置标签与选项。提示文字、校验信息和选手姓名有独立的层级。
+enum SetupDialogFieldMetrics {
+    static let labelSize: CGFloat = Theme.fontBody2
+    static let labelFont = Font.system(size: labelSize, weight: SetupTextWeight.regular.fontWeight)
+    static let labelColor = Theme.textSecondary
+    static let labelGap: CGFloat = Theme.sm
+    static let choiceHeight: CGFloat = 40
+    static let numberSize: CGFloat = 44
+    static func choiceFont(selected: Bool) -> Font {
+        .system(size: labelSize, weight: (selected ? SetupTextWeight.medium : .regular).fontWeight)
+    }
+}
+
+extension View {
+    /// 开关与字段标题只共享文字样式。行内帮助、选项值与输入框保留各自的颜色。
+    func setupFieldLabel() -> some View {
+        font(SetupDialogFieldMetrics.labelFont)
+            .foregroundStyle(SetupDialogFieldMetrics.labelColor)
+    }
+
+    func setupChoiceText(selected: Bool, idle: Color = Theme.textPrimary) -> some View {
+        font(SetupDialogFieldMetrics.choiceFont(selected: selected))
+            .foregroundStyle(selected ? Theme.textOnPrimary : idle)
+    }
+}
+
+struct SetupMembershipBadge: View {
+    var body: some View {
+        Text(NSLocalizedString("nshot_member", value: "VIP", comment: ""))
+            .font(SetupTokens.chevron)
+            .foregroundStyle(SetupTokens.premiumText)
+            .lineLimit(1)
+            .padding(.horizontal, SetupTokens.small)
+            .padding(.vertical, SetupTokens.tight)
+            .background(SetupTokens.premiumFill, in: Capsule())
+    }
+}
+
+/// Setup 弹窗底部取消/确认按钮统一规格：与第一层弹窗保持一致（高 44pt、16pt；取消常规字重、确认半粗）。
+enum SetupDialogActionMetrics {
+    static let height: CGFloat = 44
+    static let spacing: CGFloat = Theme.spacing
+    static let cancelFont: Font = .system(size: Theme.fontBody1, weight: SetupTextWeight.regular.fontWeight)
+    static let confirmFont: Font = .system(size: Theme.fontBody1, weight: SetupTextWeight.semibold.fontWeight)
 }
 
 /// 居中 Setup Dialog 共享标题组件，统一图标占位、真实绘制尺寸与标题字号。
@@ -186,12 +232,35 @@ struct SetupDialogHeaderTitle: View {
     @ViewBuilder
     private var titleText: some View {
         let label = Text(title)
-            .font(.system(size: SetupDialogHeaderMetrics.titleFontSize, weight: .medium))
+            .font(SetupTokens.title)
             .foregroundStyle(Theme.textPrimary)
             .lineLimit(1)
-            .minimumScaleFactor(0.85)
+            .minimumScaleFactor(SetupTokens.titleFit)
         if let titleAccessibilityIdentifier {
             label.accessibilityIdentifier(titleAccessibilityIdentifier)
+        } else {
+            label
+        }
+    }
+}
+
+/// Setup 二级弹窗共享标题：复用第一层标题的 56pt 高度与 20pt Medium 字号。
+struct SetupDialogSecondaryTitle: View {
+    let title: String
+    var color: Color = Theme.textPrimary
+    var accessibilityIdentifier: String? = nil
+
+    var body: some View {
+        let label = Text(title)
+            .font(SetupTokens.title)
+            .foregroundStyle(color)
+            .multilineTextAlignment(.center)
+            .lineLimit(1)
+            .minimumScaleFactor(SetupTokens.titleFit)
+            .frame(maxWidth: .infinity)
+            .frame(height: SetupDialogHeaderMetrics.height)
+        if let accessibilityIdentifier {
+            label.accessibilityIdentifier(accessibilityIdentifier)
         } else {
             label
         }
@@ -215,7 +284,7 @@ struct CenteredSetupDialogContainer<Content: View>: View {
             )
 
             ZStack {
-                Color.black.opacity(0.48)
+                SetupTokens.scrim
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture {
@@ -227,8 +296,8 @@ struct CenteredSetupDialogContainer<Content: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(width: cardWidth)
                     .background(Theme.homeDialogBackground)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .shadow(color: .black.opacity(0.28), radius: 28, y: 12)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.dialogCornerRadius, style: .continuous))
+                    .shadow(color: SetupTokens.shadow, radius: SetupTokens.shadowBlur, y: Theme.spacing)
                     .contentShape(Rectangle())
                     .onTapGesture { }
                     .padding(.vertical, Theme.lg)
@@ -259,7 +328,7 @@ struct CenteredSetupDialogPresenter<Item: Identifiable, Content: View>: View {
 
             ZStack(alignment: alignment) {
                 if let item {
-                    Color.black.opacity(0.48)
+                    SetupTokens.scrim
                         .ignoresSafeArea()
                         .contentShape(Rectangle())
                         .transition(.opacity)
@@ -272,8 +341,8 @@ struct CenteredSetupDialogPresenter<Item: Identifiable, Content: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(width: cardWidth)
                         .background(Theme.homeDialogBackground)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .shadow(color: .black.opacity(0.28), radius: 28, y: 12)
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.dialogCornerRadius, style: .continuous))
+                        .shadow(color: SetupTokens.shadow, radius: SetupTokens.shadowBlur, y: Theme.spacing)
                         .contentShape(Rectangle())
                         .onTapGesture { }
                         .padding(.top, topInset)
@@ -289,5 +358,31 @@ struct CenteredSetupDialogPresenter<Item: Identifiable, Content: View>: View {
 
     private func requestDismiss() {
         item = nil
+    }
+}
+
+/// Setup 二级系统 sheet 的紧凑高度：只占内容所需高度，不再默认顶到全屏或半屏以上。
+struct CompactSetupSheetModifier: ViewModifier {
+    let height: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .presentationDetents([.height(height)])
+            .presentationDragIndicator(.hidden)
+            .presentationCornerRadius(24)
+    }
+}
+
+extension View {
+    func compactSetupSheet(height: CGFloat) -> some View {
+        modifier(CompactSetupSheetModifier(height: height))
+    }
+}
+
+extension View {
+    /// iOS 26/27 的原生玻璃开关绘制宽度略大于布局宽度；在自定义 ScrollView、卡片行内
+    /// 紧贴右侧边界时圆角会被裁切。所有自定义开关行统一保留 4pt 绘制余量。
+    func trailingSwitchClearance() -> some View {
+        padding(.trailing, Theme.xs)
     }
 }

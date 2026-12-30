@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Gamy v setu";
 
 "tennis_set_count_label" = "Sety";
+
+"eight_ball_ball_handicap_detail_back" = "Na konci %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "Na začátku %1$@ · Vybírá %2$@";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · Vybírá %1$@";
+
+"douniu_finish_action" = "Konec předčasný";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Vítěz zůstává";
+
+"douniu_player_count" = "Hráči";
+
+"douniu_players_3" = "3 hráči";
+
+"douniu_players_4" = "4 hráči";
+
+"douniu_result_early" = "Předčasně ukončeno";
+
+"douniu_result_win" = "%@ Vyhrává";
+
+"douniu_role_attack" = "Útok";
+
+"douniu_role_bench" = "Lavička";
+
+"douniu_role_defense" = "Obrana";
+
+"douniu_scoring_1_2" = "1/2 b.";
+
+"douniu_scoring_2_3" = "2/3 b.";
+
+"douniu_scoring_label" = "Bodování";
+
+"douniu_target_capsule" = "Cíl %d";
+
+"douniu_target_label" = "Cíl";
+
+"football_shooting_finish" = "Ukončit trénink";
+
+"football_shooting_made" = "Gól";
+
+"football_shooting_miss" = "Mimo";
+
+"football_shooting_mode_free" = "Volný režim";
+
+"football_shooting_mode_free_kick" = "Přímý kop";
+
+"football_shooting_mode_inside" = "Ve vápně";
+
+"football_shooting_mode_label" = "Režim tréninku";
+
+"football_shooting_mode_outside" = "Mimo vápno";
+
+"football_shooting_mode_penalty" = "Penalta";
+
+"football_shooting_summary_title" = "Školení skončilo";
+
+"game_douniu" = "Basketbalový souboj";
+
+"game_football_shooting_training" = "Trénink střelby";

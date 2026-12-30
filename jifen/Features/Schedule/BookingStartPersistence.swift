@@ -406,9 +406,12 @@ enum BookingStartPersistence {
             firstBreaker = .left
         }
         let id = UUID().uuidString
+        var initial = SnookerState.initial(striker: firstBreaker, maxFrames: maxFrames,
+                                           initialReds: setup.snookerInitialReds ?? 15)
+        initial.doubles = setup.snookerPair(firstBreaker: firstBreaker)
         let store = BilliardsSessionStore(
             gameType: ScoreCore.GameType.snooker,
-            state: SnookerState.initial(striker: firstBreaker, maxFrames: maxFrames),
+            state: initial,
             reducer: SnookerReducer(),
             participants: teamParticipants(left: names.left, right: names.right),
             startedAt: Date(),

@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Game-uri pe set";
 
 "tennis_set_count_label" = "Seturi";
+
+"eight_ball_ball_handicap_detail_back" = "La final %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "La început %1$@ · Alege %2$@";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · Alege %1$@";
+
+"douniu_finish_action" = "Termină mai devreme";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Câștigătorul rămâne";
+
+"douniu_player_count" = "Jucători";
+
+"douniu_players_3" = "3 jucători";
+
+"douniu_players_4" = "4 jucători";
+
+"douniu_result_early" = "Încheiat mai devreme";
+
+"douniu_result_win" = "%@ Câștigă";
+
+"douniu_role_attack" = "Atac";
+
+"douniu_role_bench" = "Bancă";
+
+"douniu_role_defense" = "Apărare";
+
+"douniu_scoring_1_2" = "1/2 pct.";
+
+"douniu_scoring_2_3" = "2/3 pct.";
+
+"douniu_scoring_label" = "Scor";
+
+"douniu_target_capsule" = "Țintă %d";
+
+"douniu_target_label" = "Țintă";
+
+"football_shooting_finish" = "Încheie antrenamentul";
+
+"football_shooting_made" = "Gol";
+
+"football_shooting_miss" = "Ratat";
+
+"football_shooting_mode_free" = "Liber";
+
+"football_shooting_mode_free_kick" = "Lovitură liberă";
+
+"football_shooting_mode_inside" = "În careu";
+
+"football_shooting_mode_label" = "Modul de antrenament";
+
+"football_shooting_mode_outside" = "În afara careului";
+
+"football_shooting_mode_penalty" = "Penalty";
+
+"football_shooting_summary_title" = "Formarea s-a terminat";
+
+"game_douniu" = "Duel de baschet";
+
+"game_football_shooting_training" = "Antrenament de șuturi";

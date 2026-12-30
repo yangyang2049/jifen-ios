@@ -335,7 +335,9 @@ final class PoolDoublesTests: XCTestCase {
     }
 
     func testGroupClearedTracksPottedNumbers() {
-        var m = PoolDoubles.start(rules: rules, first: 0)
+        var tracked = rules
+        tracked.trackBalls = true
+        var m = PoolDoubles.start(rules: tracked, first: 0)
         XCTAssertFalse(PoolDoubles.groupCleared(m))
         m.solid = 0
         m.potted = [1, 2, 3, 4, 5, 6]
@@ -699,7 +701,8 @@ final class PoolDoublesTests: XCTestCase {
         let obj = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(Set(obj.keys), [
             "rules", "first", "breaker", "side", "next", "score", "rack", "stroke", "opening", "warned",
-            "solid", "free", "behind", "done", "potted", "shots"
+            "solid", "free", "behind", "done", "sideChanges", "potted",
+            "handicapRemoved", "frontHandicapDone", "backHandicapDone", "lastBackHandicapBalls", "shots"
         ])
         let rulesObj = try XCTUnwrap(obj["rules"] as? [String: Any])
         XCTAssertEqual(Set(rulesObj.keys), [
@@ -722,7 +725,7 @@ final class PoolDoublesTests: XCTestCase {
         // Every PairKind raw value matches the TS union.
         XCTAssertEqual(PairKind.allCases.map(\.rawValue), [
             "pot", "solid", "stripe", "miss", "safe", "foul", "spot", "stay",
-            "accept", "rerack", "win", "loss", "correct", "blackMiss"
+            "accept", "rerack", "win", "loss", "correct", "blackMiss", "handicap", "remaining"
         ])
         XCTAssertEqual(PairBallEvent.onTable.rawValue, 0)
         XCTAssertEqual(PairBallEvent.pocketed.rawValue, 1)
@@ -895,5 +898,374 @@ final class PoolDoublesTests: XCTestCase {
                 }
             }
         }
+    }
+
+    // MARK: - Simple mode remaining balls auto-estimation & manual adjustment
+
+    func testSimpleModeRemainingBallsEstimateAdjustAndReplay() {
+        var m = PoolDoubles.start(rules: rules, first: 0)
+        XCTAssertNil(m.remaining)
+        XCTAssertFalse(PoolDoubles.groupCleared(m))
+
+        // Manual adjustment before group assignment is ignored.
+        PoolDoubles.setRemaining(&m, side: 0, count: 5, time: 100)
+        XCTAssertEqual(m.shots.count, 0)
+        XCTAssertNil(m.remaining)
+
+        // Direct play(.remaining) is also ignored.
+        PoolDoubles.play(&m, kind: .remaining, choice: 5, time: 101)
+        XCTAssertEqual(m.shots.count, 0)
+
+        // Break pot does not initialize remaining yet.
+        PoolDoubles.play(&m, kind: .pot, time: 110)
+        XCTAssertNil(m.remaining)
+
+        // Group assignment initializes [7, 7] and counts the assigning shot (-1 for shooter's side).
+        PoolDoubles.play(&m, kind: .solid, time: 120)
+        XCTAssertEqual(m.remaining, [6, 7])
+        XCTAssertFalse(PoolDoubles.groupCleared(m))
+
+        // Further pots decrement and floor at 0.
+        for i in 0..<8 {
+            PoolDoubles.play(&m, kind: .pot, time: Int64(130 + i))
+        }
+        XCTAssertEqual(m.remaining, [0, 7])
+        XCTAssertTrue(PoolDoubles.groupCleared(m))
+        XCTAssertFalse(PoolDoubles.groupCleared(m, side: 1))
+
+        // Manual correction records a non-stroke team entry without changing turn or stroke count.
+        let strokeBefore = m.stroke
+        let sideBefore = m.side
+        let nextBefore = m.next
+        PoolDoubles.setRemaining(&m, side: 0, count: 2, time: 200)
+        XCTAssertEqual(m.remaining, [2, 7])
+        XCTAssertEqual(m.stroke, strokeBefore)
+        XCTAssertEqual(m.side, sideBefore)
+        XCTAssertEqual(m.next, nextBefore)
+        XCTAssertFalse(PoolDoubles.groupCleared(m))
+        XCTAssertEqual(m.shots.last?.kind, .remaining)
+        XCTAssertEqual(m.shots.last?.seat, 0)
+        XCTAssertEqual(m.shots.last?.choice, 2)
+
+        // Redundant or out-of-range manual adjustments are ignored.
+        let countBefore = m.shots.count
+        PoolDoubles.setRemaining(&m, side: 0, count: 2, time: 201)
+        PoolDoubles.setRemaining(&m, side: 0, count: -1, time: 202)
+        PoolDoubles.setRemaining(&m, side: 0, count: 8, time: 203)
+        PoolDoubles.setRemaining(&m, side: 2, count: 3, time: 204)
+        XCTAssertEqual(m.shots.count, countBefore)
+
+        // Adjust blue side to 0 and verify replay & undo fidelity.
+        PoolDoubles.setRemaining(&m, side: 1, count: 0, time: 210)
+        XCTAssertEqual(m.remaining, [2, 0])
+        XCTAssertTrue(PoolDoubles.groupCleared(m, side: 1))
+        XCTAssertEqual(PoolDoubles.replay(rules: rules, first: 0, shots: m.shots), m)
+
+        let undone = PoolDoubles.replay(rules: rules, first: 0, shots: Array(m.shots.dropLast()))
+        XCTAssertEqual(undone.remaining, [2, 7])
+
+        // Winning the rack resets remaining to nil for the next rack.
+        PoolDoubles.play(&m, kind: .win, choice: 2, time: 220)
+        XCTAssertEqual(m.rack, 2)
+        XCTAssertNil(m.remaining)
+        XCTAssertFalse(PoolDoubles.groupCleared(m))
+        XCTAssertEqual(PoolDoubles.replay(rules: rules, first: 0, shots: m.shots), m)
+    }
+
+    func testTrackBallsModeNeverInitializesRemaining() {
+        var tracked = rules
+        tracked.trackBalls = true
+        var m = PoolDoubles.start(rules: tracked, first: 0)
+        PoolDoubles.play(&m, kind: .pot, time: 100, balls: [1])
+        PoolDoubles.play(&m, kind: .solid, time: 110, balls: [2])
+        XCTAssertNil(m.remaining)
+        PoolDoubles.setRemaining(&m, side: 0, count: 3, time: 120)
+        XCTAssertNil(m.remaining)
+    }
+
+    // MARK: - Break & Run / Table Run independent multipliers
+
+    func testRewardVisibilityUsesSettingsAndPreservesZeroValues() {
+        var r = rules
+        XCTAssertFalse(PoolDoubles.showsRewardPoints(r))
+        r.breakRunMultiplier = 2
+        XCTAssertTrue(PoolDoubles.showsRewardPoints(r)) // Legacy rules without a switch.
+        r.clearanceBonusEnabled = false
+        r.normalWinPoints = 1
+        XCTAssertFalse(PoolDoubles.showsRewardPoints(r))
+        r.clearanceBonusEnabled = true
+        r.normalWinPoints = 0
+        r.breakRunMultiplier = 0
+        r.tableRunMultiplier = 0
+        XCTAssertTrue(PoolDoubles.hasClearanceBonus(r))
+        XCTAssertFalse(PoolDoubles.showsRewardPoints(r))
+        r.tableRunMultiplier = 1.5
+        XCTAssertTrue(PoolDoubles.showsRewardPoints(r))
+        r.tableRunMultiplier = 0
+        r.breakRunMultiplier = 0.1
+        XCTAssertTrue(PoolDoubles.showsRewardPoints(r))
+        r.breakRunMultiplier = 0
+        r.normalWinPoints = 1
+        XCTAssertTrue(PoolDoubles.showsRewardPoints(r))
+    }
+
+    func testZeroRewardsSurviveResumeAndStillWinRacks() throws {
+        XCTAssertEqual(PoolDoubles.pointInput("0"), "0")
+        for singles in [false, true] {
+            for br in [2.0, 0.0] {
+                var r = rules
+                r.singles = singles
+                r.target = 3
+                r.winnerBreak = true
+                r.normalWinPoints = 0
+                r.breakRunMultiplier = br
+                r.tableRunMultiplier = br / 2
+                r.clearanceBonusEnabled = true
+                var m = PoolDoubles.start(rules: r, first: 0)
+                func shoot(_ kinds: PairKind...) {
+                    for kind in kinds { PoolDoubles.play(&m, kind: kind, time: 100) }
+                }
+                shoot(.pot, .solid, .win)
+                shoot(.miss, .miss, .miss, .solid, .win)
+                shoot(.miss, .stripe, .win)
+                XCTAssertFalse(m.done)
+                XCTAssertEqual(m.score, [2, 1])
+                m = try JSONDecoder().decode(PairMatch.self, from: JSONEncoder().encode(m))
+                XCTAssertEqual(m.rules, r)
+                XCTAssertEqual(PoolDoubles.Settlement(rules: m.rules, shots: m.shots).points, [br + br / 2, 0])
+                shoot(.miss, .miss, .solid, .win)
+                XCTAssertTrue(m.done)
+                XCTAssertEqual(m.score, [3, 1])
+                XCTAssertEqual(m.shots.last?.points, 0)
+                let totals = PoolDoubles.Settlement(rules: m.rules, shots: m.shots)
+                XCTAssertEqual(totals.points, [br + br / 2, 0])
+                XCTAssertEqual(totals.breakRuns, [1, 0])
+                XCTAssertEqual(totals.tableRuns, [1, 0])
+            }
+        }
+    }
+
+    func testCustomPointsNeverDecideTheRace() throws {
+        XCTAssertEqual(PoolDoubles.pointInput("1,7"), "1.7")
+        XCTAssertEqual(PoolDoubles.pointInput("١٫٧"), "1.7")
+        XCTAssertNil(PoolDoubles.pointInput("-3"))
+        XCTAssertNil(PoolDoubles.pointInput("1.25"))
+        for singles in [false, true] {
+            var r = rules
+            r.singles = singles
+            r.target = 3
+            r.winnerBreak = true
+            r.normalWinPoints = 1.2
+            r.breakRunMultiplier = 2.5
+            r.tableRunMultiplier = 1.7
+            r.clearanceBonusEnabled = true
+            var m = PoolDoubles.start(rules: r, first: 0)
+            func shoot(_ kinds: PairKind...) {
+                for kind in kinds { PoolDoubles.play(&m, kind: kind, time: 100) }
+            }
+            shoot(.pot, .solid, .win)
+            shoot(.miss, .miss, .miss, .solid, .win)
+            shoot(.miss, .stripe, .win)
+            XCTAssertEqual(m.score, [2, 1])
+            XCTAssertFalse(m.done)
+            XCTAssertEqual(PoolDoubles.Settlement(rules: r, shots: m.shots).points, [4.2, 1.2])
+            let saved = try JSONEncoder().encode(m)
+            XCTAssertEqual(try JSONDecoder().decode(PairMatch.self, from: saved), m)
+            shoot(.miss, .miss, .solid, .win)
+            XCTAssertTrue(m.done)
+            XCTAssertEqual(m.score, [3, 1])
+            let totals = PoolDoubles.Settlement(rules: r, shots: m.shots)
+            XCTAssertEqual(totals.points, [5.4, 1.2])
+            XCTAssertEqual(totals.breakRuns, [1, 0])
+            XCTAssertEqual(totals.tableRuns, [1, 0])
+            let undone = PoolDoubles.replay(rules: r, first: 0, shots: Array(m.shots.dropLast()))
+            XCTAssertEqual(undone.score, [2, 1])
+            XCTAssertEqual(PoolDoubles.Settlement(rules: r, shots: undone.shots).points, [4.2, 1.2])
+            r.clearanceBonusEnabled = false
+            XCTAssertEqual(PoolDoubles.Settlement(rules: r, shots: m.shots).points, [3, 1])
+        }
+    }
+
+    func testClearanceMultipliersBreakRunTableRunAndRegularWin() throws {
+        var r = rules
+        r.target = 4
+        r.breakRunMultiplier = 3
+        r.tableRunMultiplier = 2
+        XCTAssertTrue(PoolDoubles.hasClearanceBonus(r))
+        XCTAssertEqual(PoolDoubles.clearancePoints(r, clearance: .breakRun), 3)
+        XCTAssertEqual(PoolDoubles.clearancePoints(r, clearance: .tableRun), 2)
+        XCTAssertEqual(PoolDoubles.clearancePoints(r, clearance: nil), 1)
+        XCTAssertEqual(PoolDoubles.rewardValue(nil), 1)
+        XCTAssertEqual(PoolDoubles.rewardValue(1), 1)
+        XCTAssertEqual(PoolDoubles.rewardValue(2), 2)
+        XCTAssertEqual(PoolDoubles.rewardValue(3), 3)
+        XCTAssertEqual(PoolDoubles.rewardValue(2.55), 1)
+
+        // Rack 1: Break & Run (+3), unaffected by manual remaining adjustment.
+        var m = PoolDoubles.start(rules: r, first: 0)
+        XCTAssertNil(PoolDoubles.winClearance(m))
+        PoolDoubles.play(&m, kind: .pot, time: 100)
+        XCTAssertNil(PoolDoubles.winClearance(m))
+        PoolDoubles.play(&m, kind: .solid, time: 110)
+        XCTAssertEqual(PoolDoubles.winClearance(m), .breakRun)
+        PoolDoubles.setRemaining(&m, side: 0, count: 0, time: 120)
+        XCTAssertEqual(PoolDoubles.winClearance(m), .breakRun)
+        PoolDoubles.play(&m, kind: .win, choice: 2, time: 130)
+        XCTAssertEqual(m.score, [1, 0])
+        XCTAssertEqual(m.shots.last?.clearance, .breakRun)
+        XCTAssertEqual(m.shots.last?.points, 3)
+        XCTAssertEqual(m.sideChanges, 0)
+        XCTAssertEqual(m.rack, 2)
+
+        // Rack 2: Breaker (blue, seat 2) misses; red runs out -> Table Run (+2).
+        PoolDoubles.play(&m, kind: .miss, time: 200)
+        XCTAssertEqual(m.sideChanges, 1)
+        PoolDoubles.play(&m, kind: .stripe, time: 210)
+        XCTAssertEqual(PoolDoubles.winClearance(m), .tableRun)
+        PoolDoubles.play(&m, kind: .win, choice: 0, time: 220)
+        XCTAssertEqual(m.score, [2, 0])
+        XCTAssertEqual(m.shots.last?.clearance, .tableRun)
+        XCTAssertEqual(m.shots.last?.points, 2)
+
+        // Rack 3: Two side changes -> regular win (+1, clearance nil).
+        PoolDoubles.play(&m, kind: .miss, time: 300)
+        PoolDoubles.play(&m, kind: .miss, time: 310)
+        XCTAssertEqual(m.sideChanges, 2)
+        PoolDoubles.play(&m, kind: .solid, time: 320)
+        XCTAssertNil(PoolDoubles.winClearance(m))
+        PoolDoubles.play(&m, kind: .win, choice: 2, time: 330)
+        XCTAssertEqual(m.score, [3, 0])
+        XCTAssertNil(m.shots.last?.clearance)
+        XCTAssertNil(m.shots.last?.points)
+
+        // Rack 4: Blue (breaker, seat 2) clears for Break & Run (+3 -> score [3, 1], match continues).
+        PoolDoubles.play(&m, kind: .pot, time: 400)
+        PoolDoubles.play(&m, kind: .solid, time: 410)
+        PoolDoubles.play(&m, kind: .win, choice: 0, time: 420)
+        XCTAssertFalse(m.done)
+        XCTAssertEqual(m.score, [3, 1])
+        XCTAssertEqual(m.shots.last?.clearance, .breakRun)
+        XCTAssertEqual(m.shots.last?.points, 3)
+
+        // Rack 5: Red breaks and clears for Break & Run (+3 -> score [4, 1] done).
+        PoolDoubles.play(&m, kind: .pot, time: 500)
+        PoolDoubles.play(&m, kind: .solid, time: 510)
+        PoolDoubles.play(&m, kind: .win, choice: -1, time: 520)
+        XCTAssertTrue(m.done)
+        XCTAssertEqual(m.score, [4, 1])
+        XCTAssertEqual(PoolDoubles.replay(rules: r, first: 0, shots: m.shots), m)
+    }
+
+    func testClearanceReplayCodableAndCrossSideCorrection() throws {
+        var r = rules
+        r.target = 3
+        r.breakRunMultiplier = 2
+        r.tableRunMultiplier = 3
+        var m = PoolDoubles.start(rules: r, first: 0)
+        PoolDoubles.play(&m, kind: .pot, time: 100)
+        PoolDoubles.play(&m, kind: .solid, time: 110)
+        // Cross-side correction increments sideChanges (0 -> 1), turning opponent into tableRun candidate.
+        PoolDoubles.play(&m, kind: .correct, choice: 2, time: 120)
+        XCTAssertEqual(m.sideChanges, 1)
+        XCTAssertEqual(PoolDoubles.winClearance(m), .tableRun)
+        // Three reward points are still only one rack.
+        PoolDoubles.play(&m, kind: .win, choice: -1, time: 130)
+        XCTAssertFalse(m.done)
+        XCTAssertEqual(m.score, [0, 1])
+        XCTAssertEqual(m.shots.last?.clearance, .tableRun)
+        XCTAssertEqual(m.shots.last?.points, 3)
+
+        let replayed = PoolDoubles.replay(rules: r, first: 0, shots: m.shots)
+        XCTAssertEqual(replayed, m)
+
+        let data = try JSONEncoder().encode(m)
+        let decoded = try JSONDecoder().decode(PairMatch.self, from: data)
+        XCTAssertEqual(decoded, m)
+    }
+
+    // MARK: - Singles race shot-by-shot & ball handicap
+
+    func testSinglesRaceShotTurnOrderAndFrontBackBallHandicap() throws {
+        let handicap = EightBallBallHandicap(beneficiary: .team1, method: .frontBack, count: 1, picker: .beneficiary)
+        let r = PoolDoubles.raceShotRules(
+            red: "Alice",
+            blue: "Bob",
+            target: 3,
+            callBlack: true,
+            bonus: 1,
+            beneficiary: "team2",
+            ballHandicap: handicap,
+            breakRunMultiplier: 2,
+            tableRunMultiplier: 2
+        )
+        XCTAssertTrue(r.singles)
+        XCTAssertTrue(r.trackBalls)
+        XCTAssertEqual(PoolDoubles.raceShotNames(r), ["Alice", "Bob"])
+        XCTAssertEqual(PoolDoubles.beneficiarySide(r), 0)
+        XCTAssertEqual(PoolDoubles.backHandicapThreshold(r), 1)
+
+        // Passing seat 3 normalizes to seat 2 in singles mode.
+        var m = PoolDoubles.start(rules: r, first: 3)
+        XCTAssertEqual(m.first, 2)
+        XCTAssertEqual(m.breaker, 2)
+        XCTAssertEqual(m.side, 1)
+        XCTAssertEqual(m.next, [0, 2])
+        XCTAssertEqual(m.score, [0, 1])
+
+        // Bob breaks dry -> Alice's turn (seat 0).
+        PoolDoubles.play(&m, kind: .miss, time: 100)
+        XCTAssertEqual(m.side, 0)
+        XCTAssertEqual(m.next, [0, 2])
+
+        // Alice pots ball 1 and takes solids -> front handicap pending (1 ball from 2...7).
+        PoolDoubles.play(&m, kind: .solid, time: 110, balls: [1])
+        XCTAssertNil(m.remaining)
+        XCTAssertEqual(m.next, [0, 2])
+        XCTAssertEqual(PoolDoubles.frontHandicapPending(m), 1)
+        XCTAssertEqual(PoolDoubles.tableBalls(m, side: 0), [2, 3, 4, 5, 6, 7])
+
+        // Invalid handicap pick (ball 1 already potted, or wrong count, or opponent ball) is rejected.
+        let countBefore = m.shots.count
+        PoolDoubles.play(&m, kind: .handicap, time: 115, balls: [1])
+        PoolDoubles.play(&m, kind: .handicap, time: 116, balls: [9])
+        PoolDoubles.play(&m, kind: .handicap, time: 117, balls: [2, 3])
+        XCTAssertEqual(m.shots.count, countBefore)
+
+        // Valid front handicap removes ball 2 without incrementing stroke or changing side.
+        let strokeBefore = m.stroke
+        PoolDoubles.play(&m, kind: .handicap, time: 120, balls: [2])
+        XCTAssertEqual(m.stroke, strokeBefore)
+        XCTAssertEqual(m.handicapRemoved, [2])
+        XCTAssertTrue(m.frontHandicapDone)
+        XCTAssertEqual(PoolDoubles.frontHandicapPending(m), 0)
+        XCTAssertTrue(PoolDoubles.ballRemoved(m, 2))
+        XCTAssertFalse(PoolDoubles.groupCleared(m, side: 0))
+
+        // Alice pots 3, 4, 5, 6 -> only ball 7 remains (<= threshold 1) -> auto back handicap removes 7!
+        PoolDoubles.play(&m, kind: .pot, time: 130, balls: [3, 4, 5, 6])
+        XCTAssertTrue(m.backHandicapDone)
+        XCTAssertEqual(m.lastBackHandicapBalls, [7])
+        XCTAssertEqual(m.handicapRemoved, [2, 7])
+        XCTAssertTrue(PoolDoubles.groupCleared(m, side: 0))
+
+        // Attempting to pot already handicap-removed ball 7 is rejected.
+        let shotCount = m.shots.count
+        PoolDoubles.play(&m, kind: .pot, time: 135, balls: [7])
+        XCTAssertEqual(m.shots.count, shotCount)
+
+        // Alice clears black-8 -> Table Run (+2) -> score [1, 1], rack 2 resets handicap flags.
+        PoolDoubles.play(
+            &m, kind: .win, choice: 0, time: 140,
+            detail: PairShotDetail(black: .pocketed, calledPocket: true)
+        )
+        XCTAssertEqual(m.score, [1, 1])
+        XCTAssertEqual(m.rack, 2)
+        XCTAssertTrue(m.handicapRemoved.isEmpty)
+        XCTAssertFalse(m.frontHandicapDone)
+        XCTAssertFalse(m.backHandicapDone)
+        XCTAssertEqual(PoolDoubles.replay(rules: r, first: 3, shots: m.shots), m)
+
+        let encoded = try JSONEncoder().encode(m)
+        XCTAssertEqual(try JSONDecoder().decode(PairMatch.self, from: encoded), m)
     }
 }

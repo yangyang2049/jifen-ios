@@ -3,6 +3,7 @@ import SwiftUI
 struct SportOptionView: View {
     let sport: GameType
     let isSelected: Bool
+    var titleOverride: String? = nil
     var onClickOption: (() -> Void)? = nil
     /// 绕过内置适配、直接指定图标边长的闭包（参数为卡片边长）。
     /// 快捷入口编辑弹窗用它按卡片大小插值，iPad / Duo 展开内屏放大时图标同步变大。
@@ -18,7 +19,7 @@ struct SportOptionView: View {
                 let fontSize = max(11, min(18, side * 0.12))
                 VStack(spacing: Theme.sm) {
                     AppCatalogIcon(gameType: sport, size: iconSize)
-                    Text(getGameName(type: sport))
+                    Text(titleOverride ?? getGameName(type: sport))
                         .font(.system(size: fontSize, weight: .medium))
                         .foregroundColor(Theme.textPrimary)
                         .lineLimit(2, reservesSpace: true)

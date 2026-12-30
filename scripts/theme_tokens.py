@@ -60,7 +60,7 @@ PADDING_RE = re.compile(
 RAW_PADDING_AUDIT_RE = re.compile(
     r"\.padding\(\s*" + EDGE + r"[0-9]+(?:\.[0-9]+)?\s*\)"
 )
-HEX_COLOR_RE = re.compile(r'Color\(\s*hex:\s*"[0-9A-Fa-f]{6,8}"\s*\)')
+HEX_COLOR_RE = re.compile(r'(?:Color|UIColor)\(\s*hex:\s*"#?[0-9A-Fa-f]{6,8}"\s*\)')
 CHROME_BLACK_RE = re.compile(r"Color\.black\.opacity\(0\.(?:25|35)\)")
 
 

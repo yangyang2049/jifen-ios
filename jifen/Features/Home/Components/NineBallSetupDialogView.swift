@@ -56,7 +56,7 @@ struct NineBallFolkBreakPicker: View {
 
     var body: some View {
         HStack {
-            Text(nineBallText("nine_ball_break_rule", "Break order"))
+            Text(nineBallText("nine_ball_break_rule", "Break order")).setupFieldLabel()
             Spacer()
             Picker("", selection: $selection) {
                 ForEach(NineBallFolkBreakRule.allCases, id: \.self) { rule in
@@ -102,7 +102,7 @@ private struct NineBallFieldScrollTarget: Equatable {
 struct NineBallSetupDialogView: View {
     @Environment(PhoneWatchLinkService.self) private var watchLinkService
     var initialSetup: SportsSetupResult? = nil
-    var maxDialogHeight: CGFloat = 680
+    var maxDialogHeight: CGFloat = SetupTokens.maxHeight
     var onConfirm: (SportsSetupResult) -> Void
     var onCancel: (() -> Void)?
     var groupSelection: GroupSetupSelection? = nil
@@ -118,6 +118,8 @@ struct NineBallSetupDialogView: View {
     @State private var folk = NineBallSetupFamily.folk.preset()
     @State private var tournament = NineBallChaseConfig(ruleFamily: .tournament)
     @State private var showPenaltySettings = false
+    @State private var showFolkRewards = false
+    @State private var showFolkEnd = false
     @State private var sampleBall = 9
     @State private var lastShotSize = NineBallShotAccess.lastSize()
     @State private var shotTrialRemaining = NineBallShotAccess.remaining()
@@ -141,7 +143,6 @@ struct NineBallSetupDialogView: View {
     @State private var setupSendErrorText = ""
     @State private var showExitWhileSendingConfirm = false
     @State private var showWatchNotForegroundAlert = false
-    @State private var showHandoffDoubleHelp = false
     @FocusState private var focusedInput: String?
 
     private var supportsWatchProject: Bool { true }
@@ -196,8 +197,14 @@ struct NineBallSetupDialogView: View {
             return Int(value).map { (1...99).contains($0) } ?? false
         }
     }
+    private var folkRulesValid: Bool {
+        guard isFolk, !choosesBreakerInSetup,
+              let rules = folk.folkRules?.normalized, rules.enabled else { return true }
+        return !rules.rewardNumbers(size: NineBallShotRules.normalizedSize(folk.shotBallCount)).isEmpty
+    }
     private var inputsValid: Bool {
-        pointInputsValid && (family != .tournament || !customRacksActive || Int(customRacksText).map { (1...99).contains($0) } ?? false)
+        pointInputsValid && folkRulesValid
+            && (family != .tournament || !customRacksActive || Int(customRacksText).map { (1...99).contains($0) } ?? false)
     }
     private func draftKey(_ field: NineBallPointField) -> String { family.rawValue + field.rawValue }
     var body: some View {
@@ -206,13 +213,13 @@ struct NineBallSetupDialogView: View {
                 SetupDialogHeaderTitle(
                     gameType: .nineBall,
                     title: nineBallText("nine_ball_rules_title", "Chase"),
-                    horizontalPadding: 48
+                    horizontalPadding: SetupTokens.titleInset
                 )
                 HStack {
                     Spacer()
                     Button { focusedInput = nil; showRules = true } label: {
                         Image(systemName: "questionmark.circle").foregroundStyle(Theme.textSecondary)
-                            .frame(width: 44, height: 44)
+                            .frame(width: SetupDialogFieldMetrics.numberSize, height: SetupDialogFieldMetrics.numberSize)
                     }.buttonStyle(.plain).accessibilityLabel(nineBallText("nine_ball_rules_help", "Format guide"))
                         .accessibilityIdentifier("nine_ball_setup_help")
                 }.padding(.horizontal, Theme.sm)
@@ -220,7 +227,7 @@ struct NineBallSetupDialogView: View {
         } content: { maxContentHeight in
             ScrollViewReader { scrollProxy in
             AdaptiveSetupDialogScrollView(maxHeight: maxContentHeight) {
-                VStack(spacing: 18) {
+                VStack(spacing: SetupTokens.largeInset) {
                     groupSelection?.projectRow
                     HStack(spacing: 0) {
                         ForEach(visibleFamilies) { option in
@@ -230,42 +237,41 @@ struct NineBallSetupDialogView: View {
                                 playerCount = counts[option] ?? playerCount
                             } label: {
                                 Text(option.title)
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(family == option ? Color.white : Theme.textPrimary)
+                                    .font(SetupTokens.detailEmphasis)
+                                    .foregroundStyle(family == option ? Theme.textOnPrimary : Theme.textPrimary)
                                     .lineLimit(1)
-                                    .minimumScaleFactor(0.75)
+                                    .minimumScaleFactor(SetupTokens.compactFit)
                                     .frame(maxWidth: .infinity)
-                                    .frame(height: 36)
-                                    .background(family == option ? Theme.primary : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .frame(height: SetupTokens.compactControl)
+                                    .background(family == option ? Theme.primary : Theme.transparent, in: RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous))
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(family == option ? .isSelected : [])
                         }
                     }
-                    .padding(3)
-                    .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .padding(SetupTokens.mini)
+                    .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous))
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("nine_ball_family")
                     if family.isClassic {
                         Text(nineBallText("nine_ball_classic_setup_note", "Scorer gains; opponent’s score stays unchanged"))
-                            .font(.system(size: 13)).foregroundStyle(Theme.textSecondary)
+                            .font(SetupTokens.detail).foregroundStyle(Theme.textSecondary)
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity, alignment: .center)
                             .accessibilityIdentifier("nine_ball_classic_note")
                     }
                     if family.allowsThreeOrFourPlayers {
-                        HStack(spacing: 8) {
+                        HStack(spacing: Theme.sm) {
                             ForEach(2...4, id: \.self) { n in
                                 let selected = playerCount == n
                                 Button { playerCount = n } label: {
                                     Text(String.localizedStringWithFormat(NSLocalizedString("players_count_format", value: "%d players", comment: ""), n))
-                                        .font(.system(size: 14, weight: selected ? .medium : .regular))
-                                        .foregroundStyle(selected ? Theme.textOnPrimary : Theme.textPrimary)
+                                        .setupChoiceText(selected: selected)
                                         .lineLimit(2)
                                         .padding(.horizontal, Theme.sm)
-                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                        .frame(maxWidth: .infinity, minHeight: SetupDialogFieldMetrics.numberSize)
                                         .background(selected ? Theme.primary : Theme.dialogControlBackground,
-                                                    in: RoundedRectangle(cornerRadius: 12))
+                                                    in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityAddTraits(selected ? .isSelected : [])
@@ -273,7 +279,7 @@ struct NineBallSetupDialogView: View {
                             }
                         }
                     }
-                    VStack(spacing: 8) {
+                    VStack(spacing: Theme.sm) {
                         ForEach(0..<count, id: \.self) { index in
                             if let groupSelection {
                                 GroupSetupSeatField(selection: groupSelection, indices: Array(0..<count), index: index, label: String(index + 1))
@@ -291,7 +297,9 @@ struct NineBallSetupDialogView: View {
                         openingBreakerRow
                         tournamentRacksBlock
                         HStack {
-                            Text(nineBallText("nine_ball_break_rule", "Break order")); Spacer()
+                            Text(nineBallText("nine_ball_break_rule", "Break order"))
+                                .setupFieldLabel()
+                            Spacer()
                             Picker("", selection: $tournament.breakRule) {
                                 Text(nineBallText("nine_ball_winner_breaks", "Winner breaks")).tag(NineBallBreakRule.winner)
                                 Text(nineBallText("nine_ball_alternate_breaks", "Alternate breaks")).tag(NineBallBreakRule.alternate)
@@ -299,44 +307,56 @@ struct NineBallSetupDialogView: View {
                         }
                     }
                     VStack(spacing: 0) {
-                        Divider()
-                        HStack(spacing: 12) {
+                        if !allowsShotTracking {
+                            Divider()
+                        }
+                        HStack(spacing: Theme.spacing) {
                             Text(isFolk
                                  ? nineBallText("nine_ball_points_break", "Points & break")
                                  : nineBallText("nine_ball_chase_points", "Event points"))
-                                .font(.system(size: 14)).foregroundStyle(Theme.textPrimary)
+                                .setupFieldLabel()
                             Spacer(minLength: 4)
                             if modified {
                                 Button(family == .tournament ? nineBallText("nine_ball_restore_points", "Reset points")
                                        : nineBallText("nine_ball_restore_preset", "Restore preset"), action: restore)
-                                    .font(.system(size: 11)).foregroundStyle(Theme.accentForeground)
+                                    .font(SetupTokens.smallNote).foregroundStyle(Theme.accentForeground)
                                     .accessibilityIdentifier("nine_ball_restore_preset")
                             }
                             Button { focusedInput = nil; expanded.toggle() } label: {
-                                HStack(spacing: 6) {
+                                HStack(spacing: SetupTokens.small) {
                                     Text(expanded ? nineBallText("nine_ball_collapse", "Collapse") : nineBallText("nine_ball_adjust", "Adjust"))
-                                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 10))
-                                }.font(.system(size: 11)).foregroundStyle(Theme.textSecondary).frame(minHeight: 44)
+                                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(SetupTokens.micro)
+                                }.font(SetupTokens.smallNote).foregroundStyle(Theme.textSecondary).frame(minHeight: SetupDialogFieldMetrics.numberSize)
                             }.buttonStyle(.plain).accessibilityIdentifier("nine_ball_adjust")
                                 .accessibilityValue(expanded ? "expanded" : "collapsed")
                         }
                         if expanded {
-                            adjustments.padding(.top, 2)
+                            adjustments.padding(.top, SetupTokens.tight)
                         } else {
                             Text(pointSummary)
-                                .font(.system(size: 13))
+                                .font(SetupTokens.detail)
                                 .foregroundStyle(Theme.textSecondary)
                                 .multilineTextAlignment(.center)
                                 .lineLimit(2)
-                                .minimumScaleFactor(0.8)
+                                .minimumScaleFactor(SetupTokens.labelFit)
                                 .frame(maxWidth: .infinity, alignment: .center)
-                                .padding(.vertical, 10)
+                                .padding(.top, Theme.sm)
+                                .padding(.bottom, isFolk ? SetupTokens.tight : SetupTokens.controlInset)
                                 .accessibilityIdentifier("nine_ball_point_summary")
+                        }
+                    }
+                    if isFolk {
+                        folkBreakSettings
+                        if allowsShotTracking {
+                            VStack(spacing: 0) {
+                                folkRewardCard
+                                folkEndCard
+                            }
                         }
                     }
                 }
                 .disabled(isSendingSetupToWatch)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, SetupTokens.blockGap)
                 .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
                 .padding(.bottom, Theme.padding)
             }
@@ -349,28 +369,28 @@ struct NineBallSetupDialogView: View {
             }
             }
         } actions: {
-            VStack(spacing: 8) {
+            VStack(spacing: Theme.sm) {
                 // 分值 / 局数被清空或越界时「开始」会置灰（保留未完成的输入，不静默纠正）：
                 // 把原因写在按钮上方，避免出现点不动的灰键。复用既有键，不新增 47 语种文案。
                 if !inputsValid {
                     Text(NSLocalizedString("score_custom_adjust_invalid_value", comment: "Invalid value hint"))
-                        .font(.system(size: 12)).foregroundStyle(Theme.destructiveText)
+                        .font(SetupTokens.caption).foregroundStyle(Theme.destructiveText)
                 }
                 if let message = groupSelection?.error
                     ?? (error.isEmpty ? nil : error)
                     ?? (setupSendErrorText.isEmpty ? nil : setupSendErrorText) {
-                    Text(message).font(.system(size: 12)).foregroundStyle(Theme.destructiveText)
+                    Text(message).font(SetupTokens.caption).foregroundStyle(Theme.destructiveText)
                 }
-                HStack(spacing: 12) {
+                HStack(spacing: Theme.spacing) {
                     Button { requestCancel() } label: {
-                        Text(NSLocalizedString("cancel", comment: "")).foregroundStyle(Theme.textPrimary)
-                            .frame(width: 100, height: 44).background(Theme.dialogControlBackground).clipShape(Capsule())
+                        Text(NSLocalizedString("cancel", comment: "")).font(SetupDialogActionMetrics.cancelFont).foregroundStyle(Theme.textPrimary)
+                            .frame(width: SetupTokens.cancelWidth, height: SetupDialogActionMetrics.height).background(Theme.dialogControlBackground).clipShape(Capsule())
                     }.disabled(groupSelection?.busy == true)
                     if canStartOnWatch {
                         // 与 SportsSetupDialogView 一致的 ⌚ 分体按钮：握手等待期间停用并显示进度。
                         HStack(spacing: 0) {
                             startButton.clipShape(UnevenRoundedRectangle(
-                                topLeadingRadius: 22, bottomLeadingRadius: 22, bottomTrailingRadius: 0, topTrailingRadius: 0
+                                topLeadingRadius: Theme.xl, bottomLeadingRadius: Theme.xl, bottomTrailingRadius: 0, topTrailingRadius: 0
                             ))
                             Button {
                                 focusedInput = nil
@@ -382,21 +402,21 @@ struct NineBallSetupDialogView: View {
                             } label: {
                                 Group {
                                     if isSendingSetupToWatch {
-                                        ProgressView().tint(.white)
+                                        ProgressView().tint(Theme.textOnPrimary)
                                     } else {
-                                        Image(systemName: "applewatch").font(.system(size: 20, weight: .semibold))
+                                        Image(systemName: "applewatch").font(SetupTokens.largeTitle)
                                     }
                                 }
-                                .frame(width: 50, height: 44)
+                                .frame(width: SetupTokens.toolWidth, height: SetupDialogActionMetrics.height)
                                 .foregroundStyle(canStart ? Theme.textOnPrimary : Theme.textSecondary)
-                                .background(canStart ? Theme.primary.opacity(0.78) : Theme.dialogControlBackground)
+                                .background(canStart ? SetupTokens.startFill : Theme.dialogControlBackground)
                             }
                             .buttonStyle(.plain)
                             .disabled(!canStart || isSendingSetupToWatch)
                             .accessibilityIdentifier("sports_setup_watch_start")
                             .accessibilityLabel(NSLocalizedString("linked_score_start_on_watch", value: "在手表开始", comment: "Start scoreboard on watch"))
                             .clipShape(UnevenRoundedRectangle(
-                                topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 22, topTrailingRadius: 22
+                                topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: Theme.xl, topTrailingRadius: Theme.xl
                             ))
                             .linkedScoreWatchStartGuide(isEligible: canStartOnWatch, dismissWhen: isSendingSetupToWatch || showWatchOpeningBreaker)
                         }
@@ -405,9 +425,9 @@ struct NineBallSetupDialogView: View {
                     } else {
                         startButton.clipShape(Capsule())
                     }
-                }.font(.system(size: 16))
+                }.font(SetupDialogActionMetrics.cancelFont)
             }
-            .buttonStyle(.plain).padding(.horizontal, 20).padding(.vertical, Theme.padding)
+            .buttonStyle(.plain).padding(.horizontal, SetupTokens.blockGap).padding(.vertical, Theme.padding)
             .alert(
                 NSLocalizedString("linked_score_watch_not_foreground_title", value: "请打开手表 App", comment: ""),
                 isPresented: $showWatchNotForegroundAlert
@@ -450,8 +470,37 @@ struct NineBallSetupDialogView: View {
         .sheet(isPresented: $showRules) {
             NavigationStack {
                 NineBallRulesView(folk: folk, tournament: tournament,
-                                 classic: groupSelection == nil ? classic : nil)
+                                 classic: groupSelection == nil ? classic : nil,
+                                 setupFamily: family, isGroupSetup: groupSelection != nil)
             }
+        }
+        .sheet(isPresented: $showFolkRewards) {
+            NineBallFolkRewardDialog(
+                rules: folk.folkRules?.normalized ?? .disabledDefault,
+                numbers: folkRewardNumbersForSetup(),
+                playerCount: count,
+                shotTrackingEnabled: folk.shotBallCount != nil,
+                onSave: { rules in
+                    folk.folkRules = rules.normalized
+                    showFolkRewards = false
+                },
+                onCancel: { showFolkRewards = false }
+            )
+        }
+        .sheet(isPresented: $showFolkEnd) {
+            NineBallFolkEndDialog(
+                rules: folk.folkRules?.normalized ?? .disabledDefault,
+                onSave: { rules in
+                    var next = (folk.folkRules ?? .disabledDefault).normalized
+                    next.rackLimit = rules.rackLimit
+                    next.target = rules.target
+                    next.timeLimitMinutes = rules.timeLimitMinutes
+                    next.timeFinishCurrentRack = rules.timeFinishCurrentRack
+                    folk.folkRules = next.normalized
+                    showFolkEnd = false
+                },
+                onCancel: { showFolkEnd = false }
+            )
         }
         .sheet(isPresented: $showPenaltySettings) {
             NineBallPenaltySettingsDialog(
@@ -511,11 +560,11 @@ struct NineBallSetupDialogView: View {
             focusedInput = nil
             Task { await confirm() }
         } label: {
-            Text(NSLocalizedString("start_game", comment: "")).fontWeight(.medium).foregroundStyle(Theme.textOnPrimary)
-                .frame(maxWidth: .infinity).frame(height: 44).background(Theme.primary)
+            Text(NSLocalizedString("start_game", comment: "")).font(SetupDialogActionMetrics.confirmFont).foregroundStyle(Theme.textOnPrimary)
+                .frame(maxWidth: .infinity).frame(height: SetupDialogActionMetrics.height).background(Theme.primary)
         }
         .disabled(!canStart || isSendingSetupToWatch)
-        .opacity(canStart && !isSendingSetupToWatch ? 1 : 0.4)
+        .opacity(canStart && !isSendingSetupToWatch ? 1 : SetupTokens.disabled)
         .accessibilityIdentifier("nine_ball_setup_start")
     }
 
@@ -527,7 +576,7 @@ struct NineBallSetupDialogView: View {
             let raw = pointDrafts[draftKey(field)] ?? String(config[keyPath: field.keyPath])
             let number = Int(raw).flatMap { (1...99).contains($0) ? String($0) : nil }
             var value = AttributedString(number ?? "—")
-            value.font = Font.system(size: 13, weight: .bold)
+            value.font = SetupTokens.detailStrong
             summary.append(value)
         }
         return summary
@@ -537,7 +586,7 @@ struct NineBallSetupDialogView: View {
     private var openingBreakerRow: some View {
         if choosesBreakerInSetup {
             HStack {
-                Text(nineBallText("nine_ball_first_breaker", "First break"))
+                Text(nineBallText("nine_ball_first_breaker", "First break")).setupFieldLabel()
                 Spacer()
                 Picker("", selection: breaker) {
                     ForEach(0..<count, id: \.self) { Text(resolvedName($0)).tag($0) }
@@ -547,48 +596,50 @@ struct NineBallSetupDialogView: View {
     }
 
     private var folkBreakSettings: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: SetupTokens.controlInset) {
             Divider()
+                .padding(.top, Theme.spacing)
+                .padding(.bottom, SetupTokens.tight)
             openingBreakerRow
             NineBallFolkBreakPicker(selection: $folk.effectiveFolkBreakRule)
             Toggle(nineBallText("nine_ball_handoff_enabled", "Allow handoff"), isOn: $folk.handoffEnabled)
+                .setupFieldLabel()
+                .tint(Theme.primary)
+                .trailingSwitchClearance()
             if folk.handoffEnabled && groupSelection == nil {
-                HStack(spacing: 6) {
+                HStack(spacing: SetupTokens.small) {
+                    RoundedRectangle(cornerRadius: SetupTokens.lineRadius)
+                        .fill(Theme.divider)
+                        .frame(width: SetupTokens.indicatorWidth, height: SetupTokens.indicatorHeight)
+                        .padding(.leading, Theme.spacing)
                     Text(nineBallText("nine_ball_handoff_double_enabled", "让杆翻倍"))
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.textSecondary)
-                    Button {
-                        focusedInput = nil
-                        showHandoffDoubleHelp = true
-                    } label: {
-                        Image(systemName: "questionmark.circle")
-                            .font(.system(size: 13))
-                            .foregroundStyle(Theme.textSecondary.opacity(0.8))
-                            .frame(width: 24, height: 24)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("nine_ball_handoff_double_help")
-                    .popover(isPresented: $showHandoffDoubleHelp) {
-                        nineBallHandoffDoubleHelpPopover
-                    }
+                        .setupFieldLabel()
+                    SystemHelpButton(
+                        title: nineBallText("nine_ball_handoff_double_help_title", "Double handoff"),
+                        message: handoffDoubleHelp,
+                        iconFontSize: SetupDialogFieldMetrics.labelSize,
+                        accessibilityIdentifier: "nine_ball_handoff_double_help",
+                        onOpen: { focusedInput = nil }
+                    )
                     Spacer()
                     Toggle("", isOn: Binding(
                         get: { folk.handoffDoubleEnabled ?? false },
                         set: { folk.handoffDoubleEnabled = $0 }
                     ))
                     .labelsHidden()
+                    .fixedSize()
                     .accessibilityIdentifier("nine_ball_handoff_double_toggle")
                 }
-                .padding(.leading, 16)
+                .trailingSwitchClearance()
             }
         }
     }
 
     private var adjustments: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: SetupTokens.controlInset) {
             if isFolk {
                 HStack {
-                    Text(nineBallText("nine_ball_point_scheme", "Point scheme")).font(.system(size: 13))
+                    Text(nineBallText("nine_ball_point_scheme", "Point scheme")).setupFieldLabel()
                     Spacer()
                     Picker("", selection: Binding(get: { folk.pointScheme }, set: { scheme in
                         numericRevision += 1; focusedInput = nil
@@ -597,13 +648,15 @@ struct NineBallSetupDialogView: View {
                         folk.goldenNine = base.goldenNine; folk.normalWin = base.normalWin; folk.foul = base.foul
                         pointDrafts = pointDrafts.filter { !$0.key.hasPrefix("folk") }
                     })) { ForEach(NineBallPointScheme.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                        .pickerStyle(.segmented).frame(maxWidth: 170)
+                        .pickerStyle(.segmented).frame(maxWidth: SetupTokens.pickerWidth)
                 }
             }
             ForEach(fields) { field in
                 pointRow(field)
                 if field == .smallGold && isFolk && count > 2 {
                     Toggle(nineBallText("nine_ball_small_gold_all_pay", "Small gold: all opponents pay"), isOn: $folk.smallGoldAllPay)
+                        .setupFieldLabel()
+                        .trailingSwitchClearance()
                         .accessibilityIdentifier("nine_ball_small_gold_all_pay_toggle")
                 }
             }
@@ -613,40 +666,44 @@ struct NineBallSetupDialogView: View {
                     showPenaltySettings = true
                 }
             }
-            if isFolk { folkBreakSettings }
-        }.font(.system(size: 14)).foregroundStyle(Theme.textPrimary).tint(Theme.primary)
+        }.tint(Theme.primary)
     }
 
     private var tournamentRacksBlock: some View {
-        VStack(alignment: .center, spacing: 8) {
-            HStack(spacing: 6) {
-                Text(nineBallText("nine_ball_total_racks", "Total racks"))
+        VStack(alignment: .center, spacing: Theme.sm) {
+            HStack(spacing: SetupTokens.small) {
+                Text(nineBallText("nine_ball_total_racks", "Total racks")).setupFieldLabel()
                 // 与五人制足球「半场时长」的问号一致：点开是锚在问号旁的气泡，而不是居中弹窗。
                 SystemHelpButton(
                     title: nineBallText("nine_ball_total_racks", "Total racks"),
                     message: nineBallText("nine_ball_racks_hint", "Total racks, not a race to wins. Ties go to extra racks."),
-                    iconFontSize: 13,
+                    iconFontSize: SetupDialogFieldMetrics.labelSize,
                     accessibilityIdentifier: "nine_ball_racks_help"
                 )
             }
             .frame(maxWidth: .infinity)
             SetupNumberChoicesLayout(layoutDirection: .leftToRight) {
                 ForEach([1, 5, 10, 20], id: \.self) { n in
+                    let selected = !customRacksActive && tournament.totalRacks == n
                     Button { focusedInput = nil; customRacksActive = false; customRacksText = ""; tournament.totalRacks = n } label: {
-                        Text(String(n)).frame(width: 44, height: 44)
-                            .background(!customRacksActive && tournament.totalRacks == n ? Theme.primary.opacity(0.15) : Theme.dialogControlBackground)
-                            .foregroundStyle(!customRacksActive && tournament.totalRacks == n ? Theme.accentForeground : Theme.textPrimary)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                    }.accessibilityIdentifier("nine_ball_racks_\(n)")
+                        Text(String(n))
+                            .setupChoiceText(selected: selected)
+                            .frame(width: SetupDialogFieldMetrics.numberSize, height: SetupDialogFieldMetrics.numberSize)
+                            .background(selected ? Theme.primary : Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("nine_ball_racks_\(n)")
                 }
                 TextField(NSLocalizedString("custom", comment: ""), text: Binding(get: { customRacksText }, set: { text in
                     guard focusedInput == "racks" else { return }
                     customRacksText = String(text.filter(\.isNumber).prefix(2))
                     if let value = Int(customRacksText), (1...99).contains(value) { tournament.totalRacks = value }
                 })).keyboardType(.numberPad).multilineTextAlignment(.center)
-                    .focused($focusedInput, equals: "racks").frame(width: 64, height: 44)
-                    .background(Theme.dialogControlBackground).clipShape(RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(!customRacksActive ? Color.clear : Theme.primary, lineWidth: 1))
+                    .font(SetupTokens.label).foregroundStyle(Theme.textPrimary)
+                    .focused($focusedInput, equals: "racks").frame(width: SetupTokens.numberInput, height: SetupDialogFieldMetrics.numberSize)
+                    .background(Theme.dialogControlBackground).clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.cornerRadius).strokeBorder(!customRacksActive ? Theme.transparent : Theme.primary, lineWidth: SetupTokens.border))
                     .accessibilityIdentifier("nine_ball_custom_racks").id("racks")
             }.frame(maxWidth: .infinity)
         }
@@ -656,7 +713,7 @@ struct NineBallSetupDialogView: View {
         let vip = SessionStore.shared.isVIP
         let remaining = shotTrialRemaining
         let enabled = folk.shotBallCount != nil
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: SetupTokens.small) {
             Toggle(isOn: Binding(get: { enabled }, set: { on in
                 sampleBall = 9
                 if !on {
@@ -668,22 +725,20 @@ struct NineBallSetupDialogView: View {
                     showShotTrialUpgrade = true
                 }
             })) {
-                NineBallWrappingLayout(spacing: 6) {
+                NineBallWrappingLayout(spacing: SetupTokens.small) {
                     Text(nineBallText("nine_ball_shot_mode", "Shot tracking"))
-                        .font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.textPrimary)
-                    Text(nineBallText("nshot_member", "VIP"))
-                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(hex: "765117"))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color(hex: "FFE3A2"), in: Capsule())
+                        .setupFieldLabel()
+                    SetupMembershipBadge()
                     if !vip {
                         Text(SnookerTitleQuota.text(remaining: remaining))
-                            .font(.system(size: 13))
-                            .foregroundStyle(remaining == 0 ? Theme.textSecondary : remaining == 1 ? Color.orange : Theme.accentForeground)
+                            .font(SetupTokens.detail)
+                            .foregroundStyle(SnookerTitleQuota.color(remaining: remaining))
                     }
                 }
             }
             .tint(Theme.primary)
-            .frame(minHeight: 40)
+            .trailingSwitchClearance()
+            .frame(minHeight: SetupDialogFieldMetrics.choiceHeight)
             .accessibilityIdentifier("nine_ball_shot_enabled")
             if !vip && remaining == 3 && !NineBallShotAccess.hasUsedTracking {
                 shotExample
@@ -698,36 +753,117 @@ struct NineBallSetupDialogView: View {
                             folk.shotBallCount = option
                         } label: {
                             Text(shotSizeTitle(option))
-                                .font(.system(size: 14, weight: .medium))
-                                .foregroundStyle(selected ? Color.white : Theme.textSecondary)
-                                .frame(maxWidth: .infinity, minHeight: 34)
-                                .background(selected ? Theme.primary : Color.clear, in: Capsule())
+                                .setupChoiceText(selected: selected, idle: Theme.textSecondary)
+                                .frame(maxWidth: .infinity, minHeight: SetupTokens.smallControl)
+                                .background(selected ? Theme.primary : Theme.transparent, in: Capsule())
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(selected ? .isSelected : [])
                         .accessibilityIdentifier("nine_ball_shot_size_\(option)")
                     }
                 }
-                .padding(3)
+                .padding(SetupTokens.mini)
                 .background(Theme.dialogSurfaceBackground, in: Capsule())
                 if !vip && remaining == 1 {
                     Text(nineBallText("nshot_trial_final_start", "This match will use your last free trial."))
-                        .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                        .font(SetupTokens.caption).foregroundStyle(Theme.textSecondary)
                 }
             } else if !vip && remaining == 0 {
                 Text(nineBallText("nine_shot_log_trial_message", "Get VIP to keep logging shots. Scorekeeping is still free."))
-                    .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                    .font(SetupTokens.caption).foregroundStyle(Theme.textSecondary)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 7).padding(.bottom, 10)
-        .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 16))
+        .padding(.horizontal, Theme.spacing)
+        .padding(.top, SetupDialogHeaderMetrics.iconTitleSpacing).padding(.bottom, SetupTokens.controlInset)
+        .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: Theme.panelCornerRadius))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nine_ball_shot_setting")
     }
 
+    private func folkRewardNumbersForSetup() -> [Int] {
+        if let size = NineBallShotRules.normalizedSize(folk.shotBallCount) {
+            return NineBallShotRules.numbers(size: size)
+        }
+        return Array(1...9)
+    }
+
+    private var folkRewardCard: some View {
+        let rules = folk.folkRules?.normalized ?? .disabledDefault
+        let detail = folkRewardNumbersForSetup()
+            .filter { rules.point(for: $0) > 0 }
+            .map { "\($0) +\(rules.point(for: $0))" }
+            .joined(separator: " · ")
+        let value: String
+        if rules.enabled {
+            value = detail.isEmpty
+                ? NSLocalizedString("nine_ball_folk_none", value: "未选择奖励球", comment: "")
+                : detail
+        } else {
+            value = NSLocalizedString("nine_ball_folk_off", value: "已关闭", comment: "")
+        }
+        return Button {
+            focusedInput = nil
+            showFolkRewards = true
+        } label: {
+            HStack(spacing: Theme.sm) {
+                Text(NSLocalizedString("nine_ball_folk_rewards", value: "指定球得分", comment: ""))
+                    .setupFieldLabel()
+                Spacer(minLength: 8)
+                Text(value)
+                    .font(SetupTokens.detail).foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1).minimumScaleFactor(SetupTokens.compactFit)
+                Image(systemName: "chevron.right").font(SetupTokens.chevron)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .frame(minHeight: SetupTokens.participantIndex)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("nine_ball_folk_reward_setting")
+    }
+
+    /// 结束条件摘要：目标净分 / 总盘数，均未设置时为「不限」。
+    static func folkLimitSummary(_ rules: NineBallFolkRules) -> String {
+        var parts: [String] = []
+        if rules.target > 0 {
+            parts.append(String(format: NSLocalizedString("nine_ball_folk_target_format", value: "目标 %d 分", comment: ""), rules.target))
+        }
+        if rules.rackLimit > 0 {
+            parts.append(String(format: NSLocalizedString("nine_ball_folk_racks_format", value: "%d 局", comment: ""), rules.rackLimit))
+        }
+        if rules.timeLimitMinutes > 0 {
+            parts.append(String(format: NSLocalizedString("nine_ball_folk_time_format", value: "%d 分钟", comment: ""), rules.timeLimitMinutes))
+        }
+        return parts.isEmpty
+            ? NSLocalizedString("nine_ball_folk_limit_none", value: "不限", comment: "")
+            : parts.joined(separator: " · ")
+    }
+
+    private var folkEndCard: some View {
+        let rules = folk.folkRules?.normalized ?? .disabledDefault
+        return Button {
+            focusedInput = nil
+            showFolkEnd = true
+        } label: {
+            HStack(spacing: Theme.sm) {
+                Text(NSLocalizedString("nine_ball_folk_end", value: "结束条件", comment: ""))
+                    .setupFieldLabel()
+                Spacer(minLength: 8)
+                Text(Self.folkLimitSummary(rules))
+                    .font(SetupTokens.detail).foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1).minimumScaleFactor(SetupTokens.compactFit)
+                Image(systemName: "chevron.right").font(SetupTokens.chevron)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .frame(minHeight: SetupTokens.participantIndex)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("nine_ball_folk_end_setting")
+    }
+
     private func sampleOwnerDot(_ number: Int) -> some View {
-        Circle().fill(Color(hex: number <= 2 ? "ED4751" : "1875EA")).frame(width: 7, height: 7)
+        Circle().fill(number <= 2 ? SetupTokens.ballRed : SetupTokens.ballBlue).frame(width: SetupTokens.teamDot, height: SetupTokens.teamDot)
     }
 
     private var shotExample: some View {
@@ -737,23 +873,23 @@ struct NineBallSetupDialogView: View {
         let index = balls.firstIndex(of: selected) ?? 0
         let shot = index < 2 ? index + 1 : index + 2
         let owner = resolvedName(selected <= 2 ? 0 : 1)
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: SetupTokens.small) {
             Text(nineBallText("nshot_trial_hint", "Tap a ball to see who pocketed it and on which shot."))
-                .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                .font(SetupTokens.caption).foregroundStyle(Theme.textSecondary)
             GeometryReader { proxy in
                 let diameter = min(25, max(14, floor(proxy.size.width / CGFloat(balls.count)) - 3))
                 HStack(spacing: 0) {
                     ForEach(balls, id: \.self) { ball in
                         Button { sampleBall = ball } label: {
-                            VStack(spacing: 4) {
+                            VStack(spacing: Theme.xs) {
                                 ThreePoolNumberBall(value: ball, diameter: diameter, prefix: "nine_sample_ball")
                                     .allowsHitTesting(false)
-                                    .overlay(Circle().stroke(Color.black.opacity(ball == 9 ? 0.32 : 0), lineWidth: 0.8))
+                                    .overlay(Circle().stroke(ball == 9 ? SetupTokens.nineOutline : Theme.transparent, lineWidth: SetupTokens.outline))
                                 sampleOwnerDot(ball)
                             }
-                            .frame(maxWidth: .infinity, minHeight: 46)
-                            .background(ball == selected ? Theme.primary.opacity(0.18) : Color.clear,
-                                        in: RoundedRectangle(cornerRadius: 9))
+                            .frame(maxWidth: .infinity, minHeight: SetupTokens.tallField)
+                            .background(ball == selected ? SetupTokens.ballFill : Theme.transparent,
+                                        in: RoundedRectangle(cornerRadius: SetupTokens.stepRadius))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -763,17 +899,17 @@ struct NineBallSetupDialogView: View {
                         .accessibilityIdentifier("nine_sample_\(ball)")
                     }
                 }
-            }.frame(height: 46)
-            HStack(spacing: 5) {
+            }.frame(height: SetupTokens.tallField)
+            HStack(spacing: SetupTokens.compact) {
                 sampleOwnerDot(selected)
                 Text(owner).lineLimit(1)
                 Text(String(format: nineBallText("nshot_trial_event", "· Shot %1$d · Ball %2$d pocketed"), shot, selected))
-                    .layoutPriority(1).lineLimit(2).minimumScaleFactor(0.8)
+                    .layoutPriority(1).lineLimit(2).minimumScaleFactor(SetupTokens.labelFit)
                 Spacer(minLength: 0)
-                Text(nineBallText("nshot_sample", "Example")).font(.system(size: 12))
+                Text(nineBallText("nshot_sample", "Example")).font(SetupTokens.caption)
                     .foregroundStyle(Theme.textSecondary)
             }
-            .font(.system(size: 13)).foregroundStyle(Theme.textPrimary)
+            .font(SetupTokens.detail).foregroundStyle(Theme.textPrimary)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("nine_sample_event")
         }
@@ -781,29 +917,37 @@ struct NineBallSetupDialogView: View {
 
     private func pointRow(_ field: NineBallPointField) -> some View {
         let revision = numericRevision
-        return HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(field.title)
-                if field == .thirdFoul { Text(nineBallText("nine_ball_third_hint", "Ends the rack; no additional foul or win points."))
-                    .font(.system(size: 10)).foregroundStyle(Theme.textSecondary) }
+        return HStack(spacing: Theme.spacing) {
+            Text(field.title)
+                .setupFieldLabel()
+                .fixedSize(horizontal: false, vertical: true)
+            if field == .thirdFoul {
+                SystemHelpButton(
+                    title: field.title,
+                    message: nineBallText("nine_ball_third_hint", "Ends the rack without extra foul or win points."),
+                    iconFontSize: SetupDialogFieldMetrics.labelSize,
+                    accessibilityIdentifier: "nine_ball_third_help",
+                    onOpen: { focusedInput = nil }
+                )
             }
             Spacer(minLength: 8)
             HStack(spacing: 0) {
-                Button { step(field, -1) } label: { Image(systemName: "minus").frame(width: 37, height: 40).foregroundStyle(Theme.textSecondary) }
+                Button { step(field, -1) } label: { Image(systemName: "minus").frame(width: SetupTokens.stepperWidth, height: SetupDialogFieldMetrics.choiceHeight).foregroundStyle(Theme.textSecondary) }
                     .disabled(config[keyPath: field.keyPath] <= 1).accessibilityLabel("− \(field.title)")
-                Divider().frame(height: 22)
+                Divider().frame(height: SetupTokens.compactBadge)
                 TextField("", text: Binding(get: { pointDrafts[draftKey(field)] ?? String(config[keyPath: field.keyPath]) }, set: { value in
                     guard numericRevision == revision, focusedInput == draftKey(field) else { return }
                     let raw = String(value.filter(\.isNumber).prefix(2)); pointDrafts[draftKey(field)] = raw
                     if let n = Int(raw), (1...99).contains(n) { configBinding.wrappedValue[keyPath: field.keyPath] = n }
-                })).keyboardType(.numberPad).multilineTextAlignment(.center).monospacedDigit().frame(width: 43, height: 40)
+                })).keyboardType(.numberPad).multilineTextAlignment(.center).monospacedDigit().frame(width: SetupTokens.scoreStepWidth, height: SetupDialogFieldMetrics.choiceHeight)
+                    .foregroundStyle(Theme.textPrimary)
                     .focused($focusedInput, equals: draftKey(field)).accessibilityLabel(field.title)
                     .accessibilityIdentifier("nine_ball_points_\(field.rawValue)")
-                Divider().frame(height: 22)
-                Button { step(field, 1) } label: { Image(systemName: "plus").frame(width: 37, height: 40).foregroundStyle(Theme.textSecondary) }
+                Divider().frame(height: SetupTokens.compactBadge)
+                Button { step(field, 1) } label: { Image(systemName: "plus").frame(width: SetupTokens.stepperWidth, height: SetupDialogFieldMetrics.choiceHeight).foregroundStyle(Theme.textSecondary) }
                     .disabled(config[keyPath: field.keyPath] >= 99).accessibilityLabel("+ \(field.title)")
-            }.font(.system(size: 15)).background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous)).fixedSize()
-        }.frame(minHeight: 44).buttonStyle(.plain).id(draftKey(field))
+            }.font(SetupTokens.row).background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous)).fixedSize()
+        }.frame(minHeight: SetupDialogFieldMetrics.numberSize).buttonStyle(.plain).id(draftKey(field))
     }
     private func step(_ field: NineBallPointField, _ delta: Int) {
         let value = min(99, max(1, config[keyPath: field.keyPath] + delta))
@@ -865,32 +1009,16 @@ struct NineBallSetupDialogView: View {
         }
     }
 
-    private var nineBallHandoffDoubleHelpPopover: some View {
+    private var handoffDoubleHelp: String {
         let base = max(1, folk.normalWin)
-        return VStack(alignment: .leading, spacing: 10) {
-            Text(nineBallText("nine_ball_handoff_double_help_title", "让杆翻倍"))
-                .font(.system(size: 16, weight: .semibold))
-            Text(nineBallText(
-                count == 2
-                    ? "nine_ball_handoff_double_help_two"
-                    : "nine_ball_handoff_double_help_multi",
-                count == 2
-                    ? "接杆选手直接获胜时，让杆人按当前规则双倍支付；中途换手后按普通规则结算。"
-                    : "接杆选手直接获胜时，让杆人按获胜类型的应付总额双倍独付；中途换手后按普通规则结算。"
-            ))
-            .font(.system(size: 13))
-            .foregroundStyle(.secondary)
-            Text(String.localizedStringWithFormat(
-                nineBallText("nine_ball_handoff_double_help_example",
-                             "例：普胜 %1$d 分，直接获胜后让杆人支付 %2$d 分。"),
-                base, base * 2
-            ))
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(Color(hex: "F5C451"))
-        }
-        .padding(18)
-        .frame(maxWidth: 340)
-        .presentationDetents([.height(230)])
+        let rule = NSLocalizedString(
+            count == 2 ? "nine_ball_handoff_double_help_two" : "nine_ball_handoff_double_help_multi",
+            comment: ""
+        )
+        let example = String.localizedStringWithFormat(
+            NSLocalizedString("nine_ball_handoff_double_help_example", comment: ""), base, base * 2
+        )
+        return rule + "\n\n" + example
     }
 
     private func restore(_ setup: SportsSetupResult, includeNames: Bool) {
@@ -931,6 +1059,9 @@ struct NineBallSetupDialogView: View {
             shotSize = started
             shotTrialRemaining = NineBallShotAccess.remaining()
         }
+        let selectedFolkRules: NineBallFolkRules? = isFolk && !choosesBreakerInSetup && !startOnWatch
+            ? (config.folkRules ?? .disabledDefault).normalized
+            : nil
         var result = SportsSetupResult(team1Name: names[0], team2Name: names[1], team3Name: names.count > 2 ? names[2] : nil,
             team4Name: names.count > 3 ? names[3] : nil, nineBallBigGold: config.bigGold, nineBallSmallGold: config.smallGold,
             nineBallGoldenNine: config.goldenNine, nineBallNormalWin: config.normalWin, nineBallBallInHand: config.ballInHand, nineBallFoul: config.foul,
@@ -943,6 +1074,7 @@ struct NineBallSetupDialogView: View {
             nineBallTotalRacks: config.totalRacks,
             nineBallPenaltyRules: family == .tournament ? nil : (config.penaltyRules ?? .default).normalized,
             nineBallShotBallCount: shotSize,
+            nineBallFolkRules: selectedFolkRules,
             nineBallRuleVersion: family.ruleVersion, playerCount: count, playerNames: names)
         result.participantSelections = validParticipantSelections.isEmpty ? nil : validParticipantSelections
 
@@ -985,8 +1117,620 @@ struct NineBallSetupDialogView: View {
     }
 }
 
+struct NineBallFolkRewardDialog: View {
+    let numbers: [Int]
+    let playerCount: Int
+    let shotTrackingEnabled: Bool
+    let onSave: (NineBallFolkRules) -> Void
+    let onCancel: () -> Void
+
+    @State private var draft: NineBallFolkRules
+
+    init(
+        rules: NineBallFolkRules,
+        numbers: [Int],
+        playerCount: Int,
+        shotTrackingEnabled: Bool,
+        onSave: @escaping (NineBallFolkRules) -> Void,
+        onCancel: @escaping () -> Void
+    ) {
+        self.numbers = numbers
+        self.playerCount = playerCount
+        self.shotTrackingEnabled = shotTrackingEnabled
+        self.onSave = onSave
+        self.onCancel = onCancel
+        _draft = State(initialValue: rules.normalized)
+    }
+
+    private var selectedBalls: [Int] {
+        numbers.filter { draft.point(for: $0) > 0 }
+    }
+
+    private var isValid: Bool {
+        !draft.enabled || !selectedBalls.isEmpty
+    }
+
+    private func toggle(_ ball: Int) {
+        draft.points[ball - 1] = draft.point(for: ball) > 0 ? 0 : 2
+    }
+
+    private func setPoint(_ ball: Int, _ value: Int) {
+        draft.points[ball - 1] = min(99, max(0, value))
+    }
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: Theme.sm), count: 5)
+
+    var body: some View {
+        let rewardTitle = NSLocalizedString("nine_ball_folk_rewards", value: "指定球得分", comment: "")
+        let rewardNote = NSLocalizedString(
+            shotTrackingEnabled ? "nine_ball_folk_shot_note" : "nine_ball_folk_quick_note",
+            value: shotTrackingEnabled
+                ? "仅指定球有奖励，每颗球每局只奖一次。开启后，开球打进指定球也算，关闭后开球不奖励。犯规不奖，同杆打进 9 号球奖励照算。"
+                : "简易计分时点击指定球按钮计分；9 号球随胜局自动计入。",
+            comment: ""
+        )
+        return VStack(alignment: .leading, spacing: SetupTokens.fieldInset) {
+            SetupDialogSecondaryTitle(title: rewardTitle)
+                .padding(.horizontal, SetupTokens.controlColumn)
+                .overlay(alignment: .trailing) {
+                    SystemHelpButton(
+                        title: rewardTitle,
+                        message: rewardNote,
+                        accessibilityIdentifier: "nine_ball_folk_reward_help"
+                    )
+                }
+            ScrollView {
+                VStack(alignment: .leading, spacing: SetupTokens.fieldInset) {
+                    HStack(spacing: Theme.sm) {
+                        Text(NSLocalizedString("nine_ball_folk_enable", value: "开启指定球得分", comment: ""))
+                            .setupFieldLabel()
+                        Spacer(minLength: 8)
+                        Toggle("", isOn: $draft.enabled)
+                            .labelsHidden()
+                            .tint(Theme.primary)
+                            .fixedSize()
+                            .accessibilityIdentifier("nine_ball_folk_reward_enabled")
+                    }
+                    .padding(.trailing, Theme.xs)
+                    if draft.enabled {
+                        HStack(spacing: SetupTokens.small) {
+                            Text(NSLocalizedString("nine_ball_folk_choose", value: "选择奖励球，可多选", comment: ""))
+                                .font(SetupTokens.detail)
+                                .foregroundStyle(Theme.textSecondary)
+                            Spacer(minLength: 4)
+                            Button(nineBallText("nine_ball_restore_preset", "Restore preset")) {
+                                draft.points = NineBallFolkRules.defaultPoints
+                            }
+                            .font(SetupTokens.detail)
+                            .foregroundStyle(Theme.accentForeground)
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("nine_ball_folk_restore")
+                        }
+                        LazyVGrid(columns: columns, spacing: SetupTokens.controlInset) {
+                            ForEach(numbers, id: \.self) { ball in
+                                let points = draft.point(for: ball)
+                                Button {
+                                    toggle(ball)
+                                } label: {
+                                    VStack(spacing: Theme.xs) {
+                                        ThreePoolNumberBall(value: ball, diameter: 34, prefix: "nine_folk_ball")
+                                            .allowsHitTesting(false)
+                                            .overlay {
+                                                if ball == 9 {
+                                                    Circle()
+                                                        .strokeBorder(SetupTokens.ballStroke, lineWidth: SetupTokens.ballOutline)
+                                                }
+                                            }
+                                            .overlay(
+                                                Circle()
+                                                    .strokeBorder(points > 0 ? Theme.primary : Theme.transparent, lineWidth: SetupTokens.selectionBorder)
+                                                    .padding(-SetupTokens.mini)
+                                            )
+                                        Text(points > 0 ? "+\(points)" : " ")
+                                            .font(SetupTokens.chevron)
+                                            .foregroundStyle(Theme.accentForeground)
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: SetupTokens.ballHeight)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(points > 0 ? .isSelected : [])
+                                .accessibilityLabel(String(format: nineBallText("trio_numbered_ball", "Ball %1$d"), ball))
+                                .accessibilityValue("+\(points)")
+                                .accessibilityIdentifier("nine_ball_folk_ball_\(ball)")
+                            }
+                        }
+                        if !selectedBalls.isEmpty {
+                            VStack(spacing: Theme.sm) {
+                                ForEach(selectedBalls, id: \.self) { ball in
+                                    HStack(spacing: Theme.sm) {
+                                        Text(String(format: nineBallText("trio_numbered_ball", "Ball %1$d"), ball))
+                                            .font(SetupTokens.label).foregroundStyle(Theme.textPrimary)
+                                        Spacer()
+                                        HStack(spacing: 0) {
+                                            Button {
+                                                setPoint(ball, max(1, draft.point(for: ball)) - 1)
+                                            } label: {
+                                                Image(systemName: "minus")
+                                                    .font(SetupTokens.selectedChoice)
+                                                    .frame(width: SetupTokens.compactControl, height: SetupTokens.inlineControl)
+                                                    .foregroundStyle(draft.point(for: ball) > 1 ? Theme.textPrimary : SetupTokens.disabledText)
+                                            }
+                                            .buttonStyle(.plain)
+                                            .disabled(draft.point(for: ball) <= 1)
+                                            .accessibilityLabel("−")
+                                            Text("+\(draft.point(for: ball))")
+                                                .font(SetupTokens.rowTitle)
+                                                .monospacedDigit()
+                                                .foregroundStyle(Theme.textPrimary)
+                                                .frame(width: SetupTokens.participantIndex, height: SetupTokens.inlineControl)
+                                                .accessibilityIdentifier("nine_ball_folk_ball_points_\(ball)")
+                                            Button {
+                                                setPoint(ball, draft.point(for: ball) + 1)
+                                            } label: {
+                                                Image(systemName: "plus")
+                                                    .font(SetupTokens.selectedChoice)
+                                                    .frame(width: SetupTokens.compactControl, height: SetupTokens.inlineControl)
+                                                    .foregroundStyle(draft.point(for: ball) < 99 ? Theme.textPrimary : SetupTokens.disabledText)
+                                            }
+                                            .buttonStyle(.plain)
+                                            .disabled(draft.point(for: ball) >= 99)
+                                            .accessibilityLabel("+")
+                                        }
+                                        .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous))
+                                    }
+                                    .padding(.horizontal, SetupTokens.controlInset).frame(minHeight: SetupDialogFieldMetrics.choiceHeight)
+                                }
+                            }
+                        }
+                        if playerCount > 2 {
+                            Text(NSLocalizedString("nine_ball_folk_payer", value: "支付方式", comment: ""))
+                                .font(SetupTokens.detail).foregroundStyle(Theme.textSecondary)
+                            HStack(spacing: Theme.sm) {
+                                payerButton(allPay: false, title: NSLocalizedString("nine_ball_folk_payer_prev", value: "上家付", comment: ""))
+                                payerButton(allPay: true, title: NSLocalizedString("nine_ball_folk_payer_all", value: "全员付", comment: ""))
+                            }
+                        }
+                        if shotTrackingEnabled {
+                            HStack(spacing: Theme.sm) {
+                                Text(NSLocalizedString("nine_ball_folk_opening", value: "开球打进指定球也奖励", comment: ""))
+                                    .setupFieldLabel()
+                                Spacer(minLength: 8)
+                                Toggle("", isOn: $draft.opening)
+                                    .labelsHidden()
+                                    .tint(Theme.primary)
+                                    .fixedSize()
+                                    .accessibilityIdentifier("nine_ball_folk_opening")
+                            }
+                            .padding(.trailing, Theme.xs)
+                        }
+                        Text(rewardNote)
+                            .font(SetupTokens.detail)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                }
+            }
+            .frame(maxHeight: SetupTokens.extendedList)
+            if !isValid {
+                Text(NSLocalizedString("nine_ball_folk_need_ball", value: "请至少选择一颗奖励球", comment: ""))
+                    .font(SetupTokens.detail).foregroundStyle(Theme.destructiveText)
+            }
+            GeometryReader { geo in
+                HStack(spacing: Theme.spacing) {
+                    Button(action: onCancel) {
+                        Text(NSLocalizedString("cancel", comment: ""))
+                            .font(SetupDialogActionMetrics.cancelFont).foregroundStyle(Theme.textPrimary)
+                            .frame(width: (geo.size.width - SetupDialogActionMetrics.spacing) / 3, height: SetupDialogActionMetrics.height)
+                            .background(Theme.dialogControlBackground, in: Capsule())
+                    }.buttonStyle(.plain)
+                    Button {
+                        onSave(draft.normalized)
+                    } label: {
+                        Text(NSLocalizedString("save", comment: ""))
+                            .font(SetupDialogActionMetrics.confirmFont).foregroundStyle(Theme.textOnPrimary)
+                            .frame(maxWidth: .infinity, minHeight: SetupDialogActionMetrics.height)
+                            .background(Theme.primary, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!isValid)
+                    .opacity(isValid ? 1 : SetupTokens.disabled)
+                    .accessibilityIdentifier("nine_ball_folk_reward_save")
+                }
+            }
+            .frame(height: SetupDialogActionMetrics.height)
+        }
+        .padding(.horizontal, SetupTokens.blockGap).padding(.bottom, SetupTokens.largeInset)
+        .background(Theme.homeDialogBackground.ignoresSafeArea())
+        .compactSetupSheet(height: draft.enabled ? SetupTokens.optionsHeight : SetupTokens.collapsedOptionsHeight)
+    }
+
+    private func payerButton(allPay: Bool, title: String) -> some View {
+        let selected = draft.allPay == allPay
+        let shape = RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous)
+        return Button {
+            draft.allPay = allPay
+        } label: {
+            Text(title)
+                .font(selected ? SetupTokens.detailSelected : SetupTokens.detail)
+                .foregroundStyle(selected ? Theme.textOnPrimary : Theme.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: SetupDialogFieldMetrics.choiceHeight)
+                .background(selected ? Theme.primary : Theme.dialogControlBackground, in: shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(allPay ? "nine_ball_folk_payer_all" : "nine_ball_folk_payer_prev")
+    }
+}
+
+/// 结束条件（1:1 对齐鸿蒙 NineFolkDialog rewards=false）：
+/// 不限 / 按积分 / 按局数 / 按时间四个模式可叠加，选项为圆角矩形，底部实时预览。
+struct NineBallFolkEndDialog: View {
+    let onSave: (NineBallFolkRules) -> Void
+    let onCancel: () -> Void
+
+    private enum Field: Hashable { case score, racks, time }
+
+    @State private var draft: NineBallFolkRules
+    @State private var scoreOn: Bool
+    @State private var racksOn: Bool
+    @State private var timeOn: Bool
+    @State private var customScore = false
+    @State private var customRacks = false
+    @State private var customTime = false
+    @State private var scoreText: String
+    @State private var racksText: String
+    @State private var timeText: String
+    @FocusState private var focusedField: Field?
+
+    private static let scorePresets = [10, 30, 50, 100]
+    private static let rackPresets = [5, 10, 15, 20]
+    private static let timePresets = [30, 60, 90, 120]
+
+    init(rules: NineBallFolkRules, onSave: @escaping (NineBallFolkRules) -> Void, onCancel: @escaping () -> Void) {
+        let normalized = rules.normalized
+        self.onSave = onSave
+        self.onCancel = onCancel
+        _draft = State(initialValue: normalized)
+        _scoreOn = State(initialValue: normalized.target > 0)
+        _racksOn = State(initialValue: normalized.rackLimit > 0)
+        _timeOn = State(initialValue: normalized.timeLimitMinutes > 0)
+        _customScore = State(initialValue: normalized.target > 0 && !Self.scorePresets.contains(normalized.target))
+        _customRacks = State(initialValue: normalized.rackLimit > 0 && !Self.rackPresets.contains(normalized.rackLimit))
+        _customTime = State(initialValue: normalized.timeLimitMinutes > 0 && !Self.timePresets.contains(normalized.timeLimitMinutes))
+        _scoreText = State(initialValue: normalized.target > 0 ? String(normalized.target) : "")
+        _racksText = State(initialValue: normalized.rackLimit > 0 ? String(normalized.rackLimit) : "")
+        _timeText = State(initialValue: normalized.timeLimitMinutes > 0 ? String(normalized.timeLimitMinutes) : "")
+    }
+
+    private var isNoneSelected: Bool { !scoreOn && !racksOn && !timeOn }
+
+    private var isValid: Bool {
+        (!scoreOn || draft.target > 0) &&
+            (!racksOn || draft.rackLimit > 0) &&
+            (!timeOn || draft.timeLimitMinutes > 0)
+    }
+
+    private var sheetHeight: CGFloat {
+        let blocks = (scoreOn ? SetupTokens.ruleBlock : 0) + (racksOn ? SetupTokens.ruleBlock : 0) + (timeOn ? SetupTokens.ruleBlock * 2 : 0)
+        let multiExtra: CGFloat = [scoreOn, racksOn, timeOn].filter { $0 }.count > 1 ? SetupTokens.blockGap : 0
+        return min(SetupTokens.rulesLimit, SetupTokens.rulesBase + blocks + multiExtra)
+    }
+
+    private var previewText: String {
+        var parts: [String] = []
+        if scoreOn, draft.target > 0 {
+            parts.append(String(format: NSLocalizedString("nine_ball_folk_preview_score", value: "任一人净分 ≥ %d 分", comment: ""), draft.target))
+        }
+        if racksOn, draft.rackLimit > 0 {
+            parts.append(String(format: NSLocalizedString("nine_ball_folk_preview_racks", value: "打满 %d 局", comment: ""), draft.rackLimit))
+        }
+        if timeOn, draft.timeLimitMinutes > 0 {
+            let key = draft.timeFinishCurrentRack ? "nine_ball_folk_preview_time_rack" : "nine_ball_folk_preview_time_now"
+            let fallback = draft.timeFinishCurrentRack ? "用时满 %d 分钟（打完当前局）" : "用时满 %d 分钟（立即结束）"
+            parts.append(String(format: NSLocalizedString(key, value: fallback, comment: ""), draft.timeLimitMinutes))
+        }
+        guard !parts.isEmpty else {
+            return NSLocalizedString("nine_ball_folk_preview_none", value: "不设完赛上限，打完后手动结束比赛。", comment: "")
+        }
+        if parts.count == 1 {
+            return String(format: NSLocalizedString("nine_ball_folk_preview_single", value: "达到 %@ 即完赛。", comment: ""), parts[0])
+        }
+        return String(format: NSLocalizedString("nine_ball_folk_preview_multi", value: "满足任一条件即完赛：%@。", comment: ""), parts.joined(separator: " / "))
+    }
+
+    var body: some View {
+        let endTitle = NSLocalizedString("nine_ball_folk_end", value: "结束条件", comment: "")
+        let endHelp = NSLocalizedString(
+            "nine_ball_folk_end_help",
+            value: "可单独启用或同时叠加多个条件，满足任一条件即自动完赛：\n• 不限：不设上限，打完后手动结束\n• 按积分：任一选手净分达到目标分\n• 按局数：累计打满设定局数\n• 按时间：到点后可选择打完当前局或立即结束",
+            comment: ""
+        )
+        return VStack(spacing: Theme.spacing) {
+            SetupDialogSecondaryTitle(title: endTitle)
+                .padding(.horizontal, SetupTokens.controlColumn)
+                .overlay(alignment: .trailing) {
+                    SystemHelpButton(
+                        title: endTitle,
+                        message: endHelp,
+                        accessibilityIdentifier: "nine_ball_folk_end_help"
+                    )
+                }
+            ScrollView {
+                VStack(spacing: Theme.spacing) {
+                    HStack(spacing: SetupTokens.small) {
+                        modeButton(NSLocalizedString("nine_ball_folk_mode_none", value: "不限", comment: ""), active: isNoneSelected, id: "nine_ball_folk_mode_none") {
+                            clearAllLimits()
+                        }
+                        modeButton(NSLocalizedString("nine_ball_folk_by_score", value: "按积分", comment: ""), active: scoreOn, id: "nine_ball_folk_mode_score") {
+                            toggleScore()
+                        }
+                        modeButton(NSLocalizedString("nine_ball_folk_by_racks", value: "按局数", comment: ""), active: racksOn, id: "nine_ball_folk_mode_racks") {
+                            toggleRacks()
+                        }
+                        modeButton(NSLocalizedString("nine_ball_folk_by_time", value: "按时间", comment: ""), active: timeOn, id: "nine_ball_folk_mode_time") {
+                            toggleTime()
+                        }
+                    }
+                    if scoreOn { scoreLimitBlock }
+                    if racksOn { racksLimitBlock }
+                    if timeOn { timeLimitBlock }
+                    Text(previewText)
+                        .font(SetupTokens.detail)
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Theme.spacing)
+                        .padding(.vertical, SetupTokens.controlInset)
+                        .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous))
+                        .accessibilityIdentifier("nine_ball_folk_end_preview")
+                }
+            }
+            GeometryReader { geo in
+                HStack(spacing: Theme.spacing) {
+                    Button(action: onCancel) {
+                        Text(NSLocalizedString("cancel", comment: ""))
+                            .font(SetupDialogActionMetrics.cancelFont).foregroundStyle(Theme.textPrimary)
+                            .frame(width: (geo.size.width - SetupDialogActionMetrics.spacing) / 3, height: SetupDialogActionMetrics.height)
+                            .background(Theme.dialogControlBackground, in: Capsule())
+                    }.buttonStyle(.plain)
+                    Button {
+                        onSave(draft.normalized)
+                    } label: {
+                        Text(NSLocalizedString("save", comment: ""))
+                            .font(SetupDialogActionMetrics.confirmFont).foregroundStyle(Theme.textOnPrimary)
+                            .frame(maxWidth: .infinity, minHeight: SetupDialogActionMetrics.height)
+                            .background(Theme.primary, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!isValid)
+                    .opacity(isValid ? 1 : SetupTokens.disabled)
+                    .accessibilityIdentifier("nine_ball_folk_end_save")
+                }
+            }
+            .frame(height: SetupDialogActionMetrics.height)
+            .padding(.bottom, SetupTokens.tight)
+        }
+        .padding(.horizontal, SetupTokens.blockGap).padding(.bottom, Theme.padding)
+        .background(Theme.homeDialogBackground.ignoresSafeArea())
+        .compactSetupSheet(height: sheetHeight)
+    }
+
+    private func clearAllLimits() {
+        focusedField = nil
+        scoreOn = false
+        racksOn = false
+        timeOn = false
+        customScore = false
+        customRacks = false
+        customTime = false
+        scoreText = ""
+        racksText = ""
+        timeText = ""
+        draft.target = 0
+        draft.rackLimit = 0
+        draft.timeLimitMinutes = 0
+    }
+
+    private func toggleScore() {
+        focusedField = nil
+        if scoreOn {
+            scoreOn = false
+            customScore = false
+            scoreText = ""
+            draft.target = 0
+        } else {
+            scoreOn = true
+            customScore = false
+            draft.target = 30
+            scoreText = "30"
+        }
+    }
+
+    private func toggleRacks() {
+        focusedField = nil
+        if racksOn {
+            racksOn = false
+            customRacks = false
+            racksText = ""
+            draft.rackLimit = 0
+        } else {
+            racksOn = true
+            customRacks = false
+            draft.rackLimit = 10
+            racksText = "10"
+        }
+    }
+
+    private func toggleTime() {
+        focusedField = nil
+        if timeOn {
+            timeOn = false
+            customTime = false
+            timeText = ""
+            draft.timeLimitMinutes = 0
+        } else {
+            timeOn = true
+            customTime = false
+            draft.timeLimitMinutes = 60
+            timeText = "60"
+            draft.timeFinishCurrentRack = true
+        }
+    }
+
+    private func option(_ title: String, active: Bool, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .setupChoiceText(selected: active)
+                .lineLimit(1)
+                .minimumScaleFactor(SetupTokens.labelFit)
+                .frame(maxWidth: .infinity, minHeight: SetupDialogFieldMetrics.choiceHeight)
+                .background(active ? Theme.primary : Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityIdentifier(id)
+    }
+
+    private func caption(_ title: String) -> some View {
+        Text(title)
+            .settingsLabelStyle()
+    }
+
+    private func customChip(placeholder: String, text: Binding<String>, active: Bool, field: Field, id: String, label: String, onActivate: @escaping () -> Void, onChange: @escaping (String) -> Void) -> some View {
+        TextField(placeholder, text: Binding(
+            get: { active ? text.wrappedValue : "" },
+            set: { raw in
+                let digits = String(raw.filter(\.isNumber).prefix(3))
+                if !active { onActivate() }
+                text.wrappedValue = digits
+                onChange(digits)
+            }
+        ))
+        .keyboardType(.numberPad)
+        .multilineTextAlignment(.center)
+        .setupChoiceText(selected: active)
+        .frame(width: SetupTokens.inlineValue, height: SetupTokens.inlineControl)
+        .background(active ? Theme.primary : Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous))
+        .focused($focusedField, equals: field)
+        .simultaneousGesture(TapGesture().onEnded {
+            if !active {
+                onActivate()
+                focusedField = field
+            }
+        })
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+
+    private var scoreLimitBlock: some View {
+        VStack(spacing: Theme.sm) {
+            caption(NSLocalizedString("nine_ball_folk_target", value: "目标积分", comment: ""))
+            HStack(spacing: SetupTokens.small) {
+                ForEach(Self.scorePresets, id: \.self) { value in
+                    option(String(value), active: !customScore && draft.target == value, id: "nine_ball_folk_target_\(value)") {
+                        focusedField = nil
+                        customScore = false
+                        scoreText = String(value)
+                        draft.target = value
+                    }
+                }
+                customChip(
+                    placeholder: "1-999", text: $scoreText, active: customScore, field: .score,
+                    id: "nine_ball_folk_target_custom",
+                    label: NSLocalizedString("nine_ball_folk_target", value: "目标积分", comment: ""),
+                    onActivate: {
+                        customScore = true
+                        scoreText = ""
+                        draft.target = 0
+                    },
+                    onChange: { digits in
+                        customScore = true
+                        draft.target = min(999, max(0, Int(digits) ?? 0))
+                    }
+                )
+            }
+        }
+    }
+
+    private var racksLimitBlock: some View {
+        VStack(spacing: Theme.sm) {
+            caption(NSLocalizedString("nine_ball_total_racks", value: "比赛局数", comment: ""))
+            HStack(spacing: SetupTokens.small) {
+                ForEach(Self.rackPresets, id: \.self) { value in
+                    option(String(value), active: !customRacks && draft.rackLimit == value, id: "nine_ball_folk_racks_\(value)") {
+                        focusedField = nil
+                        customRacks = false
+                        racksText = String(value)
+                        draft.rackLimit = value
+                    }
+                }
+                customChip(
+                    placeholder: "1-999", text: $racksText, active: customRacks, field: .racks,
+                    id: "nine_ball_folk_racks_custom",
+                    label: NSLocalizedString("nine_ball_total_racks", value: "比赛局数", comment: ""),
+                    onActivate: {
+                        customRacks = true
+                        racksText = ""
+                        draft.rackLimit = 0
+                    },
+                    onChange: { digits in
+                        customRacks = true
+                        draft.rackLimit = min(999, max(0, Int(digits) ?? 0))
+                    }
+                )
+            }
+        }
+    }
+
+    private var timeLimitBlock: some View {
+        VStack(spacing: Theme.sm) {
+            caption(NSLocalizedString("nine_ball_folk_time_limit", value: "比赛时长", comment: ""))
+            HStack(spacing: SetupTokens.small) {
+                ForEach(Self.timePresets, id: \.self) { value in
+                    option(String(value), active: !customTime && draft.timeLimitMinutes == value, id: "nine_ball_folk_time_\(value)") {
+                        focusedField = nil
+                        customTime = false
+                        timeText = String(value)
+                        draft.timeLimitMinutes = value
+                    }
+                }
+                customChip(
+                    placeholder: "1-360", text: $timeText, active: customTime, field: .time,
+                    id: "nine_ball_folk_time_custom",
+                    label: NSLocalizedString("nine_ball_folk_time_limit", value: "比赛时长", comment: ""),
+                    onActivate: {
+                        customTime = true
+                        timeText = ""
+                        draft.timeLimitMinutes = 0
+                    },
+                    onChange: { digits in
+                        customTime = true
+                        draft.timeLimitMinutes = min(360, max(0, Int(digits) ?? 0))
+                    }
+                )
+            }
+            caption(NSLocalizedString("nine_ball_folk_time_up_mode", value: "到点处理", comment: ""))
+                .padding(.top, Theme.xs)
+            HStack(spacing: SetupTokens.small) {
+                option(NSLocalizedString("nine_ball_folk_time_finish_rack", value: "打完当前局", comment: ""),
+                       active: draft.timeFinishCurrentRack, id: "nine_ball_folk_time_finish_rack") {
+                    draft.timeFinishCurrentRack = true
+                }
+                option(NSLocalizedString("nine_ball_folk_time_immediate", value: "立即结束", comment: ""),
+                       active: !draft.timeFinishCurrentRack, id: "nine_ball_folk_time_immediate") {
+                    draft.timeFinishCurrentRack = false
+                }
+            }
+        }
+    }
+
+    private func modeButton(_ title: String, active: Bool, id: String, action: @escaping () -> Void) -> some View {
+        option(title, active: active, id: id, action: action)
+    }
+}
+
 struct NineBallWrappingLayout: Layout {
-    var spacing: CGFloat = 8
+    var spacing: CGFloat = Theme.sm
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         positions(width: proposal.width ?? 320, subviews: subviews).size
     }

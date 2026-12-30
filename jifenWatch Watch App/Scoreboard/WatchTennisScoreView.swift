@@ -218,19 +218,24 @@ struct WatchTennisScoreView: View {
         ZStack {
             mainBoard
             if store.state.isTieBreak && !showMenu && restState == nil && !showFinishedOverlay {
-                VStack {
-                    Text(store.state.rules.tieBreakPoints == 10
-                        ? NSLocalizedString("watch_tiebreak_indicator_10", value: "抢十", comment: "")
-                        : NSLocalizedString("watch_tiebreak_indicator_7", value: "抢七", comment: ""))
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(Color.white)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                        .background(Color(white: 0.32))
-                        .clipShape(Capsule())
-                    Spacer()
-                }
-                .padding(.top, 8)
+                let usesVerticalEdge = !isHorizontal && !(isDoubles && store.state.doublesPlayerNames != nil)
+                Text(store.state.rules.tieBreakPoints == 10
+                    ? NSLocalizedString("watch_tiebreak_indicator_10", value: "抢十", comment: "")
+                    : NSLocalizedString("watch_tiebreak_indicator_7", value: "抢七", comment: ""))
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(Color.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Color(white: 0.32))
+                    .clipShape(Capsule())
+                    .padding(.top, usesVerticalEdge ? 0 : 8)
+                    .padding(.leading, usesVerticalEdge ? 10 : 0)
+                    .frame(
+                        maxWidth: .infinity,
+                        maxHeight: .infinity,
+                        alignment: usesVerticalEdge ? .leading : .top
+                    )
+                    .allowsHitTesting(false)
             }
             if showSideExchangeToast {
                 WatchSideExchangeToast()

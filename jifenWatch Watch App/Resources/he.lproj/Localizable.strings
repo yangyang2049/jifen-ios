@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "משחקונים בכל מערכה";
 
 "tennis_set_count_label" = "סטים";
+
+"eight_ball_ball_handicap_detail_back" = "בסוף %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "בהתחלה %1$@ · %2$@ בוחר";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · %1$@ בוחר";
+
+"douniu_finish_action" = "סוף מוקדם";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "המנצח נשאר";
+
+"douniu_player_count" = "שחקנים";
+
+"douniu_players_3" = "3 שחקנים";
+
+"douniu_players_4" = "4 שחקנים";
+
+"douniu_result_early" = "הסתיים מוקדם";
+
+"douniu_result_win" = "ניצחון ל-%@";
+
+"douniu_role_attack" = "התקפה";
+
+"douniu_role_bench" = "ספסל";
+
+"douniu_role_defense" = "הגנה";
+
+"douniu_scoring_1_2" = "1/2 נק׳";
+
+"douniu_scoring_2_3" = "2/3 נק׳";
+
+"douniu_scoring_label" = "ציון";
+
+"douniu_target_capsule" = "יעד %d";
+
+"douniu_target_label" = "יעד";
+
+"football_shooting_finish" = "סיים אימון";
+
+"football_shooting_made" = "שער";
+
+"football_shooting_miss" = "החטאה";
+
+"football_shooting_mode_free" = "חופשי";
+
+"football_shooting_mode_free_kick" = "בעיטה חופשית";
+
+"football_shooting_mode_inside" = "בתוך הרחבה";
+
+"football_shooting_mode_label" = "מצב אימון";
+
+"football_shooting_mode_outside" = "מחוץ לרחבה";
+
+"football_shooting_mode_penalty" = "פנדל";
+
+"football_shooting_summary_title" = "האימון הסתיים.";
+
+"game_douniu" = "דו־קרב כדורסל";
+
+"game_football_shooting_training" = "אימון בעיטות";

@@ -1866,7 +1866,7 @@ public final class WatchConnectivityTransport: NSObject, @unchecked Sendable, Wa
             throw WatchConnectivityTransportError.sessionNotActivated
         }
         try Self.ensureCommonNameControlFits(data)
-        session.transferUserInfo([Self.commonNameMutationsUserInfoKey: data])
+        sendCommonNameControl(key: Self.commonNameMutationsUserInfoKey, data: data)
     }
 
     public func transferCommonNameMutationAcknowledgement(_ data: Data) throws {
@@ -1874,7 +1874,19 @@ public final class WatchConnectivityTransport: NSObject, @unchecked Sendable, Wa
             throw WatchConnectivityTransportError.sessionNotActivated
         }
         try Self.ensureCommonNameControlFits(data)
-        session.transferUserInfo([Self.commonNameMutationAckUserInfoKey: data])
+        sendCommonNameControl(key: Self.commonNameMutationAckUserInfoKey, data: data)
+    }
+
+    // Mutation IDs make replay safe. Keep the queued copy for older peers and
+    // disconnections, but don't wait for the background scheduler when both apps are open.
+    private func sendCommonNameControl(key: String, data: Data) {
+        let message = [key: data]
+        if !session.outstandingUserInfoTransfers.contains(where: { $0.userInfo[key] as? Data == data }) {
+            session.transferUserInfo(message)
+        }
+        if session.isReachable {
+            session.sendMessage(message, replyHandler: nil, errorHandler: nil)
+        }
     }
 
     /// `transferUserInfo` carries a dictionary, so the body shares the 65,536-byte
@@ -2036,11 +2048,24 @@ extension WatchConnectivityTransport: WCSessionDelegate {
         currentHandlers().receive?(messageData)
     }
 
+    private func receiveCommonNameControl(_ message: [String: Any]) -> Bool {
+        if let batch = message[Self.commonNameMutationsUserInfoKey] as? Data {
+            currentHandlers().commonNameMutationsData?(batch)
+            return true
+        }
+        if let ack = message[Self.commonNameMutationAckUserInfoKey] as? Data {
+            currentHandlers().commonNameMutationAckData?(ack)
+            return true
+        }
+        return false
+    }
+
     public func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         #if DEBUG
         print("[LinkCore] didReceiveMessage keys=\(message.keys.map { String(describing: $0) })")
         #endif
         let handlers = currentHandlers()
+        if receiveCommonNameControl(message) { return }
         if message[Self.catchUpRequestMessageKey] != nil {
             handlers.catchUpRequest?()
             return
@@ -2064,14 +2089,7 @@ extension WatchConnectivityTransport: WCSessionDelegate {
             handlers.clearPendingRequest?(ids)
             return
         }
-        if let mutationsData = userInfo[Self.commonNameMutationsUserInfoKey] as? Data {
-            handlers.commonNameMutationsData?(mutationsData)
-            return
-        }
-        if let acknowledgementData = userInfo[Self.commonNameMutationAckUserInfoKey] as? Data {
-            handlers.commonNameMutationAckData?(acknowledgementData)
-            return
-        }
+        if receiveCommonNameControl(userInfo) { return }
         if let recordData = userInfo[Self.watchRecordUserInfoKey] as? Data {
             #if DEBUG
             print("[LinkCore] didReceiveUserInfo: watchRecordUserInfoKey, size=\(recordData.count)")

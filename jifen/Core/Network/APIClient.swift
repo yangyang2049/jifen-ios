@@ -294,6 +294,12 @@ actor APIClient {
         try await validAuthSnapshot(expectedRevision: expectedRevision)
     }
 
+    func mahjongRoom(_ body: Data) async throws -> Data {
+        try await execute("/api/mahjong/rooms", method: .post, query: [], bodyData: body,
+                          contentType: "application/json", requiresAuth: true, headers: [:],
+                          timeout: 12, retries: 0, expectedAuthRevision: await tokenStore.authSessionRevision())
+    }
+
     func authSessionRevision() async -> UInt64 {
         await tokenStore.authSessionRevision()
     }

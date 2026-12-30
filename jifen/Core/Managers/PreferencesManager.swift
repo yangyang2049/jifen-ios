@@ -53,6 +53,7 @@ class PreferencesManager {
         static let forceIPadLandscape = "scoreboard_force_ipad_landscape"
         static let iPadLandscapeHintShown = "scoreboard_ipad_landscape_hint_shown_v1"
         static let keepScreenOn = "scoreboard_keep_screen_on"
+        static let immersive = "scoreboard_immersive_mode_v2"
         static let touchGuard = "scoreboard_touch_guard"
         static let doubleTapSubtract = "scoreboard_double_tap_subtract"
         static let doubleTapSubtractInitialized = "scoreboard_double_tap_subtract_initialized_v1"
@@ -89,9 +90,6 @@ class PreferencesManager {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        // iOS never exposes immersive scoreboards. Remove the legacy hidden
-        // preference so an old `true` value cannot silently alter navigation.
-        defaults.removeObject(forKey: "scoreboard_immersive_mode")
     }
     private(set) var scoreboardRevision: UInt64 = 0
     
@@ -186,6 +184,14 @@ class PreferencesManager {
         }
     }
 
+    var scoreboardImmersiveEnabled: Bool {
+        get { defaults.bool(forKey: Key.immersive, defaultValue: false) }
+        set {
+            defaults.set(newValue, forKey: Key.immersive)
+            notifyScoreboardPreferencesChanged()
+        }
+    }
+
     var scoreboardTouchGuardEnabled: Bool {
         get { defaults.bool(forKey: Key.touchGuard, defaultValue: false) }
         set {
@@ -234,16 +240,19 @@ class PreferencesManager {
             Key.vibration, Key.sound, Key.officialBreaks, Key.language,
             Key.defaultFont, Key.theme, Key.forceIPadLandscape, Key.iPadLandscapeHintShown,
             Key.keepScreenOn,
-            Key.touchGuard, Key.doubleTapSubtract,
+            Key.immersive, Key.touchGuard, Key.doubleTapSubtract,
             "linked_score_watch_start_guide_popup_shown_v1",
             "simpleScoreCustomAdjustEnabled", "multiScoreboardCustomAdjustEnabled",
             "multiScoreboardPlayerCount", "unoPlayerCount", "unoTargetScore",
             "multiScoreboardStyleMode", "multiScoreboardSolidColor",
+            "multiScoreMode", "multiRoundOptions",
             "unoScoreboardStyleMode", "unoScoreboardSolidColor",
             "basketballRuleSet", "basketballPeriodSeconds", "basketballOvertimeSeconds",
             Key.basketballAutoBuzzer,
             "guandanSetupTripleA", "guandanSetupPassACondition",
-            "guandanSetupTripleAFallbackRank", "scoreboard_style_v2_recent_colors"
+            "guandanSetupTripleAFallbackRank", "guandanSetupTripleAFailAction",
+            "eightRaceTracking", "eightPairTracking",
+            "scoreboard_style_v2_recent_colors"
         ]
         exactKeys.forEach { defaults.removeObject(forKey: $0) }
         for key in defaults.dictionaryRepresentation().keys where
@@ -285,6 +294,21 @@ class PreferencesManager {
                 forKey: "multiScoreboardPlayerCount"
             )
         }
+    }
+
+    var multiScoreMode: MultiScoreMode {
+        get { MultiScoreMode(rawValue: defaults.string(forKey: "multiScoreMode") ?? "") ?? .continuous }
+        set { defaults.set(newValue.rawValue, forKey: "multiScoreMode") }
+    }
+
+    var multiRoundOptions: MultiRoundOptions {
+        get {
+            guard let data = defaults.data(forKey: "multiRoundOptions"),
+                  let options = try? JSONDecoder().decode(MultiRoundOptions.self, from: data),
+                  MultiScoreCapacity.isValid(options.count) else { return MultiRoundOptions() }
+            return options
+        }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "multiRoundOptions") }
     }
 
     var multiScoreboardStyle: MultiScoreboardStyle {
@@ -352,6 +376,27 @@ class PreferencesManager {
             return guandanRankOrder.contains(value) && value != "A" ? value : "2"
         }
         set { defaults.set(newValue, forKey: "guandanSetupTripleAFallbackRank") }
+    }
+
+    /// 三 A 第 3 次未过动作：`"fallback"`（默认）或 `"lose"`（直接判负）。
+    var guandanSetupTripleAFailAction: String {
+        get {
+            let value = defaults.string(forKey: "guandanSetupTripleAFailAction") ?? "fallback"
+            return value == "lose" ? "lose" : "fallback"
+        }
+        set { defaults.set(newValue == "lose" ? "lose" : "fallback", forKey: "guandanSetupTripleAFailAction") }
+    }
+
+    /// 黑八单打抢局逐杆记录偏好（对齐 HOS eightRaceTracking，默认开启）。
+    var eightBallRaceTrackBalls: Bool {
+        get { defaults.bool(forKey: "eightRaceTracking", defaultValue: true) }
+        set { defaults.set(newValue, forKey: "eightRaceTracking") }
+    }
+
+    /// 黑八双打逐杆记录偏好（对齐 HOS eightPairTracking，默认开启）。
+    var eightBallPairTrackBalls: Bool {
+        get { defaults.bool(forKey: "eightPairTracking", defaultValue: true) }
+        set { defaults.set(newValue, forKey: "eightPairTracking") }
     }
 
     func scoreboardTypography(for styleID: ScoreboardStyleID) -> ScoreboardTypographyPreference {

@@ -9,6 +9,7 @@ import SwiftUI
 struct PoolDoublesScoreboardView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let initialSetup: SportsSetupResult?
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)?
@@ -23,7 +24,7 @@ struct PoolDoublesScoreboardView: View {
         case potBalls, foulBalls
         case assign, foul, black
         case special, dry, spot
-        case correct
+        case correct, remaining(Int), handicap
         case decisionWin, decisionLoss
     }
 
@@ -33,7 +34,6 @@ struct PoolDoublesScoreboardView: View {
     @State private var startedAt: Date
     @State private var finishedAt: Date?
     @State private var restoredFromResume: Bool
-    @State private var openingTrialCharged: Bool
 
     @State private var panel: Panel = .none
     @State private var picker: Picker = .none
@@ -89,19 +89,52 @@ struct PoolDoublesScoreboardView: View {
         _startedAt = State(initialValue: resolvedStart)
         _finishedAt = State(initialValue: nil)
         _restoredFromResume = State(initialValue: resumed)
-        _openingTrialCharged = State(initialValue: resumed || !startMatch.shots.isEmpty)
     }
 
     // MARK: - Derived state
 
     private var isEnded: Bool { finishedAt != nil || match.done }
-    private var hasPlay: Bool { match.shots.contains { $0.kind != .correct } }
+    private var hasPlay: Bool { match.shots.contains { $0.kind != .correct && $0.kind != .remaining && $0.kind != .handicap } }
     private var canFinish: Bool { hasPlay && !isEnded }
     private var shooter: Int { PairDoublesDerive.shooter(match) }
     private var waitSeat: Int { PairDoublesDerive.waitSeat(match) }
+    private struct ClearanceCelebration: Equatable {
+        let side: Int
+        let kind: PairClearance
+        let points: Double
+    }
+
     @State private var suitRevealShot: Int?
     @State private var batonSeat = -1
     @State private var batonTask: Task<Void, Never>?
+    @State private var clearanceCelebration: ClearanceCelebration?
+    @State private var deferSummaryForClearance = false
+    @State private var clearanceTask: Task<Void, Never>?
+
+    private func clearCelebration() {
+        clearanceTask?.cancel()
+        clearanceTask = nil
+        clearanceCelebration = nil
+        deferSummaryForClearance = false
+    }
+
+    private func showClearanceCelebration(side: Int, kind: PairClearance, points: Double, deferSummary: Bool) {
+        clearanceTask?.cancel()
+        clearanceCelebration = ClearanceCelebration(side: side, kind: kind, points: points)
+        deferSummaryForClearance = deferSummary && !reduceMotion
+        let durationMs = deferSummary ? 1400 : 1800
+        clearanceTask = Task { @MainActor in
+            do {
+                try await Task.sleep(for: .milliseconds(reduceMotion ? 1100 : durationMs))
+            } catch {
+                return
+            }
+            withAnimation(.easeOut(duration: 0.22)) {
+                clearanceCelebration = nil
+                deferSummaryForClearance = false
+            }
+        }
+    }
 
     private func updateBaton(_ seat: Int = -1) {
         batonTask?.cancel()
@@ -127,7 +160,7 @@ struct PoolDoublesScoreboardView: View {
     private var statusLabel: String {
         if match.behind { return pairText("pair_h_behind", "Behind the line") }
         if match.free { return pairText("pair_h_free", "Ball in hand") }
-        if batonSeat >= 0, let last = match.shots.last(where: { $0.kind != .correct }) {
+        if batonSeat >= 0, let last = match.shots.last(where: { $0.kind != .correct && $0.kind != .remaining && $0.kind != .handicap }) {
             let from = match.rules.names.indices.contains(last.seat) ? match.rules.names[last.seat] : ""
             let to = match.rules.names.indices.contains(batonSeat) ? match.rules.names[batonSeat] : ""
             let verb = last.kind == .spot ? pairText("pair_h_spot", "黑八复位") : pairText("pair_h_pot", "进球")
@@ -138,7 +171,7 @@ struct PoolDoublesScoreboardView: View {
 
 
     private var potLabel: String {
-        if match.rules.trackBalls && !match.opening && PoolDoubles.groupCleared(match) {
+        if !match.opening && PoolDoubles.groupCleared(match) {
             return pairText("pair_play_black", "8-ball")
         }
         return pairText("trio_pot_number", "Potted")
@@ -183,7 +216,8 @@ struct PoolDoublesScoreboardView: View {
                 onPot: pot,
                 onMiss: miss,
                 onFoul: openFoul,
-                onBlack: openBlack
+                onBlack: openBlack,
+                onAdjustRemaining: openRemaining
             )
             .onChange(of: boardBlocked) { _, blocked in
                 if blocked { suitRevealShot = nil }
@@ -212,6 +246,7 @@ struct PoolDoublesScoreboardView: View {
             if panel == .edit {
                 PairDoublesEditNamesPopup(
                     names: match.rules.names,
+                    singles: match.rules.singles,
                     onCancel: { panel = .none },
                     onSave: { updated in
                         applyNames(updated)
@@ -236,12 +271,13 @@ struct PoolDoublesScoreboardView: View {
             if panel == .breaker {
                 PairDoublesBreakerPickerPopup(
                     names: match.rules.names,
+                    singles: match.rules.singles,
                     onChoose: chooseBreaker,
                     onCancel: exitScoreboard
                 )
             }
 
-            if isEnded {
+            if isEnded && !deferSummaryForClearance {
                 dimmedOverlay {
                     PairDoublesSummaryPanel(
                         match: match,
@@ -252,6 +288,17 @@ struct PoolDoublesScoreboardView: View {
                         onExit: exitScoreboard
                     )
                 }
+            }
+
+            if let celebration = clearanceCelebration {
+                PairDoublesClearanceBanner(
+                    teamName: PairDoublesDerive.displaySideName(match, side: celebration.side),
+                    side: celebration.side,
+                    kind: celebration.kind,
+                    points: PoolDoubles.showsRewardPoints(match.rules) ? celebration.points : nil
+                )
+                .transition(.scale(scale: 0.85).combined(with: .opacity))
+                .allowsHitTesting(false)
             }
 
             if panel == .help {
@@ -271,10 +318,10 @@ struct PoolDoublesScoreboardView: View {
                 Text(toastMessage)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(Color.white)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 9)
+                    .padding(.horizontal, Theme.padding)
+                    .padding(.vertical, Theme.Inset.row)
                     .background(Color.black.opacity(0.82), in: Capsule())
-                    .padding(.top, 6)
+                    .padding(.top, Theme.Inset.small)
                     .frame(maxHeight: .infinity, alignment: .top)
                     .allowsHitTesting(false)
             }
@@ -318,6 +365,7 @@ struct PoolDoublesScoreboardView: View {
         .onDisappear {
             stopClock()
             suitRevealShot = nil
+            clearCelebration()
             updateBaton()
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
         }
@@ -382,6 +430,10 @@ struct PoolDoublesScoreboardView: View {
         case .assign:
             PairDoublesOptionPopup(
                 title: pairText("pair_assign", "Choose group"),
+                note: match.rules.trackBalls ? nil : pairText(
+                    "pair_remaining_intro",
+                    "This shot counts as one ball. Tap a group to adjust the count after a pot on the break or multiple pots."
+                ),
                 options: [
                     PairDoublesOption(title: pairText("trio_solid", "Solids"), action: { play(.solid) }),
                     PairDoublesOption(title: pairText("trio_stripe", "Stripes"), action: { play(.stripe) }),
@@ -428,11 +480,25 @@ struct PoolDoublesScoreboardView: View {
         case .correct:
             PairDoublesSeatChoicePopup(
                 title: pairText("pair_correct", "Correct shooter"),
-                seats: [0, 1, 2, 3],
+                seats: match.rules.singles ? [0, 2] : [0, 1, 2, 3],
                 names: match.rules.names,
                 selected: shooter,
                 excludeSeat: shooter,
+                singles: match.rules.singles,
                 onPick: { seat in play(.correct, choice: seat) },
+                onCancel: closePicker
+            )
+        case .remaining(let side):
+            PairDoublesRemainingPopup(
+                side: side,
+                current: (match.remaining?.indices.contains(side) == true) ? (match.remaining?[side] ?? 0) : 0,
+                onPick: { count in setRemaining(side: side, count: count) },
+                onCancel: closePicker
+            )
+        case .handicap:
+            PairDoublesHandicapPickerPopup(
+                match: match,
+                onConfirm: { balls in play(.handicap, balls: balls) },
                 onCancel: closePicker
             )
         case .decisionWin, .decisionLoss:
@@ -441,6 +507,7 @@ struct PoolDoublesScoreboardView: View {
                 nextSeats: decisionWillFinish ? [] : nextSeats(won: decisionWinnerSide),
                 names: match.rules.names,
                 calledPocket: decisionCalledPocket,
+                clearanceHint: picker == .decisionWin ? decisionClearanceHint : nil,
                 onConfirm: confirmDecision,
                 onCancel: closePicker
             )
@@ -630,11 +697,17 @@ struct PoolDoublesScoreboardView: View {
 
     private func pot() {
         guard picker == .none, panel == .none else { return }
+        if PoolDoubles.frontHandicapPending(match) > 0 {
+            picker = .handicap
+            return
+        }
         if match.rules.trackBalls {
             picker = .potBalls
             return
         }
-        if match.opening || match.solid >= 0 {
+        if PoolDoubles.groupCleared(match) {
+            picker = .black
+        } else if match.opening || match.solid >= 0 {
             play(.pot)
         } else {
             picker = .assign
@@ -643,8 +716,28 @@ struct PoolDoublesScoreboardView: View {
 
     private func miss() {
         guard picker == .none, panel == .none else { return }
-        let onBlack = match.rules.trackBalls && !match.opening && PoolDoubles.groupCleared(match)
+        let onBlack = !match.opening && PoolDoubles.groupCleared(match)
         play(onBlack ? .blackMiss : .miss)
+    }
+
+    private func openRemaining(_ side: Int) {
+        guard picker == .none, panel == .none, !isEnded,
+              let remaining = match.remaining, remaining.indices.contains(side) else { return }
+        suitRevealShot = nil
+        picker = .remaining(side)
+    }
+
+    private func setRemaining(side: Int, count: Int) {
+        guard !isEnded else { return }
+        picker = .none
+        var candidate = match
+        let before = candidate.shots.count
+        PoolDoubles.setRemaining(&candidate, side: side, count: count)
+        guard candidate.shots.count > before else { return }
+        match = candidate
+        VibrationManager.shared.vibrateLight()
+        persistRecord(finished: false)
+        publishSnapshot()
     }
 
     private func openFoul() {
@@ -675,6 +768,11 @@ struct PoolDoublesScoreboardView: View {
         picker == .decisionLoss ? 1 - match.side : match.side
     }
 
+    private var decisionClearanceHint: String? {
+        guard let clearance = PoolDoubles.winClearance(match) else { return nil }
+        return PairDoublesDerive.clearanceWinHint(match: match, clearance: clearance)
+    }
+
     private var decisionWillFinish: Bool {
         let winner = decisionWinnerSide
         let current = match.score.indices.contains(winner) ? match.score[winner] : 0
@@ -682,12 +780,20 @@ struct PoolDoublesScoreboardView: View {
     }
 
     private func nextSeats(won: Int) -> [Int] {
+        guard !match.rules.singles else { return [] }
         let side = PoolDoubles.nextBreakSide(match, won: won)
         return [side * 2, side * 2 + 1]
     }
 
     private func confirmDecision(choice: Int, calledPocket: Bool?) {
         let won = picker == .decisionWin
+        let resolvedChoice: Int
+        if choice >= 0 {
+            resolvedChoice = choice
+        } else {
+            let winner = won ? match.side : 1 - match.side
+            resolvedChoice = PoolDoubles.nextBreakSide(match, won: winner) * 2
+        }
         let detail: PairShotDetail? = calledPocket == nil ? nil : PairShotDetail(
             white: .onTable,
             black: .pocketed,
@@ -696,7 +802,7 @@ struct PoolDoublesScoreboardView: View {
             reasons: [],
             calledPocket: calledPocket
         )
-        play(won ? .win : .loss, choice: choice, detail: detail)
+        play(won ? .win : .loss, choice: resolvedChoice, detail: detail)
     }
 
     private func opponentSeat() -> Int {
@@ -711,6 +817,7 @@ struct PoolDoublesScoreboardView: View {
 
     private func play(_ kind: PairKind, choice: Int = -1, balls: [Int] = [], detail: PairShotDetail? = nil) {
         guard !isEnded else { return }
+        clearCelebration()
         var candidate = match
         let before = candidate.shots.count
         PoolDoubles.play(&candidate, kind: kind, choice: choice, balls: balls, detail: detail)
@@ -719,13 +826,36 @@ struct PoolDoublesScoreboardView: View {
         match = candidate
         updateBaton(kind == .correct ? -1 : PairDoublesDerive.batonSeat(candidate))
         panel = .none
-        picker = .none
+        picker = (!candidate.done && PoolDoubles.frontHandicapPending(candidate) > 0) ? .handicap : .none
         decisionCalledPocket = nil
+
+        if !candidate.done, !candidate.lastBackHandicapBalls.isEmpty {
+            let beneficiary = PoolDoubles.beneficiarySide(candidate.rules)
+            if beneficiary >= 0 {
+                let sideName = PairDoublesDerive.displaySideName(candidate, side: beneficiary)
+                let ballList = candidate.lastBackHandicapBalls.map(String.init).joined(separator: ", ")
+                toast(pairTextFormat(
+                    "race_handicap_back_notice",
+                    "%1$@'s last %2$d ball(s) (%3$@) are waived. Remove them and play the 8-ball.",
+                    sideName, candidate.lastBackHandicapBalls.count, ballList
+                ))
+            }
+        }
+
+        let latestShot = candidate.shots.last
+        let winClearance = kind == .win ? latestShot?.clearance : nil
+        let winPoints = winClearance.map { latestShot?.points ?? PoolDoubles.clearancePoints(candidate.rules, clearance: $0) } ?? 1
 
         if candidate.done {
             VibrationManager.shared.vibrateHeavy()
             finish()
+            if let winClearance, let latestShot {
+                showClearanceCelebration(side: latestShot.seat >> 1, kind: winClearance, points: winPoints, deferSummary: true)
+            }
         } else {
+            if let winClearance, let latestShot {
+                showClearanceCelebration(side: latestShot.seat >> 1, kind: winClearance, points: winPoints, deferSummary: false)
+            }
             VibrationManager.shared.vibrateLight()
             persistRecord(finished: false)
             publishSnapshot()
@@ -746,11 +876,7 @@ struct PoolDoublesScoreboardView: View {
     }
 
     private func chooseBreaker(_ seat: Int) {
-        var rules = match.rules
-        if !openingTrialCharged {
-            rules = PairDoublesRecordCalls.prepareNewRules(rules)
-            openingTrialCharged = true
-        }
+        let rules = match.rules
         match = PoolDoubles.start(rules: rules, first: seat)
         panel = .none
         VibrationManager.shared.vibrateMedium()
@@ -783,15 +909,16 @@ struct PoolDoublesScoreboardView: View {
 
     private func startNewMatch() {
         suitRevealShot = nil
+        clearCelebration()
         updateBaton()
         VibrationManager.shared.vibrateMedium()
         let now = Date()
         recordID = ScoreboardRecordIdentity.next(prefix: GameType.eightBall.canonicalScoreboardIdentifier)
         startedAt = now
         finishedAt = nil
-        let rules = PairDoublesRecordCalls.prepareNewRules(match.rules)
-        openingTrialCharged = true
+        let rules = match.rules
         match = PoolDoubles.start(rules: rules, first: 0)
+        flipped = false
         panel = rules.randomTeams ? .teams : .breaker
         seconds = 0
         persistRecord(finished: false)
@@ -802,6 +929,7 @@ struct PoolDoublesScoreboardView: View {
 
     private func undoLast() {
         suitRevealShot = nil
+        clearCelebration()
         guard !match.shots.isEmpty else { return }
         if isEnded {
             reopenResult()
@@ -866,6 +994,7 @@ struct PoolDoublesScoreboardView: View {
 
     private func finish() {
         suitRevealShot = nil
+        clearCelebration()
         updateBaton()
         let now = Date()
         finishedAt = now
@@ -943,7 +1072,7 @@ struct PoolDoublesScoreboardView: View {
     }
 
     private func syncSnapshot() -> LocalScoreboardDisplayState {
-        let startMs = Int64(startedAt.timeIntervalSince1970 * 1_000)
+        let startMs: Int64 = panel == .teams || panel == .breaker ? 0 : Int64(startedAt.timeIntervalSince1970 * 1_000)
         let endMs = finishedAt.map { Int64($0.timeIntervalSince1970 * 1_000) }
         let preference = typographySession.effectivePreference
         return PairDoublesRecordCalls.syncSnapshot(

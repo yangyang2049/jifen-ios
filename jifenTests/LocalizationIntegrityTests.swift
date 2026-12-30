@@ -91,6 +91,40 @@ final class LocalizationIntegrityTests: XCTestCase {
         }
     }
 
+    func testPingpongOpeningAnnouncesServeIntervalWithoutRepeatingServer() throws {
+        let zhHans = try XCTUnwrap(SportsVoiceLanguage.resolve(localization: "zh-Hans", iosMajorVersion: 27))
+        let zhHant = try XCTUnwrap(SportsVoiceLanguage.resolve(localization: "zh-Hant", iosMajorVersion: 27))
+        let en = try XCTUnwrap(SportsVoiceLanguage.resolve(localization: "en", iosMajorVersion: 27))
+        for game in [ScoreCore.GameType.pingpong, .pingpongDoubles] {
+            let name = game == .pingpongDoubles ? "Carol" : "Alice"
+            var payload = VoiceAnnouncementPayload(gameType: game, phase: .opening,
+                leftTeamName: "Alice", rightTeamName: "Bob", leftScore: 0, rightScore: 0,
+                currentSet: 1, serverSide: .left, serverName: name, pointsPerSet: 21)
+            XCTAssertEqual(SportsVoiceSupport.message(payload, language: zhHans, announceServer: true),
+                           "\(name)发球，0比0，每5分换发")
+            XCTAssertEqual(SportsVoiceSupport.message(payload, language: zhHant, announceServer: true),
+                           "\(name)發球，0比0，每5分換發")
+            XCTAssertEqual(SportsVoiceSupport.message(payload, language: en, announceServer: true),
+                           "\(name) to serve, love all, change serve every 5 points")
+            // 关闭发球方播报时，开局只报比分。
+            XCTAssertEqual(SportsVoiceSupport.message(payload, language: zhHans, announceServer: false), "0比0")
+            XCTAssertEqual(SportsVoiceSupport.message(payload, language: en, announceServer: false), "Love all")
+            payload.pointsPerSet = 11
+            XCTAssertEqual(SportsVoiceSupport.message(payload, language: zhHans, announceServer: true),
+                           "\(name)发球，0比0，每2分换发")
+            XCTAssertEqual(SportsVoiceSupport.message(payload, language: en, announceServer: true),
+                           "\(name) to serve, love all, change serve every 2 points")
+            // 非开局比分播报不附加换发规则。
+            payload.phase = .scoreChange
+            payload.pointsPerSet = 21
+            XCTAssertEqual(SportsVoiceSupport.message(payload, language: zhHans, announceServer: true),
+                           "0平. \(name)发球")
+            payload.leftScore = 1
+            XCTAssertEqual(SportsVoiceSupport.message(payload, language: zhHans, announceServer: true),
+                           "1比0. \(name)发球")
+        }
+    }
+
     func testSportsVoiceResourcesAndLanguageMatrix() throws {
         let englishPath = repositoryRoot.appendingPathComponent("jifen/Resources/en.lproj/ScoreVoice.strings")
         let english = try PropertyListSerialization.propertyList(from: Data(contentsOf: englishPath), format: nil) as! [String: String]
@@ -290,6 +324,45 @@ final class LocalizationIntegrityTests: XCTestCase {
                         value, english[key],
                         "\(locale) left \(key) as the English fallback"
                     )
+                }
+            }
+        }
+    }
+
+    /// 九球民间追分「指定球得分」新文案：47 套资源都要存在且非空、占位符与英文一致；
+    /// 简体/繁体必须有本地化译文（其余 44 语种沿用英文 fixed 兜底，尚未翻译）。
+    func testNineBallFolkRewardKeysExistInEveryLocaleWithConsistentFormats() throws {
+        let keys = [
+            "nine_ball_folk_rewards", "nine_ball_folk_enable", "nine_ball_folk_off",
+            "nine_ball_folk_none", "nine_ball_folk_need_ball", "nine_ball_folk_payer",
+            "nine_ball_folk_payer_prev", "nine_ball_folk_payer_all", "nine_ball_folk_opening",
+            "nine_ball_folk_quick_note", "nine_ball_folk_shot_note", "nine_ball_folk_row_title",
+            "nine_ball_folk_auto", "nine_ball_folk_bonus_format", "nine_ball_folk_reward_summary_format",
+            "nine_ball_folk_end", "nine_ball_folk_target", "nine_ball_folk_target_format",
+            "nine_ball_folk_racks_format", "nine_ball_folk_limit_none", "nine_ball_folk_limit_free",
+            "nine_ball_folk_hint", "nine_ball_folk_hint_free", "nine_ball_folk_reached",
+            "nine_ball_folk_rules_balls_format", "nine_ball_folk_rules_allpay", "nine_ball_folk_rules_prevpay",
+            "nine_ball_folk_rules_opening", "nine_ball_folk_rules_no_opening", "nine_ball_folk_rules_end_format",
+            "nine_ball_local_room_limit", "nine_ball_folk_added_format"
+        ]
+        let english = try LocalizationTestSupport.valuesByKey(
+            relativePath: LocalizationTestSupport.localizablePaths["en"]!
+        )
+        for locale in LocalizationTestSupport.promotedLocales {
+            let values = try LocalizationTestSupport.valuesByKey(
+                relativePath: LocalizationTestSupport.localizablePaths[locale]!
+            )
+            for key in keys {
+                let source = try XCTUnwrap(english[key], "en is missing \(key)")
+                let value = try XCTUnwrap(values[key], "\(locale) is missing \(key)")
+                XCTAssertFalse(value.isEmpty, "\(locale) has an empty \(key)")
+                XCTAssertEqual(
+                    LocalizationTestSupport.formatTokens(in: value),
+                    LocalizationTestSupport.formatTokens(in: source),
+                    "\(locale) \(key) format placeholders differ from en"
+                )
+                if locale == "zh-Hans" || locale == "zh-Hant" {
+                    XCTAssertNotEqual(value, source, "\(locale) left \(key) as the English source")
                 }
             }
         }

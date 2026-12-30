@@ -23,6 +23,10 @@ struct PoolDoublesRecordModel {
     var names: [String] { match.rules.names }
 
     func teamName(_ side: Int) -> String {
+        if rules.singles {
+            let pair = PoolDoubles.raceShotNames(rules)
+            return pair.indices.contains(side) ? pair[side] : ""
+        }
         let start = side * 2
         guard names.count >= start + 2 else { return "" }
         return "\(names[start]) / \(names[start + 1])"
@@ -47,11 +51,18 @@ struct PoolDoublesRecordModel {
             while end + 1 < shots.count, shots[end + 1].rack == rack { end += 1 }
             let slice = Array(shots[currentIndex...end])
             var winnerSide: Int?
+            var rackClearance: PairClearance?
+            var rackPoints = 1.0
             for shot in slice where shot.kind == .win || shot.kind == .loss {
                 let side = shot.kind == .loss ? 1 - (shot.seat >> 1) : shot.seat >> 1
                 guard scores.indices.contains(side) else { continue }
+                let gain = PoolDoubles.clearancePoints(rules, clearance: shot.clearance)
                 scores[side] += 1
+                rackPoints = gain
                 winnerSide = side
+                if shot.kind == .win {
+                    rackClearance = shot.clearance
+                }
             }
             let pots = slice.filter { $0.kind == .pot }.count
             let fouls = slice.filter { PoolDoubles.foul(kind: $0.kind) }.count
@@ -59,6 +70,8 @@ struct PoolDoublesRecordModel {
                 number: rack,
                 shots: slice,
                 winnerSide: winnerSide,
+                clearance: rackClearance,
+                points: rackPoints,
                 teamScores: scores,
                 potCount: pots,
                 foulCount: fouls
@@ -73,6 +86,8 @@ struct PoolDoublesRackSummary: Identifiable {
     let number: Int
     let shots: [PairShot]
     let winnerSide: Int?
+    let clearance: PairClearance?
+    let points: Double
     let teamScores: [Int]
     let potCount: Int
     let foulCount: Int
@@ -90,7 +105,7 @@ enum PoolDoublesRecordText {
         let shooterSide = shot.seat >> 1
         let base = baseLabel(shot: shot, rules: rules)
         switch shot.kind {
-        case .pot:
+        case .pot, .handicap:
             if let balls = shot.balls, !balls.isEmpty {
                 let joined = balls.map { String($0) }.joined(separator: ", ")
                 return "\(shooterText(shot, rules)) · \(base) \(joined)"
@@ -98,6 +113,8 @@ enum PoolDoublesRecordText {
             return "\(shooterText(shot, rules)) · \(base)"
         case .correct:
             return base
+        case .remaining:
+            return "\(PairDoublesDerive.teamName(shooterSide)) · \(base)"
         default:
             _ = shooterSide
             return "\(shooterText(shot, rules)) · \(base)"
@@ -126,12 +143,23 @@ enum PoolDoublesRecordText {
             if shot.choice == shot.seat { return l("pair_repeat", "原开球人重开并警告") }
             let name = rules.names.indices.contains(shot.choice) ? rules.names[shot.choice] : ""
             return pairTextFormat("pair_retry", "对方重开 · %1$@", name)
-        case .win: return l("pair_black_rack_win", "本局获胜")
+        case .win:
+            if let clearance = shot.clearance {
+                let name = PairDoublesDerive.clearanceName(clearance)
+                let pts = shot.points ?? PoolDoubles.clearancePoints(rules, clearance: clearance)
+                if PoolDoubles.showsRewardPoints(rules), pts != 1 {
+                    return pairTextFormat("pair_clearance_shot_mul_label", "8-ball · %1$@ +%2$@", name, PoolDoubles.pointText(pts))
+                }
+                return pairTextFormat("pair_clearance_shot_label", "8-ball · %1$@", name)
+            }
+            return l("pair_black_rack_win", "本局获胜")
         case .loss: return l("pair_loss", "本局判负")
         case .correct:
             let action = l("pair_correct", "更正持杆人")
             return rules.names.indices.contains(shot.choice) ? action + " → " + rules.names[shot.choice] : action
         case .blackMiss: return l("pair_h_black_miss", "黑八未进")
+        case .handicap: return l("race_handicap_log", "Handicap removed")
+        case .remaining: return pairTextFormat("pair_remaining_count", "%d left", shot.choice)
         }
     }
 
@@ -226,14 +254,14 @@ struct PoolDoublesRecordTimelineSection: View {
                 }
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)
-                .padding(.vertical, 8)
+                .padding(.vertical, Theme.sm)
                 ForEach(rack.shots.indices, id: \.self) { index in
                     Divider()
                     PairHistoryRow(rules: model.rules, shot: rack.shots[index], live: false)
                 }
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Theme.Inset.field)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
@@ -243,16 +271,39 @@ struct PoolDoublesRecordTimelineSection: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
             if let winner = rack.winnerSide {
-                Text(pairTextFormat("rotation_wins", "%1$@ wins", model.teamName(winner)))
-                    .foregroundStyle(winner == 0 ? Color(hex: "C62D32") : Color(hex: "077BEB"))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 6) {
+                    Text(pairTextFormat("rotation_wins", "%1$@ wins", model.teamName(winner)))
+                        .foregroundStyle(PairDoublesPalette.team(winner))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if let clearance = rack.clearance {
+                        let name = PairDoublesDerive.clearanceName(clearance)
+                        let tag = PoolDoubles.showsRewardPoints(model.rules)
+                            ? pairTextFormat("pair_clearance_tag_mul", "%1$@ %2$@ pts", name, PoolDoubles.pointText(rack.points))
+                            : name
+                        Text(tag)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(clearance == .breakRun ? PairDoublesPalette.breakText : PairDoublesPalette.clearanceText)
+                            .padding(.horizontal, Theme.Inset.chip)
+                            .padding(.vertical, Theme.Inset.tight)
+                            .background(
+                                (clearance == .breakRun ? PairDoublesPalette.breakFill : PairDoublesPalette.green).opacity(0.16),
+                                in: Capsule()
+                            )
+                            .lineLimit(1)
+                            .accessibilityIdentifier("pair_rack_clearance_\(rack.number)")
+                    } else if PoolDoubles.showsRewardPoints(model.rules) {
+                        Text(pairTextFormat("pair_clearance_points", "+%@ pts", PoolDoubles.pointText(rack.points)))
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Text(pairText("nrec_unfinished", "Unfinished"))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Text(pairTextFormat("pool_detail_nshots", "%1$d shots", rack.shots.filter { $0.kind != .correct }.count))
+            Text(pairTextFormat("pool_detail_nshots", "%1$d shots", rack.shots.filter { $0.kind != .correct && $0.kind != .remaining && $0.kind != .handicap }.count))
         }
         .font(.system(size: 13))
         .foregroundStyle(Theme.textSecondary)

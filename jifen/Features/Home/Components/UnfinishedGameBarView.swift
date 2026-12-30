@@ -13,6 +13,12 @@ struct UnfinishedGameSummary: Sendable {
     let source: Source
     let gameType: GameType
     let exactScoreCoreGameType: ScoreCore.GameType
+    struct RankPanel: Sendable {
+        let name: String
+        let rank: String
+    }
+
+    private(set) var rankPanels: [RankPanel] = []
     let scoreText: String
     let matchTitle: String
     let linkStatusText: String?
@@ -53,6 +59,27 @@ struct UnfinishedGameSummary: Sendable {
               ) else { return nil }
         lastProgressAt = Self.effectiveProgressAt(envelope: envelope)
         if envelope.payloadKind == .manualState {
+            if appGameType == .guandan || appGameType == .shengji,
+               let draft = try? JSONDecoder().decode(ManualScoreboardResumeState.self, from: envelope.payload),
+               draft.gameType == appGameType, let data = draft.stateSnapshot {
+                // A series summary may contain match wins instead of the two current card ranks.
+                if appGameType == .guandan {
+                    let decoder = JSONDecoder()
+                    if let state = (try? decoder.decode(GuandanResumeState.self, from: data))?.state
+                        ?? (try? decoder.decode(GuandanMatchState.self, from: data)) {
+                        rankPanels = [
+                            RankPanel(name: state.redTeam.name, rank: state.displayRank(for: .red)),
+                            RankPanel(name: state.blueTeam.name, rank: state.displayRank(for: .blue))
+                        ]
+                    }
+                } else if let state = ReducerScoreboardRecordPersistence.decodeSnapshot(data, as: ShengjiTierState.self)?.state {
+                    let panels = [
+                        RankPanel(name: draft.team1Name, rank: shengjiRankLabel(state.leftIndex)),
+                        RankPanel(name: draft.team2Name, rank: shengjiRankLabel(state.rightIndex))
+                    ]
+                    rankPanels = state.sidesSwapped ? Array(panels.reversed()) : panels
+                }
+            }
             scoreText = envelope.scoreSummary
             return
         }
@@ -364,6 +391,7 @@ struct UnfinishedGameSummary: Sendable {
             result.nineBallThirdFoul = state.config.thirdFoul
             result.nineBallBreakRule = state.config.breakRule.rawValue
             result.nineBallTotalRacks = state.config.totalRacks
+            result.nineBallFolkRules = state.config.folkRules
             result.nineBallRuleVersion = state.ruleVersion
             result.nineBallBreakerPlayer = state.breakerPlayer
         case .snooker(let state):

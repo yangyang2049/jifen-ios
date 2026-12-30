@@ -124,12 +124,6 @@ struct WatchLayout {
     static var snookerBallButtonSize: CGFloat {
         snookerBallButtonSize(for: cachedScreenWidth)
     }
-    /// 射箭菜单 overlay 内边距
-    static var archeryMenuPadding: CGFloat { isCompactScreen ? 8 : 12 }
-    /// 射箭菜单按钮高度
-    static var archeryMenuButtonHeight: CGFloat { isCompactScreen ? 44 : 52 }
-    /// 射箭菜单图标字号
-    static var archeryMenuIconSize: CGFloat { isCompactScreen ? 18 : 22 }
     /// 记录列表行左右内边距（含 44mm 窄屏时缩小，避免第一行被截断）
     static var recordRowHorizontalPadding: CGFloat {
         recordRowHorizontalPadding(for: cachedScreenWidth)
@@ -221,7 +215,6 @@ struct WatchTheme {
     static let timerAccent = Color(hex: 0x39FF14)
     static let resumeBar = Color(hex: 0x124A1E)
     static let successGreen = Color(hex: 0x4CAF50)
-    static let warningOrange = Color(hex: 0xFF7043)
     static let dangerRed = Color(hex: 0xFF3B30)
     /// 计分板红/蓝双方主色。此前在 7 个计分板里硬编码 32 处，
     /// 改配色需逐处修改；此处统一为唯一定义。
@@ -371,13 +364,8 @@ struct WatchDialogHeader<Accessory: View>: View {
 }
 
 struct WatchMetrics {
-    static let pagePadding = EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16)
-    static let navBarHeight: CGFloat = 32
-    static let indicatorSpacing: CGFloat = 5
-    static let activeIndicator: CGFloat = 6
-    static let inactiveIndicator: CGFloat = 4
-    static let cardRadius: CGFloat = 12
-    static let pillRadius: CGFloat = 30
+    static let pillRadius: CGFloat = 14
+    static let nestedRowRadius: CGFloat = 12
     static let pillHeight: CGFloat = 52
 }
 
@@ -385,7 +373,6 @@ struct WatchAnimations {
     static let coinFlip: Double = 2.0
     static let delayStart: Double = 0.2
     static let fingerFeedback: Double = 0.18
-    static let swapChipFade: Double = 0.22
 }
 
 struct WatchTiming {

@@ -8,7 +8,8 @@ import ScoreCore
 /// validation or the resulting `SportsSetupResult`.
 struct SportsSetupDraft: Equatable {
     static let badmintonClassicSetPresets = [1, 3, 5]
-    static let pingpongPointPresets = [7, 9, 11, 15]
+    static let eightBallRacePresets = [1, 3, 5, 7, 9]
+    static let pingpongPointPresets = [7, 9, 11, 15, 21]
     static let tennisGamesPerSetPresets = [4, 6]
     static let tennisTieBreakPresets = [7, 10]
 
@@ -28,6 +29,60 @@ struct SportsSetupDraft: Equatable {
 
     var autoChangeSides = true
     var isSingles = true
+    var snookerInitialReds = 15
+    var snookerByShot = false
+    var snookerRandomTeams = false
+    var snookerWinnerBreaks = false
+    var snookerLeftSecond = false
+    var snookerRightSecond = false
+
+    var snookerNames: [String] {
+        let raw = [team1Player1Name, team1Player2Name, team2Player1Name, team2Player2Name]
+        return raw.enumerated().map { index, value in
+            let name = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            return name.isEmpty ? snookerDefaultName(at: index) : name
+        }
+    }
+
+    func snookerDefaultName(at index: Int) -> String {
+        snookerRandomTeams ? Self.numberedPairPlayer(at: index) : DefaultParticipantNames.doublesMembers[index]
+    }
+
+    mutating func clearUnassignedSnookerNames() {
+        let defaults = DefaultParticipantNames.doublesMembers
+        if team1Player1Name == defaults[0], participantSelections["side:0:player:0"] == nil { team1Player1Name = "" }
+        if team1Player2Name == defaults[1], participantSelections["side:0:player:1"] == nil { team1Player2Name = "" }
+        if team2Player1Name == defaults[2], participantSelections["side:1:player:0"] == nil { team2Player1Name = "" }
+        if team2Player2Name == defaults[3], participantSelections["side:1:player:1"] == nil { team2Player2Name = "" }
+    }
+
+    var snookerOpeningSeat: Int {
+        servingSide == .left ? (snookerLeftSecond ? 1 : 0) : (snookerRightSecond ? 3 : 2)
+    }
+
+    mutating func selectSnookerBreaker(seat: Int) {
+        guard (0..<4).contains(seat) else { return }
+        servingSide = seat < 2 ? .left : .right
+        if servingSide == .left { snookerLeftSecond = seat == 1 }
+        else { snookerRightSecond = seat == 3 }
+    }
+
+    mutating func applySnookerTeams(red: [Int], blue: [Int]) {
+        let order = red + blue
+        guard red.count == 2, blue.count == 2, order.sorted() == [0, 1, 2, 3] else { return }
+        let names = snookerNames
+        snookerRandomTeams = false
+        servingSide = .left
+        snookerLeftSecond = false
+        snookerRightSecond = false
+        let keys = ["side:0:player:0", "side:0:player:1", "side:1:player:0", "side:1:player:1"]
+        let selections = participantSelections
+        for seat in order.indices { participantSelections[keys[seat]] = selections[keys[order[seat]]] }
+        team1Player1Name = names[order[0]]
+        team1Player2Name = names[order[1]]
+        team2Player1Name = names[order[2]]
+        team2Player2Name = names[order[3]]
+    }
     var basketballRuleSet = "fiba"
     var basketballPeriodMinutes = 10
     var basketballOvertimeMinutes = 5
@@ -52,6 +107,42 @@ struct SportsSetupDraft: Equatable {
     var pickleballUseRallyScoring = false
     var foosballWinByTwo = false
     var foosballScoreCap: Int?
+    enum HandicapChoice: String, CaseIterable {
+        case none, racks, balls, both
+
+        var includesRacks: Bool { self == .racks || self == .both }
+        var includesBalls: Bool { self == .balls || self == .both }
+    }
+
+    // Keep the rack direction in the draft while a single rack is selected.
+    // The result builder always omits rack credit for that target.
+    var handicapChoice: HandicapChoice {
+        let racks = selectedMaxSets > 1 && eightBallHandicapMode != "none"
+        let balls = eightBallBallHandicapBeneficiary != "none"
+        if racks { return balls ? .both : .racks }
+        return balls ? .balls : .none
+    }
+
+    mutating func selectHandicap(_ choice: HandicapChoice) {
+        guard selectedMaxSets > 1 || !choice.includesRacks else { return }
+        let direction = eightBallHandicapMode != "none" && selectedMaxSets > 1
+            ? eightBallHandicapMode
+            : (eightBallBallHandicapBeneficiary == "none" ? "team2" : eightBallBallHandicapBeneficiary)
+        if selectedMaxSets > 1 {
+            if !choice.includesRacks {
+                eightBallHandicapMode = "none"
+            } else if eightBallHandicapMode == "none" {
+                eightBallHandicapMode = direction
+                eightBallHandicapRacks = min(max(1, eightBallHandicapRacks), selectedMaxSets - 1)
+            }
+        }
+        if !choice.includesBalls {
+            eightBallBallHandicapBeneficiary = "none"
+        } else if eightBallBallHandicapBeneficiary == "none" {
+            eightBallBallHandicapBeneficiary = direction
+        }
+    }
+
     var eightBallHandicapMode = "none"
     var eightBallHandicapRacks = 0
     // 黑八双人抢局「让球」表单状态（独立于让局）。beneficiary: none/team1/team2；method: front/back/front_back。
@@ -71,8 +162,32 @@ struct SportsSetupDraft: Equatable {
     var pairByVisit = false
     var pairWinnerBreak = false
     var pairCallBlack = true
+    static let defaultPairNormalWinPoints = 1.0
+    static let defaultPairBreakRunPoints = 3.0
+    static let defaultPairTableRunPoints = 2.0
+
+    var pairClearanceBonusEnabled = false
+    var pairBreakRunMultiplier = defaultPairBreakRunPoints
+    var pairTableRunMultiplier = defaultPairTableRunPoints
+    var pairNormalWinPoints = defaultPairNormalWinPoints
+
+    private mutating func resetRewards() {
+        pairClearanceBonusEnabled = false
+        pairNormalWinPoints = Self.defaultPairNormalWinPoints
+        pairBreakRunMultiplier = Self.defaultPairBreakRunPoints
+        pairTableRunMultiplier = Self.defaultPairTableRunPoints
+    }
+
+    private mutating func restoreRewards(_ pair: PairRules) {
+        pairClearanceBonusEnabled = PoolDoubles.hasClearanceBonus(pair)
+        let configured = pairClearanceBonusEnabled || pair.normalWinPoints != nil
+        pairNormalWinPoints = PoolDoubles.rewardValue(pair.normalWinPoints)
+        pairBreakRunMultiplier = configured ? PoolDoubles.rewardValue(pair.breakRunMultiplier) : Self.defaultPairBreakRunPoints
+        pairTableRunMultiplier = configured ? PoolDoubles.rewardValue(pair.tableRunMultiplier) : Self.defaultPairTableRunPoints
+    }
     var pairRandomTeams = false
-    var pairTrackBalls = false
+    var pairTrackBalls = true
+    var raceTrackBalls = true
     var billiardsRotationWinnerStays = true
     var billiardsRotationEntrantBreaks = true
     var threeEightFive = true
@@ -85,6 +200,8 @@ struct SportsSetupDraft: Equatable {
     var threeEightRunOutPoints = 5
     var threeEightNextRunOutPoints = 3
     var threeEightWinnerBreaks = true
+    var rabbitConfig = PoolRabbit.defaultConfig()
+    var rabbitNames: [String] = ["", "", "", "", ""]
 
     var team1Player1Name = ""
     var team1Player2Name = ""
@@ -169,7 +286,7 @@ extension SportsSetupDraft {
             team2Player1Name = setup?.team2Player1Name ?? team2Player1Name
             team2Player2Name = setup?.team2Player2Name ?? team2Player2Name
         }
-        if gameType == .shuttlecock, competitionFormat == .team {
+        if (gameType == .shuttlecock && competitionFormat == .team) || gameType == .archery {
             let defaults = DefaultParticipantNames.shuttlecockTeamMembers
             team1Player1Name = setup?.team1Player1Name ?? defaults[0]
             team1Player2Name = setup?.team1Player2Name ?? defaults[1]
@@ -234,6 +351,14 @@ extension SportsSetupDraft {
         padelDeuceMode = setup?.padelDeuceMode ?? .starPoint
         let defaultFootballLength = gameType == .football5v5 ? 20 * 60 : 45 * 60
         footballHalfLengthSeconds = min(90 * 60, max(60, setup?.footballHalfLengthSeconds ?? defaultFootballLength))
+        if gameType == .snooker {
+            snookerInitialReds = SnookerState.normalizedInitialReds(setup?.snookerInitialReds)
+            snookerByShot = setup?.snookerByShot ?? false
+            snookerRandomTeams = setup?.snookerRandomTeams == true
+            snookerWinnerBreaks = setup?.snookerWinnerBreaks ?? false
+            snookerLeftSecond = setup?.snookerLeftSecond ?? false
+            snookerRightSecond = setup?.snookerRightSecond ?? false
+        }
         matchTitle = ScoreboardMatchTitlePolicy.limitInput(setup?.matchTitle ?? "")
         matchTitleEnabled = ScoreboardMatchTitlePolicy.sanitize(setup?.matchTitle) != nil
         // 目标分 1–99：恢复时保留任意整数，只有快捷档位才清空自定义文本。
@@ -255,10 +380,22 @@ extension SportsSetupDraft {
             eightBallBallHandicapPicker = ball.picker?.rawValue ?? "beneficiary"
         }
         if gameType == .eightBall {
+            resetRewards()
             namesBeforePair = []
-            pairTrackBalls = PairDoublesShotAccess.defaultTracking
-            let mode = setup?.billiardsMode ?? "race"
-            billiardsMode = ["race", "rotation", "three", "doubles"].contains(mode) ? mode : "race"
+            pairTrackBalls = preferences.eightBallPairTrackBalls
+            raceTrackBalls = setup?.billiardsMode == "race"
+                ? (setup?.poolDoubles?.singles == true)
+                : preferences.eightBallRaceTrackBalls
+            let mode = setup?.billiardsMode ?? (setup?.rabbitConfig != nil ? "rabbit" : "race")
+            billiardsMode = ["race", "rotation", "three", "doubles", "rabbit"].contains(mode) ? mode : "race"
+            if let savedRabbit = setup?.rabbitConfig {
+                rabbitConfig = savedRabbit
+            }
+            if let savedRabbitNames = setup?.rabbitPlayerNames {
+                for i in 0..<min(5, savedRabbitNames.count) {
+                    rabbitNames[i] = savedRabbitNames[i]
+                }
+            }
             if billiardsMode == "doubles" {
                 let pair = setup?.poolDoublesRules
                 let names = pair?.names.count == 4 ? pair!.names : DefaultParticipantNames.doublesMembers
@@ -272,15 +409,35 @@ extension SportsSetupDraft {
                     pairByVisit = pair.byVisit
                     pairWinnerBreak = pair.winnerBreak
                     pairCallBlack = pair.callBlack == true
+                    restoreRewards(pair)
                     pairRandomTeams = pair.randomTeams == true
                     pairTrackBalls = pair.trackBalls == true
                     selectedMaxSets = pair.target
-                    customMaxSetsText = [1, 3, 5, 7, 9].contains(pair.target) ? "" : String(pair.target)
+                    customMaxSetsText = Self.eightBallRacePresets.contains(pair.target) ? "" : String(pair.target)
                     eightBallHandicapMode = pair.receiving == 0 ? "team1" : (pair.receiving == 1 ? "team2" : "none")
                     eightBallHandicapRacks = pair.bonus
                 }
                 // 双打不适用让球，清空隐藏值避免串场。
                 eightBallBallHandicapBeneficiary = "none"
+            } else if billiardsMode == "race" {
+                if let pair = setup?.poolDoubles, pair.singles {
+                    let pairNames = PoolDoubles.raceShotNames(pair)
+                    team1Name = pairNames[0]
+                    team2Name = pairNames[1]
+                    raceTrackBalls = pair.trackBalls
+                    pairCallBlack = pair.callBlack == true
+                    restoreRewards(pair)
+                    selectedMaxSets = pair.target
+                    customMaxSetsText = Self.eightBallRacePresets.contains(pair.target) ? "" : String(pair.target)
+                    eightBallHandicapMode = pair.receiving == 0 ? "team1" : (pair.receiving == 1 ? "team2" : "none")
+                    eightBallHandicapRacks = pair.bonus
+                    if let ball = pair.ballHandicap {
+                        eightBallBallHandicapBeneficiary = ball.beneficiary.rawValue
+                        eightBallBallHandicapMethod = ball.method.rawValue
+                        eightBallBallHandicapCount = ball.count
+                        eightBallBallHandicapPicker = ball.picker?.rawValue ?? "beneficiary"
+                    }
+                }
             } else if billiardsMode != "race" {
                 // 三人车轮战/三人黑八不适用让球。
                 eightBallBallHandicapBeneficiary = "none"
@@ -357,7 +514,7 @@ extension SportsSetupDraft {
     /// 切换黑八玩法模式：进入车轮战/三人特色时把未修改的抢局默认名换成三人默认名，
     /// 回到抢局时把未修改的三人默认名换回两人默认名；用户已填姓名始终保留。
     mutating func setBilliardsMode(_ mode: String) {
-        let normalized = ["race", "rotation", "three", "doubles"].contains(mode) ? mode : "race"
+        let normalized = ["race", "rotation", "three", "doubles", "rabbit"].contains(mode) ? mode : "race"
         guard normalized != billiardsMode else { return }
         let previous = billiardsMode
         if normalized == "doubles" {
@@ -370,6 +527,9 @@ extension SportsSetupDraft {
             team3Name = names[2]
         }
         billiardsMode = normalized
+        if normalized == "rabbit" {
+            return
+        }
         if normalized == "race" {
             let resolved = Self.resolvedRaceNames([team1Name, team2Name])
             team1Name = resolved[0]
@@ -413,8 +573,25 @@ extension SportsSetupDraft {
         }
     }
 
+    mutating func setRabbitPlayerCount(_ count: Int) {
+        rabbitConfig.playerCount = PoolRabbit.normalizePlayerCount(count)
+    }
+
+    func rabbitName(at index: Int) -> String {
+        rabbitNames.indices.contains(index) ? rabbitNames[index] : ""
+    }
+
+    mutating func setRabbitName(_ value: String, at index: Int) {
+        guard rabbitNames.indices.contains(index) else { return }
+        rabbitNames[index] = value
+    }
+
     func pairDefaultName(at index: Int) -> String {
         guard pairRandomTeams else { return DefaultParticipantNames.doublesMembers[index] }
+        return Self.numberedPairPlayer(at: index)
+    }
+
+    private static func numberedPairPlayer(at index: Int) -> String {
         // Team order is red A, red B, blue A, blue B. The form uses row-major numbers.
         return threePoolLocalizedFormat("pair_player_no", "选手 %1$d", arguments: [index % 2 * 2 + index / 2 + 1])
     }
@@ -568,7 +745,7 @@ extension SportsSetupDraft {
         switch gameType {
         case .eightBall:
             // 「抢局」档位：数字即先赢几局（引擎 targetPoints 语义）；2V2 双打对齐鸿蒙 1/3/5/7/9。
-            return billiardsMode == "doubles" ? [1, 3, 5, 7, 9] : [3, 5, 7, 13]
+            return Self.eightBallRacePresets
         case .billiards:
             return [1, 3, 5, 7, 9, 11]
         case .snooker:
@@ -625,7 +802,7 @@ extension SportsSetupDraft {
     }
 
     func makeResult(gameType: GameType, usesDoublesPlayerInputs: Bool, voiceSupported: Bool = SportsVoiceSupport.isSupported) -> SportsSetupResult {
-        let usesTeamPlayerInputs = gameType == .shuttlecock && competitionFormat == .team
+        let usesTeamPlayerInputs = (gameType == .shuttlecock || gameType == .archery) && competitionFormat == .team
         let usesNamedPlayerInputs = usesDoublesPlayerInputs || usesTeamPlayerInputs
         let resolvedTeam1Name = usesTeamPlayerInputs
             ? buildCompetitionTeamName([team1Player1Name, team1Player2Name, team1Player3Name])
@@ -821,11 +998,42 @@ extension SportsSetupDraft {
             result.servingSide = servingSide.rawValue
             result.showMatchTime = showMatchTime
         case .snooker:
+            result.isSingles = !usesDoublesPlayerInputs
+            result.snookerInitialReds = snookerInitialReds == 15 ? nil : snookerInitialReds
+            if usesDoublesPlayerInputs {
+                let names = snookerNames
+                result.team1Player1Name = names[0]
+                result.team1Player2Name = names[1]
+                result.team2Player1Name = names[2]
+                result.team2Player2Name = names[3]
+                result.team1Name = names.prefix(2).joined(separator: " / ")
+                result.team2Name = names.suffix(2).joined(separator: " / ")
+                result.snookerByShot = snookerByShot
+                result.snookerRandomTeams = snookerRandomTeams ? true : nil
+                result.snookerWinnerBreaks = resolvedMaxSets > 1 && snookerWinnerBreaks
+                result.snookerLeftSecond = snookerLeftSecond
+                result.snookerRightSecond = snookerRightSecond
+            }
             result.maxSets = resolvedMaxSets
             result.servingSide = servingSide.rawValue
             result.matchTitle = matchTitleEnabled ? ScoreboardMatchTitlePolicy.sanitize(matchTitle) : nil
         case .eightBall:
-            if billiardsMode == "doubles" {
+            if billiardsMode == "rabbit" {
+                let count = PoolRabbit.normalizePlayerCount(rabbitConfig.playerCount)
+                var normalizedConfig = rabbitConfig
+                normalizedConfig.playerCount = count
+                let names = PoolRabbitRecordSupport.resolveNames(Array(rabbitNames.prefix(count)), count: count)
+                result.billiardsMode = "rabbit"
+                result.rabbitConfig = normalizedConfig
+                result.rabbitPlayerNames = names
+                result.playerCount = count
+                result.playerNames = names
+                result.team1Name = names[0]
+                result.team2Name = names[1]
+                result.team3Name = count > 2 ? names[2] : nil
+                result.eightBallBallHandicap = nil
+                result.poolDoubles = nil
+            } else if billiardsMode == "doubles" {
                 let target = SetupInputCorrection.billiardsTarget(
                     selectedMaxSets > 0 ? String(selectedMaxSets) : nil,
                     fallback: Self.defaultMaxSets(for: .eightBall) ?? 5
@@ -856,7 +1064,9 @@ extension SportsSetupDraft {
                     winnerBreak: pairWinnerBreak,
                     randomTeams: pairRandomTeams,
                     trackBalls: pairTrackBalls,
-                    callBlack: pairCallBlack
+                    callBlack: pairCallBlack,
+                    breakRunMultiplier: pairBreakRunMultiplier,
+                    tableRunMultiplier: pairTableRunMultiplier
                 )
             } else if billiardsMode == "rotation" || billiardsMode == "three" {
                 result.billiardsMode = billiardsMode
@@ -898,17 +1108,40 @@ extension SportsSetupDraft {
                 let handicap = (!beneficiaryValid || target <= 1)
                     ? 0
                     : min(max(eightBallHandicapRacks, 1), target - 1)
+                let beneficiary = handicap > 0 ? eightBallHandicapMode : "none"
                 result.eightBallHandicapRacks = handicap
-                result.eightBallHandicapBeneficiary = handicap > 0 ? eightBallHandicapMode : "none"
+                result.eightBallHandicapBeneficiary = beneficiary
                 // 让球：独立于让局，仅本机普通黑八抢局；归一化非法/缺失即按关闭处理。
-                result.eightBallBallHandicap = EightBallBallHandicapNormalizer.normalize(
+                let normalizedBallHandicap = EightBallBallHandicapNormalizer.normalize(
                     beneficiaryRaw: eightBallBallHandicapBeneficiary,
                     methodRaw: eightBallBallHandicapMethod,
                     count: eightBallBallHandicapCount,
                     pickerRaw: eightBallBallHandicapPicker
                 )
+                result.eightBallBallHandicap = normalizedBallHandicap
+                if raceTrackBalls {
+                    let defaults = DefaultParticipantNames.resolve(for: .eightBall)
+                    let redName = result.team1Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? defaults.left : result.team1Name
+                    let blueName = result.team2Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? defaults.right : result.team2Name
+                    result.billiardsMode = "race"
+                    result.poolDoubles = PoolDoubles.raceShotRules(
+                        red: redName,
+                        blue: blueName,
+                        target: target,
+                        callBlack: pairCallBlack,
+                        bonus: handicap,
+                        beneficiary: beneficiary,
+                        ballHandicap: normalizedBallHandicap,
+                        breakRunMultiplier: pairBreakRunMultiplier,
+                        tableRunMultiplier: pairTableRunMultiplier
+                    )
+                }
             }
         case .archery:
+            result.competitionFormat = competitionFormat
+            result.isSingles = competitionFormat == .singles
             result.servingSide = servingSide.rawValue
         default:
             break
@@ -922,6 +1155,10 @@ extension SportsSetupDraft {
 
         let identity = validParticipantSelections(gameType: gameType)
         result.participantSelections = identity.isEmpty ? nil : identity
+        if gameType == .eightBall, result.poolDoubles != nil {
+            result.poolDoubles?.normalWinPoints = pairNormalWinPoints
+            result.poolDoubles?.clearanceBonusEnabled = pairClearanceBonusEnabled
+        }
         return result
     }
 
@@ -948,7 +1185,7 @@ extension SportsSetupDraft {
         case .badminton, .shuttlecock, .pickleball, .boxing, .foosball, .tennis, .padel: return 3
         case .squash: return 5
         case .snooker: return 1
-        // 抢 5：落在 [3, 5, 7, 13] 档位内，与手表端默认一致。
+        // 抢 5：与手表端默认一致。
         case .eightBall: return 5
         default: return nil
         }
@@ -1015,5 +1252,20 @@ nonisolated enum SetupInputCorrection {
     /// 拳击回合数：1...99（非预设时使用）。
     static func boxingRounds(_ raw: String?, fallback: Int) -> Int {
         numberInRange(raw, 1...99, fallback: fallback)
+    }
+}
+
+extension SportsSetupResult {
+    var archeryPlayers: [String]? {
+        let names: [String?]
+        switch competitionFormat {
+        case .mixedDoubles:
+            names = [team1Player1Name, team1Player2Name, team2Player1Name, team2Player2Name]
+        case .team:
+            names = [team1Player1Name, team1Player2Name, team1Player3Name,
+                     team2Player1Name, team2Player2Name, team2Player3Name]
+        default: return nil
+        }
+        return names.map { $0 ?? "" }
     }
 }

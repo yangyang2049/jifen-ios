@@ -76,6 +76,8 @@ public struct VoiceAnnouncementPayload: Equatable, Sendable {
     public var secondServer: Bool
     public var starPointReturnedAdvantages: Int
     public var maxSets: Int?
+    /// 乒乓球：每局分值（如 11、21），用于开局播报换发规则。
+    public var pointsPerSet: Int?
     /// The reducer normalizes a lost advantage back to 3:3. Preserve that
     /// transition for calls such as French "égalité" and soft-tennis "deuce again".
     public var returnedToDeuce: Bool
@@ -113,6 +115,7 @@ public struct VoiceAnnouncementPayload: Equatable, Sendable {
         secondServer: Bool = false,
         starPointReturnedAdvantages: Int = 0,
         maxSets: Int? = nil,
+        pointsPerSet: Int? = nil,
         returnedToDeuce: Bool = false
     ) {
         self.gameType = gameType
@@ -147,6 +150,7 @@ public struct VoiceAnnouncementPayload: Equatable, Sendable {
         self.secondServer = secondServer
         self.starPointReturnedAdvantages = starPointReturnedAdvantages
         self.maxSets = maxSets
+        self.pointsPerSet = pointsPerSet
         self.returnedToDeuce = returnedToDeuce
     }
 }
@@ -577,7 +581,8 @@ public enum RallyVoiceAnnouncementMapper {
             setScores: setScores,
             serverNumber: serverNumber,
             secondServer: secondServer,
-            maxSets: state.rules.maxSets
+            maxSets: state.rules.maxSets,
+            pointsPerSet: VoiceAnnouncementSupport.isPingpong(gameType) ? state.rules.target(for: state.currentSet) : nil
         )
     }
 

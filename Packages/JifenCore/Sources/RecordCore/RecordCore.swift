@@ -123,6 +123,7 @@ public struct DetailedScoreAction: Codable, Equatable, Identifiable, Sendable {
     /// Seconds elapsed on the football match clock inside `footballPeriod`.
     /// Mirrors Android's `ScoreAction.footballElapsedSeconds`.
     public let footballElapsedSeconds: Int?
+    public let footballEvent: FootballEvent?
 
     public init(
         id: UUID = UUID(),
@@ -148,7 +149,8 @@ public struct DetailedScoreAction: Codable, Equatable, Identifiable, Sendable {
         operationPayload: String? = nil,
         summary: String? = nil,
         footballPeriod: Int? = nil,
-        footballElapsedSeconds: Int? = nil
+        footballElapsedSeconds: Int? = nil,
+        footballEvent: FootballEvent? = nil
     ) {
         self.id = id
         self.type = type
@@ -174,6 +176,7 @@ public struct DetailedScoreAction: Codable, Equatable, Identifiable, Sendable {
         self.summary = summary
         self.footballPeriod = footballPeriod
         self.footballElapsedSeconds = footballElapsedSeconds
+        self.footballEvent = footballEvent
     }
 }
 

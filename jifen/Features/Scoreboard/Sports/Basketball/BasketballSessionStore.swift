@@ -99,10 +99,11 @@ final class BasketballSessionStore {
             initial.shotTimeSeconds = 4
         }
         #endif
+        let gameType: ScoreCore.GameType = gameMode == .threeXThree ? .threeBasketball : .basketball
         let session = ScoreSession<BasketballMatchState, BasketballMatchEvent>(
-            gameType: gameMode == .threeXThree ? .threeBasketball : .basketball,
+            gameType: gameType,
             ruleFamily: .s2,
-            reducerType: ScoreboardKernelRegistry.descriptor(for: gameMode == .threeXThree ? .threeBasketball : .basketball).reducerType,
+            reducerType: ScoreboardKernelRegistry.descriptor(for: gameType).reducerType,
             state: initial,
             participants: [
                 .init(id: TeamID.team0.rawValue, name: initial.leftName, role: "team"),
@@ -710,7 +711,7 @@ final class BasketballSessionStore {
     ) throws -> ScoreboardRecord? {
         let state = session.state
         guard session.status == .finished, state.finished else { return nil }
-        let appGameType: GameType = state.gameMode == .threeXThree ? .threeBasketball : .basketball
+        let appGameType: GameType = state.gameMode.appGameType
         let snapshot = try JSONEncoder().encode(session)
         let finishEvent = session.events.last { event in
             guard case .stateChanged(_, _, let before, let after) = event else { return false }

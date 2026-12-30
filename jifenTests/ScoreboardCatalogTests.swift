@@ -149,7 +149,7 @@ final class ScoreboardCatalogTests: XCTestCase {
             .pingpong, .badminton, .shuttlecock, .squash, .tennis, .softTennis, .padel,
             .checkers, .boxing, .billiards, .snooker, .eightBall, .nineBall,
             .pickleball, .archery, .basketballTraining, .footballShootingTraining, .doudizhu, .uno, .foosball,
-            .multiScoreboard, .stopwatch, .go, .xiangqi, .chess, .douniu
+            .multiScoreboard, .stopwatch, .go, .xiangqi, .chess, .douniu, .mahjong
         ]
         let teamGames: Set<jifen.GameType> = [
             .basketball, .threeBasketball, .football, .football5v5,
@@ -787,7 +787,7 @@ final class ScoreboardCatalogTests: XCTestCase {
         )
         XCTAssertEqual(
             GameCatalog.scoreTabItems(in: .otherSports, localization: "en").map(\.gameType),
-            [.archery, .boxing, .foosball]
+            [.archery, .boxing, .foosball, .shuttlecock]
         )
         XCTAssertEqual(
             GameCatalog.scoreTabItems(in: .generalScoring, localization: "en").map(\.gameType),
@@ -813,7 +813,7 @@ final class ScoreboardCatalogTests: XCTestCase {
             Array(GameCatalog.selectableScoreboardGameTypes(localization: "en-GB").prefix(4)),
             [.tennis, .pickleball, .badminton, .pingpong]
         )
-        XCTAssertFalse(GameCatalog.selectableScoreboardGameTypes(localization: "en").contains(.shuttlecock))
+        XCTAssertTrue(GameCatalog.selectableScoreboardGameTypes(localization: "en").contains(.shuttlecock))
         XCTAssertTrue(GameCatalog.selectableScoreboardGameTypes(localization: "en").contains(.airVolleyball))
     }
 
@@ -1186,6 +1186,78 @@ final class ScoreboardCatalogTests: XCTestCase {
         XCTAssertEqual(restored?.timeline.count, 1)
         XCTAssertEqual(restored?.undoFrames.count, 1)
         XCTAssertEqual(restored.flatMap { ScoreSessionRecordContext.decode($0.auxiliaryPayload) }?.actionCount, 1)
+    }
+
+    func testNineBallRecordProjectionPreservesJoinedShotAndSkipsLinkedHistory() throws {
+        let state = NineBallChaseState.initial(playerCount: 3, breakerPlayer: 0)
+        let projector = NineBallRecordProjector(
+            next: state, playerName: { "P\($0)" },
+            penalty: NineBallPenaltyRecord(name: "Penalty", amount: 2, receiver: .next, blackNine: false),
+            shot: nil, shotBalls: [2, 7, 9], joinedPayload: ["chaseShotBalls": [2, 7]]
+        )
+        let intent = NineBallChaseIntent.penaltyFoul(player: 1, amount: 2, receiver: .next, blackNine: false)
+        let event = NineBallChaseEvent.shotTransferred(
+            player: 1, kind: .foul, deltas: [0, -2, 2, 0], payer: 1, continuePlayer: 2,
+            roundBefore: 1, breakerBefore: 0, nextBreaker: 0, endsRound: false, penaltyName: nil
+        )
+        let local = projector.project(event, intent: intent, writesLocalHistory: true, showOpeningBreakerDialog: false)
+        let action = try XCTUnwrap(local.action)
+        XCTAssertEqual(action.operationCode, "nine_ball_penalty_foul")
+        XCTAssertEqual(action.nineBallShotBalls, [2, 7])
+        XCTAssertEqual(action.scoreChange, -2)
+        XCTAssertEqual(action.nineBallPayload["chasePlayerDeltas"] as? [Int], [0, -2, 2, 0])
+        XCTAssertEqual(action.nineBallPayload["penaltyReceiver"] as? String, "next")
+        XCTAssertEqual(action.nineBallPayload["chasePenaltyName"] as? String, "Penalty")
+        let joined = try XCTUnwrap(action.nineBallPayload["chaseJoinedPot"] as? [String: Any])
+        XCTAssertEqual(joined["chaseShotBalls"] as? [Int], [2, 7])
+        XCTAssertTrue(try XCTUnwrap(local.toast).contains("Penalty"))
+
+        let linked = projector.project(event, intent: intent, writesLocalHistory: false, showOpeningBreakerDialog: false)
+        XCTAssertNil(linked.action)
+        XCTAssertEqual(linked.toast, local.toast)
+    }
+
+    func testNineBallShotProjectionOmitsMissingContinuationAndPreservesSeatZero() throws {
+        let projector = NineBallRecordProjector(
+            next: .initial(playerCount: 3, breakerPlayer: 0), playerName: { "P\($0)" },
+            penalty: nil, shot: nil, shotBalls: [2], joinedPayload: nil
+        )
+        for seat: Int? in [nil, 0, 2] {
+            let output = projector.project(
+                .shotApplied(player: 0, kind: .pot, balls: [2], continuePlayer: seat,
+                             roundBefore: 1, breakerBefore: 0, nextBreaker: 0, endsRound: false),
+                intent: .shotTransfer(player: 0, kind: .pot, payer: nil, continuePlayer: seat, shotBalls: [2],
+                                      joinPrevious: false, penaltyAmount: nil, penaltyReceiver: nil, penaltyName: nil,
+                                      blackNine: false, overrideShotWin: false, roundNumber: 1, breakerPlayer: 0),
+                writesLocalHistory: true, showOpeningBreakerDialog: false
+            )
+            let payload = try XCTUnwrap(output.action).nineBallPayload
+            XCTAssertEqual(payload["chaseShotBalls"] as? [Int], [2])
+            XCTAssertEqual(payload.keys.contains("chaseContinuePlayer"), seat != nil)
+            XCTAssertEqual(payload["chaseContinuePlayer"] as? Int, seat)
+        }
+    }
+
+    func testNineBallRecordProjectionKeepsTransferAliasesAndDoubledFlag() throws {
+        let state = NineBallChaseState.initial(playerCount: 3, breakerPlayer: 0)
+        let projector = NineBallRecordProjector(
+            next: state, playerName: { "P\($0)" }, penalty: nil, shot: nil, shotBalls: nil, joinedPayload: nil
+        )
+        let output = projector.project(
+            .chaseTransferred(player: 1, kind: .normalWin, deltas: [-8, 8, 0, 0], payer: 0, continuePlayer: nil,
+                              roundBefore: 1, breakerBefore: 0, nextBreaker: 1, handoffDoubled: true),
+            intent: .chaseTransfer(player: 1, kind: .normalWin, payer: 0, continuePlayer: nil),
+            writesLocalHistory: true, showOpeningBreakerDialog: false
+        )
+        let action = try XCTUnwrap(output.action)
+        let payload = action.nineBallPayload
+        XCTAssertEqual(payload["payer"] as? Int, 0)
+        XCTAssertEqual(payload["chasePayerPlayer"] as? Int, 0)
+        XCTAssertEqual(payload["chaseHandoffDoubled"] as? Bool, true)
+        XCTAssertEqual(payload["deltas"] as? [Int], [-8, 8, 0, 0])
+        XCTAssertEqual(payload["chasePlayerDeltas"] as? [Int], [-8, 8, 0, 0])
+        XCTAssertEqual(action.scoreChange, 8)
+        XCTAssertEqual(action.roundNumber, 1)
     }
 
     func testNineBallHandoffConfirmationCannotQueueTwiceOrConsumeAReopenedDialog() async throws {
@@ -1813,6 +1885,104 @@ final class ScoreboardCatalogTests: XCTestCase {
         XCTAssertFalse(viewModel.undo())
     }
 
+    func testFootballCloudFromAndroidAndHarmony() throws {
+        for platform in ["android", "harmonyos"] {
+            for project in ["football", "football_5v5"] {
+                let raw = """
+                {"id":"match","team1Name":"A","team2Name":"B","team1FinalScore":1,"team2FinalScore":0,
+                 "actions":[
+                  {"actionType":"SCORE_ADD","team":"TEAM1","timestamp":1,"team1Score":1,"team2Score":0,
+                   "footballPeriod":1,"footballElapsedSeconds":70,
+                   "footballEvent":{"kind":"GOAL","player":{"id":"1","name":"Lin","number":"07"},"assist":{"id":"2","name":"Li","number":"9"}}},
+                  {"actionType":"FOOTBALL_CARD","team":"TEAM2","timestamp":2,"team1Score":1,"team2Score":0,
+                   "footballPeriod":2,"footballElapsedSeconds":40,"footballEvent":{"kind":"RED","player":{"id":"3","name":"Chen","number":"2"}}}]}
+                """
+                let payload = try JSONDecoder().decode([String: PersonalJSON].self, from: Data(raw.utf8))
+                let envelope = PersonalRecordEnvelope(libraryId: "library", recordKey: "match", kind: "score", project: project,
+                    playedAt: 1700000000000, participantMode: "team", participants: [], summary: [:],
+                    origin: .init(platform: platform, nativeSchemaVersion: 1), nativePayload: payload, assetIds: [])
+                let record = try XCTUnwrap(PersonalCloudRecordDecoder.scoreboard(envelope))
+                let report = FootballReport(try XCTUnwrap(record.detailedActions), five: project == "football_5v5", half: 1200)
+                XCTAssertEqual(report.rows.first?.player.label, "#07 Lin")
+                XCTAssertEqual(report.rows.first(where: { $0.player.id == "2" })?.assists, 1)
+                XCTAssertEqual(report.red, [0, 1])
+                XCTAssertEqual(report.events.last?.footballPeriod, 2)
+                let image = try XCTUnwrap(RecordShareExporter.makeCardImage(record: record, scale: 1))
+                if platform == "android" {
+                    let shot = XCTAttachment(image: image)
+                    shot.name = "share-" + project
+                    shot.lifetime = .keepAlways
+                    add(shot)
+                }
+                var summary = record
+                summary.detailedActions = []
+                let baseline = try XCTUnwrap(RecordShareExporter.makeCardImage(record: summary, scale: 1))
+                XCTAssertGreaterThan(image.size.height, baseline.size.height)
+                XCTAssertEqual(image.size.width, baseline.size.width)
+            }
+        }
+    }
+
+    func testFootballEventSnapshotsUndoAndSuspension() throws {
+        for game in [ScoreCore.GameType.football, .football5v5] {
+            let controller = BaseScoreboardController.football(gameType: game == .football ? .football : .football5v5)
+            let vm = FootballViewModel(controller: controller, gameType: game)
+            let p = FootballPlayer(id: "p", name: "Lin|林", number: "07")
+            let q = FootballPlayer(id: "q", name: "Li", number: "5")
+            func send(_ left: Bool, _ play: FootballEvent) {
+                let request = FootballViewModel.Entry(left: left, kind: play.kind, period: 1, elapsed: 30,
+                                                      subsecond: 100, players: [[p, q], [q]], registered: [true, true],
+                                                      revision: vm.persistenceRevision)
+                vm.submit(request, event: play)
+            }
+            send(true, .init(kind: .goal, player: p, assist: q))
+            XCTAssertEqual(vm.footballReport.rows.first?.player, p)
+            XCTAssertEqual(vm.footballReport.rows.last?.assists, 1)
+            send(true, .init(kind: .yellow, player: p))
+            send(true, .init(kind: .yellow, player: p))
+            XCTAssertEqual(vm.footballReport.events.last?.footballEvent?.kind, .second)
+            XCTAssertEqual(vm.footballReport.red, [1, 0])
+            XCTAssertEqual(vm.footballReport.until[0], game == .football ? [] : [150100])
+            send(true, .init(kind: .goal, player: p))
+            XCTAssertEqual(vm.leftTeam.score, 1)
+            send(false, .init(kind: .own, player: q))
+            XCTAssertEqual(vm.footballReport.rows.first(where: { $0.player.id == "q" })?.own, 1)
+            XCTAssertEqual(vm.footballReport.until[0], [])
+            XCTAssertTrue(vm.undo())
+            XCTAssertEqual(vm.footballReport.until[0], game == .football ? [] : [150100])
+            XCTAssertTrue(vm.undo())
+            XCTAssertEqual(vm.footballReport.red, [0, 0])
+            XCTAssertEqual(vm.footballReport.yellow, [1, 0])
+        }
+    }
+
+    func testFootballCorrectionPreservesGoalTimeScoreAndUndo() throws {
+        for sport in [ScoreCore.GameType.football, .football5v5] {
+            let controller = BaseScoreboardController.football(gameType: sport)
+            let vm = FootballViewModel(controller: controller, gameType: sport)
+            let player = FootballPlayer(id: "7", name: "Lin", number: "7")
+            vm.addScore(isLeft: true, points: 1)
+            XCTAssertEqual(vm.leftTeam.score, 0)
+            vm.submit(try XCTUnwrap(vm.pendingEntry), event: .init(kind: .goal))
+            let original = try XCTUnwrap(vm.footballReport.events.first)
+            vm.openEntry(left: false, kind: .yellow)
+            vm.submit(try XCTUnwrap(vm.pendingEntry), event: .init(kind: .red, player: player), left: true)
+            vm.openEntry(left: true, kind: .goal, target: original)
+            vm.submit(try XCTUnwrap(vm.pendingEntry), event: .init(kind: .goal, player: player))
+            let revised = try XCTUnwrap(vm.footballReport.events.first)
+            XCTAssertEqual(revised.footballEvent?.player, player)
+            XCTAssertEqual(revised.epochMilliseconds, original.epochMilliseconds)
+            XCTAssertEqual(revised.footballElapsedSeconds, original.footballElapsedSeconds)
+            XCTAssertEqual(vm.footballReport.events.count, 2)
+            XCTAssertEqual(vm.footballReport.red, [1, 0])
+            XCTAssertEqual(vm.leftTeam.score, 1)
+            XCTAssertTrue(vm.undo())
+            XCTAssertNil(vm.footballReport.events.first?.footballEvent?.player)
+            XCTAssertEqual(vm.leftTeam.score, 1)
+            XCTAssertEqual(vm.footballReport.red, [1, 0])
+        }
+    }
+
     func testFootballRestoredSessionKeepsUndoAndNewLifecycleClearsControllerState() {
         let controller = BaseScoreboardController.football()
         let viewModel = FootballViewModel(controller: controller)
@@ -1858,6 +2028,8 @@ final class ScoreboardCatalogTests: XCTestCase {
         XCTAssertEqual(viewModel.clockElapsedSeconds, 125)
         XCTAssertFalse(viewModel.clockIsRunning)
         viewModel.addScore(isLeft: true, points: 1)
+        XCTAssertNotNil(viewModel.pendingEntry)
+        if let entry = viewModel.pendingEntry { viewModel.submit(entry, event: .init(kind: .goal)) }
         XCTAssertEqual(viewModel.leftTeam.score, 3)
         XCTAssertEqual(viewModel.rightTeam.score, 1)
         XCTAssertTrue(viewModel.undo())
@@ -1871,6 +2043,8 @@ final class ScoreboardCatalogTests: XCTestCase {
 
         viewModel.addStoppage(60)
         viewModel.addScore(isLeft: true, points: 1)
+        XCTAssertNotNil(viewModel.pendingEntry)
+        if let entry = viewModel.pendingEntry { viewModel.submit(entry, event: .init(kind: .goal)) }
 
         XCTAssertEqual(viewModel.leftTeam.score, 1)
         XCTAssertEqual(viewModel.clockStoppageSeconds, 60)
@@ -1901,6 +2075,8 @@ final class ScoreboardCatalogTests: XCTestCase {
         viewModel.toggleClock()
         XCTAssertTrue(viewModel.clockIsRunning)
         viewModel.addScore(isLeft: false, points: 1)
+        XCTAssertNotNil(viewModel.pendingEntry)
+        if let entry = viewModel.pendingEntry { viewModel.submit(entry, event: .init(kind: .goal)) }
 
         XCTAssertTrue(viewModel.undo())
         XCTAssertEqual(viewModel.rightTeam.score, 0)
@@ -1916,6 +2092,8 @@ final class ScoreboardCatalogTests: XCTestCase {
         let viewModel = FootballViewModel(controller: controller, gameType: .football)
 
         viewModel.addScore(isLeft: true, points: 1)
+        XCTAssertNotNil(viewModel.pendingEntry)
+        if let entry = viewModel.pendingEntry { viewModel.submit(entry, event: .init(kind: .goal)) }
         viewModel.addStoppage(90)
         viewModel.undoLastStoppage()
         XCTAssertEqual(viewModel.clockStoppageSeconds, 0)
@@ -2155,6 +2333,44 @@ final class ScoreboardCatalogTests: XCTestCase {
         XCTAssertEqual(summary.displayScore(), "1 : 2 : 3")
     }
 
+    func testMahjongDisplayUsesCurrentHandNotThePreviousKong() throws {
+        let frame = MahjongDisplayFrame(names: ["东","南","西","北"], scores: [3,-9,5,1],
+            last: [3,-9,5,1], deltas: [2,-6,4,0], won: [0,2], hand: 3, dealer: 1, streak: 2,
+            rotations: 1, base: 1, cap: 4, sichuan: true, ended: false, landscape: false,
+            event: "抢杠胡", color: "", selfDraws: [0,3])
+        let display = try XCTUnwrap(frame.snapshot()?.externalState)
+        XCTAssertEqual(display.players?.map(\.name), frame.names)
+        XCTAssertEqual(display.sportState?["mahjongSeatWinds"], .strings(["north","east","south","west"]))
+        XCTAssertEqual(display.sportState?["mahjongHandWinnerIndexes"], .integers([0,2]))
+        XCTAssertEqual(display.sportState?["mahjongHandSelfDrawIndexes"], .integers([0]))
+        XCTAssertEqual(display.sportState?["mahjongRoundLabel"], .string("东2局"))
+        let wire = try XCTUnwrap(DisplayStateWireCodec.encode(display))
+        XCTAssertEqual(DisplayStateWireCodec.decode(wire)?.sportState?["mahjongHandSelfDrawIndexes"], .integers([0]))
+        XCTAssertEqual(display.sportState?["mahjongCurrentHandDeltas"], .integers(frame.deltas))
+        XCTAssertEqual(display.sportInt("mahjongHandNumber"), 3)
+    }
+
+    func testMahjongCatalogAndFourSeatSummary() {
+        XCTAssertEqual(MahjongEntry.allCases.map(\.id), ["normal", "sichuan"])
+        XCTAssertEqual(MahjongEntry.allCases.map(\.title), [
+            NSLocalizedString("mahjong_mode_normal", comment: ""),
+            NSLocalizedString("mahjong_mode_sichuan", comment: "")
+        ])
+        XCTAssertEqual(jifen.GameType.scoreboardFilterTypes.contains(.mahjong), MahjongEntry.available)
+        let players: [[String: Any]] = [
+            ["name": "甲", "finalScore": 2], ["name": "乙", "finalScore": 8],
+            ["name": "丙", "finalScore": 0], ["name": "丁", "finalScore": -10]
+        ]
+        let record = ScoreboardRecord(
+            id: "mahjong-test", gameType: .mahjong,
+            startTime: Date(timeIntervalSince1970: 1),
+            team1Name: "甲", team2Name: "乙", team1FinalScore: 2, team2FinalScore: 8,
+            totalScoreChanges: 1, extraData: ["players": AnyCodable(players)])
+        let summary = ScoreboardRecordSummary(from: record)
+        XCTAssertEqual(summary.displayMatchTitle, "甲 vs 乙 vs 丙 vs 丁")
+        XCTAssertEqual(summary.displayScore(), "2 : 8 : 0 : -10")
+    }
+
     func testNineBallRecordDisplayUsesAllFourPlayers() {
         let players: [[String: Any]] = (0..<4).map { index in
             ["name": "P\(index + 1)", "finalScore": index * 3]
@@ -2200,6 +2416,8 @@ final class ScoreboardCatalogTests: XCTestCase {
         XCTAssertEqual(viewModel.leftTeam.score, 0)
         viewModel.addScore(isLeft: true, points: 2)
         viewModel.addScore(isLeft: false, points: 1)
+        XCTAssertNotNil(viewModel.pendingEntry)
+        if let entry = viewModel.pendingEntry { viewModel.submit(entry, event: .init(kind: .goal)) }
 
         viewModel.exchangeSides()
         XCTAssertTrue(viewModel.sidesSwapped)
@@ -2224,6 +2442,34 @@ final class ScoreboardCatalogTests: XCTestCase {
         XCTAssertEqual(viewModel.leftTeam.score, 0)
         XCTAssertTrue(viewModel.undo())
         XCTAssertFalse(viewModel.gameFinished)
+    }
+
+    func testBoxingStoppagePreservesIdentityAndRound() throws {
+        let controller = BaseScoreboardController.boxing()
+        let board = BoxingViewModel(controller: controller)
+        board.leftTeam.name = "Red"
+        board.rightTeam.name = "Blue"
+        board.addRoundScore(leftPoints: 10, rightPoints: 9)
+        board.exchangeSides()
+        board.stop(winnerOnScreen: .left, method: .tko)
+        XCTAssertEqual(board.getWinnerName(), "Blue")
+        XCTAssertEqual(board.matchState.completedRounds, 1)
+        XCTAssertEqual(board.outcome?.round, 2)
+        let saved = try JSONEncoder().encode(board.matchState)
+        XCTAssertEqual(try JSONDecoder().decode(BoxingMatchState.self, from: saved), board.matchState)
+        var bad = try XCTUnwrap(JSONSerialization.jsonObject(with: saved) as? [String: Any])
+        bad["finished"] = false
+        XCTAssertThrowsError(try JSONDecoder().decode(BoxingMatchState.self, from: JSONSerialization.data(withJSONObject: bad)))
+        XCTAssertTrue(board.undo())
+        XCTAssertNil(board.outcome)
+        XCTAssertFalse(board.gameFinished)
+        board.startNewMatch()
+        board.stop(winnerOnScreen: .right, method: .ko)
+        XCTAssertEqual(board.matchState.completedRounds, 0)
+        XCTAssertEqual(board.outcome?.winner, .right)
+        board.startNewMatch()
+        XCTAssertNil(board.outcome)
+        XCTAssertEqual(board.currentRound, 1)
     }
 
     func testBoxingWinnerUsesTotalsWhenRoundWinsDisagree() {

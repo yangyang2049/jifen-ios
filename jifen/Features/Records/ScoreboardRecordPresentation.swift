@@ -288,6 +288,50 @@ enum ScoreboardRecordActionTitlePolicy {
             outcome
         )
     }
+
+    /// 掼蛋打 A / 三 A 流水动作文案（与安卓/鸿蒙 cardRecordOpCode 对齐）。
+    static func guandanOperationTitle(
+        operationCode: String?,
+        teamName: String?,
+        scoreChange: Int?,
+        payload: String?
+    ) -> String? {
+        guard let code = operationCode?.lowercased() else { return nil }
+        let fallbackName = teamName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedName = fallbackName.flatMap { $0.isEmpty ? nil : $0 }
+            ?? NSLocalizedString("player", value: "选手", comment: "")
+        switch code {
+        case "gd_pass_a_ok":
+            return String.localizedStringWithFormat(
+                NSLocalizedString("record_guandan_pass_a_ok", value: "%@ 过A成功", comment: ""),
+                resolvedName
+            )
+        case "gd_pass_a_fail":
+            return String.localizedStringWithFormat(
+                NSLocalizedString("record_guandan_pass_a_fail", value: "%@ 打A未过", comment: ""),
+                resolvedName
+            )
+        case "gd_pass_a_fail_triple":
+            return String.localizedStringWithFormat(
+                NSLocalizedString("record_guandan_pass_a_fail_triple", value: "%@ 打A未过（第%d次）", comment: ""),
+                resolvedName,
+                max(1, scoreChange ?? 1)
+            )
+        case "gd_triple_a_fallback":
+            return String.localizedStringWithFormat(
+                NSLocalizedString("record_guandan_triple_a_fallback", value: "%@ 三A不过退回%@", comment: ""),
+                resolvedName,
+                payload ?? ""
+            )
+        case "gd_triple_a_lose":
+            return String.localizedStringWithFormat(
+                NSLocalizedString("record_guandan_triple_a_lose", value: "%@ 三A不过直接判负", comment: ""),
+                resolvedName
+            )
+        default:
+            return nil
+        }
+    }
 }
 
 enum DoudizhuRecordRole: Equatable {
@@ -299,6 +343,11 @@ enum DoudizhuRecordRole: Equatable {
 /// native Shengji reducer writes zero-based indices. Room and imported
 /// scores, like Guandan scores, already start at 2.
 enum CardRecordRankDisplay {
+    static func guandanRankLabel(_ score: Int) -> String {
+        let index = score - 2
+        return guandanRankOrder.indices.contains(index) ? guandanRankOrder[index] : String(score)
+    }
+
     static func line(_ scores: [Int], in record: ScoreboardRecord) -> String? {
         guard scores.count == 2, record.gameType == .shengji || record.gameType == .guandan else { return nil }
         let indexed = record.gameType == .shengji &&
@@ -312,6 +361,89 @@ enum CardRecordRankDisplay {
             }
             return guandanRankOrder.indices.contains(index) ? guandanRankOrder[index] : String(score)
         }.joined(separator: " : ")
+    }
+
+    static func roundLine(_ round: CardRound, in record: ScoreboardRecord) -> String? {
+        if record.gameType == .guandan {
+            let left = round.tripleALoseLabel(for: .team1) ?? guandanRankLabel(round.left)
+            let right = round.tripleALoseLabel(for: .team2) ?? guandanRankLabel(round.right)
+            return "\(left) : \(right)"
+        }
+        return line([round.left, round.right], in: record)
+    }
+
+    static func actionLine(_ action: DetailedScoreAction, in record: ScoreboardRecord) -> String? {
+        if record.gameType == .guandan,
+           action.scores.count >= 2,
+           action.operationCode?.lowercased() == "gd_triple_a_lose" {
+            let left = action.team == .team1 ? "A3" : guandanRankLabel(action.scores[0])
+            let right = action.team == .team2 ? "A3" : guandanRankLabel(action.scores[1])
+            return "\(left) : \(right)"
+        }
+        return line(action.scores, in: record)
+    }
+
+    /// 掼蛋单局/多局摘要级牌展示：多局展示胜局数，单局三 A 不过判负时败方固定显示 A3、胜方保留真实级牌。
+    static func summaryLabels(
+        gameType: GameType,
+        extraData: [String: AnyCodable]?,
+        status: ScoreboardRecordStatus,
+        team1Score: Int,
+        team2Score: Int
+    ) -> (left: String, right: String)? {
+        guard gameType == .guandan else { return nil }
+        let rounds = CardSeriesRecordCodec.decodeExtra(extraData?["cardRounds"])
+        if status != .draft, rounds.count > 1 {
+            let wins = CardSeriesRules.wins(rounds)
+            return (String(wins.left), String(wins.right))
+        }
+        if rounds.count == 1, let only = rounds.first {
+            let left = only.tripleALoseLabel(for: .team1)
+                ?? guandanSideLabel(side: .red, score: only.left, tripleALose: only.isTripleALose, extraData: extraData)
+            let right = only.tripleALoseLabel(for: .team2)
+                ?? guandanSideLabel(side: .blue, score: only.right, tripleALose: only.isTripleALose, extraData: extraData)
+            return (left, right)
+        }
+        let finishReason = (extraData?["guandanFinishReason"]?.value as? String)?.lowercased()
+        let isTripleALose = finishReason == CardRound.endReasonTripleALose
+        let rawRed = (extraData?["guandanRedRank"]?.value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawBlue = (extraData?["guandanBlueRank"]?.value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isTripleALose || (rawRed?.isEmpty == false && rawBlue?.isEmpty == false) else { return nil }
+        let finalWinner = (extraData?["guandanFinalWinner"]?.value as? String)?.lowercased()
+        let left = (isTripleALose && finalWinner == "blue")
+            ? "A3"
+            : guandanSideLabel(side: .red, score: team1Score, tripleALose: isTripleALose, extraData: extraData)
+        let right = (isTripleALose && finalWinner == "red")
+            ? "A3"
+            : guandanSideLabel(side: .blue, score: team2Score, tripleALose: isTripleALose, extraData: extraData)
+        return (left, right)
+    }
+
+    private static func guandanSideLabel(
+        side: GuandanSide,
+        score: Int,
+        tripleALose: Bool,
+        extraData: [String: AnyCodable]?
+    ) -> String {
+        let rankKey = side == .red ? "guandanRedRank" : "guandanBlueRank"
+        let rawRank = (extraData?[rankKey]?.value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = (rawRank?.isEmpty == false ? rawRank! : guandanRankLabel(score))
+        guard base == "A", extraData?["guandanTripleAEnabled"]?.value as? Bool == true else {
+            return base
+        }
+        let finalWinner = (extraData?["guandanFinalWinner"]?.value as? String)?.lowercased()
+        let sideToken = side == .red ? "red" : "blue"
+        if !tripleALose, finalWinner == sideToken {
+            return "A"
+        }
+        let failKey = side == .red ? "guandanRedAFailCount" : "guandanBlueAFailCount"
+        let legacyFailKey = side == .red ? "guandanLeftAFailCount" : "guandanRightAFailCount"
+        let failCount = (extraData?[failKey]?.value as? Int)
+            ?? (extraData?[legacyFailKey]?.value as? Int)
+        guard let failCount else { return base }
+        let roundWinner = (extraData?["guandanRoundWinner"]?.value as? String)?.lowercased()
+        let step = roundWinner == sideToken ? min(3, max(1, failCount + 1)) : min(3, max(1, failCount))
+        return "A\(step)"
     }
 }
 
@@ -458,7 +590,7 @@ struct ScoreboardRecordProjectPolicy: Equatable {
             return .init(trendAllowed: false, trendExcludesMultiParticipant: false, trendRequiresNonNegativeScores: false, recapKind: .frames)
         case .doudizhu, .guandan, .shengji, .uno:
             return .init(trendAllowed: false, trendExcludesMultiParticipant: false, trendRequiresNonNegativeScores: false, recapKind: .cardRounds)
-        case .multiScoreboard:
+        case .multiScoreboard, .mahjong:
             return .init(trendAllowed: false, trendExcludesMultiParticipant: false, trendRequiresNonNegativeScores: false, recapKind: .ranking)
         case .checkers, .counter, .stopwatch, .go, .xiangqi, .chess:
             return .init(trendAllowed: true, trendExcludesMultiParticipant: true, trendRequiresNonNegativeScores: true, recapKind: .events)
@@ -475,6 +607,7 @@ struct ScoreboardRecordRecapSection: Identifiable, Equatable {
     let result: RecordSetResult?
     let actions: [DetailedScoreAction]
     var outcomeText: String? = nil
+    var resultScoreText: String? = nil
 }
 
 struct ScoreboardRecordPresentation {
@@ -572,7 +705,9 @@ enum ScoreboardRecordActionAdapter {
             ? Set(UnoSeriesRecordCodec.decodeExtra(record.extraData?["unoSeries"])?.games.map(\.from) ?? [])
             : []
 
-        for raw in record.actions {
+        let matchActions = (record.gameType == .football || record.gameType == .football5v5)
+            ? FootballSnapshot.resolved(record.actions) : record.actions
+        for raw in matchActions {
             if unoGameStarts.contains(result.count) {
                 multiScores = Array(repeating: 0, count: multiScores.count)
             }
@@ -606,6 +741,12 @@ enum ScoreboardRecordActionAdapter {
                     let snapshotSets = parts[safe: 4]?.split(separator: ",").compactMap { Int($0) } ?? []
                     // Football goals append "football:<period>:<elapsed>" after
                     // the set-score segment so records can show 53′ / 45+2′.
+                    if (record.gameType == .football || record.gameType == .football5v5),
+                       let play = FootballSnapshot.parse(raw) {
+                        result.append(play)
+                        scores.replaceSubrange(0..<2, with: snapshotScores.prefix(2))
+                        continue
+                    }
                     let footballClock = parts[safe: 5].flatMap(parseFootballClock)
                     let type: DetailedScoreActionType
                     if code == "undo" { type = .undo }
@@ -650,6 +791,24 @@ enum ScoreboardRecordActionAdapter {
             } else if let parsed = parseSideDelta(body) {
                 scores[parsed.index] += parsed.delta
                 result.append(DetailedScoreAction(type: .scoreChanged, epochMilliseconds: timestamp, team: parsed.index == 0 ? .team1 : .team2, scores: scores, setScores: setScores, setNumber: setNumber, roundNumber: roundNumber, periodNumber: periodNumber, scoreChange: parsed.delta, operationCode: "score_adjust", summary: raw))
+            } else if record.gameType == .multiScoreboard, body.hasPrefix("round:"),
+                      let number = Int(body.dropFirst(6)) {
+                result.append(DetailedScoreAction(
+                    type: .roundFinished, epochMilliseconds: timestamp, scores: Array(multiScores.prefix(4)),
+                    roundNumber: number, participants: participantSnapshots(record: record, scores: multiScores),
+                    operationCode: "settle_round", summary: raw
+                ))
+                roundNumber = number + 1
+            } else if record.gameType == .boxing, body.hasPrefix("boxing_stop|") {
+                let parts = body.split(separator: "|").map(String.init)
+                guard parts.count == 4, let number = Int(parts[3]), number > 0,
+                      ["left", "right"].contains(parts[1]), ["ko", "tko"].contains(parts[2]) else { continue }
+                let first = parts[1] == "left"
+                let name = first ? record.team1Name : record.team2Name
+                let note = String(format: NSLocalizedString("winner_wins", comment: ""), name + " " + parts[2].uppercased())
+                result.append(DetailedScoreAction(type: .roundFinished, epochMilliseconds: timestamp,
+                    scores: [record.team1FinalScore, record.team2FinalScore], roundNumber: number,
+                    winner: first ? .team1 : .team2, operationCode: "boxing_stop", summary: note))
             } else if body.hasPrefix("round "), let pair = parsePair(String(body.dropFirst(6))) {
                 result.append(DetailedScoreAction(type: .roundFinished, epochMilliseconds: timestamp, scores: [pair.0, pair.1], roundNumber: roundNumber, operationCode: "boxing_round", summary: raw))
                 roundNumber += 1

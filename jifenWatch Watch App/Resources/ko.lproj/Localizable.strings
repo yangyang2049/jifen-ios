@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "세트당 게임 수";
 
 "tennis_set_count_label" = "세트";
+
+"eight_ball_ball_handicap_detail_back" = "마지막 %1$@개";
+
+"eight_ball_ball_handicap_detail_front" = "처음 %1$@개 · %2$@ 선택";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · %1$@ 선택";
+
+"douniu_finish_action" = "일찍 끝내기";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "승자 잔류";
+
+"douniu_player_count" = "참가 인원";
+
+"douniu_players_3" = "3명";
+
+"douniu_players_4" = "4명";
+
+"douniu_result_early" = "조기 종료";
+
+"douniu_result_win" = "%@ 승리";
+
+"douniu_role_attack" = "공격";
+
+"douniu_role_bench" = "대기";
+
+"douniu_role_defense" = "수비";
+
+"douniu_scoring_1_2" = "1/2 점";
+
+"douniu_scoring_2_3" = "2/3 점";
+
+"douniu_scoring_label" = "점수";
+
+"douniu_target_capsule" = "목표 %d점";
+
+"douniu_target_label" = "목표 점수";
+
+"football_shooting_finish" = "연습 종료";
+
+"football_shooting_made" = "골";
+
+"football_shooting_miss" = "실패";
+
+"football_shooting_mode_free" = "자유";
+
+"football_shooting_mode_free_kick" = "프리킥";
+
+"football_shooting_mode_inside" = "페널티 구역 안";
+
+"football_shooting_mode_label" = "훈련 모드";
+
+"football_shooting_mode_outside" = "페널티 구역 밖";
+
+"football_shooting_mode_penalty" = "페널티킥";
+
+"football_shooting_summary_title" = "훈련 끝났어";
+
+"game_douniu" = "농구 대결";
+
+"game_football_shooting_training" = "슈팅 훈련";

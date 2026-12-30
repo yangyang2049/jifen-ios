@@ -699,7 +699,8 @@ public enum BasketballMatchEngine {
         return next
     }
 
-    private static func maximumTimeouts(_ state: BasketballMatchState) -> Int {
+    /// The editor and reducer use the same cap for this ruleset and period.
+    public static func maximumTimeouts(_ state: BasketballMatchState) -> Int {
         if state.gameMode == .threeXThree { return 1 }
         if state.isOvertime { return state.ruleSet == .nba ? 2 : 1 }
         if state.ruleSet == .nba { return 7 }

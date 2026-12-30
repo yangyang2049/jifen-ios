@@ -20,6 +20,12 @@ struct MultiScoreRecordDetailRow: Identifiable, Equatable {
 /// records. Legacy intent strings retain the participant index, so they take
 /// precedence over the less specific structured fallback.
 enum MultiScoreRecordDetailBuilder {
+    static func roundLedger(record: ScoreboardRecord) -> MultiScoreLedger? {
+        guard record.gameType == .multiScoreboard, let data = record.stateSnapshot,
+              let snapshot = try? JSONDecoder().decode(MultiScoreResumeState.self, from: data) else { return nil }
+        return MultiScoreLedger.restoredRounds(snapshot, record: record)
+    }
+
     static func build(record: ScoreboardRecord) -> [MultiScoreRecordDetailRow] {
         let legacyRows = buildLegacyRows(record: record)
         if !legacyRows.isEmpty {
@@ -33,7 +39,7 @@ enum MultiScoreRecordDetailBuilder {
         return record.actions.enumerated().compactMap { index, raw in
             let parsed = splitTimestamp(from: raw)
             let body = parsed.body.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !body.isEmpty, !body.hasPrefix("layout:") else { return nil }
+            guard !body.isEmpty, !body.hasPrefix("layout:"), !body.hasPrefix("round:") else { return nil }
 
             let event: MultiScoreRecordDetailEvent
             if let adjustment = parseAdjustment(body, participants: participants) {

@@ -249,13 +249,13 @@ struct WatchSportsSetupDraft: Hashable {
     }
 
     var pingpongPointOptions: [Int] {
-        let presets = [7, 9, 11, 15]
+        let presets = [7, 9, 11, 15, 21]
         // Keep a saved legacy value visible until the player chooses a new preset.
         return presets.contains(pointsPerSet) ? presets : (presets + [pointsPerSet]).sorted()
     }
 
     /// 「抢局」档位：数字即先赢几局（与手机端一致，对齐黑八 targetPoints 语义）。
-    static let eightBallRackOptions = [1, 3, 5, 7]
+    static let eightBallRackOptions = [1, 3, 5, 7, 9]
     static let defaultEightBallRaceRacks = 3
 
     static let snookerFrameOptions = [1, 3, 5, 7, 9, 11, 15, 17, 19, 25, 33, 35]

@@ -1647,9 +1647,11 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertEqual(title.label, "2026 City Open")
 
         // 对齐安卓 persistentTopSupplement：编辑模式下抬头编辑器仍可用。
+        app.buttons["scoreboard_menu_button"].tap()
+        let editAction = app.buttons["scoreboard_menu_action_edit"].firstMatch
+        XCTAssertTrue(editAction.waitForExistence(timeout: 3))
+        editAction.tap()
         let editButton = app.buttons["scoreboard_edit_button"].firstMatch
-        XCTAssertTrue(editButton.waitForExistence(timeout: 3))
-        editButton.tap()
         let titleEditor = app.textFields["snooker_match_title_editor"]
         XCTAssertTrue(titleEditor.waitForExistence(timeout: 3), "Match title editor missing in edit mode")
         if let editorValue = titleEditor.value as? String {
@@ -1814,11 +1816,11 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(openPriorityScoreboardSetup(id: "boxing", label: "拳击"))
         XCTAssertTrue(tapStart())
         if !isDuoWalkthrough { XCUIDevice.shared.orientation = .landscapeRight }
-        let add = app.buttons["boxing_add_round"].firstMatch
+        let add = app.buttons["boxing_ko_entry"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 3))
         XCTAssertEqual(add.frame.midX, app.frame.midX, accuracy: 4)
         XCTAssertGreaterThan(add.frame.midY, app.frame.height * 0.8)
-        add.tap()
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
         snap("audit_boxing_10_add_round", settle: 0.2)
 
         XCTAssertTrue(openPriorityScoreboardSetup(id: "football", label: "足球"))
@@ -3744,6 +3746,9 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertTrue(qaWait("rotation_finish"))
         XCTAssertEqual(app.buttons["rotation_keep"].label, "确认继续对局")
         XCTAssertTrue(qaTapID("rotation_keep"))
+        XCTAssertTrue(qaWait("rotation_breaker_confirm"))
+        XCTAssertTrue(qaTapID("rotation_breaker_1"))
+        XCTAssertTrue(qaTapID("rotation_breaker_confirm"))
         XCTAssertTrue(qaWait("rotation_seat_1"))
         let records = app.descendants(matching: .any)["rotation_records"].firstMatch
         XCTAssertTrue(records.label.contains("续战"))

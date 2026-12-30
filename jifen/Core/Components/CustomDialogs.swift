@@ -16,6 +16,7 @@ struct SystemHelpButton: View {
     let title: String
     let message: String
     var iconFontSize: CGFloat = 15
+    var iconColor: Color = Theme.textSecondary
     var accessibilityIdentifier: String? = nil
     /// 手动指定箭头边（.top = 气泡在锚点下方展开、.bottom = 在上方展开）；nil 时自动判断。
     var preferredArrowEdge: Edge? = nil
@@ -24,6 +25,7 @@ struct SystemHelpButton: View {
     /// 图文说明可复用同一套系统 Sheet、标题和关闭按钮。
     var detailSheetContent: AnyView? = nil
     var detailSheetDetents: Set<PresentationDetent> = [.medium, .large]
+    var onOpen: (() -> Void)? = nil
 
     @State private var isPopoverPresented = false
     @State private var isSheetPresented = false
@@ -33,6 +35,7 @@ struct SystemHelpButton: View {
 
     var body: some View {
         Button {
+            onOpen?()
             if showsDetailSheet {
                 isSheetPresented = true
             } else {
@@ -41,7 +44,7 @@ struct SystemHelpButton: View {
         } label: {
             Image(systemName: "questionmark.circle")
                 .font(.system(size: iconFontSize, weight: .semibold))
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(iconColor)
                 .frame(width: 28, height: 28)
                 // 可见图标仍是 28，热区扩到 44（与安卓 48dp / 鸿蒙 44vp 的「?」同口径），不改布局占位。
                 .contentShape(Rectangle().inset(by: -8))
@@ -154,20 +157,25 @@ private var customDialogMaxWidth: CGFloat {
 /// 居中确认卡片，共用弹窗圆角、内边距和标题字体。
 private struct CustomDialogCard<Content: View>: View {
     let title: String
+    var titleFont: Font = Theme.dialogTitleFont
+    var titleBarHeight: CGFloat? = nil
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         VStack(spacing: 0) {
             Text(title)
-                .font(Theme.dialogTitleFont)
+                .font(titleFont)
                 .foregroundColor(Theme.textPrimary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
-                .padding(.bottom, Theme.md)
+                .frame(height: titleBarHeight)
+                .padding(.bottom, titleBarHeight == nil ? Theme.md : 0)
 
             content()
         }
-        .padding(Theme.lg)
+        .padding(.horizontal, Theme.lg)
+        .padding(.top, titleBarHeight == nil ? Theme.lg : 0)
+        .padding(.bottom, Theme.lg)
         .frame(maxWidth: customDialogMaxWidth)
         .background(
             RoundedRectangle(cornerRadius: Theme.dialogCornerRadius)
@@ -182,6 +190,9 @@ private struct CustomDialogPillButton: View {
     let title: String
     let background: Color
     let foreground: Color
+    /// 可选的固定字体与高度；Setup 二级弹窗传入第一层按钮规格，未传时沿用通用弹窗规格。
+    var font: Font? = nil
+    var minimumHeightOverride: CGFloat? = nil
     let action: () -> Void
 
     @ScaledMetric(relativeTo: .body) private var fontSize: CGFloat = 16
@@ -190,13 +201,13 @@ private struct CustomDialogPillButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: fontSize, weight: .semibold))
+                .font(font ?? .system(size: fontSize, weight: .semibold))
                 .foregroundColor(foreground)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Theme.padding)
                 .padding(.vertical, 10)
-                .frame(maxWidth: .infinity, minHeight: minimumHeight)
+                .frame(maxWidth: .infinity, minHeight: minimumHeightOverride ?? minimumHeight)
                 .background(Capsule().fill(background))
         }
         .buttonStyle(.plain)
@@ -229,6 +240,13 @@ struct CustomConfirmDialog: View {
     var cancelText: String? = nil
     var confirmColor: Color = customDialogConfirmRed
     var confirmForeground: Color? = nil
+    /// 标题字体与标题栏高度；默认沿用通用确认弹窗样式，Setup 二级弹窗可传第一层规格。
+    var titleFont: Font = Theme.dialogTitleFont
+    var titleBarHeight: CGFloat? = nil
+    /// 操作按钮字体与高度覆盖；Setup 二级弹窗可传第一层按钮规格。
+    var cancelFont: Font? = nil
+    var confirmFont: Font? = nil
+    var actionHeight: CGFloat? = nil
     /// 操作按钮改为纵向堆叠；用于窄屏上文案较长的双按钮确认弹窗，避免横向挤压折行。
     var stacksActionsVertically: Bool = false
     /// 纵向堆叠时把确认按钮放在上方（对齐安卓/鸿蒙主操作在上的弹窗）。
@@ -240,9 +258,9 @@ struct CustomConfirmDialog: View {
 
     var body: some View {
         CustomDialogScrim(onDismiss: onDismiss) {
-            CustomDialogCard(title: title) {
+            CustomDialogCard(title: title, titleFont: titleFont, titleBarHeight: titleBarHeight) {
                 Text(message)
-                    .font(.system(size: 16))
+                    .font(.system(size: Theme.fontBody1))
                     .foregroundColor(Theme.textSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
@@ -283,6 +301,8 @@ struct CustomConfirmDialog: View {
             title: title,
             background: Theme.controlBackground,
             foreground: Theme.textPrimary,
+            font: cancelFont,
+            minimumHeightOverride: actionHeight,
             action: onCancel ?? onDismiss
         )
     }
@@ -292,6 +312,8 @@ struct CustomConfirmDialog: View {
             title: confirmText,
             background: confirmColor,
             foreground: confirmForeground ?? Theme.actionForeground(on: confirmColor),
+            font: confirmFont,
+            minimumHeightOverride: actionHeight,
             action: onConfirm
         )
     }

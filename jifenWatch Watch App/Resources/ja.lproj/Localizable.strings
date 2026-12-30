@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "1セットのゲーム数";
 
 "tennis_set_count_label" = "セット";
+
+"eight_ball_ball_handicap_detail_back" = "最後に%1$@球";
+
+"eight_ball_ball_handicap_detail_front" = "先に%1$@球 · %2$@が選択";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · %1$@が選択";
+
+"douniu_finish_action" = "早期終了";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "勝ち残り";
+
+"douniu_player_count" = "人数";
+
+"douniu_players_3" = "3人";
+
+"douniu_players_4" = "4人";
+
+"douniu_result_early" = "途中終了";
+
+"douniu_result_win" = "%@の勝利";
+
+"douniu_role_attack" = "攻撃";
+
+"douniu_role_bench" = "待機";
+
+"douniu_role_defense" = "守備";
+
+"douniu_scoring_1_2" = "1/2 点";
+
+"douniu_scoring_2_3" = "2/3 点";
+
+"douniu_scoring_label" = "スコアリング";
+
+"douniu_target_capsule" = "目標：%d";
+
+"douniu_target_label" = "目標点";
+
+"football_shooting_finish" = "練習終了";
+
+"football_shooting_made" = "ゴール";
+
+"football_shooting_miss" = "失敗";
+
+"football_shooting_mode_free" = "フリー";
+
+"football_shooting_mode_free_kick" = "フリーキック";
+
+"football_shooting_mode_inside" = "エリア内";
+
+"football_shooting_mode_label" = "訓練モード";
+
+"football_shooting_mode_outside" = "エリア外";
+
+"football_shooting_mode_penalty" = "PK";
+
+"football_shooting_summary_title" = "訓練終了";
+
+"game_douniu" = "バスケ対決";
+
+"game_football_shooting_training" = "シュート練習";

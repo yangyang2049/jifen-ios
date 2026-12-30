@@ -290,6 +290,7 @@ enum PersonalCloudRecordDecoder {
               let left = int(data["team1Score"]), let right = int(data["team2Score"]) else { return nil }
         let type: DetailedScoreActionType
         switch code {
+        case "FOOTBALL_CARD": type = .foul
         case "GAME_START": type = .matchStarted
         case "GAME_END": type = .matchFinished
         case "SCORE_ADD", "SCORE_SUBTRACT", "EDIT_SCORE", "SCORE_CHANGE":
@@ -317,8 +318,10 @@ enum PersonalCloudRecordDecoder {
             landlord: team(data["landlord"]),
             winners: data["winners"]?.array.map { $0.compactMap(team) }, losers: data["losers"]?.array.map { $0.compactMap(team) },
             farmers: data["farmers"]?.array.map { $0.compactMap(team) }, participants: participants,
-            operationCode: data["cardRecordOpCode"]?.string, operationPayload: data["cardRecordPayload"]?.string,
-            summary: data["description"]?.string, footballPeriod: int(data["footballPeriod"]), footballElapsedSeconds: int(data["footballElapsedSeconds"]))
+            operationCode: (game == .football || game == .football5v5) && ["EDIT_SCORE", "SCORE_SUBTRACT"].contains(code)
+                ? "football_adjust" : data["cardRecordOpCode"]?.string, operationPayload: data["cardRecordPayload"]?.string,
+            summary: data["description"]?.string, footballPeriod: int(data["footballPeriod"]), footballElapsedSeconds: int(data["footballElapsedSeconds"]),
+            footballEvent: (game == .football || game == .football5v5) ? data["footballEvent"]?.object.flatMap { decode($0) } : nil)
     }
 
     private static func int(_ value: PersonalJSON?) -> Int? { value?.numeric.flatMap(Int.init(exactly:)) }

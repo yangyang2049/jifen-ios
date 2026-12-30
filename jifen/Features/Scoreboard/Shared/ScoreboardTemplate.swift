@@ -18,6 +18,7 @@ struct ScoreboardNameEditorField: View {
     let nameType: NameType
     let scoreboardFont: ScoreboardFont
     var textColor: Color = .white
+    var useCardPlayerLabel: Bool = false
     var onSubmit: (() -> Void)?
     var onSelection: ((String) -> Void)?
     var accessibilityIdentifier: String?
@@ -60,9 +61,7 @@ struct ScoreboardNameEditorField: View {
                 }
                 .buttonStyle(.plain)
                 .scoreboardMinimumTouchTarget()
-                .accessibilityLabel(
-                    NSLocalizedString("common_names_title", value: "常用名称", comment: "")
-                )
+                .accessibilityLabel(nameType.pickerTitle(useCardPlayerLabel: useCardPlayerLabel))
             }
             .padding(.leading, 10)
             .padding(.trailing, 6)
@@ -82,7 +81,7 @@ struct ScoreboardNameEditorField: View {
         .frame(height: fieldHeight)
         .accessibilityIdentifier(accessibilityIdentifier ?? "")
         .sheet(isPresented: $showCommonNameSelector) {
-            CommonNameSelectorDialog(nameType: nameType) { selectedName in
+            CommonNameSelectorDialog(nameType: nameType, useCardPlayerLabel: useCardPlayerLabel) { selectedName in
                 text = selectedName
                 saveNameIfNeeded(selectedName)
                 onSelection?(selectedName)
@@ -104,14 +103,17 @@ struct ScoreboardNameEditorField: View {
 }
 
 struct ScoreboardTemplate: View {
-    @Environment(\.scoreboardEditAboveMenu) private var editAboveMenu
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isCoScoringBoard) private var isCoScoringBoard
+    @Environment(\.scoreboardEntryHintPending) private var entryHintPending
     @Environment(\.scoreboardUsageHintCoordinator) private var usageHintCoordinator
     @State private var config: TemplateConfig
     @State private var typographySession: ScoreboardTypographySession
     // Refresh parent-owned overlay state instead of retaining its initial closure in config.
     private let contentOverlayProvider: ((Bool, Color) -> AnyView)?
+    // Bottom controls need the full board. Photo themes measure clockControls at its intrinsic height.
+    private let matchOverlay: AnyView?
+    private let kickoffOverlay: AnyView?
     private let showsReset: Bool
     var onBack: (() -> Void)? = nil
 
@@ -119,6 +121,8 @@ struct ScoreboardTemplate: View {
         config: TemplateConfig,
         typographySession: ScoreboardTypographySession? = nil,
         showsReset: Bool = true,
+        matchOverlay: AnyView? = nil,
+        kickoffOverlay: AnyView? = nil,
         onBack: (() -> Void)? = nil,
         initialShowMenu: Bool = false
     ) {
@@ -131,6 +135,8 @@ struct ScoreboardTemplate: View {
         ))
         self._showMenu = State(initialValue: initialShowMenu)
         self.contentOverlayProvider = config.contentOverlayProvider
+        self.matchOverlay = matchOverlay
+        self.kickoffOverlay = kickoffOverlay
         self.showsReset = showsReset
         self.onBack = onBack
     }
@@ -170,20 +176,6 @@ struct ScoreboardTemplate: View {
     private var photoTitleKey: String { "scoreboard_match_title_" + typographySession.styleID.rawValue }
     private var hasFootballClock: Bool { config.gameType == .football || config.gameType == .football5v5 }
 
-    /// The scoreboard deliberately fills the whole display, so the geometry
-    /// safe-area inset may be zero after `ignoresSafeArea()`. On iPad the
-    /// status bar remains visible; keep a window fallback so the top edit/done
-    /// button sits below it without changing the compact phone layout.
-    private var activeWindowSafeAreaInsets: UIEdgeInsets {
-        let scenes = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-        let scene = scenes.first(where: { $0.activationState == .foregroundActive })
-            ?? scenes.first
-        return scene?.windows.first(where: \.isKeyWindow)?.safeAreaInsets
-            ?? scene?.windows.first?.safeAreaInsets
-            ?? .zero
-    }
-
     private func openStyleEditor() {
         let styleID = typographySession.styleID
         if styleEditorController?.styleID != styleID {
@@ -200,7 +192,7 @@ struct ScoreboardTemplate: View {
         GeometryReader { geometry in
             let isLandscape = geometry.size.width >= geometry.size.height
             let topChromeInset = Theme.usesPadLayout
-                ? max(geometry.safeAreaInsets.top, activeWindowSafeAreaInsets.top)
+                ? max(geometry.safeAreaInsets.top, ScoreboardLayoutMetrics.activeWindowSafeAreaInsets.top)
                 : 0
             let panelSize = CGSize(
                 width: isLandscape ? geometry.size.width / 2 : geometry.size.width,
@@ -266,8 +258,12 @@ struct ScoreboardTemplate: View {
                             },
                             gameType: config.gameType,
                             nameType: config.nameType,
+                            nameContent: config.nameContentProvider?(leftLogicalIsLeft),
                             isDoublesMode: config.isDoublesModeProvider?() ?? false,
-                            scoringOptions: config.controller.getScoringOptions()
+                            scoringOptions: config.controller.getScoringOptions(),
+                            reservesGoalSpace: matchOverlay != nil,
+                            footballStacked: !isLandscape,
+                            footballKickoff: kickoffOverlay != nil
                         )
                         .frame(width: panelSize.width, height: panelSize.height, alignment: .leading)
                         .accessibilityIdentifier("scoreboard_left_panel")
@@ -348,8 +344,12 @@ struct ScoreboardTemplate: View {
                             },
                             gameType: config.gameType,
                             nameType: config.nameType,
+                            nameContent: config.nameContentProvider?(rightLogicalIsLeft),
                             isDoublesMode: config.isDoublesModeProvider?() ?? false,
-                            scoringOptions: config.controller.getScoringOptions()
+                            scoringOptions: config.controller.getScoringOptions(),
+                            reservesGoalSpace: matchOverlay != nil,
+                            footballStacked: !isLandscape,
+                            footballKickoff: kickoffOverlay != nil
                         )
                         .frame(width: panelSize.width, height: panelSize.height, alignment: .leading)
                         .accessibilityIdentifier("scoreboard_right_panel")
@@ -392,54 +392,10 @@ struct ScoreboardTemplate: View {
                         .frame(maxHeight: .infinity, alignment: .top)
                 }
 
-                // Edit / done stays immediately above the bottom-right Menu slot.
-                if shouldShowChromeButtons && (scoringEnabled || isEditMode) && config.showsLocalMutatingChrome {
-                    VStack {
-                        if editAboveMenu { Spacer() }
-                        HStack {
-                            Spacer()
-                            Button(action: {
-                            if isEditMode {
-                                // Exit edit mode - confirm any pending edits
-                                if let baseViewModel = config.viewModel as? BaseScoreViewModel {
-                                    let pendingName = baseViewModel.editState.currentInput
-                                        .trimmingCharacters(in: .whitespacesAndNewlines)
-                                    if !pendingName.isEmpty {
-                                        Task {
-                                            await CommonNamesManager.shared.saveNameIfNeeded(pendingName, config.nameType)
-                                        }
-                                    }
-                                    baseViewModel.confirmEditName(isLeft: true)
-                                    baseViewModel.confirmEditName(isLeft: false)
-                                }
-                            }
-                            isEditMode.toggle()
-                            if let baseViewModel = config.viewModel as? BaseScoreViewModel {
-                                baseViewModel.toggleEditMode()
-                            }
-                            config.controller.performVibration(type: .medium)
-                            }) {
-                                Image(systemName: isEditMode ? "checkmark" : "pencil")
-                                .font(.system(size: ScoreboardConstants.buttonIconSize))
-                                .foregroundColor(.white)
-                                .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                                .background(
-                                    Circle()
-                                        .fill(isEditMode ? Color(hex: "00C853") : appearance.palette.chrome)
-                                )
-                            }
-                            .accessibilityIdentifier("scoreboard_edit_button")
-                            .accessibilityLabel(isEditMode ? NSLocalizedString("done", value: "完成", comment: "") : NSLocalizedString("edit", value: "编辑", comment: ""))
-                            .padding(.trailing, ScoreboardConstants.buttonPadding)
-                            .padding(.bottom, editAboveMenu ? ScoreboardConstants.editButtonBottomPadding : 0)
-                            .padding(.top, editAboveMenu ? 0 : ScoreboardConstants.buttonPadding + topChromeInset)
-                        }
-                        if !editAboveMenu { Spacer() }
-                    }
-                    .ignoresSafeArea(.all, edges: editAboveMenu ? [.bottom, .trailing] : .top)
+                if shouldShowChromeButtons && isEditMode {
+                    ScoreboardEditDoneButton(action: toggleScoreEditing)
                 }
 
-                
                 // Bottom buttons (back left, menu right) - only show when not in edit mode
                 if !isEditMode && shouldShowChromeButtons {
                     VStack {
@@ -493,18 +449,26 @@ struct ScoreboardTemplate: View {
 
                         }
                 }
+                .scoreboardEntryControls(opening: hasFootballClock && entryHintPending)
                 .ignoresSafeArea(.all, edges: [.bottom, .leading, .trailing]) // Full screen, not in safe area
                 }
 
                 // 中间层：仅比左右半区高一层，在编辑/底部按钮与菜单之下（如射箭的发球箭头+半区点击）；传入 isEditMode 以便编辑时隐藏/禁用，并传入指示器色
                 if !isEditMode && !isStyleEditing && !showDisplaySettings,
                    !(usesPhotoTheme && hasFootballClock), let provider = contentOverlayProvider {
-                    provider(isEditMode, appearance.serverIndicatorColor)
+                    // The photo layout keeps the clock in its fixed-height row.
+                    (kickoffOverlay ?? provider(isEditMode, appearance.serverIndicatorColor))
                         .environment(\.scoreboardServerIndicatorStyle, appearance.styleProfileV2.serverIndicatorStyle ?? "arrow")
                         .environment(\.scoreboardServerIndicatorGame, typographySession.styleID.rawValue)
-                        .opacity(!hasFootballClock && appearance.styleProfileV2.serverIndicatorHidden ? 0 : 1)
-                        .frame(maxHeight: .infinity, alignment: hasFootballClock ? .top : .center)
+                        .opacity(!hasFootballClock && config.gameType != .boxing && appearance.styleProfileV2.serverIndicatorHidden ? 0 : 1)
+                        .frame(maxHeight: .infinity, alignment: hasFootballClock && kickoffOverlay == nil ? .top : .center)
+                        .offset(y: hasFootballClock && kickoffOverlay != nil && isLandscape && geometry.size.width < 560
+                            ? -geometry.size.height * 0.23 : 0)
                         .allowsHitTesting(!showMenu)
+                }
+
+                if !isEditMode && !isStyleEditing && !showDisplaySettings, let matchOverlay {
+                    matchOverlay.allowsHitTesting(!showMenu)
                 }
 
                 if shouldShowImmersiveRevealZones {
@@ -538,7 +502,7 @@ struct ScoreboardTemplate: View {
                         finishConfirming: menuConfirm.finishConfirming,
                         settleConfirming: menuConfirm.settleConfirming,
                         scoringEnabled: scoringEnabled,
-                        extraItems: config.extraMenuItemsProvider?() ?? []
+                        extraItems: scoreMenuItems
                     ).filter { item in
                         if !config.showsLocalMutatingChrome {
                             return !["undo", ScoreboardMenuActionID.exchangeSide.rawValue, "reset", "endGame", "settleMatch"].contains(item.action)
@@ -649,6 +613,34 @@ struct ScoreboardTemplate: View {
     
     // MARK: - Menu Item Handlers
     
+    private var scoreMenuItems: [ScoreboardMenuItem] {
+        let extras = config.extraMenuItemsProvider?() ?? []
+        guard config.showsLocalMutatingChrome, scoringEnabled else { return extras }
+        return [.editScore] + extras
+    }
+
+    private func toggleScoreEditing() {
+        if isEditMode {
+            // Exit edit mode - confirm any pending edits
+            if let baseViewModel = config.viewModel as? BaseScoreViewModel {
+                let pendingName = baseViewModel.editState.currentInput
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                if !pendingName.isEmpty {
+                    Task {
+                        await CommonNamesManager.shared.saveNameIfNeeded(pendingName, config.nameType)
+                    }
+                }
+                baseViewModel.confirmEditName(isLeft: true)
+                baseViewModel.confirmEditName(isLeft: false)
+            }
+        }
+        isEditMode.toggle()
+        if let baseViewModel = config.viewModel as? BaseScoreViewModel {
+            baseViewModel.toggleEditMode()
+        }
+        config.controller.performVibration(type: .medium)
+    }
+
     private func handleMenuItemClick(_ action: String) {
         if !scoringEnabled,
            !ScoreboardMenuActionPolicy.isAllowedWhileScoringLocked(action) {
@@ -658,6 +650,10 @@ struct ScoreboardTemplate: View {
         menuConfirm.prepareForMenuTap(action)
 
         switch action {
+        case "edit":
+            guard !isEditMode, config.showsLocalMutatingChrome, scoringEnabled else { return }
+            showMenu = false
+            toggleScoreEditing()
         case "whistle":
             // Sound is played by MenuDialog; this branch clears pending confirm.
             break
@@ -848,7 +844,7 @@ struct ScoreboardTemplate: View {
         return ScoreboardPhotoScene(
             left: photoTeam(screenLeft: true), right: photoTeam(screenLeft: false), title: photoTitle,
             backdrop: style.backdrop ?? ScoreboardBackdrop(), gameType: typographySession.styleID.rawValue,
-            clockControls: controls,
+            clockControls: controls, reservesGoalSpace: matchOverlay != nil,
             onTap: { handleScorePanelTap(isLeft: logicalIsLeft(forScreen: $0)) },
             onSubtract: canSwipe ? { screenLeft in
                 cancelPendingTap()
@@ -995,6 +991,11 @@ struct ScoreboardTemplate: View {
                     sportState: sportState
                 )
             }
+        }
+        if compact.finished, config.gameType == .boxing {
+            let boxingWinner = compact.externalState?.sportString("boxingOutcomeWinner")
+                ?? (left.score == right.score ? nil : (left.score > right.score ? "team_0" : "team_1"))
+            compact.externalState?.result?.winnerID = boxingWinner
         }
         return compact
     }
@@ -1180,8 +1181,12 @@ struct TeamSection: View {
     let onConfirmEditName: () -> Void
     let gameType: GameType
     let nameType: NameType
+    var nameContent: AnyView? = nil
     let isDoublesMode: Bool
     let scoringOptions: [Int]
+    var reservesGoalSpace = false
+    var footballStacked = false
+    var footballKickoff = false
     
     @FocusState private var isNameFocused: Bool
     @State private var showCommonNameSelector = false
@@ -1235,6 +1240,8 @@ struct TeamSection: View {
     var body: some View {
         GeometryReader { geo in
             let halfH = geo.size.height
+            let football = !isEditMode && reservesGoalSpace && (gameType == .football || gameType == .football5v5)
+            let band = FootballGoalBand(width: geo.size.width, height: halfH, stacked: footballStacked)
             let secondaryText = [team.games, team.sets]
                 .compactMap { $0.map(String.init) }
                 .joined(separator: " ")
@@ -1270,18 +1277,36 @@ struct TeamSection: View {
                 backgroundColor
                     .ignoresSafeArea()
 
-                // Keep the complete name/score/secondary group centered, matching
-                // the rally scoreboards. With the name pinned to the top, the main
-                // score sits visibly above the panel's horizontal center line.
-                VStack(spacing: 0) {
-                    nameBlock(nameSize: nameSize, doublesNameSize: doublesNameSize)
-                    Spacer().frame(height: nameToMain)
-                    scoreBlock(fontSize: effectiveScoreSize)
-                    Spacer().frame(height: mainToSet)
-                    secondaryScoresBlock(fontSize: setSize)
+                if football {
+                    let kickoffAtCenter = footballKickoff && !footballStacked && geo.size.width >= 280
+                    let cap = band.scoreLimit(panel: geo.size, digits: scoreText.count,
+                        five: gameType == .football5v5, kickoff: kickoffAtCenter)
+                    nameBlock(nameSize: min(nameSize, halfH * 0.12), doublesNameSize: doublesNameSize)
+                        .padding(.horizontal, footballKickoff || footballStacked ? 4 : min(96, geo.size.width * 0.28))
+                        .frame(width: geo.size.width, height: halfH * 0.16)
+                        .position(x: geo.size.width / 2, y: halfH * 0.12)
+                    scoreBlock(fontSize: min(effectiveScoreSize, cap))
+                        .position(x: geo.size.width / 2, y: halfH / 2)
+                } else {
+                    // Custom roster strips sit at the top. Standard labels and editing stay centered.
+                    let pinRoster = nameContent != nil && !isEditMode
+                    VStack(spacing: 0) {
+                        if pinRoster {
+                            nameBlock(nameSize: nameSize, doublesNameSize: doublesNameSize)
+                        }
+                        VStack(spacing: 0) {
+                            if !pinRoster {
+                                nameBlock(nameSize: nameSize, doublesNameSize: doublesNameSize)
+                                Spacer().frame(height: nameToMain)
+                            }
+                            scoreBlock(fontSize: effectiveScoreSize)
+                            Spacer().frame(height: mainToSet)
+                            secondaryScoresBlock(fontSize: setSize)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .offset(y: editOffset)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .offset(y: editOffset)
 
                 // Side controls pinned near bottom (HOS translateY: -72).
                 VStack(spacing: 0) {
@@ -1378,6 +1403,11 @@ struct TeamSection: View {
             .onChange(of: editState.editingSide) { _, newValue in
                 isNameFocused = newValue == (isLeft ? .left : .right)
             }
+        } else if let nameContent {
+            nameContent
+                .font(ScoreboardNameFont.font(code: styleProfile?.nameFontCode, inherited: scoreboardFont, size: min(nameSize, 19), weight: .bold))
+                .foregroundColor(elementColor(.playerName, fallback: foregroundColor))
+                .styleElementSelectable(.playerName, slotKey: isLeft ? .sideLeft : .sideRight)
         } else if let doublesNames = doublesDisplayNames {
             VStack(spacing: 2) {
                 Text(doublesNames.0)

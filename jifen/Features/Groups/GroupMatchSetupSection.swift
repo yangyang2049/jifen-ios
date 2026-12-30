@@ -126,7 +126,7 @@ struct GroupMatchSetupSection: View {
             )
             if let ruleLine {
                 Text(ruleLine)
-                    .font(.system(size: Theme.fontCaption))
+                    .font(SetupTokens.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
@@ -138,10 +138,10 @@ struct GroupMatchSetupSection: View {
     private var summary: some View {
         VStack(spacing: Theme.xs) {
             Text(formatTitle)
-                .font(.system(size: Theme.fontBody2, weight: .medium))
+                .font(SetupTokens.selectedChoice)
                 .foregroundStyle(Theme.textPrimary)
             Text(scoreTitle)
-                .font(.system(size: Theme.fontCaption))
+                .font(SetupTokens.caption)
                 .foregroundStyle(Theme.textSecondary)
         }
         .frame(maxWidth: .infinity)

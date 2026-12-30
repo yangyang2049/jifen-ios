@@ -115,7 +115,9 @@ struct CueRoomRules: SpecialtyRules {
             state = Self.encodeEight(.initial(targetPoints: target, handicapRacks: handicap, handicapBeneficiary: beneficiary))
         } else {
             guard case .snooker(let frames, let firstBreaker)? = setup.billiardsConfiguration(for: .snooker) else { return nil }
-            state = Self.encodeSnooker(.initial(striker: firstBreaker, maxFrames: frames))
+            var initial = SnookerState.initial(striker: firstBreaker, maxFrames: frames)
+            initial.doubles = setup.snookerPair(firstBreaker: firstBreaker)
+            state = Self.encodeSnooker(initial)
         }
         guard let state else { return nil }
         return RoomSessionEnvelope(game: game, codec: codec, schema: schema, family: "S2_DUAL_SIDE_EVENT",
@@ -191,6 +193,10 @@ struct CueRoomRules: SpecialtyRules {
             "redBallsRemaining": .integer(state.redBallsRemaining),
             "nextBallStage": .integer(Self.snookerStages.firstIndex(of: state.nextBallStage) ?? 0)
         ]
+        if let pair = state.doubles {
+            SnookerDisplayRoster(pair: pair, state: state).write(to: &sport)
+            sport["team0ScreenSide"] = .string(state.sidesSwapped ? "right" : "left")
+        }
         if let title = env.settings["title"]?.stringValue { sport["matchTitle"] = .string(title) }
         return .init(names: names, scores: [state.leftScore,state.rightScore], sets: [state.leftFrames,state.rightFrames],
                      sport: sport, finished: state.finished, controls: buttons,
@@ -362,6 +368,10 @@ struct CueRoomRules: SpecialtyRules {
             "redBallsRemaining": .n(state.redBallsRemaining), "nextBallStage": .n(snookerStages.firstIndex(of: state.nextBallStage) ?? 0),
             "frameCompletePending": .bool(state.frameCompletePending)
         ]
+        if let pair = state.doubles, let fields = RoomSessionEnvelope.encode(pair) {
+            raw["doubles"] = .object(fields)
+            raw["sidesSwapped"] = .bool(state.sidesSwapped)
+        }
         if let winner = state.pendingFrameWinner { raw["pendingFrameWinnerIsLeft"] = .bool(winner == .left) }
         return raw
     }
@@ -395,6 +405,7 @@ struct CueRoomRules: SpecialtyRules {
             return .snooker(.object(wire))
         }
         switch intent {
+        case .doubles: return nil
         case .confirmStriker(let side): return shot("ConfirmStriker", ["strikerIsLeft": .bool(side == .left)])
         case .potBallAsSide(let side, let points, let special):
             var fields: RoomFields = ["scoringIsLeft": .bool(side == .left), "points": .n(points)]

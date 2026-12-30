@@ -21,6 +21,8 @@ enum WatchHomeItem: String, CaseIterable {
     case foosball
     /// Watch-only tool (not synced to phone).
     case basketball_training
+    case douniu
+    case footballShootingTraining = "football_shooting_training"
     case eightBall
     case nineBall
     case snooker
@@ -47,6 +49,8 @@ enum WatchHomeItem: String, CaseIterable {
         case .eightBall: return .eightBall
         case .nineBall: return .nineBall
         case .snooker: return .snooker
+        case .douniu: return .douniu
+        case .footballShootingTraining: return .footballShootingTraining
         case .basketball_training: return .basketballTraining
         }
     }
@@ -110,6 +114,7 @@ struct WatchHomeTabView: View {
     @State private var pinnedItems: [WatchHomeItem] = WatchHomePinning.normalizedItems(
         from: WatchPreferences.shared.pinnedHomeItemIDs
     )
+    @State private var practice: WatchCourtPractice?
     @State private var preflightPicker: WatchHomePreflightPicker?
     @State private var pinDialogItem: WatchHomeItem?
     @State private var showPinLimitAlert = false
@@ -196,6 +201,7 @@ struct WatchHomeTabView: View {
         .background(WatchTheme.background)
         .navigationTitle(preflightPicker == nil ? NSLocalizedString("tab_score", comment: "Score") : "")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $practice) { WatchCourtPracticeView(sport: $0) }
         .onAppear {
             loadPinnedItems()
         }
@@ -299,6 +305,7 @@ struct WatchHomeTabView: View {
         case .football, .football5v5: return "⚽"
         case .archery: return "🏹"
         case .eightBall, .nineBall, .snooker: return "🎱"
+        case .douniu, .footballShootingTraining: return item.gameType.icon
         case .basketball_training: return "🏀"
         }
     }
@@ -323,12 +330,15 @@ struct WatchHomeTabView: View {
         case .eightBall: return NSLocalizedString("game_eight_ball", value: "黑八", comment: "")
         case .nineBall: return NSLocalizedString("game_nine_ball", value: "Chase", comment: "")
         case .snooker: return NSLocalizedString("game_snooker", value: "斯诺克", comment: "")
+        case .douniu, .footballShootingTraining: return item.gameType.displayName
         case .basketball_training: return NSLocalizedString("tool_basketball_training", comment: "")
         }
     }
 
     private func handleTap(_ item: WatchHomeItem) {
         switch item {
+        case .douniu: practice = .douniu
+        case .footballShootingTraining: practice = .shooting
         case .nineBall:
             preflightPicker = .nineBallPlayers
         case .basketball_training:
@@ -371,7 +381,7 @@ struct WatchHomeTabView: View {
         case .eightBall: .eightBall
         case .nineBall: .nineBall
         case .snooker: .snooker
-        case .basketball_training: nil
+        case .basketball_training, .douniu, .footballShootingTraining: nil
         }
     }
 
@@ -462,7 +472,7 @@ struct WatchHomeTabView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: WatchLayout.isCompactScreen ? 38 : 42)
                 .background(WatchTheme.subtleFill)
-                .clipShape(Capsule())
+                .clipShape(RoundedRectangle(cornerRadius: WatchMetrics.nestedRowRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .frame(maxWidth: fillsWidth ? .infinity : nil)
@@ -476,7 +486,7 @@ struct WatchHomeTabView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: WatchLayout.isCompactScreen ? 32 : 36)
                 .background(WatchTheme.subtleFill)
-                .clipShape(Capsule())
+                .clipShape(RoundedRectangle(cornerRadius: WatchMetrics.nestedRowRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
@@ -567,7 +577,8 @@ private struct WatchHomePillControl: View {
             icon: icon,
             iconAsset: iconAsset,
             title: title,
-            trailingSystemImage: isPinned ? "pin.fill" : nil
+            trailingSystemImage: isPinned ? "pin.fill" : nil,
+            compactSpacing: WatchLayout.isCompactScreen
         )
         .contentShape(Rectangle())
         .gesture(

@@ -1,12 +1,21 @@
 import Foundation
 import SwiftUI
 
+/// Keep floating navigation clear of the numbered balls without reducing the score area.
+struct PoolBallRowInsetKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 // MARK: - 双打台球投屏投影数据
 
 /// 对齐鸿蒙 DisplayPoolDoublesProjection：仅承载投屏端只读渲染所需字段。
 struct PoolDoublesDisplayProjection: Equatable {
     var names: [String]
     var scores: [Int]
+    var singles: Bool = false
     var flipped: Bool
     var target: Int
     var rack: Int
@@ -22,6 +31,12 @@ struct PoolDoublesDisplayProjection: Equatable {
     var end: Int64
     var winner: Int
 
+    // A starting handicap reduces the maximum number of racks still playable.
+    var rackProgress: String {
+        let remaining = scores.reduce(0) { $0 + max(0, target - max(0, $1)) }
+        return "\(rack)/\(rack + max(0, remaining - 2))"
+    }
+
     /// 从 ScoreboardDisplayState.sportState 读取：仅当 gameType 为 eight_ball 且 pairNames 为 4 个字符串时返回。
     static func read(from state: ScoreboardDisplayState) -> PoolDoublesDisplayProjection? {
         guard state.gameType == "eight_ball" else { return nil }
@@ -35,7 +50,7 @@ struct PoolDoublesDisplayProjection: Equatable {
             guard let value = sport[key] else { return fallback }
             switch value {
             case .integer(let number): return number
-            case .double(let number): return Int(number)
+            case .double(let number): return Int(exactly: number) ?? fallback
             case .string(let text): return Int(text) ?? fallback
             default: return fallback
             }
@@ -58,14 +73,26 @@ struct PoolDoublesDisplayProjection: Equatable {
             state.teams.first(where: { $0.id == "team_\(side)" })?.score ?? 0
         }
 
+        let singles = flag("pairSingles")
+        guard names.indices.allSatisfy({ (singles && $0 % 2 == 1) ||
+            !names[$0].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }) else { return nil }
+        let end = integer("pairEnd", fallback: -1)
+        let winner = integer("pairWinner", fallback: -1)
+        let active = end < 0 && winner < 0 && state.result?.ended != true
+        let current = integer("pairShooter", fallback: -1)
+        let shooter = active && names.indices.contains(current) ? current : -1
+        let waiting = integer("pairWaiting", fallback: -1)
         return PoolDoublesDisplayProjection(
             names: names,
             scores: scores,
+            singles: singles,
             flipped: flag("pairFlipped"),
-            target: integer("pairTarget", fallback: 1),
-            rack: integer("pairRack", fallback: 1),
-            shooter: integer("pairShooter", fallback: -1),
-            waiting: integer("pairWaiting", fallback: -1),
+            target: min(9999, max(1, integer("pairTarget", fallback: 1))),
+            rack: min(99999, max(1, integer("pairRack", fallback: 1))),
+            shooter: shooter,
+            waiting: !singles && shooter >= 0 && names.indices.contains(waiting) &&
+                waiting / 2 != shooter / 2 ? waiting : -1,
             solid: integer("pairSolid", fallback: -1),
             trackBalls: flag("pairTrackBalls"),
             potted: integers("pairPotted"),
@@ -73,8 +100,8 @@ struct PoolDoublesDisplayProjection: Equatable {
             free: flag("pairFree"),
             behind: flag("pairBehind"),
             start: Int64(integer("pairStart", fallback: 0)),
-            end: Int64(integer("pairEnd", fallback: -1)),
-            winner: integer("pairWinner", fallback: -1)
+            end: Int64(end),
+            winner: (0...1).contains(winner) ? winner : -1
         )
     }
 }
@@ -86,10 +113,12 @@ struct PoolDoublesProjectionView: View {
     let model: PoolDoublesDisplayProjection
 
     private static let teamColors: [Color] = [
-        Color(hex: "C62D32"),
-        Color(hex: "077BEB")
+        PairDoublesPalette.red,
+        PairDoublesPalette.blue
     ]
-    private static let shooterFill = Color(hex: "FFE56D")
+    private func rosterHeight(_ height: CGFloat) -> CGFloat {
+        min(78, max(42, height * 0.125))
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -118,6 +147,8 @@ struct PoolDoublesProjectionView: View {
                     }
                 }
                 headerView(unit: unit)
+                    .padding(.top, rosterHeight(teamHeight))
+                    .preference(key: SnookerRosterBottomKey.self, value: rosterHeight(teamHeight))
             }
             .background(Color.black)
             .frame(width: proxy.size.width, height: proxy.size.height)
@@ -130,73 +161,35 @@ struct PoolDoublesProjectionView: View {
                           teamWidth: CGFloat, teamHeight: CGFloat) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                playerView(seat: side * 2, side: side, unit: unit,
-                           teamWidth: teamWidth, teamHeight: teamHeight)
-                playerView(seat: side * 2 + 1, side: side, unit: unit,
-                           teamWidth: teamWidth, teamHeight: teamHeight)
+                playerView(seat: side * 2, height: rosterHeight(teamHeight))
+                if !model.singles {
+                    playerView(seat: side * 2 + 1, height: rosterHeight(teamHeight))
+                }
             }
-            .frame(height: wide ? teamHeight * 0.18 : teamHeight * 0.22)
+            .frame(height: rosterHeight(teamHeight))
 
             scoreView(side: side, teamWidth: teamWidth, teamHeight: teamHeight, unit: unit)
 
             groupView(side: side, wide: wide, unit: unit,
                       teamWidth: teamWidth, teamHeight: teamHeight)
         }
-        .padding(.top, unit * (wide ? 0.10 : (side == (model.flipped ? 1 : 0) ? 0.12 : 0.02)))
         .frame(width: teamWidth, height: teamHeight)
         .background(Self.teamColors[side])
     }
 
     // MARK: 球员
 
-    private func playerView(seat: Int, side: Int, unit: CGFloat,
-                            teamWidth: CGFloat, teamHeight: CGFloat) -> some View {
-        let isShooter = seat == model.shooter
-        let isWaiting = seat == model.waiting
-        let nameSize = min(teamWidth * 0.084, teamHeight * 0.085)
-        let waitingSize = unit * 0.024
-        let cueSize = unit * 0.045
-        let name = model.names.indices.contains(seat) ? model.names[seat] : ""
-
-        return VStack(spacing: unit * 0.009) {
-            HStack(spacing: unit * 0.012) {
-                if isShooter {
-                    Image("ic_snooker_cue")
-                        .renderingMode(.template)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: cueSize, height: cueSize)
-                        .foregroundStyle(Color.black)
-                        .accessibilityHidden(true)
-                }
-                Text(name)
-                    .font(.system(size: nameSize, weight: .bold))
-                    .foregroundStyle(isShooter ? Color.black : Color.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.45)
-                    .truncationMode(.tail)
-                    .layoutPriority(1)
-            }
-            .frame(maxWidth: .infinity)
-
-            if isWaiting {
-                Text(NSLocalizedString("pair_h_waiting", value: "Next up", comment: "").uppercased())
-                    .font(.system(size: waitingSize, weight: .bold))
-                    .foregroundStyle(Color.white.opacity(0.7))
-                    .lineLimit(1)
-            }
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, unit * 0.016)
-        .frame(maxHeight: .infinity)
-        .background(isShooter ? Self.shooterFill : Color.black.opacity(0.19))
+    private func playerView(seat: Int, height: CGFloat) -> some View {
+        BilliardsPlayerCell(name: model.names[seat], active: model.shooter == seat,
+                            waiting: model.waiting == seat, identifier: "eight_player_\(seat)",
+                            font: .system(size: height * 0.42, weight: .bold), compact: height < 44)
     }
 
     // MARK: 比分与自由球
 
     private func scoreView(side: Int, teamWidth: CGFloat, teamHeight: CGFloat, unit: CGFloat) -> some View {
         let score = model.scores.indices.contains(side) ? model.scores[side] : 0
-        let scoreSize = min(teamWidth * 0.45, teamHeight * 0.38)
+        let scoreSize = min(teamWidth * 0.54, teamHeight * 0.48)
         let freeSize = unit * 0.035
         let freeActive = model.free && model.shooter >= 0 && model.shooter / 2 == side
 
@@ -205,6 +198,7 @@ struct PoolDoublesProjectionView: View {
                 .font(.system(size: scoreSize, weight: .bold))
                 .foregroundStyle(Color.white)
                 .lineLimit(1)
+                .minimumScaleFactor(0.45)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
 
@@ -213,11 +207,12 @@ struct PoolDoublesProjectionView: View {
                     model.behind ? "pair_behind_status" : "trio_free_ball",
                     value: model.behind ? "Behind the head string" : "Ball in hand",
                     comment: ""))
+                    .textCase(pairBoardLabelCase)
                     .font(.system(size: freeSize))
                     .foregroundStyle(Color.white)
                     .lineLimit(1)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, Theme.spacing)
+                    .padding(.vertical, Theme.Inset.small)
                     .background(Color.black.opacity(0.26))
                     .clipShape(Capsule())
                     .padding(.top, unit * 0.008)
@@ -231,31 +226,33 @@ struct PoolDoublesProjectionView: View {
     private func groupView(side: Int, wide: Bool, unit: CGFloat,
                            teamWidth: CGFloat, teamHeight: CGFloat) -> some View {
         let groupTextSize = unit * 0.037
+        let showGroup = pairGroupVisible(solid: model.solid, opening: model.opening, shooter: model.shooter, side: side)
         let sampleBallSize = unit * 0.050
         let maxWidthBallSize = max(12, (teamWidth - unit * 0.10) / 8.8)
         let ballSize = min(teamWidth * 0.095, teamHeight * 0.12, maxWidthBallSize)
 
         return VStack(spacing: unit * 0.012) {
-            HStack(spacing: unit * 0.012) {
-                if !model.trackBalls && model.solid >= 0 {
-                    BilliardsNumberBall(
-                        value: model.solid == side ? 1 : 9,
-                        diameter: sampleBallSize,
-                        pottedBadgeStyle: .projectionStroke,
-                        simpleAccessibilityLabel: true
-                    )
+            if !model.trackBalls || model.solid < 0 {
+                HStack(spacing: unit * 0.012) {
+                    if model.solid >= 0 {
+                        BilliardsNumberBall(
+                            value: model.solid == side ? 1 : 9,
+                            diameter: sampleBallSize,
+                            pottedBadgeStyle: .projectionStroke,
+                            simpleAccessibilityLabel: true
+                        )
+                    }
+                    Text(groupText(side))
+                        .textCase(pairBoardLabelCase)
+                        .font(.system(size: groupTextSize, weight: .medium))
+                        .foregroundStyle(Color.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .truncationMode(.tail)
+                        .multilineTextAlignment(.center)
                 }
-                Text(groupText(side))
-                    .font(.system(size: groupTextSize, weight: .medium))
-                    .foregroundStyle(Color.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .truncationMode(.tail)
-                    .multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
-
-            if model.trackBalls && model.solid >= 0 {
+                .frame(maxWidth: .infinity)
+            } else {
                 HStack(spacing: ballSize * 0.10) {
                     ForEach(ballValues(side), id: \.self) { ball in
                         BilliardsNumberBall(
@@ -266,19 +263,19 @@ struct PoolDoublesProjectionView: View {
                         )
                             .overlay(
                                 Circle()
-                                    .stroke(Color(hex: "FFE56D"),
+                                    .stroke(PairDoublesPalette.highlight,
                                             lineWidth: ball == 8 && rackReady(side) ? 2 : 0)
                             )
                     }
                 }
+                .preference(key: PoolBallRowInsetKey.self, value: ballSize + unit * 0.053 + 8)
             }
         }
         .padding(.horizontal, unit * 0.025)
         .padding(.vertical, unit * 0.018)
-        .background(Color.black.opacity(0.26))
-        .clipShape(RoundedRectangle(cornerRadius: unit * 0.035))
-        .padding(.horizontal, unit * 0.025)
         .padding(.bottom, unit * 0.035)
+        .opacity(showGroup ? 1 : 0)
+        .accessibilityHidden(!showGroup)
     }
 
     private func groupText(_ side: Int) -> String {
@@ -329,7 +326,7 @@ struct PoolDoublesProjectionView: View {
                         .background(Color.white.opacity(0.44))
                     Text(elapsed)
                         .font(.system(size: fontSize, weight: .medium))
-                    .foregroundStyle(Color.white)
+                        .foregroundStyle(Color.white)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                 }
@@ -347,7 +344,7 @@ struct PoolDoublesProjectionView: View {
     private var headerLabel: String {
         if model.end >= 0 {
             if model.winner >= 0 {
-                let pair = (0..<2).compactMap { index -> String in
+                let pair = (0..<(model.singles ? 1 : 2)).compactMap { index -> String in
                     let seat = model.winner * 2 + index
                     return model.names.indices.contains(seat) ? model.names[seat] : ""
                 }
@@ -358,13 +355,7 @@ struct PoolDoublesProjectionView: View {
             }
             return NSLocalizedString("douniu_result_early", value: "Ended early", comment: "")
         }
-        let target = String(
-            format: NSLocalizedString("pair_target", value: "Race to %1$d", comment: ""),
-            model.target)
-        let frame = String(
-            format: NSLocalizedString("pair_h_frame", value: "Rack %1$d", comment: ""),
-            model.rack)
-        return target + " · " + frame
+        return model.rackProgress
     }
 
     private func elapsedText(now: Date) -> String {

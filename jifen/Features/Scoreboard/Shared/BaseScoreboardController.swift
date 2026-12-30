@@ -312,6 +312,10 @@ class BaseScoreboardController: BaseScoreboardControllerProtocol {
             status: .finished
         )
         
+        if (record.gameType == .football || record.gameType == .football5v5), detailedActions == nil {
+            record.detailedActions = ScoreboardRecordActionAdapter.actions(for: record)
+        }
+
         // Convert extraData to AnyCodable
         if !extraData.isEmpty {
             record.extraData = extraData.mapValues { AnyCodable($0) }

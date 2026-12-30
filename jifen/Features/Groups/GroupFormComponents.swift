@@ -120,7 +120,6 @@ struct GroupAlignedFooter<Content: View>: View {
 }
 
 struct GroupAlignedPolicyChoice: View {
-    @Environment(\.colorScheme) private var colorScheme
     @Binding var selection: String
     var includesClosed = false
     private var values: [String] { includesClosed ? ["open", "approval", "closed"] : ["open", "approval"] }
@@ -136,8 +135,8 @@ struct GroupAlignedPolicyChoice: View {
                 Text(groupText(value, value)).font(.system(size: Theme.fontBody2))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .foregroundStyle(selection == value ? (colorScheme == .light ? Theme.textOnPrimary : Theme.primary) : Theme.textSecondary)
-                    .background(selection == value ? (colorScheme == .light ? Theme.primary : Theme.cardBackground) : .clear, in: RoundedRectangle(cornerRadius: 8))
+                    .foregroundStyle(selection == value ? Theme.adaptive(Theme.textOnPrimary, Theme.primary) : Theme.textSecondary)
+                    .background(selection == value ? Theme.adaptive(Theme.primary, Theme.cardBackground) : .clear, in: RoundedRectangle(cornerRadius: 8))
             }.buttonStyle(.plain).accessibilityAddTraits(selection == value ? .isSelected : [])
         }
     }

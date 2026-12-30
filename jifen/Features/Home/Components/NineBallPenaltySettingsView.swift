@@ -83,14 +83,13 @@ struct NineBallPenaltySettingRow: View {
 
     var body: some View {
         Button(action: onTap) {
-            HStack(spacing: 8) {
+            HStack(spacing: Theme.sm) {
                 Text(NineBallPenaltyStrings.title)
-                    .font(.system(size: 14))
-                    .foregroundStyle(Theme.textPrimary)
+                    .setupFieldLabel()
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.right").font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
+                Image(systemName: "chevron.right").font(SetupTokens.smallNote).foregroundStyle(Theme.textSecondary)
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: SetupDialogFieldMetrics.numberSize)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -153,9 +152,11 @@ struct NineBallPenaltySettingsDialog: View {
     private var goldSettings: some View {
         let points = draftRules.goldAmount(normalWin: normalWin)
         let follow = NineBallPenaltyStrings.followSource(NineBallPointField.normalWin.title)
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: Theme.sm) {
             Toggle(NineBallPenaltyStrings.gold, isOn: $draftRules.blackGold)
-                .font(.system(size: 15, weight: .medium)).tint(Theme.primary)
+                .setupFieldLabel()
+                .tint(Theme.primary)
+                .trailingSwitchClearance()
                 .accessibilityIdentifier("nine_ball_penalty_gold_toggle")
             if draftRules.blackGold {
                 HStack {
@@ -165,7 +166,7 @@ struct NineBallPenaltySettingsDialog: View {
                             draftRules.blackGoldValue = points
                             draftRules.blackGoldLink = .fixed
                         }
-                    }.font(.system(size: 13)).foregroundStyle(Theme.primary)
+                    }.font(SetupTokens.detail).foregroundStyle(Theme.accentForeground)
                     Spacer()
                     Stepper(String(points), value: Binding(get: { points }, set: { value in
                         draftRules.blackGoldLink = .fixed
@@ -197,12 +198,12 @@ struct NineBallPenaltySettingsDialog: View {
                 update { $0.link = .fixed; $0.value = value }
             }
         } label: {
-            HStack(spacing: 4) {
-                Text(sourceLabel).font(.system(size: 13)).foregroundStyle(Theme.primary).lineLimit(1)
-                Image(systemName: "chevron.down").font(.system(size: 10)).foregroundStyle(Theme.primary)
+            HStack(spacing: Theme.xs) {
+                Text(sourceLabel).font(SetupTokens.detail).foregroundStyle(Theme.accentForeground).lineLimit(1)
+                Image(systemName: "chevron.down").font(SetupTokens.micro).foregroundStyle(Theme.accentForeground)
             }
-            .padding(.horizontal, 10).frame(minHeight: 38)
-            .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(.horizontal, SetupTokens.controlInset).frame(minHeight: SetupTokens.inlineControl)
+            .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous))
         }
         .accessibilityIdentifier("nine_ball_penalty_link")
     }
@@ -220,7 +221,7 @@ struct NineBallPenaltySettingsDialog: View {
             Button {
                 setPoints(black: black, value - 1)
             } label: {
-                Image(systemName: "minus").frame(width: 36, height: 38).foregroundStyle(Theme.textPrimary)
+                Image(systemName: "minus").frame(width: SetupTokens.compactControl, height: SetupTokens.inlineControl).foregroundStyle(Theme.textPrimary)
             }.accessibilityLabel("−")
             TextField("", text: Binding(
                 get: { black ? (blackText ?? String(blackAmount)) : amountText },
@@ -237,16 +238,16 @@ struct NineBallPenaltySettingsDialog: View {
                 }
             ))
             .keyboardType(.numberPad).multilineTextAlignment(.center).monospacedDigit()
-            .frame(width: 38, height: 38).foregroundStyle(Theme.textPrimary)
+            .frame(width: SetupTokens.inlineControl, height: SetupTokens.inlineControl).foregroundStyle(Theme.textPrimary)
             .onChange(of: blackText) { _, _ in }
             .accessibilityIdentifier(black ? "nine_ball_penalty_black_amount" : "nine_ball_penalty_custom_amount")
             Button {
                 setPoints(black: black, (black ? blackAmount : Int(amountText) ?? 1) + 1)
             } label: {
-                Image(systemName: "plus").frame(width: 36, height: 38).foregroundStyle(Theme.textPrimary)
+                Image(systemName: "plus").frame(width: SetupTokens.compactControl, height: SetupTokens.inlineControl).foregroundStyle(Theme.textPrimary)
             }.accessibilityLabel("+")
         }
-        .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous))
     }
 
     private func setPoints(black: Bool, _ input: Int) {
@@ -260,21 +261,19 @@ struct NineBallPenaltySettingsDialog: View {
     }
 
     private func receiverRow(black: Bool, selection: NineBallPenaltyReceiver, gold: Bool = false, set: @escaping (NineBallPenaltyReceiver) -> Void) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: SetupTokens.small) {
             ForEach(receivers(black: black), id: \.self) { option in
                 let selected = selection == option
-                let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+                let shape = RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous)
                 Button {
                     set(option)
                 } label: {
                     Text(NineBallPenaltyStrings.receiverTitle(option))
-                        .font(.system(size: 12))
-                        .lineLimit(1).minimumScaleFactor(0.75)
-                        .foregroundStyle(selected ? Theme.primary : Theme.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .setupChoiceText(selected: selected)
+                        .lineLimit(1).minimumScaleFactor(SetupTokens.compactFit)
+                        .frame(maxWidth: .infinity, minHeight: SetupTokens.compactControl)
                         .padding(.horizontal, Theme.xs)
-                        .background(Theme.dialogControlBackground, in: shape)
-                        .overlay(shape.strokeBorder(selected ? Theme.primary : Color.clear, lineWidth: 1))
+                        .background(selected ? Theme.primary : Theme.dialogControlBackground, in: shape)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
@@ -330,26 +329,24 @@ struct NineBallPenaltySettingsDialog: View {
     }
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text(NineBallPenaltyStrings.title)
-                .font(.system(size: 19, weight: .bold)).foregroundStyle(Theme.textPrimary)
-                .frame(maxWidth: .infinity)
+        VStack(spacing: Theme.spacing) {
+            SetupDialogSecondaryTitle(title: NineBallPenaltyStrings.title)
             Divider()
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: SetupTokens.controlInset) {
                     HStack {
-                        Text(NineBallPenaltyStrings.black).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.textPrimary)
+                        Text(NineBallPenaltyStrings.black).setupFieldLabel()
                         Spacer()
                         Toggle("", isOn: Binding(get: { draftRules.black }, set: { value in
                             blackText = nil
                             update { $0.black = value }
-                        })).labelsHidden().tint(Theme.primary)
+                        })).labelsHidden().tint(Theme.primary).fixedSize()
                             .accessibilityIdentifier("nine_ball_penalty_black_toggle")
-                    }.frame(minHeight: 40)
+                    }.frame(minHeight: SetupDialogFieldMetrics.choiceHeight).trailingSwitchClearance()
                     if draftRules.black {
                         Text(NineBallPenaltyStrings.breakHint)
-                            .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
-                        HStack(spacing: 8) {
+                            .font(SetupTokens.caption).foregroundStyle(Theme.textSecondary)
+                        HStack(spacing: Theme.sm) {
                             sourcePicker()
                             Spacer()
                             stepper(blackAmount, black: true)
@@ -365,83 +362,84 @@ struct NineBallPenaltySettingsDialog: View {
                         goldSettings
                     }
                     Divider()
-                    HStack(spacing: 8) {
-                        Text(NineBallPenaltyStrings.custom).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.textPrimary)
+                    HStack(spacing: Theme.sm) {
+                        Text(NineBallPenaltyStrings.custom).font(SetupTokens.rowTitle).foregroundStyle(Theme.textPrimary)
                         Spacer()
                         Button {
                             startAdd()
                         } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "plus").font(.system(size: 11))
-                                Text(NSLocalizedString("common_names_add", value: "添加", comment: "")).font(.system(size: 12))
+                            HStack(spacing: Theme.xs) {
+                                Image(systemName: "plus").font(SetupTokens.smallNote)
+                                Text(NSLocalizedString("common_names_add", value: "添加", comment: "")).font(SetupTokens.caption)
                             }
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 10).frame(minHeight: 32)
+                            .foregroundStyle(Theme.textOnPrimary)
+                            .padding(.horizontal, SetupTokens.controlInset).frame(minHeight: SetupTokens.accessory)
                             .background(Theme.primary, in: Capsule())
                         }.buttonStyle(.plain).accessibilityIdentifier("nine_ball_penalty_custom_add")
                     }
                     if editing == -1 { customEditor(isNew: true) }
                     if draftItems.isEmpty && editing != -1 {
-                        Text(NineBallPenaltyStrings.customEmpty).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                        Text(NineBallPenaltyStrings.customEmpty).font(SetupTokens.caption).foregroundStyle(Theme.textSecondary)
                     }
                     ForEach(Array(draftItems.enumerated()), id: \.element.id) { index, item in
                         Button {
                             startEdit(index)
                         } label: {
                             HStack {
-                                Text(item.name).font(.system(size: 14)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                                Text(item.name).font(SetupTokens.label).foregroundStyle(Theme.textPrimary).lineLimit(1)
                                 Spacer()
                                 if !classic && playerCount > 2 {
                                     Text(NineBallPenaltyStrings.receiverTitle(item.receiver))
-                                        .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                                        .font(SetupTokens.caption).foregroundStyle(Theme.textSecondary)
                                 }
-                                Text(String(item.amount)).font(.system(size: 14, weight: .medium))
-                                    .foregroundStyle(Theme.primary)
+                                Text(String(item.amount)).font(SetupTokens.selectedChoice)
+                                    .foregroundStyle(Theme.accentForeground)
                                 Image(systemName: editing == index ? "chevron.up" : "chevron.down")
-                                    .font(.system(size: 10)).foregroundStyle(Theme.primary)
+                                    .font(SetupTokens.micro).foregroundStyle(Theme.accentForeground)
                             }
-                            .frame(minHeight: 40).contentShape(Rectangle())
+                            .frame(minHeight: SetupDialogFieldMetrics.choiceHeight).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                         if editing == index { customEditor(isNew: false) }
                     }
                 }
-            }.frame(maxHeight: 380)
+            }.frame(maxHeight: SetupTokens.scrollLimit)
             if error {
-                Text(NineBallPenaltyStrings.invalid).font(.system(size: 12)).foregroundStyle(Theme.destructiveText)
+                Text(NineBallPenaltyStrings.invalid).font(SetupTokens.caption).foregroundStyle(Theme.destructiveText)
             }
             if saveFailed {
-                Text(NineBallPenaltyStrings.failed).font(.system(size: 12)).foregroundStyle(Theme.destructiveText)
+                Text(NineBallPenaltyStrings.failed).font(SetupTokens.caption).foregroundStyle(Theme.destructiveText)
             }
-            HStack(spacing: 12) {
+            HStack(spacing: Theme.spacing) {
                 Button(action: onCancel) {
                     Text(NSLocalizedString("cancel", comment: ""))
-                        .font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .font(SetupDialogActionMetrics.cancelFont).foregroundStyle(Theme.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: SetupDialogActionMetrics.height)
+                        .background(Theme.dialogControlBackground, in: Capsule())
                 }.buttonStyle(.plain)
                 Button(action: handleSave) {
                     Text(NSLocalizedString("save", comment: ""))
-                        .font(.system(size: 15, weight: .medium)).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .font(SetupDialogActionMetrics.confirmFont).foregroundStyle(Theme.textOnPrimary)
+                        .frame(maxWidth: .infinity, minHeight: SetupDialogActionMetrics.height)
                         .background(Theme.primary, in: Capsule())
                 }.buttonStyle(.plain).accessibilityIdentifier("nine_ball_penalty_dialog_save")
             }
         }
-        .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 18)
+        .padding(.horizontal, SetupTokens.blockGap).padding(.bottom, SetupTokens.largeInset)
         .background(Theme.homeDialogBackground.ignoresSafeArea())
+        .compactSetupSheet(height: SetupTokens.rosterSheetHeight)
     }
 
     private func customEditor(isNew: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: SetupTokens.controlInset) {
             TextField(NineBallPenaltyStrings.namePlaceholder, text: Binding(get: { name }, set: { value in
                 name = String(value.prefix(NineBallPenaltyItem.maximumNameLength))
             }))
-            .font(.system(size: 14)).foregroundStyle(Theme.textPrimary)
-            .padding(.horizontal, Theme.spacing).frame(minHeight: 40)
-            .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 10))
+            .font(SetupTokens.label).foregroundStyle(Theme.textPrimary)
+            .padding(.horizontal, Theme.spacing).frame(minHeight: SetupDialogFieldMetrics.choiceHeight)
+            .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: SetupTokens.choiceRadius))
             .accessibilityIdentifier("nine_ball_penalty_name")
             if draftItems.contains(where: { $0.name == name.trimmingCharacters(in: .whitespacesAndNewlines) }) {
-                Text(NineBallPenaltyStrings.updateHint).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                Text(NineBallPenaltyStrings.updateHint).font(SetupTokens.caption).foregroundStyle(Theme.textSecondary)
             }
             HStack {
                 Spacer()
@@ -451,28 +449,28 @@ struct NineBallPenaltySettingsDialog: View {
                 receiverRow(black: false, selection: recipient) { recipient = $0 }
             }
             if error {
-                Text(NineBallPenaltyStrings.invalid).font(.system(size: 12)).foregroundStyle(Theme.destructiveText)
+                Text(NineBallPenaltyStrings.invalid).font(SetupTokens.caption).foregroundStyle(Theme.destructiveText)
             }
-            HStack(spacing: 8) {
+            HStack(spacing: Theme.sm) {
                 if isNew {
                     Button(NSLocalizedString("cancel", comment: "")) {
                         editing = -2; error = false
-                    }.font(.system(size: 13)).foregroundStyle(Theme.textSecondary).buttonStyle(.plain)
+                    }.font(SetupDialogActionMetrics.cancelFont).foregroundStyle(Theme.textPrimary).buttonStyle(.plain)
                 } else {
                     Button(NineBallPenaltyStrings.remove) { removeCustomDraft() }
-                        .font(.system(size: 13)).foregroundStyle(Theme.destructiveText).buttonStyle(.plain)
+                        .font(SetupDialogActionMetrics.cancelFont).foregroundStyle(Theme.destructiveText).buttonStyle(.plain)
                 }
                 Spacer()
                 Button(NSLocalizedString("confirm", comment: "")) {
                     _ = applyCustomDraft()
                 }
-                .font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
-                .padding(.horizontal, 14).frame(minHeight: 32)
+                .font(SetupDialogActionMetrics.confirmFont).foregroundStyle(Theme.textOnPrimary)
+                .padding(.horizontal, SetupTokens.fieldInset).frame(minHeight: SetupDialogActionMetrics.height)
                 .background(Theme.primary, in: Capsule()).buttonStyle(.plain)
                 .accessibilityIdentifier("nine_ball_penalty_custom_confirm")
             }
         }
-        .padding(10)
-        .background(Theme.surface.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+        .padding(SetupTokens.controlInset)
+        .background(SetupTokens.softSurface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
     }
 }

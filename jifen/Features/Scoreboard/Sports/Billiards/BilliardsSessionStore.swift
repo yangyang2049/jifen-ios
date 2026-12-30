@@ -440,7 +440,8 @@ final class BilliardsSessionStore<Reducer: DomainReducer> where Reducer.State: E
         actionLog: [String],
         detailedActions: [DetailedScoreAction],
         actionCount: Int,
-        replacedLastAction: Bool = false
+        replacedLastAction: Bool = false,
+        folkTimeElapsedMs: Int64? = nil
     ) {
         if replacedLastAction { recordContext.preserveReplacedActionForUndo() }
         let context = ScoreSessionRecordContext(
@@ -449,10 +450,19 @@ final class BilliardsSessionStore<Reducer: DomainReducer> where Reducer.State: E
             actionCount: actionCount,
             completedSetScores: recordContext.completedSetScores,
             undoCheckpoints: recordContext.undoCheckpoints,
-            reopenedResumeID: recordContext.reopenedResumeID
+            reopenedResumeID: recordContext.reopenedResumeID,
+            folkTimeElapsedMs: folkTimeElapsedMs ?? recordContext.folkTimeElapsedMs
         )
         recordContext = context
         guard !isProjectingAcceptedTransition else { return }
+        enqueuePersistence()
+    }
+
+    func updateFolkTimeElapsedMs(_ elapsedMs: Int64?, persist: Bool = true) {
+        let normalized = elapsedMs.map { max(0, $0) }
+        guard recordContext.folkTimeElapsedMs != normalized else { return }
+        recordContext.folkTimeElapsedMs = normalized
+        guard persist, !isProjectingAcceptedTransition else { return }
         enqueuePersistence()
     }
 

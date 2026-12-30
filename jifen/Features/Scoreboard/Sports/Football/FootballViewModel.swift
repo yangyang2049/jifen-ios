@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import LinkCore
 import LinkSync
 import RecordCore
 import ScoreCore
@@ -21,6 +22,128 @@ struct FootballResumeStateV2: Codable {
 @Observable
 class FootballViewModel: LineScoreViewModel {
     let gameType: ScoreCore.GameType
+    struct Entry: Identifiable {
+        let id = UUID()
+        let left: Bool
+        let kind: FootballEvent.Kind
+        let period: Int
+        let elapsed: Int
+        let subsecond: Int
+        let players: [[FootballPlayer]]
+        let registered: [Bool]
+        let revision: Int
+        var targetIndex: Int? = nil
+        var previous: FootballEvent? = nil
+    }
+
+    var pendingEntry: Entry?
+    private var guests: [[FootballPlayer]] = [[], []]
+
+    func joinFootballPlayer(_ side: Int, player: FootballPlayer) {
+        guard pendingEntry != nil, guests.indices.contains(side),
+              !guests[side].contains(where: { $0.id == player.id }) else { return }
+        guests[side].insert(player, at: 0)
+    }
+
+    @ObservationIgnored private var scoringAnnotation: String?
+    override var undoRemovesSnapshot: Bool { true }
+
+    // Clock ticks redraw both badges even when the event log has not changed.
+    @ObservationIgnored private var lastReport: (actions: [String], half: Int, five: Bool, report: FootballReport)?
+
+    var footballReport: FootballReport {
+        _ = persistenceRevision
+        let actions = controller?.gameActions ?? []
+        let half = standaloneState.timer.halfLengthSeconds
+        let five = gameType == .football5v5
+        if let lastReport, lastReport.half == half, lastReport.five == five, lastReport.actions == actions {
+            return lastReport.report
+        }
+        let report = FootballReport(FootballSnapshot.resolved(actions).compactMap(FootballSnapshot.parse), five: five, half: half)
+        lastReport = (actions, half, five, report)
+        return report
+    }
+
+    func openEntry(left: Bool, kind: FootballEvent.Kind, target: DetailedScoreAction? = nil) {
+        guard !gameFinished, submitLinkedIntent == nil, !collaborativeMode, pendingEntry == nil else { return }
+        let now = Int(clockDisplayElapsedMilliseconds)
+        let teams = CommonNamesManager.shared.teamEntries()
+        var rosters: [[FootballPlayer]] = [leftTeam.name, rightTeam.name].map { name in
+            let team = teams.first { $0.name.caseInsensitiveCompare(name.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame }
+            return (team?.players ?? []).map { FootballPlayer(id: $0.id, name: $0.name, number: $0.number) }
+        }
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let index = args.firstIndex(of: "-UITestFootballRoster"), args.indices.contains(index + 1),
+           let size = Int(args[index + 1]), (0...14).contains(size) {
+            let numbers = ["7", "", "3", "5", "9", "8", "10", "1", "11", "6", "", "2", "12", "16"]
+            let squads = [
+                ["徐洋", "林浩", "王磊", "周凯", "何川", "孙晨", "张扬", "高飞", "李锐", "黄杰", "陈宇", "赵航", "肖峰", "吴桐"],
+                ["陆远", "江帆", "吴迪", "马俊", "李明", "赵雷", "林风", "周正", "彭博", "方诚", "胡威", "郑平", "许川", "陈安"]
+            ]
+            rosters = squads.enumerated().map { side, names in
+                let away = args.indices.contains(index + 2) ? Int(args[index + 2]) ?? size : size
+                return names.prefix(side == 0 ? size : max(0, away)).enumerated().map { i, name in
+                    FootballPlayer(id: "fixture-\(side)-\(i)", name: name, number: numbers[i])
+                }
+            }
+        }
+        #endif
+        let registered = rosters.map { !$0.isEmpty }
+        let rows = footballReport.rows
+        for side in 0...1 {
+            let team: RecordTeam = side == 0 ? .team1 : .team2
+            let recorded = rows.filter { $0.team == team }.map { $0.player }
+            var seen = Set(rosters[side].map { $0.id })
+            let extras = (guests[side] + recorded).filter { seen.insert($0.id).inserted }
+            rosters[side].insert(contentsOf: extras, at: 0)
+        }
+        var entry = Entry(left: left, kind: kind, period: clockStage, elapsed: now / 1000, subsecond: now % 1000,
+                          players: rosters, registered: registered, revision: persistenceRevision)
+        if let target {
+            let actions = FootballSnapshot.resolved(controller?.gameActions ?? [])
+            guard target.footballEvent?.kind.scores == true,
+                  let index = actions.lastIndex(where: { raw in
+                      guard let item = FootballSnapshot.parse(raw) else { return false }
+                      return item.epochMilliseconds == target.epochMilliseconds && item.team == target.team &&
+                             item.scores == target.scores && item.footballEvent == target.footballEvent
+                  }) else { return }
+            entry.targetIndex = index
+            entry.previous = target.footballEvent
+        }
+        pendingEntry = entry
+    }
+
+    func reportForEntry(_ entry: Entry) -> FootballReport {
+        guard let index = entry.targetIndex else { return footballReport }
+        let actions = FootballSnapshot.resolved(controller?.gameActions ?? [])
+        return FootballReport(actions.prefix(index).compactMap(FootballSnapshot.parse),
+                              five: gameType == .football5v5, half: standaloneState.timer.halfLengthSeconds)
+    }
+
+    func submit(_ entry: Entry, event: FootballEvent, left: Bool? = nil) {
+        defer { pendingEntry = nil }
+        let team: RecordTeam = (event.kind.scores ? entry.left : left ?? entry.left) ? .team1 : .team2
+        guard !gameFinished, submitLinkedIntent == nil, !collaborativeMode, persistenceRevision == entry.revision,
+              entry.kind.scores == event.kind.scores,
+              var play = reportForEntry(entry).validate(event, team: team) else { return }
+        if let index = entry.targetIndex {
+            play.elapsedSubsecondMs = entry.previous?.elapsedSubsecondMs
+            guard play.kind.scores, play != entry.previous, let data = try? JSONEncoder().encode(play) else { return }
+            recordAdministrativeSnapshot(code: "football_edit", annotation: "\(index)|\(data.base64EncodedString())")
+            return
+        }
+        play.elapsedSubsecondMs = entry.subsecond
+        guard let annotation = FootballSnapshot.annotation(team: team, period: entry.period, elapsed: entry.elapsed, event: play) else { return }
+        if play.kind.scores {
+            scoringAnnotation = annotation
+            defer { scoringAnnotation = nil }
+            super.addScore(isLeft: entry.left, points: 1)
+        } else {
+            recordAdministrativeSnapshot(code: "football_card", annotation: annotation)
+        }
+    }
+
     private var standaloneState: FootballMatchState
     private let clockAnchorWall: Int64
     private let clockAnchorUptime: UInt64
@@ -306,6 +429,11 @@ class FootballViewModel: LineScoreViewModel {
     }
 
     override func snapshotAnnotation(for intent: LineScoreIntent) -> String? {
+        if let scoringAnnotation { return scoringAnnotation }
+        if case .adjust(let side, _) = intent {
+            return FootballSnapshot.annotation(team: side == .left ? .team1 : .team2,
+                period: clockStage, elapsed: clockElapsedSeconds, event: nil)
+        }
         switch intent {
         case .pointWon, .adjust(_, delta: 1...):
             return FootballClockAnnotation.encode(
@@ -372,7 +500,8 @@ class FootballViewModel: LineScoreViewModel {
 
     override func addScore(isLeft: Bool, points: Int) {
         guard submitLinkedIntent != nil else {
-            super.addScore(isLeft: isLeft, points: points)
+            if points == 1 && !collaborativeMode { openEntry(left: isLeft, kind: .goal) }
+            else { super.addScore(isLeft: isLeft, points: points) }
             return
         }
         adjustScore(isLeft: isLeft, delta: points)
@@ -429,6 +558,7 @@ class FootballViewModel: LineScoreViewModel {
     override func reset() {
         earlyFinishRequested = false
         guard submitLinkedIntent == nil else { return }
+        guests = [[], []]
         super.reset()
     }
 

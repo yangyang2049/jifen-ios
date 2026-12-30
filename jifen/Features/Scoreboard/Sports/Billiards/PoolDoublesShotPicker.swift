@@ -99,8 +99,8 @@ struct PairDoublesFoulDetailPopup: View {
     private var firstSeat: Int { 2 * PoolDoubles.nextBreakSide(match, won: 1 - match.side) }
     private var choice: Int { losing && draft.breaker < 0 ? firstSeat : draft.breaker }
     private var canConfirm: Bool { !loss || draft.black != .onTable }
-    private let green = Color(hex: "198452")
-    private let panelBackground = Color(hex: "28282A")
+    private let green = PairDoublesPalette.pickerAction
+    private let panelBackground = PairDoublesPalette.pickerPanel
 
     var body: some View {
         GeometryReader { proxy in
@@ -114,12 +114,12 @@ struct PairDoublesFoulDetailPopup: View {
                         if dry { dryOptions }
                         else if loss && !extra { lossOptions }
                         else { ballGrid(wide: wide) }
-                        if losing && !extra && match.score[1 - match.side] + 1 < match.rules.target {
+                        if !match.rules.singles && losing && !extra && match.score[1 - match.side] + 1 < match.rules.target {
                             nextBreaker
                         }
-                    }.padding(.horizontal, 10).padding(.vertical, 7)
+                    }.padding(.horizontal, Theme.Inset.control).padding(.vertical, Theme.Inset.chip)
                 }
-                footer(wide: wide).padding(.horizontal, 10).padding(.bottom, 6)
+                footer(wide: wide).padding(.horizontal, Theme.Inset.control).padding(.bottom, Theme.Inset.small)
             }
             .foregroundStyle(.white).background(panelBackground.ignoresSafeArea())
             .accessibilityHidden(showReasons)
@@ -136,8 +136,8 @@ struct PairDoublesFoulDetailPopup: View {
                         action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.system(size: 13, weight: .medium)).lineLimit(2).minimumScaleFactor(0.72)
-                .padding(.horizontal, 3).frame(maxWidth: .infinity, minHeight: 40)
-                .background(selected ? (danger ? Color(hex: "853733") : green) : PairDoublesPalette.card,
+                .padding(.horizontal, Theme.Inset.mini).frame(maxWidth: .infinity, minHeight: 40)
+                .background(selected ? (danger ? PairDoublesPalette.dangerSelection : green) : PairDoublesPalette.card,
                             in: RoundedRectangle(cornerRadius: 9))
         }.buttonStyle(.plain).accessibilityIdentifier(id).accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -150,7 +150,7 @@ struct PairDoublesFoulDetailPopup: View {
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .lineLimit(2).minimumScaleFactor(0.72)
-                .padding(.horizontal, 4)
+                .padding(.horizontal, Theme.xs)
                 .frame(maxWidth: .infinity)
                 .frame(height: short ? 36 : 44)
                 .background(selected ? green : PairDoublesPalette.card)
@@ -219,7 +219,7 @@ struct PairDoublesFoulDetailPopup: View {
                     }
                 }
                 HStack {
-                    ForEach([2 * (1 - match.side), 2 * (1 - match.side) + 1], id: \.self) { seat in
+                    ForEach(match.rules.singles ? [2 * (1 - match.side)] : [2 * (1 - match.side), 2 * (1 - match.side) + 1], id: \.self) { seat in
                         option(pairTextFormat("pair_retry", "Retry · %@", match.rules.names[seat]), draft.breaker == seat, "pair_retry_\(seat)") {
                             draft.decision = .rerack; draft.breaker = seat
                         }
@@ -295,12 +295,13 @@ struct PairDoublesFoulDetailPopup: View {
         HStack(spacing: 2) {
             ForEach(start..<(start + 7), id: \.self) { n in
                 let selected = draft.balls.contains(n) || draft.off.contains(n)
+                let removed = PoolDoubles.ballRemoved(match, n)
                 Button { draft.pick(n, offTable: offMode) } label: {
-                    ThreePoolNumberBall(value: match.potted.contains(n) ? -n : n, diameter: 34)
+                    ThreePoolNumberBall(value: removed ? -n : n, diameter: 34)
                         .overlay(Circle().stroke(draft.off.contains(n) ? PairDoublesPalette.danger : PairDoublesPalette.green, lineWidth: selected ? 3 : 0))
                         .frame(maxWidth: .infinity, minHeight: 40).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(match.potted.contains(n))
+                .buttonStyle(.plain).disabled(removed)
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier(offMode ? "pair_off_ball_\(n)" : "pair_pick_ball_\(n)")
             }
@@ -351,7 +352,7 @@ struct PairDoublesFoulDetailPopup: View {
                     }
                 }
                 .buttonStyle(.plain).foregroundStyle(.white).frame(height: 46)
-                .background(losing ? Color(hex: "BF3838") : green, in: Capsule()).opacity(canConfirm ? 1 : 0.55)
+                .background(losing ? PairDoublesPalette.loss : green, in: Capsule()).opacity(canConfirm ? 1 : 0.55)
             }
         }
     }
@@ -364,6 +365,7 @@ struct PairDoublesDecisionPopup: View {
     let nextSeats: [Int]
     let names: [String]
     let calledPocket: Bool?
+    var clearanceHint: String? = nil
     let onConfirm: (_ choice: Int, _ calledPocket: Bool?) -> Void
     let onCancel: () -> Void
 
@@ -374,6 +376,7 @@ struct PairDoublesDecisionPopup: View {
         nextSeats: [Int],
         names: [String],
         calledPocket: Bool?,
+        clearanceHint: String? = nil,
         onConfirm: @escaping (Int, Bool?) -> Void,
         onCancel: @escaping () -> Void
     ) {
@@ -381,6 +384,7 @@ struct PairDoublesDecisionPopup: View {
         self.nextSeats = nextSeats
         self.names = names
         self.calledPocket = calledPocket
+        self.clearanceHint = clearanceHint
         self.onConfirm = onConfirm
         self.onCancel = onCancel
         _chosen = State(initialValue: nextSeats.first ?? -1)
@@ -389,7 +393,7 @@ struct PairDoublesDecisionPopup: View {
     var body: some View {
         PairDoublesBackdrop(onTapOutside: onCancel) {
             VStack(spacing: 14) {
-                Text(won ? pairText("pair_win", "Group cleared, 8 legally potted") : pairText("pair_loss", "Loss of rack"))
+                Text(won ? (clearanceHint ?? pairText("pair_win", "Group cleared, 8 legally potted")) : pairText("pair_loss", "Loss of rack"))
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(Color.white)
                     .multilineTextAlignment(.center)
@@ -397,10 +401,10 @@ struct PairDoublesDecisionPopup: View {
                 if let calledPocket {
                     Text(calledPocket ? pairText("pair_correct_pocket", "Correct pocket") : pairText("pair_wrong_pocket_hint", "8-ball in the wrong pocket"))
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(calledPocket ? Color(hex: "8DF0B4") : PairDoublesPalette.danger)
-                        .padding(.horizontal, 12)
+                        .foregroundStyle(calledPocket ? PairDoublesPalette.selectedText : PairDoublesPalette.danger)
+                        .padding(.horizontal, Theme.spacing)
                         .frame(height: 30)
-                        .background(calledPocket ? Color(hex: "193F32") : Color(hex: "4A292B"), in: Capsule())
+                        .background(calledPocket ? PairDoublesPalette.selected : PairDoublesPalette.uncalled, in: Capsule())
                         .accessibilityIdentifier("pair_decision_pocket")
                 }
 
@@ -486,7 +490,7 @@ struct PairDoublesTrackPickerPopup: View {
 
     private var otherGroupStart: Int { match.solid == match.side ? 9 : 1 }
     private var otherGroupNumbers: [Int] { Array(otherGroupStart..<(otherGroupStart + 7)) }
-    private var hasOtherGroupBalls: Bool { otherGroupNumbers.contains { !match.potted.contains($0) } }
+    private var hasOtherGroupBalls: Bool { otherGroupNumbers.contains { !PoolDoubles.ballRemoved(match, $0) } }
 
     private var detail: PairShotDetail {
         PairShotDetail(
@@ -528,7 +532,7 @@ struct PairDoublesTrackPickerPopup: View {
     }
 
     private var canChooseNextBreak: Bool {
-        guard let w = winnerSideForOutcome else { return false }
+        guard !match.rules.singles, let k = decidedKind, let w = winnerSideForOutcome else { return false }
         let current = match.score.indices.contains(w) ? match.score[w] : 0
         return current + 1 < match.rules.target
     }
@@ -567,7 +571,11 @@ struct PairDoublesTrackPickerPopup: View {
             return pairText("pair_choose", "Both groups were potted, choose your group")
         case .kind(let k):
             switch k {
-            case .win: return pairText("pair_win", "Group cleared, 8 legally potted")
+            case .win:
+                if let clearance = PoolDoubles.winClearance(match) {
+                    return PairDoublesDerive.clearanceWinHint(match: match, clearance: clearance)
+                }
+                return pairText("pair_win", "Group cleared, 8 legally potted")
             case .loss:
                 if black == .offTable { return pairText("pair_black_off", "8-ball off table") }
                 if pocket == 1 { return pairText("pair_wrong_pocket_hint", "8-ball in the wrong pocket") }
@@ -588,10 +596,12 @@ struct PairDoublesTrackPickerPopup: View {
             case .safe: return pairText("pair_safe", "Safety, change of turn")
             case .pot:
                 if match.opening { return pairText("pair_break_open", "Open table on the break, same team continues") }
-                return match.rules.byVisit
+                return (match.rules.singles || match.rules.byVisit)
                     ? pairText("pair_continue", "Team potted, same player continues")
                     : pairText("pair_partner", "Team potted, partner takes over")
             case .correct: return pairText("pair_correct", "Correct shooter")
+            case .handicap: return pairText("race_handicap_log", "Handicap removed")
+            case .remaining: return pairText("pair_remaining_adjust", "Adjust balls left")
             }
         }
     }
@@ -603,8 +613,8 @@ struct PairDoublesTrackPickerPopup: View {
                 PairPickerScore(match: match, flipped: flipped, short: short)
                 BilliardsPanelContent(maxHeight: max(126, proxy.size.height - 146)) {
                     choices
-                        .padding(.horizontal, 16)
-                        .padding(.top, 10)
+                        .padding(.horizontal, Theme.padding)
+                        .padding(.top, Theme.Inset.control)
                 }
                 BilliardsShotActionRow(weights: [1, 2, 1], spacing: 10) {
                     PairDoublesPopupButton(label: pairText("cancel", "Cancel"), id: "pair_pot_cancel", action: onCancel)
@@ -614,11 +624,11 @@ struct PairDoublesTrackPickerPopup: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.horizontal, Theme.spacing)
+                .padding(.vertical, Theme.Inset.small)
             }
             .foregroundStyle(.white)
-            .background(Color(hex: "28282A").ignoresSafeArea())
+            .background(PairDoublesPalette.pickerPanel.ignoresSafeArea())
         }
     }
 
@@ -685,7 +695,7 @@ struct PairDoublesTrackPickerPopup: View {
                                     .font(.system(size: 13, weight: .medium))
                                     .foregroundStyle(selected ? PairDoublesPalette.highlightText : Color.white)
                                     .lineLimit(1)
-                                    .padding(.horizontal, 14)
+                                    .padding(.horizontal, Theme.Inset.field)
                                     .frame(height: 32)
                                     .background(selected ? PairDoublesPalette.highlight : PairDoublesPalette.card, in: Capsule())
                             }
@@ -708,7 +718,7 @@ struct PairDoublesTrackPickerPopup: View {
     private func ballRow(_ numbers: [Int]) -> some View {
         HStack(spacing: 4) {
             ForEach(numbers, id: \.self) { n in
-                let isPotted = match.potted.contains(n)
+                let isPotted = PoolDoubles.ballRemoved(match, n)
                 let selected = balls.contains(n)
                 Button { toggleBall(n) } label: {
                     ThreePoolNumberBall(value: isPotted ? -n : n, diameter: 38, selected: selected)
@@ -716,7 +726,7 @@ struct PairDoublesTrackPickerPopup: View {
                         .contentShape(Circle())
                         .overlay(
                             Circle()
-                                .stroke(selected ? Color(hex: "8DF0B4") : Color.clear, lineWidth: 2)
+                                .stroke(selected ? PairDoublesPalette.selectedText : Color.clear, lineWidth: 2)
                         )
                 }
                 .buttonStyle(.plain)
@@ -736,7 +746,7 @@ struct PairDoublesTrackPickerPopup: View {
             }
             return danger || white != .onTable ? pairText("pair_loss", "Loss of rack") : pairText("pair_black_rack_win", "Rack win")
         }()
-        let accent = danger ? Color(hex: "FFACA3") : Color(hex: "8DF0B4")
+        let accent = danger ? PairDoublesPalette.dangerAccent : PairDoublesPalette.selectedText
         return Button {
             black = .pocketed
             pocket = value
@@ -753,8 +763,8 @@ struct PairDoublesTrackPickerPopup: View {
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, minHeight: 46)
-            .padding(.horizontal, 6)
-            .background(selected ? (danger ? Color(hex: "4A292B") : Color(hex: "193F32")) : PairDoublesPalette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .padding(.horizontal, Theme.Inset.small)
+            .background(selected ? (danger ? PairDoublesPalette.uncalled : PairDoublesPalette.selected) : PairDoublesPalette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(selected ? accent : Color.clear, lineWidth: 1.5)
@@ -778,7 +788,7 @@ struct PairDoublesTrackPickerPopup: View {
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: 40)
-            .background(selected ? Color(hex: "217440") : PairDoublesPalette.card, in: RoundedRectangle(cornerRadius: 10))
+            .background(selected ? PairDoublesPalette.pickerSelection : PairDoublesPalette.card, in: RoundedRectangle(cornerRadius: 10))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -802,7 +812,7 @@ struct PairDoublesTrackPickerPopup: View {
     }
 
     private func toggleBall(_ n: Int) {
-        guard !match.potted.contains(n) else { return }
+        guard !PoolDoubles.ballRemoved(match, n) else { return }
         if balls.contains(n) {
             balls.remove(n)
         } else {

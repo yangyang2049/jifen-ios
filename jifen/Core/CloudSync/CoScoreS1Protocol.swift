@@ -120,6 +120,7 @@ nonisolated struct CoScoreS1Settings: Codable, Equatable, Sendable {
     var showMatchTime: Bool
     var footballClock: CoScoreJSON?
     var footballInjuryHistory: [Int]
+    var volleyballTimeouts: [VolleyballTimeout]?
     var openingTeam0CourtOrderSwapped: Bool? = nil
     var openingTeam1CourtOrderSwapped: Bool? = nil
 
@@ -392,6 +393,9 @@ nonisolated enum CoScoreS1WireCodec {
         if let value = settings.competitionFormat, !value.isEmpty {
             object["competitionFormat"] = .string(value)
         }
+        if let events = settings.volleyballTimeouts, !events.isEmpty {
+            object["volleyballTimeouts"] = jsonValue(events)
+        }
         if let value = settings.footballClock {
             object["footballClock"] = value
         }
@@ -540,6 +544,11 @@ nonisolated enum CoScoreS1WireCodec {
             footballClock: object["footballClock"],
             footballInjuryHistory: (object["footballInjuryHistory"]?.arrayValue ?? []).compactMap(\.intValue)
         )
+        if let raw = object["volleyballTimeouts"], let data = try? JSONEncoder().encode(raw),
+           let events = try? JSONDecoder().decode([VolleyballTimeout].self, from: data) {
+            let checked = VolleyballTimeouts(events).events
+            settings.volleyballTimeouts = checked.isEmpty ? nil : checked
+        }
         settings.openingTeam0CourtOrderSwapped = object["openingTeam0CourtOrderSwapped"]?.boolValue
         settings.openingTeam1CourtOrderSwapped = object["openingTeam1CourtOrderSwapped"]?.boolValue
         return settings
@@ -854,9 +863,12 @@ nonisolated enum CoScoreS1WireCodec {
         var rightSets: Int? = nil
         var players: [ScoreboardDisplayPlayer]? = nil
         var keyPoint: ScoreboardDisplayKeyPoint? = nil
+        var rest: ScoreboardDisplayRest?
 
         switch checkpoint.payload {
         case .rally(let state):
+            rest = VolleyballTimeouts(checkpoint.settings.volleyballTimeouts ?? [])
+                .rest(game: checkpoint.gameType, state: state).map(ScoreboardDisplayRest.init)
             leftScore = state.leftPoints
             rightScore = state.rightPoints
             leftSets = state.leftSets
@@ -964,7 +976,16 @@ nonisolated enum CoScoreS1WireCodec {
                 ]
             )
         }
-        let appearance = ScoreboardDisplayAppearance(snapshot: snapshot)
+        var appearance = ScoreboardDisplayAppearance(snapshot: snapshot)
+        if VolleyballTimeouts.supports(checkpoint.gameType), let style = appearance.style {
+            // Room snapshots bypass LocalScoreboardSyncCoordinator's visual panel mapping.
+            let projected = style.projected(team0OnRight: swapped)
+            appearance.style = projected
+            appearance.leftPanelHex = projected.panelColor(slot: "side_left") ?? appearance.leftPanelHex
+            appearance.rightPanelHex = projected.panelColor(slot: "side_right") ?? appearance.rightPanelHex
+            appearance.leftScoreHex = projected.renderColor("mainScore", slot: "side_left") ?? appearance.leftScoreHex
+            appearance.rightScoreHex = projected.renderColor("mainScore", slot: "side_right") ?? appearance.rightScoreHex
+        }
         let clock = footballDisplayClock(checkpoint.settings.footballClock, isFiveAside: checkpoint.gameType == .football5v5)
         if let clock, let half = clock.footballHalf {
             sport["clockStage"] = .integer(half)
@@ -982,7 +1003,7 @@ nonisolated enum CoScoreS1WireCodec {
             updatedAt: UInt64(max(0, updatedAt)),
             keyPoint: keyPoint,
             clock: clock,
-            rest: nil
+            rest: rest
         )
     }
 
@@ -992,8 +1013,12 @@ nonisolated enum CoScoreS1WireCodec {
     private static func footballDisplayClock(_ value: CoScoreJSON?, isFiveAside: Bool) -> ScoreboardDisplayClock? {
         guard let object = value?.objectValue else { return nil }
         let half = object["currentHalf"]?.intValue ?? 1
-        let halfLength = object["halfLengthSeconds"]?.intValue ?? 45 * 60
-        let elapsed = object["elapsedSeconds"]?.intValue ?? 0
+        guard (1...4).contains(half) else { return nil }
+        let halfLength = half > 2
+            ? object["extraTimeHalfLengthSeconds"]?.intValue ?? 15 * 60
+            : object["halfLengthSeconds"]?.intValue ?? (isFiveAside ? 20 : 45) * 60
+        guard (1...86400).contains(halfLength) else { return nil }
+        let elapsed = min(172800, max(0, object["elapsedSeconds"]?.intValue ?? 0))
         let fraction = isFiveAside ? min(999, max(0, object["elapsedSubsecondMilliseconds"]?.intValue ?? 0)) : 0
         let running = object["running"]?.boolValue ?? false
         let anchor = object["snapshotAtEpochMs"]?.intValue ?? 0
@@ -1012,7 +1037,7 @@ nonisolated enum CoScoreS1WireCodec {
             anchorWallClockMilliseconds: Int64(anchor),
             footballHalf: half,
             footballHalfLengthMs: Int64(halfLength) * 1_000,
-            footballInjuryTargetMs: Int64(injurySeconds) * 1_000
+            footballInjuryTargetMs: Int64(min(86400, max(0, injurySeconds))) * 1_000
         )
     }
 

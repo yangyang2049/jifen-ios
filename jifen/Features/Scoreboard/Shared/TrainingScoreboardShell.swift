@@ -125,7 +125,7 @@ struct TrainingQuickFinishButton: View {
                 .font(.system(size: 24))
                 .foregroundStyle(.white)
                 .frame(width: 48, height: 48)
-                .background(Color.black.opacity(0.25), in: Circle())
+                .background(Theme.Chrome.control, in: Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -342,6 +342,7 @@ struct TrainingScoreboardShell<
                         }
                     }
                     .padding(ScoreboardConstants.buttonPadding)
+                    .scoreboardEntryControls()
 
                     extraChrome()
                 }

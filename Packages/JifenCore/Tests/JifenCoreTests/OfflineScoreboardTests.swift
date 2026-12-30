@@ -327,10 +327,54 @@ private final class TestFootballClock: @unchecked Sendable, FootballClock {
     #expect(restoredTennis.officialBreakState == breaks.state)
 }
 
+@Test func volleyballTimeoutLedgerAndManualResume() throws {
+    let empty = VolleyballTimeouts()
+    var state = RallyMatchEngine.initial(leftName: "A", rightName: "B", rules: .volleyball())
+    let start = empty.intent(.start, team: .team0, set: 1, at: 1_000)
+    #expect(empty.applying(start, game: .beachVolleyball, state: state) == nil)
+    for game in [GameType.volleyball, .airVolleyball] {
+        let active = try #require(empty.applying(start, game: game, state: state))
+        #expect(active.applying(start, game: game, state: state) == nil)
+        #expect(active.remaining(.team0, in: 1) == 1)
+        #expect(active.remaining(.team1, in: 1) == 2)
+        #expect(active.remaining(.team0, in: 2) == 2)
+        let restored = try VolleyballTimeouts(JSONDecoder().decode([VolleyballTimeout].self,
+            from: JSONEncoder().encode(active.events)))
+        #expect(restored == active)
+        #expect(VolleyballTimeouts(active.events + active.events).events.isEmpty)
+        state.sidesSwapped = true
+        let rest = try #require(restored.rest(game: game, state: state))
+        #expect(rest.subjectName == "A")
+        #expect(rest.sport.rawValue == game.rawValue)
+        var session = OfficialBreakSession(state: rest)
+        let finishedEarly = session.tick(nowMilliseconds: 30_999)
+        #expect(!finishedEarly)
+        #expect(session.state?.phase == .countdown)
+        #expect(session.state?.remainingSeconds == 1)
+        let finishedAtZero = session.tick(nowMilliseconds: 31_000)
+        #expect(!finishedAtZero)
+        #expect(session.state?.remainingSeconds == 0)
+        #expect(session.inputFrozen)
+        let cancel = active.intent(.cancel, team: .team0, set: 1, at: 31_010)
+        #expect(active.applying(cancel, game: game, state: state) == empty)
+        let resume = active.intent(.resume, team: .team0, set: 1, at: 31_020)
+        let used = try #require(active.applying(resume, game: game, state: state))
+        #expect(used.active(in: 1) == nil)
+        let deduct = used.intent(.deduct, team: .team0, set: 1, at: 32_000)
+        let exhausted = try #require(used.applying(deduct, game: game, state: state))
+        #expect(exhausted.remaining(.team0, in: 1) == 0)
+        let third = exhausted.intent(.start, team: .team0, set: 1, at: 33_000)
+        #expect(exhausted.applying(third, game: game, state: state) == nil)
+        let restore = exhausted.intent(.restore, team: .team0, set: 1, at: 33_100)
+        #expect(exhausted.applying(restore, game: game, state: state) == used)
+        #expect(used.applying(restore, game: game, state: state) == nil)
+    }
+}
+
 @Test func officialBreakSubsecondRefreshDoesNotStretchDuration() {
     #expect(Set(OfficialBreakSport.allCases) == Set([
         .badminton, .pingpong, .tennis, .pickleball,
-        .squash, .shuttlecock, .softTennis, .padel
+        .squash, .shuttlecock, .softTennis, .padel, .volleyball, .airVolleyball
     ]))
     var breaks = OfficialBreakSession()
     breaks.begin(

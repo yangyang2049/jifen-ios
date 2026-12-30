@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Gemy w secie";
 
 "tennis_set_count_label" = "Sety";
+
+"eight_ball_ball_handicap_detail_back" = "Na końcu %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "Na początku %1$@ · Wybiera %2$@";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · Wybiera %1$@";
+
+"douniu_finish_action" = "Zakończ wcześniej";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Zwycięzca zostaje";
+
+"douniu_player_count" = "Gracze";
+
+"douniu_players_3" = "3 graczy";
+
+"douniu_players_4" = "4 graczy";
+
+"douniu_result_early" = "Zakończono wcześniej";
+
+"douniu_result_win" = "%@ Wygrywa";
+
+"douniu_role_attack" = "Atak";
+
+"douniu_role_bench" = "Ławka";
+
+"douniu_role_defense" = "Obrona";
+
+"douniu_scoring_1_2" = "1/2 pkt";
+
+"douniu_scoring_2_3" = "2/3 pkt";
+
+"douniu_scoring_label" = "Punktacja";
+
+"douniu_target_capsule" = "Cel %d";
+
+"douniu_target_label" = "Cel";
+
+"football_shooting_finish" = "Zakończ trening";
+
+"football_shooting_made" = "Gol";
+
+"football_shooting_miss" = "Pudło";
+
+"football_shooting_mode_free" = "Swobodny";
+
+"football_shooting_mode_free_kick" = "Rzut wolny";
+
+"football_shooting_mode_inside" = "W polu karnym";
+
+"football_shooting_mode_label" = "Tryb treningowy";
+
+"football_shooting_mode_outside" = "Spoza pola";
+
+"football_shooting_mode_penalty" = "Rzut karny";
+
+"football_shooting_summary_title" = "Szkolenie zakończone";
+
+"game_douniu" = "Pojedynek koszykarski";
+
+"game_football_shooting_training" = "Trening strzałów";

@@ -38,29 +38,6 @@ extension View {
     }
 }
 
-struct CommonDataCategoryChip: View {
-    let title: String
-    let selected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: Theme.fontBody2, weight: selected ? .semibold : .medium))
-                .foregroundColor(selected ? Theme.textOnPrimary : Theme.textPrimary)
-                .padding(.horizontal, Theme.cardPadding)
-                .padding(.vertical, Theme.sm)
-                .background(selected ? Theme.accentColor : Theme.surface)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .stroke(selected ? Color.clear : Theme.homeOverlayBorder, lineWidth: 1)
-                )
-                .cornerRadius(16)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 struct CommonDataFloatingAddButton: View {
     let title: String
     let action: () -> Void

@@ -114,9 +114,9 @@ final class WatchSetupCustomRangeTests: XCTestCase {
 
     func testEightBallCustomRacksStayVisibleAndClampHandicap() {
         var draft = WatchSportsSetupDraft(sport: .eightBall, preferences: preferences)
-        draft.eightBallTargetRacks = 9
+        draft.eightBallTargetRacks = 13
         draft.eightBallHandicapBeneficiary = .team1
-        draft.eightBallHandicapRacks = 12
+        draft.eightBallHandicapRacks = 15
         draft.normalizeEightBallHandicap()
 
         XCTAssertTrue(
@@ -125,8 +125,8 @@ final class WatchSetupCustomRangeTests: XCTestCase {
                 presets: WatchSportsSetupDraft.eightBallRackOptions
             )
         )
-        XCTAssertEqual(draft.eightBallHandicapRacks, 8)
-        XCTAssertEqual(WatchScoreboardLaunchConfig(draft: draft).eightBallTargetRacks, 9)
+        XCTAssertEqual(draft.eightBallHandicapRacks, 12)
+        XCTAssertEqual(WatchScoreboardLaunchConfig(draft: draft).eightBallTargetRacks, 13)
     }
 
     func testBallSportCustomPointsAndSetsFeedLaunchConfig() {

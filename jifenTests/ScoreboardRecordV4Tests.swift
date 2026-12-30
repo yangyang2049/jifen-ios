@@ -484,6 +484,75 @@ final class ScoreboardRecordV4Tests: XCTestCase {
         XCTAssertFalse(record.primaryScore.usesSetScore)
     }
 
+    func testMahjongRecapSurvivesRecordRoundTripAndIgnoresIncompleteHands() throws {
+        var record = makeRecord(gameType: .mahjong)
+        XCTAssertNil(MahjongRecap(record: record))
+        let hand = MahjongRecapHand(hand: 1, net: [3,-9,5,1], scores: [13,1,15,11], lines: ["抢杠胡"])
+        let encoded = try JSONEncoder().encode([hand])
+        record.extraData = ["mahjongHands": AnyCodable(String(decoding: encoded, as: UTF8.self)),
+                            "mahjongSeats": AnyCodable(["东","南","西","北"])]
+        let copy = try JSONDecoder().decode(ScoreboardRecord.self, from: JSONEncoder().encode(record))
+        let recap = try XCTUnwrap(MahjongRecap(record: copy))
+        XCTAssertEqual(recap.hands.first?.net, [3,-9,5,1])
+        XCTAssertEqual(recap.hands.first?.scores, [13,1,15,11])
+        record.extraData?["mahjongSeats"] = AnyCodable(["东","南"])
+        XCTAssertNil(MahjongRecap(record: record))
+    }
+
+    func testArcheryReadsBothMobileRosterFormats() {
+        for format in [CompetitionFormat.team, .mixedDoubles] {
+            let count = format == .team ? 3 : 2
+            let red = (1...count).map { "A\($0)" }
+            let blue = (1...count).map { "B\($0)" }
+            for source in [["archeryTeam0Players":AnyCodable(red),"archeryTeam1Players":AnyCodable(blue)],
+                           ["teamCourtPlayers":AnyCodable(red + blue)]] {
+                var config = source
+                config["competitionFormat"] = AnyCodable(format.rawValue)
+                config["team0ScreenSide"] = AnyCodable("right")
+                config["archeryFirstSetStartingShooter"] = AnyCodable("right")
+                let record = makeConfigurationRecord(gameType: .archery, configuration: config)
+                let setup = ScoreboardRecordConfiguration.setup(from: record)
+                XCTAssertEqual(setup.archeryPlayers, red + blue)
+                XCTAssertEqual(setup.servingSide, "right")
+                let draft = ManualScoreboardResumeState(record: record, scoreCoreGameType: .archeryDual)
+                let model = ArcheryViewModel()
+                model.restoreMatchFields(from: draft)
+                XCTAssertEqual(model.match.archers, red + blue)
+                XCTAssertTrue(model.match.sidesSwapped)
+            }
+        }
+    }
+
+    func testArcheryTeamRestoresFormatAndRoster() {
+        for format in [CompetitionFormat.mixedDoubles, .team] {
+            let count = format == .team ? 3 : 2
+            var config = ["competitionFormat": AnyCodable(format.rawValue),
+                          "servingSide": AnyCodable(MatchSide.right.rawValue)]
+            for side in 1...2 {
+                for i in 1...count { config["team\(side)Player\(i)Name"] = AnyCodable("P\(side)\(i)") }
+            }
+            let record = makeConfigurationRecord(gameType: .archery, configuration: config)
+            let setup = ScoreboardRecordConfiguration.setup(from: record)
+            var draft = ManualScoreboardResumeState(record: record, scoreCoreGameType: .archeryDual)
+            draft.extraData = ["leftSets": AnyCodable(4), "rightSets": AnyCodable(4),
+                               "currentShooterIsLeft": AnyCodable(false), "sidesSwapped": AnyCodable(true)]
+            let model = ArcheryViewModel()
+            model.restoreMatchFields(from: draft)
+            XCTAssertEqual(model.match.arrowsPerSet, 1)
+            XCTAssertEqual(model.match.activeArcher, "P21")
+            XCTAssertTrue(model.match.sidesSwapped)
+            XCTAssertEqual(model.match.leftName, record.team1Name)
+            let store = ArcherySessionStore(leftName: "A", rightName: "B")
+            store.configureOpening(leftName: "A", rightName: "B", openingIsLeft: false, setup: setup)
+            XCTAssertEqual(store.state.arrowsPerSet, count * 2)
+            XCTAssertEqual(store.state.activeArcher, "P21")
+            XCTAssertTrue(store.apply(.recordArrow(side: nil, value: 8)).accepted)
+            XCTAssertEqual(store.state.activeArcher, "P11")
+            XCTAssertTrue(store.undo())
+            XCTAssertEqual(store.state.activeArcher, "P21")
+        }
+    }
+
     func testArcheryOpeningShooterRestoresForAnotherMatch() {
         let record = makeConfigurationRecord(
             gameType: .archery,
@@ -2178,6 +2247,7 @@ final class ScoreboardRecordV4Tests: XCTestCase {
                 "guandanTripleAEnabled": AnyCodable(true),
                 "guandanPassACondition": AnyCodable("double_up"),
                 "guandanTripleAFallbackRank": AnyCodable("K"),
+                "guandanTripleAFailAction": AnyCodable("lose"),
                 "multiScoreCustomAdjustEnabled": AnyCodable(true),
                 "unoTargetScore": AnyCodable(700)
             ],
@@ -2189,6 +2259,7 @@ final class ScoreboardRecordV4Tests: XCTestCase {
         XCTAssertEqual(setup.guandanTripleA, true)
         XCTAssertEqual(setup.guandanPassACondition, "double_up")
         XCTAssertEqual(setup.guandanTripleAFallbackRank, "K")
+        XCTAssertEqual(setup.guandanTripleAFailAction, "lose")
         XCTAssertEqual(setup.multiScoreCustomAdjustEnabled, true)
         XCTAssertEqual(setup.targetScore, 700)
     }

@@ -62,12 +62,15 @@ struct GroupSetupSeatField: View {
         Button { picking = true } label: {
             HStack(spacing: Theme.sm) {
                 Text(selection.name(at: index).isEmpty ? groupText("choose_member", "Choose a member") : selection.name(at: index))
+                    .font(SetupTokens.input)
                     .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                     .foregroundStyle(selection.name(at: index).isEmpty ? Theme.textSecondary : Theme.textPrimary)
-                Image(systemName: "chevron.forward").foregroundStyle(Theme.textSecondary)
+                Image(systemName: "chevron.forward")
+                    .font(SetupTokens.disclosure)
+                    .foregroundStyle(Theme.textSecondary)
             }
-            .padding(.horizontal, Theme.sm).frame(minHeight: 44)
-            .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 8))
+            .padding(.horizontal, Theme.sm).frame(minHeight: SetupDialogFieldMetrics.numberSize)
+            .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: Theme.sm))
         }
         .buttonStyle(.plain).disabled(selection.busy)
         .accessibilityIdentifier("group_seat_" + label)

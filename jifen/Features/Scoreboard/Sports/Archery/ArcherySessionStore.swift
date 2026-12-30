@@ -193,12 +193,13 @@ final class ArcherySessionStore {
         }
     }
 
-    func configureOpening(leftName: String, rightName: String, openingIsLeft: Bool) {
+    func configureOpening(leftName: String, rightName: String, openingIsLeft: Bool, setup: SportsSetupResult? = nil) {
         state = ArcheryMatchState(
             leftName: leftName,
             rightName: rightName,
             currentShooterIsLeft: openingIsLeft,
-            openingShooterIsLeft: openingIsLeft
+            openingShooterIsLeft: openingIsLeft,
+            archers: setup?.archeryPlayers, rules: .forFormat(setup?.competitionFormat)
         )
         undoStack.removeAll()
     }

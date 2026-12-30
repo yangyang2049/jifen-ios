@@ -10,6 +10,21 @@ enum WatchEightBallScorePresentation {
         side == .left ? state.leftPoints : state.rightPoints
     }
 
+    static func ballLabel(state: EightBallState, side: MatchSide, left: String, right: String) -> String? {
+        guard let ball = state.ballHandicap, ball.beneficiary.matchSide == side else { return nil }
+        let pickerIsLeft = (side == .left) != (ball.picker == .giver)
+        let picker = pickerIsLeft ? left : right
+        let count = String(ball.count)
+        switch ball.method {
+        case .front:
+            return String(format: NSLocalizedString("eight_ball_ball_handicap_detail_front", comment: ""), count, picker)
+        case .back:
+            return String(format: NSLocalizedString("eight_ball_ball_handicap_detail_back", comment: ""), count)
+        case .frontBack:
+            return String(format: NSLocalizedString("eight_ball_ball_handicap_detail_front_back", comment: ""), picker)
+        }
+    }
+
     static func handicapText(state: EightBallState, side: MatchSide) -> String? {
         guard state.handicapBeneficiary == side, state.handicapRacks > 0 else { return nil }
         return "+\(state.handicapRacks)"
@@ -307,6 +322,8 @@ struct WatchEightBallScoreView: View {
         let logicalSide = eightBallLogicalSide(onScreen: screenSide)
         let name = logicalSide == .left ? leftName : rightName
         let handicap = handicapText(for: logicalSide)
+        let ball = WatchEightBallScorePresentation.ballLabel(
+            state: state, side: logicalSide, left: leftName, right: rightName)
         let color = logicalSide == .left ? WatchTheme.teamRed : WatchTheme.teamBlue
         let scoreFont = WatchScoreTypography.adaptiveFontSize(
             baseSize: isHorizontal ? 56 : 62,
@@ -333,7 +350,16 @@ struct WatchEightBallScoreView: View {
                 topInset: Self.targetClearance,
                 bottomInset: Self.targetClearance
             ) {
-                nameLabel.padding(.horizontal, 8)
+                VStack(spacing: 1) {
+                    nameLabel
+                    if let ball {
+                        Text(ball)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                    }
+                }.padding(.horizontal, 6)
             } score: {
                 if !isHorizontal, let handicap {
                     HStack(spacing: 4) {

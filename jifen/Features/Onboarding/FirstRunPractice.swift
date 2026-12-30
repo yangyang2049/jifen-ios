@@ -374,7 +374,7 @@ struct PracticeDevices: View {
             Text(key)
                 .font(.subheadline.weight(.medium)).foregroundStyle(.white)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 13).padding(.vertical, 7)
+                .padding(.horizontal, Theme.Inset.section).padding(.vertical, Theme.Inset.chip)
                 .background(color, in: RoundedRectangle(cornerRadius: 18))
                 .accessibilityIdentifier(undo ? "onboarding_demo_undo_hint" : "onboarding_demo_hint")
             Image(systemName: "arrowtriangle.down.fill")
@@ -425,11 +425,11 @@ struct PracticeDevices: View {
         }
         .frame(width: width - 10, height: height - 10)
         .clipShape(RoundedRectangle(cornerRadius: radius - 4))
-        .padding(5)
+        .padding(Theme.Inset.compact)
         .background(.black, in: RoundedRectangle(cornerRadius: radius))
         .overlay(RoundedRectangle(cornerRadius: radius).stroke(.gray.gradient, lineWidth: 2))
         .overlay(alignment: .leading) {
-            if kind == .phone { Capsule().fill(.black).frame(width: 4, height: 22).padding(.leading, 4).allowsHitTesting(false) }
+            if kind == .phone { Capsule().fill(.black).frame(width: 4, height: 22).padding(.leading, Theme.xs).allowsHitTesting(false) }
         }
         .background {
             if wrist {
@@ -501,7 +501,7 @@ struct PracticeDevices: View {
                     }
                 }
             }
-            .lineLimit(1).minimumScaleFactor(0.35).padding(.horizontal, wrist ? 2 : 10)
+            .lineLimit(1).minimumScaleFactor(0.35).padding(.horizontal, wrist ? Theme.Inset.tight : Theme.Inset.control)
             .frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(.white)
             .contentShape(Rectangle())
         }

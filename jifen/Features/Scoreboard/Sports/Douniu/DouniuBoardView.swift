@@ -1,5 +1,15 @@
 import SwiftUI
 
+enum DouniuSeatStyle {
+    static func color(_ slot: Int) -> Color {
+        Color(hex: ["C62828", "007AFF", "128653", "4B5563"][slot])
+    }
+
+    static func roleSize(_ size: CGSize) -> CGFloat {
+        min(28, max(13, (13 * sqrt(size.width * size.height / (360 * 780))).rounded()))
+    }
+}
+
 /// 斗牛计分板（布局与交互对齐鸿蒙 DouniuBoardView.ets）。
 ///
 /// - 1V1（.duel）：两块等分色块，双方各自两个得分按钮，无未进按钮。
@@ -46,6 +56,9 @@ struct DouniuBoardView: View {
     // MARK: - Clock
 
     @Environment(\.scenePhase) private var scenePhase
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var motion: DouniuWheelMotion?
 
     private var mode: DouniuMode { state.config.mode }
 
@@ -96,7 +109,8 @@ struct DouniuBoardView: View {
 
     private func controlScale(_ scale: CGFloat) -> CGFloat { max(1, min(1.5, scale)) }
 
-    private func actionBarHeight(_ control: CGFloat) -> CGFloat {
+    private func actionBarHeight(_ control: CGFloat, landscape: Bool) -> CGFloat {
+        if mode == .duel && landscape { return max(72, min(90, 60 * control)) }
         let base = max(48, min(64, 54 * control))
         return mode == .duel ? min(76, base + 12) : base
     }
@@ -120,27 +134,64 @@ struct DouniuBoardView: View {
             let scale = boardScale(width: width, height: height)
             let control = controlScale(scale)
             let gap = round(12 * control)
-            let touch = round(46 * control)
+            let blackBar = mode == .duel && !landscape && width > 0 && width < 560 && height >= 72
+            let touch: CGFloat = blackBar ? 48 : round(46 * control)
+            let bottomRow = blackBar ? 72 : (mode == .wheel ? benchHeight(landscape: landscape, scale: scale) :
+                actionBarHeight(control, landscape: landscape))
             let horizontalInset = max(proxy.safeAreaInsets.leading, proxy.safeAreaInsets.trailing)
 
             ZStack(alignment: .top) {
-                seatsLayout(landscape: landscape, width: width, height: height, scale: scale, control: control)
+                seatsLayout(landscape: landscape, width: width, height: height - (blackBar ? 72 : 0),
+                            scale: scale, control: control)
+
+                if let motion {
+                    DouniuMotionLayer(motion: motion, players: seatById, size: proxy.size, bench: bottomRow,
+                                      scale: scale, control: control,
+                                      scoreSize: scoreFontSize(landscape: landscape, height: height, scale: scale),
+                                      actionHeight: actionBarHeight(control, landscape: landscape))
+                }
 
                 topCapsule(control: control, gap: gap)
                     .padding(.horizontal, gap + touch)
 
-                if !hintText.isEmpty {
+                if motion == nil && !hintText.isEmpty {
                     hintOverlay(control: control)
                 }
 
-                cornerControls(gap: gap, touch: touch, control: control, horizontalInset: horizontalInset)
+                cornerControls(gap: gap, touch: touch, control: control, horizontalInset: horizontalInset,
+                               blackBar: blackBar, bottomRow: bottomRow)
+                    .scoreboardEntryControls()
             }
             .frame(width: width, height: height)
-            .background(Color.black.ignoresSafeArea())
+            .background {
+                Color.black.ignoresSafeArea()
+                if !landscape {
+                    // Extend only the first seat's color behind the cutout, leaving the controls inset.
+                    DouniuSeatStyle.color(0).ignoresSafeArea(.container, edges: .top)
+                        .padding(.bottom, height / 2)
+                }
+            }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("douniu_board")
+            .onChange(of: proxy.size) { motion = nil }
         }
-        .ignoresSafeArea(.container, edges: .horizontal)
+        .onChange(of: state.events.count) { previous, _ in
+            motion = reduceMotion || scenePhase != .active ? nil :
+                DouniuWheelMotion(state: state, previousCount: previous)
+        }
+        .onChange(of: state.id) { motion = nil }
+        .onChange(of: state.startedAt) { motion = nil }
+        .onChange(of: state.finished) { motion = nil }
+        .onChange(of: scenePhase) { motion = nil }
+        .onDisappear { motion = nil }
+        .task(id: motion?.started) {
+            guard let start = motion?.started else { return }
+            do {
+                try await Task.sleep(for: .seconds(DouniuWheelMotion.duration))
+                if motion?.started == start { motion = nil }
+            } catch { return }
+        }
+        .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
         .background(Color.black.ignoresSafeArea())
     }
 
@@ -159,18 +210,19 @@ struct DouniuBoardView: View {
 
     @ViewBuilder
     private func seatsLayout(landscape: Bool, width: CGFloat, height: CGFloat, scale: CGFloat, control: CGFloat) -> some View {
+        let roleSize = DouniuSeatStyle.roleSize(CGSize(width: width, height: height))
         if mode == .duel {
             let ids = duelSeatIds
             Group {
                 if landscape {
                     HStack(spacing: 0) {
-                        seat(playerId: ids[0], landscape: landscape, height: height, scale: scale, control: control)
-                        seat(playerId: ids[1], landscape: landscape, height: height, scale: scale, control: control)
+                        seat(playerId: ids[0], landscape: landscape, height: height, scale: scale, control: control, roleSize: roleSize)
+                        seat(playerId: ids[1], landscape: landscape, height: height, scale: scale, control: control, roleSize: roleSize)
                     }
                 } else {
                     VStack(spacing: 0) {
-                        seat(playerId: ids[0], landscape: landscape, height: height, scale: scale, control: control)
-                        seat(playerId: ids[1], landscape: landscape, height: height, scale: scale, control: control)
+                        seat(playerId: ids[0], landscape: landscape, height: height, scale: scale, control: control, roleSize: roleSize)
+                        seat(playerId: ids[1], landscape: landscape, height: height, scale: scale, control: control, roleSize: roleSize)
                     }
                 }
             }
@@ -180,27 +232,29 @@ struct DouniuBoardView: View {
                 if landscape {
                     VStack(spacing: 0) {
                         HStack(spacing: 0) {
-                            seat(playerId: state.attackerId, landscape: landscape, height: height, scale: scale, control: control)
-                            seat(playerId: state.defenderId, landscape: landscape, height: height, scale: scale, control: control)
+                            seat(playerId: state.defenderId, landscape: landscape, height: height, scale: scale, control: control, roleSize: roleSize)
+                            seat(playerId: state.attackerId, landscape: landscape, height: height, scale: scale, control: control, roleSize: roleSize)
                         }
                         benchBar(landscape: landscape, scale: scale, control: control)
                     }
                 } else {
                     VStack(spacing: 0) {
-                        seat(playerId: state.attackerId, landscape: landscape, height: height, scale: scale, control: control)
-                        seat(playerId: state.defenderId, landscape: landscape, height: height, scale: scale, control: control)
+                        seat(playerId: state.attackerId, landscape: landscape, height: height, scale: scale, control: control, roleSize: roleSize)
+                        seat(playerId: state.defenderId, landscape: landscape, height: height, scale: scale, control: control, roleSize: roleSize)
                         benchBar(landscape: landscape, scale: scale, control: control)
                     }
                 }
             }
+            .environment(\.layoutDirection, .leftToRight)
             .frame(width: width, height: height)
         }
     }
 
     @ViewBuilder
-    private func seat(playerId: Int, landscape: Bool, height: CGFloat, scale: CGFloat, control: CGFloat) -> some View {
+    private func seat(playerId: Int, landscape: Bool, height: CGFloat, scale: CGFloat, control: CGFloat, roleSize: CGFloat) -> some View {
         let view = seatById[playerId] ?? fallbackSeat(playerId)
         let acting = isActing(playerId: playerId)
+        let hidden = motion != nil && (playerId == state.defenderId || motion?.turning == true)
 
         VStack(spacing: 0) {
             Text(view.name)
@@ -210,7 +264,7 @@ struct DouniuBoardView: View {
                 .truncationMode(.tail)
                 .padding(.horizontal, Theme.sm)
                 .frame(height: 64 * scale)
-                .padding(.top, 26 * control)
+                .padding(.top, Theme.Inset.title * control)
 
             ZStack(alignment: .center) {
                 Text("\(view.score)")
@@ -219,26 +273,29 @@ struct DouniuBoardView: View {
                     .foregroundStyle(Color.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, Theme.Inset.control)
 
                 if mode == .wheel {
-                    roleBadge(playerId: playerId, control: control)
+                    roleBadge(playerId: playerId, size: roleSize)
                         .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.trailing, 10 * control)
+                        .padding(.trailing, Theme.Inset.control * control)
                         .allowsHitTesting(false)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            actionBar(playerId: playerId, acting: acting, control: control)
-                .padding(.horizontal, mode == .duel && !landscape
-                         ? 60 * control : 0)
+            actionBar(playerId: playerId, acting: acting, control: control, landscape: landscape)
+                .scoreboardEntryControls(reservesSpace: true)
+                .padding(.horizontal, mode == .duel && !landscape && Theme.usesPadLayout
+                         ? Theme.Inset.rabbitControls * control : 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(hex: DouniuRules.colorHex(for: playerId)))
+        .opacity(hidden ? 0 : 1)
+        .allowsHitTesting(!hidden)
+        .background(DouniuSeatStyle.color(mode == .wheel ? (playerId == state.attackerId ? 0 : 1) : (playerId == duelSeatIds[0] ? 0 : 1)))
     }
 
-    private func roleBadge(playerId: Int, control: CGFloat) -> some View {
+    private func roleBadge(playerId: Int, size: CGFloat) -> some View {
         let label: String
         if playerId == state.attackerId {
             label = attackLabel
@@ -248,10 +305,10 @@ struct DouniuBoardView: View {
             label = benchLabel
         }
         return Text(label.uppercased())
-            .font(.system(size: 12 * control, weight: .bold))
+            .font(.system(size: size, weight: .bold))
             .foregroundStyle(Color.white)
             .padding(.horizontal, Theme.sm)
-            .padding(.vertical, 3)
+            .padding(.vertical, Theme.Inset.mini)
             .background(Color.black.opacity(0.22))
             .clipShape(Capsule())
     }
@@ -259,7 +316,7 @@ struct DouniuBoardView: View {
     // MARK: - Actions
 
     @ViewBuilder
-    private func actionBar(playerId: Int, acting: Bool, control: CGFloat) -> some View {
+    private func actionBar(playerId: Int, acting: Bool, control: CGFloat, landscape: Bool) -> some View {
         // 对齐鸿蒙：只有当前可出手的座位才显示计分区；防守席/已结束只保留等高占位，
         // 不渲染灰色不可用按钮，姓名与比分保持正常亮度可读。
         if acting {
@@ -271,10 +328,10 @@ struct DouniuBoardView: View {
                     missButton(playerId: playerId, acting: acting, control: control)
                 }
             }
-            .frame(height: actionBarHeight(control))
+            .frame(height: actionBarHeight(control, landscape: landscape))
         } else {
             Color.clear
-                .frame(height: actionBarHeight(control))
+                .frame(height: actionBarHeight(control, landscape: landscape))
                 .accessibilityHidden(true)
         }
     }
@@ -330,6 +387,7 @@ struct DouniuBoardView: View {
             }
         }
         .frame(height: benchHeight(landscape: landscape, scale: scale))
+        .opacity(motion == nil ? 1 : 0)
     }
 
     private func benchSeat(playerId: Int, control: CGFloat) -> some View {
@@ -338,8 +396,7 @@ struct DouniuBoardView: View {
         let label = isNext ? nextLabel : benchLabel
 
         return ZStack(alignment: .topTrailing) {
-            Color(hex: DouniuRules.colorHex(for: playerId))
-            Color.black.opacity(0.32).allowsHitTesting(false)
+            DouniuSeatStyle.color(isNext ? 2 : 3)
 
             VStack(spacing: 1) {
                 Text(view.name)
@@ -353,15 +410,15 @@ struct DouniuBoardView: View {
                     .lineLimit(1)
             }
             .padding(.horizontal, Theme.sm)
-            .padding(.top, 6 * control)
+            .padding(.top, Theme.Inset.small * control)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             Text(label.uppercased())
                 .font(.system(size: max(10, 10 * control), weight: .bold))
                 .foregroundStyle(Color.white.opacity(0.84))
                 .lineLimit(1)
-                .padding(.top, 4 * control)
-                .padding(.trailing, 6 * control)
+                .padding(.top, Theme.xs * control)
+                .padding(.trailing, Theme.Inset.small * control)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -420,8 +477,8 @@ struct DouniuBoardView: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .truncationMode(.tail)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 6)
+            .padding(.horizontal, Theme.Inset.field)
+            .padding(.vertical, Theme.Inset.small)
             .background(Color.black.opacity(0.45))
             .clipShape(Capsule())
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -432,7 +489,7 @@ struct DouniuBoardView: View {
 
     private var undoEnabled: Bool { canUndo && !state.finished }
 
-    private func cornerControls(gap: CGFloat, touch: CGFloat, control: CGFloat, horizontalInset: CGFloat) -> some View {
+    private func cornerControls(gap: CGFloat, touch: CGFloat, control: CGFloat, horizontalInset: CGFloat, blackBar: Bool, bottomRow: CGFloat) -> some View {
         VStack {
             HStack {
                 Spacer()
@@ -440,12 +497,13 @@ struct DouniuBoardView: View {
             }
             Spacer()
             HStack {
-                backButton(control: control, touch: touch)
+                backButton(control: control, touch: touch, blackBar: blackBar)
                 Spacer()
-                menuButton(control: control, touch: touch)
+                menuButton(control: control, touch: touch, blackBar: blackBar)
             }
         }
-        .padding(.vertical, gap)
+        .padding(.top, gap)
+        .padding(.bottom, max(0, (bottomRow - touch) / 2))
         .padding(.horizontal, max(gap, horizontalInset + gap * 0.4))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -469,7 +527,7 @@ struct DouniuBoardView: View {
         .accessibilityLabel(undoLabel)
     }
 
-    private func backButton(control: CGFloat, touch: CGFloat) -> some View {
+    private func backButton(control: CGFloat, touch: CGFloat, blackBar: Bool) -> some View {
         Button {
             onBack()
         } label: {
@@ -477,9 +535,10 @@ struct DouniuBoardView: View {
                 .font(.system(size: 18 * control, weight: .semibold))
                 .foregroundStyle(Color.white)
                 .frame(width: 42 * control, height: 42 * control)
-                .background(Color.black.opacity(0.30))
+                .background(Color.black.opacity(blackBar ? 0 : 0.30))
                 .clipShape(Circle())
                 .frame(width: touch, height: touch)
+                .contentShape(Rectangle())
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -487,7 +546,7 @@ struct DouniuBoardView: View {
         .accessibilityLabel(backLabel)
     }
 
-    private func menuButton(control: CGFloat, touch: CGFloat) -> some View {
+    private func menuButton(control: CGFloat, touch: CGFloat, blackBar: Bool) -> some View {
         Button {
             onMenu()
         } label: {
@@ -495,9 +554,10 @@ struct DouniuBoardView: View {
                 .font(.system(size: 18 * control, weight: .semibold))
                 .foregroundStyle(Color.white)
                 .frame(width: 42 * control, height: 42 * control)
-                .background(Color.black.opacity(0.30))
+                .background(Color.black.opacity(blackBar ? 0 : 0.30))
                 .clipShape(Circle())
                 .frame(width: touch, height: touch)
+                .contentShape(Rectangle())
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

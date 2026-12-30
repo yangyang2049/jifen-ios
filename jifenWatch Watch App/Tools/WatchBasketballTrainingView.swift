@@ -341,7 +341,7 @@ struct WatchBasketballTrainingView: View {
             }
             .frame(width: fullWidth, height: fullHeight)
             .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
-            .overlay(alignment: scoreboardLayout == "vertical" ? .topLeading : .top) {
+            .overlay(alignment: scoreboardLayout == "vertical" ? .leading : .top) {
                 if !showMenu && !showsFinishOverlay {
                     Text(
                         String.localizedStringWithFormat(
@@ -355,17 +355,12 @@ struct WatchBasketballTrainingView: View {
                     .padding(.vertical, 5)
                     .background(WatchTheme.panelScrim)
                     .clipShape(Capsule())
-                    .padding(
-                        .top,
-                        scoreboardLayout == "vertical"
-                            ? max(6, (fullHeight / 2 - 27) / 2)  // 顶半格垂直居中：27pt ≈ 胶囊高度
-                            : 6
-                    )
+                    .padding(.top, scoreboardLayout == "vertical" ? 0 : 6)
                     .padding(.leading, scoreboardLayout == "vertical" ? 10 : 0)
                     .allowsHitTesting(false)
                 }
             }
-            .overlay(alignment: .bottom) {
+            .overlay(alignment: scoreboardLayout == "vertical" ? .trailing : .bottom) {
                 if !scoringLocked && !showMenu && !showsFinishOverlay && confirmation == nil {
                     Button {
                         WatchHaptics.shared.play(.light)
@@ -382,7 +377,8 @@ struct WatchBasketballTrainingView: View {
                     .accessibilityLabel(
                         NSLocalizedString("watch_bb_end_training", value: "结束训练", comment: "")
                     )
-                    .padding(.bottom, 8)
+                    .padding(.bottom, scoreboardLayout == "vertical" ? 0 : 8)
+                    .padding(.trailing, scoreboardLayout == "vertical" ? 10 : 0)
                 }
             }
         }
@@ -456,7 +452,7 @@ struct WatchBasketballTrainingView: View {
                   !suppressTapAfterLongPress else { return }
             addShot(points: points, made: made)
         } label: {
-            // 竖板顶格：标签与大分数靠右，给左上角的「N分」胶囊让位，两者共用一条顶部中心线。
+            // 竖板顶格：文字与数字保持横向居中，仅微调纵向偏移避开右上角系统时钟。
             VStack(spacing: 1) {
                 if mode != .free {
                     Text(outcome)
@@ -472,13 +468,11 @@ struct WatchBasketballTrainingView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
-            .padding(.trailing, verticalTopCell ? 6 : 0)
-            .padding(.leading, verticalTopCell ? 74 : 0)
-            .offset(y: verticalTopCell ? 16 : 0)
+            .offset(y: verticalTopCell ? 8 : 0)
             .frame(
                 width: size.width,
                 height: size.height,
-                alignment: verticalTopCell ? .trailing : .center
+                alignment: .center
             )
             .background(made ? WatchTheme.successGreen : Color(hex: 0xD84343))
             .overlay {

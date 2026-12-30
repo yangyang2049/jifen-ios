@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import ScoreCore
 
@@ -13,6 +14,39 @@ struct ArcheryMatchReducerTests {
         let result = reducer.reduce(state: state, intent: intent, at: 0)
         #expect(result.accepted)
         return result.state
+    }
+
+    @Test
+    func teamFormatsRotateRestoreAndResolveShootOff() throws {
+        for format in [CompetitionFormat.mixedDoubles, .team] {
+            let rules = ArcheryMatchRules.forFormat(format)
+            let count = format == .team ? 3 : 2
+            let names = (0..<(2 * count)).map { "P\($0)" }
+            var state = ArcheryMatchState(leftName: "A", rightName: "B", archers: names, rules: rules)
+            var exhausted = state
+            exhausted.arrowsLeftThisSet = exhausted.arrowsPerSet
+            #expect(exhausted.activeArcher == nil)
+            exhausted.currentShooterIsLeft = false
+            #expect(exhausted.activeArcher == names[count])
+            for _ in 0..<4 {
+                for arrow in 0..<(2 * count) {
+                    #expect(state.activeArcher == names[arrow % count])
+                    state = reduce(state, .recordArrow(side: nil, value: 9))
+                    #expect(state.activeArcher == names[count + arrow % count])
+                    state = reduce(state, .recordArrow(side: nil, value: 9))
+                }
+                state = reduce(state, .completeSet(closestToCenterWinner: nil))
+            }
+            state = try JSONDecoder().decode(ArcheryMatchState.self, from: JSONEncoder().encode(state))
+            #expect(state.isShootOffSet)
+            #expect(state.rules.competitionFormat == format)
+            state = reduce(state, .recordArrow(side: nil, value: 10))
+            state = reduce(state, .recordArrow(side: nil, value: 9))
+            state = reduce(state, .completeSet(closestToCenterWinner: nil))
+            #expect(state.finished && state.leftSetPoints == 5)
+            state = reduce(state, .reset)
+            #expect(state.arrowsPerSet == 2 * count && state.archers == names)
+        }
     }
 
     @Test

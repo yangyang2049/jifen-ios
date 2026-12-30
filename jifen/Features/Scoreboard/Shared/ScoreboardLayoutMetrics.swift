@@ -32,6 +32,18 @@ struct BasketballTeamPanelLayoutMetrics: Equatable, Sendable {
 
 /// Font/spacing curves aligned with HOS `helpers/baseMainScoreFontSize.ts`.
 enum ScoreboardLayoutMetrics {
+    /// 全屏忽略安全区后，GeometryProxy 可能返回零，仍需避开状态栏和横屏摄像头。
+    @MainActor
+    static var activeWindowSafeAreaInsets: UIEdgeInsets {
+        let scenes = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first(where: { $0.activationState == .foregroundActive })
+            ?? scenes.first
+        return scene?.windows.first(where: \.isKeyWindow)?.safeAreaInsets
+            ?? scene?.windows.first?.safeAreaInsets
+            ?? .zero
+    }
+
     private static let mainScoreBaseSize: CGFloat = 144
     private static let mainScoreBaseViewportHeight: CGFloat = 360
     private static let mainScoreViewportHeightScale: CGFloat = 0.2

@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Permainan setiap set";
 
 "tennis_set_count_label" = "Set";
+
+"eight_ball_ball_handicap_detail_back" = "Pada akhir %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "Pada awal %1$@ · %2$@ memilih";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · %1$@ memilih";
+
+"douniu_finish_action" = "Akhir awal";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Pemenang kekal";
+
+"douniu_player_count" = "Pemain";
+
+"douniu_players_3" = "3 pemain";
+
+"douniu_players_4" = "4 pemain";
+
+"douniu_result_early" = "Tamat awal";
+
+"douniu_result_win" = "%@ Menang";
+
+"douniu_role_attack" = "Serangan";
+
+"douniu_role_bench" = "Simpanan";
+
+"douniu_role_defense" = "Pertahanan";
+
+"douniu_scoring_1_2" = "1/2 mata";
+
+"douniu_scoring_2_3" = "2/3 mata";
+
+"douniu_scoring_label" = "Mencatat";
+
+"douniu_target_capsule" = "Sasaran %d";
+
+"douniu_target_label" = "Sasaran";
+
+"football_shooting_finish" = "Tamat Latihan";
+
+"football_shooting_made" = "Gol";
+
+"football_shooting_miss" = "Tersasar";
+
+"football_shooting_mode_free" = "Bebas";
+
+"football_shooting_mode_free_kick" = "Sepakan percuma";
+
+"football_shooting_mode_inside" = "Dalam kotak penalti";
+
+"football_shooting_mode_label" = "Mod latihan";
+
+"football_shooting_mode_outside" = "Luar kotak penalti";
+
+"football_shooting_mode_penalty" = "Penalti";
+
+"football_shooting_summary_title" = "Latihan selesai";
+
+"game_douniu" = "Duel bola keranjang";
+
+"game_football_shooting_training" = "Latihan rembatan";

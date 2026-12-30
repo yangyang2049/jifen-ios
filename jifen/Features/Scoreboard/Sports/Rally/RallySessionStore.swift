@@ -31,7 +31,7 @@ final class RallySessionStore {
             || state.leftPoints > 0 || state.rightPoints > 0
             || state.leftSets > 0 || state.rightSets > 0
             || state.currentSet > 1
-            || state.officialBreakState != nil
+            || state.officialBreakState != nil || !volleyballTimeouts.events.isEmpty
     }
     func requestEarlyFinish() { earlyFinishRequested = true }
     func clearEarlyFinishRequest() { earlyFinishRequested = false }
@@ -51,7 +51,32 @@ final class RallySessionStore {
     /// Collaborative project mode: local score intents are forwarded to the
     /// room bridge instead of mutating the local session/record/persistence.
     @ObservationIgnored var collaborativeMode = false
-    @ObservationIgnored var collaborativeWritable = true
+    var collaborativeWritable = true
+    @ObservationIgnored var volleyballTimeoutObserver: ((VolleyballTimeoutIntent) -> Void)?
+    private(set) var volleyballTimeouts = VolleyballTimeouts()
+    var volleyballRest: OfficialBreakState? { volleyballTimeouts.rest(game: gameType, state: state) }
+
+    func changeTimeout(_ action: VolleyballTimeoutAction, team: TeamID,
+                       at: Int64 = Int64(Date().timeIntervalSince1970 * 1_000)) {
+        guard !isManagedByLink, !collaborativeMode || collaborativeWritable else { return }
+        let intent = volleyballTimeouts.intent(action, team: team, set: state.currentSet, at: at)
+        guard let next = volleyballTimeouts.applying(intent, game: gameType, state: state) else { return }
+        if collaborativeMode {
+            volleyballTimeoutObserver?(intent)
+        } else {
+            volleyballTimeouts = next
+            updateTimeoutMetadata()
+            enqueuePersistence()
+        }
+    }
+
+    private func updateTimeoutMetadata() {
+        var metadata = machine.currentSession.metadata
+        metadata.extras["volleyballTimeouts"] = volleyballTimeouts.events.isEmpty ? nil :
+            (try? JSONEncoder().encode(volleyballTimeouts.events)).map { String(decoding: $0, as: UTF8.self) }
+        machine.updateMetadata(metadata)
+    }
+
     @ObservationIgnored var collaborativeObserver: ((RallyMatchIntent) -> Void)?
 
     @ObservationIgnored var isManagedByLink = false {
@@ -146,6 +171,10 @@ final class RallySessionStore {
         showMatchTimeEnabled: Bool = false,
         resumeRepository: ResumeSessionRepository? = nil
     ) {
+        var state = state
+        if (gameType == .foosball || gameType == .foosballDoubles) && state.currentSet == 1 && !state.finished {
+            state.foosballEnds = .firstGame
+        }
         let sessionParticipants = participants ?? [
             .init(id: TeamID.team0.rawValue, name: state.leftName, role: "team"),
             .init(id: TeamID.team1.rawValue, name: state.rightName, role: "team")
@@ -212,6 +241,11 @@ final class RallySessionStore {
         resumeRepository = ResumeSessionRepository()
         state = session.state
         scoreInputFrozen = session.state.officialBreakState?.isRunning == true
+        if VolleyballTimeouts.supports(session.gameType),
+           let json = session.metadata.extras["volleyballTimeouts"],
+           let entries = try? JSONDecoder().decode([VolleyballTimeout].self, from: Data(json.utf8)) {
+            volleyballTimeouts = VolleyballTimeouts(entries)
+        }
         let recordContext = ScoreSessionRecordContext.decode(resumeBundle.auxiliaryPayload)
         reopenedResumeID = recordContext?.reopenedResumeID
         let restoredDetailedActions = recordContext?.detailedActions
@@ -476,6 +510,7 @@ final class RallySessionStore {
         _ intent: RallyMatchIntent,
         onTransition: ((RallyMatchState, RallyMatchState, [RallyMatchEvent]) -> Void)?
     ) {
+        guard volleyballRest == nil else { return }
         if collaborativeMode {
             guard collaborativeWritable else { return }
             let before = state
@@ -497,7 +532,11 @@ final class RallySessionStore {
         let now = Int64(Date().timeIntervalSince1970 * 1_000)
         let result: DispatchResult<RallyMatchState, RallyMatchEvent>
         let recordsUndo: Bool
-        if case .setOfficialBreakState = intent {
+        if case .chooseFoosballEnds = intent {
+            // Pair the decision with the winning goal in the replay timeline and undo stack.
+            recordsUndo = false
+            result = machine.dispatchNonUndoable(actorId: "phone", intent: intent, at: now, recordsInTimeline: true)
+        } else if case .setOfficialBreakState = intent {
             recordsUndo = false
             result = machine.dispatchNonUndoable(actorId: "phone", intent: intent, at: now)
         } else {
@@ -512,6 +551,10 @@ final class RallySessionStore {
             reopenedResumeID = UUID()
         }
         state = session.state
+        if case .reset = intent, !volleyballTimeouts.events.isEmpty {
+            volleyballTimeouts = VolleyballTimeouts()
+            updateTimeoutMetadata()
+        }
         append(events: events, at: now, state: session.state)
         updateCompletedSetScores(for: events)
         synchronizeParticipants(for: session.state)
@@ -532,7 +575,8 @@ final class RallySessionStore {
 
     /// Applies the room projection without writing a local record or resume
     /// snapshot. The bridge owns the authoritative checkpoint and pending ops.
-    func applyCollaborativeState(_ next: RallyMatchState) {
+    func applyCollaborativeState(_ next: RallyMatchState, timeouts: VolleyballTimeouts = .init()) {
+        volleyballTimeouts = timeouts
         let before = state
         state = next
         if before != next {
@@ -544,7 +588,7 @@ final class RallySessionStore {
     }
 
     func undo(completion: ((Bool) -> Void)? = nil) {
-        guard !collaborativeMode else {
+        guard !collaborativeMode, volleyballRest == nil else {
             completion?(false)
             return
         }
@@ -895,7 +939,7 @@ final class RallySessionStore {
         }
     }
 
-    private static func doublesState(
+    static func doublesState(
         for gameType: ScoreCore.GameType,
         participants: [SessionParticipant]?,
         openingServer: MatchSide

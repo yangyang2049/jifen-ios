@@ -1,24 +1,47 @@
+import Combine
+import LinkCore
 import ScoreCore
 import SwiftUI
 import UIKit
 
+extension NameType {
+    func pickerTitle(useCardPlayerLabel: Bool = false) -> String {
+        if self == .team { return NSLocalizedString("common_names_select_team", comment: "") }
+        return useCardPlayerLabel ? NSLocalizedString("common_names_select_card_player", comment: "") :
+            NSLocalizedString("select_player", comment: "")
+    }
+
+    var emptySelectionMessage: String {
+        self == .team ? NSLocalizedString("common_teams_empty", comment: "") :
+            NSLocalizedString("common_players_empty", comment: "")
+    }
+
+    var managementTitle: String {
+        self == .team ? NSLocalizedString("roster_teams", comment: "") : NSLocalizedString("roster_players", comment: "")
+    }
+}
+
 struct CommonNamesManagementView: View {
     @FocusState private var isEditorFocused: Bool
 
-    @State private var selectedType: NameType = .player
-    @State private var teamNames: [String] = []
+    let selectedType: NameType
+    /// 斗地主 / UNO 等牌类从常用名选择器进入时使用「牌友」文案。
+    var useCardPlayerLabel: Bool = false
+    @State private var teams: [SavedTeamEntry] = []
+    @State private var showingTeam: SavedTeamEntry?
     @State private var playerNames: [String] = []
     @State private var searchText = ""
     @State private var isEditMode = false
     @State private var selectedNames: Set<String> = []
 
+    @State private var showCreateTeam = false
+    @State private var createdTeam: SavedTeamEntry?
     @State private var showAddSheet = false
     @State private var showEditSheet = false
     @State private var showClearConfirm = false
     @State private var showBatchDeleteConfirm = false
 
     @State private var addInput = ""
-    @State private var addType: NameType = .player
     @State private var editingOriginalName: String?
     @State private var editInput = ""
 
@@ -28,7 +51,7 @@ struct CommonNamesManagementView: View {
     private let manager = CommonNamesManager.shared
 
     private var currentNames: [String] {
-        if selectedType == .team { return teamNames }
+        if selectedType == .team { return teams.map(\.name) }
         let identity = ParticipantIdentityStore.shared
         let mine = Set(identity.aliases.map(\.normalizedName) + [ParticipantIdentityRules.normalizedName(identity.currentName)])
         return playerNames.filter { !mine.contains(ParticipantIdentityRules.normalizedName($0)) }
@@ -37,6 +60,9 @@ struct CommonNamesManagementView: View {
     private var filteredNames: [String] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return currentNames }
+        if selectedType == .team {
+            return teams.filter { TeamRosterRules.matchesTeam(name: $0.name, players: $0.players, query: query) }.map(\.name)
+        }
         return currentNames.filter { $0.localizedCaseInsensitiveContains(query) }
     }
 
@@ -44,8 +70,21 @@ struct CommonNamesManagementView: View {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    private var isCardPlayerMode: Bool { useCardPlayerLabel && selectedType == .player }
+
+    private var pageTitle: String {
+        isCardPlayerMode ? NSLocalizedString("common_card_players_title", value: "牌友", comment: "") :
+            selectedType.managementTitle
+    }
+
+    private var addTitle: String {
+        isCardPlayerMode ? NSLocalizedString("common_names_add_card_player", value: "添加牌友", comment: "") :
+            NSLocalizedString("common_names_add", value: "添加", comment: "")
+    }
+
     private var currentTypeTitle: String {
-        selectedType == .team
+        if isCardPlayerMode { return NSLocalizedString("common_card_players_title", value: "牌友", comment: "") }
+        return selectedType == .team
             ? NSLocalizedString("common_names_team", value: "队伍名称", comment: "")
             : NSLocalizedString("common_names_player", value: "选手名称", comment: "")
     }
@@ -68,10 +107,6 @@ struct CommonNamesManagementView: View {
 
             VStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    if !isEditMode {
-                        categoryChips
-                    }
-
                     if filteredNames.isEmpty && (selectedType == .team || isEditMode || isSearchActive) {
                         emptyState
                     } else {
@@ -85,10 +120,11 @@ struct CommonNamesManagementView: View {
                 .overlay(alignment: .bottom) {
                     if showFloatingAdd {
                         CommonDataFloatingAddButton(
-                            title: NSLocalizedString("common_names_add", value: "添加", comment: "")
+                            title: addTitle
                         ) {
-                            openAddSheet()
+                            if selectedType == .team { showCreateTeam = true } else { openAddSheet() }
                         }
+                        .accessibilityIdentifier(selectedType == .team ? "create_team" : "add_player")
                         .padding(.bottom, Theme.spacing)
                     }
                 }
@@ -114,19 +150,22 @@ struct CommonNamesManagementView: View {
                 }
             }
         }
-        .navigationTitle(NSLocalizedString("common_names_title", value: "常用名称", comment: ""))
+        .navigationTitle(pageTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .appAnalyticsScreen(.commonNamesPage)
         .systemSearchable(
             text: $searchText,
-            prompt: NSLocalizedString("common_names_search_placeholder", value: "搜索名称", comment: ""),
+            prompt: selectedType == .team ? NSLocalizedString("roster_search", comment: "") :
+                (isCardPlayerMode ? NSLocalizedString("common_card_players_search", value: "搜索牌友", comment: "") :
+                    NSLocalizedString("common_names_search_placeholder", comment: "")),
             isEnabled: !isEditMode
         )
         .toolbar { toolbarContent }
         .onAppear(perform: reload)
-        .onChange(of: selectedType) { _, _ in
-            selectedNames.removeAll()
+        .onReceive(NotificationCenter.default.publisher(for: .commonNamesDidChange).receive(on: RunLoop.main)) { _ in reload() }
+        .navigationDestination(item: $showingTeam) { team in
+            TeamRosterView(team: team)
         }
         .onChange(of: isEditMode) { _, editing in
             if !editing {
@@ -169,6 +208,15 @@ struct CommonNamesManagementView: View {
                 comment: ""
             ), selectedNames.count))
         }
+        .sheet(isPresented: $showCreateTeam, onDismiss: {
+            if let createdTeam {
+                reload()
+                showingTeam = createdTeam
+                self.createdTeam = nil
+            }
+        }) {
+            TeamRosterAddView(team: nil) { createdTeam = $0 }
+        }
         .sheet(isPresented: $showAddSheet) {
             addSheet
         }
@@ -185,8 +233,11 @@ struct CommonNamesManagementView: View {
                     isEditMode = false
                 }
                 .foregroundColor(Theme.accentForeground)
-            } else if !currentNames.isEmpty {
+            } else if !currentNames.isEmpty || selectedType == .team {
                 Menu {
+                    if selectedType == .team {
+                        Button("common_names_batch_add", systemImage: "plus") { openAddSheet() }
+                    }
                     Button {
                         isEditMode = true
                     } label: {
@@ -201,7 +252,7 @@ struct CommonNamesManagementView: View {
                         } icon: {
                             Image(uiImage: Theme.redTrashIcon)
                         }
-                    }
+                    }.disabled(currentNames.isEmpty)
                 } label: {
                     Image(systemName: "ellipsis")
                 }
@@ -209,40 +260,26 @@ struct CommonNamesManagementView: View {
         }
     }
 
-    private var categoryChips: some View {
-        HStack(spacing: 8) {
-            CommonDataCategoryChip(
-                title: NSLocalizedString("common_names_player", value: "选手名称", comment: ""),
-                selected: selectedType == .player
-            ) {
-                selectedType = .player
-            }
-            CommonDataCategoryChip(
-                title: NSLocalizedString("common_names_team", value: "队伍名称", comment: ""),
-                selected: selectedType == .team
-            ) {
-                selectedType = .team
-            }
-        }
-        .padding(.horizontal, Theme.pageHorizontalInset)
-        .padding(.bottom, Theme.spacing)
-    }
-
     private var emptyState: some View {
         VStack(spacing: Theme.md) {
             Spacer()
             EmptyStateCourtIcon(size: 44)
             Text(!isSearchActive
-                 ? NSLocalizedString("common_names_empty", value: "暂无常用名称", comment: "")
+                 ? (isCardPlayerMode
+                    ? NSLocalizedString("common_card_players_empty", value: "暂无常用牌友", comment: "")
+                    : selectedType.emptySelectionMessage)
                  : NSLocalizedString("common_names_no_search_results", value: "无搜索结果", comment: ""))
                 .font(.system(size: 15))
                 .foregroundColor(Theme.textSecondary)
             if !isSearchActive && !isEditMode {
-                Text(NSLocalizedString(
-                    "common_names_management_empty_hint",
-                    value: "计分时输入的队伍或选手名称会自动保存在这里，下次可以快速选择。",
-                    comment: ""
-                ))
+                Text(isCardPlayerMode
+                    ? NSLocalizedString("common_names_card_empty_hint",
+                                        value: "添加常用牌友后，下次即可快速选择。", comment: "")
+                    : NSLocalizedString(
+                        "common_names_management_empty_hint",
+                        value: "在首页的「选手」或「队伍」中添加后，下次计分时就能快速选择。",
+                        comment: ""
+                    ))
                 .font(.system(size: 13))
                 .foregroundColor(Theme.textSecondary)
                 .multilineTextAlignment(.center)
@@ -287,6 +324,8 @@ struct CommonNamesManagementView: View {
             Button {
                 if isEditMode {
                     toggleSelection(name)
+                } else if selectedType == .team {
+                    showingTeam = teams.first { $0.name == name }
                 } else {
                     openEditSheet(name: name)
                 }
@@ -301,6 +340,14 @@ struct CommonNamesManagementView: View {
                         .foregroundColor(Theme.textPrimary)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    if selectedType == .team, let team = teams.first(where: { $0.name == name }) {
+                        Text("\(team.players.count)/\(TeamRosterRules.maxTeamPlayers)")
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(Theme.textSecondary)
+                        if !isEditMode {
+                            Image(systemName: "chevron.forward").foregroundStyle(Theme.textSecondary)
+                        }
+                    }
                 }
                 .padding(.leading, isEditMode ? 8 : 16)
                 .padding(.trailing, Theme.sm)
@@ -324,6 +371,11 @@ struct CommonNamesManagementView: View {
         }
         .commonDataListCardStyle()
         .contextMenu {
+            if selectedType == .team && !isEditMode {
+                Button { openEditSheet(name: name) } label: {
+                    Label(NSLocalizedString("common_names_edit_title", comment: ""), systemImage: "pencil")
+                }
+            }
             if selectedType == .player && !isEditMode {
                 NavigationLink {
                     HistoricalParticipantNamesView(initialName: name)
@@ -339,14 +391,6 @@ struct CommonNamesManagementView: View {
             ZStack {
                 Theme.dialogSurfaceBackground.ignoresSafeArea()
                 VStack(spacing: 16) {
-                    Picker("", selection: $addType) {
-                        Text(NSLocalizedString("common_names_player", value: "选手名称", comment: ""))
-                            .tag(NameType.player)
-                        Text(NSLocalizedString("common_names_team", value: "队伍名称", comment: ""))
-                            .tag(NameType.team)
-                    }
-                    .pickerStyle(.segmented)
-
                     ZStack(alignment: .topLeading) {
                         TextEditor(text: $addInput)
                             .font(.system(size: 16))
@@ -388,7 +432,7 @@ struct CommonNamesManagementView: View {
                     .allowsHitTesting(false)
                 }
             }
-            .navigationTitle(NSLocalizedString("common_names_add", value: "添加", comment: ""))
+            .navigationTitle(addTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -424,7 +468,9 @@ struct CommonNamesManagementView: View {
                     TextField(
                         selectedType == .team
                             ? NSLocalizedString("common_names_team_placeholder", value: "输入队伍名称", comment: "")
-                            : NSLocalizedString("common_names_player_placeholder", value: "输入选手名称", comment: ""),
+                            : (isCardPlayerMode
+                                ? NSLocalizedString("common_names_card_player_placeholder", value: "输入牌友名称", comment: "")
+                                : NSLocalizedString("common_names_player_placeholder", value: "输入选手名称", comment: "")),
                         text: $editInput
                     )
                     .font(.system(size: 16))
@@ -464,7 +510,7 @@ struct CommonNamesManagementView: View {
     }
 
     private func reload() {
-        teamNames = manager.getNames(type: .team)
+        teams = selectedType == .team ? manager.teamEntries() : []
         playerNames = manager.getNames(type: .player)
         selectedNames = selectedNames.intersection(Set(currentNames))
         if currentNames.isEmpty {
@@ -473,7 +519,6 @@ struct CommonNamesManagementView: View {
     }
 
     private func openAddSheet() {
-        addType = selectedType
         addInput = ""
         showAddSheet = true
     }
@@ -490,11 +535,11 @@ struct CommonNamesManagementView: View {
             showMessage(NSLocalizedString("common_names_batch_empty", value: "请输入至少一个有效名称", comment: ""))
             return
         }
-        let result = manager.addNamesBatch(names, type: addType)
+        let result = manager.addNamesBatch(names, type: selectedType)
         AppAnalytics.track(.commonDataAction, parameters: [
             .contentType: .string("common_name"),
             .actionName: .string("create"),
-            .settingValue: .string(addType == .team ? "team" : "player"),
+            .settingValue: .string(selectedType == .team ? "team" : "player"),
             .participantCount: .int(result.added),
             .result: .string(AnalyticsResult.success.rawValue)
         ])

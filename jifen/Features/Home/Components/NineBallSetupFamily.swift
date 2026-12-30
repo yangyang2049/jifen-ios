@@ -42,6 +42,7 @@ enum NineBallSetupFamily: String, CaseIterable, Identifiable {
         }
         var result = defaults
         result.shotBallCount = current.shotBallCount
+        result.folkRules = current.folkRules
         if self == .folk { result.ballInHand = current.ballInHand }
         return result
     }
@@ -64,6 +65,8 @@ enum NineBallSetupFamily: String, CaseIterable, Identifiable {
             config.penaltyRules = .default
             // 新建民间设置默认关闭让杆翻倍；已显式开启的保存配置与旧档历史保持原值。
             config.handoffDoubleEnabled = false
+            // 新建默认关闭指定球奖励（保留 3、6 号各 2 分初始分值），需用户手动开启。
+            config.folkRules = .disabledDefault
             return config
         case .tournament:
             return .preset(.standard, family: .tournament)

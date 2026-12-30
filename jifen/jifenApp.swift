@@ -426,6 +426,7 @@ struct jifenApp: App {
         PreferencesManager.shared.resetIPadOrientationPreferencesForUITestsIfRequested()
         #endif
         FirstRunPolicy.prepare()
+        _ = RankCardLaunch.shared
         AppReviewPrompt.recordLaunchIfAllowed()
         WeekendMembershipCampaign.recordLaunch()
         // v1 intentionally does NOT present the First Launch Legal Screen (code removed).
@@ -632,6 +633,8 @@ class ScoreboardAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
+        let identifier = response.notification.request.identifier
+        Task { @MainActor in CountdownReminderRoute.shared.receive(identifier: identifier) }
         let groupInfo = response.notification.request.content.userInfo
         if let destination = GroupPushDestination.parse(groupInfo) {
             Task { @MainActor in GroupPushManager.shared.open(destination) }

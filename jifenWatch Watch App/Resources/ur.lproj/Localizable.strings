@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "ہر سیٹ میں گیمز";
 
 "tennis_set_count_label" = "سیٹ";
+
+"eight_ball_ball_handicap_detail_back" = "آخر میں %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "شروع میں %1$@ · انتخاب %2$@ کرے گا";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · انتخاب %1$@ کرے گا";
+
+"douniu_finish_action" = "جلدي ختم کريں";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "فاتح رہے گا";
+
+"douniu_player_count" = "کھلاڑی";
+
+"douniu_players_3" = "۳ کھلاڑی";
+
+"douniu_players_4" = "۴ کھلاڑی";
+
+"douniu_result_early" = "وقت سے پہلے ختم";
+
+"douniu_result_win" = "فاتح: %@";
+
+"douniu_role_attack" = "حملہ";
+
+"douniu_role_bench" = "انتظار";
+
+"douniu_role_defense" = "دفاع";
+
+"douniu_scoring_1_2" = "1/2 پوائنٹس";
+
+"douniu_scoring_2_3" = "2/3 پوائنٹس";
+
+"douniu_scoring_label" = "سکورنگ";
+
+"douniu_target_capsule" = "ہدف %d";
+
+"douniu_target_label" = "ہدف";
+
+"football_shooting_finish" = "تربیت مکمل کریں۔";
+
+"football_shooting_made" = "گول";
+
+"football_shooting_miss" = "چوک";
+
+"football_shooting_mode_free" = "آزاد";
+
+"football_shooting_mode_free_kick" = "فری کک";
+
+"football_shooting_mode_inside" = "باکس کے اندر";
+
+"football_shooting_mode_label" = "تربيتي طريقه";
+
+"football_shooting_mode_outside" = "باکس سے باہر";
+
+"football_shooting_mode_penalty" = "پینلٹی کک";
+
+"football_shooting_summary_title" = "تربيت ختم";
+
+"game_douniu" = "باسکٹ بال مقابلہ";
+
+"game_football_shooting_training" = "فٹ بال شوٹنگ کی مشق";

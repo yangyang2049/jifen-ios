@@ -57,9 +57,24 @@ enum OfficialBreakOverlayPresentation {
     }
 }
 
+/// Only the thin line redraws at animation frequency. The clock and room stream stay independent.
+struct VolleyballTimeoutProgress<Line: View>: View {
+    let start: Int64
+    let line: (Double) -> Line
+
+    var body: some View {
+        let duration = Double(VolleyballTimeouts.duration)
+        let end = Double(start) / 1_000 + duration
+        TimelineView(.animation(paused: Date.now.timeIntervalSince1970 >= end)) { context in
+            line(min(1, max(0, (end - context.date.timeIntervalSince1970) / duration)))
+        }
+    }
+}
+
 struct OfficialBreakOverlay: View {
     @Binding var session: OfficialBreakSession
     var isReadOnly: Bool = false
+    var volleyballTimeoutsLeft: Int? = nil
     var onComplete: (OfficialBreakAfterAction) -> Void
     var onCancel: () -> Void = {}
     var onVoiceCue: (OfficialBreakCue) -> Void = { _ in }
@@ -108,7 +123,15 @@ struct OfficialBreakOverlay: View {
         // 1:1 对齐安卓 OfficialBreakCard：宽 ≤280 的深色圆角卡，标题/申请方两级、
         // 大号计时 + 时限进度条，继续（实心绿）/撤销（描边）按钮。
         let title = OfficialBreakOverlayPresentation.title(for: state)
-        let titleLines = title.components(separatedBy: " · ")
+        let titleLines: [String]
+        if let remaining = volleyballTimeoutsLeft, state.isVolleyballTimeout {
+            titleLines = [
+                String.localizedStringWithFormat(NSLocalizedString("record_tt_timeout", comment: ""), state.subjectName ?? ""),
+                String.localizedStringWithFormat(NSLocalizedString("volleyball_timeout_remaining", comment: ""), remaining)
+            ]
+        } else {
+            titleLines = title.components(separatedBy: " · ")
+        }
         let isPreparing = state.phase == .preparation
         let timerColor = isPreparing
             ? Color.white
@@ -141,16 +164,22 @@ struct OfficialBreakOverlay: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .frame(maxWidth: .infinity)
-            if let fraction = OfficialBreakOverlayPresentation.progressFraction(for: state) {
+            if state.isVolleyballTimeout {
+                VolleyballTimeoutProgress(start: state.startedWallClockMilliseconds) { fraction in
+                    officialBreakProgressBar(fraction: fraction, color: timerColor.opacity(0.85))
+                }
+                .frame(height: 2)
+                .padding(.bottom, isReadOnly ? 0 : Theme.xs)
+            } else if let fraction = OfficialBreakOverlayPresentation.progressFraction(for: state) {
                 officialBreakProgressBar(fraction: fraction, color: timerColor.opacity(0.85))
-                    .padding(.bottom, isReadOnly ? 0 : 4)
+                    .padding(.bottom, isReadOnly ? 0 : Theme.xs)
             }
             if !isReadOnly {
                 officialBreakActions(state)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, Theme.padding)
+        .padding(.vertical, Theme.spacing)
         .frame(maxWidth: .infinity)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -162,7 +191,7 @@ struct OfficialBreakOverlay: View {
         )
         .shadow(color: .black.opacity(0.35), radius: 5, x: 0, y: 2)
         .frame(maxWidth: 280)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.padding)
         .accessibilityIdentifier("official_break_card")
     }
 
@@ -192,7 +221,9 @@ struct OfficialBreakOverlay: View {
             HStack(spacing: gap) {
                 if showsUndo {
                     Button {
-                        if session.undo(), session.state == nil {
+                        if state.isVolleyballTimeout {
+                            onCancel()
+                        } else if session.undo(), session.state == nil {
                             onCancel()
                         }
                     } label: {
@@ -216,6 +247,10 @@ struct OfficialBreakOverlay: View {
                 Button {
                     let action = state.afterAction
                     VibrationManager.shared.vibrateMedium()
+                    if state.isVolleyballTimeout {
+                        onComplete(action)
+                        return
+                    }
                     deliverVoiceCue(.earlyResume)
                     session.skip()
                     completeOnce(action)

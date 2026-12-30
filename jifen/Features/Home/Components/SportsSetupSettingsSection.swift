@@ -14,6 +14,9 @@ struct SportsSetupSettingsSection: View {
     @Binding var draft: SportsSetupDraft
     /// 小组活动开赛复用同一套赛制/内联控件，但不渲染本机「比赛功能」卡片。
     var showsMatchFeatures = true
+    /// 仅本机非小组/非协作房间的黑八抢局可开启单打逐杆记录。
+    var allowsRaceShotTracking = true
+    var allowsSnookerRedSelection = true
     /// 匹克球「计分方式」的呈现：本机 Setup 用开关，小组活动开赛按定稿用两枚并列选项。
     var pickleballScoringControl: PickleballScoringControl = .toggle
     var onCustomFieldFocus: (String?) -> Void = { _ in }
@@ -26,9 +29,9 @@ struct SportsSetupSettingsSection: View {
     @Environment(SessionStore.self) private var session: SessionStore?
     @State private var snookerTitleRemaining = MatchTitleAccess.remaining()
     @State private var showSnookerTitleTrialGate = false
-    private let numberChipSize: CGFloat = 44
-    private let customInputWidth: CGFloat = 64
-    private let numberChipCornerRadius: CGFloat = 12
+    private let numberChipSize = SetupDialogFieldMetrics.numberSize
+    private let customInputWidth: CGFloat = SetupTokens.numberInput
+    private let numberChipCornerRadius: CGFloat = Theme.cornerRadius
 
     private enum CustomField: String, Hashable {
         case sets
@@ -42,27 +45,39 @@ struct SportsSetupSettingsSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Theme.padding) {
             buildSettingsSection()
             // 「比赛功能」区：对齐安卓功能卡片矩阵，所有计分项目统一渲染。
             if showsMatchFeatures {
                 SportsSetupMatchFeaturesSection(gameType: gameType, draft: $draft)
             }
-            if gameType == .eightBall, draft.billiardsMode == "doubles" {
+            if gameType == .eightBall, draft.billiardsMode == "race", showsMatchFeatures, allowsRaceShotTracking {
+                EightBallTrackingSetupRow(enabled: $draft.raceTrackBalls, identifier: "race_track_balls")
+            }
+            if gameType == .eightBall,
+               draft.billiardsMode == "doubles"
+                || (draft.billiardsMode == "race" && showsMatchFeatures && allowsRaceShotTracking && draft.raceTrackBalls) {
                 Toggle(isOn: $draft.pairCallBlack) {
-                    HStack(spacing: 5) {
+                    HStack(spacing: SetupTokens.compact) {
                         Text(NSLocalizedString("pair_call_black", comment: ""))
-                            .font(.system(size: 14))
+                            .setupFieldLabel()
                         SystemHelpButton(
                             title: NSLocalizedString("pair_call_black", comment: ""),
                             message: NSLocalizedString("pair_call_black_hint", comment: ""),
-                            iconFontSize: 14,
+                            iconFontSize: SetupDialogFieldMetrics.labelSize,
                             accessibilityIdentifier: "pair_call_black_help"
                         )
                     }
                 }
                 .tint(Theme.primary)
+                .trailingSwitchClearance()
                 .accessibilityIdentifier("pair_call_black")
+            }
+            if gameType == .eightBall, draft.billiardsMode == "doubles" {
+                pairClearanceBonusSection(available: true)
+                EightBallTrackingSetupRow(enabled: $draft.pairTrackBalls, identifier: "pair_track_balls")
+            } else if gameType == .eightBall, draft.billiardsMode == "race", showsMatchFeatures, allowsRaceShotTracking {
+                pairClearanceBonusSection(available: draft.raceTrackBalls)
             }
         }
         .onChange(of: focusedCustomField) { oldField, newField in
@@ -78,6 +93,57 @@ struct SportsSetupSettingsSection: View {
             }
             onCustomFieldFocus(newField.map { "setup_custom_\($0.rawValue)" })
         }
+    }
+
+    private func pairClearanceBonusSection(available: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Theme.sm) {
+            Toggle(isOn: Binding(
+                get: { available && draft.pairClearanceBonusEnabled },
+                set: { if available { draft.pairClearanceBonusEnabled = $0 } }
+            )) {
+                HStack(spacing: SetupTokens.compact) {
+                    Text(NSLocalizedString("pair_clearance_bonus", value: "Run-out rewards", comment: ""))
+                        .setupFieldLabel()
+                    SystemHelpButton(
+                        title: NSLocalizedString("pair_clearance_bonus", value: "Run-out rewards", comment: ""),
+                        message: NSLocalizedString(
+                            "pair_clearance_bonus_hint",
+                            value: "Each rack earns only the points for that type of win. Set regular wins to 0 to count only run-out rewards. Points do not affect the rack score or who wins the match.",
+                            comment: ""
+                        ),
+                        iconFontSize: SetupDialogFieldMetrics.labelSize,
+                        accessibilityIdentifier: "pair_clearance_bonus_help"
+                    )
+                }
+            }
+            .tint(Theme.primary)
+            .disabled(!available)
+            .trailingSwitchClearance()
+            .accessibilityIdentifier("pair_clearance_bonus")
+
+            if !available {
+                Text(NSLocalizedString(
+                    "pair_clearance_requires_tracking",
+                    value: "Enable shot tracking to set run-out rewards.",
+                    comment: ""
+                ))
+                .font(SetupTokens.caption)
+                .foregroundStyle(Theme.textSecondary)
+            } else if draft.pairClearanceBonusEnabled {
+                VStack(spacing: SetupTokens.small) {
+                    PairPointField(key: "pair_regular_points", value: $draft.pairNormalWinPoints)
+                    PairPointField(key: "pair_break_run_points", value: $draft.pairBreakRunMultiplier)
+                    PairPointField(key: "pair_table_run_points", value: $draft.pairTableRunMultiplier)
+                    Text(NSLocalizedString("pair_clearance_bonus_hint", comment: ""))
+                        .font(SetupTokens.detail)
+                        .foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .accessibilityIdentifier("pair_clearance_options")
+            }
+        }
+        .accessibilityIdentifier("pair_clearance_section")
     }
 
     private func focusRequestedCustomField(_ field: CustomField) async {
@@ -130,10 +196,6 @@ struct SportsSetupSettingsSection: View {
         return selected ? Theme.primary : Theme.dialogControlBackground
     }
 
-    private func getChipTextColor(selected: Bool) -> Color {
-        return selected ? .white : Theme.textPrimary // Using Theme.textPrimary for dialog text color
-    }
-    
     private func shouldShowSettings() -> Bool {
         return gameType == .basketball ||
                gameType == .douniu ||
@@ -158,7 +220,7 @@ struct SportsSetupSettingsSection: View {
     @ViewBuilder
     private func buildSettingsSection() -> some View {
         if shouldShowSettings() {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Theme.padding) {
                 if gameType == .basketball {
                     buildBasketballSettings()
                 } else if gameType == .douniu {
@@ -203,11 +265,10 @@ struct SportsSetupSettingsSection: View {
     @ViewBuilder
     private func buildFootballSettings() -> some View {
         let minutes = draft.footballHalfLengthSeconds / 60
-        VStack(spacing: 8) {
-            HStack(spacing: 6) {
+        VStack(spacing: Theme.sm) {
+            HStack(spacing: SetupTokens.small) {
                 Text(NSLocalizedString("football_half_length", value: "半场时长", comment: "Football half length"))
-                    .font(.system(size: 14))
-                    .foregroundStyle(Theme.textSecondary)
+                    .setupFieldLabel()
                 SystemHelpButton(
                     title: NSLocalizedString("football_half_length", value: "半场时长", comment: "Football half length"),
                     message: NSLocalizedString(
@@ -215,13 +276,13 @@ struct SportsSetupSettingsSection: View {
                         value: "默认每半场 20 分钟；进入比赛后，点击顶部计时器开始或暂停。",
                         comment: "5x5 football timer setup hint"
                     ),
-                    iconFontSize: 14,
+                    iconFontSize: SetupDialogFieldMetrics.labelSize,
                     accessibilityIdentifier: "football_half_length_help"
                 )
             }
             .frame(maxWidth: .infinity)
 
-            HStack(spacing: 12) {
+            HStack(spacing: Theme.spacing) {
                 footballHalfLengthStepButton(
                     systemImage: "minus",
                     isDisabled: minutes <= 1,
@@ -231,7 +292,7 @@ struct SportsSetupSettingsSection: View {
                     format: NSLocalizedString("minutes_format", value: "%d 分钟", comment: "Minutes"),
                     minutes
                 ))
-                .font(.system(size: 18, weight: .medium))
+                .font(SetupTokens.largeSymbol)
                 .foregroundStyle(Theme.textPrimary)
                 footballHalfLengthStepButton(
                     systemImage: "plus",
@@ -252,12 +313,12 @@ struct SportsSetupSettingsSection: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 16, weight: .semibold))
+                .font(SetupTokens.primaryAction)
                 .foregroundStyle(Theme.textSecondary)
-                .frame(width: 36, height: 36)
+                .frame(width: SetupTokens.compactControl, height: SetupTokens.compactControl)
                 .background(Theme.dialogControlBackground)
                 .clipShape(Circle())
-                .opacity(isDisabled ? 0.4 : 1)
+                .opacity(isDisabled ? SetupTokens.disabled : 1)
         }
         .buttonStyle(.plain)
         .disabled(isDisabled)
@@ -265,7 +326,7 @@ struct SportsSetupSettingsSection: View {
 
     @ViewBuilder
     private func buildBasketballSettings() -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: SetupDialogFieldMetrics.labelGap) {
             Text(NSLocalizedString("basketball_rule_set_label", value: "规则", comment: "Basketball rules"))
                 .settingsLabelStyle()
             chipRow(options: ["fiba", "nba", "custom"], selection: $draft.basketballRuleSet) { value in
@@ -275,14 +336,14 @@ struct SportsSetupSettingsSection: View {
                 Text(draft.basketballRuleSet == "nba"
                      ? NSLocalizedString("basketball_rule_nba_summary", value: "NBA：每节 12 分钟，常规赛 7 次暂停。", comment: "")
                      : NSLocalizedString("basketball_rule_fiba_summary", value: "FIBA：每节 10 分钟，上下半场分别计算暂停。", comment: ""))
-                .font(.system(size: 13))
+                .font(SetupTokens.detail)
                 .foregroundStyle(Theme.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .multilineTextAlignment(.center)
             }
         }
         if draft.basketballRuleSet == "custom" {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Theme.sm) {
                 Text(NSLocalizedString("basketball_period_minutes", value: "每节时长（分钟）", comment: ""))
                     .settingsLabelStyle()
                 SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
@@ -294,7 +355,7 @@ struct SportsSetupSettingsSection: View {
                     customNumberChip(selection: $draft.basketballPeriodMinutes, text: $draft.basketballPeriodText, maxValue: 99, field: .basketballPeriod)
                 }
             }
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Theme.sm) {
                 Text(NSLocalizedString("basketball_overtime_minutes", value: "加时时长（分钟）", comment: ""))
                     .settingsLabelStyle()
                 SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
@@ -311,7 +372,7 @@ struct SportsSetupSettingsSection: View {
 
     @ViewBuilder
     private func buildBoxingSettings() -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: SetupDialogFieldMetrics.labelGap) {
             Text(NSLocalizedString("boxing_rounds", value: "回合数", comment: "Boxing rounds"))
                 .settingsLabelStyle()
             SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
@@ -327,8 +388,8 @@ struct SportsSetupSettingsSection: View {
 
     @ViewBuilder
     private func buildTennisSettings() -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: Theme.sm) {
+            HStack(spacing: SetupTokens.small) {
                 ForEach(["regular", "tiebreak_7", "tiebreak_10"], id: \.self) { format in
                     let selected = format == "regular"
                         ? draft.tennisSetScoringMode == "regular"
@@ -342,14 +403,13 @@ struct SportsSetupSettingsSection: View {
                         }
                     } label: {
                         Text(tennisFormatOptionText(format))
-                            .font(.system(size: 13, weight: selected ? .medium : .regular))
-                            .foregroundStyle(getChipTextColor(selected: selected))
+                            .setupChoiceText(selected: selected)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.72)
+                            .minimumScaleFactor(SetupTokens.numberFit)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 40)
+                            .frame(height: SetupDialogFieldMetrics.choiceHeight)
                             .background(getChipBackgroundColor(selected: selected))
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
@@ -358,50 +418,48 @@ struct SportsSetupSettingsSection: View {
 
         if draft.tennisSetScoringMode == "regular" {
             buildMatchCompletionSection(useTennisWording: true)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: Theme.sm) {
+                HStack(spacing: Theme.sm) {
                     ForEach(SportsSetupDraft.tennisGamesPerSetPresets, id: \.self) { games in
                         Button {
                             draft.tennisGamesPerSet = games
                         } label: {
                             Text(NSLocalizedString(games == 4 ? "tennis_games_per_set_4" : "tennis_games_per_set_6", value: games == 4 ? "四局制" : "六局制", comment: ""))
-                                .font(.system(size: 14, weight: draft.tennisGamesPerSet == games ? .medium : .regular))
-                                .foregroundStyle(getChipTextColor(selected: draft.tennisGamesPerSet == games))
+                                .setupChoiceText(selected: draft.tennisGamesPerSet == games)
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 40)
+                                .frame(height: SetupDialogFieldMetrics.choiceHeight)
                                 .background(getChipBackgroundColor(selected: draft.tennisGamesPerSet == games))
-                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .clipShape(RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
                 }
                 if draft.tennisGamesPerSet == 4 {
                     Text(NSLocalizedString("tennis_short_set_help", value: "先胜 4 局且领先 2 局；4:4 时进行抢七决胜局", comment: "Short tennis set explanation"))
-                        .font(.system(size: 12))
+                        .font(SetupTokens.caption)
                         .foregroundStyle(Theme.textSecondary)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                 }
             }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: Theme.sm) {
+                HStack(spacing: Theme.sm) {
                     ForEach(SportsSetupDraft.tennisTieBreakPresets, id: \.self) { points in
                         Button {
                             draft.regularTieBreakPoints = points
                         } label: {
                             Text(tennisTiebreakOptionText(points))
-                                .font(.system(size: 14, weight: draft.regularTieBreakPoints == points ? .medium : .regular))
-                                .foregroundStyle(getChipTextColor(selected: draft.regularTieBreakPoints == points))
+                                .setupChoiceText(selected: draft.regularTieBreakPoints == points)
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 40)
+                                .frame(height: SetupDialogFieldMetrics.choiceHeight)
                                 .background(getChipBackgroundColor(selected: draft.regularTieBreakPoints == points))
-                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .clipShape(RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Theme.sm) {
                 chipRow(options: ["advantage", "no_ad"], selection: $draft.tennisDeuceMode) { value in
                     value == "no_ad"
                         ? NSLocalizedString("tennis_deuce_option_no_ad", value: "无占先", comment: "")
@@ -413,7 +471,7 @@ struct SportsSetupSettingsSection: View {
 
     @ViewBuilder
     private func buildSoftTennisSettings() -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: SetupDialogFieldMetrics.labelGap) {
             Text(NSLocalizedString("soft_tennis_match_games", value: "整场局数", comment: "Soft tennis total match games"))
                 .settingsLabelStyle()
             SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
@@ -426,23 +484,38 @@ struct SportsSetupSettingsSection: View {
 
     @ViewBuilder
     private func buildPadelSettings() -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: SetupDialogFieldMetrics.labelGap) {
             Text(NSLocalizedString("padel_deuce_mode", value: "平分规则", comment: "Padel deuce mode"))
                 .settingsLabelStyle()
             SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
                 ForEach(PadelDeuceMode.allCases, id: \.self) { mode in
-                    Button {
-                        draft.padelDeuceMode = mode
-                    } label: {
-                        Text(padelModeTitle(mode))
-                            .font(.system(size: 14, weight: draft.padelDeuceMode == mode ? .medium : .regular))
-                            .foregroundStyle(getChipTextColor(selected: draft.padelDeuceMode == mode))
-                            .padding(.horizontal, Theme.padding)
-                            .frame(minWidth: 64, minHeight: 40)
-                            .background(getChipBackgroundColor(selected: draft.padelDeuceMode == mode))
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    let selected = draft.padelDeuceMode == mode
+                    HStack(spacing: 0) {
+                        Button {
+                            draft.padelDeuceMode = mode
+                        } label: {
+                            Text(padelModeTitle(mode))
+                                .setupChoiceText(selected: selected)
+                                .padding(.leading, Theme.spacing)
+                                .padding(.trailing, mode == .starPoint ? SetupTokens.small : Theme.spacing)
+                                .frame(minWidth: SetupTokens.numberInput, minHeight: SetupDialogFieldMetrics.choiceHeight)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        if mode == .starPoint {
+                            SystemHelpButton(
+                                title: padelModeTitle(mode),
+                                message: NSLocalizedString("padel_star_point_help", comment: ""),
+                                iconFontSize: SetupDialogFieldMetrics.labelSize,
+                                iconColor: selected ? Theme.textOnPrimary : Theme.textSecondary,
+                                accessibilityIdentifier: "padel_star_point_help"
+                            )
+                            .padding(.trailing, SetupTokens.small)
+                        }
                     }
-                    .buttonStyle(.plain)
+                    .background(getChipBackgroundColor(selected: selected))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous))
                 }
             }
         }
@@ -458,7 +531,7 @@ struct SportsSetupSettingsSection: View {
 
     @ViewBuilder
     private func buildDouniuSettings() -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Theme.sm) {
             Text(NSLocalizedString("douniu_target_label", comment: "")).settingsLabelStyle()
             customNumberChipGrid(
                 presets: DouniuRules.targetPresets(mode: DouniuRules.normalizeMode(draft.douniuMode)),
@@ -469,7 +542,7 @@ struct SportsSetupSettingsSection: View {
                 field: .douniuTarget
             )
         }
-        VStack(spacing: 8) {
+        VStack(spacing: Theme.sm) {
             Text(NSLocalizedString("douniu_scoring_label", comment: "")).settingsLabelStyle()
             Picker("", selection: $draft.douniuScoringSystem) {
                 Text(NSLocalizedString("douniu_scoring_1_2", comment: "")).tag(DouniuScoringSystem.oneTwo.rawValue)
@@ -481,7 +554,7 @@ struct SportsSetupSettingsSection: View {
 
     @ViewBuilder
     private func buildPointsPerSetSection() -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: SetupDialogFieldMetrics.labelGap) {
             Text(NSLocalizedString("points_per_set", value: "每局分数", comment: "Points per set"))
                 .settingsLabelStyle()
             customNumberChipGrid(
@@ -497,7 +570,7 @@ struct SportsSetupSettingsSection: View {
     @ViewBuilder
     private func buildPickleballSettings() -> some View {
         buildMatchCompletionSection(useTennisWording: false)
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: SetupDialogFieldMetrics.labelGap) {
             Text(NSLocalizedString("pickleball_target_score", value: "目标分", comment: ""))
                 .settingsLabelStyle()
             // 安卓 3.4：目标分放开到 1–99。保留 11/15/21 快捷档位，
@@ -516,7 +589,7 @@ struct SportsSetupSettingsSection: View {
             if target != 11 { draft.pickleballScoreCap = nil }
         }
         if draft.pickleballTargetScore == 11 {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Theme.sm) {
                 Text(NSLocalizedString("pickleball_score_cap", value: "最高分上限", comment: ""))
                     .settingsLabelStyle()
                 SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
@@ -535,7 +608,7 @@ struct SportsSetupSettingsSection: View {
 
     /// 定稿的「发球方得分／每球得分」两枚选项；状态与本机 Setup 的开关同源。
     private func pickleballScoringChoices() -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Theme.sm) {
             ForEach([false, true], id: \.self) { rally in
                 let selected = draft.pickleballUseRallyScoring == rally
                 Button {
@@ -545,14 +618,13 @@ struct SportsSetupSettingsSection: View {
                     Text(rally
                          ? NSLocalizedString("pickleball_rally_scoring", value: "每球得分", comment: "Rally scoring")
                          : GroupMatchSetupBridge.serverScoringText)
-                        .font(.system(size: 14, weight: selected ? .medium : .regular))
-                        .foregroundStyle(getChipTextColor(selected: selected))
+                        .setupChoiceText(selected: selected)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(SetupTokens.labelFit)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 40)
+                        .frame(height: SetupDialogFieldMetrics.choiceHeight)
                         .background(getChipBackgroundColor(selected: selected))
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
@@ -567,7 +639,7 @@ struct SportsSetupSettingsSection: View {
         buildPointsPerSetSection()
         settingsToggle("foosball_final_win_by_two", fallback: "决胜局净胜 2 分", value: $draft.foosballWinByTwo)
         if draft.foosballWinByTwo {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Theme.sm) {
                 Text(NSLocalizedString("foosball_final_score_cap", value: "决胜局最高分上限", comment: ""))
                     .settingsLabelStyle()
                 SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
@@ -577,8 +649,7 @@ struct SportsSetupSettingsSection: View {
                         draft.customFoosballScoreCapText = ""
                     } label: {
                         Text(NSLocalizedString("pickleball_no_cap", value: "无", comment: ""))
-                            .font(.system(size: 14, weight: draft.foosballScoreCap == nil && !isCustomValueActive(.foosballScoreCap) ? .medium : .regular))
-                            .foregroundStyle(getChipTextColor(selected: draft.foosballScoreCap == nil && !isCustomValueActive(.foosballScoreCap)))
+                            .setupChoiceText(selected: draft.foosballScoreCap == nil && !isCustomValueActive(.foosballScoreCap))
                             .padding(.horizontal, Theme.sm)
                             .frame(minWidth: numberChipSize, minHeight: numberChipSize)
                             .background(getChipBackgroundColor(selected: draft.foosballScoreCap == nil && !isCustomValueActive(.foosballScoreCap)))
@@ -592,8 +663,7 @@ struct SportsSetupSettingsSection: View {
                             draft.customFoosballScoreCapText = ""
                         } label: {
                             Text("\(value)")
-                                .font(.system(size: 14, weight: draft.foosballScoreCap == value && !isCustomValueActive(.foosballScoreCap) ? .medium : .regular))
-                                .foregroundStyle(getChipTextColor(selected: draft.foosballScoreCap == value && !isCustomValueActive(.foosballScoreCap)))
+                                .setupChoiceText(selected: draft.foosballScoreCap == value && !isCustomValueActive(.foosballScoreCap))
                                 .frame(width: numberChipSize, height: numberChipSize)
                                 .background(getChipBackgroundColor(selected: draft.foosballScoreCap == value && !isCustomValueActive(.foosballScoreCap)))
                                 .clipShape(RoundedRectangle(cornerRadius: numberChipCornerRadius, style: .continuous))
@@ -621,47 +691,40 @@ struct SportsSetupSettingsSection: View {
         // 反馈 cmwwtql5d0dlxv5idphmd6zqg：档位按台球口语叫「抢局」，数字即 race-to 目标
         // （引擎 finished = points >= targetPoints，本来就是先赢 N 局获胜）。
         // 档位只显示纯数字，几局几胜/让局上限等解释收进问号说明，外文界面无需翻译「抢」字。
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: Theme.sm) {
+            HStack(spacing: SetupTokens.small) {
                 Text(NSLocalizedString("eight_ball_race_to", value: "抢局", comment: "Eight-ball race target label"))
-                    .font(.system(size: 14, weight: .regular))
-                    .foregroundStyle(Theme.textSecondary)
+                    .setupFieldLabel()
                 SystemHelpButton(
                     title: NSLocalizedString("eight_ball_race_to", value: "抢局", comment: "Eight-ball race target label"),
-                    message: NSLocalizedString(
-                        "eight_ball_race_help_detail",
-                        value: "选 3 就是台球常说的「抢3」：先赢 3 局获胜（5局3胜）。",
-                        comment: "Eight-ball race target explanation"
-                    ),
-                    iconFontSize: 14,
+                    message: [
+                        NSLocalizedString("eight_ball_race_help_detail", comment: ""),
+                        NSLocalizedString("eight_ball_single_no_handicap", comment: "")
+                    ].joined(separator: "\n\n"),
+                    iconFontSize: SetupDialogFieldMetrics.labelSize,
                     accessibilityIdentifier: "eight_ball_race_help"
                 )
             }
             .frame(maxWidth: .infinity)
             customNumberChipGrid(
-                presets: isPair ? [1, 3, 5, 7, 9] : [3, 5, 7, 13],
+                presets: SportsSetupDraft.eightBallRacePresets,
                 selection: $draft.selectedMaxSets,
                 text: $draft.customMaxSetsText,
                 maxValue: 99,
                 field: .sets
             )
         }
-        if draft.selectedMaxSets > 1 {
-            VStack(alignment: .leading, spacing: 8) {
-                let handicapTitle = NSLocalizedString("eight_ball_handicap", value: "让局", comment: "")
-                HStack(spacing: 6) {
-                    Text(handicapTitle)
-                        .font(.system(size: 14))
-                        .foregroundStyle(Theme.textSecondary)
-                    SystemHelpButton(
-                        title: handicapTitle,
-                        message: NSLocalizedString("eight_ball_handicap_help", comment: "How a rack handicap affects the opening score"),
-                        iconFontSize: 14,
-                        accessibilityIdentifier: "eight_ball_handicap_help"
-                    )
-                }
-                .frame(maxWidth: .infinity)
-                chipRow(options: ["team2", "none", "team1"], selection: $draft.eightBallHandicapMode) { value in
+        let offersHandicapChoice = !isPair && showsMatchFeatures && allowsRaceShotTracking
+        if offersHandicapChoice {
+            handicapSelector
+        }
+        if draft.selectedMaxSets > 1 && (!offersHandicapChoice || draft.handicapChoice.includesRacks) {
+            VStack(alignment: .leading, spacing: Theme.sm) {
+                handicapHeading(
+                    NSLocalizedString("eight_ball_handicap", value: "让局", comment: ""),
+                    helpKey: "eight_ball_handicap_help"
+                )
+                chipRow(options: offersHandicapChoice ? ["team2", "team1"] : ["team2", "none", "team1"], selection: $draft.eightBallHandicapMode) { value in
                     switch value {
                     case "team2":
                         return isPair
@@ -706,34 +769,76 @@ struct SportsSetupSettingsSection: View {
                 }
             }
         }
-        if !isPair {
-            buildEightBallBallHandicapSettings()
+        if !isPair && (!offersHandicapChoice || draft.handicapChoice.includesBalls) {
+            buildEightBallBallHandicapSettings(hasSelector: offersHandicapChoice)
         }
         if isPair {
-            PairTrackingSetupRow(draft: $draft)
             if draft.selectedMaxSets > 1 {
-                pairBreakOrder
+                pairBreakOrder(selection: $draft.pairWinnerBreak)
             }
         }
         }
     }
 
-    @ViewBuilder
-    private func buildEightBallBallHandicapSettings() -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(NSLocalizedString("eight_ball_ball_handicap", value: "让球", comment: "Eight-ball ball handicap label"))
-                .font(.system(size: 14))
-                .foregroundStyle(Theme.textSecondary)
-            // 方向三项等宽一行：team2 = 左让右（右方被让），team1 = 右让左（左方被让）。
-            chipRow(options: ["team2", "none", "team1"], selection: $draft.eightBallBallHandicapBeneficiary) { value in
-                switch value {
-                case "team2":
-                    return NSLocalizedString("eight_ball_ball_handicap_left_lets_right", value: "左让右", comment: "")
-                case "team1":
-                    return NSLocalizedString("eight_ball_ball_handicap_right_lets_left", value: "右让左", comment: "")
-                default:
-                    return NSLocalizedString("eight_ball_handicap_none", value: "不让", comment: "Start without a handicap")
+    private var handicapSelector: some View {
+        VStack(spacing: Theme.sm) {
+            handicapHeading(NSLocalizedString("eight_handicap_title", comment: ""), helpKey: "eight_handicap_help")
+            HStack(spacing: 0) {
+                ForEach(SportsSetupDraft.HandicapChoice.allCases, id: \.self) { choice in
+                    let selected = draft.handicapChoice == choice
+                    let unavailable = choice.includesRacks && draft.selectedMaxSets <= 1
+                    Button {
+                        dismissCustomFocus()
+                        draft.selectHandicap(choice)
+                    } label: {
+                        Text(NSLocalizedString("eight_handicap_" + choice.rawValue, comment: ""))
+                            .setupChoiceText(selected: selected, idle: Theme.textSecondary)
+                            .lineLimit(2)
+                            .minimumScaleFactor(SetupTokens.tightFit)
+                            .frame(maxWidth: .infinity, minHeight: SetupDialogFieldMetrics.choiceHeight)
+                            .background(selected ? Theme.primary : Theme.transparent, in: Capsule())
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(unavailable)
+                    .opacity(unavailable ? SetupTokens.unavailable : 1)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("eight_handicap_" + choice.rawValue)
                 }
+            }
+            .padding(SetupTokens.mini)
+            .background(getChipBackgroundColor(selected: false), in: Capsule())
+        }
+    }
+
+    private func handicapHeading(_ title: String, helpKey: String) -> some View {
+        HStack(spacing: SetupTokens.small) {
+            Text(title)
+                .setupFieldLabel()
+                .multilineTextAlignment(.center)
+            SystemHelpButton(
+                title: title,
+                message: NSLocalizedString(helpKey, comment: "Eight-ball handicap rules"),
+                iconFontSize: SetupDialogFieldMetrics.labelSize,
+                accessibilityIdentifier: helpKey
+            )
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func buildEightBallBallHandicapSettings(hasSelector: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Theme.sm) {
+            handicapHeading(
+                NSLocalizedString("eight_ball_ball_handicap", value: "让球", comment: "Eight-ball ball handicap label"),
+                helpKey: "eight_ball_ball_handicap_help"
+            )
+            chipRow(options: hasSelector ? ["team2", "team1"] : ["team2", "none", "team1"],
+                    selection: $draft.eightBallBallHandicapBeneficiary) { value in
+                if value == "none" { return NSLocalizedString("eight_ball_handicap_none", comment: "") }
+                return value == "team2"
+                    ? NSLocalizedString("eight_ball_ball_handicap_left_lets_right", value: "左让右", comment: "")
+                    : NSLocalizedString("eight_ball_ball_handicap_right_lets_left", value: "右让左", comment: "")
             }
             .environment(\.layoutDirection, .leftToRight)
 
@@ -777,7 +882,7 @@ struct SportsSetupSettingsSection: View {
 
                 if let preview = eightBallBallHandicapPreviewText {
                     Text(preview)
-                        .font(.system(size: 13))
+                        .font(SetupTokens.detail)
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -804,30 +909,32 @@ struct SportsSetupSettingsSection: View {
         )
     }
 
-    private var pairBreakOrder: some View {
-        let alternate = NSLocalizedString("nine_ball_alternate_breaks", comment: "")
+    private func pairBreakOrder(selection: Binding<Bool>, snooker: Bool = false) -> some View {
+        let alternate = snooker ? NSLocalizedString("three_pool_alternate_breaks", comment: "")
+                                : NSLocalizedString("nine_ball_alternate_breaks", comment: "")
         let winner = NSLocalizedString("nine_ball_winner_breaks", comment: "")
         return Menu {
-            Picker(NSLocalizedString("nine_ball_break_order", comment: ""), selection: $draft.pairWinnerBreak) {
+            Picker(NSLocalizedString("nine_ball_break_order", comment: ""), selection: selection) {
                 Text(alternate).tag(false)
                 Text(winner).tag(true)
             }
         } label: {
-            HStack(spacing: 6) {
-                Text(NSLocalizedString("nine_ball_break_order", comment: ""))
+            HStack(spacing: SetupTokens.small) {
+                Text(NSLocalizedString("nine_ball_break_order", comment: "")).setupFieldLabel()
                 Spacer(minLength: 8)
-                Text(draft.pairWinnerBreak ? winner : alternate)
+                Text(selection.wrappedValue ? winner : alternate)
                     .multilineTextAlignment(.trailing)
                     .lineLimit(2)
                 Image(systemName: "chevron.forward").foregroundStyle(Theme.textSecondary)
             }
-            .font(.system(size: 14))
+            .font(SetupTokens.label)
             .foregroundStyle(Theme.textPrimary)
-            .frame(minHeight: 40)
+            .frame(minHeight: SetupDialogFieldMetrics.choiceHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("pair_break_order")
+        .accessibilityIdentifier(snooker ? "snooker_break_order" : "pair_break_order")
+        .accessibilityValue(selection.wrappedValue ? winner : alternate)
     }
 
     @ViewBuilder
@@ -835,8 +942,8 @@ struct SportsSetupSettingsSection: View {
         let primaryPresets = [1, 3, 5, 7]
         let titleVip = session?.isVIP ?? false
         let titleAvailable = titleVip || snookerTitleRemaining > 0
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: draft.isSingles ? 12 : 8) {
+            VStack(alignment: .leading, spacing: Theme.sm) {
                 Text(NSLocalizedString("snooker_frames", value: "局数", comment: "")).settingsLabelStyle()
                 customNumberChipGrid(
                     presets: primaryPresets,
@@ -846,26 +953,40 @@ struct SportsSetupSettingsSection: View {
                     field: .sets
                 )
             }
+            if allowsSnookerRedSelection {
+                VStack(alignment: .leading, spacing: Theme.sm) {
+                    Text(NSLocalizedString("snooker_reds", comment: "")).settingsLabelStyle()
+                    SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
+                        ForEach([6, 10, 15], id: \.self) { count in
+                            numberChip(count, selection: $draft.snookerInitialReds)
+                                .accessibilityIdentifier("snooker_setup_reds_\(count)")
+                        }
+                    }
+                }
+            }
+            if !draft.isSingles && draft.correctedMaxSets(for: .snooker) > 1 {
+                pairBreakOrder(selection: $draft.snookerWinnerBreaks, snooker: true)
+            }
             // 对齐安卓 TrialFeatureSwitchRow / 鸿蒙 SnookerTitleSetting：
             // 比赛抬头 3 场限免，会员不限；限免用尽时开关保持关闭并弹升级入口。
             Toggle(isOn: Binding(
                 get: { draft.matchTitleEnabled && titleAvailable },
                 set: { toggleSnookerTitle($0) }
             )) {
-                HStack(spacing: 6) {
+                HStack(spacing: SetupTokens.small) {
                     Text(NSLocalizedString("match_title", value: "比赛抬头", comment: ""))
-                        .font(.system(size: 14))
-                        .foregroundStyle(Theme.textPrimary)
-                    SnookerTitleMembershipBadge()
+                        .setupFieldLabel()
+                    SetupMembershipBadge()
                     if !titleVip {
                         Text(SnookerTitleQuota.text(remaining: snookerTitleRemaining))
-                            .font(.system(size: 13))
+                            .font(SetupTokens.detail)
                             .foregroundStyle(SnookerTitleQuota.color(remaining: snookerTitleRemaining))
                             .accessibilityIdentifier("setup_snooker_match_title_quota")
                     }
                 }
             }
             .tint(Theme.primary)
+            .trailingSwitchClearance()
             .accessibilityIdentifier("setup_snooker_match_title_switch")
             if draft.matchTitleEnabled && titleAvailable {
                 TextField(
@@ -875,6 +996,8 @@ struct SportsSetupSettingsSection: View {
                         set: { draft.matchTitle = ScoreboardMatchTitlePolicy.limitInput($0) }
                     )
                 )
+                .font(SetupTokens.input)
+                .foregroundStyle(Theme.textPrimary)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("setup_snooker_match_title_input")
             }
@@ -910,7 +1033,7 @@ struct SportsSetupSettingsSection: View {
 
     @ViewBuilder
     private func buildSetCountSettings(title: String, presets: [Int]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.sm) {
             Text(title).settingsLabelStyle()
             customNumberChipGrid(
                 presets: presets,
@@ -956,18 +1079,17 @@ struct SportsSetupSettingsSection: View {
         selection: Binding<String>,
         label: @escaping (String) -> String
     ) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Theme.sm) {
             ForEach(options, id: \.self) { option in
                 Button {
                     selection.wrappedValue = option
                 } label: {
                     Text(label(option))
-                        .font(.system(size: 14, weight: selection.wrappedValue == option ? .medium : .regular))
-                        .foregroundStyle(getChipTextColor(selected: selection.wrappedValue == option))
+                        .setupChoiceText(selected: selection.wrappedValue == option)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 40)
+                        .frame(height: SetupDialogFieldMetrics.choiceHeight)
                         .background(getChipBackgroundColor(selected: selection.wrappedValue == option))
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
@@ -988,8 +1110,7 @@ struct SportsSetupSettingsSection: View {
             onSelect()
         } label: {
             Text("\(value)")
-                .font(.system(size: 14, weight: isSelected ? .medium : .regular))
-                .foregroundStyle(getChipTextColor(selected: isSelected))
+                .setupChoiceText(selected: isSelected)
                 .frame(width: numberChipSize, height: numberChipSize)
                 .background(getChipBackgroundColor(selected: isSelected))
                 .clipShape(RoundedRectangle(cornerRadius: numberChipCornerRadius, style: .continuous))
@@ -1024,7 +1145,8 @@ struct SportsSetupSettingsSection: View {
             .focused($focusedCustomField, equals: field)
             .task(id: requestedCustomField) { await focusRequestedCustomField(field) }
             .multilineTextAlignment(.center)
-            .font(.system(size: 14))
+            .font(SetupTokens.label)
+            .foregroundStyle(Theme.textPrimary)
             .frame(width: customInputWidth, height: numberChipSize)
             .background(Theme.dialogControlBackground)
             .clipShape(RoundedRectangle(cornerRadius: numberChipCornerRadius, style: .continuous))
@@ -1038,7 +1160,7 @@ struct SportsSetupSettingsSection: View {
                 requestedCustomField = field
             } label: {
                 Image(systemName: "pencil")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(SetupTokens.rowTitle)
                     .foregroundStyle(Theme.textPrimary)
                     .frame(width: numberChipSize, height: numberChipSize)
                     .background(Theme.dialogControlBackground)
@@ -1060,9 +1182,8 @@ struct SportsSetupSettingsSection: View {
             selection.wrappedValue = value
         } label: {
             Text(label)
-                .font(.system(size: 14, weight: selection.wrappedValue == value ? .medium : .regular))
-                .foregroundStyle(getChipTextColor(selected: selection.wrappedValue == value))
-                .padding(.horizontal, value == nil ? 8 : 0)
+                .setupChoiceText(selected: selection.wrappedValue == value)
+                .padding(.horizontal, value == nil ? Theme.sm : 0)
                 .frame(minWidth: numberChipSize, minHeight: numberChipSize)
                 .background(getChipBackgroundColor(selected: selection.wrappedValue == value))
                 .clipShape(RoundedRectangle(cornerRadius: numberChipCornerRadius, style: .continuous))
@@ -1098,7 +1219,8 @@ struct SportsSetupSettingsSection: View {
             .focused($focusedCustomField, equals: .foosballScoreCap)
             .task(id: requestedCustomField) { await focusRequestedCustomField(.foosballScoreCap) }
             .multilineTextAlignment(.center)
-            .font(.system(size: 14))
+            .font(SetupTokens.label)
+            .foregroundStyle(Theme.textPrimary)
             .frame(width: customInputWidth, height: numberChipSize)
             .background(Theme.dialogControlBackground)
             .clipShape(RoundedRectangle(cornerRadius: numberChipCornerRadius, style: .continuous))
@@ -1112,7 +1234,7 @@ struct SportsSetupSettingsSection: View {
                 requestedCustomField = .foosballScoreCap
             } label: {
                 Image(systemName: "pencil")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(SetupTokens.rowTitle)
                     .foregroundStyle(Theme.textPrimary)
                     .frame(width: numberChipSize, height: numberChipSize)
                     .background(Theme.dialogControlBackground)
@@ -1127,10 +1249,10 @@ struct SportsSetupSettingsSection: View {
     private func settingsToggle(_ key: String, fallback: String, value: Binding<Bool>) -> some View {
         Toggle(isOn: value) {
             Text(NSLocalizedString(key, value: fallback, comment: ""))
-                .font(.system(size: 14))
-                .foregroundStyle(Theme.textPrimary)
+                .setupFieldLabel()
         }
         .tint(Theme.primary)
+        .trailingSwitchClearance()
     }
 
     private var matchCompletionPresets: [Int] {
@@ -1153,12 +1275,11 @@ struct SportsSetupSettingsSection: View {
                     Text("·")
                     Text(matchCompletionModeTitle(draft.matchCompletionMode))
                     Image(systemName: completionModeExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(SetupTokens.detailEmphasis)
                         .foregroundColor(Theme.textSecondary)
                 }
-                .font(.system(size: 14))
-                .foregroundColor(Theme.textSecondary)
-                .frame(maxWidth: .infinity, minHeight: 40)
+                .setupFieldLabel()
+                .frame(maxWidth: .infinity, minHeight: SetupDialogFieldMetrics.choiceHeight)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -1171,30 +1292,30 @@ struct SportsSetupSettingsSection: View {
                             draft.syncPickleballTargetForSets(gameType: gameType)
                             completionModeExpanded = false
                         }) {
-                            VStack(spacing: 4) {
+                            VStack(spacing: Theme.xs) {
                                 Text(matchCompletionModeTitle(mode))
-                                    .font(.system(size: 16, weight: mode == draft.matchCompletionMode ? .medium : .regular))
+                                    .font(mode == draft.matchCompletionMode ? SetupTokens.inputEmphasis : SetupTokens.input)
                                     .foregroundStyle(mode == draft.matchCompletionMode ? Theme.textOnPrimary : Theme.textPrimary)
                                     .frame(maxWidth: .infinity)
                                     .multilineTextAlignment(.center)
                                 Text(matchCompletionModeDescription(mode, useTennisWording: useTennisWording))
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(mode == draft.matchCompletionMode ? Theme.textOnPrimary.opacity(0.88) : Theme.textSecondary)
+                                    .font(SetupTokens.caption)
+                                    .foregroundStyle(mode == draft.matchCompletionMode ? SetupTokens.detailOnAccent : Theme.textSecondary)
                                     .frame(maxWidth: .infinity)
                                     .multilineTextAlignment(.center)
                             }
                             .frame(maxWidth: .infinity)
-                            .frame(height: 62)
-                            .padding(.horizontal, 14)
+                            .frame(height: SetupTokens.largeRow)
+                            .padding(.horizontal, SetupTokens.fieldInset)
                             .background(mode == draft.matchCompletionMode ? Theme.primary : Theme.dialogControlBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
                 }
                 .padding(.horizontal, Theme.spacing)
-                .padding(.vertical, 10)
-                .frame(width: useTennisWording ? 260 : 244)
+                .padding(.vertical, SetupTokens.controlInset)
+                .frame(width: useTennisWording ? SetupTokens.tennisOptionsWidth : SetupTokens.matchOptionsWidth)
                 .presentationCompactAdaptation(.popover)
             }
 
@@ -1206,8 +1327,7 @@ struct SportsSetupSettingsSection: View {
                         draft.selectMatchCompletionPreset(sets, gameType: gameType)
                     }) {
                         Text("\(sets)")
-                            .font(.system(size: 14, weight: isSelected ? .medium : .regular))
-                            .foregroundColor(getChipTextColor(selected: isSelected))
+                            .setupChoiceText(selected: isSelected)
                             .frame(width: numberChipSize, height: numberChipSize)
                             .background(getChipBackgroundColor(selected: isSelected))
                             .clipShape(RoundedRectangle(cornerRadius: numberChipCornerRadius, style: .continuous))
@@ -1232,7 +1352,8 @@ struct SportsSetupSettingsSection: View {
                     .focused($focusedCustomField, equals: .sets)
                     .task(id: requestedCustomField) { await focusRequestedCustomField(.sets) }
                     .multilineTextAlignment(.center)
-                    .font(.system(size: 14))
+                    .font(SetupTokens.label)
+                    .foregroundStyle(Theme.textPrimary)
                     .frame(width: customInputWidth, height: numberChipSize)
                     .background(Theme.dialogControlBackground)
                     .clipShape(RoundedRectangle(cornerRadius: numberChipCornerRadius, style: .continuous))
@@ -1244,7 +1365,7 @@ struct SportsSetupSettingsSection: View {
                         requestedCustomField = .sets
                     }) {
                         Image(systemName: "pencil")
-                            .font(.system(size: 15, weight: .medium))
+                            .font(SetupTokens.rowTitle)
                             .foregroundColor(Theme.textPrimary)
                             .frame(width: numberChipSize, height: numberChipSize)
                             .background(Theme.dialogControlBackground)
@@ -1333,7 +1454,7 @@ struct SportsSetupSettingsSection: View {
 /// Wrap fixed-size choices without remounting the focused input when rows change.
 struct SetupNumberChoicesLayout: Layout {
     var layoutDirection: LayoutDirection
-    private let spacing: CGFloat = 8
+    private let spacing: CGFloat = Theme.sm
 
     private func rows(for sizes: [CGSize], width: CGFloat) -> [[Int]] {
         var rows: [[Int]] = []
@@ -1386,5 +1507,40 @@ struct SetupNumberChoicesLayout: Layout {
             }
             y += rowHeight + spacing
         }
+    }
+}
+
+private struct PairPointField: View {
+    let key: String
+    @Binding var value: Double
+    @State private var editing: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let title = NSLocalizedString(key, comment: "")
+        HStack(spacing: Theme.sm) {
+            Text(title).setupFieldLabel()
+            Spacer(minLength: 8)
+            TextField(PoolDoubles.pointText(value), text: Binding(
+                get: { editing ?? PoolDoubles.pointText(value) },
+                set: { raw in
+                    guard let normalized = PoolDoubles.pointInput(raw) else { return }
+                    editing = raw
+                    if let points = Double(normalized) { value = points }
+                }
+            ))
+            .keyboardType(.decimalPad)
+            .multilineTextAlignment(.trailing)
+            .font(SetupTokens.row)
+            .foregroundStyle(Theme.textPrimary)
+            .padding(.horizontal, Theme.spacing)
+            .frame(width: SetupTokens.wideInput, height: SetupDialogFieldMetrics.choiceHeight)
+            .background(Theme.dialogControlBackground, in: Capsule())
+            .focused($focused)
+            .onChange(of: focused) { _, active in if !active { editing = nil } }
+            .accessibilityLabel(title)
+            .accessibilityIdentifier(key)
+        }
+        .padding(.leading, Theme.spacing)
     }
 }

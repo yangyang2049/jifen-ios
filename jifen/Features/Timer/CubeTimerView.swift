@@ -222,7 +222,7 @@ struct CubeTimerView: View {
                 .font(.system(size: ScoreboardConstants.buttonIconSize, weight: .semibold))
                 .foregroundColor(.white)
                 .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                .background(Color.black.opacity(0.25))
+                .background(Theme.Chrome.control)
                 .clipShape(Circle())
         }
         .buttonStyle(.plain)

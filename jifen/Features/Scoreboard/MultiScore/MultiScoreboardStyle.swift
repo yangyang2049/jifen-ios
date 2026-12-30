@@ -81,54 +81,64 @@ nonisolated struct MultiScoreboardStyle: Codable, Equatable, Sendable {
 }
 
 struct MultiScoreboardStylePicker: View {
+    enum PreviewLayout: Equatable, Sendable {
+        case nineGrid
+        case mahjongFourSeat
+
+        static func forGameType(_ gameType: GameType) -> PreviewLayout {
+            gameType == .mahjong ? .mahjongFourSeat : .nineGrid
+        }
+    }
+
     @Binding var style: MultiScoreboardStyle
+    var previewLayout: PreviewLayout = .nineGrid
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         GeometryReader { geometry in
-            AdaptiveSetupDialogLayout(maxHeight: geometry.size.height) {
-                Text(NSLocalizedString("multi_score_style", comment: "Scoreboard style"))
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(Theme.textPrimary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 56)
+            let size = geometry.size
+            let split = size.width >= 540 && size.height < 620 && size.width > size.height
+            AdaptiveSetupDialogLayout(maxHeight: size.height) {
+                SetupDialogSecondaryTitle(
+                    title: NSLocalizedString("multi_score_style", comment: "Scoreboard style")
+                )
             } content: { maxHeight in
-                AdaptiveSetupDialogScrollView(maxHeight: maxHeight) {
-                    VStack(spacing: Theme.md) {
-                        Picker(NSLocalizedString("multi_score_style", comment: ""), selection: $style.mode) {
-                            ForEach(MultiScoreboardStyle.Mode.allCases, id: \.self) { mode in
-                                Text(mode.title).tag(mode)
-                                    .accessibilityIdentifier("multi_score_style_mode_\(mode.rawValue)")
+                if split {
+                    let width = (min(size.width, 700) - 2 * Theme.lg - Theme.md) / 2
+                    HStack(spacing: Theme.md) {
+                        VStack(spacing: Theme.sm) {
+                            modePicker
+                            if style.mode == .solid {
+                                ScrollView { palette(width: width, split: true) }
                             }
                         }
-                        .pickerStyle(.segmented)
-                        .accessibilityIdentifier("multi_score_style_modes")
-
-                        preview
-
-                        if style.mode == .solid {
-                            Text(NSLocalizedString("style_background_color", comment: "Background color"))
-                                .font(.system(size: 14))
-                                .foregroundStyle(Theme.textSecondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: paletteColumnCount(width: geometry.size.width)), spacing: 8) {
-                                ForEach(MultiScoreboardStyle.SolidColor.allCases, id: \.self) { color in
-                                    colorButton(color)
-                                }
-                            }
-                        }
+                        .frame(width: width)
+                        preview.frame(width: width)
                     }
-                    .padding(.horizontal, Theme.lg)
-                    .padding(.vertical, Theme.sm)
+                    .frame(height: min(maxHeight, 260))
+                    .frame(maxWidth: .infinity)
+                } else {
+                    AdaptiveSetupDialogScrollView(maxHeight: maxHeight) {
+                        VStack(spacing: Theme.md) {
+                            modePicker
+                            preview
+                            if style.mode == .solid {
+                                Text(NSLocalizedString("style_background_color", comment: "Background color"))
+                                    .settingsLabelStyle()
+                                palette(width: size.width - Theme.lg * 2, split: false)
+                            }
+                        }
+                        .padding(.horizontal, Theme.lg)
+                        .padding(.vertical, Theme.sm)
+                    }
                 }
             } actions: {
                 Button { dismiss() } label: {
                     Text(NSLocalizedString("done", value: "完成", comment: "Done"))
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(SetupDialogActionMetrics.confirmFont)
                         .foregroundStyle(Theme.textOnPrimary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 44)
+                        .frame(height: SetupDialogActionMetrics.height)
                         .background(Theme.primary, in: Capsule())
                 }
                 .buttonStyle(.plain)
@@ -140,19 +150,38 @@ struct MultiScoreboardStylePicker: View {
             }
         }
         .background(Theme.dialogSurfaceBackground)
-        .presentationDetents([.height(620), .large])
-        .presentationDragIndicator(.visible)
+        .compactSetupSheet(height: style.mode == .solid ? 540 : 320)
     }
 
-    private func paletteColumnCount(width: CGFloat) -> Int {
+    private var modePicker: some View {
+        Picker(NSLocalizedString("multi_score_style", comment: ""), selection: $style.mode) {
+            ForEach(MultiScoreboardStyle.Mode.allCases, id: \.self) { mode in
+                Text(mode.title).tag(mode)
+                    .accessibilityIdentifier("multi_score_style_mode_\(mode.rawValue)")
+            }
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("multi_score_style_modes")
+    }
+
+    private func palette(width: CGFloat, split: Bool) -> some View {
+        let count = paletteColumnCount(width: width, split: split)
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: SetupTokens.small), count: count), spacing: Theme.sm) {
+            ForEach(MultiScoreboardStyle.SolidColor.allCases, id: \.self) { color in
+                colorButton(color)
+            }
+        }
+    }
+
+    private func paletteColumnCount(width: CGFloat, split: Bool) -> Int {
         // Keep long localized words readable instead of orphaning their last letters.
         let longestWord = MultiScoreboardStyle.SolidColor.allCases
             .flatMap { $0.title.split(whereSeparator: { $0.isWhitespace || $0 == "-" }) }
-            .map { (String($0) as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 12)]).width }
+            .map { (String($0) as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: Theme.fontCaption)]).width }
             .max() ?? 0
-        let available = max(1, width - Theme.lg * 2)
-        for count in stride(from: 4, through: 2, by: -1) {
-            if (available - CGFloat(count - 1) * 6) / CGFloat(count) >= longestWord + 8 {
+        let available = max(1, width)
+        for count in (split ? [6, 4, 3, 2] : [4, 3, 2]) {
+            if (available - CGFloat(count - 1) * SetupTokens.small) / CGFloat(count) >= max(SetupTokens.accessory + Theme.xs * 2, longestWord + Theme.sm) {
                 return count
             }
         }
@@ -160,47 +189,86 @@ struct MultiScoreboardStylePicker: View {
     }
 
     private var preview: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 1), count: 3), spacing: 1) {
-            ForEach(Array([8, 12, 6, 4, 9, 16, 7, 2, 11].enumerated()), id: \.offset) { index, score in
-                Text("\(score)")
-                    .font(.system(size: 17, weight: .medium, design: .rounded))
-                    .foregroundStyle(Color(hex: style.foregroundHex))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 28)
-                    .background(Color(hex: style.backgroundHex(index: index)))
+        Group {
+            switch previewLayout {
+            case .nineGrid:
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Inset.fine), count: 3), spacing: Theme.Inset.fine) {
+                    ForEach(Array([8, 12, 6, 4, 9, 16, 7, 2, 11].enumerated()), id: \.offset) { index, score in
+                        Text("\(score)")
+                            .font(SetupTokens.paletteScore)
+                            .foregroundStyle(Color(hex: style.foregroundHex))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: SetupTokens.previewCellHeight)
+                            .background(Color(hex: style.backgroundHex(index: index)))
+                    }
+                }
+            case .mahjongFourSeat:
+                let seats = [
+                    NSLocalizedString("mahjong_seat_east", value: "东", comment: ""),
+                    NSLocalizedString("mahjong_seat_south", value: "南", comment: ""),
+                    NSLocalizedString("mahjong_seat_west", value: "西", comment: ""),
+                    NSLocalizedString("mahjong_seat_north", value: "北", comment: "")
+                ]
+                let scores = [24, -8, 12, -28]
+                let dealerLabel = NSLocalizedString("mahjong_seat_dealer", value: "庄", comment: "")
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Inset.fine), count: 2), spacing: Theme.Inset.fine) {
+                    ForEach(0..<4, id: \.self) { index in
+                        let score = scores[index]
+                        VStack(spacing: SetupTokens.tight) {
+                            HStack(spacing: SetupTokens.tight) {
+                                Text(seats[index])
+                                    .font(SetupTokens.captionSelected)
+                                if index == 0 {
+                                    Text(dealerLabel)
+                                        .font(SetupTokens.microBadge)
+                                        .padding(.horizontal, SetupTokens.badgeInset)
+                                        .padding(.vertical, Theme.Inset.fine)
+                                        .background(Color(hex: style.foregroundHex).opacity(0.22), in: Capsule())
+                                }
+                            }
+                            Text((score > 0 ? "+" : "") + String(score))
+                                .font(SetupTokens.paletteScore)
+                        }
+                        .foregroundStyle(Color(hex: style.foregroundHex))
+                        .frame(maxWidth: .infinity)
+                        .lineLimit(1).minimumScaleFactor(SetupTokens.tightFit)
+                        .frame(height: SetupTokens.previewCellHeight * 1.5)
+                        .background(Color(hex: style.backgroundHex(index: index)))
+                    }
+                }
             }
         }
-        .background(Color(hex: style.foregroundHex).opacity(0.15))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .background(Color(hex: style.foregroundHex).opacity(SetupTokens.previewBackgroundOpacity))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.sm))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(style.mode.title)
-        .accessibilityIdentifier("multi_score_style_preview")
+        .accessibilityIdentifier(previewLayout == .mahjongFourSeat ? "mahjong_style_preview" : "multi_score_style_preview")
     }
 
     private func colorButton(_ color: MultiScoreboardStyle.SolidColor) -> some View {
         Button { style.solidColor = color } label: {
-            VStack(spacing: 6) {
+            VStack(spacing: SetupTokens.small) {
                 ZStack {
                     Circle().fill(Color(hex: color.hex))
-                    Circle().strokeBorder(Theme.textSecondary.opacity(0.25), lineWidth: 0.5)
+                    Circle().strokeBorder(SetupTokens.paletteOutline, lineWidth: SetupTokens.hairline)
                     if style.solidColor == color {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(SetupTokens.detailEmphasis)
                             .foregroundStyle(Color(hex: color.foregroundHex))
                     }
                 }
-                .frame(width: 32, height: 32)
-                .padding(4)
+                .frame(width: SetupTokens.accessory, height: SetupTokens.accessory)
+                .padding(Theme.xs)
                 .overlay {
-                    Circle().strokeBorder(style.solidColor == color ? Theme.primary : .clear, lineWidth: 2)
+                    Circle().strokeBorder(style.solidColor == color ? Theme.primary : Theme.transparent, lineWidth: SetupTokens.selectionBorder)
                 }
                 Text(color.title)
-                    .font(.system(size: 12))
+                    .font(SetupTokens.caption)
                     .foregroundStyle(Theme.textPrimary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, minHeight: 64, alignment: .top)
+            .frame(maxWidth: .infinity, minHeight: SetupTokens.swatchMinHeight, alignment: .top)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

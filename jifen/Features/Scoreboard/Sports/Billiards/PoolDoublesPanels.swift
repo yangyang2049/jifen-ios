@@ -41,13 +41,13 @@ struct PairDoublesLogPanel: View {
                             .accessibilityIdentifier("pair_log_shot_\(shot.rack)_\(index)")
                     }
                 }
-                .padding(.bottom, 8)
+                .padding(.bottom, Theme.sm)
             }
         }
-        .padding(16)
+        .padding(Theme.padding)
         .frame(maxWidth: 540, maxHeight: 330)
         .background(PairDoublesPalette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.padding)
     }
 
 }
@@ -61,17 +61,20 @@ struct PairPlayerStatistics: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Text(rules.byVisit ? pairText("pair_visit", "By visit") : pairText("pair_shot", "By shot"))
+            Text(rules.singles
+                 ? pairText("race_shot_title", "8-Ball Race")
+                 : (rules.byVisit ? pairText("pair_visit", "By visit") : pairText("pair_shot", "By shot")))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(live ? Color.white : Theme.textPrimary)
+            PairSettlementRows(rules: rules, shots: shots, flipped: false, live: live)
             if !live {
                 Text(ruleSummary)
                     .font(.system(size: 13))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.textSecondary)
             }
-            ForEach(0..<4, id: \.self) { seat in
-                let played = shots.filter { $0.seat == seat && $0.kind != .correct }
+            ForEach(rules.singles ? [0, 2] : [0, 1, 2, 3], id: \.self) { seat in
+                let played = shots.filter { $0.seat == seat && $0.kind != .correct && $0.kind != .remaining && $0.kind != .handicap }
                 let fouls = played.filter { PoolDoubles.foul(kind: $0.kind) }.count
                 HStack(spacing: 8) {
                     Circle().fill(Color(hex: seat < 2 ? "F55252" : "3896FF")).frame(width: 9, height: 9)
@@ -104,9 +107,21 @@ struct PairPlayerStatistics: View {
                 : pairText("pair_red_gives", "Red gives blue")
             parts.append("\(direction) \(rules.bonus)")
         }
+        if let ball = rules.ballHandicap {
+            let badge = EightBallBallHandicapPresenter.badge(config: ball)
+            if !badge.isEmpty { parts.append(badge) }
+        }
         if rules.callBlack { parts.append(pairText("pair_call_black", "Call the 8")) }
+        if PoolDoubles.showsRewardPoints(rules) {
+            parts.append(pairText("pair_regular_points", "Regular win points") + " " +
+                PoolDoubles.pointText(PoolDoubles.clearancePoints(rules, clearance: nil)))
+            for kind in [PairClearance.breakRun, .tableRun] {
+                parts.append(pairTextFormat("pair_clearance_tag_mul", "%1$@ %2$@ pts",
+                    PairDoublesDerive.clearanceName(kind), PoolDoubles.pointText(PoolDoubles.clearancePoints(rules, clearance: kind))))
+            }
+        }
         if rules.trackBalls { parts.append(pairText("nine_ball_shot_mode", "Shot tracking")) }
-        let played = shots.filter { $0.kind != .correct }
+        let played = shots.filter { $0.kind != .correct && $0.kind != .remaining && $0.kind != .handicap }
         let fouls = played.filter { PoolDoubles.foul(kind: $0.kind) }.count
         let totals = pairTextFormat("pair_shots", "%1$d shots · %2$d fouls", played.count, fouls)
         return parts.joined(separator: " · ") + "\n" + totals
@@ -129,8 +144,12 @@ struct PairHistoryRow: View {
 
     private var resultColor: Color {
         if PoolDoubles.foul(kind: shot.kind) { return live ? PairDoublesPalette.danger : .red }
-        if shot.kind == .win { return live ? .mint : Theme.primary }
-        if !live && [.miss, .blackMiss, .correct].contains(shot.kind) { return secondary }
+        if shot.kind == .win {
+            if shot.clearance == .breakRun { return live ? PairDoublesPalette.breakLive : PairDoublesPalette.breakLabel }
+            if shot.clearance == .tableRun { return live ? PairDoublesPalette.green : PairDoublesPalette.clearanceText }
+            return live ? .mint : Theme.primary
+        }
+        if !live && [.miss, .blackMiss, .correct, .handicap].contains(shot.kind) { return secondary }
         return primary
     }
 
@@ -138,19 +157,22 @@ struct PairHistoryRow: View {
         VStack(alignment: .trailing, spacing: 4) {
             HStack(spacing: 8) {
                 if !live {
-                    Text(shot.kind == .correct ? "—" : String(shot.stroke))
+                    Text(shot.kind == .correct || shot.kind == .remaining || shot.kind == .handicap ? "—" : String(shot.stroke))
                         .font(.system(size: 13)).foregroundStyle(secondary)
                         .frame(width: 32, alignment: .leading)
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     if live {
-                        Text(shot.kind == .correct ? pairText("pair_correct", "Correct shooter")
+                        Text(shot.kind == .remaining ? pairText("pair_remaining_adjust", "Adjust balls left")
+                             : shot.kind == .handicap ? pairText("race_handicap_log", "Handicap removed")
+                             : shot.kind == .correct ? pairText("pair_correct", "Correct shooter")
                              : pairTextFormat("pair_index", "Rack %1$d · Shot %2$d", shot.rack, shot.stroke))
                             .font(.system(size: 12)).foregroundStyle(secondary)
                     }
                     HStack(spacing: 6) {
                         Circle().fill(Color(hex: shot.seat < 2 ? "F55252" : "3896FF")).frame(width: 7, height: 7)
-                        Text(rules.names.indices.contains(shot.seat) ? rules.names[shot.seat] : "—")
+                        Text(shot.kind == .remaining ? PairDoublesDerive.teamName(shot.seat >> 1)
+                             : (rules.names.indices.contains(shot.seat) ? rules.names[shot.seat] : "—"))
                             .font(.system(size: 14, weight: .medium)).lineLimit(1).foregroundStyle(primary)
                     }
                 }
@@ -165,7 +187,7 @@ struct PairHistoryRow: View {
             if let detail = shot.detail { detailViews(detail: detail) }
             if let balls = shot.balls, !balls.isEmpty { ballRows(balls) }
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, Theme.Inset.compact)
         .frame(minHeight: live ? 38 : 44)
     }
 
@@ -201,7 +223,7 @@ struct PairHistoryRow: View {
                 VStack(alignment: .trailing, spacing: 4) {
                     Text(pairText("pair_off_mode", "Off table"))
                         .font(.system(size: 12))
-                        .foregroundStyle(live ? Color(hex: "FFD18A") : Theme.textSecondary)
+                        .foregroundStyle(live ? PairDoublesPalette.liveHint : Theme.textSecondary)
                     ballRows(detail.off)
                 }
             }
@@ -221,6 +243,36 @@ struct PairHistoryRow: View {
 }
 
 // MARK: - Summary / result panel
+
+private struct PairSettlementRows: View {
+    let rules: PairRules
+    let shots: [PairShot]
+    let flipped: Bool
+    let live: Bool
+
+    var body: some View {
+        let totals = PoolDoubles.Settlement(rules: rules, shots: shots)
+        VStack(spacing: 4) {
+            if PoolDoubles.showsRewardPoints(rules) {
+                row("pair_reward_total", totals.points.map(PoolDoubles.pointText))
+            }
+            row("pair_break_run_count", totals.breakRuns.map(String.init))
+            row("pair_table_run_count", totals.tableRuns.map(String.init))
+        }
+        .foregroundStyle(live ? Color.white : Theme.textPrimary)
+    }
+
+    private func row(_ key: String, _ values: [String]) -> some View {
+        HStack {
+            Text(values[flipped ? 1 : 0]).frame(maxWidth: .infinity)
+            Text(NSLocalizedString(key, comment: "")).multilineTextAlignment(.center)
+                .font(.system(size: 13)).foregroundStyle(live ? PairDoublesPalette.light : Theme.textSecondary)
+            Text(values[flipped ? 0 : 1]).frame(maxWidth: .infinity)
+        }
+        .font(.system(size: 15, weight: .medium))
+        .accessibilityIdentifier(key)
+    }
+}
 
 struct PairDoublesSummaryPanel: View {
     let match: PairMatch
@@ -243,6 +295,13 @@ struct PairDoublesSummaryPanel: View {
     }
 
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            summary.fixedSize(horizontal: false, vertical: true)
+            ScrollView { summary }
+        }
+    }
+
+    private var summary: some View {
         VStack(spacing: 12) {
             Text(title)
                 .font(.system(size: 20, weight: .bold))
@@ -250,7 +309,7 @@ struct PairDoublesSummaryPanel: View {
                 .multilineTextAlignment(.center)
 
             HStack(spacing: 8) {
-                Text(pairText("pair_title", "2V2"))
+                Text(match.rules.singles ? pairText("race_shot_title", "8-Ball Race") : pairText("pair_title", "2V2"))
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(PairDoublesPalette.light)
             }
@@ -262,6 +321,7 @@ struct PairDoublesSummaryPanel: View {
                 }
             }
 
+            PairSettlementRows(rules: match.rules, shots: match.shots, flipped: flipped, live: true)
             summaryButton(id: "pair_summary_again", label: pairText("rotation_again", "再来一场"), primary: true, action: onAgain)
             HStack(spacing: 10) {
                 summaryButton(id: "pair_summary_detail", label: pairText("rotation_records", "本场记录"), action: onDetail)
@@ -269,27 +329,34 @@ struct PairDoublesSummaryPanel: View {
                 summaryButton(id: "pair_summary_exit", label: pairText("exit", "退出"), action: onExit)
             }
         }
-        .padding(16)
+        .padding(Theme.padding)
         .frame(maxWidth: 560)
         .background(PairDoublesPalette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.padding)
     }
 
     private func resultTeam(side: Int) -> some View {
-        let seats = PairDoublesDerive.memberSeats(side: side)
+        let seats = PairDoublesDerive.memberSeats(side: side, singles: match.rules.singles)
         let score = match.score.indices.contains(side) ? match.score[side] : 0
         let isWinner = winnerSide == side
         return VStack(spacing: 6) {
-            Text(PairDoublesDerive.teamName(side))
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Color.white)
-            VStack(spacing: 2) {
-                ForEach(seats, id: \.self) { seat in
-                    let name = match.rules.names.indices.contains(seat) ? match.rules.names[seat] : ""
-                    Text(name)
-                        .font(.system(size: 12))
-                        .foregroundStyle(Color.white)
-                        .lineLimit(1)
+            if match.rules.singles {
+                Text(PairDoublesDerive.displaySideName(match, side: side))
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .lineLimit(1)
+            } else {
+                Text(PairDoublesDerive.teamName(side))
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                VStack(spacing: 2) {
+                    ForEach(seats, id: \.self) { seat in
+                        let name = match.rules.names.indices.contains(seat) ? match.rules.names[seat] : ""
+                        Text(name)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color.white)
+                            .lineLimit(1)
+                    }
                 }
             }
             Text("\(score)")

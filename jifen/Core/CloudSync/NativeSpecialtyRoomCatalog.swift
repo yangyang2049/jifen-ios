@@ -194,10 +194,26 @@ struct RoomSeriesChoiceView: View {
             let pending = view.controls.contains { $0.action == .sport("next_game", 0, 0) }
             ZStack {
                 if pending {
+                    let loseHeadline: String? = {
+                        guard let rules = adapter.rules as? CardRoomRules, rules.game == "guandan",
+                              let match = rules.guandanMatch(root),
+                              match.finishReason == .tripleALose,
+                              let winner = match.finalWinner else { return nil }
+                        let winnerName = winner == .red ? match.redTeam.name : match.blueTeam.name
+                        return String(
+                            format: NSLocalizedString("guandan_triple_a_lose_headline", value: "三 A 不过判负 · %@ 获胜", comment: ""),
+                            winnerName
+                        )
+                    }()
                     Theme.scoreboardDialogScrim.ignoresSafeArea().onTapGesture {}
                     VStack(spacing: 12) {
                         Text(String(format: NSLocalizedString("card_series_ended_format", comment: ""), completed + 1))
                             .font(.headline)
+                        if let loseHeadline {
+                            Text(loseHeadline)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Theme.primary)
+                        }
                         if !room.readOnly {
                             HStack {
                                 ForEach(view.controls) { control in
@@ -334,7 +350,7 @@ struct NativeSpecialtyRoomBoard: View {
                         Text(String(format: NSLocalizedString("boxing_round_n", comment: ""), round))
                     }
                     if let maxFrames = projection.sport["snookerMaxFrames"]?.intValue, let frame = projection.sport["currentSet"]?.intValue {
-                        Text(String(format: NSLocalizedString("snooker_current_frame_short", comment: ""), frame, maxFrames))
+                        Text(verbatim: "\(frame)/\(maxFrames)")
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140))], spacing: 10) {
                         ForEach(displayOrder(projection), id: \.self) { i in

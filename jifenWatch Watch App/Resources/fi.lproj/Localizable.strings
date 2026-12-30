@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Pelejä erässä";
 
 "tennis_set_count_label" = "Erät";
+
+"eight_ball_ball_handicap_detail_back" = "Lopussa %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "Alussa %1$@ · %2$@ valitsee";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · %1$@ valitsee";
+
+"douniu_finish_action" = "Lopeta aikaisin";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Voittaja jää";
+
+"douniu_player_count" = "Pelaajia";
+
+"douniu_players_3" = "3 pelaajaa";
+
+"douniu_players_4" = "4 pelaajaa";
+
+"douniu_result_early" = "Päättyi etuajassa";
+
+"douniu_result_win" = "%@ Voittaa";
+
+"douniu_role_attack" = "Hyökkäys";
+
+"douniu_role_bench" = "Penkki";
+
+"douniu_role_defense" = "Puolustus";
+
+"douniu_scoring_1_2" = "1/2 p";
+
+"douniu_scoring_2_3" = "2/3 p";
+
+"douniu_scoring_label" = "Pisteet";
+
+"douniu_target_capsule" = "Kohde %d";
+
+"douniu_target_label" = "Tavoite";
+
+"football_shooting_finish" = "Lopeta harjoitus";
+
+"football_shooting_made" = "Maali";
+
+"football_shooting_miss" = "Ohi";
+
+"football_shooting_mode_free" = "Vapaa";
+
+"football_shooting_mode_free_kick" = "Vapaapotku";
+
+"football_shooting_mode_inside" = "Alueen sisällä";
+
+"football_shooting_mode_label" = "Harjoittelutila";
+
+"football_shooting_mode_outside" = "Alueen ulkopuolella";
+
+"football_shooting_mode_penalty" = "Rangaistuspotku";
+
+"football_shooting_summary_title" = "Koulutus on päättynyt";
+
+"game_douniu" = "Koripallokaksintaistelu";
+
+"game_football_shooting_training" = "Laukausharjoittelu";

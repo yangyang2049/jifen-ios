@@ -11,6 +11,22 @@ func pairText(_ key: String, _ fallback: String) -> String {
     NSLocalizedString(key, value: fallback, comment: "")
 }
 
+private let usesEnglishPairLabels = Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true
+
+/// Apply only to standalone labels, never to player names or play-by-play text.
+var pairBoardLabelCase: Text.Case? {
+    usesEnglishPairLabels ? .uppercase : nil
+}
+
+func pairGroupVisible(solid: Int, opening: Bool, shooter: Int, side: Int) -> Bool {
+    solid >= 0 || !opening || (shooter >= 0 && shooter / 2 == side)
+}
+
+func pairBoardFreeBallLabel(behind: Bool, status: String) -> String {
+    guard behind && usesEnglishPairLabels else { return status }
+    return pairText("pair_behind_status", "Behind the head string")
+}
+
 func pairTextFormat(_ key: String, _ fallback: String, _ args: CVarArg...) -> String {
     let format = NSLocalizedString(key, value: fallback, comment: "")
         .replacingOccurrences(of: #"%([0-9]+\$)?s"#, with: "%$1@", options: .regularExpression)
@@ -19,30 +35,17 @@ func pairTextFormat(_ key: String, _ fallback: String, _ args: CVarArg...) -> St
 
 // MARK: - Palette
 
-enum PairDoublesPalette {
-    static let red = Color(hex: "C62D32")
-    static let blue = Color(hex: "077BEB")
-    static let highlight = Color(hex: "FFE56D")
-    static let highlightText = Color(hex: "202126")
-    static let solid = Color(hex: "F7BD20")
-    static let stripe = Color(hex: "EBA017")
-    static let black = Color(hex: "202126")
-    static let green = Color(hex: "30CE5C")
-    static let danger = Color(hex: "FF8C85")
-    static let light = Color(hex: "C7C7CC")
-    static let card = Theme.scoreboardDialogControl
-    static let surface = Theme.scoreboardDialogSurface
-    static let overlay = Color.black.opacity(0.30)
-    static let waiting = Color.white.opacity(0.72)
-
+extension PairDoublesPalette {
     static func team(_ side: Int) -> Color { side == 0 ? red : blue }
 }
 
 // MARK: - Derived helpers
 
 enum PairDoublesDerive {
-    /// Seats belonging to a side: red 0/1, blue 2/3.
-    static func memberSeats(side: Int) -> [Int] { [side * 2, side * 2 + 1] }
+    /// Seats belonging to a side: red 0/1, blue 2/3; in singles mode only 0 and 2.
+    static func memberSeats(side: Int, singles: Bool = false) -> [Int] {
+        singles ? [side * 2] : [side * 2, side * 2 + 1]
+    }
 
     /// Current shooter seat; -1 once the match is finished.
     static func shooter(_ match: PairMatch) -> Int {
@@ -52,14 +55,14 @@ enum PairDoublesDerive {
 
     /// The opposing team's queued player (waiting mark).
     static func waitSeat(_ match: PairMatch) -> Int {
-        guard !match.done, match.next.indices.contains(1 - match.side) else { return -1 }
+        guard !match.done, !match.rules.singles, match.next.indices.contains(1 - match.side) else { return -1 }
         return match.next[1 - match.side]
     }
 
     /// Seat taking over from a teammate's pot in one-shot-per-visit doubles; -1 otherwise.
     static func batonSeat(_ match: PairMatch) -> Int {
-        guard !match.done, !match.rules.byVisit else { return -1 }
-        guard let last = match.shots.last(where: { $0.kind != .correct }) else { return -1 }
+        guard !match.done, !match.rules.singles, !match.rules.byVisit else { return -1 }
+        guard let last = match.shots.last(where: { $0.kind != .correct && $0.kind != .remaining && $0.kind != .handicap }) else { return -1 }
         let keepsTurn = last.kind == .pot || last.kind == .solid || last.kind == .stripe || last.kind == .spot
         guard keepsTurn, (last.seat >> 1) == match.side else { return -1 }
         let next = shooter(match)
@@ -71,6 +74,16 @@ enum PairDoublesDerive {
         side == 0
             ? pairText("red_team", "Red team")
             : pairText("blue_team", "Blue team")
+    }
+
+    static func displaySideName(_ match: PairMatch, side: Int) -> String {
+        if match.rules.singles {
+            let names = PoolDoubles.raceShotNames(match.rules)
+            if names.indices.contains(side), !names[side].isEmpty {
+                return names[side]
+            }
+        }
+        return teamName(side)
     }
 
     static func ballIsSolid(_ number: Int) -> Bool { number < 8 }
@@ -94,13 +107,37 @@ enum PairDoublesDerive {
         PoolDoubles.groupCleared(match)
     }
 
+    static func clearanceName(_ clearance: PairClearance) -> String {
+        clearance == .breakRun
+            ? pairText("pair_break_run", "Break & Run")
+            : pairText("pair_table_run", "Run Out")
+    }
+
+    static func clearanceWinHint(match: PairMatch, clearance: PairClearance) -> String {
+        let name = clearanceName(clearance)
+        let gain = PoolDoubles.clearancePoints(match.rules, clearance: clearance)
+        if PoolDoubles.showsRewardPoints(match.rules), gain != 1 {
+            return pairTextFormat("pair_clearance_win_mul_hint", "Rack win · %1$@ +%2$@", name, PoolDoubles.pointText(gain))
+        }
+        return pairTextFormat("pair_clearance_win_hint", "Rack win · %1$@", name)
+    }
+
     /// Scoreboard result label for one recorded shot, mirroring PairLog.
     static func shotLabel(match: PairMatch, shot: PairShot) -> String {
         if shot.opponentOnly == true {
             return pairText("pair_opponent", "Opponent balls only")
         }
         switch shot.kind {
-        case .win: return pairText("trio_black", "8-ball")
+        case .win:
+            if let clearance = shot.clearance {
+                let name = clearanceName(clearance)
+                let pts = shot.points ?? PoolDoubles.clearancePoints(match.rules, clearance: clearance)
+                if PoolDoubles.showsRewardPoints(match.rules), pts != 1 {
+                    return pairTextFormat("pair_clearance_shot_mul_label", "8-ball · %1$@ +%2$@", name, PoolDoubles.pointText(pts))
+                }
+                return pairTextFormat("pair_clearance_shot_label", "8-ball · %1$@", name)
+            }
+            return pairText("trio_black", "8-ball")
         case .loss: return pairText("pair_loss", "Loss of rack")
         case .miss: return pairText("trio_switch", "Switch")
         case .blackMiss: return pairText("pair_black_miss", "Missed 8, pass play")
@@ -124,6 +161,8 @@ enum PairDoublesDerive {
         case .solid: return pairText("trio_solid", "Solids")
         case .stripe: return pairText("trio_stripe", "Stripes")
         case .pot: return pairText("trio_pot_number", "Potted")
+        case .handicap: return pairText("race_handicap_log", "Handicap removed")
+        case .remaining: return pairTextFormat("pair_remaining_count", "%d left", shot.choice)
         }
     }
 
@@ -178,7 +217,9 @@ enum PairDoublesRulesFactory {
         winnerBreak: Bool,
         target: Int,
         receiving: Int,
-        bonus: Int
+        bonus: Int,
+        breakRunMultiplier: Double? = nil,
+        tableRunMultiplier: Double? = nil
     ) -> PairRules {
         PairRules(
             names: resolveNames(names),
@@ -189,23 +230,17 @@ enum PairDoublesRulesFactory {
             winnerBreak: winnerBreak,
             target: target,
             receiving: receiving,
-            bonus: bonus
+            bonus: bonus,
+            breakRunMultiplier: breakRunMultiplier,
+            tableRunMultiplier: tableRunMultiplier
         )
     }
 
     /// Copy rules with a new four-seat name list, keeping every other field.
     static func rules(named names: [String], from rules: PairRules) -> PairRules {
-        PairRules(
-            names: resolveNames(names),
-            randomTeams: rules.randomTeams,
-            trackBalls: rules.trackBalls,
-            callBlack: rules.callBlack,
-            byVisit: rules.byVisit,
-            winnerBreak: rules.winnerBreak,
-            target: rules.target,
-            receiving: rules.receiving,
-            bonus: rules.bonus
-        )
+        var renamed = rules
+        renamed.names = resolveNames(names)
+        return renamed
     }
 }
 
@@ -275,11 +310,6 @@ enum PairDoublesRecordCalls {
             startedAt: startedAt,
             endedAt: endedAt
         )
-    }
-
-    @MainActor
-    static func prepareNewRules(_ rules: PairRules) -> PairRules {
-        PairDoublesRecordSupport.prepareNewRules(rules)
     }
 
     static func emptyDraftCleanupNeeded(match: PairMatch) -> Bool {

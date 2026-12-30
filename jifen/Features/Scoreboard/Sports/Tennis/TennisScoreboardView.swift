@@ -14,48 +14,8 @@ private struct TennisTerminalGamePresentation: Equatable {
     let sidesSwapped: Bool
 }
 
-enum TennisScoreboardLayerZIndex {
-    static let chrome: Double = 2
-    static let tieBreak: Double = 3
-    static let gameOver: Double = 50
-    static let menu: Double = 60
-    static let officialBreak: Double = 100
-    static let toast: Double = 110
-}
-
-enum TennisTieBreakIndicatorLayout {
-    static func topCenter(
-        viewportSize: CGSize,
-        safeAreaTop: CGFloat
-    ) -> CGPoint {
-        CGPoint(
-            x: viewportSize.width / 2,
-            y: max(safeAreaTop, ScoreboardConstants.buttonPadding)
-                + ScoreboardConstants.buttonSize / 2
-        )
-    }
-}
-
-private struct TennisTieBreakIndicator: View {
-    let targetPoints: Int
-
-    var body: some View {
-        Text(targetPoints == 10
-            ? NSLocalizedString("tennis_tiebreak_option_10", value: "抢十", comment: "")
-            : NSLocalizedString("tennis_tiebreak_option_7", value: "抢七", comment: ""))
-            .font(.system(size: Theme.usesPadLayout ? 14 : 12, weight: .semibold))
-            .padding(.horizontal, Theme.usesPadLayout ? 12 : 10)
-            .padding(.vertical, Theme.usesPadLayout ? 7 : 6)
-            .background(Capsule().fill(Color(white: 0.34)))
-            .foregroundStyle(.white)
-            .allowsHitTesting(false)
-            .accessibilityIdentifier("tennis_tiebreak_indicator")
-    }
-}
-
 /// Tennis scoreboard driven by `TennisSessionStore` / ScoreCore reducer.
 struct TennisScoreboardView: View {
-    @Environment(\.scoreboardEditAboveMenu) private var editAboveMenu
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isCoScoringBoard) private var isCoScoringBoard
     @Environment(\.scoreboardUsageHintCoordinator) private var usageHintCoordinator
@@ -89,9 +49,6 @@ struct TennisScoreboardView: View {
     @State private var editLeftName = ""
     @State private var editRightName = ""
     @State private var editDoublesNames = ["", "", "", ""]
-    @State private var flashSlots: Set<Int> = []
-    @State private var flashActive = false
-    @State private var flashTask: Task<Void, Never>?
     @State private var isStartingNewMatch = false
     @State private var terminalHold = ScoreboardTerminalHold<TennisTerminalGamePresentation>()
     @State private var didSpeakOpeningAnnouncement = false
@@ -254,33 +211,9 @@ struct TennisScoreboardView: View {
                         )
                     }
                 }
-                if shouldShowChrome, !editAboveMenu || !showGameOverDialog {
-                    VStack {
-                        if editAboveMenu { Spacer() }
-                        HStack {
-                            Spacer()
-                            if (isEditMode || !store.state.finished), !scoringLocked {
-                                Button(action: toggleEditMode) {
-                                    Image(systemName: isEditMode ? "checkmark" : "pencil")
-                                        .font(.system(size: ScoreboardConstants.buttonIconSize))
-                                        .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                                        .background(Circle().fill(
-                                            isEditMode ? Color(hex: "00C853") : appearance.palette.chrome
-                                        ))
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(isEditMode
-                                    ? NSLocalizedString("done", value: "完成", comment: "")
-                                    : NSLocalizedString("edit", value: "编辑", comment: ""))
-                                .accessibilityIdentifier("tennis_scoreboard_edit_button")
-                            }
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.trailing, ScoreboardConstants.buttonPadding)
-                        .padding(.bottom, editAboveMenu ? ScoreboardConstants.editButtonBottomPadding : 0)
-                        .padding(.top, editAboveMenu ? 0 : ScoreboardConstants.buttonPadding)
-                        if !editAboveMenu { Spacer() }
-                    }
+                if shouldShowChrome, isEditMode, !showGameOverDialog {
+                    ScoreboardEditDoneButton(identifier: "tennis_scoreboard_edit_button", action: toggleEditMode)
+                    .scoreboardEntryControls()
                     .zIndex(TennisScoreboardLayerZIndex.chrome)
                     .allowsHitTesting(!showMenu)
                 }
@@ -401,6 +334,7 @@ struct TennisScoreboardView: View {
                             .padding(.bottom, ScoreboardConstants.buttonPadding)
                         }
                     }
+                    .scoreboardEntryControls()
                     .zIndex(TennisScoreboardLayerZIndex.chrome)
                     .allowsHitTesting(!showMenu)
                 }
@@ -438,7 +372,8 @@ struct TennisScoreboardView: View {
         .toolbar(.hidden, for: .navigationBar)
         .lockOrientation(.landscape)
         .modifier(VoiceMediaVolumeHint(
-            isEnabled: store.voiceAnnouncementEnabled && SportsVoiceSupport.isSupported && !store.state.finished
+            isEnabled: store.voiceAnnouncementEnabled && SportsVoiceSupport.isSupported && !store.state.finished,
+            sportsOnlyWhenLow: true
         ))
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.55)
@@ -462,10 +397,7 @@ struct TennisScoreboardView: View {
             ScoreVoiceAnnouncer.shared.beginSession(store.sessionId)
             if store.voiceAnnouncementEnabled && !store.state.finished { ScoreVoiceAnnouncer.shared.checkSessionVoice() }
             if let savedBreak = store.state.officialBreakState {
-                officialBreakSession = OfficialBreakSession(state: savedBreak)
-                officialBreakSession.reconcileAfterRestore(
-                    nowMilliseconds: Int64(Date().timeIntervalSince1970 * 1_000)
-                )
+                officialBreakSession = CourtBreakRestoration.restore(savedBreak)
             }
             typographySession.switchStyleID(ScoreboardStyleID(scoreCoreGameType: store.gameType))
             syncEditNamesFromState()
@@ -555,7 +487,6 @@ struct TennisScoreboardView: View {
             cancelPendingTap()
             cancelPendingOpeningAnnouncement()
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
-            flashTask?.cancel()
             cancelTerminalGamePresentation()
             if let watchSessionId {
                 watchLinkService.detachPage(sessionId: watchSessionId)
@@ -665,47 +596,11 @@ struct TennisScoreboardView: View {
         return VStack(spacing: Theme.usesPadLayout ? 16 : 8) {
             tennisSinglesEditNameField(side: side)
 
-            tennisEditAdjustRow(
-                label: "",
-                value: points,
-                fontSize: mainSize,
-                canDecrement: (isLeft ? store.state.leftPoints : store.state.rightPoints) > 0,
-                onDecrement: { dispatch(.adjustPoints(side: side, delta: -1)) },
-                onIncrement: { adjustPointsInEdit(side: side, delta: 1) }
+            tennisEditRows(
+                screenSide: screenSide, side: side, panelWidth: size.width,
+                points: points, games: games, sets: sets,
+                mainSize: mainSize, secondarySize: secondarySize
             )
-
-            if store.state.rules.setScoringMode != .tiebreakOnly {
-                tennisEditAdjustRow(
-                    label: screenSide == .left
-                        ? NSLocalizedString("tennis_game_score", value: "局分", comment: "")
-                        : "",
-                    value: "\(games)",
-                    fontSize: secondarySize,
-                    canDecrement: games > 0,
-                    useSecondaryColor: true,
-                    labelHorizontalOffset: ScoreboardLayoutMetrics.sharedCenterLabelHorizontalOffset(
-                        halfViewportWidth: size.width,
-                        sourceScreenSide: screenSide
-                    ),
-                    onDecrement: { dispatch(.adjustGames(side: side, delta: -1)) },
-                    onIncrement: { adjustGamesInEdit(side: side, delta: 1) }
-                )
-                tennisEditAdjustRow(
-                    label: screenSide == .left
-                        ? NSLocalizedString("tennis_set_score", value: "盘分", comment: "")
-                        : "",
-                    value: "\(sets)",
-                    fontSize: secondarySize,
-                    canDecrement: sets > 0,
-                    useSecondaryColor: true,
-                    labelHorizontalOffset: ScoreboardLayoutMetrics.sharedCenterLabelHorizontalOffset(
-                        halfViewportWidth: size.width,
-                        sourceScreenSide: screenSide
-                    ),
-                    onDecrement: { dispatch(.adjustSets(side: side, delta: -1)) },
-                    onIncrement: { adjustSetsInEdit(side: side, delta: 1) }
-                )
-            }
         }
         .padding(.horizontal, Theme.usesPadLayout ? 36 : 16)
         .padding(.top, ScoreboardLayoutMetrics.nameTopPadding(panelHeight: size.height, isEditMode: true))
@@ -746,31 +641,18 @@ struct TennisScoreboardView: View {
                     size: size
                 )
             } else {
-                VStack(spacing: 0) {
+                CourtDoublesPlayPanel(slots: slots, height: size.height) { slot, height in
                     tennisDoublesNameRow(
-                        name: names.indices.contains(slots.top) ? names[slots.top] : "",
-                        slot: slots.top,
-                        isServer: serverSlot == slots.top,
-                        isReceiver: receiverSlot == slots.top,
+                        name: names.indices.contains(slot) ? names[slot] : "",
+                        slot: slot,
+                        isServer: serverSlot == slot,
+                        isReceiver: receiverSlot == slot,
                         fontSize: nameFontSize,
-                        height: rowHeight
+                        height: height
                     )
-                    Spacer(minLength: 0)
-                    tennisDoublesNameRow(
-                        name: names.indices.contains(slots.bottom) ? names[slots.bottom] : "",
-                        slot: slots.bottom,
-                        isServer: serverSlot == slots.bottom,
-                        isReceiver: receiverSlot == slots.bottom,
-                        fontSize: nameFontSize,
-                        height: rowHeight
-                    )
+                } score: { height in
+                    tennisScoreRow(screenSide: screenSide, side: side, height: height, panelSize: size)
                 }
-                tennisScoreRow(
-                    screenSide: screenSide,
-                    side: side,
-                    height: ScoreboardLayoutMetrics.doublesScoreRegionHeight(panelHeight: size.height),
-                    panelSize: size
-                )
             }
         }
         .foregroundStyle(textColor)
@@ -792,7 +674,6 @@ struct TennisScoreboardView: View {
         slots: (top: Int, bottom: Int),
         size: CGSize
     ) -> some View {
-        let isLeft = side == .left
         let points = store.state.scoreDisplay(for: side)
         let games = displayedGames(for: side)
         let sets = displayedSets(for: side)
@@ -806,91 +687,36 @@ struct TennisScoreboardView: View {
             size: size
         )
         let nameSpacing: CGFloat = Theme.usesPadLayout && size.width >= 360 ? 8 : 4
-        let topPadding = ScoreboardLayoutMetrics.nameTopPadding(
-            panelHeight: size.height,
-            isEditMode: true
-        )
-        let scoreboardScreenWidth = size.width * 2
-        let namesHeight = ScoreboardLayoutMetrics.doublesEditNamesRegionHeight(
-            isLargeScreen: Theme.usesPadLayout && scoreboardScreenWidth >= 720,
-            screenWidth: scoreboardScreenWidth
-        )
         let hasSecondaryRows = store.state.rules.setScoringMode != .tiebreakOnly
-        let editLayout = ScoreboardLayoutMetrics.tennisDoublesEditLayout(
-            regularMainSize: typography.scoreFontSize,
-            regularSecondarySize: typography.secondaryFontSize,
-            panelHeight: size.height,
-            namesRegionHeight: namesHeight,
-            secondaryRowCount: hasSecondaryRows ? 2 : 0,
-            isLargeScreen: Theme.usesPadLayout
-        )
 
-        return VStack(spacing: 0) {
-            VStack(spacing: nameSpacing) {
-                tennisDoublesEditNameField(
-                    slot: slots.top
-                )
-                tennisDoublesEditNameField(
-                    slot: slots.bottom
-                )
-            }
-            .padding(.horizontal, Theme.usesPadLayout ? 12 : 8)
-            .padding(.top, Theme.usesPadLayout ? 12 : 6)
-            .frame(height: namesHeight, alignment: .top)
+        return CourtDoublesEditPanel(slots: slots, size: size, spacing: nameSpacing) { slot in
+            CourtDoublesNameField(
+                slot: slot,
+                names: $editDoublesNames,
+                font: typographyPreference.font,
+                color: appearance.palette.control,
+                identifier: "tennis_doubles_player_\(slot)_edit"
+            )
+        } scores: { namesHeight in
+            let editLayout = ScoreboardLayoutMetrics.tennisDoublesEditLayout(
+                regularMainSize: typography.scoreFontSize,
+                regularSecondarySize: typography.secondaryFontSize,
+                panelHeight: size.height,
+                namesRegionHeight: namesHeight,
+                secondaryRowCount: hasSecondaryRows ? 2 : 0,
+                isLargeScreen: Theme.usesPadLayout
+            )
 
             VStack(spacing: editLayout.contentSpacing) {
-                tennisEditAdjustRow(
-                    label: "",
-                    value: points,
-                    fontSize: editLayout.mainFontSize,
-                    canDecrement: (isLeft ? store.state.leftPoints : store.state.rightPoints) > 0,
-                    controlSize: editLayout.controlVisualSize,
-                    labelFontSize: editLayout.labelFontSize,
-                    onDecrement: { dispatch(.adjustPoints(side: side, delta: -1)) },
-                    onIncrement: { adjustPointsInEdit(side: side, delta: 1) }
+                tennisEditRows(
+                    screenSide: screenSide, side: side, panelWidth: size.width,
+                    points: points, games: games, sets: sets,
+                    mainSize: editLayout.mainFontSize, secondarySize: editLayout.secondaryFontSize,
+                    doublesLayout: editLayout
                 )
-
-                if hasSecondaryRows {
-                    tennisEditAdjustRow(
-                        label: screenSide == .left
-                            ? NSLocalizedString("tennis_game_score", value: "局分", comment: "")
-                            : "",
-                        value: "\(games)",
-                        fontSize: editLayout.secondaryFontSize,
-                        canDecrement: games > 0,
-                        useSecondaryColor: true,
-                        controlSize: editLayout.controlVisualSize,
-                        labelFontSize: editLayout.labelFontSize,
-                        labelHorizontalOffset: ScoreboardLayoutMetrics.sharedCenterLabelHorizontalOffset(
-                            halfViewportWidth: size.width,
-                            sourceScreenSide: screenSide
-                        ),
-                        onDecrement: { dispatch(.adjustGames(side: side, delta: -1)) },
-                        onIncrement: { adjustGamesInEdit(side: side, delta: 1) }
-                    )
-                    tennisEditAdjustRow(
-                        label: screenSide == .left
-                            ? NSLocalizedString("tennis_set_score", value: "盘分", comment: "")
-                            : "",
-                        value: "\(sets)",
-                        fontSize: editLayout.secondaryFontSize,
-                        canDecrement: sets > 0,
-                        useSecondaryColor: true,
-                        controlSize: editLayout.controlVisualSize,
-                        labelFontSize: editLayout.labelFontSize,
-                        labelHorizontalOffset: ScoreboardLayoutMetrics.sharedCenterLabelHorizontalOffset(
-                            halfViewportWidth: size.width,
-                            sourceScreenSide: screenSide
-                        ),
-                        onDecrement: { dispatch(.adjustSets(side: side, delta: -1)) },
-                        onIncrement: { adjustSetsInEdit(side: side, delta: 1) }
-                    )
-                }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.top, topPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(screenSide == .left
             ? "tennis_doubles_left_edit_panel"
             : "tennis_doubles_right_edit_panel")
@@ -909,104 +735,52 @@ struct TennisScoreboardView: View {
         )
     }
 
-    private func tennisDoublesEditNameField(
-        slot: Int
+    @ViewBuilder
+    private func tennisEditRows(
+        screenSide: MatchSide,
+        side: MatchSide,
+        panelWidth: CGFloat,
+        points: String,
+        games: Int,
+        sets: Int,
+        mainSize: CGFloat,
+        secondarySize: CGFloat,
+        doublesLayout: TennisDoublesEditLayoutMetrics? = nil
     ) -> some View {
-        let fallback = store.state.doublesPlayerNames?.indices.contains(slot) == true
-            ? store.state.doublesPlayerNames?[slot] ?? ""
-            : ""
-        return ScoreboardNameEditorField(
-            placeholder: NSLocalizedString("multi_score_player_default", value: "玩家", comment: ""),
-            text: Binding(
-                get: {
-                    guard editDoublesNames.indices.contains(slot) else { return fallback }
-                    return editDoublesNames[slot]
-                },
-                set: { value in
-                    guard editDoublesNames.indices.contains(slot) else { return }
-                    editDoublesNames[slot] = value
-                }
-            ),
-            nameType: .player,
-            scoreboardFont: typographyPreference.font,
-            textColor: appearance.palette.control,
-            accessibilityIdentifier: "tennis_doubles_player_\(slot)_edit"
+        let style = TennisEditRowStyle(
+            font: typographyPreference.font,
+            palette: appearance.palette,
+            controlSize: doublesLayout?.controlVisualSize,
+            labelFontSize: doublesLayout?.labelFontSize
         )
-    }
-
-    private func tennisEditAdjustRow(
-        label: String,
-        value: String,
-        fontSize: CGFloat,
-        canDecrement: Bool,
-        useSecondaryColor: Bool = false,
-        controlSize: CGFloat? = nil,
-        labelFontSize: CGFloat? = nil,
-        labelHorizontalOffset: CGFloat = 0,
-        onDecrement: @escaping () -> Void,
-        onIncrement: @escaping () -> Void
-    ) -> some View {
-        let resolvedLabelFontSize = labelFontSize ?? (Theme.usesPadLayout ? 20 : 12)
-        return HStack(spacing: Theme.usesPadLayout ? 20 : 10) {
-            tennisEditControl(
-                systemName: "minus",
-                enabled: canDecrement,
-                size: controlSize,
-                action: onDecrement
+        TennisEditAdjustRow(
+            style: style, label: "", value: points, fontSize: mainSize,
+            canDecrement: (side == .left ? store.state.leftPoints : store.state.rightPoints) > 0,
+            onDecrement: { dispatch(.adjustPoints(side: side, delta: -1)) },
+            onIncrement: { adjustPointsInEdit(side: side, delta: 1) }
+        )
+        if store.state.rules.setScoringMode != .tiebreakOnly {
+            let labelOffset = ScoreboardLayoutMetrics.sharedCenterLabelHorizontalOffset(
+                halfViewportWidth: panelWidth,
+                sourceScreenSide: screenSide
             )
-            Text(value)
-                .font(typographyPreference.font.swiftUIFont(size: fontSize, weight: .bold))
-                .foregroundStyle(useSecondaryColor
-                    ? appearance.palette.secondary
-                    : appearance.palette.foreground)
-                .monospacedDigit()
-                .minimumScaleFactor(0.5)
-                .lineLimit(1)
-                .frame(minWidth: Theme.usesPadLayout ? 100 : 70)
-            tennisEditControl(
-                systemName: "plus",
-                enabled: true,
-                size: controlSize,
-                action: onIncrement
+            TennisEditAdjustRow(
+                style: style,
+                label: screenSide == .left ? NSLocalizedString("tennis_game_score", value: "局分", comment: "") : "",
+                value: "\(games)", fontSize: secondarySize, canDecrement: games > 0,
+                useSecondaryColor: true, labelHorizontalOffset: labelOffset,
+                onDecrement: { dispatch(.adjustGames(side: side, delta: -1)) },
+                onIncrement: { adjustGamesInEdit(side: side, delta: 1) }
+            )
+            TennisEditAdjustRow(
+                style: style,
+                label: screenSide == .left ? NSLocalizedString("tennis_set_score", value: "盘分", comment: "") : "",
+                value: "\(sets)", fontSize: secondarySize, canDecrement: sets > 0,
+                useSecondaryColor: true, labelHorizontalOffset: labelOffset,
+                onDecrement: { dispatch(.adjustSets(side: side, delta: -1)) },
+                onIncrement: { adjustSetsInEdit(side: side, delta: 1) }
             )
         }
-        .overlay {
-            if !label.isEmpty {
-                Text(label)
-                    .font(.system(size: resolvedLabelFontSize, weight: .bold))
-                    .foregroundStyle(appearance.palette.secondary)
-                    .offset(x: labelHorizontalOffset)
-                    .allowsHitTesting(false)
-            }
-        }
-    }
-
-    private func tennisEditControl(
-        systemName: String,
-        enabled: Bool,
-        size: CGFloat? = nil,
-        action: @escaping () -> Void
-    ) -> some View {
-        let visualSize = size ?? (Theme.usesPadLayout ? 48 : 36)
-        let hitTargetSize = size == nil
-            ? visualSize
-            : max(ScoreboardConstants.minimumTouchTarget, visualSize)
-        return Button(action: {
-            // 对齐安卓 ScoreEditAdjustRows：编辑面板 ± 按钮轻震反馈。
-            VibrationManager.shared.vibrateLight()
-            action()
-        }) {
-            Image(systemName: systemName)
-                .font(.system(size: Theme.usesPadLayout ? 22 : 17, weight: .bold))
-                .foregroundStyle(appearance.palette.foreground)
-                .frame(width: visualSize, height: visualSize)
-                .background(Circle().fill(Color.black.opacity(enabled ? 0.24 : 0.1)))
-        }
-        .frame(width: hitTargetSize, height: hitTargetSize)
-        .contentShape(Rectangle())
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.45)
     }
 
     @ViewBuilder
@@ -1026,152 +800,21 @@ struct TennisScoreboardView: View {
             secondaryIsInline: hasInlineSecondary,
             referenceHeight: panelSize.height
         )
-        let mainSize = typography.scoreFontSize
-        let scoreSpacing = min(typography.mainToSecondarySpacing, panelSize.width * 0.04)
-        let centerLineClearance = ScoreboardLayoutMetrics.tennisCenterLineClearance(
-            halfViewportSize: panelSize
+        TennisScoreRow(
+            screenSide: screenSide,
+            side: side,
+            height: height,
+            panelSize: panelSize,
+            points: displayedPointText(for: side),
+            games: games,
+            sets: sets,
+            hasInlineSecondary: hasInlineSecondary,
+            usesDoublesLayout: store.state.doublesPlayerNames != nil,
+            showsSets: store.state.leftSets > 0 || store.state.rightSets > 0,
+            typography: typography,
+            typographyPreference: typographyPreference,
+            appearance: appearance
         )
-        let usesDoublesLayout = store.state.doublesPlayerNames != nil
-        let doublesSecondaryColumnWidth = ScoreboardLayoutMetrics.doublesSecondaryColumnWidth(
-            halfViewportWidth: panelSize.width
-        )
-        let singlesMainScoreWidth = min(
-            ScoreboardLayoutMetrics.tennisMainScoreColumnWidth(fontSize: mainSize),
-            panelSize.width * 0.46
-        )
-
-        if !hasInlineSecondary {
-            tennisMainScore(side: side, fontSize: mainSize)
-                .frame(maxWidth: .infinity)
-                .frame(height: height)
-        } else if usesDoublesLayout {
-            HStack(spacing: 0) {
-                if screenSide == .left {
-                    tennisMainScore(side: side, fontSize: mainSize)
-                        .frame(maxWidth: .infinity)
-                    tennisInnerScoreColumn(
-                        games: games,
-                        sets: sets,
-                        side: side,
-                        mainFontSize: mainSize,
-                        secondaryFontSize: typography.secondaryFontSize
-                    )
-                    .frame(width: doublesSecondaryColumnWidth)
-                } else {
-                    tennisInnerScoreColumn(
-                        games: games,
-                        sets: sets,
-                        side: side,
-                        mainFontSize: mainSize,
-                        secondaryFontSize: typography.secondaryFontSize
-                    )
-                    .frame(width: doublesSecondaryColumnWidth)
-                    tennisMainScore(side: side, fontSize: mainSize)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-        } else {
-            HStack(spacing: scoreSpacing) {
-                if screenSide == .left {
-                    tennisMainScore(side: side, fontSize: mainSize)
-                        .frame(width: singlesMainScoreWidth)
-                    tennisInnerScoreColumn(
-                        games: games,
-                        sets: sets,
-                        side: side,
-                        mainFontSize: mainSize,
-                        secondaryFontSize: typography.secondaryFontSize
-                    )
-                    .padding(.trailing, centerLineClearance)
-                } else {
-                    tennisInnerScoreColumn(
-                        games: games,
-                        sets: sets,
-                        side: side,
-                        mainFontSize: mainSize,
-                        secondaryFontSize: typography.secondaryFontSize
-                    )
-                    .padding(.leading, centerLineClearance)
-                    tennisMainScore(side: side, fontSize: mainSize)
-                        .frame(width: singlesMainScoreWidth)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-        }
-    }
-
-    private func tennisMainScore(side: MatchSide, fontSize: CGFloat) -> some View {
-        Text(displayedPointText(for: side))
-            .accessibilityIdentifier(side == .left ? "tennis_score_left" : "tennis_score_right")
-            .font(typographyPreference.font.swiftUIFont(size: fontSize, weight: .bold))
-            .foregroundStyle(mainScoreColor(side: side))
-            .monospacedDigit()
-            .minimumScaleFactor(0.5)
-            .lineLimit(1)
-    }
-
-    /// 主比分色：V2 元素配置优先；未配置保持旧全局前景色。
-    private func mainScoreColor(side: MatchSide) -> Color {
-        let slotKey: ScoreboardStyleSlotKeyV2 = side == .left ? .sideLeft : .sideRight
-        if appearance.hasElementColor(.mainScore, slotKey: slotKey) {
-            return appearance.elementForeground(.mainScore, slotKey: slotKey)
-        }
-        return appearance.palette.foreground
-    }
-
-    private func tennisInnerScoreColumn(
-        games: Int,
-        sets: Int,
-        side: MatchSide,
-        mainFontSize: CGFloat,
-        secondaryFontSize: CGFloat
-    ) -> some View {
-        let usesPadLayout = Theme.usesPadLayout
-        // 安卓基准：局分 = halfPanelSecondaryScoreSp（与羽毛球辅分同公式）；
-        // 盘分 = 主分 × 0.32，盒子 = 盘分 × 1.45（Pad 1.36）。
-        let gameSize = secondaryFontSize / max(0.01, typographyPreference.secondaryMultiplier)
-            * typographyPreference.multiplier(for: store.state.doublesPlayerNames != nil ? .setGameScore : .gameScore)
-        let setSize = (mainFontSize * 0.32 / max(0.01, typographyPreference.scoreMultiplier)
-            * typographyPreference.multiplier(for: store.state.doublesPlayerNames != nil ? ScoreboardStyleElementKeyV2.setGameScore : .setScore)).rounded()
-        let setBoxSize = max(
-            usesPadLayout ? 76 : 54,
-            min(setSize * (usesPadLayout ? 1.36 : 1.45), usesPadLayout ? 126 : 92)
-        )
-        let setBoxRadius = usesPadLayout
-            ? min(setBoxSize * 0.3, 28)
-            : min(setBoxSize * 0.15, 24)
-
-        // 元素级取色：V2 配置优先；未配置保持旧 secondary（70% 透明）。
-        func elementColor(_ element: ScoreboardStyleElementKeyV2) -> Color {
-            let slotKey: ScoreboardStyleSlotKeyV2 = side == .left ? .sideLeft : .sideRight
-            return appearance.hasElementColor(element, slotKey: slotKey)
-                ? appearance.elementForeground(element, slotKey: slotKey)
-                : appearance.palette.secondary
-        }
-
-        return VStack(spacing: usesPadLayout ? 40 : 8) {
-            Text("\(games)")
-                .font(typographyPreference.font.swiftUIFont(size: gameSize, weight: .bold))
-                .foregroundStyle(elementColor(.gameScore))
-                .monospacedDigit()
-                .lineLimit(1)
-
-            if store.state.leftSets > 0 || store.state.rightSets > 0 {
-                Text("\(sets)")
-                    .font(typographyPreference.font.swiftUIFont(size: setSize, weight: .bold))
-                    .foregroundStyle(elementColor(.setScore))
-                    .styleElementSelectable(store.state.doublesPlayerNames != nil ? .setGameScore : .setScore, slotKey: side == .left ? .sideLeft : .sideRight)
-                    .monospacedDigit()
-                    .frame(width: setBoxSize, height: setBoxSize)
-                    .background(Color.black.opacity(0.16))
-                    .clipShape(RoundedRectangle(cornerRadius: setBoxRadius, style: .continuous))
-            }
-        }
-        .foregroundStyle(appearance.palette.secondary)
-        .frame(width: setBoxSize)
     }
 
     private func tennisDoublesDisplaySlots(
@@ -1223,11 +866,7 @@ struct TennisScoreboardView: View {
         fontSize: CGFloat,
         height: CGFloat
     ) -> some View {
-        let showFlash = flashSlots.contains(slot) && flashActive
         return ZStack {
-            if showFlash {
-                Color(red: 1, green: 215 / 255, blue: 0).opacity(0.45)
-            }
             Text(name)
                 .font(appearance.nameFont(size: fontSize, weight: .bold))
                 .foregroundStyle(appearance.hasElementColor(.playerName, slotKey: slot.isMultiple(of: 2) ? .sideLeft : .sideRight)
@@ -1240,18 +879,6 @@ struct TennisScoreboardView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
-    }
-
-    private var tennisScoreMultiplier: CGFloat {
-        CGFloat(typographyPreference.scoreMultiplier)
-    }
-
-    private var tennisNameMultiplier: CGFloat {
-        CGFloat(typographyPreference.nameMultiplier)
-    }
-
-    private var tennisSecondaryMultiplier: CGFloat {
-        CGFloat(typographyPreference.secondaryMultiplier)
     }
 
     private var typographyPreference: ScoreboardTypographyPreference {
@@ -1448,25 +1075,6 @@ struct TennisScoreboardView: View {
         )
     }
 
-    private func runDoublesFlash(slots: Set<Int>) {
-        flashTask?.cancel()
-        flashTask = Task { @MainActor in
-            flashSlots = slots
-            flashActive = false
-            try? await Task.sleep(for: .milliseconds(400))
-            guard !Task.isCancelled else { return }
-            for step in 0..<4 {
-                flashActive = step.isMultiple(of: 2)
-                try? await Task.sleep(for: .milliseconds(150))
-                guard !Task.isCancelled else { return }
-            }
-            try? await Task.sleep(for: .milliseconds(80))
-            guard !Task.isCancelled else { return }
-            flashActive = false
-            flashSlots = []
-        }
-    }
-
     private func scoreboardDragGesture(for side: MatchSide) -> some Gesture {
         DragGesture(minimumDistance: 50)
             .onEnded { value in
@@ -1525,28 +1133,23 @@ struct TennisScoreboardView: View {
         default: .tennis(intent)
         }
         do {
-            let checkpoint = try watchLinkService.prepareIntentMatch()
-            guard checkpoint.handle.sessionId == watchSessionId,
-                  case .tennis(let before) = checkpoint.state.current else { return false }
-            let result = try watchLinkService.submitLocalIntent(linkedIntent, sessionId: watchSessionId)
-            guard result.outcome == .accepted,
-                  let update = watchLinkService.latestRemoteSnapshot,
-                  update.sessionId == watchSessionId,
-                  update.matchGeneration == result.op.handle.matchGeneration,
-                  update.revision == result.committedRevision,
-                  let after = update.snapshot.tennisState else {
-                if case .setOfficialBreakState = intent { syncOfficialBreakFromState(before.officialBreakState) }
-                return false
-            }
-            prepareLinkedMatchStore(for: update, state: after)
-            guard store.applyLinkedProjection(
-                after,
-                detailedActions: update.detailedActions,
-                revision: update.revision,
-                matchGeneration: update.matchGeneration
+            guard let (before, after, update, timestamp) = try watchLinkService.submitCourtIntent(
+                linkedIntent,
+                sessionId: watchSessionId,
+                checkpointState: { snapshot in
+                    guard case .tennis(let state) = snapshot else { return nil }
+                    return state
+                },
+                projection: \.tennisState,
+                onRejected: { before in
+                    if case .setOfficialBreakState = intent { syncOfficialBreakFromState(before.officialBreakState) }
+                }
+            ) else { return false }
+            guard store.applyCourtUpdate(
+                update, state: after, installFreshStore: installFreshMatchStore
             ) else { return false }
             // The sequencer owns the state. Replay just the transition effects needed by this view.
-            let transition = TennisMatchReducer().reduce(state: before, intent: intent, at: result.effectiveEpochMilliseconds)
+            let transition = TennisMatchReducer().reduce(state: before, intent: intent, at: timestamp)
             onTransition?(before, after, transition.events)
             store.speak(intent: intent, before: before, after: after, events: transition.events)
             return true
@@ -1559,32 +1162,13 @@ struct TennisScoreboardView: View {
 
     private func applyLinkedUpdate(_ update: PhoneWatchLinkService.LinkedSnapshotUpdate, startsNewMatch: Bool = false) {
         guard update.sessionId == watchSessionId, let state = update.snapshot.tennisState else { return }
-        prepareLinkedMatchStore(for: update, state: state, startsNewMatch: startsNewMatch)
-        let shouldUpdatePresentation = store.linkedMatchGeneration == nil || store.state != state
-        guard store.applyLinkedProjection(
-            state,
-            detailedActions: update.detailedActions,
-            revision: update.revision,
-            matchGeneration: update.matchGeneration
-        ), shouldUpdatePresentation else { return }
-        cancelTerminalGamePresentation()
-        showGameOverDialog = state.finished
-        syncOfficialBreakFromState(state.finished ? nil : state.officialBreakState)
-    }
-
-    private func prepareLinkedMatchStore(
-        for update: PhoneWatchLinkService.LinkedSnapshotUpdate,
-        state: TennisMatchState,
-        startsNewMatch: Bool = false
-    ) {
-        if let generation = store.linkedMatchGeneration {
-            guard update.matchGeneration > generation else { return }
-        } else if !startsNewMatch {
-            return
+        store.applyCourtUpdate(
+            update, state: state, startsNewMatch: startsNewMatch, installFreshStore: installFreshMatchStore
+        ) {
+            cancelTerminalGamePresentation()
+            showGameOverDialog = state.finished
+            syncOfficialBreakFromState(state.finished ? nil : state.officialBreakState)
         }
-        let freshStore = store.makeFreshMatchStore(initialState: state)
-        freshStore.isManagedByLink = true
-        installFreshMatchStore(freshStore)
     }
 
     private func showLinkedScoreSubmissionFailure() {
@@ -1766,7 +1350,6 @@ struct TennisScoreboardView: View {
         let state = store.state
         let leftSide = logicalSide(forScreen: .left)
         let rightSide = logicalSide(forScreen: .right)
-        let appGameType = GameType(scoreCoreGameType: store.gameType) ?? .tennis
         var compact = LocalScoreboardDisplayState(
             gameID: store.gameType.rawValue,
             title: "",
@@ -1915,6 +1498,7 @@ struct TennisScoreboardView: View {
             entryEnabled: AppFeatureFlags.watchLinkEntryEnabled,
             sessionId: watchSessionId
         ), at: 0)
+        if !scoringLocked && !store.state.finished { extras.append(.editScore) }
         return ScoreboardMenuItemBuilder.defaultItems(
             showEndGame: true,
             resetConfirming: menuConfirm.resetConfirming,
@@ -1934,6 +1518,8 @@ struct TennisScoreboardView: View {
         }
         menuConfirm.prepareForMenuTap(action)
         switch action {
+        case "edit":
+            toggleEditMode()
         case "undo":
             performUndo()
         case ScoreboardMenuActionID.exchangeSide.rawValue:
@@ -2036,25 +1622,13 @@ struct TennisScoreboardView: View {
     }
 
     private func syncOfficialBreakFromState(_ remoteBreak: OfficialBreakState?) {
-        guard officialBreakSupported else { return }
-        guard let remoteBreak, remoteBreak.isRunning else {
-            officialBreakSession = OfficialBreakSession()
-            store.setScoreInputFrozen(false)
-            return
-        }
-        if let current = officialBreakSession.state,
-           current.kind == remoteBreak.kind,
-           current.startedWallClockMilliseconds == remoteBreak.startedWallClockMilliseconds,
-           current.durationSeconds == remoteBreak.durationSeconds,
-           current.isRunning == remoteBreak.isRunning {
-            return
-        }
-        var restored = OfficialBreakSession(state: remoteBreak)
-        restored.reconcileAfterRestore(
-            nowMilliseconds: Int64(Date().timeIntervalSince1970 * 1_000)
-        )
-        officialBreakSession = restored
-        store.setScoreInputFrozen(restored.inputFrozen)
+        guard officialBreakSupported,
+              let replacement = CourtBreakRestoration.replacement(
+                for: officialBreakSession.state,
+                from: remoteBreak
+              ) else { return }
+        officialBreakSession = replacement
+        store.setScoreInputFrozen(replacement.inputFrozen)
     }
 
     private func cancelOfficialBreak() {
@@ -2128,46 +1702,20 @@ struct TennisScoreboardView: View {
             }
             dispatch(.finish)
         case .pause:
-            pauseMatchAndExit()
+            showMenu = false
+            store.pauseForExit(onPaused: {
+                suppressExitSnapshot = true
+                goBack()
+            }, onError: { toastMessage = $0 })
         case .discard:
-            discardMatchAndExit()
+            showMenu = false
+            suppressExitSnapshot = true
+            store.discardForExit(onDiscarded: goBack) { message in
+                suppressExitSnapshot = false
+                toastMessage = message
+            }
         case .saveCompleted:
             break
-        }
-    }
-
-    /// 保存进度并退出：先等待本板最新快照落盘并隐藏首页入口，再退出页面。
-    private func pauseMatchAndExit() {
-        showMenu = false
-        store.persistSnapshot { success in
-            guard success else { return }
-            Task { @MainActor in
-                do {
-                    try await MatchEndSession.pause(sessionID: store.sessionId)
-                    suppressExitSnapshot = true
-                    goBack()
-                } catch {
-                    toastMessage = UserFacingError.message(for: error)
-                }
-            }
-        }
-    }
-
-    /// 结束并丢弃：停止快照写回并清除草稿，不生成正式记录。
-    private func discardMatchAndExit() {
-        showMenu = false
-        suppressExitSnapshot = true
-        Task { @MainActor in
-            await store.prepareForDiscard()
-            do {
-                try await MatchEndSession.discard(sessionID: store.sessionId)
-            } catch {
-                suppressExitSnapshot = false
-                store.cancelDiscardPreparation()
-                toastMessage = UserFacingError.message(for: error)
-                return
-            }
-            goBack()
         }
     }
 
@@ -2283,33 +1831,14 @@ struct TennisScoreboardView: View {
         isStartingNewMatch = true
         if let watchSessionId {
             defer { isStartingNewMatch = false }
-            do {
-                let current = try watchLinkService.prepareIntentMatch()
-                try watchLinkService.startNextIntentMatch(sessionId: watchSessionId)
-                guard let update = watchLinkService.latestRemoteSnapshot,
-                      update.sessionId == watchSessionId,
-                      update.matchGeneration > current.handle.matchGeneration else {
-                    showLinkedScoreSubmissionFailure()
-                    return
-                }
-                applyLinkedUpdate(update, startsNewMatch: true)
-            } catch {
-                showLinkedScoreSubmissionFailure()
+            watchLinkService.startNextCourtMatch(sessionId: watchSessionId, onFailure: showLinkedScoreSubmissionFailure) {
+                applyLinkedUpdate($0, startsNewMatch: true)
             }
             return
         }
-        let finishedStore = store
-        finishedStore.persistSnapshot { success in
-            guard success else {
-                isStartingNewMatch = false
-                return
-            }
-            let freshStore = finishedStore.makeFreshMatchStore()
-            freshStore.persistSnapshot { freshSaved in
-                isStartingNewMatch = false
-                guard freshSaved else { return }
-                installFreshMatchStore(freshStore)
-            }
+        store.persistRematch { freshStore in
+            isStartingNewMatch = false
+            if let freshStore { installFreshMatchStore(freshStore) }
         }
     }
 
@@ -2322,9 +1851,6 @@ struct TennisScoreboardView: View {
         isEditMode = false
         showMenu = false
         menuConfirm.clear()
-        flashTask?.cancel()
-        flashSlots = []
-        flashActive = false
         showGameOverDialog = false
         syncEditNamesFromState()
         LocalScoreboardSyncCoordinator.shared.publishSnapshot()

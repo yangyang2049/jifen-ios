@@ -170,6 +170,7 @@ enum AnalyticsScreen: String, CaseIterable {
 }
 
 enum AnalyticsEntryPoint: String, Hashable {
+    case rankDirectStart = "rank_direct_start"
     case homeQuickStartPrimary = "home_quick_start_primary"
     case homeQuickStartSecondary = "home_quick_start_secondary"
     case homeNewGame = "home_new_game"
@@ -1107,7 +1108,7 @@ extension AnalyticsScreen {
         case .foosball: return .foosballScoreboard
         case .simpleScore: return .simpleScorePage
         case .counter: return .counterScoreboard
-        case .multiScoreboard: return .multiGroupScore
+        case .multiScoreboard, .mahjong: return .multiGroupScore
         case .doudizhu: return .doudizhuScore
         case .shengji: return .shengjiScore
         case .guandan: return .guandanScore

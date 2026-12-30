@@ -19,11 +19,6 @@
     "raw_hex_color": 0,
     "raw_padding": 1
   },
-  "jifen/Features/Account/AccountViews.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 2,
-    "raw_padding": 14
-  },
   "jifen/Features/Account/AvatarCropView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
@@ -51,23 +46,28 @@
   },
   "jifen/Features/Display/CoScoringRoomViews.swift": {
     "hardcoded_chrome": 0,
-    "raw_hex_color": 15,
-    "raw_padding": 24
+    "raw_hex_color": 0,
+    "raw_padding": 3
   },
   "jifen/Features/Display/DisplayConnectionIntroCard.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
     "raw_padding": 1
   },
+  "jifen/Features/Display/FootballShootingExternalDisplaySurface.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 1,
+    "raw_padding": 0
+  },
   "jifen/Features/Display/RemoteDisplayView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 5,
-    "raw_padding": 6
+    "raw_padding": 4
   },
   "jifen/Features/Display/ScoreboardExternalDisplayView.swift": {
-    "hardcoded_chrome": 1,
-    "raw_hex_color": 6,
-    "raw_padding": 4
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 5,
+    "raw_padding": 2
   },
   "jifen/Features/Feedback/FeedbackViews.swift": {
     "hardcoded_chrome": 0,
@@ -109,16 +109,6 @@
     "raw_hex_color": 0,
     "raw_padding": 3
   },
-  "jifen/Features/Home/Components/CommonDataSectionView.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 1,
-    "raw_padding": 0
-  },
-  "jifen/Features/Home/Components/EightBallRulesHelpView.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 1
-  },
   "jifen/Features/Home/Components/HomeFeatureShortcuts.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 13,
@@ -128,31 +118,6 @@
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
     "raw_padding": 2
-  },
-  "jifen/Features/Home/Components/MultiScoreSetupControls.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 4
-  },
-  "jifen/Features/Home/Components/NewGameDialogView.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 1
-  },
-  "jifen/Features/Home/Components/NineBallPenaltySettingsView.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 7
-  },
-  "jifen/Features/Home/Components/NineBallRulesView.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 2
-  },
-  "jifen/Features/Home/Components/NineBallSetupDialogView.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 1,
-    "raw_padding": 6
   },
   "jifen/Features/Home/Components/ProToolsSectionView.swift": {
     "hardcoded_chrome": 0,
@@ -174,29 +139,9 @@
     "raw_hex_color": 0,
     "raw_padding": 2
   },
-  "jifen/Features/Home/Components/SportsSetupCommonNameViews.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 1
-  },
-  "jifen/Features/Home/Components/SportsSetupDialogView.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 3
-  },
-  "jifen/Features/Home/Components/SportsSetupMatchFeatures.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 7
-  },
-  "jifen/Features/Home/Components/SportsSetupSettingsSection.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 2
-  },
   "jifen/Features/Home/Components/UnfinishedGameBarView.swift": {
     "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
+    "raw_hex_color": 1,
     "raw_padding": 3
   },
   "jifen/Features/Home/Components/WatchLinkIntroSheet.swift": {
@@ -208,6 +153,11 @@
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
     "raw_padding": 4
+  },
+  "jifen/Features/Home/HomeUtils.swift": {
+    "hardcoded_chrome": 0,
+    "raw_hex_color": 112,
+    "raw_padding": 0
   },
   "jifen/Features/Identity/ParticipantIdentityViews.swift": {
     "hardcoded_chrome": 0,
@@ -224,11 +174,6 @@
     "raw_hex_color": 0,
     "raw_padding": 2
   },
-  "jifen/Features/Me/SettingsView.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 2
-  },
   "jifen/Features/Me/WatchLinkSettingsView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
@@ -237,7 +182,7 @@
   "jifen/Features/Membership/MembershipView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 22
+    "raw_padding": 19
   },
   "jifen/Features/Membership/NewYearOfferSheet.swift": {
     "hardcoded_chrome": 0,
@@ -249,14 +194,9 @@
     "raw_hex_color": 0,
     "raw_padding": 2
   },
-  "jifen/Features/Onboarding/FirstRunPractice.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 2
-  },
   "jifen/Features/Records/NineBallChaseRecordViews.swift": {
     "hardcoded_chrome": 0,
-    "raw_hex_color": 16,
+    "raw_hex_color": 9,
     "raw_padding": 11
   },
   "jifen/Features/Records/RecordNotesCard.swift": {
@@ -275,9 +215,9 @@
     "raw_padding": 1
   },
   "jifen/Features/Records/ScoreboardRecordDetailPage.swift": {
-    "hardcoded_chrome": 1,
+    "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 25
+    "raw_padding": 16
   },
   "jifen/Features/Records/ThreePoolRecordDetailSection.swift": {
     "hardcoded_chrome": 0,
@@ -319,15 +259,10 @@
     "raw_hex_color": 0,
     "raw_padding": 2
   },
-  "jifen/Features/Scoreboard/MultiScore/MultiScoreboardStyle.swift": {
+  "jifen/Features/Scoreboard/MultiScore/MultiScoreboardView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 1
-  },
-  "jifen/Features/Scoreboard/MultiScore/MultiScoreboardView.swift": {
-    "hardcoded_chrome": 1,
-    "raw_hex_color": 0,
-    "raw_padding": 9
+    "raw_padding": 4
   },
   "jifen/Features/Scoreboard/MultiScore/UnoSeriesSupport.swift": {
     "hardcoded_chrome": 0,
@@ -339,16 +274,6 @@
     "raw_hex_color": 0,
     "raw_padding": 1
   },
-  "jifen/Features/Scoreboard/Shared/GameOverDialog.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 3,
-    "raw_padding": 2
-  },
-  "jifen/Features/Scoreboard/Shared/MenuDialog.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 2,
-    "raw_padding": 4
-  },
   "jifen/Features/Scoreboard/Shared/ScoreCustomAdjustPanel.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 2,
@@ -356,12 +281,7 @@
   },
   "jifen/Features/Scoreboard/Shared/ScoreboardAppearance.swift": {
     "hardcoded_chrome": 0,
-    "raw_hex_color": 6,
-    "raw_padding": 8
-  },
-  "jifen/Features/Scoreboard/Shared/ScoreboardConstants.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 2,
+    "raw_hex_color": 4,
     "raw_padding": 0
   },
   "jifen/Features/Scoreboard/Shared/ScoreboardKeyPointBadge.swift": {
@@ -374,19 +294,14 @@
     "raw_hex_color": 0,
     "raw_padding": 3
   },
-  "jifen/Features/Scoreboard/Shared/ScoreboardPhotoTheme.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 2,
-    "raw_padding": 8
-  },
   "jifen/Features/Scoreboard/Shared/ScoreboardStyleEditOverlay.swift": {
     "hardcoded_chrome": 0,
-    "raw_hex_color": 26,
+    "raw_hex_color": 25,
     "raw_padding": 23
   },
   "jifen/Features/Scoreboard/Shared/ScoreboardTemplate.swift": {
     "hardcoded_chrome": 0,
-    "raw_hex_color": 1,
+    "raw_hex_color": 0,
     "raw_padding": 8
   },
   "jifen/Features/Scoreboard/Shared/ScreenshotSaveCoordinator.swift": {
@@ -414,45 +329,20 @@
     "raw_hex_color": 0,
     "raw_padding": 1
   },
-  "jifen/Features/Scoreboard/Sports/Archery/ArcheryScoreboardView.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 5,
-    "raw_padding": 11
-  },
   "jifen/Features/Scoreboard/Sports/Badminton/BadmintonOpeningCourtDialog.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 20,
     "raw_padding": 13
-  },
-  "jifen/Features/Scoreboard/Sports/Basketball/BasketballScoreboardView.swift": {
-    "hardcoded_chrome": 1,
-    "raw_hex_color": 12,
-    "raw_padding": 12
-  },
-  "jifen/Features/Scoreboard/Sports/Basketball/ShotTrainingScoreboardView.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 1,
-    "raw_padding": 2
   },
   "jifen/Features/Scoreboard/Sports/Billiards/BilliardsScoreboardView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 2,
     "raw_padding": 0
   },
-  "jifen/Features/Scoreboard/Sports/Billiards/EightBallScoreboardView.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 1
-  },
   "jifen/Features/Scoreboard/Sports/Billiards/MatchTitleTrialViews.swift": {
     "hardcoded_chrome": 0,
-    "raw_hex_color": 4,
-    "raw_padding": 2
-  },
-  "jifen/Features/Scoreboard/Sports/Billiards/NineBallChaseScoreboardView.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 18,
-    "raw_padding": 20
+    "raw_hex_color": 1,
+    "raw_padding": 0
   },
   "jifen/Features/Scoreboard/Sports/Billiards/NineBallPenaltyPanelView.swift": {
     "hardcoded_chrome": 0,
@@ -460,54 +350,34 @@
     "raw_padding": 8
   },
   "jifen/Features/Scoreboard/Sports/Billiards/NineBallShotBoardView.swift": {
-    "hardcoded_chrome": 1,
+    "hardcoded_chrome": 0,
     "raw_hex_color": 21,
     "raw_padding": 12
   },
-  "jifen/Features/Scoreboard/Sports/Billiards/NineBallShotPanelView.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 16,
-    "raw_padding": 31
-  },
-  "jifen/Features/Scoreboard/Sports/Billiards/SnookerScoreboardView.swift": {
-    "hardcoded_chrome": 1,
-    "raw_hex_color": 10,
-    "raw_padding": 11
-  },
   "jifen/Features/Scoreboard/Sports/Billiards/ThreePoolBoardView.swift": {
     "hardcoded_chrome": 0,
-    "raw_hex_color": 37,
+    "raw_hex_color": 27,
     "raw_padding": 5
-  },
-  "jifen/Features/Scoreboard/Sports/Billiards/ThreePoolPanels.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 2,
-    "raw_padding": 26
   },
   "jifen/Features/Scoreboard/Sports/Billiards/ThreePoolPopups.swift": {
     "hardcoded_chrome": 0,
-    "raw_hex_color": 5,
-    "raw_padding": 19
+    "raw_hex_color": 3,
+    "raw_padding": 16
   },
   "jifen/Features/Scoreboard/Sports/Billiards/ThreePoolScoreboardView.swift": {
     "hardcoded_chrome": 0,
     "raw_hex_color": 0,
-    "raw_padding": 7
+    "raw_padding": 4
   },
-  "jifen/Features/Scoreboard/Sports/Boxing/BoxingScoreboardView.swift": {
-    "hardcoded_chrome": 1,
-    "raw_hex_color": 2,
-    "raw_padding": 6
-  },
-  "jifen/Features/Scoreboard/Sports/Football/FootballScoreboardView.swift": {
+  "jifen/Features/Scoreboard/Sports/Football/FootballShootingSummaryView.swift": {
     "hardcoded_chrome": 0,
-    "raw_hex_color": 13,
-    "raw_padding": 16
+    "raw_hex_color": 2,
+    "raw_padding": 0
   },
   "jifen/Features/Scoreboard/Sports/Rally/RallyScoreboardView.swift": {
     "hardcoded_chrome": 0,
-    "raw_hex_color": 1,
-    "raw_padding": 14
+    "raw_hex_color": 0,
+    "raw_padding": 3
   },
   "jifen/Features/Scoreboard/Sports/Rally/TableTennisCardsDialog.swift": {
     "hardcoded_chrome": 0,
@@ -516,7 +386,7 @@
   },
   "jifen/Features/Scoreboard/Sports/Tennis/TennisScoreboardView.swift": {
     "hardcoded_chrome": 0,
-    "raw_hex_color": 1,
+    "raw_hex_color": 0,
     "raw_padding": 3
   },
   "jifen/Features/Scoreboard/UsageHintAnimation/ClockHintBoards.swift": {
@@ -540,19 +410,14 @@
     "raw_padding": 2
   },
   "jifen/Features/Timer/CubeTimerView.swift": {
-    "hardcoded_chrome": 1,
+    "hardcoded_chrome": 0,
     "raw_hex_color": 3,
     "raw_padding": 7
   },
   "jifen/Features/Timer/DualPlayerTimerView.swift": {
-    "hardcoded_chrome": 3,
+    "hardcoded_chrome": 0,
     "raw_hex_color": 13,
     "raw_padding": 4
-  },
-  "jifen/Features/Timer/DualTimerSetupView.swift": {
-    "hardcoded_chrome": 0,
-    "raw_hex_color": 0,
-    "raw_padding": 3
   },
   "jifen/Features/Timer/TimeoutCountdownView.swift": {
     "hardcoded_chrome": 0,

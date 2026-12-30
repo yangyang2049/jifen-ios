@@ -82,10 +82,10 @@ struct LinkedScoreWatchStartGuidePopover: View {
     let onDismiss: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: Theme.sm) {
+            HStack(spacing: SetupTokens.small) {
                 Image(systemName: "applewatch")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SetupTokens.selectedChoice)
                     .foregroundStyle(Theme.textPrimary)
 
                 Text(NSLocalizedString(
@@ -93,7 +93,7 @@ struct LinkedScoreWatchStartGuidePopover: View {
                     value: "Score on both devices",
                     comment: ""
                 ))
-                .font(.system(size: 13, weight: .semibold))
+                .font(SetupTokens.detailEmphasis)
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1)
 
@@ -101,14 +101,14 @@ struct LinkedScoreWatchStartGuidePopover: View {
 
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(SetupTokens.smallMark)
                         .foregroundStyle(Theme.textSecondary)
-                        .frame(width: 28, height: 28)
+                        .frame(width: SetupTokens.badge, height: SetupTokens.badge)
                         .background(Theme.dialogControlBackground)
                         .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .frame(width: 44, height: 44)
+                .frame(width: SetupDialogFieldMetrics.numberSize, height: SetupDialogFieldMetrics.numberSize)
                 .contentShape(Rectangle())
                 .accessibilityLabel(NSLocalizedString("close", value: "关闭", comment: ""))
                 .accessibilityIdentifier("linked_score_watch_start_guide_close")
@@ -119,13 +119,13 @@ struct LinkedScoreWatchStartGuidePopover: View {
                 value: "Tap the watch button. Once accepted, you can score on either device.",
                 comment: ""
             ))
-            .font(.system(size: 12))
-            .lineSpacing(3)
+            .font(SetupTokens.caption)
+            .lineSpacing(SetupTokens.mini)
             .foregroundStyle(Theme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
         }
         .padding(Theme.spacing)
-        .frame(width: 268, alignment: .leading)
+        .frame(width: SetupTokens.detailWidth, alignment: .leading)
         .presentationCompactAdaptation(.popover)
     }}
 
@@ -143,7 +143,7 @@ struct SportsSetupDialogView: View {
     var initialSetup: SportsSetupResult? = nil
     /// 整张 Setup 卡片的可用高度；标题、内容和操作区会分别测量。
     var showParticipants = true
-    var maxDialogHeight: CGFloat = 680
+    var maxDialogHeight: CGFloat = SetupTokens.maxHeight
     var onConfirm: ((SportsSetupResult) -> Void)?
     var onCancel: (() -> Void)?
     var groupSelection: GroupSetupSelection? = nil
@@ -176,20 +176,24 @@ struct SportsSetupDialogView: View {
         } content: { maxContentHeight in
             ScrollViewReader { scrollProxy in
                 AdaptiveSetupDialogScrollView(maxHeight: maxContentHeight) {
-                    VStack(spacing: 20) {
+                    VStack(spacing: gameType == .snooker && !draft.isSingles ? 12 : 20) {
                         groupSelection?.projectRow
                         if showParticipants {
                         if gameType == .douniu {
                             DouniuSetupSection(draft: $draft)
                         } else if allowsThreePlayerModes {
-                            ThreePoolSetupSection(draft: $draft)
+                            ThreePoolSetupSection(draft: $draft) { random in
+                                showSetupToast(NSLocalizedString(random ? "pair_draw_hint" : "pair_manual", comment: ""))
+                            }
                         } else {
                             SportsSetupParticipantSection(
                                 gameType: gameType,
                                 defaultTeam1Name: defaultTeam1Name,
                                 defaultTeam2Name: defaultTeam2Name,
                                 draft: $draft,
-                                groupSelection: groupSelection
+                                groupSelection: groupSelection,
+                                allowsSnookerDoubles: shouldShowSinglesDoublesAtTop(),
+                                allowsArcheryFormats: !isRoomSetup
                             )
                         }
                         if gameType == .billiards, groupSelection == nil {
@@ -204,13 +208,15 @@ struct SportsSetupDialogView: View {
 
                         SportsSetupSettingsSection(
                             gameType: gameType, draft: $draft,
+                            allowsRaceShotTracking: allowsThreePlayerModes,
+                            allowsSnookerRedSelection: groupSelection == nil && !isRoomSetup,
                             pickleballScoringControl: groupSelection == nil ? .toggle : .choices
                         ) {
                             focusedSetupFieldID = $0
                         }
                     }
                     .disabled(isSendingSetupToWatch)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, SetupTokens.blockGap)
                     .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
                     .padding(.bottom, Theme.md)
                 }
@@ -239,6 +245,10 @@ struct SportsSetupDialogView: View {
                     .allowsHitTesting(false)
             }
         }
+        .modifier(VoiceMediaVolumeHint(
+            isEnabled: draft.voiceAnnouncement && VoiceCallNoteFamily(gameType: gameType) != nil && SportsVoiceSupport.isSupported,
+            sportsOnlyWhenLow: true
+        ))
         .animation(.easeInOut(duration: 0.2), value: setupToastMessage)
         .onAppear {
             initializeView()
@@ -250,7 +260,7 @@ struct SportsSetupDialogView: View {
         )) {
             if let court = watchOpeningCourt, let sport = watchOpeningCourtSport {
                 ZStack {
-                    Color.black.ignoresSafeArea()
+                    Theme.black.ignoresSafeArea()
                     BadmintonOpeningCourtDialog(
                         sport: sport,
                         rallyScoring: gameType == .pickleball ? draft.pickleballUseRallyScoring : false,
@@ -276,7 +286,7 @@ struct SportsSetupDialogView: View {
         )) {
             if let court = groupOpeningCourt, let sport = groupOpeningCourtSport {
                 ZStack {
-                    Color.black.ignoresSafeArea()
+                    Theme.black.ignoresSafeArea()
                     BadmintonOpeningCourtDialog(
                         sport: sport,
                         rallyScoring: gameType == .pickleball ? draft.pickleballUseRallyScoring : false,
@@ -304,7 +314,10 @@ struct SportsSetupDialogView: View {
                     entrantBreaks: draft.billiardsRotationEntrantBreaks,
                     deductMiss: draft.threeEightDeductMiss,
                     five: draft.threeEightFive,
-                    raceOnly: !allowsThreePlayerModes
+                    raceOnly: !allowsThreePlayerModes,
+                    rabbitLengthHint: PoolRabbitSetupSection.lengthHint(for: draft.rabbitConfig),
+                    runOutPoints: draft.threeEightRunOutPoints,
+                    nextRunOutPoints: draft.threeEightNextRunOutPoints
                 )
             }
         }
@@ -335,6 +348,7 @@ struct SportsSetupDialogView: View {
         .onChange(of: draft.selectedMaxSets) { _, newValue in
             if gameType == .eightBall {
                 if newValue <= 1 {
+                    guard !isPairMode && (!allowsThreePlayerModes || draft.billiardsMode != "race") else { return }
                     draft.eightBallHandicapMode = "none"
                     draft.eightBallHandicapRacks = 0
                 } else if draft.eightBallHandicapMode != "none" {
@@ -346,21 +360,21 @@ struct SportsSetupDialogView: View {
 
     @ViewBuilder
     private func buildDialogActions() -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: SetupTokens.controlInset) {
             if let error = groupSelection?.error ?? threePoolDuplicateNamesError ?? (setupSendErrorText.isEmpty ? nil : setupSendErrorText) {
                 Text(error)
-                    .font(.system(size: 12))
+                    .font(SetupTokens.caption)
                     .foregroundStyle(Theme.destructiveText)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
             }
 
-            HStack(spacing: 12) {
+            HStack(spacing: Theme.spacing) {
                 Button(action: requestCancelDialog) {
                     Text(NSLocalizedString("cancel", comment: "Cancel button"))
-                        .font(.system(size: 16))
+                        .font(SetupDialogActionMetrics.cancelFont)
                         .foregroundColor(Theme.textPrimary)
-                        .frame(width: 100, height: 44)
+                        .frame(width: SetupTokens.cancelWidth, height: SetupDialogActionMetrics.height)
                         .background(Theme.dialogControlBackground)
                         .clipShape(Capsule())
                 }
@@ -370,8 +384,8 @@ struct SportsSetupDialogView: View {
                     HStack(spacing: 0) {
                         startButton(startOnWatch: false)
                             .clipShape(UnevenRoundedRectangle(
-                                topLeadingRadius: 22,
-                                bottomLeadingRadius: 22,
+                                topLeadingRadius: Theme.xl,
+                                bottomLeadingRadius: Theme.xl,
                                 bottomTrailingRadius: 0,
                                 topTrailingRadius: 0
                             ))
@@ -382,15 +396,15 @@ struct SportsSetupDialogView: View {
                             Group {
                                 if isSendingSetupToWatch {
                                     ProgressView()
-                                        .tint(.white)
+                                        .tint(Theme.textOnPrimary)
                                 } else {
                                     Image(systemName: "applewatch")
-                                        .font(.system(size: 20, weight: .semibold))
+                                        .font(SetupTokens.largeTitle)
                                 }
                             }
-                            .frame(width: 50, height: 44)
+                            .frame(width: SetupTokens.toolWidth, height: SetupDialogFieldMetrics.numberSize)
                             .foregroundStyle(isStartBlocked ? Theme.textSecondary : Theme.textOnPrimary)
-                            .background(isStartBlocked ? Theme.dialogControlBackground : Theme.primary.opacity(0.78))
+                            .background(isStartBlocked ? Theme.dialogControlBackground : SetupTokens.startFill)
                         }
                         .buttonStyle(.plain)
                         .disabled(isStartBlocked || isSendingSetupToWatch)
@@ -398,8 +412,8 @@ struct SportsSetupDialogView: View {
                         .clipShape(UnevenRoundedRectangle(
                             topLeadingRadius: 0,
                             bottomLeadingRadius: 0,
-                            bottomTrailingRadius: 22,
-                            topTrailingRadius: 22
+                            bottomTrailingRadius: Theme.xl,
+                            topTrailingRadius: Theme.xl
                         ))
                         .accessibilityLabel(NSLocalizedString(
                             "linked_score_start_on_watch",
@@ -419,8 +433,8 @@ struct SportsSetupDialogView: View {
                 }
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 20)
+        .padding(.horizontal, SetupTokens.blockGap)
+        .padding(.top, SetupTokens.blockGap)
         .padding(.bottom, Theme.lg)
         .alert(
             NSLocalizedString(
@@ -535,15 +549,15 @@ struct SportsSetupDialogView: View {
             requestStart(startOnWatch: startOnWatch)
         } label: {
             Text(NSLocalizedString("start_game", comment: "Start Game button"))
-                .font(.system(size: 16, weight: .semibold))
+                .font(SetupDialogActionMetrics.confirmFont)
                 .foregroundStyle(isStartBlocked ? Theme.textSecondary : Theme.textOnPrimary)
                 .frame(maxWidth: .infinity)
-                .frame(height: 44)
+                .frame(height: SetupDialogActionMetrics.height)
                 .background(isStartBlocked ? Theme.dialogControlBackground : Theme.primary)
         }
         .buttonStyle(.plain)
         .disabled(isStartBlocked || isSendingSetupToWatch)
-        .opacity(isSendingSetupToWatch ? 0.7 : 1)
+        .opacity(isSendingSetupToWatch ? SetupTokens.busy : 1)
         .accessibilityIdentifier("sports_setup_start")
     }
 
@@ -616,14 +630,25 @@ struct SportsSetupDialogView: View {
             if !draft.isSingles && gameType != .shuttlecock { draft.applyDefaultDoublesMembers() }
             draft.applyRules(gameType: gameType, setup: saved)
         }
-        if isRoomSetup && gameType == .eightBall { draft.setBilliardsMode("race") }
+        if gameType == .snooker && !shouldShowSinglesDoublesAtTop() {
+            draft.isSingles = true
+            draft.snookerInitialReds = 15
+        }
+        if gameType == .archery {
+            if isRoomSetup || groupSelection != nil || draft.competitionFormat == .doubles {
+                draft.competitionFormat = .singles
+            }
+            draft.isSingles = draft.competitionFormat == .singles
+        }
+        if !allowsThreePlayerModes && gameType == .eightBall { draft.setBilliardsMode("race") }
+        if !allowsThreePlayerModes { draft.raceTrackBalls = false }
         loadedMode = gameType == .shuttlecock ? draft.competitionFormat.rawValue : (draft.isSingles ? "singles" : "doubles")
         setupSendErrorText = ""
     }
 
-    /// 黑八个人 Setup 与安卓一致：标题为「黑八」，右侧提供玩法说明入口。
+    /// 黑八的个人、小组和房间设置共用玩法入口，按当前支持的玩法展示说明。
     private var isEightBallSetup: Bool {
-        gameType == .eightBall && groupSelection == nil
+        gameType == .eightBall
     }
 
     @ViewBuilder
@@ -633,7 +658,7 @@ struct SportsSetupDialogView: View {
                 SetupDialogHeaderTitle(
                     gameType: gameType,
                     title: getProjectTitle(),
-                    horizontalPadding: 48,
+                    horizontalPadding: SetupTokens.titleInset,
                     titleAccessibilityIdentifier: "sports_setup_title"
                 )
                 HStack {
@@ -643,9 +668,9 @@ struct SportsSetupDialogView: View {
                         showEightBallRulesHelp = true
                     } label: {
                         Image(systemName: "questionmark.circle")
-                            .font(.system(size: 20))
+                            .font(SetupTokens.icon)
                             .foregroundStyle(Theme.textSecondary)
-                            .frame(width: 44, height: 44)
+                            .frame(width: SetupDialogFieldMetrics.numberSize, height: SetupDialogFieldMetrics.numberSize)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -669,19 +694,20 @@ struct SportsSetupDialogView: View {
     }
 
     private func getProjectTitle() -> String {
-        if isEightBallSetup {
+        if isEightBallSetup && groupSelection == nil {
             return NSLocalizedString("trio_black", value: "黑八", comment: "Eight-ball setup title")
         }
         return gameType.displayName
     }
 
     private func shouldShowSinglesDoublesAtTop() -> Bool {
+        if gameType == .snooker { return !isRoomSetup && groupSelection == nil }
         return gameType == .pingpong || gameType == .badminton || gameType == .tennis || gameType == .softTennis || gameType == .shuttlecock || gameType == .pickleball || gameType == .foosball
     }
 
     private func shouldUseDoublesPlayerInputs() -> Bool {
         if gameType == .padel || gameType == .beachVolleyball { return true }
-        if gameType == .shuttlecock {
+        if gameType == .shuttlecock || gameType == .archery {
             return [.doubles, .mixedDoubles].contains(draft.competitionFormat)
         }
         return shouldShowSinglesDoublesAtTop() && !draft.isSingles
@@ -698,7 +724,9 @@ struct SportsSetupDialogView: View {
     private var canStartOnWatch: Bool {
         groupSelection == nil
             && !isThreePoolMode
+            && !(gameType == .snooker && (!draft.isSingles || draft.snookerInitialReds != 15))
             && !isPairMode
+            && !(gameType == .eightBall && (draft.billiardsMode == "rabbit" || draft.raceTrackBalls))
             && AppFeatureFlags.watchLinkEntryEnabled
             && AppFeatureFlags.isWatchLinkSupportedOnCurrentDevice
             && supportsWatchProject
@@ -792,7 +820,16 @@ struct SportsSetupDialogView: View {
             }
         }
 
-        if shouldUseDoublesPlayerInputs() || (gameType == .shuttlecock && draft.competitionFormat == .team) {
+        if let config = finalConfig.rabbitConfig {
+            for name in draft.rabbitNames.prefix(config.playerCount) {
+                let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { await commonNamesManager.saveNameIfNeeded(trimmed, .player) }
+            }
+        } else if gameType == .archery, let names = finalConfig.archeryPlayers {
+            for name in names where !name.isEmpty {
+                await commonNamesManager.saveNameIfNeeded(name, .player)
+            }
+        } else if shouldUseDoublesPlayerInputs() || (gameType == .shuttlecock && draft.competitionFormat == .team) {
             let playerNames = [
                 draft.team1Player1Name,
                 draft.team1Player2Name,
@@ -848,6 +885,13 @@ struct SportsSetupDialogView: View {
             PreferencesManager.shared.basketballRuleSet = draft.basketballRuleSet
             PreferencesManager.shared.basketballPeriodSeconds = max(1, min(99, draft.basketballPeriodMinutes)) * 60
             PreferencesManager.shared.basketballOvertimeSeconds = max(1, min(99, draft.basketballOvertimeMinutes)) * 60
+        }
+        if gameType == .eightBall && allowsThreePlayerModes {
+            if draft.billiardsMode == "race" {
+                PreferencesManager.shared.eightBallRaceTrackBalls = draft.raceTrackBalls
+            } else if draft.billiardsMode == "doubles" {
+                PreferencesManager.shared.eightBallPairTrackBalls = draft.pairTrackBalls
+            }
         }
         isSendingSetupToWatch = false
         onConfirm?(finalConfig)

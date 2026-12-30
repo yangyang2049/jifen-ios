@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Igre na niz";
 
 "tennis_set_count_label" = "Nizi";
+
+"eight_ball_ball_handicap_detail_back" = "Na koncu %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "Na začetku %1$@ · Izbira %2$@";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · Izbira %1$@";
+
+"douniu_finish_action" = "Konec predčasno";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Zmagovalec ostane";
+
+"douniu_player_count" = "Igralci";
+
+"douniu_players_3" = "3 igralci";
+
+"douniu_players_4" = "4 igralci";
+
+"douniu_result_early" = "Predčasen konec";
+
+"douniu_result_win" = "%@ Zmaga";
+
+"douniu_role_attack" = "Napad";
+
+"douniu_role_bench" = "Klop";
+
+"douniu_role_defense" = "Obramba";
+
+"douniu_scoring_1_2" = "1/2 tč.";
+
+"douniu_scoring_2_3" = "2/3 tč.";
+
+"douniu_scoring_label" = "Ocenjevanje";
+
+"douniu_target_capsule" = "Cilj %d";
+
+"douniu_target_label" = "Cilj";
+
+"football_shooting_finish" = "Končaj trening";
+
+"football_shooting_made" = "Gol";
+
+"football_shooting_miss" = "Zgrešeno";
+
+"football_shooting_mode_free" = "Prosti način";
+
+"football_shooting_mode_free_kick" = "Prosti strel";
+
+"football_shooting_mode_inside" = "V kazenskem prostoru";
+
+"football_shooting_mode_label" = "Način za usposabljanje";
+
+"football_shooting_mode_outside" = "Zunaj kazenskega prostora";
+
+"football_shooting_mode_penalty" = "Enajstmetrovka";
+
+"football_shooting_summary_title" = "Usposabljanje je končano";
+
+"game_douniu" = "Košarkarski dvoboj";
+
+"game_football_shooting_training" = "Trening strelov";

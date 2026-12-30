@@ -51,6 +51,13 @@ struct Theme {
     static let scoreboardDialogTextPrimary = Color.white
     static let scoreboardDialogTextSecondary = Color(hex: "98989D")
     static let scoreboardDialogScrim = Color.black.opacity(0.45)
+
+    /// Projected highlights remain fixed on the player colors in both appearances.
+    enum DisplayGrid {
+        static let winner = Color(hex: "FBBF24")
+        static let statusBackground = Theme.Chrome.badge
+        static let statusInset: CGFloat = Theme.Inset.field
+    }
     /// 普通页面控件仍保留 secondary gray；Dialog / Sheet 请使用 dialogControlBackground。
     static let controlBackground = Color(uiColor: .secondarySystemFill)
     /// 与 Android textTertiary 对齐的弱化文本色（占位与禁用态）。
@@ -219,35 +226,22 @@ struct Theme {
     static let transparent = Color.clear
 
     // HarmonyOS specific colors from the provided code
-    static let homeButtonShadow = Color.black.opacity(0.2) // Approximated
     static let homePrimaryCardOrange = Color(hex: "#F97316")
     static let homeSecondaryCardGreen = Color(hex: "#30D158") // Approximated, used in HarmonyOS quickStart config
     static let homeEditButtonGreen = Color(hex: "#30D158") // Used for save button
     static let homeCardDark = appCardBackground
-    static let homeCardLight = cardBackground
     static let homeOverlayBorder = Color.primary.opacity(0.1)
-    static let homeDividerLight = Color.primary.opacity(0.2)
-    static let homeOverlayBorderLight = Color.primary.opacity(0.1)
-    static let homeShadowLight = Color.black.opacity(0.05) // Approximated
-    static let homeTextDisabledDark = Color.secondary.opacity(0.7)
-    static let homeTextDisabledLight = Color.secondary.opacity(0.7)
-    static let homeOverlayWhite = Color.white // Used for text in QuickStartGrid new game button
-    static let homeOverlayDark = Color.black.opacity(0.3) // Used for new game button circle plus icon
     static let homeCardTextPrimary = Color.white
-    static let homeCardTextSecondary = Color.white.opacity(0.78)
-    static let homeCardTextTertiary = Color.white.opacity(0.62)
     /// 首页卡片与计分、计时、我的、记录详情共用同一表面色。
     static let homeNeutralCardBackground = appCardBackground
     static let homeNeutralCardTextPrimary = Color(uiColor: .label)
     static let homeNeutralCardTextSecondary = Color(uiColor: .secondaryLabel)
     static let homeNeutralCardTextTertiary = textSecondary
     static let homeNeutralCardDivider = Color(uiColor: .separator)
-    static let homeBackgroundLight = backgroundColor
     /// Setup dialogs and modal panels share the same white/dark system surface.
     static let homeDialogBackground = dialogSurfaceBackground
 
     static let toolWhistleRed = Color(hex: "#EF4444") // Example tool color
-    static let toolRankingsIndigo = Color(hex: "#6366F1") // Example tool color
     static let toolGray = Color(hex: "#6B7280") // Example tool color
     static let surface = appCardBackground
 
@@ -362,7 +356,6 @@ struct Theme {
     static let gridSpacing: CGFloat = 12
     static let cardPadding: CGFloat = 16
     static let compactCardPadding: CGFloat = 12
-    static let recordRowVerticalPadding: CGFloat = 12
     static let tabContentBottomPadding: CGFloat = 24
 
     // Corner Radius

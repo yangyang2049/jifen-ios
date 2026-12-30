@@ -186,10 +186,7 @@ enum GameCatalog {
         in section: ScoreboardTabSection,
         localization: String = uiLocalization
     ) -> [ScoreboardCatalogItem] {
-        let language = Locale(identifier: localization).language.languageCode?.identifier
-        let items = scoreboardItems.filter {
-            $0.section == section && isSelectable($0.gameType, isEnglish: language == "en")
-        }
+        let items = scoreboardItems.filter { $0.section == section }
         switch section {
         case .racketSports:
             return prioritizing(preferredRacketOrder(for: localization), in: items)
@@ -203,38 +200,27 @@ enum GameCatalog {
     }
 
     static func selectableScoreboardGameTypes(localization: String = uiLocalization) -> [GameType] {
-        let language = Locale(identifier: localization).language.languageCode?.identifier
-        let eligible = scoreboardItems.filter { isSelectable($0.gameType, isEnglish: language == "en") }
-        let ordered = prioritizing(preferredRacketOrder(for: localization), in: eligible)
-        guard let firstCard = ordered.firstIndex(where: { $0.section == .cardGames }) else {
-            return ordered.map(\.gameType)
+        let ordered = prioritizing(preferredRacketOrder(for: localization), in: scoreboardItems)
+        var result: [GameType]
+        if let firstCard = ordered.firstIndex(where: { $0.section == .cardGames }) {
+            // Quick start orders the card section by display language: zh keeps 斗地主 → 掼蛋 → 升级 → UNO, others put UNO first.
+            let tail = prioritizing(cardGameOrder(for: localization), in: Array(ordered[firstCard...]))
+            result = (ordered[..<firstCard] + tail).map(\.gameType)
+        } else {
+            result = ordered.map(\.gameType)
         }
-        // Quick start orders the card section by display language: zh keeps 斗地主 → 掼蛋 → 升级 → UNO, others put UNO first.
-        let tail = prioritizing(cardGameOrder(for: localization), in: Array(ordered[firstCard...]))
-        return (ordered[..<firstCard] + tail).map(\.gameType)
+        if MahjongEntry.available, !result.contains(.mahjong) {
+            if let lastCard = result.lastIndex(where: { cardGameOrder(for: localization).contains($0) }) {
+                result.insert(.mahjong, at: lastCard + 1)
+            } else {
+                result.append(.mahjong)
+            }
+        }
+        return result
     }
 
     static var selectableScoreboardGameTypes: [GameType] {
         selectableScoreboardGameTypes(localization: uiLocalization)
-    }
-
-    /// 英文界面隐藏的项目：毽球只在中文等其余语言展示，英文版不再提供入口。
-    /// 记录目录不受影响（`scoreboardItems` 保持完整），已有对局与筛选不受影响。
-    private static let hiddenInEnglishGameTypes: Set<GameType> = [.shuttlecock]
-
-    /// 跟随 App 显示语言（与 timerBoardGameItems 同口径），英文界面为 true。
-    static let isEnglishUI: Bool = {
-        let localization = Bundle.main.preferredLocalizations.first ?? "en"
-        let language = Locale(identifier: localization).language.languageCode?.identifier
-        return language == "en"
-    }()
-
-    static func isSelectable(_ gameType: GameType) -> Bool {
-        isSelectable(gameType, isEnglish: isEnglishUI)
-    }
-
-    static func isSelectable(_ gameType: GameType, isEnglish: Bool) -> Bool {
-        !(isEnglish && hiddenInEnglishGameTypes.contains(gameType))
     }
 
     /// 项目所属的计分板分区；目录只收计分板项目，其余（计时类棋类等）返回 nil。

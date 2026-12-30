@@ -38,6 +38,10 @@ struct MultiScoreGridGeometry {
 }
 
 enum MultiScorePaging {
+    static func portraitBarHeight(size: CGSize, pageCount: Int, rounds: Bool) -> CGFloat {
+        size.width > 0 && size.width < 560 && size.height >= max(72, size.width) && (pageCount > 1 || rounds) ? 72 : 0
+    }
+
     /// 超过该人数进入分页视图（与安卓 3～9 保持原布局一致）。
     static let pageThreshold = 9
     /// 大窗口（平板 / 分屏）按可用短边判定，与安卓 / 鸿蒙同一阈值。

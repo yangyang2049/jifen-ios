@@ -212,7 +212,7 @@ struct ShotTrainingScoreboardView: View {
                                 .foregroundStyle(.white)
                                 .multilineTextAlignment(.center)
                                 .frame(maxWidth: 230)
-                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .padding(.horizontal, Theme.spacing).padding(.vertical, Theme.sm)
                                 .background(Color.black.opacity(0.92), in: RoundedRectangle(cornerRadius: 16))
                                 .fixedSize()
                                 .offset(y: -56)
@@ -411,9 +411,9 @@ struct ShotTrainingScoreboardView: View {
         Text(Self.freePointTitle(points: points))
             .font(.system(size: isLandscape ? 15 : 17, weight: .bold))
             .lineLimit(1)
-            .foregroundStyle(Color(hex: "242428"))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
+            .foregroundStyle(Theme.Chrome.trainingLabel)
+            .padding(.horizontal, Theme.Inset.control)
+            .padding(.vertical, Theme.Inset.compact)
             .background(Color.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 16))
     }
 

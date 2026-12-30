@@ -54,7 +54,7 @@ struct BadmintonOpeningCourtDialog: View {
         GeometryReader { proxy in
             let compact = proxy.size.height < 380
             let courtHeight: CGFloat = compact ? 108 : 138
-            let contentMaxHeight = max(80, proxy.size.height - 128)
+            let contentMaxHeight = max(80, proxy.size.height - 164)
             ZStack {
                 Color.black.opacity(0.40)
                     .ignoresSafeArea()
@@ -62,11 +62,11 @@ struct BadmintonOpeningCourtDialog: View {
                     .onTapGesture { }
 
                 VStack(spacing: 9) {
-                    Text(ping ? NSLocalizedString("court_order_title", comment: "") : NSLocalizedString("badminton_opening_title", value: "Confirm court positions", comment: ""))
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(CourtPalette.nameInk)
-                        .multilineTextAlignment(.center)
-                        .accessibilityIdentifier("badminton_opening_dialog")
+                    SetupDialogSecondaryTitle(
+                        title: ping ? NSLocalizedString("court_order_title", comment: "") : NSLocalizedString("badminton_opening_title", value: "Confirm court positions", comment: ""),
+                        color: CourtPalette.nameInk,
+                        accessibilityIdentifier: "badminton_opening_dialog"
+                    )
 
                     ViewThatFits(in: .vertical) {
                         courtContent(height: courtHeight)
@@ -80,7 +80,7 @@ struct BadmintonOpeningCourtDialog: View {
                     footerRow
                 }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 13)
+                .padding(.bottom, 13)
                 .frame(maxWidth: 410)
                 .background(CourtPalette.panel)
                 .environment(\.colorScheme, .light)
@@ -377,10 +377,10 @@ struct BadmintonOpeningCourtDialog: View {
                 if !nextGame {
                 Button(action: onBack) {
                     Text(NSLocalizedString("back", value: "Back", comment: ""))
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(SetupDialogActionMetrics.cancelFont)
                         .foregroundStyle(CourtPalette.nameInk)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 42)
+                        .frame(height: SetupDialogActionMetrics.height)
                         .background(
                             Capsule().fill(CourtPalette.secondaryAction)
                         )
@@ -395,10 +395,10 @@ struct BadmintonOpeningCourtDialog: View {
                     onConfirm()
                 } label: {
                     Text(nextGame ? NSLocalizedString("court_next", comment: "") : NSLocalizedString("badminton_opening_start", value: "Start match", comment: ""))
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(SetupDialogActionMetrics.confirmFont)
                         .foregroundStyle(Color.white)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 42)
+                        .frame(height: SetupDialogActionMetrics.height)
                         .background(
                             Capsule().fill(CourtPalette.confirmGreen)
                         )
@@ -408,7 +408,7 @@ struct BadmintonOpeningCourtDialog: View {
                 .accessibilityIdentifier("badminton_opening_confirm")
             }
         }
-        .frame(height: 42)
+        .frame(height: SetupDialogActionMetrics.height)
     }
 
     private func playerName(at slot: Int) -> String {

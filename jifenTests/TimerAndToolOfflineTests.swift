@@ -3,50 +3,77 @@ import WebKit
 import AVFoundation
 @testable import jifen
 
+extension XCTestCase {
+    @MainActor
+    func prepareAudioSession(
+        _ category: AVAudioSession.Category, options: AVAudioSession.CategoryOptions = []
+    ) async throws -> AVAudioSession {
+        preserveAudioSession()
+        try await Self.setTestCategory(category, options: options)
+        return AVAudioSession.sharedInstance()
+    }
+
+    @MainActor
+    func preserveAudioSession() {
+        let session = AVAudioSession.sharedInstance()
+        let original = (session.category, session.mode, session.categoryOptions)
+        addTeardownBlock {
+            await AppAudioPlaybackSession.shared.waitUntilIdle()
+            try await Self.restoreAudioSession(original)
+        }
+    }
+
+    @concurrent
+    private static func setTestCategory(
+        _ category: AVAudioSession.Category, options: AVAudioSession.CategoryOptions
+    ) async throws {
+        try AVAudioSession.sharedInstance().setCategory(category, options: options)
+    }
+
+    @concurrent
+    private static func restoreAudioSession(
+        _ original: (AVAudioSession.Category, AVAudioSession.Mode, AVAudioSession.CategoryOptions)
+    ) async throws {
+        let session = AVAudioSession.sharedInstance()
+        if #available(iOS 27.0, *) {
+            _ = try await session.deactivate(options: [.notifyOthersOnDeactivation])
+        } else {
+            try session.setActive(false, options: .notifyOthersOnDeactivation)
+        }
+        try session.setCategory(original.0, mode: original.1, options: original.2)
+    }
+
+}
+
 final class TimerAndToolOfflineTests: XCTestCase {
     @MainActor
-    func testToolPlaybackIgnoresSilentModeAndMixesWithOtherAudio() throws {
-        let session = AVAudioSession.sharedInstance()
-        let original = (session.category, session.mode, session.categoryOptions)
-        defer {
-            try? session.setActive(false, options: .notifyOthersOnDeactivation)
-            try? session.setCategory(original.0, mode: original.1, options: original.2)
-        }
-        try session.setCategory(.ambient)
-        try AppAudioPlaybackSession.activate()
+    func testToolPlaybackIgnoresSilentModeAndMixesWithOtherAudio() async throws {
+        let session = try await prepareAudioSession(.ambient)
+        try await AppAudioPlaybackSession.activate()
         XCTAssertEqual(session.category, .playback)
         XCTAssertTrue(session.categoryOptions.contains(.mixWithOthers))
     }
 
     @MainActor
-    func testPlaybackRestoresCategoryAfterVoiceNoteRecording() throws {
-        let session = AVAudioSession.sharedInstance()
-        let original = (session.category, session.mode, session.categoryOptions)
-        defer {
-            try? session.setActive(false, options: .notifyOthersOnDeactivation)
-            try? session.setCategory(original.0, mode: original.1, options: original.2)
-        }
-        // The shared session retains playAndRecord when a voice note ends.
+    func testPlaybackRestoresCategoryAfterVoiceNoteRecording() async throws {
+        // A previous or external audio client may have left playAndRecord configured.
         XCTAssertFalse(RecordNoteAudioManager.shared.isRecording)
-        try session.setCategory(.playAndRecord, options: .defaultToSpeaker)
-        try AppAudioPlaybackSession.activate()
+        let session = try await prepareAudioSession(.playAndRecord, options: .defaultToSpeaker)
+        try await AppAudioPlaybackSession.activate()
         XCTAssertEqual(session.category, .playback)
         XCTAssertTrue(session.categoryOptions.contains(.mixWithOthers))
     }
 
     @MainActor
-    func testDisabledToolSoundDoesNotActivatePlayback() throws {
-        let session = AVAudioSession.sharedInstance()
-        let original = (session.category, session.mode, session.categoryOptions)
+    func testDisabledToolSoundDoesNotActivatePlayback() async throws {
+        let session = try await prepareAudioSession(.ambient)
         let wasEnabled = PreferencesManager.shared.soundEnabled
         defer {
             PreferencesManager.shared.soundEnabled = wasEnabled
-            try? session.setCategory(original.0, mode: original.1, options: original.2)
         }
         PreferencesManager.shared.soundEnabled = false
-        try session.setCategory(.ambient)
         for name in ["whistle", "buzzer", "dice", "flip_coin"] {
-            SoundManager.shared.playSound(name)
+            await SoundManager.shared.playSound(name)?.value
             XCTAssertEqual(session.category, .ambient, name)
         }
         BoardTimerVoiceAnnouncer.shared.playControl(.start)
@@ -56,7 +83,8 @@ final class TimerAndToolOfflineTests: XCTestCase {
     }
 
     @MainActor
-    func testSoundManagerPlayToggleAndStopOutcomes() {
+    func testSoundManagerPlayToggleAndStopOutcomes() async {
+        preserveAudioSession()
         let wasEnabled = PreferencesManager.shared.soundEnabled
         defer {
             SoundManager.shared.stopSound()
@@ -64,16 +92,24 @@ final class TimerAndToolOfflineTests: XCTestCase {
         }
         PreferencesManager.shared.soundEnabled = true
 
-        XCTAssertEqual(SoundManager.shared.playSound("whistle"), .started)
+        var result: SoundPlaybackOutcome?
+        await SoundManager.shared.playSound("whistle") { result = $0 }?.value
+        XCTAssertEqual(result, .started)
         XCTAssertEqual(SoundManager.shared.activeSoundName, "whistle")
 
-        XCTAssertEqual(SoundManager.shared.toggleSound("whistle"), .stopped)
+        result = nil
+        await SoundManager.shared.toggleSound("whistle") { result = $0 }?.value
+        XCTAssertEqual(result, .stopped)
         XCTAssertNil(SoundManager.shared.activeSoundName)
 
-        XCTAssertEqual(SoundManager.shared.toggleSound("buzzer"), .started)
+        result = nil
+        await SoundManager.shared.toggleSound("buzzer") { result = $0 }?.value
+        XCTAssertEqual(result, .started)
         XCTAssertEqual(SoundManager.shared.activeSoundName, "buzzer")
 
-        XCTAssertEqual(SoundManager.shared.toggleSound("whistle"), .started)
+        result = nil
+        await SoundManager.shared.toggleSound("whistle") { result = $0 }?.value
+        XCTAssertEqual(result, .started)
         XCTAssertEqual(SoundManager.shared.activeSoundName, "whistle")
 
         SoundManager.shared.stopIfPlaying(["buzzer"])
@@ -84,23 +120,24 @@ final class TimerAndToolOfflineTests: XCTestCase {
     }
 
     @MainActor
-    func testDisabledToggleSoundDoesNotActivatePlayback() throws {
-        let session = AVAudioSession.sharedInstance()
-        let original = (session.category, session.mode, session.categoryOptions)
+    func testDisabledToggleSoundDoesNotActivatePlayback() async throws {
+        let session = try await prepareAudioSession(.ambient)
         let wasEnabled = PreferencesManager.shared.soundEnabled
         defer {
             SoundManager.shared.stopSound()
             PreferencesManager.shared.soundEnabled = wasEnabled
-            try? session.setCategory(original.0, mode: original.1, options: original.2)
         }
         PreferencesManager.shared.soundEnabled = false
-        try session.setCategory(.ambient)
 
-        XCTAssertEqual(SoundManager.shared.toggleSound("whistle"), .disabledBySettings)
+        var result: SoundPlaybackOutcome?
+        await SoundManager.shared.toggleSound("whistle") { result = $0 }?.value
+        XCTAssertEqual(result, .disabledBySettings)
         XCTAssertNil(SoundManager.shared.activeSoundName)
         XCTAssertEqual(session.category, .ambient)
 
-        XCTAssertEqual(SoundManager.shared.toggleSound("buzzer"), .disabledBySettings)
+        result = nil
+        await SoundManager.shared.toggleSound("buzzer") { result = $0 }?.value
+        XCTAssertEqual(result, .disabledBySettings)
         XCTAssertNil(SoundManager.shared.activeSoundName)
         XCTAssertEqual(session.category, .ambient)
     }
@@ -138,6 +175,15 @@ final class TimerAndToolOfflineTests: XCTestCase {
         XCTAssertEqual(restored.phase, .running)
         XCTAssertEqual(restored.lapCumulativeMilliseconds.count, 99)
         XCTAssertEqual(restored.elapsedMilliseconds(at: now), 3_250, accuracy: 0.001)
+    }
+
+    @MainActor
+    func testCountdownTapIgnoresOtherReminderTypes() {
+        let route = CountdownReminderRoute()
+        route.receive(identifier: "booking")
+        XCTAssertFalse(route.requested)
+        route.receive(identifier: CountdownNotificationManager.notificationID)
+        XCTAssertTrue(route.requested)
     }
 
     func testCountdownPersistsAndResetClearsBothTimerTools() {

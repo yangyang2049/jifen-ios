@@ -158,6 +158,7 @@ struct GameOverDialog: View {
     var winnerIndices: Set<Int>? = nil
     var newGameLabel: String? = nil
     var newGameDisabled: Bool = false
+    var resultNote: String? = nil
     var statusTitle: String? = nil
     var gameLabel: String? = nil
     /// 提前结束并保存：标题显示「提前结束」，结果区不标亮任何一方为胜者。
@@ -183,10 +184,10 @@ struct GameOverDialog: View {
 
     private let dialogBackground = Theme.scoreboardDialogSurface
     private let cardBackground = Theme.scoreboardDialogControl
-    private let disabledBackground = Color(hex: "48484A")
+    private let disabledBackground = Theme.Chrome.disabled
     private let primaryText = Color.white
-    private let secondaryText = Color(hex: "98989D")
-    private let winnerScoreColor = Color(hex: "34C759")
+    private let secondaryText = Theme.scoreboardDialogTextSecondary
+    private let winnerScoreColor = Theme.Chrome.winner
 
     private var usesTabletSpacing: Bool {
         Theme.usesPadLayout
@@ -267,8 +268,8 @@ struct GameOverDialog: View {
                             : NSLocalizedString("game_over_title", value: "比赛结束", comment: ""))))
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(primaryText)
-                        .padding(.top, usesTabletSpacing ? 28 : 16)
-                        .padding(.bottom, usesTabletSpacing ? 12 : 4)
+                        .padding(.top, usesTabletSpacing ? Theme.Inset.panel : Theme.padding)
+                        .padding(.bottom, usesTabletSpacing ? Theme.spacing : Theme.xs)
 
                     HStack(spacing: 8) {
                         AppCatalogIcon(gameType: gameType, size: 18)
@@ -276,14 +277,14 @@ struct GameOverDialog: View {
                             .font(.system(size: 14, weight: .medium))
                             .foregroundStyle(secondaryText)
                     }
-                    .padding(.bottom, usesTabletSpacing ? 16 : 8)
+                    .padding(.bottom, usesTabletSpacing ? Theme.padding : Theme.sm)
 
-                    resultBlock
-                        .padding(.horizontal, usesTabletSpacing ? 28 : 20)
-                        .padding(.vertical, usesTabletSpacing ? 12 : 4)
+                    VStack(spacing: 6) { resultBlock }
+                        .padding(.horizontal, usesTabletSpacing ? Theme.Inset.panel : Theme.Inset.block)
+                        .padding(.vertical, usesTabletSpacing ? Theme.spacing : Theme.xs)
                         .frame(height: resultAreaHeight)
-                        .padding(.horizontal, usesTabletSpacing ? 28 : 20)
-                        .padding(.bottom, usesTabletSpacing ? 20 : 10)
+                        .padding(.horizontal, usesTabletSpacing ? Theme.Inset.panel : Theme.Inset.block)
+                        .padding(.bottom, usesTabletSpacing ? Theme.Inset.block : Theme.Inset.control)
 
                     VStack(spacing: usesTabletSpacing ? 18 : 10) {
                         Button(action: trackNewGame) {
@@ -318,14 +319,14 @@ struct GameOverDialog: View {
                         if let shareErrorMessage {
                             Text(shareErrorMessage)
                                 .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(Color(hex: "FF6961"))
+                                .foregroundStyle(Theme.Chrome.resultWarning)
                                 .multilineTextAlignment(.center)
                                 .frame(maxWidth: .infinity)
                                 .accessibilityIdentifier("game_over_share_error")
                         }
                     }
-                    .padding(.horizontal, usesTabletSpacing ? 28 : 20)
-                    .padding(.bottom, usesTabletSpacing ? 28 : 16)
+                    .padding(.horizontal, usesTabletSpacing ? Theme.Inset.panel : Theme.Inset.block)
+                    .padding(.bottom, usesTabletSpacing ? Theme.Inset.panel : Theme.padding)
                 }
                 .frame(maxWidth: Theme.dialogPreferredWidth(role: .gameOver))
                 .background(dialogBackground)
@@ -334,7 +335,7 @@ struct GameOverDialog: View {
                 .accessibilityIdentifier("game_over_dialog")
             }
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Theme.Inset.block)
         }
         .environment(\.colorScheme, .dark)
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -397,7 +398,7 @@ struct GameOverDialog: View {
                     HStack(spacing: 6) {
                         ProgressView()
                             .controlSize(.small)
-                            .tint(highlightsShare ? Color(hex: "A2EDBB") : primaryText)
+                            .tint(highlightsShare ? Theme.Chrome.shareText : primaryText)
                         Text(RecordShareStrings.generating)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
@@ -420,13 +421,13 @@ struct GameOverDialog: View {
                 }
             }
             .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(highlightsShare ? Color(hex: "A2EDBB") : primaryText)
+            .foregroundStyle(highlightsShare ? Theme.Chrome.shareText : primaryText)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .frame(height: usesTabletSpacing ? 46 : ScoreboardConstants.minimumTouchTarget)
-        .background(highlightsShare ? Color(hex: "244936") : cardBackground)
+        .background(highlightsShare ? Theme.Chrome.shareSurface : cardBackground)
         .clipShape(Capsule())
         .disabled(shareController.isSharing)
         .accessibilityIdentifier("game_over_action_share")
@@ -468,6 +469,10 @@ struct GameOverDialog: View {
                 leftScore: leftScore,
                 rightScore: rightScore
             )
+            if let resultNote {
+                Text(resultNote).font(.system(size: 13)).foregroundStyle(secondaryText)
+                    .lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+            }
         } else {
             VStack(spacing: usesTabletSpacing ? 10 : 4) {
                 if let leftName, let rightName {
@@ -505,12 +510,12 @@ struct GameOverDialog: View {
             Text("-")
                 .font(.system(size: 20))
                 .foregroundStyle(secondaryText)
-                .padding(.horizontal, 4)
+                .padding(.horizontal, Theme.xs)
             resultColumn(name: rightName, score: rightScore, isWinner: resolvedWinnerIndices.contains(1),
                          nameFontSize: usesTabletSpacing ? 14 : 12,
                          scoreFontSize: usesTabletSpacing ? 38 : 30)
         }
-        .padding(.vertical, usesTabletSpacing ? 12 : 4)
+        .padding(.vertical, usesTabletSpacing ? Theme.spacing : Theme.xs)
     }
 
     private var tripleResultRow: some View {
@@ -530,7 +535,7 @@ struct GameOverDialog: View {
                 )
             }
         }
-        .padding(.vertical, usesTabletSpacing ? 12 : 4)
+        .padding(.vertical, usesTabletSpacing ? Theme.spacing : Theme.xs)
     }
 
     @ViewBuilder

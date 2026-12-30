@@ -992,6 +992,58 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         ))
     }
 
+    func testDraftVoiceSurvivesUndoToZeroAndMovesToFinishedRecord() async throws {
+        let manager = ScoreboardRecordManager.shared
+        let session = try manualEnvelope(score: 2, totalScoreChanges: 2)
+        let id = session.sessionId.uuidString
+        func write(_ payload: Data, score: String) throws {
+            try ResumeSessionRepository.saveManualPayload(
+                sessionId: session.sessionId, gameType: session.gameType,
+                startedAtEpochMilliseconds: session.startedAtEpochMilliseconds,
+                participants: session.participants, scoreSummary: score, payload: payload
+            )
+        }
+        func attach(_ byte: UInt8) throws -> String {
+            let temp = try ScoreboardRecordManager.createVoiceNoteTempFile(recordId: id)
+            defer { ScoreboardRecordManager.deleteVoiceNoteFile(temp) }
+            try Data([byte]).write(to: ScoreboardRecordManager.voiceNoteFileURL(temp))
+            try manager.updateRecordVoiceNote(id: id, tempRelativePath: temp, durationMs: 2_500)
+            return try XCTUnwrap(ResumeDraftRecordLoader.load(recordID: id)?.record.voiceNote?.relativePath)
+        }
+        try write(session.payload, score: "2 : 0")
+        addTeardownBlock {
+            try? await ResumeSessionRepository().remove(sessionId: session.sessionId)
+            ScoreboardRecordManager.shared.discardDraftAnnotations(id: id)
+            if ScoreboardRecordManager.shared.loadRecord(id: id) != nil {
+                _ = await ScoreboardRecordManager.shared.deleteRecord(id)
+            }
+        }
+        let first = try attach(1)
+        let second = try attach(2)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ScoreboardRecordManager.voiceNoteFileURL(first).path))
+        try manager.deleteRecordVoiceNote(id: id)
+        XCTAssertNil(DraftRecordNoteStore.voiceNote(for: id))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ScoreboardRecordManager.voiceNoteFileURL(second).path))
+
+        let saved = try attach(3)
+        let blank = try manualEnvelope(score: 0, totalScoreChanges: 0, id: session.sessionId)
+        try write(blank.payload, score: "0 : 0")
+        XCTAssertEqual(ResumeDraftRecordLoader.closeAction(sessionID: session.sessionId), .hide)
+        var result = try XCTUnwrap(ResumeDraftRecordLoader.load(recordID: id)?.record)
+        XCTAssertEqual(result.voiceNote?.relativePath, saved)
+        XCTAssertNil(manager.loadRecord(id: id))
+        result.status = .finished
+        result.voiceNote = nil
+        try manager.saveScoreboardRecord(result, cleanupResumeAfterWrite: false)
+        XCTAssertNil(DraftRecordNoteStore.voiceNote(for: id))
+        XCTAssertEqual(manager.loadRecord(id: id)?.voiceNote?.relativePath, saved)
+        XCTAssertEqual(try Data(contentsOf: ScoreboardRecordManager.voiceNoteFileURL(saved)), Data([3]))
+        XCTAssertTrue(manager.deleteRecord(id, reopeningDraft: true))
+        XCTAssertEqual(ResumeDraftRecordLoader.load(recordID: id)?.record.voiceNote?.relativePath, saved)
+        manager.discardDraftAnnotations(id: id)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ScoreboardRecordManager.voiceNoteFileURL(saved).path))
+    }
+
     func testHomeCloseActionHidesProgressAndNotesButDiscardsBlankOnly() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -1392,6 +1444,54 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         XCTAssertEqual(PlaySessionTimeline.effectiveDuration(for: invalid) ?? 0, 3_600, accuracy: 0.001)
     }
 
+    func testNineBallFolkTimeClockExcludesOfflineGapAndSupportsLegacyDrafts() {
+        let minute: Int64 = 60_000
+        let t0: Int64 = 1_766_000_000_000
+        var clock = NineBallFolkTimeClock(accumulatedMs: 0, runningSinceMs: t0)
+
+        // 30-minute match: play 1 minute, exit for 10 minutes, resume -> 29 minutes remaining.
+        let pausedAt = t0 + 1 * minute
+        XCTAssertEqual(clock.pause(at: pausedAt), 1 * minute)
+        XCTAssertFalse(clock.isRunning)
+
+        let resumedAt = pausedAt + 10 * minute
+        XCTAssertEqual(clock.elapsedSeconds(at: resumedAt), 60)
+        clock.resume(at: resumedAt)
+        XCTAssertEqual(clock.elapsedSeconds(at: resumedAt), 60)
+        XCTAssertEqual(30 * 60 - clock.elapsedSeconds(at: resumedAt), 29 * 60)
+
+        // Play another 29 minutes -> reaches 30-minute limit.
+        XCTAssertEqual(clock.elapsedSeconds(at: resumedAt + 29 * minute), 30 * 60)
+
+        // ScoreSessionRecordContext persists folkTimeElapsedMs cleanly.
+        let context = ScoreSessionRecordContext(folkTimeElapsedMs: 60_000)
+        let decoded = ScoreSessionRecordContext.decode(context.encoded)
+        XCTAssertEqual(decoded?.folkTimeElapsedMs, 60_000)
+
+        // Legacy draft without folkTimeElapsedMs uses latest saved activity, never now - startedAt.
+        let legacyWithAction = NineBallFolkTimeClock.restoredAccumulatedMs(
+            storedElapsedMs: nil,
+            startedAtMs: t0,
+            lastActionMs: t0 + 90_000,
+            bundleUpdatedAtMs: t0 + 120_000
+        )
+        XCTAssertEqual(legacyWithAction, 120_000)
+        let explicitStored = NineBallFolkTimeClock.restoredAccumulatedMs(
+            storedElapsedMs: 60_000,
+            startedAtMs: t0,
+            lastActionMs: t0 + 600_000,
+            bundleUpdatedAtMs: t0 + 900_000
+        )
+        XCTAssertEqual(explicitStored, 60_000)
+        let legacyWithoutAnchors = NineBallFolkTimeClock.restoredAccumulatedMs(
+            storedElapsedMs: nil,
+            startedAtMs: t0,
+            lastActionMs: nil,
+            bundleUpdatedAtMs: nil
+        )
+        XCTAssertEqual(legacyWithoutAnchors, 0)
+    }
+
     func testPlaySessionTrackerNewMatchBackgroundTenMinuteBoundaryAndPreservesPreBackgroundActiveTime() {
         PlaySessionTracker.shared.resetAll()
         defer { PlaySessionTracker.shared.resetAll() }
@@ -1621,6 +1721,74 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         XCTAssertGreaterThan(ScoreboardEntryTransitionPolicy.fallbackTimeoutMs, 0)
     }
 
+    func testMahjongPlayerStatsDerivesHuSelfDrawSingleDealInForMultiWinnerAndPreservesLegacyNil() throws {
+        let events: [MahjongLedgerStatEvent] = [
+            // Seat 0 self-draw
+            .init(kind: "self", winners: [0], payer: nil),
+            // Seat 2 discards and both seat 1 & seat 3 win (一炮多响 -> seat 2 deal-in counts ONCE)
+            .init(kind: "discard", winners: [1, 3], payer: 2),
+            // Seat 0 discards and seat 2 wins
+            .init(kind: "discard", winners: [2], payer: 0),
+            // Non-hu event (e.g. kong) should not affect hu/self-draw/deal-in counts
+            .init(kind: "kong", winners: nil, payer: 1)
+        ]
+        let scores = [18, 12, -40, 10]
+        let stats = try XCTUnwrap(MahjongPlayerStats.derive(from: events, scores: scores))
+        let withInitial = try XCTUnwrap(MahjongPlayerStats.derive(from: events, scores: scores.map { $0 + 100 }, initial: 100))
+        XCTAssertEqual(withInitial, stats)
+        XCTAssertNil(MahjongPlayerStats.derive(from: [.init(kind: nil, winners: nil, payer: nil)], scores: scores))
+        XCTAssertEqual(stats.count, 4)
+        XCTAssertEqual(stats[0], MahjongPlayerStats(huCount: 1, selfDrawCount: 1, dealInCount: 1, netScore: 18))
+        XCTAssertEqual(stats[1], MahjongPlayerStats(huCount: 1, selfDrawCount: 0, dealInCount: 0, netScore: 12))
+        XCTAssertEqual(stats[2], MahjongPlayerStats(huCount: 1, selfDrawCount: 0, dealInCount: 1, netScore: -40))
+        XCTAssertEqual(stats[3], MahjongPlayerStats(huCount: 1, selfDrawCount: 0, dealInCount: 0, netScore: 10))
+
+        // MahjongRecap decodes structured stats when present, and returns nil (never fabricates) for legacy records.
+        let hands = [MahjongRecapHand(hand: 1, net: [18, 12, -40, 10], scores: [18, 12, -40, 10], lines: ["Hand 1"])]
+        let handsJSON = String(decoding: try JSONEncoder().encode(hands), as: UTF8.self)
+        let statsJSON = String(decoding: try JSONEncoder().encode(stats), as: UTF8.self)
+
+        let structuredRecord = ScoreboardRecord(
+            id: "mj-new",
+            gameType: .mahjong,
+            startTime: Date(timeIntervalSince1970: 100),
+            team1Name: "E",
+            team2Name: "S",
+            team1FinalScore: 18,
+            team2FinalScore: 12,
+            totalScoreChanges: 4,
+            extraData: [
+                "mahjongHands": AnyCodable(handsJSON),
+                "mahjongSeats": AnyCodable(["E", "S", "W", "N"]),
+                "mahjongPlayerStats": AnyCodable(statsJSON)
+            ]
+        )
+        let structuredRecap = try XCTUnwrap(MahjongRecap(record: structuredRecord))
+        XCTAssertEqual(structuredRecap.playerStats, stats)
+
+        let legacyRecord = ScoreboardRecord(
+            id: "mj-legacy",
+            gameType: .mahjong,
+            startTime: Date(timeIntervalSince1970: 100),
+            team1Name: "E",
+            team2Name: "S",
+            team1FinalScore: 18,
+            team2FinalScore: 12,
+            totalScoreChanges: 4,
+            extraData: [
+                "mahjongHands": AnyCodable(handsJSON),
+                "mahjongSeats": AnyCodable(["E", "S", "W", "N"])
+            ]
+        )
+        let legacyRecap = try XCTUnwrap(MahjongRecap(record: legacyRecord))
+        XCTAssertNil(legacyRecap.playerStats)
+
+        // Style preview layout: Mahjong uses 4-seat preview; other games keep 9-grid.
+        XCTAssertEqual(MultiScoreboardStylePicker.PreviewLayout.forGameType(.mahjong), .mahjongFourSeat)
+        XCTAssertEqual(MultiScoreboardStylePicker.PreviewLayout.forGameType(.multiScoreboard), .nineGrid)
+        XCTAssertEqual(MultiScoreboardStylePicker.PreviewLayout.forGameType(.uno), .nineGrid)
+    }
+
     private var participants: [SessionParticipant] {
         [
             .init(id: TeamID.team0.rawValue, name: "A", role: "team"),
@@ -1658,9 +1826,9 @@ final class ResumeSessionLifecycleTests: XCTestCase {
     private func manualEnvelope(
         score: Int,
         totalScoreChanges: Int,
-        startedAtMilliseconds: Int64 = 100_000
+        startedAtMilliseconds: Int64 = 100_000,
+        id: UUID = UUID()
     ) throws -> ResumeSessionEnvelope {
-        let id = UUID()
         let source = ScoreboardRecord(
             id: id.uuidString,
             gameType: .simpleScore,

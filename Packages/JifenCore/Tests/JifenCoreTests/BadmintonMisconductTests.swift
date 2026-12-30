@@ -63,6 +63,30 @@ import ScoreCore
         })
     }
 
+    @Test func forfeitAwardsOnlyTheMatchScore() {
+        for (mode, count, left, right, loser, expectedLeft, expectedRight) in [
+            (MatchCompletionMode.bestOf, 3, 1, 0, MatchSide.left, 1, 2),
+            (.bestOf, 5, 0, 2, .right, 3, 2),
+            (.bestOf, 1, 0, 0, .right, 1, 0),
+            (.playAll, 4, 0, 3, .right, 3, 1),
+            (.playAll, 5, 1, 1, .left, 1, 4)
+        ] {
+            var before = makeBadmintonState()
+            before.rules.maxSets = count
+            before.rules.matchCompletionMode = mode
+            before.leftSets = left
+            before.rightSets = right
+            before.leftPoints = 8
+            before.rightPoints = 5
+            before.sidesSwapped = true
+            let result = reduce(before, .badmintonMisconduct(side: loser, kind: .disqualify))
+            #expect(result.state.leftSets == expectedLeft && result.state.rightSets == expectedRight)
+            #expect(result.state.leftPoints == 8 && result.state.rightPoints == 5)
+            #expect(result.events.count == 2)
+            #expect(result.events.last == .matchFinished(winner: loser.opposite))
+        }
+    }
+
     @Test func disqualificationFinishesMatchWithOpponentAsWinner() {
         let state = makeBadmintonState()
 

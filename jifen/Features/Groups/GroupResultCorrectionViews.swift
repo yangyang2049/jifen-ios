@@ -247,6 +247,7 @@ struct GroupBilliardsResultCorrectionSheet: View {
                             if let variant, ![.folk, .standard].contains(variant) {
                                 Toggle(billiardsText("early_stop"), isOn: $early)
                                     .font(GroupTypography.body).tint(Theme.primary)
+                                    .trailingSwitchClearance()
                             }
                         }
                     }

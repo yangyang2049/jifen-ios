@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Set başına oyun";
 
 "tennis_set_count_label" = "Setler";
+
+"eight_ball_ball_handicap_detail_back" = "Sonda %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "Başta %1$@ · %2$@ seçer";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · %1$@ seçer";
+
+"douniu_finish_action" = "Erken bitiş";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Kazanan kalır";
+
+"douniu_player_count" = "Oyuncular";
+
+"douniu_players_3" = "3 oyuncu";
+
+"douniu_players_4" = "4 oyuncu";
+
+"douniu_result_early" = "Erken bitirildi";
+
+"douniu_result_win" = "%@ Kazanır";
+
+"douniu_role_attack" = "Hücum";
+
+"douniu_role_bench" = "Yedek";
+
+"douniu_role_defense" = "Savunma";
+
+"douniu_scoring_1_2" = "1/2 puan";
+
+"douniu_scoring_2_3" = "2/3 puan";
+
+"douniu_scoring_label" = "Puanlama";
+
+"douniu_target_capsule" = "Hedef %d";
+
+"douniu_target_label" = "Hedef";
+
+"football_shooting_finish" = "Antrenmanı Bitir";
+
+"football_shooting_made" = "Gol";
+
+"football_shooting_miss" = "Kaçtı";
+
+"football_shooting_mode_free" = "Serbest";
+
+"football_shooting_mode_free_kick" = "Serbest vuruş";
+
+"football_shooting_mode_inside" = "Ceza sahası içi";
+
+"football_shooting_mode_label" = "Eğitim modu";
+
+"football_shooting_mode_outside" = "Ceza sahası dışı";
+
+"football_shooting_mode_penalty" = "Penaltı";
+
+"football_shooting_summary_title" = "Eğitim bitti.";
+
+"game_douniu" = "Basketbol düellosu";
+
+"game_football_shooting_training" = "Şut antrenmanı";

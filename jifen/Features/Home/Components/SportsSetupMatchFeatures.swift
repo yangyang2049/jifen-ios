@@ -71,7 +71,7 @@ struct SportsSetupMatchFeaturesSection: View {
     @AppStorage("voiceAnnouncementLanguage") private var voiceLanguagePref = "auto"
     @State private var showServePopup = false
 
-    private let featureCardSpacing: CGFloat = 8
+    private let featureCardSpacing: CGFloat = Theme.sm
 
     /// "zh-CN"/"en-US" 当前生效值:显式偏好优先,未手动选择时跟随 App 语言。
     private var selectedLanguageCode: String {
@@ -99,7 +99,7 @@ struct SportsSetupMatchFeaturesSection: View {
 
     var body: some View {
         if !features.isEmpty {
-            VStack(spacing: 10) {
+            VStack(spacing: SetupTokens.controlInset) {
                 if features.count == 1 {
                     singleSwitch(features[0])
                 } else {
@@ -120,8 +120,8 @@ struct SportsSetupMatchFeaturesSection: View {
                                         showServePopup.toggle()
                                     } label: {
                                         Image(systemName: "chevron.down")
-                                            .font(.system(size: 10, weight: .semibold))
-                                            .frame(width: 24, height: 28)
+                                            .font(SetupTokens.microBadge)
+                                            .frame(width: SetupDialogHeaderMetrics.iconSize, height: SetupTokens.badge)
                                     }
                                     .accessibilityLabel(NSLocalizedString("voice_announcement_language", value: "Announcement language", comment: ""))
                                     .accessibilityIdentifier("setup_voice_options")
@@ -134,22 +134,18 @@ struct SportsSetupMatchFeaturesSection: View {
                                 VStack(spacing: 0) {
                                     if gameType == .pingpong {
                                         Toggle(NSLocalizedString("voice_announce_server", comment: ""), isOn: $announceServer)
-                                            .font(.system(size: 15))
-                                            .foregroundStyle(Theme.textPrimary)
+                                            .setupFieldLabel()
                                             .tint(Theme.primary)
                                             .padding(Theme.padding)
                                             .accessibilityIdentifier("setup_announce_server_toggle")
                                         Rectangle()
                                             .fill(Theme.divider)
-                                            .frame(height: 1)
+                                            .frame(height: SetupTokens.dividerHeight)
                                     }
                                     if showsLanguagePicker {
-                                        Text(NSLocalizedString("voice_announcement_language", value: "Announcement language", comment: ""))
-                                            .font(.system(size: 12))
-                                            .foregroundStyle(Theme.textSecondary)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                        VoiceOptionsHeader(languageCode: selectedLanguageCode, color: Theme.textSecondary)
                                             .padding(.horizontal, Theme.padding)
-                                            .padding(.top, 10)
+                                            .padding(.top, SetupTokens.controlInset)
                                         voiceLanguageRow(
                                             code: "zh-CN",
                                             key: "voice_language_zh_cn",
@@ -162,22 +158,19 @@ struct SportsSetupMatchFeaturesSection: View {
                                             fallback: "English(英文)",
                                             identifier: "setup_voice_language_en"
                                         )
-                                        if gameType == .pingpong {
-                                            Text(selectedLanguageCode == "zh-CN"
-                                             ? NSLocalizedString("voice_call_note_zh", value: "国内比赛口径:比分播「3比2」,平分播「3平」。", comment: "")
-                                             : NSLocalizedString("voice_call_note_en", value: "ITTF-style calls: 0 as love, 0–0 as Love all, names in pinyin.", comment: ""))
-                                            .font(.system(size: 11))
-                                            .foregroundStyle(Theme.textSecondary)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                            .padding(10)
-                                            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
-                                            .padding(.horizontal, Theme.padding)
-                                            .padding(.top, 10)
-                                            .padding(.bottom, 14)
+                                        if let key = VoiceCallNoteFamily(gameType: gameType)?.noteKey(languageCode: selectedLanguageCode) {
+                                            Text(NSLocalizedString(key, comment: "Sport-specific scoring call examples"))
+                                                .font(SetupTokens.smallNote)
+                                                .foregroundStyle(Theme.textSecondary)
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                                .padding(.horizontal, Theme.padding)
+                                                .padding(.vertical, Theme.sm)
+                                                .background(SetupTokens.subtleFill)
+                                                .padding(.top, Theme.sm)
                                         }
                                     }
                                 }
-                                .frame(width: 248)
+                                .frame(width: SetupTokens.popoverWidth)
                                 .presentationCompactAdaptation(.popover)
                             }
                         }
@@ -203,17 +196,17 @@ struct SportsSetupMatchFeaturesSection: View {
         } label: {
             HStack {
                 Text(NSLocalizedString(key, value: fallback, comment: ""))
-                    .font(.system(size: 15))
+                    .font(SetupTokens.row)
                     .foregroundStyle(Theme.textPrimary)
                 Spacer()
                 if selectedLanguageCode == code {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(SetupTokens.detailEmphasis)
                         .foregroundStyle(Theme.accentForeground)
                 }
             }
             .padding(.horizontal, Theme.padding)
-            .padding(.vertical, 11)
+            .padding(.vertical, SetupTokens.badgeInset)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -246,10 +239,10 @@ struct SportsSetupMatchFeaturesSection: View {
     private func settingsToggleRow(_ key: String, fallback: String, value: Binding<Bool>) -> some View {
         Toggle(isOn: value) {
             Text(NSLocalizedString(key, value: fallback, comment: ""))
-                .font(.system(size: 14))
-                .foregroundStyle(Theme.textPrimary)
+                .setupFieldLabel()
         }
         .tint(Theme.primary)
+        .trailingSwitchClearance()
         .accessibilityIdentifier("setup_feature_\(key)")
     }
 
@@ -273,7 +266,7 @@ struct SportsSetupMatchFeaturesSection: View {
 }
 
 enum SportsSetupFeatureCardLayout {
-    static let minimumCardHeight: CGFloat = 74
+    static let minimumCardHeight: CGFloat = SetupTokens.featureHeight
 
     static func cardWidth(
         availableWidth: CGFloat,
@@ -336,26 +329,27 @@ struct SportsSetupFeatureCard: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 6) {
+            VStack(spacing: SetupTokens.small) {
                 Image(systemName: feature.iconSystemName)
-                    .font(.system(size: feature == .voiceAnnouncement ? 24 : 22))
-                    .frame(width: 32, height: 28)
+                    .font(feature == .voiceAnnouncement ? SetupTokens.voiceIcon : SetupTokens.featureIcon)
+                    .frame(width: SetupTokens.accessory, height: SetupTokens.badge)
                 Text(NSLocalizedString(feature.labelKey, value: feature.fallbackLabel, comment: ""))
-                    .font(.system(size: 12, weight: isOn ? .medium : .regular))
+                    .font(isOn ? SetupTokens.captionSelected : SetupTokens.caption)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 2)
+                    .padding(.horizontal, SetupTokens.tight)
             }
             .foregroundStyle(contentColor)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
+            .padding(.vertical, SetupTokens.controlInset)
             .frame(minHeight: SportsSetupFeatureCardLayout.minimumCardHeight, maxHeight: .infinity, alignment: .top)
-            .background(containerColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(Rectangle())
+            .background(containerColor, in: RoundedRectangle(cornerRadius: SetupTokens.featureRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(borderColor, lineWidth: isOn ? 1.5 : 1)
+                RoundedRectangle(cornerRadius: SetupTokens.featureRadius, style: .continuous)
+                    .strokeBorder(borderColor, lineWidth: isOn ? SetupTokens.activeBorder : SetupTokens.border)
             )
-            .opacity(isEnabled ? 1 : 0.55)
+            .opacity(isEnabled ? 1 : SetupTokens.dimmed)
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
@@ -369,10 +363,10 @@ struct SportsSetupFeatureCard: View {
     }
 
     private var containerColor: Color {
-        isOn ? Theme.primary.opacity(0.12) : Theme.dialogControlBackground
+        isOn ? SetupTokens.featureFill : Theme.dialogControlBackground
     }
 
     private var borderColor: Color {
-        isOn ? Theme.primary : Theme.textSecondary.opacity(0.24)
+        isOn ? Theme.primary : SetupTokens.featureBorder
     }
 }

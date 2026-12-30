@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import LinkCore
 import Observation
 
 nonisolated enum CommonDataSyncPhase: String, Codable, Sendable {
@@ -17,13 +18,46 @@ nonisolated struct CommonDataLimits: Codable, Equatable, Sendable {
     var PLACE: Int = 50
 }
 
-nonisolated private struct CloudNameRecord: Codable, Hashable, Sendable {
+nonisolated struct CloudNameRecord: Codable, Hashable, Sendable {
     var type: String
     var name: String
     var useCount: Int
     var lastUsed: Int64
     var createTime: Int64
     var updatedAt: Int64
+    var players: [TeamPlayer]?
+    var playersUpdatedAt: Int64?
+
+    mutating func captureRoster(_ team: SavedTeamEntry?, owner: String, deletedAt: Int64? = nil) {
+        guard type == "TEAM", let team, team.playersOwnerId == owner else {
+            players = nil
+            playersUpdatedAt = nil
+            return
+        }
+        if team.playersUpdatedAt > 0 {
+            players = team.players
+            playersUpdatedAt = team.playersUpdatedAt
+        } else if let deletedAt {
+            // Deleting and re-adding before the next push cancels the name
+            // tombstone, but still needs to clear the old roster on the server.
+            players = []
+            playersUpdatedAt = deletedAt
+        } else if players?.isEmpty != true {
+            players = nil
+            playersUpdatedAt = nil
+        }
+        updatedAt = max(updatedAt, playersUpdatedAt ?? 0)
+    }
+
+    func resolvedRoster(previous: SavedTeamEntry?) -> ResolvedRoster {
+        TeamRosterRules.resolveRoster(
+            incomingPlayers: players,
+            incomingPlayersUpdatedAt: playersUpdatedAt,
+            recordUpdatedAt: updatedAt,
+            previousPlayers: previous?.players,
+            previousPlayersUpdatedAt: previous?.playersUpdatedAt
+        )
+    }
 }
 
 nonisolated private struct CloudPlaceRecord: Codable, Hashable, Sendable {
@@ -119,6 +153,7 @@ final class CommonDataCloudSyncManager {
     private(set) var limits = CommonDataLimits()
     private(set) var lastTrimmedTotal = 0
 
+    let commonNames: CommonNamesManager
     private let client: APIClient
     private let defaults: UserDefaults
     private let storageKey = "jifen-v3.commonDataCloudState"
@@ -137,6 +172,7 @@ final class CommonDataCloudSyncManager {
     private let retryDelays: [UInt64] = [15, 60, 300]
 
     init(client: APIClient = .shared, defaults: UserDefaults = .standard) {
+        commonNames = defaults === UserDefaults.standard ? .shared : CommonNamesManager(userDefaults: defaults)
         self.client = client
         self.defaults = defaults
         if let data = defaults.data(forKey: storageKey),
@@ -159,22 +195,35 @@ final class CommonDataCloudSyncManager {
         accountLinkPause = nil
         activeUserId = userId
         activeAuthRevision = nil
+        // Change scope before the first suspension so a new account can
+        // never briefly edit or capture the previous account's lineup.
+        let switching = userId != nil && state.ownerUserId != nil && state.ownerUserId != userId
+        if switching, let userId {
+            replaceLocalDataForAccount(userId, restoringPending: true)
+        } else {
+            applyingRemote = true
+            commonNames.selectRosterOwner(userId, adoptGuest: state.ownerUserId == nil)
+            applyingRemote = false
+        }
         guard let userId else {
             phase = .signedOut
-            return
-        }
-        let generation = sessionRevision
-        let authRevision = await client.authSessionRevision()
-        guard sessionRevision == generation, activeUserId == userId else { return }
-        activeAuthRevision = authRevision
-        if let owner = state.ownerUserId, owner != userId {
-            replaceLocalDataForAccount(userId)
-            await pullAndReplace(for: userId)
             return
         }
         if state.ownerUserId == nil {
             state.ownerUserId = userId
             persist()
+        }
+        let generation = sessionRevision
+        let authRevision = await client.authSessionRevision()
+        guard sessionRevision == generation, activeUserId == userId else { return }
+        activeAuthRevision = authRevision
+        if switching {
+            if commonNames.getNames(type: .team).isEmpty && state.deletedNames.isEmpty {
+                await pullAndReplace(for: userId)
+            } else {
+                await syncNow(reason: "resume_rosters", force: true)
+            }
+            return
         }
         try? await Task.sleep(for: .seconds(1))
         guard !Task.isCancelled, sessionRevision == generation, activeUserId == userId, accountLinkPause == nil else { return }
@@ -214,8 +263,11 @@ final class CommonDataCloudSyncManager {
             if lastTrimmedTotal > 0 {
                 // Only the still-current source session may restore its checkpoint.
                 applyingRemote = true
-                CommonNamesManager.shared.replaceNamesFromCloud(original.names.filter { $0.type == "TEAM" }.map(\.name), type: .team)
-                CommonNamesManager.shared.replaceNamesFromCloud(original.names.filter { $0.type == "PLAYER" }.map(\.name), type: .player)
+                commonNames.replaceNamesFromCloud(
+                    original.names.filter { $0.type == "TEAM" }.map(\.name), type: .team,
+                    rosters: resolvedRosters(original.names, previous: [])
+                )
+                commonNames.replaceNamesFromCloud(original.names.filter { $0.type == "PLAYER" }.map(\.name), type: .player)
                 CommonPlacesManager.shared.replacePlacesFromCloud(original.places.map(\.name))
                 applyingRemote = false
                 state = original
@@ -295,7 +347,7 @@ final class CommonDataCloudSyncManager {
                 state.names[index].useCount += 1
             }
             state.names[index].lastUsed = nowMillis
-            state.names[index].updatedAt = nowMillis
+            state.names[index].updatedAt = max(nowMillis, state.names[index].playersUpdatedAt ?? 0)
             persist()
             schedule(reason: "name_used")
         }
@@ -445,28 +497,50 @@ final class CommonDataCloudSyncManager {
 
     /// Account-scoped common data must never remain visible after switching
     /// users, including while the new account's first pull is offline.
-    private func replaceLocalDataForAccount(_ userId: String) {
+    private func replaceLocalDataForAccount(_ userId: String, restoringPending: Bool = false) {
+        let key = "jifen-v3.pendingTeamDeletes."
+        if restoringPending, let outgoing = state.ownerUserId,
+           let data = try? JSONEncoder().encode(state.deletedNames.filter { $0.type == "TEAM" }) {
+            defaults.set(data, forKey: key + outgoing)
+        }
         applyingRemote = true
-        CommonNamesManager.shared.replaceNamesFromCloud([], type: .team)
-        CommonNamesManager.shared.replaceNamesFromCloud([], type: .player)
+        commonNames.replaceTeamsForAccount(userId, restoringPending: restoringPending)
+        commonNames.replaceNamesFromCloud([], type: .player)
         CommonPlacesManager.shared.replacePlacesFromCloud([])
         applyingRemote = false
         state = PersistedCommonDataState(ownerUserId: userId)
+        if restoringPending, let data = defaults.data(forKey: key + userId),
+           let deleted = try? JSONDecoder().decode([DeletedCloudName].self, from: data) {
+            state.deletedNames = deleted
+        }
         limits = state.limits
         lastSyncAt = nil
         lastTrimmedTotal = 0
         retryIndex = 0
         lastError = nil
         persist()
+        defaults.removeObject(forKey: key + userId)
     }
 
     private func apply(_ snapshot: CommonDataSnapshot, ownerUserId: String) {
         applyingRemote = true
-        let names = CommonNamesManager.shared
+        let rosters = resolvedRosters(snapshot.names, previous: commonNames.teamEntries())
         for type in [NameType.team, .player] {
             let serverNames = snapshot.names.filter { $0.type == cloudType(type) }.map(\.name)
-            names.replaceNamesFromCloud(retainingLocalOrder(names.getNames(type: type), server: serverNames), type: type)
+            commonNames.replaceNamesFromCloud(
+                retainingLocalOrder(commonNames.getNames(type: type), server: serverNames),
+                type: type, rosters: type == .team ? rosters : [:]
+            )
         }
+        // A tied, nonempty response does not acknowledge a pending clear.
+        // Compare the actual payload as well as its independent timestamp.
+        var acknowledged: [String: Int64] = [:]
+        for record in snapshot.names where record.type == "TEAM" {
+            let key = normalized(record.name)
+            let remote = record.resolvedRoster(previous: nil)
+            if remote == rosters[key] { acknowledged[key] = remote.playersUpdatedAt }
+        }
+        commonNames.acknowledgeRosters(acknowledged)
         let places = CommonPlacesManager.shared
         places.replacePlacesFromCloud(retainingLocalOrder(places.getAllPlaces().map(\.name), server: snapshot.places.map(\.name)))
         applyingRemote = false
@@ -486,6 +560,16 @@ final class CommonDataCloudSyncManager {
         persist()
     }
 
+    private func resolvedRosters(_ records: [CloudNameRecord], previous: [SavedTeamEntry]) -> [String: ResolvedRoster] {
+        let local = Dictionary(previous.map { (normalized($0.name), $0) }, uniquingKeysWith: { first, _ in first })
+        var result: [String: ResolvedRoster] = [:]
+        for record in records where record.type == "TEAM" {
+            let key = normalized(record.name)
+            result[key] = record.resolvedRoster(previous: local[key])
+        }
+        return result
+    }
+
     private func retainingLocalOrder(_ local: [String], server: [String]) -> [String] {
         var namesByKey = Dictionary(server.map { (normalized($0), $0) }, uniquingKeysWith: { first, _ in first })
         let retained = local.compactMap { namesByKey.removeValue(forKey: normalized($0)) }
@@ -494,26 +578,32 @@ final class CommonDataCloudSyncManager {
 
     private func captureLocalChanges() {
         let now = nowMillis
-        let localNames: [(String, String)] =
-            CommonNamesManager.shared.getNames(type: .team).map { ("TEAM", $0) } +
-            CommonNamesManager.shared.getNames(type: .player).map { ("PLAYER", $0) }
+        guard let owner = activeUserId, commonNames.rosterOwnerID == owner else { return }
+        let localNames: [(String, String, SavedTeamEntry?)] =
+            commonNames.teamEntries().map { ("TEAM", $0.name, $0) } +
+            commonNames.getNames(type: .player).map { ("PLAYER", $0, nil) }
         let localNameKeys = Set(localNames.map { "\($0.0)::\(normalized($0.1))" })
         let oldNames = state.names
-        for (type, name) in localNames {
+        for (type, name, team) in localNames {
             let key = "\(type)::\(normalized(name))"
-            if let index = state.names.firstIndex(where: { "\($0.type)::\(normalized($0.name))" == key }) {
+            let index: Int
+            if let existing = state.names.firstIndex(where: { "\($0.type)::\(normalized($0.name))" == key }) {
+                index = existing
                 if state.names[index].name != name {
                     state.names[index].name = name
                     state.names[index].updatedAt = now
                 }
             } else {
+                index = state.names.count
                 state.names.append(.init(type: type, name: name, useCount: 0, lastUsed: 0, createTime: now, updatedAt: now))
             }
+            let deletion = state.deletedNames.first { $0.type == type && normalized($0.name) == normalized(name) }
+            state.names[index].captureRoster(team, owner: owner, deletedAt: deletion?.deletedAt)
             state.deletedNames.removeAll { $0.type == type && normalized($0.name) == normalized(name) }
         }
         for old in oldNames where !localNameKeys.contains("\(old.type)::\(normalized(old.name))") {
             if !state.deletedNames.contains(where: { $0.type == old.type && normalized($0.name) == normalized(old.name) }) {
-                state.deletedNames.append(.init(type: old.type, name: old.name, deletedAt: now))
+                state.deletedNames.append(.init(type: old.type, name: old.name, deletedAt: max(now, old.playersUpdatedAt ?? 0)))
             }
         }
         state.names.removeAll { !localNameKeys.contains("\($0.type)::\(normalized($0.name))") }

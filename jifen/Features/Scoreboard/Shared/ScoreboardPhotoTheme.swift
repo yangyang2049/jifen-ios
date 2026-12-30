@@ -248,11 +248,11 @@ struct ScoreboardPhotoTitleField: View {
     var body: some View {
         TextField("", text: $title, prompt: Text("match_title_placeholder").foregroundStyle(.black.opacity(0.55)))
             .foregroundStyle(.black)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, Theme.spacing)
             .frame(height: 44)
             .background(.white.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
             .frame(maxWidth: 360)
-            .padding(.horizontal, 64)
+            .padding(.horizontal, Theme.Inset.photo)
             .accessibilityIdentifier("scoreboard_match_title_input")
             .onChange(of: title) { _, value in title = ScoreboardMatchTitlePolicy.limitInput(value) }
     }
@@ -300,14 +300,18 @@ struct ScoreboardPhotoScene: View {
     var title: String? = nil
     let backdrop: ScoreboardBackdrop
     var servingLeft: Bool? = nil
-    var servingColor: Color = Color(hex: "30D158")
+    var servingColor: Color = Theme.Chrome.serving
     /// 乒乓球双打接发人所在侧（nil = 不显示）；照片主题同样叠在中线侧上角。
     var receiverLeft: Bool? = nil
-    var receiverColor: Color = Color(hex: "30D158")
+    var receiverColor: Color = Theme.Chrome.serving
     var indicatorStyle: String = "arrow"
     var gameType: String = "pingpong"
     var clock: ScoreboardDisplayClock? = nil
+    var externalDisplay = false
+    var externalClockOnTop = false
+    var projectionGoals: [[[String]]] = []
     var clockControls: AnyView? = nil
+    var reservesGoalSpace = false
     var onTap: ((Bool) -> Void)? = nil
     var onSubtract: ((Bool) -> Void)? = nil
     var onUndo: (() -> Void)? = nil
@@ -319,6 +323,7 @@ struct ScoreboardPhotoScene: View {
             let size = proxy.size
             let portrait = size.height > size.width
             let hasTitle = !(title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let clockInset = externalClockOnTop ? min(size.width, size.height) * DisplayFootballMetrics.topInsetFraction : 0
             let top = size.height * (hasTitle ? 0.18 : 0.10)
             let bottom = size.height * (hasTitle ? 0.06 : 0.10)
             let gap = portrait ? size.height * 0.105 : size.width * 0.12
@@ -326,12 +331,13 @@ struct ScoreboardPhotoScene: View {
                 ScoreboardPhotoBackground(backdrop: backdrop, gameType: gameType)
                 VStack(spacing: 0) {
                     if let clockControls {
-                        clockControls.fixedSize(horizontal: false, vertical: true).padding(.bottom, 6)
+                        clockControls.fixedSize(horizontal: false, vertical: true).padding(.bottom, Theme.Inset.small)
                     }
                     if hasTitle {
                         Text(title ?? "").font(.system(size: min(48, max(18, size.width * (portrait ? 0.055 : 0.032))), weight: .bold))
                             .lineLimit(2).minimumScaleFactor(0.5).multilineTextAlignment(.center)
                             .frame(width: size.width * 0.84, height: top)
+                            .padding(.top, clockInset)
                     } else {
                         Spacer().frame(height: top)
                     }
@@ -359,7 +365,9 @@ struct ScoreboardPhotoScene: View {
     }
 
     private func center(portrait: Bool, gap: CGFloat, size: CGSize) -> some View {
-        let indicatorSize = min(max(30, min(size.width, size.height) * 0.11), min(72, gap * 0.38))
+        let indicatorSize = externalDisplay ? DisplayServeIndicatorSizing.size(in: size)
+            : min(max(30, min(size.width, size.height) * 0.11), min(72, gap * 0.38))
+        let indicatorOffset = externalDisplay ? max(0, (gap - indicatorSize) / 2) : gap * 0.29
         return ZStack {
             if let clock {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -368,11 +376,11 @@ struct ScoreboardPhotoScene: View {
                         .font(.system(size: 18, weight: .semibold, design: .monospaced)).minimumScaleFactor(0.5).lineLimit(1)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: portrait ? .leading : .top)
             }
-            if let servingLeft, ScoreboardPhotoProjects.showsServer(gameType) {
+            if let servingLeft, ScoreboardPhotoProjects.showsServer(gameType) || (externalDisplay && gameType == "shuttlecock") {
                 ScoreboardServeSymbol(direction: portrait ? (servingLeft ? .top : .bottom) : (servingLeft ? .left : .right),
                     size: indicatorSize, color: servingColor, styleCode: indicatorStyle, gameType: gameType)
-                    .offset(x: portrait ? gap * 0.28 : (servingLeft ? -1 : 1) * gap * 0.29,
-                            y: portrait ? (servingLeft ? -1 : 1) * gap * 0.29 : 0)
+                    .offset(x: portrait ? gap * 0.28 : (servingLeft ? -1 : 1) * indicatorOffset,
+                            y: portrait ? (servingLeft ? -1 : 1) * indicatorOffset : 0)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -382,7 +390,9 @@ struct ScoreboardPhotoScene: View {
             let size = proxy.size
             let nameHeight = size.height * 0.18
             let showsSets = ScoreboardPhotoProjects.showsSets(gameType)
-            let scoreHeight = showsSets ? size.height * 0.60 : size.height - nameHeight
+            let goalHeight: CGFloat = reservesGoalSpace ? min(94, size.height * 0.34)
+                : projectionGoals.isEmpty ? 0 : size.height * 0.18
+            let scoreHeight = showsSets ? size.height * 0.60 : size.height - nameHeight - goalHeight
             let dividerHeight = min(1, size.height * 0.01)
             let setsHeight = max(0, size.height - nameHeight - scoreHeight - dividerHeight)
             let nameFontSize = min(min(52, max(18, size.width * 0.085)), nameHeight * 0.72)
@@ -403,20 +413,29 @@ struct ScoreboardPhotoScene: View {
                     .foregroundStyle(team.scoreColor)
                     .lineLimit(1).minimumScaleFactor(0.1).frame(height: scoreHeight).frame(maxWidth: .infinity).clipped()
                     .overlay(alignment: isLeft ? .topTrailing : .topLeading) {
-                        if let kind = team.badgeKind { photoKeyPointBadge(kind: kind, maxWidth: size.width * 0.35).padding(4) }
+                        if let kind = team.badgeKind { photoKeyPointBadge(kind: kind, maxWidth: size.width * 0.35).padding(Theme.xs) }
                     }
                     .contentShape(Rectangle()).modifier(ScoreboardPhotoTapSurface(active: touchGuard) { onTap?(isLeft) })
+                if goalHeight > 0 {
+                    Color.clear.frame(height: goalHeight)
+                        .overlay(alignment: .top) {
+                            if projectionGoals.count == 2 {
+                                FootballProjectionGoals(rows: projectionGoals[isLeft ? 0 : 1],
+                                    space: goalHeight, unit: size.height)
+                            }
+                        }
+                }
                 if showsSets {
                     Divider().frame(height: dividerHeight).overlay(.white.opacity(0.24))
                     Text(team.sets).font(.system(size: min(104, setsHeight * 0.82), weight: .bold))
                         .foregroundStyle(team.setsColor)
                         .lineLimit(1).minimumScaleFactor(0.1)
                         .frame(height: setsHeight).frame(maxWidth: .infinity)
-                        .overlay { TableTennisAdministrativeCards(status: team.markers, alignment: isLeft ? .trailing : .leading, scale: 0.85).padding(.horizontal, 6) }
+                        .overlay { TableTennisAdministrativeCards(status: team.markers, alignment: isLeft ? .leading : .trailing, scale: 0.85).frame(width: 20).frame(maxWidth: .infinity, alignment: isLeft ? .leading : .trailing).padding(.horizontal, Theme.Inset.small) }
                         .clipped()
                 }
             }
-            .padding(.horizontal, 10).frame(width: size.width, height: size.height)
+            .padding(.horizontal, Theme.Inset.control).frame(width: size.width, height: size.height)
             .background(team.color.opacity(backdrop.resolvedPanelOpacity), in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.2), lineWidth: 1))
             .contentShape(Rectangle()).modifier(ScoreboardPhotoTapSurface(active: !touchGuard) { onTap?(isLeft) })
@@ -440,9 +459,9 @@ struct ScoreboardPhotoScene: View {
     private func photoKeyPointBadge(kind: String, maxWidth: CGFloat) -> some View {
         let label = ScoreboardKeyPointBadgePresentation.label(kind: kind, gameType: gameType)
         let naturalWidth = (label as NSString).size(withAttributes: [.font: UIFont.boldSystemFont(ofSize: 11)]).width + 12
-        return Text(label).font(.system(size: 11, weight: .bold)).foregroundStyle(Color(hex: "111111"))
+        return Text(label).font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.Chrome.photoLabel)
             .lineLimit(1).minimumScaleFactor(0.3)
-            .padding(.horizontal, 6).padding(.vertical, 2)
+            .padding(.horizontal, Theme.Inset.small).padding(.vertical, Theme.Inset.tight)
             .frame(width: min(maxWidth, naturalWidth), height: 18)
             .background(ScoreboardKeyPointBadgePresentation.background(kind: kind, gameType: gameType),
                 in: RoundedRectangle(cornerRadius: 4))
@@ -481,7 +500,7 @@ enum ScoreboardPhotoProjection {
             color: Color(hex: style?.panelColor(slot: slot) ?? (visualIndex == 0 ? state.appearance.leftPanelHex : state.appearance.rightPanelHex)),
             nameColor: Color(hex: style?.renderColor(nameKey, slot: slot) ?? "FFFFFF"),
             scoreColor: Color(hex: style?.renderColor("mainScore", slot: slot) ?? "FFFFFF"),
-            setsColor: Color(hex: style?.renderColor(setsKey, slot: slot) ?? "FFFFFF"),
+            setsColor: Color(hex: style?.renderColor(setsKey, slot: slot) ?? "FFFFFF").opacity(DisplayScoreInk.secondaryOpacity),
             markers: .init(timeoutUsed: boolValue(state.sportState?["\(prefix)TimeoutUsed"]) ?? false,
                 hasYellowCard: boolValue(state.sportState?["\(prefix)Yellow"]) ?? false, redCardCount: state.sportInt("\(prefix)RedCount") ?? 0),
             badgeKind: badge)
@@ -489,15 +508,8 @@ enum ScoreboardPhotoProjection {
 
     static func servingLeft(_ state: ScoreboardDisplayState) -> Bool? {
         guard state.appearance.style?.serverIndicatorHidden != true, state.result?.ended != true else { return nil }
-        if let side = state.sportString("servingSide") { return side == "left" }
-        let server = state.sportString("servingTeam")
-            ?? state.players?.first(where: { $0.isServer == true })?.teamID
-        guard let server else { return nil }
-        let logical0: Bool
-        if ["team_0", "0", "team0"].contains(server) { logical0 = true }
-        else if ["team_1", "1", "team1"].contains(server) { logical0 = false }
-        else { return nil }
-        return logical0 != (state.sportString("team0ScreenSide") == "right")
+        if ScoreboardPhotoProjects.isDoubles(state.gameType) { return state.projectedDoublesServer?.left }
+        return state.projectedServingSide.map { $0 == "left" }
     }
 
     /// 照片主题里接发人所在侧；仅乒乓球双打且满足发球/接发开关与未完赛条件时返回。

@@ -10,6 +10,8 @@ struct RemoteDisplayView: View {
 
     /// 左上联动入口与左下返回共用一个 3 秒可见状态。
     @State private var controlsVisible = false
+    @State private var rosterBottom: CGFloat = 0
+    @State private var ballRowInset: CGFloat = 0
     @State private var controlsHideRevision = 0
     @State private var showExitConfirmation = false
     @State private var toastMessage: String?
@@ -46,6 +48,8 @@ struct RemoteDisplayView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: controlsVisible)
+        .onPreferenceChange(SnookerRosterBottomKey.self) { rosterBottom = $0 }
+        .onPreferenceChange(PoolBallRowInsetKey.self) { ballRowInset = $0 }
         .onAppear { autoShowControlsOnFirstLive() }
         .onChange(of: session.mode) { _, _ in
             autoShowControlsOnFirstLive()
@@ -337,7 +341,7 @@ struct RemoteDisplayView: View {
                 Spacer()
             }
             .padding(.leading, 20 + displaySafeInsets.left)
-            .padding(.top, 20)
+            .padding(.top, max(20, rosterBottom + 6))
             Spacer()
         }
     }
@@ -446,7 +450,7 @@ struct RemoteDisplayView: View {
                 Spacer()
             }
             .padding(.leading, 20)
-            .padding(.bottom, 20)
+            .padding(.bottom, max(20, ballRowInset))
         }
         .animation(.easeInOut(duration: 0.2), value: shouldShowBackButton)
     }

@@ -68,11 +68,11 @@ struct BilliardsPopupBackdrop<Content: View, Actions: View>: View {
                 }
                 .fixedSize(horizontal: false, vertical: scrollable ? false : true)
                 .padding(.vertical, inset)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.padding)
                 .frame(maxWidth: maxWidth)
                 .background(surfaceColor)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.padding)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -85,7 +85,7 @@ struct BilliardsPopupButton: View {
     var primary: Bool = false
     var enabled: Bool = true
     var showsSwap: Bool = false
-    var primaryBackground: Color = Color(hex: "30CE5C")
+    var primaryBackground: Color = Theme.Billiards.selected
     var secondaryBackground: Color = Theme.scoreboardDialogControl
     var id: String = ""
     let action: () -> Void
@@ -244,7 +244,7 @@ struct BilliardsEditNamesPopup: View {
                         .submitLabel(.done)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, Theme.spacing)
                         .frame(height: 42)
                         .background(Theme.scoreboardDialogControl)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -296,7 +296,7 @@ struct BilliardsCastOverlay: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("cast_close")
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.padding)
                 CastConnectionView()
             }
         }

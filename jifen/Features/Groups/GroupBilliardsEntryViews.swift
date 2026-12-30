@@ -580,6 +580,7 @@ struct GroupBilliardsEntryView: View {
                 if ![.folk, .standard].contains(backendVariant) {
                     Toggle(billiardsText("early_stop"), isOn: $early)
                         .font(GroupTypography.body).tint(Theme.primary)
+                        .trailingSwitchClearance()
                         .accessibilityIdentifier("billiards_early_stop")
                 }
                 HStack(spacing: Theme.sm) {
@@ -977,7 +978,7 @@ struct BilliardsRuleDetailFields: View {
         numberRow(billiardsText("big_gold"), number(\.bigGold))
         numberRow(billiardsText("small_gold"), number(\.smallGold))
         if rules.family != .tournament {
-            Toggle(billiardsText("all_pay"), isOn: flag(\.smallGoldAllPay)).font(GroupTypography.body).tint(Theme.primary)
+            Toggle(billiardsText("all_pay"), isOn: flag(\.smallGoldAllPay)).font(GroupTypography.body).tint(Theme.primary).trailingSwitchClearance()
         }
         if rules.family == .folk {
             numberRow(billiardsText("golden"), number(\.goldenNine))
@@ -998,7 +999,7 @@ struct BilliardsRuleDetailFields: View {
             }
         } else {
             NineBallFolkBreakPicker(selection: $rules.config.effectiveFolkBreakRule).font(GroupTypography.body).tint(Theme.primary)
-            Toggle(billiardsText("handoff"), isOn: flag(\.handoffEnabled)).font(GroupTypography.body).tint(Theme.primary)
+            Toggle(billiardsText("handoff"), isOn: flag(\.handoffEnabled)).font(GroupTypography.body).tint(Theme.primary).trailingSwitchClearance()
         }
         if inlineOpening && rules.playerCount > 1 {
             HStack(spacing: Theme.sm) {

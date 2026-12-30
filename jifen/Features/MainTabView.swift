@@ -87,6 +87,12 @@ struct MainTabView: View {
         .fullScreenCover(isPresented: $showGlobalScoringRoom) {
             CoScoringRoomHomeView()
         }
+        .onChange(of: CountdownReminderRoute.shared.requested, initial: true) { _, requested in
+            guard requested else { return }
+            CountdownReminderRoute.shared.requested = false
+            selectedTab = 3
+            CountdownReminderRoute.shared.openTimer = true
+        }
         .onReceive(NotificationCenter.default.publisher(for: .coScoringOpenRoomRequested)) { _ in
             showGlobalScoringRoom = true
         }
@@ -123,15 +129,17 @@ struct MainTabView: View {
         .onChange(of: GroupPushManager.shared.destination) { _, value in if value != nil { openHomeDestination() } }
         .onChange(of: groupReminders.destination) { _, value in if value != nil { openHomeDestination() } }
         .onOpenURL { url in
+            RankCardLaunch.shared.cancel()
             if !ProductionWechatAuthProvider.shared.handle(url: url) { receiveGroupInvitation(url) }
         }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+            RankCardLaunch.shared.cancel()
             if !ProductionWechatAuthProvider.shared.handle(activity: activity),
                let url = activity.webpageURL { receiveGroupInvitation(url) }
         }
         .onAppear {
             configureTabBarPresentation()
-            if let url = initialInvitationURL { receiveGroupInvitation(url) }
+            if let url = initialInvitationURL { RankCardLaunch.shared.cancel(); receiveGroupInvitation(url) }
             #if DEBUG
             if !hasOpenedBindingPreview && ProcessInfo.processInfo.arguments.contains("-PreviewWechatBindingPrompt") {
                 hasOpenedBindingPreview = true
@@ -140,6 +148,7 @@ struct MainTabView: View {
             #endif
         }
         .onChange(of: selectedTab) { oldValue, newValue in
+            if newValue != 0 { RankCardLaunch.shared.cancel() }
             configureTabBarPresentation()
         }
     }
@@ -216,7 +225,7 @@ struct MainTabView: View {
                     groupInvitation: $groupInvitation,
                     showAppShareInvite: $showAppShareInvite,
                     weekendMembershipPresented: $weekendMembershipPresented,
-                    allowsWeekendMembershipPresentation: allowsWeekendMembershipPresentation
+                    allowsWeekendMembershipPresentation: allowsWeekendMembershipPresentation && !showGlobalScoringRoom
                 )
             }
             tabItem(tag: 1, titleKey: "tab_records", systemImage: "list.bullet.clipboard.fill", screen: .recordsTab) {

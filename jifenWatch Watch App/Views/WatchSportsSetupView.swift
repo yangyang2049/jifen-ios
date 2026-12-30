@@ -402,7 +402,7 @@ struct WatchSportsSetupView: View {
                 .frame(height: 32)
                 .padding(.horizontal, 12)
                 .background(WatchTheme.listItemBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: SetupChipMetrics.cornerRadius, style: .continuous))
             }
             .buttonStyle(.plain)
 
@@ -415,12 +415,18 @@ struct WatchSportsSetupView: View {
     }
 
     private var namesSectionTitle: String {
-        if draft.sport.isFootball {
+        if draft.sport.usesTeamNames {
             return NSLocalizedString("watch_setup_teams", value: "队伍", comment: "")
         }
         return draft.sport == .archery
             ? NSLocalizedString("watch_setup_archers", value: "射手", comment: "")
             : NSLocalizedString("watch_setup_players", value: "选手", comment: "")
+    }
+
+    private var commonNamePickerTitle: String {
+        draft.sport.usesTeamNames
+            ? NSLocalizedString("watch_common_names_teams", value: "队伍", comment: "")
+            : NSLocalizedString("watch_common_names_select_player", value: "选择选手", comment: "")
     }
 
     private var visibleNameCount: Int {
@@ -465,11 +471,7 @@ struct WatchSportsSetupView: View {
                     .frame(width: 34, height: 34)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(NSLocalizedString(
-                draft.sport.isFootball ? "watch_common_names_teams" : "watch_common_names_select_player",
-                value: draft.sport.isFootball ? "队伍" : "选择选手",
-                comment: ""
-            ))
+            .accessibilityLabel(commonNamePickerTitle)
         }
         .padding(.trailing, 4)
         .frame(maxWidth: .infinity)
@@ -680,7 +682,7 @@ struct WatchSportsSetupView: View {
             .padding(.horizontal, 14)
             .frame(height: 48)
             .background(WatchTheme.listItemBackground)
-            .clipShape(Capsule())
+            .clipShape(RoundedRectangle(cornerRadius: WatchMetrics.pillRadius, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -749,11 +751,7 @@ struct WatchSportsSetupView: View {
 
             VStack(spacing: 0) {
                 WatchDialogHeader(
-                    title: NSLocalizedString(
-                        usesTeamNames ? "watch_common_names_teams" : "watch_common_names_select_player",
-                        value: usesTeamNames ? "队伍" : "选择选手",
-                        comment: ""
-                    ),
+                    title: commonNamePickerTitle,
                     onClose: { selectedNameIndex = nil }
                 )
                 .padding(.bottom, compact ? 10 : 12)
@@ -783,7 +781,7 @@ struct WatchSportsSetupView: View {
                                         .padding(.horizontal, 12)
                                         .frame(height: compact ? 38 : 42)
                                         .background(WatchTheme.subtleFill)
-                                        .clipShape(Capsule())
+                                        .clipShape(RoundedRectangle(cornerRadius: WatchMetrics.nestedRowRadius, style: .continuous))
                                 }
                                 .buttonStyle(.plain)
                             }

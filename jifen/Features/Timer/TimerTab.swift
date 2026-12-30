@@ -68,6 +68,11 @@ struct TimerTab: View {
                     .appAnalyticsScreen(AnalyticsScreen.timer(for: dest))
                     .toolbar(.hidden, for: .tabBar)
             }
+            .onChange(of: CountdownReminderRoute.shared.openTimer, initial: true) { _, open in
+                guard open else { return }
+                CountdownReminderRoute.shared.openTimer = false
+                selectedDestination = .timeout
+            }
             .onChange(of: pendingTimerGameType) { _, newValue in
                 guard let g = newValue else { return }
                 if let d = GameCatalog.timerDestination(for: g) {

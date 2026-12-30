@@ -2,7 +2,7 @@
 //  ArcheryScoreboardView.swift
 //  jifen
 //
-//  射箭计分板：使用标准 PVP 模板布局，保留射箭局分规则（先到 6 分胜、5:5 一箭决胜）。
+//  射箭计分板：使用标准 PVP 模板布局，按个人、混双或团体赛制计算局分和决胜箭。
 //
 
 import LinkCore
@@ -10,11 +10,23 @@ import RecordCore
 import ScoreCore
 import SwiftUI
 
-private let archeryArrowsPerSetNormal = 3
-private let archeryArrowsPerSetShootoff = 1
-private let archerySetPointsToWin = 6
-private let archerySetPointsWin = 2
-private let archerySetPointsTie = 1
+private extension ArcheryMatchState {
+    var rosterPlayers: [String]? {
+        guard let archers, archers.count == rules.normalArrowsPerSet,
+              archers.count == 4 || archers.count == 6 else { return nil }
+        return archers
+    }
+}
+
+@MainActor
+private enum ArcheryRosterLayout {
+    static let height: CGFloat = 48
+    static let badgeGap: CGFloat = 6
+    static var topInset: CGFloat {
+        Theme.usesPadLayout ? ScoreboardLayoutMetrics.activeWindowSafeAreaInsets.top : 0
+    }
+}
+
 private let archerySetEndOverlayDelay: TimeInterval = 1.2
 
 private let archeryScoreGrid: [[Int?]] = [
@@ -95,6 +107,7 @@ struct ArcheryScoreboardView: View {
                     viewModel: viewModel,
                     scoreFontSize: responsiveScoreFontSize,
                     nameType: ScoreboardCommonNamePolicy.nameType(for: .archery),
+                    nameContentProvider: { left in archeryRoster(left: left) },
                     scoreTextProvider: { _, team in "\(team.score)" },
                     tapToAddEnabled: room != nil,
                     contentOverlayProvider: { isEditMode, indicatorColor in
@@ -239,7 +252,7 @@ struct ArcheryScoreboardView: View {
         .overlay(alignment: .bottom) {
             if let toastMessage {
                 ToastView(message: toastMessage)
-                    .padding(.bottom, 72)
+                    .padding(.bottom, Theme.Inset.controls)
                     .allowsHitTesting(false)
             }
         }
@@ -267,7 +280,7 @@ struct ArcheryScoreboardView: View {
                 let left = resolvedScoreboardSetupName(setup.team1Name, fallback: defaults.left)
                 let right = resolvedScoreboardSetupName(setup.team2Name, fallback: defaults.right)
                 let openingIsLeft = setup.servingSide != MatchSide.right.rawValue
-                viewModel.configureOpening(leftName: left, rightName: right, openingIsLeft: openingIsLeft)
+                viewModel.configureOpening(leftName: left, rightName: right, openingIsLeft: openingIsLeft, setup: setup)
                 onSetupConsumed?()
             }
             if let watchSessionId {
@@ -413,7 +426,7 @@ struct ArcheryScoreboardView: View {
                         )
                     }
                 }
-                .padding(.horizontal, 4)
+                .padding(.horizontal, Theme.xs)
                 .frame(height: 52)
 
                 VStack(spacing: 10) {
@@ -448,8 +461,8 @@ struct ArcheryScoreboardView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 16)
+                .padding(.horizontal, Theme.padding)
+                .padding(.bottom, Theme.padding)
             }
             .frame(width: dialogWidth)
             .background(Theme.scoreboardDialogSurface)
@@ -484,8 +497,8 @@ struct ArcheryScoreboardView: View {
                     rightName: viewModel.rightTeam.name,
                     leftScore: "\(pendingSetLeftScore)",
                     rightScore: "\(pendingSetRightScore)",
-                    leftNameColor: Color(hex: "DC143C"),
-                    rightNameColor: Color(hex: "1E90FF"),
+                    leftNameColor: Theme.Archery.left,
+                    rightNameColor: Theme.Archery.right,
                     leftScoreColor: .white,
                     rightScoreColor: .white,
                     separatorColor: .white.opacity(0.7),
@@ -497,7 +510,7 @@ struct ArcheryScoreboardView: View {
                 )
                 .frame(width: max(0, dialogWidth - 48))
             }
-            .padding(24)
+            .padding(Theme.lg)
             .background(Theme.scoreboardDialogSurface)
             .cornerRadius(16)
         }
@@ -540,7 +553,7 @@ struct ArcheryScoreboardView: View {
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundColor(.white)
                                 .frame(maxWidth: .infinity, minHeight: 48)
-                                .background(Color(hex: "DC143C"))
+                                .background(Theme.Archery.left)
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
                         .buttonStyle(.plain)
@@ -554,7 +567,7 @@ struct ArcheryScoreboardView: View {
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundColor(.white)
                                 .frame(maxWidth: .infinity, minHeight: 48)
-                                .background(Color(hex: "1E90FF"))
+                                .background(Theme.Archery.right)
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
                         .buttonStyle(.plain)
@@ -584,7 +597,7 @@ struct ArcheryScoreboardView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("archery_shoot_off_repeat")
             }
-            .padding(24)
+            .padding(Theme.lg)
             .frame(width: dialogWidth)
             .background(Theme.scoreboardDialogSurface)
             .cornerRadius(16)
@@ -603,8 +616,39 @@ struct ArcheryScoreboardView: View {
         showArrowPicker = visible
     }
 
+    private func archeryRoster(left: Bool) -> AnyView? {
+        let match = viewModel.match
+        guard let players = match.rosterPlayers else { return nil }
+        let count = players.count / 2
+        let used = left ? match.arrowsLeftThisSet : match.arrowsRightThisSet
+        let next = !match.finished && (0..<match.arrowsPerSet).contains(used) ? used % count : -1
+        let accent = Theme.Archery.nextArrow
+        return AnyView(HStack(spacing: 0) {
+            ForEach(0..<count, id: \.self) { seat in
+                let active = next == seat && left == match.currentShooterIsLeft
+                let label = Text(players[(left ? 0 : count) + seat])
+                Group {
+                    if active { label.foregroundColor(.black) } else { label }
+                }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, Theme.xs)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: ArcheryRosterLayout.height)
+                    .padding(.top, ArcheryRosterLayout.topInset)
+                    .background(active ? accent : Color.clear)
+                    .overlay(alignment: .bottom) {
+                        if next == seat && !active {
+                            Capsule().fill(accent).frame(width: 20, height: 3).padding(.bottom, Theme.Inset.compact)
+                        }
+                    }
+                    .accessibilityAddTraits(active ? .isSelected : [])
+            }
+        }.background(.black.opacity(0.19)))
+    }
+
     private var currentShooterName: String {
-        viewModel.currentShooterIsLeft ? viewModel.leftTeam.name : viewModel.rightTeam.name
+        viewModel.match.activeArcher.flatMap { $0.isEmpty ? nil : $0 } ?? (viewModel.currentShooterIsLeft ? viewModel.leftTeam.name : viewModel.rightTeam.name)
     }
 
     private func handleSetEnd(data: SetEndCallbackData) {
@@ -767,28 +811,7 @@ struct ArcheryScoreboardView: View {
             return
         }
 
-        viewModel.leftTeam.name = record.team1Name
-        viewModel.rightTeam.name = record.team2Name
-
-        if let leftRingScore = record.extraData?["leftRingScore"]?.value as? Int,
-           let rightRingScore = record.extraData?["rightRingScore"]?.value as? Int {
-            // keep names already set
-            _ = leftRingScore
-            _ = rightRingScore
-        }
-        viewModel.restoreMatchFields(
-            leftRingScore: record.extraData?["leftRingScore"]?.value as? Int,
-            rightRingScore: record.extraData?["rightRingScore"]?.value as? Int,
-            leftSets: record.extraData?["leftSets"]?.value as? Int,
-            rightSets: record.extraData?["rightSets"]?.value as? Int,
-            currentSet: record.extraData?["currentSet"]?.value as? Int,
-            arrowsPerSet: record.extraData?["arrowsPerSet"]?.value as? Int,
-            arrowsLeftThisSet: record.extraData?["arrowsLeftThisSet"]?.value as? Int,
-            arrowsRightThisSet: record.extraData?["arrowsRightThisSet"]?.value as? Int,
-            currentShooterIsLeft: record.extraData?["currentShooterIsLeft"]?.value as? Bool,
-            openingShooterIsLeft: record.extraData?["openingShooterIsLeft"]?.value as? Bool,
-            sidesSwapped: record.extraData?["sidesSwapped"]?.value as? Bool
-        )
+        viewModel.restoreMatchFields(from: record)
     }
 
     private func applyRemoteArchery(_ update: PhoneWatchLinkService.LinkedSnapshotUpdate) {
@@ -816,12 +839,17 @@ struct ArcheryScoreboardView: View {
         )
         let early = viewModel.earlyFinishRequested && finished && room == nil && watchSessionId == nil
         var extraData: [String: Any] = [
+            "competitionFormat": viewModel.match.rules.competitionFormat.rawValue,
             "currentSet": viewModel.currentSet,
             "arrowsPerSet": viewModel.arrowsPerSet,
             "arrowsLeftThisSet": viewModel.arrowsLeftThisSet,
             "arrowsRightThisSet": viewModel.arrowsRightThisSet,
             "currentShooterIsLeft": viewModel.currentShooterIsLeft,
             "openingShooterIsLeft": viewModel.openingShooterIsLeft,
+            "archeryFirstSetStartingShooter": viewModel.openingShooterIsLeft ? "left" : "right",
+            "firstSetStartingShooter": viewModel.openingShooterIsLeft ? "left" : "right",
+            "currentShooter": viewModel.currentShooterIsLeft ? "left" : "right",
+            "team0ScreenSide": viewModel.match.sidesSwapped ? "right" : "left",
             "sidesSwapped": viewModel.match.sidesSwapped,
             "leftRingScore": viewModel.leftTeam.score,
             "rightRingScore": viewModel.rightTeam.score,
@@ -831,6 +859,21 @@ struct ArcheryScoreboardView: View {
         if early {
             // 提前结束：不判定胜者，并写入 endedEarly 标记（对齐 applyingEarlyFinish）。
             extraData[MatchEndSession.endedEarlyKey] = true
+        }
+        var configuration: [String: Any] = [
+            ScoreboardRecordConfiguration.Key.scoreCoreGameType: ScoreCore.GameType.archeryDual.rawValue,
+            "competitionFormat": viewModel.match.rules.competitionFormat.rawValue,
+            "isSingles": viewModel.match.rules.competitionFormat == .singles,
+            "servingSide": viewModel.openingShooterIsLeft ? MatchSide.left.rawValue : MatchSide.right.rawValue
+        ]
+        if let players = viewModel.match.archers, players.count == 4 || players.count == 6 {
+            let count = players.count / 2
+            extraData["teamCourtPlayers"] = players
+            extraData["archeryTeam0Players"] = Array(players.prefix(count))
+            extraData["archeryTeam1Players"] = Array(players.suffix(count))
+            for (index, name) in players.enumerated() {
+                configuration["team\(index / count + 1)Player\(index % count + 1)Name"] = name
+            }
         }
         controller.saveRealtimeRecord(
             id: recordID,
@@ -845,12 +888,7 @@ struct ArcheryScoreboardView: View {
             winnerComparison: early ? (left: 0, right: 0) : nil,
             extraData: extraData,
             detailedActions: viewModel.detailedActions,
-            projectConfiguration: [
-                ScoreboardRecordConfiguration.Key.scoreCoreGameType: ScoreCore.GameType.archeryDual.rawValue,
-                "servingSide": viewModel.openingShooterIsLeft
-                    ? MatchSide.left.rawValue
-                    : MatchSide.right.rawValue
-            ],
+            projectConfiguration: configuration,
             snapshot: resumeState,
             snapshotErrorLabel: "archery"
         )
@@ -918,8 +956,8 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
         onSetEndCallback = callback
     }
 
-    func configureOpening(leftName: String, rightName: String, openingIsLeft: Bool) {
-        sessionStore.configureOpening(leftName: leftName, rightName: rightName, openingIsLeft: openingIsLeft)
+    func configureOpening(leftName: String, rightName: String, openingIsLeft: Bool, setup: SportsSetupResult? = nil) {
+        sessionStore.configureOpening(leftName: leftName, rightName: rightName, openingIsLeft: openingIsLeft, setup: setup)
         recordUndoCheckpoints.removeAll()
         syncTeamsFromMatch()
     }
@@ -1459,31 +1497,33 @@ class ArcheryViewModel: BaseScoreViewModel, ScoreEditGuarding {
         gameFinished = match.finished
     }
 
-    func restoreMatchFields(
-        leftRingScore: Int?,
-        rightRingScore: Int?,
-        leftSets: Int?,
-        rightSets: Int?,
-        currentSet: Int?,
-        arrowsPerSet: Int?,
-        arrowsLeftThisSet: Int?,
-        arrowsRightThisSet: Int?,
-        currentShooterIsLeft: Bool?,
-        openingShooterIsLeft: Bool?,
-        sidesSwapped: Bool? = nil
-    ) {
-        var next = match
-        if let leftRingScore { next.leftArrowSum = leftRingScore }
-        if let rightRingScore { next.rightArrowSum = rightRingScore }
-        if let leftSets { next.leftSetPoints = leftSets }
-        if let rightSets { next.rightSetPoints = rightSets }
-        if let currentSet { next.currentSet = max(1, currentSet) }
-        if let arrowsPerSet { next.arrowsPerSet = max(1, arrowsPerSet) }
-        if let arrowsLeftThisSet { next.arrowsLeftThisSet = max(0, arrowsLeftThisSet) }
-        if let arrowsRightThisSet { next.arrowsRightThisSet = max(0, arrowsRightThisSet) }
-        if let currentShooterIsLeft { next.currentShooterIsLeft = currentShooterIsLeft }
-        if let openingShooterIsLeft { next.openingShooterIsLeft = openingShooterIsLeft }
-        if let sidesSwapped { next.sidesSwapped = sidesSwapped }
+    func restoreMatchFields(from record: ManualScoreboardResumeState) {
+        let config = record.projectConfiguration
+        let extra = record.extraData
+        let raw = (config?["competitionFormat"]?.value ?? extra?["competitionFormat"]?.value) as? String
+        let rules = ArcheryMatchRules.forFormat(raw.flatMap(CompetitionFormat.init(rawValue:)))
+        let data = (extra ?? [:]).merging(config ?? [:]) { _, configured in configured }
+        let names = ScoreboardRecordConfiguration.archeryRoster(data, format: rules.competitionFormat)
+        let first = (data["archeryFirstSetStartingShooter"]?.value ?? data["firstSetStartingShooter"]?.value
+            ?? data["servingSide"]?.value) as? String
+        let left = extra?["leftSets"]?.value as? Int ?? record.team1SetScore ?? 0
+        let right = extra?["rightSets"]?.value as? Int ?? record.team2SetScore ?? 0
+        let shootOff = left == rules.setPointsToWin - 1 && left == right
+        var next = ArcheryMatchState(
+            leftName: record.team1Name, rightName: record.team2Name,
+            currentShooterIsLeft: extra?["currentShooterIsLeft"]?.value as? Bool ?? (data["currentShooter"]?.value as? String != "right"),
+            openingShooterIsLeft: extra?["openingShooterIsLeft"]?.value as? Bool ?? (first != "right"),
+            archers: names, rules: rules
+        )
+        next.leftArrowSum = extra?["leftRingScore"]?.value as? Int ?? 0
+        next.rightArrowSum = extra?["rightRingScore"]?.value as? Int ?? 0
+        next.leftSetPoints = left
+        next.rightSetPoints = right
+        next.currentSet = max(1, extra?["currentSet"]?.value as? Int ?? 1)
+        next.arrowsPerSet = shootOff ? rules.shootOffArrowsPerSet : rules.normalArrowsPerSet
+        next.arrowsLeftThisSet = max(0, extra?["arrowsLeftThisSet"]?.value as? Int ?? 0)
+        next.arrowsRightThisSet = max(0, extra?["arrowsRightThisSet"]?.value as? Int ?? 0)
+        next.sidesSwapped = extra?["sidesSwapped"]?.value as? Bool ?? (data["team0ScreenSide"]?.value as? String == "right")
         sessionStore.replaceDisplayedState(next)
         syncTeamsFromMatch()
     }
@@ -1496,22 +1536,25 @@ private struct ArcheryMiddleLayer: View {
     var controller: BaseScoreboardController
     var isEditMode: Bool
     var scoringLocked: Bool = false
-    var indicatorColor: Color = Color(hex: "30D158")
+    var indicatorColor: Color = Theme.Chrome.serving
 
     var body: some View {
         Group {
             if !isEditMode && !viewModel.gameFinished {
                 let match = viewModel.match
+                let hasRoster = match.rosterPlayers != nil
                 Text(ArcheryDisplayProgress.text(set: match.currentSet, leftArrows: match.arrowsLeftThisSet,
                     rightArrows: match.arrowsRightThisSet, arrowsPerSet: match.arrowsPerSet,
-                    shootOff: match.isShootOffSet))
+                    shootOff: match.isShootOffSet, regulationSets: match.rules.setPointsToWin - 1))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
+                    .padding(.horizontal, Theme.Inset.field)
+                    .padding(.vertical, hasRoster ? Theme.xs : Theme.Inset.chip)
                     .background(.black.opacity(0.38), in: Capsule())
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .padding(.top, 20)
+                    .padding(.top, hasRoster ? ArcheryRosterLayout.topInset + ArcheryRosterLayout.height + ArcheryRosterLayout.badgeGap : Theme.Inset.block)
                     .allowsHitTesting(false)
                     .accessibilityIdentifier("archery_progress_badge")
             }
@@ -1551,8 +1594,8 @@ private struct ArcheryMiddleLayer: View {
                             }
                     }
                 }
-                .padding(.top, 80)
-                .padding(.bottom, 88)
+                .padding(.top, Theme.Inset.archeryHeader)
+                .padding(.bottom, Theme.Inset.bottomActions)
             }
         }
     }

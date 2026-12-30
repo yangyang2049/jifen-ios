@@ -43,7 +43,7 @@ struct BoardTimerRoleIcon: View {
                 } else {
                     Circle()
                         .fill(Color.white)
-                        .overlay(Circle().stroke(Color.black.opacity(0.35), lineWidth: 1))
+                        .overlay(Circle().stroke(Theme.Chrome.badge, lineWidth: 1))
                 }
             case .xiangqi:
                 ZStack {
@@ -322,7 +322,7 @@ struct DualPlayerTimerView: View {
                         .foregroundColor(.white)
                         .padding(.horizontal, Theme.padding)
                         .padding(.vertical, Theme.sm)
-                        .background(Color.black.opacity(0.35))
+                        .background(Theme.Chrome.badge)
                         .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -508,7 +508,7 @@ struct DualPlayerTimerView: View {
 
     private var gameOverOverlay: some View {
         ZStack {
-            Color.black.opacity(0.35).ignoresSafeArea()
+            Theme.Chrome.badge.ignoresSafeArea()
 
             VStack(spacing: 18) {
                 Text(NSLocalizedString("timer_game_over", value: "比赛结束", comment: ""))

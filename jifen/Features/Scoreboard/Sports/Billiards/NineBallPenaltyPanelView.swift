@@ -625,7 +625,7 @@ struct NineBallPenaltyPanelView: View {
         if canEndRack {
             Toggle(specialTitle + " · " + nineBallText("npen_end_rack", "End rack after penalty"), isOn: $endRack)
                 .font(.system(size: 14, weight: .medium)).foregroundStyle(Color(hex: "FFE08A"))
-                .tint(Theme.primary).accessibilityIdentifier("nine_ball_penalty_end_rack")
+                .tint(Theme.primary).trailingSwitchClearance().accessibilityIdentifier("nine_ball_penalty_end_rack")
         }
         if shot {
             scoreValueSection

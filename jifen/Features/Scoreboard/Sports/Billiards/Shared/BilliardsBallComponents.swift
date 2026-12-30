@@ -67,7 +67,7 @@ struct BilliardsNumberBall: View {
                     .frame(width: diameter * 0.66, height: diameter * 0.66)
                 Text("\(absoluteValue)")
                     .font(.system(size: diameter * 0.43, weight: .bold))
-                    .foregroundStyle(Color(hex: "15171A"))
+                    .foregroundStyle(Theme.Billiards.ballNumber)
                 Capsule()
                     .fill(Color.white.opacity(0.55))
                     .frame(width: diameter * 0.28, height: diameter * 0.1)
@@ -78,7 +78,7 @@ struct BilliardsNumberBall: View {
             .clipShape(Circle())
             .overlay(
                 Circle().stroke(
-                    selected ? Color(hex: "30CE5C") : Color.white.opacity(0.33),
+                    selected ? Theme.Billiards.selected : Color.white.opacity(0.33),
                     lineWidth: selected ? 3 : 1
                 )
             )
@@ -93,7 +93,7 @@ struct BilliardsNumberBall: View {
                     .frame(width: diameter * 0.53, height: diameter * 0.53)
                     .background(ownerColor)
                     .clipShape(Circle())
-                    .overlay(Circle().stroke(Color(hex: "141719"), lineWidth: 1))
+                    .overlay(Circle().stroke(Theme.Billiards.rail, lineWidth: 1))
                     .offset(x: diameter * 0.09, y: diameter * 0.09)
             } else if isPotted {
                 pottedBadge
@@ -114,19 +114,19 @@ struct BilliardsNumberBall: View {
         case .systemCheckmark:
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: diameter * 0.45, weight: .bold))
-                .foregroundStyle(Color.white, Color(hex: "30CE5C"))
+                .foregroundStyle(Color.white, Theme.Billiards.selected)
                 .offset(x: diameter * 0.06, y: diameter * 0.06)
         case .projectionStroke:
             let checkSize = diameter * 0.49
             ZStack {
                 BilliardsPottedCheckShape()
                     .stroke(
-                        Color.black.opacity(0.35),
+                        Theme.Chrome.ballShade,
                         style: StrokeStyle(lineWidth: checkSize * 6.4 / 24, lineCap: .round, lineJoin: .round)
                     )
                 BilliardsPottedCheckShape()
                     .stroke(
-                        Color(hex: "35F18F"),
+                        Theme.Billiards.selectionRing,
                         style: StrokeStyle(lineWidth: checkSize * 4.8 / 24, lineCap: .round, lineJoin: .round)
                     )
             }
@@ -164,9 +164,9 @@ struct BilliardsSuitBallIcon: View {
         ZStack {
             if stripe {
                 Color.white
-                Color(hex: "EBA017").frame(height: diameter * 0.5)
+                Theme.Billiards.stripe.frame(height: diameter * 0.5)
             } else {
-                Color(hex: "EBA017")
+                Theme.Billiards.stripe
             }
         }
         .frame(width: diameter, height: diameter)

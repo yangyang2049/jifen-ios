@@ -120,6 +120,41 @@ import PersistenceCore
     private func rules(_ mode: String = "best_of", sets: Int = 3) -> GroupMatchRules {
         .init(sport: .badminton, maxSets: sets, matchCompletionMode: mode, pointsToWinSet: 21, pointCap: 30, winByTwo: true, useRallyScoring: false, gamesPerSet: 6, tieBreakPoints: 7, setScoringMode: "regular", usesNoAdScoring: false)
     }
+    func testForfeitsUploadAwardedScoreWithoutInventingSets() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let persistence = GroupLocalPersistence(root: root)
+        for (game, code, mode, sets, expected) in [
+            (jifen.GameType.badminton, "bd_disqualify", "best_of", 3, 2),
+            (.pingpong, "forfeit", "play_all", 4, 3),
+            (.pingpong, "tt_forfeit", "best_of", 5, 3)
+        ] {
+            var rule = rules(mode, sets: sets)
+            if game == .pingpong {
+                rule.sport = .tableTennis
+                rule.pointCap = nil
+                rule.pointsToWinSet = 11
+            }
+            let context = GroupMatchContext(accountID: "qa", groupID: "group", groupName: "team",
+                clientSessionID: code, format: .doubles, rules: rule, participants: [])
+            try persistence.saveContext(context, sessionID: code)
+            let original = ScoreboardRecord(id: code, gameType: game, startTime: Date(), endTime: Date(),
+                team1Name: "A", team2Name: "B", team1FinalScore: 8, team2FinalScore: 5,
+                team1SetScore: 1, team2SetScore: game == .badminton ? expected : 0, winner: "right",
+                detailedActions: [.init(type: .foul, team: .team1, operationCode: code), .init(type: .matchFinished)],
+                setResults: [.init(number: 1, scores: [rule.pointsToWinSet, 6], winner: .team1)], totalScoreChanges: 2)
+            let record = persistence.annotate(original)
+            try persistence.enqueue(record)
+            let upload = try XCTUnwrap(persistence.uploads(accountID: "qa").first { $0.id == code })
+            XCTAssertNil(upload.failure)
+            XCTAssertEqual(upload.body.setScore.a, 1)
+            XCTAssertEqual(upload.body.setScore.b, expected)
+            XCTAssertNil(upload.body.sets)
+            XCTAssertTrue(rule.validResult(upload.body.setScore, sets: upload.body.sets))
+            XCTAssertEqual(record.setResults?.count, 1)
+        }
+    }
+
     func testActivityCancelOnlyBeforeLaunch() {
         var activity = GroupActivity(id: "a", groupId: "g", title: "match", startsAt: 1, place: "", capacity: 4, note: "", format: .doubles, status: "recruiting", creatorMemberId: "owner", registeredMemberIds: [], gameId: "", createdAt: 1, revision: 1)
         XCTAssertTrue(activity.canCancel)

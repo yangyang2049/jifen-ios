@@ -15,7 +15,7 @@ enum ScoreboardMatchClockSupport {
             // 开关类卡片恒定文案，状态交给颜色（对齐安卓 contentColor / 鸿蒙 activeColor）。
             title: NSLocalizedString("scoreboard_match_time_menu", value: "时间显示", comment: ""),
             action: toggleActionID,
-            group: .tools,
+            group: .sync,
             icon: "clock",
             keepDialogOpen: true,
             activeColor: visible ? Theme.primary : nil

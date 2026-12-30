@@ -205,8 +205,10 @@ public struct NineBallChaseConfig: Codable, Equatable, Sendable {
     public var penaltyRules: NineBallPenaltyRules?
     /// Folk shot tracking rack size: 4, 6 or 9; nil/absent disables shot mode.
     public var shotBallCount: Int?
+    /// Folk designated-ball bonus rules; nil/absent keeps legacy scoring.
+    public var folkRules: NineBallFolkRules?
 
-    public init(bigGold: Int = 10, smallGold: Int = 7, goldenNine: Int = 4, normalWin: Int = 4, ballInHand: Int = 1, foul: Int = 1, smallGoldAllPay: Bool = false, goldRetainsBreak: Bool = true, folkBreakRule: NineBallFolkBreakRule? = nil, ruleFamily: NineBallRuleFamily = .folk, pointScheme: NineBallPointScheme = .standard, handoffEnabled: Bool = true, handoffDoubleEnabled: Bool? = nil, thirdFoul: Int = 2, breakRule: NineBallBreakRule = .winner, totalRacks: Int = 10, penaltyRules: NineBallPenaltyRules? = nil, shotBallCount: Int? = nil) {
+    public init(bigGold: Int = 10, smallGold: Int = 7, goldenNine: Int = 4, normalWin: Int = 4, ballInHand: Int = 1, foul: Int = 1, smallGoldAllPay: Bool = false, goldRetainsBreak: Bool = true, folkBreakRule: NineBallFolkBreakRule? = nil, ruleFamily: NineBallRuleFamily = .folk, pointScheme: NineBallPointScheme = .standard, handoffEnabled: Bool = true, handoffDoubleEnabled: Bool? = nil, thirdFoul: Int = 2, breakRule: NineBallBreakRule = .winner, totalRacks: Int = 10, penaltyRules: NineBallPenaltyRules? = nil, shotBallCount: Int? = nil, folkRules: NineBallFolkRules? = nil) {
         self.bigGold = Self.point(bigGold); self.smallGold = Self.point(smallGold)
         self.goldenNine = Self.point(goldenNine); self.normalWin = Self.point(normalWin)
         self.ballInHand = Self.point(ballInHand); self.foul = Self.point(foul)
@@ -217,6 +219,7 @@ public struct NineBallChaseConfig: Codable, Equatable, Sendable {
         self.thirdFoul = Self.point(thirdFoul); self.breakRule = breakRule; self.totalRacks = Self.point(totalRacks)
         self.penaltyRules = penaltyRules?.normalized
         self.shotBallCount = NineBallShotRules.normalizedSize(shotBallCount)
+        self.folkRules = folkRules?.normalized
     }
     public static func preset(_ scheme: NineBallPointScheme = .standard, family: NineBallRuleFamily = .folk) -> Self {
         scheme == .classic && family == .folk
@@ -229,13 +232,13 @@ public struct NineBallChaseConfig: Codable, Equatable, Sendable {
               goldRetainsBreak: goldRetainsBreak, folkBreakRule: folkBreakRule, ruleFamily: ruleFamily, pointScheme: pointScheme,
               handoffEnabled: handoffEnabled, handoffDoubleEnabled: handoffDoubleEnabled,
               thirdFoul: thirdFoul, breakRule: breakRule, totalRacks: totalRacks,
-              penaltyRules: penaltyRules, shotBallCount: shotBallCount)
+              penaltyRules: penaltyRules, shotBallCount: shotBallCount, folkRules: folkRules)
     }
     public var maximumRackSwing: Int { 2 * foul + max(bigGold, smallGold, normalWin, thirdFoul) }
     private static func point(_ value: Int) -> Int { min(99, max(1, value)) }
     private enum CodingKeys: String, CodingKey {
         case bigGold, smallGold, goldenNine, normalWin, ballInHand, foul, smallGoldAllPay, goldRetainsBreak, folkBreakRule
-        case ruleFamily, pointScheme, handoffEnabled, handoffDoubleEnabled, thirdFoul, breakRule, totalRacks, penaltyRules, shotBallCount
+        case ruleFamily, pointScheme, handoffEnabled, handoffDoubleEnabled, thirdFoul, breakRule, totalRacks, penaltyRules, shotBallCount, folkRules
     }
     public init(from decoder: Decoder) throws {
         let v = try decoder.container(keyedBy: CodingKeys.self)
@@ -253,7 +256,8 @@ public struct NineBallChaseConfig: Codable, Equatable, Sendable {
                   breakRule: try v.decodeIfPresent(NineBallBreakRule.self, forKey: .breakRule) ?? .winner,
                   totalRacks: try v.decodeIfPresent(Int.self, forKey: .totalRacks) ?? 10,
                   penaltyRules: try v.decodeIfPresent(NineBallPenaltyRules.self, forKey: .penaltyRules),
-                  shotBallCount: try v.decodeIfPresent(Int.self, forKey: .shotBallCount))
+                  shotBallCount: try v.decodeIfPresent(Int.self, forKey: .shotBallCount),
+                  folkRules: try v.decodeIfPresent(NineBallFolkRules.self, forKey: .folkRules))
     }
 }
 
@@ -302,7 +306,49 @@ public struct NineBallChaseState: Codable, Equatable, Sendable {
     public var rackFouls: [Int]
     /// Authoritative shot-by-shot table for folk shot mode (4/6/9-ball). Nil when shot tracking is off.
     public var table: NineBallShotTable?
+    /// Designated balls already rewarded in the current rack.
+    public var folkRewardedBalls: [Int]
+    /// Reward applied by the last accepted intent; transient metadata for record projection.
+    public var lastFolkReward: NineBallFolkReward?
     public var isTournament: Bool { ruleVersion == 3 && config.ruleFamily == .tournament }
+    /// Folk designated-ball and end-condition config (may be disabled for bonuses
+    /// while still carrying rack/target limits).
+    public var folkRulesConfig: NineBallFolkRules? {
+        guard usesRackRules, !isTournament, config.ruleFamily == .folk,
+              let rules = config.folkRules?.normalized else { return nil }
+        return rules
+    }
+    public var activeFolkRules: NineBallFolkRules? {
+        guard let rules = folkRulesConfig, rules.enabled else { return nil }
+        return rules
+    }
+    /// True once a completed rack meets the configured rack limit or target.
+    public var folkLimitReached: Bool {
+        folkLimitReached(elapsedSeconds: 0)
+    }
+    /// Rack/target/time limit check, mirroring HarmonyOS `folkLimit`.
+    public func folkLimitReached(elapsedSeconds: Int) -> Bool {
+        guard let rules = folkRulesConfig, rules.hasLimit else { return false }
+        return rules.limitReached(completedRacks: max(0, roundNumber - 1),
+                                  scores: Array(playerPoints.prefix(playerCount)),
+                                  elapsedSeconds: elapsedSeconds)
+    }
+    public var folkRewardNumbers: [Int] {
+        activeFolkRules?.rewardNumbers(size: table?.size) ?? []
+    }
+    public func folkReward(
+        for balls: [Int], player: Int, opening: Bool, shotMode: Bool = false
+    ) -> NineBallFolkReward? {
+        guard let rules = activeFolkRules else { return nil }
+        return rules.reward(
+            size: shotMode ? table?.size : nil,
+            count: playerCount,
+            player: player,
+            balls: balls,
+            opening: opening,
+            shotMode: shotMode
+        )
+    }
     public var usesRackRules: Bool { ruleVersion == 2 || ruleVersion == 3 }
     /// Opening breaker selection is only offered before the first scoring
     /// event or shot assignment in rack 1 of a rack-rule session.
@@ -335,7 +381,9 @@ public struct NineBallChaseState: Codable, Equatable, Sendable {
         pendingHandoffTo: Int? = nil,
         pendingHandoffRound: Int? = nil,
         rackFouls: [Int] = [],
-        table: NineBallShotTable? = nil
+        table: NineBallShotTable? = nil,
+        folkRewardedBalls: [Int] = [],
+        lastFolkReward: NineBallFolkReward? = nil
     ) {
         let normalizedPlayerCount = ruleVersion == 3 && config.ruleFamily == .tournament ? 2 : min(4, max(2, playerCount))
         self.playerCount = normalizedPlayerCount
@@ -364,6 +412,8 @@ public struct NineBallChaseState: Codable, Equatable, Sendable {
         self.rackFouls = (0..<4).map { min(2, max(0, rackFouls[safe: $0] ?? 0)) }
         self.config = config.normalized
         self.table = table
+        self.folkRewardedBalls = Array(Set(folkRewardedBalls.filter { (1...9).contains($0) })).sorted()
+        self.lastFolkReward = lastFolkReward
         self.finished = finished
         self.playerNames = Self.normalizedNames(playerNames)
         self.sidesSwapped = sidesSwapped
@@ -410,7 +460,7 @@ public struct NineBallChaseState: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case playerCount, playerPoints, playerCounts, config, finished, playerNames, sidesSwapped
         case ruleVersion, roundNumber, breakerPlayer, initialBreakerPlayer, currentShooter
-        case pendingHandoffFrom, pendingHandoffTo, pendingHandoffRound, rackFouls, table
+        case pendingHandoffFrom, pendingHandoffTo, pendingHandoffRound, rackFouls, table, folkRewardedBalls
     }
 
     public init(from decoder: Decoder) throws {
@@ -432,7 +482,8 @@ public struct NineBallChaseState: Codable, Equatable, Sendable {
             pendingHandoffTo: try container.decodeIfPresent(Int.self, forKey: .pendingHandoffTo),
             pendingHandoffRound: try container.decodeIfPresent(Int.self, forKey: .pendingHandoffRound),
             rackFouls: try container.decodeIfPresent([Int].self, forKey: .rackFouls) ?? [],
-            table: try container.decodeIfPresent(NineBallShotTable.self, forKey: .table)
+            table: try container.decodeIfPresent(NineBallShotTable.self, forKey: .table),
+            folkRewardedBalls: try container.decodeIfPresent([Int].self, forKey: .folkRewardedBalls) ?? []
         )
     }
 }
@@ -489,6 +540,8 @@ public enum NineBallChaseIntent: Codable, Equatable, Sendable {
     /// opening breaker. Room / linked peers continue using `setBreaker`.
     case setOpeningBreaker(player: Int)
     case deltaTotal(player: Int, delta: Int)
+    /// Simple (non-shot) folk scoring: award a designated ball once per rack.
+    case folkReward(player: Int, ball: Int)
     case adminSetTotals(left: Int, right: Int)
     case adminCorrect(playerNames: [String], playerPoints: [Int])
     case exchangeSides
@@ -505,6 +558,7 @@ public enum NineBallChaseEvent: Codable, Equatable, Sendable {
     case breakerChanged(player: Int)
     case shotApplied(player: Int, kind: NineBallShotKind, balls: [Int], continuePlayer: Int?, roundBefore: Int, breakerBefore: Int, nextBreaker: Int, endsRound: Bool)
     case shotTransferred(player: Int, kind: NineBallShotKind, deltas: [Int], payer: Int?, continuePlayer: Int?, roundBefore: Int, breakerBefore: Int, nextBreaker: Int, endsRound: Bool, penaltyName: String?, handoffDoubled: Bool? = false)
+    case folkRewardApplied(player: Int, ball: Int, points: Int, deltas: [Int])
 }
 
 public struct NineBallChaseReducer: DomainReducer {
@@ -521,6 +575,7 @@ public struct NineBallChaseReducer: DomainReducer {
             }
         }
         var next = normalized(state)
+        next.lastFolkReward = nil
         switch intent {
         case .resetScores:
             next.playerPoints = Array(repeating: 0, count: 4)
@@ -535,6 +590,7 @@ public struct NineBallChaseReducer: DomainReducer {
             next.pendingHandoffRound = nil
             next.rackFouls = Array(repeating: 0, count: 4)
             next.table = state.table.map { NineBallShotTable(size: $0.size) }
+            next.folkRewardedBalls = []
             return .init(state: next, events: [.totalsAdjusted])
         case .penaltyFoul(let player, let amount, let receiver, let blackNine):
             return penaltyFoul(state: next, player: player, amount: amount, receiver: receiver, blackNine: blackNine)
@@ -612,6 +668,25 @@ public struct NineBallChaseReducer: DomainReducer {
             next.playerPoints[player] += delta
             next.table = next.table.map { var copy = $0; copy.lastPot = nil; return copy }
             return .init(state: next, events: [.totalsAdjusted])
+        case .folkReward(let player, let ball):
+            guard next.table == nil, !next.isTournament, next.usesRackRules,
+                  next.config.ruleFamily == .folk,
+                  (0..<next.playerCount).contains(player),
+                  (1...8).contains(ball),
+                  !next.finished,
+                  !next.folkRewardedBalls.contains(ball),
+                  let rules = next.activeFolkRules,
+                  rules.point(for: ball) > 0,
+                  let reward = next.folkReward(for: [ball], player: player, opening: false, shotMode: false),
+                  let points = reward.deltas[safe: player] else {
+                return .rejected(state: state, reason: "Invalid designated ball reward")
+            }
+            for index in 0..<next.playerCount {
+                next.playerPoints[index] += reward.deltas[index]
+            }
+            next.folkRewardedBalls = Array(Set(next.folkRewardedBalls + [ball])).sorted()
+            next.lastFolkReward = reward
+            return .init(state: next, events: [.folkRewardApplied(player: player, ball: ball, points: points, deltas: reward.deltas)])
         case .adminSetTotals(let left, let right):
             guard !next.isTournament || (left >= 0 && right >= 0) else { return .rejected(state: state, reason: "Negative tournament score") }
             next.playerPoints[0] = next.ruleVersion == 1 ? max(0, left) : left
@@ -651,7 +726,8 @@ public struct NineBallChaseReducer: DomainReducer {
               breakerPlayer: state.breakerPlayer, initialBreakerPlayer: state.initialBreakerPlayer, currentShooter: state.currentShooter,
               pendingHandoffFrom: state.pendingHandoffFrom, pendingHandoffTo: state.pendingHandoffTo,
               pendingHandoffRound: state.pendingHandoffRound,
-              rackFouls: state.rackFouls, table: state.table)
+              rackFouls: state.rackFouls, table: state.table,
+              folkRewardedBalls: state.folkRewardedBalls, lastFolkReward: state.lastFolkReward)
     }
 
     private func delta(for kind: NineBallChaseKind, config: NineBallChaseConfig) -> Int {

@@ -29,6 +29,8 @@ public enum OfficialBreakSport: String, Codable, CaseIterable, Sendable {
     case shuttlecock
     case softTennis = "soft_tennis"
     case padel
+    case volleyball
+    case airVolleyball = "air_volleyball"
 }
 
 public enum OfficialBreakKind: String, Codable, Sendable {
@@ -95,7 +97,7 @@ public func officialBreakCuesCrossed(
         [(30_000, .time)]
     case .squash:
         [(45_000, .halfTime), (15_000, .fifteenSeconds)]
-    case .pingpong, .pickleball, .shuttlecock, .softTennis:
+    case .pingpong, .pickleball, .shuttlecock, .softTennis, .volleyball, .airVolleyball:
         []
     }
     return thresholds.compactMap { threshold, cue in
@@ -114,6 +116,9 @@ public enum OfficialBreakAfterAction: String, Codable, Sendable {
 }
 
 public struct OfficialBreakState: Codable, Equatable, Sendable {
+    public var isVolleyballTimeout: Bool {
+        kind == .timeout && (sport == .volleyball || sport == .airVolleyball)
+    }
     public var sport: OfficialBreakSport
     public var kind: OfficialBreakKind
     public var source: OfficialBreakSource
@@ -257,6 +262,11 @@ public struct OfficialBreakSession: Sendable {
         // Android 3.1 includes the final three-second preparation phase in the
         // advertised break duration instead of appending another three seconds.
         current.remainingSeconds = max(0, current.remainingSeconds - seconds)
+        if current.isVolleyballTimeout {
+            // Zero is a reminder. Only the scorer can resume play.
+            state = current
+            return false
+        }
         current.phase = current.remainingSeconds <= 3 ? .preparation : .countdown
         current.isRunning = current.remainingSeconds > 0
         state = current

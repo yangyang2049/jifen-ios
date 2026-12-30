@@ -47,7 +47,9 @@ struct NineBallRoomRules: SpecialtyRules {
         guard case .nineBall(let active, let rawConfig)? = setup.billiardsConfiguration(for: .nineBall) else { return nil }
         // Co-scoring transports scoring events only; shot tracking stays local.
         var config = rawConfig
+        // Co-scoring transports scoring events only; shot tracking and folk bonuses stay local.
         config.shotBallCount = nil
+        config.folkRules = nil
         let names = (0..<4).map { index in active.indices.contains(index) ? String(active[index].prefix(128)) : "P\(index + 1)" }
         let initial = NineBallChaseState.initial(config: config, playerCount: active.count, playerNames: names,
                                                   ruleVersion: min(3, max(1, setup.nineBallRuleVersion ?? 3)),
@@ -83,6 +85,7 @@ struct NineBallRoomRules: SpecialtyRules {
                    actions: [CoScoreJSON]) -> RoomFields? {
         var value = value
         value.config.shotBallCount = nil
+        value.config.folkRules = nil
         value.table = nil
         guard let state = Self.encode(value) else { return nil }
         let names = (0..<4).map { index in

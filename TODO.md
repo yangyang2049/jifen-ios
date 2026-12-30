@@ -1,6 +1,6 @@
 # 全能计分器 iOS TODO（iOS 专属执行细节）
 
-> 最后核对：2026-12-18　基线：3.5（95，已上线）｜3.6（96，待提审/即将上线，分支 `3.6`）
+> 2026-12-29 对照 3.7 主表，基线为 `3.6.2` 分支 `24127119` 及工作区。更新麻将、多人轮次、名单和直达。其余条目沿用 12 月 18 日核对记录。
 >
 > 2026-12-18 核对口径：已完成或部分完成事项保留原位不删除，在事项前标注 `〔✅ 已上线…〕` / `〔⏳ 即将上线…〕` / `〔◐ 部分已上线…〕`；未标注的事项尚未上线或未实现。
 >
@@ -15,13 +15,18 @@
 ### 原「下一版本（3.5）」登记（3.5 已上线，未完成项顺延）
 
 - [ ] 〔✅ 已上线（3.5；AppSharePrompt.swift / AppShareInviteOverlay.swift，558e59b9）〕**App 分享邀请闭环**：谷歌安卓已有完整实现（`jifen-android-google` `AppSharePrompt.kt` + `AppShareInviteDialog.kt`），国内安卓 / 鸿蒙 / iOS 都没有。iOS 从零新建，规则与验收见 `docs/next-version-todo-2026-11-26.md` §1。
-- [ ] **麻将玩法**：安卓已有 31 个文件 / 478 处引用，iOS 零实现（`Mahjong|麻将` 0 命中），需整套重建，落地顺序与风险见 `docs/next-version-todo-2026-11-26.md` §2。
+- [ ] **麻将单机验收**。计分页已有普通麻将、血战到底，`MahjongBoard.swift` 接入房间页面和战绩。按两种玩法分别验证「新比赛」入口、开局配置持久化、首页续局、中途换人、撤销及重启、完赛记录、再来一场和旧缓存兼容。四川血战需核对已胡状态，换人后保留原分、庄家和旧流水。四席联测使用双入口调整前的包，补新版扫码、结束归档与重复进入检查。
 - [x] 〔✅ 已上线（3.5；9fb617cc）〕**关于页开源许可**（2026-11-26 已完成）：iOS `jifen/Features/Me/OpenSourceLicensesView.swift` + `Resources/licenses/license-*.txt`，鸿蒙 `pages/me/OpenSourceLicensesPage.ets` + `rawfile/licenses/`；入口都在「关于」。守门用例 `jifenTests/OpenSourceLicensesTests.swift`（6 例）钉死「新增字体/背景图必须登记许可」。细节见 `docs/next-version-todo-2026-11-26.md` §3。
 - [ ] **小组「发起活动」表单字段语言**：安卓与鸿蒙已统一为填充块 + 问号气泡，iOS 内部还有两套（台球用系统 `Form`，其它球类用 `GroupAlignedField`）。结论与分阶段方案见 `docs/group-activity-form-analysis-2026-11-26.md`。
 
 ### 候补（下批再做，不插入当前 B 系列批次）
 
 ### 下次测试提醒
+
+- [ ] 民间九球已有 `timeLimitMinutes` 与 `timeFinishCurrentRack`。运行 `testNineBallFolkRewardSetupRulesAndQuickScoring`，另验限局与倒计时同一时刻触发、切后台再恢复、撤销及历史记录。
+
+- [ ] 启动直达已改为全屏只读牌面和底部新开、继续操作栏。按钮间距调整为 36 pt，掼蛋续局和升级新开两项模拟器测试复验通过。在 iPhone 实测掼蛋、升级切换和关闭、冷启动预览原局、继续、新开、返回以及后台恢复。核对外部唤起优先和空局统计。
+- [ ] 球员与队伍已完成生产迁移确认、三端隔离环境联测。用线上测试账号在 iPhone 与鸿蒙、安卓真机复验同时编辑、清空后离线设备重连、换号隔离及列表重进。
 
 - [ ] **照片主题背景图授权核验**：乒乓球默认照片的设置页显示 KeepActive.com.au 署名和原图链接（`ScoreboardStyleEditOverlay.swift`），原图页列明 CC BY-SA 4.0；仍缺**原始作品 URI、版权声明行、「是否修改」说明**（需版权方信息，见 `docs/audits/self-check-remediation-2026-11-06.md`、`docs/audits/uncommitted-review-2026-11-06.md`）。发版前补齐并核对裁切、压暗和 App Store 分发时的授权说明。
 
@@ -37,7 +42,7 @@
 - [ ] 〔◐ 部分已上线：扫码登录代码已上线（QRLoginApprovalView，2026-09-01）；剩余真机扫码 → approve/deny 链路实测〕**账号体系对齐**〔主表 P0〕：登录、注销与登录态需与鸿蒙/安卓同一套协议。扫码登录：实现（`QRLoginApprovalView.swift`）与「我的」页入口（`AccountViews.swift` AccountProfileView toolbar，对齐安卓 Me 页顶栏 action，仅登录后显示）均已就绪；**剩余：真机扫码 → /scan → confirm approve|deny → 网页登录成功 的链路实测**。
 - [ ] **比赛记录多端云同步**〔主表 P0，跨端均未实现〕：iOS/安卓/鸿蒙三端均尚未实现、非 iOS 独有缺口；届时字段名与覆盖规则须与鸿蒙/安卓共用，且对齐 BUG-1 已统一的扁平 extraData 键规范；服务端当前只有 `commonDataSync.ts`（常用名称/地点），记录同步 API 尚未存在，须等后端先行。该 API 一旦落地，跨越的正是 P1 架构级 🔴「blob↔flattened 跨端续打」（安卓记录无 `stateSnapshot` → iOS 续打/胜者失真），须同批处理。
 
-- [ ] **多人计分「轮次模式」（iOS 侧）**〔主表 P0，2026-09-24 登记，本版本不动手〕：iOS 零实现——`MultiScoreboardView.swift:572,631` 只有一次性 `settleMatch`，全仓无 `multiRound`/`轮次`（UNO 的 `showUnoRoundPanel` 是另一套，不能当轮次模式复用）。鸿蒙 3.2 为契约来源：`jifen-hos/shared/src/main/ets/scoreboard/core/s3/multiParticipantTypes.ts`（`multiScoreMode: 'continuous' \| 'round_based'`、`MultiRoundState{ number, entries, touched, settled[], undo[], actions[] }`）、`multiRoundReducer.ts`（`set_round_score`/`settle_round`/`undo_round` + `expectedRevision`）、`persistence/multiDualTrackJsonCodec.ts`。落地要求：① 引擎与意图语义按上面对齐，缺 `multiScoreMode` 时按 `continuous` 解码；② 记录投影**必须同时写摊平字段** `multiScoreMode` / `multiScoreSnapshot`，每轮一条 `SET_END` 带 `roundNumber` 与 `multiScoreRoundEntries[{playerId, scoreDelta}]`，`totalRounds` = 含该字段的动作条数——只写 `stateSnapshot` blob 会让安卓读不出（正是「跨端续打 blob↔flattened」那条架构级缺口的同款坑），与 `ScoreboardRecord.swift:997` 现有扁平 extraData 键规范同批；③ 恢复按 `revision` 大者胜（移植 `preferMultiRoundCheckpoint` 判定顺序），并确认 `ScoreboardRecordPresentation.swift:244` 的 `isReliableForResume` 闸门对轮次记录不误放行；④ 详情页补轮次/阶段记录渲染出口（现在只有 `ScoreboardRecordDetailPage.swift:840` 的 `.periodFinished`「本节结束」），显示端 `DisplayStateWireCodec.swift` 同步加轮次区块；⑤ UI：开局选模式、本轮改分→结算→轮次历史，层级对齐鸿蒙 `MultiRoundSettlementDialog` / `MultiRoundHistoryDialog`；⑥ 文案三套（en / zh-Hans / zh-Hant）+ `LocalizationIntegrityTests` 键集合断言同步。验收：四人「逐轮结算」三轮后杀进程恢复轮次与累计分一致，同一条记录安卓与网页显示端读出的轮次增量完全相同。
+- [ ] **多人轮次真机及跨端复验**。四人三轮中途退出，从首页续局后结算与撤销，核对未结分和累计分，另验 50 人末页、仅保存已完成轮、分享、再开。实体投屏核对轮号、本轮增量与总分，检查旧记录按自由模式读取。用同一条战绩核对鸿蒙、安卓与网页的逐轮显示和续打。共同计分当前只开放自由模式。
 
 ### P1
 
@@ -59,6 +64,8 @@
 
 | 事项 | 证据 |
 |---|---|
+| 九球民间「指定球得分」已完成（2026-12-28，对齐鸿蒙 `NineBallFolkRules.ts` / `NineFolkDialog.ets` / `NineBallShotBoard.ets`） | `Packages/JifenCore/Sources/ScoreCore/s2/{NineBallFolkRules.swift,SpecializedScoreboards.swift,NineBallChaseTransfers.swift}` + `NineBallSetupDialogView.swift` / `NineBallRulesView.swift` / `NineBallChaseDialogs.swift` / `NineBallChaseScoreboardView.swift` / `NineBallShotPanelView.swift` / `NativeRoomNineBallRules.swift` / `NineBallChaseRecordViews.swift`。配置与结束条件弹窗、规则页说明、简易计分逐球奖励（9 号随胜局自动）、逐杆进球即奖与开球开关、达结束条件提示/自动完赛、撤销、记录复盘摘要与奖励明细、房间本机限定；32 个新文案键覆盖 47 套资源与 44 语种 catalog（`localize.py validate --all --require-reviewed --check-resources` 通过）。`JifenCoreTests/NineBallFolkRulesTests.swift` 新增 27 例，`swift test --filter NineBall` 89 项通过；新增 `LocalizationIntegrityTests` 32 键校验与模拟器 UI 测试 `testNineBallFolkRewardSetupRulesAndQuickScoring`。当时依赖下载受阻。后续直达专项已构建并通过模拟器测试，九球专项界面验收仍需单独记录 |
+| 普通多人轮次 A1–A9 | 2026-12-27，`MultiScoreRounds.swift`、`MultiRoundPanel.swift`、`MultiRoundScoringTests.swift`。模式切换、核对结算、撤销、重启恢复、选择性保存、明细、分享、再开及投屏兼容已实现。去重后 263 项单测、5 项模拟器 UI 测试通过。 |
 | 篮球日志区分比赛时间与真实时间已完成 | 2026-08-31：`DetailedScoreAction` 新增可选 `gameTimeSeconds`（与安卓/鸿蒙状态字段同名，旧记录兼容）；篮球落库 10 处动作传入 `state.gameTimeSeconds`（`BasketballSessionStore.swift:352-377`）；JifenCore 252 测试全过 |
 | 记录/预约/活动列表 loading 与空状态已补齐 | 2026-08-31：活动页补 loading（`RecentActivityPage.swift:16-20,45-51`）；记录列表（`RecordsTab.swift:310-315,679-689`）、预约（`SchedulePage.swift:18-21`）原有 |
 | 扫码登录入口已接入「我的」页 | 2026-08-31：`AccountViews.swift` AccountProfileView toolbar 加 `qrcode.viewfinder` 按钮 push `QRLoginApprovalView`，对齐安卓 Me 页顶栏 action（`QrLoginTopBarAction.kt`）仅登录后显示 |

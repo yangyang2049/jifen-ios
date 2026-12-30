@@ -5,7 +5,7 @@ import SwiftUI
 /// 三行模式胶囊：点球/任意球、禁区内/禁区外、自由独占一行；选中高亮主色，
 /// 下方按所选模式展示帮助文案。无手表入口，对齐鸿蒙 `FootballShootingTrainingLaunchDialog.ets`。
 struct FootballShootingSetupDialogView: View {
-    var maxDialogHeight: CGFloat = 680
+    var maxDialogHeight: CGFloat = SetupTokens.maxHeight
     var initialMode: FootballShootingMode = .penalty
     var onConfirm: ((SportsSetupResult) -> Void)? = nil
     var onCancel: (() -> Void)? = nil
@@ -19,7 +19,7 @@ struct FootballShootingSetupDialogView: View {
     ]
 
     init(
-        maxDialogHeight: CGFloat = 680,
+        maxDialogHeight: CGFloat = SetupTokens.maxHeight,
         initialMode: FootballShootingMode = .penalty,
         onConfirm: ((SportsSetupResult) -> Void)? = nil,
         onCancel: (() -> Void)? = nil
@@ -44,18 +44,17 @@ struct FootballShootingSetupDialogView: View {
         } content: { _ in
             VStack(alignment: .leading, spacing: Theme.md) {
                 ForEach(Self.modeRows, id: \.self) { row in
-                    HStack(spacing: 6) {
+                    HStack(spacing: SetupTokens.small) {
                         ForEach(row, id: \.self) { option in
                             Button {
                                 mode = option
                             } label: {
                                 Text(FootballShootingModeDisplay.label(for: option))
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(mode == option ? Theme.textOnPrimary : Theme.textPrimary)
+                                    .setupChoiceText(selected: mode == option)
                                     .frame(maxWidth: .infinity)
-                                    .frame(height: 40)
+                                    .frame(height: SetupDialogFieldMetrics.choiceHeight)
                                     .background(
-                                        RoundedRectangle(cornerRadius: 10)
+                                        RoundedRectangle(cornerRadius: SetupTokens.choiceRadius)
                                             .fill(mode == option ? Theme.primary : Theme.dialogControlBackground)
                                     )
                             }
@@ -65,8 +64,7 @@ struct FootballShootingSetupDialogView: View {
                 }
 
                 Text(FootballShootingModeDisplay.help(for: mode))
-                    .font(.system(size: 14))
-                    .foregroundStyle(Theme.textSecondary)
+                    .setupFieldLabel()
                     .multilineTextAlignment(.leading)
             }
             .padding(.horizontal, Theme.lg)
@@ -76,9 +74,9 @@ struct FootballShootingSetupDialogView: View {
             HStack(spacing: Theme.md) {
                 Button(action: { onCancel?() }) {
                     Text(NSLocalizedString("cancel", value: "取消", comment: ""))
-                        .font(.system(size: 16))
+                        .font(SetupDialogActionMetrics.cancelFont)
                         .foregroundStyle(Theme.textPrimary)
-                        .frame(width: 100, height: 44)
+                        .frame(width: SetupTokens.cancelWidth, height: SetupDialogActionMetrics.height)
                         .background(Theme.dialogControlBackground, in: Capsule())
                         .contentShape(Capsule())
                 }
@@ -88,10 +86,10 @@ struct FootballShootingSetupDialogView: View {
                     onConfirm?(setupResult)
                 } label: {
                     Text(NSLocalizedString("start_game", value: "开始", comment: ""))
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .font(SetupDialogActionMetrics.confirmFont)
+                        .foregroundStyle(Theme.textOnPrimary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 44)
+                        .frame(height: SetupDialogActionMetrics.height)
                         .background(Theme.primary)
                 }
                 .buttonStyle(.plain)

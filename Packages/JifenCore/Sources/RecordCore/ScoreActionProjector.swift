@@ -480,6 +480,24 @@ public enum ScoreActionProjector {
                         "chaseHandoffDoubled": doubled == true
                     ])
                 )
+            case .folkRewardApplied(let player, let ball, let points, let deltas):
+                return action(
+                    .scoreChanged, code: "nine_ball_reward",
+                    side: player < 2 ? (player == 0 ? .left : .right) : nil,
+                    scores: (
+                        state.playerPoints.indices.contains(0) ? state.playerPoints[0] : 0,
+                        state.playerPoints.indices.contains(1) ? state.playerPoints[1] : 0
+                    ),
+                    delta: points, roundNumber: state.roundNumber,
+                    participants: participants, timestamp: timestamp,
+                    operationPayload: Self.nineBallShotPayload([
+                        "playerId": player + 1,
+                        "actor": player,
+                        "chasePlayerDeltas": deltas,
+                        "chaseReward": ["balls": [ball], "deltas": deltas],
+                        "chaseEndsRound": false
+                    ])
+                )
             case .breakerChanged:
                 return action(
                     .stateChanged, code: "nine_ball_breaker_changed",
@@ -532,7 +550,7 @@ public enum ScoreActionProjector {
              .handoverFromPanel(let side): side
         case .potBall, .foul, .miss, .handover: state.striker
         case .settleFrame(let winner): winner
-        case .confirmNextFrame, .finishMatch, .reset, .adminCorrect, .exchangeSides: nil
+        case .doubles, .confirmNextFrame, .finishMatch, .reset, .adminCorrect, .exchangeSides: nil
         }
         return events.map { event in
             switch event {

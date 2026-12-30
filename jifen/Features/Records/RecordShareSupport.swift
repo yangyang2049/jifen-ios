@@ -85,7 +85,8 @@ struct RecordOverviewContentView: View {
 
     var overviewTitle: String {
         if forShare, record.gameType == .eightBall,
-           PairDoublesRecordSupport.displayName(extraData: record.extraData) != nil {
+           let rules = PairDoublesRecordSupport.recordedRules(extraData: record.extraData) {
+            if rules.singles { return NSLocalizedString("race_shot_title", comment: "Singles race shot mode label") }
             return record.gameType.displayName + " · " + NSLocalizedString("pair_title", comment: "Doubles mode label")
         }
         return record.competitionDisplayName
@@ -106,8 +107,8 @@ struct RecordOverviewContentView: View {
                     ))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(Theme.textSecondary)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
+                    .padding(.horizontal, Theme.Inset.chip)
+                    .padding(.vertical, Theme.Inset.mini)
                     .background(Theme.textSecondary.opacity(0.10))
                     .clipShape(Capsule())
                 }
@@ -119,8 +120,8 @@ struct RecordOverviewContentView: View {
                     ))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(Theme.textSecondary)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
+                    .padding(.horizontal, Theme.Inset.chip)
+                    .padding(.vertical, Theme.Inset.mini)
                     .background(Theme.textSecondary.opacity(0.10))
                     .clipShape(Capsule())
                     .accessibilityIdentifier("record_ended_early_badge")
@@ -129,8 +130,8 @@ struct RecordOverviewContentView: View {
                     Text(NineBallRecordRuleVersionPolicy.legacyLabel)
                         .font(.caption.weight(.medium))
                         .foregroundStyle(Theme.textSecondary)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
+                        .padding(.horizontal, Theme.Inset.chip)
+                        .padding(.vertical, Theme.Inset.mini)
                         .background(Theme.textSecondary.opacity(0.10))
                         .clipShape(Capsule())
                 }
@@ -179,7 +180,7 @@ struct RecordOverviewContentView: View {
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("record_eight_ball_ball_handicap")
             }
-            if let format = RecordOverviewFormatText.description(record) {
+            if let format = RecordOverviewFormatText.description(record, forShare: forShare) {
                 Text(format)
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
@@ -248,16 +249,23 @@ struct RecordOverviewContentView: View {
             }
         } else if record.gameType != .multiScoreboard || record.displayParticipants.isEmpty {
             let score = record.primaryScore
+            let cardLabels = CardRecordRankDisplay.summaryLabels(
+                gameType: record.gameType,
+                extraData: record.extraData,
+                status: record.status,
+                team1Score: score.left,
+                team2Score: score.right
+            )
             HStack(alignment: VerticalAlignment(ScoreCenter.self), spacing: 12) {
                 scoreSide(
                     record.team1Name,
-                    score: score.left,
+                    scoreText: cardLabels?.left ?? "\(score.left)",
                     isWinner: record.resolvedWinnerRecordTeam == .team1
                 )
                 Text(":").font(.title.bold()).foregroundStyle(Theme.textSecondary)
                 scoreSide(
                     record.team2Name,
-                    score: score.right,
+                    scoreText: cardLabels?.right ?? "\(score.right)",
                     isWinner: record.resolvedWinnerRecordTeam == .team2
                 )
             }
@@ -265,10 +273,14 @@ struct RecordOverviewContentView: View {
     }
 
     private func scoreSide(_ name: String, score: Int, isWinner: Bool) -> some View {
+        scoreSide(name, scoreText: "\(score)", isWinner: isWinner)
+    }
+
+    private func scoreSide(_ name: String, scoreText: String, isWinner: Bool) -> some View {
         VStack(spacing: 6) {
             Text(name).font(.subheadline).lineLimit(forShare ? 2 : 1)
                 .multilineTextAlignment(.center).minimumScaleFactor(0.8)
-            Text("\(score)").lineLimit(1).minimumScaleFactor(0.5).font(.system(size: forShare && record.displayParticipants.count >= 4 ? 34 : 42, weight: .bold, design: .rounded)).foregroundStyle(isWinner ? Theme.positiveText : Theme.textPrimary)
+            Text(scoreText).lineLimit(1).minimumScaleFactor(0.5).font(.system(size: forShare && record.displayParticipants.count >= 4 ? 34 : 42, weight: .bold, design: .rounded)).foregroundStyle(isWinner ? Theme.positiveText : Theme.textPrimary)
                 .alignmentGuide(VerticalAlignment(ScoreCenter.self)) { $0[VerticalAlignment.center] }
         }
         .frame(maxWidth: .infinity)
@@ -283,8 +295,12 @@ enum RecordOverviewFormatText {
         return formatter.string(from: date)
     }
 
-    static func description(_ record: ScoreboardRecord) -> String? {
+    static func description(_ record: ScoreboardRecord, forShare: Bool = false) -> String? {
         switch record.gameType {
+        case .multiScoreboard:
+            guard record.extraData?["multiScoreMode"]?.value as? String == MultiScoreMode.rounds.rawValue else { return nil }
+            return NSLocalizedString("multi_mode_round", comment: "") + " · "
+                + MultiRoundText.count(record.extraData?["multiScoreRoundCount"]?.value as? Int ?? 0)
         case .basketball:
             let data = record.mergedProjectConfiguration
             let rule = BasketballRuleSet(rawValue: (data["basketballRuleSet"]?.value as? String) ?? "fiba") ?? .fiba
@@ -301,11 +317,45 @@ enum RecordOverviewFormatText {
             return tennisFormatDescription(record)
         case .pingpong, .badminton:
             return rallyFormatDescription(record)
+        case .snooker:
+            let data = record.mergedProjectConfiguration
+            let frames = intValue(data["maxSets"]) ?? 0
+            var parts: [String] = []
+            if [1, 3, 5, 7].contains(frames) {
+                parts.append(GroupMatchRules.bestOfTitle(maxSets: frames, sport: .billiards))
+            } else if frames > 0 {
+                parts.append(String.localizedStringWithFormat(
+                    NSLocalizedString("billiards_group_snooker_rules", comment: ""), frames))
+            }
+            if let count = intValue(data["snookerInitialReds"]), count == 6 || count == 10 {
+                parts.append("\(count) " + NSLocalizedString("snooker_reds", comment: ""))
+            }
+            if scoreboardBool(data["isSingles"]) == false {
+                var doubles = [scoreboardBool(data["snookerByShot"]) == true
+                    ? NSLocalizedString("snooker_by_shot", comment: "")
+                    : NSLocalizedString("snooker_by_visit", comment: "")]
+                if frames > 1 {
+                    doubles.append(scoreboardBool(data["snookerWinnerBreaks"]) == true
+                        ? NSLocalizedString("nine_ball_winner_breaks", comment: "")
+                        : NSLocalizedString("three_pool_alternate_breaks", comment: ""))
+                }
+                // The narrow share card keeps the two doubles rules on one row.
+                if forShare && !parts.isEmpty {
+                    return parts.joined(separator: " · ") + "\n" + doubles.joined(separator: " · ")
+                }
+                parts += doubles
+            }
+            return parts.isEmpty ? nil : parts.joined(separator: " · ")
         case .pickleball:
             return pickleballFormatDescription(record)
         case .archery:
             // 射箭顶部大数字是累计局分，说明行只写「局分制」。
-            return NSLocalizedString("record_format_archery_set_points", comment: "")
+            let label = NSLocalizedString("record_format_archery_set_points", comment: "")
+            switch record.mergedProjectConfiguration["competitionFormat"]?.value as? String {
+            case "mixed_doubles": return "2V2 · " + label
+            case "team": return "3V3 · " + label
+            default: return label
+            }
         case .softTennis:
             return softTennisFormatDescription(record)
         default:
@@ -428,20 +478,21 @@ struct RecordShareCardView: View {
                     suppressParticipantScores: douniuModel != nil,
                     showTimeDivider: false
                 )
+                FootballRecordReport(record: record, share: true)
                 if let douniuModel {
                     DouniuRecordOverviewSection(model: douniuModel, forShare: true)
                 } else if let threePoolModel {
                     ThreePoolRecordOverviewSection(model: threePoolModel)
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 18)
+            .padding(.horizontal, Theme.Inset.large)
+            .padding(.top, Theme.Inset.large)
             dashedDivider
-                .padding(.horizontal, 18)
+                .padding(.horizontal, Theme.Inset.large)
                 .padding(.vertical, Theme.spacing)
             brandFooter
-                .padding(.horizontal, 18)
-                .padding(.bottom, 18)
+                .padding(.horizontal, Theme.Inset.large)
+                .padding(.bottom, Theme.Inset.large)
         }
         .background(Theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

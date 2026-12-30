@@ -330,6 +330,7 @@ enum AbandonedResumeRecordBuilder {
                     "chaseRackFouls": AnyCodable(state.rackFouls),
                     "chasePenaltyRules": AnyCodable(state.config.penaltyRules?.jsonString as Any),
                     "chaseShotBallCount": AnyCodable(state.config.shotBallCount as Any),
+                    "chaseFolkRules": AnyCodable(state.config.folkRules?.jsonString as Any),
                     "chaseHandoffDoubleEnabled": AnyCodable(state.config.handoffDoubleEnabled as Any),
                     "chasePendingHandoffFrom": AnyCodable(state.pendingHandoffFrom as Any),
                     "chasePendingHandoffTo": AnyCodable(state.pendingHandoffTo as Any),
@@ -357,7 +358,8 @@ enum AbandonedResumeRecordBuilder {
                     "nineBallBreakRule": AnyCodable(state.config.breakRule.rawValue),
                     "nineBallTotalRacks": AnyCodable(state.config.totalRacks),
                     "nineBallPenaltyRules": AnyCodable(state.config.penaltyRules?.jsonString as Any),
-                    "nineBallShotBallCount": AnyCodable(state.config.shotBallCount as Any)
+                    "nineBallShotBallCount": AnyCodable(state.config.shotBallCount as Any),
+                    "nineBallFolkRules": AnyCodable(state.config.folkRules?.jsonString as Any)
                 ]
             )
 
@@ -439,6 +441,8 @@ enum AbandonedResumeRecordBuilder {
                     "guandanTripleAEnabled": AnyCodable(state.aStageMode == .tripleA),
                     "guandanPassACondition": AnyCodable(state.passACondition.rawValue),
                     "guandanTripleAFallbackRank": AnyCodable(state.tripleAFallbackRank),
+                    "guandanTripleAFailAction": AnyCodable(state.tripleAFailAction.rawValue),
+                    "guandanFinishReason": AnyCodable(state.finishReason?.rawValue),
                     "guandanPhase": AnyCodable(state.projectedPhaseName),
                     "guandanRedRank": AnyCodable(state.redTeam.currentRank),
                     "guandanBlueRank": AnyCodable(state.blueTeam.currentRank),
@@ -548,7 +552,7 @@ enum AbandonedResumeRecordBuilder {
         ), state.schemaVersion == ManualScoreboardResumeState.currentSchemaVersion else {
             throw ResumeSessionLifecycleError.invalidPayload(.manualState, envelope.gameType)
         }
-        guard state.hasMeaningfulScoreOrTimerProgress else { return nil }
+        guard state.hasMeaningfulScoreOrTimerProgress || DraftRecordNoteStore.hasAnnotation(for: state.recordId) else { return nil }
 
         var configuration = state.projectConfiguration ?? [:]
         configuration[ScoreboardRecordConfiguration.Key.scoreCoreGameType] = AnyCodable(
@@ -622,7 +626,7 @@ enum AbandonedResumeRecordBuilder {
         configuration: [String: AnyCodable]
     ) throws -> ScoreboardRecord?
     where State: Codable & Sendable, Event: Codable & Sendable {
-        guard operationCount > 0,
+        guard operationCount > 0 || DraftRecordNoteStore.hasAnnotation(for: envelope.sessionId.uuidString),
               let appGameType = GameType(scoreCoreGameType: envelope.gameType) else {
             return nil
         }
@@ -646,7 +650,9 @@ enum AbandonedResumeRecordBuilder {
         let preservedActions = recordContext?.actionLog ?? []
         let preservedDetails = recordContext?.detailedActions ?? []
         let resolvedDetailedActions: [DetailedScoreAction]
-        if preservedDetails.isEmpty {
+        if operationCount == 0 {
+            resolvedDetailedActions = [startAction]
+        } else if preservedDetails.isEmpty {
             resolvedDetailedActions = [startAction, progressAction]
         } else {
             // The auxiliary context is the app-layer source of truth for the

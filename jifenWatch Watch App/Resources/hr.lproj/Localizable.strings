@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Gemovi po setu";
 
 "tennis_set_count_label" = "Setovi";
+
+"eight_ball_ball_handicap_detail_back" = "Na kraju %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "Na početku %1$@ · Bira %2$@";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · Bira %1$@";
+
+"douniu_finish_action" = "Završi prije";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Pobjednik ostaje";
+
+"douniu_player_count" = "Igrači";
+
+"douniu_players_3" = "3 igrača";
+
+"douniu_players_4" = "4 igrača";
+
+"douniu_result_early" = "Završeno ranije";
+
+"douniu_result_win" = "%@ Pobjeđuje";
+
+"douniu_role_attack" = "Napad";
+
+"douniu_role_bench" = "Klupa";
+
+"douniu_role_defense" = "Obrana";
+
+"douniu_scoring_1_2" = "1/2 bod.";
+
+"douniu_scoring_2_3" = "2/3 bod.";
+
+"douniu_scoring_label" = "Ocjenjivanje";
+
+"douniu_target_capsule" = "Cilj %d";
+
+"douniu_target_label" = "Cilj";
+
+"football_shooting_finish" = "Završi trening";
+
+"football_shooting_made" = "Gol";
+
+"football_shooting_miss" = "Promašaj";
+
+"football_shooting_mode_free" = "Slobodni način";
+
+"football_shooting_mode_free_kick" = "Slobodan udarac";
+
+"football_shooting_mode_inside" = "U kaznenom prostoru";
+
+"football_shooting_mode_label" = "Način rada za treniranje";
+
+"football_shooting_mode_outside" = "Izvan kaznenog prostora";
+
+"football_shooting_mode_penalty" = "Jedanaesterac";
+
+"football_shooting_summary_title" = "Trening je završen.";
+
+"game_douniu" = "Košarkaški dvoboj";
+
+"game_football_shooting_training" = "Trening udaraca";

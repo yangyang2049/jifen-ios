@@ -153,6 +153,33 @@ enum WatchCanonicalRecordAdapter {
             || record.source == .linkedWatch || record.source == .linkedPhone
         let id = isLinked || record.id.hasPrefix("w_") ? record.id : "w_\(record.id)"
         let endTime = Date(timeIntervalSince1970: Double(record.endEpochMilliseconds) / 1_000)
+        if !isLinked, appType == .douniu || appType == .footballShootingTraining {
+            var practice: ScoreboardRecord
+            if appType == .douniu {
+                guard var state = DouniuRules.parseState(record.projectConfiguration["douniuSnapshot"]),
+                      state.finished, state.id == record.id, state.startedAt == record.startEpochMilliseconds else {
+                    throw CocoaError(.coderReadCorrupt)
+                }
+                state.id = id
+                practice = DouniuSession.makeRecord(state: state, showMatchTime: false, endDate: endTime)
+            } else {
+                guard let data = record.projectConfiguration["shootingSnapshot"]?.data(using: .utf8) else {
+                    throw CocoaError(.coderReadCorrupt)
+                }
+                let state = try JSONDecoder().decode(FootballShootingTrainingState.self, from: data)
+                guard state.finished, state.totalShots > 0, state.totalMade == record.team2FinalScore,
+                      state.totalMiss == record.team1FinalScore, state.startTime <= endTime else {
+                    throw CocoaError(.coderReadCorrupt)
+                }
+                practice = try FootballShootingRecordBuilder.make(
+                    recordID: id, gameStartTime: state.startTime, end: endTime,
+                    mode: state.mode, shots: state.shots, earlierCounts: state.earlierCounts, isFinished: true
+                )
+            }
+            practice.extraData?["syncFrom"] = AnyCodable("watch")
+            practice.extraData?["watchSyncTime"] = AnyCodable(Int(Date().timeIntervalSince1970 * 1_000))
+            return practice
+        }
         let training = appType == .basketballTraining ? record.basketballTraining : nil
         let counts = training?.counts
         let tiebreakOnly = linkedSnapshot?.tennisState?.rules.setScoringMode == .tiebreakOnly

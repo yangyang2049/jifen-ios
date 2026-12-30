@@ -100,10 +100,10 @@ struct ScoreboardDisplaySettingsView: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.leading, 28)
-        .padding(.trailing, 28 + extraInsets.trailing)
-        .padding(.top, 20 + extraInsets.top)
-        .padding(.bottom, 20 + extraInsets.bottom)
+        .padding(.leading, Theme.Inset.panel)
+        .padding(.trailing, Theme.Inset.panel + extraInsets.trailing)
+        .padding(.top, Theme.Inset.block + extraInsets.top)
+        .padding(.bottom, Theme.Inset.block + extraInsets.bottom)
     }
 
     private var matchTimeSection: some View {
@@ -157,7 +157,7 @@ struct ScoreboardDisplaySettingsView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: isLargeScreen ? 78 : 66)
-            .background(selected ? Color(hex: "34C759").opacity(0.28) : Color.white.opacity(0.12))
+            .background(selected ? Theme.Chrome.selection.opacity(0.28) : Color.white.opacity(0.12))
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .stroke(selected ? Theme.primary : Color.white.opacity(0.12), lineWidth: 1)
@@ -186,11 +186,11 @@ struct ScoreboardDisplaySettingsView: View {
                 Text(NSLocalizedString("scoreboard_font_size_reset", value: "恢复默认", comment: ""))
                     .font(.system(size: isLargeScreen ? 18 : 16, weight: .medium))
                     // HOS app.color.app_secondary_light
-                    .foregroundStyle(Color(hex: "F7C948"))
+                    .foregroundStyle(Theme.Chrome.highlight)
             }
             .buttonStyle(.plain)
-            .padding(.leading, 4)
-            .padding(.bottom, 2)
+            .padding(.leading, Theme.xs)
+            .padding(.bottom, Theme.Inset.tight)
         }
     }
 
@@ -217,7 +217,7 @@ struct ScoreboardDisplaySettingsView: View {
             }
         }
         .frame(height: isLargeScreen ? 68 : 56)
-        .padding(.horizontal, 4)
+        .padding(.horizontal, Theme.xs)
     }
 
     private func adjustButton(systemName: String, action: @escaping () -> Void) -> some View {

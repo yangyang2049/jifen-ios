@@ -433,6 +433,24 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
         XCTAssertNil(context.data(forKey: later.pendingSessionEndsKey))
     }
 
+    func testCourtRematchRejectsOtherSessionsAndAppliesNewGenerationOnce() async throws {
+        let transport = FakeWatchLinkTransport()
+        let service = makeService(transport: transport)
+        let first = try await startBadminton(on: service, transport: transport)
+        _ = try service.submitLocalIntent(.finish, sessionId: first.sessionId)
+        var failures = 0
+        var updates: [PhoneWatchLinkService.LinkedSnapshotUpdate] = []
+        service.startNextCourtMatch(sessionId: UUID(), onFailure: { failures += 1 }) { updates.append($0) }
+        XCTAssertEqual(failures, 1)
+        XCTAssertTrue(updates.isEmpty)
+
+        service.startNextCourtMatch(sessionId: first.sessionId, onFailure: { failures += 1 }) { updates.append($0) }
+        XCTAssertEqual(failures, 1)
+        XCTAssertEqual(updates.count, 1)
+        XCTAssertEqual(updates.first?.sessionId, first.sessionId)
+        XCTAssertEqual(updates.first?.matchGeneration, first.matchGeneration + 1)
+    }
+
     func testExitOnlyRetiresFinishedLinkedMatch() async throws {
         let transport = FakeWatchLinkTransport()
         let service = makeService(transport: transport)
@@ -856,6 +874,61 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
             let sessionId = try await start.value
             XCTAssertEqual(sessionId, request.sessionId)
         }
+    }
+
+    func testStandaloneWatchPracticeRestoresNativeReplayAndStableIDs() throws {
+        let config = DouniuConfig(mode: .wheel, playerCount: 3, target: 5, scoringSystem: .oneTwo)
+        let start = DouniuRules.createState(config: config, names: ["A","B","C"], now: 1000, id: "w_court")
+        let goal = try XCTUnwrap(DouniuRules.score(state: start, actorId: 1, valueIndex: 0, now: 1100))
+        let end = try XCTUnwrap(DouniuRules.finishEarly(state: goal, now: 1200))
+        let payload = CanonicalMatchRecord(
+            id: end.id, kind: .sport(.douniu), source: .watchLocal, startEpochMilliseconds: 1000,
+            endEpochMilliseconds: 1200, durationSeconds: 0.2, team1Name: "A", team2Name: "B",
+            team1FinalScore: 1, team2FinalScore: 0,
+            projectConfiguration: ["douniuSnapshot": DouniuRules.serializeState(end)])
+        let record = try WatchStandaloneRecordIngestor.makeRecord(payload)
+        XCTAssertEqual(record.id, "w_court")
+        XCTAssertEqual(DouniuRules.parseState(data: record.stateSnapshot)?.events, end.events)
+        XCTAssertEqual(record.extraData?["syncFrom"]?.value as? String, "watch")
+        let shot = FootballShootingShot(category: .outside, made: true, timestamp: Date(timeIntervalSince1970: 3))
+        let state = FootballShootingTrainingState(mode: .free, startTime: Date(timeIntervalSince1970: 1),
+                                                  shots: [shot], finished: true)
+        let snapshot = String(decoding: try JSONEncoder().encode(state), as: UTF8.self)
+        let transfer = CanonicalMatchRecord(
+            id: "shoot", kind: .sport(.footballShootingTraining), source: .watchLocal, startEpochMilliseconds: 1000,
+            endEpochMilliseconds: 4000, durationSeconds: 3, team1Name: "miss", team2Name: "goal",
+            team1FinalScore: 0, team2FinalScore: 1, projectConfiguration: ["shootingSnapshot": snapshot])
+        let shooting = try WatchStandaloneRecordIngestor.makeRecord(transfer)
+        XCTAssertEqual(shooting.id, "w_shoot")
+        XCTAssertEqual(shooting.totalScoreChanges, 1)
+        let data = try XCTUnwrap(shooting.stateSnapshot)
+        XCTAssertEqual(try JSONDecoder().decode(FootballShootingResumeState.self, from: data).shots, [shot])
+    }
+
+    func testEightBallPhoneSetupSendsBallPickerIndependentlyOfRacks() async throws {
+        let transport = FakeWatchLinkTransport()
+        let service = makeService(transport: transport)
+        var config = SportsSetupResult(team1Name: "Red", team2Name: "Blue")
+        config.maxSets = 5
+        config.eightBallHandicapRacks = 1
+        config.eightBallHandicapBeneficiary = "team1"
+        config.eightBallBallHandicap = EightBallBallHandicap(
+            beneficiary: .team2, method: .front, count: 2, picker: .giver)
+        let start = Task {
+            try await SportsSetupWatchSessionLauncher.start(gameType: .eightBall, config: config, using: service)
+        }
+        defer { start.cancel() }
+        await waitUntil { !self.frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).isEmpty }
+        let request = try XCTUnwrap(frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).last)
+        let state = try XCTUnwrap(request.payload.initialSnapshot?.eightBallState)
+        XCTAssertEqual(state.ballHandicap, config.eightBallBallHandicap)
+        XCTAssertEqual(state.leftPoints, 1)
+        XCTAssertEqual(state.rightPoints, 0)
+        XCTAssertEqual(request.payload.participantNames, ["Red","Blue"])
+        transport.deliver(try watchFrame(.setupAccepted, handle: request.handle, sequence: 1,
+            correlationId: request.messageId, payload: EmptyLinkPayload()))
+        let linkedID = try await start.value
+        XCTAssertEqual(linkedID, request.sessionId)
     }
 
     func testBeachVolleyballPhoneStartSendsFourNamesAndBeachRules() async throws {
@@ -1568,11 +1641,15 @@ final class FakeWatchLinkTransport: @unchecked Sendable, WatchLinkTransport {
     var onPendingRecords: (@Sendable ([Data]) -> Void)?
 
     var automaticallyRespondToStatusQueries = false
-    private let realtimeLock = NSLock()
+    private let messagesLock = NSLock()
     private var sentRealtimeMessages: [Data] = []
-    var realtimeMessages: [Data] { realtimeLock.withLock { sentRealtimeMessages } }
-    private(set) var publishedSnapshots: [Data] = []
-    private(set) var durableMessages: [Data] = []
+    var realtimeMessages: [Data] { messagesLock.withLock { sentRealtimeMessages } }
+    // The engine delivers the final score off the main actor while the
+    // phone can enqueue sessionLeft on the main actor at the same time.
+    private var snapshots: [Data] = []
+    private var queuedMessages: [Data] = []
+    var publishedSnapshots: [Data] { messagesLock.withLock { snapshots } }
+    var durableMessages: [Data] { messagesLock.withLock { queuedMessages } }
 
     func activate() {}
 
@@ -1581,7 +1658,7 @@ final class FakeWatchLinkTransport: @unchecked Sendable, WatchLinkTransport {
     }
 
     func sendRealtime(_ data: Data) async throws {
-        realtimeLock.withLock { sentRealtimeMessages.append(data) }
+        messagesLock.withLock { sentRealtimeMessages.append(data) }
         guard automaticallyRespondToStatusQueries,
               let query = try? JSONDecoder().decode(
                   LinkEnvelope<EmptyLinkPayload>.self,
@@ -1606,15 +1683,15 @@ final class FakeWatchLinkTransport: @unchecked Sendable, WatchLinkTransport {
     }
 
     func publishLatestSnapshot(_ data: Data) throws {
-        publishedSnapshots.append(data)
+        messagesLock.withLock { snapshots.append(data) }
     }
 
     func enqueueDurable(_ data: Data) throws {
-        durableMessages.append(data)
+        messagesLock.withLock { queuedMessages.append(data) }
     }
 
     func sendInteractive(_ data: Data) throws {
-        realtimeLock.withLock { sentRealtimeMessages.append(data) }
+        messagesLock.withLock { sentRealtimeMessages.append(data) }
     }
 
     func updateApplicationContext(_ context: [String: Any]) throws {

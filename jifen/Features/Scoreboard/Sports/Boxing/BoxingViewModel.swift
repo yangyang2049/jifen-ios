@@ -124,8 +124,30 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
         maxRounds = max(1, min(rounds, 99))
     }
 
+    private(set) var outcome: BoxingOutcome?
+
+    func stop(winnerOnScreen: MatchSide, method: BoxingMethod) {
+        guard roomAction == nil, !gameFinished else { return }
+        let winner = TeamScreenLayout(sidesSwapped: sidesSwapped).engineSide(onScreen: winnerOnScreen)
+        let result = reduce(.stop(winner: winner, method: method))
+        guard result.accepted else { return }
+        saveFullStateToHistory()
+        earlyFinishRequested = false
+        apply(result.state)
+        controller?.recordScoreAction(action: "boxing_stop|\(winner.rawValue)|\(method.rawValue)|\(currentRound)")
+        persistenceRevision &+= 1
+    }
+
+    var decisionNote: String? {
+        guard let outcome else { return nil }
+        let name = getWinnerName() + " " + outcome.method.rawValue.uppercased()
+        return String(format: NSLocalizedString("winner_wins", comment: ""), name) + " · " +
+            String(format: NSLocalizedString("boxing_round_n", comment: ""), outcome.round)
+    }
+
     func getWinnerName() -> String {
         guard gameFinished else { return "" }
+        if let outcome { return outcome.winner == .left ? leftTeam.name : rightTeam.name }
         if leftTeam.score > rightTeam.score { return leftTeam.name }
         if rightTeam.score > leftTeam.score { return rightTeam.name }
         return ""
@@ -162,6 +184,11 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
             "leftSets": leftTeam.sets ?? 0,
             "rightSets": rightTeam.sets ?? 0
         ]
+        extraData["rounds"] = matchState.completedRounds
+        if let outcome {
+            extraData["boxingOutcome"] = ["winner": outcome.winner.rawValue,
+                "method": outcome.method.rawValue, "round": outcome.round] as [String: Any]
+        }
         if early {
             // 提前结束：不判定胜者，并写入 endedEarly 标记（对齐 applyingEarlyFinish）。
             extraData[MatchEndSession.endedEarlyKey] = true
@@ -176,7 +203,9 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
             team2FinalScore: rightTeam.score,
             team1SetScore: leftTeam.sets,
             team2SetScore: rightTeam.sets,
-            winnerComparison: early ? (left: 0, right: 0) : nil,
+            winnerComparison: early ? (left: 0, right: 0) : outcome.map {
+                $0.winner == .left ? (left: 1, right: 0) : (left: 0, right: 1)
+            },
             extraData: extraData,
             projectConfiguration: [
                 ScoreboardRecordConfiguration.Key.scoreCoreGameType: ScoreCore.GameType.boxing.rawValue,
@@ -346,6 +375,7 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
         currentRound = state.currentRound
         maxRounds = state.maxRounds
         sidesSwapped = state.sidesSwapped
+        outcome = state.outcome
         gameFinished = state.finished
 
         recordSnapshot(code: "undo")
@@ -425,7 +455,8 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
             rightRoundsWon: rightTeam.sets ?? 0,
             currentRound: currentRound,
             sidesSwapped: sidesSwapped,
-            finished: gameFinished
+            finished: gameFinished,
+            outcome: outcome
         )
     }
 
@@ -439,6 +470,7 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
         currentRound = state.currentRound
         maxRounds = state.maxRounds
         sidesSwapped = state.sidesSwapped
+        outcome = state.outcome
         gameFinished = state.finished
     }
 }

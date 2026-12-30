@@ -66,6 +66,7 @@ enum GameType: String, Codable, CaseIterable, Sendable {
     case doudizhu = "doudizhu"
     case shengji = "shengji"
     case uno = "uno"
+    case mahjong = "mahjong"
     case foosball = "foosball"
     case simpleScore = "simpleScore"
     case multiScoreboard = "multiScoreboard"
@@ -125,6 +126,7 @@ enum GameType: String, Codable, CaseIterable, Sendable {
         case .guandan: return NSLocalizedString("game_guandan", comment: "Guandan")
         case .doudizhu: return NSLocalizedString("game_doudizhu", comment: "Doudizhu")
         case .shengji: return NSLocalizedString("game_shengji", value: "升级", comment: "Shengji")
+        case .mahjong: return ChineseScript.isChinese ? (ChineseScript.isTraditional() ? "麻將" : "麻将") : "Mahjong"
         case .uno: return NSLocalizedString("game_uno", value: "UNO", comment: "UNO")
         case .foosball: return NSLocalizedString("game_foosball", value: "桌上足球", comment: "Foosball")
         case .simpleScore: return NSLocalizedString("game_simple_score", value: "Simple Score", comment: "Simple Score")
@@ -163,6 +165,7 @@ enum GameType: String, Codable, CaseIterable, Sendable {
         case .guandan: return "🃏"
         case .doudizhu: return "🃏"
         case .shengji: return "🃏"
+        case .mahjong: return ""
         case .uno: return "🎴"
         case .foosball: return "⚽"
         case .simpleScore: return "🔢"
@@ -184,7 +187,7 @@ enum GameType: String, Codable, CaseIterable, Sendable {
             .billiards, .eightBall, .nineBall, .snooker,
             .doudizhu, .guandan, .shengji, .uno, .foosball, .simpleScore, .multiScoreboard,
             .xiangqi, .go, .chess, .checkers
-        ]
+        ] + (MahjongEntry.available ? [.mahjong] : [])
     }
 
     var canonicalScoreboardIdentifier: String {
@@ -428,6 +431,7 @@ struct TemplateConfig {
     let viewModel: ScoreViewModelProtocol
     let scoreFontSize: CGFloat
     let nameType: NameType
+    let nameContentProvider: ((Bool) -> AnyView?)?
     let isDoublesModeProvider: (() -> Bool)?
     let scoreTextProvider: ((Bool, TeamData) -> String)?
     let tapToAddEnabled: Bool
@@ -464,6 +468,7 @@ struct TemplateConfig {
         viewModel: ScoreViewModelProtocol,
         scoreFontSize: CGFloat = 96,
         nameType: NameType? = nil,
+        nameContentProvider: ((Bool) -> AnyView?)? = nil,
         isDoublesModeProvider: (() -> Bool)? = nil,
         scoreTextProvider: ((Bool, TeamData) -> String)? = nil,
         tapToAddEnabled: Bool = true,
@@ -488,6 +493,7 @@ struct TemplateConfig {
         self.viewModel = viewModel
         self.scoreFontSize = scoreFontSize
         self.nameType = nameType ?? ScoreboardCommonNamePolicy.nameType(for: gameType)
+        self.nameContentProvider = nameContentProvider
         self.isDoublesModeProvider = isDoublesModeProvider
         self.scoreTextProvider = scoreTextProvider
         self.tapToAddEnabled = tapToAddEnabled
@@ -524,7 +530,7 @@ enum ScoreboardCommonNamePolicy {
         switch gameType {
         case .pingpong, .badminton, .shuttlecock, .squash, .tennis, .softTennis, .padel,
              .checkers, .boxing, .billiards, .eightBall, .nineBall, .snooker,
-             .pickleball, .archery, .basketballTraining, .footballShootingTraining, .doudizhu, .uno, .foosball,
+             .pickleball, .archery, .basketballTraining, .footballShootingTraining, .doudizhu, .uno, .mahjong, .foosball,
              .multiScoreboard, .go, .xiangqi, .chess, .douniu:
             .player
         case .basketball, .threeBasketball, .football, .football5v5,

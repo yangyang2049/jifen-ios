@@ -78,6 +78,7 @@ extension ScoreboardDisplayRest {
             updatedWallClockMilliseconds: state.updatedWallClockMilliseconds,
             sport: state.sport.rawValue,
             afterAction: state.afterAction.rawValue,
+            revision: state.isVolleyballTimeout ? state.startedWallClockMilliseconds : nil,
             subjectName: state.subjectName,
             title: state.title,
             countUp: state.countUp ? true : nil,

@@ -40,6 +40,7 @@ func shengjiDetailedAction(
 }
 
 struct ShengjiScoreboardView: View {
+    @AppStorage(RankCardLaunch.key) private var directStart = ""
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scoreboardMatchClockSession) private var matchClockSession
     let initialSetup: SportsSetupResult?
@@ -75,7 +76,7 @@ struct ShengjiScoreboardView: View {
         for: ScoreboardStyleID(gameType: .shengji)
     )
     private let reducer = ShengjiTierReducer()
-    private let levels = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
+    private let levels = shengjiLevels
 
     init(
         initialSetup: SportsSetupResult? = nil,
@@ -323,6 +324,10 @@ struct ShengjiScoreboardView: View {
             },
             extraMenuItems: shengjiMatchClockMenuItems,
             onMenuAction: { action in
+                if action == "disableRankStart", directStart == GameType.shengji.rawValue {
+                    directStart = ""
+                    return
+                }
                 guard action == "toggleMatchTime" else { return }
                 toggleMatchClockVisibility()
             },
@@ -417,10 +422,7 @@ struct ShengjiScoreboardView: View {
     /// 级牌文案：升到 A 继续打 A；已「过A」（index 超出级牌链，即 cap + 1）显示「过A」。
     /// 与安卓 ShengjiScoreScreen.levelLabel / 鸿蒙 ShengjiScore.getLevelText 同口径。
     private func level(_ index: Int) -> String {
-        if index > levels.count - 1 {
-            return NSLocalizedString("shengji_pass_a", value: "过A", comment: "")
-        }
-        return levels[min(max(0, index), levels.count - 1)]
+        shengjiRankLabel(index)
     }
     private func send(_ intent: ShengjiTierIntent) {
         if let room {
@@ -461,8 +463,11 @@ struct ShengjiScoreboardView: View {
                 seriesFinalized = true
                 showGameOverDialog = true
             }
-            saveRecord()
         }
+        // A cold launch can follow a background termination without onDisappear.
+        // Reset persists separately after it clears the series state.
+        if case .reset = intent { return }
+        saveRecord()
     }
     private func undo() -> Bool {
         guard let previous = history.popLast() else { return false }
@@ -528,6 +533,7 @@ struct ShengjiScoreboardView: View {
     /// 对齐安卓 ShengjiScoreScreen 的 toggleMatchTime 菜单项。
     private var shengjiMatchClockMenuItems: [ScoreboardMenuItem] {
         [ScoreboardMatchClockSupport.menuItem(for: .shengji, session: matchClockSession)]
+            + (directStart == GameType.shengji.rawValue ? [RankCardLaunch.disableItem] : [])
     }
 
     private func toggleMatchClockVisibility() {
@@ -778,6 +784,7 @@ struct ShengjiScoreboardView: View {
             epochMilliseconds: ReducerScoreboardRecordPersistence.nowMilliseconds(),
             roundNumber: nextDetailedRoundNumber
         ))
+        saveRecord()
     }
     private func exit() {
         if !suppressExitSnapshot { saveRecord() }
@@ -915,4 +922,13 @@ struct ShengjiScoreboardView: View {
 
 private extension String {
     var nonEmpty: String? { isEmpty ? nil : self }
+}
+
+private let shengjiLevels = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
+
+nonisolated func shengjiRankLabel(_ index: Int) -> String {
+    guard index < shengjiLevels.count else {
+        return NSLocalizedString("shengji_pass_a", value: "过A", comment: "")
+    }
+    return shengjiLevels[max(0, index)]
 }

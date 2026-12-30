@@ -7,7 +7,7 @@ extension SportsSetupDraft {
         guard PersonalRecordAdapter.supportsPerson(gameType) else { return [:] }
         guard !(gameType == .shuttlecock && competitionFormat == .team) else { return [:] }
         let named = gameType == .padel || (gameType == .shuttlecock && competitionFormat != .singles)
-            || ([GameType.pingpong, .badminton, .tennis, .softTennis, .pickleball, .foosball].contains(gameType) && !isSingles)
+            || ([GameType.pingpong, .badminton, .tennis, .softTennis, .pickleball, .foosball, .snooker].contains(gameType) && !isSingles)
         let names: [String: String]
         if named {
             var players = ["side:0:player:0": team1Player1Name, "side:0:player:1": team1Player2Name,

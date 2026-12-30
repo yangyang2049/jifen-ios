@@ -323,8 +323,8 @@ struct DouniuRecordDetailSection: View {
                 .monospacedDigit()
                 .foregroundStyle(Theme.textPrimary)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 9)
+        .padding(.horizontal, Theme.Inset.control)
+        .padding(.vertical, Theme.Inset.row)
         .background(Theme.controlBackground)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .combine)
@@ -410,7 +410,7 @@ struct DouniuRecordDetailSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, Theme.Inset.row)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("douniu_record_event_\(event.seq)")
     }

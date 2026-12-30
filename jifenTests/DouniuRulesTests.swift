@@ -33,6 +33,43 @@ final class DouniuRulesTests: XCTestCase {
         )
     }
 
+    func testWheelMotionUsesPreShotSeatsAndSkipsOutgoingPlayer() throws {
+        for count in [3, 4] {
+            let state = wheelState(count: count)
+            let turn = try XCTUnwrap(DouniuRules.miss(state: state, actorId: 1, now: 100))
+            let stay = try XCTUnwrap(DouniuRules.score(state: state, actorId: 1, valueIndex: 0, now: 100))
+            for next in [turn, stay] {
+                let motion = try XCTUnwrap(DouniuWheelMotion(state: next, previousCount: 0))
+                XCTAssertNil(DouniuWheelMotion(state: next, previousCount: 1))
+                XCTAssertNil(DouniuWheelMotion(state: state, previousCount: 1))
+                for wide in [true, false] {
+                    let size = wide ? CGSize(width: 800, height: 400) : CGSize(width: 400, height: 800)
+                    func tiles(_ time: CGFloat) -> [DouniuWheelMotion.Tile] {
+                        motion.tiles(at: time, size: size, bench: 100)
+                    }
+                    let end = tiles(1)
+                    XCTAssertEqual(end.first?.frame, CGRect(x: 0, y: wide ? 0 : 350, width: 400, height: wide ? 300 : 350))
+                    XCTAssertEqual(end.first?.id, next.defenderId)
+                    XCTAssertFalse(end.contains { $0.id == (motion.turning ? 1 : 2) })
+                    if motion.turning {
+                        XCTAssertEqual(end.last?.id, next.attackerId)
+                        XCTAssertEqual(end.last?.frame.minX, wide ? 400 : 0)
+                        XCTAssertEqual(end.last?.frame.minY, 0)
+                    }
+                    if count == 4 {
+                        let reserve = try XCTUnwrap(tiles(0.71).first { $0.id == 4 })
+                        XCTAssertGreaterThan(reserve.frame.minX, 0)
+                        XCTAssertLessThan(reserve.frame.minX, size.width / 2)
+                        XCTAssertEqual(end[1].frame.minX, 0)
+                    } else if wide {
+                        XCTAssertEqual(tiles(0)[0].frame.width, 800)
+                        XCTAssertEqual(tiles(0.34)[0].frame, CGRect(x: 0, y: 300, width: 400, height: 100))
+                    }
+                }
+            }
+        }
+    }
+
     private func mutateJSON(_ json: String, _ transform: (inout [String: Any]) -> Void) -> String {
         guard let data = json.data(using: .utf8),
               let raw = try? JSONSerialization.jsonObject(with: data),

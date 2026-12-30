@@ -33,10 +33,19 @@ final class WatchNumberKeypadUITests: XCTestCase {
         }
     }
 
-    private func smallDrag(_ app: XCUIApplication, dy: CGFloat) {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: dy)))
-        usleep(400_000)
+    private func scrollToward(_ tile: XCUIElement, in app: XCUIApplication) {
+        // 快速松手会让列表惯性滑过目标，在目标两侧反复跳动。按屏幕高度限制行程，停稳再松手。
+        let screen = app.frame
+        let distance = screen.midY - tile.frame.midY
+        let limit = screen.height * 0.45
+        let dy = min(limit, max(-limit, distance))
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: dy < 0 ? 0.78 : 0.32))
+        start.press(
+            forDuration: 0.05,
+            thenDragTo: start.withOffset(CGVector(dx: 0, dy: dy)),
+            withVelocity: .slow,
+            thenHoldForDuration: 0.25
+        )
     }
 
     private func tapSportTile(_ title: String, in app: XCUIApplication) {
@@ -45,14 +54,7 @@ final class WatchNumberKeypadUITests: XCTestCase {
         for _ in 0..<24 {
             dismissLinkErrorIfNeeded(app)
             if tile.isHittable { break }
-            let midY = tile.frame.midY
-            if midY > 200 {
-                smallDrag(app, dy: -55)
-            } else if midY < 90 {
-                smallDrag(app, dy: 30)
-            } else {
-                smallDrag(app, dy: -25)
-            }
+            scrollToward(tile, in: app)
         }
         XCTAssertTrue(tile.isHittable, "首页项目「\(title)」未滚动到可点击位置")
         tile.tap()

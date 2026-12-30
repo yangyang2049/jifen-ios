@@ -318,7 +318,8 @@ public enum ScoreboardSessionFactory {
         blueName: String,
         aStageMode: GuandanAStageMode = .singleA,
         passACondition: GuandanPassACondition = .notLast,
-        tripleAFallbackRank: String = "2"
+        tripleAFallbackRank: String = "2",
+        tripleAFailAction: GuandanTripleAFailAction = .fallback
     ) -> ScoreSessionCore<GuandanSessionReducer> {
         let descriptor = ScoreboardKernelRegistry.descriptor(for: .guandan)
         let state = GuandanMatchState.initial(
@@ -326,7 +327,8 @@ public enum ScoreboardSessionFactory {
             blueName: blueName,
             aStageMode: aStageMode,
             passACondition: passACondition,
-            tripleAFallbackRank: tripleAFallbackRank
+            tripleAFallbackRank: tripleAFallbackRank,
+            tripleAFailAction: tripleAFailAction
         )
         let session = ScoreSession<GuandanMatchState, GuandanSessionEvent>(
             gameType: .guandan,

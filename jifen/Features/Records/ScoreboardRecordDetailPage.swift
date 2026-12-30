@@ -51,6 +51,7 @@ struct ScoreboardRecordDetailPage: View {
 
     @State private var record: ScoreboardRecord?
     @State private var draftSessionId: UUID?
+    @State private var roundLedger: MultiScoreLedger?
     @State private var isReadOnlyDraft = false
     @State private var mode: DetailMode = .recap
     @State private var showingDeleteConfirm = false
@@ -88,7 +89,7 @@ struct ScoreboardRecordDetailPage: View {
                 )
             }
             if shareController.isSharing {
-                Color.black.opacity(0.35).ignoresSafeArea()
+                Theme.Chrome.badge.ignoresSafeArea()
                     .overlay {
                         HStack(spacing: 8) {
                             ProgressView().tint(.white)
@@ -151,10 +152,12 @@ struct ScoreboardRecordDetailPage: View {
         }
         .matchEndDialog(
             isPresented: $showingMatchEndDialog,
-            kind: record.map { MatchEndSession.kind(for: $0) } ?? .target,
+            kind: roundLedger?.hasPendingRound == true ? .round : (record.map { MatchEndSession.kind(for: $0) } ?? .target),
             hasProgress: true,
             canPause: false,
-            canDiscard: true
+            canDiscard: true,
+            canSaveCompleted: roundLedger?.hasPendingRound == true && roundLedger?.rounds?.isEmpty == false,
+            completedRounds: roundLedger?.rounds?.count
         ) { choice in
             applyDraftMatchEndChoice(choice)
         }
@@ -191,10 +194,13 @@ struct ScoreboardRecordDetailPage: View {
         let nineBallView = NineBallChaseRecordViewData.build(record)
         let threePoolModel = ThreePoolRecordModel(record: record)
         let pairDoublesModel = PoolDoublesRecordModel(record: record)
+        let rabbitModel = PoolRabbitRecordModel(record: record)
         let douniuModel = DouniuSession.recordModel(from: record)
         return ScrollView {
             VStack(spacing: 16) {
                 overviewCard(record)
+                FootballRecordReport(record: record, share: false)
+                if record.gameType == .snooker { snookerDoublesSummary(record) }
                 if let douniuModel {
                     DouniuRecordOverviewSection(model: douniuModel)
                 } else if let threePoolModel {
@@ -216,10 +222,12 @@ struct ScoreboardRecordDetailPage: View {
                     onToast: { recordNoteToast = $0 }
                 ) }
                 if !record.displayParticipants.isEmpty { rankingCard(record, three: threePoolModel?.three) }
-                if pairDoublesModel != nil || douniuModel != nil || threePoolModel != nil || cloudRecord == nil || !record.actions.isEmpty || !(record.detailedActions ?? []).isEmpty || !(record.setResults ?? []).isEmpty {
+                if rabbitModel != nil || pairDoublesModel != nil || douniuModel != nil || threePoolModel != nil || cloudRecord == nil || !record.actions.isEmpty || !(record.detailedActions ?? []).isEmpty || !(record.setResults ?? []).isEmpty {
                     switch presentation.detailLayout {
                     case .standard:
-                        if let pairDoublesModel {
+                        if let rabbitModel {
+                            PoolRabbitRecordDetailSection(model: rabbitModel)
+                        } else if let pairDoublesModel {
                             detailModePicker
                             if mode == .recap {
                                 PoolDoublesRecordRecapSection(model: pairDoublesModel)
@@ -261,10 +269,18 @@ struct ScoreboardRecordDetailPage: View {
                             }
                         }
                     case .multiScoreTimeline:
-                        multiScoreTimelineCard(
-                            record: record,
-                            rows: presentation.multiScoreTimelineRows
-                        )
+                        if let mahjong = MahjongRecap(record: record) {
+                            detailModePicker
+                            MahjongRecapSection(model: mahjong, recap: mode == .recap)
+                        } else {
+                            if let rounds = roundLedger?.rounds, !rounds.isEmpty {
+                                MultiRoundHistoryView(results: rounds)
+                            }
+                            multiScoreTimelineCard(
+                                record: record,
+                                rows: presentation.multiScoreTimelineRows
+                            )
+                        }
                     }
                 } else {
                     Text(NSLocalizedString("no_actions_recorded", value: "未记录任何操作", comment: ""))
@@ -555,13 +571,14 @@ struct ScoreboardRecordDetailPage: View {
             return
         }
         switch choice {
-        case .save:
+        case .save, .saveCompleted:
             Task { @MainActor in
                 do {
                     guard let draft = ResumeDraftRecordLoader.load(recordID: recordId) else {
                         throw ResumeSessionLifecycleError.missingEnvelope(draftSessionId)
                     }
-                    let formal = MatchEndSession.formalizedDraftRecord(draft.record)
+                    let selected = try MultiScoreLedger.draftForSaving(draft.record, completedOnly: choice == .saveCompleted)
+                    let formal = MatchEndSession.formalizedDraftRecord(selected)
                     let coordinator = FinishedSessionCommitCoordinator()
                     let commit = try coordinator.commitRecord(formal, sessionId: draftSessionId)
                     let result = await coordinator.cleanupResume(after: commit)
@@ -589,7 +606,7 @@ struct ScoreboardRecordDetailPage: View {
                     loadRecord()
                 }
             }
-        case .pause, .saveCompleted:
+        case .pause:
             break
         }
     }
@@ -878,7 +895,7 @@ struct ScoreboardRecordDetailPage: View {
                             }
                         } else {
                             if let result = section.result, !result.scores.isEmpty {
-                                recapResultRow(result, record: record)
+                                recapResultRow(result, scoreText: section.resultScoreText, record: record)
                             }
                             ForEach(Array(section.actions.enumerated()), id: \.element.id) { index, action in
                                 actionRow(action, index: index, record: record)
@@ -984,15 +1001,17 @@ struct ScoreboardRecordDetailPage: View {
         }
     }
 
-    private func recapResultRow(_ result: RecordSetResult, record: ScoreboardRecord) -> some View {
+    private func recapResultRow(_ result: RecordSetResult, scoreText: String? = nil, record: ScoreboardRecord) -> some View {
         HStack {
             Spacer()
             Text(
-                record.gameType == .doudizhu
-                    ? DoudizhuRecordDetailPolicy.scoreLine(scores: result.scores)
-                        ?? result.scores.map(String.init).joined(separator: " : ")
-                    : CardRecordRankDisplay.line(result.scores, in: record)
-                        ?? result.scores.map(String.init).joined(separator: " : ")
+                scoreText ?? (
+                    record.gameType == .doudizhu
+                        ? DoudizhuRecordDetailPolicy.scoreLine(scores: result.scores)
+                            ?? result.scores.map(String.init).joined(separator: " : ")
+                        : CardRecordRankDisplay.line(result.scores, in: record)
+                            ?? result.scores.map(String.init).joined(separator: " : ")
+                )
             )
                 .font(.subheadline.bold().monospacedDigit())
                 .foregroundStyle(Theme.accentForeground)
@@ -1346,7 +1365,7 @@ struct ScoreboardRecordDetailPage: View {
             return DoudizhuRecordDetailPolicy.scoreLine(for: action)
         }
         guard action.scores.count >= 2 else { return nil }
-        if let ranks = CardRecordRankDisplay.line(action.scores, in: record) { return ranks }
+        if let ranks = CardRecordRankDisplay.actionLine(action, in: record) { return ranks }
         return "\(action.scores[0]) : \(action.scores[1])"
     }
 
@@ -1368,7 +1387,58 @@ struct ScoreboardRecordDetailPage: View {
         )
     }
 
+    @ViewBuilder
+    private func snookerDoublesSummary(_ record: ScoreboardRecord) -> some View {
+        if let stats = SnookerDoublesRecordStats(record) {
+            let high = NSLocalizedString("snooker_high_break", comment: "")
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(0..<2, id: \.self) { side in
+                    if side == 1 { Divider() }
+                    HStack {
+                        Text(side == 0 ? record.team1Name : record.team2Name)
+                            .lineLimit(1).fontWeight(.semibold)
+                        Spacer()
+                        if let best = stats.teamHighBreaks?[side] {
+                            Text("\(high) \(best)").monospacedDigit()
+                                .accessibilityIdentifier("snooker_team_high_\(side)")
+                        }
+                    }.font(.subheadline)
+                    ForEach(0..<2, id: \.self) { index in
+                        let seat = side * 2 + index
+                        HStack {
+                            Text((side == 0 ? "A" : "B") + String(index + 1)).foregroundStyle(.secondary)
+                            Text(stats.names[seat]).lineLimit(1)
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text("\(NSLocalizedString("multi_score_edit_score_label", comment: "")) \(stats.points[seat])")
+                                if let best = stats.personalHighBreaks?[seat] {
+                                    Text("\(high) \(best)").font(.caption).foregroundStyle(.secondary)
+                                        .accessibilityIdentifier("snooker_player_high_\(seat)")
+                                }
+                            }.monospacedDigit()
+                        }
+                    }
+                }
+            }
+            .padding()
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
     private func actionTitle(_ action: DetailedScoreAction, record: ScoreboardRecord) -> String {
+        if action.footballEvent != nil {
+            return FootballText.line(action, names: [record.team1Name, record.team2Name])
+        }
+        if record.gameType == .snooker, let actor = action.participants.first, actor.role == "striker",
+           let seat = Int(actor.id.split(separator: "_").last ?? "") {
+            let name = (seat < 2 ? "A" : "B") + String(seat % 2 + 1) + " · " + actor.name
+            switch action.type {
+            case .foul: return name + " " + NSLocalizedString("snooker_foul_button", comment: "") + " +\(action.scoreChange ?? 0)"
+            case .scoreChanged: return name + " +\(action.scoreChange ?? 0)"
+            case .serveChanged: return name + " " + NSLocalizedString("snooker_handover", comment: "")
+            default: break
+            }
+        }
         if record.gameType == .nineBall,
            let transferTitle = ScoreboardRecordActionTitlePolicy.nineBallOperationTitle(
                operationCode: action.operationCode,
@@ -1402,6 +1472,15 @@ struct ScoreboardRecordDetailPage: View {
             operationCode: action.operationCode,
             teamName: sideName
         ) {
+            return title
+        }
+        if record.gameType == .guandan,
+           let title = ScoreboardRecordActionTitlePolicy.guandanOperationTitle(
+               operationCode: action.operationCode,
+               teamName: sideName,
+               scoreChange: action.scoreChange,
+               payload: action.operationPayload
+           ) {
             return title
         }
         switch action.type {
@@ -1446,7 +1525,7 @@ struct ScoreboardRecordDetailPage: View {
         record: ScoreboardRecord
     ) -> String? {
         guard record.gameType == .football || record.gameType == .football5v5,
-              action.type == .scoreChanged,
+              action.type == .scoreChanged || action.footballEvent != nil,
               action.footballElapsedSeconds != nil else {
             return nil
         }
@@ -1579,6 +1658,7 @@ struct ScoreboardRecordDetailPage: View {
         selectedTrendTabID = nil
         selectedDetailSectionID = nil
         draftSessionId = nil
+        roundLedger = nil
         isReadOnlyDraft = false
         showingMatchEndDialog = false
         guard canAccessRecord else {
@@ -1598,6 +1678,7 @@ struct ScoreboardRecordDetailPage: View {
         } else {
             record = nil
         }
+        roundLedger = record.flatMap { MultiScoreRecordDetailBuilder.roundLedger(record: $0) }
         guard let record, !didTrackRecordView else { return }
         didTrackRecordView = true
         AppAnalytics.track(.recordAction, parameters: [

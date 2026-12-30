@@ -258,13 +258,14 @@ extension CoScoringBoardInvitation {
         if CoScoreS1ProjectCatalog.supports(game) {
             let names = state.doubles?.playerNames ?? []
             let formats = state.competitionPlayerNames ?? []
-            let settings = CoScoreS1Settings(
+            var settings = CoScoreS1Settings(
                 doublesNames: .init(redTopName: names.first, redBottomName: names.dropFirst(2).first,
                                     blueTopName: names.dropFirst().first, blueBottomName: names.dropFirst(3).first,
                                     redThirdName: formats.dropFirst(2).first, blueThirdName: formats.dropFirst(5).first),
                 badmintonMode: game == .badmintonDoubles ? "doubles" : game == .badminton ? "singles" : nil,
                 competitionFormat: state.competitionFormat?.rawValue, startedAt: at, showMatchTime: showMatchTime
             )
+            if !store.volleyballTimeouts.events.isEmpty { settings.volleyballTimeouts = store.volleyballTimeouts.events }
             return s1(.init(gameType: game, kind: .rally, payload: .rally(state: state), settings: settings,
                             actions: actions), recordID: recordID)
         }

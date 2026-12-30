@@ -14,7 +14,7 @@ struct ThreePoolScoreboardView: View {
     var onNavigationBack: (() -> Void)?
 
     private enum Panel: Equatable {
-        case none, log, menu, edit, finish, cast
+        case none, log, menu, edit, finish, cast, rotationBreaker
     }
 
     private enum Choice: Equatable {
@@ -277,6 +277,13 @@ struct ThreePoolScoreboardView: View {
                         )
                     }
                 }
+            } else if panel == .rotationBreaker, let match = rotation, let last = match.racks.last {
+                dimmedOverlay {
+                    RotationBreakerPanel(names: match.names, rack: last, onCancel: { panel = .none }) { seat in
+                        guard panel == .rotationBreaker, rotation?.between == true else { return }
+                        applyRotation(match.advance(keep: true, breaker: seat), persist: true)
+                    }
+                }
             } else if isBetween {
                 dimmedOverlay {
                     if mode == .three {
@@ -369,10 +376,6 @@ struct ThreePoolScoreboardView: View {
                 onMenu: {
                     VibrationManager.shared.vibrateMedium()
                     panel = .menu
-                },
-                onEdit: {
-                    VibrationManager.shared.vibrateLight()
-                    panel = .edit
                 }
             )
         } else {
@@ -406,7 +409,6 @@ struct ThreePoolScoreboardView: View {
                 trioRanks: ranks,
                 drawAt: drawAt,
                 undoEnabled: !isEmpty,
-                topRightUndo: true,
                 rackLabel: rackLabel(match.number),
                 summaryLabel: NSLocalizedString("rotation_summary", value: "整场结算", comment: ""),
                 benchLabel: NSLocalizedString("rotation_bench", value: "轮休", comment: ""),
@@ -415,7 +417,6 @@ struct ThreePoolScoreboardView: View {
                 recordsLabel: NSLocalizedString("rotation_records", value: "本场记录", comment: ""),
                 backLabel: NSLocalizedString("back", value: "返回", comment: ""),
                 menuLabel: NSLocalizedString("three_pool_menu", value: "更多", comment: ""),
-                editLabel: NSLocalizedString("rotation_edit", value: "修改名称", comment: ""),
                 undoLabel: NSLocalizedString("trio_undo", value: "撤销", comment: ""),
                 positionLabel: NSLocalizedString("trio_position", value: "第 %1$d 位", comment: ""),
                 waitingLabel: NSLocalizedString("trio_waiting", value: "待分配", comment: ""),
@@ -431,7 +432,7 @@ struct ThreePoolScoreboardView: View {
                     VibrationManager.shared.vibrateMedium()
                     panel = .menu
                 },
-                onTopRight: {
+                onUndo: {
                     if !isEnded {
                         undoLast()
                     }
@@ -783,7 +784,11 @@ struct ThreePoolScoreboardView: View {
 
     private func advanceRotationFromResult(keep: Bool) {
         guard let match = rotation, match.between else { return }
-        applyRotation(match.advance(keep: keep), persist: true)
+        if keep {
+            panel = .rotationBreaker
+        } else {
+            applyRotation(match.advance(), persist: true)
+        }
     }
 
     private func advanceThreeFromResult() {

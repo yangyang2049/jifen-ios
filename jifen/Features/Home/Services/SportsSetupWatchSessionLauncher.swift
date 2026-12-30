@@ -82,20 +82,19 @@ enum SportsSetupWatchSessionLauncher {
                 leftName: config.team1Name,
                 rightName: config.team2Name,
                 currentShooterIsLeft: config.servingSide != MatchSide.right.rawValue,
-                openingShooterIsLeft: config.servingSide != MatchSide.right.rawValue
+                openingShooterIsLeft: config.servingSide != MatchSide.right.rawValue,
+                archers: config.archeryPlayers, rules: .forFormat(config.competitionFormat)
             )
             return try await service.startInteractiveOnWatch(
                 snapshot: .archery(archery),
                 gameType: .archeryDual
             )
         case .eightBall:
-            let beneficiary: MatchSide? = config.eightBallHandicapBeneficiary == "team1" ? .left :
-                (config.eightBallHandicapBeneficiary == "team2" ? .right : nil)
-            let eight = EightBallState.initial(
-                targetPoints: config.maxSets ?? 9,
-                handicapRacks: config.eightBallHandicapRacks ?? 0,
-                handicapBeneficiary: beneficiary
-            )
+            guard case let .some(.eightBall(target, racks, side, ball)) = config.billiardsConfiguration(for: .eightBall) else {
+                throw PhoneWatchLinkService.InteractiveStartError.watchUnavailable
+            }
+            let eight = EightBallState.initial(targetPoints: target, handicapRacks: racks,
+                handicapBeneficiary: side, ballHandicap: ball)
             return try await service.startInteractiveOnWatch(
                 snapshot: .eightBall(eight),
                 gameType: .eightBall,
@@ -120,6 +119,9 @@ enum SportsSetupWatchSessionLauncher {
                 gameType: .nineBall
             )
         case .snooker:
+            guard config.isSingles != false else {
+                throw PhoneWatchLinkService.InteractiveStartError.watchUnavailable
+            }
             let snooker = SnookerState.initial(
                 striker: config.servingSide == MatchSide.right.rawValue ? .right : .left,
                 maxFrames: config.maxSets ?? 1

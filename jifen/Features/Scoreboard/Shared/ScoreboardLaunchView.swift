@@ -172,6 +172,7 @@ enum ManualGameRestore {
     case douniu(ManualScoreboardResumeState, DouniuState)
     case doubles(ManualScoreboardResumeState, PairMatch, Bool)
     case trio(ManualScoreboardResumeState, ThreePoolResumeState)
+    case rabbit(ManualScoreboardResumeState, RabbitState)
 
     static func load(_ game: GameType, id: String?) -> Self {
         guard let id, game == .eightBall || game == .douniu else { return .fresh }
@@ -203,13 +204,23 @@ enum ManualGameRestore {
             return .failed
         }
         guard saved.gameType == .eightBall else { return .failed }
+        if saved.extraData?["rabbit"] != nil,
+           let rabbit = PoolRabbitRecordSupport.restoreFromResume(
+               recordID: saved.recordId,
+               extraData: saved.extraData,
+               stateSnapshot: saved.stateSnapshot
+           ),
+           !PoolRabbit.matchFinished(rabbit) {
+            return .rabbit(saved, rabbit)
+        }
         if let trio = ThreePoolResumeState.validated(saved) {
             return .trio(saved, trio)
         }
         // The independent shot log can recover a stale serialized match.
         for snapshot in [saved.stateSnapshot, nil] {
             if let pair = PairDoublesRecordSupport.restoreFromResume(extraData: saved.extraData, stateSnapshot: snapshot),
-               !pair.match.done, pair.match.score == scores, pair.match.shots.count == saved.totalScoreChanges {
+               !pair.match.done, PairDoublesRecordSupport.matchesSavedScore(scores, match: pair.match),
+               pair.match.shots.count == saved.totalScoreChanges {
                 return .doubles(saved, pair.match, pair.flipped)
             }
         }
@@ -241,6 +252,7 @@ struct ScoreboardLaunchView: View {
     @State private var matchClockOutputOwnerID = "scoreboard-match-clock-\(UUID().uuidString)"
     /// 双打站位及追分开球确认完成后，再按原策略显示首次使用说明。
     @State private var openingSelectionSettled = false
+    @State private var checkingEntryHints = true
     /// 入口会在 onSetupConsumed 后清空表单。保留这局的单双打选项，避免重绘时退回单打。
     @State private var rallySetup: SportsSetupResult?
     /// 三人台球路由在首次进入时锁定：Setup 确认后 onSetupConsumed 会清空父级 setupResult，
@@ -249,6 +261,8 @@ struct ScoreboardLaunchView: View {
     @State private var threePoolRouteEnabled: Bool
     /// 黑八 2V2 路由同样在首次进入时锁定，避免 onSetupConsumed 后回落到普通黑八。
     @State private var pairDoublesRouteEnabled: Bool
+    /// 黑八抓兔子路由在首次进入时锁定。
+    @State private var rabbitRouteEnabled: Bool
     @State private var scoreboardSurfaceGeneration = 0
 
     init(
@@ -267,6 +281,7 @@ struct ScoreboardLaunchView: View {
         _restore = State(initialValue: ManualGameRestore.load(gameType, id: initialResumeSessionId))
         _threePoolRouteEnabled = State(initialValue: gameType == .eightBall && ThreePoolRouting.isThreePool(setupResult: setupResult, resumeSessionId: nil))
         _pairDoublesRouteEnabled = State(initialValue: gameType == .eightBall && PairDoublesRouting.isPair(setupResult: setupResult, resumeSessionId: nil))
+        _rabbitRouteEnabled = State(initialValue: gameType == .eightBall && PoolRabbitRouting.isRabbit(setupResult: setupResult, resumeSessionId: nil))
         self.initialResumeSessionId = initialResumeSessionId
         self.exactScoreCoreGameType = exactScoreCoreGameType
         self.automaticallyShowsUsageHint = automaticallyShowsUsageHint
@@ -434,6 +449,8 @@ struct ScoreboardLaunchView: View {
                 DoudizhuScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
             case .shengji:
                 ShengjiScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
+            case .mahjong:
+                MahjongBoard(entry: .normal, close: onBack)
             case .uno:
                 MultiScoreboardView(gameType: .uno, defaultPlayerCount: setupResult?.playerCount ?? PreferencesManager.shared.unoPlayerCount, targetScore: setupResult?.targetScore ?? PreferencesManager.shared.unoTargetScore, initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
             case .foosball:
@@ -448,6 +465,7 @@ struct ScoreboardLaunchView: View {
             }
         }
         .environment(\.scoreboardEntryGameType, gameType)
+        .environment(\.scoreboardEntryHintPending, checkingEntryHints || blockingHintIsPresented)
         .environment(\.scoreboardUsageHintCoordinator, usageHintCoordinator)
         .environment(\.scoreboardUsageHintPresenter, {
             manuallyPresentedUsageHint = true
@@ -504,6 +522,7 @@ struct ScoreboardLaunchView: View {
             if !iPadLandscapeHintIsPresented {
                 presentAutomaticUsageHintIfNeeded()
             }
+            checkingEntryHints = false
         }
         .onAppear {
             if Theme.usesPadLayout && gameType != .douniu {
@@ -572,6 +591,9 @@ struct ScoreboardLaunchView: View {
         case .douniu,
              .fresh where gameType == .douniu:
             DouniuScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, restore: restore, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
+        case .rabbit,
+             .fresh where rabbitRouteEnabled:
+            PoolRabbitScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, restore: restore, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
         case .doubles,
              .fresh where pairDoublesRouteEnabled:
             PoolDoublesScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, restore: restore, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
@@ -610,6 +632,8 @@ struct ScoreboardLaunchView: View {
         preferences.hasShownIPadLandscapeHint = true
         preferences.forceIPadLandscape = true
         forceIPadLandscape = true
+        // Keep controls hidden across the rotation and the next guide decision.
+        checkingEntryHints = true
         iPadLandscapeHintIsPresented = false
         OrientationLock.shared.updateScoreboardOrientation(
             ownerID: iPadOrientationOwnerID,
@@ -617,6 +641,7 @@ struct ScoreboardLaunchView: View {
         )
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
             presentAutomaticUsageHintIfNeeded()
+            checkingEntryHints = false
         }
     }
 

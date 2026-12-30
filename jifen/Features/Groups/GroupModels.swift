@@ -264,6 +264,10 @@ nonisolated struct GroupMatchRules: Codable, Hashable, Sendable {
             let key = sport == .tennis ? "record_format_sets_play_all_tennis" : "record_format_sets_play_all"
             return String(format: NSLocalizedString(key, value: "Play all %d sets", comment: ""), maxSets)
         }
+        return Self.bestOfTitle(maxSets: maxSets, sport: sport)
+    }
+
+    static func bestOfTitle(maxSets: Int, sport: GroupSport) -> String {
         if maxSets == 1 {
             return NSLocalizedString(sport == .tennis ? "tennis_set_option_best_of_1" : "pingpong_set_option_best_of_1", value: "Best of 1", comment: "")
         }

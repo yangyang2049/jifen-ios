@@ -20,6 +20,8 @@ enum WatchGameType: String, Codable, CaseIterable {
     case football
     case football5v5 = "football_5v5"
     case basketballTraining
+    case douniu
+    case footballShootingTraining = "football_shooting_training"
     /// 计数器工具的历史记录；仅手表本地保存，不回传手机（对齐鸿蒙 WatchCounter 的计数记录）。
     case counter
 
@@ -41,6 +43,8 @@ enum WatchGameType: String, Codable, CaseIterable {
         case .snooker: self = .snooker
         case .football: self = .football
         case .football5v5: self = .football5v5
+        case .douniu: self = .douniu
+        case .footballShootingTraining: self = .footballShootingTraining
         case .basketballTraining: self = .basketballTraining
         default: return nil
         }
@@ -80,6 +84,10 @@ enum WatchGameType: String, Codable, CaseIterable {
             return NSLocalizedString("game_football", value: "足球", comment: "Football")
         case .football5v5:
             return NSLocalizedString("game_football_5v5", value: "五人制足球", comment: "5×5 Football")
+        case .douniu:
+            return NSLocalizedString("game_douniu", comment: "")
+        case .footballShootingTraining:
+            return NSLocalizedString("game_football_shooting_training", comment: "")
         case .basketballTraining:
             return NSLocalizedString("tool_basketball_training", comment: "Basketball Training")
         case .counter:
@@ -107,9 +115,9 @@ enum WatchGameType: String, Codable, CaseIterable {
             return "🏹"
         case .eightBall, .nineBall, .snooker:
             return "🎱"
-        case .football, .football5v5:
+        case .football, .football5v5, .footballShootingTraining:
             return "⚽"
-        case .basketballTraining:
+        case .basketballTraining, .douniu:
             return "🏀"
         case .counter:
             return "➕"
@@ -135,6 +143,8 @@ enum WatchGameType: String, Codable, CaseIterable {
         case .football: .football
         case .football5v5: .football5v5
         case .basketballTraining: .basketballTraining
+        case .douniu: .douniu
+        case .footballShootingTraining: .footballShootingTraining
         case .counter: nil
         }
     }
@@ -144,7 +154,7 @@ enum WatchGameType: String, Codable, CaseIterable {
     var usesPointScoreInList: Bool {
         switch self {
         case .basketballTraining, .eightBall, .nineBall,
-             .football, .football5v5, .counter:
+             .football, .football5v5, .counter, .douniu, .footballShootingTraining:
             return true
         default:
             return false

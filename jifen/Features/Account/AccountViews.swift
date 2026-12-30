@@ -276,7 +276,7 @@ private struct PasswordLoginView: View {
         ScrollView {
             VStack(spacing: 20) {
                 AppLogoImage(size: 72)
-                    .padding(.top, 32)
+                    .padding(.top, Theme.Inset.wide)
                 Text(NSLocalizedString("me_login_password_title", value: "账号密码登录", comment: ""))
                     .font(.system(size: 22, weight: .bold))
                     .foregroundColor(Theme.textPrimary)
@@ -531,7 +531,7 @@ private struct AccountProfileView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
+                    .padding(Theme.Inset.field)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Theme.moderationNoticeBackground))
                     .accessibilityIdentifier("profile_moderation_banner")
                 }
@@ -664,9 +664,9 @@ private struct AccountProfileView: View {
                         .font(.system(size: 14))
                         .foregroundColor(.white)
                         .padding(.horizontal, Theme.padding)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, Theme.Inset.control)
                         .background(Capsule().fill(Color.black.opacity(0.75)))
-                        .padding(.bottom, 48)
+                        .padding(.bottom, Theme.Inset.footer)
                 }
                 .transition(.opacity)
             }
@@ -812,7 +812,7 @@ struct AccountDeletionView: View {
     @State private var renewalGuideFailed = false
 
     /// 安卓 ToolWhistleRed
-    private let whistleRed = Color(hex: "FF3B30")
+    private let whistleRed = Theme.Profile.whistle
 
     var body: some View {
         ZStack {
@@ -861,9 +861,9 @@ struct AccountDeletionView: View {
                         .font(.system(size: 14))
                         .foregroundColor(.white)
                         .padding(.horizontal, Theme.padding)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, Theme.Inset.control)
                         .background(Capsule().fill(Color.black.opacity(0.75)))
-                        .padding(.bottom, 48)
+                        .padding(.bottom, Theme.Inset.footer)
                 }
                 .transition(.opacity)
             }
@@ -999,7 +999,7 @@ struct AccountDeletionView: View {
                 comment: ""
             ))
         }
-        .padding(18)
+        .padding(Theme.Inset.large)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 20).fill(Theme.appCardBackground))
     }
@@ -1009,14 +1009,14 @@ struct AccountDeletionView: View {
             Circle()
                 .fill(Theme.accentColor)
                 .frame(width: 5, height: 5)
-                .padding(.top, 7)
+                .padding(.top, Theme.Inset.chip)
             Text(text)
                 .font(.system(size: 14))
                 .foregroundColor(Theme.textSecondary)
                 .lineSpacing(5)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, Theme.Inset.compact)
     }
 
     private var renewalCheckingCard: some View {
@@ -1029,7 +1029,7 @@ struct AccountDeletionView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Theme.padding)
-        .padding(.vertical, 14)
+        .padding(.vertical, Theme.Inset.field)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 12).fill(Theme.appCardBackground))
     }
@@ -1232,7 +1232,7 @@ struct AccountDeletionView: View {
             }
         }
         .padding(.horizontal, Theme.padding)
-        .padding(.vertical, 14)
+        .padding(.vertical, Theme.Inset.field)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 12)
@@ -1277,7 +1277,7 @@ struct AccountDeletionView: View {
             .lineSpacing(5)
         }
         .padding(.horizontal, Theme.padding)
-        .padding(.vertical, 14)
+        .padding(.vertical, Theme.Inset.field)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 12)
@@ -1389,7 +1389,7 @@ private struct ProfileHeaderCard: View {
     var body: some View {
         VStack(spacing: 0) {
             avatar
-                .padding(.top, 22)
+                .padding(.top, Theme.Inset.action)
             Text(displayName)
                 .font(.system(size: 22, weight: .bold))
                 .foregroundColor(Theme.textPrimary)
@@ -1399,7 +1399,7 @@ private struct ProfileHeaderCard: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(isVIP ? Theme.accentForeground : Theme.textSecondary)
                 .padding(.horizontal, Theme.spacing)
-                .padding(.vertical, 6)
+                .padding(.vertical, Theme.Inset.small)
                 .background(
                     Capsule().fill(
                         isVIP ? Theme.accentColor.opacity(0.12) : Theme.controlBackground
@@ -1408,8 +1408,8 @@ private struct ProfileHeaderCard: View {
                 .padding(.top, Theme.spacing)
         }
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, 20)
-        .padding(.bottom, 22)
+        .padding(.horizontal, Theme.Inset.block)
+        .padding(.bottom, Theme.Inset.action)
         .background(RoundedRectangle(cornerRadius: 20).fill(Theme.appCardBackground))
         .photosPicker(
             isPresented: $showLibraryPicker,
@@ -1539,7 +1539,7 @@ private struct ProfileHeaderCard: View {
                     Circle().fill(Color.white)
                     Image(systemName: "camera.fill")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(Color(hex: "3A3A3C"))
+                        .foregroundColor(Theme.Profile.badgeText)
                 }
                 .frame(width: 22, height: 22)
                 .overlay(Circle().stroke(Color.black.opacity(0.08), lineWidth: 0.5))

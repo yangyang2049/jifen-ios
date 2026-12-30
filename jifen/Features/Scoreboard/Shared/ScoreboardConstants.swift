@@ -14,7 +14,6 @@ struct ScoreboardConstants {
     static let buttonSize: CGFloat = 48
 
     static let buttonSpacing: CGFloat = 12
-    static let editButtonBottomPadding = buttonPadding + buttonSize + buttonSpacing
 
     static let buttonIconSize: CGFloat = 20
 
@@ -72,9 +71,9 @@ struct ScoreboardMenuVoiceStatus: ViewModifier {
                 if isEnabled {
                     Image(systemName: "speaker.wave.2")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color(hex: "42EE9B"))
+                        .foregroundStyle(Theme.Chrome.voiceStatusForeground)
                         .frame(width: 24, height: 24)
-                        .background(Color(hex: "155E46"), in: Circle())
+                        .background(Theme.Chrome.voiceStatusSurface, in: Circle())
                         .offset(x: 4, y: -4)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)

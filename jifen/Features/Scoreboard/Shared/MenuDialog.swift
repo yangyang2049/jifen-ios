@@ -36,6 +36,10 @@ enum ScoreboardMenuCardSize {
 }
 
 struct ScoreboardMenuItem: Identifiable, Equatable {
+    static var editScore: Self {
+        Self(title: NSLocalizedString("edit", comment: ""), action: "edit", group: .match, icon: "pencil")
+    }
+
     var id: String { action }
     let title: String
     let action: String
@@ -44,7 +48,6 @@ struct ScoreboardMenuItem: Identifiable, Equatable {
     var iconAsset: String? = nil
     var customText: String? = nil
     var customTextScale: CGFloat = 1
-    var backgroundColor: Color? = nil
     var keepDialogOpen: Bool = false
     var confirming: Bool = false
     var enabled: Bool = true
@@ -244,50 +247,60 @@ enum ScoreboardMenuItemBuilder {
         return items
     }
 
-    static func orderedMatchItems(_ items: [ScoreboardMenuItem]) -> [ScoreboardMenuItem] {
-        // Keep common controls ahead of sport-specific actions, even when
-        // a screen inserts its edit action before the default items.
-        let common = [ScoreboardMenuActionID.exchangeSide.rawValue, "layout", "reset", "restart", "endGame", "finish"]
-        let undoItems = items.filter { $0.action == "undo" }
-        let trailingItems = items.filter(\.placeAtEnd)
-        let settlementItems = items.filter {
-            !$0.placeAtEnd && $0.action.lowercased().hasPrefix("settle")
+    static func orderedMatchItems(_ items: [ScoreboardMenuItem], wide: Bool = false) -> [ScoreboardMenuItem] {
+        let fourAcross = wide && items.count == 8
+        func rank(_ item: ScoreboardMenuItem) -> Int {
+            switch item.action {
+            case "undo": return 0
+            case "edit", "scoreboardEdit": return 1
+            case ScoreboardMenuActionID.exchangeSide.rawValue, "frameRecord": return 2
+            case "toggleReceiverIndicator", "settleFrame": return fourAcross ? 3 : 5
+            case "reset", "restart": return 7
+            case "endGame", "finish": return 8
+            default:
+                if item.placeAtEnd { return 6 }
+                return item.action.lowercased().hasPrefix("settle") ? 5 : 4
+            }
         }
-        let middleItems = items.enumerated().filter { _, item in
-            item.action != "undo"
-                && !item.placeAtEnd
-                && !item.action.lowercased().hasPrefix("settle")
-        }.sorted { lhs, rhs in
-            let lhsCommon = common.contains(lhs.element.action)
-            let rhsCommon = common.contains(rhs.element.action)
-            if lhsCommon != rhsCommon { return lhsCommon }
-            let lhsOrder = lhs.element.action == "frameRecord" && lhs.element.sortOrder == 0
-                ? 200
-                : lhs.element.sortOrder
-            let rhsOrder = rhs.element.action == "frameRecord" && rhs.element.sortOrder == 0
-                ? 200
-                : rhs.element.sortOrder
-            return lhsOrder == rhsOrder ? lhs.offset < rhs.offset : lhsOrder < rhsOrder
-        }.map(\.element)
-        let sortedTrailingItems = trailingItems.enumerated().sorted { lhs, rhs in
-            lhs.element.sortOrder == rhs.element.sortOrder
-                ? lhs.offset < rhs.offset
-                : lhs.element.sortOrder < rhs.element.sortOrder
-        }.map(\.element)
-        return undoItems + middleItems + settlementItems + sortedTrailingItems
+        return items.sorted { (rank($0), $0.sortOrder) < (rank($1), $1.sortOrder) }
+    }
+
+    static func orderedTop(_ items: [ScoreboardMenuItem]) -> [ScoreboardMenuItem] {
+        func rank(_ action: String) -> Int {
+            switch action {
+            case "voiceAnnouncement": return 0
+            case "toggleMatchTime": return 1
+            default: return 2
+            }
+        }
+        return items.filter { $0.group == .sync }.sorted { rank($0.action) < rank($1.action) }
+    }
+
+    static func orderedTools(_ items: [ScoreboardMenuItem]) -> [ScoreboardMenuItem] {
+        items.filter { $0.group == .tools || $0.action == "layout" }.sorted {
+            func rank(_ action: String) -> Int { action == "whistle" ? 0 : action == "layout" ? 1 : 2 }
+            return rank($0.action) < rank($1.action)
+        }
     }
 }
 
 // MARK: - Dialog
 
-func balancedMenuRows<T>(_ items: [T]) -> [[T]] {
-    let count = (items.count + 2) / 3
-    guard count > 0 else { return [] }
+func balancedMenuRows<T>(_ items: [T], wide: Bool = false) -> [[T]] {
+    guard !items.isEmpty else { return [] }
+    let sizes: [Int]
+    switch (wide, items.count) {
+    case (true, 7): sizes = [3, 4]
+    case (true, 8): sizes = [4, 4]
+    case (true, 10): sizes = [4, 4, 2]
+    default:
+        let count = (items.count + 2) / 3
+        sizes = (0..<count).map { items.count / count + ($0 < items.count % count ? 1 : 0) }
+    }
     var start = 0
-    return (0..<count).map { row in
-        let end = start + items.count / count + (row < items.count % count ? 1 : 0)
-        defer { start = end }
-        return Array(items[start..<end])
+    return sizes.map { length in
+        defer { start += length }
+        return Array(items[start..<(start + length)])
     }
 }
 
@@ -304,7 +317,6 @@ struct MenuDialog: View {
     var showExchangeSide: Bool = true
     var resetConfirming: Bool = false
     var items: [ScoreboardMenuItem]? = nil
-    var fixedThreeColumnGrid: Bool = false
     var analyticsGameType: GameType? = nil
     var voiceAnnouncementEnabled: Bool = false
     @AppStorage("pingpongAnnounceServer") private var announceServer = true
@@ -352,9 +364,9 @@ struct MenuDialog: View {
 
     // Keep the operation menu opaque over the saturated score panels. A single
     // surface and subtle dividers read more clearly than three stacked grays.
-    private let dialogBackground = Color(hex: "202124")
+    private let dialogBackground = Theme.Chrome.menuSurface
     private let cardBackground = Theme.scoreboardDialogControl
-    private let secondaryText = Color(hex: "C7C7CC")
+    private let secondaryText = Theme.Chrome.secondary
     private let sectionDivider = Color.white.opacity(0.12)
     private let menuScrim = Color.black.opacity(0.54)
     /// 与 .tint(Theme.primary) 同源，避免确认态写死浅色 #4CAF50、
@@ -379,63 +391,56 @@ struct MenuDialog: View {
     }
 
     private var syncItems: [ScoreboardMenuItem] {
-        resolvedItems.filter { $0.group == .sync }
+        ScoreboardMenuItemBuilder.orderedTop(resolvedItems)
     }
 
     private var matchItems: [ScoreboardMenuItem] {
-        ScoreboardMenuItemBuilder.orderedMatchItems(resolvedItems.filter { $0.group == .match })
-    }
-
-    private var toolItems: [ScoreboardMenuItem] {
-        resolvedItems.filter { $0.group == .tools }
-    }
-
-    private var containerShortSide: CGFloat {
-        let shortSide = min(containerSize.width, containerSize.height)
-        return shortSide > 0 ? shortSide : 320
-    }
-
-    private var dialogWidth: CGFloat {
-        Theme.dialogWidth(
-            availableWidth: containerSize.width > 0
-                ? containerSize.width
-                : (Theme.usesPadLayout ? 1_024 : 430),
-            role: .scoreboardMenu
+        ScoreboardMenuItemBuilder.orderedMatchItems(
+            resolvedItems.filter { $0.group == .match && $0.action != "layout" },
+            wide: wide
         )
     }
 
-    // Let wide iPad cards gain enough vertical breathing room without turning
-    // them into squares. Phones stay at the established 72pt height.
-    private var syncCardHeight: CGFloat { 56 }
-    private var matchCardHeight: CGFloat {
-        let cardWidth = (dialogWidth - 32 - 16) / 3
-        return min(108, max(72, cardWidth * 0.75))
+    private var toolItems: [ScoreboardMenuItem] {
+        ScoreboardMenuItemBuilder.orderedTools(resolvedItems)
     }
+
+    // 横屏、平板和分屏都以当前窗口能否容纳 420pt 面板和左右安全边距为准。
+    private var wide: Bool { containerSize.width >= 452 }
+    private var dialogWidth: CGFloat {
+        Theme.dialogWidth(
+            availableWidth: containerSize.width > 0 ? containerSize.width : 390,
+            phonePreferredWidth: wide && matchItems.count >= 7 ? 420 : 320,
+            padPreferredWidth: 480
+        )
+    }
+
+    private var syncCardHeight: CGFloat { 48 }
+    private var matchCardHeight: CGFloat { 72 }
     private var toolsCardWidth: CGFloat {
         let count = max(toolItems.count, 1)
-        let availableWidth = dialogWidth - 32 - CGFloat(count - 1) * toolsRowGap
-        return min(64, max(44, availableWidth / CGFloat(count)))
+        let inset: CGFloat = count >= 5 ? 12 : 32
+        let availableWidth = dialogWidth - inset - CGFloat(count - 1) * toolsRowGap
+        return min(64, max(0, availableWidth / CGFloat(count)))
     }
-    private var toolsCardHeight: CGFloat { 52 }
-    private var topBarPadding: CGFloat { 10 }
-    private var gridVerticalPadding: CGFloat { 14 }
-    /// 乒乓球双打 5 个工具项（含时间显示）单行紧凑适配；其他项目保持原间距。
-    private var toolsRowGap: CGFloat { fixedThreeColumnGrid ? 8 : 16 }
+    private var toolsCardHeight: CGFloat { 46 }
+    private var topBarPadding: CGFloat { 6 }
+    private var gridVerticalPadding: CGFloat { 8 }
+    private var toolsRowGap: CGFloat { toolItems.count >= 5 ? 4 : 12 }
     private var closeHeaderHeight: CGFloat { 60 }
     private var topBarHeight: CGFloat { syncCardHeight + topBarPadding * 2 }
-    private var toolsBarHeight: CGFloat { toolsCardHeight + gridVerticalPadding * 2 }
+    private var toolsBarHeight: CGFloat { toolsCardHeight + 8 }
 
     private var maxMatchSectionHeight: CGFloat {
         let headerHeight = syncItems.isEmpty ? closeHeaderHeight : topBarHeight
         let toolsHeight = toolItems.isEmpty ? 0 : toolsBarHeight
-        return max(matchCardHeight + 16, containerShortSide - headerHeight - toolsHeight - 32)
+        let height = containerSize.height > 0 ? containerSize.height : 390
+        return max(matchCardHeight + 16, height - headerHeight - toolsHeight - 24)
     }
 
-    /// Wrap height of the match grid is determined by its fixed rows, row gap,
-    /// and vertical section padding, so runtime measurement is unnecessary.
     private var wrappedMatchSectionHeight: CGFloat {
-        let rows = max(1, Int(ceil(Double(matchItems.count) / 3)))
-        return CGFloat(rows) * matchCardHeight + CGFloat(rows - 1) * 8 + gridVerticalPadding * 2
+        let rows = max(1, balancedMenuRows(matchItems, wide: wide).count)
+        return CGFloat(rows) * matchCardHeight + CGFloat(rows - 1) * 6 + gridVerticalPadding * 2
     }
 
     private var resolvedMatchSectionHeight: CGFloat {
@@ -539,7 +544,7 @@ struct MenuDialog: View {
             Spacer()
             closeButton
         }
-        .padding(.horizontal, (closeHeaderHeight - 44) / 2)
+        .padding(.horizontal, (closeHeaderHeight - Theme.Inset.leadingIcon) / 2)
         .frame(height: closeHeaderHeight)
     }
 
@@ -550,34 +555,35 @@ struct MenuDialog: View {
                 .accessibilityHidden(true)
 
             HStack(spacing: 4) {
-                // 单卡顶栏(如只有「语音播报」)收束到 160pt 并居中:否则一张卡横跨整行,
-                // 展开箭头会被挤到关闭按钮旁边。多卡仍等分。
+                // 顶栏均分，箭头相对喇叭定位，避免靠近关闭键。
                 if items.count == 1 {
                     Spacer(minLength: 0)
                 }
                 ForEach(items) { item in
                     menuCard(item: item, size: .medium, stripItem: true)
-                        .frame(maxWidth: items.count == 1 ? 160 : .infinity)
+                        .frame(maxWidth: items.count == 1 ? (item.action == "voiceAnnouncement" ? 112 : 160) : .infinity)
                         .frame(height: syncCardHeight)
                         .onGeometryChange(for: CGFloat.self) { proxy in
                             proxy.frame(in: .named("scoreboard_menu")).midX
                         } action: { center in
                             if item.action == "voiceAnnouncement" { voiceCardCenterX = center }
                         }
-                            .overlay(alignment: .trailing) {
-                                if item.action == "voiceAnnouncement", hasVoiceOptions {
-                                    Button {
-                                        if showServePopup { showServePopup = false } else { revealServePopup() }
-                                    } label: {
-                                        Image(systemName: "chevron.down")
-                                            .font(.system(size: 11, weight: .semibold))
-                                            .foregroundStyle(.white)
-                                            .frame(width: 24, height: 44)
-                                    }
-                                    .accessibilityLabel(NSLocalizedString("voice_announcement_language", value: "Announcement language", comment: ""))
-                                    .accessibilityIdentifier("scoreboard_voice_options")
+                        .overlay {
+                            if item.action == "voiceAnnouncement", hasVoiceOptions {
+                                Button {
+                                    if showServePopup { showServePopup = false } else { revealServePopup() }
+                                } label: {
+                                    Image(systemName: "chevron.down")
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: items.count >= 3 ? 18 : 26, height: 26)
+                                        .contentShape(Rectangle())
                                 }
+                                .accessibilityLabel(NSLocalizedString("voice_announcement_language", value: "Announcement language", comment: ""))
+                                .accessibilityIdentifier("scoreboard_voice_options")
+                                .offset(x: items.count >= 3 ? 19 : 24, y: -10)
                             }
+                        }
                 }
                 if items.count == 1 {
                     Spacer(minLength: 0)
@@ -587,7 +593,7 @@ struct MenuDialog: View {
 
             closeButton
         }
-        .padding(.horizontal, (topBarHeight - 44) / 2)
+        .padding(.horizontal, (topBarHeight - Theme.Inset.leadingIcon) / 2)
         .padding(.vertical, topBarPadding)
         .overlay(alignment: .bottom) {
             sectionDivider.frame(height: 1).allowsHitTesting(false)
@@ -598,15 +604,15 @@ struct MenuDialog: View {
                     Image(systemName: "triangle.fill")
                         .font(.system(size: 14))
                         .foregroundStyle(cardBackground)
-                        .padding(.bottom, -3)
+                        .padding(.bottom, -Theme.Inset.mini)
                         .offset(x: voiceAnchorOffset - servePopupOffset)
-                    VStack(spacing: voicePanelGrouped ? 8 : 0) {
+                    VStack(spacing: 0) {
                         // UI 测试以独立的零尺寸元素识别分组或平铺，保留子开关的无障碍标识。
                         Color.clear.frame(width: 0, height: 0)
                             .accessibilityElement()
                             .accessibilityIdentifier(voicePanelGrouped ? "scoreboard_voice_panel_grouped" : "scoreboard_voice_panel_flat")
                         if hasServeOption {
-                            serveGroup {
+                            VStack(spacing: 0) {
                                 // 开关行用容器定高并垂直居中：直接给 Toggle 固定高度会裁切它，
                                 // 连无障碍树里的 switch 都会消失。
                                 Toggle(NSLocalizedString("voice_announce_server", value: "Announce server", comment: ""), isOn: $announceServer)
@@ -619,39 +625,41 @@ struct MenuDialog: View {
                                         ScoreVoiceAnnouncer.shared.stop()
                                     }
                             }
+                            .frame(minHeight: serveRowHeight)
+                            if showsLanguagePicker {
+                                sectionDivider.frame(height: 1)
+                            }
                         }
                         if showsLanguagePicker {
-                            serveGroup {
-                                // 节标题 12pt 次级色:与 15pt 选项拉开层级。
-                                Text(NSLocalizedString("voice_announcement_language", value: "Announcement language", comment: ""))
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(secondaryText)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            VStack(spacing: 0) {
+                                VoiceOptionsHeader(languageCode: selectedLanguageCode, color: secondaryText)
                                     .padding(.horizontal, horizontalInset)
-                                    .padding(.top, sectionTitleTop)
+                                    .padding(.top, Theme.Inset.control)
                                 voiceLanguageRow(code: "zh-CN", identifier: "scoreboard_voice_language_zh")
                                 voiceLanguageRow(code: "en-US", identifier: "scoreboard_voice_language_en")
                                 // 播报口径注释:每个语音项目都有自己的裁判口令,按项目族取文案;
                                 // 未覆盖的项目不显示,避免把乒乓球那句套给排球。
-                                if let noteKey = voiceCallNoteKey {
+                                if let noteKey = VoiceCallNoteFamily(gameType: analyticsGameType)?.noteKey(languageCode: selectedLanguageCode) {
                                     Text(NSLocalizedString(noteKey, comment: "Sport-specific scoring call examples"))
                                         .font(.system(size: 11))
                                         .foregroundStyle(secondaryText)
+                                        .lineLimit(nil)
+                                        .fixedSize(horizontal: false, vertical: true)
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(10)
-                                        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
                                         .padding(.horizontal, horizontalInset)
-                                        .padding(.top, 10)
-                                        .padding(.bottom, noteBottom)
+                                        .padding(.vertical, Theme.sm)
+                                        .background { Rectangle().fill(Color.white.opacity(0.08)) }
+                                        .padding(.top, Theme.sm)
                                 }
                             }
                         }
                     }
-                    // 注意：identifier 挂在容器上会覆盖子 Toggle 的 identifier（Toggle 会变成容器 id），
-                    // 所以面板形态只用 testTag 语义外的背景层标记，不参与无障碍合并。
-                    .background(cardBackground, in: RoundedRectangle(cornerRadius: 14))
+                    // 仅外框裁圆角，内部分区用直线分隔，说明底色贴合面板下沿。
+                    .background(cardBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
                 .frame(width: servePopupWidth)
+                .fixedSize(horizontal: false, vertical: true)
                 .offset(x: servePopupOffset, y: topBarHeight - 4)
                 .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
             }
@@ -659,38 +667,10 @@ struct MenuDialog: View {
         .zIndex(1)
     }
 
-    /// 当前项目 + 所选语言对应的口径文案 key;未覆盖的项目返回 nil(不显示)。
-    private var voiceCallNoteKey: String? {
-        guard let family = VoiceCallNoteFamily(gameType: analyticsGameType) else { return nil }
-        let useZh = selectedLanguageCode == "zh-CN"
-        switch family {
-        case .pingPong: return useZh ? "voice_call_note_pingpong_zh" : "voice_call_note_pingpong_en"
-        case .badminton: return useZh ? "voice_call_note_badminton_zh" : "voice_call_note_badminton_en"
-        case .tennis: return useZh ? "voice_call_note_tennis_zh" : "voice_call_note_tennis_en"
-        case .pickleball: return useZh ? "voice_call_note_pickleball_zh" : "voice_call_note_pickleball_en"
-        case .volleyball: return useZh ? "voice_call_note_volleyball_zh" : "voice_call_note_volleyball_en"
-        case .squash: return useZh ? "voice_call_note_squash_zh" : "voice_call_note_squash_en"
-        }
-    }
-
-    /// 两段并存才分组套卡;只剩一段时把壳吃掉(与安卓 / 鸿蒙同一规则)。
     private var voicePanelGrouped: Bool { hasServeOption && showsLanguagePicker }
     private var horizontalInset: CGFloat { voicePanelGrouped ? 14 : 18 }
     private var serveRowHeight: CGFloat { voicePanelGrouped ? 50 : 56 }
     private var voiceOptionRowHeight: CGFloat { voicePanelGrouped ? 42 : 46 }
-    private var sectionTitleTop: CGFloat { voicePanelGrouped ? 12 : 16 }
-    private var noteBottom: CGFloat { voicePanelGrouped ? 10 : 18 }
-
-    /// 分组卡:两段以上每段一张 6% 白底小卡;单段时不画,内容直接铺在面板上。
-    @ViewBuilder
-    private func serveGroup<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        VStack(spacing: 0) { content() }
-            .frame(maxWidth: .infinity)
-            .background(
-                voicePanelGrouped ? Color.white.opacity(0.06) : Color.clear,
-                in: RoundedRectangle(cornerRadius: 12)
-            )
-    }
 
     /// 气泡内的语言勾选行:点选即写偏好,下一次播报生效。
     private func voiceLanguageRow(code: String, identifier: String) -> some View {
@@ -718,18 +698,9 @@ struct MenuDialog: View {
         .accessibilityIdentifier(identifier)
     }
 
-    private func resolvedMatchRows(_ items: [ScoreboardMenuItem]) -> [[ScoreboardMenuItem]] {
-        if fixedThreeColumnGrid {
-            return stride(from: 0, to: items.count, by: 3).map { start in
-                Array(items[start..<min(start + 3, items.count)])
-            }
-        }
-        return balancedMenuRows(items)
-    }
-
     private func matchGrid(items: [ScoreboardMenuItem]) -> some View {
-        let rows = resolvedMatchRows(items)
-        return VStack(spacing: 8) {
+        let rows = balancedMenuRows(items, wide: wide)
+        return VStack(spacing: 6) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: 8) {
                     ForEach(row) { item in
@@ -737,18 +708,10 @@ struct MenuDialog: View {
                             .frame(maxWidth: .infinity)
                             .frame(height: matchCardHeight)
                     }
-                    if fixedThreeColumnGrid && row.count < 3 {
-                        ForEach(0..<(3 - row.count), id: \.self) { _ in
-                            Color.clear
-                                .frame(maxWidth: .infinity)
-                                .frame(height: matchCardHeight)
-                                .accessibilityHidden(true)
-                        }
-                    }
                 }
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.padding)
         .padding(.vertical, gridVerticalPadding)
     }
 
@@ -760,7 +723,7 @@ struct MenuDialog: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, gridVerticalPadding)
+        .padding(.vertical, Theme.xs)
         .overlay(alignment: .top) {
             sectionDivider.frame(height: 1).allowsHitTesting(false)
         }
@@ -837,7 +800,7 @@ struct MenuDialog: View {
                     Text(customText)
                         .font(.system(
                             size: customTextSize(size) * min(2, max(0.5, item.customTextScale)),
-                            weight: .bold
+                            weight: .regular
                         ))
                         .foregroundColor(.white)
                 } else if let icon = item.icon {
@@ -847,7 +810,7 @@ struct MenuDialog: View {
                                 .frame(width: iconSize(size), height: iconSize(size))
                         } else {
                             Image(systemName: icon)
-                                .font(.system(size: iconSize(size), weight: .semibold))
+                                .font(.system(size: iconSize(size), weight: .regular))
                         }
                     }
                     .foregroundColor(item.activeColor ?? .white)
@@ -856,11 +819,12 @@ struct MenuDialog: View {
                 Text(item.title)
                     .font(.system(size: labelSize(size), weight: size == .large ? .medium : .regular))
                     .foregroundColor(size == .large || item.confirming ? .white : secondaryText)
-                    .lineLimit(1)
+                    .lineLimit(size == .medium ? 1 : 2)
+                    .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.75)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(2)
+            .padding(Theme.Inset.tight)
             .background(
                 RoundedRectangle(cornerRadius: stripItem ? 8 : (size == .large ? 12 : 10), style: .continuous)
                     .fill(cardFill(item: item, stripItem: stripItem))
@@ -918,13 +882,12 @@ struct MenuDialog: View {
     private func cardFill(item: ScoreboardMenuItem, stripItem: Bool) -> Color {
         if item.confirming { return confirmBackground }
         if stripItem { return .clear }
-        // 对齐安卓：extra 菜单项可携带自定义底色（如斯诺克浅绿高亮卡）。
-        return item.backgroundColor ?? cardBackground
+        return cardBackground
     }
 
     private func iconSize(_ size: ScoreboardMenuCardSize) -> CGFloat {
         switch size {
-        case .large: return min(34, max(28, matchCardHeight * 0.35))
+        case .large: return 24
         case .medium: return 20
         case .small: return 18
         }
@@ -940,7 +903,7 @@ struct MenuDialog: View {
 
     private func customTextSize(_ size: ScoreboardMenuCardSize) -> CGFloat {
         switch size {
-        case .large: return min(34, max(28, matchCardHeight * 0.35))
+        case .large: return iconSize(size)
         case .medium: return 18
         case .small: return 14
         }

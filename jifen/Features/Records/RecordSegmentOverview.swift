@@ -1,9 +1,10 @@
 import RecordCore
+import ScoreCore
 import SwiftUI
 
 enum RecordSegmentUnit {
     case game, set, tennisSet, quarter
-    /// 射箭：每列是一个已完成常规局的三箭环数合计，决胜箭另起一列。
+    /// 射箭：每列是一个已完成常规局的环数合计，决胜箭另起一列。
     case archerySet
     /// 软式网球：每列是一局的局末实际分。
     case softTennisGame
@@ -141,7 +142,7 @@ struct RecordSegmentScore: Identifiable, Equatable {
 
     // MARK: - 射箭
 
-    /// 常规局取 `.setFinished` 记录的该局三箭环数合计。
+    /// 常规局取 `.setFinished` 记录的该局环数合计。
     /// 公共投影可能在状态清零后才取值，因此用同一局的 `.setReady` 结算前环数补齐；
     /// 真实 0:0 的常规局合法，只有存在非零结算前环数时才替换。
     private static func archeryResults(in record: ScoreboardRecord) -> (sets: [Self], shootOff: Self?) {
@@ -149,6 +150,9 @@ struct RecordSegmentScore: Identifiable, Equatable {
         let reset = allActions.lastIndex { $0.type == .reset }
         let actions = Array(allActions.dropFirst(reset.map { $0 + 1 } ?? 0))
 
+        let raw = (record.projectConfiguration?["competitionFormat"] ?? record.extraData?["competitionFormat"])?.value as? String
+        let rules = ArcheryMatchRules.forFormat(raw.flatMap(CompetitionFormat.init(rawValue:)))
+        let tie = rules.setPointsToWin - 1
         var readySums: [Int: (Int, Int)] = [:]
         var completed: [Int: Self] = [:]
         var shootOff: Self?
@@ -169,16 +173,16 @@ struct RecordSegmentScore: Identifiable, Equatable {
                 right = ready.1
             }
             let winner = action.winner ?? action.team
-            let decisiveTotal = previousSets == [6, 5] || previousSets == [5, 6]
-            if before == [5, 5], decisiveTotal, (0...10).contains(left), (0...10).contains(right), left + right > 0 {
+            let decisiveTotal = previousSets == [tie + 1, tie] || previousSets == [tie, tie + 1]
+            if before == [tie, tie], decisiveTotal, (0...10).contains(left), (0...10).contains(right), left + right > 0 {
                 shootOff = Self(number: number, left: left, right: right, winner: winner)
-            } else if number <= 5 {
+            } else if number <= tie {
                 completed[number] = Self(number: number, left: left, right: right, winner: left == right ? nil : winner)
             }
         }
         // 缺失局兜底：只采用身份明确（带 winner）的 `setResults` 段。
         if reset == nil {
-            for result in record.setResults ?? [] where (1...5).contains(result.number) && result.scores.count >= 2 {
+            for result in record.setResults ?? [] where (1...tie).contains(result.number) && result.scores.count >= 2 {
                 guard completed[result.number] == nil, shootOff?.id != result.number, let winner = result.winner else { continue }
                 completed[result.number] = Self(number: result.number, left: result.scores[0],
                                                 right: result.scores[1], winner: winner)
@@ -187,7 +191,7 @@ struct RecordSegmentScore: Identifiable, Equatable {
         return (completed.values.sorted { $0.id < $1.id }, shootOff)
     }
 
-    /// 决胜箭列：只有常规局打满 5:5 之后真正完成的那一次决胜箭才出现。
+    /// 决胜箭列：只有常规局打平 之后真正完成的那一次决胜箭才出现。
     /// 多轮重射只在原复盘保留事件，这里只取最终判胜的一次。
     static func archeryShootOff(in record: ScoreboardRecord) -> RecordSegmentScore? {
         archeryResults(in: record).shootOff

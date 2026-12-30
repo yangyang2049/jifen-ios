@@ -4,6 +4,171 @@ import XCTest
 
 @MainActor
 final class SportsSetupDraftTests: XCTestCase {
+    func testRankDirectStartIsExclusiveAndRunsOnce() {
+        let ticket = RankCardLaunch(raw: "guandan")
+        XCTAssertEqual(ticket.consume(current: "guandan", unfinished: nil, blocked: false), .start(.guandan))
+        XCTAssertEqual(ticket.consume(current: "guandan", unfinished: nil, blocked: false), .home)
+        for game in [jifen.GameType.guandan, .shengji] {
+            let other: jifen.GameType = game == .guandan ? .shengji : .guandan
+            func decision(_ draft: jifen.GameType?, blocked: Bool = false) -> RankCardLaunch.Decision {
+                RankCardLaunch(raw: game.rawValue).consume(current: game.rawValue, unfinished: draft, blocked: blocked)
+            }
+            XCTAssertEqual(decision(game), .preview)
+            XCTAssertEqual(decision(other), .home)
+            XCTAssertEqual(decision(nil, blocked: true), .home)
+            XCTAssertEqual(decision(nil), .start(game))
+        }
+        XCTAssertNil(RankCardLaunch.game("uno"))
+        XCTAssertNil(RankCardLaunch.game(nil))
+    }
+
+    func testRacePresetsAndCustomThirteen() {
+        var draft = SportsSetupDraft()
+        var setup = SportsSetupResult(team1Name: "A", team2Name: "B")
+        setup.maxSets = 13
+        draft.initialize(gameType: .eightBall, initialSetup: setup, initialMaxSets: nil,
+                         initialPointsPerSet: nil, initialTieBreakPoints: nil)
+        XCTAssertEqual(draft.frameCountPresets(for: .eightBall), [1, 3, 5, 7, 9])
+        XCTAssertEqual(draft.makeResult(gameType: .eightBall, usesDoublesPlayerInputs: false).maxSets, 13)
+    }
+
+    func testSnookerDetailsUseConfiguredFramesAndOnlyLabelShortReds() throws {
+        for frames in [1, 3, 5, 7, 11] {
+            for reds in [6, 10, 15] {
+                let state = SnookerState.initial(maxFrames: frames, initialReds: reds)
+                let record = ScoreboardRecord(id: UUID().uuidString, gameType: .snooker, startTime: Date(),
+                    team1Name: "A", team2Name: "B", team1FinalScore: 8, team2FinalScore: 0,
+                    totalScoreChanges: 2, projectConfiguration: ScoreboardRecordConfiguration.snooker(state: state).mapValues(AnyCodable.init))
+                let title = frames == 11
+                    ? String.localizedStringWithFormat(NSLocalizedString("billiards_group_snooker_rules", comment: ""), frames)
+                    : GroupMatchRules.bestOfTitle(maxSets: frames, sport: .billiards)
+                let suffix = reds == 15 ? "" : " · \(reds) " + NSLocalizedString("snooker_reds", comment: "")
+                XCTAssertEqual(RecordOverviewFormatText.description(record), title + suffix)
+            }
+        }
+    }
+
+    func testSnookerDoublesRecordRoundTripRestoresRulesAndBreaks() throws {
+        for shot in [true, false] {
+            var state = SnookerState.initial(striker: .right, maxFrames: 3, initialReds: 10)
+            state.doubles = SnookerDoubles(names: ["A", "B", "C", "D"], breaker: .right,
+                                            byShot: shot, winnerBreaks: true, rightSecond: true)
+            for value in [1, 7] {
+                state = SnookerReducer().reduce(state: state, intent: .potBall(points: value), at: 1).state
+            }
+            let record = ScoreboardRecord(id: UUID().uuidString, gameType: .snooker, startTime: Date(),
+                team1Name: "A / B", team2Name: "C / D", team1FinalScore: 0, team2FinalScore: 8,
+                totalScoreChanges: 2, projectConfiguration: ScoreboardRecordConfiguration.snooker(state: state).mapValues(AnyCodable.init))
+            let saved = try JSONDecoder().decode(ScoreboardRecord.self, from: JSONEncoder().encode(record))
+            let stats = try XCTUnwrap(SnookerDoublesRecordStats(saved))
+            XCTAssertEqual(stats.teamHighBreaks, [0, 8])
+            XCTAssertEqual(stats.points, shot ? [0, 0, 7, 1] : [0, 0, 0, 8])
+            XCTAssertEqual(stats.personalHighBreaks, shot ? nil : [0, 0, 0, 8])
+            let format = try XCTUnwrap(RecordOverviewFormatText.description(saved))
+            XCTAssertTrue(format.hasPrefix(GroupMatchRules.bestOfTitle(maxSets: 3, sport: .billiards) + " · 10 "))
+            XCTAssertTrue(format.contains(NSLocalizedString(shot ? "snooker_by_shot" : "snooker_by_visit", comment: "")))
+            XCTAssertTrue(format.contains(NSLocalizedString("nine_ball_winner_breaks", comment: "")))
+            XCTAssertTrue(format.contains("10"))
+            XCTAssertEqual(RecordOverviewContentView(record: saved, forShare: true).overviewTitle,
+                           saved.gameType.displayName + " · " + NSLocalizedString("pair_title", comment: ""))
+            let setup = ScoreboardRecordConfiguration.setup(from: saved)
+            var draft = SportsSetupDraft()
+            draft.initialize(gameType: .snooker, initialSetup: setup, initialMaxSets: nil,
+                             initialPointsPerSet: nil, initialTieBreakPoints: nil)
+            XCTAssertFalse(draft.isSingles)
+            let next = draft.makeResult(gameType: .snooker, usesDoublesPlayerInputs: true)
+            XCTAssertEqual(next.maxSets, 3)
+            XCTAssertEqual(next.snookerInitialReds, 10)
+            XCTAssertEqual(next.servingSide, "right")
+            let pair = try XCTUnwrap(next.snookerPair(firstBreaker: .right))
+            XCTAssertEqual(pair.names, stats.names)
+            XCTAssertTrue(pair.winnerBreaks)
+            XCTAssertEqual(pair.byShot, shot)
+            XCTAssertEqual(pair.next, [0, 3])
+            XCTAssertEqual(pair.personalPoints, [0, 0, 0, 0])
+            var old = saved
+            old.projectConfiguration?["snookerTeamHighBreaks"] = nil
+            XCTAssertEqual(SnookerDoublesRecordStats(old)?.teamHighBreaks, shot ? nil : [0, 8])
+            old.projectConfiguration?["snookerPoints"] = AnyCodable([1])
+            XCTAssertNil(SnookerDoublesRecordStats(old))
+        }
+    }
+
+    func testSnookerTeamDrawKeepsPeopleWithSeatsAndDoesNotAffectSingles() throws {
+        var draft = SportsSetupDraft()
+        draft.initialize(gameType: .snooker, initialSetup: nil, initialMaxSets: 3,
+                         initialPointsPerSet: nil, initialTieBreakPoints: nil)
+        draft.isSingles = false
+        draft.snookerRandomTeams = true
+        draft.snookerInitialReds = 10
+        let names = draft.snookerNames
+        let person = ParticipantSelection(name: names[1], personRef: .init(id: "p1", kind: .guest))
+        draft.participantSelections["side:0:player:1"] = person
+        let setup = draft.makeResult(gameType: .snooker, usesDoublesPlayerInputs: true)
+        XCTAssertEqual(setup.snookerRandomTeams, true)
+        XCTAssertEqual(draft.snookerNames, names)
+        draft.applySnookerTeams(red: [1, 1], blue: [0, 3])
+        XCTAssertTrue(draft.snookerRandomTeams)
+        XCTAssertEqual(draft.snookerNames, names)
+        draft.applySnookerTeams(red: [2, 0], blue: [3, 1])
+        XCTAssertFalse(draft.snookerRandomTeams)
+        XCTAssertEqual(draft.snookerNames, [names[2], names[0], names[3], names[1]])
+        XCTAssertEqual(draft.participantSelections, ["side:1:player:1": person])
+        draft.selectSnookerBreaker(seat: 3)
+        let drawn = draft.makeResult(gameType: .snooker, usesDoublesPlayerInputs: true)
+        XCTAssertEqual(drawn.snookerInitialReds, 10)
+        XCTAssertEqual(drawn.snookerPair(firstBreaker: .right)?.seat(.right), 3)
+        draft.snookerRandomTeams = true
+        draft.isSingles = true
+        XCTAssertNil(draft.makeResult(gameType: .snooker, usesDoublesPlayerInputs: false).snookerRandomTeams)
+    }
+
+    func testSnookerBreakerDrawPreservesTeamsAndOtherOpener() throws {
+        var draft = SportsSetupDraft()
+        draft.initialize(gameType: .snooker, initialSetup: nil, initialMaxSets: 3,
+                         initialPointsPerSet: nil, initialTieBreakPoints: nil)
+        draft.isSingles = false
+        let names = draft.snookerNames
+        for seat in [1, 3, 0, 2] {
+            let other = seat < 2 ? draft.snookerRightSecond : draft.snookerLeftSecond
+            draft.selectSnookerBreaker(seat: seat)
+            XCTAssertEqual(draft.snookerOpeningSeat, seat)
+            XCTAssertEqual(seat < 2 ? draft.snookerRightSecond : draft.snookerLeftSecond, other)
+            let setup = draft.makeResult(gameType: .snooker, usesDoublesPlayerInputs: true)
+            let side: MatchSide = seat < 2 ? .left : .right
+            XCTAssertEqual(setup.servingSide, side.rawValue)
+            let pair = try XCTUnwrap(setup.snookerPair(firstBreaker: side))
+            XCTAssertEqual(pair.seat(side), seat)
+            XCTAssertEqual(pair.names, names)
+        }
+    }
+
+    func testSnookerDoublesOpeningAndSinglesIsolation() throws {
+        var draft = SportsSetupDraft()
+        draft.initialize(gameType: .snooker, initialSetup: nil, initialMaxSets: 3,
+                         initialPointsPerSet: nil, initialTieBreakPoints: nil)
+        XCTAssertTrue(draft.isSingles)
+        draft.isSingles = false
+        draft.team1Player1Name = " A "
+        draft.team1Player2Name = " B "
+        draft.team2Player1Name = "C"
+        draft.team2Player2Name = ""
+        draft.snookerByShot = true
+        draft.snookerWinnerBreaks = true
+        draft.snookerRightSecond = true
+        let setup = draft.makeResult(gameType: .snooker, usesDoublesPlayerInputs: true)
+        let pair = try XCTUnwrap(setup.snookerPair(firstBreaker: .right))
+        XCTAssertEqual(pair.names, ["A", "B", "C", DefaultParticipantNames.doublesMembers[3]])
+        XCTAssertTrue(pair.byShot)
+        XCTAssertTrue(pair.winnerBreaks)
+        XCTAssertEqual(pair.seat(.right), 3)
+        draft.isSingles = true
+        let singles = draft.makeResult(gameType: .snooker, usesDoublesPlayerInputs: false)
+        XCTAssertNil(singles.snookerPair(firstBreaker: .right))
+        XCTAssertNil(singles.snookerByShot)
+        XCTAssertNil(singles.team1Player2Name)
+    }
+
     func testThreeBasketballSetupCarriesItsOwnGameMode() {
         let draft = SportsSetupDraft()
         XCTAssertEqual(draft.makeResult(gameType: .threeBasketball, usesDoublesPlayerInputs: false).basketballMode,
@@ -233,7 +398,7 @@ final class SportsSetupDraftTests: XCTestCase {
 
     func testAndroid31SetupPresetOrderAndSportSpecificSetChoices() {
         var draft = SportsSetupDraft()
-        XCTAssertEqual(draft.pointPresets(for: .pingpong), [7, 9, 11, 15])
+        XCTAssertEqual(draft.pointPresets(for: .pingpong), [7, 9, 11, 15, 21])
         XCTAssertEqual(draft.pointPresets(for: .badminton), [11, 15, 21])
         XCTAssertEqual(draft.pointPresets(for: .shuttlecock), [11, 15, 21])
         XCTAssertEqual(draft.pointPresets(for: .foosball), [5, 7, 8])

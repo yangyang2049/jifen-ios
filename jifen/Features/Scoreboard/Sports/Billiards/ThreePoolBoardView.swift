@@ -449,7 +449,6 @@ struct ThreePoolBoardView<BoardTools: View>: View {
     let trioRanks: [Int]
     let drawAt: Int64
     let undoEnabled: Bool
-    let topRightUndo: Bool
     let rackLabel: String
     let summaryLabel: String
     let benchLabel: String
@@ -458,7 +457,6 @@ struct ThreePoolBoardView<BoardTools: View>: View {
     let recordsLabel: String
     let backLabel: String
     let menuLabel: String
-    let editLabel: String
     let undoLabel: String
     let positionLabel: String
     let waitingLabel: String
@@ -471,7 +469,7 @@ struct ThreePoolBoardView<BoardTools: View>: View {
     let onRecords: () -> Void
     let onBack: () -> Void
     let onMenu: () -> Void
-    let onTopRight: () -> Void
+    let onUndo: (() -> Void)?
     @ViewBuilder let boardTools: () -> BoardTools
 
     @Environment(\.scenePhase) private var scenePhase
@@ -516,9 +514,11 @@ struct ThreePoolBoardView<BoardTools: View>: View {
 
                 if controls {
                     cornerControls(scale: scale, control: control, gap: gap, touch: touch)
+                        .scoreboardEntryControls()
                         .opacity(toolsFade)
 
                     boardTools()
+                        .scoreboardEntryControls()
                         .frame(width: width, height: height)
                         .opacity(toolsFade)
                         .offset(y: CGFloat(1 - toolsFade) * 24 * scale)
@@ -841,16 +841,13 @@ struct ThreePoolBoardView<BoardTools: View>: View {
     @ViewBuilder
     private func cornerControls(scale: CGFloat, control: CGFloat, gap: CGFloat, touch: CGFloat) -> some View {
         VStack {
-            HStack {
-                Spacer()
-                cornerButton(
-                    icon: topRightUndo ? "arrow.uturn.backward" : "pencil",
-                    label: topRightUndo ? undoLabel : editLabel,
-                    control: control,
-                    touch: touch,
-                    dimmed: topRightUndo && !undoEnabled
-                ) {
-                    if !topRightUndo || undoEnabled { onTopRight() }
+            if let onUndo {
+                HStack {
+                    Spacer()
+                    cornerButton(icon: "arrow.uturn.backward", label: undoLabel, control: control,
+                                 touch: touch, dimmed: !undoEnabled) {
+                        if undoEnabled { onUndo() }
+                    }
                 }
             }
             Spacer()
@@ -900,8 +897,7 @@ extension ThreePoolBoardView where BoardTools == EmptyView {
         onSeat: ((Int) -> Void)? = nil,
         onRecords: @escaping () -> Void = {},
         onBack: @escaping () -> Void = {},
-        onMenu: @escaping () -> Void = {},
-        onEdit: @escaping () -> Void = {}
+        onMenu: @escaping () -> Void = {}
     ) -> Self {
         Self(
             names: names, scores: scores, bench: bench, breaker: breaker, rack: rack,
@@ -916,7 +912,6 @@ extension ThreePoolBoardView where BoardTools == EmptyView {
             trioRanks: [-1, -1, -1],
             drawAt: 0,
             undoEnabled: rack > 1,
-            topRightUndo: false,
             rackLabel: threePoolLocalizedFormat("rotation_rack", "第 %1$d 局", arguments: [rack]),
             summaryLabel: NSLocalizedString("rotation_summary", value: "整场结算", comment: ""),
             benchLabel: NSLocalizedString("rotation_bench", value: "轮休", comment: ""),
@@ -925,7 +920,6 @@ extension ThreePoolBoardView where BoardTools == EmptyView {
             recordsLabel: NSLocalizedString("rotation_records", value: "本场记录", comment: ""),
             backLabel: NSLocalizedString("back", value: "返回", comment: ""),
             menuLabel: NSLocalizedString("three_pool_menu", value: "更多", comment: ""),
-            editLabel: NSLocalizedString("rotation_edit", value: "修改名称", comment: ""),
             undoLabel: NSLocalizedString("rotation_previous", value: "撤销上一局", comment: ""),
             positionLabel: NSLocalizedString("trio_position", value: "第 %1$d 位", comment: ""),
             waitingLabel: NSLocalizedString("trio_waiting", value: "待分配", comment: ""),
@@ -938,7 +932,7 @@ extension ThreePoolBoardView where BoardTools == EmptyView {
             onRecords: onRecords,
             onBack: onBack,
             onMenu: onMenu,
-            onTopRight: onEdit
+            onUndo: nil
         ) { EmptyView() }
     }
 }

@@ -36,7 +36,7 @@ private func signedValue(_ value: Int) -> String {
 private extension View {
     func threePoolCard(maxWidth: CGFloat = 686) -> some View {
         self
-            .padding(16)
+            .padding(Theme.padding)
             .frame(maxWidth: maxWidth)
             .background(ThreePoolPalette.surface)
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -158,6 +158,67 @@ private extension RotationMatch {
     }
 }
 
+struct RotationBreakerPanel: View {
+    let names: [String]
+    let rack: RotationRack
+    let onCancel: () -> Void
+    let onConfirm: (Int) -> Void
+    @State private var selected: Int?
+
+    private func role(_ seat: Int) -> String {
+        if seat == rack.winner { return poolString("trio_winner", "胜者开球") }
+        return seat != rack.lineup.breaker ? poolString("trio_cycle", "轮流开球") : poolString("rotation_break", "开球")
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text(poolString("trio_opener", "下一局开球"))
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(Color.white)
+            HStack(spacing: 10) {
+                ForEach([rack.winner, rack.loser], id: \.self) { seat in
+                    let picked = selected == seat
+                    Button { selected = seat } label: {
+                        VStack(spacing: 4) {
+                            Text(poolName(names, seat))
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundStyle(picked ? ThreePoolPalette.green : Color.white)
+                                .lineLimit(1)
+                            Text(role(seat))
+                                .font(.system(size: 13))
+                                .foregroundStyle(picked ? ThreePoolPalette.green : ThreePoolPalette.light)
+                                .lineLimit(2)
+                        }
+                        .padding(.horizontal, Theme.sm)
+                        .frame(maxWidth: .infinity, minHeight: 72)
+                        .background(picked ? ThreePoolPalette.selectionFill : ThreePoolPalette.inset,
+                                    in: RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16)
+                            .strokeBorder(picked ? ThreePoolPalette.green : Color.clear, lineWidth: 1.5))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("rotation_breaker_\(seat)")
+                    .accessibilityAddTraits(picked ? .isSelected : [])
+                }
+            }
+            Text(poolString("rotation_bench", "轮休") + " · " + poolName(names, rack.lineup.bench))
+                .font(.system(size: 14)).foregroundStyle(ThreePoolPalette.light).lineLimit(1)
+            HStack(spacing: 10) {
+                ThreePoolActionButton(label: poolString("cancel", "取消"), buttonID: "rotation_breaker_cancel", action: onCancel)
+                ThreePoolActionButton(label: poolString("confirm", "确认"), kind: .primary,
+                                      isActive: selected != nil, buttonID: "rotation_breaker_confirm") {
+                    if let selected { onConfirm(selected) }
+                }
+            }
+        }
+        .padding(Theme.padding)
+        .frame(maxWidth: 420)
+        .background(ThreePoolPalette.surface, in: RoundedRectangle(cornerRadius: 20))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("rotation_breaker_popup")
+    }
+}
+
 struct RotationResultPanel: View {
     let match: RotationMatch
     @Binding var keep: Bool
@@ -196,8 +257,8 @@ struct RotationResultPanel: View {
                             ) { select(keep: false) }
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, compact ? 10 : 13)
+                    .padding(.horizontal, Theme.padding)
+                    .padding(.vertical, compact ? Theme.Inset.control : Theme.Inset.section)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 664)
@@ -261,7 +322,7 @@ struct RotationResultPanel: View {
                 .foregroundStyle(Color.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .padding(.top, 10)
+                .padding(.top, Theme.Inset.control)
             Button(action: onUndo) {
                 HStack(spacing: 5) {
                     Image(systemName: "arrow.uturn.backward")
@@ -272,13 +333,13 @@ struct RotationResultPanel: View {
                         .minimumScaleFactor(0.7)
                 }
                 .foregroundStyle(ThreePoolPalette.green)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, Theme.sm)
                 .frame(minWidth: 70, minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("rotation_undo")
-            .padding(.top, 2)
+            .padding(.top, Theme.Inset.tight)
         }
         .frame(maxWidth: .infinity)
     }
@@ -294,7 +355,7 @@ struct RotationResultPanel: View {
                         Text("VS")
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(ThreePoolPalette.light)
-                            .padding(.top, 3)
+                            .padding(.top, Theme.Inset.mini)
                     }
                     VStack(spacing: 3) {
                         Text(poolName(match.names, seat))
@@ -302,15 +363,15 @@ struct RotationResultPanel: View {
                             .foregroundStyle(Color.white)
                             .minimumScaleFactor(15.0 / 19)
                         Text(roleText(seat: seat, last: last, next: next))
-                            .font(.system(size: 13, weight: seat == next.breaker ? .semibold : .regular))
-                            .foregroundStyle(seat == next.breaker ? Color.white : ThreePoolPalette.light)
+                            .font(.system(size: 13, weight: !keep && seat == next.breaker ? .semibold : .regular))
+                            .foregroundStyle(!keep && seat == next.breaker ? Color.white : ThreePoolPalette.light)
                             .minimumScaleFactor(0.65)
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
-            .padding(.top, 4)
-            Color.white.opacity(0.14).frame(height: 1).padding(.vertical, 6)
+            .padding(.top, Theme.xs)
+            Color.white.opacity(0.14).frame(height: 1).padding(.vertical, Theme.Inset.small)
             HStack(spacing: 12) {
                 Text(poolString("rotation_bench", "轮休"))
                     .font(.system(size: 14))
@@ -324,14 +385,14 @@ struct RotationResultPanel: View {
             // 保留同一行高度，切换阵容时底部按钮不移动。
             Text(keep ? poolFormat("rotation_bench_continue", "已连休 %1$d 局", match.restStreak(next.bench)) : "")
                 .font(.system(size: 12))
-                .foregroundStyle(Color(hex: "FFE08A"))
+                .foregroundStyle(Theme.Billiards.bonus)
                 .minimumScaleFactor(0.7)
                 .frame(height: 16)
         }
         .lineLimit(1)
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
+        .padding(.horizontal, Theme.spacing)
+        .padding(.top, Theme.sm)
+        .padding(.bottom, Theme.Inset.small)
         .background(ThreePoolPalette.inset, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("rotation_next_card")
@@ -348,7 +409,7 @@ struct RotationResultPanel: View {
     private func roleText(seat: Int, last: RotationRack, next: RotationLineup) -> String {
         let isEntrant = !keep && last.lineup.bench == seat
         let role = poolString(isEntrant ? "rotation_enter" : "rotation_stay", isEntrant ? "新上场" : "留台")
-        return seat == next.breaker ? role + " · " + poolString("rotation_break", "开球") : role
+        return !keep && seat == next.breaker ? role + " · " + poolString("rotation_break", "开球") : role
     }
 }
 
@@ -428,7 +489,7 @@ struct RotationLogPanel: View {
                 tab(poolString("rotation_total", "总计"), selected: !flow, id: "rotation_tab_total") { flow = false }
                 tab(poolString("rotation_log", "流水"), selected: flow, id: "rotation_tab_log") { flow = true }
             }
-            .padding(3)
+            .padding(Theme.Inset.mini)
             .frame(maxWidth: 310)
             .background(ThreePoolPalette.inset)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -449,7 +510,7 @@ struct RotationLogPanel: View {
                                     .font(.system(size: 14))
                                     .foregroundStyle(ThreePoolPalette.light)
                                     .frame(maxWidth: .infinity)
-                                    .padding(16)
+                                    .padding(Theme.padding)
                             }
                             ForEach(Array(match.racks.reversed().enumerated()), id: \.offset) { _, rack in
                                 VStack(spacing: 0) {
@@ -487,7 +548,7 @@ struct RotationLogPanel: View {
                         if index > 0 {
                             Text("VS").font(.system(size: 13)).foregroundStyle(ThreePoolPalette.light)
                         }
-                        if seat == next.breaker {
+                        if !(match.between && keep) && seat == next.breaker {
                             Image("ic_snooker_cue")
                                 .renderingMode(.template)
                                 .resizable()
@@ -509,8 +570,8 @@ struct RotationLogPanel: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.horizontal, Theme.Inset.field)
+            .padding(.vertical, Theme.Inset.control)
             .background(ThreePoolPalette.inset)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
@@ -531,8 +592,8 @@ struct RotationLogPanel: View {
                     Text(poolString("rotation_rematch_tag", "续战"))
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(Color.white)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
+                        .padding(.horizontal, Theme.Inset.compact)
+                        .padding(.vertical, Theme.Inset.fine)
                         .background(ThreePoolPalette.rematchFill, in: Capsule())
                 }
             }
@@ -562,7 +623,7 @@ struct RotationLogPanel: View {
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(selected ? Color.white : ThreePoolPalette.light)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 5)
+                .padding(.vertical, Theme.Inset.compact)
                 .background(selected ? ThreePoolPalette.selectedTab : Color.clear)
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
@@ -755,7 +816,7 @@ struct ThreeResultPanel: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity)
-                        .padding(12)
+                        .padding(Theme.spacing)
                         .background(seat == next ? ThreePoolPalette.green : ThreePoolPalette.inset)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
@@ -851,8 +912,8 @@ struct ThreeResultPanel: View {
                     }
                     .accessibilityIdentifier("trio_next")
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 10)
+                .padding(.horizontal, Theme.Inset.control)
+                .padding(.vertical, Theme.Inset.control)
                 .background(ThreePoolPalette.inset)
                 .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
                 .frame(maxWidth: .infinity)
@@ -1051,7 +1112,7 @@ struct ThreeLogPanel: View {
                 tab(poolString("rotation_total", "总计"), selected: !flow, id: "trio_tab_0") { flow = false }
                 tab(poolString("rotation_log", "流水"), selected: flow, id: "trio_tab_1") { flow = true }
             }
-            .padding(3)
+            .padding(Theme.Inset.mini)
             .frame(maxWidth: 310)
             .background(ThreePoolPalette.inset)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -1073,7 +1134,7 @@ struct ThreeLogPanel: View {
                             .font(.system(size: 12)).foregroundStyle(ThreePoolPalette.light)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, Theme.xs)
 
                     ScrollView {
                         LazyVStack(spacing: 0) {
@@ -1083,7 +1144,7 @@ struct ThreeLogPanel: View {
                                     .font(.system(size: 13))
                                     .foregroundStyle(ThreePoolPalette.light)
                                     .frame(maxWidth: .infinity)
-                                    .padding(12)
+                                    .padding(Theme.spacing)
                             }
                             ForEach(rows) { row in
                                 VStack(spacing: 0) {
@@ -1121,7 +1182,7 @@ struct ThreeLogPanel: View {
 
                                     }
                                     .frame(height: 40)
-                                    Color(hex: "C7C7CC").opacity(0.15).frame(height: 1)
+                                    Theme.Chrome.secondary.opacity(0.15).frame(height: 1)
                                 }
                             }
                         }
@@ -1146,7 +1207,7 @@ struct ThreeLogPanel: View {
                 ThreeOrderRow(names: match.names, opener: nextOpener)
                     .frame(maxWidth: .infinity)
             }
-            .padding(10)
+            .padding(Theme.Inset.control)
             .background(ThreePoolPalette.inset)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
@@ -1160,7 +1221,7 @@ struct ThreeLogPanel: View {
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(selected ? Color.white : ThreePoolPalette.light)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 5)
+                .padding(.vertical, Theme.Inset.compact)
                 .background(selected ? ThreePoolPalette.selectedTab : Color.clear)
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }

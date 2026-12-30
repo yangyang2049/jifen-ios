@@ -9,13 +9,14 @@ struct WatchPillRow: View {
     var trailingIcon: String? = nil
     var trailingSystemImage: String? = nil
     var trailingTint: Color = WatchTheme.accent
+    var compactSpacing = false
 
     private var hasTrailingAccessory: Bool {
         trailingSystemImage != nil || trailingIcon != nil
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: compactSpacing ? 9 : 12) {
             if let iconAsset {
                 WatchCatalogIcon(
                     assetName: iconAsset,
@@ -43,7 +44,7 @@ struct WatchPillRow: View {
                 }
             }
             .layoutPriority(1)
-            .padding(.trailing, hasTrailingAccessory ? 6 : 0)
+            .padding(.trailing, hasTrailingAccessory && !compactSpacing ? 6 : 0)
             .frame(maxWidth: .infinity, alignment: .leading)
 
             if let trailingSystemImage {
@@ -60,7 +61,7 @@ struct WatchPillRow: View {
         .frame(maxWidth: .infinity)
         .frame(height: WatchMetrics.pillHeight)
         .background(WatchTheme.listItemBackground)
-        .cornerRadius(WatchMetrics.pillRadius)
+        .clipShape(RoundedRectangle(cornerRadius: WatchMetrics.pillRadius, style: .continuous))
     }
 }
 

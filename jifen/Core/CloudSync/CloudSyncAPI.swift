@@ -157,7 +157,7 @@ enum CloudSyncGameTypes {
         "billiards", "eight_ball", "nine_ball", "snooker",
         "pickleball", "pickleball_doubles",
         "foosball", "foosball_doubles",
-        "simple_score", "doudizhu", "guandan", "shengji", "uno", "multi_scoreboard"
+        "simple_score", "doudizhu", "guandan", "shengji", "uno", "multi_scoreboard", "mahjong"
     ]
 
     static func isSupported(_ gameType: String) -> Bool {

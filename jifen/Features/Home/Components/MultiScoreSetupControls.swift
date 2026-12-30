@@ -104,9 +104,9 @@ struct MultiScoreCountSelector: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.sm) {
-            HStack(spacing: 8) {
+            HStack(spacing: Theme.sm) {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: Theme.sm) {
                         ForEach(MultiScoreCapacity.minPlayers ... 9, id: \.self) { count in
                             countChip(count, selected: !customMode && playerCount == count) {
                                 select(count, useCustom: false)
@@ -129,11 +129,11 @@ struct MultiScoreCountSelector: View {
                         customFieldFocused = true
                     } label: {
                         Image(systemName: "pencil")
-                            .font(.system(size: 16, weight: .medium))
+                            .font(SetupTokens.inputEmphasis)
                             .foregroundColor(Theme.textPrimary)
-                            .frame(width: 44, height: 44)
+                            .frame(width: SetupDialogFieldMetrics.numberSize, height: SetupDialogFieldMetrics.numberSize)
                             .background(Theme.dialogControlBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(NSLocalizedString("custom", value: "自定义", comment: "Custom"))
@@ -143,7 +143,7 @@ struct MultiScoreCountSelector: View {
 
             if !isValid {
                 Text(NSLocalizedString("multi_score_count_invalid", value: "请输入 3～50 的整数", comment: ""))
-                    .font(.system(size: 13))
+                    .font(SetupTokens.detail)
                     .foregroundColor(Theme.destructiveText)
             }
         }
@@ -163,15 +163,15 @@ struct MultiScoreCountSelector: View {
             "",
             text: $draft,
             prompt: Text(NSLocalizedString("multi_score_count_placeholder", value: "3–50", comment: ""))
-                .foregroundColor(Theme.textOnPrimary.opacity(0.7))
+                .foregroundColor(SetupTokens.mutedOnAccent)
         )
         .keyboardType(.numberPad)
         .multilineTextAlignment(.center)
-        .font(.system(size: 15, weight: .medium))
+        .font(SetupTokens.rowTitle)
         .foregroundColor(Theme.textOnPrimary)
-        .frame(width: 88, height: 44)
+        .frame(width: SetupTokens.valueWidth, height: SetupDialogFieldMetrics.numberSize)
         .background(Theme.primary)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
         .focused($customFieldFocused)
         .onChange(of: draft) { oldValue, newValue in
             let digits = normalizedDecimalDigits(newValue, limit: 3)
@@ -196,32 +196,31 @@ struct MultiScoreCountSelector: View {
     }
 
     private var quickCountPopover: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: SetupTokens.small) {
             ForEach(MultiScoreCapacity.quickCounts, id: \.self) { count in
-                countChip(count, selected: playerCount == count, minimumWidth: 44, includesUnit: false) {
+                countChip(count, selected: playerCount == count, minimumWidth: SetupDialogFieldMetrics.numberSize, includesUnit: false) {
                     select(count, useCustom: true)
                 }
-                .frame(minWidth: 44)
+                .frame(minWidth: SetupDialogFieldMetrics.numberSize)
                 .accessibilityIdentifier("setup_multi_quick_count_\(count)")
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 10)
-        .frame(width: 280)
+        .padding(.horizontal, SetupTokens.controlInset)
+        .padding(.vertical, SetupTokens.controlInset)
+        .frame(width: SetupTokens.popoverWidth)
     }
 
-    private func countChip(_ count: Int, selected: Bool, minimumWidth: CGFloat = 80, includesUnit: Bool = true, action: @escaping () -> Void) -> some View {
+    private func countChip(_ count: Int, selected: Bool, minimumWidth: CGFloat = SetupTokens.compactInput, includesUnit: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(includesUnit ? countText(count) : String(count))
-                .font(.system(size: 15, weight: selected ? .semibold : .medium))
-                .foregroundColor(selected ? Theme.textOnPrimary : Theme.textPrimary)
+                .setupChoiceText(selected: selected)
                 .lineLimit(1)
-                .frame(minWidth: minimumWidth, minHeight: 44)
+                .frame(minWidth: minimumWidth, minHeight: SetupDialogFieldMetrics.numberSize)
                 .background(selected ? Theme.primary : Theme.dialogControlBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
         }
         .buttonStyle(.plain)
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
         .accessibilityLabel(countText(count))
     }
 
@@ -296,26 +295,23 @@ struct MultiScoreBulkNamesDialog: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.md) {
-            Text(NSLocalizedString("multi_score_bulk_names", value: "批量填写", comment: ""))
-                .font(.system(size: 18, weight: .medium))
-                .foregroundColor(Theme.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .center)
+            SetupDialogSecondaryTitle(title: NSLocalizedString("multi_score_bulk_names", value: "批量填写", comment: ""))
 
             TextEditor(text: $raw)
-                .font(.system(size: 15))
+                .font(SetupTokens.row)
                 .foregroundColor(Theme.textPrimary)
                 .scrollContentBackground(.hidden)
-                .frame(minHeight: 144, maxHeight: 260)
+                .frame(minHeight: SetupTokens.minList, maxHeight: SetupTokens.maxList)
                 .padding(Theme.sm)
                 .background(Theme.dialogControlBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
                 .focused($editorFocused)
                 .overlay(alignment: .topLeading) {
                     if raw.isEmpty {
                         Text(NSLocalizedString("multi_score_bulk_placeholder", value: "每行一个姓名，可直接粘贴名单", comment: ""))
-                            .font(.system(size: 15))
+                            .font(SetupTokens.row)
                             .foregroundColor(Theme.helperText)
-                            .padding(.horizontal, 13)
+                            .padding(.horizontal, SetupTokens.sectionInset)
                             .padding(.vertical, Theme.padding)
                             .allowsHitTesting(false)
                     }
@@ -323,17 +319,16 @@ struct MultiScoreBulkNamesDialog: View {
                 .accessibilityIdentifier("setup_multi_bulk_input")
 
             Text(feedback)
-                .font(.system(size: 13))
+                .font(SetupTokens.detail)
                 .foregroundColor(showsError ? Theme.destructiveText : Theme.textSecondary)
 
             HStack(spacing: Theme.md) {
                 Button(action: onDismiss) {
                     Text(NSLocalizedString("cancel", comment: "Cancel button"))
-                        .font(.system(size: 16))
+                        .font(SetupDialogActionMetrics.cancelFont)
                         .foregroundColor(Theme.textPrimary)
-                        .frame(width: 100, height: 48)
-                        .background(Theme.dialogControlBackground)
-                        .cornerRadius(.infinity)
+                        .frame(width: SetupTokens.cancelWidth, height: SetupDialogActionMetrics.height)
+                        .background(Theme.dialogControlBackground, in: Capsule())
                 }
                 .buttonStyle(.plain)
 
@@ -341,21 +336,22 @@ struct MultiScoreBulkNamesDialog: View {
                     onApply(batch.names)
                 } label: {
                     Text(NSLocalizedString("confirm", value: "确定", comment: ""))
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(SetupDialogActionMetrics.confirmFont)
                         .foregroundColor(batch.error == nil ? Theme.textOnPrimary : Theme.textSecondary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 48)
-                        .background(batch.error == nil ? Theme.primary : Theme.dialogControlBackground)
-                        .cornerRadius(.infinity)
+                        .frame(height: SetupDialogActionMetrics.height)
+                        .background(batch.error == nil ? Theme.primary : Theme.dialogControlBackground, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .disabled(batch.error != nil)
                 .accessibilityIdentifier("setup_multi_bulk_apply")
             }
         }
-        .padding(20)
+        .padding(.horizontal, SetupTokens.blockGap)
+        .padding(.bottom, SetupTokens.blockGap)
         .frame(maxWidth: .infinity)
         .background(Theme.dialogSurfaceBackground)
         .onAppear { editorFocused = true }
+        .compactSetupSheet(height: SetupTokens.editSheetHeight)
     }
 }

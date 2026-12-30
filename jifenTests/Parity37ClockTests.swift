@@ -74,4 +74,21 @@ final class Parity37ClockTests: XCTestCase {
         clock.resumeBoardClock(atMs: start + 710_000)
         XCTAssertEqual(save(at: 720_000, scores: [720_000]).duration ?? -1, 20, accuracy: 0.001)
     }
+
+    func testFolkClockPersistsFractionalSecondAndNeverAdvancesWhilePaused() throws {
+        var timer = NineBallFolkTimeClock()
+        timer.resume(at: start)
+        timer.resume(at: start + 10_000)
+        let context = ScoreSessionRecordContext(folkTimeElapsedMs: timer.pause(at: start + 60_125))
+        let encoded = try JSONEncoder().encode(context)
+        let restored = try JSONDecoder().decode(ScoreSessionRecordContext.self, from: encoded)
+        let saved = try XCTUnwrap(restored.folkTimeElapsedMs)
+        XCTAssertEqual(saved, 60_125)
+        var reopened = NineBallFolkTimeClock(accumulatedMs: saved)
+        let back = start + 660_125
+        reopened.resume(at: back)
+        XCTAssertEqual(1800 - reopened.elapsedSeconds(at: back), 1740)
+        XCTAssertEqual(reopened.elapsedSeconds(at: back + 1_739_874), 1799)
+        XCTAssertEqual(reopened.elapsedSeconds(at: back + 1_739_875), 1800)
+    }
 }

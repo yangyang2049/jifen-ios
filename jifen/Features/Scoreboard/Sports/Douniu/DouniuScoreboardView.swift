@@ -810,7 +810,7 @@ private struct DouniuResultPanel: View {
                             .foregroundStyle(Color.white)
                     }
                     .padding(.horizontal, Theme.spacing)
-                    .padding(.vertical, compact ? 4 : Theme.sm)
+                    .padding(.vertical, compact ? Theme.xs : Theme.sm)
                     .background(Color.white.opacity(0.08))
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
@@ -939,7 +939,7 @@ private struct DouniuEditNamesPopup: View {
                             .textFieldStyle(.plain)
                             .font(.system(size: 16))
                             .foregroundStyle(Color.white)
-                            .padding(.horizontal, 10)
+                            .padding(.horizontal, Theme.Inset.control)
                             .frame(height: 44)
                             .accessibilityIdentifier("douniu_edit_name_\(index + 1)")
                         }
@@ -1068,8 +1068,8 @@ private struct DouniuRulesPopup: View {
                     Text(NSLocalizedString("douniu_rules_current", value: "当前", comment: "Douniu current rule badge"))
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(Theme.accentForeground)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
+                        .padding(.horizontal, Theme.Inset.small)
+                        .padding(.vertical, Theme.Inset.tight)
                         .background(Theme.accentForeground.opacity(0.16), in: Capsule())
                 }
             }
@@ -1091,7 +1091,7 @@ private extension View {
             .frame(maxWidth: maxWidth)
             .background(Theme.scoreboardDialogSurface)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .padding(20)
+            .padding(Theme.Inset.block)
             .accessibilityElement(children: .contain)
     }
 }

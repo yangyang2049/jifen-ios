@@ -29,6 +29,33 @@ public enum GuandanPassACondition: String, Codable, Sendable, Equatable {
     case doubleUp = "double_up"
 }
 
+/// 三 A 第 3 次未过后的处理：回退级牌或直接判负（与鸿蒙/安卓 tripleAFailAction 对齐）。
+public enum GuandanTripleAFailAction: String, Codable, Sendable, Equatable {
+    case fallback
+    case lose
+
+    public static func fromWire(_ raw: String?) -> GuandanTripleAFailAction {
+        switch raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "lose": return .lose
+        default: return .fallback
+        }
+    }
+}
+
+/// 终局原因：正常过 A / 三 A 不过判负（与鸿蒙/安卓 finishReason 对齐）。
+public enum GuandanFinishReason: String, Codable, Sendable, Equatable {
+    case passA = "pass_a"
+    case tripleALose = "triple_a_lose"
+
+    public static func fromWire(_ raw: String?) -> GuandanFinishReason? {
+        switch raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "pass_a": return .passA
+        case "triple_a_lose": return .tripleALose
+        default: return nil
+        }
+    }
+}
+
 public struct GuandanTeamState: Codable, Equatable, Sendable {
     public var name: String
     public var currentRank: String
@@ -51,6 +78,8 @@ public struct GuandanMatchState: Codable, Equatable, Sendable {
     public var aStageMode: GuandanAStageMode
     public var passACondition: GuandanPassACondition
     public var tripleAFallbackRank: String
+    public var tripleAFailAction: GuandanTripleAFailAction
+    public var finishReason: GuandanFinishReason?
     public var finalWinner: GuandanSide?
     public var redAFailCount: Int
     public var blueAFailCount: Int
@@ -58,6 +87,7 @@ public struct GuandanMatchState: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case phase, redTeam, blueTeam, roundWinner, lastRoundWinner, roundUpgrade
         case isInAStage, aStageTeam, aStageMode, passACondition, tripleAFallbackRank
+        case tripleAFailAction, finishReason
         case finalWinner, redAFailCount, blueAFailCount
     }
 
@@ -73,6 +103,8 @@ public struct GuandanMatchState: Codable, Equatable, Sendable {
         aStageMode: GuandanAStageMode = .singleA,
         passACondition: GuandanPassACondition = .notLast,
         tripleAFallbackRank: String = "2",
+        tripleAFailAction: GuandanTripleAFailAction = .fallback,
+        finishReason: GuandanFinishReason? = nil,
         finalWinner: GuandanSide? = nil,
         redAFailCount: Int = 0,
         blueAFailCount: Int = 0
@@ -88,6 +120,8 @@ public struct GuandanMatchState: Codable, Equatable, Sendable {
         self.aStageMode = aStageMode
         self.passACondition = passACondition
         self.tripleAFallbackRank = tripleAFallbackRank
+        self.tripleAFailAction = tripleAFailAction
+        self.finishReason = finishReason
         self.finalWinner = finalWinner
         self.redAFailCount = redAFailCount
         self.blueAFailCount = blueAFailCount
@@ -95,6 +129,8 @@ public struct GuandanMatchState: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        let rawFailAction = try container.decodeIfPresent(String.self, forKey: .tripleAFailAction)
+        let rawFinishReason = try container.decodeIfPresent(String.self, forKey: .finishReason)
         self.init(
             phase: try container.decode(GuandanGamePhase.self, forKey: .phase),
             redTeam: try container.decode(GuandanTeamState.self, forKey: .redTeam),
@@ -107,6 +143,8 @@ public struct GuandanMatchState: Codable, Equatable, Sendable {
             aStageMode: try container.decode(GuandanAStageMode.self, forKey: .aStageMode),
             passACondition: try container.decode(GuandanPassACondition.self, forKey: .passACondition),
             tripleAFallbackRank: try container.decode(String.self, forKey: .tripleAFallbackRank),
+            tripleAFailAction: GuandanTripleAFailAction.fromWire(rawFailAction),
+            finishReason: GuandanFinishReason.fromWire(rawFinishReason),
             finalWinner: try container.decodeIfPresent(GuandanSide.self, forKey: .finalWinner),
             redAFailCount: try container.decode(Int.self, forKey: .redAFailCount),
             blueAFailCount: try container.decode(Int.self, forKey: .blueAFailCount)
@@ -118,14 +156,16 @@ public struct GuandanMatchState: Codable, Equatable, Sendable {
         blueName: String,
         aStageMode: GuandanAStageMode = .singleA,
         passACondition: GuandanPassACondition = .notLast,
-        tripleAFallbackRank: String = "2"
+        tripleAFallbackRank: String = "2",
+        tripleAFailAction: GuandanTripleAFailAction = .fallback
     ) -> GuandanMatchState {
         GuandanMatchState(
             redTeam: GuandanTeamState(name: redName, currentRank: "2"),
             blueTeam: GuandanTeamState(name: blueName, currentRank: "2"),
             aStageMode: aStageMode,
             passACondition: passACondition,
-            tripleAFallbackRank: tripleAFallbackRank
+            tripleAFallbackRank: tripleAFallbackRank,
+            tripleAFailAction: tripleAFailAction
         )
     }
 
@@ -149,7 +189,7 @@ public struct GuandanMatchState: Codable, Equatable, Sendable {
     /// Android/HOS `guandanDisplayRank`: triple-A shows A1/A2/A3 while at A.
     public func displayRank(for side: GuandanSide) -> String {
         let rank = side == .red ? redTeam.currentRank : blueTeam.currentRank
-        if phase == .finished, finalWinner == side, rank == "A" {
+        if phase == .finished, finalWinner == side, rank == "A", finishReason != .tripleALose {
             return "A"
         }
         guard aStageMode == .tripleA, rank == "A" else { return rank }
@@ -226,6 +266,7 @@ public struct GuandanSessionReducer: DomainReducer {
             next = correctRank(state: next, side: .blue, rank: blueRank)
             next.phase = .playing
             next.finalWinner = nil
+            next.finishReason = nil
             next.roundWinner = nil
             next.roundUpgrade = nil
             return .init(state: withCurrentAStage(next, side: currentAStageTeam(state: next)))
@@ -235,7 +276,8 @@ public struct GuandanSessionReducer: DomainReducer {
                 blueName: state.blueTeam.name,
                 aStageMode: state.aStageMode,
                 passACondition: state.passACondition,
-                tripleAFallbackRank: state.tripleAFallbackRank
+                tripleAFallbackRank: state.tripleAFallbackRank,
+                tripleAFailAction: state.tripleAFailAction
             )
             next.phase = .playing
             return .init(state: next)
@@ -247,6 +289,7 @@ public struct GuandanSessionReducer: DomainReducer {
             let redScore = GuandanMatchState.rankDisplayScore(next.redTeam.currentRank)
             let blueScore = GuandanMatchState.rankDisplayScore(next.blueTeam.currentRank)
             next.finalWinner = redScore == blueScore ? nil : (redScore > blueScore ? .red : .blue)
+            next.finishReason = nil
             next.phase = .finished
             return .init(state: next)
         default:
@@ -395,6 +438,7 @@ public struct GuandanSessionReducer: DomainReducer {
         if passed {
             next.phase = .finished
             next.finalWinner = prevAStageTeam
+            next.finishReason = .passA
             return withCurrentAStage(next, side: prevAStageTeam)
         }
 
@@ -408,6 +452,13 @@ public struct GuandanSessionReducer: DomainReducer {
         let failCount = state.aFailCount(for: activeAStageTeam) + 1
         next = withFailCount(next, side: activeAStageTeam, value: failCount)
         if failCount >= 3 {
+            if state.tripleAFailAction == .lose {
+                // 判负：败方保留 A 与 failCount = 3（用于展示 A3），胜方保留真实级牌并直接结束本局。
+                next.phase = .finished
+                next.finalWinner = opposite(activeAStageTeam)
+                next.finishReason = .tripleALose
+                return withCurrentAStage(next, side: nil)
+            }
             let fallback = state.tripleAFallbackRank.isEmpty ? "2" : state.tripleAFallbackRank
             let fallbackTeam = GuandanTeamState(name: team(next, activeAStageTeam).name, currentRank: fallback)
             next = withTeam(next, side: activeAStageTeam, team: fallbackTeam)
@@ -424,6 +475,7 @@ public struct GuandanSessionReducer: DomainReducer {
             var next = state
             next.phase = .finished
             next.finalWinner = side
+            next.finishReason = .passA
             return next
         }
         if state.aStageMode == .singleA {
@@ -436,6 +488,13 @@ public struct GuandanSessionReducer: DomainReducer {
             var next = withFailCount(state, side: side, value: failCount)
             next.phase = .playing
             return withCurrentAStage(next, side: side)
+        }
+        if state.tripleAFailAction == .lose {
+            var next = withFailCount(state, side: side, value: failCount)
+            next.phase = .finished
+            next.finalWinner = opposite(side)
+            next.finishReason = .tripleALose
+            return withCurrentAStage(next, side: nil)
         }
         let fallback = state.tripleAFallbackRank.isEmpty ? "2" : state.tripleAFallbackRank
         var next = withTeam(state, side: side, team: GuandanTeamState(name: team(state, side).name, currentRank: fallback))

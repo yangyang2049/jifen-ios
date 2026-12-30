@@ -271,10 +271,21 @@ struct SportsSetupResult: Codable, Hashable {
     var eightBallHandicapBeneficiary: String? = nil // "team1", "team2", or "none"
     /// 黑八双人抢局「让球」独立配置；仅本机普通黑八 + 抢局生效，其余模式为 nil。
     var eightBallBallHandicap: EightBallBallHandicap? = nil
-    /// 黑八玩法：nil/"race" 为双人抢局，rotation 为三人车轮战，three 为三人黑八，doubles 为黑八 2V2。
+    /// 黑八玩法：nil/"race" 为双人抢局，rotation 为三人车轮战，three 为三人黑八，doubles 为黑八 2V2，rabbit 为抓兔子。
     var billiardsMode: String? = nil
-    /// 黑八 2V2 双打规则（仅 billiardsMode == "doubles" 时有值）。
+    /// 每局开球时的红球数，未指定时按 15 颗处理。
+    var snookerInitialReds: Int?
+    var snookerByShot: Bool?
+    var snookerRandomTeams: Bool?
+    var snookerWinnerBreaks: Bool?
+    var snookerLeftSecond: Bool?
+    var snookerRightSecond: Bool?
+    /// 黑八 2V2 双打或单打逐杆规则。
     var poolDoubles: PairRules? = nil
+    /// 黑八抓兔子规则配置（仅 billiardsMode == "rabbit" 时有值）。
+    var rabbitConfig: RabbitConfig? = nil
+    /// 黑八抓兔子 3–5 人名单（与 rabbitConfig.playerCount 对齐）。
+    var rabbitPlayerNames: [String]? = nil
     var billiardsRotationRulesJSON: String? = nil
     var threeEightRulesJSON: String? = nil
     var nineBallBigGold: Int? = nil
@@ -297,6 +308,8 @@ struct SportsSetupResult: Codable, Hashable {
     var nineBallTotalRacks: Int? = nil
     var nineBallPenaltyRules: NineBallPenaltyRules? = nil
     var nineBallShotBallCount: Int? = nil
+    /// 民间九球指定球奖励；小组和房间开局不携带。
+    var nineBallFolkRules: NineBallFolkRules? = nil
     /// 1 = classic cumulative scoring ("叠分"), absent = modern chase. Round-trips
     /// through records so "再来一场" keeps the family the match started with.
     var nineBallRuleVersion: Int? = nil
@@ -306,10 +319,12 @@ struct SportsSetupResult: Codable, Hashable {
     var playerNames: [String]? = nil // 多人计分玩家名
     /// Simple score: tap opens ±N panel instead of +1. Aligns with Android/HOS.
     var multiScoreCustomAdjustEnabled: Bool? = nil
-    /// 掼蛋：三 A / 过 A / 回退级牌（对齐 CardGameSetupResult）
+    var multiScoreMode: MultiScoreMode?
+    /// 掼蛋：三 A / 过 A / 回退级牌 / 三 A 不过判负（对齐 CardGameSetupResult）
     var guandanTripleA: Bool? = nil
     var guandanPassACondition: String? = nil // "not_last" | "double_up"
     var guandanTripleAFallbackRank: String? = nil
+    var guandanTripleAFailAction: String? = nil // "fallback" | "lose"
     var competitionFormat: CompetitionFormat? = nil
     var softTennisMatchGames: Int? = nil
     var padelDeuceMode: PadelDeuceMode? = nil
@@ -406,7 +421,8 @@ extension SportsSetupResult {
                     breakRule: NineBallBreakRule(rawValue: nineBallBreakRule ?? "") ?? .winner,
                     totalRacks: nineBallTotalRacks ?? 10,
                     penaltyRules: nineBallRuleFamily == "tournament" ? nil : nineBallPenaltyRules,
-                    shotBallCount: nineBallRuleFamily == "tournament" ? nil : nineBallShotBallCount
+                    shotBallCount: nineBallRuleFamily == "tournament" ? nil : nineBallShotBallCount,
+                    folkRules: nineBallRuleFamily == "tournament" ? nil : nineBallFolkRules
                 )
             )
         case .snooker:
@@ -565,5 +581,20 @@ extension SportsSetupResult {
             deuceMode: padelDeuceMode ?? .starPoint,
             autoChangeSides: autoChangeSides ?? true
         )
+    }
+}
+
+extension SportsSetupResult {
+    func snookerPair(firstBreaker: MatchSide) -> SnookerDoubles? {
+        guard isSingles == false, linkedWatchSessionId == nil else { return nil }
+        let defaults = DefaultParticipantNames.doublesMembers
+        let names = [team1Player1Name, team1Player2Name, team2Player1Name, team2Player2Name]
+            .enumerated().map { index, name -> String in
+                let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                return trimmed.isEmpty ? defaults[index] : trimmed
+            }
+        return SnookerDoubles(names: names, breaker: firstBreaker, byShot: snookerByShot == true,
+                               winnerBreaks: snookerWinnerBreaks == true, leftSecond: snookerLeftSecond == true,
+                               rightSecond: snookerRightSecond == true)
     }
 }

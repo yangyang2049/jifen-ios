@@ -148,42 +148,61 @@ enum TimerToolStateStore {
     }
 }
 
+@MainActor @Observable
+final class CountdownReminderRoute {
+    static let shared = CountdownReminderRoute()
+    var requested = false
+    var openTimer = false
+
+    func receive(identifier: String) {
+        if identifier == CountdownNotificationManager.notificationID { requested = true }
+    }
+}
+
 final class CountdownNotificationManager {
     static let shared = CountdownNotificationManager()
 
-    private let identifier = "timer.tool.countdown.finished"
+    static let notificationID = "timer.tool.countdown.finished"
+    private let identifier = CountdownNotificationManager.notificationID
+    private var generation = UUID()
 
     private init() {}
 
     func schedule(after seconds: TimeInterval) {
         guard seconds > 0, Bundle.main.bundleIdentifier != nil else { return }
         let center = UNUserNotificationCenter.current()
+        let token = UUID()
+        generation = token
+        let deadline = Date().addingTimeInterval(seconds)
         let soundEnabled = PreferencesManager.shared.soundEnabled
         center.removePendingNotificationRequests(withIdentifiers: [identifier])
-        ensureAuthorization(center: center) { [identifier, soundEnabled] granted in
-            guard granted else { return }
-            let content = UNMutableNotificationContent()
-            content.title = NSLocalizedString(
-                "timer_countdown_notification_title",
-                value: "倒计时结束",
-                comment: "Countdown notification title"
-            )
-            content.body = NSLocalizedString(
-                "timer_countdown_notification_content",
-                value: "倒计时已结束，点按返回查看。",
-                comment: "Countdown notification body"
-            )
-            if soundEnabled {
-                content.sound = UNNotificationSound(
-                    named: UNNotificationSoundName(rawValue: "ding.caf")
+        ensureAuthorization(center: center) { [weak self, identifier, soundEnabled] granted in
+            Task { @MainActor in
+                guard granted, self?.generation == token, deadline.timeIntervalSinceNow > 0 else { return }
+                let content = UNMutableNotificationContent()
+                content.title = NSLocalizedString(
+                    "timer_countdown_notification_title",
+                    value: "倒计时结束",
+                    comment: "Countdown notification title"
                 )
+                content.body = NSLocalizedString(
+                    "timer_countdown_notification_content",
+                    value: "倒计时已结束，点按返回查看。",
+                    comment: "Countdown notification body"
+                )
+                if soundEnabled {
+                    content.sound = UNNotificationSound(
+                        named: UNNotificationSoundName(rawValue: "ding.caf")
+                    )
+                }
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, deadline.timeIntervalSinceNow), repeats: false)
+                center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)) { _ in }
             }
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false)
-            center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
         }
     }
 
     func cancel() {
+        generation = UUID()
         guard Bundle.main.bundleIdentifier != nil else { return }
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [identifier])

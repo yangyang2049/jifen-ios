@@ -835,3 +835,34 @@ extension APIClientSessionIsolationTests {
         await f.cleanup()
     }
 }
+
+extension APIClientSessionIsolationTests {
+    func testTeamRosterLegacyResponseAndSameNameAfterAccountSwitch() async throws {
+        let f = try await commonDataLinkFixture()
+        let log = AuthRequestLog()
+        DelayedAuthURLProtocol.register(tokens: f.tokens) { proto in
+            let path = proto.request.url!.path
+            log.append(path)
+            if path == "/api/common-data/sync", log.count(path) == 1 {
+                proto.reply(status: 200, body: #"{"names":[{"type":"TEAM","name":"South Stars","useCount":0,"lastUsed":1,"createTime":1,"updatedAt":12,"players":[{"id":"p","name":"Keeper","number":"1","role":"GK"}],"playersUpdatedAt":10}],"places":[]}"#)
+            } else {
+                proto.reply(status: 200, body: #"{"names":[{"type":"TEAM","name":"South Stars","useCount":1,"lastUsed":20,"createTime":1,"updatedAt":20}],"places":[]}"#)
+            }
+        }
+        let names = f.manager.commonNames
+        await f.manager.sessionDidChange(userId: "owner-A")
+        let first = try XCTUnwrap(names.teamEntries().first)
+        XCTAssertEqual(first.players.first?.name, "Keeper")
+        f.manager.noteNameUsed(first.name, type: .team)
+        await f.manager.forceSync()
+        XCTAssertEqual(names.teamEntries().first, first)
+        try await f.store.setAuth(token: f.tokens[1], expiresAt: Date().addingTimeInterval(3600))
+        await f.manager.sessionDidChange(userId: "owner-B")
+        XCTAssertEqual(names.teamEntries().first?.players, [])
+        XCTAssertThrowsError(try names.saveRoster([], for: first))
+        await f.manager.forceSync()
+        let persisted = try XCTUnwrap(f.defaults.data(forKey: "jifen-v3.commonDataCloudState"))
+        XCTAssertFalse(String(decoding: persisted, as: UTF8.self).contains("Keeper"))
+        await f.cleanup()
+    }
+}

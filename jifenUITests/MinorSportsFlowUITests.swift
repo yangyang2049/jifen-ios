@@ -91,6 +91,47 @@ final class MinorSportsFlowUITests: XCTestCase {
         }
     }
 
+    func testFoosballEnds() {
+        let app = launchChineseApp()
+        defer { app.terminate() }
+        app.tabBars.buttons["计分"].tap()
+        let card = app.descendants(matching: .any)["scoreboard_catalog_foosball"]
+        for _ in 0..<8 {
+            if card.exists && card.isHittable { break }
+            app.swipeUp()
+        }
+        card.tap()
+        let start = app.buttons["开始"]
+        XCTAssertTrue(start.waitForExistence(timeout: 6))
+        start.tap()
+        let red = app.staticTexts["rally_score_left"]
+        let blue = app.staticTexts["rally_score_right"]
+        XCTAssertTrue(red.waitForExistence(timeout: 10))
+        XCTAssertLessThan(red.frame.midX, blue.frame.midX)
+        for _ in 0..<5 { red.tap() }
+        let title = app.staticTexts["自动换边"]
+        XCTAssertTrue(title.waitForExistence(timeout: 6))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertTrue(app.buttons["否"].isHittable)
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "第1局结束")).firstMatch.exists)
+        let dialog = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        dialog.name = "Foosball first-game custom confirmation"
+        dialog.lifetime = .keepAlways
+        add(dialog)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.45)).tap()
+        XCTAssertTrue(title.exists)
+        app.buttons["是"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 3))
+        // 测试标识跟随逻辑队伍。第二局左侧应为蓝方，决胜局恢复红方在左。
+        XCTAssertLessThan(blue.frame.midX, red.frame.midX)
+        for _ in 0..<5 { blue.tap() }
+        XCTAssertTrue(blue.wait(for: \.label, toEqual: "0", timeout: 5))
+        XCTAssertLessThan(red.frame.midX, blue.frame.midX)
+        XCTAssertFalse(title.exists)
+        red.tap()
+        XCTAssertTrue(red.wait(for: \.label, toEqual: "1", timeout: 3))
+    }
+
     private func launchChineseApp() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += [

@@ -232,15 +232,15 @@ struct QuickStartEditView: View {
     }
 
     private var footerButtons: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: SetupDialogActionMetrics.spacing) {
             Button {
                 dismiss()
             } label: {
                 Text(NSLocalizedString("cancel", value: "取消", comment: ""))
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(SetupDialogActionMetrics.cancelFont)
                     .foregroundStyle(Theme.textPrimary)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 48)
+                    .frame(height: SetupDialogActionMetrics.height)
                     .background(Theme.dialogControlBackground)
                     .clipShape(Capsule())
             }
@@ -255,10 +255,10 @@ struct QuickStartEditView: View {
                 dismiss()
             } label: {
                 Text(NSLocalizedString("home_complete_and_save", value: "保存", comment: ""))
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(SetupDialogActionMetrics.confirmFont)
                     .foregroundStyle(Theme.textOnPrimary)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 48)
+                    .frame(height: SetupDialogActionMetrics.height)
                     .background(Theme.homeEditButtonGreen)
                     .clipShape(Capsule())
             }

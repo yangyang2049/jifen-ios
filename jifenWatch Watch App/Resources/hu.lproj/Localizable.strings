@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Játékok játszmánként";
 
 "tennis_set_count_label" = "Játszmák";
+
+"eight_ball_ball_handicap_detail_back" = "A végén %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "Az elején %1$@ · %2$@ választ";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · %1$@ választ";
+
+"douniu_finish_action" = "Befejezés idő előtt";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "A győztes marad";
+
+"douniu_player_count" = "Játékosok";
+
+"douniu_players_3" = "3 játékos";
+
+"douniu_players_4" = "4 játékos";
+
+"douniu_result_early" = "Korábban befejezve";
+
+"douniu_result_win" = "%@ Nyer";
+
+"douniu_role_attack" = "Támadás";
+
+"douniu_role_bench" = "Kispad";
+
+"douniu_role_defense" = "Védekezés";
+
+"douniu_scoring_1_2" = "1/2 pont";
+
+"douniu_scoring_2_3" = "2/3 pont";
+
+"douniu_scoring_label" = "Pontszám";
+
+"douniu_target_capsule" = "Cél %d";
+
+"douniu_target_label" = "Cél";
+
+"football_shooting_finish" = "Edzés befejezése";
+
+"football_shooting_made" = "Gól";
+
+"football_shooting_miss" = "Mellé";
+
+"football_shooting_mode_free" = "Szabad";
+
+"football_shooting_mode_free_kick" = "Szabadrúgás";
+
+"football_shooting_mode_inside" = "Tizenhatoson belül";
+
+"football_shooting_mode_label" = "A tréning mód";
+
+"football_shooting_mode_outside" = "Tizenhatoson kívül";
+
+"football_shooting_mode_penalty" = "Tizenegyes";
+
+"football_shooting_summary_title" = "A képzés befejeződött";
+
+"game_douniu" = "Kosárpárbaj";
+
+"game_football_shooting_training" = "Kapura lövés gyakorlása";

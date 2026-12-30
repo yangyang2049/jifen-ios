@@ -25,6 +25,7 @@ struct SnookerScoreboardView: View {
     var onNavigationBack: (() -> Void)?
     var room: NativeRoomProjectBridge?
     @State private var sessionStore: BilliardsSessionStore<SnookerReducer>
+    @State private var openingDraft: SportsSetupDraft?
     @State private var actionLog: [String] = []
     @State private var detailedActions: [DetailedScoreAction] = []
     @State private var actionCount = 0
@@ -47,6 +48,12 @@ struct SnookerScoreboardView: View {
     @State private var showRecordPanel = false
     @State private var foulSwitchTurn = true
     @State private var foulReds = 0
+    @State private var restorePosition = false
+    @State private var wrongOrder = false
+    @State private var correctingShooter = false
+    @State private var confirmRerack = false
+    @State private var editingPlayers = false
+    @State private var playerDraft = [String](repeating: "", count: 4)
     @State private var settleWinner: MatchSide = .left
     @State private var showGameOverDialog = false
     @State private var showFinishedRecordDetail = false
@@ -68,13 +75,13 @@ struct SnookerScoreboardView: View {
     @State private var bottomBarShakeTask: Task<Void, Never>?
 
     private let balls: [(points: Int, color: Color, label: String)] = [
-        (1, Color(hex: "FF3B30"), "1"),
-        (2, Color(hex: "FFCC00"), "2"),
-        (3, Color(hex: "34C759"), "3"),
-        (4, Color(hex: "A2845E"), "4"),
-        (5, Color(hex: "0A84FF"), "5"),
-        (6, Color(hex: "FF2D55"), "6"),
-        (7, Color(hex: "000000"), "7")
+        (1, Theme.Snooker.red, "1"),
+        (2, Theme.Snooker.yellow, "2"),
+        (3, Theme.Snooker.green, "3"),
+        (4, Theme.Snooker.brown, "4"),
+        (5, Theme.Snooker.blue, "5"),
+        (6, Theme.Snooker.pink, "6"),
+        (7, Theme.Snooker.black, "7")
     ]
 
     init(
@@ -103,7 +110,13 @@ struct SnookerScoreboardView: View {
             maxFrames = 1
             firstBreaker = .left
         }
-        var initial = SnookerState.initial(striker: firstBreaker, maxFrames: maxFrames)
+        var initial = SnookerState.initial(striker: firstBreaker, maxFrames: maxFrames,
+                                           initialReds: initialSetup?.snookerInitialReds ?? 15)
+        if room == nil, let pair = initialSetup?.snookerPair(firstBreaker: firstBreaker) {
+            initial.doubles = pair
+            left = pair.names.prefix(2).joined(separator: " / ")
+            right = pair.names.suffix(2).joined(separator: " / ")
+        }
         #if DEBUG
         if MarketingScreenshotFixture.isRequested("snooker") {
             initial.leftScore = 38
@@ -151,6 +164,13 @@ struct SnookerScoreboardView: View {
             showFinished = initial.finished
         }
 
+        if resumeBundle == nil, initial.doubles != nil, let initialSetup {
+            var draft = SportsSetupDraft()
+            draft.initialize(gameType: .snooker, initialSetup: initialSetup, initialMaxSets: maxFrames,
+                             initialPointsPerSet: nil, initialTieBreakPoints: nil)
+            _openingDraft = State(initialValue: draft)
+        }
+
         let store = resumeBundle.map {
             BilliardsSessionStore(resumeBundle: $0, reducer: SnookerReducer())
         } ?? BilliardsSessionStore(
@@ -196,20 +216,31 @@ struct SnookerScoreboardView: View {
     }
 
     private var scoringLocked: Bool {
-        terminalFrameHold.value != nil || state.frameCompletePending || linkScoringLocked
+        openingDraft != nil || terminalFrameHold.value != nil || state.frameCompletePending || linkScoringLocked
     }
 
     var body: some View {
         snookerContent
+        .disabled(openingDraft != nil)
+        .accessibilityHidden(openingDraft != nil)
+        .overlay {
+            if let draft = openingDraft {
+                openingPanel(draft)
+            } else {
+                Color.clear.allowsHitTesting(false)
+                    .registerParticipantSetupOnAppear(recordID: recordID, selections: initialParticipantSelections)
+                    .onAppear {
+                        if room == nil { registerSync() }
+                        authorizeInitialTitleIfNeeded()
+                    }
+            }
+        }
         .scoreboardRecordDetailCover(
             isPresented: $showFinishedRecordDetail,
             recordID: (watchSessionId == nil ? nil : watchLinkService.finishedRecordId) ?? recordID
         )
-        .registerParticipantSetupOnAppear(recordID: recordID, selections: initialParticipantSelections)
         .onAppear {
             onSetupConsumed?()
-            if room == nil { registerSync() }
-            authorizeInitialTitleIfNeeded()
             if let watchSessionId,
                let update = watchLinkService.attachPage(sessionId: watchSessionId) {
                 applyAuthoritativeSnooker(update)
@@ -291,7 +322,7 @@ struct SnookerScoreboardView: View {
             if room == nil { LocalScoreboardSyncCoordinator.shared.unregisterHost() }
             let skipSave = watchSessionId != nil
             if let watchSessionId { watchLinkService.detachPage(sessionId: watchSessionId) }
-            if !skipSave, !suppressExitSnapshot {
+            if openingDraft == nil, !skipSave, !suppressExitSnapshot {
                 sessionStore.flush {
                     _ = saveRecord()
                 }
@@ -323,7 +354,7 @@ struct SnookerScoreboardView: View {
             commitMatchTitle()
         }
         .scoreboardRoomInvitation(
-            enabled: watchSessionId == nil && !state.finished,
+            enabled: state.doubles == nil && state.initialReds == 15 && watchSessionId == nil && !state.finished,
             capture: {
                 let rules = CueRoomRules(game: "snooker")
                 let checkpoint = rules.boardSeed(state, left: leftName, right: rightName, title: matchTitle,
@@ -346,6 +377,52 @@ struct SnookerScoreboardView: View {
         )
     }
 
+    @ViewBuilder
+    private func openingPanel(_ draft: SportsSetupDraft) -> some View {
+        if draft.snookerRandomTeams {
+            PairDoublesTeamsDrawPopup(names: draft.snookerNames, onCancel: cancelOpening) { red, blue in
+                openingDraft?.applySnookerTeams(red: red, blue: blue)
+            }
+        } else {
+            // The grid is row-major (A, C, B, D), while scoring seats are grouped by team.
+            NineBallOpeningBreakerDialog(
+                names: pairOpeningBreakerSeats.map { draft.snookerNames[$0] },
+                breaker: pairOpeningBreakerSeats.firstIndex(of: draft.snookerOpeningSeat) ?? 0,
+                showTeams: true, onCancel: cancelOpening
+            ) { index in
+                startDoubles(seat: pairOpeningBreakerSeats[index])
+            }
+        }
+    }
+
+    private func cancelOpening() {
+        performScoreboardExit(onNavigationBack: onNavigationBack, dismiss: dismiss)
+    }
+
+    private func startDoubles(seat: Int) {
+        guard var draft = openingDraft, !draft.snookerRandomTeams else { return }
+        draft.selectSnookerBreaker(seat: seat)
+        let setup = draft.makeResult(gameType: .snooker, usesDoublesPlayerInputs: true)
+        guard let pair = setup.snookerPair(firstBreaker: draft.servingSide) else { return }
+        var initial = SnookerState.initial(striker: draft.servingSide, maxFrames: state.maxFrames,
+                                          initialReds: state.initialReds)
+        initial.doubles = pair
+        leftName = setup.team1Name
+        rightName = setup.team2Name
+        initialParticipantSelections = draft.participantSelections
+        startedAt = Date()
+        // Seed the session before its first action so undo and resume retain the drawn teams and breaker.
+        sessionStore = BilliardsSessionStore(
+            gameType: .snooker, state: initial, reducer: SnookerReducer(),
+            participants: [
+                .init(id: TeamID.team0.rawValue, name: leftName, role: "team"),
+                .init(id: TeamID.team1.rawValue, name: rightName, role: "team")
+            ],
+            startedAt: startedAt, recordID: recordID, metadataTitle: matchTitle, metadataTitleAccess: titleAccess
+        )
+        openingDraft = nil
+    }
+
     private var snookerContent: some View {
         ZStack {
             snookerScaffold
@@ -363,6 +440,8 @@ struct SnookerScoreboardView: View {
                     rightName: rightName,
                     leftScore: state.maxFrames > 1 ? state.leftFrames : state.leftScore,
                     rightScore: state.maxFrames > 1 ? state.rightFrames : state.rightScore,
+                    winnerIndices: state.doubles == nil || state.leftFrames == state.rightFrames ? nil :
+                        [state.leftFrames > state.rightFrames ? 0 : 1],
                     newGameLabel: restartNewGameLabel,
                     newGameDisabled: scoringLocked || isStartingNewMatch,
                     endedEarly: sessionStore.earlyFinishRequested,
@@ -384,6 +463,11 @@ struct SnookerScoreboardView: View {
                     },
                     onExit: exit
                 )
+                .overlay(alignment: .topLeading) {
+                    if state.doubles != nil && !sessionStore.earlyFinishRequested {
+                        doublesUndoButton.padding(Theme.Inset.control)
+                    }
+                }
             }
 
             if !state.finished, state.frameCompletePending, let winner = state.pendingFrameWinner {
@@ -391,14 +475,36 @@ struct SnookerScoreboardView: View {
                     .zIndex(50)
             }
 
+            if let pair = state.doubles, !state.finished, terminalFrameHold.value == nil,
+               pair.choosingBlack || pair.choosingOpeners || correctingShooter {
+                SnookerPlayerOverlay(pair: pair, cancel: {
+                    if correctingShooter { correctingShooter = false } else { _ = undo() }
+                }, select: { command in
+                    correctingShooter = false
+                    send(.doubles(command))
+                }).zIndex(55)
+            }
             if let titleNotice {
                 ToastView(message: titleNotice)
                     .zIndex(60)
                     .allowsHitTesting(false)
             }
         }
+        .sheet(isPresented: $editingPlayers) { doublesNameEditor }
+        .alert(NSLocalizedString("snooker_rerack", comment: ""), isPresented: $confirmRerack) {
+            Button(NSLocalizedString("cancel", comment: ""), role: .cancel) {}
+            Button(NSLocalizedString("confirm", comment: ""), role: .destructive) { send(.doubles(.rerack)) }
+        }
         .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
         .animation(.easeInOut(duration: 0.2), value: showFoulPanel)
+    }
+
+    private var doublesUndoButton: some View {
+        Button { _ = undo() } label: {
+            Label(NSLocalizedString("undo", comment: ""), systemImage: "arrow.uturn.backward")
+                .font(.subheadline.bold()).foregroundStyle(.white)
+                .padding(Theme.Inset.control).background(.black.opacity(0.7), in: Capsule())
+        }.buttonStyle(.plain)
     }
 
     private func snookerFrameResultOverlay(winner: MatchSide) -> some View {
@@ -461,13 +567,59 @@ struct SnookerScoreboardView: View {
                 .accessibilityIdentifier("snooker_finish_match_button")
             }
             .foregroundStyle(Theme.scoreboardDialogTextPrimary)
-            .padding(22)
+            .padding(Theme.Inset.action)
             .frame(maxWidth: 420)
             .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .padding(.horizontal, 24)
+            .padding(.horizontal, Theme.lg)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("snooker_frame_result_dialog")
+            .overlay(alignment: .topLeading) {
+                if state.doubles != nil { doublesUndoButton.padding(Theme.xs) }
+            }
         }
+    }
+
+    private var doublesNameEditor: some View {
+        NavigationStack {
+            Form {
+                ForEach(0..<4, id: \.self) { seat in
+                    HStack {
+                        Text((seat < 2 ? "A" : "B") + String(seat % 2 + 1)).foregroundStyle(.secondary)
+                        TextField("", text: $playerDraft[seat])
+                    }
+                }
+            }
+            .navigationTitle(NSLocalizedString("common_names_edit_title", comment: ""))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(NSLocalizedString("cancel", comment: "")) { editingPlayers = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(NSLocalizedString("save", comment: "")) {
+                        if playerDraft != state.doubles?.names { send(.doubles(.rename(playerDraft))) }
+                        editingPlayers = false
+                    }.disabled(playerDraft.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+                }
+            }
+        }
+    }
+
+    private func syncDoublesNames(_ pair: SnookerDoubles) {
+        leftName = pair.names.prefix(2).joined(separator: " / ")
+        rightName = pair.names.suffix(2).joined(separator: " / ")
+        sessionStore.updateParticipants([
+            .init(id: TeamID.team0.rawValue, name: leftName, role: "team"),
+            .init(id: TeamID.team1.rawValue, name: rightName, role: "team")
+        ])
+    }
+
+    private var doublesMenu: [ScoreboardMenuItem] {
+        guard state.doubles != nil else { return [] }
+        return [
+            .init(title: NSLocalizedString("three_pool_shot_transfer", comment: ""), action: "correctShooter", group: .match, icon: "person.2"),
+            .init(title: NSLocalizedString("snooker_rerack", comment: ""), action: "rerack", group: .match, icon: "circle.hexagongrid")
+        ]
     }
 
     private var snookerScaffold: some View {
@@ -502,6 +654,7 @@ struct SnookerScoreboardView: View {
             },
             nameType: ScoreboardCommonNamePolicy.nameType(for: .snooker),
             editingEnabled: !scoringLocked,
+            nameEditingEnabled: state.doubles == nil,
             scoringEnabled: !linkScoringLocked,
             onEditAdjust: { isLeft, delta in
                 guard !scoringLocked else { return }
@@ -512,24 +665,22 @@ struct SnookerScoreboardView: View {
                     title: NSLocalizedString("record", value: "记录", comment: ""),
                     action: "frameRecord",
                     group: .match,
-                    icon: "list.bullet.rectangle",
-                    backgroundColor: Color(red: 0x30 / 255, green: 0xD1 / 255, blue: 0x58 / 255).opacity(0.20),
-                    sortOrder: 200
+                    icon: "list.bullet.rectangle"
                 ),
                 ScoreboardMenuItem(
                     title: NSLocalizedString("snooker_settle_frame", value: "结算本局", comment: ""),
                     action: "settleFrame",
                     group: .match,
-                    icon: "flag",
-                    // 对齐安卓：浅绿高亮卡。
-                    backgroundColor: Color(red: 0x30 / 255, green: 0xD1 / 255, blue: 0x58 / 255).opacity(0.20)
+                    icon: "flag"
                 )
-            ] + WatchLinkMenuSupport.extraItems(
-                entryEnabled: room == nil && AppFeatureFlags.watchLinkEntryEnabled,
+            ] + doublesMenu + WatchLinkMenuSupport.extraItems(
+                entryEnabled: room == nil && state.doubles == nil && state.initialReds == 15 && AppFeatureFlags.watchLinkEntryEnabled,
                 sessionId: watchSessionId
             ),
             onMenuAction: { action in
                 switch action {
+                case "correctShooter": correctingShooter = true
+                case "rerack": confirmRerack = true
                 case "frameRecord":
                     showRecordPanel = true
                 case "settleFrame":
@@ -568,11 +719,14 @@ struct SnookerScoreboardView: View {
                     .allowsHitTesting(false)
                 )
             },
-            bottomBar: { AnyView(snookerBottomBar) },
+            bottomBar: { _ in AnyView(snookerBottomBar()) },
+            openingPending: openingDraft != nil || state.doubles?.choosingOpeners == true || state.doubles?.choosingBlack == true,
             panelContentBottomInset: Theme.usesPadLayout ? 112 : 86,
+            rosterHeight: rosterBandHeight,
             topCenter: { preference, containerSize, appearance in
                 AnyView(snookerTopCenter(preference: preference, containerSize: containerSize, appearance: appearance))
             },
+            topCenterEditable: scoreboardEditing,
             onEditModeChange: { editing in
                 if editing {
                     matchTitleDraft = matchTitle ?? ""
@@ -599,8 +753,34 @@ struct SnookerScoreboardView: View {
         snookerScreenLayout.engineSide(onScreen: screen)
     }
 
+    private var playerCellHeight: CGFloat {
+        if matchTitle != nil { return Theme.usesPadLayout ? 44 : 38 }
+        return Theme.usesPadLayout ? 54 : 46
+    }
+
+    private var rosterBandHeight: CGFloat {
+        guard displayedState.doubles != nil else { return 0 }
+        return playerCellHeight + (matchTitle == nil ? 0 : (Theme.usesPadLayout ? 40 : 32))
+    }
+
+    private func doublesRoster(_ pair: SnookerDoubles, appearance: ScoreboardAppearanceSnapshot) -> some View {
+        let roster = SnookerDisplayRoster(pair: pair, state: displayedState,
+                                           draft: openingDraft?.snookerNames, correcting: correctingShooter)
+        let size: CGFloat = Theme.usesPadLayout ? (matchTitle == nil ? 25 : 21) : (matchTitle == nil ? 19 : 17)
+        return SnookerPlayerStrip(roster: roster, height: playerCellHeight,
+                                   font: appearance.nameFont(size: size, weight: .bold),
+                                   leftInk: appearance.theme.palette.foreground,
+                                   rightInk: appearance.theme.palette.foreground)
+    }
+
     private func snookerName(onScreen screen: MatchSide) -> String {
-        snookerLogicalSide(onScreen: screen) == .left ? leftName : rightName
+        let side = snookerLogicalSide(onScreen: screen)
+        guard let pair = displayedState.doubles, !displayedState.finished else { return side == .left ? leftName : rightName }
+        let marker = side == displayedState.striker ? "▶ " : "▷ "
+        let start = side == .left ? 0 : 2
+        return [start, start + 1].map { seat in
+            (seat == pair.seat(side) ? marker : "") + String(pair.names[seat].prefix(12))
+        }.joined(separator: " / ")
     }
 
     private func snookerValue(onScreen screen: MatchSide, left: Int, right: Int) -> Int {
@@ -630,7 +810,8 @@ struct SnookerScoreboardView: View {
     ) -> some View {
         let screenLeftFrames = snookerValue(onScreen: .left, left: displayedState.leftFrames, right: displayedState.rightFrames)
         let screenRightFrames = snookerValue(onScreen: .right, left: displayedState.leftFrames, right: displayedState.rightFrames)
-        let detail = String(format: "%d %d/%d %d", screenLeftFrames, displayedState.currentFrame, displayedState.maxFrames, screenRightFrames)
+        let progress = "\(displayedState.currentFrame)/\(displayedState.maxFrames)"
+        let detail = "\(screenLeftFrames) | \(progress) | \(screenRightFrames)"
         let secondarySize = ScoreboardTypographyResolver.resolve(
             ScoreboardTypographyLayoutContext(
                 profile: .twoSide,
@@ -650,16 +831,17 @@ struct SnookerScoreboardView: View {
         return Group {
             if displayedState.maxFrames > 1 {
                 HStack(spacing: 0) {
-                    Text("\(screenLeftFrames)").frame(width: 42)
-                    Text(String(format: NSLocalizedString("snooker_current_frame_short", value: "第 %d/%d 局", comment: ""), displayedState.currentFrame, displayedState.maxFrames))
-                        .font(preference.font.swiftUIFont(size: max(8, secondarySize * 0.68), weight: .semibold))
-                    Text("\(screenRightFrames)").frame(width: 42)
+                    Text(String(screenLeftFrames)).frame(width: 42)
+                    SnookerFrameProgress(text: progress, size: secondarySize)
+                        .font(preference.font.swiftUIFont(size: max(8, secondarySize * 0.78), weight: .semibold))
+                    Text(String(screenRightFrames)).frame(width: 42)
                 }
+                .environment(\.layoutDirection, .leftToRight)
                 .font(preference.font.swiftUIFont(size: secondarySize, weight: .bold))
                 .foregroundStyle(.white)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, Theme.Inset.control)
                 .frame(height: max(34, secondarySize * 1.7))
-                .background(Capsule().fill(Color.black.opacity(0.35)))
+                .background(Capsule().fill(SnookerFrameProgress.backgroundColor))
                 .accessibilityIdentifier("snooker_frame_status")
                 .accessibilityValue("\(displayedState.leftFrames)|\(displayedState.currentFrame)|\(displayedState.maxFrames)|\(displayedState.rightFrames)")
             }
@@ -684,10 +866,25 @@ struct SnookerScoreboardView: View {
                 .font(preference.font.swiftUIFont(size: Theme.usesPadLayout ? 18 : 15, weight: .semibold))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.white)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, Theme.Inset.control)
                 .frame(width: max(150, min(360, containerSize.width * 0.44)), height: 38)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.3)))
                 .accessibilityIdentifier("snooker_match_title_editor")
+                if let pair = state.doubles {
+                    Button {
+                        playerDraft = pair.names
+                        editingPlayers = true
+                    } label: {
+                        Label(NSLocalizedString("common_names_edit_title", comment: ""), systemImage: "person.2")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, Theme.Inset.field)
+                            .frame(minHeight: 44)
+                            .background(Capsule().fill(Color.black.opacity(0.3)))
+                    }
+                    .disabled(scoringLocked)
+                    .accessibilityIdentifier("snooker_edit_players")
+                }
             } else if let matchTitle {
                 let titleFontSize: CGFloat = Theme.usesPadLayout ? 20 : 16
                 if titleAccess == MatchTitleAccessState.trial.rawValue {
@@ -709,7 +906,10 @@ struct SnookerScoreboardView: View {
                         .accessibilityIdentifier("snooker_match_title")
                 }
             }
-            framePill(preference: preference, containerSize: containerSize)
+            if let pair = displayedState.doubles, !scoreboardEditing {
+                doublesRoster(pair, appearance: appearance)
+            }
+            if !scoreboardEditing { framePill(preference: preference, containerSize: containerSize) }
         }
     }
 
@@ -804,30 +1004,15 @@ struct SnookerScoreboardView: View {
         }
     }
 
-    private var snookerBottomBar: some View {
-        let controlSize: CGFloat = Theme.usesPadLayout ? 50 : 44
-        let spacing: CGFloat = Theme.usesPadLayout ? 8 : 6
-        let horizontalPadding: CGFloat = 16
-        let verticalPadding: CGFloat = Theme.usesPadLayout ? 10 : 8
-        let actionHorizontalPadding: CGFloat = Theme.usesPadLayout ? 4 : 3
-
-        return snookerBottomBarControls(
-            controlSize: controlSize,
-            spacing: spacing,
-            actionHorizontalPadding: actionHorizontalPadding
+    private func snookerBottomBar() -> some View {
+        snookerBottomBarControls(
+            controlSize: Theme.usesPadLayout ? 50 : 44,
+            spacing: Theme.usesPadLayout ? 8 : 6,
+            control: .white
         )
-        .padding(.horizontal, horizontalPadding)
-        .padding(.vertical, verticalPadding)
-        .background(
-            Capsule()
-                .fill(BilliardsScoreboardPalette.dock)
-        )
-        .overlay {
-            Capsule()
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
-        }
-        .shadow(color: .black.opacity(0.18), radius: 14, x: 0, y: 6)
-        .padding(.bottom, 16)
+        .padding(.horizontal, Theme.padding)
+        .padding(.vertical, Theme.usesPadLayout ? Theme.Inset.control : Theme.sm)
+        .padding(.bottom, Theme.padding)
         .offset(y: bottomBarShakeOffset)
     }
 
@@ -857,7 +1042,7 @@ struct SnookerScoreboardView: View {
     private func snookerBottomBarControls(
         controlSize: CGFloat,
         spacing: CGFloat,
-        actionHorizontalPadding: CGFloat
+        control: Color
     ) -> some View {
         HStack(spacing: spacing) {
             ForEach(balls, id: \.points) { ball in
@@ -892,30 +1077,37 @@ struct SnookerScoreboardView: View {
                     .foregroundStyle(.white)
                     .frame(width: controlSize, height: controlSize)
                     .background(Circle().fill(ball.color))
-                    .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1))
+                    .overlay(Circle().strokeBorder(control, lineWidth: 1))
                     .opacity(legal ? 1 : 0.45)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("snooker_ball_\(ball.points)")
                 .disabled(scoringLocked || !legal)
             }
+            Rectangle()
+                .fill(control.opacity(0.24))
+                .frame(width: 1, height: Theme.usesPadLayout ? 36 : 28)
+                .accessibilityHidden(true)
             Button {
                 guard !scoringLocked else { return }
                 VibrationManager.shared.vibrateLight()
                 foulSwitchTurn = true
                 foulReds = 0
+                wrongOrder = false
+                restorePosition = false
                 showFoulPanel = true
             } label: {
-                Text(NSLocalizedString("snooker_foul_button", value: "犯规", comment: ""))
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color(hex: "FF453A"))
+                Text(NSLocalizedString("chase_chalk_foul", comment: "Compact billiards foul label"))
+                    .font(.system(size: 19, weight: .bold))
+                    .foregroundStyle(control)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
                     .frame(width: controlSize, height: controlSize)
-                    .background(Circle().fill(Color.white.opacity(0.14)))
-                    .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1))
+                    .background(Circle().fill(control.opacity(0.14)))
+                    .overlay(Circle().strokeBorder(control.opacity(0.24), lineWidth: 1))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(NSLocalizedString("snooker_foul_button", comment: ""))
             .accessibilityIdentifier("snooker_foul_button")
             .disabled(scoringLocked || displayedState.finished)
             Button {
@@ -923,16 +1115,16 @@ struct SnookerScoreboardView: View {
                 VibrationManager.shared.vibrateLight()
                 send(.handover)
             } label: {
-                Text(NSLocalizedString("snooker_handover", value: "交杆", comment: ""))
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
+                Image(systemName: "arrow.left.arrow.right")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(control)
                     .frame(width: controlSize, height: controlSize)
-                    .background(Circle().fill(Color.white.opacity(0.14)))
-                    .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1))
+                    .background(Circle().fill(control.opacity(0.14)))
+                    .overlay(Circle().strokeBorder(control.opacity(0.24), lineWidth: 1))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(NSLocalizedString("snooker_handover", comment: ""))
+            .accessibilityIdentifier("snooker_handover")
             .disabled(scoringLocked || displayedState.finished)
         }
     }
@@ -975,7 +1167,7 @@ struct SnookerScoreboardView: View {
                     Text(compact ? snookerFoulCurrentSideText : NSLocalizedString("snooker_foul_row_title", comment: ""))
                         .font(.system(size: 17, weight: .medium)).foregroundStyle(.white)
                         .lineLimit(1).minimumScaleFactor(0.65)
-                        .padding(.horizontal, 46).frame(maxWidth: .infinity).frame(height: 54)
+                        .padding(.horizontal, Theme.Inset.snookerAction).frame(maxWidth: .infinity).frame(height: 54)
                     BilliardsPanelContent(maxHeight: max(100, proxy.size.height - 86)) {
                         VStack(spacing: compact ? 2 : 12) {
                             if !compact {
@@ -994,8 +1186,18 @@ struct SnookerScoreboardView: View {
                                     switchTurn: false
                                 )
                             }
-                            .padding(4)
+                            .padding(Theme.xs)
                             .background(Color.white.opacity(0.11), in: RoundedRectangle(cornerRadius: 14))
+                            if displayedState.doubles != nil {
+                                Toggle(NSLocalizedString("snooker_wrong_order", comment: ""), isOn: $wrongOrder)
+                                    .font(.subheadline).foregroundStyle(.white)
+                                    .trailingSwitchClearance()
+                                if !foulSwitchTurn && displayedState.nextBallStage != .black {
+                                    Toggle(NSLocalizedString("snooker_restore", comment: ""), isOn: $restorePosition)
+                                        .font(.subheadline).foregroundStyle(.white)
+                                        .trailingSwitchClearance()
+                                }
+                            }
                             HStack(spacing: 8) {
                                 ForEach(displayedState.nextBallStage == .black ? [7] : [4, 5, 6, 7], id: \.self) { points in
                                     snookerFoulPointButton(points)
@@ -1039,10 +1241,10 @@ struct SnookerScoreboardView: View {
                                 .accessibilityIdentifier("snooker_special_pot")
                             }
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, Theme.padding)
                     }
                 }
-                .padding(.bottom, 12)
+                .padding(.bottom, Theme.spacing)
                 .frame(width: panelWidth)
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -1054,7 +1256,7 @@ struct SnookerScoreboardView: View {
                         action: dismissFoulPanel,
                         accessibilityIdentifier: "snooker_foul_close"
                     )
-                    .padding([.top, .trailing], 10)
+                    .padding([.top, .trailing], Theme.Inset.control)
                 }
                 .onTapGesture {}
             }
@@ -1108,7 +1310,12 @@ struct SnookerScoreboardView: View {
                 scoringLocked: scoringLocked
             ) else { return }
             VibrationManager.shared.vibrateLight()
-            send(.foul(pointsToOpponent: points, switchTurn: foulSwitchTurn, redsPocketed: foulReds == 0 ? nil : foulReds))
+            if state.doubles != nil {
+                send(.doubles(.foul(points: points, reds: foulReds, switchTurn: foulSwitchTurn,
+                                    originalPosition: !foulSwitchTurn && restorePosition, wrongOrder: wrongOrder)))
+            } else {
+                send(.foul(pointsToOpponent: points, switchTurn: foulSwitchTurn, redsPocketed: foulReds == 0 ? nil : foulReds))
+            }
             dismissFoulPanel()
         } label: {
             VStack(spacing: 3) {
@@ -1124,7 +1331,7 @@ struct SnookerScoreboardView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("+\(points) \(snookerFoulBallLabel(points))")
-            .background(Color(hex: "D64F4F").opacity(0.45))
+            .background(Theme.Billiards.foul.opacity(0.45))
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
@@ -1167,7 +1374,7 @@ struct SnookerScoreboardView: View {
                 .buttonStyle(.borderedProminent).tint(Theme.primary).foregroundStyle(Theme.textOnPrimary)
                 Spacer()
             }
-            .padding(24)
+            .padding(Theme.lg)
             .navigationTitle(NSLocalizedString("snooker_settle_frame", value: "结算本局", comment: ""))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1223,7 +1430,11 @@ struct SnookerScoreboardView: View {
         if code.contains("settleframe") { return NSLocalizedString("snooker_settle_frame", value: "结算本局", comment: "") }
         if code == "undo" { return NSLocalizedString("undone", value: "已撤销", comment: "") }
         if code == "reset" { return NSLocalizedString("has_been_reset", value: "已重置", comment: "") }
-        if code.contains("admincorrect") { return NSLocalizedString("edit", value: "编辑", comment: "") }
+        if code.contains("rerack") { return NSLocalizedString("snooker_rerack", comment: "") }
+        if code.contains("chooseblack") { return NSLocalizedString("snooker_black_draw", comment: "") }
+        if code.contains("chooseopeners") { return NSLocalizedString("snooker_first_pair", comment: "") }
+        if code.contains("doubles") { return NSLocalizedString("three_pool_shot_transfer", comment: "") }
+        if code.contains("admincorrect") || code == "snooker_edit_names" { return NSLocalizedString("edit", value: "编辑", comment: "") }
         return code.replacingOccurrences(of: "_", with: " ")
     }
 
@@ -1331,9 +1542,10 @@ struct SnookerScoreboardView: View {
             if next.finished { showGameOverDialog = true }
             return
         }
+        if let pair = next.doubles, pair.names != previous.doubles?.names { syncDoublesNames(pair) }
         actionCount += 1
         actionLog.append(ReducerScoreboardRecordPersistence.snapshot(
-            code: String(describing: intent),
+            code: intent.isPlayerRename ? "snooker_edit_names" : String(describing: intent),
             scores: [next.leftScore, next.rightScore],
             setScores: [next.leftFrames, next.rightFrames]
         ))
@@ -1430,11 +1642,13 @@ struct SnookerScoreboardView: View {
             return room.submitSpecialty(.snookerUndo(expectedVersion: version))
         }
         guard !linkScoringLocked,
-              !state.frameCompletePending,
-              (!state.finished || (linkedMatch == nil && terminalFrameHold.value != nil)) else { return false }
+              (!state.frameCompletePending || state.doubles != nil),
+              (!state.finished || (linkedMatch == nil && (terminalFrameHold.value != nil || state.doubles != nil))) else { return false }
         cancelTerminalFramePresentation()
+        let oldNames = state.doubles?.names
         return sessionStore.undo(linked: linkedMatch) { success, restored in
             guard success else { return }
+            if let pair = restored.doubles, pair.names != oldNames { syncDoublesNames(pair) }
             actionLog = sessionStore.recordContext.actionLog
             detailedActions = sessionStore.recordContext.detailedActions
             actionCount = sessionStore.recordContext.actionCount
@@ -1499,18 +1713,18 @@ struct SnookerScoreboardView: View {
         )
         snapshot.matchTitleTrial = matchTitle != nil && titleAccess == MatchTitleAccessState.trial.rawValue
         // 显示端顶部信息条/单杆分（对齐安卓 snooker sportState 键，逻辑侧口径）。
-        snapshot.externalState = ScoreboardDisplayState.enriched(
-            compact: snapshot,
-            layoutKind: .twoSide,
-            sportState: [
-                "snookerLeftBreak": .integer(display.leftBreak),
-                "snookerRightBreak": .integer(display.rightBreak),
-                "snookerMaxFrames": .integer(display.maxFrames),
-                "currentSet": .integer(display.currentFrame),
-                "team0ScreenSide": .string(display.sidesSwapped ? "right" : "left"),
-                "servingTeam": .string(display.striker == .left ? "team_0" : "team_1")
-            ]
-        )
+        var sport: [String: ScoreboardDisplayValue] = [
+            "snookerLeftBreak": .integer(display.leftBreak),
+            "snookerRightBreak": .integer(display.rightBreak),
+            "snookerMaxFrames": .integer(display.maxFrames),
+            "currentSet": .integer(display.currentFrame),
+            "team0ScreenSide": .string(display.sidesSwapped ? "right" : "left"),
+            "servingTeam": .string(display.striker == .left ? "team_0" : "team_1")
+        ]
+        if let pair = display.doubles {
+            SnookerDisplayRoster(pair: pair, state: display).write(to: &sport)
+        }
+        snapshot.externalState = ScoreboardDisplayState.enriched(compact: snapshot, layoutKind: .twoSide, sportState: sport)
         return snapshot
     }
     private func resetMatch() {
@@ -1524,10 +1738,12 @@ struct SnookerScoreboardView: View {
             return
         }
         cancelTerminalFramePresentation()
-        let resetState = SnookerState.initial(
+        var resetState = SnookerState.initial(
             striker: state.firstBreaker,
-            maxFrames: state.maxFrames
+            maxFrames: state.maxFrames,
+            initialReds: state.initialReds
         )
+        resetState.doubles = state.doubles?.restarting(breaker: state.firstBreaker)
         sessionStore.resetRuntime(to: resetState) { _ in
             actionLog = sessionStore.recordContext.actionLog
             detailedActions = sessionStore.recordContext.detailedActions
@@ -1541,6 +1757,7 @@ struct SnookerScoreboardView: View {
         manualFinishRequested = false
     }
     private func applyEditNames(left: String, right: String) {
+        guard state.doubles == nil else { return }
         if let room {
             for (screen, name) in [(MatchSide.left, left), (.right, right)] where name != snookerName(onScreen: screen) {
                 room.submitSpecialty(.rename(seat: snookerLogicalSide(onScreen: screen) == .left ? 0 : 1, name: name))
@@ -1613,7 +1830,7 @@ struct SnookerScoreboardView: View {
             team = side == .left ? .team1 : .team2
             delta = points
             code = "snooker_pot_\(points)"
-        case .foul(let rawPoints, let switchTurn, _):
+        case .doubles(.foul(let rawPoints, _, let switchTurn, _, _)), .foul(let rawPoints, let switchTurn, _):
             let points = previousState.foulPoints(rawPoints)
             type = .foul; team = snookerFoulRecordTeam(fouler: previousState.striker); delta = points
             code = "snooker_foul_\(points)_\(switchTurn ? "switch" : "continue")"
@@ -1633,7 +1850,7 @@ struct SnookerScoreboardView: View {
             type = .setFinished; team = winner == .left ? .team1 : .team2; delta = nil; code = "snooker_settle_frame"
             recordedScores = [previousState.leftScore, previousState.rightScore]
             recordedSetScores = [state.leftFrames, state.rightFrames]
-        case .adminCorrect:
+        case .doubles, .adminCorrect:
             type = .stateChanged; team = nil; delta = nil; code = "snooker_edit"
         case .finishMatch:
             type = .matchFinished; team = nil; delta = nil; code = "finish"
@@ -1674,7 +1891,12 @@ struct SnookerScoreboardView: View {
         scores: [Int]? = nil,
         setScores: [Int]? = nil
     ) -> DetailedScoreAction {
-        DetailedScoreAction(
+        var participants: [ParticipantScoreSnapshot] = []
+        if let pair = state.doubles, let actor = pair.lastShooter,
+           type == .scoreChanged || type == .foul || code == "snooker_handover" || code == "snooker_miss" {
+            participants = [.init(id: "snooker_\(actor)", name: pair.names[actor], score: pair.personalPoints[actor], role: "striker")]
+        }
+        return DetailedScoreAction(
             type: type,
             epochMilliseconds: ReducerScoreboardRecordPersistence.nowMilliseconds(),
             team: team,
@@ -1683,6 +1905,7 @@ struct SnookerScoreboardView: View {
             setNumber: setNumber ?? state.currentFrame,
             scoreChange: delta,
             winner: type == .setFinished ? team : nil,
+            participants: participants,
             operationCode: code,
             summary: "reds=\(state.redBallsRemaining);stage=\(state.nextBallStage.rawValue);striker=\(state.striker.rawValue)"
         )
@@ -1746,10 +1969,12 @@ struct SnookerScoreboardView: View {
                     nextTitleAccess = access
                 }
             }
-            let freshState = SnookerState.initial(
+            var freshState = SnookerState.initial(
                 striker: state.firstBreaker,
-                maxFrames: state.maxFrames
+                maxFrames: state.maxFrames,
+                initialReds: state.initialReds
             )
+            freshState.doubles = state.doubles?.restarting(breaker: state.firstBreaker)
             let freshStore = BilliardsSessionStore(
                 gameType: .snooker,
                 state: freshState,
@@ -1798,15 +2023,12 @@ struct SnookerScoreboardView: View {
         if state.finished, sessionStore.hasCommittedFinishedRecord {
             return true
         }
-        var projectConfiguration: [String: AnyCodable] = [
-            "maxSets": AnyCodable(state.maxFrames),
-            "servingSide": AnyCodable(state.firstBreaker.rawValue)
-        ]
+        var projectConfiguration = ScoreboardRecordConfiguration.snooker(state: state)
         if let matchTitle {
-            projectConfiguration["matchTitle"] = AnyCodable(matchTitle)
+            projectConfiguration["matchTitle"] = matchTitle
         }
         if titleAccess != MatchTitleAccessState.none.rawValue {
-            projectConfiguration["snookerTitleAccess"] = AnyCodable(titleAccess)
+            projectConfiguration["snookerTitleAccess"] = titleAccess
         }
         let earlyFinish = sessionStore.earlyFinishRequested && state.finished && watchSessionId == nil && room == nil
         let success = ReducerScoreboardRecordPersistence.saveRecord(
@@ -1814,6 +2036,8 @@ struct SnookerScoreboardView: View {
             leftName: leftName, rightName: rightName,
             left: state.leftScore, right: state.rightScore,
             leftSets: state.leftFrames, rightSets: state.rightFrames,
+            winnerIdentity: state.doubles != nil && state.leftFrames != state.rightFrames && !earlyFinish
+                ? .team(state.leftFrames > state.rightFrames ? .team0 : .team1) : nil,
             actionCount: actionCount, actions: actionLog, detailedActions: detailedActions, undoStates: sessionStore.undoStates, finished: state.finished, snapshot: state,
             sessionSnapshotData: sessionStore.encodedResumeBundle,
             extra: earlyFinish ? [MatchEndSession.endedEarlyKey: true] : [:],
@@ -1836,4 +2060,159 @@ private extension String {
 
 private extension Array {
     subscript(safe index: Index) -> Element? { indices.contains(index) ? self[index] : nil }
+}
+
+private struct SnookerPlayerOverlay: View {
+    let pair: SnookerDoubles
+    let cancel: () -> Void
+    let select: (SnookerDoublesCommand) -> Void
+    @State private var leftSecond: Bool?
+    @State private var rightSecond: Bool?
+
+    private var title: String {
+        if pair.choosingOpeners { return NSLocalizedString("snooker_first_pair", comment: "") }
+        if pair.choosingBlack { return NSLocalizedString("snooker_black_draw", comment: "") }
+        return NSLocalizedString("three_pool_shot_transfer", comment: "")
+    }
+
+    var body: some View {
+        ZStack {
+            Theme.scoreboardDialogScrim.ignoresSafeArea()
+            VStack(spacing: 14) {
+                Text(title).font(.headline)
+                if pair.choosingOpeners {
+                    SnookerOpeningPicker(names: pair.names, index: 0, second: Binding(
+                        get: { leftSecond ?? (pair.first[0] == 1) }, set: { leftSecond = $0 }))
+                    SnookerOpeningPicker(names: pair.names, index: 2, second: Binding(
+                        get: { rightSecond ?? (pair.first[1] == 3) }, set: { rightSecond = $0 }))
+                    Button {
+                        select(.chooseOpeners(leftSecond: leftSecond ?? (pair.first[0] == 1),
+                                              rightSecond: rightSecond ?? (pair.first[1] == 3)))
+                    } label: {
+                        Text(NSLocalizedString("confirm", comment: "")).foregroundStyle(.white).frame(maxWidth: .infinity)
+                    }.buttonStyle(.borderedProminent).tint(.green)
+                } else {
+                    ForEach(0..<2, id: \.self) { offset in
+                        HStack {
+                            playerButton(offset)
+                            playerButton(offset + 2)
+                        }
+                    }
+                }
+                Button(pair.choosingOpeners || pair.choosingBlack ? NSLocalizedString("undo", comment: "") :
+                        NSLocalizedString("cancel", comment: ""), action: cancel)
+            }
+            .padding(Theme.Inset.block)
+            .frame(maxWidth: 380)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+            .padding(.horizontal)
+        }
+    }
+
+    private func playerButton(_ seat: Int) -> some View {
+        Button {
+            select(pair.choosingBlack ? .chooseBlack(seat) : .correct(seat))
+        } label: {
+            Text((seat < 2 ? "A" : "B") + String(seat % 2 + 1) + " · " + pair.names[seat])
+                .lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity, minHeight: 36)
+        }.buttonStyle(.bordered)
+    }
+}
+
+
+private extension SnookerIntent {
+    var isPlayerRename: Bool {
+        if case .doubles(.rename) = self { return true }
+        return false
+    }
+}
+
+
+struct SnookerFrameProgress: View {
+    static let backgroundColor = Color.black.opacity(0.63)
+
+    let text: String
+    let size: CGFloat
+
+    var body: some View {
+        HStack(spacing: size * 0.55) {
+            separator
+            Text(verbatim: text).monospacedDigit().fixedSize()
+            separator
+        }
+    }
+
+    private var separator: some View {
+        Rectangle()
+            .fill(.white.opacity(0.55))
+            .frame(width: max(1, size * 0.045), height: size * 0.9)
+            .accessibilityHidden(true)
+    }
+}
+
+
+/// Seats always use logical team order. Only the view maps them to screen positions.
+struct SnookerDisplayRoster {
+    let names: [String]
+    let shooter: Int?
+    let waiting: Int?
+    let swapped: Bool
+
+    init(pair: SnookerDoubles, state: SnookerState, draft: [String]? = nil, correcting: Bool = false) {
+        names = draft ?? pair.names
+        swapped = state.sidesSwapped
+        let playing = draft == nil && !correcting && !state.finished && !state.frameCompletePending
+            && !pair.choosingBlack && !pair.choosingOpeners
+        shooter = playing ? pair.seat(state.striker) : nil
+        waiting = playing ? pair.seat(state.striker.opposite) : nil
+    }
+
+    func write(to sport: inout [String: ScoreboardDisplayValue]) {
+        sport["snookerDoublesPlayers"] = .strings(names)
+        if let shooter {
+            sport["snookerDoublesStrikerId"] = .integer(shooter)
+            sport["snookerDoublesStrikerName"] = .string(names[shooter])
+        }
+        if let waiting { sport["snookerDoublesWaitingId"] = .integer(waiting) }
+    }
+
+    init?(_ state: ScoreboardDisplayState) {
+        guard state.gameType == "snooker",
+              case .strings(let players) = state.sportState?["snookerDoublesPlayers"],
+              players.count == 4 else { return nil }
+        names = players
+        swapped = !state.displaysTeamZero(onLeft: true)
+        guard state.result?.ended != true, let active = state.sportInt("snookerDoublesStrikerId"),
+              players.indices.contains(active) else {
+            shooter = nil
+            waiting = nil
+            return
+        }
+        shooter = active
+        waiting = state.sportInt("snookerDoublesWaitingId").flatMap {
+            players.indices.contains($0) && $0 / 2 != active / 2 ? $0 : nil
+        }
+    }
+}
+
+struct SnookerPlayerStrip: View {
+    let roster: SnookerDisplayRoster
+    let height: CGFloat
+    let font: Font
+    let leftInk: Color
+    let rightInk: Color
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(0..<4, id: \.self) { slot in
+                let seat = roster.swapped ? (slot + 2) % 4 : slot
+                BilliardsPlayerCell(
+                    name: roster.names[seat], active: roster.shooter == seat, waiting: roster.waiting == seat,
+                    identifier: "snooker_player_\(seat)", font: font,
+                    compact: height <= 42, ink: slot < 2 ? leftInk : rightInk
+                )
+            }
+        }
+        .frame(height: height)
+    }
 }

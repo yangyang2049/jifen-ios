@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "প্রতি সেটে গেম";
 
 "tennis_set_count_label" = "সেট";
+
+"eight_ball_ball_handicap_detail_back" = "শেষে %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "শুরুতে %1$@ · বাছবেন %2$@";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · বাছবেন %1$@";
+
+"douniu_finish_action" = "পূর্বের মতো শেষ করো";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "বিজয়ী থাকবে";
+
+"douniu_player_count" = "খেলোয়াড়";
+
+"douniu_players_3" = "৩ জন";
+
+"douniu_players_4" = "৪ জন";
+
+"douniu_result_early" = "আগেই শেষ";
+
+"douniu_result_win" = "%@ জিতেছে";
+
+"douniu_role_attack" = "আক্রমণ";
+
+"douniu_role_bench" = "অপেক্ষা";
+
+"douniu_role_defense" = "রক্ষণ";
+
+"douniu_scoring_1_2" = "1/2 পয়েন্ট";
+
+"douniu_scoring_2_3" = "2/3 পয়েন্ট";
+
+"douniu_scoring_label" = "স্কোরিং";
+
+"douniu_target_capsule" = "লক্ষ্য %d";
+
+"douniu_target_label" = "লক্ষ্য";
+
+"football_shooting_finish" = "প্রশিক্ষণ শেষ করুন";
+
+"football_shooting_made" = "গোল";
+
+"football_shooting_miss" = "মিস";
+
+"football_shooting_mode_free" = "স্বাধীন";
+
+"football_shooting_mode_free_kick" = "ফ্রি কিক";
+
+"football_shooting_mode_inside" = "বক্সের ভিতরে";
+
+"football_shooting_mode_label" = "প্রশিক্ষণ মোড";
+
+"football_shooting_mode_outside" = "বক্সের বাইরে";
+
+"football_shooting_mode_penalty" = "পেনাল্টি কিক";
+
+"football_shooting_summary_title" = "প্রশিক্ষণ শেষ";
+
+"game_douniu" = "বাস্কেটবল দ্বৈরথ";
+
+"game_football_shooting_training" = "ফুটবল শুটিং অনুশীলন";

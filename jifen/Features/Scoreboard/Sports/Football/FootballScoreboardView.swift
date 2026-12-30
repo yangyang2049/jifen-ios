@@ -17,6 +17,7 @@ struct FootballScoreboardView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(PhoneWatchLinkService.self) private var watchLinkService
+    @Environment(\.scoreboardEntryHintPending) private var entryHintPending
     @ScaledMetric(relativeTo: .body) private var stoppageButtonFontSize: CGFloat = 17
     var onNavigationBack: (() -> Void)? = nil
     var collaborative: CoScoringS1Bridge? = nil
@@ -25,6 +26,7 @@ struct FootballScoreboardView: View {
     var onSetupConsumed: (() -> Void)? = nil
     var isFiveAside = false
     @State private var controller: BaseScoreboardController
+    @State private var showFootballReport = false
     @State private var viewModel: FootballViewModel
     @State private var showMatchEndDialog = false
     @State private var suppressExitSnapshot = false
@@ -89,6 +91,28 @@ struct FootballScoreboardView: View {
 
     var body: some View {
         boardWithLink
+        .allowsHitTesting(viewModel.pendingEntry == nil)
+        .accessibilityHidden(viewModel.pendingEntry != nil)
+        .overlay {
+            if let entry = viewModel.pendingEntry {
+                FootballEventEditor(entry: entry, names: footballNames,
+                    scores: [viewModel.leftTeam.score, viewModel.rightTeam.score],
+                    report: viewModel.reportForEntry(entry), five: isFiveAside, first: viewModel.sidesSwapped ? 1 : 0,
+                    join: { viewModel.joinFootballPlayer($0, player: $1) }, close: { viewModel.pendingEntry = nil },
+                    save: { viewModel.submit(entry, event: $0, left: $1) }).id(entry.id)
+            }
+        }
+        .sheet(isPresented: $showFootballReport) {
+            FootballReportSheet(names: footballNames, scores: [viewModel.leftTeam.score, viewModel.rightTeam.score],
+                report: viewModel.footballReport,
+                                five: isFiveAside, half: viewModel.clockPeriodLengthSeconds)
+        }
+        .onChange(of: viewModel.persistenceRevision) { _, _ in
+            guard collaborative == nil, watchSessionId == nil, !viewModel.gameFinished, !suppressExitSnapshot else { return }
+            viewModel.saveGameRecordInRealTime(recordID: recordID)
+            // Editing the scorer or the assist changes the event history without changing either score.
+            LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+        }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewportWidth = $0 }
         .scoreboardRoomInvitation(
             enabled: collaborative == nil && watchSessionId == nil && !viewModel.gameFinished,
@@ -118,12 +142,18 @@ struct FootballScoreboardView: View {
                 viewModel: viewModel,
                 scoreFontSize: 120,
                 nameType: ScoreboardCommonNamePolicy.nameType(for: .football),
-                contentOverlayProvider: { _, _ in AnyView(footballClockOverlay) },
+                contentOverlayProvider: { _, _ in
+                    AnyView(footballClockOverlay.scoreboardEntryControls(opening: entryHintPending, reservesSpace: true))
+                },
                 showSettleMatch: true,
                 onEndGame: { showMatchEndDialog = true },
                 extraMenuItemsProvider: {
                     // 对齐安卓 S1DualSideScoreRouteScreen 的足球菜单项。
                     var items: [ScoreboardMenuItem] = []
+                    if collaborative == nil && watchSessionId == nil {
+                        items.append(ScoreboardMenuItem(title: NSLocalizedString("fb_report", comment: ""),
+                            action: "fb_report", group: .match, icon: "chart.bar"))
+                    }
                     if canControlClock {
                         items.append(ScoreboardMenuItem(
                             title: NSLocalizedString("basketball_auto_buzzer", value: "自动蜂鸣", comment: ""),
@@ -165,6 +195,7 @@ struct FootballScoreboardView: View {
                 },
                 onMenuAction: { action in
                     switch action {
+                    case "fb_report": showFootballReport = true
                     case "footballAutoBuzzer":
                         guard !scoringLocked else { return }
                         autoBuzzer.toggle()
@@ -193,12 +224,15 @@ struct FootballScoreboardView: View {
                 },
                 scoringEnabledProvider: { !scoringLocked },
                 externalStateEnricher: { compact in
+                    let report = viewModel.footballReport
                     var value = ScoreboardDisplayState.enriched(
                         compact: compact,
                         layoutKind: .twoSide,
                         sportState: [
                             "clockStage": .integer(viewModel.clockStage),
-                            "clockStageTitle": .string(clockStageTitle)
+                            "clockStageTitle": .string(clockStageTitle),
+                            "footballTeam0Goals": .stringRows(recentGoals(0, report).map { goalParts($0, editing: false) }),
+                            "footballTeam1Goals": .stringRows(recentGoals(1, report).map { goalParts($0, editing: false) })
                         ],
                         clock: ScoreboardDisplayClock(
                             elapsedMilliseconds: viewModel.clockDisplayElapsedMilliseconds,
@@ -220,6 +254,10 @@ struct FootballScoreboardView: View {
                 }
             ),
             showsReset: watchSessionId == nil,
+            matchOverlay: watchSessionId == nil && collaborative == nil && !viewModel.gameFinished
+                ? AnyView(footballActionOverlay.allowsHitTesting(!showGameOverDialog)) : nil,
+            kickoffOverlay: showKickoffCard
+                ? AnyView(footballKickoffCard.scoreboardEntryControls(opening: entryHintPending)) : nil,
             onBack: {
                 if let id = watchSessionId {
                     watchLinkService.leaveSessionIfMatchFinished(id)
@@ -300,10 +338,10 @@ struct FootballScoreboardView: View {
                     Text(toastMessage)
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
+                        .padding(.horizontal, Theme.padding)
+                        .padding(.vertical, Theme.Inset.control)
                         .background(Color.black.opacity(0.8), in: Capsule())
-                        .padding(.bottom, 28)
+                        .padding(.bottom, Theme.Inset.panel)
                 }
                 .allowsHitTesting(false)
                 .transition(.opacity)
@@ -723,6 +761,161 @@ struct FootballScoreboardView: View {
 
     /// 对齐安卓 FootballClockPanel：上半场结束/加时上半场结束/常规时间平局时用持久决策卡片替换时钟胶囊，
     /// 其余情况显示时钟胶囊（整半场跑满时追加红色完成提示）。
+    private var footballNames: [String] { [viewModel.leftTeam.name, viewModel.rightTeam.name] }
+
+    private func recentGoals(_ side: Int, _ report: FootballReport) -> [DetailedScoreAction] {
+        Array(report.events.lazy.reversed().filter {
+            $0.team == (side == 0 ? .team1 : .team2) && $0.footballEvent?.kind.scores == true
+        }.prefix(3))
+    }
+
+    private func goalParts(_ entry: DetailedScoreAction, editing: Bool) -> [String] {
+        let minute = FootballGoalMinute.label(isFiveAside: isFiveAside, halfLengthSeconds: viewModel.clockPeriodLengthSeconds,
+                                             period: entry.footballPeriod, elapsedSeconds: entry.footballElapsedSeconds)
+        var parts = [minute ?? ""]
+        let play = entry.footballEvent
+        if let play, play.kind == .own { parts.append(play.kind.title) }
+        if let p = play?.player { parts.append(p.label) }
+        else if editing && play?.kind == .goal { parts.append(NSLocalizedString("fb_add", comment: "")) }
+        let assist = play?.assist.map { NSLocalizedString("fb_assist", comment: "") + " " + $0.label }
+        return [parts.filter { !$0.isEmpty }.joined(separator: "  "), assist ?? ""]
+    }
+
+    private func goalRows(_ side: Int, report: FootballReport, band: FootballGoalBand) -> some View {
+        let recent = recentGoals(side, report).prefix(band.rows)
+        return VStack(spacing: 0) {
+            ForEach(Array(recent.enumerated()), id: \.offset) { offset, action in
+                Button {
+                    viewModel.openEntry(left: side == 0, kind: action.footballEvent?.kind ?? .goal, target: action)
+                } label: {
+                    Text(goalParts(action, editing: true).filter { !$0.isEmpty }.joined(separator: "  "))
+                        .font(.system(size: band.line * 0.66, weight: .medium))
+                        .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.82)
+                        .frame(maxWidth: band.width).frame(height: band.line).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityIdentifier("football_goal_\(side)_\(offset)")
+            }
+        }.frame(width: band.width, height: band.line * CGFloat(band.rows), alignment: .top)
+    }
+
+    @ViewBuilder
+    private func penalty(_ side: Int, report: FootballReport) -> some View {
+        let now = (viewModel.clockStage - 1) * viewModel.clockPeriodLengthSeconds * 1000 + Int(viewModel.clockDisplayElapsedMilliseconds)
+        let remaining = report.until[side].filter { $0 > now }.map { end in
+            let seconds = (end - now + 999) / 1000
+            return String(format: "%d:%02d", seconds / 60, seconds % 60)
+        }
+        if !remaining.isEmpty {
+            Text(remaining.joined(separator: "\n")).font(.system(size: 14, weight: .bold).monospacedDigit())
+                .multilineTextAlignment(.center).foregroundStyle(.white)
+                .padding(.horizontal, Theme.Inset.row).padding(.vertical, Theme.xs).background(.black.opacity(0.42), in: Capsule())
+                .accessibilityIdentifier("football_penalty_\(side)")
+        }
+    }
+
+    private var footballActionOverlay: some View {
+        let report = viewModel.footballReport
+        let first = viewModel.sidesSwapped ? 1 : 0
+        return GeometryReader { geo in
+            let stacked = geo.size.width < geo.size.height
+            let height = stacked ? geo.size.height / 2 : geo.size.height
+            let width = stacked ? geo.size.width : geo.size.width / 2
+            let band = FootballGoalBand(width: width, height: height, stacked: stacked)
+            let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+            ZStack(alignment: .bottom) {
+                layout {
+                    ForEach([first, 1-first], id: \.self) { side in
+                        let left = side == first
+                        ZStack(alignment: .top) {
+                            goalRows(side, report: report, band: band)
+                                .offset(x: left ? band.shift : -band.shift, y: band.top)
+                            if isFiveAside {
+                                penalty(side, report: report)
+                                    .padding(.horizontal, Theme.Inset.small)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .leading : .trailing)
+                                    .allowsHitTesting(false)
+                            }
+                        }.frame(width: width, height: height, alignment: .top)
+                    }
+                }
+                if canControlClock && viewportWidth >= 550 {
+                    HStack {
+                        footballSignalButton(whistle: false)
+                        Spacer()
+                        footballSignalButton(whistle: true)
+                    }.padding(.horizontal, Theme.Inset.footballAction).frame(height: 48)
+                    .padding(.bottom, geo.size.height < 355 ? Theme.Inset.row : Theme.Inset.panelBottom)
+                        .scoreboardEntryControls(opening: entryHintPending)
+                }
+                Button { viewModel.openEntry(left: first == 0, kind: .yellow) } label: {
+                    HStack(spacing: 10) {
+                        HStack(spacing: 1) {
+                            RoundedRectangle(cornerRadius: 2).fill(.yellow).frame(width: 12, height: 18).rotationEffect(.degrees(-12))
+                            RoundedRectangle(cornerRadius: 2).fill(.red).frame(width: 12, height: 18).rotationEffect(.degrees(12))
+                        }
+                        Text("fb_cards").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                    }.padding(.horizontal, Theme.Inset.header).frame(height: 48).background(Theme.Football.cardButton.opacity(0.82), in: Capsule())
+                }.buttonStyle(.plain).accessibilityIdentifier("football_cards")
+                    .padding(.bottom, geo.size.height < 355 ? Theme.Inset.row : Theme.Inset.panelBottom)
+                .accessibilityValue("\(report.yellow[0])/\(report.red[0]) · \(report.yellow[1])/\(report.red[1])")
+                    .scoreboardEntryControls(opening: entryHintPending)
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
+        }.ignoresSafeArea(.container)
+    }
+
+    private var keepSignalsAtClock: Bool {
+        viewportWidth < 550 || watchSessionId != nil || collaborative != nil
+    }
+
+    private var showKickoffCard: Bool {
+        viewModel.awaitsKickoff && canControlClock && !viewModel.clockPeriodCompleted &&
+            !viewModel.gameFinished && watchSessionId == nil && collaborative == nil
+    }
+
+    private func toggleFootballClock() {
+        guard canControlClock, !viewModel.clockPeriodCompleted, !viewModel.gameFinished else { return }
+        let kickoff = viewModel.awaitsKickoff
+        guard viewModel.toggleClock() else { return }
+        VibrationManager.shared.vibrateMedium()
+        if kickoff { _ = SoundManager.shared.playSound("whistle") }
+    }
+
+    private var footballKickoffCard: some View {
+        let title = NSLocalizedString("football_kickoff_start_clock", comment: "Start the football clock at kickoff")
+        let clock = viewModel.formattedClock()
+        return HStack(spacing: 6) {
+            if keepSignalsAtClock { footballSignalButton(whistle: false) }
+            Button(action: toggleFootballClock) {
+                VStack(spacing: Theme.sm) {
+                    HStack(spacing: Theme.sm) {
+                        Text(clockStageBadge)
+                            .font(.system(size: 13, weight: .heavy))
+                            .padding(.horizontal, Theme.Inset.chip).padding(.vertical, Theme.Inset.mini)
+                            .background(clockStageAccent, in: RoundedRectangle(cornerRadius: 6))
+                        Text(clock)
+                            .font(.system(size: wideBoard ? 26 : 22, weight: .heavy))
+                            .monospacedDigit()
+                    }.frame(minHeight: wideBoard ? 40 : 32)
+                    Label(title, systemImage: "play.fill")
+                        .font(.system(size: wideBoard ? 20 : 17, weight: .bold))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .padding(.horizontal, Theme.spacing)
+                        .frame(width: wideBoard ? 200 : 150, height: wideBoard ? 56 : 46)
+                        .background(Theme.primary, in: Capsule())
+                }
+                .foregroundStyle(.white)
+                .padding(wideBoard ? Theme.padding : Theme.spacing)
+                .background(Theme.Football.controlPanel.opacity(0.86), in: RoundedRectangle(cornerRadius: wideBoard ? 28 : 24))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(title) \(clockStageTitle) \(clock)")
+            .accessibilityIdentifier("football_timer_toggle")
+            if keepSignalsAtClock { footballSignalButton(whistle: true) }
+        }
+        .allowsHitTesting(!showGameOverDialog)
+    }
+
     private var footballClockOverlay: some View {
         VStack {
             HStack(spacing: veryCompactBoard ? 6 : 12) {
@@ -731,7 +924,7 @@ struct FootballScoreboardView: View {
                     footballBreakCard(
                         title: NSLocalizedString("football_first_half_over", value: "上半场结束", comment: ""),
                         titleColor: .white,
-                        background: Color(hex: "0C1813").opacity(0.92),
+                        background: Theme.Football.prompt.opacity(0.92),
                         buttonTitle: NSLocalizedString("football_switch_half", value: "进入下半场", comment: "")
                     ) {
                         requestHalfSwitch(1)
@@ -739,8 +932,8 @@ struct FootballScoreboardView: View {
                 } else if extraTimeFirstHalfEnded {
                     footballBreakCard(
                         title: NSLocalizedString("football_extra_time_first_over", value: "加时赛上半场结束", comment: ""),
-                        titleColor: Color(hex: "FFE4B5"),
-                        background: Color(hex: "F59E0B").opacity(0.12),
+                        titleColor: Theme.Football.extraTimeTitle,
+                        background: Theme.Football.extraTime.opacity(0.12),
                         buttonTitle: NSLocalizedString("football_switch_extra_time_half", value: "进入加时赛下半场", comment: "")
                     ) {
                         requestHalfSwitch(3)
@@ -748,19 +941,19 @@ struct FootballScoreboardView: View {
                 } else if regulationEndedTied {
                     footballBreakCard(
                         title: NSLocalizedString("football_enter_extra_time_title", value: "常规时间结束", comment: ""),
-                        titleColor: Color(hex: "DDF5FF"),
-                        background: Color(hex: "38BDF8").opacity(0.12),
+                        titleColor: Theme.Football.secondHalfTitle,
+                        background: Theme.Football.secondHalf.opacity(0.12),
                         buttonTitle: NSLocalizedString("football_post_regulation_action", value: "赛后处理", comment: "")
                     ) {
                         guard canControlClock else { return }
                         showPostRegulationDialog = true
                     }
                 } else {
-                    if canControlClock && !viewModel.gameFinished {
+                    if canControlClock && !viewModel.gameFinished && keepSignalsAtClock {
                         footballSignalButton(whistle: false)
                     }
                     footballClockCapsule
-                    if canControlClock && !viewModel.gameFinished {
+                    if canControlClock && !viewModel.gameFinished && keepSignalsAtClock {
                         footballSignalButton(whistle: true)
                     }
                 }
@@ -769,24 +962,24 @@ struct FootballScoreboardView: View {
             if completionHintVisible {
                 Text(completedPeriodTitle)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color(hex: "FF6B6B"))
+                    .foregroundStyle(Theme.Football.warning)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 4)
+                    .padding(.top, Theme.xs)
                 if canFinishAtFullTime {
                     Button(NSLocalizedString("menu_end_game", value: "结束比赛", comment: "")) {
                         VibrationManager.shared.vibrateLight()
                         showMatchEndDialog = true
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(Color(hex: "287B53"))
+                    .tint(Theme.Football.action)
                     .foregroundStyle(.white)
                     .disabled(scoringLocked)
                     .accessibilityIdentifier("football_finish_at_full_time")
                 }
             }
         }
-        .padding(.top, 12)
-        .padding(.horizontal, compactBoard ? 12 : 72)
+        .padding(.top, Theme.spacing)
+        .padding(.horizontal, compactBoard ? Theme.spacing : Theme.Inset.controls)
         .allowsHitTesting(!showGameOverDialog)
     }
 
@@ -811,15 +1004,15 @@ struct FootballScoreboardView: View {
                     Text(buttonTitle)
                         .font(.system(size: wideBoard ? 18 : 14, weight: .semibold))
                         .foregroundColor(Theme.textOnPrimary)
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, Theme.Inset.block)
                         .frame(height: wideBoard ? 48 : 36)
-                        .background(Capsule().fill(Color(hex: "287B53")))
+                        .background(Capsule().fill(Theme.Football.action))
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, compactBoard ? 10 : 18)
-        .padding(.vertical, compactBoard ? 6 : 12)
+        .padding(.horizontal, compactBoard ? Theme.Inset.control : Theme.Inset.large)
+        .padding(.vertical, compactBoard ? Theme.Inset.small : Theme.spacing)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(background))
     }
 
@@ -865,8 +1058,8 @@ struct FootballScoreboardView: View {
             Text(clockStageBadge)
                 .font(.system(size: veryCompactBoard ? 11 : 13, weight: .heavy))
                 .foregroundStyle(.white)
-                .padding(.horizontal, veryCompactBoard ? 6 : 8)
-                .padding(.vertical, 2)
+                .padding(.horizontal, veryCompactBoard ? Theme.Inset.small : Theme.sm)
+                .padding(.vertical, Theme.Inset.tight)
                 .background(clockStageAccent, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
 
             Text(text)
@@ -882,18 +1075,18 @@ struct FootballScoreboardView: View {
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
-                    .foregroundStyle(Color(hex: "FFD166"))
+                    .foregroundStyle(Theme.Football.notice)
             }
 
             if canToggle {
                 Image(systemName: viewModel.clockIsRunning ? "pause.fill" : "play.fill")
                     .font(.system(size: veryCompactBoard ? 13 : 15, weight: .bold))
                     .foregroundStyle(.white.opacity(0.85))
-                    .padding(.leading, veryCompactBoard ? 0 : 2)
+                    .padding(.leading, veryCompactBoard ? 0 : Theme.Inset.tight)
             }
         }
-        .padding(.horizontal, veryCompactBoard ? 10 : 14)
-        .padding(.vertical, veryCompactBoard ? 6 : 8)
+        .padding(.horizontal, veryCompactBoard ? Theme.Inset.control : Theme.Inset.field)
+        .padding(.vertical, veryCompactBoard ? Theme.Inset.small : Theme.sm)
         .background {
             capsule.fill(Color.black.opacity(0.42))
                 .overlay {
@@ -904,11 +1097,7 @@ struct FootballScoreboardView: View {
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            guard canToggle else { return }
-            let kickoff = viewModel.awaitsKickoff
-            guard viewModel.toggleClock() else { return }
-            VibrationManager.shared.vibrateMedium()
-            if kickoff { _ = SoundManager.shared.playSound("whistle") }
+            if canToggle { toggleFootballClock() }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(clockStageTitle) \(text)")
@@ -928,10 +1117,10 @@ struct FootballScoreboardView: View {
 
     private var clockStageAccent: Color {
         switch viewModel.clockStage {
-        case 1: return Color(hex: "22C55E")
-        case 2: return Color(hex: "38BDF8")
-        case 3: return Color(hex: "F59E0B")
-        default: return Color(hex: "F97316")
+        case 1: return Theme.Football.firstHalf
+        case 2: return Theme.Football.secondHalf
+        case 3: return Theme.Football.extraTime
+        default: return Theme.Football.penalties
         }
     }
 
@@ -1066,7 +1255,7 @@ struct FootballScoreboardView: View {
                 Text(NSLocalizedString("football_injury_title", value: "伤停补时", comment: ""))
                     .font(.headline)
                     .frame(maxWidth: .infinity)
-                    .padding(.leading, 44)
+                    .padding(.leading, Theme.Inset.leadingIcon)
                 ScoreboardDialogCloseButton(
                     action: { showStoppageSettings = false },
                     accessibilityIdentifier: "football_stoppage_close"
@@ -1101,7 +1290,7 @@ struct FootballScoreboardView: View {
                 Spacer()
             }
         }
-        .padding(compactBoard ? 12 : 24)
+        .padding(compactBoard ? Theme.spacing : Theme.lg)
         .fixedSize(horizontal: false, vertical: true)
     }
 

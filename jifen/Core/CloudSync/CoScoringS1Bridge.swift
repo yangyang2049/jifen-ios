@@ -14,6 +14,7 @@ final class CoScoringS1Bridge: ObservableObject {
     struct PendingOp {
         enum Intent {
             case rally(RallyMatchIntent)
+            case volleyballTimeout(VolleyballTimeoutIntent)
             case line(LineScoreIntent)
             case football(FootballMatchIntent)
         }
@@ -53,7 +54,10 @@ final class CoScoringS1Bridge: ObservableObject {
     /// display. It includes pending local ops so the UI does not flicker before
     /// the server ack, but it never writes a display-only patch to the server.
     var projectedDisplayState: ScoreboardDisplayState? {
-        let projected = engine.projectedCheckpoint()
+        var projected = engine.projectedCheckpoint()
+        if VolleyballTimeouts.supports(gameType) {
+            projected.settings.volleyballTimeouts = engine.base.settings.volleyballTimeouts
+        }
         return CoScoreS1Display.displayState(
             checkpoint: projected,
             updatedAt: Int64(Date().timeIntervalSince1970 * 1_000)
@@ -136,6 +140,7 @@ final class CoScoringS1Bridge: ObservableObject {
         if rallyStore?.collaborativeObserver != nil {
             rallyStore?.collaborativeObserver = nil
         }
+        rallyStore?.volleyballTimeoutObserver = nil
         (lineViewModel as? FootballViewModel)?.submitLinkedIntent = nil
         lineViewModel?.collaborativeObserver = nil
         lineViewModel?.collaborativeWritable = false
@@ -184,6 +189,9 @@ final class CoScoringS1Bridge: ObservableObject {
         guard let rallyStore else { return }
         rallyStore.collaborativeMode = true
         rallyStore.collaborativeWritable = !readOnly
+        rallyStore.volleyballTimeoutObserver = { [weak self] intent in
+            self?.enqueue(.volleyballTimeout(intent))
+        }
         rallyStore.collaborativeObserver = { [weak self] intent in
             self?.enqueue(.rally(intent))
         }
@@ -215,7 +223,9 @@ final class CoScoringS1Bridge: ObservableObject {
         }
         switch projected.payload {
         case .rally(let state):
-            rallyStore?.applyCollaborativeState(state)
+            // Counts change only after the server accepts a timeout, including on reconnect.
+            let confirmed = VolleyballTimeouts(engine.base.settings.volleyballTimeouts ?? [])
+            rallyStore?.applyCollaborativeState(state, timeouts: confirmed)
         case .line(let state):
             lineViewModel?.applyCollaborativeState(state)
         }
@@ -352,7 +362,17 @@ final class CoScoringS1Bridge: ObservableObject {
         }
         var next = checkpoint
         switch (checkpoint.payload, intent) {
+        case (.rally(let state), .volleyballTimeout(let request)):
+            let current = VolleyballTimeouts(checkpoint.settings.volleyballTimeouts ?? [])
+            guard let ledger = current.applying(request, game: checkpoint.gameType, state: state) else { return nil }
+            next.settings.volleyballTimeouts = ledger.events.isEmpty ? nil : ledger.events
+            next.version += 1
+            return next
         case (.rally(let state), .rally(let rallyIntent)):
+            if VolleyballTimeouts.supports(checkpoint.gameType),
+               VolleyballTimeouts(checkpoint.settings.volleyballTimeouts ?? []).active(in: state.currentSet) != nil {
+                return nil
+            }
             let result = RallyMatchReducer().reduce(state: state, intent: rallyIntent, at: now)
             guard result.accepted, result.state != state || !result.events.isEmpty else { return nil }
             next.payload = .rally(state: result.state)
@@ -410,6 +430,7 @@ final class CoScoringS1Bridge: ObservableObject {
         }
         if intent.isReset {
             next.settings.startedAt = now
+            next.settings.volleyballTimeouts = nil
             next.settings.frozenAt = 0
             next.actions = []
             next.seed = next.payload
@@ -420,7 +441,7 @@ final class CoScoringS1Bridge: ObservableObject {
 
     private static func intentJSON(_ intent: PendingOp.Intent) -> CoScoreJSON {
         switch intent {
-        case .football: return .null
+        case .football, .volleyballTimeout: return .null
         case .line(let value):
             switch value {
             case .pointWon(let side):

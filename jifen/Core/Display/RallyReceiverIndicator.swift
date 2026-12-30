@@ -62,7 +62,7 @@ enum RallyReceiverIndicator {
         }()
         let team0OnRight = team0ScreenSide == "right"
         let isLeft = isTeam0 ? !team0OnRight : team0OnRight
-        return ScreenTarget(isLeft: isLeft, topRow: topRow)
+        return ScreenTarget(isLeft: isLeft, topRow: player?.isTopOnDisplay(isLeft: isLeft) ?? topRow)
     }
 
     /// 从投屏状态直接解析接发人屏幕格；未显示时返回 nil。
@@ -79,5 +79,15 @@ enum RallyReceiverIndicator {
             team0ScreenSide: state.sportString("team0ScreenSide"),
             players: state.players
         )
+    }
+}
+extension ScoreboardDisplayPlayer {
+    /// left_top/right_top 已经是屏幕格，team_0_top/team_1_top 则以各队自己的视角描述位置。
+    func isTopOnDisplay(isLeft: Bool) -> Bool {
+        if id == "left_top" || id == "right_top" { return true }
+        if id == "left_bottom" || id == "right_bottom" { return false }
+        let top = slot == "top" || (slot != "bottom" && order < 2)
+        let logical = id.hasPrefix("team_0_") || id.hasPrefix("team_1_")
+        return logical && !isLeft ? !top : top
     }
 }

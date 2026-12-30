@@ -1,5 +1,6 @@
 import Foundation
 import RecordCore
+import ScoreCore
 
 nonisolated struct GroupMatchContext: Codable, Sendable {
     var accountID: String; var groupID: String; var groupName: String; var activityID: String?
@@ -189,11 +190,33 @@ nonisolated final class GroupLocalPersistence: @unchecked Sendable {
         var record = input; var extra = record.extraData ?? [:]
         extra["groupMatchContext"] = AnyCodable(text); record.extraData = extra; return record
     }
+    // Older iOS records contain the actual sets at the time of the decision.
+    // Use the frozen group rules for both those records and new results.
+    private func forfeitScore(_ record: ScoreboardRecord, rules: GroupMatchRules) -> GroupScore? {
+        guard record.correction == nil, rules.sport == .tableTennis || rules.sport == .badminton,
+              let action = record.detailedActions?.last(where: {
+                  switch $0.operationCode {
+                  case "forfeit", "tt_forfeit", "pingpong_forfeit": return rules.sport == .tableTennis
+                  case "bd_disqualify", "badminton_misconduct_bd_disqualify": return rules.sport == .badminton
+                  default: return false
+                  }
+              }), let team = action.team, team == .team1 || team == .team2 else { return nil }
+        let mode: MatchCompletionMode = rules.matchCompletionMode == "play_all" ? .playAll : .bestOf
+        let score = mode.forfeitSetScore(maxSets: rules.maxSets, left: record.team1SetScore ?? 0,
+                                         right: record.team2SetScore ?? 0, loser: team == .team1 ? .left : .right)
+        return GroupScore(a: score.left, b: score.right)
+    }
+
     func enqueue(_ record: ScoreboardRecord) throws {
         guard record.status == .finished, let context = record.groupMatchContext else { return }
         let score: GroupScore
         let details: [GroupScore]?
-        if context.rules.sport == .tennis && context.rules.setScoringMode == "tiebreak_only" {
+        if let awarded = forfeitScore(record, rules: context.rules) {
+            score = awarded
+            // Played sets remain in local history. A partial list would contradict
+            // the awarded result and fail the group's per-set validation.
+            details = nil
+        } else if context.rules.sport == .tennis && context.rules.setScoringMode == "tiebreak_only" {
             let points = GroupScore(a: record.team1FinalScore, b: record.team2FinalScore)
             score = .init(a: points.a > points.b ? 1 : 0, b: points.b > points.a ? 1 : 0)
             details = [points]

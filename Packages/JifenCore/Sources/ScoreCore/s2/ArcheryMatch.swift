@@ -26,6 +26,22 @@ public struct ArcheryMatchRules: Codable, Equatable, Sendable {
     }
 
     public static let `default` = ArcheryMatchRules()
+
+    public static func forFormat(_ format: CompetitionFormat?) -> Self {
+        switch format {
+        case .mixedDoubles: return Self(normalArrowsPerSet: 4, setPointsToWin: 5)
+        case .team: return Self(normalArrowsPerSet: 6, setPointsToWin: 5)
+        default: return .default
+        }
+    }
+
+    public var competitionFormat: CompetitionFormat {
+        switch normalArrowsPerSet {
+        case 4: return .mixedDoubles
+        case 6: return .team
+        default: return .singles
+        }
+    }
 }
 
 public struct ArcheryMatchState: Codable, Equatable, Sendable {
@@ -49,6 +65,18 @@ public struct ArcheryMatchState: Codable, Equatable, Sendable {
     public var finished: Bool
     public var sidesSwapped: Bool
     public var rules: ArcheryMatchRules
+    public var archers: [String]?
+
+    public var activeArcher: String? {
+        guard !finished, !setCompletionPending, let archers,
+              archers.count == rules.normalArrowsPerSet, archers.count >= 4 else { return nil }
+        let count = archers.count / 2
+        let side = currentShooterIsLeft ? 0 : 1
+        let arrow = currentShooterIsLeft ? arrowsLeftThisSet : arrowsRightThisSet
+        guard (0..<arrowsPerSet).contains(arrow) else { return nil }
+        let name = archers[side * count + arrow % count]
+        return name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : name
+    }
 
     public init(
         leftName: String,
@@ -70,6 +98,7 @@ public struct ArcheryMatchState: Codable, Equatable, Sendable {
         closestToCenterPending: Bool = false,
         finished: Bool = false,
         sidesSwapped: Bool = false,
+        archers: [String]? = nil,
         rules: ArcheryMatchRules = .default
     ) {
         self.leftName = leftName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -91,6 +120,7 @@ public struct ArcheryMatchState: Codable, Equatable, Sendable {
         self.closestToCenterPending = closestToCenterPending
         self.finished = finished
         self.sidesSwapped = sidesSwapped
+        self.archers = archers
         self.rules = rules
     }
 
@@ -238,12 +268,29 @@ public struct ArcheryMatchReducer: DomainReducer {
             } else {
                 next.rightSetPoints = max(0, next.rightSetPoints + delta)
             }
+            let tie = next.rules.setPointsToWin - 1
+            let limit = next.leftSetPoints == tie && next.rightSetPoints == tie
+                ? next.rules.shootOffArrowsPerSet : next.rules.normalArrowsPerSet
+            guard limit == state.arrowsPerSet || (state.arrowsLeftThisSet == 0 && state.arrowsRightThisSet == 0)
+                else { return .rejected(state: state, reason: "Cannot switch arrow limits mid-set") }
+            next.arrowsPerSet = limit
             next.pendingLeftSetPoints = next.leftSetPoints
             next.pendingRightSetPoints = next.rightSetPoints
             return .init(state: next, events: [.setPointsAdjusted(side: side, delta: delta)])
         case .setNames(let left, let right):
             next.leftName = left.trimmingCharacters(in: .whitespacesAndNewlines)
             next.rightName = right.trimmingCharacters(in: .whitespacesAndNewlines)
+            if var players = next.archers, players.count == 4 || players.count == 6 {
+                let count = players.count / 2
+                for (side, name) in [next.leftName, next.rightName].enumerated() {
+                    if name == (side == 0 ? state.leftName : state.rightName) { continue }
+                    let parts = name.components(separatedBy: "/")
+                    for i in 0..<count {
+                        players[side * count + i] = i < parts.count ? parts[i].trimmingCharacters(in: .whitespaces) : ""
+                    }
+                }
+                next.archers = players
+            }
             return .init(state: next, events: [.namesChanged])
         case .setOpeningShooter(let isLeft):
             next.openingShooterIsLeft = isLeft
@@ -270,6 +317,7 @@ public struct ArcheryMatchReducer: DomainReducer {
                 rightName: state.rightName,
                 currentShooterIsLeft: state.openingShooterIsLeft,
                 openingShooterIsLeft: state.openingShooterIsLeft,
+                archers: state.archers,
                 rules: state.rules
             )
             return .init(state: next, events: [.matchReset])

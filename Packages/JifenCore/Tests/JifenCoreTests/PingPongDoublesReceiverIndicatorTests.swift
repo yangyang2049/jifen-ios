@@ -8,6 +8,27 @@ struct PingPongDoublesReceiverIndicatorTests {
         playerNames: ["Red A", "Blue A", "Red B", "Blue B"]
     )
 
+    @Test func twentyOneServesInFivesAndAlternatesAfterDeuce() throws {
+        var rules = RallyRuleSet.pingPong()
+        rules.pointsToWinSet = 21
+        let reducer = RallyMatchReducer()
+        for doubles in [nil, opener] {
+            var state = RallyMatchEngine.initial(leftName: "A", rightName: "B", rules: rules, doubles: doubles)
+            for n in 1...44 {
+                state = reducer.reduce(state: state, intent: .pointWon(n % 2 == 1 ? .left : .right), at: 1).state
+                if [4, 39, 41].contains(n) {
+                    state = try JSONDecoder().decode(RallyMatchState.self, from: JSONEncoder().encode(state))
+                }
+                let turns = n < 40 ? n / 5 : 8 + n - 40
+                #expect(state.servingSide == (turns.isMultiple(of: 2) ? MatchSide.left : .right))
+                if doubles != nil {
+                    #expect(state.doubles?.serverSlotIndex == turns % 4)
+                    #expect(state.doubles?.receiverSlotIndex == (turns + 1) % 4)
+                }
+            }
+        }
+    }
+
     @Test func serveChangeMovesReceiverSlotAndDisplayRow() throws {
         let reducer = RallyMatchReducer()
         var state = RallyMatchEngine.initial(

@@ -334,7 +334,7 @@ public func advancePingPongDoublesRotation(
     let nextTotal = nextTeam0Score + nextTeam1Score
     let serviceChanges = nextTeam0Score >= deucePoint && nextTeam1Score >= deucePoint
         ? true
-        : nextTotal.isMultiple(of: 2)
+        : nextTotal.isMultiple(of: pingPongServeInterval(pointsToWin))
     if serviceChanges {
         let previousServer = next.serverSlotIndex
         next.serverSlotIndex = next.receiverSlotIndex

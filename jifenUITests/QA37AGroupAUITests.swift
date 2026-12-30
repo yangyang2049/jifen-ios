@@ -350,11 +350,9 @@ final class QA37AGroupAUITests: XCTestCase {
 
     func test37ADoublesManualPerShotAndRecap() {
         defer { closeApp() }
-        openDoublesSetup(["-UITestPairDoublesShotQuotaReset"])
-        let hint = app.staticTexts["pair_track_quota_hint"]
-        XCTAssertTrue(hint.waitForExistence(timeout: 5), "逐杆记录应显示试用/会员提示")
-        XCTAssertTrue(hint.label.contains("免费体验剩余 3 次"), "隔离配额初始应为 3 次，实际 \(hint.label)")
-        tapID("pair_manual")
+        openDoublesSetup()
+        XCTAssertFalse(app.staticTexts["pair_track_quota_hint"].exists)
+        if app.buttons["pair_random"].isSelected { tapID("pair_random") }
         choosePairRule(visit: false)
         setSwitch("pair_track_balls", on: false)
         setSwitch("pair_call_black", on: true)
@@ -449,8 +447,9 @@ final class QA37AGroupAUITests: XCTestCase {
 
     func test37ADoublesDrawAnimation() {
         defer { closeApp() }
-        openDoublesSetup(["-UITestPairDoublesShotQuotaReset"])
-        XCTAssertTrue(tapLabel("随机分组", scroll: false))
+        openDoublesSetup()
+        if !app.buttons["pair_random"].isSelected { tapID("pair_random") }
+        XCTAssertTrue(app.buttons["pair_random"].isSelected)
         setSwitch("pair_track_balls", on: true)
         startMatch()
         tapID("pair_teams_draw")
@@ -470,8 +469,9 @@ final class QA37AGroupAUITests: XCTestCase {
 
     func test37ADoublesRandomVisitTrackResume() {
         defer { closeApp() }
-        openDoublesSetup(["-UITestPairDoublesShotQuotaReset"])
-        XCTAssertTrue(tapLabel("随机分组", scroll: false))
+        openDoublesSetup()
+        if !app.buttons["pair_random"].isSelected { tapID("pair_random") }
+        XCTAssertTrue(app.buttons["pair_random"].isSelected)
         usleep(600_000)
         shot("qa37a_dbl_setup_random")
         choosePairRule(visit: true)
@@ -606,17 +606,16 @@ final class QA37AGroupAUITests: XCTestCase {
         XCTAssertTrue(app2.descendants(matching: .any)["pair_top_pill"].firstMatch.exists, "续赛后应保留计时/局数顶栏")
     }
 
-    func test37ADoublesTrackTrialExhausted() {
+    func test37ADoublesTrackingIsFreeAndOptional() {
         defer { closeApp() }
-        openDoublesSetup(["-UITestPairDoublesShotQuotaSet", "0"])
-        let hint = app.staticTexts["pair_track_quota_hint"]
-        XCTAssertTrue(hint.waitForExistence(timeout: 5), "逐杆记录应显示试用/会员提示")
-        XCTAssertTrue(hint.label.contains("开通会员"), "免费次数用完后应提示开通会员，而不是静默失效")
+        openDoublesSetup()
         let sw = app.switches["pair_track_balls"]
         scrollTo(sw)
-        XCTAssertTrue(sw.exists)
-        XCTAssertEqual((sw.value as? String) ?? "", "0", "免费次数用完后逐杆记录开关应保持关闭")
-        XCTAssertFalse(sw.isEnabled, "免费次数用完后逐杆记录开关应禁用")
-        shot("qa37a_dbl_track_trial_exhausted")
+        XCTAssertTrue(sw.isEnabled)
+        XCTAssertFalse(app.staticTexts["pair_track_quota_hint"].exists)
+        XCTAssertTrue(app.buttons["pair_track_balls_help"].exists)
+        setSwitch("pair_track_balls", on: false)
+        setSwitch("pair_track_balls", on: true)
+        shot("qa37a_dbl_track_free")
     }
 }

@@ -26,7 +26,14 @@ final class NativeCueRoomTests: XCTestCase {
             let (action, expectedState) = test
             let new = try XCTUnwrap(rules.apply(action, to: payload, at: index + 1), "\(label) \(action)")
             let state = try roomSession(new)["state"]
-            XCTAssertEqual(state, expectedState, "\(label) \(action)")
+            // Legacy Android fixtures predate the list of balls already rewarded in this rack.
+            // Modern encoders always send it. These actions must leave the list empty.
+            if label.hasPrefix("nineBall"), var expected = expectedState.objectValue, expected["folkRewardedBalls"] == nil {
+                expected["folkRewardedBalls"] = .array([])
+                XCTAssertEqual(state, .object(expected), "\(label) \(action)")
+            } else {
+                XCTAssertEqual(state, expectedState, "\(label) \(action)")
+            }
             XCTAssertNotNil(rules.project(new))
             payload = new
         }
@@ -64,6 +71,40 @@ final class NativeCueRoomTests: XCTestCase {
         XCTAssertEqual(timeline.first?["actorId"]?.stringValue, "co-scoring:2")
         XCTAssertEqual(session["replaySeedState"]?["sidesSwapped"]?.boolValue, true)
         XCTAssertEqual(session["state"]?["sidesSwapped"]?.boolValue, true)
+    }
+
+    func testSnookerDoublesDisplayKeepsSeatsAcrossShotsAndHandover() throws {
+        var setup = SportsSetupResult(team1Name: "Red", team2Name: "Blue", maxSets: 3)
+        setup.isSingles = false
+        setup.team1Player1Name = "Red A"
+        setup.team1Player2Name = "Red B"
+        setup.team2Player1Name = "Blue A"
+        setup.team2Player2Name = "Blue B"
+        setup.snookerByShot = true
+        setup.snookerRightSecond = true
+        let adapter = NativeSpecialtyAdapter(CueRoomRules(game: "snooker"))
+        let root = try XCTUnwrap(adapter.rules.seed(setup, at: 1))
+        let seed = CoScoreProjectState(codec: adapter.rules.codec, payload: .object(root))
+        let red = try XCTUnwrap(adapter.reduce(.sport("pot", 0, 1), project: seed, at: 2))
+        let handover = try XCTUnwrap(adapter.reduce(.sport("handover", 0, 0), project: red, at: 3))
+        for (project, shooter, waiting) in [(seed, 0, 3), (red, 1, 3), (handover, 3, 0)] {
+            let state = try XCTUnwrap(adapter.display(project))
+            let wire = try XCTUnwrap(DisplayStateWireCodec.encode(state))
+            let received = try XCTUnwrap(DisplayStateWireCodec.decode(wire))
+            for display in [state, received] {
+                let roster = try XCTUnwrap(SnookerDisplayRoster(display))
+                XCTAssertEqual(roster.names, ["Red A", "Red B", "Blue A", "Blue B"])
+                XCTAssertEqual(roster.shooter, shooter)
+                XCTAssertEqual(roster.waiting, waiting)
+            }
+        }
+        var display = try XCTUnwrap(adapter.display(handover))
+        display.sportState?["team0ScreenSide"] = .string("right")
+        XCTAssertEqual(SnookerDisplayRoster(display)?.swapped, true)
+        display.sportState?["snookerDoublesWaitingId"] = .integer(3)
+        XCTAssertNil(SnookerDisplayRoster(display)?.waiting)
+        display.sportState?["snookerDoublesPlayers"] = .strings(["A", "B"])
+        XCTAssertNil(SnookerDisplayRoster(display))
     }
 
     func testSnookerFoulRedCountRoundTripsAndRejectsInvalidWire() throws {

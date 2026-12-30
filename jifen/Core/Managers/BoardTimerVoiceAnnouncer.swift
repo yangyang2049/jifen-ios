@@ -5,7 +5,7 @@
 //  Pre-recorded board-timer voice clips (Harmony rawfile 1:1).
 //
 
-import AVFoundation
+import Combine
 import Foundation
 import TimerCore
 
@@ -13,12 +13,18 @@ import TimerCore
 final class BoardTimerVoiceAnnouncer {
     static let shared = BoardTimerVoiceAnnouncer()
 
-    private var primaryPlayer: AVAudioPlayer?
-    private var secondaryPlayer: AVAudioPlayer?
-    private var scheduleToken: UInt64 = 0
-    private var scheduledWorkItem: DispatchWorkItem?
+    private let primary: SoundManager
+    private let secondary: SoundManager
+    private var scheduledStart: Task<Void, Never>?
+    private var scheduledCue: Task<Void, Never>?
+    private var interruption: AnyCancellable?
 
-    private init() {}
+    init(session: AppAudioPlaybackSession? = nil) {
+        let session = session ?? .shared
+        primary = SoundManager(session: session)
+        secondary = SoundManager(session: session)
+        interruption = session.onInterruption { [weak self] in self?.cancelScheduled() }
+    }
 
     func playControl(_ sound: BoardTimerVoice.ControlSound) {
         playBaseName(sound.rawValue)
@@ -42,9 +48,17 @@ final class BoardTimerVoiceAnnouncer {
     /// Start clip, then play the player switch cue after the start clip ends.
     func playStartThenSchedulePlayer1() {
         cancelScheduled()
-        playControl(.start)
-        let delayMs = BoardTimerVoice.postStartPlayerAnnouncementDelayMs()
-        schedulePlayerCue(delayMs: delayMs)
+        let name = BoardTimerVoice.resolvedSoundName(BoardTimerVoice.ControlSound.start.rawValue)
+        scheduledStart = primary.playSound(name) { [weak self] result in
+            self?.scheduledStart = nil
+            guard result == .started else { return }
+            // Measure from the actual start, not the request for audio hardware.
+            self?.scheduledCue = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(BoardTimerVoice.postStartPlayerAnnouncementDelayMs()))
+                guard !Task.isCancelled else { return }
+                self?.playPlayerSwitchCue()
+            }
+        }
     }
 
     func playResumeWithSwitchCue() {
@@ -54,24 +68,11 @@ final class BoardTimerVoiceAnnouncer {
     }
 
     func cancelScheduled() {
-        scheduleToken &+= 1
-        scheduledWorkItem?.cancel()
-        scheduledWorkItem = nil
-    }
-
-    // MARK: - Private
-
-    private func schedulePlayerCue(delayMs: Int) {
-        scheduleToken &+= 1
-        let token = scheduleToken
-        let work = DispatchWorkItem { [weak self] in
-            Task { @MainActor in
-                guard let self, token == self.scheduleToken else { return }
-                self.playPlayerSwitchCue()
-            }
-        }
-        scheduledWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(delayMs), execute: work)
+        scheduledCue?.cancel()
+        scheduledCue = nil
+        if let scheduledStart { primary.cancelPending(matching: scheduledStart) }
+        scheduledStart = nil
+        secondary.cancelPending()
     }
 
     private func playBaseName(
@@ -79,49 +80,8 @@ final class BoardTimerVoiceAnnouncer {
         preferSecondaryChannel: Bool = false,
         localeAware: Bool = true
     ) {
-        guard PreferencesManager.shared.soundEnabled else { return }
         let resolved = localeAware ? BoardTimerVoice.resolvedSoundName(baseName) : baseName
-        guard let url = Self.resolveURL(forSoundName: resolved) else {
-            #if DEBUG
-            print("Board timer sound not found: \(resolved).mp3")
-            #endif
-            return
-        }
-        do {
-            try AppAudioPlaybackSession.activate()
-            let player = try AVAudioPlayer(contentsOf: url)
-            player.prepareToPlay()
-            if preferSecondaryChannel {
-                secondaryPlayer = player
-            } else {
-                primaryPlayer = player
-            }
-            player.play()
-        } catch {
-            #if DEBUG
-            print("Board timer sound error: \(error)")
-            #endif
-        }
-    }
-
-    private static func resolveURL(forSoundName soundName: String) -> URL? {
-        if let bundleUrl = Bundle.main.url(forResource: soundName, withExtension: "mp3") {
-            return bundleUrl
-        }
-        if let resourceUrl = Bundle.main.url(
-            forResource: soundName,
-            withExtension: "mp3",
-            subdirectory: "Resources"
-        ) {
-            return resourceUrl
-        }
-        if let resourcesPath = Bundle.main.resourcePath {
-            let filePath = (resourcesPath as NSString)
-                .appendingPathComponent("Resources/\(soundName).mp3")
-            if FileManager.default.fileExists(atPath: filePath) {
-                return URL(fileURLWithPath: filePath)
-            }
-        }
-        return nil
+        let channel = preferSecondaryChannel ? secondary : primary
+        channel.playSound(resolved)
     }
 }

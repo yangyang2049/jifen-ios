@@ -86,6 +86,23 @@ enum CoScoringRoomRecord {
                     let rounds = view.finished ? RoomCardProgress.read(root)?.cardRounds ?? [] : rules.roomRounds(root, view: view)
                     extras["sessionVersion"] = AnyCodable(1)
                     extras["cardRounds"] = AnyCodable(CardSeriesRecordCodec.encodeRounds(rounds))
+                    if gameType == "guandan", let state = rules.guandanMatch(root) {
+                        extras["guandanTripleAEnabled"] = AnyCodable(state.aStageMode == .tripleA)
+                        extras["guandanPassACondition"] = AnyCodable(state.passACondition.rawValue)
+                        extras["guandanTripleAFallbackRank"] = AnyCodable(state.tripleAFallbackRank)
+                        extras["guandanTripleAFailAction"] = AnyCodable(state.tripleAFailAction.rawValue)
+                        if let finishReason = state.finishReason {
+                            extras["guandanFinishReason"] = AnyCodable(finishReason.rawValue)
+                        }
+                        extras["guandanPhase"] = AnyCodable(state.projectedPhaseName)
+                        extras["guandanRedRank"] = AnyCodable(state.redTeam.currentRank)
+                        extras["guandanBlueRank"] = AnyCodable(state.blueTeam.currentRank)
+                        if let finalWinner = state.finalWinner {
+                            extras["guandanFinalWinner"] = AnyCodable(finalWinner.rawValue)
+                        }
+                        extras["guandanRedAFailCount"] = AnyCodable(state.aFailCount(for: .red))
+                        extras["guandanBlueAFailCount"] = AnyCodable(state.aFailCount(for: .blue))
+                    }
                     let wins = CardSeriesRules.wins(rounds)
                     if rounds.count > 1 { seriesScores = [wins.left, wins.right] }
                     seriesWinner = wins.winner.map { .team($0 == .team1 ? .team0 : .team1) }

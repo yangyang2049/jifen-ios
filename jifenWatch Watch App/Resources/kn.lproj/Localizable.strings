@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "ಪ್ರತಿ ಸೆಟ್‌ನಲ್ಲಿ ಗೇಮ್‌ಗಳು";
 
 "tennis_set_count_label" = "ಸೆಟ್‌ಗಳು";
+
+"eight_ball_ball_handicap_detail_back" = "ಕೊನೆಯಲ್ಲಿ %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "ಆರಂಭದಲ್ಲಿ %1$@ · ಆಯ್ಕೆ ಮಾಡುವವರು %2$@";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · ಆಯ್ಕೆ ಮಾಡುವವರು %1$@";
+
+"douniu_finish_action" = "ಮುಂಚಿತವಾಗಿ ಮುಗಿಸು";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "ವಿಜೇತ ಉಳಿಯುತ್ತಾರೆ";
+
+"douniu_player_count" = "ಆಟಗಾರರು";
+
+"douniu_players_3" = "೩ ಆಟಗಾರರು";
+
+"douniu_players_4" = "೪ ಆಟಗಾರರು";
+
+"douniu_result_early" = "ಮೊದಲೇ ಮುಗಿದಿದೆ";
+
+"douniu_result_win" = "%@ ಗೆದ್ದಿದ್ದಾರೆ";
+
+"douniu_role_attack" = "ದಾಳಿ";
+
+"douniu_role_bench" = "ಕಾಯುವವರು";
+
+"douniu_role_defense" = "ರಕ್ಷಣೆ";
+
+"douniu_scoring_1_2" = "1/2 ಅಂಕ";
+
+"douniu_scoring_2_3" = "2/3 ಅಂಕ";
+
+"douniu_scoring_label" = "ಅಂಕಗಳು";
+
+"douniu_target_capsule" = "ಗುರಿ %d";
+
+"douniu_target_label" = "ಗುರಿ";
+
+"football_shooting_finish" = "ತರಬೇತಿಯನ್ನು ಮುಗಿಸಿ";
+
+"football_shooting_made" = "ಗೋಲು";
+
+"football_shooting_miss" = "ತಪ್ಪಿತು";
+
+"football_shooting_mode_free" = "ಮುಕ್ತ";
+
+"football_shooting_mode_free_kick" = "ಫ್ರೀ ಕಿಕ್";
+
+"football_shooting_mode_inside" = "ಪೆನಾಲ್ಟಿ ವಲಯದ ಒಳಗೆ";
+
+"football_shooting_mode_label" = "ತರಬೇತಿ ಕ್ರಮ";
+
+"football_shooting_mode_outside" = "ಪೆನಾಲ್ಟಿ ವಲಯದ ಹೊರಗೆ";
+
+"football_shooting_mode_penalty" = "ಪೆನಾಲ್ಟಿ ಕಿಕ್";
+
+"football_shooting_summary_title" = "ತರಬೇತಿ ಮುಗಿದಿದೆ";
+
+"game_douniu" = "ಬಾಸ್ಕೆಟ್‌ಬಾಲ್ ದ್ವಂದ್ವ";
+
+"game_football_shooting_training" = "ಫುಟ್‌ಬಾಲ್ ಶೂಟಿಂಗ್ ಅಭ್ಯಾಸ";

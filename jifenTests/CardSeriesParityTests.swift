@@ -143,4 +143,160 @@ final class CardSeriesParityTests: XCTestCase {
             XCTAssertNil(old.seriesFinalized)
         }
     }
+
+    func testGuandanTripleALoseRecapActionAndSummaryDisplay() throws {
+        let loseAction = DetailedScoreAction(
+            type: .stateChanged,
+            epochMilliseconds: 2_000,
+            team: .team1,
+            scores: [14, 5],
+            roundNumber: 1,
+            operationCode: "gd_triple_a_lose"
+        )
+        let actions: [DetailedScoreAction] = [
+            .init(type: .matchStarted, epochMilliseconds: 1_000, scores: [2, 2], operationCode: "guandan_match_started"),
+            .init(type: .roundFinished, epochMilliseconds: 2_000, team: .team2, scores: [14, 5], roundNumber: 1, scoreChange: 1, winner: .team2, operationCode: "guandan_upgrade"),
+            .init(type: .stateChanged, epochMilliseconds: 2_000, team: .team1, scores: [14, 5], roundNumber: 1, scoreChange: 3, operationCode: "gd_pass_a_fail_triple"),
+            loseAction,
+            .init(type: .matchFinished, epochMilliseconds: 2_000, scores: [14, 5], winner: .team2, operationCode: "guandan_match_finished")
+        ]
+        let singleRound = CardRound(
+            from: 1, to: 4, left: 14, right: 5, hands: 1,
+            outcome: .pass, winner: .team2, endReason: CardRound.endReasonTripleALose
+        )
+        let record = ScoreboardRecord(
+            id: "guandan-triple-a-lose",
+            gameType: .guandan,
+            startTime: Date(timeIntervalSince1970: 1),
+            endTime: Date(timeIntervalSince1970: 2),
+            team1Name: "红队",
+            team2Name: "蓝队",
+            team1FinalScore: 14,
+            team2FinalScore: 5,
+            winnerIdentity: .team(.team1),
+            detailedActions: actions,
+            totalScoreChanges: 1,
+            extraData: [
+                "guandanTripleAEnabled": AnyCodable(true),
+                "guandanTripleAFailAction": AnyCodable("lose"),
+                "guandanFinishReason": AnyCodable("triple_a_lose"),
+                "guandanRedRank": AnyCodable("A"),
+                "guandanBlueRank": AnyCodable("5"),
+                "guandanFinalWinner": AnyCodable("blue"),
+                "guandanRedAFailCount": AnyCodable(3),
+                "guandanBlueAFailCount": AnyCodable(0),
+                "cardRounds": AnyCodable(CardSeriesRecordCodec.encodeRounds([singleRound]))
+            ],
+            status: .finished
+        )
+
+        XCTAssertEqual(record.displayScore(), "A3 : 5")
+        XCTAssertEqual(ScoreboardRecordSummary(from: record).displayScore(), "A3 : 5")
+        XCTAssertEqual(CardRecordRankDisplay.actionLine(loseAction, in: record), "A3 : 5")
+        XCTAssertEqual(
+            ScoreboardRecordActionTitlePolicy.guandanOperationTitle(
+                operationCode: "gd_triple_a_lose",
+                teamName: "红队",
+                scoreChange: nil,
+                payload: nil
+            ),
+            String.localizedStringWithFormat(
+                NSLocalizedString("record_guandan_triple_a_lose", value: "%@ 三A不过直接判负", comment: ""),
+                "红队"
+            )
+        )
+
+        let presentation = ScoreboardRecordPresentation(record: record)
+        XCTAssertEqual(presentation.recap.count, 1)
+        XCTAssertEqual(presentation.recap[0].resultScoreText, "A3 : 5")
+        XCTAssertEqual(
+            presentation.recap[0].outcomeText,
+            String(
+                format: NSLocalizedString("guandan_triple_a_lose_headline", value: "三 A 不过判负 · %@ 获胜", comment: ""),
+                "蓝队"
+            )
+        )
+
+        // Multi-game series keeps win counts in summary and A3 in the forfeit round.
+        let secondRound = CardRound(
+            from: 4, to: 5, left: 14, right: 7, hands: 1,
+            outcome: .pass, winner: .team1, endReason: GuandanFinishReason.passA.rawValue
+        )
+        var multi = record
+        multi.team1FinalScore = 1
+        multi.team2FinalScore = 1
+        multi.extraData?["cardRounds"] = AnyCodable(CardSeriesRecordCodec.encodeRounds([singleRound, secondRound]))
+        XCTAssertEqual(multi.displayScore(), "1 : 1")
+        let multiRecap = ScoreboardRecordPresentation(record: multi).recap
+        XCTAssertEqual(multiRecap.count, 2)
+        XCTAssertEqual(multiRecap[0].resultScoreText, "A3 : 5")
+        XCTAssertEqual(multiRecap[1].resultScoreText, "A : 7")
+    }
+
+    @MainActor
+    func testGuandanRoomCardRulesTripleALoseFlowAndPersistence() throws {
+        let rules = CardRoomRules(game: "guandan")
+        var setup = SportsSetupResult(team1Name: "红队", team2Name: "蓝队")
+        setup.guandanTripleA = true
+        setup.guandanPassACondition = "not_last"
+        setup.guandanTripleAFallbackRank = "J"
+        setup.guandanTripleAFailAction = "lose"
+        var root = try XCTUnwrap(rules.seed(setup, at: 1_000))
+
+        // Reach A for Red (2 -> 5 -> 8 -> J -> A).
+        for stepAt in [2_000, 3_000, 4_000, 5_000] {
+            root = try XCTUnwrap(rules.apply(.sport("settle", 0, 3), to: root, at: stepAt))
+        }
+        // Fail A 3 times with +1 each (not_last requires +2/+3).
+        root = try XCTUnwrap(rules.apply(.sport("settle", 0, 1), to: root, at: 6_000))
+        root = try XCTUnwrap(rules.apply(.sport("settle", 0, 1), to: root, at: 7_000))
+        // 3rd failure: Blue wins +1 (2 -> 3), Red forfeits at A3.
+        root = try XCTUnwrap(rules.apply(.sport("settle", 1, 1), to: root, at: 8_000))
+
+        let match = try XCTUnwrap(rules.guandanMatch(root))
+        XCTAssertEqual(match.phase, .finished)
+        XCTAssertEqual(match.finalWinner, .blue)
+        XCTAssertEqual(match.finishReason, .tripleALose)
+        XCTAssertEqual(match.redAFailCount, 3)
+        XCTAssertEqual(rules.pendingWinner(root), .team2)
+
+        let pendingView = try XCTUnwrap(rules.project(root))
+        XCTAssertEqual(pendingView.sport["leftDisplayScore"]?.stringValue, "A3")
+        XCTAssertEqual(pendingView.sport["rightDisplayScore"]?.stringValue, "3")
+        let logCodes = (root["settings"]?["actions"]?.arrayValue ?? []).compactMap { $0["cardRecordOpCode"]?.stringValue }
+        XCTAssertTrue(logCodes.contains("gd_triple_a_lose"))
+
+        // Next round preserves tripleAFailAction == .lose and records endReason on round 1.
+        let nextRoot = try XCTUnwrap(rules.apply(.sport("next_game", 0, 0), to: root, at: 9_000))
+        let nextMatch = try XCTUnwrap(rules.guandanMatch(nextRoot))
+        XCTAssertEqual(nextMatch.tripleAFailAction, .lose)
+        XCTAssertNil(nextMatch.finishReason)
+        let savedRounds = try XCTUnwrap(RoomCardProgress.read(nextRoot)?.cardRounds)
+        XCTAssertEqual(savedRounds.count, 1)
+        XCTAssertEqual(savedRounds[0].endReason, CardRound.endReasonTripleALose)
+        XCTAssertEqual(savedRounds[0].winner, .team2)
+
+        // Finishing the single game keeps A3 vs 3 in projection and writes extraData in room record.
+        let finishedRoot = try XCTUnwrap(rules.apply(.sport("finish", 0, 0), to: root, at: 9_000))
+        let finishedView = try XCTUnwrap(rules.project(finishedRoot))
+        XCTAssertTrue(finishedView.finished)
+        XCTAssertEqual(finishedView.sport["leftDisplayScore"]?.stringValue, "A3")
+        XCTAssertEqual(finishedView.sport["rightDisplayScore"]?.stringValue, "3")
+
+        let packed = try XCTUnwrap(RoomWirePacking.pack(finishedRoot))
+        let project = CoScoreProjectState(codec: rules.codec, payload: packed)
+        let roomRecord = try XCTUnwrap(CoScoringRoomRecord.make(
+            id: UUID(),
+            gameType: "guandan",
+            project: project,
+            end: Date(timeIntervalSince1970: 10)
+        ))
+        XCTAssertEqual(roomRecord.extraData?["guandanTripleAFailAction"]?.value as? String, "lose")
+        XCTAssertEqual(roomRecord.extraData?["guandanFinishReason"]?.value as? String, "triple_a_lose")
+        XCTAssertEqual(roomRecord.displayScore(), "A3 : 3")
+
+        // Reset preserves tripleAFailAction == .lose.
+        let resetRoot = try XCTUnwrap(rules.apply(.sport("reset", 0, 0), to: nextRoot, at: 10_000))
+        XCTAssertEqual(rules.guandanMatch(resetRoot)?.tripleAFailAction, .lose)
+    }
 }

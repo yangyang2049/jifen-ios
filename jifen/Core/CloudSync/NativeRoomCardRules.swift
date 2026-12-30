@@ -28,7 +28,8 @@ struct CardRoomRules: SpecialtyRules {
             guard let encoded = encodeGuandan(.initial(redName:setup.team1Name,blueName:setup.team2Name,
                   aStageMode:setup.guandanTripleA == true ? .tripleA : .singleA,
                   passACondition:setup.guandanPassACondition == "double_up" ? .doubleUp : .notLast,
-                  tripleAFallbackRank:setup.guandanTripleAFallbackRank ?? "2")) else { return nil }
+                  tripleAFallbackRank:setup.guandanTripleAFallbackRank ?? "2",
+                  tripleAFailAction:GuandanTripleAFailAction.fromWire(setup.guandanTripleAFailAction))) else { return nil }
             state=encoded; settings["showMatchTime"] = .bool(setup.showMatchTime ?? false); settings["finishedAt"] = .n(0)
         case "shengji":
             state = ["leftIdx":.n(0),"rightIdx":.n(0),"maxTierIndex":.n(12),"finished":.bool(false)]
@@ -84,7 +85,7 @@ struct CardRoomRules: SpecialtyRules {
     }
     private func guandan(_ env: RoomSessionEnvelope) -> GuandanMatchState? {
         var state = env.state
-        for key in ["phase","roundWinner","lastRoundWinner","aStageTeam","aStageMode","finalWinner"] {
+        for key in ["phase","roundWinner","lastRoundWinner","aStageTeam","aStageMode","finalWinner","tripleAFailAction","finishReason"] {
             if let value = state[key]?.stringValue { state[key] = .string(value.lowercased()) }
         }
         return RoomSessionEnvelope.decode(GuandanMatchState.self,state)
@@ -165,8 +166,15 @@ struct CardRoomRules: SpecialtyRules {
                 let labels = view.scores.map { score in
                     score >= 15 ? "A+" : guandanRankOrder[max(0, min(guandanRankOrder.count - 1, score - 2))]
                 }
-                view.sport["leftDisplayScore"] = .string(labels[0])
-                view.sport["rightDisplayScore"] = .string(labels[1])
+                if game == "guandan", let state = guandan(env),
+                   GuandanMatchState.rankDisplayScore(state.redTeam.currentRank) == only.left,
+                   GuandanMatchState.rankDisplayScore(state.blueTeam.currentRank) == only.right {
+                    view.sport["leftDisplayScore"] = .string(state.displayRank(for: .red))
+                    view.sport["rightDisplayScore"] = .string(state.displayRank(for: .blue))
+                } else {
+                    view.sport["leftDisplayScore"] = .string(only.tripleALoseLabel(for: .team1) ?? labels[0])
+                    view.sport["rightDisplayScore"] = .string(only.tripleALoseLabel(for: .team2) ?? labels[1])
+                }
             }
         }
         if pendingWinner(root) != nil {
@@ -199,10 +207,12 @@ struct CardRoomRules: SpecialtyRules {
             return type != "GAME_START" && type != "GAME_END" && type != "EDIT_NAME" &&
                 $0["cardRecordOpCode"]?.stringValue != "sj_claim_dealer"
         }
+        let endReason = game == "guandan" ? guandanMatch(root)?.finishReason?.rawValue : nil
         return CardSeriesRules.rounds(completed: completed, from: from, actionCount: log.count,
             lastActionIsGameEnd: log.last?["actionType"]?.stringValue == "GAME_END",
             hands: plays.filter { $0["actionType"]?.stringValue == "SCORE_ADD" || $0["cardRecordOpCode"]?.stringValue == "sj_take_dealer" }.count,
-            played: !plays.isEmpty, left: view.scores[0], right: view.scores[1], passed: pendingWinner(root), award: award)
+            played: !plays.isEmpty, left: view.scores[0], right: view.scores[1], passed: pendingWinner(root), award: award,
+            endReason: endReason)
     }
 
     func apply(_ action: SpecialtyAction, to root: RoomFields, at: Int) -> RoomFields? {
@@ -221,7 +231,8 @@ struct CardRoomRules: SpecialtyRules {
                     if let state = guandan(env) {
                         guard let start = encodeGuandan(.initial(redName: display.names[0], blueName: display.names[1],
                             aStageMode: state.aStageMode, passACondition: state.passACondition,
-                            tripleAFallbackRank: state.tripleAFallbackRank)) else { return nil }
+                            tripleAFallbackRank: state.tripleAFallbackRank,
+                            tripleAFailAction: state.tripleAFailAction)) else { return nil }
                         env.state = start
                     } else {
                         env.state = ["leftIdx": .n(0), "rightIdx": .n(0), "maxTierIndex": .n(12), "finished": .bool(false)]
@@ -303,7 +314,8 @@ struct CardRoomRules: SpecialtyRules {
         case .sport("finish", _, _): steps.append((.finish, ["kind": .string("Finish")]))
         case .sport("reset", _, _):
             let start = GuandanMatchState.initial(redName: current.redTeam.name, blueName: current.blueTeam.name,
-                aStageMode: current.aStageMode, passACondition: current.passACondition, tripleAFallbackRank: current.tripleAFallbackRank)
+                aStageMode: current.aStageMode, passACondition: current.passACondition,
+                tripleAFallbackRank: current.tripleAFallbackRank, tripleAFailAction: current.tripleAFailAction)
             guard let encoded = encodeGuandan(start) else { return nil }
             env.state = encoded
             env.settings["startedAt"] = .n(at)
@@ -400,15 +412,20 @@ struct CardRoomRules: SpecialtyRules {
             var pass = scores
             pass["actionType"] = .string("SCORE_CHANGE"); pass["team"] = .string(passSide == .red ? "TEAM1" : "TEAM2")
             let code = succeeds ? "gd_pass_a_ok" : before.aStageMode == .tripleA ? "gd_pass_a_fail_triple" : "gd_pass_a_fail"
-            pass["description"] = .string(code); pass["cardRecordOpCode"] = .string(code)
             let attempt = before.aFailCount(for: passSide) + 1
-            if code == "gd_pass_a_fail_triple" { pass["scoreChange"] = .n(attempt) }
-            env.log(pass, at: at)
-            if code == "gd_pass_a_fail_triple" && attempt >= 3 {
-                pass.removeValue(forKey: "scoreChange")
-                pass["description"] = .string("gd_triple_a_fallback"); pass["cardRecordOpCode"] = .string("gd_triple_a_fallback")
-                pass["cardRecordPayload"] = .string(before.tripleAFallbackRank)
+            if code == "gd_pass_a_fail_triple" && attempt >= 3 && before.tripleAFailAction == .lose {
+                pass["description"] = .string("gd_triple_a_lose"); pass["cardRecordOpCode"] = .string("gd_triple_a_lose")
                 env.log(pass, at: at)
+            } else {
+                pass["description"] = .string(code); pass["cardRecordOpCode"] = .string(code)
+                if code == "gd_pass_a_fail_triple" { pass["scoreChange"] = .n(attempt) }
+                env.log(pass, at: at)
+                if code == "gd_pass_a_fail_triple" && attempt >= 3 {
+                    pass.removeValue(forKey: "scoreChange")
+                    pass["description"] = .string("gd_triple_a_fallback"); pass["cardRecordOpCode"] = .string("gd_triple_a_fallback")
+                    pass["cardRecordPayload"] = .string(before.tripleAFallbackRank)
+                    env.log(pass, at: at)
+                }
             }
         case .passARecorded:
             break

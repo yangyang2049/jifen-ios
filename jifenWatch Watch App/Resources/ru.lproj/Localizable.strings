@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Геймов в сете";
 
 "tennis_set_count_label" = "Сеты";
+
+"eight_ball_ball_handicap_detail_back" = "В конце %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "В начале %1$@ · Выбирает %2$@";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · Выбирает %1$@";
+
+"douniu_finish_action" = "Преждевременное прекращение";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Победитель остаётся";
+
+"douniu_player_count" = "Игроки";
+
+"douniu_players_3" = "3 игрока";
+
+"douniu_players_4" = "4 игрока";
+
+"douniu_result_early" = "Завершено досрочно";
+
+"douniu_result_win" = "Победитель — %@";
+
+"douniu_role_attack" = "Атака";
+
+"douniu_role_bench" = "Запас";
+
+"douniu_role_defense" = "Защита";
+
+"douniu_scoring_1_2" = "1/2 очк.";
+
+"douniu_scoring_2_3" = "2/3 очк.";
+
+"douniu_scoring_label" = "Оценка";
+
+"douniu_target_capsule" = "Цель: %d";
+
+"douniu_target_label" = "Цель";
+
+"football_shooting_finish" = "Завершить тренировку";
+
+"football_shooting_made" = "Гол";
+
+"football_shooting_miss" = "Мимо";
+
+"football_shooting_mode_free" = "Свободный режим";
+
+"football_shooting_mode_free_kick" = "Штрафной";
+
+"football_shooting_mode_inside" = "В штрафной";
+
+"football_shooting_mode_label" = "Режим обучения";
+
+"football_shooting_mode_outside" = "Из-за штрафной";
+
+"football_shooting_mode_penalty" = "Пенальти";
+
+"football_shooting_summary_title" = "Обучение завершено";
+
+"game_douniu" = "Баскетбольная дуэль";
+
+"game_football_shooting_training" = "Тренировка ударов";

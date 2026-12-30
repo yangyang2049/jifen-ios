@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Game mỗi set";
 
 "tennis_set_count_label" = "Set";
+
+"eight_ball_ball_handicap_detail_back" = "Cuối ván %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "Đầu ván %1$@ · %2$@ chọn";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · %1$@ chọn";
+
+"douniu_finish_action" = "Kết thúc sớm";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Thắng ở lại";
+
+"douniu_player_count" = "Số người chơi";
+
+"douniu_players_3" = "3 người";
+
+"douniu_players_4" = "4 người";
+
+"douniu_result_early" = "Kết thúc sớm";
+
+"douniu_result_win" = "%@ Thắng";
+
+"douniu_role_attack" = "Tấn công";
+
+"douniu_role_bench" = "Dự bị";
+
+"douniu_role_defense" = "Phòng thủ";
+
+"douniu_scoring_1_2" = "1/2 điểm";
+
+"douniu_scoring_2_3" = "2/3 điểm";
+
+"douniu_scoring_label" = "Điểm";
+
+"douniu_target_capsule" = "Mục tiêu %d";
+
+"douniu_target_label" = "Mục tiêu";
+
+"football_shooting_finish" = "Kết thúc luyện tập";
+
+"football_shooting_made" = "Vào";
+
+"football_shooting_miss" = "Trượt";
+
+"football_shooting_mode_free" = "Tự do";
+
+"football_shooting_mode_free_kick" = "Đá phạt";
+
+"football_shooting_mode_inside" = "Trong vòng cấm";
+
+"football_shooting_mode_label" = "Chế độ huấn luyện";
+
+"football_shooting_mode_outside" = "Ngoài vòng cấm";
+
+"football_shooting_mode_penalty" = "Phạt đền";
+
+"football_shooting_summary_title" = "Học xong rồi.";
+
+"game_douniu" = "Bóng rổ đối kháng";
+
+"game_football_shooting_training" = "Tập sút bóng";

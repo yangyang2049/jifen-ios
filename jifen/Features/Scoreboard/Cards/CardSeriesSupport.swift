@@ -218,6 +218,7 @@ struct CardSeriesRoundDialog: View {
     let showWins: Bool
     let winLine: String
     let agreedLine: String
+    var passedHeadline: String? = nil
     let onNext: () -> Void
     let onKeep: () -> Void
     let onUndo: () -> Void
@@ -301,7 +302,7 @@ struct CardSeriesRoundDialog: View {
         CardSeriesDialogFrame(title: title, identifier: "card_series_round_dialog", onDismiss: passed ? nil : (onCancel ?? onKeep)) { landscape in
             VStack(spacing: 10) {
                 if passed {
-                    Text(message("card_series_pass_format", "%@ 过A"))
+                    Text(passedHeadline ?? message("card_series_pass_format", "%@ 过A"))
                         .font(.system(size: 22, weight: .bold))
                         .foregroundStyle(Theme.primary)
                         .lineLimit(1)

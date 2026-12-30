@@ -1069,7 +1069,7 @@ extension AccountLinkContractTests {
         let snapshot = await f.store.authSnapshot()
         XCTAssertEqual(snapshot.token, f.linkedToken)
         XCTAssertEqual(f.commonData.phase, .synced)
-        XCTAssertEqual(CommonNamesManager.shared.getNames(type: .team), ["Linked baseline"])
+        XCTAssertEqual(f.commonData.commonNames.getNames(type: .team), ["Linked baseline"])
         let linkedRequests = f.log.requests.filter { $0.value(forHTTPHeaderField: "Authorization") == "Bearer " + f.linkedToken }
         XCTAssertEqual(linkedRequests.first?.url?.path, "/api/common-data", "pull the committed baseline before any replacement-session upload")
         XCTAssertTrue(linkedRequests.contains { $0.url?.path == "/api/common-data/sync" })

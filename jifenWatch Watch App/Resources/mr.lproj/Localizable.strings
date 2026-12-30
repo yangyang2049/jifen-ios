@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "प्रत्येक सेटमधील गेम";
 
 "tennis_set_count_label" = "सेट";
+
+"eight_ball_ball_handicap_detail_back" = "शेवटी %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "सुरुवातीला %1$@ · निवड %2$@ करेल";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · निवड %1$@ करेल";
+
+"douniu_finish_action" = "लवकर संपवा";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "विजेता राहील";
+
+"douniu_player_count" = "खेळाडू";
+
+"douniu_players_3" = "३ खेळाडू";
+
+"douniu_players_4" = "४ खेळाडू";
+
+"douniu_result_early" = "लवकर संपला";
+
+"douniu_result_win" = "%@ जिंकला";
+
+"douniu_role_attack" = "आक्रमण";
+
+"douniu_role_bench" = "प्रतीक्षा";
+
+"douniu_role_defense" = "बचाव";
+
+"douniu_scoring_1_2" = "1/2 गुण";
+
+"douniu_scoring_2_3" = "2/3 गुण";
+
+"douniu_scoring_label" = "गुण";
+
+"douniu_target_capsule" = "लक्ष्य %d";
+
+"douniu_target_label" = "लक्ष्य";
+
+"football_shooting_finish" = "प्रशिक्षण पूर्ण करा";
+
+"football_shooting_made" = "गोल";
+
+"football_shooting_miss" = "चूक";
+
+"football_shooting_mode_free" = "मुक्त";
+
+"football_shooting_mode_free_kick" = "फ्री किक";
+
+"football_shooting_mode_inside" = "क्षेत्रात";
+
+"football_shooting_mode_label" = "प्रशिक्षण पद्धती";
+
+"football_shooting_mode_outside" = "क्षेत्राबाहेर";
+
+"football_shooting_mode_penalty" = "पेनल्टी किक";
+
+"football_shooting_summary_title" = "प्रशिक्षण पूर्ण झाले";
+
+"game_douniu" = "बास्केटबॉल द्वंद्व";
+
+"game_football_shooting_training" = "फुटबॉल शूटिंग सराव";

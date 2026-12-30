@@ -57,6 +57,46 @@ enum DraftRecordNoteStore {
         return note
     }
 
+    // Keep the original text-only JSON readable by older versions. Draft audio
+    // uses a separate index and the same local files as completed records.
+    private static var voiceIndex: URL {
+        defaultFileURL.deletingLastPathComponent().appendingPathComponent("draft-voice-notes.json")
+    }
+
+    private static func loadVoiceNotes() throws -> [String: ScoreboardRecordVoiceNote] {
+        guard FileManager.default.fileExists(atPath: voiceIndex.path) else { return [:] }
+        return try JSONDecoder().decode([String: ScoreboardRecordVoiceNote].self, from: Data(contentsOf: voiceIndex))
+    }
+
+    static func voiceNote(for id: String) -> ScoreboardRecordVoiceNote? {
+        lock.lock()
+        defer { lock.unlock() }
+        return try? loadVoiceNotes()[id]
+    }
+
+    static func hasAnnotation(for id: String, fileURL: URL? = nil) -> Bool {
+        note(for: id, fileURL: fileURL) != nil || voiceNote(for: id) != nil
+    }
+
+    static func voicePaths() throws -> Set<String> {
+        lock.lock()
+        defer { lock.unlock() }
+        return Set(try loadVoiceNotes().values.map { $0.relativePath })
+    }
+
+    @discardableResult
+    static func setVoiceNote(_ note: ScoreboardRecordVoiceNote?, for id: String) throws -> ScoreboardRecordVoiceNote? {
+        lock.lock()
+        defer { lock.unlock() }
+        var notes = try loadVoiceNotes()
+        let previous = notes[id]
+        guard previous != note else { return previous }
+        notes[id] = note
+        try FileManager.default.createDirectory(at: voiceIndex.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(notes).write(to: voiceIndex, options: .atomic)
+        return previous
+    }
+
     private static func load(fileURL: URL) -> [String: String] {
         guard let data = try? Data(contentsOf: fileURL),
               let notes = try? JSONDecoder().decode([String: String].self, from: data) else {
@@ -151,16 +191,16 @@ enum ResumeDraftRecordLoader {
             if state.hasMeaningfulScoreOrTimerProgress {
                 return .hide
             }
-            if DraftRecordNoteStore.note(
+            if DraftRecordNoteStore.hasAnnotation(
                 for: state.recordId,
                 fileURL: noteFileURL
-            ) != nil {
+            ) {
                 return .hide
             }
-            if DraftRecordNoteStore.note(
+            if DraftRecordNoteStore.hasAnnotation(
                 for: envelope.sessionId.uuidString,
                 fileURL: noteFileURL
-            ) != nil {
+            ) {
                 return .hide
             }
             return .discard
@@ -169,10 +209,10 @@ enum ResumeDraftRecordLoader {
             if try AbandonedResumeRecordBuilder.buildDraft(envelope: envelope) != nil {
                 return .hide
             }
-            return DraftRecordNoteStore.note(
+            return DraftRecordNoteStore.hasAnnotation(
                 for: envelope.sessionId.uuidString,
                 fileURL: noteFileURL
-            ) != nil ? .hide : .discard
+            ) ? .hide : .discard
         } catch {
             // Unknown or damaged payloads are never destructively discarded.
             return .hide
@@ -206,6 +246,7 @@ enum ResumeDraftRecordLoader {
             ) {
                 record.note = note
             }
+            record.voiceNote = DraftRecordNoteStore.voiceNote(for: record.id) ?? record.voiceNote
             return ResumeDraftRecord(
                 sessionId: entry.sessionId,
                 record: record,

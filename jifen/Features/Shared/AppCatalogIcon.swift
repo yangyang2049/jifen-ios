@@ -22,6 +22,7 @@ enum AppCatalogIconAssets {
         case .pickleball: key = "pickleball"
         case .archery: key = "archery"
         case .guandan, .doudizhu, .shengji: key = "playing_cards"
+        case .mahjong: key = "mahjong"
         case .uno: key = "uno"
         case .foosball: key = "foosball"
         case .simpleScore: key = "simple_score"

@@ -144,6 +144,7 @@ enum WatchTelemetry {
         case .football: return "football"
         case .football5v5: return "football_5v5"
         case .basketballTraining: return "basketball_training"
+        case .douniu, .footballShootingTraining: return gameType.rawValue
         case .counter: return nil
         }
     }

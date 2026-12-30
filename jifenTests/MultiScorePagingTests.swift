@@ -8,6 +8,24 @@ final class MultiScorePagingTests: XCTestCase {
     private let largePortrait = CGSize(width: 834, height: 1112)
     private let largeLandscape = CGSize(width: 1112, height: 834)
 
+    func testOnlyCompactPortraitWithPagingOrSettlementReservesOneBar() {
+        XCTAssertEqual(MultiScorePaging.portraitBarHeight(size: .zero, pageCount: 2, rounds: true), 0)
+        for roundMode in [false, true] {
+            for pages in [1, 3, 6] {
+                let expected: CGFloat = roundMode || pages > 1 ? 72 : 0
+                let bar = MultiScorePaging.portraitBarHeight(size: phonePortrait, pageCount: pages, rounds: roundMode)
+                XCTAssertEqual(bar, expected)
+                for size in [phoneLandscape, largePortrait, largeLandscape] {
+                    XCTAssertEqual(MultiScorePaging.portraitBarHeight(size: size, pageCount: pages, rounds: roundMode), 0)
+                }
+                let area = CGSize(width: phonePortrait.width, height: phonePortrait.height - bar)
+                let grid = MultiScoreGridGeometry(size: area, topInset: 59)
+                let height = (0..<3).reduce(CGFloat.zero) { $0 + grid.rowHeight(at: $1, rowCount: 3) }
+                XCTAssertEqual(height + bar, phonePortrait.height, accuracy: 0.001)
+            }
+        }
+    }
+
     func testDuoPortraitSafeAreaDoesNotConsumeFirstRowScore() throws {
         let fullSize = CGSize(width: 669, height: 951)
         let geometry = MultiScoreGridGeometry(size: fullSize, topInset: 86)

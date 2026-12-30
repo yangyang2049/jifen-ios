@@ -269,6 +269,32 @@ final class RecordShareTests: XCTestCase {
         let start = Date(timeIntervalSince1970: 1_788_321_600)
         var result: [(String, ScoreboardRecord)] = []
 
+        let names = ["陈一", "林二", "张三", "李四"]
+        for rules in [
+            PoolDoubles.raceShotRules(red: names[0], blue: names[2], target: 3),
+            PairRules(names: names, trackBalls: true, target: 3)
+        ] {
+            var match = PoolDoubles.start(rules: rules, first: 0)
+            match.score = [3, 1]
+            match.done = true
+            let key = rules.singles ? "eight-ball-race" : "eight-ball-pair"
+            result.append((key, PairDoublesRecordSupport.makeRecord(
+                match: match, flipped: false, recordID: key, startedAt: start,
+                endedAt: start.addingTimeInterval(600), note: nil
+            )))
+        }
+
+        var snooker = SnookerState.initial(maxFrames: 3, initialReds: 10)
+        snooker.doubles = SnookerDoubles(names: names, breaker: .left, byShot: true, winnerBreaks: true)
+        result.append(("snooker-pair", ScoreboardRecord(
+            id: "snooker-pair", gameType: .snooker, startTime: start,
+            endTime: start.addingTimeInterval(900), duration: 900,
+            team1Name: "陈一 / 林二", team2Name: "张三 / 李四", team1FinalScore: 75, team2FinalScore: 12,
+            team1SetScore: 2, team2SetScore: 1, winner: "left", totalScoreChanges: 21,
+            projectConfiguration: ScoreboardRecordConfiguration.snooker(state: snooker).mapValues(AnyCodable.init),
+            status: .finished
+        )))
+
         result.append(("basketball", ScoreboardRecord(
             id: "b-basketball", gameType: .basketball, startTime: start,
             endTime: start.addingTimeInterval(1_800), duration: 1_800,

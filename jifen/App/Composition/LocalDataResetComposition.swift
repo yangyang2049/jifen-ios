@@ -54,6 +54,7 @@ extension LocalDataResetCoordinator {
                 LocalPreferenceDataResetter.clear(defaults: defaults)
 
                 PreferencesManager.shared.resetToOfflineReleaseDefaults()
+                UserDefaults.standard.removeObject(forKey: RankCardLaunch.key)
                 QuickStartConfigManager.shared.quickStartConfig = .defaultPhoneConfig
                 appearance.mode = .system
             }

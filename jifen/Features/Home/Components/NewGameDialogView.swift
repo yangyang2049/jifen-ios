@@ -14,6 +14,30 @@ private enum NewGameDialogTab: String, CaseIterable {
     }
 }
 
+private enum NewGameGridEntry: Hashable {
+    case game(GameType)
+    case mahjong(MahjongEntry)
+
+    var accessibilityID: String {
+        switch self {
+        case .game(let gameType):
+            return "new_game_option_" + gameType.rawValue
+        case .mahjong(let entry):
+            return "new_game_option_mahjong_" + entry.id
+        }
+    }
+
+    func matches(query: String) -> Bool {
+        switch self {
+        case .game(let gameType):
+            return gameType.displayName.localizedCaseInsensitiveContains(query)
+        case .mahjong(let entry):
+            return entry.title.localizedCaseInsensitiveContains(query)
+                || GameType.mahjong.displayName.localizedCaseInsensitiveContains(query)
+        }
+    }
+}
+
 // MARK: - NewGameDialogView
 
 struct NewGameDialogView: View {
@@ -21,6 +45,7 @@ struct NewGameDialogView: View {
 
     var onSelect: ((ActivityType, SourcePage, GameType?) -> Void)?
     var onTimerGameSelected: ((GameType) -> Void)?
+    var onMahjongSelected: ((MahjongEntry) -> Void)? = nil
     var sourcePage: SourcePage = .home
     /// 计分房间只展示当前平台可协同的项目；nil 表示沿用全量目录。
     var scoreGameTypesOverride: [GameType]? = nil
@@ -34,11 +59,20 @@ struct NewGameDialogView: View {
     @State private var scoreScrollPosition = ScrollPosition(edge: .top)
     @State private var timerScrollPosition = ScrollPosition(edge: .top)
 
-    /// 计分 Tab：全部计分项目（英文界面隐藏毽球）
+    /// 计分 Tab：全部计分项目
     private var scoreGameTypes: [GameType] { scoreGameTypesOverride ?? GameCatalog.selectableScoreboardGameTypes }
     /// 顶栏已展示最近项目时，宫格中不再重复出现。
-    private var gridScoreGameTypes: [GameType] {
-        scoreGameTypes.filter { !recentGameTypes.contains($0) }
+    private var gridScoreEntries: [NewGameGridEntry] {
+        let base = scoreGameTypes.filter { !recentGameTypes.contains($0) }
+        guard scoreGameTypesOverride == nil else {
+            return base.map(NewGameGridEntry.game)
+        }
+        return base.flatMap { gameType -> [NewGameGridEntry] in
+            if gameType == .mahjong {
+                return MahjongEntry.allCases.map(NewGameGridEntry.mahjong)
+            }
+            return [.game(gameType)]
+        }
     }
     private var timerGameTypes: [GameType] {
         showsTimerTab ? Self.allTimerGameTypes : []
@@ -51,6 +85,12 @@ struct NewGameDialogView: View {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return types }
         return types.filter { $0.displayName.localizedCaseInsensitiveContains(query) }
+    }
+
+    private func filteredEntries(_ entries: [NewGameGridEntry]) -> [NewGameGridEntry] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return entries }
+        return entries.filter { $0.matches(query: query) }
     }
 
     var body: some View {
@@ -73,7 +113,7 @@ struct NewGameDialogView: View {
                     switch selectedTab {
                     case .score:
                         gameGridScrollView(
-                            gameTypes: filtered(gridScoreGameTypes),
+                            entries: filteredEntries(gridScoreEntries),
                             recent: filtered(recentGameTypes),
                             columns: columns,
                             scrollPosition: $scoreScrollPosition
@@ -81,7 +121,7 @@ struct NewGameDialogView: View {
                         .id(NewGameDialogTab.score)
                     case .timer:
                         gameGridScrollView(
-                            gameTypes: filtered(timerGameTypes),
+                            entries: filtered(timerGameTypes).map(NewGameGridEntry.game),
                             columns: columns,
                             scrollPosition: $timerScrollPosition
                         )
@@ -109,7 +149,7 @@ struct NewGameDialogView: View {
     }
 
     private func gameGridScrollView(
-        gameTypes: [GameType],
+        entries: [NewGameGridEntry],
         recent: [GameType] = [],
         columns: [GridItem],
         scrollPosition: Binding<ScrollPosition>
@@ -118,26 +158,26 @@ struct NewGameDialogView: View {
             VStack(spacing: Theme.sm) {
                 ForEach(recent, id: \.self) { game in
                     Button { handleGameItemClick(gameType: game) } label: {
-                        HStack(spacing: 12) {
-                            AppCatalogIcon(gameType: game, size: 32)
+                        HStack(spacing: Theme.spacing) {
+                            AppCatalogIcon(gameType: game, size: SetupTokens.accessory)
                             Text(getGameName(type: game))
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(SetupTokens.disclosure)
                                 .foregroundStyle(Theme.textPrimary)
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.forward")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(SetupTokens.detailEmphasis)
                                 .foregroundStyle(Theme.textSecondary)
                         }
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 56)
-                        .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 14))
+                        .padding(.horizontal, SetupTokens.fieldInset)
+                        .frame(minHeight: SetupDialogHeaderMetrics.height)
+                        .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: SetupTokens.featureRadius))
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier(game == recentGameTypes.first ? "recent_project_bar" : "recent_project_" + game.rawValue)
                 }
                 LazyVGrid(columns: columns, spacing: GameTypeGridLayout.spacing) {
-                    ForEach(gameTypes, id: \.self) { gameType in
-                        gameItem(gameType: gameType)
+                    ForEach(entries, id: \.self) { entry in
+                        gridEntryItem(entry)
                     }
                 }
             }
@@ -147,18 +187,41 @@ struct NewGameDialogView: View {
         .scrollPosition(scrollPosition)
     }
 
-    private func gameItem(gameType: GameType) -> some View {
-        SportOptionView(
-            sport: gameType,
-            isSelected: false,
-            onClickOption: { handleGameItemClick(gameType: gameType) }
-        )
-        .accessibilityIdentifier("new_game_option_" + gameType.rawValue)
+    @ViewBuilder
+    private func gridEntryItem(_ entry: NewGameGridEntry) -> some View {
+        switch entry {
+        case .game(let gameType):
+            SportOptionView(
+                sport: gameType,
+                isSelected: false,
+                onClickOption: { handleGameItemClick(gameType: gameType) }
+            )
+            .accessibilityIdentifier(entry.accessibilityID)
+        case .mahjong(let mahjongEntry):
+            SportOptionView(
+                sport: .mahjong,
+                isSelected: false,
+                titleOverride: mahjongEntry.title,
+                onClickOption: { handleMahjongItemClick(mahjongEntry) }
+            )
+            .accessibilityIdentifier(entry.accessibilityID)
+        }
+    }
+
+    private func handleMahjongItemClick(_ entry: MahjongEntry) {
+        if let onMahjongSelected {
+            onMahjongSelected(entry)
+        } else {
+            onSelect?(.scoreboard, sourcePage, .mahjong)
+        }
+        dismiss()
     }
 
     private func handleGameItemClick(gameType: GameType) {
         if Set(GameCatalog.timerSelectableGameTypes).contains(gameType) {
             onTimerGameSelected?(gameType)
+        } else if gameType == .mahjong, let onMahjongSelected {
+            onMahjongSelected(.normal)
         } else {
             onSelect?(.scoreboard, sourcePage, gameType)
         }

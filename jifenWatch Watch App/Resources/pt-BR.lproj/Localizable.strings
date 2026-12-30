@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Games por set";
 
 "tennis_set_count_label" = "Sets";
+
+"eight_ball_ball_handicap_detail_back" = "No fim %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "No início %1$@ · %2$@ escolhe";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · %1$@ escolhe";
+
+"douniu_finish_action" = "Terminar cedo";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Quem vence fica";
+
+"douniu_player_count" = "Jogadores";
+
+"douniu_players_3" = "3 jogadores";
+
+"douniu_players_4" = "4 jogadores";
+
+"douniu_result_early" = "Encerrado antes do fim";
+
+"douniu_result_win" = "%@ venceu";
+
+"douniu_role_attack" = "Ataque";
+
+"douniu_role_bench" = "Banco";
+
+"douniu_role_defense" = "Defesa";
+
+"douniu_scoring_1_2" = "1/2 pts";
+
+"douniu_scoring_2_3" = "2/3 pts";
+
+"douniu_scoring_label" = "Pontuação";
+
+"douniu_target_capsule" = "Alvo %d";
+
+"douniu_target_label" = "Meta";
+
+"football_shooting_finish" = "Concluir treino";
+
+"football_shooting_made" = "Gol";
+
+"football_shooting_miss" = "Errou";
+
+"football_shooting_mode_free" = "Livre";
+
+"football_shooting_mode_free_kick" = "Falta direta";
+
+"football_shooting_mode_inside" = "Dentro da área";
+
+"football_shooting_mode_label" = "Modo de treinamento";
+
+"football_shooting_mode_outside" = "Fora da área";
+
+"football_shooting_mode_penalty" = "Pênalti";
+
+"football_shooting_summary_title" = "O treinamento terminou";
+
+"game_douniu" = "Duelo de basquete";
+
+"game_football_shooting_training" = "Treino de chutes";

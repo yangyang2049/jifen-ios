@@ -72,6 +72,8 @@ final class MatchEndBallSportsTests: XCTestCase {
         let viewModel = FootballViewModel()
         XCTAssertFalse(viewModel.hasMatchProgress)
         viewModel.addScore(isLeft: true, points: 1)
+        XCTAssertNotNil(viewModel.pendingEntry)
+        if let entry = viewModel.pendingEntry { viewModel.submit(entry, event: .init(kind: .goal)) }
         XCTAssertTrue(viewModel.hasMatchProgress)
     }
 

@@ -62,8 +62,10 @@ struct WatchNumberKeypad: View {
 
     @State private var draft: String
 
-    /// 参考宽度：46mm（208pt）全屏宽，其余表径按宽度比例缩放。
+    /// 参考尺寸：46mm（208pt 宽）下完整面板固有高度为 206pt，其余表径与不同顶栏高度按宽高较小比例等比缩放，
+    /// 确保底部确认条永不溢出屏幕。
     private static let referenceWidth: CGFloat = 208
+    private static let referenceHeight: CGFloat = 206
 
     init(
         minValue: Int,
@@ -105,26 +107,30 @@ struct WatchNumberKeypad: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            let scale = min(1.1, max(0.5, proxy.size.width / Self.referenceWidth))
+        ZStack(alignment: .bottom) {
+            // 遮罩不接管点按：鸿蒙手表同样只给关闭按钮，避免弹层刚出现就被
+            // 同一次抬手事件命中而立即关掉；覆盖安全区外且不重复叠加。
+            WatchTheme.fullScreenOverlayScrim
+                .ignoresSafeArea()
 
-            ZStack(alignment: .bottom) {
-                // 遮罩不接管点按：鸿蒙手表同样只给关闭按钮，避免弹层刚出现就被
-                // 同一次抬手事件命中而立即关掉。
-                WatchTheme.fullScreenOverlayScrim
-                    .ignoresSafeArea()
+            GeometryReader { proxy in
+                let widthScale = proxy.size.width / Self.referenceWidth
+                let heightScale = proxy.size.height / Self.referenceHeight
+                let scale = min(1.1, max(0.5, min(widthScale, heightScale)))
 
                 panel(scale: scale)
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottom)
             }
-            .frame(width: proxy.size.width, height: proxy.size.height)
+            // 面板贴住屏幕物理底边，确认条不被安全区垫高。
+            .ignoresSafeArea(.container, edges: .bottom)
         }
-        // 面板贴住屏幕物理底边，确认条不被安全区垫高。
-        .ignoresSafeArea(.container, edges: .bottom)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea()
     }
 
     private func panel(scale: CGFloat) -> some View {
         VStack(spacing: 0) {
-            VStack(spacing: 6 * scale) {
+            VStack(spacing: 5 * scale) {
                 HStack(spacing: 8 * scale) {
                     closeButton(scale: scale)
                     displayField(scale: scale)
@@ -137,8 +143,8 @@ struct WatchNumberKeypad: View {
                 digitButton(0, scale: scale)
             }
             .padding(.horizontal, 12 * scale)
-            .padding(.top, 8 * scale)
-            .padding(.bottom, 6 * scale)
+            .padding(.top, 7 * scale)
+            .padding(.bottom, 5 * scale)
 
             confirmBar(scale: scale)
         }
@@ -152,7 +158,7 @@ struct WatchNumberKeypad: View {
             Image(systemName: "xmark")
                 .font(.system(size: 14 * scale, weight: .semibold))
                 .foregroundStyle(WatchTheme.primaryText)
-                .frame(width: 34 * scale, height: 34 * scale)
+                .frame(width: 32 * scale, height: 32 * scale)
                 .background(Color.white.opacity(0.10))
                 .clipShape(Circle())
                 .contentShape(Circle())
@@ -163,7 +169,7 @@ struct WatchNumberKeypad: View {
 
     private func displayField(scale: CGFloat) -> some View {
         Text(draft.isEmpty ? rangeText : draft)
-            .font(.system(size: 24 * scale, weight: .bold, design: .rounded))
+            .font(.system(size: 23 * scale, weight: .bold, design: .rounded))
             .foregroundStyle(
                 isInvalid
                     ? WatchTheme.dangerRed
@@ -172,7 +178,7 @@ struct WatchNumberKeypad: View {
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 34 * scale)
+            .frame(height: 32 * scale)
             .accessibilityIdentifier("watch_keypad_display")
             .accessibilityValue(draft.isEmpty ? rangeText : draft)
     }
@@ -196,7 +202,7 @@ struct WatchNumberKeypad: View {
                 .font(.system(size: 17 * scale, weight: .medium, design: .rounded))
                 .foregroundStyle(WatchTheme.primaryText)
                 .frame(maxWidth: .infinity)
-                .frame(height: 28 * scale)
+                .frame(height: 26 * scale)
                 .background(Color.white.opacity(0.10))
                 .clipShape(RoundedRectangle(cornerRadius: 10 * scale, style: .continuous))
                 .contentShape(Rectangle())
@@ -213,7 +219,7 @@ struct WatchNumberKeypad: View {
             Image(systemName: "delete.left")
                 .font(.system(size: 15 * scale, weight: .medium))
                 .foregroundStyle(WatchTheme.primaryText)
-                .frame(width: 34 * scale, height: 34 * scale)
+                .frame(width: 32 * scale, height: 32 * scale)
                 .background(Color.white.opacity(0.10))
                 .clipShape(RoundedRectangle(cornerRadius: 10 * scale, style: .continuous))
                 .contentShape(Rectangle())
@@ -229,11 +235,13 @@ struct WatchNumberKeypad: View {
             onConfirm(value)
         } label: {
             // 绿色实底确认条必须显式白字（项目规范：自动对比度不得改成黑字）。
+            // 略微上移文字，避开表壳底部物理圆角区域。
             Text(NSLocalizedString("confirm", value: "确认", comment: ""))
                 .font(.system(size: 15 * scale, weight: .bold))
                 .foregroundStyle(.white)
+                .padding(.bottom, 4 * scale)
                 .frame(maxWidth: .infinity)
-                .frame(height: 40 * scale)
+                .frame(height: 38 * scale)
                 .background(WatchTheme.accent)
         }
         .buttonStyle(.plain)

@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Γκέιμ ανά σετ";
 
 "tennis_set_count_label" = "Σετ";
+
+"eight_ball_ball_handicap_detail_back" = "Στο τέλος %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "Στην αρχή %1$@ · Επιλέγει %2$@";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · Επιλέγει %1$@";
+
+"douniu_finish_action" = "Τερματισμός νωρίς";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Ο νικητής μένει";
+
+"douniu_player_count" = "Παίκτες";
+
+"douniu_players_3" = "3 παίκτες";
+
+"douniu_players_4" = "4 παίκτες";
+
+"douniu_result_early" = "Πρόωρη λήξη";
+
+"douniu_result_win" = "%@ Κερδίζει";
+
+"douniu_role_attack" = "Επίθεση";
+
+"douniu_role_bench" = "Πάγκος";
+
+"douniu_role_defense" = "Άμυνα";
+
+"douniu_scoring_1_2" = "1/2 πόντοι";
+
+"douniu_scoring_2_3" = "2/3 πόντοι";
+
+"douniu_scoring_label" = "Βαθμολογία";
+
+"douniu_target_capsule" = "Στόχος %d";
+
+"douniu_target_label" = "Στόχος";
+
+"football_shooting_finish" = "Τελειώστε την προπόνηση";
+
+"football_shooting_made" = "Γκολ";
+
+"football_shooting_miss" = "Άστοχο";
+
+"football_shooting_mode_free" = "Ελεύθερη";
+
+"football_shooting_mode_free_kick" = "Φάουλ";
+
+"football_shooting_mode_inside" = "Εντός περιοχής";
+
+"football_shooting_mode_label" = "Λειτουργία κατάρτισης";
+
+"football_shooting_mode_outside" = "Εκτός περιοχής";
+
+"football_shooting_mode_penalty" = "Πέναλτι";
+
+"football_shooting_summary_title" = "Η εκπαίδευση τελείωσε";
+
+"game_douniu" = "Μονομαχία μπάσκετ";
+
+"game_football_shooting_training" = "Εξάσκηση στα σουτ";

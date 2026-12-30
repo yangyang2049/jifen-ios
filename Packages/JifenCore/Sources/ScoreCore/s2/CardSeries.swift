@@ -26,6 +26,8 @@ public enum CardSeriesOutcome: String, Codable, Equatable, Sendable {
 }
 
 public struct CardRound: Codable, Equatable, Sendable {
+    public static let endReasonTripleALose = "triple_a_lose"
+
     public var from: Int
     public var to: Int
     public var left: Int
@@ -33,14 +35,16 @@ public struct CardRound: Codable, Equatable, Sendable {
     public var hands: Int
     public var outcome: CardSeriesOutcome
     public var winner: CardSeriesSide?
+    public var endReason: String?
 
     private enum CodingKeys: String, CodingKey {
-        case from, to, left, right, hands, outcome, winner
+        case from, to, left, right, hands, outcome, winner, endReason
     }
 
     public init(
         from: Int, to: Int, left: Int, right: Int, hands: Int,
-        outcome: CardSeriesOutcome, winner: CardSeriesSide? = nil
+        outcome: CardSeriesOutcome, winner: CardSeriesSide? = nil,
+        endReason: String? = nil
     ) {
         self.from = from
         self.to = to
@@ -49,6 +53,7 @@ public struct CardRound: Codable, Equatable, Sendable {
         self.hands = hands
         self.outcome = outcome
         self.winner = winner
+        self.endReason = endReason
     }
 
     public init(from decoder: Decoder) throws {
@@ -60,8 +65,19 @@ public struct CardRound: Codable, Equatable, Sendable {
             right: try container.decodeIfPresent(Int.self, forKey: .right) ?? 0,
             hands: try container.decodeIfPresent(Int.self, forKey: .hands) ?? 0,
             outcome: try container.decodeIfPresent(CardSeriesOutcome.self, forKey: .outcome) ?? .partial,
-            winner: try container.decodeIfPresent(CardSeriesSide.self, forKey: .winner)
+            winner: try container.decodeIfPresent(CardSeriesSide.self, forKey: .winner),
+            endReason: try container.decodeIfPresent(String.self, forKey: .endReason)
         )
+    }
+
+    public var isTripleALose: Bool {
+        endReason == Self.endReasonTripleALose
+    }
+
+    /// 三 A 不过判负时败方固定展示 A3；其余返回 nil，由调用方沿用级牌文案。
+    public func tripleALoseLabel(for side: CardSeriesSide) -> String? {
+        guard isTripleALose, let winner, winner.opposite == side else { return nil }
+        return "A3"
     }
 }
 
@@ -103,7 +119,8 @@ public enum CardSeriesRules {
         left: Int,
         right: Int,
         passed: CardSeriesSide?,
-        award: Bool
+        award: Bool,
+        endReason: String? = nil
     ) -> [CardRound] {
         var to = max(0, actionCount)
         if to > 0, lastActionIsGameEnd { to -= 1 }
@@ -112,7 +129,7 @@ public enum CardSeriesRules {
         let outcome: CardSeriesOutcome = passed != nil ? .pass : (winner != nil ? .agreed : .partial)
         let current = CardRound(
             from: from, to: to, left: left, right: right, hands: max(0, hands),
-            outcome: outcome, winner: winner
+            outcome: outcome, winner: winner, endReason: passed != nil ? endReason : nil
         )
         return completed + [current]
     }

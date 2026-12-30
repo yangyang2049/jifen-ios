@@ -195,6 +195,7 @@ public struct ThreeAction: Codable, Equatable, Sendable {
     public var losers: [String]?
     public var rotationBreaker: String?
     public var rotationRematch: Bool?
+    public var rotationRematchBreaker: String?
     public var roundNumber: Int?
     public var team1Score: Int
     public var team2Score: Int
@@ -215,6 +216,7 @@ public struct ThreeAction: Codable, Equatable, Sendable {
         losers: [String]? = nil,
         rotationBreaker: String? = nil,
         rotationRematch: Bool? = nil,
+        rotationRematchBreaker: String? = nil,
         roundNumber: Int? = nil,
         team1Score: Int,
         team2Score: Int,
@@ -234,6 +236,7 @@ public struct ThreeAction: Codable, Equatable, Sendable {
         self.losers = losers
         self.rotationBreaker = rotationBreaker
         self.rotationRematch = rotationRematch
+        self.rotationRematchBreaker = rotationRematchBreaker
         self.roundNumber = roundNumber
         self.team1Score = team1Score
         self.team2Score = team2Score
@@ -277,10 +280,11 @@ public struct RotationRack: Codable, Equatable, Sendable {
     public var winner: Int
     public var loser: Int
     public var scores: [Int]
-    /// 本局结束后原班再战，轮休席不变，由本局负方开球。
+    /// 原班续局保持轮休席，旧流水没有指定开球人时沿用负方开球。
     public var rematch: Bool
+    public var rematchBreaker: Int?
 
-    public init(number: Int, at: Int64, lineup: RotationLineup, winner: Int, loser: Int, scores: [Int], rematch: Bool = false) {
+    public init(number: Int, at: Int64, lineup: RotationLineup, winner: Int, loser: Int, scores: [Int], rematch: Bool = false, rematchBreaker: Int? = nil) {
         self.number = number
         self.at = at
         self.lineup = lineup
@@ -288,6 +292,7 @@ public struct RotationRack: Codable, Equatable, Sendable {
         self.loser = loser
         self.scores = scores
         self.rematch = rematch
+        self.rematchBreaker = rematch && (rematchBreaker == winner || rematchBreaker == loser) ? rematchBreaker : nil
     }
 
     public init(from decoder: Decoder) throws {
@@ -299,12 +304,13 @@ public struct RotationRack: Codable, Equatable, Sendable {
             winner: try container.decode(Int.self, forKey: .winner),
             loser: try container.decode(Int.self, forKey: .loser),
             scores: try container.decode([Int].self, forKey: .scores),
-            rematch: try container.decodeIfPresent(Bool.self, forKey: .rematch) ?? false
+            rematch: try container.decodeIfPresent(Bool.self, forKey: .rematch) ?? false,
+            rematchBreaker: try container.decodeIfPresent(Int.self, forKey: .rematchBreaker)
         )
     }
 
     public func next(rules: BilliardsRotationRules) -> RotationLineup {
-        if rematch { return RotationLineup(bench: lineup.bench, breaker: loser) }
+        if rematch { return RotationLineup(bench: lineup.bench, breaker: rematchBreaker ?? loser) }
         let stay = rules.winnerStays ? winner : loser
         let bench = rules.winnerStays ? loser : winner
         let breaker = rules.entrantBreaks ? lineup.bench : stay
@@ -408,10 +414,12 @@ public struct RotationMatch: Codable, Equatable, Sendable {
         return next
     }
 
-    public func advance(keep: Bool = false) -> RotationMatch {
-        guard between, end == nil, !racks.isEmpty else { return self }
+    public func advance(keep: Bool = false, breaker: Int? = nil) -> RotationMatch {
+        guard between, end == nil, let last = racks.last else { return self }
+        if let breaker, !keep || (breaker != last.winner && breaker != last.loser) { return self }
         var next = self
-        if keep { next.racks[racks.count - 1].rematch = true }
+        next.racks[racks.count - 1].rematch = keep
+        next.racks[racks.count - 1].rematchBreaker = breaker
         next.between = false
         return next
     }
@@ -448,6 +456,7 @@ public struct RotationMatch: Codable, Equatable, Sendable {
                 losers: [ThreeSeats.teamType(for: rack.loser)],
                 rotationBreaker: ThreeSeats.teamType(for: rack.lineup.breaker),
                 rotationRematch: rack.rematch ? true : nil,
+                rotationRematchBreaker: rack.rematchBreaker.map { ThreeSeats.teamType(for: $0) },
                 roundNumber: rack.number,
                 team1Score: rack.scores[0],
                 team2Score: rack.scores[1],
@@ -510,7 +519,8 @@ public enum ThreePoolRotation {
                 winner: winner,
                 loser: loser,
                 scores: action.rackValues,
-                rematch: action.rotationRematch == true
+                rematch: action.rotationRematch == true,
+                rematchBreaker: ThreeSeats.seat(fromTeamType: action.rotationRematchBreaker)
             )
             racks.append(rack)
             table = nextLineupAfterRack(rack, rules: rules)

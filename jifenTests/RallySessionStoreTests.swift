@@ -47,6 +47,140 @@ final class RallySessionStoreTests: XCTestCase {
         XCTAssertEqual(store.state.doubles?.receiverSlotIndex, 1)
     }
 
+    func testPingPongSwappedCourtKeepsReceiverIdentityAndServerOnTheDisplay() throws {
+        let doubles = try XCTUnwrap(RallySessionStore.doublesState(
+            for: .pingpongDoubles, participants: participants.reversed(), openingServer: .right
+        ))
+        let court = RallyDoublesCourt(
+            doubles: doubles, layout: .init(sidesSwapped: true), servingSide: .right, collaborative: false
+        )
+        let players = court.displayPlayers(gameType: .pingpongDoubles, editing: false)
+        XCTAssertEqual(players.map(\.id), ["left_top", "right_top", "left_bottom", "right_bottom"])
+        XCTAssertEqual(players.map(\.name), ["Blue A", "Red B", "Blue B", "Red A"])
+        XCTAssertEqual(players.map(\.order), [1, 2, 3, 0])
+        XCTAssertEqual(players.filter { $0.isServer == true }.map(\.name), ["Blue A"])
+        let receiver = try XCTUnwrap(players.first { $0.order == doubles.receiverSlotIndex })
+        XCTAssertEqual(receiver.id, "right_bottom")
+        XCTAssertEqual(court.slots(on: .right, editing: true).bottomPlayerIndex, doubles.receiverSlotIndex)
+    }
+
+    func testBadmintonServeRotationChangesTheCourtButNotTheEditingRoster() throws {
+        let state = RallyMatchEngine.initial(
+            leftName: "Red", rightName: "Blue", rules: .badminton(),
+            doubles: .badminton(playerNames: ["A", "B", "C", "D"])
+        )
+        let scored = RallyMatchReducer().reduce(state: state, intent: .pointWon(.left), at: 1)
+        let court = RallyDoublesCourt(
+            doubles: try XCTUnwrap(scored.state.doubles), layout: .default,
+            servingSide: scored.state.servingSide, collaborative: false
+        )
+        XCTAssertEqual(court.slots(on: .left).topPlayerIndex, 2)
+        XCTAssertEqual(court.slots(on: .left, editing: true).topPlayerIndex, 0)
+        XCTAssertTrue(court.serverIsTop)
+        let live = court.displayPlayers(gameType: .badmintonDoubles, editing: false)
+        XCTAssertEqual(live.map(\.name), ["C", "B", "A", "D"])
+        XCTAssertEqual(live.map(\.order), [0, 1, 2, 3])
+        XCTAssertEqual(live.filter { $0.isServer == true }.map(\.name), ["C"])
+    }
+
+    func testPickleballRoomAndLocalCourtUseDifferentRightRowMirroring() {
+        let doubles = RallyDoublesState.pickleball(playerNames: ["A", "B", "C", "D"])
+        for swapped in [false, true] {
+            for collaborative in [false, true] {
+                let court = RallyDoublesCourt(
+                    doubles: doubles, layout: .init(sidesSwapped: swapped),
+                    servingSide: .left, collaborative: collaborative
+                )
+                let top = swapped ? 0 : 1
+                let expected = collaborative ? top : top + 2
+                XCTAssertEqual(court.slots(on: .right).topPlayerIndex, expected)
+                XCTAssertEqual(court.slots(on: .right, editing: true).topPlayerIndex, expected)
+                let projected = court.displayPlayers(gameType: .pickleballDoubles, editing: false)
+                XCTAssertEqual(projected[1].name, doubles.playerName(at: expected))
+                XCTAssertEqual(projected.filter { $0.isServer == true }.map(\.name), ["C"])
+            }
+        }
+    }
+
+    func testFoosballFirstGameChoiceAndUndo() throws {
+        for game in [ScoreCore.GameType.foosball, .foosballDoubles] {
+            var singleRules = RallyRuleSet.foosball(maxSets: 1)
+            singleRules.pointsToWinSet = 1
+            let single = RallySessionStore(leftName: "A", rightName: "B", gameType: game, rules: singleRules)
+            single.send(.pointWon(.left))
+            XCTAssertTrue(single.state.finished)
+            XCTAssertNotEqual(single.state.foosballEnds, .pending)
+            for alternate in [true, false] {
+                var rules = RallyRuleSet.foosball(maxSets: 3)
+                rules.pointsToWinSet = 1
+                let store = RallySessionStore(leftName: "A", rightName: "B", gameType: game, rules: rules)
+                store.send(.pointWon(.left))
+                XCTAssertEqual(store.state.foosballEnds, .pending)
+                store.send(.chooseFoosballEnds(alternate: alternate))
+                XCTAssertEqual(store.state.sidesSwapped, alternate)
+                let saved = try JSONEncoder().encode(store.state)
+                let restored = try JSONDecoder().decode(RallyMatchState.self, from: saved)
+                XCTAssertEqual(restored.foosballEnds, alternate ? .alternate : .stay)
+                XCTAssertEqual(restored.sidesSwapped, alternate)
+                XCTAssertEqual(store.state.servingSide, .right)
+                store.send(.pointWon(.right))
+                XCTAssertFalse(store.state.sidesSwapped)
+                store.send(.pointWon(.left))
+                XCTAssertTrue(store.state.finished)
+                XCTAssertFalse(store.state.sidesSwapped)
+                store.undo()
+                store.undo()
+                XCTAssertEqual(store.state.sidesSwapped, alternate)
+                store.undo()
+                XCTAssertEqual(store.state.foosballEnds, .firstGame)
+                XCTAssertFalse(store.state.sidesSwapped)
+                XCTAssertEqual(store.state.leftSets, 0)
+            }
+        }
+    }
+
+    func testFoosballLiveRenameDoesNotGetOverwrittenWhenEditingEnds() throws {
+        let state = RallyMatchEngine.initial(
+            leftName: "A/C", rightName: "B/D", rules: .foosball(),
+            doubles: .foosball(playerNames: ["A", "B", "C", "D"])
+        )
+        let draft = RallyNameDraft(state: state, gameType: .foosballDoubles)
+        let changed = RallyMatchReducer().reduce(
+            state: state, intent: .setDoublesPlayerName(slot: 3, name: " New "), at: 1
+        ).state
+        XCTAssertEqual(changed.rightName, "B/New")
+        XCTAssertEqual(changed.leftName, "A/C")
+        XCTAssertNil(draft.commitIntent(state: changed, gameType: .foosballDoubles))
+        XCTAssertEqual(RallyNameDraft(state: changed, gameType: .foosballDoubles).players, ["A", "B", "C", "New"])
+    }
+
+    func testBeachRosterRestoresLegacyPairNamesAndRequiresOnePlayerPerSide() {
+        let state = RallyMatchEngine.initial(leftName: "A / C", rightName: "B", rules: .beachVolleyball())
+        var draft = RallyNameDraft(state: state, gameType: .beachVolleyball)
+        XCTAssertEqual(draft.players, ["A", "C", "B", ""])
+        draft.players[2] = " "
+        XCTAssertNil(draft.commitIntent(state: state, gameType: .beachVolleyball))
+        draft.players[3] = " D "
+        XCTAssertEqual(draft.commitIntent(state: state, gameType: .beachVolleyball),
+                       .setBeachVolleyballPlayers(["A", "C", "", "D"]))
+        var restored = state
+        restored.competitionPlayerNames = ["A", "C", "", "D"]
+        let saved = RallyNameDraft(state: restored, gameType: .beachVolleyball)
+        XCTAssertEqual(saved.players, ["A", "C", "", "D"])
+        XCTAssertNil(saved.commitIntent(state: restored, gameType: .beachVolleyball))
+    }
+
+    func testSinglesCommitSkipsEmptyOrUnchangedNamesAndTrimsValidInput() {
+        let state = RallyMatchEngine.initial(leftName: "A", rightName: "B", rules: .pingPong())
+        var draft = RallyNameDraft(state: state, gameType: .pingpong)
+        draft.left = " A  "
+        XCTAssertNil(draft.commitIntent(state: state, gameType: .pingpong))
+        draft.left = "\n"
+        XCTAssertNil(draft.commitIntent(state: state, gameType: .pingpong))
+        draft.left = " C "
+        XCTAssertEqual(draft.commitIntent(state: state, gameType: .pingpong), .setNames(left: "C", right: "B"))
+    }
+
     func testSinglesDoesNotCreateDoublesState() {
         let store = RallySessionStore(
             leftName: "Red",
@@ -111,6 +245,31 @@ final class RallySessionStoreTests: XCTestCase {
     }
 
 
+
+    func testVolleyballTimeoutRestoresBeforeFirstPointAndSurvivesRallyUndo() async throws {
+        let store = RallySessionStore(leftName: "A", rightName: "B", gameType: .volleyball, rules: .volleyball())
+        store.changeTimeout(.start, team: .team0, at: 1_000)
+        XCTAssertTrue(store.hasMatchProgress)
+        store.send(.pointWon(.left))
+        XCTAssertEqual(store.state.leftPoints, 0)
+        let flushed = expectation(description: "timeout-only draft saved")
+        store.flush { flushed.fulfill() }
+        await fulfillment(of: [flushed], timeout: 5)
+        let resumed = try XCTUnwrap(RallySessionStore(restoring: store.sessionId))
+        XCTAssertEqual(resumed.volleyballRest?.subjectName, "A")
+        XCTAssertTrue(CourtBreakRestoration.restore(try XCTUnwrap(resumed.volleyballRest)).inputFrozen)
+        resumed.changeTimeout(.resume, team: .team0, at: 35_000)
+        resumed.send(.pointWon(.left))
+        resumed.changeTimeout(.deduct, team: .team0, at: 36_000)
+        resumed.undo()
+        XCTAssertEqual(resumed.state.leftPoints, 0)
+        XCTAssertEqual(resumed.volleyballTimeouts.remaining(.team0, in: 1), 0)
+        resumed.send(.exchangeSides)
+        XCTAssertEqual(resumed.teamID(onScreen: .right), .team0)
+        resumed.changeTimeout(.restore, team: .team0)
+        XCTAssertEqual(resumed.volleyballTimeouts.remaining(.team0, in: 1), 1)
+        XCTAssertTrue(resumed.makeFreshMatchStore().volleyballTimeouts.events.isEmpty)
+    }
 
     func testRallyRapidOperationsPersistUndoBundleAcrossRestore() async throws {
         let store = RallySessionStore(
@@ -197,6 +356,84 @@ final class RallySessionStoreTests: XCTestCase {
             as: ScoreSessionResumeBundle<TennisMatchState, TennisMatchEvent, TennisMatchIntent>.self
         )
         XCTAssertEqual(bundle?.currentSession.participants.map(\.name), ["红A", "蓝A", "红B", "蓝B"])
+    }
+
+    func testCourtBreakRestorationIgnoresRepeatedCountdownAndClearsStoppedBreak() throws {
+        let saved = OfficialBreakState(
+            sport: .tennis, kind: .changeover, durationSeconds: 90, nowMilliseconds: 1_000
+        )
+        var local = CourtBreakRestoration.restore(saved, nowMilliseconds: 6_500)
+        XCTAssertEqual(local.state?.remainingSeconds, 85)
+        XCTAssertTrue(local.inputFrozen)
+        XCTAssertNil(CourtBreakRestoration.replacement(for: local.state, from: saved, nowMilliseconds: 9_000))
+
+        var stopped = saved
+        stopped.isRunning = false
+        let cleared = try XCTUnwrap(CourtBreakRestoration.replacement(for: local.state, from: stopped))
+        XCTAssertNil(cleared.state)
+        XCTAssertFalse(cleared.inputFrozen)
+        XCTAssertTrue(local.undo())
+        XCTAssertNil(local.state)
+    }
+
+    func testCourtBreakRestorationReplacesExpiredCountdownWithMedicalCountUp() throws {
+        let saved = OfficialBreakState(
+            sport: .badminton, kind: .gameBreak, durationSeconds: 10, nowMilliseconds: 1_000
+        )
+        let expired = CourtBreakRestoration.restore(saved, nowMilliseconds: 11_000)
+        XCTAssertFalse(expired.inputFrozen)
+        let medical = OfficialBreakState(
+            sport: .badminton, kind: .medical, durationSeconds: 0, source: .administrative,
+            nowMilliseconds: 12_000, countUp: true
+        )
+        let resumed = try XCTUnwrap(CourtBreakRestoration.replacement(
+            for: expired.state, from: medical, nowMilliseconds: 25_100
+        ))
+        XCTAssertEqual(resumed.state?.elapsedSeconds, 13)
+        XCTAssertTrue(resumed.inputFrozen)
+    }
+
+    func testCourtLinkedMatchReplacementOnlyAdvancesGeneration() throws {
+        let store = RallySessionStore(
+            leftName: "A", rightName: "B", gameType: .foosball, rules: .foosball(maxSets: 3)
+        )
+        let state = store.state
+        XCTAssertNil(store.replacementForLinkedMatch(generation: 2, state: state))
+        XCTAssertNotNil(store.replacementForLinkedMatch(generation: 2, state: state, startsNewMatch: true))
+        XCTAssertTrue(store.applyLinkedProjection(state, detailedActions: [], revision: 7, matchGeneration: 2))
+        XCTAssertNil(store.replacementForLinkedMatch(generation: 1, state: state, startsNewMatch: true))
+        XCTAssertNil(store.replacementForLinkedMatch(generation: 2, state: state))
+        let next = try XCTUnwrap(store.replacementForLinkedMatch(generation: 3, state: state))
+        XCTAssertNotEqual(next.sessionId, store.sessionId)
+        XCTAssertTrue(next.isManagedByLink)
+        XCTAssertEqual(next.state, state)
+    }
+
+    func testCourtProjectionInstallsBeforeRefreshAndCommitsIdenticalStateRevisions() {
+        var store = TennisSessionStore(
+            gameType: .tennis,
+            state: TennisMatchState(leftName: "A", rightName: "B", rules: .init(maxSets: 3))
+        )
+        let state = store.state
+        let sessionID = UUID()
+        var callbacks: [String] = []
+        func receive(_ revision: UInt64) -> Bool {
+            let update = PhoneWatchLinkService.LinkedSnapshotUpdate(
+                sessionId: sessionID, revision: revision, matchGeneration: 2,
+                snapshot: .tennis(state), detailedActions: []
+            )
+            return store.applyCourtUpdate(update, state: state, startsNewMatch: true, installFreshStore: { fresh in
+                callbacks.append("install")
+                store = fresh
+            }) {
+                XCTAssertEqual(store.linkedMatchGeneration, 2)
+                callbacks.append("refresh")
+            }
+        }
+        XCTAssertTrue(receive(1))
+        XCTAssertTrue(receive(3))
+        XCTAssertFalse(receive(2))
+        XCTAssertEqual(callbacks, ["install", "refresh"])
     }
 
     func testFreshMatchStoresUseNewSessionIDsAndPreserveConfiguration() {
@@ -545,7 +782,11 @@ final class RallySessionStoreTests: XCTestCase {
         await fulfillment(of: [ready], timeout: 3)
         XCTAssertTrue(store.basketballClockStarted)
         let undone = expectation(description: "score undone")
-        store.undo { success in XCTAssertTrue(success); undone.fulfill() }
+        store.undo { success in
+            XCTAssertTrue(success)
+            // undo 回调只表示内存状态已恢复，等待异步写入后再清理临时目录。
+            store.flush { undone.fulfill() }
+        }
         await fulfillment(of: [undone], timeout: 3)
         XCTAssertEqual(store.state.leftScore, 0)
         XCTAssertEqual(store.state.ruleSet, .custom)
@@ -571,7 +812,11 @@ final class RallySessionStoreTests: XCTestCase {
         store.flush { saved.fulfill() }
         await fulfillment(of: [saved], timeout: 3)
         let undone = expectation(description: "clock action undone")
-        store.undo { success in XCTAssertTrue(success); undone.fulfill() }
+        store.undo { success in
+            XCTAssertTrue(success)
+            // undo 回调只表示内存状态已恢复，等待异步写入后再清理临时目录。
+            store.flush { undone.fulfill() }
+        }
         await fulfillment(of: [undone], timeout: 3)
         XCTAssertEqual(store.state.ruleSet, .custom)
         XCTAssertEqual(store.state.periodDurationSeconds, 1200)
@@ -695,7 +940,7 @@ final class RallySessionStoreTests: XCTestCase {
         let undone = expectation(description: "basketball clock reset undone")
         restored.undo { success in
             XCTAssertTrue(success)
-            undone.fulfill()
+            restored.flush { undone.fulfill() }
         }
         await fulfillment(of: [undone], timeout: 2)
         XCTAssertTrue(restored.basketballClockStarted)
@@ -872,6 +1117,10 @@ final class RallySessionStoreTests: XCTestCase {
         let record = ScoreboardRecordManager.shared.getRecordById(store.sessionId.uuidString)
         XCTAssertEqual(record?.winner, "right")
         XCTAssertEqual(record?.detailedActions?.suffix(2).map(\.operationCode), ["forfeit", "finish"])
+        XCTAssertEqual(record?.team1SetScore, 0)
+        XCTAssertEqual(record?.team2SetScore, 3)
+        XCTAssertEqual(record?.detailedActions?.last?.setScores, [0, 3])
+        XCTAssertTrue(record?.setResults?.isEmpty ?? true)
 
         let undone = expectation(description: "forfeit undone")
         store.undo { success in
@@ -881,9 +1130,46 @@ final class RallySessionStoreTests: XCTestCase {
         await fulfillment(of: [undone], timeout: 2)
         XCTAssertFalse(store.state.finished)
         XCTAssertNil(store.state.pingPongForfeitSide)
+        XCTAssertEqual(store.state.rightSets, 0)
+        XCTAssertEqual(store.state.leftSets, 0)
         XCTAssertEqual(store.state.pingPongAdministrativeStatus(for: .left).redCardCount, 2)
         XCTAssertEqual(store.state.rightPoints, 3)
         XCTAssertEqual(store.actionTimeline.suffix(3).map(\.operationCode), ["red_card", "point", "point"])
+    }
+
+    func testBadmintonDoublesDisqualificationPersistsAwardAndUndoRestoresSwappedCourt() async throws {
+        let doubles = RallySessionStore.doublesState(for: .badmintonDoubles, participants: nil, openingServer: .left)
+        var state = RallyMatchEngine.initial(leftName: "A", rightName: "B", rules: .badminton(), doubles: doubles)
+        state.leftSets = 1
+        state.leftPoints = 8
+        state.rightPoints = 5
+        state.sidesSwapped = true
+        let store = RallySessionStore(gameType: .badmintonDoubles, state: state)
+        defer {
+            _ = ScoreboardRecordManager.shared.deleteRecord(store.sessionId.uuidString)
+            Task { try? await ResumeSessionRepository().remove(sessionId: store.sessionId) }
+        }
+        let applied = expectation(description: "disqualify")
+        store.send(.badmintonMisconduct(side: .left, kind: .disqualify)) { _ in applied.fulfill() }
+        await fulfillment(of: [applied], timeout: 3)
+        let flushed = expectation(description: "saved")
+        store.flush { flushed.fulfill() }
+        await fulfillment(of: [flushed], timeout: 3)
+        let record = try XCTUnwrap(ScoreboardRecordManager.shared.getRecordById(store.sessionId.uuidString))
+        XCTAssertEqual(record.team1SetScore, 1)
+        XCTAssertEqual(record.team2SetScore, 2)
+        XCTAssertEqual(record.team1FinalScore, 8)
+        XCTAssertEqual(record.team2FinalScore, 5)
+        XCTAssertEqual(record.winner, "right")
+        XCTAssertTrue(record.primaryScore.usesSetScore)
+        XCTAssertEqual(record.primaryScore.left, 1)
+        XCTAssertEqual(record.primaryScore.right, 2)
+        XCTAssertEqual(record.detailedActions?.last?.setScores, [1, 2])
+        XCTAssertEqual(record.detailedActions?.dropLast().last?.operationCode, "bd_disqualify")
+        let undone = expectation(description: "undo")
+        store.undo { ok in XCTAssertTrue(ok); undone.fulfill() }
+        await fulfillment(of: [undone], timeout: 3)
+        XCTAssertEqual(store.state, state)
     }
 
     func testTableTennisForfeitPresentationOverridesALeadingScore() {
@@ -896,6 +1182,9 @@ final class RallySessionStoreTests: XCTestCase {
         state.finished = true
 
         XCTAssertEqual(RallyFinishedScorePresentation.winnerSide(for: state), .right)
+        let score = RallyFinishedScorePresentation.scores(for: state)
+        XCTAssertEqual(score.left, 2)
+        XCTAssertEqual(score.right, 3)
     }
 
     func testLegacyPickleballResumeWithoutSportProfileUsesAndroid31SinglesRules() async throws {

@@ -9,6 +9,7 @@ struct MatchTitleFreeBadge: View {
 
     var body: some View {
         Text(NSLocalizedString("snooker_match_title_free_badge", value: "限免", comment: ""))
+            .textCase(pairBoardLabelCase)
             .font(.system(size: fontSize, weight: .bold))
             .foregroundStyle(.white)
             .lineLimit(1)
@@ -18,19 +19,6 @@ struct MatchTitleFreeBadge: View {
             .accessibilityLabel(Text(NSLocalizedString("snooker_match_title_free_badge_desc", value: "免费试用中", comment: "")))
             .accessibilityIdentifier("match_title_free_badge")
             .allowsHitTesting(false)
-    }
-}
-
-/// 设置页「比赛抬头」旁的会员小标签。
-struct SnookerTitleMembershipBadge: View {
-    var body: some View {
-        Text(NSLocalizedString("nshot_member", value: "会员", comment: ""))
-            .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(.white)
-            .lineLimit(1)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(Color(hex: "FF6B35"), in: Capsule())
     }
 }
 
@@ -58,8 +46,7 @@ enum SnookerTitleQuota {
 
     static func color(remaining: Int) -> Color {
         if remaining <= 0 { return Theme.textSecondary }
-        if remaining == 1 { return Color(hex: "FF9F0A") }
-        return Color(hex: "30D158")
+        return remaining == 1 ? SetupTokens.warning : Theme.accentForeground
     }
 }
 
@@ -95,6 +82,11 @@ private struct MatchTitleTrialGateModifier: ViewModifier {
                     cancelText: NSLocalizedString("nshot_continue_plain", value: "继续只记分", comment: ""),
                     confirmColor: Theme.accentColor,
                     confirmForeground: Theme.textOnPrimary,
+                    titleFont: .system(size: SetupDialogHeaderMetrics.titleFontSize, weight: .medium),
+                    titleBarHeight: SetupDialogHeaderMetrics.height,
+                    cancelFont: SetupDialogActionMetrics.cancelFont,
+                    confirmFont: SetupDialogActionMetrics.confirmFont,
+                    actionHeight: SetupDialogActionMetrics.height,
                     stacksActionsVertically: true,
                     primaryActionFirst: true,
                     onConfirm: {

@@ -101,6 +101,26 @@ final class ThreePoolTests: XCTestCase {
         }
     }
 
+    func testRotationRematchBreakerSurvivesUndoAndBothRestorePaths() throws {
+        let first = RotationMatch(id: "r", start: 0, names: ["A", "B", "C"]).win(seat: 0, now: 1)
+        XCTAssertEqual(first.advance(keep: true, breaker: 2), first)
+        XCTAssertEqual(first.advance(breaker: 0), first)
+        for seat in [0, 1] {
+            let next = first.advance(keep: true, breaker: seat)
+            XCTAssertEqual(next.lineup, RotationLineup(bench: 2, breaker: seat))
+            XCTAssertEqual(next.win(seat: 1, now: 2).undo(), next)
+            XCTAssertEqual(try JSONDecoder().decode(RotationMatch.self, from: JSONEncoder().encode(next)), next)
+            var actions = try JSONDecoder().decode([ThreeAction].self, from: JSONEncoder().encode(next.actions()))
+            func restore(_ entries: [ThreeAction]) -> RotationMatch? {
+                ThreePoolRotation.restore(id: "r", start: 0, names: next.names, endTime: nil, finished: false,
+                                          rules: first.rules, awaitingNextRack: false, actions: entries)
+            }
+            XCTAssertEqual(restore(actions), next)
+            actions[0].rotationRematchBreaker = ThreeSeats.teamType(for: 2)
+            XCTAssertEqual(restore(actions)?.lineup.breaker, 1)
+        }
+    }
+
     func testRotationRematchSurvivesSnapshotAndActionRestore() throws {
         let match = RotationMatch(id: "r", start: 0, names: ["A", "B", "C"])
         let kept = match.win(seat: 0, now: 1).advance(keep: true).win(seat: 1, now: 2).advance(keep: true)

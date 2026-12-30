@@ -427,3 +427,36 @@
 "linked_score_excluded_operations" = "%d offline scores excluded";
 "linked_score_reconnect_to_continue" = "Reconnect to your iPhone to continue scoring.";
 "linked_score_reset_unavailable" = "While linked scoring is active, finish the current match before starting a new one.";
+
+"eight_ball_ball_handicap_detail_front" = "First %1$@ · %2$@ picks";
+"eight_ball_ball_handicap_detail_back" = "Last %1$@";
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · %1$@ picks";
+
+"game_douniu" = "Douniu";
+"game_football_shooting_training" = "Shooting Training";
+"douniu_mode_wheel" = "Winner stays";
+"douniu_mode_duel" = "1V1";
+"douniu_players_3" = "3 players";
+"douniu_players_4" = "4 players";
+"douniu_player_count" = "Players";
+"douniu_target_label" = "Target";
+"douniu_target_capsule" = "Target %d";
+"douniu_scoring_1_2" = "1/2 pts";
+"douniu_scoring_2_3" = "2/3 pts";
+"douniu_scoring_label" = "Scoring";
+"douniu_role_attack" = "Attack";
+"douniu_role_defense" = "Defense";
+"douniu_role_bench" = "Bench";
+"douniu_finish_action" = "End early";
+"douniu_result_early" = "Ended early";
+"douniu_result_win" = "%@ wins";
+"football_shooting_mode_penalty" = "Penalty";
+"football_shooting_mode_free_kick" = "Free kick";
+"football_shooting_mode_inside" = "Inside box";
+"football_shooting_mode_outside" = "Outside box";
+"football_shooting_mode_free" = "Free";
+"football_shooting_miss" = "Missed";
+"football_shooting_made" = "Goal";
+"football_shooting_summary_title" = "Training ended";
+"football_shooting_mode_label" = "Training Mode";
+"football_shooting_finish" = "Finish Training";

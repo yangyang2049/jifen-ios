@@ -48,10 +48,10 @@ struct PracticeBoard: View {
                         Button { tap(0) } label: {
                             Image(systemName: "plus").font(.title3.bold()).frame(width: 36, height: 36)
                                 .background(.black.opacity(0.42), in: Circle())
-                        }.accessibilityLabel(Text("add_score")).padding(.bottom, 5)
+                        }.accessibilityLabel(Text("add_score")).padding(.bottom, Theme.Inset.compact)
                     }
                 } else if match.tennisFinished {
-                    Text("game_over_title").font(.caption.bold()).padding(6).background(.black, in: Capsule())
+                    Text("game_over_title").font(.caption.bold()).padding(Theme.Inset.small).background(.black, in: Capsule())
                 } else if match.sets != nil {
                     CenterLineServeIndicator(isLeftServing: match.active == 0, triangleSize: 16)
                         .allowsHitTesting(false)
@@ -151,7 +151,7 @@ struct PracticeBoard: View {
                         }
                         Text(title(side)).font(.system(size: 16, weight: .semibold))
                     }
-                        .padding(.top, game == .uno || game == .archery || game == .boxing || game == .eightBall || game == .football || game == .football5v5 ? 19 : 0)
+                        .padding(.top, game == .uno || game == .archery || game == .boxing || game == .eightBall || game == .football || game == .football5v5 ? Theme.Inset.header : 0)
                     HStack(spacing: 6) {
                         if (tennis || game == .shuttlecock) && side == 1 { games(side) }
                         number(side, clock ? 42 : (match.scores.count > 2 ? 47 : 84))
@@ -161,7 +161,7 @@ struct PracticeBoard: View {
                     if game == .padel || game == .shuttlecock { Text(LocalizedStringKey(side == 0 ? "doubles_red_b" : "doubles_blue_b")) }
                     if clock { Text(game == .go ? " " : "+10″").font(.caption.bold()).opacity(0.8) }
                 }
-                .padding(.horizontal, match.scores.count > 2 ? 5 : 14)
+                .padding(.horizontal, match.scores.count > 2 ? Theme.Inset.compact : Theme.Inset.field)
                 .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
             }
             .disabled((clock || game == .archery) && side != match.active)
@@ -185,7 +185,7 @@ struct PracticeBoard: View {
                 Text(String(side == 0 ? state.leftSets : state.rightSets)).font(.system(size: 19, weight: .bold))
                     .frame(width: 26, height: 24).background(Color.black.opacity(0.16), in: RoundedRectangle(cornerRadius: 4))
             }
-        }.padding(.horizontal, game == .shuttlecock ? 9 : (tennis ? 3 : 0))
+        }.padding(.horizontal, game == .shuttlecock ? Theme.Inset.row : (tennis ? Theme.Inset.mini : 0))
     }
 
     @ViewBuilder private var header: some View {
@@ -208,12 +208,12 @@ struct PracticeBoard: View {
             case .uno: Text("\(Text("uno_target_score")) 500")
             default: EmptyView()
             }
-        }.font(.caption2.bold()).padding(4).background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 5))
+        }.font(.caption2.bold()).padding(Theme.xs).background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 5))
     }
 
     private func duel(_ side: Int) -> some View {
         VStack(spacing: 0) {
-            Text(title(side)).font(.headline).padding(.top, 26)
+            Text(title(side)).font(.headline).padding(.top, Theme.Inset.title)
             number(side, 76).frame(maxHeight: .infinity)
             HStack(spacing: 0) {
                 ForEach(1...2, id: \.self) { value in
@@ -267,7 +267,7 @@ struct PracticeBoard: View {
                 if side == 0 { points(side) }
                 number(side, 67).accessibilityIdentifier("onboarding_basketball_score_\(side)")
                 if side == 1 { points(side) }
-            }.padding(.horizontal, 4)
+            }.padding(.horizontal, Theme.xs)
             Text(format("basketball_fouls_count", 0))
             Text(format("basketball_timeout_remaining", game == .basketball ? 2 : 1))
         }.font(.caption2)
@@ -300,13 +300,13 @@ struct PracticeBoard: View {
                     controls.edit("dealer") { $0.score(.shengji, side: side, by: 0) }
                 } label: {
                     Text(LocalizedStringKey(match.dealer == nil ? "shengji_claim_dealer" : "shengji_take_dealer"))
-                        .font(.caption.bold()).padding(6).background(.white.opacity(0.2), in: Capsule())
+                        .font(.caption.bold()).padding(Theme.Inset.small).background(.white.opacity(0.2), in: Capsule())
                 }
             }
             if game == .guandan || match.dealer != nil {
                 ForEach(1...3, id: \.self) { point(side, $0) }
             }
-        }.padding(.horizontal, 4).frame(height: 52)
+        }.padding(.horizontal, Theme.xs).frame(height: 52)
     }
 
     private func events(_ side: Int) -> some View {
@@ -361,8 +361,8 @@ struct PracticeBoard: View {
                 Button("snooker_foul_switch_turn") {
                     controls.edit("switch_turn") { $0.active = 1 - $0.active; $0.breakPoints = 0 }
                 }
-            }.font(.subheadline.bold()).padding(.horizontal, 22).frame(height: 34)
-        }.padding(.horizontal, 6).background { Rectangle().fill(dark) }
+            }.font(.subheadline.bold()).padding(.horizontal, Theme.Inset.action).frame(height: 34)
+        }.padding(.horizontal, Theme.Inset.small).background { Rectangle().fill(dark) }
     }
 
     private var clockButtons: some View {
@@ -373,6 +373,6 @@ struct PracticeBoard: View {
             Button { controls.paused.toggle() } label: {
                 Image(systemName: controls.paused ? "play.fill" : "pause.fill").frame(width: 42, height: 42)
             }.accessibilityLabel(Text(LocalizedStringKey(controls.paused ? "resume" : "pause")))
-        }.padding(.vertical, 5)
+        }.padding(.vertical, Theme.Inset.compact)
     }
 }

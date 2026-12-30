@@ -287,9 +287,9 @@ struct EightBallScoreboardView: View {
                 Text(handicapIntro)
                     .font(.headline).foregroundStyle(.white)
                     .lineLimit(1).minimumScaleFactor(0.65)
-                    .padding(.horizontal, 20).padding(.vertical, 12)
+                    .padding(.horizontal, Theme.Inset.block).padding(.vertical, Theme.spacing)
                     .background(.black.opacity(0.68), in: Capsule())
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, Theme.lg)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 16)))
                     .allowsHitTesting(false)
                     .accessibilityIdentifier("eight_ball_handicap_intro")
@@ -298,7 +298,7 @@ struct EightBallScoreboardView: View {
                 VStack {
                     Spacer()
                     ToastView(message: overflowToastMessage)
-                        .padding(.bottom, 72)
+                        .padding(.bottom, Theme.Inset.controls)
                 }
                 .allowsHitTesting(false)
             }
@@ -420,7 +420,11 @@ struct EightBallScoreboardView: View {
                 )
             },
             topCenter: { preference, containerSize, _ in
-                AnyView(eightBallTargetPill(preference: preference, containerSize: containerSize))
+                AnyView(Group {
+                    if state.targetPoints > 1 {
+                        eightBallTargetPill(preference: preference, containerSize: containerSize)
+                    }
+                })
             },
             onEditModeChange: { scoreboardEditing = $0 },
             onTypographyChange: { preference in
@@ -478,15 +482,24 @@ struct EightBallScoreboardView: View {
             containerSize: containerSize,
             baseScale: 0.32
         )
-        return HStack(spacing: 8) {
-            Text(target).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 10)
-                .accessibilityValue(String(state.targetPoints))
-                .accessibilityIdentifier("eight_ball_target")
+        return HStack(spacing: Theme.xs) {
+            Text("eight_ball_target_short").textCase(pairBoardLabelCase)
+                .font(preference.font.swiftUIFont(size: Theme.usesPadLayout ? Theme.fontH4 : Theme.fontBody2, weight: .medium))
+                .foregroundStyle(.white.opacity(0.88))
+            Text(String(state.targetPoints))
+                .font(preference.font.swiftUIFont(size: max(Theme.fontH3, fontSize), weight: .bold))
+                .foregroundStyle(.white)
         }
-            .font(preference.font.swiftUIFont(size: fontSize, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(minWidth: 132, minHeight: max(34, fontSize * 1.6))
-            .background(Capsule().fill(Color.black.opacity(0.4)))
+        .lineLimit(1).minimumScaleFactor(0.6)
+        .padding(.horizontal, Theme.sm)
+        .frame(minWidth: Theme.usesPadLayout ? 100 : 76, minHeight: Theme.usesPadLayout ? 60 : 44)
+        .background(Color.black)
+        .overlay(alignment: .top) { Theme.primary.frame(height: Theme.xs) }
+        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: Theme.sm, bottomTrailingRadius: Theme.sm))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(target)
+        .accessibilityValue(String(state.targetPoints))
+        .accessibilityIdentifier("eight_ball_target")
     }
 
     private func twoSideSecondarySize(

@@ -31,7 +31,8 @@ extension NineBallChaseState {
             "chaseRuleFamily": config.ruleFamily.rawValue,
             "chaseRackFouls": rackFouls,
             "chasePenaltyRules": config.penaltyRules?.jsonString as Any,
-            "chaseShotBallCount": config.shotBallCount as Any
+            "chaseShotBallCount": config.shotBallCount as Any,
+            "chaseFolkRules": config.folkRules?.jsonString as Any
         ]
     }
 
@@ -58,7 +59,8 @@ extension NineBallChaseState {
             "nineBallBreakRule": config.breakRule.rawValue,
             "nineBallTotalRacks": config.totalRacks,
             "nineBallPenaltyRules": config.penaltyRules?.jsonString as Any,
-            "nineBallShotBallCount": config.shotBallCount as Any
+            "nineBallShotBallCount": config.shotBallCount as Any,
+            "nineBallFolkRules": config.folkRules?.jsonString as Any
         ]
     }
 }
@@ -850,6 +852,12 @@ extension ScoreboardRecord {
     }
 
     var competitionDisplayName: String {
+        if gameType == .snooker, scoreboardBool(mergedProjectConfiguration["isSingles"]) == false {
+            return gameType.displayName + " · " + NSLocalizedString("pair_title", comment: "")
+        }
+        if gameType == .eightBall, let name = PoolRabbitRecordSupport.displayName(extraData: extraData) {
+            return name
+        }
         if gameType == .eightBall, let name = PairDoublesRecordSupport.displayName(extraData: extraData) {
             return name
         }
@@ -881,6 +889,15 @@ extension ScoreboardRecord {
     }
 
     func displayScore(separator: String = " : ") -> String {
+        if let labels = CardRecordRankDisplay.summaryLabels(
+            gameType: gameType,
+            extraData: extraData,
+            status: status,
+            team1Score: team1FinalScore,
+            team2Score: team2FinalScore
+        ) {
+            return "\(labels.left)\(separator)\(labels.right)"
+        }
         if let hierarchy = hierarchyScoreLine(separator: separator) {
             return hierarchy
         }
@@ -998,6 +1015,12 @@ extension ScoreboardRecordSummary {
     }
 
     var competitionDisplayName: String {
+        if gameType == .snooker, scoreboardBool(mergedProjectConfiguration["isSingles"]) == false {
+            return gameType.displayName + " · " + NSLocalizedString("pair_title", comment: "")
+        }
+        if gameType == .eightBall, let name = PoolRabbitRecordSupport.displayName(extraData: extraData) {
+            return name
+        }
         if gameType == .eightBall, let name = PairDoublesRecordSupport.displayName(extraData: extraData) {
             return name
         }
@@ -1035,6 +1058,15 @@ extension ScoreboardRecordSummary {
     }
 
     func displayScore(separator: String = " : ") -> String {
+        if let labels = CardRecordRankDisplay.summaryLabels(
+            gameType: gameType,
+            extraData: extraData,
+            status: status,
+            team1Score: team1FinalScore,
+            team2Score: team2FinalScore
+        ) {
+            return "\(labels.left)\(separator)\(labels.right)"
+        }
         if let left = team1SetScore, let right = team2SetScore,
            let hierarchy = ScoreboardRecordScoreHierarchy.line(
                gameType: gameType,
@@ -1105,7 +1137,48 @@ enum ScoreboardRecordScoreHierarchy {
     }
 }
 
+struct SnookerDoublesRecordStats {
+    let names: [String]
+    let points: [Int]
+    let personalHighBreaks: [Int]?
+    let teamHighBreaks: [Int]?
+
+    init?(_ record: ScoreboardRecord) {
+        guard record.gameType == .snooker else { return nil }
+        let data = record.mergedProjectConfiguration
+        guard let names = data["snookerPlayers"]?.value as? [String], names.count == 4,
+              let points = data["snookerPoints"]?.value as? [Int], points.count == 4 else { return nil }
+        self.names = names
+        self.points = points
+        // Alternate shots build a joint break. Attributing it to one partner
+        // would be misleading, including in old records with four zeroes.
+        let personal = data["snookerHighestBreak"]?.value as? [Int]
+        personalHighBreaks = scoreboardBool(data["snookerByShot"]) != true && personal?.count == 4 ? personal : nil
+        if let team = data["snookerTeamHighBreaks"]?.value as? [Int], team.count == 2 {
+            teamHighBreaks = team
+        } else if let values = personalHighBreaks {
+            teamHighBreaks = [max(values[0], values[1]), max(values[2], values[3])]
+        } else {
+            teamHighBreaks = nil
+        }
+    }
+}
+
 enum ScoreboardRecordConfiguration {
+    /// Seat order is logical red then blue, irrespective of the physical screen side.
+    static func archeryRoster(_ data: [String: AnyCodable], format: CompetitionFormat?) -> [String]? {
+        let count = format == .team ? 3 : format == .mixedDoubles ? 2 : 0
+        guard count > 0 else { return nil }
+        let configured = (1...2).flatMap { side in
+            (1...count).compactMap { seat in scoreboardString(data["team\(side)Player\(seat)Name"]) }
+        }
+        if configured.count == count * 2 { return configured }
+        if let names = data["teamCourtPlayers"]?.value as? [String], names.count == count * 2 { return names }
+        guard let red = data["archeryTeam0Players"]?.value as? [String], red.count == count,
+              let blue = data["archeryTeam1Players"]?.value as? [String], blue.count == count else { return nil }
+        return red + blue
+    }
+
     enum Key {
         static let scoreCoreGameType = "scoreCoreGameType"
         static let isSingles = "isSingles"
@@ -1209,6 +1282,31 @@ enum ScoreboardRecordConfiguration {
         return result
     }
 
+    static func snooker(state: SnookerState) -> [String: Any] {
+        var projectConfiguration: [String: Any] = [
+            "maxSets": state.maxFrames,
+            "servingSide": state.firstBreaker.rawValue
+        ]
+        if state.initialReds != 15 {
+            projectConfiguration["snookerInitialReds"] = state.initialReds
+        }
+        if let pair = state.doubles {
+            projectConfiguration["isSingles"] = false
+            projectConfiguration["snookerByShot"] = pair.byShot
+            projectConfiguration["snookerWinnerBreaks"] = pair.winnerBreaks
+            projectConfiguration["snookerLeftSecond"] = pair.initialSeats[0] == 1
+            projectConfiguration["snookerRightSecond"] = pair.initialSeats[1] == 3
+            for (seat, name) in pair.names.enumerated() {
+                projectConfiguration["team\(seat / 2 + 1)Player\(seat % 2 + 1)Name"] = name
+            }
+            projectConfiguration["snookerPlayers"] = pair.names
+            projectConfiguration["snookerPoints"] = pair.personalPoints
+            projectConfiguration["snookerHighestBreak"] = pair.highestBreak
+            projectConfiguration["snookerTeamHighBreaks"] = pair.teamHighBreaks
+        }
+        return projectConfiguration
+    }
+
     static func setup(from record: ScoreboardRecord, identity: ParticipantIdentityStore? = nil) -> SportsSetupResult {
         let identity = identity ?? .shared
         let data = record.mergedProjectConfiguration
@@ -1230,6 +1328,15 @@ enum ScoreboardRecordConfiguration {
         }
         let tennisState = record.tennisSnapshotState
         setup.maxSets = scoreboardInt(data["maxSets"]) ?? tennisState?.rules.maxSets
+        if record.gameType == .snooker {
+            setup.snookerInitialReds = scoreboardInt(data["snookerInitialReds"])
+            if scoreboardBool(data[Key.isSingles]) == false {
+                setup.snookerByShot = scoreboardBool(data["snookerByShot"])
+                setup.snookerWinnerBreaks = scoreboardBool(data["snookerWinnerBreaks"])
+                setup.snookerLeftSecond = scoreboardBool(data["snookerLeftSecond"])
+                setup.snookerRightSecond = scoreboardBool(data["snookerRightSecond"])
+            }
+        }
         setup.pointsPerSet = scoreboardInt(data["pointsPerSet"] ?? data["targetScore"])
         setup.tieBreakPoints = scoreboardInt(data["tieBreakPoints"])
             ?? tennisState?.rules.tieBreakPoints
@@ -1276,6 +1383,19 @@ enum ScoreboardRecordConfiguration {
         if let raw = scoreboardString(data["competitionFormat"]) {
             setup.competitionFormat = CompetitionFormat(rawValue: raw)
         }
+        if record.gameType == .archery {
+            setup.servingSide = setup.servingSide ?? scoreboardString(data["archeryFirstSetStartingShooter"])
+                ?? scoreboardString(data["firstSetStartingShooter"])
+            if let roster = archeryRoster(data, format: setup.competitionFormat) {
+                let count = roster.count / 2
+                setup.team1Player1Name = roster[0]
+                setup.team1Player2Name = roster[1]
+                setup.team1Player3Name = count == 3 ? roster[2] : nil
+                setup.team2Player1Name = roster[count]
+                setup.team2Player2Name = roster[count + 1]
+                setup.team2Player3Name = count == 3 ? roster[5] : nil
+            }
+        }
         setup.softTennisMatchGames = scoreboardInt(data["softTennisMatchGames"])
         if let raw = scoreboardString(data["padelDeuceMode"] ?? data["tennisDeuceMode"]) {
             setup.padelDeuceMode = PadelDeuceMode(rawValue: raw)
@@ -1293,21 +1413,37 @@ enum ScoreboardRecordConfiguration {
             count: scoreboardInt(data["eightBallBallHandicapCount"]),
             pickerRaw: scoreboardString(data["eightBallBallHandicapPicker"])
         )
-        if record.gameType == .eightBall, let rules = PairDoublesRecordSupport.restoreMatch(record: record) {
+        if record.gameType == .eightBall, PoolRabbitRecordSupport.isRabbit(record: record) {
+            setup.billiardsMode = "rabbit"
+            setup.eightBallBallHandicap = nil
+            if let restored = PoolRabbitRecordSupport.restoreState(record: record) {
+                setup.rabbitConfig = restored.config
+                setup.rabbitPlayerNames = restored.names
+            } else if let extra = PoolRabbitRecordSupport.recordExtra(record: record) {
+                setup.rabbitConfig = extra.config
+            }
+        } else if record.gameType == .eightBall, let rules = PairDoublesRecordSupport.restoreMatch(record: record) {
             let match = rules.match
             let pairRules = match.rules
-            setup.billiardsMode = "doubles"
+            setup.billiardsMode = pairRules.singles ? "race" : "doubles"
             setup.poolDoubles = pairRules
             setup.maxSets = pairRules.target
-            setup.team1Player1Name = pairRules.names[0]
-            setup.team1Player2Name = pairRules.names[1]
-            setup.team2Player1Name = pairRules.names[2]
-            setup.team2Player2Name = pairRules.names[3]
-            setup.team1Name = "\(pairRules.names[0]) / \(pairRules.names[1])"
-            setup.team2Name = "\(pairRules.names[2]) / \(pairRules.names[3])"
+            if pairRules.singles {
+                let pairNames = PoolDoubles.raceShotNames(pairRules)
+                setup.team1Name = pairNames[0]
+                setup.team2Name = pairNames[1]
+                setup.eightBallBallHandicap = pairRules.ballHandicap
+            } else {
+                setup.team1Player1Name = pairRules.names[0]
+                setup.team1Player2Name = pairRules.names[1]
+                setup.team2Player1Name = pairRules.names[2]
+                setup.team2Player2Name = pairRules.names[3]
+                setup.team1Name = "\(pairRules.names[0]) / \(pairRules.names[1])"
+                setup.team2Name = "\(pairRules.names[2]) / \(pairRules.names[3])"
+                setup.eightBallBallHandicap = nil
+            }
             setup.eightBallHandicapRacks = pairRules.bonus
             setup.eightBallHandicapBeneficiary = pairRules.receiving == 0 ? "team1" : (pairRules.receiving == 1 ? "team2" : "none")
-            setup.eightBallBallHandicap = nil
         } else if record.gameType == .eightBall, let mode = ThreePoolRecordDecoder.mode(extraData: record.extraData) {
             setup.billiardsMode = mode.rawValue
             setup.eightBallBallHandicap = nil
@@ -1323,9 +1459,13 @@ enum ScoreboardRecordConfiguration {
             }
         }
         setup.multiScoreCustomAdjustEnabled = scoreboardBool(data["multiScoreCustomAdjustEnabled"])
+        if record.gameType == .multiScoreboard {
+            setup.multiScoreMode = MultiScoreMode(rawValue: scoreboardString(data["multiScoreMode"]) ?? "") ?? .continuous
+        }
         setup.guandanTripleA = scoreboardBool(data["guandanTripleAEnabled"]) ?? scoreboardBool(data["guandanTripleA"])
         setup.guandanPassACondition = scoreboardString(data["guandanPassACondition"])
         setup.guandanTripleAFallbackRank = scoreboardString(data["guandanTripleAFallbackRank"])
+        setup.guandanTripleAFailAction = scoreboardString(data["guandanTripleAFailAction"])
         setup.playerNames = record.displayParticipants.map(\.name)
         setup.playerCount = setup.playerNames?.isEmpty == false ? setup.playerNames?.count : scoreboardInt(data["playerCount"])
         setup.nineBallBigGold = scoreboardInt(data["nineBallBigGold"])
@@ -1347,6 +1487,9 @@ enum ScoreboardRecordConfiguration {
         setup.nineBallTotalRacks = scoreboardInt(data["nineBallTotalRacks"])
         setup.nineBallPenaltyRules = NineBallPenaltyRules.decode(jsonString: scoreboardString(data["nineBallPenaltyRules"]))
         setup.nineBallShotBallCount = scoreboardInt(data["nineBallShotBallCount"])
+        setup.nineBallFolkRules = NineBallFolkRules.decode(
+            jsonString: scoreboardString(data["nineBallFolkRules"] ?? data["chaseFolkRules"])
+        )
         if record.gameType == .nineBall {
             let version = record.nineBallRuleVersion
             setup.nineBallRuleVersion = version == 1 && setup.nineBallRuleFamily == NineBallRuleFamily.tournament.rawValue
@@ -1476,7 +1619,7 @@ private func scoreboardAppGameType(for type: ScoreCore.GameType) -> GameType? {
 }
 
 private func scoreboardRecordParticipants(gameType: GameType, from extraData: [String: AnyCodable]?) -> [ScoreboardRecordParticipant] {
-    guard gameType == .multiScoreboard || gameType == .uno || gameType == .doudizhu
+    guard gameType == .mahjong || gameType == .multiScoreboard || gameType == .uno || gameType == .doudizhu
         || gameType == .nineBall || gameType == .eightBall || gameType == .douniu else {
         return []
     }

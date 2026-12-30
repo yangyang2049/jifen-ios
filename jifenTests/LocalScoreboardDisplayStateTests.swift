@@ -255,6 +255,19 @@ final class LocalScoreboardDisplayStateTests: XCTestCase {
         XCTAssertNotNil(tennisLocalSyncDetail(state: state, side: .left))
     }
 
+    func testVolleyballFitsWideScoresWithoutCrossingBadgeOrServeIndicator() {
+        for halfWidth: CGFloat in [160, 180, 240, 320, 440, 640] {
+            for triangle: CGFloat in [36, 44, 64] {
+                let area = ScoreboardServeGeometry.volleyballScoreArea(halfWidth: halfWidth, triangleSize: triangle)
+                let outer = (halfWidth - area.panelInset - area.scoreWidth) / 2
+                XCTAssertGreaterThanOrEqual(outer, 6)
+                XCTAssertEqual(outer + area.panelInset, 74)
+                XCTAssertGreaterThanOrEqual(area.scoreWidth, 80)
+                if halfWidth >= 296 { XCTAssertEqual(area.panelInset, 0) }
+            }
+        }
+    }
+
     func testBadgeCenterUsesCompactAndLargeViewportSpacing() {
         XCTAssertEqual(
             ScoreboardServeGeometry.keyPointBadgeCenterY(
@@ -1247,7 +1260,7 @@ final class LocalScoreboardDisplayStateTests: XCTestCase {
         XCTAssertEqual(surface.modeTitle, "")
     }
 
-    func testPoolDoublesDisplayProjectionReadsLongNamesAndBallGroups() {
+    func testPoolDoublesDisplayProjectionReadsLongNamesAndBallGroups() throws {
         let longNames = [
             "超长选手名字甲队一号测试",
             "超长选手名字甲队二号测试",
@@ -1296,6 +1309,15 @@ final class LocalScoreboardDisplayStateTests: XCTestCase {
         XCTAssertEqual(projection?.potted, [1, 2, 3, 9])
         XCTAssertEqual(projection?.shooter, 1)
         XCTAssertEqual(projection?.waiting, 2)
+        XCTAssertEqual(projection?.rackProgress, "6/9")
+        var received = try XCTUnwrap(DisplayStateWireCodec.decode(XCTUnwrap(DisplayStateWireCodec.encode(state))))
+        XCTAssertEqual(PoolDoublesDisplayProjection.read(from: received), projection)
+        received.sportState?["pairWaiting"] = .integer(0)
+        XCTAssertEqual(PoolDoublesDisplayProjection.read(from: received)?.waiting, -1)
+        received.sportState?["pairEnd"] = .integer(2_000)
+        XCTAssertEqual(PoolDoublesDisplayProjection.read(from: received)?.shooter, -1)
+        received.sportState?["pairNames"] = .strings(["A", "B"])
+        XCTAssertEqual(ScoreboardExternalTemplate.resolve(state: received), .twoSide)
     }
 
     func testDouniuProjectionModelReflectsWheelSeatsAndRematchReset() {

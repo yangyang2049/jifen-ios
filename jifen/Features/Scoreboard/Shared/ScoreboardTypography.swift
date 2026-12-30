@@ -297,8 +297,7 @@ struct ScoreboardAppearanceSnapshot: Equatable {
             styleProfileV2: profile,
             font: font,
             keepScreenOn: preferences.keepScoreboardScreenOn,
-            // Immersive scoreboards remain a HarmonyOS-only capability.
-            immersiveMode: false,
+            immersiveMode: preferences.scoreboardImmersiveEnabled,
             touchGuard: preferences.scoreboardTouchGuardEnabled,
             doubleTapSubtract: preferences.scoreboardDoubleTapSubtractEnabled
         )

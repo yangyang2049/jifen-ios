@@ -150,6 +150,16 @@ class LineScoreViewModel: BaseScoreViewModel {
         editState.currentInput = ""
     }
 
+    /// An administrative event changes history and persistence without changing the score.
+    func recordAdministrativeSnapshot(code: String, annotation: String) {
+        guard !collaborativeMode, !gameFinished else { return }
+        pushUndoBoundary(state, restoresNames: false)
+        recordSnapshot(code: code, annotation: annotation)
+        persistenceRevision &+= 1
+    }
+
+    var undoRemovesSnapshot: Bool { false }
+
     override func undo() -> Bool {
         guard !collaborativeMode else { return false }
         guard controller?.undoEnabled ?? false,
@@ -165,12 +175,12 @@ class LineScoreViewModel: BaseScoreViewModel {
         // timeline. A finish-only transition is different: leaving its stale
         // terminal snapshot would produce duplicate match-finished sections
         // after resume and re-finish, so roll that boundary back exactly.
-        if wasFinished, !previous.finished,
+        if (wasFinished && !previous.finished) || undoRemovesSnapshot,
            let recordedActionCount = entry.recordedActionCount {
             controller?.restoreRecordedActions(to: recordedActionCount)
         }
         apply(previous)
-        recordSnapshot(code: "undo")
+        if !undoRemovesSnapshot || entry.recordedActionCount == nil { recordSnapshot(code: "undo") }
         persistenceRevision &+= 1
         return true
     }
@@ -179,6 +189,16 @@ class LineScoreViewModel: BaseScoreViewModel {
     func applyCollaborativeState(_ next: LineScoreState) {
         apply(next)
         persistenceRevision &+= 1
+    }
+
+    private func pushUndoBoundary(_ before: LineScoreState, restoresNames: Bool) {
+        stateHistory.append(.init(
+            state: before,
+            restoresNames: restoresNames,
+            recordedActionCount: controller?.recordedActionCount
+        ))
+        if stateHistory.count > 50 { stateHistory.removeFirst() }
+        controller?.pushHistory(left: before.leftScore, right: before.rightScore)
     }
 
     private func dispatch(_ intent: LineScoreIntent) {
@@ -196,13 +216,7 @@ class LineScoreViewModel: BaseScoreViewModel {
         default:
             restoresNames = false
         }
-        stateHistory.append(.init(
-            state: before,
-            restoresNames: restoresNames,
-            recordedActionCount: controller?.recordedActionCount
-        ))
-        if stateHistory.count > 50 { stateHistory.removeFirst() }
-        controller?.pushHistory(left: before.leftScore, right: before.rightScore)
+        pushUndoBoundary(before, restoresNames: restoresNames)
         apply(next)
         recordSnapshot(
             code: operationCode(for: intent),

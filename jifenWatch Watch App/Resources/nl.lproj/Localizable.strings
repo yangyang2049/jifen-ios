@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Spellen per set";
 
 "tennis_set_count_label" = "Sets";
+
+"eight_ball_ball_handicap_detail_back" = "Aan het eind %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "Aan het begin %1$@ · %2$@ kiest";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · %1$@ kiest";
+
+"douniu_finish_action" = "Eindig vroeg";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Winnaar blijft staan";
+
+"douniu_player_count" = "Spelers";
+
+"douniu_players_3" = "3 spelers";
+
+"douniu_players_4" = "4 spelers";
+
+"douniu_result_early" = "Voortijdig beëindigd";
+
+"douniu_result_win" = "%@ wint";
+
+"douniu_role_attack" = "Aanval";
+
+"douniu_role_bench" = "Bank";
+
+"douniu_role_defense" = "Verdediging";
+
+"douniu_scoring_1_2" = "1/2 pnt.";
+
+"douniu_scoring_2_3" = "2/3 pnt.";
+
+"douniu_scoring_label" = "Scoren";
+
+"douniu_target_capsule" = "Doel %d";
+
+"douniu_target_label" = "Doelscore";
+
+"football_shooting_finish" = "Training voltooien";
+
+"football_shooting_made" = "Doelpunt";
+
+"football_shooting_miss" = "Mis";
+
+"football_shooting_mode_free" = "Vrij";
+
+"football_shooting_mode_free_kick" = "Vrije trap";
+
+"football_shooting_mode_inside" = "Binnen de zestien";
+
+"football_shooting_mode_label" = "De trainingsmodus";
+
+"football_shooting_mode_outside" = "Buiten de zestien";
+
+"football_shooting_mode_penalty" = "Strafschop";
+
+"football_shooting_summary_title" = "De opleiding is beëindigd";
+
+"game_douniu" = "Basketbalduel";
+
+"game_football_shooting_training" = "Schiettraining";

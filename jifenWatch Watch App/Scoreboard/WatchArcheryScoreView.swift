@@ -347,8 +347,10 @@ struct WatchArcheryScoreView: View {
             onBackgroundTap: { showScorePanel = false }
         ) { _, _ in
             VStack(spacing: WatchLayout.archeryScorePanelVStackSpacing) {
-                Text(currentShooter ? leftName : rightName)
+                Text(store.state.activeArcher.flatMap { $0.isEmpty ? nil : $0 } ?? (currentShooter ? leftName : rightName))
                     .font(WatchTheme.overlayTitleMedium())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .foregroundColor(currentShooter ? WatchTheme.teamRed : WatchTheme.teamBlue)
                     .padding(.bottom, WatchLayout.archeryScoreTitleBottomPadding)
                 VStack(spacing: gridSpacing) {

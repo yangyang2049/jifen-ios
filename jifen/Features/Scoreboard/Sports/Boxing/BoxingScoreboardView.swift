@@ -22,6 +22,7 @@ struct BoxingScoreboardView: View {
     )
     @State private var scoreboardSize: CGSize = .zero
     @State private var showRoundDialog: Bool = false
+    @State private var deciding = false
     @State private var showGameOverDialog = false
     @State private var showMatchEndDialog = false
     @State private var suppressExitSnapshot = false
@@ -57,7 +58,6 @@ struct BoxingScoreboardView: View {
     }
 
     private var boxingBoard: some View {
-        let roomTap: ((Bool) -> Void)? = room == nil ? nil : { _ in openRoundDialog(vibrate: false) }
         return ScoreboardTemplate(
         config: TemplateConfig(
             gameType: .boxing,
@@ -72,12 +72,21 @@ struct BoxingScoreboardView: View {
             onEndGame: { showMatchEndDialog = true },
             scoringEnabledProvider: { room?.readOnly != true },
             syncSportStateProvider: {
-                [
+                var sport: [String: ScoreboardDisplayValue] = [
                     "boxingCurrentRound": .integer(viewModel.currentRound),
-                    "boxingMaxRounds": .integer(viewModel.maxRounds)
+                    "boxingMaxRounds": .integer(viewModel.maxRounds),
+                    "resultScoreLevel": .string("score")
                 ]
+                if let outcome = viewModel.outcome {
+                    // Compact display teams use the current screen order.
+                    let screenLeft = (outcome.winner == .left) != viewModel.sidesSwapped
+                    sport["boxingOutcomeWinner"] = .string(screenLeft ? "team_0" : "team_1")
+                    sport["boxingOutcomeMethod"] = .string(outcome.method.rawValue)
+                    sport["boxingOutcomeRound"] = .integer(outcome.round)
+                }
+                return sport
             },
-            onScorePanelTap: roomTap
+                onScorePanelTap: { _ in openRoundDialog(vibrate: false) }
         ),
         typographySession: typographySession,
         onBack: {
@@ -134,6 +143,8 @@ struct BoxingScoreboardView: View {
                     rightName: viewModel.rightTeam.name,
                     leftScore: viewModel.leftTeam.score,
                     rightScore: viewModel.rightTeam.score,
+                    winnerIndices: viewModel.outcome.map { Set([$0.winner == .left ? 0 : 1]) },
+                    resultNote: viewModel.decisionNote,
                     endedEarly: viewModel.earlyFinishRequested,
                     shareRecordId: recordID,
                     onNewGame: {
@@ -170,6 +181,11 @@ struct BoxingScoreboardView: View {
                     rightTeamName: boxingName(onScreen: .right),
                     leftScore: $roundLeftPoints,
                     rightScore: $roundRightPoints,
+                    deciding: deciding,
+                    onDecision: room == nil ? { side, method in
+                        viewModel.stop(winnerOnScreen: side, method: method)
+                        showRoundDialog = false
+                    } : nil,
                     onConfirm: {
                         VibrationManager.shared.vibrateMedium()
                         if let room {
@@ -258,13 +274,24 @@ struct BoxingScoreboardView: View {
 
     private var roundControlsOverlay: some View {
         Group {
-            if !showRoundDialog && !showGameOverDialog {
+            if !showRoundDialog && !showGameOverDialog && !showMatchEndDialog {
                 VStack(spacing: 0) {
                     roundTitle
-                        .padding(.top, ScoreboardConstants.buttonPadding + 4)
+                        .padding(.top, ScoreboardConstants.buttonPadding + Theme.xs)
                     Spacer()
-                    centerAddRoundButton
+                    if room == nil && !viewModel.gameFinished {
+                        Button { openRoundDialog(decision: true) } label: {
+                            Text(verbatim: "KO / TKO")
+                                .font(.system(size: Theme.fontBody1, weight: .medium))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, Theme.xl)
+                                .frame(height: BoxingPanel.actionHeight)
+                                .background(Theme.Chrome.control, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("boxing_ko_entry")
                         .padding(.bottom, ScoreboardConstants.buttonPadding)
+                    }
                 }
             }
         }
@@ -298,31 +325,15 @@ struct BoxingScoreboardView: View {
                 weight: .bold
             ))
             .foregroundColor(.white)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
+            .padding(.horizontal, Theme.padding)
+            .padding(.vertical, Theme.Inset.small)
             .background(Color.black.opacity(0.2))
             .cornerRadius(12)
     }
 
-    private var centerAddRoundButton: some View {
-        Button(action: { openRoundDialog() }) {
-            Image(systemName: "plus")
-                .font(.system(size: 32, weight: .bold))
-                .foregroundColor(.white)
-                .frame(width: 64, height: 64)
-                .background(Color.black.opacity(0.2))
-                .clipShape(Circle())
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(NSLocalizedString("boxing_end_round", value: "结束回合", comment: ""))
-        .accessibilityIdentifier("boxing_add_round")
-        .disabled(viewModel.gameFinished)
-        .opacity(viewModel.gameFinished ? 0.45 : 1)
-    }
-
-    private func openRoundDialog(vibrate: Bool = true) {
+    private func openRoundDialog(vibrate: Bool = true, decision: Bool = false) {
         guard !viewModel.gameFinished, room?.readOnly != true else { return }
+        deciding = decision && room == nil
         roundFrame = room?.projected
         roundLeftPoints = 10
         roundRightPoints = 10
@@ -443,11 +454,24 @@ struct BoxingScoreboardView: View {
     }
 }
 
+private enum BoxingPanel {
+    static let actionHeight: CGFloat = 48
+    static let choiceHeight: CGFloat = 44
+    static let labelWidth: CGFloat = 76
+    static let scoreGap: CGFloat = 6
+    static let width: CGFloat = 480
+    static let height: CGFloat = 264
+}
+
 struct BoxingRoundDialog: View {
     let leftTeamName: String
     let rightTeamName: String
     @Binding var leftScore: Int
     @Binding var rightScore: Int
+    var deciding = false
+    var onDecision: ((MatchSide, BoxingMethod) -> Void)?
+    @State private var winner: MatchSide?
+    @State private var method: BoxingMethod = .ko
     let onConfirm: () -> Void
     let onCancel: () -> Void
 
@@ -458,100 +482,122 @@ struct BoxingRoundDialog: View {
         GeometryReader { proxy in
             let dialogWidth = Theme.dialogWidth(
                 availableWidth: proxy.size.width,
-                phonePreferredWidth: 480,
-                padPreferredWidth: 560
+                phonePreferredWidth: BoxingPanel.width,
+                padPreferredWidth: BoxingPanel.width
             )
-            let scoreButtonSize = ScoreboardLayoutMetrics.fittedGridItemSize(
-                containerWidth: dialogWidth / 2,
-                columns: 3,
-                spacing: 6,
-                horizontalPadding: 4,
-                preferredSize: 56,
-                minimumSize: ScoreboardConstants.minimumTouchTarget
-            )
+            let scoreButtonSize = (dialogWidth / 2 - Theme.padding) * 0.30
 
             ZStack {
-            Theme.scoreboardDialogScrim
-                .ignoresSafeArea()
-                .onTapGesture { onCancel() }
+                Theme.scoreboardDialogScrim
+                    .ignoresSafeArea()
+                    .onTapGesture { onCancel() }
 
-            VStack(spacing: 0) {
-                ZStack {
-                    Text(NSLocalizedString("boxing_end_round", value: "回合结束", comment: ""))
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundColor(.white)
+                VStack(spacing: 0) {
+                    ZStack(alignment: .trailing) {
+                        Text(deciding ? "KO / TKO" : NSLocalizedString("boxing_select_score_title", value: "选择回合得分", comment: ""))
+                            .font(.system(size: Theme.fontH5, weight: .medium)).foregroundColor(.white)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .padding(.horizontal, Theme.Inset.widePanel).frame(maxWidth: .infinity)
+                        Button(action: onCancel) {
+                            Image(systemName: "xmark").foregroundColor(.white)
+                                .frame(width: 36, height: 36).background(.white.opacity(0.1), in: Circle())
+                        }.buttonStyle(.plain).accessibilityLabel(Text(NSLocalizedString("close", comment: "")))
+                    }.padding(.horizontal, Theme.spacing).frame(height: BoxingPanel.actionHeight)
+
+                    ViewThatFits(in: .vertical) {
+                        controls(size: scoreButtonSize)
+                        ScrollView { controls(size: scoreButtonSize) }
+                    }
+
+                    HStack(spacing: Theme.spacing) {
+                        actionButton(title: NSLocalizedString("cancel", comment: ""), background: .white.opacity(0.1), action: onCancel)
+                        actionButton(title: NSLocalizedString(deciding ? "finish_game" : "confirm", comment: ""),
+                                     background: Theme.primary) {
+                            if deciding {
+                                if let winner { onDecision?(winner, method) }
+                            } else { onConfirm() }
+                        }
+                        .disabled(deciding && winner == nil)
+                        .opacity(deciding && winner == nil ? 0.4 : 1)
+                        .accessibilityIdentifier("boxing_confirm")
+                    }.padding(.horizontal, Theme.Inset.large).padding(.bottom, Theme.padding)
                 }
-                .padding(.horizontal, 12)
-                .frame(height: 48)
-
-                HStack(spacing: 0) {
-                    teamScoreSelector(
-                        name: leftTeamName.isEmpty ? NSLocalizedString("scoreboard_team_red", value: "红方", comment: "Red") : leftTeamName,
-                        selected: $leftScore,
-                        buttonSize: scoreButtonSize
-                    )
-                    .frame(maxWidth: .infinity)
-
-                    teamScoreSelector(
-                        name: rightTeamName.isEmpty ? NSLocalizedString("scoreboard_team_blue", value: "蓝方", comment: "Blue") : rightTeamName,
-                        selected: $rightScore,
-                        buttonSize: scoreButtonSize
-                    )
-                    .frame(maxWidth: .infinity)
-                }
-                .frame(maxHeight: .infinity)
-
-                HStack(spacing: 12) {
-                    actionButton(
-                        title: NSLocalizedString("cancel", comment: "Cancel"),
-                        background: Color.white.opacity(0.1),
-                        action: onCancel
-                    )
-                    actionButton(
-                        title: NSLocalizedString("confirm", comment: "Confirm"),
-                        background: Color(hex: "00C853"),
-                        action: onConfirm
-                    )
-                }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 12)
+                .frame(width: dialogWidth)
+                .frame(maxHeight: min(BoxingPanel.height, max(1, proxy.size.height - Theme.spacing * 2)), alignment: .center)
+                .background(Theme.scoreboardDialogSurface)
+                .overlay(
+                    RoundedRectangle(cornerRadius: Theme.dialogCornerRadius)
+                        .stroke(Color.white.opacity(0.05), lineWidth: 1)
+                )
+                .cornerRadius(Theme.dialogCornerRadius)
+                .shadow(color: Theme.Chrome.shadow, radius: 32, x: 0, y: 12)
+                .onTapGesture { }
             }
-            .frame(width: dialogWidth, height: 320)
-            .background(Theme.scoreboardDialogSurface)
-            .overlay(
-                RoundedRectangle(cornerRadius: 20)
-                    .stroke(Color.white.opacity(0.05), lineWidth: 1)
-            )
-            .cornerRadius(20)
-            .shadow(color: Color.black.opacity(0.35), radius: 32, x: 0, y: 12)
-            .onTapGesture { }
-        }
         }
     }
 
     @ViewBuilder
+    private func controls(size: CGFloat) -> some View {
+        if deciding {
+            VStack(alignment: .leading, spacing: Theme.spacing) {
+                HStack(spacing: Theme.spacing) {
+                    Text(NSLocalizedString("boxing_ko_winner_label", comment: ""))
+                        .frame(width: BoxingPanel.labelWidth, alignment: .leading)
+                    choice(leftTeamName, winner == .left) { winner = .left }
+                    choice(rightTeamName, winner == .right) { winner = .right }
+                }
+                HStack(spacing: Theme.spacing) {
+                    Text(NSLocalizedString("boxing_ko_method_label", comment: ""))
+                        .frame(width: BoxingPanel.labelWidth, alignment: .leading)
+                    choice("KO", method == .ko) { method = .ko }
+                    choice("TKO", method == .tko) { method = .tko }
+                }
+                Text(NSLocalizedString("boxing_ko_method_hint", comment: ""))
+                    .font(.system(size: Theme.fontCaption)).fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.system(size: Theme.fontBody2)).foregroundStyle(.white.opacity(0.7))
+            .padding(.horizontal, Theme.Inset.large).padding(.top, Theme.sm).padding(.bottom, Theme.padding)
+        } else {
+            HStack(spacing: 0) {
+                teamScoreSelector(name: leftTeamName, selected: $leftScore, buttonSize: size).frame(maxWidth: .infinity)
+                teamScoreSelector(name: rightTeamName, selected: $rightScore, buttonSize: size).frame(maxWidth: .infinity)
+            }
+            .padding(.horizontal, Theme.spacing).padding(.top, Theme.xs).padding(.bottom, Theme.padding)
+        }
+    }
+
+    private func choice(_ text: String, _ selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(text).font(.system(size: Theme.fontBody1, weight: .bold)).foregroundColor(.white)
+                .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, Theme.Inset.control)
+                .frame(maxWidth: .infinity).frame(height: BoxingPanel.choiceHeight)
+                .background(selected ? Theme.primary : Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
+        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @ViewBuilder
     private func teamScoreSelector(name: String, selected: Binding<Int>, buttonSize: CGFloat) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Theme.sm) {
             Text(name)
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: Theme.fontBody2, weight: .medium))
                 .foregroundColor(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
-            VStack(spacing: 6) {
-                HStack(spacing: 6) {
+            VStack(spacing: BoxingPanel.scoreGap) {
+                HStack(spacing: BoxingPanel.scoreGap) {
                     ForEach(scoreTopRow, id: \.self) { value in
                         scoreButton(value: value, selected: selected, size: buttonSize)
                     }
                 }
-                HStack(spacing: 6) {
+                HStack(spacing: BoxingPanel.scoreGap) {
                     ForEach(scoreBottomRow, id: \.self) { value in
                         scoreButton(value: value, selected: selected, size: buttonSize)
                     }
                 }
             }
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, Theme.xs)
     }
 
     private func scoreButton(value: Int, selected: Binding<Int>, size: CGFloat) -> some View {
@@ -560,12 +606,12 @@ struct BoxingRoundDialog: View {
             selected.wrappedValue = value
         } label: {
             Text("\(value)")
-                .font(.system(size: 20, weight: .bold))
+                .font(.system(size: Theme.fontH4, weight: .bold))
                 .foregroundColor(.white)
-                .frame(width: size, height: size)
-                .background(selected.wrappedValue == value ? Color(hex: "00C853") : Color.white.opacity(0.1))
-                .clipShape(Circle())
-                .contentShape(Circle())
+                .frame(width: size, height: BoxingPanel.actionHeight)
+                .background(selected.wrappedValue == value ? Theme.primary : Color.white.opacity(0.1))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -573,9 +619,9 @@ struct BoxingRoundDialog: View {
     private func actionButton(title: String, background: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: Theme.fontBody1, weight: .semibold))
                 .foregroundColor(.white)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: BoxingPanel.actionHeight)
                 .background(background)
                 .clipShape(Capsule())
                 .contentShape(Rectangle())

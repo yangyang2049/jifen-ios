@@ -45,7 +45,7 @@ struct DualTimerSetupView: View {
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: true) {
-                VStack(spacing: 14) {
+                VStack(spacing: SetupTokens.fieldInset) {
                     modeSegment
                     mainTimeSection
 
@@ -63,8 +63,8 @@ struct DualTimerSetupView: View {
                     feedbackSection
                 }
                 .padding(.horizontal, Theme.padding)
-                .padding(.top, 14)
-                .padding(.bottom, 28)
+                .padding(.top, SetupTokens.fieldInset)
+                .padding(.bottom, SetupTokens.iconColumn)
             }
             .background(Theme.homeDialogBackground)
             .navigationTitle(title)
@@ -72,10 +72,11 @@ struct DualTimerSetupView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text(title)
-                        .font(.headline)
+                        .font(SetupTokens.systemHeadline)
+                        .foregroundStyle(Theme.textPrimary)
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
-                        .minimumScaleFactor(0.85)
+                        .minimumScaleFactor(SetupTokens.titleFit)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                 }
@@ -106,16 +107,15 @@ struct DualTimerSetupView: View {
             }
         }
         .pickerStyle(.segmented)
-        .frame(height: 36)
+        .frame(height: SetupTokens.compactControl)
     }
 
     private var mainTimeSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.sm) {
             Text(NSLocalizedString("dual_timer_main_time", value: "主时间", comment: ""))
-                .font(.system(size: 14))
-                .foregroundColor(Theme.textSecondary)
+                .settingsLabelStyle()
 
-            HStack(spacing: 8) {
+            HStack(spacing: Theme.sm) {
                 numericField(
                     value: Binding(
                         get: { draftConfig.mainMinutes },
@@ -142,12 +142,11 @@ struct DualTimerSetupView: View {
     }
 
     private var byoyomiSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.sm) {
             Text(NSLocalizedString("timer_byoyomi", value: "读秒", comment: "Byoyomi"))
-                .font(.system(size: 14))
-                .foregroundColor(Theme.textSecondary)
+                .settingsLabelStyle()
 
-            HStack(spacing: 8) {
+            HStack(spacing: Theme.sm) {
                 numericField(
                     value: Binding(
                         get: { draftConfig.byoyomiSeconds },
@@ -168,10 +167,9 @@ struct DualTimerSetupView: View {
     }
 
     private var incrementSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.sm) {
             Text(NSLocalizedString("timer_increment", value: "加秒", comment: "Increment"))
-                .font(.system(size: 14))
-                .foregroundColor(Theme.textSecondary)
+                .settingsLabelStyle()
 
             numericField(
                 value: Binding(
@@ -184,10 +182,9 @@ struct DualTimerSetupView: View {
     }
 
     private var delaySection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.sm) {
             Text(NSLocalizedString("timer_mode_delay", value: "延迟", comment: "Delay"))
-                .font(.system(size: 14))
-                .foregroundColor(Theme.textSecondary)
+                .settingsLabelStyle()
 
             numericField(
                 value: Binding(
@@ -200,7 +197,7 @@ struct DualTimerSetupView: View {
     }
 
     private var feedbackSection: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: Theme.spacing) {
             feedbackToggle(
                 title: NSLocalizedString("timer_voice_announcement", value: "语音播报", comment: ""),
                 value: Binding(
@@ -222,12 +219,13 @@ struct DualTimerSetupView: View {
     private func feedbackToggle(title: String, value: Binding<Bool>) -> some View {
         HStack {
             Text(title)
-                .font(.system(size: 14))
-                .foregroundColor(Theme.textPrimary)
+                .setupFieldLabel()
             Spacer()
-            Toggle("", isOn: value)
+            Toggle(title, isOn: value)
                 .labelsHidden()
-                .tint(Theme.accentColor)
+                .tint(Theme.primary)
+                .fixedSize()
+                .trailingSwitchClearance()
         }
     }
 
@@ -240,18 +238,18 @@ struct DualTimerSetupView: View {
             )
             .keyboardType(.numberPad)
             .multilineTextAlignment(.center)
-            .font(.system(size: 34, weight: .bold, design: .rounded))
+            .font(SetupTokens.timerValue)
             .foregroundColor(Theme.textPrimary)
             .frame(maxWidth: .infinity)
-            .frame(height: 56)
+            .frame(height: SetupDialogHeaderMetrics.height)
             .background(Theme.dialogControlBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous))
 
             Text(suffix)
-                .font(.system(size: 11, weight: .medium))
+                .font(SetupTokens.smallUnit)
                 .foregroundColor(Theme.textSecondary)
                 .padding(.trailing, Theme.sm)
-                .padding(.bottom, 6)
+                .padding(.bottom, SetupTokens.small)
         }
         .frame(maxWidth: .infinity)
     }

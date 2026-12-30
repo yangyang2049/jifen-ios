@@ -5,6 +5,63 @@ import ScoreCore
 
 @MainActor
 final class ScoreboardDisplayTests: XCTestCase {
+    func testDoublesWireMirrorsOnlyLogicalRows() {
+        let logical = ScoreboardDisplayPlayer(id: "team_0_top", name: "A", teamID: "team_0", slot: "top", order: 0)
+        XCTAssertTrue(logical.isTopOnDisplay(isLeft: true))
+        XCTAssertFalse(logical.isTopOnDisplay(isLeft: false))
+        let visual = ScoreboardDisplayPlayer(id: "right_top", name: "B", teamID: "team_1", slot: "bottom", order: 1)
+        XCTAssertTrue(visual.isTopOnDisplay(isLeft: false))
+        let received = RallyReceiverIndicator.screenTarget(gameType: "pingpong_doubles",
+            receiverSlotIndex: 0, team0ScreenSide: "right", players: [logical])
+        XCTAssertEqual(received?.isLeft, false)
+        XCTAssertEqual(received?.topRow, false)
+    }
+
+    func testLiveGridWire() throws {
+        let people: [[String: Any]] = [26, -6, -8, -12].enumerated().map { index, score in
+            ["id": "player_\(index)", "order": index, "name": "P\(index)", "score": score]
+        }
+        var wire: [String: Any] = ["schemaVersion": 1, "gameType": "mahjong", "layoutKind": "multi_grid",
+            "orientation": "landscape", "updatedAt": 1_788_508_800_000, "teams": [], "players": people]
+        let decoded = try XCTUnwrap(DisplayStateWireCodec.decode(wire))
+        XCTAssertEqual(decoded.players?.compactMap(\.score), [26, -6, -8, -12])
+        let encoded = try XCTUnwrap(DisplayStateWireCodec.encode(decoded))
+        XCTAssertEqual(DisplayStateWireCodec.decode(encoded)?.players?.map(\.id), people.compactMap { $0["id"] as? String })
+        wire["layoutKind"] = "two_side"
+        XCTAssertNil(DisplayStateWireCodec.decode(wire))
+        wire["layoutKind"] = "multi_grid"
+        wire["players"] = []
+        XCTAssertNil(DisplayStateWireCodec.decode(wire))
+    }
+
+    func testSnookerBreaksOnWireUseScreenPositions() throws {
+        for side in ["left", "right"] {
+            let wire: [String: Any] = ["schemaVersion": 1, "gameType": "snooker", "layoutKind": "two_side",
+                "updatedAt": 1, "teams": [["id": "team_0", "score": 42], ["id": "team_1", "score": 36]],
+                "sportState": ["team0ScreenSide": side, "snookerLeftBreak": 12, "snookerRightBreak": 0]]
+            let state = try XCTUnwrap(DisplayStateWireCodec.decode(wire))
+            XCTAssertEqual(state.sportInt("snookerLeftBreak"), side == "right" ? 0 : 12)
+            XCTAssertEqual(state.sportInt("snookerRightBreak"), side == "right" ? 12 : 0)
+            let encoded = try XCTUnwrap(DisplayStateWireCodec.encode(state)?["sportState"] as? [String: Any])
+            XCTAssertEqual(encoded["snookerLeftBreak"] as? Int, 12)
+            XCTAssertEqual(encoded["snookerRightBreak"] as? Int, 0)
+        }
+    }
+
+    func testSwappedWireKeepsScoresWithTeamsAndRespectsVisualOverrides() throws {
+        for sport in ["archery_dual", "snooker", "boxing", "volleyball"] {
+            let wire: [String: Any] = ["schemaVersion": 1, "gameType": sport, "layoutKind": "two_side",
+                "updatedAt": 1, "teams": [["id": "team_0", "score": 27], ["id": "team_1", "score": 25]],
+                "sportState": ["team0ScreenSide": "right"]]
+            var state = try XCTUnwrap(DisplayStateWireCodec.decode(wire))
+            XCTAssertEqual(state.displayScore(forVisualIndex: 0), "25", sport)
+            XCTAssertEqual(state.displayScore(forVisualIndex: 1), "27", sport)
+            state.sportState?["leftDisplayScore"] = .string("10+")
+            XCTAssertEqual(state.displayScore(forVisualIndex: 0), "10+", sport)
+        }
+    }
+
+
     /// Native SwiftUI captures; the export keeps the requested size and the green set-score
     /// digits render as a thin band inside both cards' score rows (export pixel scan).
     func testPhotoScoreHeightNativeSnapshots() throws {
@@ -215,6 +272,76 @@ final class ScoreboardDisplayTests: XCTestCase {
         XCTAssertEqual(decoded.sportState, state.sportState)
     }
 
+    func testArcheryProgressFloatsBetweenSetScoresOnSwap() throws {
+        for projection in [ScoreboardExternalProjection.localProjection, .synchronizedDisplay] {
+            func model(_ progress: [String: ScoreboardDisplayValue]) throws -> DisplayTwoSideRenderModel {
+                var state = fixture(gameID: "archery_dual", score: 27)
+                state.sportState = ["team0ScreenSide": .string("right"), "archeryCurrentShooter": .string("team_0")]
+                    .merging(progress) { _, value in value }
+                return try XCTUnwrap(DisplayPanelProjection(state: state, projection: projection)
+                    .twoSideModel(for: .twoSide, viewport: CGSize(width: 1280, height: 720)))
+            }
+            let legacy = try model([:])
+            let live = try model(["currentSet": .integer(3), "archeryArrowsPerSet": .integer(6),
+                                  "archeryArrowsLeftThisSet": .integer(3), "archeryArrowsRightThisSet": .integer(3)])
+            XCTAssertNil(legacy.bottomSportInfoMaxWidth)
+            XCTAssertNotNil(live.bottomSportInfoMaxWidth)
+            XCTAssertTrue(live.sportInfoText.contains("6/12"))
+            XCTAssertTrue(live.serverShowRight)
+            XCTAssertEqual(live.contentTopInset, legacy.contentTopInset)
+            XCTAssertEqual(live.contentBottomInset, legacy.contentBottomInset)
+        }
+    }
+
+    func testNineBallRackIsFloatingForLocalAndSyncedBoards() throws {
+        for projection in [ScoreboardExternalProjection.localProjection, .synchronizedDisplay] {
+            func model(_ rack: Int, version: Int = 3, family: String = "folk") throws -> DisplayTwoSideRenderModel {
+                var state = fixture(gameID: "nine_ball", score: 7)
+                state.sportState = [
+                    "chaseRuleVersion": .integer(version), "chaseRuleFamily": .string(family),
+                    "chaseTotalRacks": .integer(10), "chaseRoundNumber": .integer(rack),
+                    "chaseLeftCounts": .integers([0, 1, 0, 0, 0, 0, 0])
+                ]
+                return try XCTUnwrap(DisplayPanelProjection(state: state, projection: projection)
+                    .twoSideModel(for: .twoSide, viewport: CGSize(width: 667, height: 375)))
+            }
+            let classic = try model(1, version: 1)
+            XCTAssertEqual(classic.sportInfoText, "")
+            let folk = try model(2)
+            XCTAssertEqual(folk.sportInfoText, NineBallChaseText.rackLabel(2))
+            XCTAssertEqual(folk.contentTopInset, classic.contentTopInset)
+            XCTAssertGreaterThan(folk.chaseStatsBandHeight, 0)
+            XCTAssertEqual(folk.contentBottomInset, folk.chaseStatsBandHeight)
+            XCTAssertEqual(try model(2, family: "tournament").sportInfoText, "2/10")
+            XCTAssertEqual(try model(11, family: "tournament").sportInfoText, NineBallChaseText.rackLabel(11))
+        }
+    }
+
+    func testNineBallLocalTableKeepsShortRackOwnersOffTheWire() throws {
+        var state = fixture(gameID: "nine_ball", score: 7)
+        let viewport = CGSize(width: 667, height: 375)
+        state.sportState = ["chaseRoundNumber": .integer(2), "chaseRuleVersion": .integer(3)]
+        for size in [4, 6, 9] {
+            var rack = try XCTUnwrap(NineBallShotTable.start(size))
+            rack.owners[8] = 1
+            state.sportState?["chaseTableBalls"] = .integers(rack.signedBalls)
+            state.sportState?["chaseTableOwners"] = .integers(rack.owners)
+            let model = try XCTUnwrap(DisplayPanelProjection(state: state, projection: .localProjection)
+                .twoSideModel(for: .twoSide, viewport: viewport))
+            let table = try XCTUnwrap(model.chaseTable)
+            XCTAssertEqual(table.balls, rack.signedBalls)
+            XCTAssertEqual(table.owner(of: -9), 1)
+            XCTAssertNil(table.owner(of: 1))
+            XCTAssertEqual(model.contentBottomInset, model.chaseStatsBandHeight + table.height)
+            XCTAssertNil(DisplayChaseTable(state: state, projection: .synchronizedDisplay, viewport: viewport))
+            let remote = try XCTUnwrap(DisplayStateWireCodec.decode(try XCTUnwrap(DisplayStateWireCodec.encode(state))))
+            XCTAssertNil(remote.sportState?["chaseTableBalls"])
+            XCTAssertNil(remote.sportState?["chaseTableOwners"])
+        }
+        state.sportState?["chaseTableBalls"] = .integers([1, 2, 3, Int.min])
+        XCTAssertNil(DisplayChaseTable(state: state, projection: .localProjection, viewport: viewport))
+    }
+
     func testTournamentDisplayMetadataAndCategoriesRoundTrip() throws {
         var state = fixture(gameID: "nine_ball", score: 2)
         let context: [String: ScoreboardDisplayValue] = [
@@ -283,6 +410,34 @@ final class ScoreboardDisplayTests: XCTestCase {
             from: JSONEncoder().encode(state)
         )
         XCTAssertEqual(decoded, state)
+    }
+
+    func testSharedProjectionPanels() throws {
+        for projection in [ScoreboardExternalProjection.localProjection, .synchronizedDisplay] {
+            func panel(_ state: ScoreboardDisplayState) throws -> DisplayTwoSideRenderModel {
+                try XCTUnwrap(DisplayPanelProjection(state: state, projection: projection)
+                    .twoSideModel(for: ScoreboardExternalTemplate.resolve(state: state),
+                                  viewport: CGSize(width: 1280, height: 720)))
+            }
+            var team = fixture(gameID: "shuttlecock", score: 7)
+            team.layoutKind = .teamCourt
+            team.sportState = ["teamCourtPlayers": .strings(["A", "B", "C", "D", "E", "F"]),
+                               "team0ScreenSide": .string("right")]
+            let swapped = try panel(team)
+            XCTAssertEqual(swapped.left.name, "D / E / F")
+            XCTAssertEqual(swapped.right.name, "A / B / C")
+            var pair = fixture(gameID: "foosball_doubles", score: 7)
+            pair.layoutKind = .doublesCourt
+            XCTAssertEqual(ScoreboardExternalTemplate.resolve(state: pair), .twoSide)
+            for game in ["xiangqi", "go", "chess", "checkers"] {
+                var board = fixture(gameID: game, score: 7)
+                board.layoutKind = .twoSide
+                XCTAssertEqual(ScoreboardExternalTemplate.resolve(state: board), .cardTwoSeat)
+                let clock = try panel(board)
+                XCTAssertEqual(clock.left.scoreText, "—")
+                XCTAssertEqual(clock.right.scoreText, "—")
+            }
+        }
     }
 
     func testLayoutResolverCoversAllExternalTemplates() {
@@ -450,26 +605,86 @@ final class ScoreboardDisplayTests: XCTestCase {
         XCTAssertEqual(DisplayTypographyResolver.projectionCeiling(160, isLocalProjection: false), 160, accuracy: 0.0001)
     }
 
-    func testProjectionServeIndicatorOnlyExpandsOnTelevision() {
-        XCTAssertEqual(DisplayServeIndicatorSizing.singles(baseSize: 10, projection: .localProjection), 36)
-        XCTAssertEqual(DisplayServeIndicatorSizing.singles(baseSize: 100, projection: .localProjection), 84)
-        XCTAssertEqual(DisplayServeIndicatorSizing.singles(baseSize: 10, projection: .synchronizedDisplay), 36)
-        XCTAssertEqual(DisplayServeIndicatorSizing.singles(baseSize: 100, projection: .synchronizedDisplay), 64)
-        XCTAssertEqual(DisplayServeIndicatorSizing.doubles(
-            scoreFontSize: 10,
-            tennisDoubles: false,
-            projection: .localProjection
-        ), 30)
-        XCTAssertEqual(DisplayServeIndicatorSizing.doubles(
-            scoreFontSize: 300,
-            tennisDoubles: false,
-            projection: .localProjection
-        ), 64)
-        XCTAssertEqual(DisplayServeIndicatorSizing.doubles(
-            scoreFontSize: 100,
-            tennisDoubles: true,
-            projection: .synchronizedDisplay
-        ), 36)
+    func testProjectionServeIndicatorTracksCanvasAndServingSide() throws {
+        for projection in [ScoreboardExternalProjection.localProjection, .synchronizedDisplay] {
+            for viewport in [CGSize(width: 640, height: 360), CGSize(width: 1920, height: 1080)] {
+                for type in ["pingpong", "badminton", "beach_volleyball", "volleyball", "air_volleyball",
+                             "shuttlecock", "squash", "tennis", "soft_tennis", "pickleball", "foosball", "foosball_doubles"] {
+                    var state = fixture(gameID: type, score: 7)
+                    state.sportState = ["team0ScreenSide": .string("right"), "servingTeam": .string("team_0")]
+                    let wire = try XCTUnwrap(DisplayStateWireCodec.encode(state))
+                    let decoded = try XCTUnwrap(DisplayStateWireCodec.decode(wire))
+                    let panel = DisplayPanelProjection(state: decoded, projection: projection)
+                    let model = try XCTUnwrap(panel.twoSideModel(for: .twoSide, viewport: viewport))
+                    XCTAssertTrue(model.serverShowRight, type)
+                    XCTAssertFalse(model.serverShowLeft, type)
+                    XCTAssertEqual(model.arrowSize, viewport.height * 0.09, accuracy: 0.001)
+                }
+                var doubles = fixture(gameID: "pingpong_doubles", score: 5)
+                doubles.sportState = ["team0ScreenSide": .string("right"), "serverSlotIndex": .integer(2)]
+                XCTAssertNil(doubles.projectedDoublesServer)
+                doubles.players = [.init(id: "team_0_bottom", name: "A", teamID: "team_0", slot: "bottom", order: 2)]
+                let pair = DisplayPanelProjection(state: doubles, projection: projection).buildDoublesModel(viewport: viewport)
+                XCTAssertEqual(pair.arrowSize, viewport.height * 0.09, accuracy: 0.001)
+                XCTAssertTrue(pair.serverVisible && pair.serverHasRow && !pair.serverPointLeft && pair.serverTopRow)
+                doubles.players = nil
+                doubles.sportState = ["serverVisualSlot": .string("left_top")]
+                XCTAssertEqual(doubles.projectedDoublesServer?.top, true)
+                XCTAssertEqual(doubles.projectedDoublesServer?.left, true)
+                doubles.sportState = ["servingSide": .string("right")]
+                XCTAssertNil(doubles.projectedDoublesServer?.top)
+                doubles.sportState = nil
+                XCTAssertNil(doubles.projectedDoublesServer)
+                XCTAssertNil(doubles.projectedServingSide)
+            }
+        }
+    }
+
+    func testDoublesServerNeedsTrustedSlotAndMirrorsBadmintonCourts() throws {
+        var state = fixture(gameID: "pickleball_doubles", score: 5)
+        state.sportState = ["team0ScreenSide": .string("right"), "servingTeam": .string("team_0")]
+        state.players = [
+            .init(id: "left_top", name: "A", teamID: "team_1", slot: "top", order: 0, isServer: true),
+            .init(id: "right_bottom", name: "B", teamID: "team_0", slot: "bottom", order: 3)
+        ]
+        XCTAssertNil(state.projectedDoublesServer)
+        XCTAssertNil(state.projectedServingSide)
+        for invalid in [-1, 1, 4] {
+            state.sportState?["serverSlotIndex"] = .integer(invalid)
+            XCTAssertNil(state.projectedDoublesServer)
+        }
+        state.sportState?["serverSlotIndex"] = .integer(3)
+        let server = try XCTUnwrap(state.projectedDoublesServer)
+        XCTAssertFalse(server.left)
+        XCTAssertEqual(server.top, false)
+        state.players = nil
+        XCTAssertNil(state.projectedDoublesServer)
+        var badminton = fixture(gameID: "badminton_doubles", score: 5)
+        badminton.sportState = ["servingTeam": .string("team_0"), "team0ScreenSide": .string("left")]
+        XCTAssertEqual(badminton.projectedDoublesServer?.top, true)
+        badminton.sportState?["team0ScreenSide"] = .string("right")
+        XCTAssertEqual(badminton.projectedDoublesServer?.top, false)
+        badminton.sportState?["badmintonServerSide"] = .string("R")
+        XCTAssertEqual(badminton.projectedDoublesServer?.top, true)
+        badminton.sportState?["servingTeam"] = nil
+        XCTAssertNil(badminton.projectedDoublesServer)
+    }
+
+    func testProjectionFootballClockShowsPeriodExtraTimeAndCountdown() throws {
+        for (half, stage) in [(1, "1H"), (2, "2H"), (3, "ET1"), (4, "ET2")] {
+            var state = fixture(gameID: "football", score: 2)
+            let length: Int64 = half > 2 ? 900_000 : 2_700_000
+            state.clock = .init(elapsedMilliseconds: length + 120_000, isRunning: false,
+                                anchorWallClockMilliseconds: 1, footballHalf: half,
+                                footballHalfLengthMs: length, footballInjuryTargetMs: 180_000)
+            let wire = try XCTUnwrap(DisplayStateWireCodec.encode(state))
+            let clock = try XCTUnwrap(DisplayStateWireCodec.decode(wire)?.clock)
+            let display = try XCTUnwrap(clock.footballPresentation(projectedMs: clock.elapsedMilliseconds, countsDown: false))
+            XCTAssertEqual(display.stage, stage)
+            XCTAssertEqual(display.main, half > 2 ? "15:00" : "45:00")
+            XCTAssertEqual(display.injury, "+02:00")
+            XCTAssertEqual(clock.footballPresentation(projectedMs: length - 754_000, countsDown: true)?.main, "12:34.0")
+        }
     }
 
     func testEveryDisplayProjectionHidesOnlyTransientCompletedGameOrdinal() {
@@ -849,6 +1064,30 @@ final class ScoreboardDisplayTests: XCTestCase {
         state.layoutKind = .multiGrid // Android/鸿蒙发起的四人局
         let androidWire = try XCTUnwrap(DisplayStateWireCodec.encode(state))
         XCTAssertEqual(DisplayStateWireCodec.decode(androidWire)?.players?.count, 4)
+    }
+
+    func testFootballLayoutAndScorersSurviveSwapAndWire() throws {
+        for game in ["football", "football_5v5"] {
+            var match = fixture(gameID: game, score: 3)
+            let goals = [["78′ 张三", ""], ["52′ 李四", "助攻 王五"], ["16′ 赵六", ""]]
+            match.sportState = ["footballTeam0Goals": .stringRows(goals),
+                                "team0ScreenSide": .string("right")]
+            let wire = try XCTUnwrap(DisplayStateWireCodec.encode(match))
+            let restored = try XCTUnwrap(DisplayStateWireCodec.decode(wire))
+            XCTAssertEqual(restored.footballGoals(left: false), goals)
+            XCTAssertTrue(restored.footballGoals(left: true).isEmpty)
+            match.sportState?["footballTeam0Goals"] = .stringRows([])
+            XCTAssertTrue(match.footballGoals(left: false).isEmpty)
+        }
+        for count in 0...3 {
+            let capacity = FootballProjectionGoals.capacity(space: CGFloat(8 + count * 17), unit: 320)
+            XCTAssertEqual(capacity.count, count)
+        }
+        for height: CGFloat in [460, 820, 1050] {
+            let band = FootballGoalBand(width: 408, height: height, stacked: false)
+            XCTAssertEqual(band.rows, 3)
+            XCTAssertLessThanOrEqual(band.top + 3 * band.line, height - 84)
+        }
     }
 
     func testNineBallConfigurationAndFootballInjuryTextRoundTrip() throws {

@@ -11,10 +11,16 @@ struct MultiScoreSetupDialogView: View {
     }
 
     var gameType: GameType = .multiScoreboard
+    var allowsDirectStart: Bool
+    let isRoomSetup: Bool
+    @State private var scoringMode: MultiScoreMode
+    @AppStorage("multi_round_usage_hint_v1_shown") private var roundHelpSeen = false
+    @State private var showRoundHelp = false
+    @State private var alternativeMode: MultiRoundOptions
     var titleEmoji: String
     var titleKey: String
     var titleFallback: String
-    var maxDialogHeight: CGFloat = 680
+    var maxDialogHeight: CGFloat = SetupTokens.maxHeight
     var onConfirm: ((SportsSetupResult) -> Void)?
     var onCancel: (() -> Void)?
 
@@ -36,6 +42,8 @@ struct MultiScoreSetupDialogView: View {
     @State private var guandanTripleA: Bool
     @State private var guandanPassACondition: String
     @State private var guandanFallbackRank: String
+    @State private var guandanTripleALose: Bool
+    @State private var guandanCustomFallbackExpanded: Bool
     @State private var activeCommonNameIndex: Int? = nil
     @State private var activeTeamNameTarget: TeamNameTarget? = nil
     @State private var showBulkNames = false
@@ -72,20 +80,33 @@ struct MultiScoreSetupDialogView: View {
 
     init(
         gameType: GameType = .multiScoreboard,
+        isRoomSetup: Bool = false,
         defaultPlayerCount: Int = 4,
         initialPlayerNames: [String] = [],
         defaultTeam1Name: String = "",
         defaultTeam2Name: String = "",
         initialTargetScore: Int = 500,
         initialSetup: SportsSetupResult? = nil,
+        allowsDirectStart: Bool = false,
         titleEmoji: String = "👥",
         titleKey: String = "game_multi_scoreboard",
         titleFallback: String = "多人计分",
-        maxDialogHeight: CGFloat = 680,
+        maxDialogHeight: CGFloat = SetupTokens.maxHeight,
         onConfirm: ((SportsSetupResult) -> Void)? = nil,
         onCancel: (() -> Void)? = nil
     ) {
         self.gameType = gameType
+        self.isRoomSetup = isRoomSetup
+        let preferences = PreferencesManager.shared
+        let scoringMode = MultiScoreMode.initial(setup: initialSetup, isRoom: isRoomSetup || gameType != .multiScoreboard,
+                                                 preferred: preferences.multiScoreMode)
+        let rounds = preferences.multiRoundOptions
+        let free = MultiRoundOptions(count: preferences.multiScoreboardPlayerCount,
+                                     style: preferences.multiScoreboardStyle,
+                                     customAdjust: preferences.multiScoreboardCustomAdjustEnabled)
+        _scoringMode = State(initialValue: scoringMode)
+        _alternativeMode = State(initialValue: scoringMode == .rounds ? free : rounds)
+        self.allowsDirectStart = allowsDirectStart
         self.titleEmoji = titleEmoji
         self.titleKey = titleKey
         self.titleFallback = titleFallback
@@ -121,7 +142,7 @@ struct MultiScoreSetupDialogView: View {
             }
         }()
 
-        _selectedPlayerCount = State(initialValue: safeCount)
+        _selectedPlayerCount = State(initialValue: scoringMode == .rounds && initialSetup == nil ? rounds.count : safeCount)
         _participantSelections = State(initialValue: initialSetup?.participantSelections ?? [:])
         let resolvedNames: [String] = {
             if mode == .doudizhu && initialPlayerNames.isEmpty {
@@ -146,7 +167,7 @@ struct MultiScoreSetupDialogView: View {
         let initialCustomAdjust: Bool = initialSetup?.multiScoreCustomAdjustEnabled ?? {
             switch mode {
             case .multiScore:
-                return PreferencesManager.shared.multiScoreboardCustomAdjustEnabled
+                return scoringMode == .rounds ? rounds.customAdjust : free.customAdjust
             case .twoTeam where gameType == .simpleScore:
                 return PreferencesManager.shared.simpleScoreCustomAdjustEnabled
             default:
@@ -154,15 +175,35 @@ struct MultiScoreSetupDialogView: View {
             }
         }()
         _customAdjustEnabled = State(initialValue: initialCustomAdjust)
-        _boardStyle = State(initialValue: PreferencesManager.shared.multiScoreboardStyle)
+        _boardStyle = State(initialValue: scoringMode == .rounds ? rounds.style : free.style)
         _unoBoardStyle = State(initialValue: PreferencesManager.shared.unoScoreboardStyle)
         _showMatchTime = State(initialValue: ScoreboardMatchTimePolicy.includesCasualSetupValue(for: gameType)
             ? (initialSetup?.showMatchTime
                 ?? PreferencesManager.shared.scoreboardMatchTimeVisible(for: gameType))
             : false)
+        let resolvedFallback = initialSetup?.guandanTripleAFallbackRank
+            ?? PreferencesManager.shared.guandanSetupTripleAFallbackRank
+        let resolvedFailAction = initialSetup?.guandanTripleAFailAction
+            ?? PreferencesManager.shared.guandanSetupTripleAFailAction
         _guandanTripleA = State(initialValue: initialSetup?.guandanTripleA ?? PreferencesManager.shared.guandanSetupTripleA)
         _guandanPassACondition = State(initialValue: initialSetup?.guandanPassACondition ?? PreferencesManager.shared.guandanSetupPassACondition)
-        _guandanFallbackRank = State(initialValue: initialSetup?.guandanTripleAFallbackRank ?? PreferencesManager.shared.guandanSetupTripleAFallbackRank)
+        _guandanFallbackRank = State(initialValue: resolvedFallback)
+        _guandanTripleALose = State(initialValue: resolvedFailAction == "lose")
+        _guandanCustomFallbackExpanded = State(
+            initialValue: resolvedFailAction != "lose" && resolvedFallback != "2" && resolvedFallback != "J"
+        )
+    }
+
+    private func switchMode(to next: MultiScoreMode) {
+        guard next != scoringMode else { return }
+        let previous = MultiRoundOptions(count: selectedPlayerCount, style: boardStyle, customAdjust: customAdjustEnabled)
+        selectedPlayerCount = alternativeMode.count
+        boardStyle = alternativeMode.style
+        customAdjustEnabled = alternativeMode.customAdjust
+        playerCountDraftValid = true
+        alternativeMode = previous
+        scoringMode = next
+        showRoundHelp = next == .rounds && !roundHelpSeen
     }
 
     private static func defaultDoudizhuNames() -> [String] {
@@ -196,6 +237,9 @@ struct MultiScoreSetupDialogView: View {
                     switch layoutMode {
                     case .twoTeam:
                         twoTeamNameInputs
+                        if allowsDirectStart && (gameType == .guandan || gameType == .shengji) {
+                            RankCardLaunchToggle(game: gameType)
+                        }
                         if gameType == .simpleScore {
                             customAdjustToggle
                         }
@@ -209,12 +253,22 @@ struct MultiScoreSetupDialogView: View {
                         if layoutMode == .doudizhu {
                             doudizhuPlayerCountSegment
                         } else if layoutMode == .multiScore {
+                            if !isRoomSetup {
+                                Picker("", selection: Binding(get: { scoringMode }, set: switchMode)) {
+                                    Text(NSLocalizedString("multi_mode_free", comment: "")).tag(MultiScoreMode.continuous)
+                                    Text(NSLocalizedString("multi_mode_round", comment: "")).tag(MultiScoreMode.rounds)
+                                }
+                                .labelsHidden()
+                                .pickerStyle(.segmented)
+                                .accessibilityIdentifier("multi_score_mode")
+                            }
                             // 3～9 快捷项 + 自定义输入（3～50），对齐安卓 MultiScoreCountSelector。
                             MultiScoreCountSelector(playerCount: selectedPlayerCount, onValidationChange: { valid in
                                 playerCountDraftValid = valid
                             }) { count in
                                 selectedPlayerCount = MultiScoreCapacity.normalized(count)
                             }
+                            .id(scoringMode)
                         } else {
                             playerCountChips
                         }
@@ -236,7 +290,7 @@ struct MultiScoreSetupDialogView: View {
             VStack(spacing: Theme.sm) {
                 if layoutMode == .multiScore {
                     customAdjustToggle
-                        .frame(minHeight: 44)
+                        .frame(minHeight: SetupDialogFieldMetrics.numberSize)
                 }
                 if layoutMode == .multiScore || layoutMode == .uno {
                     boardStyleRow
@@ -245,9 +299,9 @@ struct MultiScoreSetupDialogView: View {
                 HStack(spacing: Theme.md) {
                     Button(action: { onCancel?() }) {
                         Text(NSLocalizedString("cancel", comment: "Cancel button"))
-                            .font(.system(size: 16))
+                            .font(SetupDialogActionMetrics.cancelFont)
                             .foregroundColor(Theme.textPrimary)
-                            .frame(width: 100, height: 44)
+                            .frame(width: SetupTokens.cancelWidth, height: SetupDialogActionMetrics.height)
                             .background(Theme.dialogControlBackground)
                             .cornerRadius(.infinity)
                     }
@@ -255,10 +309,10 @@ struct MultiScoreSetupDialogView: View {
 
                     Button(action: confirmSetup) {
                         Text(NSLocalizedString("start_game", comment: "Start Game button"))
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(SetupDialogActionMetrics.confirmFont)
                             .foregroundColor(canConfirmSetup ? Theme.textOnPrimary : Theme.textSecondary)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 44)
+                            .frame(height: SetupDialogActionMetrics.height)
                             .background(canConfirmSetup ? Theme.primary : Theme.dialogControlBackground)
                             .cornerRadius(.infinity)
                     }
@@ -271,8 +325,16 @@ struct MultiScoreSetupDialogView: View {
             .padding(.bottom, Theme.md)
             .background(Theme.dialogSurfaceBackground)
         }
+        .alert(NSLocalizedString("multi_mode_round", comment: ""), isPresented: $showRoundHelp) {
+            Button(NSLocalizedString("got_it", comment: "")) { roundHelpSeen = true }
+        } message: {
+            Text(NSLocalizedString("multi_round_help", comment: ""))
+        }
         .sheet(isPresented: $showBoardStylePicker) {
-            MultiScoreboardStylePicker(style: activeBoardStyle)
+            MultiScoreboardStylePicker(
+                style: activeBoardStyle,
+                previewLayout: .forGameType(gameType)
+            )
         }
         .sheet(isPresented: Binding(
             get: { activeCommonNameIndex != nil },
@@ -280,6 +342,7 @@ struct MultiScoreSetupDialogView: View {
         )) {
             if let index = activeCommonNameIndex {
                 CommonNameSelectorDialog(nameType: .player,
+                    useCardPlayerLabel: gameType == .doudizhu || gameType == .uno,
                     unavailablePeople: Set(validParticipantSelections.filter { $0.key != "player:\(index)" }.values.compactMap(\.personRef)),
                     onParticipantSelect: { selection in
                         if selection.personRef != nil { participantSelections["player:\(index)"] = selection }
@@ -301,8 +364,6 @@ struct MultiScoreSetupDialogView: View {
                 },
                 onDismiss: { showBulkNames = false }
             )
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
         }
         .sheet(item: $activeTeamNameTarget) { target in
             CommonNameSelectorDialog(nameType: .team) { name in
@@ -318,20 +379,19 @@ struct MultiScoreSetupDialogView: View {
     private var bulkNamesEntry: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(NSLocalizedString("multi_score_player_names", value: "玩家姓名", comment: ""))
-                .font(.system(size: 14, weight: .regular))
-                .foregroundStyle(Theme.textPrimary)
+                .setupFieldLabel()
             Spacer()
             Button {
                 showBulkNames = true
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: SetupTokens.small) {
                     Image(systemName: "text.append")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(SetupTokens.detailSelected)
                     Text(NSLocalizedString("multi_score_bulk_names", value: "批量填写", comment: ""))
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SetupTokens.selectedChoice)
                 }
                 .foregroundColor(Theme.accentForeground)
-                .frame(minWidth: 88, minHeight: 44, alignment: .trailing)
+                .frame(minWidth: SetupTokens.valueWidth, minHeight: SetupDialogFieldMetrics.numberSize, alignment: .trailing)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -349,24 +409,23 @@ struct MultiScoreSetupDialogView: View {
         return Button { showBoardStylePicker = true } label: {
             HStack(spacing: Theme.sm) {
                 Text(NSLocalizedString("multi_score_style", comment: "Scoreboard style"))
-                    .font(.system(size: 14, weight: .regular))
-                    .foregroundStyle(Theme.textPrimary)
+                    .setupFieldLabel()
                 Spacer(minLength: Theme.sm)
                 if style.mode == .solid {
                     Circle()
                         .fill(Color(hex: style.solidColor.hex))
-                        .frame(width: 14, height: 14)
-                        .overlay(Circle().strokeBorder(Theme.textSecondary.opacity(0.3), lineWidth: 0.5))
+                        .frame(width: SetupTokens.accessoryIcon, height: SetupTokens.accessoryIcon)
+                        .overlay(Circle().strokeBorder(SetupTokens.subtleBorder, lineWidth: SetupTokens.hairline))
                         .accessibilityHidden(true)
                 }
                 Text(style.mode.title)
                     .foregroundStyle(Theme.textSecondary)
                 Image(systemName: "chevron.forward")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(SetupTokens.captionSelected)
                     .foregroundStyle(Theme.textSecondary)
             }
-            .font(.system(size: 14))
-            .frame(minHeight: 44)
+            .font(SetupTokens.label)
+            .frame(minHeight: SetupDialogFieldMetrics.numberSize)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -401,18 +460,17 @@ struct MultiScoreSetupDialogView: View {
 
     private var playerCountChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
+            HStack(spacing: SetupTokens.controlInset) {
                 ForEach(Array(playerCountRange), id: \.self) { count in
                     Button(action: { selectedPlayerCount = count }) {
                         Text(playerCountText(count))
-                            .font(.system(size: 15, weight: selectedPlayerCount == count ? .semibold : .medium))
-                            .foregroundColor(selectedPlayerCount == count ? Theme.textOnPrimary : Theme.textPrimary)
-                            .frame(minWidth: 80, minHeight: 44)
+                            .setupChoiceText(selected: selectedPlayerCount == count)
+                            .frame(minWidth: SetupTokens.compactInput, minHeight: SetupDialogFieldMetrics.numberSize)
                             .background(selectedPlayerCount == count ? Theme.primary : Theme.dialogControlBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
                     }
                     .buttonStyle(.plain)
-                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
                 }
             }
         }
@@ -439,6 +497,7 @@ struct MultiScoreSetupDialogView: View {
                     placeholder: playerLabel(index),
                     text: bindingForPlayerName(index),
                     onChevronTap: { activeCommonNameIndex = index },
+                    pickerTitle: NameType.player.pickerTitle(useCardPlayerLabel: gameType == .doudizhu || gameType == .uno),
                     leadingLabel: (layoutMode == .multiScore || layoutMode == .uno) ? String(index + 1) : nil
                 )
             }
@@ -450,18 +509,20 @@ struct MultiScoreSetupDialogView: View {
             InlineCommonNameTextField(
                 placeholder: Self.defaultTwoTeamName(isTeam1: true, gameType: gameType),
                 text: $team1Name,
-                onChevronTap: { activeTeamNameTarget = .team1 }
+                onChevronTap: { activeTeamNameTarget = .team1 },
+                pickerTitle: NameType.team.pickerTitle()
             )
             .frame(maxWidth: .infinity)
 
             Text(NSLocalizedString("vs_separator", value: " vs ", comment: ""))
-                .font(.system(size: 14, weight: .medium))
+                .font(SetupTokens.selectedChoice)
                 .foregroundColor(Theme.textSecondary)
 
             InlineCommonNameTextField(
                 placeholder: Self.defaultTwoTeamName(isTeam1: false, gameType: gameType),
                 text: $team2Name,
-                onChevronTap: { activeTeamNameTarget = .team2 }
+                onChevronTap: { activeTeamNameTarget = .team2 },
+                pickerTitle: NameType.team.pickerTitle()
             )
             .frame(maxWidth: .infinity)
         }
@@ -469,24 +530,23 @@ struct MultiScoreSetupDialogView: View {
 
     /// 对齐安卓 CardGameSetupDialog.CustomAdjustSetupOption：标题 + "?"帮助 + 右侧 Toggle，无副标题。
     private var customAdjustToggle: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: SetupTokens.small) {
             Text(NSLocalizedString("score_custom_adjust_label", value: "自定义加减分", comment: ""))
-                .font(.system(size: 14, weight: .regular))
-                .foregroundStyle(Theme.textPrimary)
+                .setupFieldLabel()
             SystemHelpButton(
                 title: NSLocalizedString("score_custom_adjust_help_title", value: "计分方式说明", comment: ""),
-                message: NSLocalizedString(
-                    "score_custom_adjust_help",
-                    value: "自定义模式：点按格子打开加减分面板，可输入任意分值。\n\n传统模式：点按格子加 1 分；开启“双击减分”后，双击减 1 分。\n\n两种模式均支持负数，长按格子可编辑名称和分数。",
-                    comment: ""
-                ),
-                iconFontSize: 14,
+                message: scoringMode == .rounds
+                    ? NSLocalizedString("multi_round_help", comment: "") + "\n\n" + NSLocalizedString("score_custom_adjust_help", comment: "")
+                    : NSLocalizedString("score_custom_adjust_help", comment: ""),
+                iconFontSize: SetupDialogFieldMetrics.labelSize,
                 accessibilityIdentifier: "custom_adjust_setup_help"
             )
             Spacer()
             Toggle("", isOn: $customAdjustEnabled)
                 .labelsHidden()
                 .tint(Theme.primary)
+                .fixedSize()
+                .trailingSwitchClearance()
                 .accessibilityLabel(NSLocalizedString("score_custom_adjust_label", value: "自定义加减分", comment: ""))
                 .accessibilityIdentifier("multi_score_custom_adjust_toggle")
         }
@@ -495,19 +555,31 @@ struct MultiScoreSetupDialogView: View {
     private var matchTimeToggle: some View {
         Toggle(isOn: $showMatchTime) {
             Text(NSLocalizedString("show_match_time", value: "显示时间", comment: ""))
-                .font(.system(size: 14))
-                .foregroundStyle(Theme.textPrimary)
+                .setupFieldLabel()
         }
         .tint(Theme.primary)
+        .trailingSwitchClearance()
         .accessibilityIdentifier("casual_setup_show_match_time")
     }
 
     private var guandanSettingsSection: some View {
         VStack(alignment: .leading, spacing: Theme.sm) {
-            Text(NSLocalizedString("guandan_pass_a_condition_section", value: "过 A 条件", comment: ""))
-                .settingsLabelStyle()
+            HStack(spacing: SetupTokens.small) {
+                Text(NSLocalizedString("guandan_pass_a_condition_section", value: "过 A 条件", comment: ""))
+                    .settingsLabelStyle()
+                SystemHelpButton(
+                    title: NSLocalizedString("guandan_pass_a_condition_section", value: "过 A 条件", comment: ""),
+                    message: NSLocalizedString(
+                        "guandan_pass_a_help",
+                        value: "本方须拿到头游。选择「不能末游」时，队友须为二游或三游。选择「双上」时，队友须为二游。",
+                        comment: ""
+                    ),
+                    iconFontSize: SetupDialogFieldMetrics.labelSize,
+                    accessibilityIdentifier: "guandan_pass_a_help"
+                )
+            }
 
-            HStack(spacing: 8) {
+            HStack(spacing: Theme.sm) {
                 guandanPassChip(
                     id: "not_last",
                     title: NSLocalizedString("guandan_pass_a_not_last", value: "不能末游（+2/3）", comment: "")
@@ -520,31 +592,93 @@ struct MultiScoreSetupDialogView: View {
 
             Toggle(isOn: $guandanTripleA) {
                 Text(NSLocalizedString("guandan_triple_a_toggle_label", value: "三 A", comment: ""))
-                    .font(.system(size: 14))
-                    .foregroundStyle(Theme.textPrimary)
+                    .setupFieldLabel()
             }
             .tint(Theme.primary)
+            .trailingSwitchClearance()
+            .accessibilityIdentifier("guandan_triple_a_toggle")
 
             if guandanTripleA {
-                Text(NSLocalizedString("guandan_triple_a_fallback_section", value: "三 A 不过回退到", comment: ""))
+                let isCustomSelected = !guandanTripleALose
+                    && (guandanCustomFallbackExpanded || (guandanFallbackRank != "2" && guandanFallbackRank != "J"))
+                let customChipLabel = (!guandanTripleALose && guandanFallbackRank != "2" && guandanFallbackRank != "J")
+                    ? guandanFallbackRank
+                    : NSLocalizedString("custom", value: "自定义", comment: "")
+                Text(NSLocalizedString("guandan_triple_a_fallback_section", value: "三 A 不过", comment: ""))
                     .settingsLabelStyle()
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4),
-                    spacing: 8
-                ) {
-                    ForEach(Array(guandanRankOrder.dropLast()), id: \.self) { rank in
+                HStack(spacing: Theme.sm) {
+                    ForEach(["2", "J"], id: \.self) { rank in
+                        let selected = !guandanTripleALose && !guandanCustomFallbackExpanded && guandanFallbackRank == rank
                         Button {
+                            guandanTripleALose = false
+                            guandanCustomFallbackExpanded = false
                             guandanFallbackRank = rank
                         } label: {
                             Text(rank)
-                                .font(.system(size: 14, weight: guandanFallbackRank == rank ? .medium : .regular))
-                                .foregroundStyle(guandanFallbackRank == rank ? Theme.textOnPrimary : Theme.textPrimary)
+                                .setupChoiceText(selected: selected)
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 36)
-                                .background(guandanFallbackRank == rank ? Theme.primary : Theme.dialogControlBackground)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .frame(height: SetupTokens.compactControl)
+                                .background(selected ? Theme.primary : Theme.dialogControlBackground)
+                                .clipShape(RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("guandan_triple_a_fallback_\(rank)")
+                    }
+                    Button {
+                        guandanTripleALose = true
+                        guandanCustomFallbackExpanded = false
+                    } label: {
+                        Text(NSLocalizedString("guandan_triple_a_lose_option", value: "判负", comment: ""))
+                            .setupChoiceText(selected: guandanTripleALose)
+                            .lineLimit(1)
+                            .minimumScaleFactor(SetupTokens.labelFit)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: SetupTokens.compactControl)
+                            .background(guandanTripleALose ? Theme.primary : Theme.dialogControlBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("guandan_triple_a_lose_option")
+                    Button {
+                        guandanTripleALose = false
+                        guandanCustomFallbackExpanded.toggle()
+                    } label: {
+                        Text(customChipLabel)
+                            .setupChoiceText(selected: isCustomSelected)
+                            .lineLimit(1)
+                            .minimumScaleFactor(SetupTokens.labelFit)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: SetupTokens.compactControl)
+                            .background(isCustomSelected ? Theme.primary : Theme.dialogControlBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("guandan_triple_a_fallback_custom")
+                }
+                if !guandanTripleALose && guandanCustomFallbackExpanded {
+                    LazyVGrid(
+                        columns: Array(repeating: GridItem(.flexible(), spacing: Theme.sm), count: 4),
+                        spacing: Theme.sm
+                    ) {
+                        ForEach(Array(guandanRankOrder.dropLast()), id: \.self) { rank in
+                            let selected = guandanFallbackRank == rank
+                            Button {
+                                guandanTripleALose = false
+                                guandanFallbackRank = rank
+                                if rank == "2" || rank == "J" {
+                                    guandanCustomFallbackExpanded = false
+                                }
+                            } label: {
+                                Text(rank)
+                                    .setupChoiceText(selected: selected)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: SetupTokens.compactControl)
+                                    .background(selected ? Theme.primary : Theme.dialogControlBackground)
+                                    .clipShape(RoundedRectangle(cornerRadius: SetupTokens.choiceRadius, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("guandan_triple_a_custom_rank_\(rank)")
+                        }
                     }
                 }
             }
@@ -556,18 +690,18 @@ struct MultiScoreSetupDialogView: View {
             guandanPassACondition = id
         } label: {
             Text(title)
-                .font(.system(size: 13, weight: guandanPassACondition == id ? .medium : .regular))
+                .font(guandanPassACondition == id ? SetupTokens.detailSelected : SetupTokens.detail)
                 .foregroundStyle(guandanPassACondition == id ? Theme.textOnPrimary : Theme.textPrimary)
                 .frame(maxWidth: .infinity)
-                .frame(height: 40)
+                .frame(height: SetupDialogFieldMetrics.choiceHeight)
                 .background(guandanPassACondition == id ? Theme.primary : Theme.dialogControlBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
         }
         .buttonStyle(.plain)
     }
 
     private var unoTargetScoreSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.sm) {
             Text(NSLocalizedString("uno_target_score", value: "目标分", comment: ""))
                 .settingsLabelStyle()
             SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
@@ -582,11 +716,10 @@ struct MultiScoreSetupDialogView: View {
                         unoCustomTargetScoreText = ""
                     } label: {
                         Text(String(score))
-                            .font(.system(size: 14, weight: isSelected ? .medium : .regular))
-                            .foregroundStyle(isSelected ? Theme.textOnPrimary : Theme.textPrimary)
-                            .frame(width: 44, height: 44)
+                            .setupChoiceText(selected: isSelected)
+                            .frame(width: SetupDialogFieldMetrics.numberSize, height: SetupDialogFieldMetrics.numberSize)
                             .background(isSelected ? Theme.primary : Theme.dialogControlBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("uno_target_score_preset_\(score)")
@@ -636,11 +769,11 @@ struct MultiScoreSetupDialogView: View {
                     }
                 }
                 .multilineTextAlignment(.center)
-                .font(.system(size: 14))
+                .font(SetupTokens.label)
                 .foregroundStyle(Theme.textPrimary)
-                .frame(width: 64, height: 44)
+                .frame(width: SetupTokens.numberInput, height: SetupDialogFieldMetrics.numberSize)
                 .background(Theme.dialogControlBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
                 .accessibilityIdentifier("uno_custom_target_score_field")
         } else {
             Button {
@@ -649,11 +782,11 @@ struct MultiScoreSetupDialogView: View {
                 unoCustomTargetRequested = true
             } label: {
                 Image(systemName: "pencil")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(SetupTokens.rowTitle)
                     .foregroundStyle(Theme.textPrimary)
-                    .frame(width: 44, height: 44)
+                    .frame(width: SetupDialogFieldMetrics.numberSize, height: SetupDialogFieldMetrics.numberSize)
                     .background(Theme.dialogControlBackground)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(NSLocalizedString("custom", value: "自定义", comment: ""))
@@ -736,12 +869,17 @@ struct MultiScoreSetupDialogView: View {
                 result.multiScoreCustomAdjustEnabled = customAdjustEnabled
             }
             if gameType == .guandan {
+                let failAction = (guandanTripleA && guandanTripleALose) ? "lose" : "fallback"
                 PreferencesManager.shared.guandanSetupTripleA = guandanTripleA
                 PreferencesManager.shared.guandanSetupPassACondition = guandanPassACondition
                 PreferencesManager.shared.guandanSetupTripleAFallbackRank = guandanFallbackRank
+                if guandanTripleA {
+                    PreferencesManager.shared.guandanSetupTripleAFailAction = failAction
+                }
                 result.guandanTripleA = guandanTripleA
                 result.guandanPassACondition = guandanPassACondition
                 result.guandanTripleAFallbackRank = guandanTripleA ? guandanFallbackRank : "2"
+                result.guandanTripleAFailAction = failAction
             }
             if ScoreboardMatchTimePolicy.includesCasualSetupValue(for: gameType) {
                 result.showMatchTime = showMatchTime
@@ -771,9 +909,16 @@ struct MultiScoreSetupDialogView: View {
             )
             result.participantSelections = validParticipantSelections.isEmpty ? nil : validParticipantSelections
             if layoutMode == .multiScore {
-                PreferencesManager.shared.multiScoreboardPlayerCount = selectedPlayerCount
-                PreferencesManager.shared.multiScoreboardCustomAdjustEnabled = customAdjustEnabled
-                PreferencesManager.shared.multiScoreboardStyle = boardStyle
+                let preferences = PreferencesManager.shared
+                if !isRoomSetup { preferences.multiScoreMode = scoringMode }
+                if scoringMode == .rounds {
+                    preferences.multiRoundOptions = .init(count: selectedPlayerCount, style: boardStyle, customAdjust: customAdjustEnabled)
+                } else {
+                    preferences.multiScoreboardPlayerCount = selectedPlayerCount
+                    preferences.multiScoreboardCustomAdjustEnabled = customAdjustEnabled
+                    preferences.multiScoreboardStyle = boardStyle
+                }
+                result.multiScoreMode = scoringMode
                 result.multiScoreCustomAdjustEnabled = customAdjustEnabled
             }
             if layoutMode == .uno {

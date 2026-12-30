@@ -53,7 +53,6 @@ struct DoudizhuPlayerItem: Identifiable {
 }
 
 struct DoudizhuScoreboardView: View {
-    @Environment(\.scoreboardEditAboveMenu) private var editAboveMenu
     @Environment(\.dismiss) var dismiss
     var initialSetup: SportsSetupResult? = nil
     var initialResumeSessionId: String? = nil
@@ -289,29 +288,21 @@ struct DoudizhuScoreboardView: View {
                     }
                 }
 
-                if shouldShowChrome {
-                    bottomTrailingEditButton
+                if shouldShowChrome && isEditMode {
+                    ScoreboardEditDoneButton {
+                        commitDoudizhuEditNames()
+                        isEditMode = false
+                        VibrationManager.shared.vibrateMedium()
+                    }
                 }
 
                 if !isEditMode && !showScorePanel && shouldShowChrome {
                     bottomControls
+                        .scoreboardEntryControls()
                 }
 
                 if appearance.immersiveMode && !immersiveChrome.chromeVisible && !isEditMode && !showScorePanel {
                     ImmersiveCornerRevealZones(onReveal: revealImmersiveChrome)
-                }
-
-                if showMenu {
-                    MenuDialog(
-                        isVisible: true,
-                        onClose: {
-                            menuConfirm.clear()
-                            showMenu = false
-                        },
-                        onMenuItemClick: handleDoudizhuMenuAction,
-                        items: doudizhuMenuItems,
-                        analyticsGameType: .doudizhu
-                    )
                 }
 
                 if showScorePanel {
@@ -363,13 +354,11 @@ struct DoudizhuScoreboardView: View {
                     .zIndex(110)
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: showMenu)
             .animation(.easeInOut(duration: 0.2), value: showScorePanel)
             .animation(.easeInOut(duration: 0.2), value: showGameOverDialog)
             .simultaneousGesture(TapGesture().onEnded { revealImmersiveChrome() })
         }
         .ignoresSafeArea(.all)
-        .cloudSyncSharingEntryOverlay(respectsSafeArea: true)
         .navigationTitle(NSLocalizedString("game_doudizhu", comment: "Doudizhu"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
@@ -396,6 +385,25 @@ struct DoudizhuScoreboardView: View {
                     undoLast()
                 }
         )
+        // Keep the modal above the board's tap, hold and swipe handlers.
+        .allowsHitTesting(!showMenu)
+        .accessibilityHidden(showMenu)
+        .overlay {
+            if showMenu {
+                MenuDialog(
+                    isVisible: true,
+                    onClose: {
+                        menuConfirm.clear()
+                        showMenu = false
+                    },
+                    onMenuItemClick: handleDoudizhuMenuAction,
+                    items: doudizhuMenuItems,
+                    analyticsGameType: .doudizhu
+                )
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: showMenu)
+        .cloudSyncSharingEntryOverlay(respectsSafeArea: true)
         .registerParticipantSetupOnAppear(recordID: recordID, selections: initialParticipantSelections)
         .keepsScreenAwake(appearance.keepScreenOn)
         .onAppear {
@@ -550,39 +558,6 @@ struct DoudizhuScoreboardView: View {
         return compact
     }
 
-    private var bottomTrailingEditButton: some View {
-        VStack {
-            if editAboveMenu { Spacer() }
-            HStack {
-                Spacer()
-                Button {
-                    if isEditMode {
-                        commitDoudizhuEditNames()
-                    } else {
-                        editNames = players.map(\.name)
-                    }
-                    isEditMode.toggle()
-                    VibrationManager.shared.vibrateMedium()
-                } label: {
-                    Image(systemName: isEditMode ? "checkmark" : "pencil")
-                        .font(.system(size: ScoreboardConstants.buttonIconSize))
-                        .foregroundColor((isEditMode ? Theme.textOnPrimary : Color.white))
-                        .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                        .background(
-                            Circle().fill(isEditMode ? Theme.primary : appearance.palette.chrome)
-                        )
-                }
-                .accessibilityIdentifier("scoreboard_edit_button")
-                .accessibilityLabel(isEditMode ? NSLocalizedString("done", value: "完成", comment: "") : NSLocalizedString("edit", value: "编辑", comment: ""))
-                .padding(.trailing, ScoreboardConstants.buttonPadding)
-                .padding(.bottom, editAboveMenu ? ScoreboardConstants.editButtonBottomPadding : 0)
-                .padding(.top, editAboveMenu ? 0 : ScoreboardConstants.buttonPadding)
-            }
-            if !editAboveMenu { Spacer() }
-        }
-        .ignoresSafeArea(.all, edges: editAboveMenu ? [.bottom, .trailing] : .top)
-    }
-
     private var bottomControls: some View {
         VStack {
             Spacer()
@@ -695,6 +670,7 @@ struct DoudizhuScoreboardView: View {
                             nameType: ScoreboardCommonNamePolicy.nameType(for: .doudizhu),
                             scoreboardFont: typographySession.effectivePreference.font,
                             textColor: textColor,
+                            useCardPlayerLabel: true,
                             accessibilityIdentifier: "doudizhu_player_\(index)_name_editor"
                         )
                         .disabled(room != nil)
@@ -1178,7 +1154,8 @@ struct DoudizhuScoreboardView: View {
             showSettleMatch: room == nil,
             resetConfirming: menuConfirm.resetConfirming,
             finishConfirming: menuConfirm.finishConfirming,
-            settleConfirming: menuConfirm.settleConfirming
+            settleConfirming: menuConfirm.settleConfirming,
+            extraItems: [.editScore]
         ).filter { room == nil || ($0.action != "undo" && $0.action != "reset") }.map { item in
             if item.action == "undo" {
                 return ScoreboardMenuItem(
@@ -1199,6 +1176,11 @@ struct DoudizhuScoreboardView: View {
     private func handleDoudizhuMenuAction(_ action: String) {
         menuConfirm.prepareForMenuTap(action)
         switch action {
+        case "edit":
+            guard !isEditMode else { return }
+            showMenu = false
+            editNames = players.map(\.name)
+            isEditMode = true
         case "undo":
             undoLast()
         case "endGame":

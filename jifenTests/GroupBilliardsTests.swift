@@ -4,9 +4,14 @@ import XCTest
 @MainActor final class GroupBilliardsTests: XCTestCase {
     struct Fixtures: Decodable { var fixtures:[Fixture] }
     struct Fixture: Decodable {var id:String;var rules:GroupBilliardsRules;var participants:[GroupBilliardsParticipant];var result:GroupBilliardsResult}
+
+    private func fixtureData() throws -> Data {
+        let url = try XCTUnwrap(Bundle(for: GroupBilliardsTests.self).url(forResource: "billiards-v2", withExtension: "json"))
+        return try Data(contentsOf: url)
+    }
+
     func fixtures() throws -> [Fixture] {
-        let root=URL(fileURLWithPath:#filePath).deletingLastPathComponent()
-        return try JSONDecoder().decode(Fixtures.self,from:Data(contentsOf:root.appendingPathComponent("Fixtures/billiards-v2.json"))).fixtures
+        return try JSONDecoder().decode(Fixtures.self, from: fixtureData()).fixtures
     }
     func testEverySharedVariantAndNativeSetupMapping() throws {
         for f in try fixtures() {
@@ -177,8 +182,7 @@ import XCTest
     func testFixtureRowsDecodeAsGroupResultsAndRacketRowsStillDecode() throws {
         // 台球行由 `GroupBilliardsRow` 编码：没有 `format`，座位是 participantId/position。
         // 这里直接用磁盘上的真实 fixture 内容（服务端形态）走 `GroupResult` 解码。
-        let root=URL(fileURLWithPath:#filePath).deletingLastPathComponent()
-        let data=try Data(contentsOf:root.appendingPathComponent("Fixtures/billiards-v2.json"))
+        let data = try fixtureData()
         let file=try XCTUnwrap(try JSONSerialization.jsonObject(with:data) as? [String:Any])
         let rawRows=try XCTUnwrap(file["fixtures"] as? [[String:Any]])
         let expected=try fixtures();XCTAssertEqual(rawRows.count,expected.count)

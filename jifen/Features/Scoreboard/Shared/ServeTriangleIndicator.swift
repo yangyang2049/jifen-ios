@@ -33,6 +33,14 @@ enum ScoreboardServeGeometry {
         return width / 2 + (isLeftSide ? -offset : offset)
     }
 
+    // Keep both scores clear of the badge before either side reaches set point.
+    // On narrow courts sacrifice outer whitespace first, then scale the score.
+    static func volleyballScoreArea(halfWidth: CGFloat, triangleSize: CGFloat) -> (panelInset: CGFloat, scoreWidth: CGFloat) {
+        let inner = max(keyPointBadgeHorizontalOffset() + 28, triangleSize) + 6
+        let outer = min(inner, max(6, halfWidth / 2 - inner))
+        return (inner - outer, max(1, halfWidth - inner - outer))
+    }
+
     static func keyPointBadgeCenterY(
         height: CGFloat,
         doublesTopRow: Bool?,

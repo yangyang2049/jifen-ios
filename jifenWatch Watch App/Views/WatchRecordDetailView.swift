@@ -28,7 +28,28 @@ struct WatchRecordDetailView: View {
                        participants.count > 2 {
                         participantsCard(participants, record: record)
                     }
-                    actionsCard(record)
+                    if record.gameType == .footballShootingTraining,
+                       let data = record.projectConfiguration?["shootingSnapshot"]?.data(using: .utf8),
+                       let state = try? JSONDecoder().decode(FootballShootingTrainingState.self, from: data) {
+                        let counts = state.counts
+                        Text(verbatim: "\(counts.totalMade) / \(counts.totalShots)   ·   \(counts.percentage)%")
+                            .font(.headline.monospacedDigit()).foregroundStyle(WatchTheme.accent)
+                        ForEach(FootballShootingCategory.fixedOrder) { category in
+                            if counts.categoryShots(category) > 0 {
+                                HStack {
+                                    Text(NSLocalizedString("football_shooting_mode_" + category.rawValue, comment: ""))
+                                    Spacer()
+                                    Text("\(counts.categoryMade(category)) / \(counts.categoryShots(category))").bold()
+                                }.font(.caption)
+                            }
+                        }
+                    } else if record.gameType == .douniu,
+                              let state = DouniuRules.parseState(record.projectConfiguration?["douniuSnapshot"]) {
+                        Text(String(format: NSLocalizedString("douniu_target_capsule", comment: ""), state.config.target))
+                        if state.endReason == .early { Text("douniu_result_early").foregroundStyle(.secondary) }
+                    } else {
+                        actionsCard(record)
+                    }
                     if record.gameType != .counter {
                         syncCard(record)
                     }
@@ -62,7 +83,7 @@ struct WatchRecordDetailView: View {
         } message: {
             Text(NSLocalizedString("cannot_be_recovered_after_deletion", comment: "Cannot be recovered after deletion"))
         }
-        .navigationTitle(NSLocalizedString("match_details", comment: "Match Details"))
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .gesture(
             DragGesture(minimumDistance: 30, coordinateSpace: .local)
@@ -114,41 +135,51 @@ struct WatchRecordDetailView: View {
         .cornerRadius(12)
     }
 
+    @ViewBuilder
     private func scoreRow(_ record: WatchScoreboardRecord) -> some View {
-        let usePoints = record.usesPointScoreForDisplay
-        let leftScore = usePoints ? record.team1FinalScore : record.team1SetScore
-        let rightScore = usePoints ? record.team2FinalScore : record.team2SetScore
-        let teamNames = record.doublesTeamNames ?? (record.team1Name, record.team2Name)
-        return VStack(spacing: 6) {
-            HStack(spacing: 0) {
-                VStack(spacing: 2) {
-                    Text(teamNames.left)
-                        .font(.system(size: 11))
+        if record.gameType == .counter {
+            Text("\(record.team1FinalScore)")
+                .font(WatchScoreTypography.primaryScore(size: 28))
+                .monospacedDigit()
+                .foregroundColor(WatchTheme.accent)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 2)
+        } else {
+            let usePoints = record.usesPointScoreForDisplay
+            let leftScore = usePoints ? record.team1FinalScore : record.team1SetScore
+            let rightScore = usePoints ? record.team2FinalScore : record.team2SetScore
+            let teamNames = record.doublesTeamNames ?? (record.team1Name, record.team2Name)
+            VStack(spacing: 6) {
+                HStack(spacing: 0) {
+                    VStack(spacing: 2) {
+                        Text(teamNames.left)
+                            .font(.system(size: 11))
+                            .foregroundColor(WatchTheme.secondaryText)
+                        Text(record.projectConfiguration?["tennisLeftPointLabel"] ?? String(leftScore))
+                            .font(WatchScoreTypography.primaryScore(size: 24))
+                            .monospacedDigit()
+                            .foregroundColor(record.isWinner(at: 0) ? WatchTheme.accent : WatchTheme.primaryText)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text("-")
+                        .font(.system(size: 18))
                         .foregroundColor(WatchTheme.secondaryText)
-                    Text(record.projectConfiguration?["tennisLeftPointLabel"] ?? String(leftScore))
-                        .font(WatchScoreTypography.primaryScore(size: 24))
-                        .monospacedDigit()
-                        .foregroundColor(record.isWinner(at: 0) ? WatchTheme.accent : WatchTheme.primaryText)
+                    VStack(spacing: 2) {
+                        Text(teamNames.right)
+                            .font(.system(size: 11))
+                            .foregroundColor(WatchTheme.secondaryText)
+                        Text(record.projectConfiguration?["tennisRightPointLabel"] ?? String(rightScore))
+                            .font(WatchScoreTypography.primaryScore(size: 24))
+                            .monospacedDigit()
+                            .foregroundColor(record.isWinner(at: 1) ? WatchTheme.accent : WatchTheme.primaryText)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text("-")
-                    .font(.system(size: 18))
-                    .foregroundColor(WatchTheme.secondaryText)
-                VStack(spacing: 2) {
-                    Text(teamNames.right)
+                if record.gameType == .basketballTraining {
+                    Text("\(NSLocalizedString("watch_bb_hit_rate", comment: "Hit rate")): \(basketballHitRate(record))")
                         .font(.system(size: 11))
-                        .foregroundColor(WatchTheme.secondaryText)
-                    Text(record.projectConfiguration?["tennisRightPointLabel"] ?? String(rightScore))
-                        .font(WatchScoreTypography.primaryScore(size: 24))
-                        .monospacedDigit()
-                        .foregroundColor(record.isWinner(at: 1) ? WatchTheme.accent : WatchTheme.primaryText)
+                        .foregroundColor(WatchTheme.accent)
                 }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            if record.gameType == .basketballTraining {
-                Text("\(NSLocalizedString("watch_bb_hit_rate", comment: "Hit rate")): \(basketballHitRate(record))")
-                    .font(.system(size: 11))
-                    .foregroundColor(WatchTheme.accent)
             }
         }
     }

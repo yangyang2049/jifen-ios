@@ -72,6 +72,7 @@ struct ScoreboardUsageHintDescriptor: Equatable, Hashable, Identifiable {
 
     let gameType: ScoreCore.GameType
     let poolGuide: PoolGuide?
+    private var archeryTiePoints = 5
 
     init(gameType: ScoreCore.GameType) {
         self.gameType = gameType
@@ -133,7 +134,12 @@ struct ScoreboardUsageHintDescriptor: Equatable, Hashable, Identifiable {
     }
 
     var localizedMessage: String {
-        NSLocalizedString(localizationKey, comment: "Scoreboard-specific usage instructions")
+        let message = NSLocalizedString(localizationKey, comment: "Scoreboard-specific usage instructions")
+        guard gameType == .archeryDual, archeryTiePoints != 5 else { return message }
+        // Keep the localized score separator used in the existing singles instructions.
+        return ["–", ":", "対"].reduce(message) { text, separator in
+            text.replacingOccurrences(of: "5" + separator + "5", with: "\(archeryTiePoints)\(separator)\(archeryTiePoints)")
+        }
     }
 
     /// 对齐安卓 ScoreboardUsageHintHelper.scoreboardUsageHintResIds：
@@ -157,7 +163,7 @@ struct ScoreboardUsageHintDescriptor: Equatable, Hashable, Identifiable {
     var hintLines: [String] {
         // 对齐安卓：每条资源按 \n 拆分为独立行，空行过滤。
         hintLineLocalizationKeys
-            .map { NSLocalizedString($0, comment: "Scoreboard-specific usage instructions") }
+            .map { $0 == localizationKey ? localizedMessage : NSLocalizedString($0, comment: "Scoreboard-specific usage instructions") }
             .flatMap { $0.components(separatedBy: "\n") }
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
@@ -183,7 +189,11 @@ struct ScoreboardUsageHintDescriptor: Equatable, Hashable, Identifiable {
                 return .init(poolGuide: guide)
             }
         }
-        return ScoreboardUsageHintDescriptor(gameType: resolved)
+        var descriptor = ScoreboardUsageHintDescriptor(gameType: resolved)
+        if resolved == .archeryDual {
+            descriptor.archeryTiePoints = ArcheryMatchRules.forFormat(setup?.competitionFormat).setPointsToWin - 1
+        }
+        return descriptor
     }
 }
 

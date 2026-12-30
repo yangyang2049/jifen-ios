@@ -125,9 +125,9 @@ enum MatchEndSession {
     ) async throws {
         let recordID = ManualResumeSessionStore.recordID(for: sessionID, rootURL: rootURL)
         try await ResumeSessionRepository(rootURL: rootURL).remove(sessionId: sessionID)
-        _ = DraftRecordNoteStore.consumeNote(for: sessionID.uuidString)
+        ScoreboardRecordManager.shared.discardDraftAnnotations(id: sessionID.uuidString)
         if let recordID, recordID != sessionID.uuidString {
-            _ = DraftRecordNoteStore.consumeNote(for: recordID)
+            ScoreboardRecordManager.shared.discardDraftAnnotations(id: recordID)
         }
     }
 

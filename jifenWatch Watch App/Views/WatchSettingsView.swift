@@ -149,7 +149,7 @@ struct WatchSettingsView: View {
             .padding(.horizontal, WatchLayout.pillRowHorizontalPadding)
             .frame(height: WatchMetrics.pillHeight)
             .background(WatchTheme.listItemBackground)
-            .cornerRadius(WatchMetrics.pillRadius)
+            .clipShape(RoundedRectangle(cornerRadius: WatchMetrics.pillRadius, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -170,7 +170,7 @@ struct WatchSettingsView: View {
             .padding(.horizontal, WatchLayout.pillRowHorizontalPadding)
             .frame(height: WatchMetrics.pillHeight)
             .background(WatchTheme.listItemBackground)
-            .cornerRadius(WatchMetrics.pillRadius)
+            .clipShape(RoundedRectangle(cornerRadius: WatchMetrics.pillRadius, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -199,7 +199,7 @@ struct WatchSettingsView: View {
             .padding(.horizontal, WatchLayout.pillRowHorizontalPadding)
             .frame(height: WatchMetrics.pillHeight)
             .background(WatchTheme.listItemBackground)
-            .cornerRadius(WatchMetrics.pillRadius)
+            .clipShape(RoundedRectangle(cornerRadius: WatchMetrics.pillRadius, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -221,6 +221,6 @@ struct WatchSettingsView: View {
         .padding(.horizontal, WatchLayout.pillRowHorizontalPadding)
         .frame(height: WatchMetrics.pillHeight)
         .background(WatchTheme.listItemBackground)
-        .cornerRadius(WatchMetrics.pillRadius)
+        .clipShape(RoundedRectangle(cornerRadius: WatchMetrics.pillRadius, style: .continuous))
     }
 }

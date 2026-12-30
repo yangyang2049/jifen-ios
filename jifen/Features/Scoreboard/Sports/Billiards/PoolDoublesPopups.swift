@@ -66,17 +66,21 @@ struct PairDoublesConfirmPopup: View {
     }
 }
 
-// MARK: - Edit names (4 seats)
+// MARK: - Edit names (2 or 4 seats)
 
 struct PairDoublesEditNamesPopup: View {
     let names: [String]
+    var singles: Bool = false
     let onCancel: () -> Void
     let onSave: ([String]) -> Void
 
     var body: some View {
+        let initialNames = singles
+            ? [names.indices.contains(0) ? names[0] : "", names.indices.contains(2) ? names[2] : ""]
+            : names
         BilliardsEditNamesPopup(
-            seatCount: 4,
-            names: names,
+            seatCount: singles ? 2 : 4,
+            names: initialNames,
             title: pairText("rotation_edit", "Edit names"),
             cancelLabel: pairText("cancel", "Cancel"),
             saveLabel: pairText("save", "Save"),
@@ -85,10 +89,18 @@ struct PairDoublesEditNamesPopup: View {
             saveID: "pair_names_save",
             maxWidth: 360,
             placeholderColor: PairDoublesPalette.light,
-            seatDotColor: { PairDoublesPalette.team($0 >> 1) },
+            seatDotColor: { singles ? PairDoublesPalette.team($0) : PairDoublesPalette.team($0 >> 1) },
             placeholderForSeat: { pairTextFormat("pair_player_no", "Player %1$d", $0 + 1) },
             onCancel: onCancel,
-            onSave: onSave
+            onSave: { updated in
+                if singles {
+                    let red = updated.indices.contains(0) ? updated[0] : ""
+                    let blue = updated.indices.contains(1) ? updated[1] : ""
+                    onSave([red, red, blue, blue])
+                } else {
+                    onSave(updated)
+                }
+            }
         )
     }
 }
@@ -141,10 +153,10 @@ struct PairDoublesFoulReasonPopup: View {
                     let selected = pending.contains(id)
                     Button { pending = PoolDoubles.toggleFoulReason(pending, id: id) } label: {
                         Text(PairDoublesDerive.reasonText(id)).font(.system(size: 13))
-                            .lineLimit(2).minimumScaleFactor(0.7).padding(.horizontal, 3)
+                            .lineLimit(2).minimumScaleFactor(0.7).padding(.horizontal, Theme.Inset.mini)
                             .frame(maxWidth: .infinity, minHeight: 39)
-                            .foregroundStyle(selected ? Color(hex: "8DF0B4") : .white)
-                            .background(selected ? Color(hex: "193F32") : PairDoublesPalette.card, in: RoundedRectangle(cornerRadius: 10))
+                            .foregroundStyle(selected ? PairDoublesPalette.selectedText : .white)
+                            .background(selected ? PairDoublesPalette.selected : PairDoublesPalette.card, in: RoundedRectangle(cornerRadius: 10))
                             .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? PairDoublesPalette.green : .clear))
                     }
                     .buttonStyle(.plain).disabled(!facts.allows(id)).opacity(facts.allows(id) ? 1 : 0.4)
@@ -168,6 +180,7 @@ struct PairDoublesOption {
 
 struct PairDoublesOptionPopup: View {
     let title: String
+    var note: String? = nil
     let options: [PairDoublesOption]
     let onCancel: () -> Void
 
@@ -178,6 +191,13 @@ struct PairDoublesOptionPopup: View {
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(Color.white)
                     .multilineTextAlignment(.center)
+                if let note, !note.isEmpty {
+                    Text(note)
+                        .font(.system(size: 13))
+                        .foregroundStyle(PairDoublesPalette.light)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 ForEach(Array(options.enumerated()), id: \.offset) { _, option in
                     optionRow(option: option)
                 }
@@ -200,10 +220,212 @@ struct PairDoublesOptionPopup: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 48)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, Theme.Inset.control)
             .background(PairDoublesPalette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Simple mode remaining balls picker
+
+struct PairDoublesRemainingPopup: View {
+    let side: Int
+    let current: Int
+    let onPick: (Int) -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        PairDoublesBackdrop(onTapOutside: onCancel) {
+            VStack(spacing: 12) {
+                Text("\(PairDoublesDerive.teamName(side)) · \(pairText("pair_remaining_adjust", "Adjust balls left"))")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(Color.white)
+                    .multilineTextAlignment(.center)
+                Text(pairText(
+                    "pair_remaining_hint",
+                    "Choose the number of balls left for this team, excluding the 8-ball. Adjust after the break, multiple pots or fouls."
+                ))
+                .font(.system(size: 13))
+                .foregroundStyle(PairDoublesPalette.light)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(spacing: 8) {
+                    ForEach([0, 4], id: \.self) { start in
+                        HStack(spacing: 8) {
+                            ForEach(0..<4, id: \.self) { offset in
+                                let count = start + offset
+                                let selected = current == count
+                                Button { onPick(count) } label: {
+                                    Text("\(count)")
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundStyle(selected ? PairDoublesPalette.highlightText : Color.white)
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                        .background(
+                                            selected ? PairDoublesPalette.highlight : PairDoublesPalette.card,
+                                            in: Capsule()
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(selected ? .isSelected : [])
+                                .accessibilityIdentifier("pair_remaining_\(count)")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Clearance celebration banner
+
+struct PairDoublesClearanceBanner: View {
+    let teamName: String
+    let side: Int
+    let kind: PairClearance
+    let points: Double?
+
+    private var accentColor: Color {
+        kind == .breakRun ? PairDoublesPalette.breakLive : PairDoublesPalette.green
+    }
+
+    private var titleColor: Color {
+        kind == .breakRun ? PairDoublesPalette.breakSelected : PairDoublesPalette.green
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(side == 0 ? PairDoublesPalette.redMarker : PairDoublesPalette.blueMarker)
+                    .frame(width: 9, height: 9)
+                Text(teamName)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(PairDoublesPalette.label)
+                    .lineLimit(1)
+            }
+
+            HStack(spacing: 8) {
+                Text("✦")
+                    .font(.system(size: 18))
+                    .foregroundStyle(accentColor)
+                Text(PairDoublesDerive.clearanceName(kind))
+                    .font(.system(size: 36, weight: .bold))
+                    .foregroundStyle(titleColor)
+                    .kerning(3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Text("✦")
+                    .font(.system(size: 18))
+                    .foregroundStyle(accentColor)
+            }
+
+            if let points {
+                Text(pairTextFormat("pair_clearance_points", "+%@ pts", PoolDoubles.pointText(points)))
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(PairDoublesPalette.darkText)
+                    .padding(.horizontal, Theme.padding)
+                    .padding(.vertical, Theme.Inset.small)
+                    .background(accentColor, in: Capsule())
+                    .accessibilityIdentifier("pair_clearance_badge")
+            }
+        }
+        .padding(.horizontal, Theme.Inset.wideControl)
+        .padding(.vertical, Theme.Inset.large)
+        .frame(minWidth: 208, maxWidth: 340)
+        .background(PairDoublesPalette.popup.opacity(0.95), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(accentColor, lineWidth: 2)
+        )
+        .shadow(color: accentColor.opacity(0.4), radius: 24, y: 8)
+        .accessibilityIdentifier("pair_clearance_banner")
+    }
+}
+
+// MARK: - Front ball handicap picker
+
+struct PairDoublesHandicapPickerPopup: View {
+    let match: PairMatch
+    let onConfirm: ([Int]) -> Void
+    let onCancel: () -> Void
+
+    @State private var picked: [Int] = []
+
+    private var beneficiary: Int { PoolDoubles.beneficiarySide(match.rules) }
+    private var needed: Int { PoolDoubles.frontHandicapPending(match) }
+    private var balls: [Int] { PoolDoubles.tableBalls(match, side: beneficiary) }
+
+    private var hintText: String {
+        guard beneficiary >= 0 else { return "" }
+        let pickerSide = match.rules.ballHandicap?.picker == .giver ? 1 - beneficiary : beneficiary
+        let pickerName = PairDoublesDerive.displaySideName(match, side: pickerSide)
+        let suit = match.solid == beneficiary
+            ? pairText("trio_solid", "Solids")
+            : pairText("trio_stripe", "Stripes")
+        return pairTextFormat(
+            "race_handicap_pick_hint",
+            "%1$@ removes %3$d ball(s) from %2$@",
+            pickerName, suit, needed
+        )
+    }
+
+    var body: some View {
+        let ready = needed > 0 && picked.count == needed
+        PairDoublesBackdrop(onTapOutside: onCancel, maxWidth: 420) {
+            VStack(spacing: 14) {
+                Text(pairText("race_handicap_pick_title", "Remove Handicap Balls"))
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(Color.white)
+                    .multilineTextAlignment(.center)
+                Text(hintText)
+                    .font(.system(size: 13))
+                    .foregroundStyle(PairDoublesPalette.light)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: min(max(balls.count, 1), 4)), spacing: 10) {
+                    ForEach(balls, id: \.self) { ball in
+                        let selected = picked.contains(ball)
+                        Button { toggle(ball) } label: {
+                            ThreePoolNumberBall(value: ball, diameter: 40, prefix: "race_hc_ball")
+                                .frame(width: 48, height: 48)
+                                .background(selected ? PairDoublesPalette.selected : Color.clear, in: Circle())
+                                .overlay(Circle().stroke(selected ? PairDoublesPalette.green : Color.clear, lineWidth: 2.5))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .accessibilityIdentifier("race_hc_pick_\(ball)")
+                    }
+                }
+            }
+        } actions: {
+            Button {
+                if ready { onConfirm(picked.sorted()) }
+            } label: {
+                Text(pairText("race_handicap_pick_confirm", "Confirm Removal"))
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(ready ? PairDoublesPalette.green : PairDoublesPalette.card, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(!ready)
+            .opacity(ready ? 1 : 0.45)
+            .accessibilityIdentifier("race_hc_confirm")
+        }
+        .accessibilityIdentifier("race_hc_dialog")
+    }
+
+    private func toggle(_ ball: Int) {
+        guard needed > 0 else { return }
+        VibrationManager.shared.vibrateLight()
+        if let idx = picked.firstIndex(of: ball) {
+            picked.remove(at: idx)
+        } else if picked.count < needed {
+            picked.append(ball)
+        } else if needed == 1 {
+            picked = [ball]
+        }
     }
 }
 
@@ -215,6 +437,7 @@ struct PairDoublesSeatChoicePopup: View {
     let names: [String]
     let selected: Int
     let excludeSeat: Int
+    var singles: Bool = false
     let onPick: (Int) -> Void
     let onCancel: () -> Void
 
@@ -232,7 +455,7 @@ struct PairDoublesSeatChoicePopup: View {
                             Text(PairDoublesDerive.teamName(side))
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Color.white)
-                            ForEach(PairDoublesDerive.memberSeats(side: side), id: \.self) { seat in
+                            ForEach(PairDoublesDerive.memberSeats(side: side, singles: singles), id: \.self) { seat in
                                 if seats.contains(seat) {
                                     seatButton(seat: seat)
                                 }
@@ -272,17 +495,19 @@ let pairOpeningBreakerSeats: [Int] = [0, 2, 1, 3]
 
 struct PairDoublesBreakerPickerPopup: View {
     let names: [String]
+    var singles: Bool = false
     let onChoose: (Int) -> Void
     let onCancel: () -> Void
 
     var body: some View {
+        let seatOrder = singles ? [0, 2] : pairOpeningBreakerSeats
         NineBallOpeningBreakerDialog(
-            names: pairOpeningBreakerSeats.map { names.indices.contains($0) ? names[$0] : "" },
+            names: seatOrder.map { names.indices.contains($0) ? names[$0] : "" },
             breaker: 0,
-            showTeams: true,
+            showTeams: !singles,
             onCancel: onCancel
         ) { index in
-            onChoose(pairOpeningBreakerSeats[index])
+            onChoose(seatOrder[index])
         }
     }
 }
@@ -331,7 +556,7 @@ struct PairDoublesTeamsDrawPopup: View {
                         Image(systemName: "arrow.left.arrow.right").font(.title3).foregroundStyle(.white)
                     } else {
                         Text(verbatim: "VS").font(.system(size: 16, weight: .bold)).italic()
-                            .foregroundStyle(Color(hex: "A3A6AE")).offset(y: 14)
+                            .foregroundStyle(PairDoublesPalette.hint).offset(y: 14)
                     }
                 }
             }
@@ -369,11 +594,11 @@ struct PairDoublesTeamsDrawPopup: View {
     private func heading(side: Int) -> some View {
         HStack(spacing: 7) {
             Circle()
-                .fill(side == 0 ? Color(hex: "FF9690") : Color(hex: "8FC9FF"))
+                .fill(side == 0 ? PairDoublesPalette.redTint : PairDoublesPalette.blueTint)
                 .frame(width: 10, height: 10)
             Text(PairDoublesDerive.teamName(side))
                 .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(side == 0 ? Color(hex: "FF9690") : Color(hex: "8FC9FF"))
+                .foregroundStyle(side == 0 ? PairDoublesPalette.redTint : PairDoublesPalette.blueTint)
         }
         .frame(height: 24)
         .opacity(stage == .idle ? 0 : 1)
@@ -391,7 +616,7 @@ struct PairDoublesTeamsDrawPopup: View {
             .lineLimit(1)
             .opacity(stage == .idle || phase > 0 ? 1 : 0)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, Theme.sm)
             .background(Color(hex: phase == 0 ? "414145" : (left ? "C62D32" : "077BEB")))
             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
             .scaleEffect(x: folded ? 0.04 : scale, y: folded ? 0.82 : scale)

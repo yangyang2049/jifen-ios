@@ -613,6 +613,22 @@ nonisolated enum CoScoreBasketballCodec {
     }
 }
 
+private extension CoScoreJSON {
+    nonisolated init(displayValue: ScoreboardDisplayValue) {
+        switch displayValue {
+        case .string(let text): self = .string(text)
+        case .integer(let value): self = .number(Double(value))
+        case .double(let value): self = .number(value)
+        case .boolean(let flag): self = .bool(flag)
+        case .strings(let values): self = .array(values.map(Self.string))
+        case .integers(let values): self = .array(values.map { .number(Double($0)) })
+        case .integersArrays(let rows): self = .array(rows.map { Self(displayValue: .integers($0)) })
+        case .stringRows(let rows): self = .array(rows.map { Self(displayValue: .strings($0)) })
+        case .integerMap(let values): self = .object(values.mapValues { .number(Double($0)) })
+        }
+    }
+}
+
 // MARK: - 篮球共享显示快照
 
 nonisolated enum CoScoreBasketballDisplay {
@@ -627,25 +643,8 @@ nonisolated enum CoScoreBasketballDisplay {
         updatedAt: Int64,
         clockStarted: Bool
     ) -> [CoScoreJSON] {
-        let sportState: [String: CoScoreJSON] = [
-            "basketballIsOT": .bool(state.isOvertime),
-            "team0ScreenSide": .string(state.sidesSwapped ? "right" : "left"),
-            "basketballRuleSet": .string(state.ruleSet.rawValue),
-            "basketballGameTime": .number(Double(state.gameTimeSeconds)),
-            "basketballShotTime": .number(Double(state.displayedShotClockSeconds)),
-            "basketballGameTimeMs": .number(Double(state.gameTimeMs)),
-            "basketballShotTimeMs": .number(Double(state.displayedShotClockMs)),
-            "basketballLeftFouls": .number(Double(state.leftFouls)),
-            "basketballRightFouls": .number(Double(state.rightFouls)),
-            "basketballGameRunning": .bool(state.gameRunning),
-            "basketballShotRunning": .bool(state.shotRunning),
-            "basketballClockStarted": .bool(clockStarted),
-            "basketballTimeoutActive": .bool(state.timeoutActiveSide != nil),
-            "basketballClockRevision": .number(Double(updatedAt)),
-            "basketballCurrentPeriod": .number(Double(state.currentPeriod)),
-            "basketballPeriodSeconds": .number(Double(state.periodDurationSeconds)),
-            "basketballOvertimeSeconds": .number(Double(state.overtimeDurationSeconds))
-        ]
+        let sportState = state.basketballDisplayFields(clockStarted: clockStarted, revision: Int(updatedAt))
+            .mapValues(CoScoreJSON.init(displayValue:))
         let appearance: [String: CoScoreJSON] = [
             "theme": .string("default"),
             "fontCode": .string("default"),

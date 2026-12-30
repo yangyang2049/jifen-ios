@@ -116,6 +116,66 @@ final class UnoSeriesParityTests: XCTestCase {
         XCTAssertEqual(replay.recap[1].actions.map { Array($0.scores.prefix(2)) }, [[80, 0], [80, 160]])
     }
 
+    @MainActor
+    func testRoundDraftUsesSameClampedNumberForTotalAndSubmission() {
+        var draft = UnoRoundDraft(winnerIndex: 1)
+        XCTAssertEqual(draft.total, 0)
+        draft.numberText = "17"
+        draft.action20 = 2
+        draft.wild40 = 1
+        draft.wild50 = 1
+        XCTAssertEqual(draft.number, 17)
+        XCTAssertEqual(draft.total, 147)
+        draft.numberText = "10000"
+        XCTAssertEqual(draft.number, 9999)
+        XCTAssertEqual(draft.total, 10129)
+    }
+
+    @MainActor
+    func testUnoProgressIgnoresLayoutAndRestoresUndoBoundary() {
+        let actions = ["1|layout:portrait", "2|reset", "layout:landscape", "3|uno_round:1:+20"]
+        var progress = UnoBoardProgress(roundCount: 2, actionBase: 4, finalized: true, awardByPoints: true)
+        progress.restoreUndo(.init(
+            scores: [0, 20], unoRoundCount: 1, unoSeriesActionBase: 2,
+            unoSeriesFinalized: false, unoSeriesAwardByPoints: false
+        ))
+        XCTAssertEqual(progress, UnoBoardProgress(roundCount: 1, actionBase: 2))
+        let series = progress.snapshot(
+            players: [.init(id: 0, name: "A", score: 0), .init(id: 1, name: "B", score: 20)],
+            actions: actions, target: 500, award: false
+        )
+        XCTAssertEqual(series.games.first?.from, 2)
+        XCTAssertEqual(series.games.first?.to, 3)
+        XCTAssertEqual(series.games.first?.hands, 1)
+        XCTAssertNil(series.games.first?.winnerId)
+        progress.restoreUndo(.init(scores: [0, 0]))
+        XCTAssertEqual(progress.roundCount, 0)
+    }
+
+    @MainActor
+    func testUnoFinalRecordRanksByPointsButResumePreservesSeatOrder() throws {
+        let state = MultiScoreResumeState(
+            players: [.init(id: 0, name: "A", score: 0), .init(id: 1, name: "B", score: 35)],
+            undoHistory: [[0, 0]], intentTimeline: ["10|uno_round:1:+35"], unoRoundCount: 1,
+            targetScore: 500, customAdjustEnabled: false, useLandscapeLayout: true,
+            unoSeriesFinalized: true, unoSeriesAwardByPoints: true
+        )
+        let start = Date(timeIntervalSince1970: 1)
+        let draft = try state.record(id: "uno", gameType: .uno, startTime: start, end: start, finished: false)
+        XCTAssertEqual(draft.team1Name, "A")
+        XCTAssertNil(draft.winnerIdentity)
+        XCTAssertNil(draft.endTime)
+        let final = try state.record(id: "uno", gameType: .uno, startTime: start, end: start, finished: true)
+        XCTAssertEqual(final.team1Name, "B")
+        XCTAssertEqual(final.team1FinalScore, 35)
+        XCTAssertEqual(final.winnerIdentity, .participant(index: 0))
+        XCTAssertEqual(final.extraData?["winnerPlayerIds"]?.value as? [Int], [1])
+        let restored = try JSONDecoder().decode(MultiScoreResumeState.self, from: XCTUnwrap(final.stateSnapshot))
+        XCTAssertEqual(restored, state)
+        XCTAssertEqual(restored.restoredPlayers.map(\.name), ["A", "B"])
+        XCTAssertEqual(restored.restoredHistory.first?.scores, [0, 0])
+    }
+
     func testMultiScoreResumeAndUndoRoundTripUnoSeriesFields() throws {
         let games = [
             UnoSeriesGame(

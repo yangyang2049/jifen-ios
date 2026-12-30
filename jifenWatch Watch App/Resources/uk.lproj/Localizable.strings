@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Геймів у сеті";
 
 "tennis_set_count_label" = "Сети";
+
+"eight_ball_ball_handicap_detail_back" = "Наприкінці %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "На початку %1$@ · Обирає %2$@";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · Обирає %1$@";
+
+"douniu_finish_action" = "Завершити раніше";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Переможець залишається";
+
+"douniu_player_count" = "Гравці";
+
+"douniu_players_3" = "3 гравці";
+
+"douniu_players_4" = "4 гравці";
+
+"douniu_result_early" = "Завершено достроково";
+
+"douniu_result_win" = "Переможець: %@";
+
+"douniu_role_attack" = "Атака";
+
+"douniu_role_bench" = "Запас";
+
+"douniu_role_defense" = "Захист";
+
+"douniu_scoring_1_2" = "1/2 оч.";
+
+"douniu_scoring_2_3" = "2/3 оч.";
+
+"douniu_scoring_label" = "Оцінка";
+
+"douniu_target_capsule" = "Ціль %d";
+
+"douniu_target_label" = "Мета";
+
+"football_shooting_finish" = "Завершити тренування";
+
+"football_shooting_made" = "Гол";
+
+"football_shooting_miss" = "Повз";
+
+"football_shooting_mode_free" = "Вільний режим";
+
+"football_shooting_mode_free_kick" = "Штрафний удар";
+
+"football_shooting_mode_inside" = "У штрафному";
+
+"football_shooting_mode_label" = "Режим тренування";
+
+"football_shooting_mode_outside" = "З-за меж штрафного";
+
+"football_shooting_mode_penalty" = "Пенальті";
+
+"football_shooting_summary_title" = "Тренінг завершено";
+
+"game_douniu" = "Баскетбольна дуель";
+
+"game_football_shooting_training" = "Тренування ударів";

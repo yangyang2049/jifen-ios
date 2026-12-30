@@ -197,7 +197,6 @@ enum DisplayStateWireCodec {
                 order: int(team["order"]) ?? 0
             )
         }
-        guard !teams.isEmpty else { return nil }
 
         let players: [ScoreboardDisplayPlayer]? = ((map["players"] as? [[String: Any]]) ?? []).map { player in
             ScoreboardDisplayPlayer(
@@ -220,6 +219,9 @@ enum DisplayStateWireCodec {
                     decoded[key] = value
                 }
             }
+            if gameType == "snooker", decoded["team0ScreenSide"]?.stringValue == "right" {
+                swapSnookerBreaks(&decoded)
+            }
             sportState = decoded.isEmpty ? nil : decoded
         }
 
@@ -232,6 +234,9 @@ enum DisplayStateWireCodec {
            let kind = ScoreboardDisplayLayoutKind(rawValue: raw) {
             layoutKind = kind
         }
+
+        // A grid may carry only ordered players. A two-team surface still requires teams.
+        guard !teams.isEmpty || (layoutKind == .multiGrid && players?.isEmpty == false) else { return nil }
 
         let result = (map["result"] as? [String: Any]).flatMap { decodeResult($0) }
         let keyPoint = (map["keyPoint"] as? [String: Any]).flatMap { decodeKeyPoint($0) }
@@ -308,6 +313,16 @@ enum DisplayStateWireCodec {
 
     private static func encodeRest(_ rest: ScoreboardDisplayRest, gameType: String, now: Int64) -> [String: Any]? {
         let sport = rest.sport ?? gameType.replacingOccurrences(of: "_doubles", with: "")
+        if let start = rest.volleyballTimeoutStart {
+            let end = start + 30_000
+            var wire: [String: Any] = [
+                "version": 1, "sport": sport, "kind": "timeout", "phase": "countdown",
+                "startedAt": start, "endsAt": end, "remainingMs": min(30_000, max(0, end - now)),
+                "prepareRemaining": 0, "revision": start, "afterAction": "none"
+            ]
+            wire["subjectName"] = rest.subjectName
+            return wire
+        }
         guard ["badminton", "pingpong", "tennis", "pickleball", "squash", "shuttlecock", "soft_tennis", "padel"].contains(sport) else { return nil }
         if rest.countUp == true {
             // 对齐安卓 countUp（羽毛球医疗中断）wire 帧：endsAt=0 表示无界正计时，
@@ -380,6 +395,10 @@ enum DisplayStateWireCodec {
                 elapsedSeconds: Int(remainingMs / 1_000))
         }
         guard ends >= started else { return nil }
+        if let sport = map["sport"] as? String, sport == "volleyball" || sport == "air_volleyball" {
+            guard kind == "timeout", phase == "countdown", ends - started == 30_000,
+                  revision == started, (1...9_007_199_254_740_991).contains(started) else { return nil }
+        }
         let prepare = int(map["prepareRemaining"]) ?? 0
         guard phase == "prepare" ? (prepare > 0 && remainingMs == 0) : (prepare == 0 && remainingMs <= ends - started) else { return nil }
         return ScoreboardDisplayRest(kind: kind, phase: phase == "prepare" ? "preparation" : phase,
@@ -574,10 +593,11 @@ enum DisplayStateWireCodec {
                   "competitionFormat", "ruleProfileVersion", "softTennisMatchGames", "padelDeuceMode", "starPointReturnedAdvantages"],
         "pickleball": ["pickleballTeam0PartnersSwapped", "pickleballTeam1PartnersSwapped"],
         "pickleball_doubles": ["pickleballTeam0PartnersSwapped", "pickleballTeam1PartnersSwapped"],
-        "snooker": ["snookerLeftBreak", "snookerRightBreak", "snookerMaxFrames"],
-        "boxing": ["boxingCurrentRound", "boxingMaxRounds"],
+        "snooker": ["snookerLeftBreak", "snookerRightBreak", "snookerMaxFrames",
+                    "snookerDoublesPlayers", "snookerDoublesStrikerId", "snookerDoublesStrikerName", "snookerDoublesWaitingId"],
+        "boxing": ["boxingCurrentRound", "boxingMaxRounds", "boxingOutcomeWinner", "boxingOutcomeMethod", "boxingOutcomeRound", "resultScoreLevel"],
         "eight_ball": ["eightBallTargetRacks", "eightBallHandicapRacks", "eightBallHandicapBeneficiary",
-                       "pairNames", "pairFlipped", "pairTarget", "pairRack", "pairShooter", "pairWaiting",
+                       "pairNames", "pairSingles", "pairFlipped", "pairTarget", "pairRack", "pairShooter", "pairWaiting",
                        "pairSolid", "pairTrackBalls", "pairPotted", "pairOpening", "pairFree", "pairBehind",
                        "pairStart", "pairEnd", "pairWinner"],
         "nine_ball": ["chasePlayerCount", "chasePlayerNames", "chasePlayerCounts", "chaseLeftCounts", "chaseRightCounts", "chasePoints",
@@ -595,6 +615,8 @@ enum DisplayStateWireCodec {
         "basketball_training": ["trainingMode", "trainingPoints",
                                 "trainingOneMade", "trainingOneMiss", "trainingTwoMade", "trainingTwoMiss",
                                 "trainingThreeMade", "trainingThreeMiss"],
+        "football": ["footballTeam0Goals", "footballTeam1Goals"],
+        "football_5v5": ["footballTeam0Goals", "footballTeam1Goals"],
         "football_shooting_training": ["shootingMode",
                                        "shootingPenaltyMade", "shootingPenaltyMiss",
                                        "shootingFreeKickMade", "shootingFreeKickMiss",
@@ -602,6 +624,11 @@ enum DisplayStateWireCodec {
                                        "shootingOutsideMade", "shootingOutsideMiss"],
         "douniu": ["douniuMode", "douniuTarget", "douniuAttacker", "douniuDefender", "douniuQueue",
                    "douniuBallCount", "douniuStart", "douniuEnd", "douniuWinner", "douniuShowTime"],
+        "mahjong": ["mahjongProtocolVersion", "mahjongRuleset", "mahjongHandNumber", "mahjongDealerIndex",
+                    "mahjongDealerStreak", "mahjongSeatWinds", "mahjongRoundLabel", "mahjongLastDeltas",
+                    "mahjongCurrentHandDeltas", "mahjongLastEventText", "mahjongHandWinnerIndexes",
+                    "mahjongHandSelfDrawIndexes",
+                    "mahjongBaseScore", "mahjongMaxFan", "mahjongCapScore"],
         "multi_scoreboard": ["multiScoreMode", "multiScoreCurrentRound", "multiScoreRoundDeltas"],
         "uno": ["unoRoundCount", "unoTargetScore", "unoGameWins"],
         "guandan": ["guandanRedRank", "guandanBlueRank", "guandanLeftAFailCount", "guandanRightAFailCount",
@@ -625,7 +652,18 @@ enum DisplayStateWireCodec {
                 projected[key] = wire
             }
         }
+        if state.gameType == "snooker", state.sportString("team0ScreenSide") == "right" {
+            swapSnookerBreaks(&projected)
+        }
         return projected.isEmpty ? nil : projected
+    }
+
+    // The external wire uses screen positions, while iOS tracks breaks by logical team.
+    // Swap only at the wire boundary so local displays and room state keep their semantics.
+    private static func swapSnookerBreaks<Value>(_ values: inout [String: Value]) {
+        let left = values["snookerLeftBreak"]
+        values["snookerLeftBreak"] = values["snookerRightBreak"]
+        values["snookerRightBreak"] = left
     }
 
     private static func wireValue(_ value: ScoreboardDisplayValue) -> Any? {
@@ -637,6 +675,7 @@ enum DisplayStateWireCodec {
         case .strings(let value): return value
         case .integers(let value): return value
         case .integersArrays(let value): return value
+        case .stringRows(let rows): return rows.prefix(3).map { $0.prefix(2).map { String($0.prefix(160)) } }
         case .integerMap(let value): return value
         }
     }
@@ -655,6 +694,8 @@ enum DisplayStateWireCodec {
             return .string(string)
         case let strings as [String]:
             return .strings(strings)
+        case let rows as [[String]]:
+            return .stringRows(rows.prefix(3).map { $0.prefix(2).map { String($0.prefix(160)) } })
         case let arrays as [[Any]]:
             // 嵌套整数数组（九球 chasePlayerCounts），来自安卓/鸿蒙的 JSON wire 格式。
             let rows: [[Int]] = arrays.map { row in

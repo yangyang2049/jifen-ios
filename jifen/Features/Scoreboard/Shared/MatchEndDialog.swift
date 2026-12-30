@@ -25,8 +25,8 @@ struct MatchEndDialog: View {
     private let cardBackground = Theme.scoreboardDialogControl
     private let primaryText = Theme.scoreboardDialogTextPrimary
     private let secondaryText = Theme.scoreboardDialogTextSecondary
-    private let dangerText = Color(hex: "FF948D")
-    private let dangerBackground = Color(hex: "493335")
+    private let dangerText = Theme.Chrome.dangerText
+    private let dangerBackground = Theme.Chrome.dangerSurface
 
     private var titleText: String {
         kind == .training
@@ -172,7 +172,7 @@ struct MatchEndDialog: View {
                         .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(primaryText)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 38)
+                        .padding(.horizontal, Theme.Inset.matchEndAction)
                     HStack {
                         Spacer()
                         Button {
@@ -212,11 +212,11 @@ struct MatchEndDialog: View {
                     .frame(maxHeight: 380)
                 }
             }
-            .padding(18)
+            .padding(Theme.Inset.large)
             .frame(maxWidth: 380)
             .background(dialogBackground)
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Theme.Inset.block)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("scoreboard_match_end_dialog")
         }
@@ -246,8 +246,8 @@ struct MatchEndDialog: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 44)
-            .padding(.vertical, 10)
-            .padding(.horizontal, 10)
+            .padding(.vertical, Theme.Inset.control)
+            .padding(.horizontal, Theme.Inset.control)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

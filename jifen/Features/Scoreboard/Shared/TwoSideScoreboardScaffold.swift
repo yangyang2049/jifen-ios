@@ -20,7 +20,10 @@ enum TwoSideScoreboardText {
 
 /// Two-side 50/50 scaffold aligned with the HOS boards for eight-ball, shengji, and guandan.
 struct TwoSideScoreboardScaffold<Center: View>: View {
-    @Environment(\.scoreboardEditAboveMenu) private var editAboveMenu
+    private var menuItems: [ScoreboardMenuItem] {
+        guard onEditCommit != nil, editingEnabled, scoringEnabled else { return extraMenuItems }
+        return [.editScore] + extraMenuItems
+    }
     @Environment(\.isCoScoringBoard) private var isCoScoringBoard
     let gameType: GameType
     let leftName: String
@@ -68,11 +71,14 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     /// Optional controls rendered directly below each side's main score.
     var panelAccessory: ((Bool) -> AnyView)? = nil
     /// Optional floating bottom dock (e.g. snooker balls).
-    var bottomBar: (() -> AnyView)? = nil
+    var bottomBar: ((Color) -> AnyView)? = nil
+    var openingPending: Bool = false
     /// 底部浮动操作栏项目（如斯诺克）把名称/分数内容簇在扣除底栏区域后的空间里居中，
     /// 对齐安卓 SnookerHalfContent.bottomBarAvoidancePadding（手机 86dp / 平板 112dp），
     /// 避免内容离底栏太近而顶部留白过多。默认 0 不影响其他项目。
     var panelContentBottomInset: CGFloat = 0
+    /// A full-width roster in topCenter replaces the two inline team names.
+    var rosterHeight: CGFloat = 0
     /// Optional top-center pill.
     /// 第三参数为当前样式快照（可用于 matchTitle 等全局元素取色）。
     var topCenter: ((ScoreboardTypographyPreference, CGSize, ScoreboardAppearanceSnapshot) -> AnyView)? = nil
@@ -133,8 +139,10 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
         onMenuAction: ((String) -> Void)? = nil,
         seamOverlay: ((Color) -> AnyView)? = nil,
         panelAccessory: ((Bool) -> AnyView)? = nil,
-        bottomBar: (() -> AnyView)? = nil,
+        bottomBar: ((Color) -> AnyView)? = nil,
+        openingPending: Bool = false,
         panelContentBottomInset: CGFloat = 0,
+        rosterHeight: CGFloat = 0,
         topCenter: ((ScoreboardTypographyPreference, CGSize, ScoreboardAppearanceSnapshot) -> AnyView)? = nil,
         topCenterEditable: Bool = false,
         onEditModeChange: ((Bool) -> Void)? = nil,
@@ -175,7 +183,9 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
         self.seamOverlay = seamOverlay
         self.panelAccessory = panelAccessory
         self.bottomBar = bottomBar
+        self.openingPending = openingPending
         self.panelContentBottomInset = panelContentBottomInset
+        self.rosterHeight = rosterHeight
         self.topCenter = topCenter
         self.topCenterEditable = topCenterEditable
         self.onEditModeChange = onEditModeChange
@@ -210,7 +220,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     private var shouldShowChrome: Bool {
         immersiveChrome.shouldShowChrome(
             immersiveMode: appearance.immersiveMode,
-            blocked: showDisplaySettings || showMenu,
+            blocked: showDisplaySettings || showMenu || isEditMode,
             hiddenByStyleEditor: isStyleEditing
         )
     }
@@ -305,7 +315,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                 if let topCenter, topCenterEditable || (!isEditMode && !isStyleEditing && !showDisplaySettings) {
                     VStack {
                         topCenter(typographySession.effectivePreference, proxy.size, appearance)
-                            .padding(.top, ScoreboardConstants.buttonPadding)
+                            .padding(.top, rosterHeight > 0 || gameType == .eightBall ? 0 : ScoreboardConstants.buttonPadding)
                         Spacer()
                     }
                 }
@@ -323,17 +333,19 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                 if !isEditMode && !isStyleEditing && !showDisplaySettings, let bottomBar {
                     VStack {
                         Spacer()
-                        bottomBar()
+                        bottomBar(appearance.palette.control)
                             .disabled(isStyleEditing)
                     }
+                    .scoreboardEntryControls(opening: openingPending)
                     .zIndex(20)
                 }
 
                 if shouldShowChrome {
                     chromeOverlay
+                        .scoreboardEntryControls(opening: openingPending)
                 }
 
-                if appearance.immersiveMode && !immersiveChrome.chromeVisible {
+                if appearance.immersiveMode && !immersiveChrome.chromeVisible && !isEditMode {
                     ImmersiveCornerRevealZones(onReveal: revealImmersiveChrome)
                 }
             }
@@ -415,6 +427,10 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                 onMenuItemClick: { action in
                     menuConfirm.prepareForMenuTap(action)
                     switch action {
+                    case "edit":
+                        guard editingEnabled, scoringEnabled, onEditCommit != nil else { return }
+                        showMenu = false
+                        toggleEditMode()
                     case "undo":
                         guard let onUndo else { return }
                         if onUndo() {
@@ -468,7 +484,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                     exchangeConfirming: menuConfirm.exchangeConfirming,
                     finishConfirming: menuConfirm.finishConfirming,
                     scoringEnabled: scoringEnabled,
-                    extraItems: extraMenuItems
+                    extraItems: menuItems
                 ).filter {
                     (onUndo != nil || $0.action != "undo") && (resetEnabled || $0.action != "reset")
                 },
@@ -496,7 +512,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     }
 
     private var isImmersiveBlocked: Bool {
-        showDisplaySettings || showMenu || isStyleEditing
+        showDisplaySettings || showMenu || isStyleEditing || isEditMode
     }
 
     private func revealImmersiveChrome() {
@@ -521,22 +537,9 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
 
     private var chromeOverlay: some View {
         ZStack {
-            VStack {
-                if editAboveMenu { Spacer() }
-                HStack {
-                    Spacer()
-                    if onEditCommit != nil, editingEnabled {
-                        chromeButton(isEditMode ? "checkmark" : "pencil") { toggleEditMode() }
-                            .accessibilityLabel(isEditMode ? NSLocalizedString("done", value: "完成", comment: "") : NSLocalizedString("edit", value: "编辑", comment: ""))
-                    }
-                }
-                if !editAboveMenu { Spacer() }
+            if isEditMode {
+                ScoreboardEditDoneButton(action: toggleEditMode)
             }
-            .padding(.horizontal, ScoreboardConstants.buttonPadding)
-            .padding(.bottom, editAboveMenu ? ScoreboardConstants.editButtonBottomPadding : 0)
-            .padding(.top, editAboveMenu ? 0 : ScoreboardConstants.buttonPadding)
-            .padding(.bottom, editAboveMenu ? 0 : ScoreboardConstants.buttonPadding)
-
             if !isEditMode {
                 VStack {
                     Spacer()
@@ -577,23 +580,10 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     }
 
     private func chromeButton(_ systemName: String, action: @escaping () -> Void) -> some View {
-        // 原先写死 black 0.25：压在白底主题（wrb）面板上只剩 ≈1.6:1，按钮形同隐身。
-        // palette.chrome 是每个主题自己的 chrome 底色（wrb 为 black 0.72），
-        // 白 icon 在所有主题下都保持可见。
-        let background = systemName == "checkmark" ? Theme.primary : appearance.palette.chrome
-        return Button(action: {
+        ScoreboardChromeButton(systemName: systemName, chrome: appearance.palette.chrome) {
             action()
             revealImmersiveChrome()
-        }) {
-            Image(systemName: systemName)
-                .font(.system(size: ScoreboardConstants.buttonIconSize))
-                .foregroundColor(.white)
-                .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                .background(Circle().fill(background))
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(accessibilityIdentifier(for: systemName))
-        .modifier(ScoreboardBackButtonAccessibility(isBack: systemName == "chevron.left"))
     }
 
     /// 元素级文字色：V2 已配置时取元素色；未配置回落面板默认（含换边 slot 重映射）。
@@ -608,19 +598,6 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
             return appearance.elementForeground(element, slotKey: slotKey)
         }
         return fallback
-    }
-
-    private func accessibilityIdentifier(for systemName: String) -> String {
-        switch systemName {
-        case "chevron.left":
-            return ScoreboardConstants.backButtonAccessibilityID
-        case "line.3.horizontal":
-            return "scoreboard_menu_button"
-        case "pencil", "checkmark":
-            return "scoreboard_edit_button"
-        default:
-            return "scoreboard_chrome_\(systemName.replacingOccurrences(of: ".", with: "_"))"
-        }
     }
 
     private func scorePanel(
@@ -675,6 +652,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                                 .minimumScaleFactor(0.5)
                                 .lineLimit(1)
                             editCircleButton(systemName: "plus") { onEditAdjust(isLeft, 1) }
+                                .accessibilityIdentifier(isLeft ? "scoreboard_edit_left_plus" : "scoreboard_edit_right_plus")
                         }
                     } else {
                         TextField(
@@ -715,23 +693,25 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                 // matches the rally and standard templates and prevents a
                 // top-pinned name from making the main score look too high.
                 VStack(spacing: 0) {
-                    Text(name)
-                        .font(appearance.nameFont(
-                            size: nameSize,
-                            weight: .bold
-                        ))
-                        .foregroundStyle(elementColor(.teamName, fallback: appearance.theme.palette.foreground, isLeftScreen: isLeft))
-                        .styleElementSelectable(.teamName, slotKey: isLeft ? .sideLeft : .sideRight)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .padding(.horizontal, 8)
+                    if rosterHeight == 0 || isStyleEditing || showDisplaySettings {
+                        Text(name)
+                            .font(appearance.nameFont(
+                                size: nameSize,
+                                weight: .bold
+                            ))
+                            .foregroundStyle(elementColor(.teamName, fallback: appearance.theme.palette.foreground, isLeftScreen: isLeft))
+                            .styleElementSelectable(.teamName, slotKey: isLeft ? .sideLeft : .sideRight)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .padding(.horizontal, 8)
 
-                    Spacer().frame(height: typography.nameToScoreSpacing)
+                        Spacer().frame(height: typography.nameToScoreSpacing)
+                    }
 
                     if inlineSecondaryScore, !Theme.usesPadLayout, let detail {
                         // 同行布局：副分数与大分数底端基线对齐（lastTextBaseline 消除
                         // 行高差异造成的错位），置于屏幕外侧——左侧面板在左、右侧面板在右。
-                        HStack(alignment: .lastTextBaseline, spacing: 24) {
+                        HStack(alignment: .lastTextBaseline, spacing: 16) {
                             if isLeft {
                                 inlineDetailText(detail, fontSize: setSize, isLeftScreen: isLeft)
                                 inlineMainScoreText(score, fontSize: mainSize, isLeftScreen: isLeft)
@@ -740,6 +720,9 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                                 inlineDetailText(detail, fontSize: setSize, isLeftScreen: isLeft)
                             }
                         }
+                        // 给中线的击球指示留出空间，避免两位数单杆分把主分挤到箭头上。
+                        .padding(isLeft ? .trailing : .leading,
+                                 ScoreboardLayoutMetrics.serveIndicatorSize(halfViewportSize: panelSize) + 4)
                     } else {
                         Text(score)
                             .font(typographySession.effectivePreference.font.swiftUIFont(size: mainSize))
@@ -766,6 +749,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                             .padding(.top, 8)
                     }
                 }
+                .padding(.top, isStyleEditing || showDisplaySettings ? 0 : rosterHeight)
                 .padding(.bottom, panelContentBottomInset)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

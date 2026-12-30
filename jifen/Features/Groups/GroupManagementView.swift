@@ -128,7 +128,7 @@ struct GroupManagementView: View {
                             .onDisappear { showingCommonNames = false }
                     } label: {
                         HStack(spacing: 6) {
-                            Text(groupText("temp_import_names", "Import saved names"))
+                            Text(groupText("temp_import_names", "Select players"))
                             Image(systemName: "chevron.right").font(.system(size: Theme.fontCaption))
                         }.font(.system(size: Theme.fontBody2)).frame(minHeight: 48)
                     }.foregroundStyle(Theme.accentForeground).accessibilityIdentifier("group_temporary_common_names")
@@ -255,7 +255,23 @@ private struct GroupCommonNameImportView: View {
                     HStack { Text(name).foregroundStyle(.primary); Spacer(); Image(systemName: selected.contains(name) ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.accentForeground) }
                 }.accessibilityAddTraits(selected.contains(name) ? .isSelected : [])
             }
-        }.expandedPhonePageContent(existingHorizontalInset: Theme.padding).searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always)).navigationTitle(groupText("common_names", "Common names")).groupAccountBoundary()
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(String(format: groupText("temp_import_count", "Import (%1$d)"), selected.count)) { onImport(names.filter { selected.contains($0) }); dismiss() }.disabled(selected.isEmpty) } }
+        }
+        .overlay {
+            if names.isEmpty {
+                Text("common_players_empty").foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .expandedPhonePageContent(existingHorizontalInset: Theme.padding)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+        .navigationTitle(groupText("temp_import_names", "Select players"))
+        .groupAccountBoundary()
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(String(format: groupText("temp_import_count", "Import (%1$d)"), selected.count)) {
+                    onImport(names.filter { selected.contains($0) })
+                    dismiss()
+                }.disabled(selected.isEmpty)
+            }
+        }
     }
 }

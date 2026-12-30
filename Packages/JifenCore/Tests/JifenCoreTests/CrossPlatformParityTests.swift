@@ -1060,6 +1060,120 @@ import SessionCore
     #expect(state.phase == .playing)
 }
 
+@Test func guandanTripleAFailActionLoseEndsMatchWithA3AndPreservesWinnerRank() throws {
+    let reducer = GuandanSessionReducer()
+    var state = GuandanMatchState(
+        phase: .playing,
+        redTeam: GuandanTeamState(name: "红", currentRank: "A"),
+        blueTeam: GuandanTeamState(name: "蓝", currentRank: "4"),
+        lastRoundWinner: .red,
+        isInAStage: true,
+        aStageTeam: .red,
+        aStageMode: .tripleA,
+        passACondition: .notLast,
+        tripleAFallbackRank: "J",
+        tripleAFailAction: .lose,
+        redAFailCount: 2
+    )
+
+    // 3rd failure with tripleAFailAction == .lose: loser stays at A with failCount=3 (A3), opponent wins at real rank 5.
+    state = reducer.reduce(state: state, intent: .beginRoundResult(winner: .blue), at: 30).state
+    state = reducer.reduce(state: state, intent: .applyRoundSettlement(step: 1), at: 31).state
+    #expect(state.phase == .finished)
+    #expect(state.finalWinner == .blue)
+    #expect(state.finishReason == .tripleALose)
+    #expect(state.aStageTeam == nil)
+    #expect(state.redTeam.currentRank == "A")
+    #expect(state.redAFailCount == 3)
+    #expect(state.blueTeam.currentRank == "5")
+    #expect(state.displayRank(for: .red) == "A3")
+    #expect(state.displayRank(for: .blue) == "5")
+
+    // Winner also at A must show real A1/A2 attempt label instead of plain passed "A".
+    var bothAtA = GuandanMatchState(
+        phase: .playing,
+        redTeam: GuandanTeamState(name: "红", currentRank: "A"),
+        blueTeam: GuandanTeamState(name: "蓝", currentRank: "A"),
+        lastRoundWinner: .red,
+        isInAStage: true,
+        aStageTeam: .red,
+        aStageMode: .tripleA,
+        passACondition: .notLast,
+        tripleAFallbackRank: "2",
+        tripleAFailAction: .lose,
+        redAFailCount: 2,
+        blueAFailCount: 1
+    )
+    bothAtA = reducer.reduce(state: bothAtA, intent: .beginRoundResult(winner: .blue), at: 32).state
+    bothAtA = reducer.reduce(state: bothAtA, intent: .applyRoundSettlement(step: 1), at: 33).state
+    #expect(bothAtA.phase == .finished)
+    #expect(bothAtA.finalWinner == .blue)
+    #expect(bothAtA.finishReason == .tripleALose)
+    #expect(bothAtA.displayRank(for: .red) == "A3")
+    #expect(bothAtA.displayRank(for: .blue) == "A2")
+
+    // recordPassA(success: false) on 3rd failure with .lose ends match identically.
+    let passAStage = GuandanMatchState(
+        phase: .aStage,
+        redTeam: GuandanTeamState(name: "红", currentRank: "A"),
+        blueTeam: GuandanTeamState(name: "蓝", currentRank: "7"),
+        lastRoundWinner: .red,
+        isInAStage: true,
+        aStageTeam: .red,
+        aStageMode: .tripleA,
+        passACondition: .notLast,
+        tripleAFallbackRank: "2",
+        tripleAFailAction: .lose,
+        redAFailCount: 2
+    )
+    let passAFailed = reducer.reduce(state: passAStage, intent: .recordPassA(success: false), at: 34).state
+    #expect(passAFailed.phase == .finished)
+    #expect(passAFailed.finalWinner == .blue)
+    #expect(passAFailed.finishReason == .tripleALose)
+    #expect(passAFailed.redAFailCount == 3)
+    #expect(passAFailed.displayRank(for: .red) == "A3")
+    #expect(passAFailed.displayRank(for: .blue) == "7")
+
+    // Reset preserves tripleAFailAction and clears finishReason; adminCorrect clears finishReason.
+    let reset = reducer.reduce(state: state, intent: .reset, at: 35).state
+    #expect(reset.tripleAFailAction == .lose)
+    #expect(reset.finishReason == nil)
+    #expect(reset.phase == .playing)
+
+    let corrected = reducer.reduce(
+        state: state,
+        intent: .adminCorrect(redName: "红", blueName: "蓝", redRank: "A2", blueRank: "5"),
+        at: 36
+    ).state
+    #expect(corrected.phase == .playing)
+    #expect(corrected.finalWinner == nil)
+    #expect(corrected.finishReason == nil)
+
+    // Codable round-trip and legacy default fallback when new fields are omitted.
+    let encoded = try JSONEncoder().encode(state)
+    let decoded = try JSONDecoder().decode(GuandanMatchState.self, from: encoded)
+    #expect(decoded.tripleAFailAction == .lose)
+    #expect(decoded.finishReason == .tripleALose)
+
+    let legacyJSON = """
+    {"phase":"playing","redTeam":{"name":"红","currentRank":"2"},"blueTeam":{"name":"蓝","currentRank":"2"},"isInAStage":false,"aStageMode":"triple_a","passACondition":"not_last","tripleAFallbackRank":"J","redAFailCount":0,"blueAFailCount":0}
+    """
+    let legacyDecoded = try JSONDecoder().decode(GuandanMatchState.self, from: Data(legacyJSON.utf8))
+    #expect(legacyDecoded.tripleAFailAction == .fallback)
+    #expect(legacyDecoded.finishReason == nil)
+
+    // CardRound endReason round-trip and A3 loser label.
+    let round = CardRound(
+        from: 1, to: 5, left: 14, right: 5, hands: 3,
+        outcome: .pass, winner: .team2, endReason: CardRound.endReasonTripleALose
+    )
+    let decodedRound = try JSONDecoder().decode(CardRound.self, from: JSONEncoder().encode(round))
+    #expect(decodedRound == round)
+    #expect(decodedRound.isTripleALose)
+    #expect(decodedRound.tripleALoseLabel(for: .team1) == "A3")
+    #expect(decodedRound.tripleALoseLabel(for: .team2) == nil)
+}
+
 @Test func unoRoundScoreMatchesAndroidFormula() {
     #expect(UnoRoundScore.total(number: 15, action20: 1, wild40: 1, wild50: 1) == 15 + 20 + 40 + 50)
     #expect(UnoRoundScore.total(number: 0, action20: 0, wild40: 0, wild50: 0) == 0)

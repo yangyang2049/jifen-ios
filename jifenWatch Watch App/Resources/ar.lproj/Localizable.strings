@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "الأشواط في المجموعة";
 
 "tennis_set_count_label" = "المجموعات";
+
+"eight_ball_ball_handicap_detail_back" = "في النهاية %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "في البداية %1$@ · يختار %2$@";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · يختار %1$@";
+
+"douniu_finish_action" = "إنهاء مبكر";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "الفائز يبقى";
+
+"douniu_player_count" = "اللاعبون";
+
+"douniu_players_3" = "3 لاعبين";
+
+"douniu_players_4" = "4 لاعبين";
+
+"douniu_result_early" = "انتهت مبكرًا";
+
+"douniu_result_win" = "الفائز: %@";
+
+"douniu_role_attack" = "هجوم";
+
+"douniu_role_bench" = "احتياط";
+
+"douniu_role_defense" = "دفاع";
+
+"douniu_scoring_1_2" = "1/2 نقاط";
+
+"douniu_scoring_2_3" = "2/3 نقاط";
+
+"douniu_scoring_label" = "تسجيل النقاط";
+
+"douniu_target_capsule" = "الهدف %d";
+
+"douniu_target_label" = "الهدف";
+
+"football_shooting_finish" = "إنهاء التدريب";
+
+"football_shooting_made" = "هدف";
+
+"football_shooting_miss" = "إخفاق";
+
+"football_shooting_mode_free" = "حر";
+
+"football_shooting_mode_free_kick" = "ركلة حرة";
+
+"football_shooting_mode_inside" = "داخل المنطقة";
+
+"football_shooting_mode_label" = "طريقة التدريب";
+
+"football_shooting_mode_outside" = "خارج المنطقة";
+
+"football_shooting_mode_penalty" = "ركلة جزاء";
+
+"football_shooting_summary_title" = "تم الانتهاء من التدريب";
+
+"game_douniu" = "مواجهة كرة السلة";
+
+"game_football_shooting_training" = "تدريب التسديد";

@@ -7,7 +7,7 @@ import ScoreCore
 /// - 固定模式（点球 / 任意球 / 禁区内 / 禁区外）：左右两区，左未进红 `#B93B3B`、右进球绿 `#2F9E4F`；
 ///   左大数字取 `displayScore(forVisualIndex: 0)`，右取 `visualIndex 1`，标签取 `team_0` / `team_1` 名称。
 /// - 自由模式：上下两行（上红未进、下绿进球），每行四列对应 `.fixedOrder` 四类，格间 1px 半透明白线；
-///   类别徽标压在上下交界线（白底、`#242428` 字），徽标层不响应点击。
+///   类别徽标压在上下交界线（白底、`#495364` 字），徽标层不响应点击。
 /// - 顶部居中半透明黑底模式徽标；底部居中统计胶囊（总射门数 │ 进球率%）。不渲染任何本机操作按钮。
 struct DisplayFootballShootingSurface: View {
     let state: ScoreboardDisplayState
@@ -35,11 +35,11 @@ struct DisplayFootballShootingSurface: View {
     }
 
     var scoreFontSize: CGFloat {
-        clampedFont(min(viewport.height * 0.30, viewport.width * 0.15), 44, 220)
+        clampedFont(min(viewport.height * 0.40, viewport.width * 0.23), 44, max(220, viewport.height * 0.40))
     }
 
     var cellFontSize: CGFloat {
-        clampedFont(min(viewport.height * 0.24, viewport.width * 0.10), 30, 170)
+        clampedFont(min(viewport.height * 0.222, viewport.width * 0.13), 30, max(170, viewport.height * 0.222))
     }
 
     var labelFontSize: CGFloat {
@@ -135,7 +135,7 @@ struct DisplayFootballShootingSurface: View {
         HStack(spacing: 0) {
             ForEach(FootballShootingCategory.fixedOrder, id: \.id) { category in
                 Text(categoryLabel(category))
-                    .font(.system(size: badgeFontSize, weight: .bold))
+                    .font(.system(size: badgeFontSize, weight: .regular))
                     .foregroundStyle(Color(hex: "#242428"))
                     .padding(.horizontal, 10 * chrome)
                     .padding(.vertical, 5 * chrome)

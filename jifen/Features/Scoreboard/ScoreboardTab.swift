@@ -11,6 +11,7 @@ import ScoreCore
 struct ScoreboardTab: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.usesExpandedPhoneLayout) private var expandedPhone
+    @State private var mahjongEntry: MahjongEntry?
     @State private var selectedSport: ScoreboardCatalogItem?
     @Binding var selectedGame: GameType?
     var onDismiss: () -> Void = {}
@@ -25,6 +26,9 @@ struct ScoreboardTab: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
                         ForEach(ScoreboardTabSection.allCases) { section in
+                            if section == .cardGames && MahjongEntry.available {
+                                MahjongCatalog(columns: gridColumns(availableWidth: min(proxy.size.width - horizontalInset * 2, expandedPhone ? Theme.expandedPhoneContentMaxWidth : 1080))) { mahjongEntry = $0 }
+                            }
                             sectionGroup(
                                 title: section.title,
                                 items: GameCatalog.scoreTabItems(in: section),
@@ -43,6 +47,10 @@ struct ScoreboardTab: View {
             }
             .navigationTitle(NSLocalizedString("tab_score", comment: "Score"))
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(pendingSetupSport == nil ? .automatic : .hidden, for: .tabBar)
+            .fullScreenCover(item: $mahjongEntry) { entry in
+                MahjongBoard(entry: entry) { mahjongEntry = nil }
+            }
             .navigationDestination(item: $selectedSport) { sport in
                 getScoreboardView(
                     for: sport.gameType,

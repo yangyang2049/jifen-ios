@@ -109,7 +109,8 @@ enum ScoreboardRecordRecapBuilder {
                         resetGeneration: 0,
                         result: result,
                         actions: slice,
-                        outcomeText: cardOutcome(round, record: record)
+                        outcomeText: cardOutcome(round, record: record),
+                        resultScoreText: CardRecordRankDisplay.roundLine(round, in: record)
                     )
                 }
                 return .init(sections: sections, quality: .explicit)
@@ -234,7 +235,8 @@ enum ScoreboardRecordRecapBuilder {
                 number: draft.number,
                 resetGeneration: draft.resetGeneration,
                 result: draft.result,
-                actions: draft.actions
+                actions: draft.actions,
+                outcomeText: draft.actions.first(where: { $0.operationCode == "boxing_stop" })?.summary
             )
         }
         return .init(sections: sections, quality: quality)
@@ -251,6 +253,12 @@ enum ScoreboardRecordRecapBuilder {
             return unfinishedOutcome(isDraft: record.status == .draft)
         }
         let name = winner == .team1 ? record.team1Name : record.team2Name
+        if round.outcome == .pass && round.isTripleALose {
+            return String(
+                format: NSLocalizedString("guandan_triple_a_lose_headline", value: "三 A 不过判负 · %@ 获胜", comment: ""),
+                name
+            )
+        }
         let format = round.outcome == .pass
             ? NSLocalizedString("card_series_pass_format", value: "%@ 过A", comment: "")
             : NSLocalizedString("card_series_award", value: "%@ 计一胜局", comment: "")

@@ -109,6 +109,13 @@ extension NineBallChaseReducer {
 
         guard deltas.reduce(0, +) == 0 else { return .rejected(state: state, reason: "Unbalanced transfer") }
         for index in players { next.playerPoints[index] += deltas[index] }
+        let reward = kind.endsRack
+            ? state.folkReward(for: [9], player: player, opening: false, shotMode: false)
+            : nil
+        if let reward {
+            for index in players { next.playerPoints[index] += reward.deltas[index] }
+            next.lastFolkReward = reward
+        }
         guard let index = NineBallChaseKind.allCases.firstIndex(of: kind) else {
             return .rejected(state: state, reason: "Invalid event kind")
         }
@@ -119,19 +126,30 @@ extension NineBallChaseReducer {
             next.breakerPlayer = retains ? player : (player + 1) % state.playerCount
             next.roundNumber += 1
             next.currentShooter = next.breakerPlayer
+            next.folkRewardedBalls = []
         } else {
             next.currentShooter = receiver
+            if let reward {
+                next.folkRewardedBalls = Array(Set(next.folkRewardedBalls + reward.balls)).sorted()
+            }
         }
         if let table = state.table {
             next.table = kind.endsRack ? NineBallShotTable(size: table.size)
                 : table.play(player: player, balls: [], changeTurn: true, countsAsShot: kind == .foul)
         }
-        return .init(state: next, events: [
+        var events: [NineBallChaseEvent] = [
             .chaseTransferred(player: player, kind: kind, deltas: deltas, payer: resolvedPayer,
                               continuePlayer: receiver, roundBefore: state.roundNumber,
                               breakerBefore: breakerBefore, nextBreaker: next.breakerPlayer,
                               handoffDoubled: doubled)
-        ])
+        ]
+        // 民间追分结束条件（对齐鸿蒙 folkLimit）：简易计分在每局结束后达到
+        // 局数或目标净分上限即自然完赛；逐杆模式由局末面板确认结束。
+        if kind.endsRack, next.table == nil, !next.finished, next.folkLimitReached {
+            next.finished = true
+            events.append(.matchFinished)
+        }
+        return .init(state: next, events: events)
     }
 
     private func isValidHandoffSeat(_ seat: Int?, count: Int) -> Bool {
@@ -315,6 +333,12 @@ extension NineBallChaseReducer {
                                         countsAsShot: kind != .correct)
                 next.breakerPlayer = (kind == .correct && table.shots == 0) ? target : state.breakerPlayer
                 next.currentShooter = target
+                if kind == .pot,
+                   let reward = state.folkReward(for: balls, player: player, opening: table.shots == 0, shotMode: true) {
+                    for index in 0..<count { next.playerPoints[index] += reward.deltas[index] }
+                    next.folkRewardedBalls = Array(Set(next.folkRewardedBalls + reward.balls)).sorted()
+                    next.lastFolkReward = reward
+                }
                 // 未进/更正击球人都会中断接杆访问；连续合法进球（pot）保留挂起。
                 if kind != .pot {
                     next.pendingHandoffFrom = nil
@@ -443,7 +467,35 @@ extension NineBallChaseReducer {
             next.pendingHandoffTo = continuing
             next.pendingHandoffRound = state.roundNumber
         }
-        for index in 0..<count { next.playerPoints[index] += deltas[index] }
+        let reward: NineBallFolkReward?
+        let previousReward: NineBallFolkReward?
+        if chaseKind.endsRack && chaseKind != .foul && chaseKind != .handoff {
+            if shotBalls != nil {
+                let opening = (table?.shots ?? 0) == 0
+                reward = state.folkReward(for: balls, player: player, opening: opening, shotMode: true)
+                if joinPrevious, let current = state.table, let lastPot = current.lastPot {
+                    previousReward = state.folkReward(
+                        for: lastPot, player: player, opening: current.shots == 1, shotMode: true
+                    )
+                } else {
+                    previousReward = nil
+                }
+            } else {
+                reward = state.folkReward(for: [9], player: player, opening: false, shotMode: false)
+                previousReward = nil
+            }
+        } else {
+            reward = nil
+            previousReward = nil
+        }
+        for index in 0..<count {
+            next.playerPoints[index] += deltas[index]
+                + (reward?.deltas[index] ?? 0)
+                - (previousReward?.deltas[index] ?? 0)
+        }
+        if let reward {
+            next.lastFolkReward = reward
+        }
         guard let kindIndex = NineBallChaseKind.allCases.firstIndex(of: chaseKind) else {
             return reject("Invalid event kind")
         }
@@ -452,8 +504,12 @@ extension NineBallChaseReducer {
             next.roundNumber = max(1, state.roundNumber) + 1
             next.breakerPlayer = nextBreaker
             next.currentShooter = nextBreaker
+            next.folkRewardedBalls = []
         } else {
             next.currentShooter = continuing
+            if let reward {
+                next.folkRewardedBalls = Array(Set(next.folkRewardedBalls + reward.balls)).sorted()
+            }
         }
         if let table {
             next.table = endsRound ? NineBallShotTable(size: table.size)

@@ -36,15 +36,15 @@ final class ParticipantIdentityUITests: XCTestCase {
             "-UITestSkipLegalConsent", "-UITestSkipScoreboardUsageHints", "-UITestRecordFixtures"]
         app.launch()
         defer { app.terminate() }
-        let names = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "常用名称")).firstMatch
+        let names = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "球员")).firstMatch
         XCTAssertTrue(names.waitForExistence(timeout: 8)); names.tap()
         app.buttons["关联用过的名称"].tap()
         let candidate = app.buttons.containing(.staticText, identifier: "红方").firstMatch
         XCTAssertTrue(candidate.waitForExistence(timeout: 5)); candidate.tap()
         app.buttons["关联到我"].tap()
         app.buttons["确认关联"].tap()
-        XCTAssertTrue(app.navigationBars["常用名称"].waitForExistence(timeout: 5))
-        app.navigationBars["常用名称"].buttons["BackButton"].tap()
+        XCTAssertTrue(app.navigationBars["球员"].waitForExistence(timeout: 5))
+        app.navigationBars["球员"].buttons["BackButton"].tap()
         app.descendants(matching: .any)["main_tab_1"].firstMatch.tap()
         app.buttons["personal_records_entry"].tap()
         XCTAssertTrue(app.navigationBars["我的记录"].waitForExistence(timeout: 5))

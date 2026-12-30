@@ -7,6 +7,7 @@
 //
 
 import AVFoundation
+import Combine
 import Foundation
 
 typealias RecordNoteRecordingFailureReason = String
@@ -27,13 +28,25 @@ struct RecordNoteRecordingResult {
 }
 
 typealias RecordNotePlaybackFailureReason = String // missing_file | playback_error
-typealias RecordNotePlaybackChanged = (_ isPlaying: Bool, _ failure: RecordNotePlaybackFailureReason?) -> Void
-typealias RecordNoteRecordingFinished = (RecordNoteRecordingResult) -> Void
+typealias RecordNotePlaybackChanged = @MainActor (_ isPlaying: Bool, _ failure: RecordNotePlaybackFailureReason?) -> Void
+typealias RecordNoteRecordingFinished = @MainActor (RecordNoteRecordingResult) -> Void
 
+protocol VoiceNoteRecorder: AnyObject {
+    var delegate: AVAudioRecorderDelegate? { get set }
+    var isRecording: Bool { get }
+    func record(forDuration duration: TimeInterval) -> Bool
+    func stop()
+    func updateMeters()
+    func averagePower(forChannel channelNumber: Int) -> Float
+}
+
+extension AVAudioRecorder: VoiceNoteRecorder {}
+
+@MainActor
 final class RecordNoteAudioManager: NSObject {
     static let shared = RecordNoteAudioManager()
 
-    private var recorder: AVAudioRecorder?
+    private var recorder: VoiceNoteRecorder?
     private var activeTempPath: String?
     private var activeRecordId: String?
     private var recordingStartedAt: Date?
@@ -44,17 +57,50 @@ final class RecordNoteAudioManager: NSObject {
     private var playbackChanged: RecordNotePlaybackChanged?
     private var playbackPath: String?
 
-    private let session = AVAudioSession.sharedInstance()
+    private let session: AppAudioPlaybackSession
+    private let makeRecorder: @MainActor (URL) throws -> VoiceNoteRecorder
+    private var interruption: AnyCancellable?
+    private var recordingRequest: Task<Void, Never>?
+    private var playbackRequest: Task<Void, Never>?
 
-    private var isRecordingActive: Bool { recorder?.isRecording == true }
-    var isRecording: Bool { isRecordingActive || finishingRecording }
+    init(
+        session: AppAudioPlaybackSession? = nil,
+        makeRecorder: @escaping @MainActor (URL) throws -> VoiceNoteRecorder = RecordNoteAudioManager.createRecorder
+    ) {
+        self.session = session ?? .shared
+        self.makeRecorder = makeRecorder
+        super.init()
+        interruption = self.session.onInterruption { [weak self] in
+            guard let self else { return }
+            if isRecording { failActiveRecording("interrupted") }
+            stopPlayback()
+        }
+    }
+
+    private static func createRecorder(_ url: URL) throws -> VoiceNoteRecorder {
+        let recorder = try AVAudioRecorder(url: url, settings: [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: 44_100,
+            AVNumberOfChannelsKey: 1,
+            AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue
+        ])
+        recorder.isMeteringEnabled = true
+        return recorder
+    }
+
+    var hasRecorder: Bool { recorder != nil }
+    var isRecording: Bool { recordingFinished != nil || finishingRecording }
 
     // ---- 录音 ----
 
-    /// 开始录音；返回 false 表示已在录音或文件创建失败（原因经 completion 回调）。
+    /// 返回 true 表示已接受录音请求，等待会话就绪时同样可以取消。
     @discardableResult
-    func startRecording(recordId: String, onFinished: @escaping RecordNoteRecordingFinished) -> Bool {
-        if isRecordingActive || finishingRecording { return false }
+    func startRecording(
+        recordId: String,
+        onStarted: @escaping @MainActor () -> Void = {},
+        onFinished: @escaping RecordNoteRecordingFinished
+    ) -> Bool {
+        guard !isRecording else { return false }
         let tempPath: String
         do {
             tempPath = try ScoreboardRecordManager.createVoiceNoteTempFile(recordId: recordId)
@@ -62,69 +108,46 @@ final class RecordNoteAudioManager: NSObject {
             onFinished(.failure("file_create_failed"))
             return false
         }
-        do {
-            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
-            try session.setActive(true)
-            let url = ScoreboardRecordManager.voiceNoteFileURL(tempPath)
-            let recorder = try AVAudioRecorder(
-                url: url,
-                settings: [
-                    AVFormatIDKey: kAudioFormatMPEG4AAC,
-                    AVSampleRateKey: 44_100,
-                    AVNumberOfChannelsKey: 1,
-                    AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue
-                ]
-            )
+        stopPlayback()
+        activeTempPath = tempPath
+        activeRecordId = recordId
+        recordingFinished = onFinished
+        recordingRequest = session.enqueue(.recording) { [weak self] in
+            guard let self else { throw CancellationError() }
+            let recorder = try self.makeRecorder(ScoreboardRecordManager.voiceNoteFileURL(tempPath))
             recorder.delegate = self
-            recorder.isMeteringEnabled = true
-            self.recorder = recorder
-            activeTempPath = tempPath
-            activeRecordId = recordId
-            recordingStartedAt = Date()
-            recordingFinished = onFinished
             guard recorder.record(forDuration: Double(ScoreboardRecordVoiceNoteLimits.maximumDurationMs) / 1_000) else {
-                failActiveRecording("record_unavailable")
-                return false
+                recorder.delegate = nil
+                throw AppAudioPlaybackSession.AudioError.activationFailed
             }
-            return true
-        } catch {
-            ScoreboardRecordManager.deleteVoiceNoteFile(tempPath)
-            cleanupRecordingState()
-            onFinished(.failure("record_unavailable"))
-            return false
+            self.recordingRequest = nil
+            self.recorder = recorder
+            self.recordingStartedAt = Date()
+            onStarted()
+        } onFailure: { [weak self] _ in
+            self?.failActiveRecording("recording_failed")
         }
+        return true
     }
 
     /// 用户取消：先摘除回调所有权再 stop，阻断 delegate 重入；删除临时文件并回调 cancelled。
-    func cancelRecording() {
-        guard let recorder, finishingRecording == false else { return }
-        finishingRecording = true
-        let path = activeTempPath
-        let callback = recordingFinished
-        recordingFinished = nil
-        recorder.delegate = nil
-        recorder.stop()
-        recorder.deleteRecording()
-        if let path {
-            ScoreboardRecordManager.deleteVoiceNoteFile(path)
-        }
-        cleanupRecordingState()
-        deliver(callback, .failure("cancelled"))
+    func cancelRecording(for recordId: String? = nil) {
+        guard recordId == nil || recordId == activeRecordId else { return }
+        failActiveRecording("cancelled")
     }
 
     /// 用户停止：同步收尾（stop 会关闭文件），不再依赖 delegate 回调。
     func stopRecording() {
-        guard let recorder, recorder.isRecording else { return }
-        finishingRecording = true
-        let durationMs = currentRecordingDurationMs()
-        let path = activeTempPath
-        let recordId = activeRecordId
-        let callback = recordingFinished
-        recordingFinished = nil
-        recorder.delegate = nil
-        recorder.stop()
-        cleanupRecordingState()
-        finishRecording(path: path, recordId: recordId, durationMs: durationMs, success: true, callback: callback)
+        if recordingRequest != nil {
+            cancelRecording()
+            return
+        }
+        guard let recorder else { return }
+        guard recorder.isRecording else {
+            failActiveRecording("interrupted")
+            return
+        }
+        completeRecording(success: true)
     }
 
     func currentRecordingDurationMs() -> Int {
@@ -143,8 +166,10 @@ final class RecordNoteAudioManager: NSObject {
     }
 
     private func failActiveRecording(_ reason: RecordNoteRecordingFailureReason) {
+        guard let callback = recordingFinished, !finishingRecording else { return }
+        finishingRecording = true
+        recordingRequest?.cancel()
         let path = activeTempPath
-        let callback = recordingFinished
         recordingFinished = nil
         recorder?.delegate = nil
         recorder?.stop()
@@ -152,10 +177,12 @@ final class RecordNoteAudioManager: NSObject {
             ScoreboardRecordManager.deleteVoiceNoteFile(path)
         }
         cleanupRecordingState()
-        deliver(callback, .failure(reason))
+        callback(.failure(reason))
     }
 
     private func cleanupRecordingState() {
+        recordingRequest = nil
+        if recorder != nil { session.endExclusive(.recording) }
         recorder = nil
         activeTempPath = nil
         activeRecordId = nil
@@ -164,22 +191,23 @@ final class RecordNoteAudioManager: NSObject {
     }
 
     /// 统一收尾：校验时长并经 ScoreboardRecordManager 落盘（delegate 与手动停止共用）。
-    private func finishRecording(
-        path: String?,
-        recordId: String?,
-        durationMs: Int,
-        success: Bool,
-        callback: RecordNoteRecordingFinished?
-    ) {
-        guard let path, let recordId, let callback else { return }
+    private func completeRecording(success: Bool) {
+        guard let path = activeTempPath, let recordId = activeRecordId,
+              let callback = recordingFinished, !finishingRecording else { return }
+        finishingRecording = true
+        let durationMs = currentRecordingDurationMs()
+        recordingFinished = nil
+        recorder?.delegate = nil
+        recorder?.stop()
+        cleanupRecordingState()
         guard success else {
             ScoreboardRecordManager.deleteVoiceNoteFile(path)
-            deliver(callback, .failure("file_failed"))
+            callback(.failure("file_failed"))
             return
         }
         guard ScoreboardRecordVoiceNoteLimits.isDurationValid(durationMs) else {
             ScoreboardRecordManager.deleteVoiceNoteFile(path)
-            deliver(callback, .failure("too_short"))
+            callback(.failure("too_short"))
             return
         }
         do {
@@ -188,45 +216,31 @@ final class RecordNoteAudioManager: NSObject {
                 tempRelativePath: path,
                 durationMs: durationMs
             )
-            deliver(callback, .success(path: path, durationMs: durationMs))
+            callback(.success(path: path, durationMs: durationMs))
         } catch RecordNoteError.recordMissing {
             ScoreboardRecordManager.deleteVoiceNoteFile(path)
-            deliver(callback, .failure("record_unavailable"))
+            callback(.failure("record_unavailable"))
         } catch {
             ScoreboardRecordManager.deleteVoiceNoteFile(path)
-            deliver(callback, .failure("save_failed"))
-        }
-    }
-
-    private func deliver(_ callback: RecordNoteRecordingFinished?, _ result: RecordNoteRecordingResult) {
-        guard let callback else { return }
-        if Thread.isMainThread {
-            callback(result)
-        } else {
-            DispatchQueue.main.async { callback(result) }
+            callback(.failure("save_failed"))
         }
     }
 }
 
 extension RecordNoteAudioManager: AVAudioRecorderDelegate {
     /// 只处理 record(forDuration:) 60s 到时的自动停止；用户停止/取消已摘除 delegate，不会进入此回调。
-    func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
-        guard recordingFinished != nil, finishingRecording == false else { return }
-        finishingRecording = true
-        let durationMs = currentRecordingDurationMs()
-        let path = activeTempPath
-        let recordId = activeRecordId
-        let callback = recordingFinished
-        recordingFinished = nil
-        recorder.delegate = nil
-        recorder.stop()
-        cleanupRecordingState()
-        finishRecording(path: path, recordId: recordId, durationMs: durationMs, success: flag, callback: callback)
+    nonisolated func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
+        Task { @MainActor [weak self, weak recorder] in
+            guard let self, let recorder, self.recorder === recorder else { return }
+            self.completeRecording(success: flag)
+        }
     }
 
-    func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {
-        guard recordingFinished != nil else { return }
-        failActiveRecording("file_failed")
+    nonisolated func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {
+        Task { @MainActor [weak self, weak recorder] in
+            guard let self, let recorder, self.recorder === recorder else { return }
+            self.failActiveRecording("file_failed")
+        }
     }
 }
 
@@ -234,7 +248,8 @@ extension RecordNoteAudioManager: AVAudioRecorderDelegate {
 
 extension RecordNoteAudioManager: AVAudioPlayerDelegate {
     func togglePlayback(relativePath: String, onChanged: @escaping RecordNotePlaybackChanged) {
-        if player?.isPlaying == true && playbackPath == relativePath {
+        guard !isRecording else { return }
+        if playbackPath == relativePath {
             stopPlayback()
             return
         }
@@ -244,27 +259,31 @@ extension RecordNoteAudioManager: AVAudioPlayerDelegate {
             onChanged(false, "missing_file")
             return
         }
-        do {
-            try session.setCategory(.playback, mode: .default)
-            try session.setActive(true)
-            let player = try AVAudioPlayer(contentsOf: url)
+        playbackPath = relativePath
+        playbackChanged = onChanged
+        playbackRequest = session.enqueue(.notePlayback) { [weak self] in
+            let player = try await Self.preparePlayback(url)
+            guard let self, !Task.isCancelled else { throw CancellationError() }
             player.delegate = self
+            guard player.play() else { throw AppAudioPlaybackSession.AudioError.playbackFailed }
+            self.playbackRequest = nil
             self.player = player
-            playbackPath = relativePath
-            playbackChanged = onChanged
-            guard player.play() else {
-                releasePlayer("playback_error")
-                return
-            }
             onChanged(true, nil)
-        } catch {
-            releasePlayer("playback_error")
+        } onFailure: { [weak self] _ in
+            self?.releasePlayer("playback_error")
         }
     }
 
+    @concurrent
+    private nonisolated static func preparePlayback(_ url: URL) async throws -> sending AVAudioPlayer {
+        let player = try AVAudioPlayer(contentsOf: url)
+        guard player.prepareToPlay() else { throw AppAudioPlaybackSession.AudioError.playbackFailed }
+        return player
+    }
+
     func stopPlayback() {
-        guard player != nil else { return }
-        player?.stop()
+        guard playbackPath != nil else { return }
+        playbackRequest?.cancel()
         releasePlayer(nil)
     }
 
@@ -273,26 +292,24 @@ extension RecordNoteAudioManager: AVAudioPlayerDelegate {
     }
 
     private func releasePlayer(_ failure: RecordNotePlaybackFailureReason?) {
+        playbackRequest = nil
+        player?.delegate = nil
+        player?.stop()
+        if player != nil { session.endExclusive(.notePlayback) }
         player = nil
         playbackPath = nil
         let callback = playbackChanged
         playbackChanged = nil
-        if let callback {
-            DispatchQueue.main.async { callback(false, failure) }
-        }
+        callback?(false, failure)
     }
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        let callback = playbackChanged
-        self.player = nil
-        playbackPath = nil
-        playbackChanged = nil
-        if let callback {
-            DispatchQueue.main.async { callback(false, nil) }
-        }
+        guard self.player === player else { return }
+        releasePlayer(flag ? nil : "playback_error")
     }
 
     func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        guard self.player === player else { return }
         releasePlayer("playback_error")
     }
 }

@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "เกมต่อเซต";
 
 "tennis_set_count_label" = "เซต";
+
+"eight_ball_ball_handicap_detail_back" = "ช่วงท้าย %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "ช่วงต้น %1$@ · %2$@ เลือก";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · %1$@ เลือก";
+
+"douniu_finish_action" = "ปิดก่อนเวลา";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "ผู้ชนะอยู่ต่อ";
+
+"douniu_player_count" = "ผู้เล่น";
+
+"douniu_players_3" = "3 คน";
+
+"douniu_players_4" = "4 คน";
+
+"douniu_result_early" = "จบก่อนกำหนด";
+
+"douniu_result_win" = "%@ ชนะ";
+
+"douniu_role_attack" = "บุก";
+
+"douniu_role_bench" = "สำรอง";
+
+"douniu_role_defense" = "รับ";
+
+"douniu_scoring_1_2" = "1/2 แต้ม";
+
+"douniu_scoring_2_3" = "2/3 แต้ม";
+
+"douniu_scoring_label" = "คะแนน";
+
+"douniu_target_capsule" = "เป้าหมาย %d";
+
+"douniu_target_label" = "เป้าหมาย";
+
+"football_shooting_finish" = "จบการฝึก";
+
+"football_shooting_made" = "เข้า";
+
+"football_shooting_miss" = "พลาด";
+
+"football_shooting_mode_free" = "อิสระ";
+
+"football_shooting_mode_free_kick" = "ฟรีคิก";
+
+"football_shooting_mode_inside" = "ในเขตโทษ";
+
+"football_shooting_mode_label" = "โหมดการฝึก";
+
+"football_shooting_mode_outside" = "นอกเขตโทษ";
+
+"football_shooting_mode_penalty" = "จุดโทษ";
+
+"football_shooting_summary_title" = "ฝึกเสร็จแล้ว";
+
+"game_douniu" = "บาสเกตบอลดวลตัวต่อตัว";
+
+"game_football_shooting_training" = "ฝึกยิงประตู";

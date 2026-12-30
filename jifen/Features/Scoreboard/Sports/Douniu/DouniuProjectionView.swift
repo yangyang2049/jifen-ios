@@ -24,6 +24,10 @@ struct DouniuProjectionView: View {
             }
             return NSLocalizedString("douniu_result_early", value: "提前结束", comment: "斗牛：提前结束")
         }
+        if Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true {
+            let target = "先到 \(model.target) 分"
+            return model.wheel ? target + " · \(model.ballCount) 球" : target
+        }
         let target = String(
             format: NSLocalizedString("douniu_target_capsule", value: "目标 %d 分", comment: "斗牛：目标分"),
             model.target
@@ -83,16 +87,16 @@ struct DouniuProjectionView: View {
                         if wide {
                             HStack(spacing: 0) {
                                 seat(
-                                    id: model.wheel ? model.attacker : 1,
-                                    attack: true,
+                                    id: model.wheel ? model.defender : 1,
+                                    attack: !model.wheel,
                                     wide: wide,
                                     activeWidth: activeWidth,
                                     activeHeight: activeHeight,
                                     unit: unit
                                 )
                                 seat(
-                                    id: model.wheel ? model.defender : 2,
-                                    attack: false,
+                                    id: model.wheel ? model.attacker : 2,
+                                    attack: model.wheel,
                                     wide: wide,
                                     activeWidth: activeWidth,
                                     activeHeight: activeHeight,
@@ -169,7 +173,7 @@ struct DouniuProjectionView: View {
         .padding(.vertical, fontSize * 0.35)
         .background(Color.black.opacity(0.63), in: Capsule())
         .frame(maxWidth: unit * 0.94)
-        .padding(.top, max(12, unit * 0.045))
+        .padding(.top, max(Theme.xs, unit * 0.02))
     }
 
     // MARK: - 主区席位
@@ -190,10 +194,10 @@ struct DouniuProjectionView: View {
         return VStack(spacing: unit * (wide ? 0.022 : 0.012)) {
             if showRole {
                 Text(roleLabel(attack: attack).uppercased())
-                    .font(.system(size: unit * 0.038, weight: .bold))
+                    .font(.system(size: DouniuSeatStyle.roleSize(CGSize(width: activeWidth * (wide ? 2 : 1), height: activeHeight * (wide ? 1 : 2) / 0.74)), weight: .bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, unit * 0.025)
-                    .padding(.vertical, 5)
+                    .padding(.vertical, Theme.Inset.compact)
                     .background(Color.black.opacity(0.26), in: RoundedRectangle(cornerRadius: unit * 0.04))
                     .accessibilityIdentifier("douniu_cast_role_\(id)")
             }
@@ -216,7 +220,7 @@ struct DouniuProjectionView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.top, topPadding)
-        .background(Color(hex: DouniuRules.colorHex(for: id)))
+        .background(DouniuSeatStyle.color(attack ? 0 : 1))
         .accessibilityIdentifier("douniu_cast_player_\(id)")
     }
 
@@ -224,31 +228,42 @@ struct DouniuProjectionView: View {
 
     private func benchSeat(id: Int, index: Int, unit: CGFloat) -> some View {
         let showRole = model.end < 0
-        return VStack(spacing: unit * 0.008) {
-            if showRole {
-                Text(benchRoleLabel(index: index).uppercased())
-                    .font(.system(size: unit * 0.030, weight: .bold))
+        return GeometryReader { proxy in
+            let width = proxy.size.width
+            let height = proxy.size.height
+            let cornerWidth = min(width * 0.28, unit * 0.15)
+            let inset = min(width * 0.05, unit * 0.018)
+            let narrow = width < unit * 0.5
+            VStack(spacing: height * 0.045) {
+                Text(name(at: id))
+                    .font(.system(size: height * 0.21, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(0.45)
+                    .padding(.horizontal, showRole && !narrow ? cornerWidth + inset : inset)
+                Text(String(score(at: id)))
+                    .font(.system(size: height * 0.39, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.35)
+                    .accessibilityIdentifier("douniu_cast_score_\(id)")
             }
-
-            Text(name(at: id))
-                .font(.system(size: unit * 0.047, weight: .bold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-
-            Text(String(score(at: id)))
-                .font(.system(size: unit * 0.085, weight: .bold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .accessibilityIdentifier("douniu_cast_score_\(id)")
+            .padding(.top, showRole && narrow ? height * 0.18 : 0)
+            .frame(width: width, height: height)
+            .overlay(alignment: .topLeading) {
+                if showRole {
+                    Text(benchRoleLabel(index: index).uppercased())
+                        .font(.system(size: unit * 0.032, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.84))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .frame(maxWidth: narrow ? width - 2 * inset : cornerWidth, alignment: .leading)
+                        .padding(inset)
+                }
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            Color(hex: DouniuRules.colorHex(for: id))
-                .overlay(Color.black.opacity(0.32))
+            DouniuSeatStyle.color(index == 0 ? 2 : 3)
         }
         .accessibilityIdentifier("douniu_cast_bench_\(id)")
     }

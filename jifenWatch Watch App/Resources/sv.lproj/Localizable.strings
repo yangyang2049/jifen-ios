@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "Game per set";
 
 "tennis_set_count_label" = "Set";
+
+"eight_ball_ball_handicap_detail_back" = "I slutet %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "I början %1$@ · %2$@ väljer";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · %1$@ väljer";
+
+"douniu_finish_action" = "Avsluta tidigt";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "Vinnaren stannar";
+
+"douniu_player_count" = "Spelare";
+
+"douniu_players_3" = "3 spelare";
+
+"douniu_players_4" = "4 spelare";
+
+"douniu_result_early" = "Avslutad i förtid";
+
+"douniu_result_win" = "%@ vinner";
+
+"douniu_role_attack" = "Anfall";
+
+"douniu_role_bench" = "Bänk";
+
+"douniu_role_defense" = "Försvar";
+
+"douniu_scoring_1_2" = "1/2 p";
+
+"douniu_scoring_2_3" = "2/3 p";
+
+"douniu_scoring_label" = "Poängsättning";
+
+"douniu_target_capsule" = "Mål %d";
+
+"douniu_target_label" = "Målpoäng";
+
+"football_shooting_finish" = "Avsluta träningen";
+
+"football_shooting_made" = "Mål";
+
+"football_shooting_miss" = "Miss";
+
+"football_shooting_mode_free" = "Fritt";
+
+"football_shooting_mode_free_kick" = "Frispark";
+
+"football_shooting_mode_inside" = "I straffområdet";
+
+"football_shooting_mode_label" = "Träningsläge";
+
+"football_shooting_mode_outside" = "Utanför straffområdet";
+
+"football_shooting_mode_penalty" = "Straff";
+
+"football_shooting_summary_title" = "Utbildningen är avslutad";
+
+"game_douniu" = "Basketduell";
+
+"game_football_shooting_training" = "Skotträning";

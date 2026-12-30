@@ -133,7 +133,7 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
         XCTAssertFalse(ScoreboardMenuActionPolicy.isAllowedWhileScoringLocked("endGame"))
     }
 
-    func testSettlementAppearsAfterRegularEndGameAction() throws {
+    func testSettlementAppearsBeforeResetAndEndGame() throws {
         let items = ScoreboardMenuItemBuilder.defaultItems(
             showEndGame: true,
             showExchangeSide: false,
@@ -146,14 +146,10 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
             items.filter { $0.group == .match }
         )
 
-        XCTAssertEqual(ordered.last?.action, "settleMatch")
-        XCTAssertLessThan(
-            try XCTUnwrap(ordered.firstIndex { $0.action == "endGame" }),
-            try XCTUnwrap(ordered.firstIndex { $0.action == "settleMatch" })
-        )
+        XCTAssertEqual(ordered.suffix(3).map(\.action), ["settleMatch", "reset", "endGame"])
     }
 
-    func testSnookerRecordAndSettlementAreTheFinalTwoActions() {
+    func testSnookerRecordAndSettlementPrecedeResetAndFinish() {
         let items = ScoreboardMenuItemBuilder.defaultItems(
             showEndGame: true,
             showExchangeSide: false,
@@ -177,14 +173,14 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
             items.filter { $0.group == .match }
         )
 
-        XCTAssertEqual(Array(ordered.suffix(2)).map(\.action), ["frameRecord", "settleFrame"])
+        XCTAssertEqual(ordered.suffix(4).map(\.action), ["frameRecord", "settleFrame", "reset", "endGame"])
     }
 
-    func testNineBallActionsFollowCommonControls() {
+    func testScoreEditingFollowsUndoBeforeResetAndFinish() {
         let actions = ["scoreboardEdit", "undo", "nineBallBreaker", "reset", "endGame"]
         let items = actions.map { ScoreboardMenuItem(title: $0, action: $0, group: .match) }
         XCTAssertEqual(ScoreboardMenuItemBuilder.orderedMatchItems(items).map(\.action),
-                       ["undo", "reset", "endGame", "scoreboardEdit", "nineBallBreaker"])
+                       ["undo", "scoreboardEdit", "nineBallBreaker", "reset", "endGame"])
     }
 
     func testAndroid31MatchOrderingSupportsSortedAndTrailingActions() {
@@ -213,9 +209,41 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
             ordered.firstIndex { $0.action == "reset" }!,
             ordered.firstIndex { $0.action == "endGame" }!
         )
-        XCTAssertLessThan(ordered.firstIndex { $0.action == "endGame" }!,
-                          ordered.firstIndex { $0.action == "pause" }!)
-        XCTAssertEqual(ordered.last?.action, "extra")
+        XCTAssertEqual(ordered.suffix(3).map(\.action), ["extra", "reset", "endGame"])
+    }
+
+    func testClockFollowsVoiceInTopStrip() {
+        let items = [
+            ScoreboardMenuItem(title: "Invite", action: "invite", group: .sync),
+            ScoreboardMatchClockSupport.menuItem(for: .simpleScore, session: nil),
+            ScoreboardMenuItem(title: "Voice", action: "voiceAnnouncement", group: .sync)
+        ]
+        XCTAssertEqual(ScoreboardMenuItemBuilder.orderedTop(items).map(\.action),
+                       ["voiceAnnouncement", "toggleMatchTime", "invite"])
+        XCTAssertTrue(ScoreboardMenuItemBuilder.orderedTools(items).isEmpty)
+    }
+
+    func testResponsiveMenuOrderAndTools() {
+        for (count, sizes) in [(5,[3,2]), (7,[3,4]), (8,[4,4]), (10,[4,4,2])] {
+            let rows = balancedMenuRows(Array(0..<count), wide: true)
+            XCTAssertEqual(rows.map(\.count), sizes)
+            XCTAssertEqual(rows.flatMap { $0 }, Array(0..<count))
+        }
+        for actions in [
+            ["undo", "edit", "frameRecord", "correctShooter", "rerack", "settleFrame", "reset", "endGame"],
+            ["undo", "edit", "exchangeSide", "pause", "cards", "toggleReceiverIndicator", "reset", "endGame"]
+        ] {
+            let items = actions.map { ScoreboardMenuItem(title: $0, action: $0, group: .match) }
+            XCTAssertEqual(ScoreboardMenuItemBuilder.orderedMatchItems(items).map(\.action), actions)
+            var wide = actions
+            let moved = wide.remove(at: 5)
+            wide.insert(moved, at: 3)
+            XCTAssertEqual(ScoreboardMenuItemBuilder.orderedMatchItems(items, wide: true).map(\.action), wide)
+        }
+        let tools = ["screenshot", "layout", "whistle"].map {
+            ScoreboardMenuItem(title: $0, action: $0, group: $0 == "layout" ? .match : .tools)
+        }
+        XCTAssertEqual(ScoreboardMenuItemBuilder.orderedTools(tools).map(\.action), ["whistle", "layout", "screenshot"])
     }
 
     func testReadOnlyLinkedBilliardsDisablesMutatingMenuItemsButKeepsRecordVisible() {

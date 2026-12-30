@@ -30,6 +30,7 @@ struct PairDoublesBoardView: View {
     let onMiss: () -> Void
     let onFoul: () -> Void
     let onBlack: () -> Void
+    var onAdjustRemaining: (Int) -> Void = { _ in }
 
     private var sideOrder: [Int] { flipped ? [1, 0] : [0, 1] }
 
@@ -68,8 +69,10 @@ struct PairDoublesBoardView: View {
         GeometryReader { proxy in
             let wide = proxy.size.width > proxy.size.height
             let short = proxy.size.height < 390
-            let header: CGFloat = wide ? (short ? 42 : 54) : 92
+            let header: CGFloat = wide ? (short ? 42 : 54) : (match.rules.singles ? 48 : 92)
             let foot: CGFloat = wide ? 66 : 120
+            // Portrait always reserves the chip row. A second row of balls needs one more slot.
+            let turnInset: CGFloat = (wide ? 0 : 48) + (match.rules.trackBalls && match.solid >= 0 ? 48 : 0)
             ZStack {
                 HStack(spacing: 0) {
                     ForEach(sideOrder, id: \.self) { side in
@@ -92,7 +95,7 @@ struct PairDoublesBoardView: View {
                             if let flashSide {
                                 Rectangle()
                                     .fill(Color.black.opacity(flashSide == side ? 0 : 0.24))
-                                    .overlay(Rectangle().strokeBorder(Color(hex: "FFEF94"), lineWidth: flashSide == side ? 5 : 0))
+                                    .overlay(Rectangle().strokeBorder(PairDoublesPalette.flash, lineWidth: flashSide == side ? 5 : 0))
                                     .allowsHitTesting(false)
                             }
                         }
@@ -101,14 +104,14 @@ struct PairDoublesBoardView: View {
                 VStack(spacing: 0) {
                     Button(action: onRecords) {
                         HStack(spacing: 12) {
-                            Text(raceLabel)
+                            Text(raceLabel).textCase(pairBoardLabelCase)
                             separator
                             Text(timeLabel).monospacedDigit()
                         }
                         .font(.system(size: 15, weight: .medium))
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, Theme.padding)
                         .frame(height: 32)
-                        .background(Color.black.opacity(0.27), in: Capsule())
+                        .background(Color.black.opacity(0.63), in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("pair_top_pill")
@@ -117,18 +120,19 @@ struct PairDoublesBoardView: View {
                         Text(turnText)
                             .font(.system(size: short ? 12 : 14, weight: .semibold))
                             .lineLimit(1).minimumScaleFactor(0.72)
-                            .padding(.horizontal, 10).frame(height: 30)
+                            .padding(.horizontal, Theme.Inset.control).frame(height: 30)
                             .background(Color.black.opacity(0.65), in: Capsule())
                             .frame(maxWidth: proxy.size.width * 0.42)
-                            .padding(.bottom, match.rules.trackBalls && match.solid >= 0 ? 48 : 0)
+                            .padding(.bottom, turnInset)
                             .allowsHitTesting(false)
                     }
                     controls(wide: wide)
-                        .padding(.horizontal, 14)
-                        .padding(.top, 8)
-                        .padding(.bottom, 6)
+                        .scoreboardEntryControls(opening: pendingTeams || shooter < 0, reservesSpace: true)
+                        .padding(.horizontal, Theme.Inset.field)
+                        .padding(.top, Theme.sm)
+                        .padding(.bottom, Theme.Inset.small)
                 }
-                .padding(.top, header + 5)
+                .padding(.top, header + Theme.Inset.compact)
             }
             .animation(reduceMotion ? nil : .timingCurve(0.18, 0.77, 0.22, 1, duration: batonSeat >= 0 ? 0.33 : 0.46), value: shooter)
             .overlayPreferenceValue(SuitTargets.self) { targets in
@@ -162,20 +166,47 @@ struct PairDoublesBoardView: View {
         }
     }
 
+    private func handicapBadge(_ side: Int) -> String {
+        var parts: [String] = []
+        if match.rules.bonus > 0 && match.rules.receiving == side {
+            parts.append("+\(match.rules.bonus)")
+        }
+        if PoolDoubles.beneficiarySide(match.rules) == side, let cfg = match.rules.ballHandicap {
+            let badge = EightBallBallHandicapPresenter.badge(config: cfg)
+            if !badge.isEmpty { parts.append(badge) }
+        }
+        return parts.joined(separator: " · ")
+    }
+
     private func score(_ side: Int) -> some View {
-        GeometryReader { geo in
+        let isLeft = side == sideOrder.first
+        let badge = handicapBadge(side)
+        return GeometryReader { geo in
             Text(String(match.score.indices.contains(side) ? match.score[side] : 0))
                 .font(.system(size: min(450, geo.size.height * 1.04), weight: .bold))
                 .lineLimit(1).minimumScaleFactor(0.3)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("pair_score_\(side)")
-                .overlay(alignment: side == sideOrder.first ? .topTrailing : .topLeading) {
+                .overlay(alignment: isLeft ? .topLeading : .topTrailing) {
+                    if !badge.isEmpty {
+                        Text(badge)
+                            .font(.system(size: 12, weight: .medium))
+                            .lineLimit(1)
+                            .padding(.horizontal, Theme.sm).padding(.vertical, Theme.xs)
+                            .background(Color.black.opacity(0.26), in: Capsule())
+                            .padding(Theme.Inset.small)
+                            .accessibilityIdentifier("pair_handicap_\(side)")
+                    }
+                }
+                .overlay(alignment: isLeft ? .topTrailing : .topLeading) {
                     if match.free && match.side == side {
-                        Text(statusLabel)
+                        Text(pairBoardFreeBallLabel(behind: match.behind, status: statusLabel))
+                            .textCase(pairBoardLabelCase)
                             .font(.system(size: 13))
-                            .padding(.horizontal, 9).padding(.vertical, 5)
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                            .padding(.horizontal, Theme.Inset.row).padding(.vertical, Theme.Inset.compact)
                             .background(Color.black.opacity(0.3), in: Capsule())
-                            .padding(6)
+                            .padding(Theme.Inset.small)
                     }
                 }
                 .contentShape(Rectangle())
@@ -193,14 +224,14 @@ struct PairDoublesBoardView: View {
             let first = solid ? 1 : 9
             let count = wide ? 8 : 4
             let size = min(32, max(14, (width - 24) / CGFloat(count) - 3))
-            let cleared = (first..<(first + 7)).allSatisfy { match.potted.contains($0) }
+            let cleared = (first..<(first + 7)).allSatisfy { PoolDoubles.ballRemoved(match, $0) }
             VStack(spacing: 4) {
                 ForEach(0..<(8 / count), id: \.self) { row in
                     HStack(spacing: 3) {
                         ForEach(0..<count, id: \.self) { column in
                             let index = row * count + column
                             let number = index == 7 ? 8 : first + index
-                            ThreePoolNumberBall(value: match.potted.contains(number) ? -number : number,
+                            ThreePoolNumberBall(value: PoolDoubles.ballRemoved(match, number) ? -number : number,
                                 diameter: size, prefix: "pair_rack_\(side)")
                                 .anchorPreference(key: SuitTargets.self, value: .bounds) { [side * 8 + index: $0] }
                                 .overlay(Circle().stroke(index == 7 && cleared ? PairDoublesPalette.highlight : Color.clear, lineWidth: 2))
@@ -208,22 +239,41 @@ struct PairDoublesBoardView: View {
                     }
                 }
             }
-            .padding(5).background(Color.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 18))
+            .padding(Theme.Inset.compact).background(Color.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 18))
             .transition(.scale.combined(with: .opacity))
+        } else if !pairGroupVisible(solid: match.solid, opening: match.opening, shooter: shooter, side: side) {
+            Color.clear.frame(height: 32).allowsHitTesting(false).accessibilityHidden(true)
         } else {
-            HStack(spacing: 6) {
-                if match.solid >= 0 {
-                    ThreePoolSuitBallIcon(stripe: !solid, diameter: 24)
-                    Text(solid ? pairText("trio_solid", "Solids") : pairText("trio_stripe", "Stripes"))
-                } else {
-                    Text(match.opening && shooter >= 0 && match.side == side ?
-                         pairText("rotation_break", "Break") : pairText("pair_open", "Open table"))
+            let remainingCount: Int? = {
+                guard let remaining = match.remaining, remaining.indices.contains(side) else { return nil }
+                return remaining[side]
+            }()
+            Button {
+                if remainingCount != nil {
+                    onAdjustRemaining(side)
                 }
+            } label: {
+                HStack(spacing: 6) {
+                    if match.solid >= 0 {
+                        ThreePoolSuitBallIcon(stripe: !solid, diameter: 24)
+                        Text(solid ? pairText("trio_solid", "Solids") : pairText("trio_stripe", "Stripes"))
+                            .textCase(pairBoardLabelCase)
+                    } else {
+                        Text(match.opening && shooter >= 0 && match.side == side ?
+                             pairText("rotation_break", "Break") : pairText("pair_open", "Open table"))
+                            .textCase(pairBoardLabelCase)
+                    }
+                    if let remainingCount {
+                        Text(pairTextFormat("pair_remaining_count", "%d left", remainingCount))
+                            .font(.system(size: 14))
+                    }
+                }
+                .font(.system(size: 16)).lineLimit(1).minimumScaleFactor(0.65)
+                .padding(.horizontal, Theme.spacing).frame(height: 32)
+                .background(Color.black.opacity(0.20), in: Capsule())
+                .frame(maxWidth: width * (remainingCount != nil ? 0.74 : 0.55))
             }
-            .font(.system(size: 16)).lineLimit(1).minimumScaleFactor(0.65)
-            .padding(.horizontal, 12).frame(height: 32)
-            .background(Color.black.opacity(0.20), in: Capsule())
-            .frame(maxWidth: width * 0.55)
+            .buttonStyle(.plain)
             .accessibilityIdentifier("pair_group_\(side)")
         }
     }
@@ -255,9 +305,9 @@ struct PairDoublesBoardView: View {
                 railButton(title: blackLabel, action: onBlack)
             }
         }
-        .padding(4)
+        .padding(Theme.xs)
         .frame(maxWidth: 590)
-        .background(Color(hex: "191919"), in: Capsule())
+        .background(Theme.Billiards.status, in: Capsule())
     }
 
     private func circleButton(systemImage: String, label: String, action: @escaping () -> Void) -> some View {
@@ -281,7 +331,7 @@ struct PairDoublesBoardView: View {
                 .foregroundStyle(Color.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .padding(.horizontal, 3)
+                .padding(.horizontal, Theme.Inset.mini)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
         }
@@ -307,20 +357,40 @@ struct PairPlayerStrip: View {
                 Text(pairText("pair_h_pending_group", "Pending"))
                     .foregroundStyle(.white.opacity(0.7))
             } else {
-                ForEach(PairDoublesDerive.memberSeats(side: side), id: \.self) { seat in
+                ForEach(PairDoublesDerive.memberSeats(side: side, singles: match.rules.singles), id: \.self) { seat in
                     member(seat)
                 }
             }
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
-        .background(Color.black.opacity(0.19))
+        .background(Color.black.opacity(pending ? 0.19 : 0))
     }
 
     private func member(_ seat: Int) -> some View {
-        let active = seat == shooter
-        let name = match.rules.names.indices.contains(seat) ? match.rules.names[seat] : ""
-        return HStack(spacing: 4) {
+        BilliardsPlayerCell(
+            name: match.rules.names.indices.contains(seat) ? match.rules.names[seat] : "",
+            active: seat == shooter, waiting: seat == waitSeat,
+            identifier: "pair_player_\(seat)", font: .system(size: wide && height > 44 ? 25 : 19, weight: .bold),
+            compact: height <= 42, cue: cue, baton: seat == batonSeat
+        )
+    }
+}
+
+/// Both cue sports use the same active seat and opponent waiting mark.
+struct BilliardsPlayerCell: View {
+    let name: String
+    let active: Bool
+    let waiting: Bool
+    let identifier: String
+    let font: Font
+    let compact: Bool
+    var ink: Color = .white
+    var cue: Namespace.ID? = nil
+    var baton = false
+
+    var body: some View {
+        HStack(spacing: 4) {
             if active {
                 let icon = Image("ic_snooker_cue").renderingMode(.template)
                     .resizable().frame(width: 20, height: 20)
@@ -330,33 +400,33 @@ struct PairPlayerStrip: View {
                     icon
                 }
             }
-            if seat == batonSeat {
+            if baton {
                 Text(pairText("pair_h_mate", "Next"))
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(PairDoublesPalette.highlight)
                     .lineLimit(1).minimumScaleFactor(0.7)
-                    .padding(.horizontal, 6).frame(height: 23)
+                    .padding(.horizontal, Theme.Inset.small).frame(height: 23)
                     .background(Color.black.opacity(0.8), in: Capsule())
                     .accessibilityIdentifier("pair_baton_hint")
             }
-            Text(name).font(.system(size: wide && height > 44 ? 25 : 19, weight: .bold))
-                .lineLimit(1).minimumScaleFactor(0.65)
+            Text(name).font(font)
+                .lineLimit(1).minimumScaleFactor(0.72)
         }
-        .foregroundStyle(active ? Color.black : Color.white)
-        .padding(.horizontal, 5)
+        .foregroundStyle(active ? Color.black : ink)
+        .padding(.horizontal, Theme.Inset.compact)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(active ? PairDoublesPalette.highlight : Color.clear)
+        .background(active ? PairDoublesPalette.highlight : Color.black.opacity(0.19))
+        .contentShape(Rectangle())
         .overlay(alignment: .bottom) {
-            if seat == waitSeat {
-                Capsule().fill(.white).frame(width: 26, height: 2).padding(.bottom, 4)
+            if waiting {
+                Capsule().fill(.white.opacity(0.93)).frame(width: compact ? 24 : 28, height: 2).padding(.bottom, compact ? Theme.Inset.mini : Theme.Inset.compact)
             }
         }
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: baton ? .contain : .ignore)
         .accessibilityLabel(name)
-        .accessibilityValue(seat == waitSeat ? pairText("pair_h_waiting", "Next up") : "")
+        .accessibilityValue(waiting ? pairText("pair_h_waiting", "Next up") : "")
         .accessibilityAddTraits(active ? .isSelected : [])
-        .accessibilityIdentifier("pair_player_\(seat)")
-
+        .accessibilityIdentifier(identifier)
     }
 }
 
@@ -406,7 +476,7 @@ private struct PairSuitAnimation: View {
         let value = slot % 8 == 7 ? 8 : (match.solid == slot / 8 ? 1 : 9) + slot % 8
         return ThreePoolNumberBall(value: value, diameter: diameter + (target.width - diameter) * ease)
             .rotationEffect(.radians((1 - t) * (slot.isMultiple(of: 2) ? 2 : -2)))
-            .opacity(min(1, ms / 120) * (match.potted.contains(value) ? 0.65 : 1))
+            .opacity(min(1, ms / 120) * (PoolDoubles.ballRemoved(match, value) ? 0.65 : 1))
             .position(x: x + (target.midX - x) * ease, y: y + (target.midY - y) * t * t - arc)
     }
 }
@@ -431,11 +501,12 @@ private struct PairSuitCard: View {
                 Text(pairTextFormat("pair_h_suit_caption", "%1$@ · %2$@", PairDoublesDerive.teamName(side), range))
                     .font(.system(size: narrow ? 14 : 15)).opacity(0.8)
                 Text(solid ? pairText("trio_solid", "Solids") : pairText("trio_stripe", "Stripes"))
+                    .textCase(pairBoardLabelCase)
                     .font(.system(size: narrow ? 24 : 30, weight: .bold))
             }
             .lineLimit(1).minimumScaleFactor(0.6)
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, Theme.sm)
         .frame(width: narrow ? min(153, width / 2 - 12) : 204, height: narrow ? 146 : 106)
         .background(LinearGradient(colors: colors.map { Color(hex: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 22))

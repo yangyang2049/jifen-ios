@@ -7,8 +7,11 @@ struct SportsSetupParticipantSection: View {
     let defaultTeam2Name: String
     @Binding var draft: SportsSetupDraft
     var groupSelection: GroupSetupSelection? = nil
+    var allowsSnookerDoubles = false
+    var allowsArcheryFormats = true
 
     @State private var activeNameInputTarget: NameInputTarget?
+    @State private var showingSnookerRules = false
 
     private enum NameInputTarget: String, Identifiable {
         case team1
@@ -36,7 +39,10 @@ struct SportsSetupParticipantSection: View {
     }
 
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: snookerDoubles ? 6 : 20) {
+            if gameType == .archery, allowsArcheryFormats, groupSelection == nil {
+                archeryFormatSection
+            }
             if gameType == .shuttlecock {
                 shuttlecockFormatSection
             }
@@ -63,21 +69,26 @@ struct SportsSetupParticipantSection: View {
             } else if usesTeamPlayerInputs {
                 shuttlecockTeamInputs
             } else if usesDoublesPlayerInputs {
+                if snookerDoubles {
+                    snookerRuleMenu
+                    if !draft.snookerRandomTeams { snookerTeamHeading }
+                }
                 doublesNameInputs
+                if snookerDoubles { snookerGroupingButton }
             } else {
                 primaryNameInput
             }
 
             if groupSelection == nil { ParticipantDuplicateNamesHint(names: participantNamesForWarning) }
 
-            if showsServingSideSelector {
+            if showsServingSideSelector && !snookerDoubles {
                 servingSideSection
             }
         }
         .sheet(item: $activeNameInputTarget) { target in
             CommonNameSelectorDialog(nameType: nameType(for: target),
                 unavailablePeople: Set(draft.validParticipantSelections(gameType: gameType).filter { $0.key != target.seatKey }.values.compactMap(\.personRef)),
-                onParticipantSelect: (gameType == .shuttlecock && draft.competitionFormat == .team) ? nil : { selection in
+                onParticipantSelect: ((gameType == .shuttlecock || gameType == .archery) && draft.competitionFormat == .team) ? nil : { selection in
                     if selection.personRef != nil { draft.participantSelections[target.seatKey] = selection }
                     else { draft.participantSelections.removeValue(forKey: target.seatKey) }
                 }) { name in
@@ -92,17 +103,17 @@ struct SportsSetupParticipantSection: View {
     }
 
     private var supportsSinglesDoubles: Bool {
-        [.pingpong, .badminton, .tennis, .softTennis, .pickleball, .foosball].contains(gameType)
+        (gameType == .snooker && allowsSnookerDoubles) || [.pingpong, .badminton, .tennis, .softTennis, .pickleball, .foosball].contains(gameType)
     }
 
     private var usesDoublesPlayerInputs: Bool {
         gameType == .padel || gameType == .beachVolleyball
             || (supportsSinglesDoubles && !draft.isSingles)
-            || (gameType == .shuttlecock && [.doubles, .mixedDoubles].contains(draft.competitionFormat))
+            || ((gameType == .shuttlecock || gameType == .archery) && [.doubles, .mixedDoubles].contains(draft.competitionFormat))
     }
 
     private var usesTeamPlayerInputs: Bool {
-        gameType == .shuttlecock && draft.competitionFormat == .team
+        (gameType == .shuttlecock || gameType == .archery) && draft.competitionFormat == .team
     }
 
     private var participantNamesForWarning: [String] {
@@ -111,6 +122,35 @@ struct SportsSetupParticipantSection: View {
             return [draft.team1Player1Name, draft.team1Player2Name, draft.team2Player1Name, draft.team2Player2Name]
         }
         return [draft.team1Name, draft.team2Name]
+    }
+
+    private var archeryFormatSection: some View {
+        let rules = ArcheryMatchRules.forFormat(draft.competitionFormat)
+        return VStack(spacing: Theme.sm) {
+            Picker("", selection: Binding(
+                get: { draft.competitionFormat },
+                set: {
+                    draft.competitionFormat = $0
+                    draft.isSingles = $0 == .singles
+                }
+            )) {
+                Text(verbatim: "1V1").tag(CompetitionFormat.singles)
+                Text(verbatim: "2V2").tag(CompetitionFormat.mixedDoubles)
+                Text(verbatim: "3V3").tag(CompetitionFormat.team)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityIdentifier("archery_format_picker")
+            HStack(spacing: SetupTokens.small) {
+                if draft.competitionFormat == .mixedDoubles { Text("competition_format_mixed_doubles") }
+                if draft.competitionFormat == .team { Text("competition_format_team") }
+                Label(String(rules.normalArrowsPerSet), systemImage: "figure.archery")
+                Text(verbatim: "·")
+                Text(String(format: NSLocalizedString("eight_ball_target_format", comment: ""), rules.setPointsToWin))
+            }
+            .font(SetupTokens.systemRow)
+            .foregroundStyle(Theme.textSecondary)
+        }
     }
 
     private var shuttlecockFormatSection: some View {
@@ -148,7 +188,7 @@ struct SportsSetupParticipantSection: View {
             .frame(maxWidth: .infinity)
 
             Text(NSLocalizedString("vs_separator", value: " vs ", comment: ""))
-                .font(.system(size: 14, weight: .medium))
+                .font(SetupTokens.selectedChoice)
                 .foregroundColor(Theme.textSecondary)
                 .padding(.top, Theme.spacing)
 
@@ -189,25 +229,116 @@ struct SportsSetupParticipantSection: View {
             InlineCommonNameTextField(
                 placeholder: defaultTeam1Name,
                 text: $draft.team1Name,
-                onChevronTap: { activeNameInputTarget = .team1 }
+                onChevronTap: { activeNameInputTarget = .team1 },
+                pickerTitle: nameType(for: .team1).pickerTitle()
             )
             .frame(maxWidth: .infinity)
 
             Text(NSLocalizedString("vs_separator", value: " vs ", comment: ""))
-                .font(.system(size: 14, weight: .medium))
+                .font(SetupTokens.selectedChoice)
                 .foregroundColor(Theme.textSecondary)
 
             InlineCommonNameTextField(
                 placeholder: defaultTeam2Name,
                 text: $draft.team2Name,
-                onChevronTap: { activeNameInputTarget = .team2 }
+                onChevronTap: { activeNameInputTarget = .team2 },
+                pickerTitle: nameType(for: .team2).pickerTitle()
             )
             .frame(maxWidth: .infinity)
         }
     }
 
+    private var snookerDoubles: Bool {
+        gameType == .snooker && usesDoublesPlayerInputs
+    }
+
+    private var snookerRuleMenu: some View {
+        let visit = NSLocalizedString("snooker_by_visit", comment: "")
+        let shot = NSLocalizedString("snooker_by_shot", comment: "")
+        let current = draft.snookerByShot ? shot : visit
+        return Button { showingSnookerRules.toggle() } label: {
+            HStack(spacing: SetupTokens.compact) {
+                Text(current)
+                Image(systemName: "chevron.down").font(SetupTokens.systemCaption)
+            }
+            .font(SetupTokens.row)
+            .foregroundStyle(Theme.textSecondary)
+            .frame(maxWidth: .infinity, minHeight: SetupTokens.accessory)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("snooker_doubles_rule_button")
+        .accessibilityValue(current)
+        .popover(isPresented: $showingSnookerRules, arrowEdge: .top) {
+            let options = VStack(spacing: SetupTokens.small) {
+                snookerRuleOption(title: visit, byShot: false)
+                snookerRuleOption(title: shot, byShot: true)
+            }
+            .padding(Theme.sm)
+            ViewThatFits(in: .vertical) {
+                options.fixedSize(horizontal: false, vertical: true)
+                ScrollView { options }
+            }
+            .frame(width: SetupTokens.rulesWidth)
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private func snookerRuleOption(title: String, byShot: Bool) -> some View {
+        let selected = draft.snookerByShot == byShot
+        let hint = byShot ? NSLocalizedString("pair_shot_description", comment: "")
+                          : NSLocalizedString("pair_visit_description", comment: "")
+        return Button {
+            draft.snookerByShot = byShot
+            showingSnookerRules = false
+        } label: {
+            VStack(spacing: SetupTokens.compact) {
+                Text(title).font(SetupTokens.rowTitle)
+                    .foregroundStyle(selected ? Theme.textOnPrimary : Theme.textPrimary)
+                Text(hint).font(SetupTokens.detail)
+                    .foregroundStyle(selected ? Theme.textOnPrimary : Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(Theme.sm)
+            .background(selected ? Theme.primary : Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: SetupTokens.choiceRadius))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityHint(hint)
+        .accessibilityIdentifier(byShot ? "snooker_by_shot" : "snooker_by_visit")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var snookerTeamHeading: some View {
+        HStack(spacing: Theme.sm) {
+            ForEach(0..<2, id: \.self) { side in
+                HStack(spacing: SetupTokens.small) {
+                    Circle().fill(side == 0 ? SetupTokens.teamRed : SetupTokens.teamBlue).frame(width: SetupTokens.sideDot, height: SetupTokens.sideDot)
+                    Text(PairDoublesDerive.teamName(side))
+                        .font(SetupTokens.detailSelected)
+                        .foregroundStyle(Theme.textPrimary)
+                }
+                .frame(maxWidth: .infinity)
+                if side == 0 { Text(verbatim: "VS").font(SetupTokens.selectedChoice).foregroundStyle(Theme.textSecondary) }
+            }
+        }
+    }
+
+    private var snookerGroupingButton: some View {
+        let enabled = draft.snookerRandomTeams
+        return DoublesRandomGroupingButton(enabled: enabled, identifier: "snooker_pair_random") {
+            draft.snookerRandomTeams.toggle()
+        }
+        .onChange(of: enabled, initial: true) { _, isEnabled in
+            if isEnabled { draft.clearUnassignedSnookerNames() }
+        }
+    }
+
     private var doublesNameInputs: some View {
-        let placeholders = DefaultParticipantNames.doublesMembers
+        let placeholders = snookerDoubles ? (0..<4).map { draft.snookerDefaultName(at: $0) }
+                                          : DefaultParticipantNames.doublesMembers
         return HStack(spacing: Theme.sm) {
             VStack(spacing: Theme.sm) {
                 InlineCommonNameTextField(
@@ -223,9 +354,11 @@ struct SportsSetupParticipantSection: View {
             }
             .frame(maxWidth: .infinity)
 
-            Text(NSLocalizedString("vs_separator", value: " vs ", comment: ""))
-                .font(.system(size: 14, weight: .medium))
-                .foregroundColor(Theme.textSecondary)
+            if !snookerDoubles || !draft.snookerRandomTeams {
+                Text(NSLocalizedString("vs_separator", value: " vs ", comment: ""))
+                    .font(SetupTokens.selectedChoice)
+                    .foregroundColor(Theme.textSecondary)
+            }
 
             VStack(spacing: Theme.sm) {
                 InlineCommonNameTextField(
@@ -246,8 +379,7 @@ struct SportsSetupParticipantSection: View {
     private var servingSideSection: some View {
         HStack {
             servingSideButton(.left)
-            Text(servingSideTitle)
-                .settingsLabelStyle()
+            Text(servingSideTitle).settingsLabelStyle()
             servingSideButton(.right)
         }
         .padding(.vertical, Theme.xs)
@@ -276,7 +408,7 @@ struct SportsSetupParticipantSection: View {
                     ArcheryBowAndArrowPixelShape()
                 } else if gameType == .foosball {
                     Image(systemName: "soccerball")
-                        .font(.system(size: 22, weight: .medium))
+                        .font(SetupTokens.largeValue)
                 } else {
                     Image(servingIconAssetName)
                         .renderingMode(.template)
@@ -285,8 +417,8 @@ struct SportsSetupParticipantSection: View {
                 }
             }
             .foregroundStyle(isSelected ? Theme.accentForeground : Theme.textSecondary)
-            .frame(width: 26, height: 26)
-            .frame(width: 34, height: 34)
+            .frame(width: SetupTokens.smallBadge, height: SetupTokens.smallBadge)
+            .frame(width: SetupTokens.smallControl, height: SetupTokens.smallControl)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -334,7 +466,8 @@ struct SportsSetupParticipantSection: View {
     }
 
     private var doublesModeLabel: String {
-        gameType == .foosball
+        if gameType == .snooker { return NSLocalizedString("doubles", comment: "") + " 2V2" }
+        return gameType == .foosball
             ? NSLocalizedString("foosball_mode_2v2", value: "2V2", comment: "")
             : NSLocalizedString("doubles", value: "双打", comment: "")
     }
@@ -377,7 +510,7 @@ struct ParticipantDuplicateNamesHint: View {
     var body: some View {
         if containsDuplicateNames {
             Text(identityText("duplicate_names_hint", "Players share a name. Add a distinguishing name to make the scoreboard and voice calls clearer."))
-                .font(.system(size: 12))
+                .font(SetupTokens.caption)
                 .foregroundStyle(Theme.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("participant_duplicate_names_hint")
@@ -431,5 +564,41 @@ private struct ArcheryBowAndArrowPixelShape: Shape {
             ))
         }
         return path
+    }
+}
+
+struct SnookerOpeningPicker: View {
+    let names: [String]
+    let index: Int
+    @Binding var second: Bool
+
+    var body: some View {
+        Picker("", selection: $second) {
+            Text(names[index]).tag(false)
+            Text(names[index + 1]).tag(true)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+    }
+}
+
+struct DoublesRandomGroupingButton: View {
+    let enabled: Bool
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(enabled ? NSLocalizedString("pair_random_enabled", comment: "") : NSLocalizedString("pair_enable_random", comment: ""))
+                .font(enabled ? SetupTokens.detailSelected : SetupTokens.detail)
+                .foregroundStyle(enabled ? Theme.textOnPrimary : Theme.textSecondary)
+                .padding(.horizontal, Theme.padding)
+                .frame(minHeight: SetupTokens.smallControl)
+                .background(enabled ? Theme.primary : Theme.dialogControlBackground, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+        .accessibilityAddTraits(enabled ? .isSelected : [])
+        .accessibilityHint(NSLocalizedString("pair_draw_hint", comment: ""))
     }
 }

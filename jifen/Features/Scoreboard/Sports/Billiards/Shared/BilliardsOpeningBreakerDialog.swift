@@ -12,7 +12,7 @@ struct NineBallOpeningBreakerDialog: View {
     @State private var highlighted: Int?
     @State private var task: Task<Void, Never>?
 
-    private let breakerGreen = Color(hex: "2F8542")
+    private let breakerGreen = Theme.Billiards.breaker
 
     init(
         names: [String],
@@ -45,13 +45,13 @@ struct NineBallOpeningBreakerDialog: View {
                 }
             }
             .animation(showTeams ? .easeOut(duration: 0.12) : nil, value: result)
-            .padding(names.count == 3 ? 16 : 20)
+            .padding(names.count == 3 ? Theme.padding : Theme.Inset.block)
             .frame(maxWidth: showTeams ? 380 : 340)
             .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(alignment: .topTrailing) {
                 if let onCancel, result == nil, highlighted == nil {
                     ScoreboardDialogCloseButton(action: onCancel, accessibilityIdentifier: "nine_opening_breaker_close")
-                        .padding(4)
+                        .padding(Theme.xs)
                 }
             }
             .accessibilityElement(children: .contain)
@@ -96,7 +96,7 @@ struct NineBallOpeningBreakerDialog: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .frame(maxWidth: .infinity, minHeight: 44)
-                            .padding(.horizontal, 10)
+                            .padding(.horizontal, Theme.Inset.control)
                             .background(
                                 highlighted == index ? breakerGreen : Color.white.opacity(0.1),
                                 in: RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -105,7 +105,7 @@ struct NineBallOpeningBreakerDialog: View {
                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                                     .strokeBorder(
                                         highlighted == nil && index == selected
-                                            ? Color(hex: "83DA98") : Color.clear,
+                                            ? Theme.Billiards.positive : Color.clear,
                                         lineWidth: 1
                                     )
                             }
@@ -165,7 +165,7 @@ struct NineBallOpeningBreakerDialog: View {
                 Text(NSLocalizedString("nine_ball_opening_breaker_break", value: "开球", comment: ""))
                     .font(.system(size: 20, weight: .medium))
             }
-            .foregroundStyle(Color(hex: "83DA98"))
+            .foregroundStyle(Theme.Billiards.positive)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)

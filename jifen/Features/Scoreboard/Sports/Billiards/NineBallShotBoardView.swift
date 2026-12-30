@@ -340,7 +340,7 @@ struct NineBallShotBoardView: View {
                                     .font(.system(size: 10, weight: .bold))
                                     .foregroundStyle(.white)
                                     .frame(width: 18, height: 18)
-                                    .background(Color.black.opacity(0.35), in: Circle())
+                                    .background(Theme.Chrome.badge, in: Circle())
                             }
                         }
                     }

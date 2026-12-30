@@ -8,6 +8,14 @@ public enum MatchCompletionMode: String, Codable, CaseIterable, Hashable, Sendab
     case bestOf = "best_of"
     case playAll = "play_all"
 
+    /// Award the unplayed sets without adding fictitious point or set events.
+    public func forfeitSetScore(maxSets: Int, left: Int, right: Int, loser: MatchSide) -> (left: Int, right: Int) {
+        let count = max(1, maxSets)
+        let lost = min(max(0, loser == .left ? left : right), (count - 1) / 2)
+        let won = self == .playAll ? count - lost : count / 2 + 1
+        return loser == .left ? (lost, won) : (won, lost)
+    }
+
     public func isMatchFinished(maxSets: Int, leftSets: Int, rightSets: Int) -> Bool {
         let normalizedMaxSets = max(1, maxSets)
         if self == .playAll {
@@ -40,6 +48,8 @@ public enum MatchCompletionMode: String, Codable, CaseIterable, Hashable, Sendab
         try container.encode(rawValue)
     }
 }
+
+func pingPongServeInterval(_ target: Int) -> Int { target == 21 ? 5 : 2 }
 
 public enum RallyServingModel: String, Codable, Sendable {
     case scorerServes
@@ -326,6 +336,11 @@ public struct RallyRuleSet: Codable, Equatable, Sendable {
     }
 }
 
+/// ITSF 7.1.1.2. Only local foosball sessions opt in. Missing in legacy snapshots.
+public enum FoosballEnds: String, Codable, Sendable {
+    case firstGame, pending, alternate, stay
+}
+
 public struct RallyMatchState: Codable, Equatable, Sendable {
     public var rules: RallyRuleSet
     public var leftName: String
@@ -343,6 +358,7 @@ public struct RallyMatchState: Codable, Equatable, Sendable {
     /// Optional for completed historical snapshots written before
     /// score-correction replay was introduced.
     public var currentSetReplay: RallyCurrentSetReplay?
+    public var foosballEnds: FoosballEnds? = nil
     /// Optional administrative actions added for table-tennis 2.1. Keeping
     /// this optional lets 2.0 snapshots decode unchanged.
     public var pingPongAdministrativeActions: [PingPongAdministrativeAction]?
@@ -359,6 +375,13 @@ public struct RallyMatchState: Codable, Equatable, Sendable {
     public var officialBreakState: OfficialBreakState?
 
     public var currentSet: Int { leftSets + rightSets + 1 }
+
+    fileprivate mutating func finishByForfeit(_ side: MatchSide) {
+        (leftSets, rightSets) = rules.matchCompletionMode.forfeitSetScore(
+            maxSets: rules.maxSets, left: leftSets, right: rightSets, loser: side)
+        pingPongForfeitSide = side
+        finished = true
+    }
 }
 
 public enum PingPongAdministrativeActionType: String, Codable, Equatable, Sendable {
@@ -596,6 +619,7 @@ public enum RallyMatchIntent: Codable, Equatable, Sendable {
     /// Retained for decoding and replaying timelines written by older clients.
     case confirmPingPongDoublesOpening(serverSlot: Int, receiverSlot: Int?)
     case exchangeSides
+    case chooseFoosballEnds(alternate: Bool)
     case finish
     case reset
     case pingPongAdministrativeAction(type: PingPongAdministrativeActionType, side: MatchSide)
@@ -717,6 +741,15 @@ public struct RallyMatchReducer: DomainReducer {
                 receiverSlot: receiverSlot,
                 state: state
             )
+        case .chooseFoosballEnds(let alternate):
+            guard state.foosballEnds == .pending, state.currentSet == 2, !state.finished,
+                  state.leftPoints == 0, state.rightPoints == 0 else {
+                return .rejected(state: state, reason: "No pending foosball side choice")
+            }
+            var next = alternate ? exchanged(state, recordsReplay: false) : state
+            next.foosballEnds = alternate ? .alternate : .stay
+            next.currentSetReplay = makeCurrentSetReplayBaseline(from: next)
+            return .init(state: next, events: alternate ? [.sidesExchanged] : [])
         case .exchangeSides:
             return .init(state: exchanged(state, recordsReplay: true), events: [.sidesExchanged])
         case .finish:
@@ -734,6 +767,7 @@ public struct RallyMatchReducer: DomainReducer {
             )
             var restoredReset = reset
             restoredReset.officialBreakState = nil
+            if state.foosballEnds != nil { restoredReset.foosballEnds = .firstGame }
             return .init(state: restoredReset, events: [.matchReset])
         case .pingPongAdministrativeAction(let type, let side):
             guard state.rules.servingModel == .pingPongTwoServes, !state.finished else {
@@ -788,8 +822,7 @@ public struct RallyMatchReducer: DomainReducer {
             )
             var next = state
             next.pingPongAdministrativeActions = (next.pingPongAdministrativeActions ?? []) + [action]
-            next.pingPongForfeitSide = side
-            next.finished = true
+            next.finishByForfeit(side)
             return .init(
                 state: next,
                 events: [.pingPongAdministrativeAction(action), .matchFinished(winner: side.opposite)]
@@ -825,9 +858,7 @@ public struct RallyMatchReducer: DomainReducer {
                 events.append(contentsOf: pointResult.events)
                 return .init(state: pointResult.state, events: events)
             case .disqualify:
-                // 取消资格：判负完赛，终局胜方由判负事件推导（复用 forfeit 字段）。
-                next.pingPongForfeitSide = side
-                next.finished = true
+                next.finishByForfeit(side)
                 return .init(
                     state: next,
                     events: [.badmintonMisconduct(action), .matchFinished(winner: side.opposite)]
@@ -1016,7 +1047,9 @@ public struct RallyMatchReducer: DomainReducer {
             next.doubles = startNextSetDoubles(
                 next.doubles, servingSide: next.firstServerInSet, useRallyScoring: next.rules.useRallyScoring
             )
-            if next.rules.autoChangeSides {
+            if next.foosballEnds == .firstGame && setNumber == 1 {
+                next.foosballEnds = .pending
+            } else if next.foosballEnds == .alternate || (next.foosballEnds == nil && next.rules.autoChangeSides) {
                 next = exchanged(next, recordsReplay: false)
                 events.append(.sidesExchanged)
             }
@@ -1075,8 +1108,12 @@ public struct RallyMatchReducer: DomainReducer {
             return scorer.opposite
         case .pingPongTwoServes:
             let total = state.leftPoints + state.rightPoints
-            let deuce = state.leftPoints >= state.rules.target(for: state.currentSet) - 1 && state.rightPoints >= state.rules.target(for: state.currentSet) - 1
-            let turns = deuce ? total : total / 2
+            let target = state.rules.target(for: state.currentSet)
+            let deuce = max(0, target - 1)
+            let interval = pingPongServeInterval(target)
+            let turns = state.leftPoints >= deuce && state.rightPoints >= deuce
+                ? 2 * deuce / interval + (total - 2 * deuce)
+                : total / interval
             return turns.isMultiple(of: 2) ? state.firstServerInSet : state.firstServerInSet.opposite
         }
     }

@@ -429,3 +429,65 @@
 "tennis_games_per_set_label" = "ప్రతి సెట్‌లో గేమ్‌లు";
 
 "tennis_set_count_label" = "సెట్‌లు";
+
+"eight_ball_ball_handicap_detail_back" = "చివర %1$@";
+
+"eight_ball_ball_handicap_detail_front" = "మొదట %1$@ · ఎంపిక %2$@ చేస్తారు";
+
+"eight_ball_ball_handicap_detail_front_back" = "1+1 · ఎంపిక %1$@ చేస్తారు";
+
+"douniu_finish_action" = "తొందరగా ముగుంచు";
+
+"douniu_mode_duel" = "1V1";
+
+"douniu_mode_wheel" = "విజేత కొనసాగుతారు";
+
+"douniu_player_count" = "ఆటగాళ్లు";
+
+"douniu_players_3" = "3 ఆటగాళ్లు";
+
+"douniu_players_4" = "4 ఆటగాళ్లు";
+
+"douniu_result_early" = "ముందే ముగిసింది";
+
+"douniu_result_win" = "%@ గెలుపొందారు";
+
+"douniu_role_attack" = "దాడి";
+
+"douniu_role_bench" = "వేచి ఉన్నవారు";
+
+"douniu_role_defense" = "రక్షణ";
+
+"douniu_scoring_1_2" = "1/2 పాయింట్లు";
+
+"douniu_scoring_2_3" = "2/3 పాయింట్లు";
+
+"douniu_scoring_label" = "స్కోరింగ్";
+
+"douniu_target_capsule" = "లక్ష్యం %d";
+
+"douniu_target_label" = "లక్ష్యం";
+
+"football_shooting_finish" = "శిక్షణ ముగించు";
+
+"football_shooting_made" = "గోల్";
+
+"football_shooting_miss" = "మిస్";
+
+"football_shooting_mode_free" = "స్వేచ్ఛా";
+
+"football_shooting_mode_free_kick" = "ఫ్రీ కిక్";
+
+"football_shooting_mode_inside" = "బాక్స్ లోపల";
+
+"football_shooting_mode_label" = "శిక్షణ విధము";
+
+"football_shooting_mode_outside" = "బాక్స్ బయట";
+
+"football_shooting_mode_penalty" = "పెనాల్టీ కిక్";
+
+"football_shooting_summary_title" = "శిక్షణ ముగిసింది";
+
+"game_douniu" = "బాస్కెట్‌బాల్ పోటీ";
+
+"game_football_shooting_training" = "ఫుట్‌బాల్ షూటింగ్ సాధన";

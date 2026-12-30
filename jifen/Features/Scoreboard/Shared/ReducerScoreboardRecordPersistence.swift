@@ -34,6 +34,8 @@ struct ScoreSessionRecordContext: Codable, Equatable {
     /// A new live draft created after the user undid a committed finish.
     /// This is independent of the score undo stack.
     var reopenedResumeID: UUID?
+    /// Active elapsed milliseconds for folk timed nine-ball (excludes away/offline gaps).
+    var folkTimeElapsedMs: Int64? = nil
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion
@@ -45,6 +47,7 @@ struct ScoreSessionRecordContext: Codable, Equatable {
         case presentationFlags
         case basketballClockTicks
         case reopenedResumeID
+        case folkTimeElapsedMs
     }
 
     init(
@@ -54,7 +57,8 @@ struct ScoreSessionRecordContext: Codable, Equatable {
         completedSetScores: [VoiceSetScore] = [],
         undoCheckpoints: [ScoreSessionRecordCheckpoint] = [],
         presentationFlags: [String: Bool] = [:],
-        reopenedResumeID: UUID? = nil
+        reopenedResumeID: UUID? = nil,
+        folkTimeElapsedMs: Int64? = nil
     ) {
         self.actionLog = actionLog
         self.detailedActions = detailedActions
@@ -63,6 +67,7 @@ struct ScoreSessionRecordContext: Codable, Equatable {
         self.undoCheckpoints = undoCheckpoints
         self.presentationFlags = presentationFlags
         self.reopenedResumeID = reopenedResumeID
+        self.folkTimeElapsedMs = folkTimeElapsedMs
     }
 
     init(from decoder: Decoder) throws {
@@ -76,6 +81,7 @@ struct ScoreSessionRecordContext: Codable, Equatable {
         presentationFlags = try container.decodeIfPresent([String: Bool].self, forKey: .presentationFlags) ?? [:]
         basketballClockTicks = try container.decodeIfPresent(Int.self, forKey: .basketballClockTicks)
         reopenedResumeID = try container.decodeIfPresent(UUID.self, forKey: .reopenedResumeID)
+        folkTimeElapsedMs = try container.decodeIfPresent(Int64.self, forKey: .folkTimeElapsedMs)
     }
 
     mutating func pushUndoCheckpoint() {

@@ -21,7 +21,7 @@ struct DouniuSetupSection: View {
                 HStack(spacing: Theme.sm) {
                     nameField(0)
                     Text(NSLocalizedString("vs_separator", comment: ""))
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SetupTokens.selectedChoice)
                         .foregroundStyle(Theme.textSecondary)
                     nameField(1)
                 }
@@ -36,7 +36,7 @@ struct DouniuSetupSection: View {
                             } label: {
                                 Image(systemName: "trash")
                                     .foregroundStyle(Theme.destructiveText)
-                                    .frame(width: 44, height: 44)
+                                    .frame(width: SetupDialogFieldMetrics.numberSize, height: SetupDialogFieldMetrics.numberSize)
                                     .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: Theme.sm))
                             }
                             .accessibilityLabel(NSLocalizedString("delete", comment: ""))
@@ -47,10 +47,10 @@ struct DouniuSetupSection: View {
                             draft.douniuWheelPlayerCount = 4
                         } label: {
                             Label(NSLocalizedString("douniu_add_fourth_player", comment: ""), systemImage: "plus")
-                                .font(.system(size: 14))
+                                .font(SetupTokens.label)
                                 .foregroundStyle(Theme.textSecondary)
                                 .padding(.horizontal, Theme.md)
-                                .frame(height: 44)
+                                .frame(height: SetupDialogFieldMetrics.numberSize)
                                 .background(Theme.dialogControlBackground, in: Capsule())
                         }
                         .accessibilityIdentifier("douniu_add_fourth")

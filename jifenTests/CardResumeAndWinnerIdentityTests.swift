@@ -422,6 +422,59 @@ final class CardResumeAndWinnerIdentityTests: XCTestCase {
         XCTAssertEqual(after.redTeam.currentRank, "J")
     }
 
+    func testGuandanDetailedSettlementRecordsTripleAFailureAndLoseResult() throws {
+        let before = GuandanMatchState(
+            phase: .playing,
+            redTeam: .init(name: "红队", currentRank: "A"),
+            blueTeam: .init(name: "蓝队", currentRank: "J"),
+            lastRoundWinner: .red,
+            isInAStage: true,
+            aStageTeam: .red,
+            aStageMode: .tripleA,
+            passACondition: .notLast,
+            tripleAFallbackRank: "J",
+            tripleAFailAction: .lose,
+            redAFailCount: 2
+        )
+        let after = try XCTUnwrap(guandanRoundStateAfterTap(
+            state: before,
+            winner: .blue,
+            step: 1,
+            at: 3
+        ))
+        let actions = guandanDetailedActions(
+            for: .applyRoundSettlement(step: 1),
+            previousState: before,
+            resultingState: after,
+            epochMilliseconds: 3,
+            roundNumber: 3
+        )
+
+        XCTAssertEqual(
+            actions.map(\.operationCode),
+            ["guandan_upgrade", "gd_triple_a_lose"]
+        )
+        XCTAssertEqual(actions[1].team, .team1)
+        XCTAssertNil(actions[1].operationPayload)
+        XCTAssertEqual(actions[1].scores, [14, 12])
+        XCTAssertEqual(after.phase, .finished)
+        XCTAssertEqual(after.finalWinner, .blue)
+        XCTAssertEqual(after.finishReason, .tripleALose)
+        XCTAssertEqual(after.displayRank(for: .red), "A3")
+        XCTAssertEqual(after.displayRank(for: .blue), "Q")
+
+        let display = guandanLocalDisplayState(
+            state: after,
+            typography: .default(font: .default),
+            themeID: "default",
+            finished: true
+        )
+        XCTAssertEqual(display.leftScore, "A3")
+        XCTAssertEqual(display.rightScore, "Q")
+        XCTAssertEqual(display.externalState?.sportString("guandanRedRank"), "A3")
+        XCTAssertEqual(display.externalState?.sportString("guandanBlueRank"), "Q")
+    }
+
     func testGuandanFirstRoundAndUndoToLegacyNotStartedRemainScoreable() throws {
         let untouched = GuandanMatchState.initial(redName: "红队", blueName: "蓝队")
         let presented = guandanPresentationStartedState(untouched, at: 1)

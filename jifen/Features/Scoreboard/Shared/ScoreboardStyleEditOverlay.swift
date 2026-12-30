@@ -323,7 +323,7 @@ struct ScoreboardStyleEditOverlayView: View {
                         }
                         .padding(22)
                         .frame(maxWidth: 420)
-                        .background(Color(hex: "2C2C2E"), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         .padding(.horizontal, 24)
                     }
                     .accessibilityElement(children: .contain)
@@ -1038,6 +1038,7 @@ struct ScoreboardStyleEditOverlayView: View {
                 }
             }
             .tint(StyleEditPalette.accentGreen)
+            .trailingSwitchClearance()
             .accessibilityIdentifier("scoreboard_style_receiver_visible")
             if showsHint {
                 Text(NSLocalizedString(
@@ -1057,7 +1058,7 @@ struct ScoreboardStyleEditOverlayView: View {
         VStack(alignment: .leading, spacing: 12) {
             Toggle(String(localized: "style_workbench_server_visible"), isOn: Binding(get: { !draft.serverIndicatorHidden }, set: { value in
                 var next = draft; next.serverIndicatorHidden = !value; controller.updateDraft(next)
-            })).tint(StyleEditPalette.accentGreen).accessibilityIdentifier("scoreboard_style_server_visible")
+            })).tint(StyleEditPalette.accentGreen).trailingSwitchClearance().accessibilityIdentifier("scoreboard_style_server_visible")
             if capabilities.supportsReceiverIndicator {
                 receiverIndicatorToggle(showsHint: false)
             }
@@ -1202,7 +1203,7 @@ struct ScoreboardStyleEditOverlayView: View {
                 serverStyleChoices
                 Toggle(String(localized: "style_workbench_server_visible"), isOn: Binding(get: { !draft.serverIndicatorHidden }, set: { value in
                     var next = draft; next.serverIndicatorHidden = !value; controller.updateDraft(next)
-                })).tint(StyleEditPalette.accentGreen).accessibilityIdentifier("scoreboard_style_server_visible")
+                })).tint(StyleEditPalette.accentGreen).trailingSwitchClearance().accessibilityIdentifier("scoreboard_style_server_visible")
                 if capabilities.supportsReceiverIndicator {
                     receiverIndicatorToggle(showsHint: true)
                 }

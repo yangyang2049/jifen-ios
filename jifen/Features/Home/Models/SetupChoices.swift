@@ -17,7 +17,10 @@ struct SetupChoices {
     func read(_ mode: String? = nil) -> SportsSetupResult? {
         guard let mode = mode ?? defaults.string(forKey: key),
               let data = defaults.data(forKey: key + "." + mode) else { return nil }
-        return try? JSONDecoder().decode(SportsSetupResult.self, from: data)
+        var rules = try? JSONDecoder().decode(SportsSetupResult.self, from: data)
+        // A fresh match always opens with 15 reds, including after upgrading older preferences.
+        rules?.snookerInitialReds = nil
+        return rules
     }
 
     /// Explicit setup (preset, booking, room, group defaults) always wins over local memory.
@@ -45,11 +48,16 @@ struct SetupChoices {
         rules.playerNames = nil
         rules.participantSelections = nil
         rules.matchTitle = nil
+        rules.snookerInitialReds = nil
         rules.groupMatchRules = nil
         rules.startOnWatch = nil
         rules.linkedWatchSessionId = nil
         rules.doublesOpeningCourt = nil
         rules.showMatchTime = nil // Uses the existing per-sport switch.
+        // Remember an explicit score-only race without changing the live match payload.
+        if game == .eightBall, rules.billiardsMode == nil, rules.poolDoubles == nil, rules.rabbitConfig == nil {
+            rules.billiardsMode = "race"
+        }
         let mode: String
         switch game {
         case .nineBall:

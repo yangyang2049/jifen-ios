@@ -74,6 +74,7 @@ func scoreboardSetupDialog(
         if ScoreboardSetupCatalog.casualGames.contains(gameType) {
             MultiScoreSetupDialogView(
                 gameType: gameType,
+                isRoomSetup: isRoomSetup,
                 defaultPlayerCount: initialSetup?.playerCount
                     ?? (gameType == .doudizhu ? memory?.read()?.playerCount : nil)
                     ?? ScoreboardSetupCatalog.defaultPlayerCount(for: gameType),
@@ -82,6 +83,7 @@ func scoreboardSetupDialog(
                 defaultTeam2Name: initialSetup?.team2Name ?? defaults.right,
                 initialTargetScore: initialSetup?.targetScore ?? PreferencesManager.shared.unoTargetScore,
                 initialSetup: initialSetup,
+                allowsDirectStart: memory != nil,
                 titleEmoji: gameType.icon,
                 titleKey: ScoreboardSetupCatalog.titleKey(for: gameType),
                 titleFallback: gameType.displayName,

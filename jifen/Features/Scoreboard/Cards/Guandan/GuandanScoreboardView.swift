@@ -354,25 +354,36 @@ func guandanDetailedActions(
                 ))
             } else {
                 let failAttempt = previousState.aFailCount(for: passSide) + 1
-                actions.append(.init(
-                    type: .stateChanged,
-                    epochMilliseconds: epochMilliseconds,
-                    team: passTeam,
-                    scores: scores,
-                    roundNumber: roundNumber,
-                    scoreChange: failAttempt,
-                    operationCode: "gd_pass_a_fail_triple"
-                ))
-                if failAttempt >= 3 {
+                if failAttempt >= 3 && previousState.tripleAFailAction == .lose {
                     actions.append(.init(
                         type: .stateChanged,
                         epochMilliseconds: epochMilliseconds,
                         team: passTeam,
                         scores: scores,
                         roundNumber: roundNumber,
-                        operationCode: "gd_triple_a_fallback",
-                        operationPayload: previousState.tripleAFallbackRank
+                        operationCode: "gd_triple_a_lose"
                     ))
+                } else {
+                    actions.append(.init(
+                        type: .stateChanged,
+                        epochMilliseconds: epochMilliseconds,
+                        team: passTeam,
+                        scores: scores,
+                        roundNumber: roundNumber,
+                        scoreChange: failAttempt,
+                        operationCode: "gd_pass_a_fail_triple"
+                    ))
+                    if failAttempt >= 3 {
+                        actions.append(.init(
+                            type: .stateChanged,
+                            epochMilliseconds: epochMilliseconds,
+                            team: passTeam,
+                            scores: scores,
+                            roundNumber: roundNumber,
+                            operationCode: "gd_triple_a_fallback",
+                            operationPayload: previousState.tripleAFallbackRank
+                        ))
+                    }
                 }
             }
         }
@@ -382,6 +393,21 @@ func guandanDetailedActions(
             return [.init(type: .stateChanged, epochMilliseconds: epochMilliseconds, scores: scores, roundNumber: roundNumber, operationCode: "guandan_pass_a_unavailable")]
         }
         let passTeam = recordTeam(passSide)
+        if !success,
+           previousState.aStageMode == .tripleA,
+           previousState.aFailCount(for: passSide) >= 2,
+           previousState.tripleAFailAction == .lose {
+            return [
+                .init(
+                    type: .roundFinished,
+                    epochMilliseconds: epochMilliseconds,
+                    team: passTeam,
+                    scores: scores,
+                    roundNumber: roundNumber,
+                    operationCode: "gd_triple_a_lose"
+                )
+            ]
+        }
         let operationCode: String
         let scoreChange: Int?
         let operationPayload: String?
@@ -450,6 +476,7 @@ func guandanDetailedAction(
 }
 
 struct GuandanScoreboardView: View {
+    @AppStorage(RankCardLaunch.key) private var directStart = ""
     var initialSetup: SportsSetupResult? = nil
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)? = nil
@@ -509,13 +536,16 @@ struct GuandanScoreboardView: View {
         let pass: GuandanPassACondition = passRaw == "double_up" ? .doubleUp : .notLast
         let fallback = initialSetup?.guandanTripleAFallbackRank
             ?? PreferencesManager.shared.guandanSetupTripleAFallbackRank
+        let failActionRaw = initialSetup?.guandanTripleAFailAction
+            ?? PreferencesManager.shared.guandanSetupTripleAFailAction
 
         var initial = GuandanMatchState.initial(
             redName: red,
             blueName: blue,
             aStageMode: tripleA ? .tripleA : .singleA,
             passACondition: pass,
-            tripleAFallbackRank: fallback
+            tripleAFallbackRank: fallback,
+            tripleAFailAction: GuandanTripleAFailAction.fromWire(failActionRaw)
         )
         var start = Date()
         var id = ScoreboardRecordIdentity.next(prefix: GameType.guandan.canonicalScoreboardIdentifier)
@@ -660,6 +690,10 @@ struct GuandanScoreboardView: View {
         },
         extraMenuItems: guandanMatchClockMenuItems,
         onMenuAction: { action in
+            if action == "disableRankStart", directStart == GameType.guandan.rawValue {
+                directStart = ""
+                return
+            }
             guard action == "toggleMatchTime" else { return }
             toggleMatchClockVisibility()
         },
@@ -914,12 +948,20 @@ struct GuandanScoreboardView: View {
         )
         VibrationManager.shared.vibrateMedium()
         if state.phase == .finished {
-            if let final = state.finalWinner, final == before.aStageTeam {
+            if let final = state.finalWinner,
+               state.finishReason == .tripleALose || final == before.aStageTeam {
                 pendingPassWinner = final
                 seriesDialogPassed = true
                 seriesFinalized = false
                 showSeriesRoundDialog = true
                 showGameOverDialog = false
+                if state.finishReason == .tripleALose {
+                    let loserName = final == .red ? state.blueTeam.name : state.redTeam.name
+                    showBoardToast(String(
+                        format: NSLocalizedString("guandan_triple_a_lose_toast", value: "%@ 三 A 三次未过，判负", comment: ""),
+                        loserName
+                    ))
+                }
             } else {
                 seriesFinalized = true
                 showGameOverDialog = true
@@ -1068,6 +1110,7 @@ struct GuandanScoreboardView: View {
     /// 对齐安卓 GuandanScoreboardScreen 的 toggleMatchTime 菜单项。
     private var guandanMatchClockMenuItems: [ScoreboardMenuItem] {
         [ScoreboardMatchClockSupport.menuItem(for: .guandan, session: matchClockSession)]
+            + (directStart == GameType.guandan.rawValue ? [RankCardLaunch.disableItem] : [])
     }
 
     private func toggleMatchClockVisibility() {
@@ -1080,17 +1123,21 @@ struct GuandanScoreboardView: View {
 
     /// 菜单保持打开，用 toast 说明时间显示已被切换。
     private func showMatchTimeToast(_ visible: Bool) {
-        let message = ScoreboardMatchClockSupport.localizedToast(visible: visible)
+        showBoardToast(ScoreboardMatchClockSupport.localizedToast(visible: visible))
+    }
+
+    private func showBoardToast(_ message: String) {
         matchTimeToast = message
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
             if matchTimeToast == message { matchTimeToast = nil }
         }
     }
 
     private var seriesPassSide: GuandanSide? {
         if let pendingPassWinner { return pendingPassWinner }
-        guard state.phase == .finished, let final = state.finalWinner,
-              let aStage = state.aStageTeam, final == aStage, state.lastRoundWinner == final else { return nil }
+        guard state.phase == .finished, let final = state.finalWinner else { return nil }
+        if state.finishReason == .tripleALose { return final }
+        guard let aStage = state.aStageTeam, final == aStage, state.lastRoundWinner == final else { return nil }
         return final
     }
 
@@ -1111,7 +1158,8 @@ struct GuandanScoreboardView: View {
             left: GuandanMatchState.rankDisplayScore(state.redTeam.currentRank),
             right: GuandanMatchState.rankDisplayScore(state.blueTeam.currentRank),
             passed: seriesPassCardSide,
-            award: award
+            award: award,
+            endReason: state.finishReason?.rawValue
         )
     }
 
@@ -1136,6 +1184,12 @@ struct GuandanScoreboardView: View {
         let title = passed
             ? String(format: NSLocalizedString("card_series_ended_format", value: "第 %d 局结束", comment: ""), completedRounds.count + 1)
             : NSLocalizedString("card_series_end", value: "结束系列赛", comment: "")
+        let passedHeadline: String? = (passed && state.finishReason == .tripleALose)
+            ? String(
+                format: NSLocalizedString("guandan_triple_a_lose_headline", value: "三 A 不过判负 · %@ 获胜", comment: ""),
+                leaderName
+            )
+            : nil
         return CardSeriesRoundDialog(
             title: title,
             passed: passed,
@@ -1146,6 +1200,7 @@ struct GuandanScoreboardView: View {
             showWins: passed ? rounds.count > 1 : awardRounds.count > 1,
             winLine: "\(wins.left) - \(wins.right)",
             agreedLine: "\(awardWins.left) - \(awardWins.right)",
+            passedHeadline: passedHeadline,
             onNext: { nextSeriesRound() },
             onKeep: { showSeriesRoundDialog = false },
             onUndo: {
@@ -1399,6 +1454,8 @@ struct GuandanScoreboardView: View {
                 "guandanTripleAEnabled": AnyCodable(state.aStageMode == .tripleA),
                 "guandanPassACondition": AnyCodable(state.passACondition.rawValue),
                 "guandanTripleAFallbackRank": AnyCodable(state.tripleAFallbackRank),
+                "guandanTripleAFailAction": AnyCodable(state.tripleAFailAction.rawValue),
+                "guandanFinishReason": AnyCodable(state.finishReason?.rawValue),
                 "guandanPhase": AnyCodable(state.projectedPhaseName),
                 "guandanRedRank": AnyCodable(state.redTeam.currentRank),
                 "guandanBlueRank": AnyCodable(state.blueTeam.currentRank),

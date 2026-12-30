@@ -6,6 +6,7 @@ enum ArcheryDisplayProgress {
         [
             "currentSet": .integer(match.currentSet),
             "team0ScreenSide": .string(match.sidesSwapped ? "right" : "left"),
+            "competitionFormat": .string(match.rules.competitionFormat.rawValue),
             "archeryCurrentShooter": .string(match.currentShooterIsLeft ? "team_0" : "team_1"),
             "archeryArrowsLeftThisSet": .integer(match.arrowsLeftThisSet),
             "archeryArrowsRightThisSet": .integer(match.arrowsRightThisSet),
@@ -14,10 +15,10 @@ enum ArcheryDisplayProgress {
     }
 
     static func text(set: Int, leftArrows: Int, rightArrows: Int, arrowsPerSet: Int,
-                     shootOff: Bool) -> String {
+                     shootOff: Bool, regulationSets: Int = 5) -> String {
         if shootOff {
             let title = NSLocalizedString("record_recap_shoot_off_title", comment: "")
-            let round = String(format: NSLocalizedString("record_recap_round_format", comment: ""), max(1, set - 5))
+            let round = String(format: NSLocalizedString("record_recap_round_format", comment: ""), max(1, set - regulationSets))
             return title + " · " + round
         }
         let arrows = leftArrows + rightArrows
@@ -55,6 +56,7 @@ enum ScoreboardDisplayValue: Codable, Equatable, Sendable {
     case integers([Int])
     /// 嵌套整数数组（九球 chasePlayerCounts：每个逻辑玩家一行的计数表）。
     case integersArrays([[Int]])
+    case stringRows([[String]])
     /// 九球追分计分配置，固定键和值均为整数。
     case integerMap([String: Int])
 
@@ -66,6 +68,7 @@ enum ScoreboardDisplayValue: Codable, Equatable, Sendable {
         if let value = try? container.decode(String.self) { self = .string(value); return }
         if let value = try? container.decode([Int].self) { self = .integers(value); return }
         if let value = try? container.decode([[Int]].self) { self = .integersArrays(value); return }
+        if let value = try? container.decode([[String]].self) { self = .stringRows(value); return }
         if let value = try? container.decode([String: Int].self) { self = .integerMap(value); return }
         self = .strings(try container.decode([String].self))
     }
@@ -80,6 +83,7 @@ enum ScoreboardDisplayValue: Codable, Equatable, Sendable {
         case .strings(let value): try container.encode(value)
         case .integers(let value): try container.encode(value)
         case .integersArrays(let value): try container.encode(value)
+        case .stringRows(let rows): try container.encode(rows)
         case .integerMap(let value): try container.encode(value)
         }
     }
@@ -220,8 +224,17 @@ struct ScoreboardDisplayRest: Codable, Equatable, Sendable {
     /// 本次休息的总时长（秒）：决定显示端是否绘制进度条；nil/0 表示无时限（正计时）或未知。
     var durationSeconds: Int? = nil
 
+    var volleyballTimeoutStart: Int64? {
+        guard kind == "timeout", sport == "volleyball" || sport == "air_volleyball",
+              let revision, (1...9_007_199_254_740_991).contains(revision) else { return nil }
+        return revision
+    }
+
     func projectedRemainingSeconds(atWallClockMilliseconds now: Int64) -> Int {
         guard isRunning else { return remainingSeconds }
+        if let start = volleyballTimeoutStart {
+            return Int(min(30_000, max(0, start + 30_000 - now) + 999) / 1_000)
+        }
         let elapsedSeconds = max(0, now - updatedWallClockMilliseconds) / 1_000
         return max(0, remainingSeconds - Int(elapsedSeconds))
     }
@@ -263,6 +276,12 @@ struct ScoreboardDisplayState: Codable, Equatable, Sendable {
             return override
         }
         guard teams.indices.contains(index) else { return "0" }
+        // Compact scores above are visual. Room teams keep their logical IDs after a side change.
+        if teams.count == 2, index < 2, sportString("team0ScreenSide") != nil {
+            let team0OnRight = sportString("team0ScreenSide") == "right"
+            let id = (index == 0) != team0OnRight ? "team_0" : "team_1"
+            if let team = teams.first(where: { $0.id == id }) { return String(team.score) }
+        }
         return "\(teams[index].score)"
     }
 
@@ -277,7 +296,7 @@ extension ScoreboardDisplayLayoutKind {
         switch gameID {
         case "pingpong_doubles", "badminton_doubles", "tennis_doubles", "pickleball_doubles", "foosball_doubles", "padel":
             return .doublesCourt
-        case "uno", "multi_scoreboard":
+        case "uno", "multi_scoreboard", "mahjong":
             return .multiGrid
         case "douniu":
             // Douniu renders a dedicated score-colored board over the multi-grid
