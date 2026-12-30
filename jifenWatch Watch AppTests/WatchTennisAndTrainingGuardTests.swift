@@ -155,4 +155,120 @@ final class WatchTennisAndTrainingGuardTests: XCTestCase {
         XCTAssertNil(tiebreakRecord.canonical.team2SetScore)
         XCTAssertEqual(WatchScoreboardRecordSummary(from: tiebreakRecord).listDisplayText, "甲 6 - 4 乙")
     }
+
+    // MARK: - 投篮训练下滑防误触边界
+
+    func testGestureGuardDefaultsKeepOtherSportsUnchanged() {
+        XCTAssertEqual(
+            WatchScoreboardGestureGuard.dragMinimumDistance(suppressionThreshold: nil),
+            WatchScoreboardGestureGuard.defaultDragMinimumDistance
+        )
+        XCTAssertFalse(
+            WatchScoreboardGestureGuard.shouldSuppressAfterDrag(
+                translation: CGSize(width: 0, height: 60),
+                threshold: nil
+            )
+        )
+        XCTAssertTrue(
+            WatchScoreboardGestureGuard.shouldAllowLongPress(
+                enabled: true,
+                isDragSuppressing: false
+            )
+        )
+        XCTAssertFalse(
+            WatchScoreboardGestureGuard.shouldAllowLongPress(
+                enabled: false,
+                isDragSuppressing: false
+            )
+        )
+    }
+
+    func testBasketballTrainingGestureGuardBoundaries() {
+        let threshold = WatchScoreboardGestureGuard.basketballTrainingDragSuppressionThreshold
+        XCTAssertEqual(threshold, 25)
+        XCTAssertEqual(
+            WatchScoreboardGestureGuard.dragMinimumDistance(suppressionThreshold: threshold),
+            25
+        )
+
+        // < 25pt：允许正常点击与长按，不触发撤销
+        for translation in [
+            CGSize(width: 0, height: 0),
+            CGSize(width: 0, height: 24.9),
+            CGSize(width: 17, height: 17) // hypot ≈ 24.04
+        ] {
+            XCTAssertFalse(
+                WatchScoreboardGestureGuard.shouldSuppressAfterDrag(
+                    translation: translation,
+                    threshold: threshold
+                )
+            )
+            XCTAssertEqual(
+                WatchScoreboardGestureGuard.resolveDragAction(translation: translation),
+                .none
+            )
+        }
+
+        // == 25pt（含斜向 15/20）：立即拦截误点与长按菜单，但未到原撤销阈值(>40)不触发撤销
+        for translation in [
+            CGSize(width: 0, height: 25),
+            CGSize(width: 25, height: 0),
+            CGSize(width: 15, height: 20)
+        ] {
+            XCTAssertTrue(
+                WatchScoreboardGestureGuard.shouldSuppressAfterDrag(
+                    translation: translation,
+                    threshold: threshold
+                )
+            )
+            XCTAssertFalse(
+                WatchScoreboardGestureGuard.shouldAllowLongPress(
+                    enabled: true,
+                    isDragSuppressing: true
+                )
+            )
+            XCTAssertEqual(
+                WatchScoreboardGestureGuard.resolveDragAction(translation: translation),
+                .none
+            )
+        }
+
+        // 25pt...40pt 区间（含 40pt 边界）：拦截误点与长按，保留原 dy > 40 撤销阈值
+        XCTAssertTrue(
+            WatchScoreboardGestureGuard.shouldSuppressAfterDrag(
+                translation: CGSize(width: 0, height: 40),
+                threshold: threshold
+            )
+        )
+        XCTAssertEqual(
+            WatchScoreboardGestureGuard.resolveDragAction(translation: CGSize(width: 0, height: 40)),
+            .none
+        )
+
+        // > 40pt：触发撤销并保持防误触
+        XCTAssertTrue(
+            WatchScoreboardGestureGuard.shouldSuppressAfterDrag(
+                translation: CGSize(width: 0, height: 40.1),
+                threshold: threshold
+            )
+        )
+        XCTAssertEqual(
+            WatchScoreboardGestureGuard.resolveDragAction(translation: CGSize(width: 0, height: 40.1)),
+            .undo
+        )
+
+        // 右滑退出原阈值：dx > 55 && abs(dy) < 50
+        XCTAssertEqual(
+            WatchScoreboardGestureGuard.resolveDragAction(translation: CGSize(width: 55, height: 0)),
+            .none
+        )
+        XCTAssertEqual(
+            WatchScoreboardGestureGuard.resolveDragAction(translation: CGSize(width: 56, height: 49)),
+            .exit
+        )
+        XCTAssertEqual(
+            WatchScoreboardGestureGuard.resolveDragAction(translation: CGSize(width: 56, height: 50)),
+            .undo
+        )
+    }
 }

@@ -124,6 +124,7 @@ struct WatchBasketballTrainingView: View {
         .watchScoreboardGestures(
             suppressTapAfterLongPress: $suppressTapAfterLongPress,
             enabled: !showMenu && !showsFinishOverlay && confirmation == nil,
+            dragSuppressionThreshold: WatchScoreboardGestureGuard.basketballTrainingDragSuppressionThreshold,
             onMenu: { showMenu = true },
             onUndo: undo,
             onExit: exitBoard

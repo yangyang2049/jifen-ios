@@ -1136,40 +1136,138 @@ struct WatchDoublesBoard: View {
     }
 }
 
+nonisolated enum WatchScoreboardDragAction: Equatable {
+    case none
+    case undo
+    case exit
+}
+
+nonisolated enum WatchScoreboardGestureGuard {
+    static let defaultDragMinimumDistance: CGFloat = 30
+    static let defaultUndoThreshold: CGFloat = 40
+    static let defaultExitHorizontalThreshold: CGFloat = 55
+    static let defaultExitVerticalLimit: CGFloat = 50
+    static let basketballTrainingDragSuppressionThreshold: CGFloat = 25
+
+    static func dragMinimumDistance(suppressionThreshold: CGFloat?) -> CGFloat {
+        guard let suppressionThreshold else { return defaultDragMinimumDistance }
+        return min(defaultDragMinimumDistance, max(0, suppressionThreshold))
+    }
+
+    static func shouldSuppressAfterDrag(
+        translation: CGSize,
+        threshold: CGFloat?
+    ) -> Bool {
+        guard let threshold else { return false }
+        return hypot(translation.width, translation.height) >= threshold
+    }
+
+    static func shouldAllowLongPress(
+        enabled: Bool,
+        isDragSuppressing: Bool
+    ) -> Bool {
+        enabled && !isDragSuppressing
+    }
+
+    static func resolveDragAction(translation: CGSize) -> WatchScoreboardDragAction {
+        let dx = translation.width
+        let dy = translation.height
+        if dx > defaultExitHorizontalThreshold, abs(dy) < defaultExitVerticalLimit {
+            return .exit
+        }
+        if dy > defaultUndoThreshold {
+            return .undo
+        }
+        return .none
+    }
+}
+
 struct WatchScoreboardGestureModifier: ViewModifier {
     @Binding var suppressTapAfterLongPress: Bool
     let enabled: Bool
+    let dragSuppressionThreshold: CGFloat?
     let onMenu: () -> Void
     let onUndo: () -> Void
     let onExit: () -> Void
+    @GestureState private var trackingDrag = false
+    @State private var isDragSuppressing = false
+    @State private var suppressionResetToken = UUID()
 
     func body(content: Content) -> some View {
+        let minDistance = WatchScoreboardGestureGuard.dragMinimumDistance(
+            suppressionThreshold: dragSuppressionThreshold
+        )
         content
             .simultaneousGesture(
                 LongPressGesture(minimumDuration: WatchTiming.longPressThreshold)
                     .onEnded { _ in
-                        guard enabled else { return }
-                        suppressTapAfterLongPress = true
+                        guard WatchScoreboardGestureGuard.shouldAllowLongPress(
+                            enabled: enabled,
+                            isDragSuppressing: isDragSuppressing
+                        ) else { return }
+                        scheduleTapSuppressionReset()
                         WatchHaptics.shared.play(.strong)
                         onMenu()
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                            suppressTapAfterLongPress = false
-                        }
                     }
             )
             .simultaneousGesture(
-                DragGesture(minimumDistance: 30)
+                DragGesture(minimumDistance: minDistance)
+                    .updating($trackingDrag) { _, tracking, _ in
+                        if dragSuppressionThreshold != nil { tracking = true }
+                    }
+                    .onChanged { value in
+                        guard enabled, !isDragSuppressing else { return }
+                        guard WatchScoreboardGestureGuard.shouldSuppressAfterDrag(
+                            translation: value.translation,
+                            threshold: dragSuppressionThreshold
+                        ) else { return }
+                        isDragSuppressing = true
+                        suppressTapAfterLongPress = true
+                        suppressionResetToken = UUID()
+                    }
                     .onEnded { value in
+                        let shouldSuppress = isDragSuppressing || WatchScoreboardGestureGuard.shouldSuppressAfterDrag(
+                            translation: value.translation,
+                            threshold: dragSuppressionThreshold
+                        )
+                        isDragSuppressing = false
+                        if shouldSuppress {
+                            scheduleTapSuppressionReset()
+                        }
                         guard enabled else { return }
-                        let dx = value.translation.width
-                        let dy = value.translation.height
-                        if dx > 55, abs(dy) < 50 {
+                        switch WatchScoreboardGestureGuard.resolveDragAction(translation: value.translation) {
+                        case .exit:
                             onExit()
-                        } else if dy > 40 {
+                        case .undo:
                             onUndo()
+                        case .none:
+                            break
                         }
                     }
             )
+            // watchOS may cancel a drag without invoking onEnded (for example, when the wrist lowers).
+            .onChange(of: trackingDrag) { _, tracking in
+                if !tracking && isDragSuppressing {
+                    isDragSuppressing = false
+                    scheduleTapSuppressionReset()
+                }
+            }
+            .onDisappear {
+                if dragSuppressionThreshold != nil {
+                    isDragSuppressing = false
+                    suppressTapAfterLongPress = false
+                }
+            }
+    }
+
+    private func scheduleTapSuppressionReset() {
+        suppressTapAfterLongPress = true
+        let token = UUID()
+        suppressionResetToken = token
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            guard suppressionResetToken == token, !isDragSuppressing else { return }
+            suppressTapAfterLongPress = false
+        }
     }
 }
 
@@ -1208,6 +1306,7 @@ extension View {
     func watchScoreboardGestures(
         suppressTapAfterLongPress: Binding<Bool>,
         enabled: Bool,
+        dragSuppressionThreshold: CGFloat? = nil,
         onMenu: @escaping () -> Void,
         onUndo: @escaping () -> Void,
         onExit: @escaping () -> Void
@@ -1215,6 +1314,7 @@ extension View {
         modifier(WatchScoreboardGestureModifier(
             suppressTapAfterLongPress: suppressTapAfterLongPress,
             enabled: enabled,
+            dragSuppressionThreshold: dragSuppressionThreshold,
             onMenu: onMenu,
             onUndo: onUndo,
             onExit: onExit
