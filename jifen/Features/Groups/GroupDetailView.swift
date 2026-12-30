@@ -303,10 +303,7 @@ struct GroupDetailView: View {
                 return
             }
             management = .init(kind: "transfer")
-        case .restore, .cancelDissolve:
-            let revision = detail?.group.revision
-            Task { await performGroupConfirmation(entry, revision: revision) }
-        case .archive, .dissolve, .leave:
+        case .dissolve, .leave:
             confirmationRevision = detail?.group.revision
             groupConfirmation = entry
         case .report: reporting = true
@@ -314,44 +311,33 @@ struct GroupDetailView: View {
         }
     }
 
-    /// 解散冷静期横幅（对齐安卓 GroupDissolveBanner 改版）：只读说明 + 组长可就地撤销解散。
     private func performGroupConfirmation(_ entry: GroupManagementMenu.Entry, revision: Int64?) async {
         guard !confirmingGroupAction, canManage, menuPolicy.entries.contains(entry), entry.confirmationHintKey != nil,
               entry == .leave || store.allows("manage_group") else { return }
         let path: String
         switch entry {
-        case .archive: path = "/\(groupID)/archive"
-        case .restore: path = "/\(groupID)/restore"
-        case .cancelDissolve: path = "/\(groupID)/dissolve/cancel"
-        case .dissolve: path = "/\(groupID)/dissolve"
+        case .dissolve: path = "/\(groupID)"
         case .leave: path = "/\(groupID)/leave"
         default: return
         }
         confirmingGroupAction = true
         defer { confirmingGroupAction = false }
-        if await store.perform({ try await store.repository.action(path, revision: entry == .leave ? nil : revision) }) {
-            if entry == .leave { store.forgetGroup(groupID); dismissDetail() }
-            else { await reload() }
+        if await store.perform({ try await store.repository.action(path, method: entry == .dissolve ? .delete : .post, revision: entry == .leave ? nil : revision) }) {
+            store.forgetGroup(groupID)
+            dismissDetail()
             await store.refresh()
         } else { toastMessage = store.error }
     }
     private func dissolveBanner(date: Int64) -> some View {
-        let owner = me?.role == "owner"
         let text = String(
-            format: NSLocalizedString("group_banner_dissolving", value: "Group will be dissolved on %@\n7-day cooling-off period; read-only until then", comment: "Groups"),
+            format: NSLocalizedString("group_banner_dissolving", value: "This group is read-only and will be deleted on %@.", comment: "Groups"),
             Date(timeIntervalSince1970: Double(date) / 1000).formatted(date: .abbreviated, time: .omitted)
         )
         return HStack(spacing: Theme.sm) {
             Text(text).font(GroupTypography.body).foregroundStyle(Theme.warningText)
-                .multilineTextAlignment(owner ? .leading : .center)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: owner ? .leading : .center)
-            if owner {
-                Button { menuAction(.cancelDissolve) } label: {
-                    Text(groupText("cancel_dissolve", "Cancel dissolution")).font(GroupTypography.body.weight(.semibold))
-                        .foregroundStyle(Theme.accentForeground).padding(.horizontal, Theme.sm).frame(minHeight: 44)
-                }.buttonStyle(.plain).disabled(store.cached).accessibilityIdentifier("group_dissolve_cancel")
-            }
+                .frame(maxWidth: .infinity, alignment: .center)
         }
         .padding(.horizontal, Theme.md).padding(.vertical, Theme.sm)
         .background(Theme.tintedFill(Theme.warningText, lightAlpha: 0.12, darkAlpha: 0.18), in: RoundedRectangle(cornerRadius: 12))

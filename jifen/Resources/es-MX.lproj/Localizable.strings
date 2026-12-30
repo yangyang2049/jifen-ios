@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Final del partido";
 "group_default_rules" = "Deporte predeterminado";
 "group_discard_upload" = "Descartar subida";
-"group_dissolve" = "Disolver grupo";
-"group_dissolve_hint" = "El grupo será de solo lectura durante 7 días y se podrá cancelar su disolución durante ese plazo. Tras 7 días, el grupo y todos sus datos se borrarán definitivamente.";
-"group_dissolving" = "En disolución";
+"group_dissolve" = "Eliminar grupo";
+"group_dissolve_hint" = "Todos los miembros perderán el acceso a este grupo de inmediato. Cada uno conservará su historial personal de partidos. Esta acción no se puede deshacer.";
+"group_dissolving" = "Eliminación pendiente";
 "group_edit_activity" = "Editar";
 "group_edit_lineup" = "Organizar partidos";
 "group_existing_result" = "Ver resultado en la nube";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Última versión";
 
-"group_banner_dissolving" = "El grupo se disolverá el %@\nPeriodo de reflexión de 7 días; solo lectura hasta entonces";
+"group_banner_dissolving" = "Este grupo es de solo lectura y se eliminará el %@.";
 "group_notice_end" = "No hay más notificaciones";
 "group_notice_join_requested" = "Solicitud de ingreso recibida";
 "group_notice_join_approved" = "Solicitud de ingreso aprobada";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "¿Archivar este grupo? Su contenido quedará en modo de solo lectura.";
 
-"group_copy_dissolve_action" = "Disolver grupo";
+"group_copy_dissolve_action" = "Eliminar grupo";
 
-"group_copy_dissolve_message" = "El grupo será de solo lectura durante 7 días y se podrá cancelar su disolución durante ese plazo. Tras 7 días, el grupo y todos sus datos se borrarán definitivamente.";
+"group_copy_dissolve_message" = "Todos los miembros perderán el acceso a este grupo de inmediato. Cada uno conservará su historial personal de partidos. Esta acción no se puede deshacer.";
 
 "group_copy_approve_action" = "Aprobar";
 

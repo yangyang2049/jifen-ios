@@ -1988,9 +1988,9 @@
 "group_completion_mode" = "比赛结束方式";
 "group_default_rules" = "项目默认";
 "group_discard_upload" = "放弃上传";
-"group_dissolve" = "解散小组";
-"group_dissolve_hint" = "解散有 7 天冷静期，期间小组仅可查看，可随时撤销。7 天后小组及全部数据将永久删除。";
-"group_dissolving" = "解散冷静期";
+"group_dissolve" = "删除小组";
+"group_dissolve_hint" = "删除后，所有成员将立即无法访问该小组。每位成员的个人战绩会保留。此操作无法撤销。";
+"group_dissolving" = "待删除";
 "group_edit_activity" = "编辑";
 "group_edit_lineup" = "编排场次";
 "group_existing_result" = "查看云端赛果";
@@ -2046,7 +2046,7 @@
 "group_multi_match_hint" = "一个活动可安排多场比赛。成员先报名活动，再在排阵时为每场单打选择 2 人、每场双打选择 4 人参赛。";
 "group_single_match_hint" = "每个活动对应一场比赛。从报名成员中选择单打 2 人或双打 4 人参赛。";
 
-"group_banner_dissolving" = "小组将于 %@ 解散\n7 天冷静期，期间仅可查看";
+"group_banner_dissolving" = "小组将于 %@ 删除，目前仅可查看。";
 "group_notice_end" = "没有更多通知";
 "group_notice_join_requested" = "收到入组申请";
 "group_notice_join_approved" = "入组申请已通过";
@@ -2267,9 +2267,9 @@
 
 "group_copy_archive_message" = "归档后小组仅可查看，确定归档？";
 
-"group_copy_dissolve_action" = "解散小组";
+"group_copy_dissolve_action" = "删除小组";
 
-"group_copy_dissolve_message" = "解散有 7 天冷静期，期间小组仅可查看，可随时撤销。7 天后小组及全部数据将永久删除。";
+"group_copy_dissolve_message" = "删除后，所有成员将立即无法访问该小组。每位成员的个人战绩会保留。此操作无法撤销。";
 
 "group_copy_approve_action" = "通过";
 

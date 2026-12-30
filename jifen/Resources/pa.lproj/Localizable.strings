@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "ਮੈਚ ਸਮਾਪਤੀ";
 "group_default_rules" = "ਸਪੋਰਟ ਡਿਫੌਲਟ";
 "group_discard_upload" = "ਅੱਪਲੋਡ ਛੱਡੋ";
-"group_dissolve" = "ਗਰੁੱਪ ਭੰਗ ਕਰੋ";
-"group_dissolve_hint" = "ਗਰੁੱਪ 7 ਦਿਨ ਸਿਰਫ਼ ਦੇਖਿਆ ਜਾ ਸਕੇਗਾ ਅਤੇ ਇਸ ਦੌਰਾਨ ਭੰਗ ਕਰਨਾ ਰੱਦ ਕਰ ਸਕਦੇ ਹੋ। 7 ਦਿਨਾਂ ਬਾਅਦ ਗਰੁੱਪ ਅਤੇ ਸਾਰਾ ਡਾਟਾ ਹਮੇਸ਼ਾ ਲਈ ਮਿਟ ਜਾਵੇਗਾ।";
-"group_dissolving" = "ਗਰੁੱਪ ਭੰਗ ਹੋ ਰਿਹਾ ਹੈ";
+"group_dissolve" = "ਗਰੁੱਪ ਮਿਟਾਓ";
+"group_dissolve_hint" = "ਸਾਰੇ ਮੈਂਬਰ ਤੁਰੰਤ ਇਸ ਗਰੁੱਪ ਤੱਕ ਪਹੁੰਚ ਗੁਆ ਦੇਣਗੇ। ਹਰੇਕ ਮੈਂਬਰ ਦੇ ਨਿੱਜੀ ਮੈਚਾਂ ਦਾ ਇਤਿਹਾਸ ਸੁਰੱਖਿਅਤ ਰਹੇਗਾ। ਇਹ ਕਾਰਵਾਈ ਵਾਪਸ ਨਹੀਂ ਲਈ ਜਾ ਸਕਦੀ।";
+"group_dissolving" = "ਮਿਟਾਉਣਾ ਬਾਕੀ ਹੈ";
 "group_edit_activity" = "ਸੰਪਾਦਿਤ ਕਰੋ";
 "group_edit_lineup" = "ਮੈਚ ਤੈਅ ਕਰੋ";
 "group_existing_result" = "ਕਲਾਊਡ ਨਤੀਜਾ ਵੇਖੋ";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "ਨਵੀਨਤਮ ਵਰਜਨ";
 
-"group_banner_dissolving" = "ਗਰੁੱਪ %@ ਨੂੰ ਭੰਗ ਹੋਵੇਗਾ\n7 ਦਿਨਾਂ ਦੀ ਵਿਚਾਰ ਮਿਆਦ; ਉਦੋਂ ਤੱਕ ਸਿਰਫ਼ ਪੜ੍ਹ ਸਕਦੇ ਹੋ";
+"group_banner_dissolving" = "ਇਹ ਗਰੁੱਪ ਸਿਰਫ਼ ਪੜ੍ਹਨ ਲਈ ਹੈ ਅਤੇ %@ ਨੂੰ ਮਿਟਾ ਦਿੱਤਾ ਜਾਵੇਗਾ।";
 "group_notice_end" = "ਹੋਰ ਸੂਚਨਾਵਾਂ ਨਹੀਂ";
 "group_notice_join_requested" = "ਸ਼ਾਮਲ ਹੋਣ ਦੀ ਬੇਨਤੀ ਮਿਲੀ";
 "group_notice_join_approved" = "ਸ਼ਾਮਲ ਹੋਣ ਦੀ ਬੇਨਤੀ ਮਨਜ਼ੂਰ ਹੋਈ";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "ਇਸ ਗਰੁੱਪ ਨੂੰ ਆਰਕਾਈਵ ਕਰਨਾ ਹੈ? ਇਸ ਦੀ ਸਮੱਗਰੀ ਸਿਰਫ਼ ਪੜ੍ਹੀ ਜਾ ਸਕੇਗੀ।";
 
-"group_copy_dissolve_action" = "ਗਰੁੱਪ ਭੰਗ ਕਰੋ";
+"group_copy_dissolve_action" = "ਗਰੁੱਪ ਮਿਟਾਓ";
 
-"group_copy_dissolve_message" = "ਗਰੁੱਪ 7 ਦਿਨ ਸਿਰਫ਼ ਦੇਖਿਆ ਜਾ ਸਕੇਗਾ ਅਤੇ ਇਸ ਦੌਰਾਨ ਭੰਗ ਕਰਨਾ ਰੱਦ ਕਰ ਸਕਦੇ ਹੋ। 7 ਦਿਨਾਂ ਬਾਅਦ ਗਰੁੱਪ ਅਤੇ ਸਾਰਾ ਡਾਟਾ ਹਮੇਸ਼ਾ ਲਈ ਮਿਟ ਜਾਵੇਗਾ।";
+"group_copy_dissolve_message" = "ਸਾਰੇ ਮੈਂਬਰ ਤੁਰੰਤ ਇਸ ਗਰੁੱਪ ਤੱਕ ਪਹੁੰਚ ਗੁਆ ਦੇਣਗੇ। ਹਰੇਕ ਮੈਂਬਰ ਦੇ ਨਿੱਜੀ ਮੈਚਾਂ ਦਾ ਇਤਿਹਾਸ ਸੁਰੱਖਿਅਤ ਰਹੇਗਾ। ਇਹ ਕਾਰਵਾਈ ਵਾਪਸ ਨਹੀਂ ਲਈ ਜਾ ਸਕਦੀ।";
 
 "group_copy_approve_action" = "ਮਨਜ਼ੂਰ ਕਰੋ";
 

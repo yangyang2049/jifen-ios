@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "סיום המשחק";
 "group_default_rules" = "ברירת המחדל של הענף";
 "group_discard_upload" = "ביטול ההעלאה";
-"group_dissolve" = "פירוק הקבוצה";
-"group_dissolve_hint" = "הקבוצה תהיה לקריאה בלבד למשך 7 ימים, ובמהלכם ניתן לבטל את הפירוק. לאחר 7 ימים הקבוצה וכל נתוניה יימחקו לצמיתות.";
-"group_dissolving" = "הקבוצה בתהליך פירוק";
+"group_dissolve" = "מחיקת הקבוצה";
+"group_dissolve_hint" = "כל החברים יאבדו מיד את הגישה לקבוצה זו. היסטוריית המשחקים האישית של כל חבר תישמר. לא ניתן לבטל פעולה זו.";
+"group_dissolving" = "בהמתנה למחיקה";
 "group_edit_activity" = "ערוך";
 "group_edit_lineup" = "תכנון משחקים";
 "group_existing_result" = "הצגת תוצאה בענן";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "הגרסה האחרונה";
 
-"group_banner_dissolving" = "הקבוצה תפורק בתאריך %@\nתקופת המתנה של 7 ימים; עד אז לקריאה בלבד";
+"group_banner_dissolving" = "קבוצה זו זמינה לקריאה בלבד ותימחק ב־%@.";
 "group_notice_end" = "אין התראות נוספות";
 "group_notice_join_requested" = "התקבלה בקשת הצטרפות";
 "group_notice_join_approved" = "בקשת ההצטרפות אושרה";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "להעביר את הקבוצה לארכיון? התוכן שלה יהיה לקריאה בלבד.";
 
-"group_copy_dissolve_action" = "פירוק הקבוצה";
+"group_copy_dissolve_action" = "מחיקת הקבוצה";
 
-"group_copy_dissolve_message" = "הקבוצה תהיה לקריאה בלבד למשך 7 ימים, ובמהלכם ניתן לבטל את הפירוק. לאחר 7 ימים הקבוצה וכל נתוניה יימחקו לצמיתות.";
+"group_copy_dissolve_message" = "כל החברים יאבדו מיד את הגישה לקבוצה זו. היסטוריית המשחקים האישית של כל חבר תישמר. לא ניתן לבטל פעולה זו.";
 
 "group_copy_approve_action" = "אישור";
 

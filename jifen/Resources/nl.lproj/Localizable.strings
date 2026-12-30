@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Einde wedstrijd";
 "group_default_rules" = "Sportstandaard";
 "group_discard_upload" = "Upload weggooien";
-"group_dissolve" = "Groep ontbinden";
-"group_dissolve_hint" = "De groep is 7 dagen alleen-lezen. Tijdens die periode kan de opheffing worden geannuleerd. Na 7 dagen worden de groep en alle gegevens permanent verwijderd.";
-"group_dissolving" = "Ontbinding bezig";
+"group_dissolve" = "Groep verwijderen";
+"group_dissolve_hint" = "Alle leden verliezen onmiddellijk de toegang tot deze groep. Elk lid behoudt de eigen wedstrijdgeschiedenis. Dit kan niet ongedaan worden gemaakt.";
+"group_dissolving" = "Verwijdering in behandeling";
 "group_edit_activity" = "Bewerken";
 "group_edit_lineup" = "Wedstrijden plannen";
 "group_existing_result" = "Cloudresultaat bekijken";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Nieuwste versie";
 
-"group_banner_dissolving" = "De groep wordt op %@ opgeheven\n7 dagen bedenktijd; tot die tijd alleen lezen";
+"group_banner_dissolving" = "Deze groep is alleen-lezen en wordt op %@ verwijderd.";
 "group_notice_end" = "Geen meldingen meer";
 "group_notice_join_requested" = "Verzoek om deel te nemen ontvangen";
 "group_notice_join_approved" = "Verzoek om deel te nemen goedgekeurd";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Deze groep archiveren? De inhoud wordt alleen-lezen.";
 
-"group_copy_dissolve_action" = "Groep ontbinden";
+"group_copy_dissolve_action" = "Groep verwijderen";
 
-"group_copy_dissolve_message" = "De groep is 7 dagen alleen-lezen. Tijdens die periode kan de opheffing worden geannuleerd. Na 7 dagen worden de groep en alle gegevens permanent verwijderd.";
+"group_copy_dissolve_message" = "Alle leden verliezen onmiddellijk de toegang tot deze groep. Elk lid behoudt de eigen wedstrijdgeschiedenis. Dit kan niet ongedaan worden gemaakt.";
 
 "group_copy_approve_action" = "Goedkeuren";
 

@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Spielende";
 "group_default_rules" = "Sport-Voreinstellung";
 "group_discard_upload" = "Upload verwerfen";
-"group_dissolve" = "Gruppe auflösen";
-"group_dissolve_hint" = "Die Gruppe ist 7 Tage lang schreibgeschützt. Währenddessen kann die Auflösung abgebrochen werden. Nach 7 Tagen werden die Gruppe und alle ihre Daten dauerhaft gelöscht.";
-"group_dissolving" = "Auflösung läuft";
+"group_dissolve" = "Gruppe löschen";
+"group_dissolve_hint" = "Alle Mitglieder verlieren sofort den Zugriff auf diese Gruppe. Der persönliche Spielverlauf bleibt für jedes Mitglied erhalten. Dieser Vorgang kann nicht rückgängig gemacht werden.";
+"group_dissolving" = "Löschung ausstehend";
 "group_edit_activity" = "Bearbeiten";
 "group_edit_lineup" = "Spiele planen";
 "group_existing_result" = "Cloud-Ergebnis anzeigen";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Neueste Version";
 
-"group_banner_dissolving" = "Die Gruppe wird am %@ aufgelöst\n7 Tage Bedenkzeit; bis dahin nur lesbar";
+"group_banner_dissolving" = "Diese Gruppe ist schreibgeschützt und wird am %@ gelöscht.";
 "group_notice_end" = "Keine weiteren Mitteilungen";
 "group_notice_join_requested" = "Beitrittsanfrage erhalten";
 "group_notice_join_approved" = "Beitrittsanfrage angenommen";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Diese Gruppe archivieren? Ihr Inhalt ist danach schreibgeschützt.";
 
-"group_copy_dissolve_action" = "Gruppe auflösen";
+"group_copy_dissolve_action" = "Gruppe löschen";
 
-"group_copy_dissolve_message" = "Die Gruppe ist 7 Tage lang schreibgeschützt. Währenddessen kann die Auflösung abgebrochen werden. Nach 7 Tagen werden die Gruppe und alle ihre Daten dauerhaft gelöscht.";
+"group_copy_dissolve_message" = "Alle Mitglieder verlieren sofort den Zugriff auf diese Gruppe. Der persönliche Spielverlauf bleibt für jedes Mitglied erhalten. Dieser Vorgang kann nicht rückgängig gemacht werden.";
 
 "group_copy_approve_action" = "Genehmigen";
 

@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Fim da partida";
 "group_default_rules" = "Padrão do esporte";
 "group_discard_upload" = "Descartar envio";
-"group_dissolve" = "Dissolver grupo";
-"group_dissolve_hint" = "O grupo ficará somente para leitura por 7 dias e a dissolução poderá ser cancelada nesse período. Após 7 dias, o grupo e todos os seus dados serão excluídos permanentemente.";
-"group_dissolving" = "Em dissolução";
+"group_dissolve" = "Excluir grupo";
+"group_dissolve_hint" = "Todos os membros perderão o acesso a este grupo imediatamente. Cada membro manterá seu histórico pessoal de partidas. Não é possível desfazer esta ação.";
+"group_dissolving" = "Exclusão pendente";
 "group_edit_activity" = "Editar";
 "group_edit_lineup" = "Organizar partidas";
 "group_existing_result" = "Ver resultado na nuvem";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Versão mais recente";
 
-"group_banner_dissolving" = "O grupo será dissolvido em %@\nPrazo de reflexão de 7 dias; somente leitura até lá";
+"group_banner_dissolving" = "Este grupo é somente leitura e será excluído em %@.";
 "group_notice_end" = "Não há mais notificações";
 "group_notice_join_requested" = "Pedido de entrada recebido";
 "group_notice_join_approved" = "Pedido de entrada aprovado";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Arquivar este grupo? O conteúdo ficará somente para leitura.";
 
-"group_copy_dissolve_action" = "Dissolver grupo";
+"group_copy_dissolve_action" = "Excluir grupo";
 
-"group_copy_dissolve_message" = "O grupo ficará somente para leitura por 7 dias e a dissolução poderá ser cancelada nesse período. Após 7 dias, o grupo e todos os seus dados serão excluídos permanentemente.";
+"group_copy_dissolve_message" = "Todos os membros perderão o acesso a este grupo imediatamente. Cada membro manterá seu histórico pessoal de partidas. Não é possível desfazer esta ação.";
 
 "group_copy_approve_action" = "Aprovar";
 

@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Kết thúc trận";
 "group_default_rules" = "Thể thao mặc định";
 "group_discard_upload" = "Bỏ tải lên";
-"group_dissolve" = "Giải tán nhóm";
-"group_dissolve_hint" = "Nhóm ở chế độ chỉ xem trong 7 ngày và có thể hủy giải tán trong thời gian này. Sau 7 ngày, nhóm và toàn bộ dữ liệu sẽ bị xóa vĩnh viễn.";
-"group_dissolving" = "Đang giải tán";
+"group_dissolve" = "Xóa nhóm";
+"group_dissolve_hint" = "Tất cả thành viên sẽ mất quyền truy cập vào nhóm này ngay lập tức. Mỗi người vẫn giữ được lịch sử thi đấu cá nhân. Không thể hoàn tác thao tác này.";
+"group_dissolving" = "Chờ xóa";
 "group_edit_activity" = "Chỉnh sửa";
 "group_edit_lineup" = "Sắp xếp trận đấu";
 "group_existing_result" = "Xem kết quả trên đám mây";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Phiên bản mới nhất";
 
-"group_banner_dissolving" = "Nhóm sẽ giải tán vào %@\nThời gian cân nhắc 7 ngày; chỉ được xem trong thời gian này";
+"group_banner_dissolving" = "Nhóm này ở chế độ chỉ đọc và sẽ bị xóa vào %@.";
 "group_notice_end" = "Không còn thông báo nào";
 "group_notice_join_requested" = "Đã nhận yêu cầu tham gia";
 "group_notice_join_approved" = "Yêu cầu tham gia đã được duyệt";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Lưu trữ nhóm này? Nội dung sẽ chỉ có thể xem.";
 
-"group_copy_dissolve_action" = "Giải tán nhóm";
+"group_copy_dissolve_action" = "Xóa nhóm";
 
-"group_copy_dissolve_message" = "Nhóm ở chế độ chỉ xem trong 7 ngày và có thể hủy giải tán trong thời gian này. Sau 7 ngày, nhóm và toàn bộ dữ liệu sẽ bị xóa vĩnh viễn.";
+"group_copy_dissolve_message" = "Tất cả thành viên sẽ mất quyền truy cập vào nhóm này ngay lập tức. Mỗi người vẫn giữ được lịch sử thi đấu cá nhân. Không thể hoàn tác thao tác này.";
 
 "group_copy_approve_action" = "Phê duyệt";
 

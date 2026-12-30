@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Maç bitişi";
 "group_default_rules" = "Spor Varsayılanı";
 "group_discard_upload" = "Yüklemeyi sil";
-"group_dissolve" = "Grubu dağıt";
-"group_dissolve_hint" = "Grup 7 gün salt okunur olur ve bu sürede dağıtma iptal edilebilir. 7 gün sonra grup ve tüm verileri kalıcı olarak silinir.";
-"group_dissolving" = "Dağılıyor";
+"group_dissolve" = "Grubu sil";
+"group_dissolve_hint" = "Tüm üyeler bu gruba erişimini hemen kaybeder. Her üyenin kişisel maç geçmişi korunur. Bu işlem geri alınamaz.";
+"group_dissolving" = "Silinmeyi bekliyor";
 "group_edit_activity" = "Düzenle";
 "group_edit_lineup" = "Maçları planla";
 "group_existing_result" = "Bulut sonucunu gör";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "En son sürüm";
 
-"group_banner_dissolving" = "Grup %@ tarihinde dağıtılacak\n7 günlük düşünme süresi; o zamana kadar salt okunur";
+"group_banner_dissolving" = "Bu grup salt okunurdur ve %@ tarihinde silinecektir.";
 "group_notice_end" = "Başka bildirim yok";
 "group_notice_join_requested" = "Katılma isteği alındı";
 "group_notice_join_approved" = "Katılma isteği onaylandı";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Bu grup arşivlensin mi? İçeriği salt okunur olacak.";
 
-"group_copy_dissolve_action" = "Grubu dağıt";
+"group_copy_dissolve_action" = "Grubu sil";
 
-"group_copy_dissolve_message" = "Grup 7 gün salt okunur olur ve bu sürede dağıtma iptal edilebilir. 7 gün sonra grup ve tüm verileri kalıcı olarak silinir.";
+"group_copy_dissolve_message" = "Tüm üyeler bu gruba erişimini hemen kaybeder. Her üyenin kişisel maç geçmişi korunur. Bu işlem geri alınamaz.";
 
 "group_copy_approve_action" = "Onayla";
 

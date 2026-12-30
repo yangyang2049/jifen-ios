@@ -862,7 +862,7 @@ extension GroupPortParityTests {
             ("/g/activities/a/cancel", .post, "update_activity"), ("/g/activities/a/register", .post, "register_activity"),
             ("/g/results/r/confirm", .post, "confirm_result"), ("/g/results/r/void", .post, "void_result"),
             ("/g/members/m", .patch, "manage_members"), ("/g/members/m/remove", .post, "manage_members"),
-            ("/g", .patch, "manage_group"), ("/g/dissolve/cancel", .post, "manage_group"),
+            ("/g", .patch, "manage_group"), ("/g", .delete, "manage_group"),
             ("/g/leave", .post, nil), ("/g/report", .post, nil), ("/g/activities", .get, nil)
         ]
         for (path, method, expected) in cases { XCTAssertEqual(GroupWriteCapability.required(for: path, method: method), expected, path) }
@@ -1314,13 +1314,10 @@ extension GroupPortParityTests {
     func testManagementMenuEntriesFollowTheAndroidIdentityAndStatusGates() {
         // 安卓 GroupManagementTopBarMenu：自管理条目 → 分隔线 → 危险操作（解散 / 退出 / 举报）。
         let expectations: [(role: String?, status: String, entries: [String])] = [
-            // 组长：编辑 / 转让 / 归档 → 分隔线 → 解散 / 举报（组长没有「退出」）
-            ("owner", "active", ["editProfile", "transfer", "archive", "divider", "dissolve", "report"]),
-            // 归档态：转让可、恢复可，但解散必须消失
-            ("owner", "archived", ["transfer", "restore", "divider", "report"]),
-            // 冷静期：只剩撤销解散 + 举报，归档 / 解散都不在
-            ("owner", "dissolving", ["cancelDissolve", "divider", "report"]),
-            ("owner", "dissolved", ["restore", "divider", "report"]),
+            ("owner", "active", ["editProfile", "transfer", "divider", "dissolve", "report"]),
+            ("owner", "archived", ["report"]),
+            ("owner", "dissolving", ["report"]),
+            ("owner", "dissolved", ["report"]),
             // 管理员：能编辑能退出，不能转让 / 归档 / 解散
             ("admin", "active", ["editProfile", "divider", "leave", "report"]),
             // 管理员在只读态没有自管理条目 → 分隔线也不该出现（安卓 (isAdmin && !archived) || isOwner）
@@ -1339,7 +1336,7 @@ extension GroupPortParityTests {
     }
 
     func testOnlySimpleGroupConfirmationsUseSystemAlerts() {
-        for entry in [GroupManagementMenu.Entry.archive, .restore, .cancelDissolve, .dissolve, .leave] {
+        for entry in [GroupManagementMenu.Entry.dissolve, .leave] {
             XCTAssertNotNil(entry.confirmationHintKey)
         }
         for entry in [GroupManagementMenu.Entry.editProfile, .transfer, .report, .divider] {
@@ -1348,27 +1345,18 @@ extension GroupPortParityTests {
     }
 
     func testManagementMenuGatesTransferAndDissolveByStatus() {
-        // 安卓 canTransferOwnership = isOwner && status ∈ {active, archived}（冷静期服务端直接 409）。
-        for status in ["active", "archived"] {
+        for status in ["active", "archived", "dissolving", "dissolved"] {
             let owner = GroupManagementMenu(role: "owner", status: status)
-            XCTAssertTrue(owner.canTransfer, status)
-            XCTAssertFalse(GroupManagementMenu(role: "admin", status: status).canTransfer, status)
-            XCTAssertFalse(GroupManagementMenu(role: "member", status: status).canTransfer, status)
+            XCTAssertEqual(owner.canTransfer, status == "active")
+            XCTAssertEqual(owner.canDissolve, status == "active")
+            XCTAssertFalse(GroupManagementMenu(role: "admin", status: status).canTransfer)
         }
-        for status in ["dissolving", "dissolved"] {
-            XCTAssertFalse(GroupManagementMenu(role: "owner", status: status).canTransfer, status)
-            XCTAssertFalse(GroupManagementMenu(role: "owner", status: status).canDissolve, status)
-        }
-        // 解散只在 active 态出现：归档小组必须先恢复，冷静期小组只能撤销。
-        XCTAssertTrue(GroupManagementMenu(role: "owner", status: "active").canDissolve)
-        XCTAssertFalse(GroupManagementMenu(role: "owner", status: "archived").canDissolve)
         XCTAssertFalse(GroupManagementMenu(role: "admin", status: "active").canDissolve)
     }
 
     func testManagementMenuMarksDestructiveEntriesAndOmitsTheDividerTitle() {
         let titles: [(entry: GroupManagementMenu.Entry, key: String?, destructive: Bool)] = [
-            (.editProfile, "edit_profile", false), (.transfer, "transfer", false), (.archive, "archive", false),
-            (.restore, "restore", false), (.cancelDissolve, "cancel_dissolve", false),
+            (.editProfile, "edit_profile", false), (.transfer, "transfer", false),
             (.dissolve, "dissolve", true), (.leave, "leave", true), (.report, "report", true),
             (.divider, nil, false)
         ]

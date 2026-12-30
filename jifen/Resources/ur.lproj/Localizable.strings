@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "میچ ختم ہونے کا طریقہ";
 "group_default_rules" = "کھیل کی طے شدہ ترتیب";
 "group_discard_upload" = "اپ لوڈ ترک کریں";
-"group_dissolve" = "گروپ ختم کریں";
-"group_dissolve_hint" = "گروپ 7 دن صرف پڑھنے کے لیے ہوگا اور اس دوران تحلیل منسوخ کی جا سکتی ہے۔ 7 دن بعد گروپ اور اس کا تمام ڈیٹا مستقل حذف ہو جائے گا۔";
-"group_dissolving" = "گروپ ختم ہو رہا ہے";
+"group_dissolve" = "گروپ حذف کریں";
+"group_dissolve_hint" = "تمام اراکین فوری طور پر اس گروپ تک رسائی کھو دیں گے۔ ہر رکن کے ذاتی میچوں کی تاریخ محفوظ رہے گی۔ یہ کارروائی واپس نہیں لی جا سکتی۔";
+"group_dissolving" = "حذف ہونا باقی ہے";
 "group_edit_activity" = "ترمیم کریں۔";
 "group_edit_lineup" = "میچ ترتیب دیں";
 "group_existing_result" = "کلاؤڈ کا نتیجہ دیکھیں";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "تازہ ترین ورژن";
 
-"group_banner_dissolving" = "گروپ %@ کو ختم کر دیا جائے گا\n7 دن کی مہلت؛ اس دوران صرف پڑھنے کی اجازت ہے";
+"group_banner_dissolving" = "یہ گروپ صرف پڑھنے کے لیے ہے اور %@ کو حذف کر دیا جائے گا۔";
 "group_notice_end" = "مزید اطلاعات نہیں";
 "group_notice_join_requested" = "شمولیت کی درخواست موصول ہوئی";
 "group_notice_join_approved" = "شمولیت کی درخواست منظور ہوئی";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "اس گروپ کو آرکائیو کریں؟ اس کا مواد صرف پڑھا جا سکے گا۔";
 
-"group_copy_dissolve_action" = "گروپ ختم کریں";
+"group_copy_dissolve_action" = "گروپ حذف کریں";
 
-"group_copy_dissolve_message" = "گروپ 7 دن صرف پڑھنے کے لیے ہوگا اور اس دوران تحلیل منسوخ کی جا سکتی ہے۔ 7 دن بعد گروپ اور اس کا تمام ڈیٹا مستقل حذف ہو جائے گا۔";
+"group_copy_dissolve_message" = "تمام اراکین فوری طور پر اس گروپ تک رسائی کھو دیں گے۔ ہر رکن کے ذاتی میچوں کی تاریخ محفوظ رہے گی۔ یہ کارروائی واپس نہیں لی جا سکتی۔";
 
 "group_copy_approve_action" = "منظور کریں";
 

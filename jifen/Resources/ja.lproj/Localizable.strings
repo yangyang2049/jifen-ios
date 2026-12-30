@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "試合の終了条件";
 "group_default_rules" = "スポーツデフォルト";
 "group_discard_upload" = "アップロードを破棄";
-"group_dissolve" = "グループを解散";
-"group_dissolve_hint" = "7日間は閲覧専用となり、その間は解散を取り消せます。7日後にグループとすべてのデータが完全に削除されます。";
-"group_dissolving" = "解散手続き中";
+"group_dissolve" = "グループを削除";
+"group_dissolve_hint" = "メンバー全員が直ちにこのグループにアクセスできなくなります。各メンバーの個人の試合履歴は残ります。この操作は取り消せません。";
+"group_dissolving" = "削除待ち";
 "group_edit_activity" = "編集";
 "group_edit_lineup" = "試合を組む";
 "group_existing_result" = "クラウドの結果を表示";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "最新の内容";
 
-"group_banner_dissolving" = "%@にグループを解散します\n7日間の猶予期間中は閲覧専用です";
+"group_banner_dissolving" = "このグループは読み取り専用です。%@ に削除されます。";
 "group_notice_end" = "これ以上の通知はありません";
 "group_notice_join_requested" = "参加申請が届きました";
 "group_notice_join_approved" = "参加申請が承認されました";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "このグループをアーカイブしますか？内容は閲覧専用になります。";
 
-"group_copy_dissolve_action" = "グループを解散";
+"group_copy_dissolve_action" = "グループを削除";
 
-"group_copy_dissolve_message" = "7日間は閲覧専用となり、その間は解散を取り消せます。7日後にグループとすべてのデータが完全に削除されます。";
+"group_copy_dissolve_message" = "メンバー全員が直ちにこのグループにアクセスできなくなります。各メンバーの個人の試合履歴は残ります。この操作は取り消せません。";
 
 "group_copy_approve_action" = "承認する";
 

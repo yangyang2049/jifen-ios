@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Mérkőzés befejezése";
 "group_default_rules" = "Sport alapértelmezett";
 "group_discard_upload" = "Feltöltés elvetése";
-"group_dissolve" = "Csoport feloszlatása";
-"group_dissolve_hint" = "A csoport 7 napig csak olvasható, és ezalatt visszavonható a feloszlatás. A 7 nap után a csoport és minden adata véglegesen törlődik.";
-"group_dissolving" = "Feloszlatás folyamatban";
+"group_dissolve" = "Csoport törlése";
+"group_dissolve_hint" = "Minden tag azonnal elveszíti a hozzáférést a csoporthoz. A saját mérkőzéselőzményei mindenkinek megmaradnak. Ez a művelet nem vonható vissza.";
+"group_dissolving" = "Törlésre vár";
 "group_edit_activity" = "Szerkesztés";
 "group_edit_lineup" = "Mérkőzések beosztása";
 "group_existing_result" = "Felhőben tárolt eredmény";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Legújabb verzió";
 
-"group_banner_dissolving" = "A csoport feloszlatásának ideje: %@\n7 napos meggondolási idő; addig csak olvasható";
+"group_banner_dissolving" = "Ez a csoport csak olvasható. A törlés időpontja %@.";
 "group_notice_end" = "Nincs több értesítés";
 "group_notice_join_requested" = "Csatlakozási kérelem érkezett";
 "group_notice_join_approved" = "A csatlakozási kérelmet jóváhagyták";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Archiválod ezt a csoportot? A tartalma csak olvasható lesz.";
 
-"group_copy_dissolve_action" = "Csoport feloszlatása";
+"group_copy_dissolve_action" = "Csoport törlése";
 
-"group_copy_dissolve_message" = "A csoport 7 napig csak olvasható, és ezalatt visszavonható a feloszlatás. A 7 nap után a csoport és minden adata véglegesen törlődik.";
+"group_copy_dissolve_message" = "Minden tag azonnal elveszíti a hozzáférést a csoporthoz. A saját mérkőzéselőzményei mindenkinek megmaradnak. Ez a művelet nem vonható vissza.";
 
 "group_copy_approve_action" = "Jóváhagyás";
 

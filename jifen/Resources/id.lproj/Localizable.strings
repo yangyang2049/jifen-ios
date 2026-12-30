@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Akhir pertandingan";
 "group_default_rules" = "Olahraga Default";
 "group_discard_upload" = "Buang unggahan";
-"group_dissolve" = "Bubarkan grup";
-"group_dissolve_hint" = "Grup hanya dapat dibaca selama 7 hari dan pembubaran dapat dibatalkan selama waktu itu. Setelah 7 hari, grup beserta semua datanya dihapus permanen.";
-"group_dissolving" = "Sedang dibubarkan";
+"group_dissolve" = "Hapus grup";
+"group_dissolve_hint" = "Semua anggota akan langsung kehilangan akses ke grup ini. Setiap anggota tetap memiliki riwayat pertandingan pribadinya. Tindakan ini tidak dapat dibatalkan.";
+"group_dissolving" = "Menunggu penghapusan";
 "group_edit_activity" = "Sunting";
 "group_edit_lineup" = "Atur pertandingan";
 "group_existing_result" = "Lihat hasil di cloud";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Versi terbaru";
 
-"group_banner_dissolving" = "Grup akan dibubarkan pada %@\nMasa tenggang 7 hari; hanya dapat dibaca sampai saat itu";
+"group_banner_dissolving" = "Grup ini hanya dapat dibaca dan akan dihapus pada %@.";
 "group_notice_end" = "Tidak ada notifikasi lagi";
 "group_notice_join_requested" = "Permintaan bergabung diterima";
 "group_notice_join_approved" = "Permintaan bergabung disetujui";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Arsipkan grup ini? Kontennya akan menjadi hanya baca.";
 
-"group_copy_dissolve_action" = "Bubarkan grup";
+"group_copy_dissolve_action" = "Hapus grup";
 
-"group_copy_dissolve_message" = "Grup hanya dapat dibaca selama 7 hari dan pembubaran dapat dibatalkan selama waktu itu. Setelah 7 hari, grup beserta semua datanya dihapus permanen.";
+"group_copy_dissolve_message" = "Semua anggota akan langsung kehilangan akses ke grup ini. Setiap anggota tetap memiliki riwayat pertandingan pribadinya. Tindakan ini tidak dapat dibatalkan.";
 
 "group_copy_approve_action" = "Setujui";
 

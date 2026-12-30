@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Avslutning av kamp";
 "group_default_rules" = "Sport Standard";
 "group_discard_upload" = "Forkast opplasting";
-"group_dissolve" = "Oppløs gruppe";
-"group_dissolve_hint" = "Gruppen er skrivebeskyttet i 7 dager, og oppløsningen kan avbrytes i denne perioden. Etter 7 dager slettes gruppen og alle dataene permanent.";
-"group_dissolving" = "Oppløsning pågår";
+"group_dissolve" = "Slett gruppe";
+"group_dissolve_hint" = "Alle medlemmer mister umiddelbart tilgang til denne gruppen. Hvert medlem beholder sin egen kamphistorikk. Handlingen kan ikke angres.";
+"group_dissolving" = "Venter på sletting";
 "group_edit_activity" = "Rediger";
 "group_edit_lineup" = "Planlegg kamper";
 "group_existing_result" = "Vis resultat i skyen";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Nyeste versjon";
 
-"group_banner_dissolving" = "Gruppen oppløses %@\n7 dagers betenkningstid; bare lesetilgang frem til da";
+"group_banner_dissolving" = "Denne gruppen er skrivebeskyttet og slettes %@.";
 "group_notice_end" = "Ikke flere varsler";
 "group_notice_join_requested" = "Forespørsel om medlemskap mottatt";
 "group_notice_join_approved" = "Forespørsel om medlemskap godkjent";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Arkivere denne gruppen? Innholdet blir skrivebeskyttet.";
 
-"group_copy_dissolve_action" = "Oppløs gruppe";
+"group_copy_dissolve_action" = "Slett gruppe";
 
-"group_copy_dissolve_message" = "Gruppen er skrivebeskyttet i 7 dager, og oppløsningen kan avbrytes i denne perioden. Etter 7 dager slettes gruppen og alle dataene permanent.";
+"group_copy_dissolve_message" = "Alle medlemmer mister umiddelbart tilgang til denne gruppen. Hvert medlem beholder sin egen kamphistorikk. Handlingen kan ikke angres.";
 
 "group_copy_approve_action" = "Godkjenn";
 

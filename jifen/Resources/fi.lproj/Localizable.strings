@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Ottelun päättyminen";
 "group_default_rules" = "Urheiluoletus";
 "group_discard_upload" = "Hylkää lähetys";
-"group_dissolve" = "Pura ryhmä";
-"group_dissolve_hint" = "Ryhmä on vain luettavissa 7 päivää. Purkamisen voi perua tänä aikana. Seitsemän päivän jälkeen ryhmä ja kaikki sen tiedot poistetaan pysyvästi.";
-"group_dissolving" = "Purkaminen käynnissä";
+"group_dissolve" = "Poista ryhmä";
+"group_dissolve_hint" = "Kaikki jäsenet menettävät heti pääsyn tähän ryhmään. Kunkin jäsenen oma otteluhistoria säilyy. Tätä toimintoa ei voi perua.";
+"group_dissolving" = "Odottaa poistamista";
 "group_edit_activity" = "Muokkaa";
 "group_edit_lineup" = "Järjestä ottelut";
 "group_existing_result" = "Näytä pilvessä oleva tulos";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Uusin versio";
 
-"group_banner_dissolving" = "Ryhmä lakkautetaan %@\n7 päivän harkinta-aika; siihen asti vain lukuoikeus";
+"group_banner_dissolving" = "Tämä ryhmä on vain luku -tilassa ja poistetaan %@.";
 "group_notice_end" = "Ei enempää ilmoituksia";
 "group_notice_join_requested" = "Liittymispyyntö vastaanotettu";
 "group_notice_join_approved" = "Liittymispyyntö hyväksytty";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Arkistoidaanko tämä ryhmä? Sen sisältöä voi tämän jälkeen vain lukea.";
 
-"group_copy_dissolve_action" = "Pura ryhmä";
+"group_copy_dissolve_action" = "Poista ryhmä";
 
-"group_copy_dissolve_message" = "Ryhmä on vain luettavissa 7 päivää. Purkamisen voi perua tänä aikana. Seitsemän päivän jälkeen ryhmä ja kaikki sen tiedot poistetaan pysyvästi.";
+"group_copy_dissolve_message" = "Kaikki jäsenet menettävät heti pääsyn tähän ryhmään. Kunkin jäsenen oma otteluhistoria säilyy. Tätä toimintoa ei voi perua.";
 
 "group_copy_approve_action" = "Hyväksy";
 

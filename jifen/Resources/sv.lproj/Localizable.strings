@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Matchens avslut";
 "group_default_rules" = "Sport Standard";
 "group_discard_upload" = "Kassera uppladdning";
-"group_dissolve" = "Lös upp grupp";
-"group_dissolve_hint" = "Gruppen är skrivskyddad i 7 dagar. Under den tiden kan upplösningen avbrytas. Efter 7 dagar raderas gruppen och alla dess data permanent.";
-"group_dissolving" = "Upplösning pågår";
+"group_dissolve" = "Ta bort grupp";
+"group_dissolve_hint" = "Alla medlemmar förlorar omedelbart åtkomsten till den här gruppen. Varje medlem behåller sin egen matchhistorik. Åtgärden kan inte ångras.";
+"group_dissolving" = "Väntar på borttagning";
 "group_edit_activity" = "Redigera";
 "group_edit_lineup" = "Planera matcher";
 "group_existing_result" = "Visa resultat i molnet";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Senaste versionen";
 
-"group_banner_dissolving" = "Gruppen upplöses %@\n7 dagars betänketid; endast läsning fram till dess";
+"group_banner_dissolving" = "Den här gruppen är skrivskyddad och tas bort den %@.";
 "group_notice_end" = "Inga fler aviseringar";
 "group_notice_join_requested" = "Anslutningsförfrågan mottagen";
 "group_notice_join_approved" = "Anslutningsförfrågan godkänd";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Arkivera den här gruppen? Innehållet blir skrivskyddat.";
 
-"group_copy_dissolve_action" = "Lös upp grupp";
+"group_copy_dissolve_action" = "Ta bort grupp";
 
-"group_copy_dissolve_message" = "Gruppen är skrivskyddad i 7 dagar. Under den tiden kan upplösningen avbrytas. Efter 7 dagar raderas gruppen och alla dess data permanent.";
+"group_copy_dissolve_message" = "Alla medlemmar förlorar omedelbart åtkomsten till den här gruppen. Varje medlem behåller sin egen matchhistorik. Åtgärden kan inte ångras.";
 
 "group_copy_approve_action" = "Godkänn";
 

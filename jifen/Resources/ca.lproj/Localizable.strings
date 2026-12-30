@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Final del partit";
 "group_default_rules" = "Regles de l’esport";
 "group_discard_upload" = "Descarta la pujada";
-"group_dissolve" = "Dissol el grup";
-"group_dissolve_hint" = "El grup serà de només lectura durant 7 dies i se'n podrà cancel·lar la dissolució durant aquest període. Després de 7 dies, el grup i totes les dades s'eliminaran definitivament.";
-"group_dissolving" = "Dissolució en curs";
+"group_dissolve" = "Elimina el grup";
+"group_dissolve_hint" = "Tots els membres perdran immediatament l’accés a aquest grup. Cadascú conservarà el seu historial personal de partits. Aquesta acció no es pot desfer.";
+"group_dissolving" = "Eliminació pendent";
 "group_edit_activity" = "Edita";
 "group_edit_lineup" = "Organitza partits";
 "group_existing_result" = "Mostra el resultat al núvol";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Versió més recent";
 
-"group_banner_dissolving" = "El grup es dissoldrà el %@\nPeríode de reflexió de 7 dies; només lectura fins aleshores";
+"group_banner_dissolving" = "Aquest grup és només de lectura i se suprimirà el %@.";
 "group_notice_end" = "No hi ha més notificacions";
 "group_notice_join_requested" = "Sol·licitud d'unió rebuda";
 "group_notice_join_approved" = "Sol·licitud d'unió aprovada";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Vols arxivar aquest grup? El contingut serà de només lectura.";
 
-"group_copy_dissolve_action" = "Dissol el grup";
+"group_copy_dissolve_action" = "Elimina el grup";
 
-"group_copy_dissolve_message" = "El grup serà de només lectura durant 7 dies i se'n podrà cancel·lar la dissolució durant aquest període. Després de 7 dies, el grup i totes les dades s'eliminaran definitivament.";
+"group_copy_dissolve_message" = "Tots els membres perdran immediatament l’accés a aquest grup. Cadascú conservarà el seu historial personal de partits. Aquesta acció no es pot desfer.";
 
 "group_copy_approve_action" = "Aprova";
 

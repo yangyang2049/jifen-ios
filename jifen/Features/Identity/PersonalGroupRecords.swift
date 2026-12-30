@@ -78,6 +78,18 @@ import Observation
         do {
             let groups: [ScoreGroup] = try await repository.allPages("", expectedAuthRevision: revision)
             var received: [PersonalRecordEnvelope] = []; var current: [String: GroupMember] = [:]
+            var seen = Set<String>()
+            func append(_ result: GroupResult, name: String, me: GroupMember, roster: [GroupMember]) throws {
+                guard seen.insert(result.id).inserted else { return }
+                let payload = try JSONDecoder().decode([String: PersonalJSON].self, from: JSONEncoder().encode(result))
+                received.append(.init(libraryId: "group:" + result.groupId, recordKey: result.id, kind: "score",
+                    project: result.billiards?.rules.knownVariant?.gameType.canonicalScoreboardIdentifier ?? (result.format == .doubles ? result.sport.gameType.canonicalScoreboardIdentifier + "_doubles" : result.sport.gameType.canonicalScoreboardIdentifier),
+                    playedAt: result.playedAt, participantMode: "individual", participants: result.participants.map { seat in
+                        .init(seatKey: "\(seat.side):\(seat.seat)", kind: "PERSON", nameSnapshot: seat.displayName ?? roster.first(where: { $0.ownsHistoricalMember(seat.memberId) })?.displayName ?? "",
+                            personRef: seat.belongs(to: me) ? ParticipantIdentityStore.shared.person : nil, sideKey: seat.side)
+                    }, summary: result.billiards?.personalSummary(groupName:name) ?? ["title": .string(name), "leftScore": .integer(Int64(result.setScore.a)), "rightScore": .integer(Int64(result.setScore.b)), "groupGameId": .string(result.gameId)],
+                    origin: .init(nativeSchemaVersion: 1, sessionId: result.gameId, sourceSystem: "group"), nativePayload: payload, assetIds: []))
+            }
             for group in groups {
                 try Task.checkCancellation()
                 let roster: [GroupMember] = try await repository.allPages("/\(group.id)/members", expectedAuthRevision: revision)
@@ -87,17 +99,20 @@ import Observation
                 repeat {
                     let page = try await repository.results(group.id, cursor: cursor, memberID: me.canonicalMemberId ?? me.id, status: "confirmed", expectedAuthRevision: revision)
                     for result in page.items where Self.isMine(result, member: me) {
-                        let payload = try JSONDecoder().decode([String: PersonalJSON].self, from: JSONEncoder().encode(result))
-                        received.append(.init(libraryId: "group:" + group.id, recordKey: result.id, kind: "score",
-                            project: result.billiards?.rules.knownVariant?.gameType.canonicalScoreboardIdentifier ?? (result.format == .doubles ? group.sport.gameType.canonicalScoreboardIdentifier + "_doubles" : group.sport.gameType.canonicalScoreboardIdentifier),
-                            playedAt: result.playedAt, participantMode: "individual", participants: result.participants.map { seat in
-                                .init(seatKey: "\(seat.side):\(seat.seat)", kind: "PERSON", nameSnapshot: seat.displayName ?? roster.first(where: { $0.ownsHistoricalMember(seat.memberId) })?.displayName ?? "",
-                                    personRef: seat.belongs(to: me) ? ParticipantIdentityStore.shared.person : nil, sideKey: seat.side)
-                            }, summary: result.billiards?.personalSummary(groupName:group.name) ?? ["title": .string(group.name), "leftScore": .integer(Int64(result.setScore.a)), "rightScore": .integer(Int64(result.setScore.b)), "groupGameId": .string(result.gameId)],
-                            origin: .init(nativeSchemaVersion: 1, sessionId: result.gameId, sourceSystem: "group"), nativePayload: payload, assetIds: []))
+                        try append(result, name: group.name, me: me, roster: roster)
                     }
                     cursor = page.nextCursor
                 } while cursor != nil
+            }
+            let history: [DeletedGroupHistoryItem] = try await repository.allPages("/personal-history", expectedAuthRevision: revision)
+            for item in history where item.member.accountId == id && Self.isMine(item.result, member: item.member) {
+                current[item.result.groupId] = item.member
+                if seen.contains(item.result.id) {
+                    received.removeAll { $0.recordKey == item.result.id }
+                    seen.remove(item.result.id)
+                }
+                try append(item.result, name: item.groupName, me: item.member, roster: [item.member])
+                received[received.count - 1].summary["deletedGroup"] = .string(item.groupName)
             }
             let currentRevision = await repository.client.authSessionRevision()
             guard generation == epoch, currentAccountID() == id, currentRevision == revision, !Task.isCancelled else { return }
@@ -109,4 +124,10 @@ import Observation
             self.error = groupErrorMessage(error)
         }
     }
+}
+
+private nonisolated struct DeletedGroupHistoryItem: Codable, Sendable {
+    let groupName: String
+    let member: GroupMember
+    let result: GroupResult
 }

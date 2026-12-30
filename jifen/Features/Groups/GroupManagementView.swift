@@ -64,11 +64,8 @@ struct GroupManagementView: View {
     private var submitTitle: String {
         switch action.kind {
         case "profile": NSLocalizedString("save", value: "Save", comment: "")
-        case "archive": groupText("archive", "Archive")
-        case "restore": groupText("restore", "Restore")
         case "leave": groupText("leave", "Leave group")
-        case "dissolve": groupText("dissolve", "Dissolve group")
-        case "cancel_dissolve": groupText("cancel_dissolve", "Cancel dissolution")
+        case "dissolve": groupText("dissolve", "Delete group")
         case "transfer": groupText("transfer", "Transfer ownership")
         default: NSLocalizedString("confirm", value: "Confirm", comment: "")
         }
@@ -76,6 +73,7 @@ struct GroupManagementView: View {
     private var valid: Bool {
         let capability = ["temporary", "member"].contains(action.kind) ? "manage_members" : "manage_group"
         guard action.kind == "leave" || store.allows(capability) else { return false }
+        if action.kind == "dissolve" { return isOwner && detail?.group.isActive == true }
         return switch action.kind {
         case "profile": GroupInputValidation.validName(name, minimum: store.capabilities?.nameMin ?? 2, maximum: store.capabilities?.nameMax ?? 24) && description.utf16.count <= (store.capabilities?.descriptionMax ?? 200) && (profileChanges.name != nil || profileChanges.description != nil || profileChanges.joinPolicy != nil)
         case "temporary": detail?.group.isActive == true && GroupPermissions.manager(myMember) && !names.isEmpty && names.allSatisfy { GroupInputValidation.validName($0) } && names.count + (detail?.members.count ?? 0) <= (detail?.group.memberLimit ?? 50)
@@ -155,10 +153,7 @@ struct GroupManagementView: View {
                     }.buttonStyle(.plain).accessibilityAddTraits(target == member.id ? .isSelected : []).accessibilityIdentifier("group_transfer_member_" + member.id)
                 }
                 GroupNotice(text: groupText("transfer_hint", "After transfer, you become a regular member."))
-            case "archive": GroupNotice(text: groupText("archive_hint", "Archiving preserves history and pauses changes."))
-            case "restore": GroupNotice(text: groupText("restore_hint", "Restore this group to allow activities and scoring."))
-            case "dissolve": GroupNotice(text: groupText("dissolve_hint", "The group becomes read-only for seven days. You can cancel dissolution during this period."))
-            case "cancel_dissolve": GroupNotice(text: groupText("cancel_dissolve_hint", "Cancel dissolution and restore the group."))
+            case "dissolve": GroupNotice(text: groupText("dissolve_hint", "Delete this group permanently? Personal match history will be kept."))
             default: GroupNotice(text: groupText("leave_hint", "After leaving, you will no longer be a member, and this group will be removed from “My Groups”. You will no longer be able to access or participate in it. Existing group match records and personal records on this device will be kept. You must rejoin to access the group again."))
             }
             if let error = error ?? store.error { GroupNotice(text: error) }
@@ -232,12 +227,12 @@ struct GroupManagementView: View {
             case "member":
                 if let member = action.member { let _: GroupMember = try await store.repository.write("/\(groupID)/members/\(member.id)", body: GroupActionBody(displayName: member.kind == "temporary" ? name : nil, role: member.kind == "account" && isOwner && detail?.group.isCoaching != true ? (admin ? "admin" : "member") : nil), method: .patch) }
             case "transfer": try await store.repository.action("/\(groupID)/ownership-transfer", body: .init(targetMemberId: target), revision: revision)
-            case "archive", "restore", "dissolve": try await store.repository.action("/\(groupID)/\(action.kind)", revision: revision)
-            case "cancel_dissolve": try await store.repository.action("/\(groupID)/dissolve/cancel", revision: revision)
-            default: try await store.repository.action("/\(groupID)/leave")
+            case "dissolve": try await store.repository.action("/\(groupID)", method: .delete, revision: revision)
+            case "leave": try await store.repository.action("/\(groupID)/leave")
+            default: throw CancellationError()
             }
         }
-        if success { if action.kind == "leave" { store.forgetGroup(groupID) }; await store.refresh(); dismiss() }
+        if success { if isDestructiveAction { store.forgetGroup(groupID) }; await store.refresh(); dismiss() }
         else { error = store.error }
     }
 }

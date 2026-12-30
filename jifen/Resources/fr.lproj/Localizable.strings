@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Fin du match";
 "group_default_rules" = "Réglage par défaut du sport";
 "group_discard_upload" = "Abandonner l’envoi";
-"group_dissolve" = "Dissoudre le groupe";
-"group_dissolve_hint" = "Le groupe sera en lecture seule pendant 7 jours. La dissolution peut être annulée durant ce délai. Après 7 jours, le groupe et toutes ses données seront définitivement supprimés.";
-"group_dissolving" = "Dissolution en cours";
+"group_dissolve" = "Supprimer le groupe";
+"group_dissolve_hint" = "Tous les membres perdront immédiatement l’accès à ce groupe. Chacun conservera son historique personnel de matchs. Cette action est irréversible.";
+"group_dissolving" = "Suppression en attente";
 "group_edit_activity" = "Modifier";
 "group_edit_lineup" = "Planifier les matchs";
 "group_existing_result" = "Voir le résultat dans le cloud";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Dernière version";
 
-"group_banner_dissolving" = "Le groupe sera dissous le %@\nDélai de réflexion de 7 jours ; consultation seule jusque-là";
+"group_banner_dissolving" = "Ce groupe est en lecture seule et sera supprimé le %@.";
 "group_notice_end" = "Pas d'autres notifications";
 "group_notice_join_requested" = "Demande d'adhésion reçue";
 "group_notice_join_approved" = "Demande d'adhésion approuvée";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Archiver ce groupe ? Son contenu sera en lecture seule.";
 
-"group_copy_dissolve_action" = "Dissoudre le groupe";
+"group_copy_dissolve_action" = "Supprimer le groupe";
 
-"group_copy_dissolve_message" = "Le groupe sera en lecture seule pendant 7 jours. La dissolution peut être annulée durant ce délai. Après 7 jours, le groupe et toutes ses données seront définitivement supprimés.";
+"group_copy_dissolve_message" = "Tous les membres perdront immédiatement l’accès à ce groupe. Chacun conservera son historique personnel de matchs. Cette action est irréversible.";
 
 "group_copy_approve_action" = "Approuver";
 

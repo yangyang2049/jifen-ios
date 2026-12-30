@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Match Completion";
 "group_default_rules" = "Sport Default";
 "group_discard_upload" = "Discard upload";
-"group_dissolve" = "Dissolve Group";
-"group_dissolve_hint" = "The group will be read-only for 7 days, during which you can cancel dissolution. After that, the group and all its data will be permanently deleted.";
-"group_dissolving" = "Dissolving";
+"group_dissolve" = "Delete Group";
+"group_dissolve_hint" = "All members will immediately lose access to this group. Each member will keep their personal match history. This cannot be undone.";
+"group_dissolving" = "Pending deletion";
 "group_edit_activity" = "Edit";
 "group_edit_lineup" = "Arrange Matches";
 "group_existing_result" = "View Cloud Result";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Latest version";
 
-"group_banner_dissolving" = "Group will be dissolved on %@\n7-day cooling-off period; read-only until then";
+"group_banner_dissolving" = "This group is read-only and will be deleted on %@.";
 "group_notice_end" = "No more notifications";
 "group_notice_join_requested" = "Join request received";
 "group_notice_join_approved" = "Join request approved";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Archive this group? Its content will be read-only.";
 
-"group_copy_dissolve_action" = "Dissolve Group";
+"group_copy_dissolve_action" = "Delete Group";
 
-"group_copy_dissolve_message" = "The group will be read-only for 7 days, during which you can cancel dissolution. After that, the group and all its data will be permanently deleted.";
+"group_copy_dissolve_message" = "All members will immediately lose access to this group. Each member will keep their personal match history. This cannot be undone.";
 
 "group_copy_approve_action" = "Approve";
 

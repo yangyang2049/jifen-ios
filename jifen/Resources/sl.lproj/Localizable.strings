@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Zaključek tekme";
 "group_default_rules" = "Šport privzeto";
 "group_discard_upload" = "Zavrzi nalaganje";
-"group_dissolve" = "Razpusti skupino";
-"group_dissolve_hint" = "Skupina bo 7 dni samo za branje. V tem času lahko razpustitev prekličete. Po 7 dneh bodo skupina in vsi njeni podatki trajno izbrisani.";
-"group_dissolving" = "Razpuščanje";
+"group_dissolve" = "Izbriši skupino";
+"group_dissolve_hint" = "Vsi člani bodo takoj izgubili dostop do te skupine. Vsak član bo ohranil svojo zgodovino tekem. Tega dejanja ni mogoče razveljaviti.";
+"group_dissolving" = "Čaka na izbris";
 "group_edit_activity" = "Uredi";
 "group_edit_lineup" = "Razporedi tekme";
 "group_existing_result" = "Prikaži rezultat v oblaku";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Najnovejša različica";
 
-"group_banner_dissolving" = "Skupina bo razpuščena %@\n7 dni za premislek; do takrat samo branje";
+"group_banner_dissolving" = "Ta skupina je samo za branje in bo izbrisana %@.";
 "group_notice_end" = "Ni več obvestil";
 "group_notice_join_requested" = "Prejeta je bila prošnja za pridružitev";
 "group_notice_join_approved" = "Prošnja za pridružitev je bila odobrena";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Arhiviram to skupino? Njena vsebina bo samo za branje.";
 
-"group_copy_dissolve_action" = "Razpusti skupino";
+"group_copy_dissolve_action" = "Izbriši skupino";
 
-"group_copy_dissolve_message" = "Skupina bo 7 dni samo za branje. V tem času lahko razpustitev prekličete. Po 7 dneh bodo skupina in vsi njeni podatki trajno izbrisani.";
+"group_copy_dissolve_message" = "Vsi člani bodo takoj izgubili dostop do te skupine. Vsak član bo ohranil svojo zgodovino tekem. Tega dejanja ni mogoče razveljaviti.";
 
 "group_copy_approve_action" = "Odobri";
 

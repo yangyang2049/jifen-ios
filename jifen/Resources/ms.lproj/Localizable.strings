@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Tamat perlawanan";
 "group_default_rules" = "Lalai Sukan";
 "group_discard_upload" = "Buang muat naik";
-"group_dissolve" = "Bubarkan kumpulan";
-"group_dissolve_hint" = "Kumpulan hanya boleh dibaca selama 7 hari dan pembubaran boleh dibatalkan dalam tempoh itu. Selepas 7 hari, kumpulan dan semua datanya dipadam secara kekal.";
-"group_dissolving" = "Sedang dibubarkan";
+"group_dissolve" = "Padam kumpulan";
+"group_dissolve_hint" = "Semua ahli akan kehilangan akses kepada kumpulan ini serta-merta. Sejarah perlawanan peribadi setiap ahli akan dikekalkan. Tindakan ini tidak boleh dibuat asal.";
+"group_dissolving" = "Menunggu pemadaman";
 "group_edit_activity" = "Sunting";
 "group_edit_lineup" = "Susun perlawanan";
 "group_existing_result" = "Lihat keputusan di awan";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Versi terkini";
 
-"group_banner_dissolving" = "Kumpulan akan dibubarkan pada %@\nTempoh bertenang 7 hari; baca sahaja sehingga itu";
+"group_banner_dissolving" = "Kumpulan ini untuk bacaan sahaja dan akan dipadamkan pada %@.";
 "group_notice_end" = "Tiada lagi pemberitahuan";
 "group_notice_join_requested" = "Permintaan sertai kumpulan diterima";
 "group_notice_join_approved" = "Permintaan sertai kumpulan diluluskan";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Arkibkan kumpulan ini? Kandungannya akan menjadi baca sahaja.";
 
-"group_copy_dissolve_action" = "Bubarkan kumpulan";
+"group_copy_dissolve_action" = "Padam kumpulan";
 
-"group_copy_dissolve_message" = "Kumpulan hanya boleh dibaca selama 7 hari dan pembubaran boleh dibatalkan dalam tempoh itu. Selepas 7 hari, kumpulan dan semua datanya dipadam secara kekal.";
+"group_copy_dissolve_message" = "Semua ahli akan kehilangan akses kepada kumpulan ini serta-merta. Sejarah perlawanan peribadi setiap ahli akan dikekalkan. Tindakan ini tidak boleh dibuat asal.";
 
 "group_copy_approve_action" = "Luluskan";
 

@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Ukončenie zápasu";
 "group_default_rules" = "Predvolené nastavenie pre šport";
 "group_discard_upload" = "Zahodiť nahrávanie";
-"group_dissolve" = "Rozpustiť skupinu";
-"group_dissolve_hint" = "Skupina bude 7 dní iba na čítanie. Počas tohto obdobia možno rozpustenie zrušiť. Po 7 dňoch sa skupina a všetky jej údaje natrvalo vymažú.";
-"group_dissolving" = "Rozpúšťanie skupiny";
+"group_dissolve" = "Odstrániť skupinu";
+"group_dissolve_hint" = "Všetci členovia okamžite stratia prístup k tejto skupine. Každému zostane jeho osobná história zápasov. Túto akciu nemožno vrátiť späť.";
+"group_dissolving" = "Čaká na odstránenie";
 "group_edit_activity" = "Upraviť";
 "group_edit_lineup" = "Naplánovať zápasy";
 "group_existing_result" = "Zobraziť výsledok v cloude";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Najnovšia verzia";
 
-"group_banner_dissolving" = "Skupina sa rozpustí %@\n7-dňová lehota na rozmyslenie; dovtedy len na čítanie";
+"group_banner_dissolving" = "Táto skupina je len na čítanie a bude odstránená %@.";
 "group_notice_end" = "Žiadne ďalšie oznámenia";
 "group_notice_join_requested" = "Bola prijatá žiadosť o pripojenie";
 "group_notice_join_approved" = "Žiadosť o pripojenie bola schválená";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Archivovať túto skupinu? Jej obsah bude iba na čítanie.";
 
-"group_copy_dissolve_action" = "Rozpustiť skupinu";
+"group_copy_dissolve_action" = "Odstrániť skupinu";
 
-"group_copy_dissolve_message" = "Skupina bude 7 dní iba na čítanie. Počas tohto obdobia možno rozpustenie zrušiť. Po 7 dňoch sa skupina a všetky jej údaje natrvalo vymažú.";
+"group_copy_dissolve_message" = "Všetci členovia okamžite stratia prístup k tejto skupine. Každému zostane jeho osobná história zápasov. Túto akciu nemožno vrátiť späť.";
 
 "group_copy_approve_action" = "Schváliť";
 

@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "نهاية المباراة";
 "group_default_rules" = "الإعداد الافتراضي للرياضة";
 "group_discard_upload" = "تجاهل الرفع";
-"group_dissolve" = "حل المجموعة";
-"group_dissolve_hint" = "تبقى المجموعة للقراءة فقط مدة 7 أيام، ويمكن إلغاء حلها خلالها. بعد 7 أيام، تُحذف المجموعة وجميع بياناتها نهائيًا.";
-"group_dissolving" = "جارٍ حل المجموعة";
+"group_dissolve" = "حذف المجموعة";
+"group_dissolve_hint" = "سيفقد جميع الأعضاء إمكانية الوصول إلى هذه المجموعة فورًا. سيحتفظ كل عضو بسجل مبارياته الشخصي. لا يمكن التراجع عن هذا الإجراء.";
+"group_dissolving" = "بانتظار الحذف";
 "group_edit_activity" = "تحرير";
 "group_edit_lineup" = "ترتيب المباريات";
 "group_existing_result" = "عرض النتيجة في السحابة";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "أحدث إصدار";
 
-"group_banner_dissolving" = "سيتم حل المجموعة في %@\nمهلة تراجع مدتها 7 أيام؛ للقراءة فقط حتى ذلك الحين";
+"group_banner_dissolving" = "هذه المجموعة للقراءة فقط وستُحذف في %@.";
 "group_notice_end" = "لا توجد إشعارات أخرى";
 "group_notice_join_requested" = "تم استلام طلب انضمام";
 "group_notice_join_approved" = "تمت الموافقة على طلب الانضمام";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "هل تريد أرشفة هذه المجموعة؟ سيصبح محتواها للقراءة فقط.";
 
-"group_copy_dissolve_action" = "حل المجموعة";
+"group_copy_dissolve_action" = "حذف المجموعة";
 
-"group_copy_dissolve_message" = "تبقى المجموعة للقراءة فقط مدة 7 أيام، ويمكن إلغاء حلها خلالها. بعد 7 أيام، تُحذف المجموعة وجميع بياناتها نهائيًا.";
+"group_copy_dissolve_message" = "سيفقد جميع الأعضاء إمكانية الوصول إلى هذه المجموعة فورًا. سيحتفظ كل عضو بسجل مبارياته الشخصي. لا يمكن التراجع عن هذا الإجراء.";
 
 "group_copy_approve_action" = "موافقة";
 

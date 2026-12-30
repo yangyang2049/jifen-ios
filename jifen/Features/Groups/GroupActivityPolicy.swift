@@ -69,7 +69,7 @@ nonisolated enum GroupWriteCapability {
         if parts.isEmpty { return method == .post ? "create_group" : nil }
         if parts.first == "by-number" { return method == .post && parts.last == "join" ? "join_group" : nil }
         guard parts.first != "join-requests" else { return nil }
-        if parts.count == 1 { return method == .patch ? "manage_group" : nil }
+        if parts.count == 1 { return method == .delete || method == .patch ? "manage_group" : nil }
         switch parts[1] {
         case "direct-lineups": return method == .post ? "create_activity" : nil
         case "activities":
@@ -85,7 +85,7 @@ nonisolated enum GroupWriteCapability {
             if parts.last == "confirm" { return "confirm_result" }
             return parts.last == "void" ? "void_result" : nil
         case "members": return [.post, .patch].contains(method) ? "manage_members" : nil
-        case "archive", "restore", "dissolve", "ownership-transfer": return method == .post ? "manage_group" : nil
+        case "ownership-transfer": return method == .post ? "manage_group" : nil
         case "join-requests": return method == .post ? "manage_members" : nil
         default: return nil
         }

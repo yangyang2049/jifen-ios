@@ -144,13 +144,13 @@ nonisolated struct GroupOverviewActions: Sendable {
 /// 做成纯值语义是为了让「身份 × 状态」的组合能脱离 SwiftUI 被单测逐条覆盖，视图只负责渲染。
 nonisolated struct GroupManagementMenu: Sendable, Equatable {
     enum Entry: String, Sendable {
-        case editProfile, transfer, archive, restore, cancelDissolve, dissolve, leave, report, divider
+        case editProfile, transfer, dissolve, leave, report, divider
         /// Confirmation-only group operations use a system alert; editors and pickers keep their own presentation.
         var confirmationHintKey: String? {
             switch self {
-            case .archive: "archive_hint"
-            case .restore: "restore_hint"
-            case .cancelDissolve: "cancel_dissolve_hint"
+
+
+
             case .dissolve: "dissolve_hint"
             case .leave: "leave_hint"
             default: nil
@@ -163,9 +163,9 @@ nonisolated struct GroupManagementMenu: Sendable, Equatable {
             switch self {
             case .editProfile: "edit_profile"
             case .transfer: "transfer"
-            case .archive: "archive"
-            case .restore: "restore"
-            case .cancelDissolve: "cancel_dissolve"
+
+
+
             case .dissolve: "dissolve"
             case .leave: "leave"
             case .report: "report"
@@ -180,24 +180,16 @@ nonisolated struct GroupManagementMenu: Sendable, Equatable {
 
     private var isOwner: Bool { role == "owner" }
     private var isAdmin: Bool { ["owner", "admin"].contains(role ?? "") }
-    /// 安卓 `GroupStatuses.isReadOnly`：非 active 一律只读（归档与解散冷静期都算）。
+    /// 安卓 `GroupStatuses.isReadOnly`：非 active 一律只读，包含旧组。
     private var readOnly: Bool { status != "active" }
-    private var dissolving: Bool { status == "dissolving" }
-
-    /// 安卓 `canTransferOwnership`：冷静期与已解散的服务端直接 409，菜单里就不该给入口。
-    var canTransfer: Bool { isOwner && ["active", "archived"].contains(status) }
-    /// 冷静期与归档态都不该再出现「解散」（安卓 `!dissolving && !archived`）。
-    var canDissolve: Bool { isOwner && !dissolving && !readOnly }
+    var canTransfer: Bool { isOwner && !readOnly }
+    var canDissolve: Bool { isOwner && !readOnly }
 
     var entries: [Entry] {
         var result: [Entry] = []
         // 编辑资料仅管理员及以上；只读态没有可编辑的字段。
         if isAdmin && !readOnly { result.append(.editProfile) }
         if canTransfer { result.append(.transfer) }
-        // 归档 / 恢复是同一枚开关：冷静期内两条都不给，只留撤销解散。
-        if isOwner && !dissolving { result.append(readOnly ? .restore : .archive) }
-        if isOwner && dissolving { result.append(.cancelDissolve) }
-        // 安卓在自管理条目与危险操作之间画一条分隔线（`(isAdmin && !archived) || isOwner`）。
         if !result.isEmpty { result.append(.divider) }
         if canDissolve { result.append(.dissolve) }
         // 组长没有「退出小组」：服务端要求先转让，点了必得 OWNER_TRANSFER_REQUIRED。

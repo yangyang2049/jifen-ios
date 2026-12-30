@@ -673,7 +673,24 @@ struct RecordsTab: View {
     private func recordRow(item: RecordsTabRecordItem, isEditMode: Bool) -> some View {
         if case .cloud(let record) = item, record.origin.sourceSystem == "group",
            let result = try? JSONDecoder().decode(GroupResult.self, from: JSONEncoder().encode(record.nativePayload)) {
-            NavigationLink { GroupResultDetailView(initial: result) } label: { cloudRowContent(record) }.buttonStyle(.plain)
+            NavigationLink {
+                if let name = record.summary["deletedGroup"]?.string {
+                    List {
+                        Text(Date(timeIntervalSince1970: Double(result.playedAt) / 1000).formatted())
+                        if let billiards = result.billiards {
+                            Text(billiards.shareText)
+                        } else {
+                            Text(result.participants.sorted { $0.side < $1.side }.compactMap(\.displayName).joined(separator: " / "))
+                            Text("\(result.setScore.a) : \(result.setScore.b)").font(.title2.bold())
+                            ForEach(Array((result.sets ?? []).enumerated()), id: \.offset) { _, score in
+                                Text("\(score.a) : \(score.b)")
+                            }
+                        }
+                    }.navigationTitle(name).groupAccountBoundary()
+                } else {
+                    GroupResultDetailView(initial: result)
+                }
+            } label: { cloudRowContent(record) }.buttonStyle(.plain)
         } else if isEditMode {
             let selectionID = item.selectionID
             Button {

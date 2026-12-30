@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "Încheierea meciului";
 "group_default_rules" = "Regulile sportului";
 "group_discard_upload" = "Renunță la încărcare";
-"group_dissolve" = "Dizolvă grupul";
-"group_dissolve_hint" = "Grupul va putea fi doar citit timp de 7 zile, perioadă în care dizolvarea poate fi anulată. După 7 zile, grupul și toate datele sale vor fi șterse definitiv.";
-"group_dissolving" = "Dizolvare în curs";
+"group_dissolve" = "Șterge grupul";
+"group_dissolve_hint" = "Toți membrii vor pierde imediat accesul la acest grup. Fiecare își va păstra istoricul personal al meciurilor. Acțiunea este ireversibilă.";
+"group_dissolving" = "Ștergere în așteptare";
 "group_edit_activity" = "Editează";
 "group_edit_lineup" = "Programează meciuri";
 "group_existing_result" = "Vezi rezultatul în cloud";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "Cea mai recentă versiune";
 
-"group_banner_dissolving" = "Grupul va fi dizolvat pe %@\nPerioadă de răzgândire de 7 zile; până atunci doar citire";
+"group_banner_dissolving" = "Acest grup este disponibil doar pentru citire și va fi șters pe %@.";
 "group_notice_end" = "Nu mai sunt notificări";
 "group_notice_join_requested" = "Cerere de alăturare primită";
 "group_notice_join_approved" = "Cerere de alăturare aprobată";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "Arhivezi acest grup? Conținutul său va putea fi doar citit.";
 
-"group_copy_dissolve_action" = "Dizolvă grupul";
+"group_copy_dissolve_action" = "Șterge grupul";
 
-"group_copy_dissolve_message" = "Grupul va putea fi doar citit timp de 7 zile, perioadă în care dizolvarea poate fi anulată. După 7 zile, grupul și toate datele sale vor fi șterse definitiv.";
+"group_copy_dissolve_message" = "Toți membrii vor pierde imediat accesul la acest grup. Fiecare își va păstra istoricul personal al meciurilor. Acțiunea este ireversibilă.";
 
 "group_copy_approve_action" = "Aprobă";
 

@@ -1992,9 +1992,9 @@
 "group_completion_mode" = "मैच समाप्ति";
 "group_default_rules" = "स्पोर्ट डिफ़ॉल्ट";
 "group_discard_upload" = "अपलोड छोड़ें";
-"group_dissolve" = "समूह भंग करें";
-"group_dissolve_hint" = "समूह 7 दिन केवल देखा जा सकेगा और इस दौरान भंग करना रद्द किया जा सकता है। 7 दिन बाद समूह और उसका सारा डेटा स्थायी रूप से मिट जाएगा।";
-"group_dissolving" = "समूह भंग हो रहा है";
+"group_dissolve" = "समूह मिटाएँ";
+"group_dissolve_hint" = "सभी सदस्यों की इस समूह तक पहुँच तुरंत समाप्त हो जाएगी। हर सदस्य के अपने मैचों का इतिहास सुरक्षित रहेगा। यह कार्रवाई वापस नहीं ली जा सकती।";
+"group_dissolving" = "मिटाया जाना बाकी है";
 "group_edit_activity" = "संपादित करें";
 "group_edit_lineup" = "मैच तय करें";
 "group_existing_result" = "क्लाउड परिणाम देखें";
@@ -2047,7 +2047,7 @@
 
 "group_server_version" = "नवीनतम संस्करण";
 
-"group_banner_dissolving" = "समूह %@ को भंग होगा\n7 दिन की विचार अवधि; तब तक केवल पढ़ सकते हैं";
+"group_banner_dissolving" = "यह समूह केवल पढ़ने के लिए है और %@ को मिटा दिया जाएगा।";
 "group_notice_end" = "अधिक सूचनाएँ नहीं";
 "group_notice_join_requested" = "शामिल होने का अनुरोध प्राप्त हुआ";
 "group_notice_join_approved" = "शामिल होने का अनुरोध स्वीकृत";
@@ -2268,9 +2268,9 @@
 
 "group_copy_archive_message" = "इस समूह को संग्रहित करें? इसकी सामग्री केवल पढ़ी जा सकेगी।";
 
-"group_copy_dissolve_action" = "समूह भंग करें";
+"group_copy_dissolve_action" = "समूह मिटाएँ";
 
-"group_copy_dissolve_message" = "समूह 7 दिन केवल देखा जा सकेगा और इस दौरान भंग करना रद्द किया जा सकता है। 7 दिन बाद समूह और उसका सारा डेटा स्थायी रूप से मिट जाएगा।";
+"group_copy_dissolve_message" = "सभी सदस्यों की इस समूह तक पहुँच तुरंत समाप्त हो जाएगी। हर सदस्य के अपने मैचों का इतिहास सुरक्षित रहेगा। यह कार्रवाई वापस नहीं ली जा सकती।";
 
 "group_copy_approve_action" = "मंज़ूर करें";
 
