@@ -1392,6 +1392,163 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         XCTAssertEqual(PlaySessionTimeline.effectiveDuration(for: invalid) ?? 0, 3_600, accuracy: 0.001)
     }
 
+    func testPlaySessionTrackerNewMatchBackgroundTenMinuteBoundaryAndPreservesPreBackgroundActiveTime() {
+        PlaySessionTracker.shared.resetAll()
+        defer { PlaySessionTracker.shared.resetAll() }
+        let minute: Int64 = 60_000
+        let start: Int64 = 1_766_000_000_000
+        let started = DetailedScoreAction(type: .matchStarted, epochMilliseconds: start, scores: [0, 0])
+        func move(_ ts: Int64, score: Int) -> DetailedScoreAction {
+            DetailedScoreAction(type: .scoreChanged, epochMilliseconds: ts, scores: [score, 0], operationCode: "point")
+        }
+        func draft(_ id: String, endMs: Int64, actions: [DetailedScoreAction]) -> ScoreboardRecord {
+            ScoreboardRecord(
+                id: id,
+                gameType: .simpleScore,
+                startTime: Date(timeIntervalSince1970: Double(start) / 1_000),
+                endTime: Date(timeIntervalSince1970: Double(endMs) / 1_000),
+                duration: TimeInterval(endMs - start) / 1_000,
+                team1Name: "A",
+                team2Name: "B",
+                team1FinalScore: actions.count,
+                team2FinalScore: 0,
+                detailedActions: actions,
+                totalScoreChanges: actions.count,
+                status: .draft
+            )
+        }
+
+        // Case 1: Brand-new match, background exactly 10 minutes (boundary) -> counted as active.
+        PlaySessionTracker.shared.beginBoardSession(resumedRecordID: nil, atMs: start)
+        let firstScoreAt = start + 3 * minute
+        let firstSave = PlaySessionRecordPreparer.prepare(
+            draft("new-boundary", endMs: firstScoreAt, actions: [started, move(firstScoreAt, score: 1)]),
+            previous: nil,
+            now: Date(timeIntervalSince1970: Double(firstScoreAt) / 1_000)
+        )
+        XCTAssertEqual(firstSave.duration ?? 0, 3 * 60, accuracy: 0.001)
+
+        PlaySessionTracker.shared.pauseBoardClock(atMs: start + 5 * minute)
+        PlaySessionTracker.shared.resumeBoardClock(atMs: start + 15 * minute) // exact 10:00
+        let secondScoreAt = start + 18 * minute
+        let secondSave = PlaySessionRecordPreparer.prepare(
+            draft("new-boundary", endMs: secondScoreAt, actions: [started, move(firstScoreAt, score: 1), move(secondScoreAt, score: 2)]),
+            previous: firstSave,
+            now: Date(timeIntervalSince1970: Double(secondScoreAt) / 1_000)
+        )
+        XCTAssertEqual(secondSave.duration ?? 0, 18 * 60, accuracy: 0.001)
+        PlaySessionTracker.shared.endBoardSession()
+
+        // Case 2: Brand-new match, background 10m01s (> 10m) -> deduct entire 10m01s span
+        // while preserving the 4 minutes of active play between score 1 (3m) and background (7m).
+        PlaySessionTracker.shared.resetAll()
+        PlaySessionTracker.shared.beginBoardSession(resumedRecordID: nil, atMs: start)
+        let s1At = start + 3 * minute
+        let p1 = PlaySessionRecordPreparer.prepare(
+            draft("new-over", endMs: s1At, actions: [started, move(s1At, score: 1)]),
+            previous: nil,
+            now: Date(timeIntervalSince1970: Double(s1At) / 1_000)
+        )
+        XCTAssertEqual(p1.duration ?? 0, 3 * 60, accuracy: 0.001)
+
+        let bgStart = start + 7 * minute
+        let bgEnd = bgStart + 10 * minute + 1_000 // 10m01s
+        PlaySessionTracker.shared.pauseBoardClock(atMs: bgStart)
+        PlaySessionTracker.shared.resumeBoardClock(atMs: bgEnd)
+
+        let s2At = bgEnd + 3 * minute
+        let p2 = PlaySessionRecordPreparer.prepare(
+            draft("new-over", endMs: s2At, actions: [started, move(s1At, score: 1), move(s2At, score: 2)]),
+            previous: p1,
+            now: Date(timeIntervalSince1970: Double(s2At) / 1_000)
+        )
+        // Active = 3m (0..3m) + 4m (3m..7m) + 3m (bgEnd..s2At) = 10m (600s).
+        XCTAssertEqual(p2.duration ?? 0, 10 * 60, accuracy: 0.001)
+    }
+
+    func testPlaySessionTrackerMultipleBackgroundsNoGrowthWithoutProgressAndExplicitExitResume() {
+        PlaySessionTracker.shared.resetAll()
+        defer { PlaySessionTracker.shared.resetAll() }
+        let minute: Int64 = 60_000
+        let start: Int64 = 1_766_000_000_000
+        let started = DetailedScoreAction(type: .matchStarted, epochMilliseconds: start, scores: [0, 0])
+        func move(_ ts: Int64, score: Int) -> DetailedScoreAction {
+            DetailedScoreAction(type: .scoreChanged, epochMilliseconds: ts, scores: [score, 0], operationCode: "point")
+        }
+        func draft(_ id: String, endMs: Int64, actions: [DetailedScoreAction]) -> ScoreboardRecord {
+            ScoreboardRecord(
+                id: id,
+                gameType: .simpleScore,
+                startTime: Date(timeIntervalSince1970: Double(start) / 1_000),
+                endTime: Date(timeIntervalSince1970: Double(endMs) / 1_000),
+                duration: TimeInterval(endMs - start) / 1_000,
+                team1Name: "A",
+                team2Name: "B",
+                team1FinalScore: actions.count,
+                team2FinalScore: 0,
+                detailedActions: actions,
+                totalScoreChanges: actions.count,
+                status: .draft
+            )
+        }
+
+        PlaySessionTracker.shared.beginBoardSession(resumedRecordID: nil, atMs: start)
+        PlaySessionTracker.shared.bindActiveBoard(recordID: "multi-bg", isResume: false, atMs: start)
+        let s1At = start + 2 * minute
+        let p1 = PlaySessionRecordPreparer.prepare(
+            draft("multi-bg", endMs: s1At, actions: [started, move(s1At, score: 1)]),
+            previous: nil,
+            now: Date(timeIntervalSince1970: Double(s1At) / 1_000)
+        )
+
+        // Consecutive backgrounds: 12m (>10m, deducted), 5m (<=10m, kept), 15m (>10m, deducted).
+        PlaySessionTracker.shared.pauseBoardClock(atMs: start + 4 * minute)
+        PlaySessionTracker.shared.resumeBoardClock(atMs: start + 16 * minute)
+        PlaySessionTracker.shared.pauseBoardClock(atMs: start + 18 * minute)
+        PlaySessionTracker.shared.resumeBoardClock(atMs: start + 23 * minute)
+        PlaySessionTracker.shared.pauseBoardClock(atMs: start + 24 * minute)
+        PlaySessionTracker.shared.resumeBoardClock(atMs: start + 39 * minute)
+
+        // No new progress after returning -> duration does not grow.
+        let noProgress = PlaySessionRecordPreparer.prepare(
+            draft("multi-bg", endMs: start + 40 * minute, actions: [started, move(s1At, score: 1)]),
+            previous: p1,
+            now: Date(timeIntervalSince1970: Double(start + 40 * minute) / 1_000)
+        )
+        XCTAssertEqual(noProgress.duration ?? 0, 2 * 60, accuracy: 0.001)
+
+        // New score at 40m -> wall 40m minus (12m + 15m) = 13m active.
+        let s2At = start + 40 * minute
+        let p2 = PlaySessionRecordPreparer.prepare(
+            draft("multi-bg", endMs: s2At, actions: [started, move(s1At, score: 1), move(s2At, score: 2)]),
+            previous: noProgress,
+            now: Date(timeIntervalSince1970: Double(s2At) / 1_000)
+        )
+        XCTAssertEqual(p2.duration ?? 0, 13 * 60, accuracy: 0.001)
+
+        // Explicit exit & resume after only 2 minutes -> away gap is still excluded & starts segment 2.
+        PlaySessionTracker.shared.endBoardSession()
+        let resumeAt = s2At + 2 * minute
+        PlaySessionTracker.shared.beginBoardSession(resumedRecordID: "multi-bg", atMs: resumeAt)
+        let s3At = resumeAt + 4 * minute
+        let p3 = PlaySessionRecordPreparer.prepare(
+            draft("multi-bg", endMs: s3At, actions: [started, move(s1At, score: 1), move(s2At, score: 2), move(s3At, score: 3)]),
+            previous: p2,
+            now: Date(timeIntervalSince1970: Double(s3At) / 1_000)
+        )
+        let segments = PlaySessionTimeline.validSegments(in: p3)
+        XCTAssertEqual(segments.count, 2)
+        XCTAssertEqual(p3.duration ?? 0, 17 * 60, accuracy: 0.001)
+
+        // Undo removes latest action while preserving valid segment boundaries.
+        let undone = PlaySessionRecordPreparer.prepare(
+            draft("multi-bg", endMs: s3At + minute, actions: [started, move(s1At, score: 1), move(s2At, score: 2)]),
+            previous: p3,
+            now: Date(timeIntervalSince1970: Double(s3At + minute) / 1_000)
+        )
+        XCTAssertFalse(PlaySessionTimeline.validSegments(in: undone).isEmpty)
+    }
+
     private var participants: [SessionParticipant] {
         [
             .init(id: TeamID.team0.rawValue, name: "A", role: "team"),

@@ -512,9 +512,10 @@ struct ScoreboardLaunchView: View {
                 )
             }
             analyticsContext.trackLaunch(isResume: initialResumeSessionId != nil)
-            if let initialResumeSessionId {
-                PlaySessionTracker.shared.bindResumedBoard(recordID: initialResumeSessionId, at: Date())
-            }
+            PlaySessionTracker.shared.beginBoardSession(
+                resumedRecordID: initialResumeSessionId,
+                at: Date()
+            )
             registerMatchClockOutput()
         }
         .onChange(of: scenePhase) { _, phase in
@@ -528,6 +529,7 @@ struct ScoreboardLaunchView: View {
             }
         }
         .onDisappear {
+            PlaySessionTracker.shared.endBoardSession()
             // Central fallback for scoreboards with custom chrome or game-over exits.
             if Theme.usesPadLayout && gameType != .douniu {
                 OrientationLock.shared.endScoreboardOrientation(ownerID: iPadOrientationOwnerID)

@@ -162,26 +162,108 @@ enum PlaySessionTimeline {
     }
 }
 
+/// A background pause strictly longer than `PlaySessionTracker.backgroundExclusionThresholdMs`
+/// that must be excluded from active play duration without wiping active time before it.
+struct PlayBackgroundGap: Equatable, Hashable, Sendable {
+    let startedAt: Int64
+    let endedAt: Int64
+}
+
 /// In-memory resume/background clock shared by every scoreboard save path.
-/// A resume only opens a new segment once real play progress happens.
+/// - Explicit exit & resume always starts a new segment (excluding the away gap).
+/// - Backgrounding on the same scoreboard counts as active when <= 10 minutes,
+///   and deducts the entire background span when strictly > 10 minutes, while
+///   preserving active time accumulated before backgrounding.
 final class PlaySessionTracker: @unchecked Sendable {
     static let shared = PlaySessionTracker()
+    /// Background stays <= 10 minutes count toward active match duration;
+    /// strictly > 10 minutes deducts the entire background span.
+    static let backgroundExclusionThresholdMs: Int64 = 10 * 60 * 1_000
 
     private let lock = NSLock()
     private var resumedAtByID: [String: Int64] = [:]
     private var resumeEventsByID: [String: [Int64]] = [:]
+    private var backgroundGapsByID: [String: [PlayBackgroundGap]] = [:]
+    private var anonymousBackgroundGaps: [PlayBackgroundGap] = []
     private var activeID: String?
+    private var isBoardSessionOpen = false
     private var backgroundAtMs: Int64 = 0
 
     static func nowMilliseconds() -> Int64 {
         Int64(Date().timeIntervalSince1970 * 1_000)
     }
 
-    func bindResumedBoard(recordID: String, atMs: Int64 = PlaySessionTracker.nowMilliseconds()) {
+    /// Starts tracking a mounted scoreboard surface (both fresh and resumed matches).
+    func beginBoardSession(
+        resumedRecordID: String?,
+        atMs: Int64 = PlaySessionTracker.nowMilliseconds()
+    ) {
         lock.lock()
-        activeID = recordID
-        markSessionResumedLocked(recordID, atMs: atMs)
+        isBoardSessionOpen = true
+        backgroundAtMs = 0
+        anonymousBackgroundGaps.removeAll()
+        if let resumedRecordID, !resumedRecordID.isEmpty {
+            activeID = resumedRecordID
+            markSessionResumedLocked(resumedRecordID, atMs: atMs)
+        } else {
+            activeID = nil
+        }
         lock.unlock()
+    }
+
+    func beginBoardSession(resumedRecordID: String?, at date: Date) {
+        beginBoardSession(
+            resumedRecordID: resumedRecordID,
+            atMs: Int64((date.timeIntervalSince1970 * 1_000).rounded())
+        )
+    }
+
+    func endBoardSession() {
+        lock.lock()
+        isBoardSessionOpen = false
+        activeID = nil
+        backgroundAtMs = 0
+        anonymousBackgroundGaps.removeAll()
+        lock.unlock()
+    }
+
+    /// Binds a concrete scoreboard record ID (for both new matches and resumed matches).
+    func bindActiveBoard(
+        recordID: String,
+        isResume: Bool,
+        atMs: Int64 = PlaySessionTracker.nowMilliseconds()
+    ) {
+        guard !recordID.isEmpty else { return }
+        lock.lock()
+        let previousActive = activeID
+        activeID = recordID
+        isBoardSessionOpen = true
+        if !anonymousBackgroundGaps.isEmpty {
+            for gap in anonymousBackgroundGaps {
+                recordBackgroundGapLocked(recordID, gap: gap)
+            }
+            anonymousBackgroundGaps.removeAll()
+        }
+        if previousActive != recordID {
+            backgroundAtMs = 0
+        }
+        if isResume {
+            markSessionResumedLocked(recordID, atMs: atMs)
+        }
+        lock.unlock()
+    }
+
+    func unbindBoard(recordID: String) {
+        lock.lock()
+        if let activeID, Set(lookupKeys(for: activeID) + [activeID]).contains(recordID) {
+            self.activeID = nil
+            backgroundAtMs = 0
+        }
+        lock.unlock()
+    }
+
+    func bindResumedBoard(recordID: String, atMs: Int64 = PlaySessionTracker.nowMilliseconds()) {
+        bindActiveBoard(recordID: recordID, isResume: true, atMs: atMs)
     }
 
     func bindResumedBoard(recordID: String, at date: Date) {
@@ -199,7 +281,7 @@ final class PlaySessionTracker: @unchecked Sendable {
 
     func pauseBoardClock(atMs: Int64 = PlaySessionTracker.nowMilliseconds()) {
         lock.lock()
-        if activeID != nil, backgroundAtMs == 0 {
+        if (activeID != nil || isBoardSessionOpen), backgroundAtMs == 0 {
             backgroundAtMs = atMs
         }
         lock.unlock()
@@ -207,8 +289,17 @@ final class PlaySessionTracker: @unchecked Sendable {
 
     func resumeBoardClock(atMs: Int64 = PlaySessionTracker.nowMilliseconds()) {
         lock.lock()
-        if let activeID, backgroundAtMs > 0 {
-            markSessionResumedLocked(activeID, atMs: max(atMs, backgroundAtMs))
+        if backgroundAtMs > 0 {
+            let endedAt = max(atMs, backgroundAtMs)
+            let awayMs = endedAt - backgroundAtMs
+            if awayMs > Self.backgroundExclusionThresholdMs {
+                let gap = PlayBackgroundGap(startedAt: backgroundAtMs, endedAt: endedAt)
+                if let activeID {
+                    recordBackgroundGapLocked(activeID, gap: gap)
+                } else if isBoardSessionOpen {
+                    anonymousBackgroundGaps = Self.mergedGaps(anonymousBackgroundGaps + [gap])
+                }
+            }
         }
         backgroundAtMs = 0
         lock.unlock()
@@ -233,12 +324,26 @@ final class PlaySessionTracker: @unchecked Sendable {
         return Array(Set(events)).sorted()
     }
 
+    func backgroundGaps(forRecordID recordID: String) -> [PlayBackgroundGap] {
+        lock.lock()
+        defer { lock.unlock() }
+        var collected: [PlayBackgroundGap] = []
+        for key in lookupKeys(for: recordID) {
+            collected.append(contentsOf: backgroundGapsByID[key] ?? [])
+        }
+        if activeID == nil && isBoardSessionOpen && !anonymousBackgroundGaps.isEmpty {
+            collected.append(contentsOf: anonymousBackgroundGaps)
+        }
+        return Self.mergedGaps(collected)
+    }
+
     func forget(recordID: String) {
         lock.lock()
         let keys = lookupKeys(for: recordID) + [recordID]
         for key in Set(keys) {
             resumedAtByID.removeValue(forKey: key)
             resumeEventsByID.removeValue(forKey: key)
+            backgroundGapsByID.removeValue(forKey: key)
         }
         if let activeID, Set(lookupKeys(for: activeID) + [activeID]).contains(recordID) {
             self.activeID = nil
@@ -250,7 +355,10 @@ final class PlaySessionTracker: @unchecked Sendable {
         lock.lock()
         resumedAtByID.removeAll()
         resumeEventsByID.removeAll()
+        backgroundGapsByID.removeAll()
+        anonymousBackgroundGaps.removeAll()
         activeID = nil
+        isBoardSessionOpen = false
         backgroundAtMs = 0
         lock.unlock()
     }
@@ -266,6 +374,35 @@ final class PlaySessionTracker: @unchecked Sendable {
             }
             resumeEventsByID[id] = events
         }
+    }
+
+    private func recordBackgroundGapLocked(_ recordID: String, gap: PlayBackgroundGap) {
+        let ids = Set([recordID] + lookupKeys(for: recordID))
+        for id in ids where !id.isEmpty {
+            let existing = backgroundGapsByID[id] ?? []
+            backgroundGapsByID[id] = Self.mergedGaps(existing + [gap])
+        }
+    }
+
+    fileprivate static func mergedGaps(_ gaps: [PlayBackgroundGap]) -> [PlayBackgroundGap] {
+        let sorted = gaps
+            .filter { $0.endedAt > $0.startedAt }
+            .sorted {
+                if $0.startedAt != $1.startedAt { return $0.startedAt < $1.startedAt }
+                return $0.endedAt < $1.endedAt
+            }
+        var merged: [PlayBackgroundGap] = []
+        for gap in sorted {
+            if let last = merged.last, gap.startedAt <= last.endedAt {
+                merged[merged.count - 1] = PlayBackgroundGap(
+                    startedAt: last.startedAt,
+                    endedAt: max(last.endedAt, gap.endedAt)
+                )
+            } else {
+                merged.append(gap)
+            }
+        }
+        return merged
     }
 
     private func lookupKeys(for recordID: String) -> [String] {
@@ -347,13 +484,17 @@ enum PlaySessionRecordPreparer {
         let actions = snapshots(for: input)
         let prior = lastProgressIndex(in: before)
         let last = lastProgressIndex(in: actions)
+        let backgroundGaps = combinedBackgroundGaps(inputID: input.id, previousID: previous?.id)
 
         if previous == nil {
-            return prepareFromTimeline(input, actions: actions, startMs: startMs, endMs: endMs(
-                record: input,
+            return prepareFromTimeline(
+                input,
+                actions: actions,
                 startMs: startMs,
-                nowMs: nowMs
-            ), nowMs: nowMs)
+                endMs: endMs(record: input, startMs: startMs, nowMs: nowMs),
+                nowMs: nowMs,
+                backgroundGaps: backgroundGaps
+            )
         }
 
         let changed: Bool = {
@@ -398,18 +539,22 @@ enum PlaySessionRecordPreparer {
             if current == nil || (resume != nil && resume! > priorEnd) {
                 let since = min(boundedEnd, max(resume ?? startMs, priorEnd))
                 let from = current?.to ?? firstProgressIndex(in: actions)
-                if to > from || boundedEnd > since {
+                let excluded = excludedMilliseconds(from: since, to: boundedEnd, gaps: backgroundGaps)
+                let active = max(0, (boundedEnd - since) - excluded)
+                if to > from || active > 0 {
                     intervals.append(PlaySegment(
                         startedAt: since,
                         endedAt: boundedEnd,
-                        activeMs: boundedEnd - since,
+                        activeMs: active,
                         from: from,
                         to: to
                     ))
                 }
             } else if let current {
                 var extended = current
-                extended.activeMs += boundedEnd - extended.endedAt
+                let wallDelta = max(0, boundedEnd - extended.endedAt)
+                let excluded = excludedMilliseconds(from: extended.endedAt, to: boundedEnd, gaps: backgroundGaps)
+                extended.activeMs += max(0, wallDelta - excluded)
                 extended.endedAt = boundedEnd
                 extended.to = to
                 intervals[intervals.count - 1] = extended
@@ -437,13 +582,15 @@ enum PlaySessionRecordPreparer {
     }
 
     /// First save (or session-store finish without a persisted draft): derive
-    /// segments from the action timeline, splitting at every actual resume.
+    /// segments from the action timeline, splitting at every actual resume and
+    /// excluding any >10m background spans inside each sitting.
     private static func prepareFromTimeline(
         _ input: ScoreboardRecord,
         actions: [ActionSnapshot],
         startMs: Int64,
         endMs: Int64,
-        nowMs: Int64
+        nowMs: Int64,
+        backgroundGaps: [PlayBackgroundGap]
     ) -> ScoreboardRecord {
         let progress = actions.filter { $0.isProgress }
         guard !progress.isEmpty else { return input }
@@ -468,7 +615,8 @@ enum PlaySessionRecordPreparer {
             } else {
                 sittingEnd = max(sittingStart, last.timestampMs ?? sittingStart)
             }
-            let active = max(0, sittingEnd - sittingStart)
+            let excluded = excludedMilliseconds(from: sittingStart, to: sittingEnd, gaps: backgroundGaps)
+            let active = max(0, (sittingEnd - sittingStart) - excluded)
             intervals.append(PlaySegment(
                 startedAt: sittingStart,
                 endedAt: sittingEnd,
@@ -488,6 +636,34 @@ enum PlaySessionRecordPreparer {
         extra[Keys.playSegments] = PlaySessionTimeline.encoded(intervals)
         output.extraData = extra
         return output
+    }
+
+    private static func combinedBackgroundGaps(
+        inputID: String,
+        previousID: String?
+    ) -> [PlayBackgroundGap] {
+        var gaps = PlaySessionTracker.shared.backgroundGaps(forRecordID: inputID)
+        if let previousID, previousID != inputID {
+            gaps.append(contentsOf: PlaySessionTracker.shared.backgroundGaps(forRecordID: previousID))
+        }
+        return PlaySessionTracker.mergedGaps(gaps)
+    }
+
+    private static func excludedMilliseconds(
+        from startMs: Int64,
+        to endMs: Int64,
+        gaps: [PlayBackgroundGap]
+    ) -> Int64 {
+        guard endMs > startMs, !gaps.isEmpty else { return 0 }
+        var total: Int64 = 0
+        for gap in gaps {
+            let overlapStart = max(startMs, gap.startedAt)
+            let overlapEnd = min(endMs, gap.endedAt)
+            if overlapEnd > overlapStart {
+                total += overlapEnd - overlapStart
+            }
+        }
+        return min(total, endMs - startMs)
     }
 
     private static func isExcluded(_ record: ScoreboardRecord) -> Bool {
