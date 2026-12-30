@@ -91,6 +91,15 @@ extension WatchLinkService {
                 peerSupportsFileTransfer: request.peerCapabilities.contains(.fileTransfer)
             )
             try persistActiveIntentContext(handle: request.handle, setup: request.setup, capabilities: request.peerCapabilities)
+            if let previous, previous != request.handle, let previousSetup = activeSetup {
+                do {
+                    try retireActiveIntentContext(previous)
+                } catch {
+                    // Keep the prior game resumable when a replacement cannot be committed.
+                    try persistActiveIntentContext(handle: previous, setup: previousSetup, capabilities: negotiatedPeerCapabilities)
+                    throw error
+                }
+            }
         } catch {
             if let previous {
                 _ = try? intentSync.restoreActiveMatch(handle: previous)
@@ -99,6 +108,9 @@ extension WatchLinkService {
             }
             reportPersistenceError(error)
             return false
+        }
+        if let previous, previous != request.handle, WatchResumeSessionStore.shared.session?.linkHandle == previous {
+            WatchResumeSessionStore.shared.clear()
         }
         installIntentMatch(handle: request.handle, setup: request.setup, capabilities: request.peerCapabilities)
         if pendingConfirmRequest?.messageId == request.messageId { pendingConfirmRequest = nil }

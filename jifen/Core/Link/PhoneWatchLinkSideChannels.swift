@@ -104,8 +104,9 @@ extension PhoneWatchLinkService {
         #endif
         guard !datas.isEmpty else { return }
         var ingestedIds: [String] = []
+        var seenIds = Set<String>()
         for data in datas {
-            if let id = ingestWatchRecordData(data) {
+            if let id = ingestWatchRecordData(data), seenIds.insert(id).inserted {
                 ingestedIds.append(id)
             }
         }
@@ -163,8 +164,9 @@ extension PhoneWatchLinkService {
     }
 
     func requestStatusForActiveSession() {
-        guard activeSession != nil else { return }
-        Task {
+        guard let handle = activeSession?.handle else { return }
+        Task { [weak self] in
+            guard let self, self.activeSession?.handle == handle else { return }
             // 尽力而为的后台状态刷新。超时必须与手表确认/开局窗口（20s）对齐，
             // 否则手表尚在确认时手机会过早判定“状态响应超时”。该刷新失败属于
             // 非致命事件，不应弹出“联动失败”对话框——只有开局流程自身的 setup

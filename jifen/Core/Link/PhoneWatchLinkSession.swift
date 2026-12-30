@@ -62,6 +62,13 @@ extension PhoneWatchLinkService {
         )
     }
 
+    func cancelPendingStatusQuery() {
+        pendingStatusCorrelationId = nil
+        statusTimeoutTask?.cancel()
+        statusTimeoutTask = nil
+        resumeStatusContinuations(throwing: CancellationError())
+    }
+
     /// Query the Watch for the status of the current linked match.
     @discardableResult
     func queryStatus(timeoutSeconds: TimeInterval) async throws -> LinkStatusPayload {
@@ -112,7 +119,9 @@ extension PhoneWatchLinkService {
             }
             Task { [weak self] in
                 do {
-                    try await self?.sendEnvelope(envelope)
+                    guard let self, self.pendingStatusCorrelationId == envelope.messageId,
+                          self.activeSession?.handle == session.handle else { return }
+                    try await self.sendEnvelope(envelope)
                 } catch {
                     // The three-second timeout is intentional even when the
                     // immediate send fails: a delayed reachability change can
@@ -177,10 +186,7 @@ extension PhoneWatchLinkService {
         pendingSetupMessageId = nil
         pendingSetupEpochMilliseconds = nil
         committedSetupRequestID = nil
-        pendingStatusCorrelationId = nil
-        statusTimeoutTask?.cancel()
-        statusTimeoutTask = nil
-        resumeStatusContinuations(throwing: CancellationError())
+        cancelPendingStatusQuery()
         negotiatedPeerCapabilities = []
         rescheduleRetryIfNeeded()
         latestRemoteSnapshot = nil

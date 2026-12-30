@@ -262,6 +262,9 @@ final class PhoneWatchLinkService {
             }
         }
         pushCommonNamesToWatch()
+        if connectivityStatus.isReachable {
+            requestPendingWatchRecordsFromWatch()
+        }
     }
 
     var canStartInteractiveSession: Bool {

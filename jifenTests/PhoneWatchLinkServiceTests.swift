@@ -216,6 +216,45 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
         XCTAssertEqual(restored.latestRemoteSnapshot, confirmed)
     }
 
+    func testRematchCancelsOutstandingStatusAndIgnoresLateResponse() async throws {
+        let transport = FakeWatchLinkTransport()
+        let service = makeService(transport: transport)
+        let first = try await startBadminton(on: service, transport: transport)
+        _ = try service.submitLocalIntent(.rally(.pointWon(.left)), sessionId: first.sessionId)
+        _ = try service.submitLocalIntent(.finish, sessionId: first.sessionId)
+        // Foreground refresh may already have a query in flight. Wait for this specific caller to join it.
+        let priorWaiters = service.statusContinuations.count
+        var entered = false
+        let old = Task { @MainActor in
+            entered = true
+            return try await service.queryStatus(timeoutSeconds: 2)
+        }
+        await waitUntil { entered && service.statusContinuations.count > priorWaiters }
+        XCTAssertGreaterThan(service.statusContinuations.count, priorWaiters)
+        let oldID = try XCTUnwrap(service.pendingStatusCorrelationId)
+        try service.startNextIntentMatch(sessionId: first.sessionId)
+        XCTAssertNil(service.pendingStatusCorrelationId)
+        let next = try XCTUnwrap(service.linkedResumeDescriptor?.handle)
+        let current = Task { try await service.queryStatus(timeoutSeconds: 2) }
+        await waitUntil { service.pendingStatusCorrelationId != nil && service.pendingStatusCorrelationId != oldID }
+        let newID = try XCTUnwrap(service.pendingStatusCorrelationId)
+        service.handleIncoming(try watchFrame(
+            .statusResponse, handle: first, sequence: 1, correlationId: oldID,
+            payload: LinkStatusPayload(revision: 17)
+        ))
+        XCTAssertEqual(service.pendingStatusCorrelationId, newID)
+        service.handleIncoming(try watchFrame(
+            .statusResponse, handle: next, sequence: 2, correlationId: newID,
+            payload: LinkStatusPayload(revision: 0)
+        ))
+        let reply = try await current.value
+        XCTAssertEqual(reply.revision, 0)
+        do {
+            _ = try await old.value
+            XCTFail("The first match must not inherit a status response from its successor")
+        } catch is CancellationError {}
+    }
+
     func testForegroundStatusRefreshCoalescesOverlappingQueries() async throws {
         let transport = FakeWatchLinkTransport()
         let service = makeService(transport: transport)
@@ -1198,6 +1237,105 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
     }
 
 
+    func testColdStartTriggersWatchRecordBackfillWhenAlreadyReachable() {
+        let reachableTransport = FakeWatchLinkTransport()
+        _ = makeService(transport: reachableTransport)
+        XCTAssertEqual(reachableTransport.requestPendingWatchRecordsCount, 1)
+
+        let offlineTransport = FakeWatchLinkTransport()
+        offlineTransport.status = WatchConnectivityStatus(
+            isSupported: true, isActivated: true, isPaired: true,
+            isWatchAppInstalled: true, isReachable: false
+        )
+        let offlineService = makeService(transport: offlineTransport)
+        XCTAssertEqual(offlineTransport.requestPendingWatchRecordsCount, 0)
+
+        offlineService.handleConnectivityStatusChange(WatchConnectivityStatus(
+            isSupported: true, isActivated: true, isPaired: true,
+            isWatchAppInstalled: true, isReachable: true
+        ))
+        XCTAssertEqual(offlineTransport.requestPendingWatchRecordsCount, 1)
+    }
+
+
+    func testReceivePendingWatchRecordsDeduplicatesAckIDsAfterPersistence() throws {
+        let watchID = "watch-dedup-\(UUID().uuidString)"
+        let phoneID = "w_\(watchID)"
+        defer { _ = ScoreboardRecordManager.shared.deleteRecord(phoneID) }
+        let transport = FakeWatchLinkTransport()
+        let service = makeService(transport: transport)
+        let payload = WatchRecordTransferPayload(
+            id: watchID,
+            kind: .sport(.pingpong),
+            source: .watchLocal,
+            startEpochMilliseconds: 1_700_000_000_000,
+            endEpochMilliseconds: 1_700_000_030_000,
+            durationSeconds: 30,
+            team1Name: "A",
+            team2Name: "B",
+            team1FinalScore: 11,
+            team2FinalScore: 8,
+            team1SetScore: 2,
+            team2SetScore: 0,
+            winnerIdentity: .team(.team0),
+            detailedActions: [],
+            totalScoreChanges: 19
+        )
+        let data = try JSONEncoder().encode(payload)
+        service.receivePendingWatchRecords([data, data])
+
+        XCTAssertEqual(service.lastSyncedWatchRecordId, phoneID)
+        XCTAssertEqual(transport.clearedWatchRecordIDBatches, [[watchID]])
+        XCTAssertNotNil(ScoreboardRecordManager.shared.getRecordById(phoneID))
+    }
+
+
+    func testSessionTakeoverIgnoresStaleSetupCallbacks() async throws {
+        let transport = FakeWatchLinkTransport()
+        let service = makeService(transport: transport)
+        let initial = RallyMatchEngine.initial(leftName: "Alice", rightName: "Bob", rules: .badminton())
+
+        let firstSetup = Task {
+            try await service.startInteractiveOnWatch(gameType: .badminton, state: initial)
+        }
+        defer { firstSetup.cancel() }
+        await waitUntil { self.frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).count == 1 }
+        let firstRequest = try XCTUnwrap(frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).first)
+
+        let secondSetup = Task {
+            try await service.startInteractiveOnWatch(gameType: .badminton, state: initial)
+        }
+        defer { secondSetup.cancel() }
+        await waitUntil { self.frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).count == 2 }
+        let secondRequest = try XCTUnwrap(frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).last)
+        XCTAssertNotEqual(firstRequest.sessionId, secondRequest.sessionId)
+
+        do {
+            _ = try await firstSetup.value
+            XCTFail("Expected superseded setup to fail")
+        } catch PhoneWatchLinkService.InteractiveStartError.setupTimedOut {}
+
+        // Stale callbacks referencing the superseded setup must not clobber the active takeover.
+        service.handleIncoming(try watchFrame(
+            .setupAccepted, handle: firstRequest.handle, sequence: 1,
+            correlationId: firstRequest.messageId, payload: EmptyLinkPayload()
+        ))
+        service.handleIncoming(try watchFrame(
+            .sessionLeft, handle: firstRequest.handle, sequence: 2, payload: EmptyLinkPayload()
+        ))
+        XCTAssertEqual(service.activeSessionId, secondRequest.sessionId)
+        XCTAssertEqual(service.pendingSetupMessageId, secondRequest.messageId)
+
+        service.handleIncoming(try watchFrame(
+            .setupAccepted, handle: secondRequest.handle, sequence: 3,
+            correlationId: secondRequest.messageId, payload: EmptyLinkPayload()
+        ))
+        let acceptedSessionId = try await secondSetup.value
+        XCTAssertEqual(acceptedSessionId, secondRequest.sessionId)
+        XCTAssertTrue(service.canEditLinkedMatch)
+    }
+
+
     private func finishedRallySnapshot() -> LinkedScoreboardSnapshot {
         var state = RallyMatchEngine.initial(
             leftName: "Alice",
@@ -1494,7 +1632,11 @@ final class FakeWatchLinkTransport: @unchecked Sendable, WatchLinkTransport {
 
     func transferCommonNameMutations(_ data: Data) throws {}
     func transferCommonNameMutationAcknowledgement(_ data: Data) throws {}
-    func requestPendingWatchRecords() {}
+    private(set) var requestPendingWatchRecordsCount = 0
+
+    func requestPendingWatchRecords() {
+        requestPendingWatchRecordsCount += 1
+    }
     func sendPendingWatchRecords(_ datas: [Data]) {}
     private(set) var clearedWatchRecordIDBatches: [[String]] = []
 

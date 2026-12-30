@@ -930,6 +930,36 @@ final class WatchLinkServiceTests: XCTestCase {
         XCTAssertEqual(restored.activeHandle, handle)
     }
 
+    func testReplacementRetriesFailedRetirementAndRejectsOldSetupAfterRestart() throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = FileLinkDataStore(directoryURL: directory)
+        let context = WatchRetirementTestStore(store: store)
+        let first = makeWatchLinkSetup().envelope
+        let next = makeWatchLinkSetup().envelope
+        let commit = phoneFrame(.setupCommitted, handle: next.handle, revision: 0,
+                                correlationId: next.messageId, payload: EmptyLinkPayload())
+        do {
+            let watch = WatchLinkService(transport: WatchLinkTestTransport(), contextStore: context, outboxStore: store, intentStore: store)
+            try open(first, on: watch)
+            try deliver(next, to: watch)
+            watch.acceptPendingSetup()
+            context.rejectRetirement = true
+            try deliver(commit, to: watch)
+            XCTAssertEqual(watch.activeHandle, first.handle)
+            XCTAssertEqual(watch.stagedSetup?.handle, next.handle)
+        }
+        context.rejectRetirement = false
+        let restored = makeService(directory: directory, transport: WatchLinkTestTransport())
+        XCTAssertEqual(restored.activeHandle, first.handle)
+        try deliver(commit, to: restored)
+        XCTAssertEqual(restored.activeHandle, next.handle)
+        let restarted = makeService(directory: directory, transport: WatchLinkTestTransport())
+        try deliver(first, to: restarted)
+        XCTAssertNil(restarted.pendingConfirmRequest)
+        XCTAssertEqual(restarted.activeHandle, next.handle)
+    }
+
     func testPhoneEndRetriesRetirementAfterDiskFailureAndAcknowledgesOnlyAfterRestartRepair() async throws {
         let directory = makeResumeStoreDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

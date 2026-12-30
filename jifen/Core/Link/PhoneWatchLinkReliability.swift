@@ -56,10 +56,7 @@ extension PhoneWatchLinkService {
         if let existing = activeSession?.sessionId {
             leaveSession(existing)
         }
-        pendingStatusCorrelationId = nil
-        statusTimeoutTask?.cancel()
-        statusTimeoutTask = nil
-        resumeStatusContinuations(throwing: CancellationError())
+        cancelPendingStatusQuery()
         peerSupportsCompressedFinish = false
         negotiatedPeerCapabilities = []
         committedSetupRequestID = nil
@@ -114,9 +111,11 @@ extension PhoneWatchLinkService {
                     let data = LinkEnvelopeEncoding.encodedData(envelope)
                     try self.transport.sendInteractive(data)
                 } catch {
-                    guard self.activeSession?.sessionId == sessionId,
+                    guard self.pendingSetupMessageId == envelope.messageId,
+                          self.activeSession?.sessionId == sessionId,
                           let cont = self.setupContinuation else { return }
                     self.setupContinuation = nil
+                    self.pendingSetupMessageId = nil
                     self.setupTimeoutTask?.cancel()
                     self.setupTimeoutTask = nil
                     self.clearSession()
@@ -217,34 +216,36 @@ extension PhoneWatchLinkService {
                 sentAtEpochMilliseconds: nowMs(),
                 payload: EmptyLinkPayload()
             )
-            Task {
+            Task { [weak self] in
+                guard let self else { return }
                 defer {
-                    pendingSessionEndInFlight.remove(sessionId)
-                    rescheduleRetryIfNeeded()
+                    self.pendingSessionEndInFlight.remove(sessionId)
+                    self.rescheduleRetryIfNeeded()
                 }
+                guard self.pendingSessionEnds.contains(request) else { return }
                 do {
                     let data = try JSONEncoder().encode(envelope)
-                    if activeSession?.handle == request.handle {
+                    if self.activeSession?.handle == request.handle {
                         // Retire the durable resume pointer before dropping the queued end.
-                        try contextStore.removeOrThrow(forKey: contextKey)
-                        clearSession()
+                        try self.contextStore.removeOrThrow(forKey: self.contextKey)
+                        self.clearSession()
                     }
                     if let receiptId = request.receiptId {
                         // Queue once for background delivery. A reachable
                         // Watch can receive retries until its receipt arrives.
-                        if sentSessionEndsAwaitingReceipt.contains(receiptId) {
-                            try transport.sendInteractive(data)
+                        if self.sentSessionEndsAwaitingReceipt.contains(receiptId) {
+                            try self.transport.sendInteractive(data)
                         } else {
-                            try transport.enqueueDurable(data)
-                            sentSessionEndsAwaitingReceipt.insert(receiptId)
+                            try self.transport.enqueueDurable(data)
+                            self.sentSessionEndsAwaitingReceipt.insert(receiptId)
                         }
                         return
                     }
-                    try transport.enqueueDurable(data)
-                    let previousRequests = pendingSessionEnds
-                    pendingSessionEnds.removeAll { $0 == request }
-                    if !persistPendingSessionEnds() {
-                        pendingSessionEnds = previousRequests
+                    try self.transport.enqueueDurable(data)
+                    let previousRequests = self.pendingSessionEnds
+                    self.pendingSessionEnds.removeAll { $0 == request }
+                    if !self.persistPendingSessionEnds() {
+                        self.pendingSessionEnds = previousRequests
                     }
                 } catch {
                     // 入队失败（会话未激活等）静默留在队列，重试循环与连接恢复时

@@ -379,6 +379,7 @@ final class WatchLinkIntentSync {
                     let data = try JSONEncoder().encode(frame)
                     try await service.sendReplayableIntentFrame(data, peerSupportsFileTransfer: canTransfer)
                 } catch {
+                    guard activeMatch?.metadata.handle == handle, activeRecoveryRequestID == requestID else { return }
                     report(error)
                 }
             }
@@ -604,6 +605,7 @@ final class WatchLinkIntentSync {
                     if queued { return }
                 }
             } catch {
+                guard activeMatch?.metadata.handle == handle else { return }
                 report(error)
             }
         }
@@ -624,6 +626,7 @@ final class WatchLinkIntentSync {
                 let data = try JSONEncoder().encode(ack)
                 try await service.sendReplayableIntentFrame(data, peerSupportsFileTransfer: false)
             } catch {
+                guard self?.activeMatch?.metadata.handle == frame.handle else { return }
                 self?.report(error)
             }
         }

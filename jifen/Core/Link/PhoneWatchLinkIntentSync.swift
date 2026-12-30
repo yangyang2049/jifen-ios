@@ -123,6 +123,8 @@ extension PhoneWatchLinkService {
             gameType: session.gameType, maxSets: maxSets(for: seed), initialSnapshot: seed,
             participantNames: session.setup.participantNames
         )
+        // A rematch retains the session ID but must not reuse the previous game's status query.
+        cancelPendingStatusQuery()
         activeSession = ActiveSession(
             handle: next, gameType: session.gameType, revision: 0, setup: setup,
             completedMatchIds: session.completedMatchIds
@@ -342,10 +344,11 @@ extension PhoneWatchLinkService {
                     try JSONEncoder().encode(frame), kind: .intentFrame,
                     peerSupportsFileTransfer: canTransferFile
                 )
-                if let channel = result.steps.last, let error = result.failures[channel] {
+                if activeSession?.handle == handle, let channel = result.steps.last, let error = result.failures[channel] {
                     lastErrorMessage = error
                 }
             } catch {
+                guard activeSession?.handle == handle else { return }
                 lastErrorMessage = error.localizedDescription
             }
         }
