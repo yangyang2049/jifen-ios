@@ -343,12 +343,12 @@ struct WatchArcheryScoreView: View {
         let fontSize = WatchLayout.archeryScoreButtonFontSize
         let gridSpacing = WatchLayout.archeryScoreGridSpacing
         return WatchFullScreenOverlay(
-            scrim: Color.black.opacity(0.84),
+            scrim: WatchTheme.fullScreenOverlayScrim,
             onBackgroundTap: { showScorePanel = false }
         ) { _, _ in
             VStack(spacing: WatchLayout.archeryScorePanelVStackSpacing) {
                 Text(currentShooter ? leftName : rightName)
-                    .font(.system(size: WatchLayout.isCompactScreen ? 14 : 16, weight: .bold))
+                    .font(WatchTheme.overlayTitleMedium())
                     .foregroundColor(currentShooter ? WatchTheme.teamRed : WatchTheme.teamBlue)
                     .padding(.bottom, WatchLayout.archeryScoreTitleBottomPadding)
                 VStack(spacing: gridSpacing) {
@@ -385,10 +385,10 @@ struct WatchArcheryScoreView: View {
     }
 
     private var setEndOverlay: some View {
-        WatchFullScreenOverlay(scrim: Color.black.opacity(0.84)) { _, _ in
+        WatchFullScreenOverlay(scrim: WatchTheme.fullScreenOverlayScrim) { _, _ in
             VStack(spacing: 12) {
                 Text(String(format: NSLocalizedString("watch_set_end_format", comment: "Set end"), pendingSetNumber))
-                    .font(.system(size: 16, weight: .bold))
+                    .font(WatchTheme.overlayTitleLarge())
                     .foregroundColor(Color.white.opacity(0.95))
                 HStack(spacing: 6) {
                     VStack(spacing: 4) {
@@ -426,10 +426,10 @@ struct WatchArcheryScoreView: View {
     }
 
     private var closestToCenterOverlay: some View {
-        WatchFullScreenOverlay(scrim: Color.black.opacity(0.86)) { _, _ in
+        WatchFullScreenOverlay(scrim: WatchTheme.fullScreenOverlayScrim) { _, _ in
             VStack(spacing: WatchLayout.isCompactScreen ? 8 : 12) {
                 Text(NSLocalizedString("archery_closest_title", value: "一箭决胜 · 近心", comment: ""))
-                    .font(.system(size: WatchLayout.isCompactScreen ? 13 : 15, weight: .bold))
+                    .font(WatchTheme.overlayTitleMedium())
                     .foregroundColor(.white)
                     .multilineTextAlignment(.center)
                 Text(String(

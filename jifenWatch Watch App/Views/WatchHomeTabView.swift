@@ -382,7 +382,7 @@ struct WatchHomeTabView: View {
             Button {
                 preflightPicker = nil
             } label: {
-                Color.black.opacity(0.82)
+                WatchTheme.fullScreenOverlayScrim
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
                     .ignoresSafeArea()

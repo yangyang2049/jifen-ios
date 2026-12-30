@@ -609,7 +609,7 @@ struct WatchFootballScoreView: View {
     private var injuryPanel: some View {
         let compact = WatchLayout.isCompactScreen
         return WatchFullScreenOverlay(
-            scrim: Color.black.opacity(0.76),
+            scrim: WatchTheme.fullScreenOverlayScrim,
             onBackgroundTap: { showStoppagePanel = false }
         ) { _, _ in
             VStack(spacing: 0) {
@@ -693,7 +693,7 @@ struct WatchFootballScoreView: View {
     private var postRegulationPanel: some View {
         let compact = WatchLayout.isCompactScreen
         return WatchFullScreenOverlay(
-            scrim: Color.black.opacity(0.76),
+            scrim: WatchTheme.fullScreenOverlayScrim,
             onBackgroundTap: { showPostRegulationPanel = false }
         ) { _, _ in
             VStack(spacing: 0) {

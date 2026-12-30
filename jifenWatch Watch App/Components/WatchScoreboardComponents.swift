@@ -306,7 +306,7 @@ struct WatchMenuExtraAction: Identifiable {
 /// Uses `GeometryReader` + safe-area offset so overlays cover 100% of the watch
 /// display (no bottom black band) and never push the underlying scoreboard ZStack.
 struct WatchFullScreenOverlay<Content: View>: View {
-    let scrim: Color
+    var scrim: Color = WatchTheme.fullScreenOverlayScrim
     var onBackgroundTap: (() -> Void)? = nil
     @ViewBuilder let content: (_ fullSize: CGSize, _ safeAreaInsets: EdgeInsets) -> Content
 
@@ -405,26 +405,26 @@ struct WatchScoreboardMenuOverlay: View {
             }
         }
         return WatchFullScreenOverlay(
-            scrim: WatchTheme.panelScrim,
+            scrim: WatchTheme.fullScreenOverlayScrim,
             onBackgroundTap: onDismiss
-        ) { _, _ in
+        ) { _, safeArea in
             VStack(spacing: compact ? 6 : 8) {
                 if needsScroll {
                     ScrollView {
                         menuContent
-                            .padding(.top, compact ? 28 : 36)
+                            .padding(.top, max(safeArea.top, compact ? 28 : 36))
                     }
                     .scrollIndicators(.hidden)
                     .scrollBounceBehavior(.basedOnSize)
                 } else {
-                    Spacer(minLength: compact ? 28 : 38)
+                    Spacer(minLength: max(safeArea.top, compact ? 28 : 38))
                     menuContent
                 }
 
                 WatchMenuCloseButton(action: onDismiss)
             }
             .padding(.horizontal, compact ? 14 : 20)
-            .padding(.bottom, compact ? 8 : 12)
+            .padding(.bottom, max(safeArea.bottom, compact ? 8 : 12))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
     }
@@ -434,19 +434,9 @@ struct WatchConfirmationOverlay: View {
     let confirmation: WatchScoreboardConfirmation
     var titleOverride: String?
     var messageOverride: String?
-    var backdropOpacity: Double? = nil
-    var cardOpacity: Double? = nil
     var confirmBackground: Color = WatchTheme.dangerRed
     let onCancel: () -> Void
     let onConfirm: () -> Void
-
-    private var resolvedBackdropOpacity: Double {
-        backdropOpacity ?? (confirmation == .finish ? 0.40 : 0.72)
-    }
-
-    private var resolvedCardOpacity: Double {
-        cardOpacity ?? (confirmation == .finish ? 0.62 : 1.0)
-    }
 
     private var title: String {
         if let titleOverride { return titleOverride }
@@ -470,11 +460,10 @@ struct WatchConfirmationOverlay: View {
 
     var body: some View {
         let compact = WatchLayout.isCompactScreen
-        let combinedScrimOpacity = 1 - (1 - resolvedBackdropOpacity) * (1 - resolvedCardOpacity)
-        WatchFullScreenOverlay(scrim: Color.black.opacity(combinedScrimOpacity)) { _, _ in
+        WatchFullScreenOverlay(scrim: WatchTheme.fullScreenOverlayScrim) { _, safeArea in
             VStack(spacing: compact ? 8 : 10) {
                 Text(title)
-                    .font(.headline)
+                    .font(WatchTheme.overlayTitleLarge(compact: compact))
                     .foregroundStyle(.white)
                 Text(message)
                     .font(.caption2)
@@ -498,8 +487,8 @@ struct WatchConfirmationOverlay: View {
                 .padding(.top, compact ? 8 : 12)
             }
             .padding(.horizontal, compact ? 12 : 16)
-            .padding(.top, compact ? 18 : 24)
-            .padding(.bottom, compact ? 8 : 12)
+            .padding(.top, max(safeArea.top, compact ? 18 : 24))
+            .padding(.bottom, max(safeArea.bottom, compact ? 8 : 12))
         }
     }
 
@@ -537,13 +526,13 @@ struct WatchRestOverlay: View {
 
     var body: some View {
         let compact = WatchLayout.isCompactScreen
-        WatchFullScreenOverlay(scrim: Color.black.opacity(0.76)) { _, _ in
+        WatchFullScreenOverlay(scrim: WatchTheme.fullScreenOverlayScrim) { _, safeArea in
             TimelineView(.periodic(from: .now, by: 0.25)) { context in
                 let remaining = state.remainingSeconds(at: context.date)
                 let elapsed = state.elapsedSeconds(at: context.date)
                 VStack(spacing: compact ? 7 : 10) {
                     Text(state.title)
-                        .font(.system(size: compact ? 16 : 19, weight: .semibold))
+                        .font(WatchTheme.overlayTitleLarge(compact: compact))
                         .foregroundStyle(.white.opacity(0.88))
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
@@ -573,8 +562,8 @@ struct WatchRestOverlay: View {
                     }
                 }
                 .padding(.horizontal, compact ? 10 : 16)
-                .padding(.top, compact ? 26 : 34)
-                .padding(.bottom, compact ? 10 : 14)
+                .padding(.top, max(safeArea.top, compact ? 26 : 34))
+                .padding(.bottom, max(safeArea.bottom, compact ? 10 : 14))
             }
         }
     }
@@ -688,7 +677,7 @@ struct WatchFinishedOverlay: View {
     ]
 
     var body: some View {
-        WatchFullScreenOverlay(scrim: WatchTheme.background) { size, safeArea in
+        WatchFullScreenOverlay(scrim: WatchTheme.fullScreenOverlayScrim) { size, safeArea in
             let compact = WatchLayout.isNarrowScreen(width: size.width)
             VStack(spacing: compact ? 6 : 9) {
                 ViewThatFits(in: .vertical) {
@@ -730,7 +719,7 @@ struct WatchFinishedOverlay: View {
         let winner = winningIndex
         return VStack(alignment: .leading, spacing: dense ? 4 : (compact ? 5 : 7)) {
             Text(title)
-                .font(.system(size: compact ? 11 : 12, weight: .semibold))
+                .font(WatchTheme.overlayTitleSmall(compact: compact))
                 .foregroundStyle(Color(hex: 0xBFC0C9))
                 .padding(.leading, 7)
                 .accessibilityAddTraits(.isHeader)

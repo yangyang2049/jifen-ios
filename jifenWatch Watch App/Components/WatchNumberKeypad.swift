@@ -111,7 +111,7 @@ struct WatchNumberKeypad: View {
             ZStack(alignment: .bottom) {
                 // 遮罩不接管点按：鸿蒙手表同样只给关闭按钮，避免弹层刚出现就被
                 // 同一次抬手事件命中而立即关掉。
-                WatchTheme.panelScrim
+                WatchTheme.fullScreenOverlayScrim
                     .ignoresSafeArea()
 
                 panel(scale: scale)

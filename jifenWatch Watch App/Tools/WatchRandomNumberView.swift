@@ -167,7 +167,7 @@ struct WatchRandomNumberView: View {
     private var historyOverlay: some View {
         let compact = WatchLayout.isCompactScreen
         return ZStack {
-            Color.black.opacity(0.82)
+            WatchTheme.fullScreenOverlayScrim
                 .ignoresSafeArea()
                 .onTapGesture {
                     showHistoryOverlay = false

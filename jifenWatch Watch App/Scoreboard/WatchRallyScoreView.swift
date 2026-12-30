@@ -1117,10 +1117,10 @@ struct WatchLinkedFinishWaitingOverlay: View {
     let onUndo: (() -> Void)?
 
     var body: some View {
-        WatchFullScreenOverlay(scrim: WatchTheme.background) { _, _ in
+        WatchFullScreenOverlay(scrim: WatchTheme.fullScreenOverlayScrim) { _, _ in
             VStack(spacing: 8) {
                 Text(NSLocalizedString("linked_score_pending_finish", value: "Waiting for sync", comment: ""))
-                    .font(.headline)
+                    .font(WatchTheme.overlayTitleLarge())
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("linked_score_pending_finish")
                 Button(action: onSync) {

@@ -230,10 +230,29 @@ struct WatchTheme {
 
     /// 轻微填充：次级胶囊/按钮/描边的底色（此前散落 7 处 0.08）。
     static let subtleFill = Color.white.opacity(0.08)
-    /// 弹层/面板的深色底（此前散落 8 处 0.62）。
+    /// 弹层/面板的深色底（此前散落 8 处 0.62，含非弹层按钮/胶囊底色）。
     static let panelScrim = Color.black.opacity(0.62)
     /// 全屏遮罩，用于覆盖计分板（此前散落 3 处 0.5）。
     static let fullScreenScrim = Color.black.opacity(0.5)
+    /// 全屏弹层统一遮罩不透明度：纯黑 85%。
+    static let fullScreenOverlayScrimOpacity: Double = 0.85
+    /// 全屏弹层统一遮罩：纯黑 85%，覆盖安全区外，避免各弹层各自硬编码透明度。
+    static let fullScreenOverlayScrim = Color.black.opacity(fullScreenOverlayScrimOpacity)
+
+    /// 全屏弹层标题统一字重与三档字号（小 / 中 / 大）。
+    static let overlayTitleWeight: Font.Weight = .semibold
+
+    static func overlayTitleSmall(compact: Bool = WatchLayout.isCompactScreen) -> Font {
+        .system(size: compact ? 12 : 14, weight: overlayTitleWeight)
+    }
+
+    static func overlayTitleMedium(compact: Bool = WatchLayout.isCompactScreen) -> Font {
+        .system(size: compact ? 14 : 16, weight: overlayTitleWeight)
+    }
+
+    static func overlayTitleLarge(compact: Bool = WatchLayout.isCompactScreen) -> Font {
+        .system(size: compact ? 16 : 18, weight: overlayTitleWeight)
+    }
 }
 
 struct WatchMenuGridButton: View {
@@ -335,7 +354,7 @@ struct WatchDialogHeader<Accessory: View>: View {
         let compact = WatchLayout.isCompactScreen
         HStack(alignment: .center, spacing: 6) {
             Text(title)
-                .font(.system(size: compact ? 13 : 15, weight: .semibold))
+                .font(WatchTheme.overlayTitleMedium(compact: compact))
                 .foregroundStyle(WatchTheme.primaryText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)

@@ -358,12 +358,12 @@ struct WatchSnookerScoreView: View {
 
     private func snookerScoringPanel(for side: MatchSide) -> some View {
         let compact = WatchLayout.isCompactScreen
-        return WatchFullScreenOverlay(scrim: WatchTheme.overlayCard) { _, _ in
+        return WatchFullScreenOverlay(scrim: WatchTheme.fullScreenOverlayScrim) { _, _ in
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(spacing: compact ? 8 : 10) {
                         Text(side == .left ? leftName : rightName)
-                            .font(.system(size: compact ? 12 : 14, weight: .semibold))
+                            .font(WatchTheme.overlayTitleSmall(compact: compact))
                             .foregroundStyle(.white.opacity(0.85))
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -452,7 +452,6 @@ struct WatchSnookerScoreView: View {
                     .padding(.top, 4)
                     .padding(.bottom, compact ? 6 : 8)
                     .frame(maxWidth: .infinity)
-                    .background(WatchTheme.overlayCard)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -460,14 +459,14 @@ struct WatchSnookerScoreView: View {
 
     private func snookerFoulTurnPanel(_ foul: PendingSnookerFoul) -> some View {
         let compact = WatchLayout.isCompactScreen
-        return WatchFullScreenOverlay(scrim: WatchTheme.overlayCard) { _, _ in
+        return WatchFullScreenOverlay(scrim: WatchTheme.fullScreenOverlayScrim) { _, _ in
             ZStack(alignment: .bottom) {
                 VStack(spacing: compact ? 6 : 8) {
                     Text(String.localizedStringWithFormat(
                         NSLocalizedString("watch_snooker_foul_selected_format", value: "犯规 +%d", comment: ""),
                         foul.points
                     ))
-                    .font(.headline)
+                    .font(WatchTheme.overlayTitleLarge(compact: compact))
                     .foregroundStyle(.white)
 
                     Text(NSLocalizedString("watch_snooker_foul_next_turn", value: "下一杆", comment: ""))
@@ -524,13 +523,13 @@ struct WatchSnookerScoreView: View {
 
     private var snookerFrameSettlementPanel: some View {
         let compact = WatchLayout.isCompactScreen
-        return WatchFullScreenOverlay(scrim: WatchTheme.overlayCard) { _, _ in
+        return WatchFullScreenOverlay(scrim: WatchTheme.fullScreenOverlayScrim) { _, _ in
             VStack(spacing: 0) {
                 Spacer(minLength: compact ? 30 : 38)
 
                 VStack(spacing: compact ? 8 : 12) {
                     Text(NSLocalizedString("watch_snooker_choose_frame_winner", value: "选择本局胜者", comment: ""))
-                        .font(.system(size: compact ? 14 : 16, weight: .semibold))
+                        .font(WatchTheme.overlayTitleMedium(compact: compact))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -582,10 +581,10 @@ struct WatchSnookerScoreView: View {
 
     private var snookerNextFramePanel: some View {
         let compact = WatchLayout.isCompactScreen
-        return WatchFullScreenOverlay(scrim: WatchTheme.overlayCard) { _, _ in
+        return WatchFullScreenOverlay(scrim: WatchTheme.fullScreenOverlayScrim) { _, _ in
             VStack(spacing: compact ? 8 : 11) {
                 Text(NSLocalizedString("watch_snooker_frame_finished", value: "本局结束", comment: ""))
-                    .font(.headline)
+                    .font(WatchTheme.overlayTitleLarge(compact: compact))
                     .foregroundStyle(.white)
                 Text("\(state.leftFrames) : \(state.rightFrames)")
                     .font(WatchScoreTypography.primaryScore(size: compact ? 20 : 22))

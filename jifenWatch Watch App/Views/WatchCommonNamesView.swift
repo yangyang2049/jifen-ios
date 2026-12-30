@@ -227,7 +227,7 @@ struct WatchCommonNamesView: View {
     private func actionMenu(for name: String) -> some View {
         let compact = WatchLayout.isCompactScreen
         return ZStack {
-            Color.black.opacity(0.76)
+            WatchTheme.fullScreenOverlayScrim
                 .ignoresSafeArea()
                 .onTapGesture {
                     closeActionMenu()

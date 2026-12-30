@@ -743,7 +743,7 @@ struct WatchSportsSetupView: View {
         let compact = WatchLayout.isCompactScreen
         let usesTeamNames = draft.sport.usesTeamNames
         return ZStack {
-            Color.black.opacity(0.76)
+            WatchTheme.fullScreenOverlayScrim
                 .ignoresSafeArea()
                 .onTapGesture { selectedNameIndex = nil }
 

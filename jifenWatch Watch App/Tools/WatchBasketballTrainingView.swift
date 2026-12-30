@@ -239,11 +239,10 @@ struct WatchBasketballTrainingView: View {
     }
 
     private var trainingMenuOverlay: some View {
-        ZStack(alignment: .bottom) {
-            WatchTheme.fullScreenScrim
-                .ignoresSafeArea()
-                .onTapGesture { showMenu = false }
-
+        WatchFullScreenOverlay(
+            scrim: WatchTheme.fullScreenOverlayScrim,
+            onBackgroundTap: { showMenu = false }
+        ) { _, _ in
             VStack(spacing: WatchLayout.isCompactScreen ? 5 : 6) {
                 LazyVGrid(
                     columns: [GridItem(.flexible()), GridItem(.flexible())],
@@ -302,10 +301,7 @@ struct WatchBasketballTrainingView: View {
             .padding(.top, WatchLayout.isCompactScreen ? 8 : 12)
             .padding(.bottom, WatchLayout.isCompactScreen ? 5 : 7)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            .background(WatchTheme.panelScrim)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea()
     }
 
     private func fixedBoard(points: Int) -> some View {
@@ -501,12 +497,12 @@ struct WatchBasketballTrainingView: View {
 
     private var endOverlay: some View {
         let compact = WatchLayout.isCompactScreen
-        return WatchFullScreenOverlay(scrim: Color.black.opacity(0.76)) { _, _ in
+        return WatchFullScreenOverlay(scrim: WatchTheme.fullScreenOverlayScrim) { _, _ in
             VStack(spacing: compact ? 5 : 8) {
                 Text(store.isPendingLinkedFinish
                     ? NSLocalizedString("linked_score_pending_finish", value: "Waiting for sync", comment: "")
                     : NSLocalizedString("watch_bb_hit_rate", value: "命中率", comment: ""))
-                    .font(.system(size: compact ? 12 : 14))
+                    .font(WatchTheme.overlayTitleSmall(compact: compact))
                     .foregroundStyle(WatchTheme.secondaryText)
                     .accessibilityIdentifier(store.isPendingLinkedFinish ? "linked_score_pending_finish" : "watch_training_hit_rate")
                 Text(hitRateText)
@@ -856,7 +852,7 @@ struct WatchBasketballTrainingView: View {
 
     private var freeGuideOverlay: some View {
         ZStack {
-            Color.black.opacity(0.50).ignoresSafeArea()
+            WatchTheme.fullScreenOverlayScrim.ignoresSafeArea()
 
             Group {
                 if scoreboardLayout == "horizontal" {

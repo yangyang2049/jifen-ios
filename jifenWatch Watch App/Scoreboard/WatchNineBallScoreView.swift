@@ -419,17 +419,17 @@ struct WatchNineBallScoreView: View {
     private func nineBallEventPicker(for player: Int) -> some View {
         let isBreaker = state.usesRackRules && player == state.breakerPlayer
         let compact = WatchLayout.isCompactScreen
-        return ZStack {
-            Color.black.opacity(0.78)
-                .ignoresSafeArea()
-                .onTapGesture { eventPickerPlayer = nil }
+        return WatchFullScreenOverlay(
+            scrim: WatchTheme.fullScreenOverlayScrim,
+            onBackgroundTap: { eventPickerPlayer = nil }
+        ) { _, _ in
             VStack(spacing: compact ? 4 : 6) {
                 HStack(spacing: 4) {
                     Circle()
                         .fill(playerColor(at: player))
                         .frame(width: 7, height: 7)
                     Text(displayName(at: player))
-                        .font(.caption.weight(.semibold))
+                        .font(WatchTheme.overlayTitleSmall(compact: compact))
                         .foregroundStyle(.white.opacity(0.9))
                         .lineLimit(1)
                     if isBreaker {
@@ -488,10 +488,7 @@ struct WatchNineBallScoreView: View {
             .padding(.top, compact ? 26 : 34)
             .padding(.bottom, compact ? 4 : 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(WatchTheme.overlayCard)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea()
     }
 
     private func handleEventSelection(_ kind: NineBallChaseKind, for player: Int) {
@@ -544,10 +541,10 @@ struct WatchNineBallScoreView: View {
         let compact = WatchLayout.isCompactScreen
         let rowHeight: CGFloat = compact ? (candidates.count <= 2 ? 36 : 32) : 36
 
-        return ZStack {
-            Color.black.opacity(0.78)
-                .ignoresSafeArea()
-                .onTapGesture { pendingPlayerSelection = nil }
+        return WatchFullScreenOverlay(
+            scrim: WatchTheme.fullScreenOverlayScrim,
+            onBackgroundTap: { pendingPlayerSelection = nil }
+        ) { _, _ in
             VStack(spacing: compact ? 4 : 6) {
                 VStack(spacing: 1) {
                     HStack(spacing: 4) {
@@ -555,7 +552,7 @@ struct WatchNineBallScoreView: View {
                             .fill(playerColor(at: pending.actor))
                             .frame(width: 7, height: 7)
                         Text("\(displayName(at: pending.actor)) · \(nineBallEventTitle(pending.kind))")
-                            .font(.system(size: compact ? 11 : 12, weight: .semibold))
+                            .font(WatchTheme.overlayTitleSmall(compact: compact))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
@@ -657,10 +654,7 @@ struct WatchNineBallScoreView: View {
             .padding(.top, compact ? 26 : 34)
             .padding(.bottom, compact ? 4 : 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(WatchTheme.overlayCard)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea()
     }
 
     private var nineBallBreakerPicker: some View {
@@ -669,13 +663,13 @@ struct WatchNineBallScoreView: View {
             ? (compact ? 26 : 32)
             : (compact ? 32 : 36)
         let closeSize: CGFloat = (compact && state.playerCount >= 4) ? 28 : WatchLayout.overlayCloseButtonSize
-        return ZStack {
-            Color.black.opacity(0.78)
-                .ignoresSafeArea()
-                .onTapGesture { showBreakerPicker = false }
+        return WatchFullScreenOverlay(
+            scrim: WatchTheme.fullScreenOverlayScrim,
+            onBackgroundTap: { showBreakerPicker = false }
+        ) { _, _ in
             VStack(spacing: compact ? 4 : 6) {
                 Text(NSLocalizedString("nine_ball_current_breaker", value: "本局开球人", comment: ""))
-                    .font(.caption.weight(.semibold))
+                    .font(WatchTheme.overlayTitleSmall(compact: compact))
                     .foregroundStyle(.white.opacity(0.9))
                     .lineLimit(1)
                     .padding(.bottom, compact ? 2 : 6)
@@ -734,10 +728,7 @@ struct WatchNineBallScoreView: View {
             .padding(.top, compact ? 26 : 34)
             .padding(.bottom, compact ? 4 : 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(WatchTheme.overlayCard)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea()
     }
 
     private func displayName(at index: Int) -> String {
