@@ -120,6 +120,10 @@ public enum MatchRecordProjector {
             )
         case .tennis(let state):
             let isTiebreakOnly = state.rules.setScoringMode == .tiebreakOnly
+            let hasCompletedSet = state.leftSets + state.rightSets > 0
+            let hasCompletedGame = state.leftGames + state.rightGames > 0
+            // 传统网球提前结束口径（参考鸿蒙）：已赢盘数优先，未完成一盘看局数，无完整局看当前小分；抢七单局仍按小分。
+            let usePointsForFinalScore = isTiebreakOnly || (!hasCompletedSet && !hasCompletedGame)
             let fallbackLeft = isTiebreakOnly ? state.leftPoints : state.leftSets
             let fallbackRight = isTiebreakOnly ? state.rightPoints : state.rightSets
             var configuration: [String: String] = [
@@ -135,12 +139,17 @@ public enum MatchRecordProjector {
             // 每盘局数，手表独立/联动完赛同步到手机后编辑、分享仍保留 4/6 局制。
             if !isTiebreakOnly {
                 configuration["gamesPerSet"] = String(state.rules.gamesPerSet)
+                // Keep numeric point counts for replay. Traditional tennis displays 15/30/40/Ad.
+                if usePointsForFinalScore {
+                    configuration["tennisLeftPointLabel"] = state.scoreDisplay(for: .left)
+                    configuration["tennisRightPointLabel"] = state.scoreDisplay(for: .right)
+                }
             }
             return SnapshotProjection(
                 team1Name: state.leftName,
                 team2Name: state.rightName,
-                team1FinalScore: isTiebreakOnly || isStandalone ? state.leftPoints : state.leftGames,
-                team2FinalScore: isTiebreakOnly || isStandalone ? state.rightPoints : state.rightGames,
+                team1FinalScore: usePointsForFinalScore ? state.leftPoints : state.leftGames,
+                team2FinalScore: usePointsForFinalScore ? state.rightPoints : state.rightGames,
                 // iPhone v5 原样：抢七局模式下局分为 nil。
                 team1SetScore: isTiebreakOnly ? nil : state.leftSets,
                 team2SetScore: isTiebreakOnly ? nil : state.rightSets,

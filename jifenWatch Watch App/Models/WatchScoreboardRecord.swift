@@ -163,8 +163,8 @@ struct WatchScoreboardRecordSummary: Identifiable, Codable, Equatable {
             projectConfiguration: projectConfiguration,
             hasSetScore: team1SetScore != 0 || team2SetScore != 0
         )
-        let leftScore = usePointScore ? team1FinalScore : team1SetScore
-        let rightScore = usePointScore ? team2FinalScore : team2SetScore
+        let leftScore = projectConfiguration?["tennisLeftPointLabel"] ?? String(usePointScore ? team1FinalScore : team1SetScore)
+        let rightScore = projectConfiguration?["tennisRightPointLabel"] ?? String(usePointScore ? team2FinalScore : team2SetScore)
 
         if let doublesTeamNames {
             return "\(doublesTeamNames.left) \(leftScore) - \(doublesTeamNames.right) \(rightScore)"

@@ -126,6 +126,24 @@ struct WatchTennisScoreView: View {
         return { undoScoreboard() }
     }
 
+    private var finishedScores: (left: Int, right: Int) {
+        WatchBoardBindings.tennisResultScores(for: store.state)
+    }
+
+    private var finishedWinner: MatchSide? {
+        let left: Int
+        let right: Int
+        if store.state.rules.setScoringMode == .tiebreakOnly {
+            left = store.state.leftPoints
+            right = store.state.rightPoints
+        } else {
+            left = store.state.leftSets
+            right = store.state.rightSets
+        }
+        guard left != right else { return nil }
+        return left > right ? .left : .right
+    }
+
     @ViewBuilder
     private var finishLayer: some View {
         if store.isPendingLinkedFinish, completedSetPresentation == nil {
@@ -139,21 +157,20 @@ struct WatchTennisScoreView: View {
                 scoreItems: [
                     WatchFinishedScoreItem(
                         name: store.state.leftName,
-                        score: store.state.rules.setScoringMode == .tiebreakOnly
-                            ? store.state.leftPoints
-                            : store.state.leftSets,
+                        score: finishedScores.left,
                         doublesNames: store.state.doublesPlayerNames,
-                        side: .left
+                        side: .left,
+                        scoreLabel: WatchBoardBindings.tennisPointLabel(for: store.state, side: .left)
                     ),
                     WatchFinishedScoreItem(
                         name: store.state.rightName,
-                        score: store.state.rules.setScoringMode == .tiebreakOnly
-                            ? store.state.rightPoints
-                            : store.state.rightSets,
+                        score: finishedScores.right,
                         doublesNames: store.state.doublesPlayerNames,
-                        side: .right
+                        side: .right,
+                        scoreLabel: WatchBoardBindings.tennisPointLabel(for: store.state, side: .right)
                     )
                 ],
+                winner: .side(finishedWinner),
                 undoAvailable: finishUndoAvailable,
                 canPlayAgain: canPlayAgain,
                 onUndo: undoFinish,

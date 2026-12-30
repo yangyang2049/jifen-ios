@@ -602,8 +602,11 @@ struct WatchFinishedScoreItem {
     let names: [String]
     let score: Int
 
-    init(name: String, score: Int, doublesNames: [String]? = nil, side: MatchSide = .left) {
+    let scoreLabel: String
+
+    init(name: String, score: Int, doublesNames: [String]? = nil, side: MatchSide = .left, scoreLabel: String? = nil) {
         self.score = score
+        self.scoreLabel = scoreLabel ?? String(score)
         guard let doublesNames, doublesNames.count == 4 else {
             names = [name]
             return
@@ -772,7 +775,7 @@ struct WatchFinishedOverlay: View {
                 }
             }
 
-            Text(String(item.score))
+            Text(item.scoreLabel)
                 .font(WatchScoreTypography.primaryScore(size: scoreSize))
                 .foregroundStyle(.white)
                 .monospacedDigit()

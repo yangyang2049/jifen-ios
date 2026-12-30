@@ -34,6 +34,38 @@ enum WatchBoardBindings {
         )
     }
 
+    nonisolated static func tennisResultScores(for state: TennisMatchState) -> (left: Int, right: Int) {
+        if state.rules.setScoringMode == .tiebreakOnly {
+            return (state.leftPoints, state.rightPoints)
+        }
+        if state.leftSets + state.rightSets > 0 {
+            return (state.leftSets, state.rightSets)
+        }
+        if state.leftGames + state.rightGames > 0 {
+            return (state.leftGames, state.rightGames)
+        }
+        return (state.leftPoints, state.rightPoints)
+    }
+
+    nonisolated static func tennisScoreLine(for state: TennisMatchState) -> String {
+        if state.rules.setScoringMode == .tiebreakOnly {
+            return "\(state.leftPoints) : \(state.rightPoints)"
+        }
+        if state.leftSets + state.rightSets > 0 {
+            return "\(state.leftSets) - \(state.rightSets)"
+        }
+        if state.leftGames + state.rightGames > 0 {
+            return "\(state.leftGames) - \(state.rightGames)"
+        }
+        return "\(state.scoreDisplay(for: .left)) : \(state.scoreDisplay(for: .right))"
+    }
+
+    nonisolated static func tennisPointLabel(for state: TennisMatchState, side: MatchSide) -> String? {
+        guard state.rules.setScoringMode != .tiebreakOnly,
+              state.leftSets + state.rightSets + state.leftGames + state.rightGames == 0 else { return nil }
+        return state.scoreDisplay(for: side)
+    }
+
     static func tennis(gameType: GameType, isDoubles: Bool) -> WatchReducerBinding<TennisMatchReducer> {
         WatchReducerBinding(
             emoji: "🎾",
@@ -49,9 +81,7 @@ enum WatchBoardBindings {
                 )
             },
             scoreLine: {
-                $0.rules.setScoringMode == .tiebreakOnly
-                    ? "\($0.leftPoints) : \($0.rightPoints)"
-                    : "\($0.leftSets) - \($0.rightSets)"
+                Self.tennisScoreLine(for: $0)
             },
             resetsActionLog: { intent in
                 if case .reset = intent { return true }
