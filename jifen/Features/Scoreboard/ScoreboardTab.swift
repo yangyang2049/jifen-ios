@@ -12,6 +12,7 @@ struct ScoreboardTab: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.usesExpandedPhoneLayout) private var expandedPhone
     @State private var mahjongEntry: MahjongEntry?
+    @State private var mahjongLaunchTarget: MahjongLaunchTarget?
     @State private var selectedSport: ScoreboardCatalogItem?
     @Binding var selectedGame: GameType?
     var onDismiss: () -> Void = {}
@@ -47,9 +48,9 @@ struct ScoreboardTab: View {
             }
             .navigationTitle(NSLocalizedString("tab_score", comment: "Score"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar(pendingSetupSport == nil ? .automatic : .hidden, for: .tabBar)
-            .fullScreenCover(item: $mahjongEntry) { entry in
-                MahjongBoard(entry: entry) { mahjongEntry = nil }
+            .toolbar(pendingSetupSport == nil && mahjongEntry == nil ? .automatic : .hidden, for: .tabBar)
+            .fullScreenCover(item: $mahjongLaunchTarget) { target in
+                MahjongLaunchHost(target: target) { mahjongLaunchTarget = nil }
             }
             .navigationDestination(item: $selectedSport) { sport in
                 getScoreboardView(
@@ -97,6 +98,21 @@ struct ScoreboardTab: View {
                             selectedSport = sport
                         } else {
                             navigateToSportAfterSetupDismiss(sport)
+                        }
+                    },
+                    onCancel: dismiss
+                )
+            }
+        }
+        .overlay {
+            CenteredSetupDialogPresenter(item: $mahjongEntry) { entry, dismiss, maxDialogHeight in
+                MahjongSetupDialogView(
+                    entry: entry,
+                    maxDialogHeight: maxDialogHeight,
+                    onLaunch: { target in
+                        mahjongEntry = nil
+                        DispatchQueue.main.async {
+                            mahjongLaunchTarget = target
                         }
                     },
                     onCancel: dismiss

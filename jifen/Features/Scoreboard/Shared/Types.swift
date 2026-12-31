@@ -229,6 +229,7 @@ enum GameType: String, Codable, CaseIterable, Sendable {
         case .doudizhu: self = .doudizhu
         case .shengji: self = .shengji
         case .uno: self = .uno
+        case .mahjong: self = .mahjong
         case .foosball, .foosballDoubles: self = .foosball
         case .simpleScore: self = .simpleScore
         case .multiScoreboard: self = .multiScoreboard

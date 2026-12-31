@@ -135,84 +135,29 @@ final class SetupChoicesTests: XCTestCase {
 
 @MainActor
 final class SetupTokenTests: XCTestCase {
-    func testEveryMahjongSetupVariableHasANativeValue() throws {
-        let path = try XCTUnwrap(Bundle.main.url(forResource: "mahjong-room", withExtension: "html"))
-        let bundle = try String(contentsOf: path, encoding: .utf8)
-        let stylesheet = try XCTUnwrap(bundle.components(separatedBy: "</style>").first)
-        let pattern = try NSRegularExpression(pattern: #"var\((--setup-[a-z-]+)\)"#)
-        let names = Set(pattern.matches(in: stylesheet, range: NSRange(stylesheet.startIndex..., in: stylesheet))
-            .map { (stylesheet as NSString).substring(with: $0.range(at: 1)) })
-        let native = MahjongSetupTheme.styleSheet
-        for name in names {
-            XCTAssertTrue(native.contains(name + ":"), "Missing native setup token: \(name)")
-        }
-        XCTAssertTrue(names.contains("--setup-secondary"))
-        XCTAssertTrue(names.contains("--setup-on-accent"))
-        XCTAssertEqual(native.components(separatedBy: "--setup-surface:").count, 3)
-    }
+    func testMahjongNativeSetupStyleRoundTripsThroughMultiScoreboardStyle() {
+        let colorful = MultiScoreboardStyle.fromMahjongColor("")
+        XCTAssertEqual(colorful.mode, .colorful)
+        XCTAssertEqual(colorful.mahjongColorString, "")
 
-    func testMahjongLocalizedRoomsKeepFourSeatsAndSwitchStyles() async throws {
-        for (locale, title, solid) in [("zh-Hans", "普通麻将", "纯色"), ("zh-Hant", "普通麻將", "純色"), ("en", "Standard Mahjong", "Solid")] {
-            let file = try XCTUnwrap(Bundle.main.url(forResource: MahjongEntry.roomResource(for: locale), withExtension: "html"))
-            let config = WKWebViewConfiguration()
-            config.websiteDataStore = .nonPersistent()
-            config.userContentController.addUserScript(MahjongSetupTheme.script)
-            let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 375, height: 667), configuration: config)
-            view.loadFileURL(try XCTUnwrap(URL(string: file.absoluteString + "#local")), allowingReadAccessTo: file)
-            for _ in 0..<100 {
-                if !view.isLoading, (try? await view.evaluateJavaScript("!!document.querySelector('.mj-setup.solo')") as? Bool) == true { break }
-                try await Task.sleep(nanoseconds: 100_000_000)
-            }
-            let result = try await view.evaluateJavaScript("""
-                (() => {
-                    const heading = document.querySelector('h1').textContent
-                    const count = document.querySelectorAll('.mj-setup input[inputmode=text]').length
-                    document.querySelector('[data-action=style]').click()
-                    const seats = () => Array.from(document.querySelectorAll('.sample > div'))
-                    const colors = () => new Set(seats().map(x => x.style.background)).size
-                    const before = [heading, count, seats().length, colors()]
-                    const button = document.querySelectorAll('.modes button')[1]
-                    button.click()
-                    return [...before, button.textContent, seats().length, colors()].map(String)
-                })()
-                """)
-            XCTAssertEqual(result as? [String], [title, "4", "4", "4", solid, "4", "1"], locale)
+        for color in MultiScoreboardStyle.SolidColor.allCases {
+            let parsed = MultiScoreboardStyle.fromMahjongColor("#" + color.hex)
+            XCTAssertEqual(parsed.mode, .solid)
+            XCTAssertEqual(parsed.solidColor, color)
+            XCTAssertEqual(parsed.mahjongColorString, "#" + color.hex)
         }
     }
 
-    func testMahjongSetupUsesNativeTypographyAndButtonContrast() async throws {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        config.userContentController.addUserScript(MahjongSetupTheme.script)
-        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 375, height: 667), configuration: config)
-        let file = try XCTUnwrap(Bundle.main.url(forResource: "mahjong-room", withExtension: "html"))
-        let url = try XCTUnwrap(URL(string: file.absoluteString + "#local"))
-        view.loadFileURL(url, allowingReadAccessTo: file)
-        for _ in 0..<100 {
-            if !view.isLoading, (try? await view.evaluateJavaScript("!!document.querySelector('.mj-setup.solo')") as? Bool) == true { break }
-            try await Task.sleep(nanoseconds: 100_000_000)
-        }
-        let result = try await view.evaluateJavaScript("""
-            (() => {
-              const root = document.querySelector('.mj-setup.solo')
-              const css = query => getComputedStyle(root.querySelector(query))
-              const label = css('.caption')
-              const summaries = Array.from(root.querySelectorAll('.summary'), x => getComputedStyle(x))
-              const players = Array.from(root.querySelectorAll('.field input[inputmode=text]'))
-              return [players.map(x => x.closest('.field').querySelector('span').textContent).join(''),
-                      players.map(x => x.value).join(' '),
-                      label.fontSize, label.fontWeight, ...summaries.map(s => s.fontWeight),
-                      String(summaries.every(s => s.color === label.color)),
-                      ...Array.from(root.querySelectorAll('.row:has(button.summary)'), row => getComputedStyle(row).borderTopWidth),
-                      String(label.color !== css('h1').color), css('.foot .primary').color,
-                      css('.foot .primary').fontWeight, css('.foot .primary').minHeight,
-                      String(root.scrollWidth <= root.clientWidth)]
-            })()
-            """)
-        XCTAssertEqual(result as? [String], [
-            "东南西北", "东家 南家 西家 北家",
-            "\(Int(SetupDialogFieldMetrics.labelSize))px", "400", "400", "400", "true", "0px", "0px", "true",
-            "rgb(255, 255, 255)", "600", "\(Int(SetupDialogActionMetrics.height))px", "true"
-        ])
+    func testMahjongNativeSetupDefaultsHaveFourSeatsAndValidRuleset() {
+        let normal = createDefaultMahjongSetup(ruleset: .generic, seatNames: MahjongSetupMemory.localizedDefaultSeats())
+        XCTAssertEqual(normal.playerCount, 4)
+        XCTAssertEqual(normal.playerNames.count, 4)
+        XCTAssertEqual(normal.baseScore, 1)
+
+        let sichuan = createDefaultMahjongSetup(ruleset: .sichuanBloodBattle, seatNames: MahjongSetupMemory.localizedDefaultSeats())
+        XCTAssertEqual(sichuan.playerCount, 4)
+        XCTAssertEqual(sichuan.playerNames.count, 4)
+        XCTAssertEqual(sichuan.ruleset, .sichuanBloodBattle)
+        XCTAssertEqual(sichuan.cap.mode, .fan)
     }
 }

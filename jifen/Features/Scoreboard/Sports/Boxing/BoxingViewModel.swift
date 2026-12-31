@@ -140,9 +140,12 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
 
     var decisionNote: String? {
         guard let outcome else { return nil }
-        let name = getWinnerName() + " " + outcome.method.rawValue.uppercased()
-        return String(format: NSLocalizedString("winner_wins", comment: ""), name) + " · " +
-            String(format: NSLocalizedString("boxing_round_n", comment: ""), outcome.round)
+        return String(
+            format: NSLocalizedString("record_boxing_ko_win", value: "第%1$d回合 %2$@ %3$@ 获胜", comment: ""),
+            outcome.round,
+            getWinnerName(),
+            outcome.method.rawValue.uppercased()
+        )
     }
 
     func getWinnerName() -> String {

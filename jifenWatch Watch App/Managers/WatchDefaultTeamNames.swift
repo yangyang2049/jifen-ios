@@ -55,7 +55,7 @@ enum WatchDefaultTeamNames {
             )
         case .boxing, .simpleScore:
             return localizedPair("watch_team_red", "Red", "watch_team_blue", "Blue")
-        case .douniu, .nineBall, .doudizhu, .uno, .multiScoreboard:
+        case .douniu, .nineBall, .doudizhu, .uno, .mahjong, .multiScoreboard:
             return numberedPlayerPair()
         }
     }

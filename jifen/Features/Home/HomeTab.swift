@@ -189,6 +189,7 @@ struct HomeTab: View {
     @State private var showNewGameDialog = false
     @State private var showQuickStartEditSheet = false
     @State private var mahjongEntry: MahjongEntry?
+    @State private var mahjongLaunchTarget: MahjongLaunchTarget?
     @State private var pendingUnfinishedClose: PendingUnfinishedClose?
     @State private var showDiscardConfirmationToast = false
     @State private var discardConfirmationToken = UUID()
@@ -412,6 +413,21 @@ struct HomeTab: View {
                     )
                 }
             }
+            .overlay {
+                CenteredSetupDialogPresenter(item: $mahjongEntry) { entry, dismiss, maxDialogHeight in
+                    MahjongSetupDialogView(
+                        entry: entry,
+                        maxDialogHeight: maxDialogHeight,
+                        onLaunch: { target in
+                            mahjongEntry = nil
+                            DispatchQueue.main.async {
+                                mahjongLaunchTarget = target
+                            }
+                        },
+                        onCancel: dismiss
+                    )
+                }
+            }
             .fullScreenCover(isPresented: Binding(
                 get: { rankPreview != nil },
                 set: { if !$0 { rankPreview = nil } }
@@ -543,7 +559,7 @@ struct HomeTab: View {
                     .toolbar(.hidden, for: .tabBar)
                 }
             }
-            .toolbar(groupInvitation == nil && pendingScoreboardSetupItem == nil ? .automatic : .hidden, for: .tabBar)
+            .toolbar(groupInvitation == nil && pendingScoreboardSetupItem == nil && mahjongEntry == nil ? .automatic : .hidden, for: .tabBar)
         }
         .sheet(item: $homeSheet) { destination in
             HomeFormSheet(destination: destination)
@@ -554,9 +570,9 @@ struct HomeTab: View {
         .fullScreenCover(isPresented: $showScoringRoom) {
             CoScoringRoomHomeView()
         }
-        .fullScreenCover(item: $mahjongEntry) { entry in
-            MahjongBoard(entry: entry) {
-                mahjongEntry = nil
+        .fullScreenCover(item: $mahjongLaunchTarget) { target in
+            MahjongLaunchHost(target: target) {
+                mahjongLaunchTarget = nil
             }
         }
         .sheet(isPresented: $showHomeQRScan, onDismiss: {
@@ -593,6 +609,7 @@ struct HomeTab: View {
             showCreateBookingSheet = false
             showQuickStartEditSheet = false
             mahjongEntry = nil
+            mahjongLaunchTarget = nil
         }
 
         // 会员群邀请只在会员中心出现（购买后自动一次 + 常驻入口），首页不再主动弹，对齐安卓 32b733ce。
@@ -1384,7 +1401,7 @@ struct HomeTab: View {
             && homeSheet == nil && groupInvitation == nil && groupPush.destination == nil
             && groupReminders.destination == nil && !showNewGameDialog && !showQuickStartEditSheet
             && !showCreateBookingSheet && !showGroupNoticeLogin && !showHomeQRScan
-            && mahjongEntry == nil && pendingScoreboardSetupItem == nil && resumeLoadErrorMessage == nil
+            && mahjongEntry == nil && mahjongLaunchTarget == nil && pendingScoreboardSetupItem == nil && resumeLoadErrorMessage == nil
     }
 
     @ViewBuilder

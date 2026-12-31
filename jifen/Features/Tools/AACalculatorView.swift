@@ -143,16 +143,11 @@ struct AACalculatorView: View {
                             .disabled(participants <= 2)
                             .opacity(participants > 2 ? 1 : 0.3)
                             
-                            VStack(spacing: 4) {
-                                Text("\(participants)")
-                                    .font(.system(size: 32, weight: .bold))
-                                    .foregroundColor(Theme.positiveText)
-                                
-                                Text(NSLocalizedString("person", comment: "person"))
-                                    .font(.system(size: 14))
-                                    .foregroundColor(Theme.textSecondary)
-                            }
-                            .frame(maxWidth: .infinity)
+                            Text("\(participants)")
+                                .font(.system(size: 32, weight: .bold))
+                                .foregroundColor(Theme.positiveText)
+                                .frame(maxWidth: .infinity)
+                            
                             
                             Button(action: {
                                 if participants < 20 {

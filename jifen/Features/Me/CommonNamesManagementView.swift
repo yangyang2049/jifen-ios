@@ -162,7 +162,10 @@ struct CommonNamesManagementView: View {
             isEnabled: !isEditMode
         )
         .toolbar { toolbarContent }
-        .onAppear(perform: reload)
+        .onAppear {
+            reload()
+            CommonDataCloudSyncManager.shared.appBecameActive()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .commonNamesDidChange).receive(on: RunLoop.main)) { _ in reload() }
         .navigationDestination(item: $showingTeam) { team in
             TeamRosterView(team: team)

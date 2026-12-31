@@ -538,6 +538,10 @@ struct SnookerScoreboardView: View {
                 .font(.footnote)
                 .foregroundStyle(BilliardsScoreboardPalette.secondaryText)
 
+                if let pair = state.doubles {
+                    snookerDoublesFrameSummary(pair)
+                }
+
                 Button {
                     VibrationManager.shared.vibrateMedium()
                     confirmPendingFrame()
@@ -575,6 +579,51 @@ struct SnookerScoreboardView: View {
             .accessibilityIdentifier("snooker_frame_result_dialog")
             .overlay(alignment: .topLeading) {
                 if state.doubles != nil { doublesUndoButton.padding(Theme.xs) }
+            }
+        }
+    }
+
+    private func snookerDoublesFrameSummary(_ pair: SnookerDoubles) -> some View {
+        let teamHigh = pair.teamHighBreaks ?? [0, 0]
+        return HStack(alignment: .top, spacing: 10) {
+            ForEach(0..<2, id: \.self) { team in
+                let p0 = team * 2
+                let p1 = team * 2 + 1
+                let line: String = if pair.byShot {
+                    NSLocalizedString(
+                        "snooker_byshot_player_points",
+                        value: "个人得分 {0}/{1} · 团队最高 {2}",
+                        comment: ""
+                    )
+                    .replacingOccurrences(of: "{0}", with: String(pair.personalPoints[p0]))
+                    .replacingOccurrences(of: "{1}", with: String(pair.personalPoints[p1]))
+                    .replacingOccurrences(of: "{2}", with: String(teamHigh[team]))
+                } else {
+                    NSLocalizedString(
+                        "snooker_byvisit_personal_team_high",
+                        value: "个人最高 {0}/{1} · 队内 {2}",
+                        comment: ""
+                    )
+                    .replacingOccurrences(of: "{0}", with: String(pair.highestBreak[p0]))
+                    .replacingOccurrences(of: "{1}", with: String(pair.highestBreak[p1]))
+                    .replacingOccurrences(of: "{2}", with: String(teamHigh[team]))
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(team == 0 ? leftName : rightName)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                    Text("\(pair.names[p0]) / \(pair.names[p1])")
+                        .font(.caption2)
+                        .foregroundStyle(BilliardsScoreboardPalette.secondaryText)
+                        .lineLimit(1)
+                    Text(line)
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(BilliardsScoreboardPalette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
         }
     }
@@ -617,7 +666,7 @@ struct SnookerScoreboardView: View {
     private var doublesMenu: [ScoreboardMenuItem] {
         guard state.doubles != nil else { return [] }
         return [
-            .init(title: NSLocalizedString("three_pool_shot_transfer", comment: ""), action: "correctShooter", group: .match, icon: "person.2"),
+            .init(title: NSLocalizedString("snooker_correct_players", value: "校正击球人", comment: ""), action: "correctShooter", group: .match, icon: "person.2"),
             .init(title: NSLocalizedString("snooker_rerack", comment: ""), action: "rerack", group: .match, icon: "circle.hexagongrid")
         ]
     }
@@ -1189,9 +1238,20 @@ struct SnookerScoreboardView: View {
                             .padding(Theme.xs)
                             .background(Color.white.opacity(0.11), in: RoundedRectangle(cornerRadius: 14))
                             if displayedState.doubles != nil {
-                                Toggle(NSLocalizedString("snooker_wrong_order", comment: ""), isOn: $wrongOrder)
+                                Toggle(NSLocalizedString("snooker_order_error", value: "打错顺序", comment: ""), isOn: $wrongOrder)
                                     .font(.subheadline).foregroundStyle(.white)
                                     .trailingSwitchClearance()
+                                if wrongOrder {
+                                    Text(NSLocalizedString(
+                                        "snooker_order_error_hint",
+                                        value: "由实际击球人判罚，对方获罚分；搭档失去该次机会；要求重打仍由实际犯规人进行。",
+                                        comment: ""
+                                    ))
+                                    .font(.caption)
+                                    .foregroundStyle(.white.opacity(0.75))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                }
                                 if !foulSwitchTurn && displayedState.nextBallStage != .black {
                                     Toggle(NSLocalizedString("snooker_restore", comment: ""), isOn: $restorePosition)
                                         .font(.subheadline).foregroundStyle(.white)
@@ -1358,8 +1418,11 @@ struct SnookerScoreboardView: View {
 
     private var settleSheet: some View {
         NavigationStack {
-            VStack(spacing: 20) {
-                Text(NSLocalizedString("snooker_settle_frame_title", value: "选择本局胜方", comment: "")).font(.headline)
+            VStack(spacing: 16) {
+                Text(NSLocalizedString("snooker_concede_manual", value: "认输 / 人工判胜", comment: "")).font(.headline)
+                Text(NSLocalizedString("snooker_settle_frame_title", value: "选择本局胜方", comment: ""))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 Picker("", selection: $settleWinner) {
                     Text(leftName).tag(MatchSide.left)
                     Text(rightName).tag(MatchSide.right)
@@ -1430,10 +1493,11 @@ struct SnookerScoreboardView: View {
         if code.contains("settleframe") { return NSLocalizedString("snooker_settle_frame", value: "结算本局", comment: "") }
         if code == "undo" { return NSLocalizedString("undone", value: "已撤销", comment: "") }
         if code == "reset" { return NSLocalizedString("has_been_reset", value: "已重置", comment: "") }
-        if code.contains("rerack") { return NSLocalizedString("snooker_rerack", comment: "") }
-        if code.contains("chooseblack") { return NSLocalizedString("snooker_black_draw", comment: "") }
-        if code.contains("chooseopeners") { return NSLocalizedString("snooker_first_pair", comment: "") }
-        if code.contains("doubles") { return NSLocalizedString("three_pool_shot_transfer", comment: "") }
+        if code.contains("rerack") { return NSLocalizedString("snooker_record_rerack", value: "重摆本局", comment: "") }
+        if code.contains("chooseblack") { return NSLocalizedString("snooker_deciding_black", value: "争黑", comment: "") }
+        if code.contains("chooseopeners") { return NSLocalizedString("snooker_next_frame_starters", value: "下一局开球与首位", comment: "") }
+        if code.contains("correct") { return NSLocalizedString("snooker_correct_players", value: "校正击球人", comment: "") }
+        if code.contains("doubles") { return NSLocalizedString("snooker_correct_players", value: "校正击球人", comment: "") }
         if code.contains("admincorrect") || code == "snooker_edit_names" { return NSLocalizedString("edit", value: "编辑", comment: "") }
         return code.replacingOccurrences(of: "_", with: " ")
     }
@@ -2072,11 +2136,37 @@ private struct SnookerPlayerOverlay: View {
     let select: (SnookerDoublesCommand) -> Void
     @State private var leftSecond: Bool?
     @State private var rightSecond: Bool?
+    @State private var blackTeam: Int?
 
     private var title: String {
-        if pair.choosingOpeners { return NSLocalizedString("snooker_first_pair", comment: "") }
-        if pair.choosingBlack { return NSLocalizedString("snooker_black_draw", comment: "") }
-        return NSLocalizedString("three_pool_shot_transfer", comment: "")
+        if pair.choosingOpeners {
+            return NSLocalizedString("snooker_next_frame_starters", value: "下一局开球与首位", comment: "")
+        }
+        if pair.choosingBlack {
+            return NSLocalizedString("snooker_deciding_black", value: "争黑", comment: "")
+        }
+        return NSLocalizedString("snooker_correct_players", value: "校正击球人", comment: "")
+    }
+
+    private var subtitle: String? {
+        if pair.choosingOpeners {
+            let breakerTeam = pair.frameBreaker == .left
+                ? "\(pair.names[0]) / \(pair.names[1])"
+                : "\(pair.names[2]) / \(pair.names[3])"
+            return NSLocalizedString("snooker_next_frame_opens", value: "下一局开球", comment: "") + "：" + breakerTeam
+        }
+        if pair.choosingBlack {
+            return NSLocalizedString(
+                "snooker_deciding_black_hint",
+                value: "现场抽签后录入先打队，再由该队选择任一队员先打。",
+                comment: ""
+            )
+        }
+        return NSLocalizedString(
+            "snooker_correct_hint",
+            value: "记分员误录可纠正，不罚分；选择后确认。",
+            comment: ""
+        )
     }
 
     var body: some View {
@@ -2084,6 +2174,13 @@ private struct SnookerPlayerOverlay: View {
             Theme.scoreboardDialogScrim.ignoresSafeArea()
             VStack(spacing: 14) {
                 Text(title).font(.headline)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if pair.choosingOpeners {
                     SnookerOpeningPicker(names: pair.names, index: 0, second: Binding(
                         get: { leftSecond ?? (pair.first[0] == 1) }, set: { leftSecond = $0 }))
@@ -2095,6 +2192,36 @@ private struct SnookerPlayerOverlay: View {
                     } label: {
                         Text(NSLocalizedString("confirm", comment: "")).foregroundStyle(.white).frame(maxWidth: .infinity)
                     }.buttonStyle(.borderedProminent).tint(.green)
+                } else if pair.choosingBlack {
+                    if let team = blackTeam {
+                        Text(NSLocalizedString("snooker_deciding_pick_player", value: "选择先打队员", comment: ""))
+                            .font(.subheadline.weight(.medium))
+                        HStack {
+                            playerButton(team * 2)
+                            playerButton(team * 2 + 1)
+                        }
+                        Button(NSLocalizedString("back", value: "返回", comment: "")) {
+                            blackTeam = nil
+                        }
+                        .font(.footnote)
+                    } else {
+                        Text(NSLocalizedString("snooker_deciding_pick_team", value: "选择先打队", comment: ""))
+                            .font(.subheadline.weight(.medium))
+                        HStack {
+                            Button {
+                                blackTeam = 0
+                            } label: {
+                                Text("\(pair.names[0]) / \(pair.names[1])")
+                                    .lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity, minHeight: 40)
+                            }.buttonStyle(.bordered)
+                            Button {
+                                blackTeam = 1
+                            } label: {
+                                Text("\(pair.names[2]) / \(pair.names[3])")
+                                    .lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity, minHeight: 40)
+                            }.buttonStyle(.bordered)
+                        }
+                    }
                 } else {
                     ForEach(0..<2, id: \.self) { offset in
                         HStack {

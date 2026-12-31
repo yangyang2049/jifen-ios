@@ -103,6 +103,7 @@ final class PhoneWatchLinkService {
         case watchUnavailable
         case watchAppNotForeground
         case setupRejected
+        case watchVersionUpgradeRequired
         case setupTimedOut
         case statusQueryTimedOut
 
@@ -124,6 +125,12 @@ final class PhoneWatchLinkService {
                 return NSLocalizedString(
                     "linked_score_watch_rejected",
                     value: "手表拒绝了联动开局。",
+                    comment: ""
+                )
+            case .watchVersionUpgradeRequired:
+                return NSLocalizedString(
+                    "linked_score_watch_opening_upgrade",
+                    value: "当前规则需手表端 3.7 及以上版本，请更新手表应用或在本机开赛。",
                     comment: ""
                 )
             case .setupTimedOut:

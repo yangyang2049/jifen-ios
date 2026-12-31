@@ -69,6 +69,12 @@ REVIEW_STATES = {"reviewed", "fixed"}
 # These reviewed fragments are concatenated directly into a sentence or title.
 # Their boundary spaces are grammatical, not provider padding.
 SENTENCE_FRAGMENT_KEYS = {
+    # These are joined directly to a name or number in the Mahjong ledger.
+    "mahjong_pays_short",
+    "mahjong_receives_short",
+    "mahjong_recorded_suffix",
+    "mahjong_robbed_suffix",
+    "mahjong_unit_fan",
     "vip_agreement_plain_prefix",
     "vip_agreement_link_separator",
     "vip_agreement_link_middle_separator",

@@ -173,9 +173,10 @@ enum ManualGameRestore {
     case doubles(ManualScoreboardResumeState, PairMatch, Bool)
     case trio(ManualScoreboardResumeState, ThreePoolResumeState)
     case rabbit(ManualScoreboardResumeState, RabbitState)
+    case mahjong(ManualScoreboardResumeState, MahjongSessionState)
 
     static func load(_ game: GameType, id: String?) -> Self {
-        guard let id, game == .eightBall || game == .douniu else { return .fresh }
+        guard let id, game == .eightBall || game == .douniu || game == .mahjong else { return .fresh }
         guard let key = ManualResumeSessionStore.sessionID(for: id) else { return .failed }
         if let saved = ManualResumeSessionStore.load(recordID: id) {
             guard saved.gameType == game, ManualResumeSessionStore.sessionID(for: saved.recordId) == key else { return .failed }
@@ -188,6 +189,12 @@ enum ManualGameRestore {
     }
 
     static func resolve(_ saved: ManualScoreboardResumeState) -> Self {
+        if saved.gameType == .mahjong {
+            if let restored = MahjongArchive.restoreDraft(from: saved) {
+                return .mahjong(saved, restored)
+            }
+            return .failed
+        }
         let scores = [saved.team1FinalScore, saved.team2FinalScore]
         if saved.gameType == .douniu {
             let nested = saved.extraData?["douniu"]?.value as? [String: Any]
@@ -450,7 +457,26 @@ struct ScoreboardLaunchView: View {
             case .shengji:
                 ShengjiScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
             case .mahjong:
-                MahjongBoard(entry: .normal, close: onBack)
+                switch restore {
+                case let .mahjong(saved, restoredSession):
+                    MahjongScoreboardView(
+                        restoredRecordID: saved.recordId,
+                        restoredStartTime: saved.startTime,
+                        restoredSession: restoredSession,
+                        onClose: onBack
+                    )
+                case .failed:
+                    VStack(spacing: 18) {
+                        Text(String(format: NSLocalizedString("resume_load_failed_format", comment: ""), gameType.displayName))
+                            .multilineTextAlignment(.center)
+                        Button(NSLocalizedString("retry", comment: "")) {
+                            restore = ManualGameRestore.load(gameType, id: initialResumeSessionId)
+                        }.accessibilityIdentifier("manual_resume_retry")
+                        Button(NSLocalizedString("back", comment: ""), action: onBack)
+                    }.padding()
+                default:
+                    MahjongBoard(entry: .normal, close: onBack)
+                }
             case .uno:
                 MultiScoreboardView(gameType: .uno, defaultPlayerCount: setupResult?.playerCount ?? PreferencesManager.shared.unoPlayerCount, targetScore: setupResult?.targetScore ?? PreferencesManager.shared.unoTargetScore, initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
             case .foosball:

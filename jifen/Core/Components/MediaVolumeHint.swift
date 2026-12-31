@@ -43,7 +43,9 @@ struct VoiceMediaVolumeHint: ViewModifier {
         content
             .overlay(alignment: .bottom) {
                 if isVisible {
-                    Text(MediaVolumeHint.message)
+                    Text(sportsOnlyWhenLow
+                        ? NSLocalizedString("voice_volume_low", value: "播报音量较低，请在播报时按音量加键调高", comment: "")
+                        : MediaVolumeHint.message)
                         .font(.footnote)
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
@@ -92,42 +94,49 @@ struct VoiceOptionsHeader: View {
     @State private var requestID = UUID()
 
     var body: some View {
-        HStack(spacing: 6) {
-            Text(NSLocalizedString("voice_announcement_language", comment: ""))
-                .font(.system(size: 12))
-                .foregroundStyle(color)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                if phase == .playing || phase == .loading {
-                    cancel()
-                } else {
-                    let id = UUID()
-                    requestID = id
-                    ScoreVoiceAnnouncer.shared.preview(id: id) { value in
-                        if requestID == id { phase = value }
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text(NSLocalizedString("voice_announcement_language", comment: ""))
+                    .font(.system(size: 12))
+                    .foregroundStyle(color)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button {
+                    if phase == .playing || phase == .loading {
+                        cancel()
+                    } else {
+                        let id = UUID()
+                        requestID = id
+                        ScoreVoiceAnnouncer.shared.preview(id: id) { value in
+                            if requestID == id { phase = value }
+                        }
                     }
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    switch phase {
-                    case .loading:
-                        ProgressView().controlSize(.small).tint(.white)
-                        Text(NSLocalizedString("cancel", comment: ""))
-                    case .playing:
-                        Image(systemName: "speaker.wave.2").symbolEffect(.pulse, options: .repeating)
-                        Text(NSLocalizedString("stop", comment: ""))
-                    case .idle, .failed:
-                        Image(systemName: "play")
-                        Text(NSLocalizedString(phase == .failed ? "retry" : "voice_preview", comment: ""))
+                } label: {
+                    HStack(spacing: 5) {
+                        switch phase {
+                        case .loading:
+                            ProgressView().controlSize(.small).tint(.white)
+                            Text(NSLocalizedString("cancel", comment: ""))
+                        case .playing:
+                            Image(systemName: "speaker.wave.2").symbolEffect(.pulse, options: .repeating)
+                            Text(NSLocalizedString("voice_preview_stop", value: "停止", comment: ""))
+                        case .idle, .failed:
+                            Image(systemName: "play")
+                            Text(NSLocalizedString(phase == .failed ? "retry" : "voice_preview", comment: ""))
+                        }
                     }
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white)
+                    .frame(width: 84, height: 34)
+                    .background(Theme.primary, in: Capsule())
                 }
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.white)
-                .frame(width: 84, height: 34)
-                .background(Theme.primary, in: Capsule())
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("voice_preview")
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("voice_preview")
+            if phase == .failed {
+                Text(NSLocalizedString("voice_preview_retry", value: "暂时无法试听，请稍后重试", comment: ""))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.destructiveText)
+            }
         }
         .onChange(of: languageCode) { _, _ in cancel() }
         .onDisappear { cancel() }

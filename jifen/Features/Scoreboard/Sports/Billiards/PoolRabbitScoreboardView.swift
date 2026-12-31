@@ -52,6 +52,7 @@ struct PoolRabbitScoreboardView: View {
     @State private var calloutTask: Task<Void, Never>?
     @State private var showPersistenceError = false
     @State private var leavingSession = false
+    @State private var sessionGeneration = 0
 
     init(
         initialSetup: SportsSetupResult? = nil,
@@ -828,8 +829,13 @@ struct PoolRabbitScoreboardView: View {
     }
 
     private func doUndo() {
-        guard let prev = PoolRabbit.undo(state) else { return }
+        guard !leavingSession, let prev = PoolRabbit.undo(state) else { return }
+        let wasFinished = state.finished
         state = prev
+        if wasFinished && !prev.finished {
+            savedEarly = false
+            sessionGeneration &+= 1
+        }
         if !prev.finished && panel == .result { panel = .none }
         VibrationManager.shared.vibrateLight()
         persistRecord()
@@ -852,6 +858,7 @@ struct PoolRabbitScoreboardView: View {
         let id = ScoreboardRecordIdentity.next(prefix: "rabbit")
         state = PoolRabbit.rematch(state, id: id, now: Int64(now.timeIntervalSince1970 * 1000))
         savedEarly = false
+        sessionGeneration &+= 1
         startedAt = now
         panel = .none
         claimStep = "handoff"

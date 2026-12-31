@@ -367,6 +367,19 @@ struct SportsSetupDialogView: View {
                     .foregroundStyle(Theme.destructiveText)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
+            } else if gameType == .snooker && !draft.isSingles && groupSelection == nil && !isRoomSetup
+                        && AppFeatureFlags.watchLinkEntryEnabled
+                        && AppFeatureFlags.isWatchLinkSupportedOnCurrentDevice
+                        && watchLinkService.connectivityStatus.isPaired {
+                Text(NSLocalizedString(
+                    "snooker_linked_doubles_limit",
+                    value: "手表联动仅同步斯诺克单打状态，2V2 请使用本机四人计分。",
+                    comment: ""
+                ))
+                .font(SetupTokens.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             }
 
             HStack(spacing: Theme.spacing) {

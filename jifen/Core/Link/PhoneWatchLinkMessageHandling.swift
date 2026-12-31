@@ -170,7 +170,10 @@ extension PhoneWatchLinkService {
             pendingSetupMessageId = nil
             lastSetupRejectionReason = rejected.payload.reason
             trackSetupAnalyticsResult(.rejected)
-            setupContinuation?.resume(throwing: InteractiveStartError.setupRejected)
+            let startError: InteractiveStartError = (
+                rejected.payload.reason == .incompatibleProtocol || rejected.payload.reason == .unsupportedSport
+            ) ? .watchVersionUpgradeRequired : .setupRejected
+            setupContinuation?.resume(throwing: startError)
             setupContinuation = nil
             return true
         }
@@ -185,7 +188,10 @@ extension PhoneWatchLinkService {
         clearSession()
         lastSetupRejectionReason = reason
         trackSetupAnalyticsResult(.rejected)
-        continuation?.resume(throwing: InteractiveStartError.setupRejected)
+        let startError: InteractiveStartError = (
+            reason == .incompatibleProtocol || reason == .unsupportedSport
+        ) ? .watchVersionUpgradeRequired : .setupRejected
+        continuation?.resume(throwing: startError)
     }
 
     private func handleSessionLeft(_ data: Data) -> Bool {

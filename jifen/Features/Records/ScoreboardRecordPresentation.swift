@@ -805,7 +805,12 @@ enum ScoreboardRecordActionAdapter {
                       ["left", "right"].contains(parts[1]), ["ko", "tko"].contains(parts[2]) else { continue }
                 let first = parts[1] == "left"
                 let name = first ? record.team1Name : record.team2Name
-                let note = String(format: NSLocalizedString("winner_wins", comment: ""), name + " " + parts[2].uppercased())
+                let note = String(
+                    format: NSLocalizedString("record_boxing_ko_win", value: "第%1$d回合 %2$@ %3$@ 获胜", comment: ""),
+                    number,
+                    name,
+                    parts[2].uppercased()
+                )
                 result.append(DetailedScoreAction(type: .roundFinished, epochMilliseconds: timestamp,
                     scores: [record.team1FinalScore, record.team2FinalScore], roundNumber: number,
                     winner: first ? .team1 : .team2, operationCode: "boxing_stop", summary: note))

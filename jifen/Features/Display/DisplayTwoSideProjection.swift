@@ -724,7 +724,10 @@ extension DisplayPanelProjection {
             if state.result?.ended == true, let method = state.sportString("boxingOutcomeMethod")?.uppercased(),
                ["KO", "TKO"].contains(method), let id = state.sportString("boxingOutcomeWinner"),
                let team = state.teams.first(where: { $0.id == id }) {
-                return (String(format: NSLocalizedString("winner_wins", comment: ""), team.name + " " + method), nil, nil)
+                let text = NSLocalizedString("display_sport_info_boxing_ko_win", value: "{name} {method} 获胜", comment: "")
+                    .replacingOccurrences(of: "{name}", with: team.name)
+                    .replacingOccurrences(of: "{method}", with: method)
+                return (text, nil, nil)
             }
             let round = max(1, sportNumber("boxingCurrentRound"))
             let maxRounds = sportNumber("boxingMaxRounds")

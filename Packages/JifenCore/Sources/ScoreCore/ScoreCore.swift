@@ -39,6 +39,7 @@ public enum GameType: String, Codable, CaseIterable, Sendable {
     case shengji
     case uno
     case doudizhu
+    case mahjong
     case foosball
     case foosballDoubles = "foosball_doubles"
     case simpleScore = "simple_score"

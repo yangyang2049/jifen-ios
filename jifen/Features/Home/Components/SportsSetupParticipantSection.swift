@@ -134,9 +134,9 @@ struct SportsSetupParticipantSection: View {
                     draft.isSingles = $0 == .singles
                 }
             )) {
-                Text(verbatim: "1V1").tag(CompetitionFormat.singles)
-                Text(verbatim: "2V2").tag(CompetitionFormat.mixedDoubles)
-                Text(verbatim: "3V3").tag(CompetitionFormat.team)
+                Text(NSLocalizedString("archery_mode_singles", value: "1V1", comment: "")).tag(CompetitionFormat.singles)
+                Text(NSLocalizedString("archery_mode_mixed_doubles", value: "2V2", comment: "")).tag(CompetitionFormat.mixedDoubles)
+                Text(NSLocalizedString("archery_mode_team", value: "3V3", comment: "")).tag(CompetitionFormat.team)
             }
             .pickerStyle(.segmented)
             .labelsHidden()

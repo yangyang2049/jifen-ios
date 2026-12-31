@@ -597,6 +597,14 @@ struct MultiScoreSetupDialogView: View {
             .tint(Theme.primary)
             .trailingSwitchClearance()
             .accessibilityIdentifier("guandan_triple_a_toggle")
+            Text(NSLocalizedString(
+                "guandan_triple_a_help",
+                value: "开启后，本方有三次过 A 机会。第三次仍未通过时，按所选规则退回指定等级或判负。",
+                comment: ""
+            ))
+            .font(SetupTokens.caption)
+            .foregroundStyle(Theme.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
 
             if guandanTripleA {
                 let isCustomSelected = !guandanTripleALose

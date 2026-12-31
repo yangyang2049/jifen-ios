@@ -169,7 +169,10 @@ struct TeamRosterView: View {
             if case .failure = result { error = NSLocalizedString("roster_csv_error", comment: "") }
         }
         .rosterError($error)
-        .onAppear(perform: reload)
+        .onAppear {
+            reload()
+            CommonDataCloudSyncManager.shared.appBecameActive()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .commonNamesDidChange).receive(on: RunLoop.main)) { _ in reload() }
     }
 
