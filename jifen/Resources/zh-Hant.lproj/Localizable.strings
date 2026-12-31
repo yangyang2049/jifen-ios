@@ -3062,7 +3062,7 @@
 "badminton_setup_title" = "羽毛球設置";
 "tennis_setup_title" = "網球設置";
 "tennis_games_per_set_label" = "每盤局數";
-"tennis_set_tiebreak_label" = "決勝局";
+"tennis_set_tiebreak_label" = "盤內搶分";
 "tennis_set_count_label" = "盤數";
 "tennis_tiebreak_label" = "決勝局";
 "tennis_auto_change_sides" = "自動換邊";
@@ -4681,3 +4681,4 @@
 "mahjong_stats_self_draw" = "自摸";
 "mahjong_stats_deal_in" = "點炮";
 "mahjong_stats_net" = "淨分";
+"mahjong_account_changed_reopen_the_room" = "帳號已變更，請重新開啟房間";

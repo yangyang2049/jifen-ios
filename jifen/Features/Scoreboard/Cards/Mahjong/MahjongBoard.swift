@@ -59,13 +59,37 @@ struct MahjongBoard: View {
     @State private var scanning = false
     @State private var scanned: String?
     @State private var saveFailed = false
+    @State private var copyToast: String?
+    @State private var copyToastTask: Task<Void, Never>?
 
     var body: some View {
-        MahjongPage(entry: entry, close: close, casting: $casting, scanning: $scanning, scanned: $scanned, saveFailed: $saveFailed)
+        MahjongPage(
+            entry: entry,
+            close: close,
+            casting: $casting,
+            scanning: $scanning,
+            scanned: $scanned,
+            saveFailed: $saveFailed,
+            onCopy: showCopyToast
+        )
             .ignoresSafeArea(.container)
             .background(Theme.backgroundColor.ignoresSafeArea())
             .statusBarHidden()
             .cloudSyncSharingEntryOverlay(respectsSafeArea: true)
+            .overlay(alignment: .bottom) {
+                if let copyToast {
+                    Text(copyToast)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(Capsule().fill(Color.black.opacity(0.82)))
+                        .padding(.bottom, 32)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        .allowsHitTesting(false)
+                }
+            }
+            .onDisappear { copyToastTask?.cancel() }
             .sheet(isPresented: $casting) { CastConnectionView() }
             .sheet(isPresented: $scanning) {
                 QRScanSheet(
@@ -85,6 +109,22 @@ struct MahjongBoard: View {
                 Text(NSLocalizedString("mahjong_save_record_failed_message", value: "仍可在麻将的本机战绩中查看本桌流水。", comment: ""))
             }
     }
+
+    private func showCopyToast(_ message: String) {
+        copyToastTask?.cancel()
+        withAnimation(.easeInOut(duration: 0.2)) {
+            copyToast = message
+        }
+        copyToastTask = Task {
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    copyToast = nil
+                }
+            }
+        }
+    }
 }
 
 private struct MahjongPage: UIViewRepresentable {
@@ -94,6 +134,7 @@ private struct MahjongPage: UIViewRepresentable {
     @Binding var scanning: Bool
     @Binding var scanned: String?
     @Binding var saveFailed: Bool
+    let onCopy: (String) -> Void
 
     private var resource: String {
         MahjongEntry.roomResource(for: Bundle.main.preferredLocalizations.first ?? "en")
@@ -140,6 +181,7 @@ private struct MahjongPage: UIViewRepresentable {
         init(_ owner: MahjongPage) { self.owner = owner }
 
         private var current: LocalScoreboardDisplayState?
+        private var roomAccountRevision: UInt64?
         func stopDisplay() {
             guard current != nil else { return }
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
@@ -158,6 +200,20 @@ private struct MahjongPage: UIViewRepresentable {
                     snapshot: { [weak self] in self?.current ?? snapshot }, handleIntent: { _ in })
             }
             LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+        }
+        private func accountChangedReply(id: Int) -> [String: Any] {
+            [
+                "id": id,
+                "status": 403,
+                "data": [
+                    "code": "UNAUTHORIZED",
+                    "message": NSLocalizedString(
+                        "mahjong_account_changed_reopen_the_room",
+                        value: "账号已变更，请重新打开房间",
+                        comment: ""
+                    )
+                ]
+            ]
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -183,24 +239,76 @@ private struct MahjongPage: UIViewRepresentable {
             case "cast": if current != nil { owner.casting = true }
             case "close": stopDisplay(); owner.close()
             case "scan": owner.scanning = true
+            case "copy":
+                guard let rawCode = msg["code"] as? String else { return }
+                let code = rawCode.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard code.count == 6, code.allSatisfy(\.isNumber) else { return }
+                UIPasteboard.general.string = code
+                VibrationManager.shared.vibrateLight()
+                owner.onCopy(NSLocalizedString("scoring_room_copied", value: "已复制房间码", comment: ""))
             case "record":
                 do { try MahjongArchive.save(raw) } catch { owner.saveFailed = true }
             case "request":
                 guard let id = msg["id"] as? Int, let body = msg["body"] as? [String:Any],
                       let bytes = try? JSONSerialization.data(withJSONObject: body) else { return }
-                Task { [weak web] in
+                let op = body["op"] as? String ?? ""
+                let inRoomOps: Set<String> = ["poll", "play", "undo", "end", "leave"]
+                Task { [weak self, weak web] in
+                    guard let self else { return }
+                    let currentRevision = await APIClient.shared.authSessionRevision()
+                    if inRoomOps.contains(op) {
+                        if let expected = self.roomAccountRevision, expected != currentRevision {
+                            self.roomAccountRevision = nil
+                            if let web { self.deliver(self.accountChangedReply(id: id), to: web) }
+                            return
+                        }
+                        if self.roomAccountRevision == nil {
+                            self.roomAccountRevision = currentRevision
+                        }
+                    } else if ["create", "join", "mine"].contains(op) {
+                        self.roomAccountRevision = currentRevision
+                    }
                     var reply: [String:Any] = ["id": id]
                     do {
                         let data = try await APIClient.shared.mahjongRoom(bytes)
-                        reply["data"] = try JSONSerialization.jsonObject(with:data)
+                        if await APIClient.shared.authSessionRevision() != currentRevision {
+                            self.roomAccountRevision = nil
+                            if let web { self.deliver(self.accountChangedReply(id: id), to: web) }
+                            return
+                        }
+                        let decoded = try JSONSerialization.jsonObject(with: data)
+                        reply["data"] = decoded
                         reply["status"] = 200
-                    } catch APIClientError.server(let status,let code,let text,_) {
+                        if op == "leave" || op == "end" || ((decoded as? [String: Any])?["left"] as? Bool == true) {
+                            self.roomAccountRevision = nil
+                        }
+                    } catch APIClientError.server(let status, let code, let text, _) {
+                        if await APIClient.shared.authSessionRevision() != currentRevision {
+                            self.roomAccountRevision = nil
+                            if let web { self.deliver(self.accountChangedReply(id: id), to: web) }
+                            return
+                        }
                         reply["status"] = status
-                        reply["data"] = ["code":code ?? "", "message":text ?? ""]
-                    } catch APIClientError.unauthorized { reply["status"] = 401 }
-                    catch APIClientError.sessionExpired { reply["status"] = 401 }
-                    catch { reply["status"] = 0 }
-                    if let web { deliver(reply, to:web) }
+                        reply["data"] = ["code": code ?? "", "message": text ?? ""]
+                        if ["UNAUTHORIZED", "NOT_SEATED", "INVALID_ROOM"].contains(code ?? "") {
+                            self.roomAccountRevision = nil
+                        }
+                    } catch APIClientError.unauthorized, APIClientError.sessionExpired {
+                        self.roomAccountRevision = nil
+                        if await APIClient.shared.authSessionRevision() != currentRevision {
+                            if let web { self.deliver(self.accountChangedReply(id: id), to: web) }
+                            return
+                        }
+                        reply["status"] = 401
+                    } catch {
+                        if await APIClient.shared.authSessionRevision() != currentRevision {
+                            self.roomAccountRevision = nil
+                            if let web { self.deliver(self.accountChangedReply(id: id), to: web) }
+                            return
+                        }
+                        reply["status"] = 0
+                    }
+                    if let web { self.deliver(reply, to: web) }
                 }
             default: break
             }
@@ -302,8 +410,12 @@ private enum MahjongArchive {
             )
             return "\(handLabel) · \(e.text)　" + changes + (e.event.note.map { " · " + $0 } ?? "")
         }
-        let end = Date(timeIntervalSince1970:item.at/1000)
-        let start = Date(timeIntervalSince1970:(table.ledger.first?.at ?? item.at)/1000)
+        let end = Date(timeIntervalSince1970: item.at / 1000)
+        let start = Date(timeIntervalSince1970: (table.ledger.first?.at ?? item.at) / 1000)
+        let activeDuration = Self.activeDuration(
+            entryTimestampsMs: table.ledger.map(\.at),
+            endTimestampMs: item.at
+        )
         var extra: [String:AnyCodable] = ["players": AnyCodable(players), "sichuan": AnyCodable(table.rules.sichuan)]
         if let hands = message.hands, let data = try? JSONEncoder().encode(hands), !hands.isEmpty {
             extra["mahjongHands"] = AnyCodable(String(decoding: data, as: UTF8.self))
@@ -317,12 +429,30 @@ private enum MahjongArchive {
             extra["mahjongPlayerStats"] = AnyCodable(String(decoding: statsData, as: UTF8.self))
         }
         let record = ScoreboardRecord(id: "mahjong-" + item.id, gameType: .mahjong,
-            startTime: start, endTime: end, duration: max(0,end.timeIntervalSince(start)),
+            startTime: start, endTime: end, duration: activeDuration,
             team1Name:names[0],team2Name:names[1],team1FinalScore:table.scores[0],team2FinalScore:table.scores[1],
             actions:lines,totalScoreChanges:lines.count,
             extraData:extra)
         try ScoreboardRecordManager.shared.saveScoreboardRecord(record)
         ScoreboardRecordsViewModel.shared.refreshRecords()
+    }
+
+    /// 分段累计有效时长：相邻操作间隔超过 10 分钟（600 秒）视为切后台或跨天空闲时段并予以扣除（对齐 H187 / bddd7f7f）。
+    static func activeDuration(
+        entryTimestampsMs: [Double],
+        endTimestampMs: Double,
+        maxIdleSeconds: TimeInterval = 600
+    ) -> TimeInterval {
+        let points = (entryTimestampsMs + [endTimestampMs]).filter { $0.isFinite && $0 > 0 }
+        guard points.count >= 2 else { return 0 }
+        var total: TimeInterval = 0
+        for index in 1..<points.count {
+            let gap = (points[index] - points[index - 1]) / 1000
+            if gap > 0, gap <= maxIdleSeconds {
+                total += gap
+            }
+        }
+        return max(0, total)
     }
 }
 
@@ -650,6 +780,8 @@ enum MahjongSetupTheme {
       }
       .paper.mj-style .swatch button {width:min(var(--setup-choice),100%,9vh)}
     }
+    .code {cursor:pointer;-webkit-tap-highlight-color:transparent}
+    .code:active {opacity:.65}
     """
 
     static var script: WKUserScript {
@@ -662,6 +794,13 @@ enum MahjongSetupTheme {
             }
             if (document.documentElement) install()
             else document.addEventListener('DOMContentLoaded', install, {once:true})
+            document.addEventListener('click', (event) => {
+                const target = event.target && event.target.closest ? event.target.closest('.code') : null
+                if (!target) return
+                const code = (target.textContent || '').trim()
+                if (!/^\\d{6}$/.test(code)) return
+                window.webkit?.messageHandlers?.mahjong?.postMessage(JSON.stringify({type:'copy',code}))
+            }, true)
         })()
         """
         return WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)

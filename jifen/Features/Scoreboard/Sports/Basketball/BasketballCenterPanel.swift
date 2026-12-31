@@ -24,7 +24,8 @@ struct BasketballCenterPanel: View {
     var body: some View {
         ZStack(alignment: .top) {
             GeometryReader { proxy in
-                let upperHeight = proxy.size.height * 2 / 3
+                // 对齐鸿蒙：横屏等矮屏（视口高度 < 480）进攻复位键改成铺满底部的无圆角方形键。
+                let compactShotReset = proxy.size.height > 0 && proxy.size.height < 480
                 let resolvedTypography = ScoreboardTypographyResolver.resolve(
                     ScoreboardTypographyLayoutContext(
                         profile: .basketball,
@@ -41,17 +42,30 @@ struct BasketballCenterPanel: View {
                         isLargeScreen: Theme.usesPadLayout
                     )
                 )
-                VStack(spacing: 0) {
-                    upperZone(
-                        typography: resolvedTypography,
-                        controlSize: min(88, max(44, upperHeight - 154))
-                    )
+                if compactShotReset {
+                    let upperHeight = max(0, proxy.size.height - compactLowerHeight(typography: resolvedTypography, width: proxy.size.width))
+                    VStack(spacing: 0) {
+                        upperZone(
+                            typography: resolvedTypography,
+                            controlSize: min(88, max(44, upperHeight - 154))
+                        )
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        lowerZone(typography: resolvedTypography, compactWidth: proxy.size.width)
+                            .frame(maxWidth: .infinity)
+                    }
+                } else {
+                    let upperHeight = proxy.size.height * 2 / 3
+                    VStack(spacing: 0) {
+                        upperZone(
+                            typography: resolvedTypography,
+                            controlSize: min(88, max(44, upperHeight - 154))
+                        )
                         .frame(maxWidth: .infinity)
                         .frame(height: upperHeight, alignment: .top)
-
-                    lowerZone(typography: resolvedTypography)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: max(0, proxy.size.height - upperHeight))
+                        lowerZone(typography: resolvedTypography)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: max(0, proxy.size.height - upperHeight))
+                    }
                 }
             }
             .background(centerBG)
@@ -67,7 +81,7 @@ struct BasketballCenterPanel: View {
 
     private func upperZone(typography: ScoreboardTypographyResult, controlSize: CGFloat) -> some View {
         let title = Text(periodTitle)
-            .font(typographyPreferenceFont(size: max(16, typography.nameFontSize * 0.62)))
+            .font(typographyPreferenceFont(size: min(20, max(16, typography.nameFontSize * 0.62))))
             .foregroundStyle(.white)
         return VStack(spacing: 14) {
             if BasketballMatchEngine.hasPeriods(state) {
@@ -85,8 +99,14 @@ struct BasketballCenterPanel: View {
                     .frame(height: ScoreboardConstants.minimumTouchTarget)
                     .padding(.horizontal, Theme.Inset.control)
                     .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color.white.opacity(0.08))
+                        UnevenRoundedRectangle(
+                            topLeadingRadius: 0,
+                            bottomLeadingRadius: 12,
+                            bottomTrailingRadius: 12,
+                            topTrailingRadius: 0,
+                            style: .continuous
+                        )
+                        .fill(Color.white.opacity(0.08))
                     )
                 }
                 .buttonStyle(.plain)
@@ -137,12 +157,12 @@ struct BasketballCenterPanel: View {
             }
             .frame(height: controlSize)
         }
-        .padding(.top, Theme.Inset.large)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private func lowerZone(typography: ScoreboardTypographyResult) -> some View {
-        VStack(spacing: Theme.usesPadLayout ? 14 : 10) {
+    private func lowerZone(typography: ScoreboardTypographyResult, compactWidth: CGFloat? = nil) -> some View {
+        let compact = compactWidth != nil
+        return VStack(spacing: compact ? 4 : (Theme.usesPadLayout ? 14 : 10)) {
             Text("\(BasketballClockDisplay.shot(state.displayedShotClockMs))″")
                 .font(typographyPreferenceFont(size: max(18, typography.secondaryFontSize * 0.56)))
                 .monospacedDigit()
@@ -173,29 +193,67 @@ struct BasketballCenterPanel: View {
                     }
                 }
 
-            HStack(spacing: Theme.usesPadLayout ? 12 : 10) {
-                ForEach(shotOptions, id: \.self) { seconds in
-                    Button {
-                        VibrationManager.shared.vibrateLight()
-                        store.send(.resetShotClock(seconds: seconds))
-                    } label: {
-                        Text("\(seconds)")
-                            .font(.system(size: Theme.usesPadLayout ? 18 : 14, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(
-                                width: shotButtonWidth,
-                                height: Theme.usesPadLayout ? 56 : ScoreboardConstants.minimumTouchTarget
-                            )
-                            .background(Capsule().fill(Color.white.opacity(0.12)))
+            if let compactWidth {
+                // 矮屏：无圆角方形复位键铺满底部整宽，5v5 两键平分、中间 1pt 分隔。
+                HStack(spacing: 0) {
+                    compactShotResetButton(shotOptions.first ?? 24)
+                    if shotOptions.count > 1 {
+                        Rectangle()
+                            .fill(centerBG)
+                            .frame(width: 1)
+                        compactShotResetButton(shotOptions[1])
                     }
-                    .buttonStyle(.plain)
-                    .disabled(shotClockLocked)
-                    .opacity(shotClockLocked ? 0.45 : 1)
-                    .accessibilityIdentifier("basketball_shot_reset_\(seconds)")
+                }
+                .frame(height: compactWidth / 2)
+            } else {
+                HStack(spacing: Theme.usesPadLayout ? 12 : 10) {
+                    ForEach(shotOptions, id: \.self) { seconds in
+                        Button {
+                            VibrationManager.shared.vibrateLight()
+                            store.send(.resetShotClock(seconds: seconds))
+                        } label: {
+                            Text("\(seconds)")
+                                .font(.system(size: Theme.usesPadLayout ? 18 : 14, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(
+                                    width: shotButtonWidth,
+                                    height: Theme.usesPadLayout ? 56 : ScoreboardConstants.minimumTouchTarget
+                                )
+                                .background(Capsule().fill(Color.white.opacity(0.12)))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(shotClockLocked)
+                        .opacity(shotClockLocked ? 0.45 : 1)
+                        .accessibilityIdentifier("basketball_shot_reset_\(seconds)")
+                    }
                 }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .frame(maxWidth: .infinity, maxHeight: compact ? nil : .infinity, alignment: .center)
+    }
+
+    /// 矮屏布局下进攻时钟复位区的固有高度：进攻秒数行 + 4pt 间距 + 2:1 宽高比的复位键行。
+    private func compactLowerHeight(typography: ScoreboardTypographyResult, width: CGFloat) -> CGFloat {
+        let shotClockSize = max(18, typography.secondaryFontSize * 0.56)
+        return (shotClockSize * 1.2).rounded(.up) + 4 + width / 2
+    }
+
+    private func compactShotResetButton(_ seconds: Int) -> some View {
+        Button {
+            VibrationManager.shared.vibrateLight()
+            store.send(.resetShotClock(seconds: seconds))
+        } label: {
+            Text("\(seconds)")
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.white.opacity(0.10))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(shotClockLocked)
+        .opacity(shotClockLocked ? 0.45 : 1)
+        .accessibilityIdentifier("basketball_shot_reset_\(seconds)")
     }
 
     private var periodPickerOverlay: some View {
@@ -248,9 +306,9 @@ struct BasketballCenterPanel: View {
         typography.font.swiftUIFont(size: size, weight: .bold)
     }
 
-    /// The period chip is the visual anchor: top padding + 40pt chip + 8pt gap.
+    /// The period chip is the visual anchor: top trigger row + 8pt gap (chip is flush with the panel top).
     private var periodPickerTopPadding: CGFloat {
-        18 + 40 + 8
+        ScoreboardConstants.minimumTouchTarget + 8
     }
 
     private func resetGameClock() {

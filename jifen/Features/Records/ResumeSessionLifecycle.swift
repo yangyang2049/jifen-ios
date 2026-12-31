@@ -373,6 +373,13 @@ enum AbandonedResumeRecordBuilder {
             let stateChanged = state.leftScore != 0 || state.rightScore != 0
                 || state.leftFrames != 0 || state.rightFrames != 0 || state.currentFrame > 1
             let count = max(eventCount, stateChanged ? 1 : 0)
+            var configuration: [String: AnyCodable] = [
+                ScoreboardRecordConfiguration.Key.scoreCoreGameType: AnyCodable(envelope.gameType.rawValue),
+                "maxSets": AnyCodable(state.maxFrames)
+            ]
+            if state.initialReds != 15 {
+                configuration["snookerInitialReds"] = AnyCodable(state.initialReds)
+            }
             return try makeRecord(
                 envelope: envelope,
                 session: session,
@@ -384,10 +391,7 @@ enum AbandonedResumeRecordBuilder {
                 leftSets: state.leftFrames,
                 rightSets: state.rightFrames,
                 operationCount: count,
-                configuration: [
-                    ScoreboardRecordConfiguration.Key.scoreCoreGameType: AnyCodable(envelope.gameType.rawValue),
-                    "maxSets": AnyCodable(state.maxFrames)
-                ]
+                configuration: configuration
             )
 
         case .boxing:

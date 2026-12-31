@@ -290,12 +290,13 @@ struct CommonPlacesManagementView: View {
                         TextEditor(text: $addInput)
                             .font(.system(size: 16))
                             .foregroundColor(Theme.textPrimary)
+                            .tint(Theme.accentColor)
                             .focused($isEditorFocused)
                             .padding(Theme.sm)
                             .frame(minHeight: 160)
                             .scrollContentBackground(.hidden)
                             .background(Theme.dialogControlBackground)
-                            .cornerRadius(10)
+                            .cornerRadius(Theme.cornerRadius)
 
                         if addInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             Text(NSLocalizedString(
@@ -357,16 +358,19 @@ struct CommonPlacesManagementView: View {
                 Theme.dialogSurfaceBackground.ignoresSafeArea()
                 VStack(spacing: 16) {
                     TextField(
-                        NSLocalizedString("common_places_placeholder", value: "输入地点", comment: ""),
-                        text: $editInput
+                        "",
+                        text: $editInput,
+                        prompt: Text(NSLocalizedString("common_places_placeholder", value: "输入地点", comment: ""))
+                            .foregroundColor(Theme.helperText)
                     )
                     .font(.system(size: 16))
                     .foregroundColor(Theme.textPrimary)
+                    .tint(Theme.accentColor)
                     .focused($isEditorFocused)
                     .padding(.horizontal, Theme.spacing)
                     .padding(.vertical, Theme.spacing)
                     .background(Theme.dialogControlBackground)
-                    .cornerRadius(10)
+                    .cornerRadius(Theme.cornerRadius)
                     Spacer()
                 }
                 .padding(Theme.padding)

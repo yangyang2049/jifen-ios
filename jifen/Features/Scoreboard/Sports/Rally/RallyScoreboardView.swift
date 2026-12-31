@@ -897,12 +897,15 @@ struct RallyScoreboardView: View {
         let side = logicalSide(forScreen: screenSide)
         let isLeft = side == .left
         let flashing = flashActive ? flashSlots : []
+        let resting = store.volleyballRest != nil || (officialBreakSupported && officialBreakSession.state != nil)
+        let breakInset = resting ? OfficialBreakPanel.inset(halfWidth: size.width) : 0
+        let markerCourt = gameType == .pingpong || isBadmintonGame
         let protectCenter = [.volleyball, .airVolleyball, .beachVolleyball].contains(gameType)
-            && !isEditMode && !store.state.finished && store.volleyballRest == nil
+            && !isEditMode && !store.state.finished && breakInset == 0
         let scoreArea = protectCenter ? ScoreboardServeGeometry.volleyballScoreArea(
             halfWidth: size.width, triangleSize: ScoreboardLayoutMetrics.serveIndicatorSize(halfViewportSize: size)
         ) : nil
-        let inset: CGFloat = store.volleyballRest == nil ? (scoreArea?.panelInset ?? 0) : min(140, max(0, size.width - 44))
+        let inset: CGFloat = scoreArea?.panelInset ?? (markerCourt ? 0 : breakInset)
         let available = CGSize(width: size.width - inset, height: max(1, size.height - timeoutFooterHeight))
         return Group {
             if let roster = teamCourtRoster, !isEditMode {
@@ -927,13 +930,14 @@ struct RallyScoreboardView: View {
                         RallyDoublesPanel(
                             court: court, screenSide: screenSide, size: size, style: panelStyle,
                             hasCards: gameType == .pingpongDoubles || isBadmintonGame,
+                            breakInset: breakInset,
                             score: displayedPoints(for: side), sets: displayedSets(for: side),
                             flashSlots: flashing,
                             receiverColor: receiverIndicatorVisible ? receiverIndicatorColor : nil,
                             openingCourtLocked: openingCourtLocked
                         )
                     } else {
-                        singlesPlayContent(side: side, size: available, scoreWidthLimit: scoreArea?.scoreWidth)
+                        singlesPlayContent(side: side, size: available, scoreWidthLimit: scoreArea?.scoreWidth, breakInset: breakInset)
                             .padding(.bottom, timeoutFooterHeight)
                             .padding(screenSide == .left ? .trailing : .leading, inset)
                     }
@@ -1037,7 +1041,7 @@ struct RallyScoreboardView: View {
             }, onUndo: { guard !scoringLocked else { return }; performUndo() }, touchGuard: appearance.touchGuard)
     }
 
-    private func singlesPlayContent(side: MatchSide, size: CGSize, scoreWidthLimit: CGFloat?) -> some View {
+    private func singlesPlayContent(side: MatchSide, size: CGSize, scoreWidthLimit: CGFloat?, breakInset: CGFloat) -> some View {
         let name = scoreboardDisplayName(for: side)
         let score = displayedPoints(for: side)
         let sets = displayedSets(for: side)
@@ -1071,7 +1075,8 @@ struct RallyScoreboardView: View {
                 .monospacedDigit()
                 .minimumScaleFactor(scoreWidthLimit == nil ? 0.5 : 0.1)
                 .lineLimit(1)
-                .courtScore(left: logicalSide(forScreen: .left) == side, enabled: gameType == .pingpong || isBadmintonGame)
+                .courtScore(left: logicalSide(forScreen: .left) == side, enabled: gameType == .pingpong || isBadmintonGame,
+                             insets: .init(breakInset: breakInset))
                 .frame(maxWidth: scoreWidthLimit)
                 .accessibilityIdentifier("rally_score_\(side == .left ? "left" : "right")")
             Spacer().frame(height: mainToSet)

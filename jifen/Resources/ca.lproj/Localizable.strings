@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "Robatori propi";
 "mahjong_stats_deal_in" = "Descarts perdedors";
 "mahjong_stats_net" = "Saldo";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

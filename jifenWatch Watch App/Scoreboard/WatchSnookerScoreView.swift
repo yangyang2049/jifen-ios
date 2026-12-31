@@ -225,6 +225,9 @@ struct WatchSnookerScoreView: View {
             if !state.finished, state.frameCompletePending {
                 snookerNextFramePanel
             }
+            if state.maxFrames > 1 {
+                snookerProgressBadge
+            }
             finishLayer
             if let confirmation {
                 WatchConfirmationOverlay(
@@ -260,6 +263,27 @@ struct WatchSnookerScoreView: View {
             onExit: exitSnooker
         )
         .watchUndoToast(token: $undoToastToken)
+    }
+
+    /// 多局赛制顶部进度徽标：统一为 `{当前局}/{总局}`（对齐鸿蒙 watch_snooker_progress）。
+    private var snookerProgressBadge: some View {
+        GeometryReader { proxy in
+            Text(String(
+                format: NSLocalizedString("watch_snooker_progress", value: "%d/%d", comment: ""),
+                state.currentFrame,
+                state.maxFrames
+            ))
+                .font(.system(size: 12, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(Color.black.opacity(0.72)))
+                .position(x: proxy.size.width / 2, y: proxy.size.height * 0.06 + 10)
+        }
+        .allowsHitTesting(false)
+        .accessibilityIdentifier("watch_snooker_progress")
     }
 
     private func scoreHalf(_ screenSide: MatchSide) -> some View {

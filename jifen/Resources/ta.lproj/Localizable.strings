@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "சுய எடுப்பு";
 "mahjong_stats_deal_in" = "தோல்வி வீச்சு";
 "mahjong_stats_net" = "நிகரம்";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "Kendi çekişi";
 "mahjong_stats_deal_in" = "Kaybettiren atış";
 "mahjong_stats_net" = "Net";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

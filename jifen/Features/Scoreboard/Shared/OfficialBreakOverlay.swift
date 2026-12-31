@@ -2,6 +2,22 @@ import Combine
 import ScoreCore
 import SwiftUI
 
+enum OfficialBreakPanel {
+    static let width: CGFloat = 280
+    static let background = Color(red: 0x20 / 255, green: 0x21 / 255, blue: 0x24 / 255)
+    static let secondary = Color(red: 0x3A / 255, green: 0x3A / 255, blue: 0x3C / 255)
+    static let progress = Color(red: 0x30 / 255, green: 0xD1 / 255, blue: 0x58 / 255).opacity(0.85)
+
+    // On compact screens allow overlap instead of squeezing the scoreboard into a narrow strip.
+    static func fittedWidth(viewport: CGFloat) -> CGFloat {
+        min(width, max(208, viewport * 0.42))
+    }
+
+    static func inset(halfWidth: CGFloat) -> CGFloat {
+        min(width / 2, max(0, halfWidth - 240))
+    }
+}
+
 enum OfficialBreakOverlayPresentation {
     static func title(for state: OfficialBreakState) -> String {
         if state.phase == .preparation {
@@ -86,12 +102,15 @@ struct OfficialBreakOverlay: View {
         ZStack {
             if let state = session.state {
                 // 1:1 对齐安卓 OfficialBreakCard：黑色 12% 遮罩继续吞掉下方计分点击，
-                // 内容严格居中；深色圆角卡 + 绿色倒计时。
+                // 内容严格居中；深色圆角卡 + 白色倒计时。
                 ZStack {
                     Color.black.opacity(0.12).ignoresSafeArea()
                         .transition(.opacity)
-                    officialBreakCard(state)
-                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                    GeometryReader { proxy in
+                        officialBreakCard(state, viewport: proxy.size.width)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 }
                 .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { now in
                 tick = now
@@ -119,9 +138,9 @@ struct OfficialBreakOverlay: View {
         .animation(.easeInOut(duration: 0.2), value: session.state != nil)
     }
 
-    private func officialBreakCard(_ state: OfficialBreakState) -> some View {
+    private func officialBreakCard(_ state: OfficialBreakState, viewport: CGFloat) -> some View {
         // 1:1 对齐安卓 OfficialBreakCard：宽 ≤280 的深色圆角卡，标题/申请方两级、
-        // 大号计时 + 时限进度条，继续（实心绿）/撤销（描边）按钮。
+        // 大号计时 + 时限进度条，继续（实心绿）/撤销（深灰）按钮。
         let title = OfficialBreakOverlayPresentation.title(for: state)
         let titleLines: [String]
         if let remaining = volleyballTimeoutsLeft, state.isVolleyballTimeout {
@@ -132,12 +151,8 @@ struct OfficialBreakOverlay: View {
         } else {
             titleLines = title.components(separatedBy: " · ")
         }
-        let isPreparing = state.phase == .preparation
-        let timerColor = isPreparing
-            ? Color.white
-            : Color(red: 0x30 / 255, green: 0xD1 / 255, blue: 0x58 / 255)
         return VStack(spacing: 8) {
-            VStack(spacing: 2) {
+            VStack(spacing: 0) {
                 Text(titleLines[0])
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundColor(.white)
@@ -147,6 +162,7 @@ struct OfficialBreakOverlay: View {
                     .multilineTextAlignment(.center)
                 if titleLines.count > 1 {
                     Text(titleLines.dropFirst().joined(separator: " · "))
+                        .padding(.top, Theme.sm)
                         .font(.system(size: 14))
                         .foregroundColor(.white.opacity(0.76))
                         .lineLimit(1)
@@ -160,19 +176,17 @@ struct OfficialBreakOverlay: View {
             Text(OfficialBreakOverlayPresentation.clockText(for: state))
                 .font(.system(size: 50, weight: .bold))
                 .monospacedDigit()
-                .foregroundColor(timerColor)
+                .foregroundColor(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .frame(maxWidth: .infinity)
             if state.isVolleyballTimeout {
                 VolleyballTimeoutProgress(start: state.startedWallClockMilliseconds) { fraction in
-                    officialBreakProgressBar(fraction: fraction, color: timerColor.opacity(0.85))
+                    officialBreakProgressBar(fraction: fraction, color: OfficialBreakPanel.progress)
                 }
                 .frame(height: 2)
-                .padding(.bottom, isReadOnly ? 0 : Theme.xs)
             } else if let fraction = OfficialBreakOverlayPresentation.progressFraction(for: state) {
-                officialBreakProgressBar(fraction: fraction, color: timerColor.opacity(0.85))
-                    .padding(.bottom, isReadOnly ? 0 : Theme.xs)
+                officialBreakProgressBar(fraction: fraction, color: OfficialBreakPanel.progress)
             }
             if !isReadOnly {
                 officialBreakActions(state)
@@ -181,16 +195,8 @@ struct OfficialBreakOverlay: View {
         .padding(.horizontal, Theme.padding)
         .padding(.vertical, Theme.spacing)
         .frame(maxWidth: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color(red: 0x15 / 255, green: 0x1D / 255, blue: 0x18 / 255).opacity(0.95))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.35), radius: 5, x: 0, y: 2)
-        .frame(maxWidth: 280)
+        .background(OfficialBreakPanel.background, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .frame(maxWidth: OfficialBreakPanel.fittedWidth(viewport: viewport))
         .padding(.horizontal, Theme.padding)
         .accessibilityIdentifier("official_break_card")
     }
@@ -209,7 +215,7 @@ struct OfficialBreakOverlay: View {
         .frame(height: 2)
     }
 
-    /// 按钮行（对齐安卓 weight 1.6 : 1）：继续实心绿 #2E7D32，撤销描边透明底。
+    /// 按钮行（对齐安卓 weight 1.6 : 1）：继续实心绿 #2E7D32，撤销深灰实底。
     private func officialBreakActions(_ state: OfficialBreakState) -> some View {
         let showsUndo = OfficialBreakOverlayPresentation.showsUndo(for: state)
         let gap: CGFloat = 8
@@ -231,15 +237,8 @@ struct OfficialBreakOverlay: View {
                             .font(.system(size: 15, weight: .medium))
                             .foregroundColor(.white)
                             .frame(width: available * undoWeight / totalWeight, height: 44)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(Color.clear)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.23), lineWidth: 1)
-                            )
-                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .background(OfficialBreakPanel.secondary, in: Capsule())
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("official_break_undo")
@@ -260,10 +259,10 @@ struct OfficialBreakOverlay: View {
                         .foregroundColor(.white)
                         .frame(width: available * continueWeight / totalWeight, height: 44)
                         .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            Capsule()
                                 .fill(Color(red: 0x2E / 255, green: 0x7D / 255, blue: 0x32 / 255))
                         )
-                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("official_break_continue")

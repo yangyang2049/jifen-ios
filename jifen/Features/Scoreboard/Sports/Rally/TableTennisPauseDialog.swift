@@ -32,7 +32,6 @@ struct TableTennisPauseDialog: View {
                         choice(.timeout, side: .left, name: leftName, used: regularUsedLeft)
                         choice(.timeout, side: .right, name: rightName, used: regularUsedRight)
                     }
-                    Divider().overlay(Color.white.opacity(0.13))
                     HStack(spacing: 12) {
                         choice(.medicalTimeout, side: .left, name: leftName, used: false)
                         choice(.medicalTimeout, side: .right, name: rightName, used: false)
@@ -44,7 +43,7 @@ struct TableTennisPauseDialog: View {
                     phonePreferredWidth: 360,
                     padPreferredWidth: 360
                 ))
-                .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20))
+                .background(OfficialBreakPanel.background, in: RoundedRectangle(cornerRadius: 20))
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("pingpong_pause_dialog")
             }
@@ -62,7 +61,6 @@ struct TableTennisPauseDialog: View {
         let title = regular
             ? NSLocalizedString("timeout", value: "暂停", comment: "")
             : NSLocalizedString("medical_timeout", value: "医疗暂停", comment: "")
-        let color = regular ? Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255) : .white
         return Button { onSelect(side, type) } label: {
             VStack(spacing: 0) {
                 Text(title)
@@ -71,7 +69,7 @@ struct TableTennisPauseDialog: View {
                     .minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity)
                     .frame(height: 26)
-                    .background(color.opacity(regular ? 0.75 : 0.42))
+                    .background(Color(red: 0x48 / 255, green: 0x48 / 255, blue: 0x4A / 255))
                 Text(name)
                     .font(.system(size: 16, weight: .bold))
                     .lineLimit(1)
@@ -82,7 +80,7 @@ struct TableTennisPauseDialog: View {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .frame(height: 64)
-            .background(color.opacity(regular ? 0.45 : 0.26))
+            .background(OfficialBreakPanel.secondary)
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)

@@ -97,6 +97,8 @@ struct Theme {
     static let overlayShadow = Color(uiColor: UIColor { traits in
         (traits.userInterfaceStyle == .dark ? UIColor.white : UIColor.black).withAlphaComponent(0.1)
     })
+    /// 底部悬浮主按钮（整宽胶囊）统一阴影：对齐鸿蒙 `Shadows.floatingAction`（radius 18 / 0.16 / y 6）。
+    static let floatingActionShadow = Color.black.opacity(0.16)
     /// 悬浮按钮等浮层控件的默认图标色。
     static let floatingIconColor = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark

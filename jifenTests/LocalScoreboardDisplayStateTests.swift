@@ -418,6 +418,93 @@ final class LocalScoreboardDisplayStateTests: XCTestCase {
         )
     }
 
+    func testDoublesScoreCentersSurviveFontChanges() throws {
+        let size = CGSize(width: 560, height: 460)
+        // Empty names resolve to default player labels. Use a nonprinting name to isolate the scores.
+        let names = Array(repeating: "\u{2060}", count: 4)
+        let sports: [(ScoreCore.GameType, RallyDoublesState?)] = [
+            (.pingpongDoubles, .pingPong(playerNames: names)),
+            (.badmintonDoubles, .badminton(playerNames: names)),
+            (.pickleballDoubles, .pickleball(playerNames: names)),
+            (.tennisDoubles, nil)
+        ]
+        for (sport, doubles) in sports {
+            let appearance = ScoreboardAppearanceSnapshot(
+                theme: .defaultTheme, styleProfileV2: .default(for: ScoreboardStyleID(rawValue: sport.rawValue)),
+                font: .default, keepScreenOn: false, immersiveMode: false, touchGuard: false, doubleTapSubtract: false
+            )
+            for side in [MatchSide.left, .right] {
+                var heights: [(main: Int, secondary: Int)] = []
+                for (main, secondary) in [(1.0, 1.0), (0.8, 1.5), (1.5, 0.8), (1.5, 1.5)] {
+                    let preference = ScoreboardTypographyPreference(
+                        font: .default, scoreMultiplier: main, nameMultiplier: 1, secondaryMultiplier: secondary
+                    )
+                    let image = ImageRenderer(content: Group {
+                        if let doubles {
+                            RallyDoublesPanel(
+                                court: RallyDoublesCourt(doubles: doubles, layout: .default, servingSide: .left,
+                                                         collaborative: false),
+                                screenSide: side, size: size,
+                                style: RallyPanelStyle(gameType: sport, appearance: appearance, preference: preference),
+                                score: 18, sets: 2, flashSlots: [], receiverColor: nil, openingCourtLocked: false
+                            )
+                        } else {
+                            CourtDoublesPlayPanel(slots: (0, 2), height: size.height) { _, height in
+                                Color.clear.frame(height: height)
+                            } score: { height in
+                                TennisScoreRow(
+                                    screenSide: side, side: side, height: height, panelSize: size,
+                                    points: "40", games: 3, sets: 1, hasInlineSecondary: true,
+                                    usesDoublesLayout: true, showsSets: true,
+                                    typography: ScoreboardTypographyResolver.resolve(.init(
+                                        profile: .tennis, containerSize: CGSize(width: size.width, height: height),
+                                        nameText: "", scoreText: "40", secondaryText: "3", preference: preference,
+                                        horizontalPadding: 20, secondaryIsInline: true, referenceHeight: size.height,
+                                        isLargeScreen: Theme.usesPadLayout
+                                    )),
+                                    typographyPreference: preference, appearance: appearance
+                                )
+                            }
+                        }
+                    }.frame(width: size.width, height: size.height))
+                    let label = "\(sport) \(side) main=\(main) secondary=\(secondary)"
+                    let bounds = try scoreInkBounds(XCTUnwrap(image.cgImage), side: side)
+                    let center = size.height / 2
+                    XCTAssertEqual(bounds.main.midY, center, accuracy: 7, label)
+                    XCTAssertEqual(bounds.secondary.midY, center, accuracy: doubles == nil ? 12 : 7, label)
+                    let region = ScoreboardLayoutMetrics.doublesScoreRegionHeight(panelHeight: size.height)
+                    for span in [bounds.main, bounds.secondary] {
+                        XCTAssertGreaterThan(span.minY, center - region / 2, label)
+                        XCTAssertLessThan(span.maxY, center + region / 2, label)
+                    }
+                    heights.append((Int(bounds.main.height), Int(bounds.secondary.height)))
+                }
+                XCTAssertGreaterThan(heights[2].main, heights[1].main, "\(sport) \(side)")
+                XCTAssertGreaterThan(heights[1].secondary, heights[2].secondary, "\(sport) \(side)")
+            }
+        }
+    }
+
+    // Leave names transparent and measure the drawn digits, including the tennis set box.
+    private func scoreInkBounds(_ image: CGImage, side: MatchSide) throws -> (main: CGRect, secondary: CGRect) {
+        let width = image.width, height = image.height
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let pixels = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        let column = Int(ScoreboardLayoutMetrics.doublesSecondaryColumnWidth(halfViewportWidth: CGFloat(width)))
+        func span(_ range: Range<Int>) throws -> CGRect {
+            let rows = (0..<height).filter { y in range.contains { pixels[(y * width + $0) * 4 + 3] > 15 } }
+            return CGRect(x: range.lowerBound, y: try XCTUnwrap(rows.first), width: range.count,
+                          height: try XCTUnwrap(rows.last) - XCTUnwrap(rows.first) + 1)
+        }
+        if side == .left { return try (span(0..<(width - column)), span((width - column)..<width)) }
+        return try (span(column..<width), span(0..<column))
+    }
+
     func testDoublesTypographyUsesFullPanelBaselineAndMeasuredOverlayLimits() {
         let preference = ScoreboardTypographyPreference.default(font: .default)
         let cellSize = CGSize(width: 500, height: 380)

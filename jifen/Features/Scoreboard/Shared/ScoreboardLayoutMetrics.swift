@@ -363,6 +363,12 @@ enum ScoreboardLayoutMetrics {
         (regularSize * 1.18).rounded()
     }
 
+    /// 双打局分字号上限：按分数区实际行高约束，预留上下各 4pt 后按 1.08 行高折算（对齐鸿蒙 getDoublesMainScoreFontLimit）。
+    static func doublesSecondaryFontLimit(rowHeight: CGFloat) -> CGFloat {
+        let contentHeight = max(0, rowHeight - 8)
+        return max(24, (contentHeight / 1.08).rounded(.down))
+    }
+
     /// Tennis main score uses the same half-panel baseline as rally sports
     /// (Android `tennisMainScoreSp` = `halfPanelMainScoreSp`); the inline
     /// game/set column is sized from the secondary baseline instead.

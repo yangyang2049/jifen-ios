@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "নিজে তোলা";
 "mahjong_stats_deal_in" = "হারানো চাল";
 "mahjong_stats_net" = "নিট";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

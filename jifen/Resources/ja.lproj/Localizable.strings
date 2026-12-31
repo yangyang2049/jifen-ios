@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "ツモ";
 "mahjong_stats_deal_in" = "放銃";
 "mahjong_stats_net" = "収支";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

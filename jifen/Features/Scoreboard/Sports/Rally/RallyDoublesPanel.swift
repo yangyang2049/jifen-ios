@@ -9,6 +9,7 @@ struct RallyDoublesPanel: View {
     let size: CGSize
     let style: RallyPanelStyle
     var hasCards = false
+    var breakInset: CGFloat = 0
     let score: Int
     let sets: Int
     let flashSlots: Set<Int>
@@ -82,8 +83,10 @@ struct RallyDoublesPanel: View {
             referenceHeight: size.height
         )
         let mainSize = typography.scoreFontSize
-        let setSize = ScoreboardLayoutMetrics.doublesSecondaryScoreFontSize(
-            regularSize: typography.secondaryFontSize
+        // 局分上限按实际比分区域行高约束，避免窄屏双打局分顶出分数区（对齐鸿蒙 getDoublesMainScoreFontLimit）。
+        let setSize = min(
+            ScoreboardLayoutMetrics.doublesSecondaryScoreFontSize(regularSize: typography.secondaryFontSize),
+            ScoreboardLayoutMetrics.doublesSecondaryFontLimit(rowHeight: height)
         )
         let secondaryColumnWidth = ScoreboardLayoutMetrics.doublesSecondaryColumnWidth(
             halfViewportWidth: size.width
@@ -123,7 +126,8 @@ struct RallyDoublesPanel: View {
                 main
             }
         }
-        .courtScore(left: screenSide == .left, enabled: hasCards)
+        .courtScore(left: screenSide == .left, enabled: hasCards, insets: .init(breakInset: breakInset))
+        .padding(screenSide == .left ? .trailing : .leading, hasCards ? 0 : breakInset)
         .frame(maxWidth: .infinity)
         .frame(height: height)
     }

@@ -42,6 +42,63 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         XCTAssertEqual(setup.nineBallBreakerPlayer, 1)
     }
 
+    func testAbandonedSnookerArchiveAndDraftKeepShortRedsFormat() async throws {
+        let state = SnookerReducer().reduce(
+            state: SnookerState.initial(striker: .left, maxFrames: 3, initialReds: 10),
+            intent: .potBall(points: 1),
+            at: 1
+        ).state
+        let seed = ScoreSession<SnookerState, SnookerEvent>(
+            gameType: .snooker,
+            ruleFamily: .s2,
+            reducerType: "snooker/v1",
+            state: state,
+            participants: participants
+        )
+        let core = ScoreSessionCore(seedSession: seed, reducer: SnookerReducer())
+        let data = try JSONEncoder().encode(await core.resumeBundle())
+        let envelope = envelope(
+            sessionID: seed.sessionId,
+            gameType: .snooker,
+            payloadKind: .scoreSessionBundle,
+            payload: data
+        )
+        let archived = try XCTUnwrap(AbandonedResumeRecordBuilder.build(
+            envelope: envelope,
+            abandonedAt: Date(timeIntervalSince1970: 200)
+        ))
+        XCTAssertEqual(archived.mergedProjectConfiguration["snookerInitialReds"]?.value as? Int, 10)
+        XCTAssertEqual(archived.mergedProjectConfiguration["maxSets"]?.value as? Int, 3)
+        XCTAssertEqual(ScoreboardRecordConfiguration.setup(from: archived).snookerInitialReds, 10)
+        let draft = try XCTUnwrap(AbandonedResumeRecordBuilder.buildDraft(envelope: envelope))
+        XCTAssertEqual(draft.mergedProjectConfiguration["snookerInitialReds"]?.value as? Int, 10)
+
+        let fullReds = SnookerReducer().reduce(
+            state: SnookerState.initial(striker: .left, maxFrames: 1, initialReds: 15),
+            intent: .potBall(points: 1),
+            at: 1
+        ).state
+        let fullSeed = ScoreSession<SnookerState, SnookerEvent>(
+            gameType: .snooker,
+            ruleFamily: .s2,
+            reducerType: "snooker/v1",
+            state: fullReds,
+            participants: participants
+        )
+        let fullCore = ScoreSessionCore(seedSession: fullSeed, reducer: SnookerReducer())
+        let fullData = try JSONEncoder().encode(await fullCore.resumeBundle())
+        let fullRecord = try XCTUnwrap(AbandonedResumeRecordBuilder.build(
+            envelope: self.envelope(
+                sessionID: fullSeed.sessionId,
+                gameType: .snooker,
+                payloadKind: .scoreSessionBundle,
+                payload: fullData
+            ),
+            abandonedAt: Date(timeIntervalSince1970: 200)
+        ))
+        XCTAssertNil(fullRecord.mergedProjectConfiguration["snookerInitialReds"])
+    }
+
     func testNineBallHandoffZeroPointDraftIsPreserved() async throws {
         let config = NineBallChaseConfig(handoffEnabled: true)
         let state = NineBallChaseState.initial(config: config, playerNames: ["A", "B"], ruleVersion: 2, breakerPlayer: 0)

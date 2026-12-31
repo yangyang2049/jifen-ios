@@ -244,6 +244,7 @@ extension PhoneWatchLinkService {
         switch snapshot {
         case .rally(let state): return state.rules.maxSets
         case .tennis(let state): return state.rules.maxSets
+        case .snooker(let state): return state.maxFrames
         default: return nil
         }
     }

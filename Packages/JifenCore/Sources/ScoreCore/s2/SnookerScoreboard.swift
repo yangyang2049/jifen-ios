@@ -401,6 +401,13 @@ public struct SnookerReducer: DomainReducer {
             next.leftBreak = 0
             next.rightBreak = 0
             events.append(.matchFinished)
+        } else if next.doubles != nil {
+            // 对齐鸿蒙 98943f12：斯诺克双打手动结算同样走两步局间流程（先成绩页，点「下一局」后再选双方首位），
+            // 单打保持手动结算直接进入下一局。
+            next.leftBreak = 0
+            next.rightBreak = 0
+            next.frameCompletePending = true
+            next.pendingFrameWinner = winner
         } else {
             next.pendingFrameWinner = winner
             next = freshFrame(from: next, frame: frame + 1)

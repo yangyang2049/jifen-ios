@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "Eget drag";
 "mahjong_stats_deal_in" = "Förlustkast";
 "mahjong_stats_net" = "Netto";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

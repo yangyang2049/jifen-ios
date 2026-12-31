@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "Vlastný ťah";
 "mahjong_stats_deal_in" = "Prehraté odhody";
 "mahjong_stats_net" = "Bilancia";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

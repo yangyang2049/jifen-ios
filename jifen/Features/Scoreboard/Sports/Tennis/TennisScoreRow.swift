@@ -102,13 +102,28 @@ struct TennisScoreRow: View {
     }
 
     private var mainScore: some View {
-        Text(points)
+        // 对齐鸿蒙：主分最小缩到 12pt，避免小屏或长文案被裁切。
+        let minimumScale = min(0.5, 12 / max(1, typography.scoreFontSize))
+        return Text(points)
             .accessibilityIdentifier(side == .left ? "tennis_score_left" : "tennis_score_right")
             .font(typographyPreference.font.swiftUIFont(size: typography.scoreFontSize, weight: .bold))
             .foregroundStyle(mainScoreColor)
             .monospacedDigit()
-            .minimumScaleFactor(0.5)
+            .minimumScaleFactor(minimumScale)
             .lineLimit(1)
+    }
+
+    /// 网球双打局分、盘分框与间距一起等比缩放，单独显示局分时不为隐藏的盘分留位（对齐鸿蒙 doublesTennisStatsScale）。
+    static func doublesStatsScale(
+        rowHeight: CGFloat,
+        gameLineHeight: CGFloat,
+        setBoxSize: CGFloat,
+        gap: CGFloat,
+        showsSets: Bool
+    ) -> CGFloat {
+        let contentHeight = max(0, rowHeight - 8)
+        let total = gameLineHeight + (showsSets ? setBoxSize + gap : 0)
+        return total > 0 ? min(1, contentHeight / total) : 1
     }
 
     /// 主比分色：V2 元素配置优先；未配置保持旧全局前景色。
@@ -124,14 +139,28 @@ struct TennisScoreRow: View {
         let usesPadLayout = Theme.usesPadLayout
         // 安卓基准：局分 = halfPanelSecondaryScoreSp（与羽毛球辅分同公式）；
         // 盘分 = 主分 × 0.32，盒子 = 盘分 × 1.45（Pad 1.36）。
-        let gameSize = typography.secondaryFontSize / max(0.01, typographyPreference.secondaryMultiplier)
+        let preferredGameSize = typography.secondaryFontSize / max(0.01, typographyPreference.secondaryMultiplier)
             * typographyPreference.multiplier(for: usesDoublesLayout ? .setGameScore : .gameScore)
-        let setSize = (typography.scoreFontSize * 0.32 / max(0.01, typographyPreference.scoreMultiplier)
+        let preferredSetSize = (typography.scoreFontSize * 0.32 / max(0.01, typographyPreference.scoreMultiplier)
             * typographyPreference.multiplier(for: usesDoublesLayout ? ScoreboardStyleElementKeyV2.setGameScore : .setScore)).rounded()
-        let setBoxSize = max(
+        let preferredSetBoxSize = max(
             usesPadLayout ? 76 : 54,
-            min(setSize * (usesPadLayout ? 1.36 : 1.45), usesPadLayout ? 126 : 92)
+            min(preferredSetSize * (usesPadLayout ? 1.36 : 1.45), usesPadLayout ? 126 : 92)
         )
+        let preferredSpacing: CGFloat = usesPadLayout ? 40 : 8
+        let statsScale: CGFloat = usesDoublesLayout
+            ? Self.doublesStatsScale(
+                rowHeight: height,
+                gameLineHeight: preferredGameSize * 1.02,
+                setBoxSize: preferredSetBoxSize,
+                gap: preferredSpacing,
+                showsSets: showsSets
+            )
+            : 1
+        let gameSize = preferredGameSize * statsScale
+        let setSize = preferredSetSize * statsScale
+        let setBoxSize = preferredSetBoxSize * statsScale
+        let columnSpacing = preferredSpacing * statsScale
         let setBoxRadius = usesPadLayout
             ? min(setBoxSize * 0.3, 28)
             : min(setBoxSize * 0.15, 24)
@@ -144,7 +173,7 @@ struct TennisScoreRow: View {
                 : appearance.palette.secondary
         }
 
-        return VStack(spacing: usesPadLayout ? 40 : 8) {
+        return VStack(spacing: columnSpacing) {
             Text("\(games)")
                 .font(typographyPreference.font.swiftUIFont(size: gameSize, weight: .bold))
                 .foregroundStyle(elementColor(.gameScore))

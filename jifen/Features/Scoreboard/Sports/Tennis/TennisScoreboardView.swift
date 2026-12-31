@@ -800,11 +800,13 @@ struct TennisScoreboardView: View {
             secondaryIsInline: hasInlineSecondary,
             referenceHeight: panelSize.height
         )
+        let breakInset = officialBreakSupported && officialBreakSession.state != nil
+            ? OfficialBreakPanel.inset(halfWidth: panelSize.width) : 0
         TennisScoreRow(
             screenSide: screenSide,
             side: side,
             height: height,
-            panelSize: panelSize,
+            panelSize: CGSize(width: panelSize.width - breakInset, height: panelSize.height),
             points: displayedPointText(for: side),
             games: games,
             sets: sets,
@@ -815,6 +817,7 @@ struct TennisScoreboardView: View {
             typographyPreference: typographyPreference,
             appearance: appearance
         )
+        .padding(screenSide == .left ? .trailing : .leading, breakInset)
     }
 
     private func tennisDoublesDisplaySlots(

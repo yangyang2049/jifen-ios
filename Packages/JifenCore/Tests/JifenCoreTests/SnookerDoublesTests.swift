@@ -89,7 +89,9 @@ struct SnookerDoublesTests {
 
     @Test(arguments: [false, true])
     func frameOrder(winnerBreaks: Bool) {
-        let next = play(start(winnerBreaks: winnerBreaks), .settleFrame(winner: .left),
+        let settled = play(start(winnerBreaks: winnerBreaks), .settleFrame(winner: .left))
+        #expect(settled.frameCompletePending && settled.pendingFrameWinner == .left && settled.currentFrame == 1)
+        let next = play(settled, .confirmNextFrame,
                         .doubles(.chooseOpeners(leftSecond: false, rightSecond: true)))
         #expect(next.striker == (winnerBreaks ? .left : .right))
         #expect(next.leftFrames == 1 && next.doubles?.seat(.right) == 3)
@@ -105,7 +107,8 @@ struct SnookerDoublesTests {
 
     @Test func highBreaksSurviveFramesButNotReracksOrRematches() throws {
         let first = play(start(shot: true), .potBall(points: 1), .potBall(points: 7),
-                         .settleFrame(winner: .left), .doubles(.chooseOpeners(leftSecond: true, rightSecond: true)))
+                         .settleFrame(winner: .left), .confirmNextFrame,
+                         .doubles(.chooseOpeners(leftSecond: true, rightSecond: true)))
         let second = play(first, .potBall(points: 1), .potBall(points: 6))
         let restored = try JSONDecoder().decode(SnookerState.self, from: JSONEncoder().encode(second))
         #expect(restored.doubles?.teamHighBreaks == [8, 7])

@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "Самовзятие";
 "mahjong_stats_deal_in" = "Сбросы в выигрыш";
 "mahjong_stats_net" = "Баланс";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

@@ -136,11 +136,7 @@ struct ScoreboardExternalRestBar: View {
             .padding(.bottom, 8 * scale)
             .background(
                 RoundedRectangle(cornerRadius: 12 * scale, style: .continuous)
-                    .fill(Color(red: 0x0D / 255, green: 0x14 / 255, blue: 0x10 / 255).opacity(0.74))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12 * scale, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.13), lineWidth: max(1, scale))
+                    .fill(OfficialBreakPanel.background)
             )
             // 按内容自适应宽度（不撑满），上限 252*scale。
             .frame(maxWidth: 252 * scale)
@@ -158,7 +154,7 @@ struct ScoreboardExternalRestBar: View {
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
                     .fill(Color.white.opacity(0.13))
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(Color(red: 0x30 / 255, green: 0xD1 / 255, blue: 0x58 / 255).opacity(0.58))
+                    .fill(OfficialBreakPanel.progress)
                     .frame(width: max(0, proxy.size.width * CGFloat(min(max(fraction, 0), 1))))
             }
         }

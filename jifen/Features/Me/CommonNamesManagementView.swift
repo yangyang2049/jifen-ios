@@ -395,12 +395,13 @@ struct CommonNamesManagementView: View {
                         TextEditor(text: $addInput)
                             .font(.system(size: 16))
                             .foregroundColor(Theme.textPrimary)
+                            .tint(Theme.accentColor)
                             .focused($isEditorFocused)
                             .padding(Theme.sm)
                             .frame(minHeight: 160)
                             .scrollContentBackground(.hidden)
                             .background(Theme.dialogControlBackground)
-                            .cornerRadius(10)
+                            .cornerRadius(Theme.cornerRadius)
 
                         if addInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             Text(NSLocalizedString(
@@ -465,21 +466,24 @@ struct CommonNamesManagementView: View {
             ZStack {
                 Theme.dialogSurfaceBackground.ignoresSafeArea()
                 VStack(spacing: 16) {
+                    let editPlaceholder = selectedType == .team
+                        ? NSLocalizedString("common_names_team_placeholder", value: "输入队伍名称", comment: "")
+                        : (isCardPlayerMode
+                            ? NSLocalizedString("common_names_card_player_placeholder", value: "输入牌友名称", comment: "")
+                            : NSLocalizedString("common_names_player_placeholder", value: "输入选手名称", comment: ""))
                     TextField(
-                        selectedType == .team
-                            ? NSLocalizedString("common_names_team_placeholder", value: "输入队伍名称", comment: "")
-                            : (isCardPlayerMode
-                                ? NSLocalizedString("common_names_card_player_placeholder", value: "输入牌友名称", comment: "")
-                                : NSLocalizedString("common_names_player_placeholder", value: "输入选手名称", comment: "")),
-                        text: $editInput
+                        "",
+                        text: $editInput,
+                        prompt: Text(editPlaceholder).foregroundColor(Theme.helperText)
                     )
                     .font(.system(size: 16))
                     .foregroundColor(Theme.textPrimary)
+                    .tint(Theme.accentColor)
                     .focused($isEditorFocused)
                     .padding(.horizontal, Theme.spacing)
                     .padding(.vertical, Theme.spacing)
                     .background(Theme.dialogControlBackground)
-                    .cornerRadius(10)
+                    .cornerRadius(Theme.cornerRadius)
                     Spacer()
                 }
                 .padding(Theme.padding)

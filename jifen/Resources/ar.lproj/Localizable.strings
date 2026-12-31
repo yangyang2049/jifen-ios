@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "سحب ذاتي";
 "mahjong_stats_deal_in" = "رميات خاسرة";
 "mahjong_stats_net" = "الصافي";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "Ambil sendiri";
 "mahjong_stats_deal_in" = "Buangan kalah";
 "mahjong_stats_net" = "Selisih";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

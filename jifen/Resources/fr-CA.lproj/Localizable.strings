@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "Pioche";
 "mahjong_stats_deal_in" = "Défausses perdantes";
 "mahjong_stats_net" = "Solde";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

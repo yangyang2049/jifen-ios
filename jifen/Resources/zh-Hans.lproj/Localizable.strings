@@ -3010,7 +3010,7 @@
 "best_of_5_sets" = "5局3胜";
 "best_of_7_sets" = "7局4胜";
 "tennis_games_per_set_label" = "每盘局数";
-"tennis_set_tiebreak_label" = "决胜局";
+"tennis_set_tiebreak_label" = "盘内抢分";
 "tennis_set_count_label" = "盘数";
 "tennis_tiebreak_label" = "决胜局";
 "tennis_auto_change_sides" = "自动换边";
@@ -4680,3 +4680,4 @@
 "mahjong_stats_self_draw" = "自摸";
 "mahjong_stats_deal_in" = "点炮";
 "mahjong_stats_net" = "净分";
+"mahjong_account_changed_reopen_the_room" = "账号已变更，请重新打开房间";

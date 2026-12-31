@@ -39,6 +39,20 @@ struct IdentitySelfAvatar: View {
     }
 }
 
+/// 「我」身份胶囊：中性浅灰、无描边（对齐鸿蒙 PersonalTag 非琥珀态）。
+struct PersonalIdentityTag: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(Theme.textSecondary)
+            .padding(.horizontal, Theme.sm)
+            .padding(.vertical, 2)
+            .background(Theme.dialogControlBackground, in: Capsule())
+    }
+}
+
 struct ParticipantAssociatedNamesSection: View {
     @State private var store = ParticipantIdentityStore.shared
     @State private var unlinking: ParticipantAlias?
@@ -50,7 +64,7 @@ struct ParticipantAssociatedNamesSection: View {
             HStack(spacing: 10) {
                 IdentitySelfAvatar(size: 36)
                 Text(store.currentName).foregroundStyle(Theme.textPrimary)
-                Text(identityText("self", "我")).font(.caption).foregroundStyle(Theme.accentForeground)
+                PersonalIdentityTag(text: identityText("self", "我"))
                 Spacer()
                 if store.isGuest { Text(identityText("local", "本机")).font(.caption).foregroundStyle(Theme.textSecondary) }
             }
@@ -66,8 +80,12 @@ struct ParticipantAssociatedNamesSection: View {
                 ForEach(store.aliases) { alias in
                     HStack {
                         Text(alias.name)
-                        Text(identityText(alias.state == .pending ? "pending_alias" : "self", alias.state == .pending ? "待整理" : "我"))
-                            .font(.caption).foregroundStyle(Theme.accentForeground)
+                        if alias.state == .pending {
+                            Text(identityText("pending_alias", "待整理"))
+                                .font(.caption).foregroundStyle(Theme.accentForeground)
+                        } else {
+                            PersonalIdentityTag(text: identityText("self", "我"))
+                        }
                         Spacer()
                         if !alias.visibleInPicker { Text(identityText("hidden", "已隐藏")).font(.caption).foregroundStyle(Theme.textSecondary) }
                         Menu {

@@ -46,16 +46,17 @@ struct CommonDataFloatingAddButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: "plus")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
                 Text(title)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 16, weight: .medium))
             }
             .foregroundColor(Theme.textOnPrimary)
             .frame(maxWidth: .infinity)
             .frame(height: CommonDataManagementChrome.floatingButtonHeight)
             .background(Theme.accentColor)
             .clipShape(Capsule())
-            .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
+            .contentShape(Capsule())
+            .shadow(color: Theme.floatingActionShadow, radius: 18, x: 0, y: 6)
         }
         .buttonStyle(.plain)
         .padding(.horizontal, Theme.md)

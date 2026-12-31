@@ -1612,12 +1612,16 @@ struct SnookerScoreboardView: View {
                     appendSnookerAction(.settleFrame(winner: winner), previousState: previous)
                     persistRecordContext()
                 }
-                // The held terminal frame must be the exact authoritative
-                // pre-settlement state, including any point queued just before
-                // the settlement tap.
-                terminalFrameHold.begin(previous) {
+                if next.frameCompletePending {
                     LocalScoreboardSyncCoordinator.shared.publishSnapshot()
-                    if state.finished { showGameOverDialog = true }
+                } else {
+                    // The held terminal frame must be the exact authoritative
+                    // pre-settlement state, including any point queued just before
+                    // the settlement tap.
+                    terminalFrameHold.begin(previous) {
+                        LocalScoreboardSyncCoordinator.shared.publishSnapshot()
+                        if state.finished { showGameOverDialog = true }
+                    }
                 }
             },
             afterFinalized: { _, next, _ in

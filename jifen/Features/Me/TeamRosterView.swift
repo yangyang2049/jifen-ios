@@ -112,7 +112,7 @@ struct TeamRosterView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        .overlay(alignment: .bottom) {
             if editMode.isEditing {
                 CommonDataBatchEditBar(
                     allSelected: selected.count == team.players.count,
@@ -127,6 +127,10 @@ struct TeamRosterView: View {
                     adding = true
                 }.padding(.bottom, Theme.spacing)
             }
+        }
+        // 只保留滚动余量，底栏/悬浮按钮本身浮在列表之上且不拦截列表触摸（对齐鸿蒙 hitTest Transparent）。
+        .safeAreaInset(edge: .bottom) {
+            Color.clear.frame(height: 56).allowsHitTesting(false)
         }
         .environment(\.editMode, $editMode)
         .sheet(isPresented: $adding) {
@@ -219,8 +223,20 @@ private struct RosterPlayerEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("common_names_player_placeholder", text: $player.name)
-                TextField("roster_number", text: $player.number).keyboardType(.numberPad)
+                TextField(
+                    "",
+                    text: $player.name,
+                    prompt: Text(NSLocalizedString("common_names_player_placeholder", comment: ""))
+                        .foregroundColor(Theme.helperText)
+                )
+                    .tint(Theme.accentColor)
+                TextField(
+                    "",
+                    text: $player.number,
+                    prompt: Text("#").foregroundColor(Theme.helperText)
+                )
+                    .keyboardType(.numberPad)
+                    .tint(Theme.accentColor)
                     .onChange(of: player.number) { _, value in player.number = TeamRosterRules.sanitizePlayerNumber(value) }
                 Picker("roster_role", selection: $player.role) {
                     ForEach(TeamPlayerRole.allCases, id: \.self) { role in
@@ -291,7 +307,13 @@ struct TeamRosterAddView: View {
             Form {
                 if team == nil {
                     Section("common_names_team") {
-                        TextField("common_names_team_placeholder", text: $name)
+                        TextField(
+                            "",
+                            text: $name,
+                            prompt: Text(NSLocalizedString("common_names_team_placeholder", comment: ""))
+                                .foregroundColor(Theme.helperText)
+                        )
+                            .tint(Theme.accentColor)
                             .accessibilityIdentifier("roster_team_name")
                         if name.utf16.count > TeamRosterRules.maxCommonNameLength {
                             Text("roster_team_limit").foregroundStyle(.red)
@@ -311,6 +333,7 @@ struct TeamRosterAddView: View {
                 }
                 if !preview.isEmpty || skipped > 0 { previewSection }
             }
+            .tint(Theme.accentColor)
             .navigationTitle(team == nil ? NSLocalizedString("roster_create", comment: "") : NSLocalizedString("roster_add", comment: ""))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

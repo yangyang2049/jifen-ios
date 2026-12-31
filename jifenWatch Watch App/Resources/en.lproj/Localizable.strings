@@ -307,6 +307,7 @@
 "watch_snooker_choose_frame_winner" = "Choose Frame Winner";
 "watch_snooker_frame_finished" = "Frame Complete";
 "watch_snooker_next_frame" = "Next Frame";
+"watch_snooker_progress" = "%d/%d";
 "watch_training_breakdown_format" = "%d pt  %d/%d";
 
 /* Localization audit additions */

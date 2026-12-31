@@ -25,6 +25,10 @@ struct SnookerInitialRedsTests {
         play(.doubles(.rerack))
         #expect(state.redBallsRemaining == count)
         play(.settleFrame(winner: .left))
+        // 双打手动结算走两步局间流程（对齐鸿蒙 98943f12）：先挂起局末成绩，点「下一局」后再选双方首位。
+        #expect(state.frameCompletePending)
+        #expect(state.redBallsRemaining == count)
+        play(.confirmNextFrame)
         play(.doubles(.chooseOpeners(leftSecond: false, rightSecond: true)))
         #expect(state.redBallsRemaining == count)
     }

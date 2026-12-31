@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "쯔모";
 "mahjong_stats_deal_in" = "방총";
 "mahjong_stats_net" = "순점수";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "จั่วเอง";
 "mahjong_stats_deal_in" = "ทิ้งให้ชนะ";
 "mahjong_stats_net" = "สุทธิ";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

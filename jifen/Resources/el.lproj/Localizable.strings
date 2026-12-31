@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "Ίδιο τράβηγμα";
 "mahjong_stats_deal_in" = "Χαμένες απορρίψεις";
 "mahjong_stats_net" = "Καθαρό";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "खुद निकाला";
 "mahjong_stats_deal_in" = "हार वाली चाल";
 "mahjong_stats_net" = "शुद्ध";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

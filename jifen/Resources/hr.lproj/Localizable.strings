@@ -4678,3 +4678,4 @@
 "mahjong_stats_self_draw" = "Vlastito izvlačenje";
 "mahjong_stats_deal_in" = "Gubitni odbačaji";
 "mahjong_stats_net" = "Razlika";
+"mahjong_account_changed_reopen_the_room" = "Account changed. Reopen the room.";

@@ -209,7 +209,7 @@ private func watchRecordUsesPointScore(
         return true
     }
     switch gameType {
-    case .badminton, .pingpong, .pickleball, .tennis, .shuttlecock, .squash, .foosball, .volleyball, .beachVolleyball, .airVolleyball:
+    case .badminton, .pingpong, .pickleball, .tennis, .shuttlecock, .squash, .foosball, .volleyball, .beachVolleyball, .airVolleyball, .archery:
         return !hasSetScore
     default:
         return false

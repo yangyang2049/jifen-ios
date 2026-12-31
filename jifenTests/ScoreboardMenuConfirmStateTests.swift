@@ -267,6 +267,37 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
         XCTAssertEqual(items.first { $0.action == "displaySettings" }?.enabled, true)
     }
 
+    func testOfficialBreakPreservesScoreWidthOnCompactScreens() {
+        for width: CGFloat in [320, 390, 480, 560, 640, 760, 804, 1024] {
+            let inset = OfficialBreakPanel.inset(halfWidth: width / 2)
+            XCTAssertEqual(inset, min(140, max(0, width / 2 - 240)))
+            XCTAssertEqual(CourtScoreInsets(breakInset: inset).inner, max(74, inset + 6))
+        }
+        XCTAssertEqual(OfficialBreakPanel.fittedWidth(viewport: 480), 208)
+        XCTAssertEqual(OfficialBreakPanel.fittedWidth(viewport: 804), 280)
+    }
+
+    func testDoublesScoreFontLimitsAndStatsScaleFollowRowHeight() {
+        // 对齐鸿蒙 getDoublesMainScoreFontLimit：行高 60 时上限 (52 / 1.08) 向下取整 = 48；矮行按 24 兜底。
+        XCTAssertEqual(ScoreboardLayoutMetrics.doublesSecondaryFontLimit(rowHeight: 60), 48)
+        XCTAssertEqual(ScoreboardLayoutMetrics.doublesSecondaryFontLimit(rowHeight: 20), 24)
+        // 网球双打：内容高 52、局分 34 + 盘分框 54 + 间距 8 = 96 → 缩放 52/96。
+        XCTAssertEqual(
+            TennisScoreRow.doublesStatsScale(rowHeight: 60, gameLineHeight: 34, setBoxSize: 54, gap: 8, showsSets: true),
+            52 / 96,
+            accuracy: 0.0001
+        )
+        // 只显示局分时不为隐藏盘分留位；空间充足时不放大。
+        XCTAssertEqual(
+            TennisScoreRow.doublesStatsScale(rowHeight: 60, gameLineHeight: 34, setBoxSize: 54, gap: 8, showsSets: false),
+            1
+        )
+        XCTAssertEqual(
+            TennisScoreRow.doublesStatsScale(rowHeight: 200, gameLineHeight: 34, setBoxSize: 54, gap: 8, showsSets: true),
+            1
+        )
+    }
+
     func testOfficialBreakOverlayKeepsAdministrativeTitleAndUndoForEveryKind() {
         let timeout = OfficialBreakState(
             sport: .pingpong,

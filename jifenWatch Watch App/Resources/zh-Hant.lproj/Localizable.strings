@@ -277,6 +277,7 @@
 "watch_snooker_choose_frame_winner" = "選擇本局勝方";
 "watch_snooker_frame_finished" = "本局結束";
 "watch_snooker_next_frame" = "下一局";
+"watch_snooker_progress" = "%d/%d";
 "watch_training_breakdown_format" = "%d分  %d/%d";
 "archery_repeat_shoot_off" = "距離相同，繼續加賽";
 "edit" = "編輯";

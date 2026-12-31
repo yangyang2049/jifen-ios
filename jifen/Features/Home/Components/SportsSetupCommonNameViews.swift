@@ -94,18 +94,26 @@ struct CommonNameSelectorDialog: View {
                 } else {
                     List {
                         if providesIdentity {
+                            let selections = identity.pickerSelections
                             Section {
-                                ForEach(identity.pickerSelections, id: \.name) { selection in
+                                ForEach(Array(selections.enumerated()), id: \.element.name) { index, selection in
                                     Button {
                                         onSelect(selection.name); onParticipantSelect?(selection); dismiss()
                                     } label: {
                                         HStack(spacing: SetupTokens.controlInset) {
                                             IdentitySelfAvatar(size: SetupTokens.accessory)
                                             Text(selection.name).font(SetupTokens.input).foregroundStyle(Theme.textPrimary)
-                                            Text(identityText("self", "我")).font(SetupTokens.systemCaption).foregroundStyle(Theme.accentForeground)
+                                            // 对齐鸿蒙：中性浅灰胶囊 + 次要文字色，无描边。
+                                            PersonalIdentityTag(text: identityText("self", "我"))
                                             Spacer()
                                         }.frame(minHeight: SetupDialogFieldMetrics.numberSize)
-                                    }.disabled(selection.personRef.map { unavailablePeople.contains($0) } ?? false)
+                                    }
+                                    .disabled(selection.personRef.map { unavailablePeople.contains($0) } ?? false)
+                                    // 个人行底部补分割线（后续还有个人行或常用名时）。
+                                    .listRowSeparator(
+                                        index < selections.count - 1 || !filteredNames.isEmpty ? .visible : .hidden,
+                                        edges: .bottom
+                                    )
                                 }
                             } footer: {
                                 if unavailablePeople.contains(identity.person) {

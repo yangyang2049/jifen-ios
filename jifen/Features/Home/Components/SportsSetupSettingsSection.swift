@@ -418,46 +418,40 @@ struct SportsSetupSettingsSection: View {
 
         if draft.tennisSetScoringMode == "regular" {
             buildMatchCompletionSection(useTennisWording: true)
-            VStack(alignment: .leading, spacing: Theme.sm) {
-                HStack(spacing: Theme.sm) {
-                    ForEach(SportsSetupDraft.tennisGamesPerSetPresets, id: \.self) { games in
-                        Button {
-                            draft.tennisGamesPerSet = games
-                        } label: {
-                            Text(NSLocalizedString(games == 4 ? "tennis_games_per_set_4" : "tennis_games_per_set_6", value: games == 4 ? "四局制" : "六局制", comment: ""))
-                                .setupChoiceText(selected: draft.tennisGamesPerSet == games)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: SetupDialogFieldMetrics.choiceHeight)
-                                .background(getChipBackgroundColor(selected: draft.tennisGamesPerSet == games))
-                                .clipShape(RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous))
+            // 对齐鸿蒙：每盘局数与盘内抢分并排，中间竖线分割以省纵向空间。
+            HStack(alignment: .center, spacing: Theme.sm) {
+                VStack(spacing: Theme.sm) {
+                    Text(NSLocalizedString("tennis_games_per_set_label", value: "每盘局数", comment: "Tennis games per set label"))
+                        .settingsLabelStyle()
+                    HStack(spacing: Theme.sm) {
+                        ForEach(SportsSetupDraft.tennisGamesPerSetPresets, id: \.self) { games in
+                            numberChip(games, selection: $draft.tennisGamesPerSet)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
-                if draft.tennisGamesPerSet == 4 {
-                    Text(NSLocalizedString("tennis_short_set_help", value: "先胜 4 局且领先 2 局；4:4 时进行抢七决胜局", comment: "Short tennis set explanation"))
-                        .font(SetupTokens.caption)
-                        .foregroundStyle(Theme.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity)
+
+                Rectangle()
+                    .fill(Theme.divider)
+                    .frame(width: SetupTokens.dividerHeight, height: 56)
+
+                VStack(spacing: Theme.sm) {
+                    Text(NSLocalizedString("tennis_set_tiebreak_label", value: "盘内抢分", comment: "Tennis set tiebreak label"))
+                        .settingsLabelStyle()
+                    HStack(spacing: Theme.sm) {
+                        ForEach(SportsSetupDraft.tennisTieBreakPresets, id: \.self) { points in
+                            numberChip(points, selection: $draft.regularTieBreakPoints)
+                        }
+                    }
                 }
+                .frame(maxWidth: .infinity)
             }
-            VStack(alignment: .leading, spacing: Theme.sm) {
-                HStack(spacing: Theme.sm) {
-                    ForEach(SportsSetupDraft.tennisTieBreakPresets, id: \.self) { points in
-                        Button {
-                            draft.regularTieBreakPoints = points
-                        } label: {
-                            Text(tennisTiebreakOptionText(points))
-                                .setupChoiceText(selected: draft.regularTieBreakPoints == points)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: SetupDialogFieldMetrics.choiceHeight)
-                                .background(getChipBackgroundColor(selected: draft.regularTieBreakPoints == points))
-                                .clipShape(RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+            if draft.tennisGamesPerSet == 4 {
+                Text(NSLocalizedString("tennis_short_set_help", value: "先胜 4 局且领先 2 局；4:4 时进行抢七决胜局", comment: "Short tennis set explanation"))
+                    .font(SetupTokens.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
             }
             VStack(alignment: .leading, spacing: Theme.sm) {
                 chipRow(options: ["advantage", "no_ad"], selection: $draft.tennisDeuceMode) { value in
@@ -1424,17 +1418,6 @@ struct SportsSetupSettingsSection: View {
             return NSLocalizedString("tennis_set_option_best_of_5", comment: "")
         default:
             return "Best of \(sets)"
-        }
-    }
-
-    private func tennisTiebreakOptionText(_ points: Int) -> String {
-        switch points {
-        case 7:
-            return NSLocalizedString("tennis_tiebreak_option_7", value: "抢七", comment: "")
-        case 10:
-            return NSLocalizedString("tennis_tiebreak_option_10", value: "抢十", comment: "")
-        default:
-            return "\(points)"
         }
     }
 

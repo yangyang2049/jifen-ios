@@ -97,8 +97,8 @@ struct CourtScoreInsets {
     let inner: CGFloat
     let outer: CGFloat
 
-    init(scale: CGFloat = 1) {
-        inner = 68 * scale + 6
+    init(scale: CGFloat = 1, breakInset: CGFloat = 0) {
+        inner = max(68 * scale, breakInset) + 6
         outer = 24 * min(1.5, scale) + 6
     }
 
